@@ -12,6 +12,15 @@
 (in-package "C$")
 
 (include-book "types")
+(include-book "built-ins/fixtypes")
+(include-book "built-ins/clang")
+
+;; The generated book built-ins/gcc.lisp is licensed under the GPL,
+;; unlike the rest of this library (see that book).
+;; To use this library without it,
+;; remove the following include-book
+;; and replace *gcc-built-in-functions* with nil in built-in-functions-for.
+(include-book "built-ins/gcc")
 
 (include-book "../language/implementation-environments/dialects")
 
@@ -30,691 +39,58 @@
   :long
   (xdoc::topstring
    (xdoc::p
-     "Compilers implementing an extended dialect of C often provide
-      a variety of ``built-in'' functions, objects, and @('typedef') names.
-      These may be used despite never being declared.
-      Therefore, some information about built-ins must be hard-coded
-      in order to "
-     (xdoc::seetopic "disambiguation" "disambiguate")
-     " and "
-     (xdoc::seetopic "validation" "validate")
-     " C programs written in those dialects."))
+    "Compilers implementing an extended dialect of C often provide
+     a variety of ``built-in'' functions, objects, and @('typedef') names.
+     These may be used despite never being declared.
+     Therefore, some information about built-ins must be hard-coded
+     in order to "
+    (xdoc::seetopic "disambiguation" "disambiguate")
+    " and "
+    (xdoc::seetopic "validation" "validate")
+    " C programs written in those dialects.")
+   (xdoc::p
+    "For GCC and Clang, the built-in functions are listed in
+     @('*gcc-built-in-functions*') and @('*clang-built-in-functions*'),
+     defined in the books @('built-ins/gcc.lisp') and @('built-ins/clang.lisp').
+     These books are generated from the compilers' own tables,
+     for the compiler releases listed at the start of each book.
+     Each book lists a subset of the built-in functions
+     that those releases declare implicitly in C.
+     Library functions that the compilers also treat as built-ins
+     (e.g. @('memcpy')), which must be declared before use,
+     are not included.
+     When releases or targets disagree on the type of a built-in,
+     it has unspecified parameters,
+     and an unknown return type if the return types also disagree.
+     A built-in whose arguments the compiler checks specially
+     (e.g. a type-generic one)
+     has unspecified parameters,
+     and an unknown return type
+     unless the compiler's table gives it reliably.")
+   (xdoc::p
+    "To regenerate these books, e.g. to add a compiler release,
+     list the release in the script @('built-ins/prepare.sh') and run it:
+     it fetches the compilers' tables
+     and writes them as text files into a cache directory,
+     as described in the comments of the script.
+     Then, in an ACL2 session on @('built-ins/generate.lisp'), evaluate
+     @('(generate-built-in-books \"<cache>/out/\" state)').")
+   (xdoc::p
+    "The book @('built-ins/gcc.lisp') is derived from GCC,
+     and thus licensed under the GNU General Public License,
+     unlike the rest of this library.
+     A comment before its inclusion in this book
+     explains how to omit it.")
+   (xdoc::p
+    "In the GCC and Clang dialects,
+     built-in functions not in these tables
+     (e.g. from compiler releases newer than the listed ones)
+     are covered by @(tsee prefixed-built-in-identp)
+     if their names start with @('__builtin_')."))
   :order-subtopics t
   :default-parent t)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(fty::defprod built-in-fun
-  :short "Fixtype of information about a built-in function."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This consists of
-     the name (an ACL2 string),
-     the return type,
-     and the parameter types."))
-  ((name string)
-   (ret type)
-   (params type-params))
-  :pred built-in-funp)
-
-;;;;;;;;;;;;;;;;;;;;
-
-(fty::deflist built-in-fun-list
-  :short "Fixtype of lists of information about built-in functions."
-  :elt-type built-in-fun
-  :true-listp t
-  :elementp-of-nil nil
-  :pred built-in-fun-listp)
-
-;;;;;;;;;;
-
-(std::defprojection built-in-fun-list->name ((x built-in-fun-listp))
-  :returns (names string-listp)
-  :short "Lift @(tsee built-in-fun->name) to lists."
-  (built-in-fun->name x))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(fty::defprod built-in-var
-  :short "Fixtype of information about a built-in-variable."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This consists of
-     the name (an ACL2 string)
-     and the type."))
-  ((name string)
-   (type type))
-  :pred built-in-varp)
-
-;;;;;;;;;;;;;;;;;;;;
-
-(fty::deflist built-in-var-list
-  :short "Fixtype of lists of information about built-in variables."
-  :elt-type built-in-var
-  :true-listp t
-  :elementp-of-nil nil
-  :pred built-in-var-listp)
-
-;;;;;;;;;;
-
-(std::defprojection built-in-var-list->name ((x built-in-var-listp))
-  :returns (names string-listp)
-  :short "Lift @(tsee built-in-var->name) to lists."
-  (built-in-var->name x))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(fty::defprod built-in-typedef
-  :short "Fixtype of information about a built-in @('typedef') name."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This consists of
-     the name (an ACL2 string)
-     and the type that the name denotes."))
-  ((name string)
-   (type type))
-  :pred built-in-typedefp)
-
-;;;;;;;;;;;;;;;;;;;;
-
-(fty::deflist built-in-typedef-list
-  :short "Fixtype of lists of information about built-in @('typedef') names."
-  :elt-type built-in-typedef
-  :true-listp t
-  :elementp-of-nil nil
-  :pred built-in-typedef-listp)
-
-;;;;;;;;;;
-
-(std::defprojection built-in-typedef-list->name ((x built-in-typedef-listp))
-  :returns (names string-listp)
-  :short "Lift @(tsee built-in-typedef->name) to lists."
-  (built-in-typedef->name x))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(defval *gcc/clang-built-in-functions*
-  :short "A partial list of functions built-in to GCC and Clang."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This list is incomplete.
-     New built-ins are generally added on demand
-     as they are encountered in real programs.")
-   (xdoc::p
-    "Many built-in functions are documented in the GCC manual "
-    (xdoc::ahref "https://gcc.gnu.org/onlinedocs/gcc/Built-in-Functions.html"
-                 "[GCCM:7]")
-    ". Some built-ins do not seem to be documented,
-     but are nonetheless added after having been observed
-     in real-world code accepted by GCC.
-     In particular, the built-ins ending in @('\"_chk\"')
-     were all observed in glibc.")
-   (xdoc::p
-    "Some of these built-ins are also documented in [CLE],
-     but in any case Clang generally follows GCC.
-     We have not yet observed cases in which they differ."))
-  (list
-   ;; [GCCM:7.1]
-   ;; (https://gcc.gnu.org/onlinedocs/gcc/Library-Builtins.html):
-   (built-in-fun "__builtin_copysign"
-                 (type-double)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_copysignf"
-                 (type-float)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_copysignl"
-                 (type-ldouble)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_copysignf128"
-                 (type-unknown-arithmetic) ; _Float128
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_fabs"
-                 (type-double)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_fabsf"
-                 (type-float)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_fabsl"
-                 (type-ldouble)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_fabsf128"
-                 (type-unknown-arithmetic) ; _Float128
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_fma"
-                 (type-double)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_fmaf"
-                 (type-float)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_fmal"
-                 (type-ldouble)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_isfinite"
-                 (type-sint)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_isgreater"
-                 (type-sint)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_isgreaterequal"
-                 (type-sint)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_isless"
-                 (type-sint)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_islessequal"
-                 (type-sint)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_isnan"
-                 (type-sint)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_sqrt"
-                 (type-double)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_sqrtf"
-                 (type-float)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_sqrtl"
-                 (type-ldouble)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_signbit"
-                 (type-sint)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_signbitf"
-                 (type-sint)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_signbitl"
-                 (type-sint)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_memchr"
-                 (type-pointer (type-void))
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_memcmp"
-                 (type-sint)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_memcpy"
-                 (type-pointer (type-void))
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_mempcpy"
-                 (type-pointer (type-void))
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_memset"
-                 (type-pointer (type-void))
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_stpcpy"
-                 (type-pointer (type-char))
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_strcpy"
-                 (type-pointer (type-char))
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_strlen"
-                 (type-unknown-arithmetic) ; size_t
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_strncat"
-                 (type-pointer (type-char))
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_strncpy"
-                 (type-pointer (type-char))
-                 (type-params-unspecified))
-   ;; [GCCM:7.2.1]
-   ;; (https://gcc.gnu.org/onlinedocs/gcc/Floating-Point-Format-Builtins.html):
-   (built-in-fun "__builtin_huge_val"
-                 (type-double)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_huge_valf"
-                 (type-float)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_huge_vall"
-                 (type-ldouble)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_huge_valf128"
-                 (type-unknown-arithmetic) ; _Float128
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_fpclassify"
-                 (type-sint)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_inf"
-                 (type-double)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_inff"
-                 (type-float)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_infl"
-                 (type-ldouble)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_isinf_sign"
-                 (type-sint)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_nan"
-                 (type-double)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_nanf"
-                 (type-float)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_nanl"
-                 (type-ldouble)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_nanf128"
-                 (type-unknown-arithmetic) ; _Float128
-                 (type-params-unspecified))
-   ;; [GCCM:7.2.2]
-   ;; (https://gcc.gnu.org/onlinedocs/gcc/Bit-Operation-Builtins.html):
-   (built-in-fun "__builtin_clz"
-                 (type-sint)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_clzl"
-                 (type-sint)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_clzll"
-                 (type-sint)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_ctz"
-                 (type-sint)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_ctzl"
-                 (type-sint)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_ctzll"
-                 (type-sint)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_popcount"
-                 (type-sint)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_popcountl"
-                 (type-sint)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_popcountll"
-                 (type-sint)
-                 (type-params-unspecified))
-   ;; [GCCM:7.2.3]
-   ;; (https://gcc.gnu.org/onlinedocs/gcc/Byte-Swapping-Builtins.html):
-   (built-in-fun "__builtin_bswap16"
-                 (type-unknown-arithmetic) ; uint16_t
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_bswap32"
-                 (type-unknown-arithmetic) ; uint32_t
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_bswap64"
-                 (type-unknown-arithmetic) ; uint64_t
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_bswap128"
-                 (type-unknown-arithmetic) ; uint128_t
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_bswapg"
-                 (type-unknown-arithmetic) ; polymorphic integer
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_bitreverse8"
-                 (type-unknown-arithmetic) ; uint8_t
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_bitreverse16"
-                 (type-unknown-arithmetic) ; uint16_t
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_bitreverse32"
-                 (type-unknown-arithmetic) ; uint32_t
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_bitreverse64"
-                 (type-unknown-arithmetic) ; uint64_t
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_bitreverse128"
-                 (type-unknown-arithmetic) ; uint128_t
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_bitreverseg"
-                 (type-unknown-arithmetic) ; polymorphic integer
-                 (type-params-unspecified))
-   ;; [GCCM:7.2.5]
-   ;; (https://gcc.gnu.org/onlinedocs/gcc/Integer-Overflow-Builtins.html):
-   (built-in-fun "__builtin_add_overflow"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_sadd_overflow"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_saddl_overflow"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_saddll_overflow"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_uadd_overflow"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_uaddl_overflow"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_uaddll_overflow"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_sub_overflow"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_ssub_overflow"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_ssubl_overflow"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_ssubll_overflow"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_usub_overflow"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_usubl_overflow"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_usubll_overflow"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_mul_overflow"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_smul_overflow"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_smull_overflow"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_smulll_overflow"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_umul_overflow"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_umull_overflow"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_umulll_overflow"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_add_overflow_p"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_sub_overflow_p"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_mul_overflow_p"
-                 (type-bool)
-                 (type-params-unspecified))
-   ;; [GCCM:7.3]
-   ;; (https://gcc.gnu.org/onlinedocs/gcc/Stack-Allocation.html):
-   (built-in-fun "__builtin_alloca"
-                 (type-pointer (type-void))
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_alloca_with_align"
-                 (type-pointer (type-void))
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_alloca_with_align_and_max"
-                 (type-pointer (type-void))
-                 (type-params-unspecified))
-   ;; [GCCM:7.5]
-   ;; (https://gcc.gnu.org/onlinedocs/gcc/Constructing-Calls.html):
-   (built-in-fun "__builtin_apply_args"
-                 (type-pointer (type-void))
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_apply"
-                 (type-pointer (type-void))
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_return"
-                 (type-void)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_va_arg_pack"
-                 (type-unknown)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_va_arg_pack_len"
-                 (type-sint)
-                 (type-params-unspecified))
-   ;; [GCCM:7.6]
-   ;; (https://gcc.gnu.org/onlinedocs/gcc/Return-Address.html):
-   (built-in-fun "__builtin_return_address"
-                 (type-pointer (type-void))
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_frame_address"
-                 (type-pointer (type-void))
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_extract_return_addr"
-                 (type-pointer (type-void))
-                 (type-params-unspecified))
-   ;; [GCCM:7.9.1]
-   ;; (https://gcc.gnu.org/onlinedocs/gcc/_005f_005fatomic-Builtins.html):
-   (built-in-fun "__atomic_load"
-                 (type-void)
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_load_n"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_store"
-                 (type-void)
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_store_n"
-                 (type-void)
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_exchange"
-                 (type-void)
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_exchange_n"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_compare_exchange"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_compare_exchange_n"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_add_fetch"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_sub_fetch"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_and_fetch"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_or_fetch"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_xor_fetch"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_nand_fetch"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_fetch_add"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_fetch_sub"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_fetch_and"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_fetch_nand"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_fetch_or"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_fetch_xor"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_test_and_set"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_clear"
-                 (type-void)
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_thread_fence"
-                 (type-void)
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_signal_fence"
-                 (type-void)
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_always_lock_free"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__atomic_is_lock_free"
-                 (type-bool)
-                 (type-params-unspecified))
-   ;; [GCCM:7.9.2]
-   ;; (https://gcc.gnu.org/onlinedocs/gcc/_005f_005fsync-Builtins.html):
-   (built-in-fun "__sync_fetch_and_add"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__sync_fetch_and_sub"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__sync_fetch_and_and"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__sync_fetch_and_or"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__sync_fetch_and_xor"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__sync_fetch_and_nand"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__sync_add_and_fetch"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__sync_sub_and_fetch"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__sync_and_and_fetch"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__sync_or_and_fetch"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__sync_xor_and_fetch"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__sync_nand_and_fetch"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__sync_bool_compare_and_swap"
-                 (type-bool)
-                 (type-params-unspecified))
-   (built-in-fun "__sync_val_compare_and_swap"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__sync_synchronize"
-                 (type-void)
-                 (type-params-unspecified))
-   (built-in-fun "__sync_lock_test_and_set"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__sync_lock_release"
-                 (type-void)
-                 (type-params-unspecified))
-   ;; [GCCM:7.10]
-   ;; (https://gcc.gnu.org/onlinedocs/gcc/Object-Size-Checking.html):
-   (built-in-fun "__builtin_object_size"
-                 (type-unknown-arithmetic) ; size_t
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_dynamic_object_size"
-                 (type-unknown-arithmetic) ; size_t
-                 (type-params-unspecified))
-   (built-in-fun "__builtin___memcpy_chk"
-                 (type-pointer (type-void))
-                 (type-params-unspecified))
-   (built-in-fun "__builtin___mempcpy_chk"
-                 (type-pointer (type-void))
-                 (type-params-unspecified))
-   (built-in-fun "__builtin___memmove_chk"
-                 (type-pointer (type-void))
-                 (type-params-unspecified))
-   (built-in-fun "__builtin___memset_chk"
-                 (type-pointer (type-void))
-                 (type-params-unspecified))
-   (built-in-fun "__builtin___strcpy_chk"
-                 (type-pointer (type-char))
-                 (type-params-unspecified))
-   (built-in-fun "__builtin___strncpy_chk"
-                 (type-pointer (type-char))
-                 (type-params-unspecified))
-   (built-in-fun "__builtin___stpcpy_chk"
-                 (type-pointer (type-char))
-                 (type-params-unspecified))
-   (built-in-fun "__builtin___stpncpy_chk"
-                 (type-pointer (type-char))
-                 (type-params-unspecified))
-   (built-in-fun "__builtin___strcat_chk"
-                 (type-pointer (type-char))
-                 (type-params-unspecified))
-   (built-in-fun "__builtin___strncat_chk"
-                 (type-pointer (type-char))
-                 (type-params-unspecified))
-   (built-in-fun "__builtin___sprintf_chk"
-                 (type-sint)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin___snprintf_chk"
-                 (type-sint)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin___vsprintf_chk"
-                 (type-sint)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin___vsnprintf_chk"
-                 (type-sint)
-                 (type-params-unspecified))
-   ;; [GCCM:7.12]
-   ;; (https://gcc.gnu.org/onlinedocs/gcc/Other-Builtins.html):
-   (built-in-fun "__builtin_choose_expr"
-                 (type-unknown) ; polymorphic
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_constant_p"
-                 (type-sint)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_expect"
-                 (type-slong)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_trap"
-                 (type-void)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_unreachable"
-                 (type-void)
-                 (type-params-unspecified))
-   ;; [GCCM:7.13.29]
-   ;; (https://gcc.gnu.org/onlinedocs/gcc/RISC-V-Built-in-Functions.html):
-   (built-in-fun "__builtin_thread_pointer"
-                 (type-pointer (type-void))
-                 (type-params-unspecified))
-   ;; [GCCM:7.13.37]
-   ;; (https://gcc.gnu.org/onlinedocs/gcc/x86-Built-in-Functions.html):
-   (built-in-fun "__builtin_ia32_cvtpd2ps"
-                 (type-unknown) ; vector type (v4sf)
-                 (type-params-unspecified))
-   ;; Not found in [GCCM], but based on
-   ;; https://gcc.gnu.org/legacy-ml/gcc-help/2017-04/msg00098.html,
-   ;; https://gcc.gnu.org/pipermail/gcc-help/2021-July/140564.html,
-   ;; https://gcc.gnu.org/pipermail/gcc-cvs/2021-March/343981.html:
-   (built-in-fun "__builtin_ia32_rdtsc"
-                 (type-ullong)
-                 (type-params-unspecified))
-   ;; Not found in [GCCM], but accepted by GCC and Clang,
-   ;; corresponding to the isinf macro [C17:7.12.3.3] [C23:7.12.3.4]:
-   (built-in-fun "__builtin_isinf"
-                 (type-sint)
-                 (type-params-unspecified))
-   ;; Not found in [GCCM], but corresponding to [C23:7.16.1] [C23:7.16.2]:
-   (built-in-fun "__builtin_va_copy"
-                 (type-void)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_va_end"
-                 (type-void)
-                 (type-params-unspecified))
-   (built-in-fun "__builtin_va_start"
-                 (type-void)
-                 (type-params-unspecified)))
-  ///
-  (assert-event (built-in-fun-listp *gcc/clang-built-in-functions*))
-  (assert-event (no-duplicatesp-equal
-                 (built-in-fun-list->name *gcc/clang-built-in-functions*))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defval *gcc/clang-built-in-vars*
   :short "A partial list of variables built-in to GCC and Clang."
@@ -753,8 +129,7 @@
      of a kernel module
      This is presumably introduced by the ``latent entropy'' GCC plugin.")
    (xdoc::p
-    "Similarly to built-in functions,
-     we regard this list as also being built-in to Clang.
+    "We regard these variables as also being built-in to Clang.
      This may need revision at some point."))
   (list (built-in-var "__eax" (type-unknown))
         (built-in-var "__ebp" (type-unknown))
@@ -769,16 +144,6 @@
   (assert-event (built-in-var-listp *gcc/clang-built-in-vars*))
   (assert-event (no-duplicatesp-equal
                  (built-in-var-list->name *gcc/clang-built-in-vars*))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(defval *gcc/clang-built-in-fun/var-names*
-  :short "A list of names of functions and variables built-in to GCC and Clang."
-  (append (built-in-fun-list->name *gcc/clang-built-in-functions*)
-          (built-in-var-list->name *gcc/clang-built-in-vars*))
-  ///
-  (assert-event (string-listp *gcc/clang-built-in-fun/var-names*))
-  (assert-event (no-duplicatesp-equal *gcc/clang-built-in-fun/var-names*)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1015,12 +380,12 @@
   :returns (built-ins built-in-fun-listp)
   :short "List of built-ins functions according to the C dialect."
   (b* (((c::dialect dialect) dialect)
-       (gcc/clang-built-ins (if (or dialect.gcc dialect.clang)
-                                *gcc/clang-built-in-functions*
-                              nil)))
+       (compiler-built-ins (cond (dialect.gcc *gcc-built-in-functions*)
+                                 (dialect.clang *clang-built-in-functions*)
+                                 (t nil))))
     (if dialect.cheri
-        (append *cheri-built-in-functions* gcc/clang-built-ins)
-      gcc/clang-built-ins))
+        (append *cheri-built-in-functions* compiler-built-ins)
+      compiler-built-ins))
 
   ///
 
@@ -1096,8 +461,11 @@
    (xdoc::p
     "GCC and Clang have a very large number of built-ins
      whose names start with @('__builtin_').
-     Rather than listing all of them,
-     in the GCC and Clang dialects
+     The tables of built-in functions list those
+     of the compiler releases they were generated from
+     (see @(see built-ins)),
+     but other releases may have more.
+     So in the GCC and Clang dialects
      we treat any such identifier that is not in scope
      as a built-in of unknown type.")
    (xdoc::p

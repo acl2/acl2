@@ -2401,6 +2401,37 @@ void * g(void) {
 "
  :dialect (c::make-dialect :std (c::standard-c17) :gcc t))
 
+;; Arguments of built-in functions are checked against their prototypes.
+(test-valid
+ "void *f(void *p, const void *q) {
+  return __builtin_memcpy(p, q, 4);
+}
+"
+ :dialect (c::make-dialect :std (c::standard-c17) :gcc t))
+
+(test-valid-fail
+ "void *f(void *p) {
+  return __builtin_memcpy(p, 5, 4);
+}
+"
+ :dialect (c::make-dialect :std (c::standard-c17) :gcc t))
+
+;; The built-in functions depend on the dialect:
+;; __atomic_add_fetch_4 is built into GCC but not into Clang.
+(test-valid
+ "int f(int *p) {
+  return __atomic_add_fetch_4(p, 1, 0);
+}
+"
+ :dialect (c::make-dialect :std (c::standard-c17) :gcc t))
+
+(test-valid-fail
+ "int f(int *p) {
+  return __atomic_add_fetch_4(p, 1, 0);
+}
+"
+ :dialect (c::make-dialect :std (c::standard-c17) :clang t))
+
 ;; Undeclared __builtin_ identifiers not in the built-in table
 ;; are built-ins of unknown type, usable as functions or objects.
 (test-valid
