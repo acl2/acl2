@@ -10,11 +10,13 @@
 
 (in-package "ACL2LOGSEM")
 
-(include-book "xdoc/constructors" :dir :system)
+(include-book "logic/top")
+
+(include-book "xdoc/defxdoc-plus" :dir :system)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defxdoc acl2-logical-semantics
+(defxdoc+ acl2-logical-semantics
   :parents (acl2::projects acl2::kestrel-books)
   :short "A logical semantics of ACL2."
   :long
@@ -46,4 +48,5 @@
     (xdoc::li
      "The ACL2 "
      (xdoc::ahref "https://github.com/acl2/acl2" "implementation")
-     ", which we reference as `[impl]' in the documentation."))))
+     ", which we reference as `[impl]' in the documentation.")))
+  :order-subtopics (logic))
