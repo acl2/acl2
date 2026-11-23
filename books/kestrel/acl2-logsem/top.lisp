@@ -36,7 +36,7 @@
                   "``A Precise Description of the ACL2 Logic''")
      " by Matt Kaufmann and J Strother Moore,
       which we reference as `[PDL]' in the documentation,
-      possibly extended with section numbers like `[PDL:3.4]'.")
+      possibly extended with sub-designations, e.g. `[PDL:Section 3.4]'.")
     (xdoc::li
      "The paper "
      (xdoc::ahref
@@ -44,7 +44,7 @@
       "``Structured Theory Development for a Mechanized Logic''")
      " by Matt Kaufmann and J Strother Moore,
       which we reference as `[STD]' in the documentation,
-      possibly extended with section numbers like `[STD:5.3]'.")
+      possibly extended with sub-designations, e.g. `[STD:Section 5.3]'.")
     (xdoc::li
      "The ACL2 "
      (xdoc::ahref "https://github.com/acl2/acl2" "implementation")
