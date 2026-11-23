@@ -11,6 +11,9 @@
 (in-package "ACL2LOGSEM")
 
 (include-book "centaur/fty/top" :dir :system)
+(include-book "std/strings/decimal" :dir :system)
+
+(local (include-book "kestrel/utilities/ordinals" :dir :system))
 
 (include-book "std/basic/controlled-configuration" :dir :system)
 (acl2::controlled-configuration)
@@ -72,6 +75,49 @@
   ((pack string)
    (name string))
   :pred symp)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(fty::deflist sym-list
+  :short "Fixtype of lists of symbols."
+  :elt-type sym
+  :true-listp t
+  :elementp-of-nil nil
+  :pred sym-listp)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define sym-lisp ((name stringp))
+  :returns (sym symp)
+  :short "Build a symbol in the @('COMMON-LISP') package."
+  (make-sym :pack "COMMON-LISP" :name name))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define sym-acl2 ((name stringp))
+  :returns (sym symp)
+  :short "Build a symbol in the @('ACL2') package."
+  (make-sym :pack "ACL2" :name name))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define sym-acl2-num ((name stringp) (num natp))
+  :returns (sym symp)
+  :short "Build a symbol in the @('ACL2') package
+          that ends with a given natural number."
+  (sym-acl2 (str::cat name (str::nat-to-dec-string (nfix num)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define sym-acl2-nums-from-to ((name stringp) (first natp) (last natp))
+  :returns (syms sym-listp)
+  :short "Build a list of symbols in the @('ACL2') package
+          that end with a range of natural numbers."
+  (cond ((> (nfix first) (nfix last)) nil)
+        (t (cons (sym-acl2-num name first)
+                 (sym-acl2-nums-from-to name (1+ (nfix first)) last))))
+  :measure (nfix (- (1+ (nfix last)) (nfix first)))
+  :hints (("Goal" :in-theory (enable nfix fix))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
