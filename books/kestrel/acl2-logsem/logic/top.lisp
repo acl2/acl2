@@ -10,11 +10,11 @@
 
 (in-package "ACL2LOGSEM")
 
-(include-book "xdoc/constructors" :dir :system)
+(include-book "syntax")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defxdoc logic
+(defxdoc+ logic
   :parents (acl2-logical-semantics)
   :short "A definition of the logic of ACL2."
   :long
@@ -24,4 +24,5 @@
      but the latter also includes
      linking the logic to the ACL2 concrete syntax,
      which we plan to do after we have formalized the logic,
-     which is currently work in progress.")))
+     which is currently work in progress."))
+  :order-subtopics (syntax))
