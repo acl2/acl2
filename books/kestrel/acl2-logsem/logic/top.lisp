@@ -25,4 +25,4 @@
      linking the logic to the ACL2 concrete syntax,
      which we plan to do after we have formalized the logic,
      which is currently work in progress."))
-  :order-subtopics (syntax))
+  :order-subtopics (logic-syntax))
