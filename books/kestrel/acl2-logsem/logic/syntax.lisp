@@ -50,7 +50,17 @@
       because they are not needed to define the logic,
       and belong to the concrete syntax,
       which we plan to formalize as part of the ACL2 logical semantics,
-      to connect the surface syntax to the logic."))
+      to connect the surface syntax to the logic.")
+    (xdoc::li
+     "We define the syntax without reference to a history
+      and thus to the arities of functions.
+      In effect, as far as the definition of the ACL2 logic itself is concerned,
+      all function symbols are overloaded,
+      i.e. two functions with the same symbol but different arities
+      are independent functions.
+      Since the logic is first-order,
+      functions are always applied,
+      and so the arity is always explicit."))
    (xdoc::p
     "We also define some functions to express some terms
      more concisely and readably than using the full fixtype constructors."))
