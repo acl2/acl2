@@ -90,35 +90,35 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lsym-lisp ((name stringp))
+(define lisp-lsym ((name stringp))
   :returns (sym lsymp)
   :short "Build a logical symbol in the @('COMMON-LISP') package."
   (make-lsym :pack "COMMON-LISP" :name name))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define lsym-acl2 ((name stringp))
+(define acl2-lsym ((name stringp))
   :returns (sym lsymp)
   :short "Build a logical symbol in the @('ACL2') package."
   (make-lsym :pack "ACL2" :name name))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define lsym-acl2-num ((name stringp) (num natp))
+(define acl2-lsym-num ((name stringp) (num natp))
   :returns (sym lsymp)
   :short "Build a logical symbol in the @('ACL2') package
           that ends with a given natural number."
-  (lsym-acl2 (str::cat name (str::nat-to-dec-string (nfix num)))))
+  (acl2-lsym (str::cat name (str::nat-to-dec-string (nfix num)))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define lsym-acl2-nums-from-to ((name stringp) (first natp) (last natp))
+(define acl2-lsym-nums-from-to ((name stringp) (first natp) (last natp))
   :returns (syms lsym-listp)
   :short "Build a list of symbols in the @('ACL2') package
           that end with a range of natural numbers."
   (cond ((> (nfix first) (nfix last)) nil)
-        (t (cons (lsym-acl2-num name first)
-                 (lsym-acl2-nums-from-to name (1+ (nfix first)) last))))
+        (t (cons (acl2-lsym-num name first)
+                 (acl2-lsym-nums-from-to name (1+ (nfix first)) last))))
   :measure (nfix (- (1+ (nfix last)) (nfix first)))
   :hints (("Goal" :in-theory (enable nfix fix))))
 
@@ -209,7 +209,7 @@
      but we only need to build variables in that package,
      for the purpose of formalizing the logic of ACL2;
      so we keep the name of this function shorter."))
-  (lterm-var (lsym-acl2 name)))
+  (lterm-var (acl2-lsym name)))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -218,7 +218,7 @@
   :short "The logical term that is
           the variable with the given name followed by the given natural number,
           in the @('ACL2') package."
-  (lterm-var (lsym-acl2 (str::cat name (str::nat-to-dec-string (nfix num))))))
+  (lterm-var (acl2-lsym (str::cat name (str::nat-to-dec-string (nfix num))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
