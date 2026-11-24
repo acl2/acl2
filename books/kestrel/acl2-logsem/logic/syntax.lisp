@@ -102,26 +102,6 @@
   :short "Build a logical symbol in the @('ACL2') package."
   (make-lsym :pack "ACL2" :name name))
 
-;;;;;;;;;;;;;;;;;;;;
-
-(define acl2-lsym-num ((name stringp) (num natp))
-  :returns (sym lsymp)
-  :short "Build a logical symbol in the @('ACL2') package
-          that ends with a given natural number."
-  (acl2-lsym (str::cat name (str::nat-to-dec-string (nfix num)))))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define acl2-lsym-nums-from-to ((name stringp) (first natp) (last natp))
-  :returns (syms lsym-listp)
-  :short "Build a list of symbols in the @('ACL2') package
-          that end with a range of natural numbers."
-  (cond ((> (nfix first) (nfix last)) nil)
-        (t (cons (acl2-lsym-num name first)
-                 (acl2-lsym-nums-from-to name (1+ (nfix first)) last))))
-  :measure (nfix (- (1+ (nfix last)) (nfix first)))
-  :hints (("Goal" :in-theory (enable nfix fix))))
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (fty::deftagsum lconst
