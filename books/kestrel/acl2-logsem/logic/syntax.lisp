@@ -195,6 +195,71 @@
   :short "The logical term that is the constant @('string')."
   (lterm-const (lconst-string)))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define lvar-name ((name stringp))
+  :returns (term ltermp)
+  :short "The logical term that is
+          the variable with the given name,
+          in the @('ACL2') package."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The name of this function does not mention the @('ACL2') package,
+     but we only need to build variables in that package,
+     for the purpose of formalizing the logic of ACL2;
+     so we keep the name of this function shorter."))
+  (lterm-var (lsym-acl2 name)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define lvar-name-num ((name stringp) (num natp))
+  :returns (term ltermp)
+  :short "The logical term that is
+          the variable with the given name followed by the given natural number,
+          in the @('ACL2') package."
+  (lterm-var (lsym-acl2 (str::cat name (str::nat-to-dec-string (nfix num))))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define lvar-p ()
+  :returns (term ltermp)
+  :short "The logical term that is the variable @('P'),
+          in the @('ACL2') package."
+  (lvar-name "P"))
+
+;;;;;;;;;;
+
+(define lvar-q ()
+  :returns (term ltermp)
+  :short "The logical term that is the variable @('Q'),
+          in the @('ACL2') package."
+  (lvar-name "Q"))
+
+;;;;;;;;;;
+
+(define lvar-x ()
+  :returns (term ltermp)
+  :short "The logical term that is the variable @('X'),
+          in the @('ACL2') package."
+  (lvar-name "X"))
+
+;;;;;;;;;;
+
+(define lvar-y ()
+  :returns (term ltermp)
+  :short "The logical term that is the variable @('Y'),
+          in the @('ACL2') package."
+  (lvar-name "Y"))
+
+;;;;;;;;;;
+
+(define lvar-z ()
+  :returns (term ltermp)
+  :short "The logical term that is the variable @('Z'),
+          in the @('ACL2') package."
+  (lvar-name "Z"))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (fty::deftagsum form
