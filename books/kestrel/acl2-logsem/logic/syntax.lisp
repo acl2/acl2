@@ -222,6 +222,26 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(define lvar-name-nums-from-to ((name stringp) (first natp) (last natp))
+  :returns (terms lterm-listp)
+  :short "The list of logical terms that are
+          the variables with the given name
+          followed by the natural numbers in a given range,
+          in the @('ACL2') package."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The range is between @('first') and @('last'), both inclusive.
+     The terms are generated in order, from @('first') to @('last').
+     If @('first') exceeds @('last'), we return the empty list."))
+  (cond ((> (nfix first) (nfix last)) nil)
+        (t (cons (lvar-name-num name first)
+                 (lvar-name-nums-from-to name (1+ (nfix first)) last))))
+  :measure (nfix (- (1+ (nfix last)) (nfix first)))
+  :hints (("Goal" :in-theory (enable nfix fix))))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define lvar-p ()
   :returns (term ltermp)
   :short "The logical term that is the variable @('P'),
