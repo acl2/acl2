@@ -133,7 +133,7 @@
      to distinguish them from the others."))
 
   (fty::deftagsum lterm
-    :parents (syntax lterms)
+    :parents (logic-syntax lterms)
     :short "Fixtype of logical terms."
     (:var ((name lsym)))
     (:const ((const lconst)))
@@ -141,7 +141,7 @@
     :pred ltermp)
 
   (fty::deflist lterm-list
-    :parents (syntax lterms)
+    :parents (logic-syntax lterms)
     :short "Fixtype of lists of logical terms."
     :elt-type lterm
     :true-listp t
