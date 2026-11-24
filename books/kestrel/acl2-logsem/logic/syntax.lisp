@@ -56,8 +56,8 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(fty::defprod sym
-  :short "Fixtype of symbols."
+(fty::defprod lsym
+  :short "Fixtype of logical symbols."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -74,48 +74,48 @@
      the @('name') component is the @(tsee symbol-name)."))
   ((pack string)
    (name string))
-  :pred symp)
+  :pred lsymp)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(fty::deflist sym-list
-  :short "Fixtype of lists of symbols."
-  :elt-type sym
+(fty::deflist lsym-list
+  :short "Fixtype of lists of logical symbols."
+  :elt-type lsym
   :true-listp t
   :elementp-of-nil nil
-  :pred sym-listp)
+  :pred lsym-listp)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define sym-lisp ((name stringp))
-  :returns (sym symp)
-  :short "Build a symbol in the @('COMMON-LISP') package."
-  (make-sym :pack "COMMON-LISP" :name name))
+(define lsym-lisp ((name stringp))
+  :returns (sym lsymp)
+  :short "Build a logical symbol in the @('COMMON-LISP') package."
+  (make-lsym :pack "COMMON-LISP" :name name))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define sym-acl2 ((name stringp))
-  :returns (sym symp)
-  :short "Build a symbol in the @('ACL2') package."
-  (make-sym :pack "ACL2" :name name))
+(define lsym-acl2 ((name stringp))
+  :returns (sym lsymp)
+  :short "Build a logical symbol in the @('ACL2') package."
+  (make-lsym :pack "ACL2" :name name))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define sym-acl2-num ((name stringp) (num natp))
-  :returns (sym symp)
-  :short "Build a symbol in the @('ACL2') package
+(define lsym-acl2-num ((name stringp) (num natp))
+  :returns (sym lsymp)
+  :short "Build a logical symbol in the @('ACL2') package
           that ends with a given natural number."
-  (sym-acl2 (str::cat name (str::nat-to-dec-string (nfix num)))))
+  (lsym-acl2 (str::cat name (str::nat-to-dec-string (nfix num)))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define sym-acl2-nums-from-to ((name stringp) (first natp) (last natp))
-  :returns (syms sym-listp)
+(define lsym-acl2-nums-from-to ((name stringp) (first natp) (last natp))
+  :returns (syms lsym-listp)
   :short "Build a list of symbols in the @('ACL2') package
           that end with a range of natural numbers."
   (cond ((> (nfix first) (nfix last)) nil)
-        (t (cons (sym-acl2-num name first)
-                 (sym-acl2-nums-from-to name (1+ (nfix first)) last))))
+        (t (cons (lsym-acl2-num name first)
+                 (lsym-acl2-nums-from-to name (1+ (nfix first)) last))))
   :measure (nfix (- (1+ (nfix last)) (nfix first)))
   :hints (("Goal" :in-theory (enable nfix fix))))
 
@@ -152,9 +152,9 @@
   (fty::deftagsum lterm
     :parents (syntax lterms)
     :short "Fixtype of logical terms."
-    (:var ((name sym)))
+    (:var ((name lsym)))
     (:const ((const const)))
-    (:call ((func sym) (args lterm-list)))
+    (:call ((func lsym) (args lterm-list)))
     :pred ltermp)
 
   (fty::deflist lterm-list
