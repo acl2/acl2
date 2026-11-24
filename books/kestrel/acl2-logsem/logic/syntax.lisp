@@ -50,7 +50,10 @@
       because they are not needed to define the logic,
       and belong to the concrete syntax,
       which we plan to formalize as part of the ACL2 logical semantics,
-      to connect the surface syntax to the logic.")))
+      to connect the surface syntax to the logic."))
+   (xdoc::p
+    "We also define some functions to express some terms
+     more concisely and readably than using the full fixtype constructors."))
   :order-subtopics t
   :default-parent t)
 
@@ -163,6 +166,34 @@
     :elt-type lterm
     :true-listp t
     :pred lterm-listp))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define lterm-zero ()
+  :returns (term ltermp)
+  :short "The logical term that is the constant @('0')."
+  (lterm-const (lconst-zero)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define lterm-one ()
+  :returns (term ltermp)
+  :short "The logical term that is the constant @('1')."
+  (lterm-const (lconst-one)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define lterm-nil ()
+  :returns (term ltermp)
+  :short "The logical term that is the constant @('nil')."
+  (lterm-const (lconst-nil)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define lterm-string ()
+  :returns (term ltermp)
+  :short "The logical term that is the constant @('string')."
+  (lterm-const (lconst-string)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
