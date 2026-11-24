@@ -121,8 +121,8 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(fty::deftagsum const
-  :short "Fixtype of constants."
+(fty::deftagsum lconst
+  :short "Fixtype of logical constants."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -132,7 +132,7 @@
   (:one ())
   (:nil ())
   (:string ())
-  :pred constp)
+  :pred lconstp)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -153,7 +153,7 @@
     :parents (syntax lterms)
     :short "Fixtype of logical terms."
     (:var ((name lsym)))
-    (:const ((const const)))
+    (:const ((const lconst)))
     (:call ((func lsym) (args lterm-list)))
     :pred ltermp)
 
