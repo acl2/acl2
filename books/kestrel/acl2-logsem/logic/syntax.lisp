@@ -155,6 +155,7 @@
     :short "Fixtype of lists of logical terms."
     :elt-type lterm
     :true-listp t
+    :elementp-of-nil nil
     :pred lterm-listp))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
