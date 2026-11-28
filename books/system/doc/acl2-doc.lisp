@@ -110704,6 +110704,13 @@ it."
  if a complex rational was passed into a function expecting a rational.  The
  bug has been fixed.  See @('system/tests/tau-put-complex-evg.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed an @(tsee encapsulate) event to export a bogus @(':')@(tsee
+ guard-theorem) that depends on properties @(see local) to the @('encapsulate')
+ event through a type @(see declaration) under @(':split-types t') or through
+ the @(':guard') of a @(tsee loop$) expression.  For an example, see @(see
+ community-book) @('system/tests/encapsulate-split-types-loop-guard.lisp').</p>
+
  <p>Fixed a soundness bug caused by a bogus @(':')@(tsee termination-theorem)
  exported from an @(tsee encapsulate) event due to its dependence on properties
  @(see local) to the @('encapsulate') event.  See @(see bogus-measure) and see

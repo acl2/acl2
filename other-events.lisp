@@ -6154,7 +6154,23 @@
 
               (or (member-eq (car names) exports-with-sig-ancestors)
                   (intersectp-eq exports-with-sig-ancestors
-                                 (all-fnnames (guard (car names) nil wrld)))))
+                                 (all-fnnames (guard (car names) nil wrld)))
+
+; The guard proof obligation also contains the type declarations of the
+; function when it is defined with :split-types t, as well as the guards of
+; lambda objects that occur in the special conjectures for loop$ expressions
+; (see special-conjectures).  So we check those too, for simplicity checking
+; the guards of all well-formed lambda objects in the guard and body.
+
+                  (intersectp-eq exports-with-sig-ancestors
+                                 (all-fnnames1
+                                  nil
+                                  (getpropc (car names) 'split-types-term *t*
+                                            wrld)
+                                  (all-fnnames-lst
+                                   (lambda-object-guard-lst
+                                    (collect-well-formed-lambda-objects
+                                     (car names) wrld)))))))
          (cons (car names)
                (bogus-exported-compliants
                 (cdr names) exports-with-sig-ancestors wrld)))
