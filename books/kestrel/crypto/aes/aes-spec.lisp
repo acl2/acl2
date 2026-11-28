@@ -138,7 +138,7 @@
   (declare (xargs :guard t))
   `(acl2::2d-bv-arrayp 8 4 4 ,item))
 
-(defun inp (array)
+(defund inp (array)
   (declare (xargs :guard t))
   (acl2::bv-arrayp 8 (* 4 *nb*) array))
 
@@ -584,7 +584,8 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defund copyarraytostate (in)
-  (declare (xargs :guard (byte-arrayp (* 4 *nb*) in)))
+  (declare (xargs :guard (inp in)
+                  :guard-hints (("Goal" :in-theory (enable inp)))))
   (list (list (nth 0 in) (nth 4 in) (nth  8 in) (nth 12 in))
         (list (nth 1 in) (nth 5 in) (nth  9 in) (nth 13 in))
         (list (nth 2 in) (nth 6 in) (nth 10 in) (nth 14 in))
@@ -593,7 +594,7 @@
 (defthm statep-of-copyarraytostate
   (implies (inp input)
            (statep (copyarraytostate input)))
-  :hints (("Goal" :in-theory (enable copyarraytostate))))
+  :hints (("Goal" :in-theory (enable inp copyarraytostate))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -652,7 +653,7 @@
   (declare (xargs :guard (and (inp in)
                               (acl2::member nk '(4 6 8))
                               (expanded-keyp w nk))))
- (let* ((state (copyarraytostate in))
+  (let* ((state (copyarraytostate in))
          (state (cipher-core state w nk)))
     (copy-state-to-array state)))
 
@@ -662,7 +663,7 @@
                 ;; (expanded-keyp w nk)
                 )
            (inp (cipher in w nk)))
-  :hints (("Goal" :in-theory (e/d (cipher) (inp)))))
+  :hints (("Goal" :in-theory (enable cipher))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -924,7 +925,7 @@
                 ;; (expanded-keyp w nk)
                 )
            (inp (invcipher in w nk)))
-  :hints (("Goal" :in-theory (e/d (invcipher) (inp)))))
+  :hints (("Goal" :in-theory (enable invcipher))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

@@ -29,7 +29,7 @@
                            acl2::slice-upper-bound-linear)))
 
 ;todo: push back to aes-spec
-(in-theory (disable cipher invcipher inp keyp binary-gf256add))
+(in-theory (disable cipher invcipher keyp binary-gf256add))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 (local
@@ -400,8 +400,7 @@
                   input))
   :hints (("Goal" :expand ((:free (round max state nk w) (apply-rounds round max state nk w))
                            (:free (a b c nk) (invapply-rounds a b c nk)))
-           :in-theory (enable inp
-                              cipher
+           :in-theory (enable cipher
                               invcipher
                               cipher-core
                               invcipher-core
