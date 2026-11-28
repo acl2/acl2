@@ -11,6 +11,7 @@
 (in-package "ACL2LOGSEM")
 
 (include-book "syntax")
+(include-book "abbreviations")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -25,4 +26,5 @@
      linking the logic to the ACL2 concrete syntax,
      which we plan to do after we have formalized the logic,
      which is currently work in progress."))
-  :order-subtopics (logic-syntax))
+  :order-subtopics (logic-syntax
+                    logic-abbreviations))

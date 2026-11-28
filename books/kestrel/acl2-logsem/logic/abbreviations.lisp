@@ -1,0 +1,42 @@
+; ACL2 Logical Semantics
+;
+; Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+;
+; License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+;
+; Author: Alessandro Coglio (www.alessandrocoglio.info)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(in-package "ACL2LOGSEM")
+
+(include-book "syntax")
+
+(acl2::controlled-configuration)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defxdoc+ logic-abbreviations
+  :parents (logic)
+  :short "Abbreviations of the ACL2 logic."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "We capture
+     the abbreviations for terms in [PDL:Sections 6 and 7] and
+     the abbreviations for formulas in [PDL:Section 5]
+     via functions at the meta level
+     that expand to values of the term and formula fixtypes.
+     [PDL] defines term abbreviations as a binary relation between terms,
+     but our approach is more obviously seen to be normalizing;
+     the functions have to be defined in the appropriate order.")
+   (xdoc::p
+    "Although some of the abbreviations correspond to
+     the abbreviations for quoted constants in [PDL:Section 7],
+     in the logic proper we do not define quoted constants explicitly;
+     we will do so when we define the mapping
+     from translated terms to the core logic syntax."))
+  :order-subtopics t
+  :default-parent t)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
