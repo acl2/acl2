@@ -41,11 +41,11 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-listof ((terms lterm-listp))
+(define lterm-listof ((args lterm-listp))
   :returns (term ltermp)
   :short "The @(tsee list) abbreviation."
-  (cond ((endp terms) (lterm-nil))
-        (t (lcall-cons (car terms) (lterm-listof (cdr terms)))))
+  (cond ((endp args) (lterm-nil))
+        (t (lcall-cons (car args) (lterm-listof (cdr args)))))
   :verify-guards :after-returns)
 
 ;;;;;;;;;;;;;;;;;;;;
@@ -56,13 +56,13 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-add ((terms lterm-listp))
+(define lterm-add ((args lterm-listp))
   :returns (term ltermp)
   :short "The @(tsee +) abbreviation."
-  (cond ((endp terms) (lterm-zero))
-        ((endp (cdr terms)) (lcall-binary-+ (lterm-zero) (car terms)))
-        ((endp (cddr terms)) (lcall-binary-+ (car terms) (cadr terms)))
-        (t (lcall-binary-+ (car terms) (lterm-add (cdr terms)))))
+  (cond ((endp args) (lterm-zero))
+        ((endp (cdr args)) (lcall-binary-+ (lterm-zero) (car args)))
+        ((endp (cddr args)) (lcall-binary-+ (car args) (cadr args)))
+        (t (lcall-binary-+ (car args) (lterm-add (cdr args)))))
   :verify-guards :after-returns
   :hooks ((:fix :hints (("Goal"
                          :induct t
@@ -76,13 +76,13 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-mul ((terms lterm-listp))
+(define lterm-mul ((args lterm-listp))
   :returns (term ltermp)
   :short "The @(tsee *) abbreviation."
-  (cond ((endp terms) (lterm-one))
-        ((endp (cdr terms)) (lcall-binary-* (lterm-one) (car terms)))
-        ((endp (cddr terms)) (lcall-binary-* (car terms) (cadr terms)))
-        (t (lcall-binary-* (car terms) (lterm-mul (cdr terms)))))
+  (cond ((endp args) (lterm-one))
+        ((endp (cdr args)) (lcall-binary-* (lterm-one) (car args)))
+        ((endp (cddr args)) (lcall-binary-* (car args) (cadr args)))
+        (t (lcall-binary-* (car args) (lterm-mul (cdr args)))))
   :verify-guards :after-returns
   :hooks ((:fix :hints (("Goal"
                          :induct t
@@ -96,28 +96,28 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-neg ((term ltermp))
+(define lterm-neg ((arg ltermp))
   :returns (call ltermp)
   :short "The unary @(tsee -) abbreviation."
-  (lcall-unary-- term))
+  (lcall-unary-- arg))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-sub ((term1 ltermp) (term2 ltermp))
+(define lterm-sub ((arg1 ltermp) (arg2 ltermp))
   :returns (call ltermp)
   :short "The binary @(tsee -) abbreviation."
-  (lcall-binary-+ term1 (lterm-neg term2)))
+  (lcall-binary-+ arg1 (lterm-neg arg2)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-inv ((term ltermp))
+(define lterm-inv ((arg ltermp))
   :returns (call ltermp)
   :short "The unary @(tsee /) abbreviation."
-  (lcall-unary-/ term))
+  (lcall-unary-/ arg))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-div ((term1 ltermp) (term2 ltermp))
+(define lterm-div ((arg1 ltermp) (arg2 ltermp))
   :returns (call ltermp)
   :short "The binary @(tsee /) abbreviation."
-  (lcall-binary-* term1 (lterm-inv term2)))
+  (lcall-binary-* arg1 (lterm-inv arg2)))
