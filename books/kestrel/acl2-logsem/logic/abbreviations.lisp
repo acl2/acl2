@@ -43,7 +43,13 @@
 
 (define lterm-list ((terms lterm-listp))
   :returns (term ltermp)
-  :short "The @('LIST') abbreviation."
+  :short "The @(tsee list) abbreviation."
   (cond ((endp terms) (lterm-nil))
         (t (lcall-cons (car terms) (lterm-list (cdr terms)))))
   :verify-guards :after-returns)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defmacro+ lterm-list$ (&rest args)
+  :short "The variadic @(tsee list) abbreviation."
+  `(lterm-list (list ,@args)))
