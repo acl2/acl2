@@ -45,5 +45,5 @@
   :returns (term ltermp)
   :short "The @('LIST') abbreviation."
   (cond ((endp terms) (lterm-nil))
-        (t (call-cons (car terms) (lterm-list (cdr terms)))))
+        (t (lcall-cons (car terms) (lterm-list (cdr terms)))))
   :verify-guards :after-returns)

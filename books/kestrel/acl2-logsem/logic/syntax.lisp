@@ -273,7 +273,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define call-acl2-numberp ((term ltermp))
+(define lcall-acl2-numberp ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee acl2-numberp) on a given term."
@@ -281,7 +281,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-binary-+ ((term1 ltermp) (term2 ltermp))
+(define lcall-binary-+ ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee binary-+) on two given terms."
@@ -289,7 +289,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-binary-* ((term1 ltermp) (term2 ltermp))
+(define lcall-binary-* ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee binary-*) on two given terms."
@@ -297,7 +297,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-booleanp ((term ltermp))
+(define lcall-booleanp ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee booleanp) on a given term."
@@ -305,7 +305,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-characterp ((term ltermp))
+(define lcall-characterp ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee characterp) on a given term."
@@ -313,7 +313,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-code-char ((term ltermp))
+(define lcall-code-char ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee code-char) on a given term."
@@ -321,7 +321,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-coerce ((term1 ltermp) (term2 ltermp))
+(define lcall-coerce ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee coerce) on two given terms."
@@ -329,7 +329,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-complex ((term1 ltermp) (term2 ltermp))
+(define lcall-complex ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee complex) on two given terms."
@@ -337,7 +337,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-complex-rationalp ((term ltermp))
+(define lcall-complex-rationalp ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee complex-rationalp) on a given term."
@@ -345,7 +345,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-cons ((term1 ltermp) (term2 ltermp))
+(define lcall-cons ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee cons) on two given terms."
@@ -353,7 +353,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-consp ((term ltermp))
+(define lcall-consp ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee consp) on a given term."
@@ -361,7 +361,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-equal ((term1 ltermp) (term2 ltermp))
+(define lcall-equal ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee equal) on two given terms."
@@ -369,7 +369,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-fix ((term ltermp))
+(define lcall-fix ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee fix) on a given term."
@@ -377,7 +377,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-if ((term1 ltermp) (term2 ltermp) (term3 ltermp))
+(define lcall-if ((term1 ltermp) (term2 ltermp) (term3 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee if) on three given terms."
@@ -385,7 +385,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-iff ((term1 ltermp) (term2 ltermp))
+(define lcall-iff ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee iff) on two given terms."
@@ -393,7 +393,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-implies ((term1 ltermp) (term2 ltermp))
+(define lcall-implies ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee implies) on two given terms."
@@ -401,7 +401,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-integerp ((term ltermp))
+(define lcall-integerp ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee integerp) on a given term."
@@ -409,7 +409,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-intern-in-package-of-symbol ((term1 ltermp) (term2 ltermp))
+(define lcall-intern-in-package-of-symbol ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee intern-in-package-of-symbol) on two given terms."
@@ -418,7 +418,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-< ((term1 ltermp) (term2 ltermp))
+(define lcall-< ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee <) on two given terms."
@@ -426,7 +426,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-not ((term ltermp))
+(define lcall-not ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee not) on a given term."
@@ -434,7 +434,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-pkg-witness ((term ltermp))
+(define lcall-pkg-witness ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee pkg-witness) on a given term."
@@ -442,7 +442,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-o< ((term1 ltermp) (term2 ltermp))
+(define lcall-o< ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee o<) on two given terms."
@@ -450,7 +450,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-o-p ((term ltermp))
+(define lcall-o-p ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee o-p) on a given term."
@@ -458,7 +458,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-rationalp ((term ltermp))
+(define lcall-rationalp ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee rationalp) on a given term."
@@ -466,7 +466,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-stringp ((term ltermp))
+(define lcall-stringp ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee stringp) on a given term."
@@ -474,7 +474,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-symbolp ((term ltermp))
+(define lcall-symbolp ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee symbolp) on a given term."
@@ -482,7 +482,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-unary-- ((term ltermp))
+(define lcall-unary-- ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee unary--) on a given term."
@@ -490,7 +490,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define call-unary-/ ((term ltermp))
+(define lcall-unary-/ ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee unary-/) on a given term."
