@@ -311,16 +311,16 @@
       S
     (apply-path L (cdr path) (apply-move L (car path) S))))
 
-(defthm-prune path-ok-p-of-append
+(defthm path-ok-p-of-append
   (equal (path-ok-p L (append p1 p2) S)
          (and (path-ok-p L p1 S)
               (path-ok-p L p2 (apply-path L p1 S))))
-  :hints (("Goal" :induct (apply-path L p1 S))))
+  :hints ((prune-theory-hint :induct (apply-path L p1 S))))
 
-(defthm-prune apply-path-of-append
+(defthm apply-path-of-append
   (equal (apply-path L (append p1 p2) S)
          (apply-path L p2 (apply-path L p1 S)))
-  :hints (("Goal" :induct (apply-path L p1 S))))
+  :hints ((prune-theory-hint :induct (apply-path L p1 S))))
 
 (defthm apply-path-preserves-schemep
   (implies (and (schemep n S) (path-ok-p (sq n) path S))

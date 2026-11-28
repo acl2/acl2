@@ -5,11 +5,14 @@
 ; books/tools/defthm-prune.lisp
 ;
 ; Zero-Dependency Heuristic Theory Pruner for ACL2:
-;   - (defthm-prune  name formula &rest opts)  : drop-in peer of defthm
-;   - (defthmd-prune name formula &rest opts)  : drop-in peer of defthmd
-;   - (prune-theory-hint &key (hops 1) keep disable)
-;       : computed hint usable in defthm, define :returns, defret, defrule,
-;         verify-guards, defun, etc.
+;   - (prune-theory-hint &rest opts)
+;       : computed hint usable in defthm, defthmd, define :returns, defret,
+;         defrule, verify-guards, defun, etc.  Accepts :hops (default 1),
+;         :keep, :disable, and forwards any standard "Goal" hint keywords
+;         (:induct, :use, :by, :expand, :cases, :in-theory enable/disable/e/d,
+;         :do-not, :do-not-induct, etc.).
+;   - (defthm-prune  name formula &rest opts)  : thin drop-in macro over prune-theory-hint
+;   - (defthmd-prune name formula &rest opts)  : thin drop-in macro over prune-theory-hint
 ;   - (prune-theory-for-fns seed-fns hops en-items dis-items use-rw-dis wrld ens)
 ;       : pure function returning the pruned runic theory list.
 ;
@@ -17,12 +20,13 @@
 ; Works in any ACL2 package (all emitted core symbols are explicitly ACL2-qualified).
 ;
 ; How it works:
-;   1. Collects seed function symbols from the translated goal formula (or clause)
-;      plus :use/:by lemmas and :instance terms, :cases, :expand, :induct, :enable,
-;      and :prune-keep-rules.
-;   2. Expands reachable symbols by :prune-hops (default 1) through enabled
-;      definition bodies and covered non-primitive rewrite-rule RHSs, plus a
-;      1-step RHS-auxiliary closure on core arithmetic operators (preserving
+;   1. At *initial-clause-id*, prune-theory-hint collects seed function symbols
+;      from the translated clause plus any :use/:by lemmas and :instance terms,
+;      :cases, :expand, :induct, :in-theory enable/enable* items, :keep rules,
+;      and (when invoked via defthm-prune) sibling subgoal hints.
+;   2. Expands reachable symbols by :hops (default 1) through enabled definition
+;      bodies and covered non-primitive rewrite-rule RHSs, plus a 1-step
+;      RHS-auxiliary closure on core arithmetic operators (preserving
 ;      arithmetic-5 cleanup rules such as BUBBLE-DOWN without pulling in
 ;      unrelated domain functions).
 ;   3. Keeps minimal-theory, primitive :definition runes (avoiding spurious
@@ -32,19 +36,18 @@
 ;      :executable-counterpart, :induction, :type-prescription, :rewrite,
 ;      :linear, :forward-chaining, and :meta runes whose trigger/LHS AND
 ;      hypotheses are covered by the reachable symbol set.
-;   4. Respects Goal :in-theory (enable/disable/e/d and rulesets */variants)
+;   4. Respects :in-theory (enable/disable/e/d and rulesets */variants)
 ;      using ACL2's exact runic-designator semantics (e.g., disabling a function
 ;      name disables :definition and :induction, preserving :executable-counterpart
 ;      and :type-prescription unless explicitly named).
-;   5. With :prune-fallback NIL (default), enforces the pruned theory strictly
-;      (emitting a single defthm/defthmd event with no step limit or fallback).
-;      With :prune-fallback T, emits (make-event '(:or <pruned> <orig>))
+;   5. defthm-prune / defthmd-prune expand directly to defthm / defthmd with
+;      prune-theory-hint (no make-event, no fallback, no step limit by default).
+;      Passing :prune-fallback T opts into (make-event '(:or <pruned> <orig>))
 ;      capped by :prune-step-limit (default 50000) on the pruned attempt.
 
 (in-package "ACL2")
 
 (program)
-(set-state-ok t)
 
 (defconst *dp-core-fns*
   '(if not equal iff eq eql synp hide force case-split return-last
@@ -181,7 +184,7 @@
   (dp-expand-designators-aux items wrld nil))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Section 2: Seed Symbol Collection & Hop Expansion
+;; Section 2: Pure Seed Symbol Collection (No State Required)
 
 (mutual-recursion
  (defun dp-syntactic-fn-syms (form wrld acc)
@@ -199,29 +202,14 @@
      (dp-syntactic-fn-syms-lst (cdr forms) wrld
                                (dp-syntactic-fn-syms (car forms) wrld acc)))))
 
-(defun dp-term-fn-syms (form ctx wrld state acc)
-  (mv-let (erp tr state)
-    (translate form t nil nil ctx wrld state)
-    (if erp
-        (mv (dp-syntactic-fn-syms form wrld acc) state)
-      (mv (union-eq (all-fnnames tr) acc) state))))
-
-(defun dp-term-list-fn-syms (forms ctx wrld state acc)
-  (if (endp forms)
-      (mv acc state)
-    (mv-let (acc1 state)
-      (dp-term-fn-syms (car forms) ctx wrld state acc)
-      (dp-term-list-fn-syms (cdr forms) ctx wrld state acc1))))
-
-(defun dp-instance-pairs-fn-syms (pairs ctx wrld state acc)
+(defun dp-instance-pairs-fn-syms (pairs wrld acc)
   (if (endp pairs)
-      (mv acc state)
+      acc
     (let ((pair (car pairs)))
       (if (and (consp pair) (consp (cdr pair)))
-          (mv-let (acc1 state)
-            (dp-term-fn-syms (cadr pair) ctx wrld state acc)
-            (dp-instance-pairs-fn-syms (cdr pairs) ctx wrld state acc1))
-        (dp-instance-pairs-fn-syms (cdr pairs) ctx wrld state acc)))))
+          (dp-instance-pairs-fn-syms (cdr pairs) wrld
+                                     (dp-syntactic-fn-syms (cadr pair) wrld acc))
+        (dp-instance-pairs-fn-syms (cdr pairs) wrld acc)))))
 
 (defun dp-fn-inst-pairs-fn-syms (pairs wrld acc)
   (if (endp pairs)
@@ -233,7 +221,7 @@
            (acc1 (if (dp-fn-p rhs wrld) (add-to-set-eq rhs acc) acc)))
       (dp-fn-inst-pairs-fn-syms (cdr pairs) wrld acc1))))
 
-(defun dp-use-item-seeds (item ctx wrld state acc-fns acc-rw-dis)
+(defun dp-use-item-seeds (item wrld acc-fns acc-rw-dis)
   (cond
    ((symbolp item)
     (let* ((f    (if (dp-theorem-p item wrld) (formula item t wrld) nil))
@@ -242,25 +230,23 @@
            (dis1 (if (dp-find-rune-nume rw (dp-rmp item wrld))
                      (cons rw acc-rw-dis)
                    acc-rw-dis)))
-      (mv fns1 dis1 state)))
+      (mv fns1 dis1)))
    ((and (consp item) (eq (car item) :instance) (consp (cdr item)))
-    (mv-let (fns1 dis1 state)
-      (dp-use-item-seeds (cadr item) ctx wrld state acc-fns acc-rw-dis)
-      (mv-let (fns2 state)
-        (dp-instance-pairs-fn-syms (cddr item) ctx wrld state fns1)
-        (mv fns2 dis1 state))))
+    (mv-let (fns1 dis1)
+      (dp-use-item-seeds (cadr item) wrld acc-fns acc-rw-dis)
+      (mv (dp-instance-pairs-fn-syms (cddr item) wrld fns1) dis1)))
    ((and (consp item) (eq (car item) :functional-instance) (consp (cdr item)))
-    (mv-let (fns1 dis1 state)
-      (dp-use-item-seeds (cadr item) ctx wrld state acc-fns acc-rw-dis)
-      (mv (dp-fn-inst-pairs-fn-syms (cddr item) wrld fns1) dis1 state)))
+    (mv-let (fns1 dis1)
+      (dp-use-item-seeds (cadr item) wrld acc-fns acc-rw-dis)
+      (mv (dp-fn-inst-pairs-fn-syms (cddr item) wrld fns1) dis1)))
    ((and (consp item) (consp (cdr item)) (symbolp (cadr item)))
     (let* ((sym  (dp-resolve-alias (cadr item) wrld))
            (f    (if (dp-theorem-p sym wrld) (formula sym t wrld) nil))
            (fns1 (cond (f (union-eq (all-fnnames f) acc-fns))
                        ((dp-fn-p sym wrld) (add-to-set-eq sym acc-fns))
                        (t acc-fns))))
-      (mv fns1 acc-rw-dis state)))
-   (t (mv acc-fns acc-rw-dis state))))
+      (mv fns1 acc-rw-dis)))
+   (t (mv acc-fns acc-rw-dis))))
 
 ;; Accepts both standard list (:use (a b)) and bare ACL2 (:use a) or (:use (:instance ...))
 (defun dp-normalize-use-val (val)
@@ -274,34 +260,31 @@
         ((true-listp val) val)
         (t nil)))
 
-(defun dp-use-list-seeds (items ctx wrld state acc-fns acc-rw-dis)
+(defun dp-use-list-seeds (items wrld acc-fns acc-rw-dis)
   (if (endp items)
-      (mv acc-fns acc-rw-dis state)
-    (mv-let (fns1 dis1 state)
-      (dp-use-item-seeds (car items) ctx wrld state acc-fns acc-rw-dis)
-      (dp-use-list-seeds (cdr items) ctx wrld state fns1 dis1))))
+      (mv acc-fns acc-rw-dis)
+    (mv-let (fns1 dis1)
+      (dp-use-item-seeds (car items) wrld acc-fns acc-rw-dis)
+      (dp-use-list-seeds (cdr items) wrld fns1 dis1))))
 
-(defun dp-expand-items-seeds (items ctx wrld state acc)
+(defun dp-expand-items-seeds (items wrld acc)
   (if (endp items)
-      (mv acc state)
+      acc
     (let ((item (car items)))
       (cond
        ((and (consp item) (eq (car item) :free) (equal (len item) 3))
-        (mv-let (acc1 state)
-          (dp-term-fn-syms (caddr item) ctx wrld state acc)
-          (dp-expand-items-seeds (cdr items) ctx wrld state acc1)))
+        (dp-expand-items-seeds (cdr items) wrld
+                               (dp-syntactic-fn-syms (caddr item) wrld acc)))
        ((and (consp item) (eq (car item) :with) (equal (len item) 3))
         (let* ((hd   (dp-resolve-alias (cadr item) wrld))
                (acc0 (if (dp-fn-p hd wrld) (add-to-set-eq hd acc) acc)))
-          (mv-let (acc1 state)
-            (dp-term-fn-syms (caddr item) ctx wrld state acc0)
-            (dp-expand-items-seeds (cdr items) ctx wrld state acc1))))
+          (dp-expand-items-seeds (cdr items) wrld
+                                 (dp-syntactic-fn-syms (caddr item) wrld acc0))))
        ((and (consp item) (not (keywordp (car item))))
-        (mv-let (acc1 state)
-          (dp-term-fn-syms item ctx wrld state acc)
-          (dp-expand-items-seeds (cdr items) ctx wrld state acc1)))
+        (dp-expand-items-seeds (cdr items) wrld
+                               (dp-syntactic-fn-syms item wrld acc)))
        (t
-        (dp-expand-items-seeds (cdr items) ctx wrld state acc))))))
+        (dp-expand-items-seeds (cdr items) wrld acc))))))
 
 (defun dp-runes-seeds (runes wrld acc)
   (if (endp runes)
@@ -324,44 +307,46 @@
         ((eq (car plist) key) (cons t (cadr plist)))
         (t (dp-plist-get key (cddr plist)))))
 
-(defun dp-goal-plist-seeds (plist ctx wrld state acc-fns acc-rw-dis)
+(defun dp-plist-strip (plist key)
+  (cond ((or (endp plist) (endp (cdr plist))) nil)
+        ((eq (car plist) key) (dp-plist-strip (cddr plist) key))
+        (t (list* (car plist) (cadr plist) (dp-plist-strip (cddr plist) key)))))
+
+(defun dp-goal-plist-seeds (plist wrld acc-fns acc-rw-dis)
   (let ((use-p (dp-plist-get :use plist))
         (by-p  (dp-plist-get :by plist))
         (cas-p (dp-plist-get :cases plist))
         (exp-p (dp-plist-get :expand plist))
         (ind-p (dp-plist-get :induct plist)))
-    (mv-let (fns1 dis1 state)
+    (mv-let (fns1 dis1)
       (if use-p
           (dp-use-list-seeds (dp-normalize-use-val (cdr use-p))
-                             ctx wrld state acc-fns acc-rw-dis)
-        (mv acc-fns acc-rw-dis state))
-      (mv-let (fns2 dis2 state)
+                             wrld acc-fns acc-rw-dis)
+        (mv acc-fns acc-rw-dis))
+      (mv-let (fns2 dis2)
         (if (and by-p (cdr by-p))
-            (dp-use-item-seeds (cdr by-p) ctx wrld state fns1 dis1)
-          (mv fns1 dis1 state))
-        (mv-let (fns3 state)
-          (if (and cas-p (true-listp (cdr cas-p)))
-              (dp-term-list-fn-syms (cdr cas-p) ctx wrld state fns2)
-            (mv fns2 state))
-          (mv-let (fns4 state)
-            (if (and exp-p (true-listp (cdr exp-p)))
-                (dp-expand-items-seeds (cdr exp-p) ctx wrld state fns3)
-              (mv fns3 state))
-            (mv-let (fns5 state)
-              (if (and ind-p (consp (cdr ind-p)))
-                  (dp-term-fn-syms (cdr ind-p) ctx wrld state fns4)
-                (mv fns4 state))
-              (mv fns5 dis2 state))))))))
+            (dp-use-item-seeds (cdr by-p) wrld fns1 dis1)
+          (mv fns1 dis1))
+        (let* ((fns3 (if (and cas-p (true-listp (cdr cas-p)))
+                         (dp-syntactic-fn-syms-lst (cdr cas-p) wrld fns2)
+                       fns2))
+               (fns4 (if (and exp-p (true-listp (cdr exp-p)))
+                         (dp-expand-items-seeds (cdr exp-p) wrld fns3)
+                       fns3))
+               (fns5 (if (and ind-p (consp (cdr ind-p)))
+                         (dp-syntactic-fn-syms (cdr ind-p) wrld fns4)
+                       fns4)))
+          (mv fns5 dis2))))))
 
-(defun dp-hints-list-seeds (hints ctx wrld state acc-fns acc-rw-dis)
+(defun dp-hints-list-seeds (hints wrld acc-fns acc-rw-dis)
   (if (endp hints)
-      (mv acc-fns acc-rw-dis state)
+      (mv acc-fns acc-rw-dis)
     (let ((entry (car hints)))
       (if (and (consp entry) (stringp (car entry)) (true-listp (cdr entry)))
-          (mv-let (fns1 dis1 state)
-            (dp-goal-plist-seeds (cdr entry) ctx wrld state acc-fns acc-rw-dis)
-            (dp-hints-list-seeds (cdr hints) ctx wrld state fns1 dis1))
-        (dp-hints-list-seeds (cdr hints) ctx wrld state acc-fns acc-rw-dis)))))
+          (mv-let (fns1 dis1)
+            (dp-goal-plist-seeds (cdr entry) wrld acc-fns acc-rw-dis)
+            (dp-hints-list-seeds (cdr hints) wrld fns1 dis1))
+        (dp-hints-list-seeds (cdr hints) wrld acc-fns acc-rw-dis)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Section 3: Core Theory Pruner (Pure)
@@ -557,24 +542,93 @@
     (set-difference-equal kept final-dis)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Section 4: Computed Hint Form (prune-theory-hint)
+;; Section 4: Computed Hint Engine (prune-theory-hint)
 
-(defun dp-prune-theory-hint-fn (id clause world pspv hops keep disable)
+;; Extract (mv ok en-items dis-items) from :in-theory (enable/disable/e/d + * variants)
+(defun dp-parse-in-theory-delta (expr)
+  (cond
+   ((not (consp expr)) (mv nil nil nil))
+   ((and (symbolp (car expr))
+         (member-equal (symbol-name (car expr)) '("ENABLE" "ENABLE*"))
+         (true-listp (cdr expr)))
+    (mv t (cdr expr) nil))
+   ((and (symbolp (car expr))
+         (member-equal (symbol-name (car expr)) '("DISABLE" "DISABLE*"))
+         (true-listp (cdr expr)))
+    (mv t nil (cdr expr)))
+   ((and (symbolp (car expr))
+         (member-equal (symbol-name (car expr)) '("E/D" "E/D*"))
+         (equal (len expr) 3)
+         (true-listp (cadr expr))
+         (true-listp (caddr expr)))
+    (mv t (cadr expr) (caddr expr)))
+   (t (mv nil nil nil))))
+
+(defun dp-split-hint-opts (opts hops keep dis subgoal-hints rev-rest)
+  (cond
+   ((null opts)
+    (mv nil hops keep dis subgoal-hints (reverse rev-rest)))
+   ((or (not (consp opts)) (not (keywordp (car opts))) (not (consp (cdr opts))))
+    (mv (msg "PRUNE-THEORY-HINT: malformed keyword option list near ~x0." opts)
+        nil nil nil nil nil))
+   ((eq (car opts) :hops)
+    (if (natp (cadr opts))
+        (dp-split-hint-opts (cddr opts) (cadr opts) keep dis subgoal-hints rev-rest)
+      (mv (msg "PRUNE-THEORY-HINT: :HOPS must be a natural number, got ~x0." (cadr opts))
+          nil nil nil nil nil)))
+   ((eq (car opts) :keep)
+    (if (true-listp (cadr opts))
+        (dp-split-hint-opts (cddr opts) hops (cadr opts) dis subgoal-hints rev-rest)
+      (mv (msg "PRUNE-THEORY-HINT: :KEEP must be a proper list, got ~x0." (cadr opts))
+          nil nil nil nil nil)))
+   ((eq (car opts) :disable)
+    (if (true-listp (cadr opts))
+        (dp-split-hint-opts (cddr opts) hops keep (cadr opts) subgoal-hints rev-rest)
+      (mv (msg "PRUNE-THEORY-HINT: :DISABLE must be a proper list, got ~x0." (cadr opts))
+          nil nil nil nil nil)))
+   ((eq (car opts) :subgoal-hints)
+    (if (true-listp (cadr opts))
+        (dp-split-hint-opts (cddr opts) hops keep dis (cadr opts) rev-rest)
+      (mv (msg "PRUNE-THEORY-HINT: :SUBGOAL-HINTS must be a proper list, got ~x0." (cadr opts))
+          nil nil nil nil nil)))
+   (t
+    (dp-split-hint-opts (cddr opts) hops keep dis subgoal-hints
+                        (list* (cadr opts) (car opts) rev-rest)))))
+
+(defun dp-prune-theory-hint-fn (id clause world pspv opts)
   (if (not (equal id *initial-clause-id*))
       nil
-    (let* ((ens      (access rewrite-constant
-                             (access prove-spec-var pspv :rewrite-constant)
-                             :current-enabled-structure))
-           (seed-fns (all-fnnames-lst clause))
-           (pruned   (prune-theory-for-fns seed-fns hops keep disable nil world ens)))
-      `(:in-theory (acl2::quote ,pruned)))))
+    (mv-let (oerr hops keep dis subgoal-hints goal-plist)
+      (dp-split-hint-opts opts *dp-default-hops* nil nil nil nil)
+      (if oerr
+          `(:error ,oerr)
+        (let ((th-p (dp-plist-get :in-theory goal-plist)))
+          (mv-let (delta-ok en-items dis-items)
+            (if th-p
+                (dp-parse-in-theory-delta (cdr th-p))
+              (mv t nil nil))
+            (if (not delta-ok)
+                `(:error ,(msg "PRUNE-THEORY-HINT: cannot prune custom :IN-THEORY ~x0."
+                               (cdr th-p)))
+              (let ((ens (access rewrite-constant
+                                 (access prove-spec-var pspv :rewrite-constant)
+                                 :current-enabled-structure)))
+                (mv-let (fns1 dis1)
+                  (dp-goal-plist-seeds goal-plist world (all-fnnames-lst clause) nil)
+                  (mv-let (seed-fns use-rw-dis)
+                    (dp-hints-list-seeds subgoal-hints world fns1 dis1)
+                    (let* ((all-en       (append en-items keep))
+                           (all-dis      (append dis-items dis))
+                           (pruned       (prune-theory-for-fns seed-fns hops all-en all-dis
+                                                               use-rw-dis world ens))
+                           (forwarded    (dp-plist-strip goal-plist :in-theory)))
+                      `(:in-theory (acl2::quote ,pruned) ,@forwarded))))))))))))
 
-(defmacro prune-theory-hint (&key (hops '1) keep disable)
-  `(acl2::dp-prune-theory-hint-fn acl2::id acl2::clause acl2::world acl2::pspv
-                                  ,hops ',keep ',disable))
+(defmacro prune-theory-hint (&rest opts)
+  `(acl2::dp-prune-theory-hint-fn acl2::id acl2::clause acl2::world acl2::pspv ',opts))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Section 5: Drop-in Macros (defthm-prune / defthmd-prune)
+;; Section 5: Thin Convenience Macros (defthm-prune / defthmd-prune)
 
 (defun dp-split-prune-opts (opts hops fb step-lim keep rev-rest ctx-msg)
   (cond
@@ -609,118 +663,67 @@
                          (list* (cadr opts) (car opts) rev-rest)
                          ctx-msg))))
 
-;; Extract (mv ok en-items dis-items) from Goal :in-theory (enable/disable/e/d + * variants)
-(defun dp-parse-in-theory-delta (expr)
+;; Extract (mv goal-plist other-hints) from a :hints list
+(defun dp-extract-goal-hint (hints)
   (cond
-   ((not (consp expr)) (mv nil nil nil))
-   ((and (symbolp (car expr))
-         (member-equal (symbol-name (car expr)) '("ENABLE" "ENABLE*"))
-         (true-listp (cdr expr)))
-    (mv t (cdr expr) nil))
-   ((and (symbolp (car expr))
-         (member-equal (symbol-name (car expr)) '("DISABLE" "DISABLE*"))
-         (true-listp (cdr expr)))
-    (mv t nil (cdr expr)))
-   ((and (symbolp (car expr))
-         (member-equal (symbol-name (car expr)) '("E/D" "E/D*"))
-         (equal (len expr) 3)
-         (true-listp (cadr expr))
-         (true-listp (caddr expr)))
-    (mv t (cadr expr) (caddr expr)))
-   (t (mv nil nil nil))))
-
-(defun dp-find-goal-entry (hints)
-  (cond ((endp hints) nil)
-        ((and (consp (car hints)) (equal (caar hints) "Goal")) (car hints))
-        (t (dp-find-goal-entry (cdr hints)))))
-
-(defun dp-plist-strip (plist key)
-  (cond ((or (endp plist) (endp (cdr plist))) nil)
-        ((eq (car plist) key) (dp-plist-strip (cddr plist) key))
-        (t (list* (car plist) (cadr plist) (dp-plist-strip (cddr plist) key)))))
-
-(defun dp-inject-pruned-theory (hints pruned-runes found-goal)
-  (cond
-   ((endp hints)
-    (if found-goal
-        nil
-      (list (list "Goal" :in-theory `(acl2::quote ,pruned-runes)))))
+   ((endp hints) (mv nil nil))
    ((and (consp (car hints)) (equal (caar hints) "Goal"))
-    (cons (list* "Goal"
-                 :in-theory `(acl2::quote ,pruned-runes)
-                 (dp-plist-strip (cdar hints) :in-theory))
-          (dp-inject-pruned-theory (cdr hints) pruned-runes t)))
+    (mv (cdar hints) (cdr hints)))
    (t
-    (cons (car hints)
-          (dp-inject-pruned-theory (cdr hints) pruned-runes found-goal)))))
+    (mv-let (g-plist rest)
+      (dp-extract-goal-hint (cdr hints))
+      (mv g-plist (cons (car hints) rest))))))
 
-(defun dp-compile-defthm-prune (name formula opts disable-p wrld ens state)
+(defun dp-expand-defthm-prune (name formula opts disable-p)
   (let* ((defthm-sym (if disable-p 'acl2::defthmd 'acl2::defthm))
+         (ctx-sym    (if disable-p 'acl2::defthmd-prune 'acl2::defthm-prune))
          (ctx-msg    (msg "In ~s0 ~x1" (if disable-p "DEFTHMD-PRUNE" "DEFTHM-PRUNE") name)))
     (mv-let (oerr hops fb step-lim keep-rules base-opts)
       (dp-split-prune-opts opts *dp-default-hops* *dp-default-fallback*
                            *dp-default-step-limit* nil nil ctx-msg)
       (if oerr
-          (mv oerr nil state)
+          `(acl2::make-event (acl2::er acl2::soft (acl2::cons ',ctx-sym ',name) "~@0" ',oerr))
         (let* ((orig-ev  `(,defthm-sym ,name ,formula ,@base-opts))
                (instr-p  (dp-plist-get :instructions base-opts))
                (hints-p  (dp-plist-get :hints base-opts))
-               (hints    (if (and hints-p (true-listp (cdr hints-p))) (cdr hints-p) nil))
-               (g-entry  (dp-find-goal-entry hints))
-               (g-th-p   (if g-entry (dp-plist-get :in-theory (cdr g-entry)) nil)))
-          ;; If :instructions is used or Goal has a non-delta custom :in-theory, pass through cleanly.
+               (hints    (if (and hints-p (true-listp (cdr hints-p))) (cdr hints-p) nil)))
           (if instr-p
-              (mv nil orig-ev state)
-            (mv-let (delta-ok en-items dis-items)
-              (if g-th-p
-                  (dp-parse-in-theory-delta (cdr g-th-p))
-                (mv t nil nil))
-              (if (not delta-ok)
-                  (if fb
-                      (mv nil orig-ev state)
-                    (mv (msg "~@0: cannot prune Goal with custom :IN-THEORY ~x1 when ~
-                              :PRUNE-FALLBACK NIL."
-                             ctx-msg (cdr g-th-p))
-                        nil state))
-                (mv-let (terp tr-formula state)
-                  (translate formula t nil nil name wrld state)
-                  (if terp
-                      (mv (msg "~@0: failed to translate formula: ~@1" ctx-msg terp)
-                          nil state)
-                    (mv-let (seed-fns use-rw-dis state)
-                      (dp-hints-list-seeds hints name wrld state (all-fnnames tr-formula) nil)
-                      (let* ((all-en       (append en-items keep-rules))
-                             (pruned-runes (prune-theory-for-fns
-                                            seed-fns hops all-en dis-items
-                                            use-rw-dis wrld ens))
-                             (pruned-hints (dp-inject-pruned-theory hints pruned-runes nil))
-                             (other-opts   (dp-plist-strip base-opts :hints))
-                             (pruned-ev    `(,defthm-sym ,name ,formula
-                                              :hints ,pruned-hints
-                                              ,@other-opts)))
-                        (if (not fb)
-                            (mv nil pruned-ev state)
-                          (let ((p-ev (if step-lim
-                                          `(acl2::with-prover-step-limit ,step-lim ,pruned-ev)
-                                        pruned-ev)))
-                            (mv nil
-                                `(acl2::make-event '(:or ,p-ev ,orig-ev))
-                                state)))))))))))))))
+              orig-ev
+            (mv-let (goal-plist other-hints)
+              (dp-extract-goal-hint hints)
+              (let ((g-th-p (dp-plist-get :in-theory goal-plist)))
+                (mv-let (delta-ok ign1 ign2)
+                  (if g-th-p
+                      (dp-parse-in-theory-delta (cdr g-th-p))
+                    (mv t nil nil))
+                  (declare (ignore ign1 ign2))
+                  (if (and (not delta-ok) fb)
+                      orig-ev
+                    (let* ((ch-opts    (append (if (equal hops *dp-default-hops*)
+                                                   nil
+                                                 (list :hops hops))
+                                               (if keep-rules
+                                                   (list :keep keep-rules)
+                                                 nil)
+                                               (if other-hints
+                                                   (list :subgoal-hints other-hints)
+                                                 nil)
+                                               goal-plist))
+                           (ch-form    `(acl2::prune-theory-hint ,@ch-opts))
+                           (new-hints  (cons ch-form other-hints))
+                           (other-opts (dp-plist-strip base-opts :hints))
+                           (pruned-ev  `(,defthm-sym ,name ,formula
+                                          :hints ,new-hints
+                                          ,@other-opts)))
+                      (if (not fb)
+                          pruned-ev
+                        (let ((p-ev (if step-lim
+                                        `(acl2::with-prover-step-limit ,step-lim ,pruned-ev)
+                                      pruned-ev)))
+                          `(acl2::make-event '(:or ,p-ev ,orig-ev)))))))))))))))
 
 (defmacro defthm-prune (name formula &rest opts)
-  `(acl2::make-event
-    (acl2::mv-let (dp$err dp$ev acl2::state)
-      (acl2::dp-compile-defthm-prune ',name ',formula ',opts nil
-                                     (acl2::w acl2::state) (acl2::ens acl2::state) acl2::state)
-      (if dp$err
-          (acl2::er acl2::soft (cons 'acl2::defthm-prune ',name) "~@0" dp$err)
-        (acl2::value dp$ev)))))
+  (dp-expand-defthm-prune name formula opts nil))
 
 (defmacro defthmd-prune (name formula &rest opts)
-  `(acl2::make-event
-    (acl2::mv-let (dp$err dp$ev acl2::state)
-      (acl2::dp-compile-defthm-prune ',name ',formula ',opts t
-                                     (acl2::w acl2::state) (acl2::ens acl2::state) acl2::state)
-      (if dp$err
-          (acl2::er acl2::soft (cons 'acl2::defthmd-prune ',name) "~@0" dp$err)
-        (acl2::value dp$ev)))))
+  (dp-expand-defthm-prune name formula opts t))

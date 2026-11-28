@@ -65,14 +65,39 @@
         (null  (member-equal '(:executable-counterpart dp-t-f) th-dis-e))
         (null  (member-equal '(:executable-counterpart dp-t-f) th-dis-p)))))
 
-;; 3. Default strict mode (no fallback unless :prune-fallback t)
-(make-event
- (mv-let (err ev state)
-   (dp-compile-defthm-prune 'dp-t-check '(equal x x) nil nil (w state) (ens state) state)
-   (if (and (null err) (consp ev) (eq (car ev) 'acl2::defthm))
-       (value '(value-triple :strict-default-ok))
-     (er soft 'dp-test "Expected direct DEFTHM expansion by default, got ~x0 (err ~x1)."
-         ev err))))
+;; 3. Computed-hint form (prune-theory-hint) standalone and with forwarded Goal hints
+(defthm dp-test-computed-hint
+  (implies (natp x) (< 0 (dp-t-g x)))
+  :rule-classes nil
+  :hints ((prune-theory-hint :hops 1)))
+
+(defthm dp-test-computed-hint-induct
+  (equal (append (append x y) z) (append x (append y z)))
+  :rule-classes nil
+  :hints ((prune-theory-hint :induct (append x y))))
+
+(defthm dp-test-computed-hint-use
+  (equal (dp-t-double x) (+ x x))
+  :rule-classes nil
+  :hints ((prune-theory-hint :use dp-t-double-rwd)))
+
+(defthm dp-test-computed-hint-disable-exec
+  (equal (dp-t-f 3) 4)
+  :rule-classes nil
+  :hints ((prune-theory-hint :in-theory (disable dp-t-f))))
+
+(defun dp-t-guarded (x)
+  (declare (xargs :guard (natp x) :verify-guards nil))
+  (/ 1 (dp-t-g x)))
+
+(verify-guards dp-t-guarded
+  :hints ((prune-theory-hint :hops 1)))
+
+;; 4. defthm-prune / defthmd-prune expand directly to defthm / defthmd (no make-event by default)
+(assert-event
+ (let ((ev (dp-expand-defthm-prune 'dp-t-check '(equal x x) nil nil)))
+   (and (consp ev)
+        (eq (car ev) 'acl2::defthm))))
 
 (defthm-prune dp-test-1hop
   (implies (natp x) (< 0 (dp-t-g x)))
@@ -97,36 +122,21 @@
   (implies (natp x) (equal (dp-t-hop0 x) (+ 2 x)))
   :rule-classes nil
   :prune-hops 0
-  :prune-fallback nil
   :prune-keep-rules (dp-t-hop1 dp-t-hop2))
 
 ;; Verify disabling a function still allows ground evaluation via its executable counterpart
 (defthm-prune dp-test-disable-keeps-exec
   (equal (dp-t-f 3) 4)
   :rule-classes nil
-  :prune-fallback nil
   :hints (("Goal" :in-theory (disable dp-t-f))))
 
-;; 4. Fallback recovery when :prune-hops 0 omits deeper defs
+;; 5. Opt-in fallback recovery when :prune-hops 0 omits deeper defs
 (defthm-prune dp-test-fallback-recovers
   (implies (natp x) (equal (dp-t-hop0 x) (+ 2 x)))
   :rule-classes nil
   :prune-hops 0
   :prune-fallback t
   :prune-step-limit 5000)
-
-;; 5. Computed-hint form (prune-theory-hint) in plain defthm and verify-guards
-(defthm dp-test-computed-hint
-  (implies (natp x) (< 0 (dp-t-g x)))
-  :rule-classes nil
-  :hints ((prune-theory-hint :hops 1)))
-
-(defun dp-t-guarded (x)
-  (declare (xargs :guard (natp x) :verify-guards nil))
-  (/ 1 (dp-t-g x)))
-
-(verify-guards dp-t-guarded
-  :hints ((prune-theory-hint :hops 1)))
 
 ;; 6. Works inside arithmetic-5/top + rulesets (e/d*)
 (encapsulate ()
@@ -141,5 +151,4 @@
     (implies (natp x)
              (equal (dp-t-double x) (+ x x)))
     :rule-classes nil
-    :prune-fallback nil
     :hints (("Goal" :in-theory (enable* dp-t-rs)))))
