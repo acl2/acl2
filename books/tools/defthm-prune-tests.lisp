@@ -2,6 +2,8 @@
 ; Use of this source code is governed by a BSD-style license that can be
 ; found in the LICENSE file.
 ;
+; Acknowledgement: These tests were written with the assistance of Gemini.
+;
 ; Tests for books/tools/defthm-prune.lisp
 
 (in-package "ACL2")
