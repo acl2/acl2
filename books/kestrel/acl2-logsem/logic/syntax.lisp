@@ -271,6 +271,231 @@
           in the @('ACL2') package."
   (lvar-name "Z"))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define call-acl2-numberp ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee acl2-numberp) on a given term."
+  (make-lterm-call :func (acl2-lsym "ACL2-NUMBERP") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-binary-+ ((term1 ltermp) (term2 ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee binary-+) on two given terms."
+  (make-lterm-call :func (acl2-lsym "BINARY-+") :args (list term1 term2)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-binary-* ((term1 ltermp) (term2 ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee binary-*) on two given terms."
+  (make-lterm-call :func (acl2-lsym "BINARY-*") :args (list term1 term2)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-booleanp ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee booleanp) on a given term."
+  (make-lterm-call :func (acl2-lsym "BOOLEANP") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-characterp ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee characterp) on a given term."
+  (make-lterm-call :func (lisp-lsym "CHARACTERP") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-code-char ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee code-char) on a given term."
+  (make-lterm-call :func (acl2-lsym "CODE-CHAR") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-coerce ((term1 ltermp) (term2 ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee coerce) on two given terms."
+  (make-lterm-call :func (acl2-lsym "COERCE") :args (list term1 term2)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-complex ((term1 ltermp) (term2 ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee complex) on two given terms."
+  (make-lterm-call :func (lisp-lsym "COMPLEX") :args (list term1 term2)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-complex-rationalp ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee complex-rationalp) on a given term."
+  (make-lterm-call :func (acl2-lsym "COMPLEX-RATIONALP") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-cons ((term1 ltermp) (term2 ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee cons) on two given terms."
+  (make-lterm-call :func (lisp-lsym "CONS") :args (list term1 term2)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-consp ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee consp) on a given term."
+  (make-lterm-call :func (lisp-lsym "CONSP") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-equal ((term1 ltermp) (term2 ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee equal) on two given terms."
+  (make-lterm-call :func (lisp-lsym "EQUAL") :args (list term1 term2)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-fix ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee fix) on a given term."
+  (make-lterm-call :func (acl2-lsym "FIX") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-if ((term1 ltermp) (term2 ltermp) (term3 ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee if) on three given terms."
+  (make-lterm-call :func (lisp-lsym "IF") :args (list term1 term2 term3)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-iff ((term1 ltermp) (term2 ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee iff) on two given terms."
+  (make-lterm-call :func (acl2-lsym "IFF") :args (list term1 term2)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-implies ((term1 ltermp) (term2 ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee implies) on two given terms."
+  (make-lterm-call :func (acl2-lsym "IMPLIES") :args (list term1 term2)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-integerp ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee integerp) on a given term."
+  (make-lterm-call :func (lisp-lsym "INTEGERP") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-intern-in-package-of-symbol ((term1 ltermp) (term2 ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee intern-in-package-of-symbol) on two given terms."
+  (make-lterm-call :func (acl2-lsym "INTERN-IN-PACKAGE-OF-SYMBOL")
+                   :args (list term1 term2)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-< ((term1 ltermp) (term2 ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee <) on two given terms."
+  (make-lterm-call :func (lisp-lsym "<") :args (list term1 term2)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-not ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee not) on a given term."
+  (make-lterm-call :func (lisp-lsym "NOT") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-pkg-witness ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee pkg-witness) on a given term."
+  (make-lterm-call :func (acl2-lsym "PKG-WITNESS") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-o< ((term1 ltermp) (term2 ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee o<) on two given terms."
+  (make-lterm-call :func (acl2-lsym "O<") :args (list term1 term2)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-o-p ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee o-p) on a given term."
+  (make-lterm-call :func (acl2-lsym "O-P") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-rationalp ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee rationalp) on a given term."
+  (make-lterm-call :func (lisp-lsym "RATIONALP") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-stringp ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee stringp) on a given term."
+  (make-lterm-call :func (lisp-lsym "STRINGP") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-symbolp ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee symbolp) on a given term."
+  (make-lterm-call :func (lisp-lsym "SYMBOLP") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-unary-- ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee unary--) on a given term."
+  (make-lterm-call :func (acl2-lsym "UNARY--") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define call-unary-/ ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee unary-/) on a given term."
+  (make-lterm-call :func (acl2-lsym "UNARY-/") :args (list term)))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (fty::deftagsum form
