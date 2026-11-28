@@ -40,3 +40,10 @@
   :default-parent t)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define lterm-list ((terms lterm-listp))
+  :returns (term ltermp)
+  :short "The @('LIST') abbreviation."
+  (cond ((endp terms) (lterm-nil))
+        (t (call-cons (car terms) (lterm-list (cdr terms)))))
+  :verify-guards :after-returns)
