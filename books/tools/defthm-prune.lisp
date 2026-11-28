@@ -44,6 +44,38 @@
 ;      prune-theory-hint (no make-event, no fallback, no step limit by default).
 ;      Passing :prune-fallback T opts into (make-event '(:or <pruned> <orig>))
 ;      capped by :prune-step-limit (default 50000) on the pruned attempt.
+;
+; Architectural note (make-event vs. computed hint):
+;   An earlier version of defthm-prune ran inside a MAKE-EVENT with STATE: it
+;   called ACL2's TRANSLATE on the raw formula and on all hint subterms (:use
+;   :instance, :cases, :expand, :induct), computed the pruned rune list at
+;   event-expansion time, and emitted a DEFTHM with a literal quoted :IN-THEORY
+;   list spliced into "Goal" (optionally wrapped in (MAKE-EVENT '(:OR ...))).
+;
+;   Switching the core engine to a pure computed hint (prune-theory-hint)
+;   eliminates MAKE-EVENT and avoids serializing large literal theory lists
+;   into .cert expansions, works uniformly anywhere :hints are accepted
+;   (defthm, define :returns, defret, defrule, verify-guards, defun, etc.),
+;   and still receives the goal formula already translated as CLAUSE.
+;
+;   What this gives up relative to the MAKE-EVENT architecture:
+;     1. Whole-event fallback (:prune-fallback T via (MAKE-EVENT '(:OR ...)))
+;        cannot be performed inside a single proof attempt by a computed hint
+;        alone; it is therefore only available through the thin defthm-prune /
+;        defthmd-prune macro wrappers when :prune-fallback T is explicitly set.
+;     2. Full TRANSLATE on user-written hint subterms (:cases, :expand,
+;        :induct, :use :instance): a plain computed hint has no STATE, so hint
+;        subterms are walked syntactically with MACRO-ALIASES rather than
+;        macro-expanded via TRANSLATE.  If a custom macro inside a hint term
+;        expands to a hidden helper function not named syntactically, pass that
+;        helper via :keep (the goal formula itself is unaffected, since CLAUSE
+;        is already translated).
+;     3. Sibling subgoal hints and separate "Goal" hints: a standalone
+;        (prune-theory-hint ...) cannot inspect later ("Subgoal ..." :use ...)
+;        entries (defthm-prune handles this by forwarding them via
+;        :subgoal-hints) and does not compose with a separate "Goal" hint entry
+;        (pass "Goal" hint keywords directly to prune-theory-hint, or use
+;        defthm-prune).
 
 (in-package "ACL2")
 
