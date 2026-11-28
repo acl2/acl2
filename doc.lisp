@@ -107361,6 +107361,12 @@ Bug Fixes From AI via Eric Smith
   [declaration]s that were not at the top level.  For an example, see
   [community-book] [30m[47msystem/tests/double-float-type-is-atomic.lisp[0m[0m.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed a variable representing a [df] to be used as an
+  ordinary object in the body of an [30m[47m[flet][0m[0m or [30m[47m[macrolet][0m[0m form.  For
+  an example, see [community-book]
+  [30m[47msystem/tests/df-in-flet-macrolet-body.lisp[0m[0m.
+
   Improved error messages from [30m[47m[verify-termination][0m[0m in two situations:
   when the function symbol is built in without a defining event (like
   [30m[47mcar[0m[0m); and when the function symbol was introduced in support of a
@@ -107576,6 +107582,14 @@ Bug Fixes From AI via Eric Smith
   error if a complex rational was passed into a function expecting a
   rational.  The bug has been fixed.  See
   [30m[47msystem/tests/tau-put-complex-evg.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed an [30m[47m[encapsulate][0m[0m event to export a bogus
+  [30m[47m:[0m[0m[30m[47m[guard-theorem][0m[0m that depends on properties [local] to the
+  [30m[47mencapsulate[0m[0m event through a type [declaration] under [30m[47m:split-types t[0m[0m
+  or through the [30m[47m:guard[0m[0m of a [30m[47m[loop$][0m[0m expression.  For an example, see
+  [community-book]
+  [30m[47msystem/tests/encapsulate-split-types-loop-guard.lisp[0m[0m.
 
   Fixed a soundness bug caused by a bogus [30m[47m:[0m[0m[30m[47m[termination-theorem][0m[0m
   exported from an [30m[47m[encapsulate][0m[0m event due to its dependence on
