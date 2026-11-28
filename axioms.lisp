@@ -3990,6 +3990,43 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
         acl2_*1*_acl2::member-equal
         acl2_*1*_acl2::brr-data-mirror))
 
+; The next form was written by AI (including comments), for use in to-df.
+; Although AI restricted to CCL, we have applied the fix to GCL as well after
+; books/system/tests/to-df-overflow-infinity-ccl-only.lisp failed to certify.
+; It is fine to add other Lisps as needed.
+
+; <<Start AI fix 0>>
+
+#+(and (or ccl gcl) (not acl2-loop-only))
+(eval-when (:compile-toplevel :load-toplevel :execute)
+
+(declaim (inline ccl-to-df-check))
+(defun ccl-to-df-check (f x)
+
+; CCL (at least through Version 1.14) can return an infinity, instead of
+; signaling floating-point-overflow, when converting a rational just below
+; 2^1024 in magnitude to a double-float; see
+; https://github.com/Clozure/ccl/issues/748.  For example:
+
+;   ? (float (1- (expt 2 1024)) 0d0)
+;   1D++0
+
+; Since (rational +infinity) is 2^1024 in CCL, such a result let us prove nil,
+; e.g., by evaluating (df/ 1 (to-df r)) to 0.  So we signal the overflow that
+; the conversion should have signaled, as SBCL does and as CCL itself does for
+; 2^1024 and beyond.  Here f is the result of (float x 0.0D0).
+
+  (declare (type double-float f))
+  (if (and (<= f most-positive-double-float)
+           (>= f most-negative-double-float))
+      f
+    (error 'floating-point-overflow
+           :operation 'float
+           :operands (list x 0.0D0))))
+)
+
+; <<End AI fix 0>>
+
 #-acl2-loop-only
 (defmacro to-df (x)
 
@@ -4034,16 +4071,25 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
 ; Fortunately, even though that's unfortunate, it doesn't seem to be important
 ; for our purposes.
 
+; AI discovered that CCL can return an infinite value; see
+; books/system/tests/ratio-overflow-infinity-ccl-only.lisp.  So it suggested
+; adding the #+ccl code below; see also ccl-to-df-check.
+
   (cond ((rationalp x) ; compute suitable constant at compile time
-         (float x 0.0D0))
+         #-(or ccl gcl) (float x 0.0D0)
+         #+(or ccl gcl) (ccl-to-df-check (float x 0.0D0) x))
         ((and (consp x)
               (eq (car x) 'quote)
               (consp (cdr x))
               (rationalp (cadr x))
               (null (cddr x)))
-         (float (cadr x) 0.0D0))
+         #-(or ccl gcl) (float (cadr x) 0.0D0)
+         #+(or ccl gcl) (ccl-to-df-check (float (cadr x) 0.0D0) (cadr x)))
         (t
-         `(float ,x 0.0D0))))
+         #-(or ccl gcl) `(float ,x 0.0D0)
+         #+(or ccl gcl) (let ((var (gensym "TO-DF-ARG")))
+                          `(let ((,var ,x))
+                             (ccl-to-df-check (float ,var 0.0D0) ,var))))))
 
 (defun boolean-listp (lst)
   (declare (xargs :guard t))
@@ -13824,7 +13870,14 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
     (cond
      ((null old)
       (compress1 name ar))
-     ((eq (car old) ar)
+     ((and (eq (car old) ar)
+
+; The alist associated with name is not necessarily compressed, since aset1 may
+; have consed a pair onto it.  But if it starts with the header, then it was
+; returned by compress1 or by the recompression in aset1; so it is compressed
+; (or else its :order is nil, in which case compress1 returns it unchanged).
+
+           (eq (caar ar) :header))
       ar)
      (t (prog2$ (flush-compress name)
                 (compress1 name ar))))))
@@ -22922,7 +22975,7 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
     pc-single-step-primitive
     pc-single-step
     pc-top pc-main pc-main-loop pc-main1 install-initial-state-stack
-    state-from-instructions state-stack-from-instructions
+    state-from-instructions
     assign-event-name-and-rule-classes
     save-fn
     ev-synp
@@ -28073,8 +28126,15 @@ Lisp definition."
                    (true-listp (nthcdr n x)))))
 
  (defun count-fn (item sequence start end)
+
+; In raw Lisp, count is the Common Lisp function, which compares item to
+; members of sequence using eql, while count-listp uses equal.  So when
+; sequence is a list, the guard below (in analogy to the guard of member)
+; ensures that eql and equal agree on those comparisons.
+
    (declare (xargs :guard (and (if (true-listp sequence)
-                                   t
+                                   (or (eqlablep item)
+                                       (eqlable-listp sequence))
                                  (stringp sequence))
                                (natp start)
                                (or (null end)
@@ -28594,6 +28654,12 @@ Lisp definition."
   (declare (ignore file))
   #-acl2-loop-only
   (when (live-state-p state)
+    (when *wormholep*
+
+; Deleting a file in a wormhole would be a change to the file system that is
+; not undone when leaving the wormhole.
+
+      (wormhole-er 'delete-file$ (list file)))
     (return-from
      delete-file$
      (mv (our-ignore-errors

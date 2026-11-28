@@ -20,9 +20,15 @@
 (include-book "token-tree-operations")
 (include-book "grammar")
 (include-book "extra-grammatical-restrictions")
+(include-book "lexing-uniqueness")
 (include-book "lexer")
+(include-book "lexer-correctness")
+(include-book "lexer-tree-completeness")
+(include-book "lexer-maximal-munch")
 (include-book "tokenizer")
 (include-book "token-tree-builder")
+(include-book "input-format")
+(include-book "source-units")
 (include-book "differential-testing")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -58,12 +64,33 @@
      (see @(see differential-testing)),
      and @(see related-lexer-descriptions) relates our grammar
      to other descriptions of Rust's lexical structure.
+     The side conditions of the lexical grammar
+     have declarative specifications
+     (see @(see extra-grammatical-restrictions)),
+     except the one for Unicode identifiers;
+     the lexer and the tokenizer are tested against them.
+     The specification of lexing is proved to allow
+     at most one way to split an input into lexemes
+     (see @(see lexing-uniqueness)).
+     The lexer is proved to satisfy its specification,
+     except for maximal munch (see @(see lexer-correctness));
+     the proof of maximal munch is in progress
+     (see @(see lexer-tree-completeness) and @(see lexer-maximal-munch)),
+     and the proof for the tokenizer is future work.
      Still to come are
-     Unicode identifiers and their normalization,
-     and the processing of the input file
-     (UTF-8 decoding, CRLF normalization, a leading shebang).
+     Unicode identifiers and their normalization.
      The token-tree builder groups the tokens into token trees,
      by matching delimiters;
      it is proved to invert the flattening of well-formed token trees.
+     The input format covers what precedes lexing
+     (UTF-8 decoding, the byte order mark,
+     CRLF normalization, a leading shebang),
+     from the bytes of a source file,
+     which it is proved to keep in full.
+     A source unit holds the text of a file
+     with all its lexemes, whitespace and comments included;
+     the spans of tokens are offsets into that text,
+     and every source unit that is made is checked
+     to give back its text from its lexemes.
      Parsing and printing are future work."))
   :order-subtopics t)

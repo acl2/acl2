@@ -13,15 +13,17 @@
 (include-book "../../tokenizer")
 (include-book "../../token-tree-builder")
 (include-book "../../extra-grammatical-restrictions")
+(include-book "../../source-units")
 
 (include-book "kestrel/file-io-light/read-objects-from-file" :dir :system)
 (include-book "kestrel/file-io-light/write-objects-to-file" :dir :system)
 
-; The ACL2 side of the differential tests of the lexer, the tokenizer,
-; and the token-tree builder
+; The ACL2 side of the differential tests of the input layer, the lexer,
+; the tokenizer, and the token-tree builder
 ; (see the xdoc topic differential-testing, and README.md in this directory).
-; Each entry point reads a file of test inputs written by to_acl2.py,
-; runs the lexer, the tokenizer, and the token-tree builder on each input,
+; Each entry point reads a file of test inputs
+; written by to_acl2.py or by input_format.py,
+; runs the front end on each input,
 ; and writes a file of results, or returns a summary,
 ; for the comparison scripts in this directory.
 ; The functions are not in the manual (:parents nil):
@@ -30,7 +32,10 @@
 (local (in-theory (enable abnf::tree-listp-when-result-not-error
                           lexemep-when-result-not-error
                           token+span-listp-when-result-not-error
-                          token-tree-listp-when-result-not-error)))
+                          lexeme+span-listp-when-result-not-error
+                          token-tree-listp-when-result-not-error
+                          source-textp-when-result-not-error
+                          source-unitp-when-result-not-error)))
 
 (defrulel nat-listp-of-nthcdr
   (implies (nat-listp x)
@@ -88,6 +93,16 @@
   (b* (((mv & state)
         (acl2::write-objects-to-file results fname 'rv-write state)))
     state))
+
+; The code points of a test of to_acl2.py are those of a piece of a file,
+; as written.  rustc reads the file with the input layer's steps,
+; of which CRLF normalization applies to a piece that is not at the start.
+
+(define rv-normalize ((nats nat-listp))
+  :returns (new-nats nat-listp)
+  :parents nil
+  (b* (((mv new-nats &) (normalize-crlf nats)))
+    new-nats))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -178,7 +193,8 @@
 
 (define rv-run1 ((nats nat-listp) (edition rust::editionp))
   :parents nil
-  (b* ((toks (tokenize-rust nats edition "t"))
+  (b* ((nats (rv-normalize nats))
+       (toks (tokenize-rust nats edition))
        ((when (reserrp toks)) :err)
        (trees (build-token-trees (rv-probe-tokens toks)))
        ((when (reserrp trees)) (rv-delim-error trees))
@@ -216,13 +232,14 @@
 
 (define rv-file1 ((nats nat-listp))
   :parents nil
-  (b* (((mv & rest) (lex-*-lexeme nats))
+  (b* ((nats (rv-normalize nats))
+       ((mv & rest) (lex-*-lexeme nats))
        ((when (consp rest))
         (b* ((pos (nfix (- (len nats) (len rest)))))
           (list :lexerr
                 (take (min 20 pos) (nthcdr (nfix (- pos 20)) nats))
                 (take (min 30 (len rest)) rest))))
-       (toks (tokenize-rust nats (rust::edition-2021) "t"))
+       (toks (tokenize-rust nats (rust::edition-2021)))
        ((when (reserrp toks)) (list :tokerr))
        ((when (reserrp (build-token-trees toks))) :unbal))
     (rv-deep-count toks 0)))
@@ -259,6 +276,7 @@
            (rest (nthcdr (len (abnf::tree->string tree)) input)))
         (and (lexeme-cst-okp tree)
              (lexeme-cst-doc-comment-cr-okp tree)
+             (lexeme-cst-unicode-escapes-okp tree)
              (lexeme-cst-float-period-okp tree rest)
              (lexeme-cst-reserved-number-okp tree rest)
              (lexeme-cst-reserved-prefix-okp tree rest)
@@ -272,7 +290,7 @@
   :parents nil
   (if (endp tests)
       (mv n (revappend bad nil))
-    (b* ((nats (cdar tests))
+    (b* ((nats (rv-normalize (cdar tests)))
          (trees (lexemize-rust nats)))
       (cond ((reserrp trees) (rv-spec (cdr tests) n bad))
             ((rv-spec-okp trees nats) (rv-spec (cdr tests) (1+ n) bad))
@@ -288,36 +306,93 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; The tokenizer against its specification:
+; (rv-go-tokenization in edition state) returns a list of
+; the number of inputs that lex, the number of those that tokenize,
+; and the ids of the inputs that lex
+; on which the tokenizer and the specification differ.
+; The tokenizer, applied to the lexer's CSTs, should fail
+; exactly when tokenization-conditions-okp does not hold of them:
+; a raw identifier or a raw lifetime with an excluded name [SC5],
+; or, in edition 2024, a reserved guard [SC15].
+; And the token that it makes of a lexeme should be a keyword token
+; exactly when keyword-lexeme-cst-p holds of the lexeme [SC6].
+; There should be no such ids.
+
+(define rv-keywords-okp ((trees abnf::tree-listp) (edition rust::editionp))
+  :returns (yes/no booleanp)
+  :parents nil
+  (or (endp trees)
+      (b* ((tree (car trees))
+           (lexeme (abs-lexeme tree edition)))
+        (and (or (reserrp lexeme)
+                 (iff (and (lexeme-case lexeme :token)
+                           (token-case (lexeme-token->token lexeme)
+                                       :keyword))
+                      (keyword-lexeme-cst-p tree edition)))
+             (rv-keywords-okp (cdr trees) edition)))))
+
+(define rv-tokenization ((tests rv-test-listp)
+                         (edition rust::editionp)
+                         (n-lexed natp)
+                         (n-tokenized natp)
+                         (bad true-listp))
+  :returns (mv (n-lexed natp :hyp (natp n-lexed))
+               (n-tokenized natp :hyp (natp n-tokenized))
+               (bad-ids true-listp :hyp (true-listp bad)))
+  :parents nil
+  (if (endp tests)
+      (mv n-lexed n-tokenized (revappend bad nil))
+    (b* ((nats (rv-normalize (cdar tests)))
+         (trees (lexemize-rust nats))
+         ((when (reserrp trees))
+          (rv-tokenization (cdr tests) edition n-lexed n-tokenized bad))
+         (tokenizes (not (reserrp (lexeme-csts-to-lexemes trees 0 edition))))
+         (okp (and (iff tokenizes
+                        (tokenization-conditions-okp trees nats edition))
+                   (rv-keywords-okp trees edition))))
+      (rv-tokenization (cdr tests)
+                       edition
+                       (1+ n-lexed)
+                       (if tokenizes (1+ n-tokenized) n-tokenized)
+                       (if okp bad (cons (caar tests) bad)))))
+  :guard-hints (("Goal" :in-theory (enable rv-testp))))
+
+(define rv-go-tokenization ((in stringp) (edition rust::editionp) state)
+  :returns (mv summary state)
+  :parents nil
+  (b* (((mv tests state) (rv-read-tests in state))
+       ((mv n-lexed n-tokenized bad)
+        (rv-tokenization tests edition 0 0 nil)))
+    (mv (list n-lexed n-tokenized bad) state)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; Token boundaries: (rv-go-bounds in out state) writes, for each test,
 ; ("id" :err), ("id" :unbal), or ("id" (start . end) ...) with the
 ; code-point offsets of each token in the input (end exclusive),
+; which are the start and the end of its span,
 ; in edition 2024, the one that the Reference's rules correspond to.
 ; compare_bounds.py compares them with the tokens of the Reference's
 ; interpreter (reference-driver).  It returns the number of tests.
 
-(define rv-bounds-aux ((trees abnf::tree-listp) (pos natp) (acc true-listp))
+(define rv-bounds-aux ((tokens token+span-listp) (acc true-listp))
   :returns (bounds true-listp :hyp (true-listp acc))
   :parents nil
-  (if (endp trees)
+  (if (endp tokens)
       (revappend acc nil)
-    (b* ((tree (car trees))
-         (end (+ (lnfix pos) (len (abnf::tree->string tree))))
-         (lexeme (abs-lexeme tree (rust::edition-2024))))
-      (rv-bounds-aux (cdr trees)
-                     end
-                     (if (and (not (reserrp lexeme))
-                              (equal (lexeme-kind lexeme) :token))
-                         (cons (cons pos end) acc)
-                       acc)))))
+    (b* ((span (token+span->span (car tokens))))
+      (rv-bounds-aux (cdr tokens)
+                     (cons (cons (span->start span) (span->end span))
+                           acc)))))
 
 (define rv-bounds1 ((nats nat-listp))
   :parents nil
-  (b* ((trees (lexemize-rust nats))
-       ((when (reserrp trees)) :err)
-       (toks (tokenize-rust nats (rust::edition-2024) "t"))
+  (b* ((nats (rv-normalize nats))
+       (toks (tokenize-rust nats (rust::edition-2024)))
        ((when (reserrp toks)) :err)
        ((when (reserrp (build-token-trees toks))) :unbal))
-    (rv-bounds-aux trees 0 nil)))
+    (rv-bounds-aux toks nil)))
 
 (define rv-bounds ((tests rv-test-listp) (acc true-listp))
   :returns (results true-listp :hyp (true-listp acc))
@@ -333,4 +408,103 @@
   :parents nil
   (b* (((mv tests state) (rv-read-tests in state))
        (state (rv-write (rv-bounds tests nil) out state)))
+    (mv (len tests) state)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The lexemes against the text: (rv-go-reprint in edition state) returns
+; a list of the number of inputs that lex and tokenize,
+; and the ids of those among them whose lexemes, with their spans,
+; do not tile the input (see lexeme+span-list-tiles-p):
+; some lexeme does not give back, from its components,
+; the code points at its span.
+; There should be no such ids.
+; This is the check that the making of a source unit fails on;
+; here it is run on inputs that are not whole files.
+
+(define rv-reprint ((tests rv-test-listp)
+                    (edition rust::editionp)
+                    (n natp)
+                    (bad true-listp))
+  :returns (mv (n-tokenized natp :hyp (natp n))
+               (bad-ids true-listp :hyp (true-listp bad)))
+  :parents nil
+  (if (endp tests)
+      (mv n (revappend bad nil))
+    (b* ((nats (rv-normalize (cdar tests)))
+         (trees (lexemize-rust nats))
+         ((when (reserrp trees)) (rv-reprint (cdr tests) edition n bad))
+         (lexemes (lexeme-csts-to-lexemes trees 0 edition))
+         ((when (reserrp lexemes)) (rv-reprint (cdr tests) edition n bad)))
+      (rv-reprint (cdr tests)
+                  edition
+                  (1+ n)
+                  (if (lexeme+span-list-tiles-p lexemes nats 0)
+                      bad
+                    (cons (caar tests) bad)))))
+  :guard-hints (("Goal" :in-theory (enable rv-testp))))
+
+(define rv-go-reprint ((in stringp) (edition rust::editionp) state)
+  :returns (mv summary state)
+  :parents nil
+  (b* (((mv tests state) (rv-read-tests in state))
+       ((mv n bad) (rv-reprint tests edition 0 nil)))
+    (mv (list n bad) state)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The input layer: (rv-go-input in out edition state) reads the tests
+; of input_format.py, in which the naturals of a test are
+; the bytes of a whole file, and writes, for each test, ("id" x n),
+; where n is the length of the shebang that the file starts with
+; (0 if it starts with none, or if x is :utf8),
+; and x is one of the following.
+; - :utf8 if the bytes are not valid UTF-8.
+; - :err if the lexer or tokenizer rejects the file.
+; - :reprint if the lexer and the tokenizer accept the file
+;   but there is no source unit: the lexemes do not give back the text.
+;   This should not happen.
+; - :mismatched, :unclosed, or :unexpected if the token-tree builder
+;   rejects the tokens of the file, with that kind of error.
+; - :ok otherwise.
+; It returns the number of tests.
+
+(define rv-input1 ((bytes nat-listp) (edition rust::editionp))
+  :parents nil
+  (b* (((unless (byte-listp bytes)) (list :not-bytes 0))
+       (source (source-text-from-bytes bytes))
+       ((when (reserrp source)) (list :utf8 0))
+       (text (source-text->text source))
+       (shebang (shebang-length text))
+       (unit (source-unit-from-source-text source edition "t"))
+       ((when (reserrp unit))
+        (b* ((trees (lexemize-rust (nthcdr shebang text)))
+             ((when (reserrp trees)) (list :err shebang))
+             (lexemes (lexeme-csts-to-lexemes trees shebang edition))
+             ((when (reserrp lexemes)) (list :err shebang)))
+          (list :reprint shebang)))
+       (trees (source-unit-token-trees unit))
+       ((when (reserrp trees)) (list (rv-delim-error trees) shebang)))
+    (list :ok shebang)))
+
+(define rv-input ((tests rv-test-listp)
+                  (edition rust::editionp)
+                  (acc true-listp))
+  :returns (results true-listp :hyp (true-listp acc))
+  :parents nil
+  (if (endp tests)
+      (revappend acc nil)
+    (rv-input (cdr tests)
+              edition
+              (cons (cons (caar tests) (rv-input1 (cdar tests) edition)) acc)))
+  :guard-hints (("Goal" :in-theory (enable rv-testp))))
+
+(define rv-go-input ((in stringp)
+                     (out stringp)
+                     (edition rust::editionp)
+                     state)
+  :returns (mv (n natp) state)
+  :parents nil
+  (b* (((mv tests state) (rv-read-tests in state))
+       (state (rv-write (rv-input tests edition nil) out state)))
     (mv (len tests) state)))

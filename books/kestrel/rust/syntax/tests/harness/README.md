@@ -1,9 +1,11 @@
-# Differential tests of the lexer, tokenizer, and token-tree builder
+# Differential tests of the input layer, lexer, tokenizer, and token-tree builder
 
-These scripts compare the ACL2 Rust lexer, tokenizer, and token-tree builder
+These scripts compare the ACL2 Rust input layer, lexer, tokenizer,
+and token-tree builder
 (the books in `kestrel/rust/syntax`) with rustc,
 and with the interpreter of the Rust Reference's lexical grammar,
-on generated short inputs and on real source files.
+on generated short inputs, on generated whole files,
+and on real source files.
 The xdoc topic `rust$::differential-testing` says what is compared and why;
 this file says how to run the comparison.
 
@@ -12,6 +14,9 @@ and, if so, on how many token trees it has;
 when the delimiters do not match, it is also on the kind of error.
 The comparison with the Reference's interpreter
 is also on where each token starts and ends.
+For the input layer, the inputs are the bytes of whole files,
+and the comparison is on the kind of error, if any,
+and on whether the file starts with a shebang.
 
 ## Requirements
 
@@ -95,6 +100,38 @@ that it matches; for example, files with float literals:
 For each file where the two sides disagree,
 `compare_files.py` shows where the ACL2 lexer stopped.
 
+## The input layer
+
+What comes before lexing
+(UTF-8 decoding, the byte order mark, CR LF, the shebang)
+applies to a file as a whole,
+so these tests are whole files, given as bytes.
+`input_format.py` generates them (31,120 files),
+runs them through rustc (about 2 minutes), and compares:
+
+    python3 input_format.py gen $DATA/input-format
+    python3 input_format.py rustc $DATA/input-format --toolchain 1.87.0 --edition 2021
+
+    (rust$::rv-go-input "/data/input-format/cases.lsp" "/data/input-format/acl2-2021.lsp" (rust::edition-2021) state)
+
+    python3 input_format.py compare $DATA/input-format $DATA/input-format/rustc-1.87.0-2021.json $DATA/input-format/acl2-2021.lsp
+
+The output gives the totals, then the disagreements.
+It also lists rustc's first error for each file
+in which rustc found no error of its lexer:
+check that none of these messages is one of the lexer's
+(the script tells them by how they begin: see `LEX` in it).
+
+The script also has hand-written cases,
+each with the result expected of rustc:
+that the file compiles, or the start of the first error.
+They include the cases with more than one file
+(a module, a file named in `include!`),
+and those on which two versions of rustc differ.
+This runs them and reports any that does not come out as expected:
+
+    python3 input_format.py hand --toolchain 1.87.0 --toolchain 1.100.0
+
 ## The lexer against its specification
 
     (rust$::rv-go-spec "/data/tests.lsp" state)
@@ -102,6 +139,37 @@ For each file where the two sides disagree,
 This returns the number of inputs that lex, and the ids of those whose
 lexeme CSTs violate an executable conjunct of `rust$::lexing-okp`
 (every conjunct except maximal munch); there should be none.
+It also takes the converted whole files.
+
+## The tokenizer against its specification
+
+    (rust$::rv-go-tokenization "/data/tests.lsp" (rust::edition-2021) state)
+    (rust$::rv-go-tokenization "/data/tests.lsp" (rust::edition-2024) state)
+
+This returns the number of inputs that lex, the number of those that
+also tokenize, and the ids of the inputs that lex on which the tokenizer
+and the specification differ; there should be none.
+The lexer accepts two kinds of input that the tokenizer rejects:
+one with a raw identifier or a raw lifetime that has an excluded name,
+and, in edition 2024, one with a reserved guard.
+So the tokenizer, applied to the lexer's CSTs, should fail exactly when
+`rust$::tokenization-conditions-okp` does not hold of them.
+And the token that it makes of a lexeme should be a keyword token
+exactly when `rust$::keyword-lexeme-cst-p` holds of the lexeme.
+
+## The lexemes against the text
+
+    (rust$::rv-go-reprint "/data/tests.lsp" (rust::edition-2021) state)
+    (rust$::rv-go-reprint "/data/tests.lsp" (rust::edition-2024) state)
+
+This returns the number of inputs that lex and tokenize,
+and the ids of those whose lexemes, with their spans,
+do not tile the input (`rust$::lexeme+span-list-tiles-p`):
+some lexeme does not give back, from its components,
+the code points at its span.
+There should be none.
+It is the check that the making of a source unit ends with
+(`rust$::source-unit-wfp`), which is not yet proved to always succeed.
 It also takes the converted whole files.
 
 ## Another version of rustc
@@ -146,7 +214,7 @@ Build it with its output outside the books, and run it:
 The Reference's rules have no editions and always apply the reserved
 guards, so its results correspond to edition 2024.
 Its results also hold where each token starts and ends.
-To compare those with the ACL2 lexer:
+To compare those with the spans of the ACL2 tokens:
 
     (rust$::rv-go-bounds "/data/tests.lsp" "/data/acl2-bounds.lsp" state)
 
@@ -202,14 +270,48 @@ and writes `:unbal` if it rejects them.
 
 **Input adjustments.**
 `to_acl2.py` appends a line feed to each input,
-because the probe puts one after the input,
-and replaces each CR LF pair with LF,
-because rustc does that when it reads a file
-(in the ACL2 front end this belongs to the input layer, before lexing).
-`reference-driver` makes the same two adjustments,
+because the probe puts one after the input.
+The driver then replaces each CR LF pair with LF,
+with the function of the input layer (`rust$::normalize-crlf`),
+because rustc does that when it reads a file.
+`reference-driver` appends the line feed and replaces the pairs itself,
 and puts each input after a `;` and a line feed,
 because the interpreter treats the start of its input
 as the start of a file.
+
+**The input layer.**
+`input_format.py` gives rustc each file as it is, as a library crate,
+so rustc's parser and later phases see the tokens,
+and most files do not compile.
+What is compared is the class of the file:
+not valid UTF-8; an error of the lexer;
+an error about delimiters, with its kind; or none of these.
+rustc reports the errors of its lexer before those of its parser,
+so a file is in the last class when none of rustc's errors
+is one of the lexer's.
+For each file the driver writes
+`:utf8`, `:err`, `:mismatched`, `:unclosed`, `:unexpected`, or `:ok`,
+and the length of the shebang (0 if there is none).
+The driver makes a source unit of each file that lexes and tokenizes;
+it writes `:reprint` if that fails, which should not happen
+(the lexemes then do not give back the text).
+
+Whether a file starts with a shebang shows in its class
+only when the first line has an error;
+so some files are probes, built to show it in another way.
+After `#!` and the text under test, a `kept` probe has
+an inner attribute and a function on the same line,
+and a call of the function on the next line:
+if it compiles, the first line was not removed (no shebang);
+if rustc does not find the function, the line was removed (shebang).
+A `removed` probe has, after the attribute,
+the opening quote of a string that is never closed:
+if it compiles, the line was removed (shebang);
+if rustc reports the string, and no line feed comes before it,
+the line was not removed (no shebang).
+Any other outcome says nothing, and is not compared.
+The texts under test are sequences of up to three pieces:
+whitespace characters, comments of each kind, and other characters.
 
 **Known gaps.**
 `compare.py` and `compare_bounds.py` tag a disagreement as a known gap
@@ -226,7 +328,8 @@ remove each one when its gap is closed.
 | `gen_files.py` | Selects real source files |
 | `run_rustc.py` | Runs inputs through rustc |
 | `to_acl2.py` | Converts inputs to code-point lists for ACL2 |
-| `driver.lisp` | Runs inputs through the ACL2 lexer, tokenizer, and token-tree builder |
+| `input_format.py` | Whole files for the input layer: generates them, runs them through rustc, and compares |
+| `driver.lisp` | Runs inputs through the ACL2 input layer, lexer, tokenizer, and token-tree builder |
 | `compare.py` | Compares the results on short inputs |
 | `compare_files.py` | Compares the results on whole files |
 | `compare_results.py` | Compares two directories of results (two versions of rustc, or the Reference's interpreter and rustc) |
