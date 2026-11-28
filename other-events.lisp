@@ -24560,6 +24560,39 @@
                        msg))
               (t (value nil)))))))
 
+(defun absstobj-method-invariant-risk (method wrld)
+
+; Method is an absstobj-method record for a primitive, fn, of an abstract
+; stobj, st, and wrld contains the 'stobjs-in property for fn.  We return fn if
+; fn updates st and its guard is not a conjunction of recognizer calls on its
+; stobj formals; otherwise we return nil.
+
+; The {CORRESPONDENCE} and {PRESERVED} theorems for fn assume its guard.  So if
+; raw Lisp code, for example for a :program mode function, calls fn on
+; arguments that violate that guard, then the live foundational stobj may no
+; longer correspond to any abstract stobj -- even if the :exec function of fn
+; has no invariant-risk, for example because it only updates fields of type t.
+; Invariant-risk for fn avoids such calls by checking the guard of fn.  (See
+; books/system/tests/absstobj-export-invariant-risk.lisp for an example showing
+; how a guard violation could be exploited to prove nil in ACL2 Version_8.7,
+; because fn was not noted as having invariant-risk.)  Setting the
+; 'invariant-risk property for fn is unnecessary if this guard holds for every
+; call of fn, because each of its conjuncts is the recognizer of a stobj formal
+; applied to that formal, which is bound to a live stobj.
+
+  (let ((fn (access absstobj-method method :NAME))
+        (posn (access absstobj-method method :STOBJS-IN-POSN)))
+    (and posn ; else method is for the creator
+         (let ((stobjs-in (stobjs-in fn wrld)))
+           (and (member-eq (nth posn stobjs-in) ; st
+                           (access absstobj-method method :STOBJS-OUT))
+                (not (subsetp-equal
+                      (flatten-ands-in-lit
+                       (access absstobj-method method :GUARD-POST))
+                      (stobj-recognizer-terms (remove-eq nil stobjs-in)
+                                              wrld)))
+                fn)))))
+
 (defun make-absstobj-tuples (methods)
 
 ; Warning: If you change this, look for places that access absstobj tuples,
@@ -24578,13 +24611,17 @@
 ; trivially derives from the invariant-risk of its :exec function, fn_E, since
 ; a call of fn in raw Lisp is just the corresponding call of fn_E.
 
+; But fn can have invariant-risk even when fn_E does not, because fn has its
+; own guard; see absstobj-method-invariant-risk.
+
   (cond ((endp methods) wrld)
         (t (let ((method (car methods)))
              (put-defabsstobj-invariant-risk
               (cdr methods)
               (let ((invariant-risk
-                     (getpropc (access absstobj-method method :EXEC)
-                               'invariant-risk nil wrld)))
+                     (or (getpropc (access absstobj-method method :EXEC)
+                                   'invariant-risk nil wrld)
+                         (absstobj-method-invariant-risk method wrld))))
                 (cond (invariant-risk
                        (putprop (access absstobj-method method :NAME)
                                 'invariant-risk invariant-risk wrld))

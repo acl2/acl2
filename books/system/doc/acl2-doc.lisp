@@ -59595,13 +59595,17 @@ tables in the current Hons Space."
  })
 
  <p>Such warnings indicate potential slowdown due to aggressive protection by
- ACL2 against either:</p>
+ ACL2 against any of the following:</p>
 
  <ul>
 
- <li>writing a value of the wrong type to a @(see stobj) field; or</li>
+ <li>writing a value of the wrong type to a @(see stobj) field;</li>
 
- <li>performing an out-of-bounds write to an ACL2 @(see array).</li>
+ <li>performing an out-of-bounds write to an ACL2 @(see array); or</li>
+
+ <li>calling an exported function of an abstract stobj (see @(tsee
+ defabsstobj)) that updates that stobj, on arguments that fail to satisfy its
+ @(see guard).</li>
 
  </ul>
 
@@ -110576,6 +110580,13 @@ it."
  consider congruent stobjs when deciding whether to require @(':PROTECT T') to
  be specified for an exported function.  For an example, see @(see
  community-book) @('system/tests/protect-congruent-stobj.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug caused
+ by failing to account for @(see invariant-risk) when a @(':')@(tsee program)
+ mode function calls an exported function of an abstract @(see stobj) (see
+ @(tsee defabsstobj)) outside that function's @(see guard).  For an example,
+ see @(see community-book)
+ @('system/tests/absstobj-export-invariant-risk.lisp').</p>
 
  <p>Fixed several bugs with @('do$') that manifested themselves differently but
  were all caused by the same flaw.  The sixth argument of @('do$') is
