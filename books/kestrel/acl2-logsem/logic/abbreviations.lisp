@@ -93,3 +93,31 @@
 (defmacro+ lterm-mul$ (&rest args)
   :short "The variadic @(tsee *) abbreviation."
   `(lterm-mul (list ,@args)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define lterm-neg ((term ltermp))
+  :returns (call ltermp)
+  :short "The unary @(tsee -) abbreviation."
+  (lcall-unary-- term))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define lterm-sub ((term1 ltermp) (term2 ltermp))
+  :returns (call ltermp)
+  :short "The binary @(tsee -) abbreviation."
+  (lcall-binary-+ term1 (lterm-neg term2)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define lterm-inv ((term ltermp))
+  :returns (call ltermp)
+  :short "The unary @(tsee /) abbreviation."
+  (lcall-unary-/ term))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define lterm-div ((term1 ltermp) (term2 ltermp))
+  :returns (call ltermp)
+  :short "The binary @(tsee /) abbreviation."
+  (lcall-binary-* term1 (lterm-inv term2)))
