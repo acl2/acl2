@@ -41,18 +41,18 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-list ((terms lterm-listp))
+(define lterm-listof ((terms lterm-listp))
   :returns (term ltermp)
   :short "The @(tsee list) abbreviation."
   (cond ((endp terms) (lterm-nil))
-        (t (lcall-cons (car terms) (lterm-list (cdr terms)))))
+        (t (lcall-cons (car terms) (lterm-listof (cdr terms)))))
   :verify-guards :after-returns)
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defmacro+ lterm-list$ (&rest args)
+(defmacro+ lterm-listof$ (&rest args)
   :short "The variadic @(tsee list) abbreviation."
-  `(lterm-list (list ,@args)))
+  `(lterm-listof (list ,@args)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
