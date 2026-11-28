@@ -461,6 +461,8 @@
                  (combining-class-mapp map))
      (class-kept-ok x full map)))
 
+  (local (comp t))
+
   (defrulel class-kept-ok-listp-of-all-code-points
     (class-kept-ok-listp (all-code-points)
                          (if compat

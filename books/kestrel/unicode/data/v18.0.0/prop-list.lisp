@@ -27,9 +27,11 @@
 
 (include-book "../../ranges")
 
+(include-book "std/util/defconsts" :dir :system)
+
 ; Pattern_White_Space: 5 ranges, 11 code points.
 
-(defconst *pattern-white-space-v18.0.0*
+(defconsts *pattern-white-space-v18.0.0*
   (list (range #x0009 #x000D)
         (range #x0020 #x0020)
         (range #x0085 #x0085)
@@ -43,7 +45,7 @@
 
 ; Bidi_Control: 4 ranges, 12 code points.
 
-(defconst *bidi-control-v18.0.0*
+(defconsts *bidi-control-v18.0.0*
   (list (range #x061C #x061C)
         (range #x200E #x200F)
         (range #x202A #x202E)
@@ -56,7 +58,7 @@
 
 ; Join_Control: 1 ranges, 2 code points.
 
-(defconst *join-control-v18.0.0*
+(defconsts *join-control-v18.0.0*
   (list (range #x200C #x200D)))
 
 (assert-event (equal (len *join-control-v18.0.0*) 1))
@@ -66,7 +68,7 @@
 
 ; Variation_Selector: 4 ranges, 260 code points.
 
-(defconst *variation-selector-v18.0.0*
+(defconsts *variation-selector-v18.0.0*
   (list (range #x180B #x180D)
         (range #x180F #x180F)
         (range #xFE00 #xFE0F)
@@ -79,7 +81,7 @@
 
 ; Noncharacter_Code_Point: 18 ranges, 66 code points.
 
-(defconst *noncharacter-code-point-v18.0.0*
+(defconsts *noncharacter-code-point-v18.0.0*
   (list (range #xFDD0 #xFDEF)
         (range #xFFFE #xFFFF)
         (range #x1FFFE #x1FFFF)
@@ -106,7 +108,7 @@
 
 ; Deprecated: 8 ranges, 15 code points.
 
-(defconst *deprecated-v18.0.0*
+(defconsts *deprecated-v18.0.0*
   (list (range #x0149 #x0149)
         (range #x0673 #x0673)
         (range #x0F77 #x0F77)
@@ -123,7 +125,7 @@
 
 ; Prepended_Concatenation_Mark: 7 ranges, 13 code points.
 
-(defconst *prepended-concatenation-mark-v18.0.0*
+(defconsts *prepended-concatenation-mark-v18.0.0*
   (list (range #x0600 #x0605)
         (range #x06DD #x06DD)
         (range #x070F #x070F)
@@ -141,7 +143,7 @@
 
 ; Pattern_Syntax: 28 ranges, 2760 code points.
 
-(defconst *pattern-syntax-v18.0.0*
+(defconsts *pattern-syntax-v18.0.0*
   (list (range #x0021 #x002F)
         (range #x003A #x0040)
         (range #x005B #x005E)
@@ -178,7 +180,7 @@
 
 ; Other_ID_Start: 4 ranges, 6 code points.
 
-(defconst *other-id-start-v18.0.0*
+(defconsts *other-id-start-v18.0.0*
   (list (range #x1885 #x1886)
         (range #x2118 #x2118)
         (range #x212E #x212E)
@@ -191,7 +193,7 @@
 
 ; Other_ID_Continue: 7 ranges, 16 code points.
 
-(defconst *other-id-continue-v18.0.0*
+(defconsts *other-id-continue-v18.0.0*
   (list (range #x00B7 #x00B7)
         (range #x0387 #x0387)
         (range #x1369 #x1371)
@@ -207,7 +209,7 @@
 
 ; ID_Compat_Math_Start: 13 ranges, 13 code points.
 
-(defconst *id-compat-math-start-v18.0.0*
+(defconsts *id-compat-math-start-v18.0.0*
   (list (range #x2202 #x2202)
         (range #x2207 #x2207)
         (range #x221E #x221E)
@@ -229,7 +231,7 @@
 
 ; ID_Compat_Math_Continue: 18 ranges, 43 code points.
 
-(defconst *id-compat-math-continue-v18.0.0*
+(defconsts *id-compat-math-continue-v18.0.0*
   (list (range #x00B2 #x00B3)
         (range #x00B9 #x00B9)
         (range #x2070 #x2070)
@@ -256,7 +258,7 @@
 
 ; Regional_Indicator: 1 ranges, 26 code points.
 
-(defconst *regional-indicator-v18.0.0*
+(defconsts *regional-indicator-v18.0.0*
   (list (range #x1F1E6 #x1F1FF)))
 
 (assert-event (equal (len *regional-indicator-v18.0.0*) 1))
@@ -266,7 +268,7 @@
 
 ; White_Space: 10 ranges, 25 code points.
 
-(defconst *white-space-v18.0.0*
+(defconsts *white-space-v18.0.0*
   (list (range #x0009 #x000D)
         (range #x0020 #x0020)
         (range #x0085 #x0085)

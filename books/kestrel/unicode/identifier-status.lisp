@@ -258,6 +258,8 @@
     :rule-classes :linear
     :enable (code-point-fix code-point-p))
 
+  (local (comp t))
+
   (defrulel runs-agree-p-of-identifier-type-runs
     (runs-agree-p (identifier-type-runs ver)
                   (identifier-allowed-ranges ver))

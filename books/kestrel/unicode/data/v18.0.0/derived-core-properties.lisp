@@ -27,9 +27,11 @@
 
 (include-book "../../ranges")
 
+(include-book "std/util/defconsts" :dir :system)
+
 ; XID_Start: 702 ranges, 158716 code points.
 
-(defconst *xid-start-v18.0.0*
+(defconsts *xid-start-v18.0.0*
   (list (range #x0041 #x005A)
         (range #x0061 #x007A)
         (range #x00AA #x00AA)
@@ -740,7 +742,7 @@
 
 ; XID_Continue: 821 ranges, 162081 code points.
 
-(defconst *xid-continue-v18.0.0*
+(defconsts *xid-continue-v18.0.0*
   (list (range #x0030 #x0039)
         (range #x0041 #x005A)
         (range #x005F #x005F)
@@ -1570,7 +1572,7 @@
 
 ; Default_Ignorable_Code_Point: 17 ranges, 4174 code points.
 
-(defconst *default-ignorable-code-point-v18.0.0*
+(defconsts *default-ignorable-code-point-v18.0.0*
   (list (range #x00AD #x00AD)
         (range #x034F #x034F)
         (range #x061C #x061C)
@@ -1598,7 +1600,7 @@
 
 ; ID_Start: 695 ranges, 158739 code points.
 
-(defconst *id-start-v18.0.0*
+(defconsts *id-start-v18.0.0*
   (list (range #x0041 #x005A)
         (range #x0061 #x007A)
         (range #x00AA #x00AA)
@@ -2302,7 +2304,7 @@
 
 ; ID_Continue: 814 ranges, 162100 code points.
 
-(defconst *id-continue-v18.0.0*
+(defconsts *id-continue-v18.0.0*
   (list (range #x0030 #x0039)
         (range #x0041 #x005A)
         (range #x005F #x005F)

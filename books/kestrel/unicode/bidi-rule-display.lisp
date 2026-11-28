@@ -1020,6 +1020,8 @@
                  (versionp ver))
      (mirrored-class-ok x ver)))
 
+  (local (comp t))
+
   (defrulel mirrored-class-ok-listp-of-all-code-points
     (mirrored-class-ok-listp (all-code-points) (version-fix ver))
     :enable (version-fix-in-terms-of-version-case

@@ -59,6 +59,19 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+; Some parts of NormalizationTest.txt have tens of thousands of rows.
+; Bound both the length of each LIST and the nesting depth during evaluation
+; of the generated DEFCONSTS forms, to fit on GCL's value stack.
+(defmacro normalization-test-lines (&rest lines)
+  (let ((n (len lines)))
+    (if (<= n 32)
+        (cons 'list lines)
+      (let ((half (floor n 2)))
+        `(binary-append (normalization-test-lines ,@(take half lines))
+                        (normalization-test-lines ,@(nthcdr half lines)))))))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (fty::defprod normalization-test-part
   :short "Fixtype of the parts of the normalization conformance test."
   ((number nat)

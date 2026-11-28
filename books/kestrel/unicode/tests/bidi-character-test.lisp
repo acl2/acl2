@@ -184,6 +184,8 @@
 
 ; The file has 91,707 lines.
 
+(local (comp t))
+
 (assert-event
  (equal (bidi-character-test-count *bidi-character-test* 0) 91707))
 

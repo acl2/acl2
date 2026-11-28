@@ -380,6 +380,8 @@
                                      code-point-p))))
 
 (test (equal (len *hangul-syllable-names*) 11172))
+(local (comp t))
+
 (test (equal (hangul-syllable-names-from #xAC00 *v16*)
              *hangul-syllable-names*))
 (test (equal (hangul-syllable-names-from #xAC00 *v17*)
@@ -430,6 +432,8 @@
 (test (equal (name-kinds-size *v17*) 159801))
 (test (equal (name-kinds-size *v18*) 172808))
 
+(local (comp t))
+
 (test (equal (named-code-point-count (all-code-points) *v16* 0)
              (name-kinds-size *v16*)))
 (test (equal (named-code-point-count (all-code-points) *v17* 0)
@@ -456,6 +460,8 @@
                     (equal code (char-code #\_))))
          (name-ignored-chars-below-ok code ver)))
   :guard-hints (("Goal" :in-theory (enable code-point-p))))
+
+(local (comp t))
 
 (test (name-ignored-chars-below-ok 256 *v16*))
 (test (name-ignored-chars-below-ok 256 *v17*))
