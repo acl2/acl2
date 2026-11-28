@@ -97,27 +97,27 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define lterm-neg ((arg ltermp))
-  :returns (call ltermp)
+  :returns (term ltermp)
   :short "The unary @(tsee -) abbreviation."
   (lcall-unary-- arg))
 
 ;;;;;;;;;;;;;;;;;;;;
 
 (define lterm-sub ((arg1 ltermp) (arg2 ltermp))
-  :returns (call ltermp)
+  :returns (term ltermp)
   :short "The binary @(tsee -) abbreviation."
   (lcall-binary-+ arg1 (lterm-neg arg2)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define lterm-inv ((arg ltermp))
-  :returns (call ltermp)
+  :returns (term ltermp)
   :short "The unary @(tsee /) abbreviation."
   (lcall-unary-/ arg))
 
 ;;;;;;;;;;;;;;;;;;;;
 
 (define lterm-div ((arg1 ltermp) (arg2 ltermp))
-  :returns (call ltermp)
+  :returns (term ltermp)
   :short "The binary @(tsee /) abbreviation."
   (lcall-binary-* arg1 (lterm-inv arg2)))
