@@ -110238,6 +110238,12 @@ it."
  changes to the raw Lisp definitions of the above-mentioned symbols in the
  @('\"ACL2\"') package.</p>
 
+ <p>The default test for @(tsee search) is now @(tsee eql) instead of @(tsee
+ equal).  ALthough @(':test equal') is supported, a @(see guard) requires that
+ if so and if two lists are supplied, then at least one of those lists must
+ satisfy @(tsee eqlable-listp).  See the release note item below about a fix
+ for a soundness bug in @(tsee search).</p>
+
  <h3>New Features</h3>
 
  <p>For @(tsee defstobj) fields of hash-table type, a new &ldquo;keys&rdquo;
@@ -110999,6 +111005,14 @@ it."
  href='https://github.com/Clozure/ccl/issues/733'>related CCL bug</a>, as
  described in a comment labeled &ldquo;AI fix 1&rdquo; about CCL bug 733 in
  ACL2 source file @('acl2.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug in
+ @(tsee search), which in @(see guard)-verified code compared list members
+ using @(tsee eql) by default, although its logical definition uses @(tsee
+ equal).  The default @(':test') is now @('eql'), as in Common Lisp, and for
+ that test the guard requires one of the two lists to satisfy @(tsee
+ eqlable-listp); @(':test 'equal') is still supported.  For an example, see
+ @(see community-book) @('system/tests/search-eql-vs-equal.lisp').</p>
 
  <p>(CCL only) Worked around the following CCL bugs using suggestions from AI
  that were passed along by Stephen Westfold, who created these CCL Issues.
@@ -136727,6 +136741,7 @@ work on <tt>(q x)</tt>.</p>
   (search \"cd\" \"Cdabcdefcde\" :test 'char-equal) ; = 0 (case-insensitive)
   (search \"ac\" \"Cdabcdefcde\")                   ; = nil
   (search '(a b) '(9 8 a b 7 6))                    ; = 2
+  (search '((a b)) '(9 (a b) 7) :test 'equal)       ; = 1
 
   General Form:
   (search seq1 seq2 &key from-end test start1 start2 end1 end2)
@@ -136737,7 +136752,9 @@ work on <tt>(q x)</tt>.</p>
  no such match is found; otherwise it returns the (zero-based) index of the
  first match by default, but a non-@('nil') value of keyword argument
  @(':from-end') causes it to return the last match.  The @(':test') is
- @('equal') by default.  The other legal value for @(':test') is
+ @('eql') by default, as in Common Lisp, and may also be @('equal');
+ logically, these two tests give the same result (but see the @(see guard)
+ requirements below).  The other legal value for @(':test') is
  @('char-equal'), which can be given only for two strings, in which case the
  match is case-insensitive.  Finally, values of @(':start1') and @(':end1') for
  the first sequence, and of @(':start2') and @(':end2') for the second
@@ -136753,9 +136770,14 @@ work on <tt>(q x)</tt>.</p>
  <li>The two arguments much both satisfy @(tsee true-listp) or else must both
  be strings.</li>
 
- <li>The @(':test') must evaluate to one of the symbols @(tsee equal) or
- @(tsee char-equal), where the latter is only allowed if the (first) two
- arguments are strings.</li>
+ <li>The @(':test') must evaluate to one of the symbols @(tsee eql), @(tsee
+ equal), or @(tsee char-equal), where the last is only allowed if the (first)
+ two arguments are strings.</li>
+
+ <li>If the @(':test') is @('eql') (the default) and the (first) two arguments
+ are lists, then at least one of them must satisfy @(tsee eqlable-listp),
+ since Common Lisp's @('search') then compares using @(tsee eql).  To search
+ lists of arbitrary objects, use @(':test 'equal').</li>
 
  <li>The values of @(':start1'), @(':start2'), @(':end1'), and @(':end2') must
  all be natural numbers, where if omitted they default to 0, 0, the length

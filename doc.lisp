@@ -107117,6 +107117,12 @@ Changes to Existing Features
   fixed by changes to the raw Lisp definitions of the above-mentioned
   symbols in the [30m[47m\"ACL2\"[0m[0m package.
 
+  The default test for [30m[47m[search][0m[0m is now [30m[47m[eql][0m[0m instead of [30m[47m[equal][0m[0m.
+  ALthough [30m[47m:test equal[0m[0m is supported, a [guard] requires that if so
+  and if two lists are supplied, then at least one of those lists
+  must satisfy [30m[47m[eqlable-listp][0m[0m.  See the release note item below
+  about a fix for a soundness bug in [30m[47m[search][0m[0m.
+
 
 New Features
 
@@ -107886,6 +107892,14 @@ Bug Fixes From AI via Eric Smith
   https://github.com/Clozure/ccl/issues/733}, as described in a
   comment labeled ``AI fix 1'' about CCL bug 733 in ACL2 source file
   [30m[47macl2.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  in [30m[47m[search][0m[0m, which in [guard]-verified code compared list members
+  using [30m[47m[eql][0m[0m by default, although its logical definition uses
+  [30m[47m[equal][0m[0m.  The default [30m[47m:test[0m[0m is now [30m[47meql[0m[0m, as in Common Lisp, and for
+  that test the guard requires one of the two lists to satisfy
+  [30m[47m[eqlable-listp][0m[0m; [30m[47m:test 'equal[0m[0m is still supported.  For an example,
+  see [community-book] [30m[47msystem/tests/search-eql-vs-equal.lisp[0m[0m.
 
   (CCL only) Worked around the following CCL bugs using suggestions
   from AI that were passed along by Stephen Westfold, who created
@@ -136305,6 +136319,7 @@ Further information
     (search \"cd\" \"Cdabcdefcde\" :test 'char-equal) ; = 0 (case-insensitive)
     (search \"ac\" \"Cdabcdefcde\")                   ; = nil
     (search '(a b) '(9 8 a b 7 6))                    ; = 2
+    (search '((a b)) '(9 (a b) 7) :test 'equal)       ; = 1
 
     General Form:
     (search seq1 seq2 &key from-end test start1 start2 end1 end2)
@@ -136314,7 +136329,9 @@ Further information
   [30m[47mnil[0m[0m if no such match is found; otherwise it returns the
   (zero-based) index of the first match by default, but a non-[30m[47mnil[0m[0m
   value of keyword argument [30m[47m:from-end[0m[0m causes it to return the last
-  match.  The [30m[47m:test[0m[0m is [30m[47mequal[0m[0m by default.  The other legal value for
+  match.  The [30m[47m:test[0m[0m is [30m[47meql[0m[0m by default, as in Common Lisp, and may
+  also be [30m[47mequal[0m[0m; logically, these two tests give the same result (but
+  see the [guard] requirements below).  The other legal value for
   [30m[47m:test[0m[0m is [30m[47mchar-equal[0m[0m, which can be given only for two strings, in
   which case the match is case-insensitive.  Finally, values of
   [30m[47m:start1[0m[0m and [30m[47m:end1[0m[0m for the first sequence, and of [30m[47m:start2[0m[0m and [30m[47m:end2[0m[0m
@@ -136328,9 +136345,14 @@ Further information
     * The two arguments much both satisfy [30m[47m[true-listp][0m[0m or else must both be
       strings.
 
-    * The [30m[47m:test[0m[0m must evaluate to one of the symbols [30m[47m[equal][0m[0m or
-      [30m[47m[char-equal][0m[0m, where the latter is only allowed if the (first)
-      two arguments are strings.
+    * The [30m[47m:test[0m[0m must evaluate to one of the symbols [30m[47m[eql][0m[0m, [30m[47m[equal][0m[0m, or
+      [30m[47m[char-equal][0m[0m, where the last is only allowed if the (first) two
+      arguments are strings.
+
+    * If the [30m[47m:test[0m[0m is [30m[47meql[0m[0m (the default) and the (first) two arguments are
+      lists, then at least one of them must satisfy [30m[47m[eqlable-listp][0m[0m,
+      since Common Lisp's [30m[47msearch[0m[0m then compares using [30m[47m[eql][0m[0m.  To
+      search lists of arbitrary objects, use [30m[47m:test 'equal[0m[0m.
 
     * The values of [30m[47m:start1[0m[0m, [30m[47m:start2[0m[0m, [30m[47m:end1[0m[0m, and [30m[47m:end2[0m[0m must all be natural
       numbers, where if omitted they default to 0, 0, the length [30m[47mlen1[0m[0m
@@ -136350,7 +136372,7 @@ Definition
 
   [31;1mMacro: [0m<search>
 
-    (defmacro search (seq1 seq2 &key from-end (test ''equal)
+    (defmacro search (seq1 seq2 &key from-end (test ''eql)
                            (start1 '0)
                            (start2 '0)
                            (end1 'nil end1p)
