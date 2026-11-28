@@ -160,3 +160,10 @@
   (if (= (rfix im) 0)
       (lterm-rat re)
     (lcall-complex (lterm-rat re) (lterm-rat im))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define lterm-char ((ch characterp))
+  :returns (term ltermp)
+  :short "The character abbreviation."
+  (lcall-code-char (lterm-nat (char-code ch))))
