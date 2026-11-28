@@ -177,6 +177,8 @@
                  (bidi-formatting-class-mapp map))
      (class-ok x map)))
 
+  (local (comp t))
+
   (defrulel class-ok-listp-of-all-code-points
     (class-ok-listp (all-code-points) (bidi-formatting-classes ver))
     :enable (bidi-formatting-classes

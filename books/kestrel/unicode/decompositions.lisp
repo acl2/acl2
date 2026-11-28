@@ -288,6 +288,8 @@
      and kept in its certificate,
      so they are not computed again each time the book is included."))
 
+  (local (comp t)) ; Compile the table builders before applying them to the UCD maps.
+
   ;; Unicode 16.0.0:
 
   (defconsts *canonical-decomposition-v16.0.0*
@@ -485,6 +487,8 @@
                  (decomposition-mapp compat))
      (maps-ok x canonical compat)))
 
+  (local (comp t))
+
   (defrulel maps-ok-listp-of-all-code-points
     (maps-ok-listp (all-code-points)
                    (canonical-decompositions ver)
@@ -640,6 +644,8 @@
                  (decomposition-mapp full))
      (closed-ok x full)))
 
+  (local (comp t))
+
   (defrulel closed-ok-listp-of-all-code-points
     (closed-ok-listp (all-code-points)
                      (if compat
@@ -708,6 +714,8 @@
                  (decomposition-mapp canonical)
                  (decomposition-mapp compat))
      (keys-ok x canonical compat)))
+
+  (local (comp t))
 
   (defrulel keys-ok-listp-of-all-code-points
     (keys-ok-listp (all-code-points)
@@ -822,6 +830,8 @@
                  (decomposition-mapp full))
      (equation-ok x mappings full)))
 
+  (local (comp t))
+
   (defrulel equation-ok-listp-of-all-code-points-when-canonical
     (equation-ok-listp (all-code-points)
                        (canonical-mappings ver)
@@ -915,6 +925,8 @@
                  (decomposition-mapp canonical)
                  (decomposition-mapp full))
      (two-step-ok x canonical full)))
+
+  (local (comp t))
 
   (defrulel two-step-ok-listp-of-all-code-points
     (two-step-ok-listp (all-code-points)

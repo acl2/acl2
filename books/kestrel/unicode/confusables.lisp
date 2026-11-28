@@ -222,6 +222,8 @@
                  (prototype-mapp map))
      (entry-ok x map)))
 
+  (local (comp t)) ; GCL needs compiled recursion for the full code-point list.
+
   (defrulel entry-ok-listp-of-all-code-points
     (entry-ok-listp (all-code-points) (prototypes ver))
     :enable (prototypes

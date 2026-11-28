@@ -406,6 +406,8 @@
                  (versionp ver))
      (stable-ok x ver)))
 
+  (local (comp t))
+
   (defrulel stable-ok-listp-of-all-code-points
     (stable-ok-listp (all-code-points) (version-fix ver))
     :enable (version-fix-in-terms-of-version-case
@@ -449,6 +451,8 @@
      :guard (and (code-point-listp x)
                  (versionp ver))
      (decomposition-ok x ver)))
+
+  (local (comp t))
 
   (defrulel decomposition-ok-listp-of-all-code-points
     (decomposition-ok-listp (all-code-points) (version-fix ver))

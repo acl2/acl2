@@ -162,6 +162,8 @@
 
   ;; Unicode 16.0.0:
 
+  (local (comp t))
+
   (defconsts *composition-firsts-v16.0.0*
     (composition-firsts (all-code-points)
                         *canonical-decomposition-mapping-v16.0.0*
@@ -371,6 +373,8 @@
                  (versionp ver))
      (members-ok x ver)))
 
+  (local (comp t))
+
   (defrulel members-ok-listp-of-all-code-points
     (members-ok-listp (all-code-points) (version-fix ver))
     :enable (version-fix-in-terms-of-version-case
@@ -442,6 +446,8 @@
      :guard (and (code-point-listp x)
                  (versionp ver))
      (low-ok x ver)))
+
+  (local (comp t))
 
   (defrulel low-ok-listp-of-all-code-points
     (low-ok-listp (all-code-points) (version-fix ver))

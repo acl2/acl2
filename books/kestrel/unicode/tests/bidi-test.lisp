@@ -200,6 +200,8 @@
 
 ; The file has 490,846 lines, which are 770,241 tests.
 
+(local (comp t))
+
 (assert-event
  (mv-let (lines tests)
      (bidi-test-counts *bidi-test* 0 0)

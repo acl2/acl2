@@ -126,6 +126,8 @@
                  (versionp ver))
      (mirror-ok x ver)))
 
+  (local (comp t))
+
   (defrulel mirror-ok-listp-of-all-code-points
     (mirror-ok-listp (all-code-points) (version-fix ver))
     :enable (version-fix-in-terms-of-version-case

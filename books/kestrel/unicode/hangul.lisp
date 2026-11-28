@@ -405,6 +405,8 @@
      :guard (code-point-listp x)
      (syllable-facts-ok x)))
 
+  (local (comp t))
+
   (defrulel syllable-facts-ok-listp-of-all-syllables
     (syllable-facts-ok-listp (integers-from-to #xAC00 #xD7A3)))
 
@@ -541,6 +543,8 @@
      :guard (and (code-point-listp x)
                  (code-point-listp seconds))
      (pairs-ok x seconds)))
+
+  (local (comp t))
 
   (defrulel pairs-ok-listp-of-all-firsts-and-seconds
     (pairs-ok-listp (integers-from-to #x1100 #xD7A3)

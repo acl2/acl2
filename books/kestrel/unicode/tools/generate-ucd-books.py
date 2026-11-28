@@ -607,7 +607,9 @@ class Book:
                      % (what, len(ranges), sum(has)))
         self.blank()
         const = self.constant(name)
-        self.lines.append("(defconst %s" % const)
+        # Save the value so loading the compiled book never calls LIST
+        # with a separate argument for each range.
+        self.lines.append("(defconsts %s" % const)
         if not ranges:
             self.lines.append("  nil)")
         else:
@@ -718,7 +720,7 @@ def book_derived_core_properties(version, sources):
     parsed = parse_property_file(source)
     book = Book(version, "derived-core-properties",
                 "Properties from DerivedCoreProperties.txt.",
-                [source], ["ranges"])
+                [source], ["ranges"], ["std/util/defconsts"])
     xid_start = binary_property(source, parsed, "XID_Start")
     xid_continue = binary_property(source, parsed, "XID_Continue")
     book.range_list("xid-start", xid_start, "XID_Start")
@@ -741,7 +743,7 @@ def book_prop_list(version, sources):
     parsed = parse_property_file(source)
     book = Book(version, "prop-list",
                 "Properties from PropList.txt.",
-                [source], ["ranges"])
+                [source], ["ranges"], ["std/util/defconsts"])
     book.range_list("pattern-white-space",
                    binary_property(source, parsed, "Pattern_White_Space"),
                    "Pattern_White_Space")
@@ -991,7 +993,7 @@ def book_derived_normalization_props(version, sources):
     parsed = parse_property_file(source)
     book = Book(version, "derived-normalization-props",
                 "Properties from DerivedNormalizationProps.txt.",
-                [source], ["ranges"])
+                [source], ["ranges"], ["std/util/defconsts"])
 
     fce = binary_property(source, parsed, "Full_Composition_Exclusion")
     if fce != full_composition_exclusion_from_primary_data(sources):
@@ -1375,7 +1377,7 @@ def book_emoji_data(version, sources):
     parsed = parse_property_file(source)
     book = Book(version, "emoji-data",
                 "Emoji properties, from emoji/emoji-data.txt.",
-                [source], ["ranges"])
+                [source], ["ranges"], ["std/util/defconsts"])
     names = ["Emoji", "Emoji_Presentation", "Emoji_Modifier",
              "Emoji_Modifier_Base", "Emoji_Component",
              "Extended_Pictographic"]
@@ -1395,7 +1397,7 @@ def book_identifier_status(version, sources):
     book = Book(version, "identifier-status",
                 "Identifier_Status, from the file IdentifierStatus.txt"
                 " of UTS #39.",
-                [source], ["ranges"])
+                [source], ["ranges"], ["std/util/defconsts"])
     parsed = parse_property_file(source)
     value = enumerated_property(source, parsed)
     if set(value) != {"Allowed", "Restricted"}:
@@ -1663,7 +1665,7 @@ def book_normalization_test(version, sources):
         lines.append("   (normalization-test-part")
         lines.append("    %d" % number)
         if before is None:
-            lines.append("    (list")
+            lines.append("    (normalization-test-lines")
             for columns in tests:
                 lines.append("     " + line_form(columns))
             lines[-1] += "))"
@@ -1674,7 +1676,7 @@ def book_normalization_test(version, sources):
             for kind, value in edits[number]:
                 if kind == "add":
                     lines.append("      (normalization-test-edit-add")
-                    lines.append("       (list")
+                    lines.append("       (normalization-test-lines")
                     for columns in value:
                         lines.append("        " + line_form(columns))
                     lines[-1] += "))"

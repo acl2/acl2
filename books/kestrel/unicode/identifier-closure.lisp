@@ -136,6 +136,8 @@
                  (range-listp start))
      (starter-ok x map start)))
 
+  (local (comp t))
+
   (defrulel starter-ok-listp-of-all-code-points
     (starter-ok-listp (all-code-points)
                       (canonical-combining-class-map ver)
@@ -204,6 +206,8 @@
                  (range-listp start)
                  (range-listp continue))
      (canonical-ok x full start continue)))
+
+  (local (comp t))
 
   (defrulel canonical-ok-listp-of-all-code-points
     (canonical-ok-listp (all-code-points)
@@ -285,6 +289,8 @@
                  (range-listp start)
                  (range-listp continue))
      (compatibility-ok x full start continue)))
+
+  (local (comp t))
 
   (defrulel compatibility-ok-listp-of-all-code-points
     (compatibility-ok-listp (all-code-points)

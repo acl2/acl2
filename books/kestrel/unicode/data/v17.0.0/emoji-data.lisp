@@ -27,9 +27,11 @@
 
 (include-book "../../ranges")
 
+(include-book "std/util/defconsts" :dir :system)
+
 ; Emoji: 151 ranges, 1438 code points.
 
-(defconst *emoji-v17.0.0*
+(defconsts *emoji-v17.0.0*
   (list (range #x0023 #x0023)
         (range #x002A #x002A)
         (range #x0030 #x0039)
@@ -189,7 +191,7 @@
 
 ; Emoji_Presentation: 81 ranges, 1219 code points.
 
-(defconst *emoji-presentation-v17.0.0*
+(defconsts *emoji-presentation-v17.0.0*
   (list (range #x231A #x231B)
         (range #x23E9 #x23EC)
         (range #x23F0 #x23F0)
@@ -279,7 +281,7 @@
 
 ; Emoji_Modifier: 1 ranges, 5 code points.
 
-(defconst *emoji-modifier-v17.0.0*
+(defconsts *emoji-modifier-v17.0.0*
   (list (range #x1F3FB #x1F3FF)))
 
 (assert-event (equal (len *emoji-modifier-v17.0.0*) 1))
@@ -289,7 +291,7 @@
 
 ; Emoji_Modifier_Base: 40 ranges, 134 code points.
 
-(defconst *emoji-modifier-base-v17.0.0*
+(defconsts *emoji-modifier-base-v17.0.0*
   (list (range #x261D #x261D)
         (range #x26F9 #x26F9)
         (range #x270A #x270D)
@@ -338,7 +340,7 @@
 
 ; Emoji_Component: 10 ranges, 146 code points.
 
-(defconst *emoji-component-v17.0.0*
+(defconsts *emoji-component-v17.0.0*
   (list (range #x0023 #x0023)
         (range #x002A #x002A)
         (range #x0030 #x0039)
@@ -357,7 +359,7 @@
 
 ; Extended_Pictographic: 156 ranges, 2848 code points.
 
-(defconst *extended-pictographic-v17.0.0*
+(defconsts *extended-pictographic-v17.0.0*
   (list (range #x00A9 #x00A9)
         (range #x00AE #x00AE)
         (range #x203C #x203C)

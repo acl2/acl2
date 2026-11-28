@@ -27,9 +27,11 @@
 
 (include-book "../../ranges")
 
+(include-book "std/util/defconsts" :dir :system)
+
 ; Full_Composition_Exclusion: 73 ranges, 1120 code points.
 
-(defconst *full-composition-exclusion-v16.0.0*
+(defconsts *full-composition-exclusion-v16.0.0*
   (list (range #x0340 #x0341)
         (range #x0343 #x0344)
         (range #x0374 #x0374)
@@ -113,7 +115,7 @@
 
 ; NFD_QC=No: 242 ranges, 13253 code points.
 
-(defconst *nfd-quick-check-no-v16.0.0*
+(defconsts *nfd-quick-check-no-v16.0.0*
   (list (range #x00C0 #x00C5)
         (range #x00C7 #x00CF)
         (range #x00D1 #x00D6)
@@ -364,7 +366,7 @@
 
 ; NFC_QC=No: 73 ranges, 1120 code points.
 
-(defconst *nfc-quick-check-no-v16.0.0*
+(defconsts *nfc-quick-check-no-v16.0.0*
   (list (range #x0340 #x0341)
         (range #x0343 #x0344)
         (range #x0374 #x0374)
@@ -446,7 +448,7 @@
 
 ; NFC_QC=Maybe: 49 ranges, 132 code points.
 
-(defconst *nfc-quick-check-maybe-v16.0.0*
+(defconsts *nfc-quick-check-maybe-v16.0.0*
   (list (range #x0300 #x0304)
         (range #x0306 #x030C)
         (range #x030F #x030F)
@@ -504,7 +506,7 @@
 
 ; NFKD_QC=No: 408 ranges, 17085 code points.
 
-(defconst *nfkd-quick-check-no-v16.0.0*
+(defconsts *nfkd-quick-check-no-v16.0.0*
   (list (range #x00A0 #x00A0)
         (range #x00A8 #x00A8)
         (range #x00AA #x00AA)
@@ -921,7 +923,7 @@
 
 ; NFKC_QC=No: 256 ranges, 4964 code points.
 
-(defconst *nfkc-quick-check-no-v16.0.0*
+(defconsts *nfkc-quick-check-no-v16.0.0*
   (list (range #x00A0 #x00A0)
         (range #x00A8 #x00A8)
         (range #x00AA #x00AA)
@@ -1186,7 +1188,7 @@
 
 ; NFKC_QC=Maybe: 49 ranges, 132 code points.
 
-(defconst *nfkc-quick-check-maybe-v16.0.0*
+(defconsts *nfkc-quick-check-maybe-v16.0.0*
   (list (range #x0300 #x0304)
         (range #x0306 #x030C)
         (range #x030F #x030F)
