@@ -22281,8 +22281,8 @@
                            new-stobjs-out stobjs-out bindings known-stobjs
                            flet-alist ctx wrld state-vars)))
 
-(defun translate11-flet (x stobjs-out bindings known-stobjs flet-alist
-                           ctx wrld state-vars)
+(defun translate11-flet (x stobjs-out bindings known-stobjs known-dfs
+                           flet-alist ctx wrld state-vars)
 
 ; X is a form whose car is FLET.  When we checked in January 2019, only Allegro
 ; CL and CMUCL complained upon compilation if a function bound by an FLET is
@@ -22339,8 +22339,7 @@
                                          state-vars)))
                (translate11 body
                             nil ; ilk
-                            stobjs-out bindings known-stobjs
-                            nil ; known-dfs
+                            stobjs-out bindings known-stobjs known-dfs
                             flet-alist x ctx wrld state-vars)))))))))))
 
 (defun translate11-macrolet-alist-rec (defs stobjs-out bindings known-stobjs
@@ -22429,8 +22428,8 @@
                                (change state-vars state-vars
                                        :in-macrolet-def name)))))))
 
-(defun translate11-macrolet (x stobjs-out bindings known-stobjs flet-alist
-                               ctx wrld state-vars)
+(defun translate11-macrolet (x stobjs-out bindings known-stobjs known-dfs
+                               flet-alist ctx wrld state-vars)
 
 ; Since the body of a macrolet definition cannot call any symbol defined in a
 ; superior macrolet or flet, we can process the bindings sequentially.  Thus
@@ -22474,8 +22473,7 @@
              (translate11-macrolet-alist defs stobjs-out bindings known-stobjs
                                          flet-alist x ctx wrld
                                          state-vars)))
-           (translate11 body nil stobjs-out bindings known-stobjs
-                        nil ; known-dfs
+           (translate11 body nil stobjs-out bindings known-stobjs known-dfs
                         flet-alist
                         x ctx wrld state-vars)))))))))
 
@@ -26609,8 +26607,8 @@
     (translate11-let x nil nil stobjs-out bindings known-stobjs known-dfs
                      flet-alist ctx wrld state-vars))
    ((eq (car x) 'flet) ; (flet bindings form)
-    (translate11-flet x stobjs-out bindings known-stobjs flet-alist ctx wrld
-                      state-vars))
+    (translate11-flet x stobjs-out bindings known-stobjs known-dfs flet-alist
+                      ctx wrld state-vars))
    ((and (not (eq stobjs-out t))
          (null (cdr x)) ; optimization
          (stobj-creatorp (car x) wrld))
@@ -26622,8 +26620,8 @@
                 in theorems."
                (car x)))
    ((eq (car x) 'macrolet) ; (macrolet bindings form)
-    (translate11-macrolet x stobjs-out bindings known-stobjs flet-alist ctx
-                          wrld state-vars))
+    (translate11-macrolet x stobjs-out bindings known-stobjs known-dfs
+                          flet-alist ctx wrld state-vars))
    ((eql (arity (car x) wrld) (length (cdr x)))
     (cond ((untouchable-fn-p (car x)
                              wrld

@@ -110484,6 +110484,11 @@ it."
  declaration)s that were not at the top level.  For an example, see @(see
  community-book) @('system/tests/double-float-type-is-atomic.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed a variable representing a @(see df) to be used as an ordinary object
+ in the body of an @(tsee flet) or @(tsee macrolet) form.  For an example, see
+ @(see community-book) @('system/tests/df-in-flet-macrolet-body.lisp').</p>
+
  <p>Improved error messages from @(tsee verify-termination) in two situations:
  when the function symbol is built in without a defining event (like @('car'));
  and when the function symbol was introduced in support of a @(see stobj),
