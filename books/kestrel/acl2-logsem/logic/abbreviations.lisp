@@ -64,9 +64,8 @@
         ((endp (cddr args)) (lcall-binary-+ (car args) (cadr args)))
         (t (lcall-binary-+ (car args) (lterm-add (cdr args)))))
   :verify-guards :after-returns
-  :hooks ((:fix :hints (("Goal"
-                         :induct t
-                         :in-theory (enable lterm-list-fix))))))
+  :hooks
+  ((:fix :hints (("Goal" :induct t :in-theory (enable lterm-list-fix))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -84,9 +83,8 @@
         ((endp (cddr args)) (lcall-binary-* (car args) (cadr args)))
         (t (lcall-binary-* (car args) (lterm-mul (cdr args)))))
   :verify-guards :after-returns
-  :hooks ((:fix :hints (("Goal"
-                         :induct t
-                         :in-theory (enable lterm-list-fix))))))
+  :hooks
+  ((:fix :hints (("Goal" :induct t :in-theory (enable lterm-list-fix))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -121,3 +119,44 @@
   :returns (term ltermp)
   :short "The binary @(tsee /) abbreviation."
   (lcall-binary-* arg1 (lterm-inv arg2)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define lterm-nat ((n natp))
+  :returns (term ltermp)
+  :short "The natural number abbreviation."
+  (cond ((zp n) (lterm-zero))
+        ((= n 1) (lterm-one))
+        (t (lterm-add$ (lterm-one) (lterm-nat (1- n)))))
+  :verify-guards :after-returns
+  :hooks ((:fix :hints (("Goal" :induct t :in-theory (enable nfix))))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define lterm-int ((i integerp))
+  :returns (term ltermp)
+  :short "The integer number abbreviation."
+  (b* ((i (ifix i)))
+    (if (>= i 0)
+        (lterm-nat i)
+      (lterm-neg (lterm-nat (- i))))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define lterm-rat ((r rationalp))
+  :returns (term ltermp)
+  :short "The rational number abbreviation."
+  (b* ((r (rfix r)))
+    (if (= (denominator r) 1)
+        (lterm-int (numerator r))
+      (lterm-div (lterm-int (numerator r))
+                 (lterm-nat (denominator r))))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define lterm-complex ((re rationalp) (im rationalp))
+  :returns (term ltermp)
+  :short "The complex number abbreviation."
+  (if (= (rfix im) 0)
+      (lterm-rat re)
+    (lcall-complex (lterm-rat re) (lterm-rat im))))
