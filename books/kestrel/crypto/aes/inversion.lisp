@@ -382,24 +382,22 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(local
-  (defthm inversion-helper
-    (implies (and (inp input)
-                  (acl2::member nk '(4 6 8))
-                  (expanded-keyp w nk)
-                  (keyp key nk))
-             (equal (invcipher (cipher input w nk) w nk)
-                    input))
-    :hints (("Goal" :expand ((:free (round max state nk w) (apply-rounds round max state nk w))
-                             (:free (a b c nk) (invapply-rounds a b c nk)))
-             :in-theory (enable inp
-                                cipher
-                                invcipher
-                                cipher-core
-                                invcipher-core
-                                apply-round
-                                invapply-round
-                                expanded-keyp)))))
+(defthm invcipher-of-cipher
+  (implies (and (inp input)
+                (acl2::member nk '(4 6 8))
+                (expanded-keyp w nk))
+           (equal (invcipher (cipher input w nk) w nk)
+                  input))
+  :hints (("Goal" :expand ((:free (round max state nk w) (apply-rounds round max state nk w))
+                           (:free (a b c nk) (invapply-rounds a b c nk)))
+           :in-theory (enable inp
+                              cipher
+                              invcipher
+                              cipher-core
+                              invcipher-core
+                              apply-round
+                              invapply-round
+                              expanded-keyp))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
