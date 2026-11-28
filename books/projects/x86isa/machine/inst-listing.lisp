@@ -146,7 +146,7 @@
     (INST "ADC" (OP :OP #x12)
           (ARG :OP1 '(G B) :OP2 '(E B))
           '(X86-ADD/ADC/SUB/SBB/OR/AND/XOR/CMP-G-E (OPERATION . #x2))
-          '((:UD (UD-LOCK-USED-DEST-NOT-MEMORY-OP))))
+          '((:UD (UD-LOCK-USED))))
     (INST "ADC" (OP :OP #x13)
           (ARG :OP1 '(G V) :OP2 '(E V))
           '(X86-ADD/ADC/SUB/SBB/OR/AND/XOR/CMP-G-E (OPERATION . #x2))
@@ -1477,8 +1477,11 @@
     (INST "RET" (OP :OP #xCA)
           (ARG :OP1 '(I W))
           'NIL
-          'NIL)
-    (INST "RET" (OP :OP #xCB) NIL '(X86-RET) 'NIL)
+          '((:UD (UD-LOCK-USED))))
+    (INST "RET" (OP :OP #xCB)
+          NIL
+          '(X86-RET)
+          '((:UD (UD-LOCK-USED))))
     (INST "INT3" (OP :OP #xCC)
           NIL '(X86-INT3)
           '((:UD (UD-LOCK-USED))))
@@ -2952,7 +2955,7 @@
           '((:UD (UD-LOCK-USED))))
     (INST "CLD" (OP :OP #xFC)
           NIL '(X86-CMC/CLC/STC/CLD/STD)
-          'NIL)
+          '((:UD (UD-LOCK-USED))))
     (INST "STD" (OP :OP #xFD)
           NIL '(X86-CMC/CLC/STC/CLD/STD)
           '((:UD (UD-LOCK-USED))))
@@ -3128,7 +3131,7 @@
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-7))
           NIL 'NIL
-          'NIL)
+          '((:UD (UD-LOCK-USED))))
     (INST "VMLAUNCH"
           (OP :OP #xF01
               :REG #x0
@@ -3137,7 +3140,8 @@
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-7))
           NIL 'NIL
-          '((:GP (GP-CPL-NOT-0))))
+          '((:UD (UD-LOCK-USED))
+            (:GP (GP-CPL-NOT-0))))
     (INST "VMRESUME"
           (OP :OP #xF01
               :REG #x0
@@ -3146,7 +3150,7 @@
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-7))
           NIL 'NIL
-          'NIL)
+          '((:UD (UD-LOCK-USED))))
     (INST "VMXOFF"
           (OP :OP #xF01
               :REG #x0
@@ -3155,8 +3159,9 @@
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-7))
           NIL 'NIL
-          ;; BOZO Rob -- following GP only if executed in VMX root operation!
-          '((:GP (GP-CPL-NOT-0))))
+          '((:UD (UD-LOCK-USED))
+            ;; BOZO Rob -- following GP only if executed in VMX root operation!
+            (:GP (GP-CPL-NOT-0))))
     (INST "SIDT"
           (OP :OP #xF01
               :REG #x1
@@ -3177,7 +3182,8 @@
               :GROUP '(:GROUP-7)
               :FEAT '(:MONITOR))
           NIL 'NIL
-          '((:UD (UD-CPL-IS-NOT-ZERO))))
+          '((:UD (UD-LOCK-USED)
+                 (UD-CPL-IS-NOT-ZERO))))
     (INST "MWAIT"
           (OP :OP #xF01
               :REG #x1
@@ -3187,7 +3193,8 @@
               :GROUP '(:GROUP-7)
               :FEAT '(:MONITOR))
           NIL 'NIL
-          '((:UD (UD-CPL-IS-NOT-ZERO))))
+          '((:UD (UD-LOCK-USED)
+                 (UD-CPL-IS-NOT-ZERO))))
     (INST "CLAC"
           (OP :OP #xF01
               :REG #x1
@@ -3218,7 +3225,7 @@
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-7))
           NIL 'NIL
-          'NIL)
+          '((:UD (UD-LOCK-USED))))
     (INST "LGDT"
           (OP :OP #xF01
               :REG #x2
@@ -3269,7 +3276,7 @@
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-7))
           NIL 'NIL
-          'NIL)
+          '((:UD (UD-LOCK-USED))))
     (INST "XEND"
           (OP :OP #xF01
               :REG #x3
@@ -3300,7 +3307,8 @@
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-7))
           NIL 'NIL
-          '((:NM (NM-CR0-TS-IS-1))))
+          '((:UD (UD-LOCK-USED))
+            (:NM (NM-CR0-TS-IS-1))))
     (INST "SMSW"
           (OP :OP #xF01
               :REG #x4
@@ -5113,8 +5121,8 @@
             (:GP (GP-CPL-NOT-0) (GP-CR0-PE-IS-0))))
     (INST "GETSEC" (OP :OP #xF37)
           NIL 'NIL
-          ;; TODO: Lock Used? Feature flag info?
-          'NIL)
+          ;; TODO: Feature flag info?
+          '((:UD (UD-LOCK-USED))))
     (INST :3-BYTE-ESCAPE (OP :OP #xF38)
           'NIL
           '(THREE-BYTE-OPCODE-DECODE-AND-EXECUTE (SECOND-ESCAPE-BYTE . OPCODE))
@@ -8965,7 +8973,8 @@
     (INST "MREAD" (OP :OP #xF78)
           (ARG :OP1 '(E Y) :OP2 '(G Y))
           'NIL
-          '((:GP (GP-CPL-NOT-0))))
+          '((:UD (UD-LOCK-USED))
+            (:GP (GP-CPL-NOT-0))))
     (INST "VCVTTPD2UDQ"
           (OP :OP #xF78
               :EVEX '(:0F :256 :W1)
@@ -9065,7 +9074,8 @@
     (INST "MWRITE" (OP :OP #xF79)
           (ARG :OP1 '(E Y) :OP2 '(G Y))
           'NIL
-          '((:GP (GP-CPL-NOT-0))))
+          '((:UD (UD-LOCK-USED))
+            (:GP (GP-CPL-NOT-0))))
     (INST "VCVTPD2UDQ"
           (OP :OP #xF79
               :EVEX '(:0F :128 :W1)
@@ -10013,7 +10023,7 @@
           '((:UD (UD-LOCK-USED))))
     (INST "RSM" (OP :OP #xFAA)
           NIL 'NIL
-          'NIL)
+          '((:UD (UD-LOCK-USED))))
     (INST "BTS" (OP :OP #xFAB)
           (ARG :OP1 '(E V) :OP2 '(G V))
           '(X86-BTS-0F-AB)
@@ -10261,7 +10271,7 @@
     (INST "JMPE" (OP :OP #xFB8 :PFX :NO-PREFIX)
           ;; Reserved for emulator on IPF (Itanium Processor Family).
           NIL 'NIL
-          'NIL)
+          '((:UD (UD-LOCK-USED))))
     (INST "POPCNT" (OP :OP #xFB8
                        :PFX :F3
                        :FEAT '(:POPCNT))
@@ -10318,7 +10328,7 @@
     (INST "TZCNT" (OP :OP #xFBC :PFX :F3)
           (ARG :OP1 '(G V) :OP2 '(E V))
           '(X86-TZCNT)
-          'NIL)
+          '((:UD (UD-LOCK-USED))))
     (INST "BSR" (OP :OP #xFBD :PFX :NO-PREFIX)
           (ARG :OP1 '(G V) :OP2 '(E V))
           '(X86-BSR)
@@ -10691,7 +10701,8 @@
               :GROUP '(:GROUP-9))
           (ARG :OP1 '(M Q))
           'NIL
-          '((:GP (GP-CPL-NOT-0))))
+          '((:UD (UD-LOCK-USED))
+            (:GP (GP-CPL-NOT-0))))
     (INST "VMCLEAR"
           (OP :OP #xFC7
               :REG #x6
@@ -10701,7 +10712,8 @@
               :GROUP '(:GROUP-9))
           (ARG :OP1 '(M Q))
           'NIL
-          '((:GP (GP-CPL-NOT-0))))
+          '((:UD (UD-LOCK-USED))
+            (:GP (GP-CPL-NOT-0))))
     (INST "VMXON"
           (OP :OP #xFC7
               :REG #x6
@@ -10711,8 +10723,9 @@
               :GROUP '(:GROUP-9))
           (ARG :OP1 '(M Q))
           'NIL
-          ;; BOZO Rob -- following GP only if executed outside VMX operation!
-          '((:GP (GP-CPL-NOT-0))))
+          '((:UD (UD-LOCK-USED))
+            ;; BOZO Rob -- following GP only if executed outside VMX operation!
+            (:GP (GP-CPL-NOT-0))))
     (INST "VMPTRLD"
           (OP :OP #xFC7
               :REG #x7
@@ -10722,7 +10735,8 @@
               :GROUP '(:GROUP-9))
           (ARG :OP1 '(M Q))
           'NIL
-          '((:GP (GP-CPL-NOT-0))))
+          '((:UD (UD-LOCK-USED))
+            (:GP (GP-CPL-NOT-0))))
     (INST "RDRAND"
           (OP :OP #xFC7
               :REG #x6
@@ -17189,7 +17203,8 @@
     (INST "INVEPT" (OP :OP #xF3880 :PFX :66)
           (ARG :OP1 '(G Y) :OP2 '(M DQ))
           'NIL
-          '((:UD (UD-NOT-IN-PROT-OR-64-MODE)
+          '((:UD (UD-LOCK-USED)
+                 (UD-NOT-IN-PROT-OR-64-MODE)
                  (UD-NOT-IN-VMX-OPERATION)
                  (UD-INVEPT-NOT-SUPPORTED)
                  (UD-MODR/M.MOD-INDICATES-REGISTER))
@@ -17197,7 +17212,8 @@
     (INST "INVVPID" (OP :OP #xF3881 :PFX :66)
           (ARG :OP1 '(G Y) :OP2 '(M DQ))
           'NIL
-          '((:UD (UD-NOT-IN-PROT-OR-64-MODE)
+          '((:UD (UD-LOCK-USED)
+                 (UD-NOT-IN-PROT-OR-64-MODE)
                  (UD-NOT-IN-VMX-OPERATION)
                  (UD-INVVPID-NOT-SUPPORTED)
                  (UD-MODR/M.MOD-INDICATES-REGISTER))
@@ -19892,21 +19908,21 @@
     (INST "ANDN"
           (OP :OP #xF38F2
               :VEX '(:0F38 :NDS :LZ :W0)
-              :FEAT '(:BMI1 :AVX))
+              :FEAT '(:BMI1))
           (ARG :OP1 '(G Y)
                :OP2 '(B Y)
                :OP3 '(E Y))
-          NIL
-          '((:EX (CHK-EXC :TYPE-13 (:BMI1 :AVX)))))
+          '(X86-ANDN)
+          '((:EX (CHK-EXC :TYPE-13 (:BMI1)))))
     (INST "ANDN"
           (OP :OP #xF38F2
               :VEX '(:0F38 :NDS :LZ :W1)
-              :FEAT '(:BMI1 :AVX))
+              :FEAT '(:BMI1))
           (ARG :OP1 '(G Y)
                :OP2 '(B Y)
                :OP3 '(E Y))
-          NIL
-          '((:EX (CHK-EXC :TYPE-13 (:BMI1 :AVX)))))
+          '(X86-ANDN)
+          '((:EX (CHK-EXC :TYPE-13 (:BMI1)))))
     ;; BLSR, BLSMSK, BLSI are VEX-only instructions.
     ;; (INST "BLSR"
     ;;       (OP :OP #xF38F3
@@ -19973,21 +19989,21 @@
     (INST "BLSI"
           (OP :OP #xF38F3
               :VEX '(:0F38 :NDD :LZ :W0)
-              :FEAT '(:BMI1 :AVX)
+              :FEAT '(:BMI1)
               :REG #x3
               :GROUP '(:GROUP-17))
           (ARG :OP1 '(B Y) :OP2 '(E Y))
           '(x86-blsi)
-          '((:EX (CHK-EXC :TYPE-13 (:BMI1 :AVX)))))
+          '((:EX (CHK-EXC :TYPE-13 (:BMI1)))))
     (INST "BLSI"
           (OP :OP #xF38F3
               :VEX '(:0F38 :NDD :LZ :W1)
-              :FEAT '(:BMI1 :AVX)
+              :FEAT '(:BMI1)
               :REG #x3
               :GROUP '(:GROUP-17))
           (ARG :OP1 '(B Y) :OP2 '(E Y))
           '(x86-blsi)
-          '((:EX (CHK-EXC :TYPE-13 (:BMI1 :AVX)))))
+          '((:EX (CHK-EXC :TYPE-13 (:BMI1)))))
     (INST "BZHI"
           (OP :OP #xF38F5
               :VEX '(:0F38 :NDS :LZ :W0)
@@ -20097,57 +20113,57 @@
     (INST "SARX"
           (OP :OP #xF38F7
               :VEX '(:0F38 :NDS :LZ :F3 :W0)
-              :FEAT '(:BMI2 :AVX))
+              :FEAT '(:BMI2))
           (ARG :OP1 '(G Y)
                :OP2 '(E Y)
                :OP3 '(B Y))
           '(X86-SARX/SHLX/SHRX)
-          '((:EX (CHK-EXC :TYPE-13 (:BMI2 :AVX)))))
+          '((:EX (CHK-EXC :TYPE-13 (:BMI2)))))
     (INST "SARX"
           (OP :OP #xF38F7
               :VEX '(:0F38 :NDS :LZ :F3 :W1)
-              :FEAT '(:BMI2 :AVX))
+              :FEAT '(:BMI2))
           (ARG :OP1 '(G Y)
                :OP2 '(E Y)
                :OP3 '(B Y))
           '(X86-SARX/SHLX/SHRX)
-          '((:EX (CHK-EXC :TYPE-13 (:BMI2 :AVX)))))
+          '((:EX (CHK-EXC :TYPE-13 (:BMI2)))))
     (INST "SHLX"
           (OP :OP #xF38F7
               :VEX '(:0F38 :NDS :LZ :66 :W0)
-              :FEAT '(:BMI2 :AVX))
+              :FEAT '(:BMI2))
           (ARG :OP1 '(G Y)
                :OP2 '(E Y)
                :OP3 '(B Y))
           '(X86-SARX/SHLX/SHRX)
-          '((:EX (CHK-EXC :TYPE-13 (:BMI2 :AVX)))))
+          '((:EX (CHK-EXC :TYPE-13 (:BMI2)))))
     (INST "SHLX"
           (OP :OP #xF38F7
               :VEX '(:0F38 :NDS :LZ :66 :W1)
-              :FEAT '(:BMI2 :AVX))
+              :FEAT '(:BMI2))
           (ARG :OP1 '(G Y)
                :OP2 '(E Y)
                :OP3 '(B Y))
           '(X86-SARX/SHLX/SHRX)
-          '((:EX (CHK-EXC :TYPE-13 (:BMI2 :AVX)))))
+          '((:EX (CHK-EXC :TYPE-13 (:BMI2)))))
     (INST "SHRX"
           (OP :OP #xF38F7
               :VEX '(:0F38 :NDS :LZ :F2 :W0)
-              :FEAT '(:BMI2 :AVX))
+              :FEAT '(:BMI2))
           (ARG :OP1 '(G Y)
                :OP2 '(E Y)
                :OP3 '(B Y))
           '(X86-SARX/SHLX/SHRX)
-          '((:EX (CHK-EXC :TYPE-13 (:BMI2 :AVX)))))
+          '((:EX (CHK-EXC :TYPE-13 (:BMI2)))))
     (INST "SHRX"
           (OP :OP #xF38F7
               :VEX '(:0F38 :NDS :LZ :F2 :W1)
-              :FEAT '(:BMI2 :AVX))
+              :FEAT '(:BMI2))
           (ARG :OP1 '(G Y)
                :OP2 '(E Y)
                :OP3 '(B Y))
           '(X86-SARX/SHLX/SHRX)
-          '((:EX (CHK-EXC :TYPE-13 (:BMI2 :AVX)))))))
+          '((:EX (CHK-EXC :TYPE-13 (:BMI2)))))))
 
 (defconst *pre-0f-3a-three-byte-opcode-map*
   '((INST "VPERMQ"
