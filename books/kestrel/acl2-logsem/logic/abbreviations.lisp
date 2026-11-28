@@ -53,3 +53,23 @@
 (defmacro+ lterm-list$ (&rest args)
   :short "The variadic @(tsee list) abbreviation."
   `(lterm-list (list ,@args)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define lterm-add ((terms lterm-listp))
+  :returns (term ltermp)
+  :short "The @(tsee +) abbreviation."
+  (cond ((endp terms) (lterm-zero))
+        ((endp (cdr terms)) (lcall-binary-+ (lterm-zero) (car terms)))
+        ((endp (cddr terms)) (lcall-binary-+ (car terms) (cadr terms)))
+        (t (lcall-binary-+ (car terms) (lterm-add (cdr terms)))))
+  :verify-guards :after-returns
+  :hooks ((:fix :hints (("Goal"
+                         :induct t
+                         :in-theory (enable lterm-list-fix))))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defmacro+ lterm-add$ (&rest args)
+  :short "The variadic @(tsee +) abbreviation."
+  `(lterm-add (list ,@args)))
