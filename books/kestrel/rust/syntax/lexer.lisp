@@ -83,10 +83,16 @@
      the recursive structure of the block comment lexing functions;
      [SC3] rejects a doc comment that contains a carriage return,
      once the comment is lexed;
+     [SC4] holds because a non-ASCII character
+     is taken as a character of an identifier
+     only if it has the Unicode property
+     @('XID_Start') or @('XID_Continue') that its place requires,
+     in the version of Unicode given by @(tsee unicode-version);
      [SC7] makes integer literal lexing commit to
      a radix after @('0b'), @('0o'), or @('0x'),
      and rejects a literal with a radix prefix that continues like
-     a float literal, and an exponent without digits;
+     a float literal or with a character of an identifier,
+     and an exponent without digits;
      [SC8] rejects an identifier, or a lone underscore,
      immediately followed by @('#'), a single quote, or a double quote,
      and a lifetime other than a raw one immediately followed by @('#');
@@ -138,8 +144,11 @@
      in the form needed to compose the proofs).
      That lexing results satisfy
      the declarative specification @(tsee lexing-okp)
-     is proved in @(see lexer-correctness),
-     except for maximal munch [SC1], which is future work.")
+     is proved in @(see lexer-correctness)
+     and, for maximal munch [SC1], in @(see lexer-maximal-munch).
+     That the lexer succeeds on every input
+     that has a lexing satisfying that specification
+     is proved in @(see lexer-completeness).")
    (xdoc::p
     "The lexer aims at being clearly correct rather than fast;
      a faster lexer (e.g. using a stobj for the input)
@@ -635,6 +644,33 @@
   (or (and (<= #x47 nat) (<= nat #x5a))
       (and (<= #x67 nat) (<= nat #x7a))))
 
+; The two rules for the non-ASCII characters of identifiers
+; allow every non-ASCII character;
+; the side condition [SC4] requires the Unicode property
+; XID_Start of a character of the first rule,
+; and XID_Continue of a character of the second.
+; The lexing functions test the range of the rule first,
+; and then the property, which is looked up in a table.
+; A character without the property is not an error here:
+; the function fails, and then its caller ends the identifier
+; before that character, or tries something else.
+
+(defrulel code-point-p-when-natp-and-at-most-10ffff
+  (implies (and (natp nat)
+                (<= nat #x10ffff))
+           (unicode::code-point-p nat))
+  :enable unicode::code-point-p)
+
+(def-lex-char-class "non-ascii-identifier-start"
+  (and (or (and (<= #x80 nat) (<= nat #xd7ff))
+           (and (<= #xe000 nat) (<= nat #x10ffff)))
+       (unicode::xid-start-p nat (unicode-version))))
+
+(def-lex-char-class "non-ascii-identifier-continue"
+  (and (or (and (<= #x80 nat) (<= nat #xd7ff))
+           (and (<= #xe000 nat) (<= nat #x10ffff)))
+       (unicode::xid-continue-p nat (unicode-version))))
+
 (def-lex-char-class "dec-digit"
   (and (<= #x30 nat) (<= nat #x39)))
 
@@ -756,6 +792,12 @@
                (rest-input nat-listp))
   :short "Lex an @('identifier-start')."
   (b* (((mv tree1 input1) (lex-ascii-letter input))
+       ((when (not (reserrp tree1)))
+        (mv (abnf::make-tree-nonleaf
+             :rulename? (abnf::rulename "identifier-start")
+             :branches (list (list tree1)))
+            input1))
+       ((mv tree1 input1) (lex-non-ascii-identifier-start input))
        ((when (reserrp tree1))
         (mv (reserrf-push tree1) (nat-list-fix input))))
     (mv (abnf::make-tree-nonleaf
@@ -790,6 +832,7 @@
                      tree-match-of-make-tree-nonleaf-elem
                      tree-match-element-p-when-cst-matchp$
                      tree-terminatedp-of-lex-ascii-letter
+                     tree-terminatedp-of-lex-non-ascii-identifier-start
                      abnf::tree-terminatedp
                      abnf::tree-list-terminatedp
                      abnf::tree-list-list-terminatedp
@@ -822,6 +865,12 @@
              :branches (list (list tree1)))
             input1))
        ((mv tree1 input1) (abnf::parse-ichars "_" input))
+       ((when (not (reserrp tree1)))
+        (mv (abnf::make-tree-nonleaf
+             :rulename? (abnf::rulename "identifier-continue")
+             :branches (list (list tree1)))
+            input1))
+       ((mv tree1 input1) (lex-non-ascii-identifier-continue input))
        ((when (not (reserrp tree1)))
         (mv (abnf::make-tree-nonleaf
              :rulename? (abnf::rulename "identifier-continue")
@@ -869,6 +918,7 @@
                      tree-terminatedp-of-parse-ichars
                      tree-terminatedp-of-lex-ascii-letter
                      tree-terminatedp-of-lex-dec-digit
+                     tree-terminatedp-of-lex-non-ascii-identifier-continue
                      abnf::tree-terminatedp
                      abnf::tree-list-terminatedp
                      abnf::tree-list-list-terminatedp
@@ -1754,6 +1804,9 @@
                (rest-input nat-listp))
   :short "Lex a @('suffix-no-e')."
   (b* (((mv tree1 input1) (lex-ascii-letter-no-e input))
+       ((mv tree1 input1) (if (reserrp tree1)
+                              (lex-non-ascii-identifier-start input)
+                            (mv tree1 input1)))
        ((when (reserrp tree1))
         (mv (reserrf-push tree1) (nat-list-fix input)))
        ((mv trees2 input2) (lex-*-identifier-continue input1)))
@@ -1791,6 +1844,7 @@
                      tree-list-match-element-p-when-cst-list-elem-matchp$
                      tree-list-match-repetition-p-when-cst-list-rep-matchp$
                      tree-terminatedp-of-lex-ascii-letter-no-e
+                     tree-terminatedp-of-lex-non-ascii-identifier-start
                      abnf::tree-terminatedp
                      abnf::tree-list-terminatedp
                      abnf::tree-list-list-terminatedp
@@ -1819,6 +1873,9 @@
      which does not start with a hexadecimal digit:
      see @(tsee lex-integer-literal)."))
   (b* (((mv tree1 input1) (lex-ascii-letter-no-hex-digit input))
+       ((mv tree1 input1) (if (reserrp tree1)
+                              (lex-non-ascii-identifier-start input)
+                            (mv tree1 input1)))
        ((when (reserrp tree1))
         (mv (reserrf-push tree1) (nat-list-fix input)))
        ((mv trees2 input2) (lex-*-identifier-continue input1)))
@@ -1856,6 +1913,7 @@
                      tree-list-match-element-p-when-cst-list-elem-matchp$
                      tree-list-match-repetition-p-when-cst-list-rep-matchp$
                      tree-terminatedp-of-lex-ascii-letter-no-hex-digit
+                     tree-terminatedp-of-lex-non-ascii-identifier-start
                      abnf::tree-terminatedp
                      abnf::tree-list-terminatedp
                      abnf::tree-list-list-terminatedp
@@ -2013,6 +2071,21 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define identifier-continue-ahead-p ((input nat-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the input starts with a character
+          that can continue an identifier."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "After a number literal with a radix prefix, and its suffix if any,
+     such a character makes a reserved form [SC7]:
+     see @(tsee lex-integer-literal)."))
+  (b* (((mv tree &) (lex-identifier-continue input)))
+    (not (reserrp tree))))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define lex-integer-literal ((input nat-listp))
   :returns (mv (tree abnf::tree-resultp)
                (rest-input nat-listp))
@@ -2054,7 +2127,25 @@
      After a decimal literal, such a period also makes a float literal,
      but here we just leave it in the remaining input:
      @(tsee lex-token) calls this function
-     only when no float literal starts the input."))
+     only when no float literal starts the input.")
+   (xdoc::p
+    "A third reserved form [SC7] is rejected
+     according to what follows the literal, with its suffix if it has one.
+     If the literal has a radix prefix,
+     and a character that can continue an identifier follows it,
+     lexing fails.
+     Such a character is a non-ASCII one
+     that can continue an identifier and cannot start one,
+     like a combining mark:
+     it does not start a suffix, so the literal has no suffix,
+     and every other character that continues an identifier
+     is taken by the digits or by the suffix, or is rejected above.
+     The text up to that character and beyond
+     is not a literal in the radix of its prefix,
+     but it is the decimal literal @('0') with a suffix,
+     which is a reserved form.
+     (No token starts with such a character,
+     so the input would be rejected anyway, at the next token.)"))
   (b* ((input (nat-list-fix input))
        (hexp (prefixp (list #x30 #x78) input)) ; "0x"
        (radix-prefix-p (or hexp
@@ -2080,7 +2171,12 @@
             input))
        ((when hexp)
         (b* (((mv suffix-tree input2)
-              (lex-option-suffix-no-hex-digit input1)))
+              (lex-option-suffix-no-hex-digit input1))
+             ((when (identifier-continue-ahead-p input2)) ; [SC7]
+              (mv (reserrf
+                   (list :identifier-character-after-literal-with-radix-prefix
+                         (abnf::tree->string lit-tree)))
+                  input)))
           (mv (abnf::make-tree-nonleaf
                :rulename? (abnf::rulename "integer-literal")
                :branches (list (list lit-tree)
@@ -2089,7 +2185,13 @@
        (group-tree (abnf::make-tree-nonleaf
                     :rulename? nil
                     :branches (list (list lit-tree))))
-       ((mv suffix-tree input2) (lex-option-suffix-no-e input1)))
+       ((mv suffix-tree input2) (lex-option-suffix-no-e input1))
+       ((when (and radix-prefix-p
+                   (identifier-continue-ahead-p input2))) ; [SC7]
+        (mv (reserrf
+             (list :identifier-character-after-literal-with-radix-prefix
+                   (abnf::tree->string lit-tree)))
+            input)))
     (mv (abnf::make-tree-nonleaf
          :rulename? (abnf::rulename "integer-literal")
          :branches (list (list group-tree)
@@ -5767,6 +5869,8 @@
      (which for e.g. @('r#1') lexes @('r')
      and then fails via [SC8] below,
      since @('1') is not an identifier start);
+     a non-ASCII character can only start an identifier or keyword,
+     which it does if it has the property @('XID_Start') [SC4];
      a letter starts an identifier or keyword;
      an underscore starts an identifier if
      an identifier-continue character follows,
@@ -5890,6 +5994,8 @@
                    :branches (list (list tree)))
                   input1)))
           (lex-token-identifier-or-keyword input)))
+       ((when (<= #x80 nat)) ; non-ASCII: an identifier or keyword, if a token
+        (lex-token-identifier-or-keyword input))
        ((when (or (and (<= #x41 nat) (<= nat #x5a)) ; letter
                   (and (<= #x61 nat) (<= nat #x7a))
                   (eql nat #x5f))) ; underscore
@@ -6153,8 +6259,11 @@
      and their strings concatenate to the input:
      see the theorems below.
      The further properties in @(tsee lexing-okp)
-     are proved in @(see lexer-correctness),
-     except for maximal munch [SC1], which is future work.")
+     are proved in @(see lexer-correctness)
+     and, for maximal munch [SC1], in @(see lexer-maximal-munch).
+     Conversely, this function succeeds on every input
+     that has a lexing satisfying @(tsee lexing-okp):
+     see @(see lexer-completeness).")
    (xdoc::p
     "An input that lexes is not yet lexically valid:
      the tokenizer rejects a lexing with
@@ -6196,10 +6305,9 @@
     "The string's character codes become the input;
      since ACL2 characters have codes below 256,
      this covers all ASCII inputs.
-     Non-ASCII whitespace, comment content, and literal content
+     Non-ASCII whitespace, identifiers, comment content, and literal content
      need Unicode input, i.e. a call of @(tsee lexemize-rust)
-     on code points
-     (identifiers are ASCII-only for now).
+     on code points.
      The code points of a source file are obtained from its bytes
      with the functions of @(see input-format)."))
   (lexemize-rust (acl2::string=>nats (str-fix string))))

@@ -20,17 +20,20 @@ then the disagreements grouped by kind, known gap, and rustc's message,
 with a few examples each; --out also writes all of them as JSON.
 
 A disagreement is tagged as a known gap when the input contains
-something the lexer does not cover yet (see known_gaps below);
-remove a tag once its gap is closed.  The tags are heuristics on the
-input text, so read the examples of a tagged group before trusting it.
+something on which the two sides are known to differ (see known_gaps
+below).  The tags are heuristics on the input text, so read the
+examples of a tagged group before trusting it.
 """
 import argparse, collections, json, os, re
 
 
 def known_gaps(text):
+    # The characters of identifiers depend on the version of Unicode:
+    # the ACL2 lexer uses 16.0.0, as rustc 1.87.0 does, and later
+    # versions of rustc use later versions of Unicode.
     tags = []
     if any(ord(ch) > 127 for ch in text):
-        tags.append('non-ascii')
+        tags.append('unicode-version')
     return tags
 
 

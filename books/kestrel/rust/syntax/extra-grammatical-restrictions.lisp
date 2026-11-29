@@ -12,8 +12,8 @@
 
 (include-book "grammar")
 (include-book "keywords")
-(include-book "unicode-characters")
 
+(include-book "kestrel/unicode/code-points" :dir :system)
 (include-book "projects/abnf/tree-operations/tree-utilities" :dir :system)
 (include-book "std/util/define-sk" :dir :system)
 (include-book "std/lists/prefixp" :dir :system)
@@ -71,13 +71,18 @@
       as @(tsee lexeme-cst-doc-comment-cr-okp),
       incorporated into @(tsee lexing-okp).")
     (xdoc::li
-     "[SC4] Unicode XID identifiers with NFC normalization:
-      not yet formalized.
-      The XID tables are in @(see unicode-xid),
-      but the grammar and lexer do not use them yet,
-      so identifiers are ASCII-only meanwhile.
-      The tables are those of Unicode 16.0.0, as in rustc 1.87.0;
-      rustc moved to Unicode 17.0.0 in its version 1.94.0.")
+     "[SC4] Identifier characters: formalized here,
+      as @(tsee cst-identifier-chars-okp),
+      incorporated into lexeme validity
+      via @(tsee lexeme-cst-okp).
+      The non-ASCII characters of identifiers are those with
+      the Unicode properties @('XID_Start') and @('XID_Continue'),
+      whose tables are in the Unicode library
+      (see @(see unicode::xid)),
+      for the version of Unicode given by @(tsee unicode-version).
+      The normalization of the names of identifiers
+      is not part of lexing: the tokenizer does it
+      (see @(tsee identifier-name)).")
     (xdoc::li
      "[SC5] Raw identifier and raw lifetime exclusions
       (@('crate'), @('self'), @('super'), @('Self')):
@@ -159,7 +164,13 @@
       so it is not part of @(tsee lexing-okp):
       the lexer accepts these forms,
       and the tokenizer rejects them in edition 2024.
-      It is incorporated into @(tsee lexing-in-edition-okp)."))
+      It is incorporated into @(tsee lexing-in-edition-okp).")
+    (xdoc::li
+     "[SC16] Unclosed block comments
+      (a @('/') immediately followed by @('*')):
+      formalized here,
+      as @(tsee lexeme-cst-unclosed-comment-okp),
+      incorporated into @(tsee lexing-okp)."))
    (xdoc::p
     "Some of these side conditions are there
      because rustc and the Rust Reference differ,
@@ -180,7 +191,7 @@
      so it is not part of @(tsee lexeme-cst-okp),
      but @(tsee lexeme-cst-maximal-p) applies it to the candidates.")
    (xdoc::p
-    "Other side conditions, like [SC7] and [SC8],
+    "Other side conditions, like [SC7], [SC8], and [SC16],
      do not restrict the candidates:
      they reject an input
      because of the lexemes that maximal munch chooses for it.")
@@ -210,7 +221,7 @@
      It decides between texts of different lengths, and nothing else.
      So where rustc's token is not the longest text that matches a rule,
      a side condition must take the longer texts out of the candidates:
-     that is what [SC2], [SC10], and [SC14] do.
+     that is what [SC2], [SC4], [SC10], and [SC14] do.
      And where the rules give one text two readings,
      maximal munch does not choose between them:
      the grammar or a side condition must exclude one.
@@ -578,6 +589,257 @@ multi-line\"#")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; [SC4] Identifier characters.
+
+(define identifier-start-code-p ((code natp))
+  :returns (yes/no booleanp)
+  :short "Check if a character is one that can start an identifier."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These are the characters with the Unicode property @('XID_Start'),
+     in the version of Unicode given by @(tsee unicode-version).
+     Among the ASCII characters, they are the letters.
+     An identifier can also start with an underscore,
+     which is not one of these characters."))
+  (b* ((code (nfix code)))
+    (and (<= code #x10ffff)
+         (unicode::xid-start-p code (unicode-version))))
+  :guard-hints (("Goal" :in-theory (enable unicode::code-point-p)))
+
+  ///
+
+  (defruled identifier-start-code-p-when-ascii
+    (implies (and (natp code)
+                  (< code #x80))
+             (equal (identifier-start-code-p code)
+                    (or (and (<= #x41 code) (<= code #x5a)) ; A-Z
+                        (and (<= #x61 code) (<= code #x7a))))) ; a-z
+    :enable (unicode::xid-start-p-when-ascii
+             unicode::code-point-p
+             nfix)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define identifier-continue-code-p ((code natp))
+  :returns (yes/no booleanp)
+  :short "Check if a character is one that can continue an identifier."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These are the characters with the Unicode property @('XID_Continue'),
+     in the version of Unicode given by @(tsee unicode-version).
+     Among the ASCII characters, they are
+     the letters, the digits, and the underscore.
+     Every character that can start an identifier can continue one."))
+  (b* ((code (nfix code)))
+    (and (<= code #x10ffff)
+         (unicode::xid-continue-p code (unicode-version))))
+  :guard-hints (("Goal" :in-theory (enable unicode::code-point-p)))
+
+  ///
+
+  (defruled identifier-continue-code-p-when-ascii
+    (implies (and (natp code)
+                  (< code #x80))
+             (equal (identifier-continue-code-p code)
+                    (or (and (<= #x30 code) (<= code #x39)) ; 0-9
+                        (and (<= #x41 code) (<= code #x5a)) ; A-Z
+                        (equal code #x5f) ; _
+                        (and (<= #x61 code) (<= code #x7a))))) ; a-z
+    :enable (unicode::xid-continue-p-when-ascii
+             unicode::code-point-p
+             nfix))
+
+  (defrule identifier-continue-code-p-when-identifier-start-code-p
+    (implies (identifier-start-code-p code)
+             (identifier-continue-code-p code))
+    :enable identifier-start-code-p))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define identifier-char-cst-okp ((tree abnf::treep))
+  :returns (yes/no booleanp)
+  :short "Check that a CST,
+          if it is for a non-ASCII character of an identifier,
+          has a character that the identifier can have there."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The rules @('non-ascii-identifier-start')
+     and @('non-ascii-identifier-continue')
+     match every non-ASCII character.
+     The character of a tree for the first rule
+     must be one that can start an identifier
+     (see @(tsee identifier-start-code-p)),
+     and the character of a tree for the second rule
+     must be one that can continue an identifier
+     (see @(tsee identifier-continue-code-p)).
+     Every other tree satisfies this condition.
+     This is about the root of the tree only;
+     see @(tsee cst-identifier-chars-okp) for the trees within it."))
+  (abnf::tree-case
+   tree
+   :leafterm t
+   :leafrule t
+   :nonleaf
+   (b* ((startp (equal tree.rulename?
+                       (abnf::rulename "non-ascii-identifier-start")))
+        (continuep (equal tree.rulename?
+                          (abnf::rulename "non-ascii-identifier-continue")))
+        ((unless (or startp continuep)) t)
+        (string (abnf::tree->string tree))
+        ((unless (and (consp string)
+                      (natp (car string))))
+         nil)) ; never, for a terminated tree that matches its rule
+     (if startp
+         (identifier-start-code-p (car string))
+       (identifier-continue-code-p (car string))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defines cst-identifier-chars-okp-fns
+  :short "Check that the non-ASCII characters of the identifiers
+          in trees, lists of trees, and lists of lists of trees
+          are characters that identifiers can have [SC4]."
+
+  (define cst-identifier-chars-okp ((tree abnf::treep))
+    :returns (yes/no booleanp)
+    :parents (extra-grammatical-restrictions cst-identifier-chars-okp-fns)
+    :short "Check that the non-ASCII characters of the identifiers in a CST
+            are characters that identifiers can have [SC4]."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "Every tree within the CST, and the CST itself,
+       must satisfy @(tsee identifier-char-cst-okp):
+       wherever the grammar has a non-ASCII character
+       that starts an identifier,
+       the character has the Unicode property @('XID_Start'),
+       and wherever it has one that continues an identifier,
+       the character has the property @('XID_Continue').
+       This applies to every place where the grammar has
+       the form of an identifier:
+       identifiers and keywords, raw identifiers, lifetimes,
+       and the suffixes of literals.")
+     (xdoc::p
+      "Like [SC2], this condition restricts
+       the candidates of maximal munch [SC1].
+       The rules alone let an identifier extend over
+       any non-ASCII character,
+       such as the line separator (U+2028), which is whitespace;
+       with this condition, the identifier ends before it.")
+     (xdoc::p
+      "The ASCII characters of identifiers need no condition:
+       the rules have exactly the ones
+       with the two properties
+       (see the theorems about ASCII
+       in @(tsee identifier-start-code-p)
+       and @(tsee identifier-continue-code-p))."))
+    (and (identifier-char-cst-okp tree)
+         (abnf::tree-case
+          tree
+          :leafterm t
+          :leafrule t
+          :nonleaf (cst-list-list-identifier-chars-okp tree.branches)))
+    :measure (abnf::tree-count tree))
+
+  (define cst-list-identifier-chars-okp ((trees abnf::tree-listp))
+    :returns (yes/no booleanp)
+    :parents (extra-grammatical-restrictions cst-identifier-chars-okp-fns)
+    :short "Check that every CST in a list satisfies
+            @(tsee cst-identifier-chars-okp)."
+    (or (endp trees)
+        (and (cst-identifier-chars-okp (car trees))
+             (cst-list-identifier-chars-okp (cdr trees))))
+    :measure (abnf::tree-list-count trees))
+
+  (define cst-list-list-identifier-chars-okp ((treess abnf::tree-list-listp))
+    :returns (yes/no booleanp)
+    :parents (extra-grammatical-restrictions cst-identifier-chars-okp-fns)
+    :short "Check that every CST in a list of lists satisfies
+            @(tsee cst-identifier-chars-okp)."
+    (or (endp treess)
+        (and (cst-list-identifier-chars-okp (car treess))
+             (cst-list-list-identifier-chars-okp (cdr treess))))
+    :measure (abnf::tree-list-list-count treess))
+
+  ///
+
+  (fty::deffixequiv-mutual cst-identifier-chars-okp-fns)
+
+  (defrule cst-identifier-chars-okp-of-tree-leafterm
+    (cst-identifier-chars-okp (abnf::tree-leafterm get))
+    :enable (cst-identifier-chars-okp identifier-char-cst-okp))
+
+  (defrule cst-identifier-chars-okp-of-tree-nonleaf
+    (equal (cst-identifier-chars-okp
+            (abnf::tree-nonleaf rulename? branches))
+           (and (identifier-char-cst-okp
+                 (abnf::tree-nonleaf rulename? branches))
+                (cst-list-list-identifier-chars-okp branches)))
+    :expand (cst-identifier-chars-okp
+             (abnf::tree-nonleaf rulename? branches)))
+
+  (defrule cst-list-identifier-chars-okp-of-nil
+    (cst-list-identifier-chars-okp nil)
+    :enable cst-list-identifier-chars-okp)
+
+  (defrule cst-list-identifier-chars-okp-of-cons
+    (equal (cst-list-identifier-chars-okp (cons tree trees))
+           (and (cst-identifier-chars-okp tree)
+                (cst-list-identifier-chars-okp trees)))
+    :expand (cst-list-identifier-chars-okp (cons tree trees)))
+
+  (defrule cst-list-list-identifier-chars-okp-of-nil
+    (cst-list-list-identifier-chars-okp nil)
+    :enable cst-list-list-identifier-chars-okp)
+
+  (defrule cst-list-list-identifier-chars-okp-of-cons
+    (equal (cst-list-list-identifier-chars-okp (cons trees treess))
+           (and (cst-list-identifier-chars-okp trees)
+                (cst-list-list-identifier-chars-okp treess)))
+    :expand (cst-list-list-identifier-chars-okp (cons trees treess)))
+
+  (defruled cst-list-list-identifier-chars-okp-of-branches
+    (implies (and (cst-identifier-chars-okp tree)
+                  (equal (abnf::tree-kind tree) :nonleaf))
+             (cst-list-list-identifier-chars-okp
+              (abnf::tree-nonleaf->branches tree)))
+    :expand (cst-identifier-chars-okp tree))
+
+  (defruled identifier-char-cst-okp-when-cst-identifier-chars-okp
+    (implies (cst-identifier-chars-okp tree)
+             (identifier-char-cst-okp tree))
+    :expand (cst-identifier-chars-okp tree))
+
+  (defruled cst-identifier-chars-okp-of-car
+    (implies (cst-list-identifier-chars-okp trees)
+             (cst-identifier-chars-okp (car trees)))
+    :expand ((cst-list-identifier-chars-okp trees)
+             (cst-identifier-chars-okp nil))
+    :enable (identifier-char-cst-okp acl2::default-car))
+
+  (defruled cst-list-identifier-chars-okp-of-cdr
+    (implies (cst-list-identifier-chars-okp trees)
+             (cst-list-identifier-chars-okp (cdr trees)))
+    :expand (cst-list-identifier-chars-okp trees)
+    :enable acl2::default-cdr)
+
+  (defruled cst-list-identifier-chars-okp-of-car
+    (implies (cst-list-list-identifier-chars-okp treess)
+             (cst-list-identifier-chars-okp (car treess)))
+    :expand (cst-list-list-identifier-chars-okp treess)
+    :enable acl2::default-car)
+
+  (defruled cst-list-list-identifier-chars-okp-of-cdr
+    (implies (cst-list-list-identifier-chars-okp treess)
+             (cst-list-list-identifier-chars-okp (cdr treess)))
+    :expand (cst-list-list-identifier-chars-okp treess)
+    :enable acl2::default-cdr))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define lexeme-cst-okp ((tree abnf::treep))
   :returns (yes/no booleanp)
   :short "Check if a tree is a valid lexeme CST:
@@ -587,12 +849,14 @@ multi-line\"#")))
    (xdoc::p
     "This conjoins the grammar match
      with [SC2] (block comment closing),
+     [SC4] (identifier characters),
      [SC10] (raw string termination),
      and [SC13] (string continuations).
      For [SC2], if the lexeme's string starts with @('/*'),
      the lexeme can only be a block comment, doc comment or not
      (no other lexeme's string starts that way),
      and its string must be exactly one complete block comment.
+     For [SC4], see @(tsee cst-identifier-chars-okp).
      For [SC10], see @(tsee lexeme-cst-raw-termination-okp).
      For [SC13], see @(tsee lexeme-cst-string-continues-okp).
      The side condition [SC14] also restricts the valid lexemes,
@@ -609,6 +873,7 @@ multi-line\"#")))
        (b* ((string (abnf::tree->string tree)))
          (implies (prefixp (list #x2F #x2A) string) ; starts with /*
                   (block-comment-string-p string)))
+       (cst-identifier-chars-okp tree)
        (lexeme-cst-raw-termination-okp tree)
        (lexeme-cst-string-continues-okp tree)))
 
@@ -768,14 +1033,14 @@ multi-line\"#")))
      (see @(tsee unicode-escape-item-value))
      must be a Unicode scalar value:
      at most @('10FFFF'), and not a surrogate
-     (see @(tsee uni-scalar-value-p)).
+     (see @(tsee unicode::scalar-value-p)).
      If the flag is set, it must also be nonzero."))
   :measure (len items)
   (b* ((items (abnf::tree-list-fix items))
        ((when (endp items)) t)
        (value? (unicode-escape-item-value (car items))))
     (and (or (not value?)
-             (and (uni-scalar-value-p value?)
+             (and (unicode::scalar-value-p value?)
                   (not (and nonzerop
                             (eql value? 0)))))
          (unicode-escape-items-okp (cdr items) nonzerop))))
@@ -1144,20 +1409,6 @@ multi-line\"#")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define identifier-start-code-p ((code natp))
-  :returns (yes/no booleanp)
-  :short "Check if a character is one that can start an identifier."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "These are the characters of the rule @('identifier-start'):
-     for now, the ASCII letters [SC4]."))
-  (b* ((code (nfix code)))
-    (or (and (<= #x41 code) (<= code #x5a)) ; A-Z
-        (and (<= #x61 code) (<= code #x7a))))) ; a-z
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 (define number-period-follower-okp ((nats nat-listp))
   :returns (yes/no booleanp)
   :short "Check that a character sequence may follow
@@ -1326,7 +1577,13 @@ multi-line\"#")))
       and @('0o7e1') (a float literal with a radix prefix),
       there is only the CST with the decimal literal @('0'),
       which maximal munch makes the lexeme;
-      such text is rejected.")
+      such text is rejected.
+      So is @('0x1') followed by a character
+      that can continue an identifier and cannot start one,
+      like a combining mark:
+      the suffix of the decimal literal @('0') extends over that character,
+      and the hexadecimal literal ends before it,
+      so that maximal munch chooses the first of the two.")
     (xdoc::li
      "A literal with a radix prefix and no suffix
       (see @(tsee radix-literal-string-p)),
@@ -1471,6 +1728,54 @@ multi-line\"#")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; [SC16] Unclosed block comments.
+
+(define slash-lexeme-cst-p ((tree abnf::treep))
+  :returns (yes/no booleanp)
+  :short "Check if a tree is a lexeme CST holding a lone @('/')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A lone @('/') is a punctuation token,
+     subject to the side condition [SC16].
+     No other lexeme consists of just a @('/'),
+     so it suffices to check the string of the tree."))
+  (equal (abnf::tree->string tree) (list #x2f)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define lexeme-cst-unclosed-comment-okp ((tree abnf::treep)
+                                         (rest-input nat-listp))
+  :returns (yes/no booleanp)
+  :short "Check that a lexeme CST holding a @('/') does not start
+          an unclosed block comment with the remaining input [SC16]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A @('/') lexeme (see @(tsee slash-lexeme-cst-p))
+     must not be immediately followed by @('*') (U+002A).
+     The text @('/*') starts a block comment, doc comment or not.
+     If the comment is closed
+     (see @(tsee block-comment-string-p)),
+     it is a valid lexeme, longer than the @('/'),
+     so maximal munch makes it the lexeme.
+     So a @('/') lexeme is followed by @('*')
+     only when the comment is not closed,
+     and rustc rejects an unclosed block comment.")
+   (xdoc::p
+    "Without this condition,
+     the specification would accept the text of an unclosed block comment
+     as a sequence of other lexemes:
+     @('/* a') would be @('/'), @('*'), whitespace, and @('a').")
+   (xdoc::p
+    "Like [SC8], this condition rejects the whole lexing,
+     so it is a conjunct of @(tsee lexing-okp)
+     rather than part of the candidate set @(tsee lexeme-cst-okp)."))
+  (implies (slash-lexeme-cst-p tree)
+           (not (prefixp (list #x2a) (nat-list-fix rest-input))))) ; *
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; [SC1] Maximal munch.
 
 (define-sk lexeme-cst-maximal-p ((tree abnf::treep) (rest-input nat-listp))
@@ -1536,6 +1841,8 @@ multi-line\"#")))
      (see @(tsee lexeme-cst-literal-underscore-okp));
      no lifetime lexeme is followed by a single quote
      (see @(tsee lexeme-cst-lifetime-quote-okp));
+     no @('/') lexeme is followed by @('*')
+     (see @(tsee lexeme-cst-unclosed-comment-okp));
      and together they cover the input exactly.")
    (xdoc::p
     "This predicate does not take the edition,
@@ -1568,13 +1875,11 @@ multi-line\"#")))
      classifies lexemes and rejects none
      (see @(tsee keyword-lexeme-cst-p)).")
    (xdoc::p
-    "Identifiers are ASCII-only here, as in the grammar,
-     whose identifier rules stand for the Unicode ones for now [SC4].")
-   (xdoc::p
     "The lexer book defines the executable lexer.
-     That it satisfies this specification
-     is proved in @(see lexer-correctness),
-     except for the maximal munch conjunct, which is future work."))
+     That its result satisfies this specification is proved:
+     see @(tsee lexing-okp-of-lexemize-rust),
+     which rests on the theorems in @(see lexer-correctness)
+     and in @(see lexer-maximal-munch)."))
   :measure (len trees)
   (b* ((trees (abnf::tree-list-fix trees))
        (input (nat-list-fix input))
@@ -1593,6 +1898,7 @@ multi-line\"#")))
          (lexeme-cst-literal-underscore-okp tree
                                             (nthcdr (len string) input))
          (lexeme-cst-lifetime-quote-okp tree (nthcdr (len string) input))
+         (lexeme-cst-unclosed-comment-okp tree (nthcdr (len string) input))
          (lexing-okp (cdr trees) (nthcdr (len string) input))))
 
   ///

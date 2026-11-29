@@ -202,6 +202,56 @@ U17_CONTINUE = [0x1ACF, 0x1AE0, 0x10EFA, 0x11B60, 0x11DE0, 0x1E6E3, 0x1E6E6, 0x1
 cats['unicode17'] = [p + chr(c) + s for c in U17_START + U17_CONTINUE
                      for (p, s) in [('', ''), ('a', ''), ('', '1'), ("'", ''), ("'a", '')]]
 
+# A sample of the non-ASCII code points, each alone and after a letter:
+# alone, it is an identifier if it has XID_Start, and after a letter it
+# continues the identifier if it has XID_Continue.  The sample has every
+# code point up to U+02FF, one in 61 up to the end of plane 3, one in
+# 1021 after that, and those around the surrogates and at the ends.
+XS = (list(range(0x80, 0x300)) + list(range(0x300, 0xD800, 61)) +
+      [0xD7A3, 0xD7A4, 0xD7FB, 0xD7FC, 0xD7FF, 0xE000, 0xF8FF, 0xF900, 0xFFFD, 0xFFFE,
+       0xFFFF, 0x10000] +
+      list(range(0x10000, 0x40000, 61)) + list(range(0x40000, 0x110000, 1021)) +
+      [0xE0100, 0xE01EF, 0xE01F0, 0x10FFFD, 0x10FFFE, 0x10FFFF])
+cats['xid-sample'] = [p + chr(c) for c in XS for p in ['', 'a']]
+
+# Non-ASCII characters in every place that has the form of an identifier
+# (identifiers, raw identifiers, lifetimes, and the suffixes of literals),
+# and next to the tokens and the whitespace around them.  The characters:
+# a letter; a combining mark, which continues an identifier but does not
+# start one; the zero width joiner and non-joiner, which continue one;
+# a letter whose normalized form is ASCII; a character that is neither;
+# the middle dot and a mathematical digit, which continue one; letters of
+# other scripts and of another plane.
+E_ACUTE, COMBINING, ZWJ, ZWNJ = chr(0xE9), chr(0x301), chr(0x200D), chr(0x200C)
+KELVIN, FACE, MIDDLE_DOT, MATH_ZERO = chr(0x212A), chr(0x1F600), chr(0xB7), chr(0x1D7CE)
+LINE_SEPARATOR = chr(0x2028)
+UI = [E_ACUTE, E_ACUTE + 'a', 'a' + E_ACUTE, E_ACUTE + COMBINING, COMBINING,
+      'a' + COMBINING, 'a' + ZWJ + 'b', ZWJ, 'a' + ZWNJ, ZWNJ + 'a', KELVIN, FACE,
+      'a' + FACE, FACE + 'a', '_' + E_ACUTE, E_ACUTE + '_', E_ACUTE + '1', MIDDLE_DOT,
+      'a' + MIDDLE_DOT, MATH_ZERO, 'a' + MATH_ZERO, chr(0x3B1) + chr(0x3B2),
+      chr(0x4E2D) + chr(0x6587), chr(0x1D49C), 'e' + E_ACUTE, 'E' + E_ACUTE,
+      'f' + E_ACUTE]
+UCTX = [('', ''), ('r#', ''), ("'", ''), ("'r#", ''), ('1', ''), ('1.', ''), ('1.0', ''),
+        ('1e5', ''), ('1e', ''), ('0x1', ''), ('0b1', ''), ('0o7', ''), ('0x1.', ''),
+        ('0b', ''), ('1_', ''), ('"s"', ''), ("'c'", ''), ("b'c'", ''), ('b"s"', ''),
+        ('c"s"', ''), ('r"s"', ''), ('r#"s"#', ''), ('', '#'), ('', '"s"'), ('', "'"),
+        ('', "'c'"), ('', ' x'), ('', LINE_SEPARATOR + 'x'), ('x ', ''),
+        ('x' + LINE_SEPARATOR, ''), ('', '.'), ('', '!'), ('(', ')'), ('', '1'),
+        ('//', ''), ('"', '"'), ('/*', '*/'), ("'", "'"), ('_', ''), ('__', '')]
+cats['unicode-ident'] = [p + u + s for u in UI for (p, s) in UCTX]
+
+# Number literals followed by a non-ASCII character that continues an
+# identifier: one that also starts an identifier starts a suffix, and
+# one that does not (a combining mark, the zero width joiner, the middle
+# dot, a mathematical digit) is taken by no token, so the input is
+# rejected.  After a literal with a radix prefix, the ACL2 lexer rejects
+# it as a reserved form [SC7].
+cats['radix-continue'] = [n + c + t
+                          for n in ['0x1', '0b1', '0o7', '0x1g', '0b1a', '0x1_', '0b', '0x',
+                                    '1', '1_', '1.0', '1e5', '1.']
+                          for c in [COMBINING, ZWJ, MIDDLE_DOT, MATH_ZERO, E_ACUTE]
+                          for t in ['', 'a', ' ', '1']]
+
 out = sys.argv[1]
 os.makedirs(out, exist_ok=True)
 total = 0

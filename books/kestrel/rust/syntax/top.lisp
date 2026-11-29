@@ -12,8 +12,6 @@
 
 (include-book "positions")
 (include-book "spans")
-(include-book "unicode-characters")
-(include-book "unicode-xid")
 (include-book "keywords")
 (include-book "tokens")
 (include-book "token-trees")
@@ -25,10 +23,12 @@
 (include-book "lexer-correctness")
 (include-book "lexer-tree-completeness")
 (include-book "lexer-maximal-munch")
+(include-book "lexer-completeness")
 (include-book "tokenizer")
 (include-book "token-tree-builder")
 (include-book "input-format")
 (include-book "source-units")
+(include-book "text-direction-check")
 (include-book "differential-testing")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -54,7 +54,8 @@
      At this time of writing,
      the lexical grammar, lexer, and tokenizer cover
      whitespace, comments,
-     identifiers (ASCII-only for now), keywords, lifetimes,
+     identifiers (with the characters that Unicode 16.0.0 allows in them,
+     as in rustc 1.87.0), keywords, lifetimes,
      integer and float literals,
      character, byte, and string literals of all kinds
      (including raw strings and C strings),
@@ -66,19 +67,25 @@
      to other descriptions of Rust's lexical structure.
      The side conditions of the lexical grammar
      have declarative specifications
-     (see @(see extra-grammatical-restrictions)),
-     except the one for Unicode identifiers;
+     (see @(see extra-grammatical-restrictions));
      the lexer and the tokenizer are tested against them.
      The specification of lexing is proved to allow
      at most one way to split an input into lexemes
      (see @(see lexing-uniqueness)).
      The lexer is proved to satisfy its specification,
-     except for maximal munch (see @(see lexer-correctness));
-     the proof of maximal munch is in progress
-     (see @(see lexer-tree-completeness) and @(see lexer-maximal-munch)),
-     and the proof for the tokenizer is future work.
-     Still to come are
-     Unicode identifiers and their normalization.
+     maximal munch included:
+     when it succeeds, its result is a lexing
+     that the specification allows
+     (see @(see lexer-correctness) and @(see lexer-maximal-munch)).
+     It is also proved to succeed
+     on every input of Unicode scalar values that has such a lexing
+     (see @(see lexer-completeness)):
+     so the lexer and the specification accept the same inputs,
+     and split them into lexemes in the same way.
+     The proof for the tokenizer is future work.
+     The tokenizer gives each identifier token its name
+     in Unicode Normalization Form C, as rustc does,
+     and keeps its spelling.
      The token-tree builder groups the tokens into token trees,
      by matching delimiters;
      it is proved to invert the flattening of well-formed token trees.
@@ -92,5 +99,9 @@
      the spans of tokens are offsets into that text,
      and every source unit that is made is checked
      to give back its text from its lexemes.
+     A separate check finds the comments and literals of a source unit
+     that have characters that change the direction of text,
+     as two lints of rustc do
+     (see @(see text-direction-check)).
      Parsing and printing are future work."))
   :order-subtopics t)

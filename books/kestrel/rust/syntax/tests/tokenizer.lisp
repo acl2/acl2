@@ -36,6 +36,11 @@
       :error
     (toks-only-aux tokens+spans)))
 
+; An identifier token whose name is its spelling.
+
+(defmacro ident (name raw)
+  `(token-ident ,name ,raw ,name))
+
 (defmacro test-tokens (string expected)
   `(assert-event (equal (toks-only (toks ,string)) ,expected)))
 
@@ -59,23 +64,23 @@
 
 ; Identifiers and keywords [SC6].
 
-(test-tokens "foo" (list (token-ident "foo" nil)))
+(test-tokens "foo" (list (ident "foo" nil)))
 (test-tokens "fn" (list (token-keyword "fn")))
 (test-tokens "match" (list (token-keyword "match")))
 (test-tokens "abstract" (list (token-keyword "abstract"))) ; reserved
-(test-tokens "union" (list (token-ident "union" nil))) ; weak keyword
-(test-tokens "raw" (list (token-ident "raw" nil))) ; weak keyword
+(test-tokens "union" (list (ident "union" nil))) ; weak keyword
+(test-tokens "raw" (list (ident "raw" nil))) ; weak keyword
 
 ; The gen keyword is 2024-only.
 
 (test-tokens "gen" (list (token-keyword "gen")))
-(test-tokens-2021 "gen" (list (token-ident "gen" nil)))
+(test-tokens-2021 "gen" (list (ident "gen" nil)))
 
 ; Raw identifiers, including [SC5].
 
-(test-tokens "r#fn" (list (token-ident "fn" t)))
-(test-tokens "r#union" (list (token-ident "union" t)))
-(test-tokens "r#foo" (list (token-ident "foo" t)))
+(test-tokens "r#fn" (list (ident "fn" t)))
+(test-tokens "r#union" (list (ident "union" t)))
+(test-tokens "r#foo" (list (ident "foo" t)))
 (test-tokenize-fail "r#crate")
 (test-tokenize-fail "r#self")
 (test-tokenize-fail "r#super")
@@ -95,7 +100,7 @@
 (test-tokens "&'a str"
              (list (token-punct "&")
                    (token-lifetime "a" nil)
-                   (token-ident "str" nil)))
+                   (ident "str" nil)))
 
 ; Raw lifetimes with the [SC5] exclusions, as in rustc's
 ; tests/ui/lifetimes/raw/raw-lt-invalid-raw-id.rs ('r#_ is rejected
@@ -139,7 +144,7 @@
  ")))
 (test-tokens "/** a */ b /*! c */"
              (list (token-doc-comment (doc-style-outer) t " a ")
-                   (token-ident "b" nil)
+                   (ident "b" nil)
                    (token-doc-comment (doc-style-inner) t " c ")))
 
 ; Block comments that are not doc comments:
@@ -225,13 +230,13 @@
                               (float-tok "2.0" "")))
 (test-tokens "1.max(2)" (list (int-tok (radix-dec) "1" "")
                               (token-punct ".")
-                              (token-ident "max" nil)
+                              (ident "max" nil)
                               (token-open-delim (delim-paren))
                               (int-tok (radix-dec) "2" "")
                               (token-close-delim (delim-paren))))
 (test-tokens "2.f64" (list (int-tok (radix-dec) "2" "")
                            (token-punct ".")
-                           (token-ident "f64" nil)))
+                           (ident "f64" nil)))
 (test-tokens "1._" (list (int-tok (radix-dec) "1" "")
                          (token-punct ".")
                          (token-punct "_")))
@@ -243,7 +248,7 @@
 ; and the period between them as one float literal, as rustc's lexer does
 ; (rustc's parser then splits it).
 
-(test-tokens "x.0.1" (list (token-ident "x" nil)
+(test-tokens "x.0.1" (list (ident "x" nil)
                            (token-punct ".")
                            (float-tok "0.1" "")))
 
@@ -308,6 +313,71 @@
                        (acl2::implode (list (code-char #xc3) (code-char #xa9)))
                        ""))))
 
+; The name of an identifier with non-ASCII characters
+; is kept UTF-8 encoded too.
+
+(assert-event
+ (equal (toks-only (tokenize-rust (list #x61 #xe9) ; a, e with acute accent
+                                  (rust::edition-2024)))
+        (list (ident
+               (acl2::implode
+                (list #\a (code-char #xc3) (code-char #xa9)))
+               nil))))
+
+(assert-event
+ (equal (toks-only (tokenize-rust (list #x72 #x23 #x3b1) ; r#, alpha
+                                  (rust::edition-2024)))
+        (list (ident
+               (acl2::implode (list (code-char #xce) (code-char #xb1)))
+               t))))
+
+; The name of an identifier is its spelling in Normalization Form C,
+; and the token keeps the spelling.
+; In rustc 1.87.0, a variable declared with one of these spellings
+; can be used with the other, raw or not;
+; a lifetime or a label cannot.
+
+(defconst *e-acute* ; U+00E9, in UTF-8
+  (acl2::implode (list (code-char #xc3) (code-char #xa9))))
+
+(defconst *e-and-acute* ; e, U+0301 (combining acute accent), in UTF-8
+  (acl2::implode (list #\e (code-char #xcc) (code-char #x81))))
+
+(assert-event
+ (equal (toks-only (tokenize-rust (list #x65 #x301) (rust::edition-2024)))
+        (list (token-ident *e-acute* nil *e-and-acute*))))
+
+(assert-event
+ (equal (toks-only (tokenize-rust (list #x72 #x23 #x65 #x301)
+                                  (rust::edition-2024)))
+        (list (token-ident *e-acute* t *e-and-acute*))))
+
+(assert-event
+ (equal (toks-only (tokenize-rust (list #xe9) (rust::edition-2021)))
+        (list (token-ident *e-acute* nil *e-acute*))))
+
+; U+212A (Kelvin sign) is the one character of identifiers
+; whose NFC form is in ASCII: the identifier is K.
+
+(assert-event
+ (equal (toks-only (tokenize-rust (list #x212a) (rust::edition-2024)))
+        (list (token-ident "K"
+                           nil
+                           (acl2::implode (list (code-char #xe2)
+                                                (code-char #x84)
+                                                (code-char #xaa)))))))
+
+; The names of lifetimes are not normalized.
+
+(assert-event
+ (equal (toks-only (tokenize-rust (list #x27 #x65 #x301) (rust::edition-2024)))
+        (list (token-lifetime *e-and-acute* nil))))
+
+(assert-event
+ (equal (toks-only (tokenize-rust (list #x27 #x72 #x23 #x65 #x301)
+                                  (rust::edition-2024)))
+        (list (token-lifetime *e-and-acute* t))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Punctuation (with maximal munch) and delimiters.
@@ -330,7 +400,7 @@
 
 (test-tokens "fn main() {}"
              (list (token-keyword "fn")
-                   (token-ident "main" nil)
+                   (ident "main" nil)
                    (token-open-delim (delim-paren))
                    (token-close-delim (delim-paren))
                    (token-open-delim (delim-brace))
@@ -339,22 +409,22 @@
 (test-tokens "let x = 1; // init
 x += 2;"
              (list (token-keyword "let")
-                   (token-ident "x" nil)
+                   (ident "x" nil)
                    (token-punct "=")
                    (int-tok (radix-dec) "1" "")
                    (token-punct ";")
-                   (token-ident "x" nil)
+                   (ident "x" nil)
                    (token-punct "+=")
                    (int-tok (radix-dec) "2" "")
                    (token-punct ";")))
 
 (test-tokens "println!(\"{}\", x);"
-             (list (token-ident "println" nil)
+             (list (ident "println" nil)
                    (token-punct "!")
                    (token-open-delim (delim-paren))
                    (str-tok (str-kind-plain) nil "{}" "")
                    (token-punct ",")
-                   (token-ident "x" nil)
+                   (ident "x" nil)
                    (token-close-delim (delim-paren))
                    (token-punct ";")))
 
@@ -425,8 +495,8 @@ bc")))
       (tokens+spans (tokenize-rust nats (rust::edition-2024)))
       ((when (reserrp tokens+spans)) nil)
       ((list ts1 ts2) tokens+spans))
-   (and (equal (token+span->token ts1) (token-ident "a" nil))
-        (equal (token+span->token ts2) (token-ident "b" nil))
+   (and (equal (token+span->token ts1) (ident "a" nil))
+        (equal (token+span->token ts2) (ident "b" nil))
         (equal (span-offsets ts2) '(2 . 3))
         (equal (line+column 2 nats) '(1 . 2)))))
 
@@ -462,10 +532,10 @@ b\" c")
 (test-tokenize-fail "#\"a\"#")
 (test-tokenize-fail "m!(#\"x\")")
 
-(test-tokens-2021 "foo ##bar" (list (token-ident "foo" nil)
+(test-tokens-2021 "foo ##bar" (list (ident "foo" nil)
                                     (token-punct "#")
                                     (token-punct "#")
-                                    (token-ident "bar" nil)))
+                                    (ident "bar" nil)))
 (test-tokens-2021 "r\"\"##" (list (str-tok (str-kind-plain) 0 "" "")
                                   (token-punct "#")
                                   (token-punct "#")))
@@ -496,6 +566,6 @@ b\" c")
 (assert-event
  (equal (abs-lexeme-list (lexemize-rust-from-string "x // c")
                          (rust::edition-2024))
-        (list (lexeme-token (token-ident "x" nil))
+        (list (lexeme-token (ident "x" nil))
               (lexeme-whitespace " ")
               (lexeme-comment nil " c"))))

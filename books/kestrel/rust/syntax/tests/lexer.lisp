@@ -148,6 +148,54 @@ x" 3) ; comment, whitespace (line feed), identifier
 (test-lex-nats (list #x2f #x2a #x2a #x2a #xd #x2a #x2f) 1) ; /*** CR*/
 (test-lex-nats (list #x2f #x2f #x2f #x61 #xa #xd #x62) 3) ; ///a LF CR b
 
+; Non-ASCII characters in identifiers [SC4]:
+; a character with the Unicode property XID_Start starts an identifier,
+; and a character with the property XID_Continue continues one.
+
+(test-lex-nats (list #xe9) 1) ; e with acute accent
+(test-lex-nats (list #x61 #xe9 #x62) 1) ; the same between two letters
+(test-lex-nats (list #x3b1 #x3b2) 1) ; Greek letters alpha and beta
+(test-lex-nats (list #x4e2d #x6587) 1) ; two Chinese characters
+(test-lex-nats (list #x1d49c) 1) ; a letter outside the first plane
+(test-lex-nats (list #x61 #x301) 1) ; a combining mark continues an identifier
+(test-lex-nats-fail (list #x301)) ; and does not start one
+(test-lex-nats (list #x61 #x200d #x62) 1) ; so does the zero width joiner
+(test-lex-nats-fail (list #x200d))
+(test-lex-nats (list #x5f #xe9) 1) ; after an underscore
+(test-lex-nats (list #x72 #x23 #xe9) 1) ; in a raw identifier
+(test-lex-nats (list #x27 #xe9) 1) ; in a lifetime
+(test-lex-nats (list #x31 #xe9) 1) ; in the suffix of an integer literal
+(test-lex-nats (list #x30 #x78 #x31 #xe9) 1) ; of a hexadecimal literal
+(test-lex-nats (list #x31 #x2e #x30 #xe9) 1) ; of a float literal
+(test-lex-nats (list #x31 #x65 #x35 #xe9) 1) ; of one with an exponent
+(test-lex-nats (list #x22 #x22 #xe9) 1) ; of a string literal
+(test-lex-nats (list #x31 #x2e #xe9) 3) ; number, period, identifier [SC14]
+(test-lex-nats (list #x61 #x2028 #x62) 3) ; whitespace ends an identifier
+(test-lex-nats-fail (list #x1f600)) ; a character that no token has
+(test-lex-nats-fail (list #x61 #x1f600)) ; also after an identifier
+(test-lex-nats-fail (list #xe9 #x23)) ; a reserved prefix [SC8]
+(test-lex-nats-fail (list #x88f)) ; a letter that Unicode 17.0.0 added
+
+; A number literal with a radix prefix, followed by a character
+; that can continue an identifier and cannot start a suffix,
+; is a reserved form [SC7]:
+; the longest lexeme there is the decimal literal 0 with a suffix.
+
+(assert-event ; 0x1 and a combining mark: the function for the literal fails
+ (b* (((mv tree &) (lex-integer-literal (list #x30 #x78 #x31 #x301))))
+   (reserrp tree)))
+(assert-event ; so does 0b1 and a combining mark
+ (b* (((mv tree &) (lex-integer-literal (list #x30 #x62 #x31 #x301))))
+   (reserrp tree)))
+(test-lex-nats-fail (list #x30 #x78 #x31 #x301))
+(test-lex-nats (list #x30 #x78 #x31 #x67 #x301) 1) ; 0x1g and the mark
+(test-lex-nats (list #x31 #x67 #x301) 1) ; 1g and the mark
+(test-lex-nats-fail (list #x31 #x301)) ; 1, then the mark starts no token
+(assert-event ; but the function for the literal lexes the 1
+ (b* (((mv tree rest) (lex-integer-literal (list #x31 #x301))))
+   (and (not (reserrp tree))
+        (equal rest (list #x301)))))
+
 ; Integer literals, including the [SC7] reserved forms.
 
 (test-lex "0" 1)

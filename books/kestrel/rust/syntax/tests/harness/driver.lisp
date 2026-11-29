@@ -282,6 +282,7 @@
              (lexeme-cst-reserved-prefix-okp tree rest)
              (lexeme-cst-literal-underscore-okp tree rest)
              (lexeme-cst-lifetime-quote-okp tree rest)
+             (lexeme-cst-unclosed-comment-okp tree rest)
              (rv-spec-okp (cdr trees) rest)))))
 
 (define rv-spec ((tests rv-test-listp) (n natp) (bad true-listp))
