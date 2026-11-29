@@ -110760,6 +110760,12 @@ it."
  <p>Fixed a soundness bug in @(see forward-chaining) that failed to record
  forced hypotheses in certain cases.</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ could apply a rule without a @(see forcing-round) for a @(see force)d
+ hypothesis, when a later @(tsee bind-free) hypothesis of the rule returned a
+ list of alists.  For an example, see @(see community-book)
+ @('system/tests/bind-free-alists-forced-hyp.lisp').</p>
+
  <p>Fixed a soundness bug in the evaluation of calls of @(tsee apply$) on
  @(tsee lambda) objects that contain @(tsee mv-list) calls.  For an example,
  see @(see community-book) @('system/tests/mv-list-quoted-lambda.lisp').</p>

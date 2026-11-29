@@ -107222,6 +107222,14 @@ Bug Fixes From AI via Eric Smith
   capture when instantiating the constraints.  See the comment in
   [30m[47mremove-capture-in-constraint-lst[0m[0m.
 
+  Applied AI-suggested fix (slightly modified) to eliminate a soundness
+  bug in could occur (in SBCL and perhaps other host Lisps) after
+  undoing a definition of a function with [df] inputs or outputs, for
+  example by using [30m[47m[ubt!][0m[0m after a redefinition (see
+  [ld-redefinition-action]): functions compiled later could rely on
+  the double-float types of the undone definition.  For an example,
+  see [community-book] [30m[47msystem/tests/undone-df-redefinition.lisp[0m[0m.
+
   A soundness bug was caused by function [30m[47m[df-string][0m[0m due to the
   distinction in raw Lisp between 0.0 and -0.0.  See [community-book]
   [30m[47msystem/tests/df-negative-zero.lisp[0m[0m.
@@ -107631,6 +107639,12 @@ Bug Fixes From AI via Eric Smith
 
   Fixed a soundness bug in [forward-chaining] that failed to record
   forced hypotheses in certain cases.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that could apply a rule without a [forcing-round] for a [force]d
+  hypothesis, when a later [30m[47m[bind-free][0m[0m hypothesis of the rule
+  returned a list of alists.  For an example, see [community-book]
+  [30m[47msystem/tests/bind-free-alists-forced-hyp.lisp[0m[0m.
 
   Fixed a soundness bug in the evaluation of calls of [30m[47m[apply$][0m[0m on
   [30m[47m[lambda][0m[0m objects that contain [30m[47m[mv-list][0m[0m calls.  For an example, see
