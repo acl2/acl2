@@ -180,7 +180,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-of-char ((ch characterp))
+(define lterm-of-char ((chr characterp))
   :returns (term ltermp)
   :short "The character abbreviation."
-  (lterm-code-char (lterm-of-nat (char-code ch))))
+  (lterm-code-char (lterm-of-nat (char-code chr))))
