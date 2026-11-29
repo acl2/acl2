@@ -50,7 +50,7 @@
     "We add @('of') to the name to avoid
      an XDOC conflict with the @(tsee lterm-list) fixtype."))
   (cond ((endp args) (lterm-nil))
-        (t (lcall-cons (car args) (lterm-listof (cdr args)))))
+        (t (lterm-cons (car args) (lterm-listof (cdr args)))))
   :verify-guards :after-returns)
 
 ;;;;;;;;;;;;;;;;;;;;
@@ -69,9 +69,9 @@
   :returns (term ltermp)
   :short "The @(tsee +) abbreviation."
   (cond ((endp args) (lterm-zero))
-        ((endp (cdr args)) (lcall-binary-+ (lterm-zero) (car args)))
-        ((endp (cddr args)) (lcall-binary-+ (car args) (cadr args)))
-        (t (lcall-binary-+ (car args) (lterm-add (cdr args)))))
+        ((endp (cdr args)) (lterm-binary-+ (lterm-zero) (car args)))
+        ((endp (cddr args)) (lterm-binary-+ (car args) (cadr args)))
+        (t (lterm-binary-+ (car args) (lterm-add (cdr args)))))
   :verify-guards :after-returns
   :hooks
   ((:fix :hints (("Goal" :induct t :in-theory (enable lterm-list-fix))))))
@@ -92,9 +92,9 @@
   :returns (term ltermp)
   :short "The @(tsee *) abbreviation."
   (cond ((endp args) (lterm-one))
-        ((endp (cdr args)) (lcall-binary-* (lterm-one) (car args)))
-        ((endp (cddr args)) (lcall-binary-* (car args) (cadr args)))
-        (t (lcall-binary-* (car args) (lterm-mul (cdr args)))))
+        ((endp (cdr args)) (lterm-binary-* (lterm-one) (car args)))
+        ((endp (cddr args)) (lterm-binary-* (car args) (cadr args)))
+        (t (lterm-binary-* (car args) (lterm-mul (cdr args)))))
   :verify-guards :after-returns
   :hooks
   ((:fix :hints (("Goal" :induct t :in-theory (enable lterm-list-fix))))))
@@ -114,73 +114,73 @@
 (define lterm-neg ((arg ltermp))
   :returns (term ltermp)
   :short "The unary @(tsee -) abbreviation."
-  (lcall-unary-- arg))
+  (lterm-unary-- arg))
 
 ;;;;;;;;;;;;;;;;;;;;
 
 (define lterm-sub ((arg1 ltermp) (arg2 ltermp))
   :returns (term ltermp)
   :short "The binary @(tsee -) abbreviation."
-  (lcall-binary-+ arg1 (lterm-neg arg2)))
+  (lterm-binary-+ arg1 (lterm-neg arg2)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define lterm-inv ((arg ltermp))
   :returns (term ltermp)
   :short "The unary @(tsee /) abbreviation."
-  (lcall-unary-/ arg))
+  (lterm-unary-/ arg))
 
 ;;;;;;;;;;;;;;;;;;;;
 
 (define lterm-div ((arg1 ltermp) (arg2 ltermp))
   :returns (term ltermp)
   :short "The binary @(tsee /) abbreviation."
-  (lcall-binary-* arg1 (lterm-inv arg2)))
+  (lterm-binary-* arg1 (lterm-inv arg2)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-nat ((n natp))
+(define lterm-of-nat ((n natp))
   :returns (term ltermp)
   :short "The natural number abbreviation."
   (cond ((zp n) (lterm-zero))
         ((= n 1) (lterm-one))
-        (t (lterm-add$ (lterm-one) (lterm-nat (1- n)))))
+        (t (lterm-add$ (lterm-one) (lterm-of-nat (1- n)))))
   :verify-guards :after-returns
   :hooks ((:fix :hints (("Goal" :induct t :in-theory (enable nfix))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-int ((i integerp))
+(define lterm-of-int ((i integerp))
   :returns (term ltermp)
   :short "The integer number abbreviation."
   (b* ((i (ifix i)))
     (if (>= i 0)
-        (lterm-nat i)
-      (lterm-neg (lterm-nat (- i))))))
+        (lterm-of-nat i)
+      (lterm-neg (lterm-of-nat (- i))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-rat ((r rationalp))
+(define lterm-of-rat ((r rationalp))
   :returns (term ltermp)
   :short "The rational number abbreviation."
   (b* ((r (rfix r)))
     (if (= (denominator r) 1)
-        (lterm-int (numerator r))
-      (lterm-div (lterm-int (numerator r))
-                 (lterm-nat (denominator r))))))
+        (lterm-of-int (numerator r))
+      (lterm-div (lterm-of-int (numerator r))
+                 (lterm-of-nat (denominator r))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-complex ((re rationalp) (im rationalp))
+(define lterm-of-complex ((re rationalp) (im rationalp))
   :returns (term ltermp)
   :short "The complex number abbreviation."
   (if (= (rfix im) 0)
-      (lterm-rat re)
-    (lcall-complex (lterm-rat re) (lterm-rat im))))
+      (lterm-of-rat re)
+    (lterm-complex (lterm-of-rat re) (lterm-of-rat im))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-char ((ch characterp))
+(define lterm-of-char ((ch characterp))
   :returns (term ltermp)
   :short "The character abbreviation."
-  (lcall-code-char (lterm-nat (char-code ch))))
+  (lterm-code-char (lterm-of-nat (char-code ch))))
