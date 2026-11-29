@@ -414,16 +414,19 @@
   (implies (and (inp plaintext)
                 (keyp key 4))
            (equal (aes-128-decrypt (aes-128-encrypt plaintext key) key)
-                  plaintext)))
+                  plaintext))
+  :hints (("Goal" :in-theory (enable aes-128-encrypt aes-128-decrypt))))
 
 (defthm aes-192-decrypt-of-aes-192-encrypt
   (implies (and (inp plaintext)
                 (keyp key 6))
            (equal (aes-192-decrypt (aes-192-encrypt plaintext key) key)
-                  plaintext)))
+                  plaintext))
+  :hints (("Goal" :in-theory (enable aes-192-encrypt aes-192-decrypt))))
 
 (defthm aes-256-decrypt-of-aes-256-encrypt
   (implies (and (inp plaintext)
                 (keyp key 8))
            (equal (aes-256-decrypt (aes-256-encrypt plaintext key) key)
-                  plaintext)))
+                  plaintext))
+  :hints (("Goal" :in-theory (enable aes-256-encrypt aes-256-decrypt))))

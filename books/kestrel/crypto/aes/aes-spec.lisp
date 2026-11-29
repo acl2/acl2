@@ -932,48 +932,60 @@
 ;plaintext is a list of 16 bytes
 ;key is a list of 16 bytes
 ;returns a list of 16 bytes
-(defun aes-128-encrypt (plaintext key)
+(defund aes-128-encrypt (plaintext key)
   (declare (xargs :guard (and (inp plaintext)
                               (keyp key 4))))
   (let ((nk 4)) ;nk=4 means 128-bit AES (four 32-bit words)
     (cipher plaintext (keyexpansion key nk) nk)))
+
+(defthm inp-of-aes-128-encrypt (implies (inp plaintext) (inp (aes-128-encrypt plaintext key))) :hints (("Goal" :in-theory (enable aes-128-encrypt))))
 
 ;ciphertext is a list of 16 bytes
 ;key is a list of 16 bytes
-(defun aes-128-decrypt (ciphertext key)
+(defund aes-128-decrypt (ciphertext key)
   (declare (xargs :guard (and (inp ciphertext)
                               (keyp key 4))))
   (let ((nk 4)) ;nk=4 means 128-bit AES (four 32-bit words)
     (invcipher ciphertext (keyexpansion key nk) nk)))
 
+(defthm inp-of-aes-128-decrypt (implies (inp ciphertext) (inp (aes-128-decrypt ciphertext key)))  :hints (("Goal" :in-theory (enable aes-128-decrypt))))
+
 ;plaintext is a list of 16 bytes
 ;key is a list of 24 bytes
-(defun aes-192-encrypt (plaintext key)
+(defund aes-192-encrypt (plaintext key)
   (declare (xargs :guard (and (inp plaintext)
                               (keyp key 6))))
   (let ((nk 6)) ;nk=6 means 192-bit AES (six 32-bit words)
     (cipher plaintext (keyexpansion key nk) nk)))
 
+(defthm inp-of-aes-192-encrypt (implies (inp plaintext) (inp (aes-192-encrypt plaintext key))) :hints (("Goal" :in-theory (enable aes-192-encrypt))))
+
 ;ciphertext is a list of 16 bytes
 ;key is a list of 24 bytes
-(defun aes-192-decrypt (ciphertext key)
+(defund aes-192-decrypt (ciphertext key)
   (declare (xargs :guard (and (inp ciphertext)
                               (keyp key 6))))
   (let ((nk 6)) ;nk=6 means 192-bit AES (six 32-bit words)
     (invcipher ciphertext (keyexpansion key nk) nk)))
 
+(defthm inp-of-aes-192-decrypt (implies (inp ciphertext) (inp (aes-192-decrypt ciphertext key))) :hints (("Goal" :in-theory (enable aes-192-decrypt))))
+
 ;plaintext is a list of 16 bytes
 ;key is a list of 32 bytes
-(defun aes-256-encrypt (plaintext key)
+(defund aes-256-encrypt (plaintext key)
   (declare (xargs :guard (and (inp plaintext)
                               (keyp key 8))))
   (let ((nk 8)) ;nk=8 means 256-bit AES (eight 32-bit words)
     (cipher plaintext (keyexpansion key nk) nk)))
 
+(defthm inp-of-aes-256-encrypt (implies (inp plaintext) (inp (aes-256-encrypt plaintext key))) :hints (("Goal" :in-theory (enable aes-256-encrypt))))
+
 ;ciphertext is a list of 16 bytes
 ;key is a list of 32 bytes
-(defun aes-256-decrypt (ciphertext key)
+(defund aes-256-decrypt (ciphertext key)
   (declare (xargs :guard (and (inp ciphertext)
                               (keyp key 8))))
   (let ((nk 8)) ;nk=8 means 256-bit AES (eight 32-bit words)
     (invcipher ciphertext (keyexpansion key nk) nk)))
+
+(defthm inp-of-aes-256-decrypt (implies (inp ciphertext) (inp (aes-256-decrypt ciphertext key))) :hints (("Goal" :in-theory (enable aes-256-decrypt))))
