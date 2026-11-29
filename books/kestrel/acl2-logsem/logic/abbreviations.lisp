@@ -12,6 +12,10 @@
 
 (include-book "syntax")
 
+(include-book "std/util/defprojection" :dir :system)
+
+(local (include-book "std/typed-lists/character-listp" :dir :system))
+
 (acl2::controlled-configuration)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -184,3 +188,18 @@
   :returns (term ltermp)
   :short "The character abbreviation."
   (lterm-code-char (lterm-of-nat (char-code chr))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(std::defprojection lterm-list-of-char ((x character-listp))
+  :returns (terms lterm-listp)
+  :short "Lift @(tsee lterm-of-char) to lists."
+  (lterm-of-char x))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define lterm-of-string ((str stringp))
+  :returns (term ltermp)
+  :short "The string abbreviation."
+  (lterm-coerce (lterm-listof (lterm-list-of-char (str::explode str)))
+                (lterm-string)))
