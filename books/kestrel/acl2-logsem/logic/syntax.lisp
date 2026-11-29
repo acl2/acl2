@@ -119,7 +119,7 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "These are the first four constants in [PDL:Table 2].
+    "These are the first four constants in [PDL: Table 2].
      See @(see logic-syntax) for the rationale."))
   (:zero ())
   (:one ())
