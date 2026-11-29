@@ -62,34 +62,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define .zero ()
-  :returns (term ltermp)
-  :short "The logical term that is the constant @('0')."
-  (lterm-const (lconst-zero)))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define .one ()
-  :returns (term ltermp)
-  :short "The logical term that is the constant @('1')."
-  (lterm-const (lconst-one)))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define .nil ()
-  :returns (term ltermp)
-  :short "The logical term that is the constant @('nil')."
-  (lterm-const (lconst-nil)))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define .string ()
-  :returns (term ltermp)
-  :short "The logical term that is the constant @('string')."
-  (lterm-const (lconst-string)))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 (define lvar-name ((name stringp))
   :returns (term ltermp)
   :short "The logical term that is
@@ -172,6 +144,34 @@
   :short "The logical term that is the variable @('Z'),
           in the @('ACL2') package."
   (lvar-name "Z"))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .zero ()
+  :returns (term ltermp)
+  :short "The logical term that is the constant @('0')."
+  (lterm-const (lconst-zero)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .one ()
+  :returns (term ltermp)
+  :short "The logical term that is the constant @('1')."
+  (lterm-const (lconst-one)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .nil ()
+  :returns (term ltermp)
+  :short "The logical term that is the constant @('nil')."
+  (lterm-const (lconst-nil)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .string ()
+  :returns (term ltermp)
+  :short "The logical term that is the constant @('string')."
+  (lterm-const (lconst-string)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
