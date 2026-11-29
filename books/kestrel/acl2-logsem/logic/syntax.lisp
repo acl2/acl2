@@ -28,13 +28,13 @@
    (xdoc::p
     "We define an (abstract) syntax of the ACL2 logic.
      This corresponds to
-     the formal terms in [PDL:Section 4]
-     and the formulas in [PDL:Section 5],
+     the formal terms in [PDL:4]
+     and the formulas in [PDL:5],
      with the following modifications:")
    (xdoc::ul
     (xdoc::li
      "We only consider the first four primitive formal constants
-      in [PDL:Table 2],
+      in [PDL:T2],
       because [impl] now has a @(tsee pkg-witness) function
       that plays the role of those witness constants.")
     (xdoc::li
@@ -119,7 +119,7 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "These are the first four constants in [PDL: Table 2].
+    "These are the first four constants in [PDL:T2].
      See @(see logic-syntax) for the rationale."))
   (:zero ())
   (:one ())
@@ -134,7 +134,7 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "These correspond to the formal terms in [PDL:Section 4].
+    "These correspond to the formal terms in [PDL:4].
      Note that these are
      neither the untranslated terms
      nor the translated terms
@@ -508,7 +508,7 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "These follow [PDL:Section 5]."))
+    "These follow [PDL:5]."))
   (:eq ((lhs lterm) (rhs lterm)))
   (:not ((arg form)))
   (:or ((arg1 form) (arg2 form)))
