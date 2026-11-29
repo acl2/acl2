@@ -218,6 +218,8 @@
 
   ;; Unicode 16.0.0:
 
+  (local (comp t))
+
   (defconsts *composition-v16.0.0*
     (primary-composites (all-code-points)
                         *canonical-decomposition-mapping-v16.0.0*
@@ -357,6 +359,8 @@
                  (composition-mapp map))
      (pair-ok x mappings exclusions map)))
 
+  (local (comp t))
+
   (defrulel pair-ok-listp-of-all-code-points
     (pair-ok-listp (all-code-points)
                    (canonical-mappings ver)
@@ -493,6 +497,8 @@
                  (range-listp exclusions))
      (syllable-ok x mappings exclusions)))
 
+  (local (comp t))
+
   (defrulel syllable-ok-listp-of-all-code-points
     (syllable-ok-listp (all-code-points)
                        (canonical-mappings ver)
@@ -587,6 +593,8 @@
                  (decomposition-mapp mappings))
      (second-ok x mappings)))
 
+  (local (comp t))
+
   (defrulel second-ok-listp-of-all-code-points
     (second-ok-listp (all-code-points) (canonical-mappings ver))
     :enable (canonical-mappings
@@ -636,6 +644,8 @@
      :guard (and (code-point-listp x)
                  (decomposition-mapp mappings))
      (first-ok x mappings)))
+
+  (local (comp t))
 
   (defrulel first-ok-listp-of-all-code-points
     (first-ok-listp (all-code-points) (canonical-mappings ver))

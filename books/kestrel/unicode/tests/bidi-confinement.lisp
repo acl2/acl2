@@ -174,6 +174,8 @@
       (and (equal confined ,confined)
            (equal others 0)))))
 
+(local (comp t))
+
 (bidi-confinement-test-is 1 (version-v16.0.0) 16)
 (bidi-confinement-test-is 1 (version-v17.0.0) 16)
 (bidi-confinement-test-is 1 (version-v18.0.0) 16)

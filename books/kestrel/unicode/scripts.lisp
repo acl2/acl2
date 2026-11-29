@@ -274,6 +274,8 @@
        :induct t
        :enable script-extensions-run-list-lookup)))
 
+  (local (comp t))
+
   (defrulel runs-nonempty-p-of-script-extensions-runs
     (runs-nonempty-p (script-extensions-runs ver))
     :enable script-extensions-runs)

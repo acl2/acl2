@@ -356,6 +356,8 @@
                  (versionp ver))
      (ascii-sources-ok x ver)))
 
+  (local (comp t))
+
   (defrulel ascii-sources-ok-listp-of-all-code-points
     (ascii-sources-ok-listp (all-code-points) (version-fix ver))
     :enable (version-fix-in-terms-of-version-case
@@ -740,6 +742,8 @@
      :guard (and (code-point-listp x)
                  (versionp ver))
      (ascii-ok x ver)))
+
+  (local (comp t))
 
   (defrulel ascii-ok-listp-of-all-code-points
     (ascii-ok-listp (all-code-points) (version-fix ver))

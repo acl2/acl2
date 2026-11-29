@@ -162,6 +162,8 @@
       (and (equal good ,good)
            (equal bad 0)))))
 
+(local (comp t))
+
 (bidi-self-contained-test-is 1 (version-v16.0.0) 16)
 (bidi-self-contained-test-is 1 (version-v17.0.0) 16)
 (bidi-self-contained-test-is 1 (version-v18.0.0) 16)

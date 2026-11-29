@@ -27,13 +27,15 @@
 
 (include-book "../../ranges")
 
+(include-book "std/util/defconsts" :dir :system)
+
 ; The code points whose Identifier_Status is Allowed.
 ; The other code points have the value Restricted,
 ; as the @missing line of the file says.
 
 ; Identifier_Status=Allowed: 1612 ranges, 33791 code points.
 
-(defconst *identifier-status-allowed-v17.0.0*
+(defconsts *identifier-status-allowed-v17.0.0*
   (list (range #x0027 #x0027)
         (range #x002D #x002E)
         (range #x0030 #x003A)

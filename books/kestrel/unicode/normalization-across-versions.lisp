@@ -126,6 +126,8 @@
                  (versionp ver2))
      (stable-ok x ver1 ver2)))
 
+  (local (comp t))
+
   (defrulel stable-ok-listp-of-all-code-points
     (stable-ok-listp (all-code-points) (version-fix ver1) (version-fix ver2))
     :enable (version-fix-in-terms-of-version-case
@@ -220,6 +222,8 @@
      :guard (and (code-point-listp x)
                  (versionp ver))
      (closed-ok x ver)))
+
+  (local (comp t))
 
   (defrulel closed-ok-listp-of-all-code-points
     (closed-ok-listp (all-code-points) (version-fix ver))
@@ -321,6 +325,8 @@
                  (versionp ver1)
                  (versionp ver2))
      (composite-ok x ver1 ver2)))
+
+  (local (comp t))
 
   (defrulel composite-ok-listp-of-all-code-points
     (composite-ok-listp (all-code-points)
