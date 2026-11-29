@@ -28,16 +28,6 @@
   (aes::copy-state-to-array (aes::shiftrows (aes::copyarraytostate b))))
 
 ;; inp preservation for the byte ops (explicit lists of u8 entries).
-(defthm inp-of-copy-state-to-array
-  (implies (aes::statep s) (aes::inp (aes::copy-state-to-array s)))
-  :hints (("Goal"
-           :use ((:instance expand-len-4 (x s))
-                 (:instance expand-len-4 (x (nth 0 s))) (:instance expand-len-4 (x (nth 1 s)))
-                 (:instance expand-len-4 (x (nth 2 s))) (:instance expand-len-4 (x (nth 3 s))))
-           :in-theory (e/d (aes::copy-state-to-array aes::array-elem-2d
-                            acl2::2d-bv-arrayp acl2::bv-arrayp acl2::bv-arrayp-list
-                            acl2::all-unsigned-byte-p)
-                           (nth)))))
 (defthm inp-of-sr1-bytes
   (implies (aes::inp b) (aes::inp (sr1-bytes b)))
   :hints (("Goal" :in-theory (e/d (sr1-bytes) (aes::inp)))))

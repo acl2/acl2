@@ -50,7 +50,7 @@
            (equal (aes::invsubbytes (aes::copyarraytostate b))
                   (aes::copyarraytostate (invsbox16 b))))
   :hints (("Goal" :in-theory (enable aes::invsubbytes aes::copyarraytostate
-                                     aes::array-elem-2d invsbox16))))
+                                     aes::array-elem-2d invsbox16 aes::inp))))
 
 ;; ---------------------------------------------------------------------------
 ;; (2) the spec's subrange key windows are bytes->cols of kk-iter (from
@@ -59,7 +59,7 @@
 (local (defthm len-of-keyexpansion
   (implies (aes::inp key) (equal (len (aes::keyexpansion key 4)) 44))
   :hints (("Goal" :use (:instance aes::expanded-keyp-of-keyexpansion (aes::nk 4) (aes::key key))
-           :in-theory (e/d (aes::expanded-keyp acl2::2d-bv-arrayp aes::keyp)
+           :in-theory (e/d (aes::expanded-keyp acl2::2d-bv-arrayp aes::keyp aes::inp)
                            (aes::keyexpansion aes::keyexpansionloop1 aes::keyexpansionloop2))))))
 (local (defun kw4 (l i)
   (list (nth i l) (nth (+ i 1) l) (nth (+ i 2) l) (nth (+ i 3) l))))

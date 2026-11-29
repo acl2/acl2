@@ -189,7 +189,7 @@
   (implies (and (aes::inp key) (natp j) (< j 44))
            (acl2::bv-arrayp 8 4 (nth j (aes::keyexpansion key 4))))
   :hints (("Goal" :induct (row-ind4 j)
-           :in-theory (e/d (l2temp)
+           :in-theory (e/d (l2temp aes::inp)
                            (aes::keyexpansion aes::keyexpansionloop2 aes::keyexpansionloop1
                             aes::wordxor aes::subword aes::rotword aes::make-word
                             acl2::bv-arrayp nth-when-zp nth)))
@@ -197,7 +197,7 @@
            :use ((:instance l2-rec (i 4) (w (aes::keyexpansionloop1 0 4 key (acl2::repeat 44 '(0 0 0 0)))))))
           ("Subgoal *1/1"
            :cases ((equal j 0) (equal j 1) (equal j 2) (equal j 3))
-           :in-theory (e/d () (aes::keyexpansionloop2 aes::keyexpansionloop1
+           :in-theory (e/d (aes::inp) (aes::keyexpansionloop2 aes::keyexpansionloop1
                                aes::make-word acl2::bv-arrayp nth-when-zp)))))
 
 ;; ---------------------------------------------------------------------------

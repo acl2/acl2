@@ -57,7 +57,7 @@
 (local (defthm len-of-keyexpansion
   (implies (aes::inp key) (equal (len (aes::keyexpansion key 4)) 44))
   :hints (("Goal" :use (:instance aes::expanded-keyp-of-keyexpansion (aes::nk 4) (aes::key key))
-           :in-theory (e/d (aes::expanded-keyp acl2::2d-bv-arrayp aes::keyp)
+           :in-theory (e/d (aes::expanded-keyp acl2::2d-bv-arrayp aes::keyp aes::inp)
                            (aes::keyexpansion aes::keyexpansionloop1 aes::keyexpansionloop2))))))
 (local (defun kw4 (l i)
   (list (nth i l) (nth (+ i 1) l) (nth (+ i 2) l) (nth (+ i 3) l))))
