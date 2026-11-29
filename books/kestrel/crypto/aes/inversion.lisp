@@ -430,3 +430,42 @@
            (equal (aes-256-decrypt (aes-256-encrypt plaintext key) key)
                   plaintext))
   :hints (("Goal" :in-theory (enable aes-256-encrypt aes-256-decrypt))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; Injectivity
+
+(defthm cipher-injective
+  (implies (and (inp input1)
+                (inp input2)
+                (acl2::member nk '(4 6 8))
+                (expanded-keyp w nk))
+           (equal (equal (cipher input1 w nk) (cipher input2 w nk))
+                  (equal input1 input2)))
+  :hints (("Goal" :use ((:instance invcipher-of-cipher (input input1))
+                        (:instance invcipher-of-cipher (input input2)))
+           :in-theory (disable invcipher-of-cipher))))
+
+(defthm aes-128-encrypt-injective
+  (implies (and (inp plaintext1)
+                (inp plaintext2)
+                (keyp key 4))
+           (equal (equal (aes-128-encrypt plaintext1 key) (aes-128-encrypt plaintext2 key))
+                  (equal plaintext1 plaintext2)))
+  :hints (("Goal" :in-theory (enable aes-128-encrypt))))
+
+(defthm aes-192-encrypt-injective
+  (implies (and (inp plaintext1)
+                (inp plaintext2)
+                (keyp key 6))
+           (equal (equal (aes-192-encrypt plaintext1 key) (aes-192-encrypt plaintext2 key))
+                  (equal plaintext1 plaintext2)))
+  :hints (("Goal" :in-theory (enable aes-192-encrypt))))
+
+(defthm aes-256-encrypt-injective
+  (implies (and (inp plaintext1)
+                (inp plaintext2)
+                (keyp key 8))
+           (equal (equal (aes-256-encrypt plaintext1 key) (aes-256-encrypt plaintext2 key))
+                  (equal plaintext1 plaintext2)))
+  :hints (("Goal" :in-theory (enable aes-256-encrypt))))
