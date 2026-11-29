@@ -44,6 +44,11 @@
 (define lterm-listof ((args lterm-listp))
   :returns (term ltermp)
   :short "The @(tsee list) abbreviation."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "We add @('of') to the name to avoid
+     an XDOC conflict with the @(tsee lterm-list) fixtype."))
   (cond ((endp args) (lterm-nil))
         (t (lcall-cons (car args) (lterm-listof (cdr args)))))
   :verify-guards :after-returns)
@@ -52,6 +57,10 @@
 
 (defmacro+ lterm-listof$ (&rest args)
   :short "The variadic @(tsee list) abbreviation."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is a macro wrapper of @(tsee lterm-listof)."))
   `(lterm-listof (list ,@args)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -71,6 +80,10 @@
 
 (defmacro+ lterm-add$ (&rest args)
   :short "The variadic @(tsee +) abbreviation."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is a macro wrapper of @(tsee lterm-add)."))
   `(lterm-add (list ,@args)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -90,6 +103,10 @@
 
 (defmacro+ lterm-mul$ (&rest args)
   :short "The variadic @(tsee *) abbreviation."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is a macro wrapper of @(tsee lterm-mul)."))
   `(lterm-mul (list ,@args)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
