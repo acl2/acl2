@@ -259,3 +259,31 @@
    (xdoc::p
     "This is a macro wrapper of @(tsee lterm-or)."))
   `(lterm-or (list ,@args)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define form-neq ((lhs ltermp) (rhs ltermp))
+  :returns (form formp)
+  :short "The non-equality abbreviation for formulas."
+  (form-not (form-eq lhs rhs)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define form-and ((form1 formp) (form2 formp))
+  :returns (form formp)
+  :short "The conjunction abbreviation for formulas."
+  (form-not (form-or (form-not form1) (form-not form2))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define form-imp ((form1 formp) (form2 formp))
+  :returns (form formp)
+  :short "The implication abbreviation for formulas."
+  (form-or (form-not form1) form2))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define form-iff ((form1 formp) (form2 formp))
+  :returns (form formp)
+  :short "The equivalence abbreviation for formulas."
+  (form-and (form-imp form1 form2) (form-imp form2 form1)))
