@@ -13,6 +13,7 @@
 (include-book "projects/abnf/grammar-definer/defgrammar" :dir :system)
 (include-book "projects/abnf/tree-operations/deftreeops" :dir :system)
 (include-book "projects/abnf/grammar-operations/in-terminal-set" :dir :system)
+(include-book "kestrel/unicode/xid" :dir :system)
 (include-book "kestrel/utilities/integers-from-to-as-set" :dir :system)
 
 ; (depends-on "grammar/lexical-grammar.abnf")
@@ -23,7 +24,7 @@
 ; When one of them moves, check again, against the new versions:
 ; the cases in the topic reference-vs-rustc below;
 ; the tests transcribed from rustc (tests/rustc-lexer-vectors.lisp);
-; the Unicode tables (unicode-xid.lisp);
+; the version of Unicode;
 ; and the versions and commits in the topic related-lexer-descriptions below.
 
 (defxdoc+ grammar
@@ -51,7 +52,7 @@
     "The Reference and rustc are both taken at version 1.87.0,
      and the Unicode data at version 16.0.0,
      which is the version that rustc 1.87.0 uses for identifiers
-     (see @(see unicode-xid)).
+     (see @(tsee unicode-version)).
      The Ferrocene Language Specification, at the link above,
      follows the latest release of Rust
      (1.100.0 at this time of writing),
@@ -114,7 +115,7 @@
   (xdoc::topstring
    (xdoc::p
     "The first slice covers whitespace, comments,
-     ASCII identifiers, lifetimes, integer and float literals,
+     identifiers, lifetimes, integer and float literals,
      character, byte, string, byte-string, and C-string literals
      (including their raw forms),
      punctuation, and delimiters;
@@ -164,6 +165,38 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (abnf::deftreeops *lexical-grammar* :prefix cst)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define unicode-version ()
+  :returns (ver unicode::versionp)
+  :parents (grammar)
+  :short "The version of Unicode that identifiers follow."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The non-ASCII characters of an identifier
+     are those with the Unicode properties
+     @('XID_Start') and @('XID_Continue') [SC4],
+     which change from one version of Unicode to the next
+     (see @(see unicode::xid)).
+     So the lexical structure of Rust depends on
+     the version of Unicode that the compiler uses:
+     Unicode 16.0.0 for rustc 1.87.0,
+     the version of rustc that we follow (see @(see grammar)).
+     rustc used Unicode 16.0.0 from its version 1.87.0 to 1.93.0,
+     and moved to Unicode 17.0.0 in its version 1.94.0.")
+   (xdoc::p
+    "The lexer and its specification
+     take the version of Unicode from this function,
+     and from nowhere else.
+     The function and its executable counterpart are disabled:
+     the theorems about the lexer do not depend on which version this is."))
+  (unicode::version-v16.0.0)
+
+  ///
+
+  (in-theory (disable (:e unicode-version))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -295,9 +328,7 @@
       with the Unicode property @('XID_Continue'),
       and only warns about them
       (with its lint @('uncommon_codepoints')).
-      Our identifiers are ASCII-only for now [SC4];
-      when they cover Unicode,
-      they will include these two characters, as in rustc."))
+      Our identifiers include these two characters, as in rustc [SC4]."))
    (xdoc::desc
     "A lifetime immediately followed by a single quote"
     (xdoc::p
@@ -357,6 +388,21 @@
       and rejects the input because of the carriage return in the comment.
       We reject it, by the side condition [SC3]
       (see @(tsee lexeme-cst-doc-comment-cr-okp))."))
+   (xdoc::desc
+    "A block comment that is not closed"
+    (xdoc::p
+     "The Reference's rules for block "
+     (xdoc::ahref
+      "https://doc.rust-lang.org/1.87.0/reference/comments.html"
+      "comments")
+     " end with the closing @('*/'),
+      and the Reference does not say that
+      a @('/*') that is never closed is an error:
+      by the rules alone,
+      @('/* a') is the tokens @('/'), @('*'), and @('a').
+      rustc rejects the input, as an unterminated block comment.
+      We reject it, by the side condition [SC16]
+      (see @(tsee lexeme-cst-unclosed-comment-okp))."))
    (xdoc::desc
     "A slash right after the @('/**') of a block comment"
     (xdoc::p
@@ -495,6 +541,31 @@
       and rustc's parser splits it into the two indices.
       Our lexer produces the float literal as well;
       splitting it will be up to the parser."))
+   (xdoc::desc
+    "The names of lifetimes and Normalization Form C"
+    (xdoc::p
+     "The Reference says that identifiers are "
+     (xdoc::ahref
+      "https://doc.rust-lang.org/1.87.0/reference/identifiers.html#normalization"
+      "normalized")
+     " using Unicode Normalization Form C (NFC),
+      and that two identifiers are equal if their NFC forms are equal.
+      A lifetime or a label is a single quote followed by
+      what the rules for identifiers match,
+      and the Reference does not say whether its name is normalized.
+      rustc 1.87.0 normalizes identifiers and raw identifiers,
+      and does not normalize the names of lifetimes and labels:
+      if a lifetime parameter is declared with
+      the single character U+00E9 (e with acute accent) as its name,
+      then a lifetime written with @('e') and U+0301 (combining acute accent)
+      is not declared.
+      We do the same:
+      an identifier token has its name in NFC
+      (see @(tsee identifier-name)),
+      and a lifetime token has its name as written.
+      This is not about which inputs lex,
+      but about which tokens are the same name.
+      rustc 1.100.0 normalizes the names of lifetimes and labels too."))
    (xdoc::h3 "In a later version of the Reference")
    (xdoc::p
     "After version 1.87.0, the Reference's lexical rules were rewritten
@@ -678,18 +749,22 @@
       its rules include the forms that only edition 2024 reserves.")
     (xdoc::p
      "We have run the interpreter of the version for Rust 1.100.0
-      on about 212,000 short inputs
+      on about 224,000 short inputs
       (see @(see differential-testing)),
       and compared it with rustc 1.100.0 in edition 2024,
       on whether each input lexes and into how many tokens.
       The two differ on one of those inputs, @('/*!/*/')
-      (see @(see reference-vs-rustc)).
+      (see @(see reference-vs-rustc)),
+      and on those where an identifier has a character
+      that the interpreter's version of Unicode allows
+      and rustc's does not.
       We have also compared it with our lexer,
       on where each token starts and ends:
       the two agree on all those inputs,
       except on that one, where our lexer does as rustc,
-      and on those with non-ASCII identifiers,
-      which our lexer does not cover yet."))
+      and on those where an identifier has a character
+      that a version of Unicode after 16.0.0 allows
+      (see @(tsee unicode-version))."))
    (xdoc::desc
     "The Ferrocene Language Specification"
     (xdoc::p
@@ -743,9 +818,7 @@
     (xdoc::tr
      (xdoc::td "[SC2] Block comment closing")
      (xdoc::td "The plain characters of @('BLOCK_COMMENT_CONTENT')
-                exclude @('/*') as well as @('*/');
-                @('Reserved_block_comment_start')
-                rejects a comment that does not end.")
+                exclude @('/*') as well as @('*/').")
      (xdoc::td "The cut after @('/*') in @('BLOCK_COMMENT').
                 There is none in @('NESTED_BLOCK_DOC_COMMENT'),
                 which is why @('/*!/*/') is accepted."))
@@ -835,4 +908,11 @@
                 which only the token rule of edition 2024 includes.")
      (xdoc::td "@('RESERVED_GUARDED_STRING_LITERAL') and
                 @('RESERVED_POUNDS'), which always apply,
-                since the grammar has no editions.")))))
+                since the grammar has no editions."))
+    (xdoc::tr
+     (xdoc::td "[SC16] Unclosed block comments")
+     (xdoc::td "@('Reserved_block_comment_start')
+                rejects a comment that does not end.")
+     (xdoc::td "The cuts after @('/*'), @('/*!'), and @('/**')
+                in @('BLOCK_COMMENT'), @('INNER_BLOCK_DOC'),
+                and @('OUTER_BLOCK_DOC').")))))

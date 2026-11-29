@@ -266,6 +266,8 @@
    (xdoc::p
     "This is the token as it is written in a source text,
      computed from the components of the token alone.
+     The text of an identifier is its spelling, not its name,
+     which is the spelling in Normalization Form C.
      The text of a raw identifier starts with @('r#'),
      and that of a lifetime with a single quote, or with @(''r#') if raw.
      A doc comment has its markers:
@@ -277,7 +279,7 @@
      the result is a string that holds UTF-8."))
   (token-case
    token
-   :ident (if token.raw (str::cat "r#" token.name) token.name)
+   :ident (if token.raw (str::cat "r#" token.spelling) token.spelling)
    :keyword token.name
    :lifetime (str::cat (if token.raw "'r#" "'") token.name)
    :lit (lit-text token.lit)
@@ -543,6 +545,177 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; The names of identifiers.
+
+(define token-name-normalized-p ((token tokenp))
+  :returns (yes/no booleanp)
+  :short "Check that the name of an identifier token
+          is the NFC form of its spelling."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The spelling is a string that holds the UTF-8 encoding
+     of Unicode scalar values;
+     the name is the encoding of
+     their Unicode Normalization Form C (NFC)
+     (see @(tsee unicode::nfc)),
+     in the version of Unicode given by @(tsee unicode-version).
+     Every token that is not an identifier satisfies this condition:
+     keywords are in ASCII, and
+     the names of lifetimes are not normalized
+     (see @(tsee abs-lifetime-token)).")
+   (xdoc::p
+    "The tokens that the tokenizer makes satisfy it:
+     see @(tsee token+span-list-names-normalized-p-of-tokenize-rust),
+     and, for the source units that are made from source texts,
+     @('lexeme+span-list-names-normalized-p-of-source-unit-from-source-text')."))
+  (token-case
+   token
+   :ident (b* ((nats (utf-8-string-to-code-points token.spelling)))
+            (and (not (reserrp nats))
+                 (unicode::scalar-value-listp nats)
+                 (equal token.name
+                        (code-points-to-utf-8-string
+                         (unicode::nfc nats (unicode-version))))))
+   :keyword t
+   :lifetime t
+   :lit t
+   :punct t
+   :open-delim t
+   :close-delim t
+   :doc-comment t)
+  :guard-hints
+  (("Goal" :in-theory (enable unicode::nat-listp-when-code-point-listp)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define lexeme+span-list-names-normalized-p ((lexemes lexeme+span-listp))
+  :returns (yes/no booleanp)
+  :short "Check that the name of each identifier token among lexemes
+          is the NFC form of its spelling."
+  (b* ((lexemes (lexeme+span-list-fix lexemes))
+       ((when (endp lexemes)) t)
+       (lexeme (lexeme+span->lexeme (car lexemes))))
+    (and (lexeme-case lexeme
+                      :token (token-name-normalized-p lexeme.token)
+                      :whitespace t
+                      :comment t
+                      :shebang t)
+         (lexeme+span-list-names-normalized-p (cdr lexemes))))
+  :measure (len lexemes))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define token+span-list-names-normalized-p ((tokens token+span-listp))
+  :returns (yes/no booleanp)
+  :short "Check that the name of each identifier token of a list
+          is the NFC form of its spelling."
+  (b* ((tokens (token+span-list-fix tokens))
+       ((when (endp tokens)) t))
+    (and (token-name-normalized-p (token+span->token (car tokens)))
+         (token+span-list-names-normalized-p (cdr tokens))))
+  :measure (len tokens))
+
+;;;;;;;;;;;;;;;;;;;;
+
+; The tokenizer makes an identifier token from the code points of a CST:
+; the spelling is their encoding, and the name the encoding of their NFC form.
+; Decoding the spelling gives the code points back.
+
+(defruledl token-name-normalized-p-of-token-ident-of-code-points
+  (implies (and (nat-listp nats)
+                (not (reserrp (code-points-to-utf-8-string nats)))
+                (not (reserrp (identifier-name nats))))
+           (token-name-normalized-p
+            (token-ident (identifier-name nats)
+                         raw
+                         (code-points-to-utf-8-string nats))))
+  :enable (token-name-normalized-p
+           identifier-name
+           acl2::not-reserrp-when-nat-listp
+           acl2::stringp-when-result-not-error))
+
+(defrulel token-name-normalized-p-when-not-ident
+  (implies (not (equal (token-kind token) :ident))
+           (token-name-normalized-p token))
+  :enable token-name-normalized-p)
+
+(defrulel token-name-normalized-p-of-abs-identifier-or-keyword
+  (b* ((token (abs-identifier-or-keyword tree edition)))
+    (implies (not (reserrp token))
+             (token-name-normalized-p token)))
+  :enable (abs-identifier-or-keyword
+           token-name-normalized-p-of-token-ident-of-code-points))
+
+(defrulel token-name-normalized-p-of-abs-raw-identifier
+  (b* ((token (abs-raw-identifier tree)))
+    (implies (not (reserrp token))
+             (token-name-normalized-p token)))
+  :enable (abs-raw-identifier
+           token-name-normalized-p-of-token-ident-of-code-points))
+
+; The other kinds of tokens are not identifiers.
+
+(defrulel token-name-normalized-p-of-abs-token
+  (b* ((token (abs-token tree edition)))
+    (implies (not (reserrp token))
+             (token-name-normalized-p token)))
+  :enable (abs-token
+           abs-lifetime-token
+           abs-integer-literal
+           abs-float-literal
+           abs-char-literal
+           abs-string-literal
+           abs-prefixed-string-literal
+           abs-raw-string-literal
+           abs-punctuation
+           abs-delimiter))
+
+(defrulel token-name-normalized-p-of-abs-lexeme
+  (b* ((lexeme (abs-lexeme tree edition)))
+    (implies (and (not (reserrp lexeme))
+                  (lexeme-case lexeme :token))
+             (token-name-normalized-p (lexeme-token->token lexeme))))
+  :enable (abs-lexeme abs-whitespace abs-comment))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defrule lexeme+span-list-names-normalized-p-of-lexeme-csts-to-lexemes
+  :short "The names of the identifiers that the tokenizer makes
+          are the NFC forms of their spellings."
+  (b* ((lexemes (lexeme-csts-to-lexemes trees offset edition)))
+    (implies (not (reserrp lexemes))
+             (lexeme+span-list-names-normalized-p lexemes)))
+  :induct (lexeme-csts-to-lexemes trees offset edition)
+  :enable (lexeme-csts-to-lexemes
+           lexeme+span-list-names-normalized-p))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defrule token+span-list-names-normalized-p-of-lexeme+span-list->tokens
+  :short "The tokens among lexemes whose identifiers have normalized names
+          have normalized names."
+  (implies (lexeme+span-list-names-normalized-p lexemes)
+           (token+span-list-names-normalized-p
+            (lexeme+span-list->tokens lexemes)))
+  :induct (lexeme+span-list->tokens lexemes)
+  :enable (lexeme+span-list->tokens
+           lexeme+span-list-names-normalized-p
+           token+span-list-names-normalized-p))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defrule token+span-list-names-normalized-p-of-tokenize-rust
+  :short "The names of the identifier tokens of an input
+          are the NFC forms of their spellings."
+  (b* ((tokens (tokenize-rust input edition)))
+    (implies (not (reserrp tokens))
+             (token+span-list-names-normalized-p tokens)))
+  :enable tokenize-rust)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; Source units.
 
 (define source-unit-text ((unit source-unitp))
@@ -584,7 +757,7 @@
      (see @(tsee lexing-okp))."))
   (b* (((source-unit unit))
        (text (source-text->text unit.source)))
-    (and (uni-scalar-value-listp text)
+    (and (unicode::scalar-value-listp text)
          (lexeme+span-list-tiles-p unit.lexemes text 0)
          (lexeme+span-list-shebang-free-p (cdr unit.lexemes)))))
 
@@ -646,7 +819,13 @@
   (defret source-unit->source-of-source-unit-from-source-text
     (implies (not (reserrp unit))
              (equal (source-unit->source unit)
-                    (source-text-fix source)))))
+                    (source-text-fix source))))
+
+  (defret lexeme+span-list-names-normalized-p-of-source-unit-from-source-text
+    (implies (not (reserrp unit))
+             (lexeme+span-list-names-normalized-p
+              (source-unit->lexemes unit)))
+    :hints (("Goal" :in-theory (enable lexeme+span-list-names-normalized-p)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -677,7 +856,12 @@
   (defret source-unit->source-of-source-unit-from-bytes
     (implies (not (reserrp unit))
              (equal (source-unit->source unit)
-                    (source-text-from-bytes bytes)))))
+                    (source-text-from-bytes bytes))))
+
+  (defret lexeme+span-list-names-normalized-p-of-source-unit-from-bytes
+    (implies (not (reserrp unit))
+             (lexeme+span-list-names-normalized-p
+              (source-unit->lexemes unit)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -704,7 +888,12 @@
 
   (defret source-unit-wfp-of-source-unit-from-file
     (implies (not (reserrp unit))
-             (source-unit-wfp unit))))
+             (source-unit-wfp unit)))
+
+  (defret lexeme+span-list-names-normalized-p-of-source-unit-from-file
+    (implies (not (reserrp unit))
+             (lexeme+span-list-names-normalized-p
+              (source-unit->lexemes unit)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -719,7 +908,13 @@
      (see @(tsee lexeme+span-list->tokens)).
      Their spans are those of the lexemes:
      offsets into the text of the source unit."))
-  (lexeme+span-list->tokens (source-unit->lexemes unit)))
+  (lexeme+span-list->tokens (source-unit->lexemes unit))
+
+  ///
+
+  (defret token+span-list-names-normalized-p-of-source-unit-tokens
+    (implies (lexeme+span-list-names-normalized-p (source-unit->lexemes unit))
+             (token+span-list-names-normalized-p tokens))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

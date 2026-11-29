@@ -11,12 +11,12 @@
 (in-package "RUST$")
 
 (include-book "tokenizer")
-(include-book "unicode-characters")
 
 (include-book "kestrel/file-io-light/read-file-into-byte-list" :dir :system)
 (include-book "kestrel/fty/byte-list" :dir :system)
 (include-book "kestrel/fty/defresult" :dir :system)
 (include-book "kestrel/fty/nat-list-result" :dir :system)
+(include-book "kestrel/unicode/utf-8" :dir :system)
 (include-book "unicode/utf8-decode" :dir :system)
 
 (local (include-book "kestrel/lists-light/append" :dir :system))
@@ -213,21 +213,12 @@
 ; UTF-8.
 
 ; The decoder and the encoder of [books]/unicode
-; have their own recognizers of scalar values and of bytes;
-; these rules relate them to ours.
+; have their own recognizers of scalar values and of bytes.
+; The Unicode library relates the former to its scalar values
+; (see unicode::utf-8); this rule relates the latter to our bytes.
+; Scalar values are natural numbers, which is what our texts consist of.
 
-(defruledl uchar?-is-uni-scalar-value-p
-  (equal (acl2::uchar? x)
-         (uni-scalar-value-p x))
-  :enable (acl2::uchar? uni-scalar-value-p))
-
-(defruledl ustring?-is-uni-scalar-value-listp
-  (equal (acl2::ustring? x)
-         (uni-scalar-value-listp x))
-  :induct t
-  :enable (acl2::ustring?
-           uni-scalar-value-listp
-           uchar?-is-uni-scalar-value-p))
+(local (in-theory (enable unicode::nat-listp-when-code-point-listp)))
 
 (defruledl unsigned-byte-listp-8-is-byte-listp
   (equal (acl2::unsigned-byte-listp 8 x)
@@ -242,22 +233,13 @@
            (mv-nth 0 (acl2::utf8-partition bytes)))
   :enable acl2::utf8=>ustring)
 
-(defruledl uni-scalar-value-listp-of-utf8=>ustring
-  (implies (not (equal (acl2::utf8=>ustring bytes) 'acl2::fail))
-           (uni-scalar-value-listp (acl2::utf8=>ustring bytes)))
-  :enable (utf8-partition-when-utf8=>ustring-not-fail
-           ustring?-is-uni-scalar-value-listp)
-  :disable acl2::ustring?-of-utf8=>ustring-when-utf8-partition
-  :use (:instance acl2::ustring?-of-utf8=>ustring-when-utf8-partition
-                  (acl2::x bytes)))
-
 (defruledl byte-listp-of-ustring=>utf8
-  (implies (uni-scalar-value-listp text)
+  (implies (unicode::scalar-value-listp text)
            (byte-listp (acl2::ustring=>utf8 text)))
   :induct t
   :enable (acl2::ustring=>utf8
-           uni-scalar-value-listp
-           uchar?-is-uni-scalar-value-p)
+           unicode::scalar-value-listp
+           unicode::uchar?-is-scalar-value-p)
   :prep-lemmas
   ((defrule lemma
      (implies (acl2::uchar? x)
@@ -294,14 +276,12 @@
     text)
   :guard-hints
   (("Goal" :in-theory (enable unsigned-byte-listp-8-is-byte-listp)))
-  :prepwork
-  ((local (in-theory (enable uni-scalar-value-listp-of-utf8=>ustring))))
 
   ///
 
-  (defret uni-scalar-value-listp-of-utf-8-bytes-to-code-points
+  (defret scalar-value-listp-of-utf-8-bytes-to-code-points
     (implies (not (reserrp text))
-             (uni-scalar-value-listp text))))
+             (unicode::scalar-value-listp text))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -318,10 +298,11 @@
      Encoding inverts decoding:
      see @(tsee code-points-to-utf-8-bytes-of-utf-8-bytes-to-code-points)."))
   (b* ((text (nat-list-fix text))
-       ((unless (uni-scalar-value-listp text))
+       ((unless (unicode::scalar-value-listp text))
         (reserrf (list :not-scalar-values))))
     (acl2::ustring=>utf8 text))
-  :guard-hints (("Goal" :in-theory (enable ustring?-is-uni-scalar-value-listp)))
+  :guard-hints
+  (("Goal" :in-theory (enable unicode::ustring?-is-scalar-value-listp)))
   :prepwork ((local (in-theory (enable byte-listp-of-ustring=>utf8)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -334,10 +315,14 @@
                     (byte-list-fix bytes))))
   :enable (utf-8-bytes-to-code-points
            code-points-to-utf-8-bytes
-           utf8-partition-when-utf8=>ustring-not-fail
-           uni-scalar-value-listp-of-utf8=>ustring))
+           utf8-partition-when-utf8=>ustring-not-fail))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defrulel byte-listp-of-string=>nats
+  (byte-listp (string=>nats string))
+  :use (:instance unsigned-byte-listp-8-is-byte-listp
+                  (x (string=>nats string))))
 
 (define utf-8-string-to-code-points ((string stringp))
   :returns (text acl2::nat-list-resultp)
@@ -347,14 +332,40 @@
    (xdoc::p
     "The characters of the string are taken as bytes, by their codes.
      The text of a token, and of any other lexeme, is such a string
-     (see @(see tokenizer)).
+     (see @(see tokenizer)),
+     made by @(tsee code-points-to-utf-8-string),
+     which this function inverts:
+     see @(tsee utf-8-string-to-code-points-of-code-points-to-utf-8-string)
+     and @(tsee code-points-to-utf-8-string-of-utf-8-string-to-code-points).
      It is an error if the bytes are not valid UTF-8."))
-  (utf-8-bytes-to-code-points (acl2::string=>nats (str-fix string)))
-  :prepwork
-  ((defrulel byte-listp-of-string=>nats
-     (byte-listp (acl2::string=>nats string))
-     :use (:instance unsigned-byte-listp-8-is-byte-listp
-                     (x (acl2::string=>nats string))))))
+  (utf-8-bytes-to-code-points (string=>nats (str-fix string))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defrule utf-8-string-to-code-points-of-code-points-to-utf-8-string
+  :short "Decoding a string in UTF-8 inverts encoding."
+  (b* ((string (code-points-to-utf-8-string text)))
+    (implies (not (reserrp string))
+             (equal (utf-8-string-to-code-points string)
+                    (nat-list-fix text))))
+  :enable (utf-8-string-to-code-points
+           code-points-to-utf-8-string
+           utf-8-bytes-to-code-points
+           byte-listp-of-ustring=>utf8
+           unicode::ustring?-is-scalar-value-listp))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defrule code-points-to-utf-8-string-of-utf-8-string-to-code-points
+  :short "Encoding into a string in UTF-8 inverts decoding."
+  (b* ((text (utf-8-string-to-code-points string)))
+    (implies (not (reserrp text))
+             (equal (code-points-to-utf-8-string text)
+                    (str-fix string))))
+  :enable (utf-8-string-to-code-points
+           code-points-to-utf-8-string
+           utf-8-bytes-to-code-points
+           utf8-partition-when-utf8=>ustring-not-fail))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -383,9 +394,9 @@
 
   ///
 
-  (defret uni-scalar-value-listp-of-remove-byte-order-mark
-    (implies (uni-scalar-value-listp text)
-             (uni-scalar-value-listp new-text))))
+  (defret scalar-value-listp-of-remove-byte-order-mark
+    (implies (unicode::scalar-value-listp text)
+             (unicode::scalar-value-listp new-text))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -443,9 +454,9 @@
     :rule-classes :linear
     :hints (("Goal" :induct t)))
 
-  (defret uni-scalar-value-listp-of-normalize-crlf-from
-    (implies (uni-scalar-value-listp text)
-             (uni-scalar-value-listp new-text))
+  (defret scalar-value-listp-of-normalize-crlf-from
+    (implies (unicode::scalar-value-listp text)
+             (unicode::scalar-value-listp new-text))
     :hints (("Goal" :induct t)))
 
   (defret car-of-normalize-crlf-from.crs-lower-bound
@@ -544,9 +555,9 @@
     (<= (len new-text) (len text))
     :rule-classes :linear)
 
-  (defret uni-scalar-value-listp-of-normalize-crlf
-    (implies (uni-scalar-value-listp text)
-             (uni-scalar-value-listp new-text))))
+  (defret scalar-value-listp-of-normalize-crlf
+    (implies (unicode::scalar-value-listp text)
+             (unicode::scalar-value-listp new-text))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -639,9 +650,9 @@
 
   ///
 
-  (defret uni-scalar-value-listp-of-source-text-from-bytes
+  (defret scalar-value-listp-of-source-text-from-bytes
     (implies (not (reserrp stext))
-             (uni-scalar-value-listp (source-text->text stext)))))
+             (unicode::scalar-value-listp (source-text->text stext)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

@@ -15,8 +15,8 @@
 
 ; Tests of the executable parts of the declarative side-condition
 ; specifications, applied to CSTs produced by the (certified) lexer.
-; The non-executable parts (the define-sk maximal-munch conditions)
-; are the subject of the future lexer-satisfies-lexing-okp proof.
+; The non-executable part (maximal munch, a define-sk)
+; is proved of the lexer in the book lexer-maximal-munch.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -441,6 +441,46 @@ b\"")
 (test-reserved-guard "#" nil t) ; # at end of input
 (test-reserved-guard "!" (list #x23) t) ; only # is subject to it
 (test-reserved-guard "r#\"a\"#" (list #x23) t) ; a raw string, then #
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; [SC16]: which lexemes are subject to the condition,
+; and the condition against the remaining input.
+
+(defmacro test-slash-lexeme (string yes/no)
+  `(assert-event
+    (equal (slash-lexeme-cst-p (car (lexemize-rust-from-string ,string)))
+           ,yes/no)))
+
+(test-slash-lexeme "/" t)
+(test-slash-lexeme "/=" nil)
+(test-slash-lexeme "*" nil)
+(test-slash-lexeme "//" nil) ; line comment
+(test-slash-lexeme "/**/" nil) ; block comment
+
+(defmacro test-unclosed-comment (string rest-nats yes/no)
+  `(assert-event
+    (equal (lexeme-cst-unclosed-comment-okp
+            (car (lexemize-rust-from-string ,string))
+            ,rest-nats)
+           ,yes/no)))
+
+(test-unclosed-comment "/" (list #x2a) nil) ; /*
+(test-unclosed-comment "/" (list #x2a #x20 #x61) nil) ; /* a
+(test-unclosed-comment "/" (list #x20 #x2a) t) ; / *
+(test-unclosed-comment "/" (list #x61) t) ; /a
+(test-unclosed-comment "/" nil t) ; / at end of input
+(test-unclosed-comment "*" (list #x2a) t) ; only / is subject to it
+
+; The lexer rejects an unclosed block comment, doc comment or not;
+; a closed one is one lexeme.
+
+(assert-event (reserrp (lexemize-rust-from-string "/*")))
+(assert-event (reserrp (lexemize-rust-from-string "/* a")))
+(assert-event (reserrp (lexemize-rust-from-string "/** a")))
+(assert-event (reserrp (lexemize-rust-from-string "/*! a")))
+(assert-event (reserrp (lexemize-rust-from-string "/* /* a */")))
+(assert-event (equal (len (lexemize-rust-from-string "/* a */")) 1))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -876,3 +916,84 @@ b\"")
 (test-lexeme-okp "1f32")
 (test-lexeme-okp "0b1a")
 (test-lexeme-okp "0o7F")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; [SC4]: the non-ASCII characters of identifiers.
+
+; The characters that can start and continue an identifier.
+
+(assert-event (identifier-start-code-p #x61)) ; a
+(assert-event (not (identifier-start-code-p #x5f))) ; _
+(assert-event (not (identifier-start-code-p #x31))) ; 1
+(assert-event (identifier-start-code-p #xe9)) ; e with acute accent
+(assert-event (identifier-start-code-p #x4e2d)) ; a Chinese character
+(assert-event (not (identifier-start-code-p #x301))) ; combining acute accent
+(assert-event (not (identifier-start-code-p #x2028))) ; line separator
+(assert-event (not (identifier-start-code-p #x1f600))) ; an emoji
+(assert-event (not (identifier-start-code-p #xd800))) ; a surrogate
+(assert-event (not (identifier-start-code-p #x110000))) ; not a code point
+(assert-event (not (identifier-start-code-p #x88f))) ; added by Unicode 17.0.0
+(assert-event (identifier-continue-code-p #x61)) ; a
+(assert-event (identifier-continue-code-p #x5f)) ; _
+(assert-event (identifier-continue-code-p #x31)) ; 1
+(assert-event (identifier-continue-code-p #xe9)) ; e with acute accent
+(assert-event (identifier-continue-code-p #x301)) ; combining acute accent
+(assert-event (identifier-continue-code-p #x200d)) ; zero width joiner
+(assert-event (not (identifier-continue-code-p #x2028))) ; line separator
+(assert-event (not (identifier-continue-code-p #x1f600))) ; an emoji
+
+; The lexemes that the lexer makes of identifiers satisfy the condition.
+
+(defmacro test-lexeme-nats-okp (nats)
+  `(assert-event
+    (b* ((trees (lexemize-rust ,nats)))
+      (and (equal (len trees) 1)
+           (lexeme-cst-okp (car trees))))))
+
+(test-lexeme-nats-okp (list #xe9)) ; e with acute accent
+(test-lexeme-nats-okp (list #x61 #x301)) ; a and the combining acute accent
+(test-lexeme-nats-okp (list #x27 #x3b1)) ; a lifetime named alpha
+(test-lexeme-nats-okp (list #x31 #xe9)) ; an integer literal with a suffix
+(test-lexeme-nats-okp (list #x22 #x22 #xe9)) ; a string literal with a suffix
+
+; A tree for an identifier whose second character is the line separator,
+; which is whitespace.
+; It matches the grammar, whose rule allows every non-ASCII character there,
+; but it violates [SC4], so it is not a valid lexeme CST:
+; the text a, line separator, b is three lexemes,
+; and not one identifier, which would be longer than the first of the three.
+
+(defun identifier-with-continue-cst (code)
+  (b* (((mv start &) (lex-identifier-start (list #x61)))
+       (continue (abnf::make-tree-nonleaf
+                  :rulename? (abnf::rulename "identifier-continue")
+                  :branches
+                  (list
+                   (list
+                    (abnf::make-tree-nonleaf
+                     :rulename? (abnf::rulename
+                                 "non-ascii-identifier-continue")
+                     :branches (list (list (abnf::tree-leafterm
+                                            (list code))))))))))
+    (token-lexeme-cst
+     (abnf::make-tree-nonleaf
+      :rulename? (abnf::rulename "identifier-or-keyword")
+      :branches (list (list start) (list continue))))))
+
+(assert-event (lexeme-cst-p (identifier-with-continue-cst #x2028)))
+(assert-event
+ (not (cst-identifier-chars-okp (identifier-with-continue-cst #x2028))))
+(assert-event (not (lexeme-cst-okp (identifier-with-continue-cst #x2028))))
+(assert-event
+ (b* ((trees (lexemize-rust (list #x61 #x2028 #x62))))
+   (and (equal (len trees) 3)
+        (lexeme-cst-okp (car trees)))))
+
+; With a character that can continue an identifier,
+; the same tree is a valid lexeme CST, and it is the lexer's.
+
+(assert-event (lexeme-cst-okp (identifier-with-continue-cst #xe9)))
+(assert-event
+ (equal (lexemize-rust (list #x61 #xe9))
+        (list (identifier-with-continue-cst #xe9))))

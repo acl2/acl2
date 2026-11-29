@@ -244,10 +244,12 @@
    (xdoc::p
     "The same inputs serve a second purpose,
      which does not involve rustc.
-     Until it is proved that the results of the lexer satisfy
-     the specification @(tsee lexing-okp),
-     the tests check it on each input that lexes:
-     every conjunct of the specification that can be executed,
+     The results of the lexer are proved to satisfy
+     the specification @(tsee lexing-okp)
+     (see @(tsee lexing-okp-of-lexemize-rust)).
+     The tests check the same on each input that lexes,
+     by running the specification:
+     every conjunct of it that can be executed,
      which is all of them but maximal munch,
      must hold of the CSTs that the lexer returns.")
    (xdoc::p
@@ -295,19 +297,21 @@
      only the ACL2 side runs again, which takes seconds.")
    (xdoc::h3 "Results")
    (xdoc::p
-    "At this time of writing, on the 211,713 short inputs:")
+    "At this time of writing, on the 224,267 short inputs:")
    (xdoc::ul
     (xdoc::li
      "Our lexer, tokenizer, and token-tree builder
       agree with rustc 1.87.0,
       in each of the two editions,
-      on all the inputs but 16.
-      Those 16 have non-ASCII identifiers,
-      which our lexer does not cover yet.
+      on all the inputs.
+      Of these, 12,554 are about the non-ASCII characters of identifiers:
+      5,610 code points, each alone and after a letter,
+      and chosen characters in every place
+      that has the form of an identifier, and after number literals.
       On the 23,381 inputs where the builder reports an error,
       rustc's first error about delimiters is of the same kind.")
     (xdoc::li
-     "The CSTs of the 161,919 inputs that lex
+     "The CSTs of the 168,337 inputs that lex
       satisfy the executable conjuncts of the specification.")
     (xdoc::li
      "Of those inputs, the tokenizer rejects
@@ -321,13 +325,14 @@
       are exactly the lexemes that are keywords of the edition.")
     (xdoc::li
      "The lexemes of the inputs that lex and tokenize,
-      161,867 in edition 2021 and 160,086 in edition 2024,
+      168,285 in edition 2021 and 166,504 in edition 2024,
       give back the text of the input, each lexeme at its span.")
     (xdoc::li
      "rustc 1.100.0 accepts the same inputs as rustc 1.87.0,
       with the same counts,
-      but for the 148 that have, in an identifier,
-      a character that Unicode 17 added;
+      but for the 306 that have, in an identifier,
+      a character that Unicode 17 added
+      to the characters of identifiers;
       rustc 1.87.0 uses Unicode 16.
       The two differ in the errors that they report about delimiters,
       on 7,035 inputs:
@@ -339,14 +344,26 @@
       Our builder reports the first error, as rustc 1.87.0 does.")
     (xdoc::li
      "The Reference's interpreter agrees with rustc 1.100.0
-      on all the inputs but one, @('/*!/*/')
-      (see @(see reference-vs-rustc)).")
+      on all the inputs but 419.
+      One is @('/*!/*/') (see @(see reference-vs-rustc)).
+      The other 418 have, in an identifier,
+      a character that Unicode 18 added to the characters of identifiers:
+      the interpreter takes those characters
+      from the crate @('unicode-ident'),
+      whose version in our build of the interpreter, 1.0.27,
+      has more of them than rustc 1.100.0.")
     (xdoc::li
      "Our lexer puts the boundaries of the tokens
       where the Reference's interpreter does,
-      on all the inputs but 165:
-      the 148 above, the 16 of the first item,
-      and @('/*!/*/'), which our lexer rejects, as rustc does."))
+      on all the inputs but 725:
+      @('/*!/*/'), which our lexer rejects, as rustc does,
+      and the 724 inputs (the 306 and the 418 above)
+      that have, in an identifier,
+      a character that a version of Unicode after 16 added.
+      We have checked, with the Unicode library,
+      that the characters of those inputs are the ones
+      that have the properties @('XID_Start') or @('XID_Continue')
+      in Unicode 17 or 18 and not in Unicode 16."))
    (xdoc::p
     "On 495 source files, of 300 to 12,000 bytes each,
      36 of them with block doc comments,
@@ -404,6 +421,7 @@
      the class of the file,
      and the shebang where a probe's outcome tells.
      And the tests do not take the place of
-     the proof that the lexer satisfies its specification,
+     the proof that the lexer satisfies its specification
+     (see @(see lexer-maximal-munch)),
      since the specification includes maximal munch,
      which they do not check.")))
