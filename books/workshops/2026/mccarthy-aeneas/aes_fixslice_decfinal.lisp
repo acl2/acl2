@@ -324,7 +324,7 @@
 (defthm z-final-is-aes-128-decrypt
   (implies (and (aes::inp key) (aes::inp b))
            (equal (aes::aes-128-decrypt b key) (z-final key b)))
-  :hints (("Goal" :in-theory (e/d () (aes::invcipher aes::invapply-round aes::invapply-rounds aes::invsubbytes aes::invshiftrows aes::invmixcolumns aes::addroundkey aes::subbytes aes::shiftrows aes::mixcolumns aes::copyarraytostate aes::copy-state-to-array aes::keyexpansion z-chain z-final kk-iter invsbox16 map-invsbox16 inv-shift-rows-1-bytes inv-shift-rows-2-bytes inv-shift-rows-3-bytes shift-rows-2-bytes imc0-bytes imc1-bytes imc2-bytes imc3-bytes xorbytes bytes->cols aes::inp nth acl2::subrange)))))
+  :hints (("Goal" :in-theory (e/d (aes::aes-128-decrypt) (aes::invcipher aes::invapply-round aes::invapply-rounds aes::invsubbytes aes::invshiftrows aes::invmixcolumns aes::addroundkey aes::subbytes aes::shiftrows aes::mixcolumns aes::copyarraytostate aes::copy-state-to-array aes::keyexpansion z-chain z-final kk-iter invsbox16 map-invsbox16 inv-shift-rows-1-bytes inv-shift-rows-2-bytes inv-shift-rows-3-bytes shift-rows-2-bytes imc0-bytes imc1-bytes imc2-bytes imc3-bytes xorbytes bytes->cols aes::inp nth acl2::subrange)))))
 
 ;; The extracted decrypt_block, on the extracted key schedule, computes
 ;; the audited Kestrel AES-128 inverse cipher -- for ALL keys and blocks.

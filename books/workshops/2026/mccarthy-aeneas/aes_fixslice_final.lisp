@@ -315,7 +315,7 @@
 (defthm y-final-is-aes-128-encrypt
   (implies (and (aes::inp key) (aes::inp b))
            (equal (aes::aes-128-encrypt b key) (y-final key b)))
-  :hints (("Goal" :in-theory (e/d () (aes::cipher aes::subbytes aes::shiftrows aes::mixcolumns aes::addroundkey aes::copyarraytostate aes::copy-state-to-array aes::keyexpansion y-chain y-final kk-iter map-sbox16 sr1-bytes kmix-bytes xorbytes bytes->cols aes::inp nth acl2::subrange)))))
+  :hints (("Goal" :in-theory (e/d (aes::aes-128-encrypt) (aes::cipher aes::subbytes aes::shiftrows aes::mixcolumns aes::addroundkey aes::copyarraytostate aes::copy-state-to-array aes::keyexpansion y-chain y-final kk-iter map-sbox16 sr1-bytes kmix-bytes xorbytes bytes->cols aes::inp nth acl2::subrange)))))
 
 ;; The extracted encrypt_block, on the extracted key schedule, computes
 ;; the audited Kestrel AES-128 -- for ALL keys and blocks.
