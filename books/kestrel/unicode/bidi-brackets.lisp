@@ -121,6 +121,8 @@
                  (versionp ver))
      (bracket-ok x ver)))
 
+  (local (comp t)) ; GCL needs compiled recursion for the full code-point list.
+
   (defrulel bracket-ok-listp-of-all-code-points
     (bracket-ok-listp (all-code-points) (version-fix ver))
     :enable (version-fix-in-terms-of-version-case

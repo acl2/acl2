@@ -333,6 +333,8 @@
      :guard (code-point-listp x)
      (label-ok x)))
 
+  (local (comp t))
+
   (defrulel label-ok-listp-of-all-code-points
     (label-ok-listp (all-code-points))
     :enable ((:e all-code-points))
@@ -455,6 +457,8 @@
      :guard (and (code-point-listp x)
                  (versionp ver))
      (not-label-ok x ver)))
+
+  (local (comp t))
 
   (defrulel not-label-ok-listp-of-all-code-points
     (not-label-ok-listp (all-code-points) (version-fix ver))

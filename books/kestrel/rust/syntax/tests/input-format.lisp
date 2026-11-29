@@ -125,6 +125,20 @@
 (assert-event (reserrp (code-points-to-utf-8-bytes '(#xd800))))
 (assert-event (reserrp (code-points-to-utf-8-bytes '(#x110000))))
 
+; The same for the strings in which lexemes and tokens keep their text.
+
+(assert-event
+ (equal (string=>nats
+         (code-points-to-utf-8-string '(#x61 #xe9 #x20ac #x10ffff)))
+        '(#x61 #xc3 #xa9 #xe2 #x82 #xac #xf4 #x8f #xbf #xbf)))
+(assert-event (equal (code-points-to-utf-8-string nil) ""))
+(assert-event (reserrp (code-points-to-utf-8-string '(#xd800))))
+(assert-event (reserrp (code-points-to-utf-8-string '(#x110000))))
+(assert-event
+ (equal (utf-8-string-to-code-points
+         (code-points-to-utf-8-string '(#x61 #xe9 #x20ac #x10ffff)))
+        '(#x61 #xe9 #x20ac #x10ffff)))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Byte order mark.

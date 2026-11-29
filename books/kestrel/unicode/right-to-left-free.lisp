@@ -170,6 +170,8 @@
                  (versionp ver))
      (below-ok x ver)))
 
+  (local (comp t))
+
   (defrulel below-ok-listp-of-all-code-points
     (below-ok-listp (all-code-points) (version-fix ver))
     :enable (version-fix-in-terms-of-version-case

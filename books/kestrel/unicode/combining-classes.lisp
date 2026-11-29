@@ -93,6 +93,8 @@
                  (combining-class-mapp map))
      (class-ok x map)))
 
+  (local (comp t)) ; GCL needs compiled recursion for the full code-point list.
+
   (defrulel class-ok-listp-of-all-code-points
     (class-ok-listp (all-code-points) (canonical-combining-class-map ver))
     :enable (canonical-combining-class-map

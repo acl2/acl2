@@ -382,6 +382,8 @@
                  (versionp ver))
      (bracket-class-ok x ver)))
 
+  (local (comp t))
+
   (defrulel bracket-class-ok-listp-of-all-code-points
     (bracket-class-ok-listp (all-code-points) (version-fix ver))
     :enable (version-fix-in-terms-of-version-case

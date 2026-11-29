@@ -315,10 +315,17 @@ whitespace characters, comments of each kind, and other characters.
 
 **Known gaps.**
 `compare.py` and `compare_bounds.py` tag a disagreement as a known gap
-when the input contains something the lexer does not cover yet:
-`non-ascii` (non-ASCII identifiers) is the only one left.
-The tags are heuristics on the input text, in `known_gaps`;
-remove each one when its gap is closed.
+when the input contains something on which the two sides are known
+to differ.
+The only tag is `unicode-version`: the input has a non-ASCII character.
+The characters allowed in identifiers depend on the version of Unicode,
+and the ACL2 lexer uses the one of rustc 1.87.0, which is 16.0.0.
+So there should be no such disagreement with rustc 1.87.0;
+a later rustc, and the Reference's interpreter,
+accept the characters that later versions of Unicode added
+(the categories `unicode17` and `xid-sample` have some).
+The tags are heuristics on the input text, in `known_gaps`,
+so read the examples of a tagged group before trusting it.
 
 ## Files
 

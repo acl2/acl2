@@ -232,6 +232,8 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(local (comp t))
+
 (defconsts *name-alias-keys-v16.0.0*
   (name-alias-keys-add (all-code-points)
                        *name-aliases-v16.0.0*
@@ -453,6 +455,8 @@
                  (versionp ver))
      (name-aliases-ok x ver)))
 
+  (local (comp t))
+
   (defrulel name-aliases-ok-listp-of-all-code-points
     (name-aliases-ok-listp (all-code-points) (version-fix ver))
     :enable (version-fix-in-terms-of-version-case
@@ -627,6 +631,8 @@
    (std::deflist aliases-stable-ok-listp (x)
      :guard (code-point-listp x)
      (aliases-stable-ok x)))
+
+  (local (comp t))
 
   (defrulel aliases-stable-ok-listp-of-all-code-points
     (aliases-stable-ok-listp (all-code-points))

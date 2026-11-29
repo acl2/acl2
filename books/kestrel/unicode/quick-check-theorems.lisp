@@ -131,6 +131,8 @@
 
   ///
 
+  (local (comp t))
+
   (defrulel value-ok-listp-of-all-code-points-for-nfd
     (value-ok-listp (all-code-points)
                     (nfd-quick-check-no-ranges ver)
@@ -215,6 +217,8 @@
   :hooks (:fix)
 
   ///
+
+  (local (comp t))
 
   (defrulel value-ok-listp-of-all-code-points-for-nfkd
     (value-ok-listp (all-code-points)
@@ -353,6 +357,8 @@
                  (versionp ver))
      (nfc-no-ok x ver)))
 
+  (local (comp t))
+
   (defrulel nfc-no-ok-listp-of-all-code-points
     (nfc-no-ok-listp (all-code-points) (version-fix ver))
     :enable (version-fix-in-terms-of-version-case
@@ -402,6 +408,8 @@
      :guard (and (code-point-listp x)
                  (versionp ver))
      (nfkc-no-ok x ver)))
+
+  (local (comp t))
 
   (defrulel nfkc-no-ok-listp-of-all-code-points
     (nfkc-no-ok-listp (all-code-points) (version-fix ver))

@@ -15,7 +15,10 @@
 
 (include-book "projects/abnf/tree-operations/tree-utilities" :dir :system)
 (include-book "kestrel/fty/string-result" :dir :system)
-(include-book "kestrel/unicode-light/code-point-to-utf-8-chars" :dir :system)
+(include-book "kestrel/unicode/normalization" :dir :system)
+(include-book "kestrel/unicode/utf-8" :dir :system)
+(include-book "kestrel/utilities/strings/strings-codes" :dir :system)
+(include-book "unicode/utf8-encode" :dir :system)
 
 (local (include-book "kestrel/lists-light/len" :dir :system))
 (local (include-book "kestrel/lists-light/nthcdr" :dir :system))
@@ -139,7 +142,12 @@
      is the UTF-8 encoding of the source code points,
      as an ACL2 string of (8-bit) characters;
      for ASCII text this is the text itself.
-     Spans count code points, not bytes."))
+     Spans count code points, not bytes.")
+   (xdoc::p
+    "The text is stored as it is written, with one addition:
+     an identifier token also has its name,
+     which is its spelling in Unicode Normalization Form C
+     (see @(tsee identifier-name))."))
   :order-subtopics t
   :default-parent t)
 
@@ -147,28 +155,13 @@
 
 ; UTF-8 encoding of code points into ACL2 strings.
 
-(define unicode-code-points-p ((nats nat-listp))
-  :returns (yes/no booleanp)
-  :short "Check if all the naturals in a list are Unicode code points."
-  (b* ((nats (nat-list-fix nats)))
-    (or (endp nats)
-        (and (<= (car nats) #x10ffff)
-             (unicode-code-points-p (cdr nats)))))
-  :measure (len nats))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define code-points-to-utf-8-chars ((nats nat-listp))
-  :guard (unicode-code-points-p nats)
-  :returns (chars character-listp)
-  :short "UTF-8-encode a list of code points into a list of characters."
-  (b* ((nats (nat-list-fix nats)))
-    (if (endp nats)
-        nil
-      (append (acl2::code-point-to-utf-8-chars (car nats))
-              (code-points-to-utf-8-chars (cdr nats)))))
-  :measure (len nats)
-  :guard-hints (("Goal" :in-theory (enable unicode-code-points-p))))
+(defruledl unsigned-byte-listp-8-of-ustring=>utf8
+  (implies (unicode::scalar-value-listp nats)
+           (acl2::unsigned-byte-listp 8 (acl2::ustring=>utf8 nats)))
+  :induct t
+  :enable (acl2::ustring=>utf8
+           unicode::scalar-value-listp
+           unicode::uchar?-is-scalar-value-p))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -181,13 +174,26 @@
     "This is how source text is stored in
      lexeme and token fixtype values;
      see @(see tokenizer).
-     It is an error if any natural exceeds
-     the maximum code point @('#x10ffff');
-     this never happens for the strings of lexeme CSTs,
-     whose terminals the grammar confines to Unicode."))
-  (if (unicode-code-points-p nats)
-      (coerce (code-points-to-utf-8-chars nats) 'string)
-    (reserrf (list :not-code-points (nat-list-fix nats)))))
+     Each byte of the encoding becomes
+     the character of the string with that code.")
+   (xdoc::p
+    "It is an error if a code point is not a Unicode scalar value:
+     only those have an encoding in UTF-8.
+     This never happens for the strings of lexeme CSTs,
+     whose terminals the grammar confines to Unicode scalar values.")
+   (xdoc::p
+    "We use the verified encoder of @(see acl2::unicode),
+     whose inverse is the decoder that the input format uses
+     (see @(see input-format)).
+     So decoding the string gives back the code points:
+     see @(tsee utf-8-string-to-code-points-of-code-points-to-utf-8-string)."))
+  (b* ((nats (nat-list-fix nats))
+       ((unless (unicode::scalar-value-listp nats))
+        (reserrf (list :not-scalar-values nats))))
+    (nats=>string (acl2::ustring=>utf8 nats)))
+  :guard-hints
+  (("Goal" :in-theory (enable unsigned-byte-listp-8-of-ustring=>utf8
+                              unicode::ustring?-is-scalar-value-listp))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -288,6 +294,41 @@
 
 ; CST abstraction: tokens.
 
+(define identifier-name ((nats nat-listp))
+  :returns (name acl2::string-resultp)
+  :short "Name of an identifier, from the code points of its spelling."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The name is the spelling in Unicode Normalization Form C (NFC),
+     as a string that holds UTF-8.
+     Two identifiers are the same identifier
+     when their names are equal:
+     @('e') followed by U+0301 (combining acute accent)
+     and the single character U+00E9 (e with acute accent)
+     spell the same identifier, whose name is the second.
+     rustc 1.87.0 normalizes identifiers and raw identifiers
+     where it turns the lexemes of its lexer into tokens,
+     so macros and the parser see the normalized names.")
+   (xdoc::p
+    "The normalization is that of the version of Unicode
+     given by @(tsee unicode-version),
+     which is also the version of the characters of identifiers [SC4];
+     see @(tsee unicode::nfc).
+     The normalization forms of text whose characters are assigned
+     do not change from one version of Unicode to the next.")
+   (xdoc::p
+    "A name in ASCII is its own NFC form
+     (see @(see unicode::normalization-of-ascii))."))
+  (b* ((nats (nat-list-fix nats))
+       ((unless (unicode::scalar-value-listp nats))
+        (reserrf (list :not-scalar-values nats))))
+    (code-points-to-utf-8-string (unicode::nfc nats (unicode-version))))
+  :guard-hints
+  (("Goal" :in-theory (enable unicode::nat-listp-when-code-point-listp))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define abs-identifier-or-keyword ((tree abnf::treep)
                                    (edition rust::editionp))
   :returns (token token-resultp)
@@ -299,13 +340,25 @@
      according to the edition [SC6]:
      strict and reserved keywords become keyword tokens;
      everything else, including weak keywords,
-     becomes a (non-raw) identifier token."))
+     becomes a (non-raw) identifier token.")
+   (xdoc::p
+    "An identifier token gets its spelling, which is the text of the CST,
+     and its name, which is the NFC form of the spelling
+     (see @(tsee identifier-name)).
+     The classification looks at the spelling.
+     rustc looks at the name;
+     the two agree, because a keyword, which is in ASCII,
+     is the NFC form of no other text.
+     (NFC brings in no ASCII letter other than @('K'),
+     from U+212A, the Kelvin sign, which no keyword has;
+     see @(see unicode::ascii-in-nfc).)"))
   (b* (((fty::okf &) (abnf::check-tree-nonleaf tree "identifier-or-keyword"))
-       ((fty::okf name)
-        (code-points-to-utf-8-string (abs-symbols-to-nats (abnf::tree->string tree)))))
-    (if (keyword-p name (rust::edition-fix edition))
-        (token-keyword name)
-      (token-ident name nil))))
+       (nats (abs-symbols-to-nats (abnf::tree->string tree)))
+       ((fty::okf spelling) (code-points-to-utf-8-string nats))
+       ((when (keyword-p spelling (rust::edition-fix edition)))
+        (token-keyword spelling))
+       ((fty::okf name) (identifier-name nats)))
+    (token-ident name nil spelling)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -315,10 +368,15 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "The name of the identifier token is
+    "The spelling of the identifier token is
      the text after the @('r#') prefix,
+     its name is the NFC form of the spelling
+     (see @(tsee identifier-name)),
      and the token is marked as raw.
-     The side condition [SC5] is enforced here:
+     The side condition [SC5] is enforced here, on the spelling
+     (the four excluded names are in ASCII and have no @('K'),
+     so each is the NFC form of no other text;
+     see @(tsee abs-identifier-or-keyword)):
      a raw identifier must not be
      @('crate'), @('self'), @('super'), or @('Self')
      (see @(tsee lexeme-cst-raw-name-okp)
@@ -333,10 +391,11 @@
        (nats (abs-symbols-to-nats (abnf::tree->string tree)))
        ((unless (prefixp (list #x72 #x23) nats)) ; r#
         (reserrf (list :no-raw-identifier-prefix nats)))
-       ((fty::okf name) (code-points-to-utf-8-string (nthcdr 2 nats)))
-       ((when (member-equal name (list "crate" "self" "super" "Self")))
-        (reserrf (list :disallowed-raw-identifier name)))) ; [SC5]
-    (token-ident name t)))
+       ((fty::okf spelling) (code-points-to-utf-8-string (nthcdr 2 nats)))
+       ((when (member-equal spelling (list "crate" "self" "super" "Self")))
+        (reserrf (list :disallowed-raw-identifier spelling))) ; [SC5]
+       ((fty::okf name) (identifier-name (nthcdr 2 nats))))
+    (token-ident name t spelling)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -351,6 +410,10 @@
      or after @(''r#') for a raw lifetime,
      whose text is the only kind that starts with @(''r#').
      The placeholder lifetime @(''_') has name @('\"_\"').
+     The name is not normalized:
+     rustc 1.87.0 does not normalize the names of lifetimes and labels,
+     so two lifetimes whose names differ only in that way are different
+     (rustc 1.100.0 normalizes them, as it does identifiers).
      The side condition [SC5] is enforced here for raw lifetimes:
      the name must not be
      @('crate'), @('self'), @('super'), or @('Self')

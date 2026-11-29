@@ -94,6 +94,11 @@
                                      :text ,text
                                      :suffix ""))))
 
+; An identifier token whose name is its spelling.
+
+(defmacro ident (name raw)
+  `(token-ident ,name ,raw ,name))
+
 ; The tokens of "pub fn f(){}", which many cases end with.
 
 (defconst *f* "pub fn f(){}")
@@ -101,7 +106,7 @@
 (defconst *f-tokens*
   (list (token-keyword "pub")
         (token-keyword "fn")
-        (token-ident "f" nil)
+        (ident "f" nil)
         (token-open-delim (delim-paren))
         (token-close-delim (delim-paren))
         (token-open-delim (delim-brace))
@@ -128,8 +133,10 @@
 (defmacro test-token-text (token text)
   `(assert-event (equal (token-text ,token) ,text)))
 
-(test-token-text (token-ident "foo" nil) "foo")
-(test-token-text (token-ident "fn" t) "r#fn")
+(test-token-text (ident "foo" nil) "foo")
+(test-token-text (ident "fn" t) "r#fn")
+(test-token-text (token-ident "K" nil "k") "k") ; the spelling, not the name
+(test-token-text (token-ident "K" t "k") "r#k")
 (test-token-text (token-keyword "fn") "fn")
 (test-token-text (token-lifetime "a" nil) "'a")
 (test-token-text (token-lifetime "_" nil) "'_")
@@ -203,7 +210,7 @@
          (lexeme-comment nil (acl2::implode (list (code-char #xc3)
                                                   (code-char #xa9)))))
         (nats "//" #xe9)))
-(assert-event (equal (token-code-points (token-ident "fn" t))
+(assert-event (equal (token-code-points (ident "fn" t))
                      (nats "r#fn")))
 
 ; A text that is not valid UTF-8 has no code points.
@@ -223,10 +230,10 @@
  (b* ((unit (unit (nats "a  /* c */b // d" *lf* "'x'"))))
    (and (not (reserrp unit))
         (equal (source-unit->lexemes unit)
-               (list (ls (lexeme-token (token-ident "a" nil)) 0 1)
+               (list (ls (lexeme-token (ident "a" nil)) 0 1)
                      (ls (lexeme-whitespace "  ") 1 3)
                      (ls (lexeme-comment t " c ") 3 10)
-                     (ls (lexeme-token (token-ident "b" nil)) 10 11)
+                     (ls (lexeme-token (ident "b" nil)) 10 11)
                      (ls (lexeme-whitespace " ") 11 12)
                      (ls (lexeme-comment nil " d") 12 16)
                      (ls (lexeme-whitespace "
@@ -259,7 +266,7 @@
 ") 4 5)
                      (ls (lexeme-token (token-keyword "fn")) 5 7)
                      (ls (lexeme-whitespace " ") 7 8)
-                     (ls (lexeme-token (token-ident "f" nil)) 8 9)
+                     (ls (lexeme-token (ident "f" nil)) 8 9)
                      (ls (lexeme-token (token-open-delim (delim-paren))) 9 10)
                      (ls (lexeme-token (token-close-delim (delim-paren))) 10 11)
                      (ls (lexeme-token (token-open-delim (delim-brace))) 11 12)
@@ -294,7 +301,7 @@
 
 (assert-event
  (equal (toks-only (unit (nats "gen")))
-        (list (token-ident "gen" nil))))
+        (list (ident "gen" nil))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -307,9 +314,9 @@
     :source (make-source-text :text ,text :bom nil :crs nil)
     :lexemes ,lexemes))
 
-(defconst *a* (lexeme-token (token-ident "a" nil)))
+(defconst *a* (lexeme-token (ident "a" nil)))
 
-(defconst *b* (lexeme-token (token-ident "b" nil)))
+(defconst *b* (lexeme-token (ident "b" nil)))
 
 (defconst *space* (lexeme-whitespace " "))
 
@@ -360,7 +367,7 @@
 
 (assert-event
  (source-unit-wfp
-  (test-unit (nats "r#a") (list (ls (lexeme-token (token-ident "a" t)) 0 3)))))
+  (test-unit (nats "r#a") (list (ls (lexeme-token (ident "a" t)) 0 3)))))
 
 ; A shebang can only be the first lexeme.
 
@@ -391,6 +398,18 @@
 ; The byte order mark: one, at the start.
 
 (test-file-tokens (nats *bom* *f*) *f-tokens*) ; [B1]
+
+; An identifier that is not in Normalization Form C:
+; "e" and U+0301 (combining acute accent), whose name is U+00E9.
+; The source unit gives back the text as it was written.
+
+(test-file-tokens
+ (nats "e" '(#xcc #x81))
+ (list (token-ident (acl2::implode (list (code-char #xc3) (code-char #xa9)))
+                    nil
+                    (acl2::implode (list #\e
+                                         (code-char #xcc)
+                                         (code-char #x81))))))
 (test-file-fail (nats *bom* *bom* *f*)) ; [B2]
 (test-file-fail (nats *f* *bom*)) ; [B3]
 (test-file-tokens *bom* nil) ; [B8]
@@ -492,7 +511,7 @@ b")))
                   (list* (token-punct "#")
                          (token-punct "!")
                          (token-open-delim (delim-bracket))
-                         (token-ident "a" nil)
+                         (ident "a" nil)
                          (token-close-delim (delim-bracket))
                          *f-tokens*))
 (test-file-fail (nats "#![ \"" *lf* *f*)) ; [S16]

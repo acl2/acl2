@@ -87,6 +87,8 @@
                  (range-listp ranges))
      (noncharacter-ok x ranges)))
 
+  (local (comp t))
+
   (defrulel noncharacter-ok-listp-of-all-code-points
     (noncharacter-ok-listp (all-code-points) (noncharacter-ranges ver))
     :enable (noncharacter-ranges
