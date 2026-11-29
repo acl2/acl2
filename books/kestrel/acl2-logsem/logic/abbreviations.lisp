@@ -219,3 +219,43 @@
   :returns (term ltermp)
   :short "The symbol @('t')."
   (lterm-of-symbol (lisp-lsym "T")))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define lterm-and ((args lterm-listp))
+  :returns (term ltermp)
+  :short "The @(tsee and) abbreviation."
+  (cond ((endp args) (lterm-t))
+        ((endp (cdr args)) (lterm-fix (car args)))
+        (t (lterm-if (car args) (lterm-and (cdr args)) (lterm-nil))))
+  :verify-guards :after-returns)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defmacro+ lterm-and$ (&rest args)
+  :short "The variadic @(tsee and) abbreviation."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is a macro wrapper of @(tsee lterm-and)."))
+  `(lterm-and (list ,@args)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define lterm-or ((args lterm-listp))
+  :returns (term ltermp)
+  :short "The @(tsee or) abbreviation."
+  (cond ((endp args) (lterm-nil))
+        ((endp (cdr args)) (lterm-fix (car args)))
+        (t (lterm-if (car args) (car args) (lterm-or (cdr args)))))
+  :verify-guards :after-returns)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defmacro+ lterm-or$ (&rest args)
+  :short "The variadic @(tsee or) abbreviation."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is a macro wrapper of @(tsee lterm-or)."))
+  `(lterm-or (list ,@args)))
