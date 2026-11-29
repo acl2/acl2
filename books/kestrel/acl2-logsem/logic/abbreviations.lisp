@@ -493,82 +493,82 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-of-nat ((n natp))
+(define quote-nat ((n natp))
   :returns (term ltermp)
-  :short "The natural number abbreviation."
+  :short "The quoted natural number abbreviation."
   (cond ((zp n) (.zero))
         ((= n 1) (.one))
-        (t (.add$ (.one) (lterm-of-nat (1- n)))))
+        (t (.add$ (.one) (quote-nat (1- n)))))
   :verify-guards :after-returns
   :hooks ((:fix :hints (("Goal" :induct t :in-theory (enable nfix))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-of-int ((i integerp))
+(define quote-int ((i integerp))
   :returns (term ltermp)
-  :short "The integer number abbreviation."
+  :short "The quoted integer number abbreviation."
   (b* ((i (ifix i)))
     (if (>= i 0)
-        (lterm-of-nat i)
-      (.neg (lterm-of-nat (- i))))))
+        (quote-nat i)
+      (.neg (quote-nat (- i))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-of-rat ((r rationalp))
+(define quote-rat ((r rationalp))
   :returns (term ltermp)
-  :short "The rational number abbreviation."
+  :short "The quoted rational number abbreviation."
   (b* ((r (rfix r)))
     (if (= (denominator r) 1)
-        (lterm-of-int (numerator r))
-      (.div (lterm-of-int (numerator r))
-            (lterm-of-nat (denominator r))))))
+        (quote-int (numerator r))
+      (.div (quote-int (numerator r))
+            (quote-nat (denominator r))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-of-complex ((re rationalp) (im rationalp))
+(define quote-complex ((re rationalp) (im rationalp))
   :returns (term ltermp)
-  :short "The complex number abbreviation."
+  :short "The quoted complex number abbreviation."
   (if (= (rfix im) 0)
-      (lterm-of-rat re)
-    (.complex (lterm-of-rat re) (lterm-of-rat im))))
+      (quote-rat re)
+    (.complex (quote-rat re) (quote-rat im))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-of-char ((chr characterp))
+(define quote-char ((chr characterp))
   :returns (term ltermp)
-  :short "The character abbreviation."
-  (.code-char (lterm-of-nat (char-code chr))))
+  :short "The quoted character abbreviation."
+  (.code-char (quote-nat (char-code chr))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(std::defprojection lterm-list-of-char ((x character-listp))
+(std::defprojection quote-char-list ((x character-listp))
   :returns (terms lterm-listp)
-  :short "Lift @(tsee lterm-of-char) to lists."
-  (lterm-of-char x))
+  :short "Lift @(tsee quote-char) to lists."
+  (quote-char x))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-of-string ((str stringp))
+(define quote-string ((str stringp))
   :returns (term ltermp)
-  :short "The string abbreviation."
-  (.coerce (.list (lterm-list-of-char (str::explode str)))
+  :short "The quoted string abbreviation."
+  (.coerce (.list (quote-char-list (str::explode str)))
            (.string)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-of-symbol ((sym lsymp))
+(define quote-symbol ((sym lsymp))
   :returns (term ltermp)
-  :short "The symbol abbreviation."
+  :short "The quoted symbol abbreviation."
   (.intern-in-package-of-symbol
-   (lterm-of-string (lsym->name sym))
-   (.pkg-witness (lterm-of-string (lsym->pack sym)))))
+   (quote-string (lsym->name sym))
+   (.pkg-witness (quote-string (lsym->pack sym)))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
 (define .t ()
   :returns (term ltermp)
   :short "The symbol @('t')."
-  (lterm-of-symbol (lisp-lsym "T")))
+  (quote-symbol (lisp-lsym "T")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
