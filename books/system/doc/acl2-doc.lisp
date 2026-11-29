@@ -110339,6 +110339,14 @@ it."
  instantiating the constraints.  See the comment in
  @('remove-capture-in-constraint-lst').</p>
 
+ <p>Applied AI-suggested fix (slightly modified) to eliminate a soundness bug
+ in could occur (in SBCL and perhaps other host Lisps) after undoing a
+ definition of a function with @(see df) inputs or outputs, for example by
+ using @(tsee ubt!)  after a redefinition (see @(see ld-redefinition-action)):
+ functions compiled later could rely on the double-float types of the undone
+ definition.  For an example, see @(see community-book)
+ @('system/tests/undone-df-redefinition.lisp').</p>
+
  <p>A soundness bug was caused by function @(tsee df-string) due to the
  distinction in raw Lisp between 0.0 and -0.0.  See @(see community-book)
  @('system/tests/df-negative-zero.lisp').</p>
