@@ -57,7 +57,7 @@
 (local (defthm len-of-keyexpansion
   (implies (aes::inp key) (equal (len (aes::keyexpansion key 4)) 44))
   :hints (("Goal" :use (:instance aes::expanded-keyp-of-keyexpansion (aes::nk 4) (aes::key key))
-           :in-theory (e/d (aes::expanded-keyp acl2::2d-bv-arrayp aes::keyp)
+           :in-theory (e/d (aes::expanded-keyp acl2::2d-bv-arrayp aes::keyp aes::inp)
                            (aes::keyexpansion aes::keyexpansionloop1 aes::keyexpansionloop2))))))
 (local (defun kw4 (l i)
   (list (nth i l) (nth (+ i 1) l) (nth (+ i 2) l) (nth (+ i 3) l))))
@@ -315,7 +315,7 @@
 (defthm y-final-is-aes-128-encrypt
   (implies (and (aes::inp key) (aes::inp b))
            (equal (aes::aes-128-encrypt b key) (y-final key b)))
-  :hints (("Goal" :in-theory (e/d () (aes::cipher aes::subbytes aes::shiftrows aes::mixcolumns aes::addroundkey aes::copyarraytostate aes::copy-state-to-array aes::keyexpansion y-chain y-final kk-iter map-sbox16 sr1-bytes kmix-bytes xorbytes bytes->cols aes::inp nth acl2::subrange)))))
+  :hints (("Goal" :in-theory (e/d (aes::aes-128-encrypt) (aes::cipher aes::subbytes aes::shiftrows aes::mixcolumns aes::addroundkey aes::copyarraytostate aes::copy-state-to-array aes::keyexpansion y-chain y-final kk-iter map-sbox16 sr1-bytes kmix-bytes xorbytes bytes->cols aes::inp nth acl2::subrange)))))
 
 ;; The extracted encrypt_block, on the extracted key schedule, computes
 ;; the audited Kestrel AES-128 -- for ALL keys and blocks.
