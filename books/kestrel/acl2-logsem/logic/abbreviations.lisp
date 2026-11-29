@@ -62,28 +62,28 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-zero ()
+(define .zero ()
   :returns (term ltermp)
   :short "The logical term that is the constant @('0')."
   (lterm-const (lconst-zero)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-one ()
+(define .one ()
   :returns (term ltermp)
   :short "The logical term that is the constant @('1')."
   (lterm-const (lconst-one)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-nil ()
+(define .nil ()
   :returns (term ltermp)
   :short "The logical term that is the constant @('nil')."
   (lterm-const (lconst-nil)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-string ()
+(define .string ()
   :returns (term ltermp)
   :short "The logical term that is the constant @('string')."
   (lterm-const (lconst-string)))
@@ -135,7 +135,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lvar-p ()
+(define ?p ()
   :returns (term ltermp)
   :short "The logical term that is the variable @('P'),
           in the @('ACL2') package."
@@ -143,7 +143,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define lvar-q ()
+(define ?q ()
   :returns (term ltermp)
   :short "The logical term that is the variable @('Q'),
           in the @('ACL2') package."
@@ -151,7 +151,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define lvar-x ()
+(define ?x ()
   :returns (term ltermp)
   :short "The logical term that is the variable @('X'),
           in the @('ACL2') package."
@@ -159,7 +159,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define lvar-y ()
+(define ?y ()
   :returns (term ltermp)
   :short "The logical term that is the variable @('Y'),
           in the @('ACL2') package."
@@ -167,7 +167,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define lvar-z ()
+(define ?z ()
   :returns (term ltermp)
   :short "The logical term that is the variable @('Z'),
           in the @('ACL2') package."
@@ -175,7 +175,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-acl2-numberp ((term ltermp))
+(define .acl2-numberp ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee acl2-numberp) on a given term."
@@ -183,7 +183,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-binary-+ ((term1 ltermp) (term2 ltermp))
+(define .binary-+ ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee binary-+) on two given terms."
@@ -191,7 +191,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-binary-* ((term1 ltermp) (term2 ltermp))
+(define .binary-* ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee binary-*) on two given terms."
@@ -199,7 +199,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-booleanp ((term ltermp))
+(define .booleanp ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee booleanp) on a given term."
@@ -207,7 +207,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-characterp ((term ltermp))
+(define .characterp ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee characterp) on a given term."
@@ -215,7 +215,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-code-char ((term ltermp))
+(define .code-char ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee code-char) on a given term."
@@ -223,7 +223,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-coerce ((term1 ltermp) (term2 ltermp))
+(define .coerce ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee coerce) on two given terms."
@@ -231,7 +231,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-complex ((term1 ltermp) (term2 ltermp))
+(define .complex ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee complex) on two given terms."
@@ -239,7 +239,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-complex-rationalp ((term ltermp))
+(define .complex-rationalp ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee complex-rationalp) on a given term."
@@ -247,7 +247,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-cons ((term1 ltermp) (term2 ltermp))
+(define .cons ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee cons) on two given terms."
@@ -255,7 +255,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-consp ((term ltermp))
+(define .consp ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee consp) on a given term."
@@ -263,7 +263,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-equal ((term1 ltermp) (term2 ltermp))
+(define .equal ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee equal) on two given terms."
@@ -271,20 +271,15 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-fixof ((term ltermp))
+(define .fix ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee fix) on a given term."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "We add @('of') to the name to avoid
-     a conflict with the @(tsee lterm-fix) fixer."))
   (make-lterm-call :func (acl2-lsym "FIX") :args (list term)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-if ((term1 ltermp) (term2 ltermp) (term3 ltermp))
+(define .if ((term1 ltermp) (term2 ltermp) (term3 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee if) on three given terms."
@@ -292,7 +287,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-iff ((term1 ltermp) (term2 ltermp))
+(define .iff ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee iff) on two given terms."
@@ -300,7 +295,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-implies ((term1 ltermp) (term2 ltermp))
+(define .implies ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee implies) on two given terms."
@@ -308,7 +303,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-integerp ((term ltermp))
+(define .integerp ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee integerp) on a given term."
@@ -316,7 +311,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-intern-in-package-of-symbol ((term1 ltermp) (term2 ltermp))
+(define .intern-in-package-of-symbol ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee intern-in-package-of-symbol) on two given terms."
@@ -325,7 +320,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-< ((term1 ltermp) (term2 ltermp))
+(define .< ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee <) on two given terms."
@@ -333,7 +328,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-not ((term ltermp))
+(define .not ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee not) on a given term."
@@ -341,7 +336,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-pkg-witness ((term ltermp))
+(define .pkg-witness ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee pkg-witness) on a given term."
@@ -349,7 +344,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-o< ((term1 ltermp) (term2 ltermp))
+(define .o< ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee o<) on two given terms."
@@ -357,7 +352,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-o-p ((term ltermp))
+(define .o-p ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee o-p) on a given term."
@@ -365,7 +360,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-rationalp ((term ltermp))
+(define .rationalp ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee rationalp) on a given term."
@@ -373,7 +368,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-stringp ((term ltermp))
+(define .stringp ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee stringp) on a given term."
@@ -381,7 +376,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-symbolp ((term ltermp))
+(define .symbolp ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee symbolp) on a given term."
@@ -389,7 +384,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-unary-- ((term ltermp))
+(define .unary-- ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee unary--) on a given term."
@@ -397,7 +392,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-unary-/ ((term ltermp))
+(define .unary-/ ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee unary-/) on a given term."
@@ -405,110 +400,105 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-listof ((args lterm-listp))
+(define .list ((args lterm-listp))
   :returns (term ltermp)
   :short "The @(tsee list) abbreviation."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "We add @('of') to the name to avoid
-     an XDOC conflict with the @(tsee lterm-list) fixtype."))
-  (cond ((endp args) (lterm-nil))
-        (t (lterm-cons (car args) (lterm-listof (cdr args)))))
+  (cond ((endp args) (.nil))
+        (t (.cons (car args) (.list (cdr args)))))
   :verify-guards :after-returns)
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defmacro+ lterm-listof$ (&rest args)
+(defmacro+ .list$ (&rest args)
   :short "The variadic @(tsee list) abbreviation."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is a macro wrapper of @(tsee lterm-listof)."))
-  `(lterm-listof (list ,@args)))
+    "This is a macro wrapper of @(tsee .list)."))
+  `(.list (list ,@args)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-add ((args lterm-listp))
+(define .add ((args lterm-listp))
   :returns (term ltermp)
   :short "The @(tsee +) abbreviation."
-  (cond ((endp args) (lterm-zero))
-        ((endp (cdr args)) (lterm-binary-+ (lterm-zero) (car args)))
-        ((endp (cddr args)) (lterm-binary-+ (car args) (cadr args)))
-        (t (lterm-binary-+ (car args) (lterm-add (cdr args)))))
+  (cond ((endp args) (.zero))
+        ((endp (cdr args)) (.binary-+ (.zero) (car args)))
+        ((endp (cddr args)) (.binary-+ (car args) (cadr args)))
+        (t (.binary-+ (car args) (.add (cdr args)))))
   :verify-guards :after-returns
   :hooks
   ((:fix :hints (("Goal" :induct t :in-theory (enable lterm-list-fix))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defmacro+ lterm-add$ (&rest args)
+(defmacro+ .add$ (&rest args)
   :short "The variadic @(tsee +) abbreviation."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is a macro wrapper of @(tsee lterm-add)."))
-  `(lterm-add (list ,@args)))
+    "This is a macro wrapper of @(tsee .add)."))
+  `(.add (list ,@args)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-mul ((args lterm-listp))
+(define .mul ((args lterm-listp))
   :returns (term ltermp)
   :short "The @(tsee *) abbreviation."
-  (cond ((endp args) (lterm-one))
-        ((endp (cdr args)) (lterm-binary-* (lterm-one) (car args)))
-        ((endp (cddr args)) (lterm-binary-* (car args) (cadr args)))
-        (t (lterm-binary-* (car args) (lterm-mul (cdr args)))))
+  (cond ((endp args) (.one))
+        ((endp (cdr args)) (.binary-* (.one) (car args)))
+        ((endp (cddr args)) (.binary-* (car args) (cadr args)))
+        (t (.binary-* (car args) (.mul (cdr args)))))
   :verify-guards :after-returns
   :hooks
   ((:fix :hints (("Goal" :induct t :in-theory (enable lterm-list-fix))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defmacro+ lterm-mul$ (&rest args)
+(defmacro+ .mul$ (&rest args)
   :short "The variadic @(tsee *) abbreviation."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is a macro wrapper of @(tsee lterm-mul)."))
-  `(lterm-mul (list ,@args)))
+    "This is a macro wrapper of @(tsee .mul)."))
+  `(.mul (list ,@args)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-neg ((arg ltermp))
+(define .neg ((arg ltermp))
   :returns (term ltermp)
   :short "The unary @(tsee -) abbreviation."
-  (lterm-unary-- arg))
+  (.unary-- arg))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-sub ((arg1 ltermp) (arg2 ltermp))
+(define .sub ((arg1 ltermp) (arg2 ltermp))
   :returns (term ltermp)
   :short "The binary @(tsee -) abbreviation."
-  (lterm-binary-+ arg1 (lterm-neg arg2)))
+  (.binary-+ arg1 (.neg arg2)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-inv ((arg ltermp))
+(define .inv ((arg ltermp))
   :returns (term ltermp)
   :short "The unary @(tsee /) abbreviation."
-  (lterm-unary-/ arg))
+  (.unary-/ arg))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-div ((arg1 ltermp) (arg2 ltermp))
+(define .div ((arg1 ltermp) (arg2 ltermp))
   :returns (term ltermp)
   :short "The binary @(tsee /) abbreviation."
-  (lterm-binary-* arg1 (lterm-inv arg2)))
+  (.binary-* arg1 (.inv arg2)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define lterm-of-nat ((n natp))
   :returns (term ltermp)
   :short "The natural number abbreviation."
-  (cond ((zp n) (lterm-zero))
-        ((= n 1) (lterm-one))
-        (t (lterm-add$ (lterm-one) (lterm-of-nat (1- n)))))
+  (cond ((zp n) (.zero))
+        ((= n 1) (.one))
+        (t (.add$ (.one) (lterm-of-nat (1- n)))))
   :verify-guards :after-returns
   :hooks ((:fix :hints (("Goal" :induct t :in-theory (enable nfix))))))
 
@@ -520,7 +510,7 @@
   (b* ((i (ifix i)))
     (if (>= i 0)
         (lterm-of-nat i)
-      (lterm-neg (lterm-of-nat (- i))))))
+      (.neg (lterm-of-nat (- i))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -530,8 +520,8 @@
   (b* ((r (rfix r)))
     (if (= (denominator r) 1)
         (lterm-of-int (numerator r))
-      (lterm-div (lterm-of-int (numerator r))
-                 (lterm-of-nat (denominator r))))))
+      (.div (lterm-of-int (numerator r))
+            (lterm-of-nat (denominator r))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -540,14 +530,14 @@
   :short "The complex number abbreviation."
   (if (= (rfix im) 0)
       (lterm-of-rat re)
-    (lterm-complex (lterm-of-rat re) (lterm-of-rat im))))
+    (.complex (lterm-of-rat re) (lterm-of-rat im))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define lterm-of-char ((chr characterp))
   :returns (term ltermp)
   :short "The character abbreviation."
-  (lterm-code-char (lterm-of-nat (char-code chr))))
+  (.code-char (lterm-of-nat (char-code chr))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -561,64 +551,64 @@
 (define lterm-of-string ((str stringp))
   :returns (term ltermp)
   :short "The string abbreviation."
-  (lterm-coerce (lterm-listof (lterm-list-of-char (str::explode str)))
-                (lterm-string)))
+  (.coerce (.list (lterm-list-of-char (str::explode str)))
+           (.string)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define lterm-of-symbol ((sym lsymp))
   :returns (term ltermp)
   :short "The symbol abbreviation."
-  (lterm-intern-in-package-of-symbol
+  (.intern-in-package-of-symbol
    (lterm-of-string (lsym->name sym))
-   (lterm-pkg-witness (lterm-of-string (lsym->pack sym)))))
+   (.pkg-witness (lterm-of-string (lsym->pack sym)))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-t ()
+(define .t ()
   :returns (term ltermp)
   :short "The symbol @('t')."
   (lterm-of-symbol (lisp-lsym "T")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-and ((args lterm-listp))
+(define .and ((args lterm-listp))
   :returns (term ltermp)
   :short "The @(tsee and) abbreviation."
-  (cond ((endp args) (lterm-t))
+  (cond ((endp args) (.t))
         ((endp (cdr args)) (lterm-fix (car args)))
-        (t (lterm-if (car args) (lterm-and (cdr args)) (lterm-nil))))
+        (t (.if (car args) (.and (cdr args)) (.nil))))
   :verify-guards :after-returns)
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defmacro+ lterm-and$ (&rest args)
+(defmacro+ .and$ (&rest args)
   :short "The variadic @(tsee and) abbreviation."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is a macro wrapper of @(tsee lterm-and)."))
-  `(lterm-and (list ,@args)))
+    "This is a macro wrapper of @(tsee .and)."))
+  `(.and (list ,@args)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lterm-or ((args lterm-listp))
+(define .or ((args lterm-listp))
   :returns (term ltermp)
   :short "The @(tsee or) abbreviation."
-  (cond ((endp args) (lterm-nil))
+  (cond ((endp args) (.nil))
         ((endp (cdr args)) (lterm-fix (car args)))
-        (t (lterm-if (car args) (car args) (lterm-or (cdr args)))))
+        (t (.if (car args) (car args) (.or (cdr args)))))
   :verify-guards :after-returns)
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defmacro+ lterm-or$ (&rest args)
+(defmacro+ .or$ (&rest args)
   :short "The variadic @(tsee or) abbreviation."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is a macro wrapper of @(tsee lterm-or)."))
-  `(lterm-or (list ,@args)))
+    "This is a macro wrapper of @(tsee .or)."))
+  `(.or (list ,@args)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
