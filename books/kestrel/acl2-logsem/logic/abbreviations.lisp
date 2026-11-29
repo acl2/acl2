@@ -203,3 +203,19 @@
   :short "The string abbreviation."
   (lterm-coerce (lterm-listof (lterm-list-of-char (str::explode str)))
                 (lterm-string)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define lterm-of-symbol ((sym lsymp))
+  :returns (term ltermp)
+  :short "The symbol abbreviation."
+  (lterm-intern-in-package-of-symbol
+   (lterm-of-string (lsym->name sym))
+   (lterm-pkg-witness (lterm-of-string (lsym->pack sym)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define lterm-t ()
+  :returns (term ltermp)
+  :short "The symbol @('t')."
+  (lterm-of-symbol (lisp-lsym "T")))
