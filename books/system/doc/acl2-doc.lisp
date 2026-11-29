@@ -59595,13 +59595,17 @@ tables in the current Hons Space."
  })
 
  <p>Such warnings indicate potential slowdown due to aggressive protection by
- ACL2 against either:</p>
+ ACL2 against any of the following:</p>
 
  <ul>
 
- <li>writing a value of the wrong type to a @(see stobj) field; or</li>
+ <li>writing a value of the wrong type to a @(see stobj) field;</li>
 
- <li>performing an out-of-bounds write to an ACL2 @(see array).</li>
+ <li>performing an out-of-bounds write to an ACL2 @(see array); or</li>
+
+ <li>calling an exported function of an abstract stobj (see @(tsee
+ defabsstobj)) that updates that stobj, on arguments that fail to satisfy its
+ @(see guard).</li>
 
  </ul>
 
@@ -110238,6 +110242,12 @@ it."
  changes to the raw Lisp definitions of the above-mentioned symbols in the
  @('\"ACL2\"') package.</p>
 
+ <p>The default test for @(tsee search) is now @(tsee eql) instead of @(tsee
+ equal).  ALthough @(':test equal') is supported, a @(see guard) requires that
+ if so and if two lists are supplied, then at least one of those lists must
+ satisfy @(tsee eqlable-listp).  See the release note item below about a fix
+ for a soundness bug in @(tsee search).</p>
+
  <h3>New Features</h3>
 
  <p>For @(tsee defstobj) fields of hash-table type, a new &ldquo;keys&rdquo;
@@ -110478,6 +110488,11 @@ it."
  declaration)s that were not at the top level.  For an example, see @(see
  community-book) @('system/tests/double-float-type-is-atomic.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed a variable representing a @(see df) to be used as an ordinary object
+ in the body of an @(tsee flet) or @(tsee macrolet) form.  For an example, see
+ @(see community-book) @('system/tests/df-in-flet-macrolet-body.lisp').</p>
+
  <p>Improved error messages from @(tsee verify-termination) in two situations:
  when the function symbol is built in without a defining event (like @('car'));
  and when the function symbol was introduced in support of a @(see stobj),
@@ -110565,6 +110580,13 @@ it."
  consider congruent stobjs when deciding whether to require @(':PROTECT T') to
  be specified for an exported function.  For an example, see @(see
  community-book) @('system/tests/protect-congruent-stobj.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug caused
+ by failing to account for @(see invariant-risk) when a @(':')@(tsee program)
+ mode function calls an exported function of an abstract @(see stobj) (see
+ @(tsee defabsstobj)) outside that function's @(see guard).  For an example,
+ see @(see community-book)
+ @('system/tests/absstobj-export-invariant-risk.lisp').</p>
 
  <p>Fixed several bugs with @('do$') that manifested themselves differently but
  were all caused by the same flaw.  The sixth argument of @('do$') is
@@ -110673,6 +110695,20 @@ it."
  well-founded-relation) rule.  See @(see community-book)
  @('system/tests/wfr-two-domains.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug based
+ on a failed @(tsee include-book) of a book containing a different definition
+ of an existing function whose calls are inlined (as with @(tsee
+ defun-inline)): functions compiled later could inline the book's definition
+ instead of the existing one.  For an example, see @(see community-book)
+ @('system/tests/failed-include-inline-expansion.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug based
+ on undoing (for example, with @(tsee ubt!)) a redefinition (see @(see
+ ld-redefinition-action)) of a function whose calls are inlined (as with @(tsee
+ defun-inline)): functions compiled later could inline the undone definition.
+ For an example, see @(see community-book)
+ @('system/tests/undone-inline-redefinition.lisp').</p>
+
  <p>A soundness bug in the code the @(see tau-system) uses to put @('IF')-terms
  into conjunctive or disjunctive normal form, @('cnf-dnf') was fixed.  See
  @('system/tests/tau-cnf-dnf-sign.lisp'),
@@ -110692,6 +110728,13 @@ it."
  <p>A bug in the storage of tau rules, @('tau-put'), could lead to a Lisp error
  if a complex rational was passed into a function expecting a rational.  The
  bug has been fixed.  See @('system/tests/tau-put-complex-evg.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed an @(tsee encapsulate) event to export a bogus @(':')@(tsee
+ guard-theorem) that depends on properties @(see local) to the @('encapsulate')
+ event through a type @(see declaration) under @(':split-types t') or through
+ the @(':guard') of a @(tsee loop$) expression.  For an example, see @(see
+ community-book) @('system/tests/encapsulate-split-types-loop-guard.lisp').</p>
 
  <p>Fixed a soundness bug caused by a bogus @(':')@(tsee termination-theorem)
  exported from an @(tsee encapsulate) event due to its dependence on properties
@@ -110999,6 +111042,14 @@ it."
  href='https://github.com/Clozure/ccl/issues/733'>related CCL bug</a>, as
  described in a comment labeled &ldquo;AI fix 1&rdquo; about CCL bug 733 in
  ACL2 source file @('acl2.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug in
+ @(tsee search), which in @(see guard)-verified code compared list members
+ using @(tsee eql) by default, although its logical definition uses @(tsee
+ equal).  The default @(':test') is now @('eql'), as in Common Lisp, and for
+ that test the guard requires one of the two lists to satisfy @(tsee
+ eqlable-listp); @(':test 'equal') is still supported.  For an example, see
+ @(see community-book) @('system/tests/search-eql-vs-equal.lisp').</p>
 
  <p>(CCL only) Worked around the following CCL bugs using suggestions from AI
  that were passed along by Stephen Westfold, who created these CCL Issues.
@@ -136727,6 +136778,7 @@ work on <tt>(q x)</tt>.</p>
   (search \"cd\" \"Cdabcdefcde\" :test 'char-equal) ; = 0 (case-insensitive)
   (search \"ac\" \"Cdabcdefcde\")                   ; = nil
   (search '(a b) '(9 8 a b 7 6))                    ; = 2
+  (search '((a b)) '(9 (a b) 7) :test 'equal)       ; = 1
 
   General Form:
   (search seq1 seq2 &key from-end test start1 start2 end1 end2)
@@ -136737,7 +136789,9 @@ work on <tt>(q x)</tt>.</p>
  no such match is found; otherwise it returns the (zero-based) index of the
  first match by default, but a non-@('nil') value of keyword argument
  @(':from-end') causes it to return the last match.  The @(':test') is
- @('equal') by default.  The other legal value for @(':test') is
+ @('eql') by default, as in Common Lisp, and may also be @('equal');
+ logically, these two tests give the same result (but see the @(see guard)
+ requirements below).  The other legal value for @(':test') is
  @('char-equal'), which can be given only for two strings, in which case the
  match is case-insensitive.  Finally, values of @(':start1') and @(':end1') for
  the first sequence, and of @(':start2') and @(':end2') for the second
@@ -136753,9 +136807,14 @@ work on <tt>(q x)</tt>.</p>
  <li>The two arguments much both satisfy @(tsee true-listp) or else must both
  be strings.</li>
 
- <li>The @(':test') must evaluate to one of the symbols @(tsee equal) or
- @(tsee char-equal), where the latter is only allowed if the (first) two
- arguments are strings.</li>
+ <li>The @(':test') must evaluate to one of the symbols @(tsee eql), @(tsee
+ equal), or @(tsee char-equal), where the last is only allowed if the (first)
+ two arguments are strings.</li>
+
+ <li>If the @(':test') is @('eql') (the default) and the (first) two arguments
+ are lists, then at least one of them must satisfy @(tsee eqlable-listp),
+ since Common Lisp's @('search') then compares using @(tsee eql).  To search
+ lists of arbitrary objects, use @(':test 'equal').</li>
 
  <li>The values of @(':start1'), @(':start2'), @(':end1'), and @(':end2') must
  all be natural numbers, where if omitted they default to 0, 0, the length

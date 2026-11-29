@@ -429,7 +429,7 @@
       (xdoc::p
        "They are in the order of @('*script-table*').
         Every value is in the list, once."))
-     (list ,@(script-table-calls *script-table*))
+     (list$ ,@(script-table-calls *script-table*))
 
      ///
 

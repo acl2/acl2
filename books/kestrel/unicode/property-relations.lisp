@@ -171,6 +171,8 @@
                  (general-category-run-listp runs))
      (mark-ok x map runs)))
 
+  (local (comp t))
+
   (defrulel mark-ok-listp-of-all-code-points
     (mark-ok-listp (all-code-points)
                    (canonical-combining-class-map ver)
@@ -781,6 +783,8 @@
      :guard (and (code-point-listp x)
                  (versionp ver))
      (digit-is-nd x ver)))
+
+  (local (comp t))
 
   (defrulel digit-is-nd-listp-of-all-code-points
     (digit-is-nd-listp (all-code-points) (version-fix ver))

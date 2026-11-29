@@ -1,7 +1,7 @@
 ; Formal specification of the AES block cipher
 ;
 ; Copyright (C) 2008-2011 Eric Smith and Stanford University
-; Copyright (C) 2013-2024 Kestrel Institute
+; Copyright (C) 2013-2026 Kestrel Institute
 ;
 ; License: A 3-clause BSD license. See the file books/3BSD-mod.txt.
 ;
@@ -138,7 +138,7 @@
   (declare (xargs :guard t))
   `(acl2::2d-bv-arrayp 8 4 4 ,item))
 
-(defun inp (array)
+(defund inp (array)
   (declare (xargs :guard t))
   (acl2::bv-arrayp 8 (* 4 *nb*) array))
 
@@ -295,6 +295,8 @@
            (statep (invsubbytes state)))
   :hints (("Goal" :in-theory (enable invsubbytes))))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defund shiftrows (state)
   (declare (xargs :guard (statep state)))
   (list (list (array-elem-2d 0 0 state)
@@ -342,6 +344,8 @@
   (implies (statep state)
            (statep (invshiftrows state)))
   :hints (("Goal" :in-theory (enable invshiftrows))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defun binary-gf256add (x y)
   (declare (xargs :guard (and (bytep x)
@@ -455,7 +459,6 @@
 
 (defthm statep-of-mixcolumns
   (statep (mixcolumns state))
-  :otf-flg t
   :hints (("Goal" :in-theory (enable mixcolumns))))
 
 ;col is an array of 4 bytes
@@ -498,6 +501,8 @@
   (statep (invmixcolumns state))
   :hints (("Goal" :in-theory (enable invmixcolumns))))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defund addroundkey-elem (r c state roundkey)
   (declare (xargs :guard (and (natp r)
                               (< r 4)
@@ -532,6 +537,8 @@
   (statep (addroundkey state roundkey))
   :hints (("Goal" :in-theory (enable addroundkey ADDROUNDKEY-ELEM))))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defund apply-round (round state nk w)
   (declare (xargs :guard (and (acl2::member nk '(4 6 8))
                               (integerp round)
@@ -548,15 +555,11 @@
          (state (addroundkey state (subrange (* round *nb*) (+ (* (+ 1 round) *nb*) -1) w))))
     state))
 
-;BOZO change things to remove the hyps on this?
 (defthm statep-of-apply-round
-  (implies (and; (expanded-keyp w)
-                (statep state)
-                (natp round)
-                ;(< round 11)
-                )
-           (statep (apply-round round state nk w)))
+  (statep (apply-round round state nk w))
   :hints (("Goal" :in-theory (enable apply-round))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defund apply-rounds (round max state nk w)
   (declare (xargs :guard (and (acl2::member nk '(4 6 8))
@@ -574,16 +577,15 @@
     (apply-rounds (+ 1 round) max (apply-round round state nk w) nk w)))
 
 (defthm statep-of-apply-rounds
-  (implies (and; (expanded-keyp w)
-                (statep state)
-                (natp round)
-                ;(< round 11)
-                )
+  (implies (statep state)
            (statep (apply-rounds round max state nk w)))
   :hints (("Goal" :in-theory (enable apply-rounds))))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defund copyarraytostate (in)
-  (declare (xargs :guard (byte-arrayp (* 4 *nb*) in)))
+  (declare (xargs :guard (inp in)
+                  :guard-hints (("Goal" :in-theory (enable inp)))))
   (list (list (nth 0 in) (nth 4 in) (nth  8 in) (nth 12 in))
         (list (nth 1 in) (nth 5 in) (nth  9 in) (nth 13 in))
         (list (nth 2 in) (nth 6 in) (nth 10 in) (nth 14 in))
@@ -592,7 +594,9 @@
 (defthm statep-of-copyarraytostate
   (implies (inp input)
            (statep (copyarraytostate input)))
-  :hints (("Goal" :in-theory (enable copyarraytostate))))
+  :hints (("Goal" :in-theory (enable inp copyarraytostate))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defund copy-state-to-array (state)
   (declare (xargs :guard (statep state)))
@@ -613,6 +617,13 @@
         (array-elem-2d 2 3 state)
         (array-elem-2d 3 3 state)))
 
+(defthm inp-of-copy-state-to-array
+  (implies (statep state)
+           (inp (copy-state-to-array state)))
+  :hints (("Goal" :in-theory (enable inp copy-state-to-array))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ;this wasn't separate before, but it's better to keep things separate (in one
 ;implementation, the copy in and copy out are done in separate routines from
 ;the core encryption)
@@ -630,9 +641,11 @@
     state))
 
 (defthm statep-of-ciphercore
-  (implies (aes::statep state)
-           (aes::statep (aes::cipher-core state w nk)))
-  :hints (("Goal" :in-theory (enable AES::CIPHER-CORE))))
+  (implies (statep state)
+           (statep (cipher-core state w nk)))
+  :hints (("Goal" :in-theory (enable cipher-core))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;W is the expanded key
 ;IN is a list of 16 bytes
@@ -640,9 +653,19 @@
   (declare (xargs :guard (and (inp in)
                               (acl2::member nk '(4 6 8))
                               (expanded-keyp w nk))))
- (let* ((state (copyarraytostate in))
+  (let* ((state (copyarraytostate in))
          (state (cipher-core state w nk)))
     (copy-state-to-array state)))
+
+(defthm inp-of-cipher
+  (implies (and (inp in)
+                ;; (acl2::member nk '(4 6 8))
+                ;; (expanded-keyp w nk)
+                )
+           (inp (cipher in w nk)))
+  :hints (("Goal" :in-theory (enable cipher))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defund wordxor (x y)
   (declare (xargs :guard (and (wordp x)
@@ -812,6 +835,8 @@
   :hints (("Goal"    ;:expand (:free (x y) (KEYEXPANSIONLOOP2 x y))
            :in-theory (enable keyexpansion (:e acl2::repeat)))))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ;prove that it returns the right type
 
 ;; in[16]: 128 bit plaintext, xxx bit key
@@ -837,13 +862,10 @@
     state))
 
 (defthm statep-of-invapply-round
-  (implies (and; (expanded-keyp w)
-                (statep state)
-                ;(natp round)
-                ;(< round 11)
-                )
-           (statep (invapply-round round state nk w)))
+  (statep (invapply-round round state nk w))
   :hints (("Goal" :in-theory (enable invapply-round))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;;todo: make tailrecursive?
 (defund invapply-rounds (currentround state w nk)
@@ -862,16 +884,13 @@
                     w)))
 
 (defthm statep-of-invapply-rounds
-  (implies (and; (expanded-keyp w)
-                (statep state)
-                (natp round)
-                ;;(< round 11)
-                (acl2::member nk '(4 6 8))
-                )
+  (implies (statep state)
            (statep (invapply-rounds round state w nk)))
   :hints (("Goal" :in-theory (enable invapply-rounds))))
 
 (acl2::verify-guards invapply-rounds)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defund invcipher-core (state w nk)
   (declare (xargs :guard (and (statep state)
@@ -886,9 +905,11 @@
     state))
 
 (defthm statep-of-invciphercore
-  (implies (aes::statep state)
-           (aes::statep (aes::invcipher-core state w nk)))
-  :hints (("Goal" :in-theory (enable aes::invcipher-core))))
+  (implies (statep state)
+           (statep (invcipher-core state w nk)))
+  :hints (("Goal" :in-theory (enable invcipher-core))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defun invcipher (in w nk)
   (declare (xargs :guard (and (inp in)
@@ -898,51 +919,73 @@
          (state (invcipher-core state w nk)))
     (copy-state-to-array state)))
 
+(defthm inp-of-invcipher
+  (implies (and (inp in)
+                ;; (acl2::member nk '(4 6 8))
+                ;; (expanded-keyp w nk)
+                )
+           (inp (invcipher in w nk)))
+  :hints (("Goal" :in-theory (enable invcipher))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ;plaintext is a list of 16 bytes
 ;key is a list of 16 bytes
 ;returns a list of 16 bytes
-(defun aes-128-encrypt (plaintext key)
+(defund aes-128-encrypt (plaintext key)
   (declare (xargs :guard (and (inp plaintext)
                               (keyp key 4))))
   (let ((nk 4)) ;nk=4 means 128-bit AES (four 32-bit words)
     (cipher plaintext (keyexpansion key nk) nk)))
 
+(defthm inp-of-aes-128-encrypt (implies (inp plaintext) (inp (aes-128-encrypt plaintext key))) :hints (("Goal" :in-theory (enable aes-128-encrypt))))
+
 ;ciphertext is a list of 16 bytes
 ;key is a list of 16 bytes
-(defun aes-128-decrypt (ciphertext key)
+(defund aes-128-decrypt (ciphertext key)
   (declare (xargs :guard (and (inp ciphertext)
                               (keyp key 4))))
   (let ((nk 4)) ;nk=4 means 128-bit AES (four 32-bit words)
     (invcipher ciphertext (keyexpansion key nk) nk)))
 
+(defthm inp-of-aes-128-decrypt (implies (inp ciphertext) (inp (aes-128-decrypt ciphertext key)))  :hints (("Goal" :in-theory (enable aes-128-decrypt))))
+
 ;plaintext is a list of 16 bytes
 ;key is a list of 24 bytes
-(defun aes-192-encrypt (plaintext key)
+(defund aes-192-encrypt (plaintext key)
   (declare (xargs :guard (and (inp plaintext)
                               (keyp key 6))))
   (let ((nk 6)) ;nk=6 means 192-bit AES (six 32-bit words)
     (cipher plaintext (keyexpansion key nk) nk)))
 
+(defthm inp-of-aes-192-encrypt (implies (inp plaintext) (inp (aes-192-encrypt plaintext key))) :hints (("Goal" :in-theory (enable aes-192-encrypt))))
+
 ;ciphertext is a list of 16 bytes
 ;key is a list of 24 bytes
-(defun aes-192-decrypt (ciphertext key)
+(defund aes-192-decrypt (ciphertext key)
   (declare (xargs :guard (and (inp ciphertext)
                               (keyp key 6))))
-  (let ((nk 6))      ;nk=6 means 192-bit AES (six 32-bit words)
+  (let ((nk 6)) ;nk=6 means 192-bit AES (six 32-bit words)
     (invcipher ciphertext (keyexpansion key nk) nk)))
+
+(defthm inp-of-aes-192-decrypt (implies (inp ciphertext) (inp (aes-192-decrypt ciphertext key))) :hints (("Goal" :in-theory (enable aes-192-decrypt))))
 
 ;plaintext is a list of 16 bytes
 ;key is a list of 32 bytes
-(defun aes-256-encrypt (plaintext key)
+(defund aes-256-encrypt (plaintext key)
   (declare (xargs :guard (and (inp plaintext)
                               (keyp key 8))))
   (let ((nk 8)) ;nk=8 means 256-bit AES (eight 32-bit words)
     (cipher plaintext (keyexpansion key nk) nk)))
 
+(defthm inp-of-aes-256-encrypt (implies (inp plaintext) (inp (aes-256-encrypt plaintext key))) :hints (("Goal" :in-theory (enable aes-256-encrypt))))
+
 ;ciphertext is a list of 16 bytes
 ;key is a list of 32 bytes
-(defun aes-256-decrypt (ciphertext key)
+(defund aes-256-decrypt (ciphertext key)
   (declare (xargs :guard (and (inp ciphertext)
                               (keyp key 8))))
-  (let ((nk 8))      ;nk=8 means 256-bit AES (eight 32-bit words)
+  (let ((nk 8)) ;nk=8 means 256-bit AES (eight 32-bit words)
     (invcipher ciphertext (keyexpansion key nk) nk)))
+
+(defthm inp-of-aes-256-decrypt (implies (inp ciphertext) (inp (aes-256-decrypt ciphertext key))) :hints (("Goal" :in-theory (enable aes-256-decrypt))))

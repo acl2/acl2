@@ -27850,12 +27850,12 @@ Lisp definition."
                              end1p end2p)
   (declare (xargs :guard t)
            (ignore from-end))
-  (and (cond ((not (member-eq test '(equal char-equal)))
+  (and (cond ((not (member-eq test '(eql equal char-equal)))
               (er hard? 'search
-                  "For the macro ~x0, only the :test values ~x1 and ~x2 are ~
-                   supported; ~x3 is not.  If you need other tests supported, ~
-                   please contact the ACL2 implementors."
-                  'search 'equal 'char-equal test))
+                  "For the macro ~x0, only the :test values ~x1, ~x2, and ~x3 ~
+                   are supported; ~x4 is not.  If you need other tests ~
+                   supported, please contact the ACL2 implementors."
+                  'search 'eql 'equal 'char-equal test))
              ((and (stringp seq1)
                    (stringp seq2))
               t)
@@ -27867,7 +27867,15 @@ Lisp definition."
                   'search 'char-equal))
              ((and (true-listp seq1)
                    (true-listp seq2))
-              t)
+
+; Search-fn compares members of the two lists using equal, regardless of test.
+; But in raw Lisp, search is the Common Lisp function, which compares them
+; using eql when test is eql, which is the default :test (as in Common Lisp).
+; So in that case we insist that eql and equal agree on those comparisons.
+
+              (or (not (eq test 'eql))
+                  (eqlable-listp seq1)
+                  (eqlable-listp seq2)))
              (t
               (er hard? 'search
                   "The first two arguments of ~x0 must both evaluate to true ~
@@ -28081,9 +28089,13 @@ Lisp definition."
 #+acl2-loop-only
 (defmacro search (seq1 seq2
                        &key
-                       from-end (test ''equal)
+                       from-end (test ''eql)
                        (start1 '0) (start2 '0)
                        (end1 'nil end1p) (end2 'nil end2p))
+
+; The default :test is eql, as for the Common Lisp function search, which is
+; what a call of search invokes in raw Lisp.  See search-fn-guard.
+
   `(search-fn ,seq1 ,seq2 ,from-end ,test ,start1 ,start2 ,end1 ,end2
               ,end1p ,end2p))
 

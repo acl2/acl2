@@ -552,6 +552,8 @@
 ; and none displayed like another in either direction,
 ; was run once, on 2026-11-24, outside the certified books.
 
+(local (comp t))
+
 (bidi-rule-test-is 1 *bidi-rule-test-strict-characters* :strict *ltr* *v17*
                    3 0)
 (bidi-rule-test-is 2 *bidi-rule-test-strict-characters* :strict *ltr* *v17*

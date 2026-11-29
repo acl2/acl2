@@ -291,6 +291,8 @@
                        count)))
   :hooks nil)
 
+(local (comp t))
+
 (test (equal (name-alias-count (all-code-points)
                                (name-alias-type-correction) *v16* 0)
              35))

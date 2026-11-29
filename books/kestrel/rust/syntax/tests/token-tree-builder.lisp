@@ -78,11 +78,16 @@
 (defun start-offset (token+span)
   (span->start (token+span->span token+span)))
 
+; An identifier token whose name is its spelling.
+
+(defmacro ident (name raw)
+  `(token-ident ,name ,raw ,name))
+
 ; Tokens used in several tests.
 
-(defconst *a* (token-ident "a" nil))
-(defconst *b* (token-ident "b" nil))
-(defconst *c* (token-ident "c" nil))
+(defconst *a* (ident "a" nil))
+(defconst *b* (ident "b" nil))
+(defconst *c* (ident "c" nil))
 (defconst *comma* (token-punct ","))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -151,7 +156,7 @@
                         (token-punct ";"))))
 
 (test-trees "macro_rules! a { ($b:tt) => { $b } }"
-            (list (token-ident "macro_rules" nil)
+            (list (ident "macro_rules" nil)
                   (token-punct "!")
                   *a*
                   (list :brace
@@ -159,7 +164,7 @@
                               (token-punct "$")
                               *b*
                               (token-punct ":")
-                              (token-ident "tt" nil))
+                              (ident "tt" nil))
                         (token-punct "=>")
                         (list :brace
                               (token-punct "$")

@@ -1,3 +1,13 @@
+; Inversion proofs of AES encrypt and decrypt
+;
+; Copyright (C) 2026 Kestrel Institute
+;
+; License: A 3-clause BSD license. See the file books/3BSD-mod.txt.
+;
+; Author: Eric Smith (eric.smith@kestrel.edu)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (in-package "AES")
 
 (include-book "aes-spec")
@@ -19,7 +29,7 @@
                            acl2::slice-upper-bound-linear)))
 
 ;todo: push back to aes-spec
-(in-theory (disable cipher invcipher inp keyp binary-gf256add))
+(in-theory (disable cipher invcipher keyp binary-gf256add))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 (local
@@ -382,24 +392,21 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(local
-  (defthm inversion-helper
-    (implies (and (inp input)
-                  (acl2::member nk '(4 6 8))
-                  (expanded-keyp w nk)
-                  (keyp key nk))
-             (equal (invcipher (cipher input w nk) w nk)
-                    input))
-    :hints (("Goal" :expand ((:free (round max state nk w) (apply-rounds round max state nk w))
-                             (:free (a b c nk) (invapply-rounds a b c nk)))
-             :in-theory (enable inp
-                                cipher
-                                invcipher
-                                cipher-core
-                                invcipher-core
-                                apply-round
-                                invapply-round
-                                expanded-keyp)))))
+(defthm invcipher-of-cipher
+  (implies (and (inp input)
+                (acl2::member nk '(4 6 8))
+                (expanded-keyp w nk))
+           (equal (invcipher (cipher input w nk) w nk)
+                  input))
+  :hints (("Goal" :expand ((:free (round max state nk w) (apply-rounds round max state nk w))
+                           (:free (a b c nk) (invapply-rounds a b c nk)))
+           :in-theory (enable cipher
+                              invcipher
+                              cipher-core
+                              invcipher-core
+                              apply-round
+                              invapply-round
+                              expanded-keyp))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -407,16 +414,58 @@
   (implies (and (inp plaintext)
                 (keyp key 4))
            (equal (aes-128-decrypt (aes-128-encrypt plaintext key) key)
-                  plaintext)))
+                  plaintext))
+  :hints (("Goal" :in-theory (enable aes-128-encrypt aes-128-decrypt))))
 
 (defthm aes-192-decrypt-of-aes-192-encrypt
   (implies (and (inp plaintext)
                 (keyp key 6))
            (equal (aes-192-decrypt (aes-192-encrypt plaintext key) key)
-                  plaintext)))
+                  plaintext))
+  :hints (("Goal" :in-theory (enable aes-192-encrypt aes-192-decrypt))))
 
 (defthm aes-256-decrypt-of-aes-256-encrypt
   (implies (and (inp plaintext)
                 (keyp key 8))
            (equal (aes-256-decrypt (aes-256-encrypt plaintext key) key)
-                  plaintext)))
+                  plaintext))
+  :hints (("Goal" :in-theory (enable aes-256-encrypt aes-256-decrypt))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; Injectivity
+
+(defthm cipher-injective
+  (implies (and (inp input1)
+                (inp input2)
+                (acl2::member nk '(4 6 8))
+                (expanded-keyp w nk))
+           (equal (equal (cipher input1 w nk) (cipher input2 w nk))
+                  (equal input1 input2)))
+  :hints (("Goal" :use ((:instance invcipher-of-cipher (input input1))
+                        (:instance invcipher-of-cipher (input input2)))
+           :in-theory (disable invcipher-of-cipher))))
+
+(defthm aes-128-encrypt-injective
+  (implies (and (inp plaintext1)
+                (inp plaintext2)
+                (keyp key 4))
+           (equal (equal (aes-128-encrypt plaintext1 key) (aes-128-encrypt plaintext2 key))
+                  (equal plaintext1 plaintext2)))
+  :hints (("Goal" :in-theory (enable aes-128-encrypt))))
+
+(defthm aes-192-encrypt-injective
+  (implies (and (inp plaintext1)
+                (inp plaintext2)
+                (keyp key 6))
+           (equal (equal (aes-192-encrypt plaintext1 key) (aes-192-encrypt plaintext2 key))
+                  (equal plaintext1 plaintext2)))
+  :hints (("Goal" :in-theory (enable aes-192-encrypt))))
+
+(defthm aes-256-encrypt-injective
+  (implies (and (inp plaintext1)
+                (inp plaintext2)
+                (keyp key 8))
+           (equal (equal (aes-256-encrypt plaintext1 key) (aes-256-encrypt plaintext2 key))
+                  (equal plaintext1 plaintext2)))
+  :hints (("Goal" :in-theory (enable aes-256-encrypt))))

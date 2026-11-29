@@ -23,9 +23,12 @@ import argparse, collections, json, os, re
 
 
 def known_gaps(text):
+    # The characters of identifiers depend on the version of Unicode:
+    # the ACL2 lexer uses 16.0.0, and the Reference's interpreter
+    # a later version.
     tags = []
     if any(ord(ch) > 127 for ch in text):
-        tags.append('non-ascii')
+        tags.append('unicode-version')
     return tags
 
 

@@ -110,7 +110,7 @@
 (assert-event
  (b* ((fn-tok (make-token+span :token (token-keyword "fn")
                                :span (irr-span)))
-      (main-tok (make-token+span :token (token-ident "main" nil)
+      (main-tok (make-token+span :token (token-ident "main" nil "main")
                                  :span (irr-span)))
       (trees (list (token-tree-leaf fn-tok)
                    (token-tree-leaf main-tok)

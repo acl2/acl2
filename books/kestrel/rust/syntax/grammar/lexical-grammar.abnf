@@ -11,7 +11,7 @@
 ; This grammar covers the lexical structure of Rust
 ; [Reference; rustc 1.87.0] for a first slice:
 ; whitespace, comments,
-; identifiers (ASCII-only for now), lifetimes,
+; identifiers, lifetimes,
 ; integer and float literals,
 ; character, byte, string, byte-string, and C-string literals
 ; (including their raw forms), punctuation, and delimiters.
@@ -54,11 +54,22 @@
 ;       grammar: the two become a line feed before lexing.  The
 ;       literal rules below exclude a carriage return from literals
 ;       too, except within a string continuation.)
-; [SC4] Identifiers: the ASCII-only identifier rules below are
-;       placeholders for Unicode XID_Start / XID_Continue
-;       (Unicode 16.0.0) with NFC normalization.  The XID tables
-;       now exist (unicode-xid.lisp); these rules will be replaced
-;       once the grammar and lexer use them.
+; [SC4] Identifier characters: the rules
+;       non-ascii-identifier-start and
+;       non-ascii-identifier-continue below overapproximate: each
+;       allows every non-ASCII character.  A character of the
+;       first rule must have the Unicode property XID_Start, and a
+;       character of the second the property XID_Continue, in the
+;       version of Unicode that the compiler uses: Unicode 16.0.0
+;       for rustc 1.87.0.  Each property is hundreds of ranges of
+;       code points, which change from one version of Unicode to
+;       the next, so the ranges are not rules of this grammar;
+;       they are in the Unicode library ([books]/kestrel/unicode).
+;       (Like [SC2], this condition constrains the candidate set
+;       over which [SC1] maximizes: without it, an identifier
+;       would extend over non-ASCII whitespace that follows it.)
+;       The names of identifiers are compared in Normalization
+;       Form C; normalizing them is not part of lexing.
 ; [SC5] Raw identifiers: the identifier-or-keyword part of a
 ;       raw-identifier or raw-lifetime must not be "crate",
 ;       "self", "super", or "Self".
@@ -72,9 +83,11 @@
 ;       (a) text that starts with "0b", "0o", or "0x" but is not a
 ;       bin-literal, oct-literal, or hex-literal with an optional
 ;       suffix, e.g. "0b_" (no binary digits), "0b123" (a decimal
-;       digit after the binary digits), and "0b1e" (there are no
-;       binary float literals); by the rules alone, each of these
-;       is the dec-literal "0" with a suffix;
+;       digit after the binary digits), "0b1e" (there are no
+;       binary float literals), and "0x1" followed by a combining
+;       mark (a character that continues an identifier and cannot
+;       start a suffix); by the rules alone, each of these is the
+;       dec-literal "0" with a suffix;
 ;       (b) a bin-literal, oct-literal, or hex-literal without a
 ;       suffix, immediately followed by a "." that is not itself
 ;       followed by ".", "_", or an identifier-start, e.g. "0x1.5"
@@ -138,6 +151,12 @@
 ;       rejected [Reference; reserved guards]; in edition 2021,
 ;       such text is separate tokens.  Like [SC6], this condition
 ;       depends on the edition.
+; [SC16] Unclosed block comments: a "/" immediately followed by
+;       "*" must be rejected.  When "/*" starts a block comment
+;       (doc comment or not) that is closed, the comment is the
+;       lexeme, by [SC1]; so a "/" before a "*" means that the
+;       comment is not closed, and rustc rejects that.  Without
+;       this condition, such text would be "/", "*", and so on.
 ;
 ; Two of these conditions are not checked by the lexer but
 ; afterwards, when the tokens are made: [SC5], and [SC15], which
@@ -175,7 +194,9 @@ token = identifier-or-keyword ; [SC6]
 ; Whitespace
 ;-------------------------------------------------------------------------------
 
-; The whitespace characters are those of [Reference; whitespace].
+; The whitespace characters are those of [Reference; whitespace]:
+; the code points with the Unicode property Pattern_White_Space
+; (theorem pattern-white-space-p-when-whitespace-char).
 ; Note that they include two bidirectional marks (%x200E-200F),
 ; a lexical-security concern to revisit.
 
@@ -258,14 +279,28 @@ block-item = block-comment-or-doc
 ;-------------------------------------------------------------------------------
 
 ; A lone "_" is not an identifier; it is punctuation.
-; ASCII-only for now: see [SC4].
 
 identifier-or-keyword = identifier-start *identifier-continue ; [SC8]
                       / "_" 1*identifier-continue
 
-identifier-start = ascii-letter ; [SC4]
+; An identifier starts with a character that has the Unicode
+; property XID_Start, or with "_", and continues with characters
+; that have the property XID_Continue.  Among the ASCII characters,
+; the letters have XID_Start, and the letters, the digits, and "_"
+; have XID_Continue; the rules say that.  For the other characters,
+; the rules allow more than the two properties do: see [SC4].
 
-identifier-continue = ascii-letter / dec-digit / "_" ; [SC4]
+identifier-start = ascii-letter
+                 / non-ascii-identifier-start
+
+identifier-continue = ascii-letter
+                    / dec-digit
+                    / "_"
+                    / non-ascii-identifier-continue
+
+non-ascii-identifier-start = %x80-D7FF / %xE000-10FFFF ; [SC4]
+
+non-ascii-identifier-continue = %x80-D7FF / %xE000-10FFFF ; [SC4]
 
 raw-identifier = %s"r#" identifier-or-keyword ; [SC5]
 
@@ -325,9 +360,11 @@ hex-literal = %s"0x" *( hex-digit / "_" ) hex-digit *( hex-digit / "_" )
 ; the digits, so that 1_u8 is the digits 1_ with the suffix u8.
 ; It may start with a letter that is a hexadecimal digit, since
 ; that letter is not a digit of these literals: 1f32 is the digit 1
-; with the suffix f32.
+; with the suffix f32.  Like an identifier, it may also start with
+; a non-ASCII character that has the property XID_Start.
 
 suffix-no-e = ascii-letter-no-e *identifier-continue
+            / non-ascii-identifier-start *identifier-continue
 
 ; The suffix of a hexadecimal literal starts with a letter that is
 ; not a hexadecimal digit: the letters "a" to "f" and "A" to "F"
@@ -335,9 +372,11 @@ suffix-no-e = ascii-letter-no-e *identifier-continue
 ; without a suffix, and not the digit 1 with the suffix f; and
 ; 0x1u8 is the digit 1 with the suffix u8.  Since "e" and "E" are
 ; hexadecimal digits, this suffix does not start with them either.
-; As above, it does not start with "_".
+; As above, it does not start with "_", and it may start with a
+; non-ASCII character that has the property XID_Start.
 
 suffix-no-hex-digit = ascii-letter-no-hex-digit *identifier-continue
+                    / non-ascii-identifier-start *identifier-continue
 
 ;-------------------------------------------------------------------------------
 ; Float literals
@@ -480,6 +519,8 @@ string-continue = "\" lf *skipped-whitespace-char ; [SC13]
 ; which are currently unused by the language but lex as tokens.
 ; Under [SC1], e.g. ">>=" lexes as one token, and "_a" lexes as
 ; an identifier rather than as "_" followed by "a".
+; The "/" is subject to [SC16], the "_" to [SC8],
+; and the "#" to [SC15].
 
 punctuation = "+" / "-" / "*" / "/" / "%" / "^" / "!" / "&" / "|"
             / "&&" / "||" / "<<" / ">>"

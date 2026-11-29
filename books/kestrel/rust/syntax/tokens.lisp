@@ -388,8 +388,19 @@
   (xdoc::topstring
    (xdoc::p
     "An identifier token stores its name
-     (without the @('r#') prefix if raw)
-     and whether it is raw.
+     (without the @('r#') prefix if raw),
+     whether it is raw,
+     and its spelling.
+     The name is in Unicode Normalization Form C (NFC):
+     two identifiers are the same identifier
+     when their names are equal.
+     The spelling is the identifier as it is written in the source text
+     (also without the @('r#') prefix),
+     of which the name is the NFC form;
+     the two are equal for an identifier in ASCII,
+     and for most others.
+     The text of the token is made from the spelling
+     (see @(tsee token-text)).
      Weak keywords and the path segment keywords used as names
      are identifier tokens;
      strict and reserved keywords are keyword tokens
@@ -402,7 +413,10 @@
      without the leading @('''),
      and without the @('r#') prefix if raw
      (raw lifetimes such as @(''r#fn') were added in rustc 1.83);
-     the anonymous lifetime @(''_') has name @('\"_\"').")
+     the anonymous lifetime @(''_') has name @('\"_\"').
+     The name is as it is written:
+     rustc 1.87.0 does not normalize the names of lifetimes and labels
+     (rustc 1.100.0 does).")
    (xdoc::p
     "A punctuation token stores its text,
      expected to satisfy @(tsee punctuationp).")
@@ -412,7 +426,8 @@
      and its content text
      (between the opening and closing markers, exclusive)."))
   (:ident ((name string)
-           (raw bool)))
+           (raw bool)
+           (spelling string)))
   (:keyword ((name string)))
   (:lifetime ((name string)
               (raw bool)))
@@ -435,7 +450,7 @@
     "See @(see rust::irr-edition) for
      the purpose of these witnesses."))
   :type tokenp
-  :body (token-ident "" nil))
+  :body (token-ident "" nil ""))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -572,8 +587,8 @@
 
 ; Basic checks that the fixtypes fit together as intended.
 
-(assert-event (tokenp (token-ident "foo" nil)))
-(assert-event (tokenp (token-ident "union" nil))) ; weak keyword = identifier
+(assert-event (tokenp (token-ident "foo" nil "foo")))
+(assert-event (tokenp (token-ident "union" nil "union"))) ; weak keyword
 (assert-event (tokenp (token-keyword "fn")))
 (assert-event (tokenp (token-lifetime "a" nil)))
 (assert-event (tokenp (token-lifetime "_" nil)))

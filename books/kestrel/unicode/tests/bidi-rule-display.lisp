@@ -437,6 +437,8 @@
 ; The same check for six characters, 4,437,669 names and none that fails,
 ; was run once, on 2026-11-25, outside the certified books.
 
+(local (comp t))
+
 (bidi-rule-display-test-is 1 *bidi-rule-test-wide-characters* :wide *v17*
                            3 0)
 (bidi-rule-display-test-is 2 *bidi-rule-test-wide-characters* :wide *v17*

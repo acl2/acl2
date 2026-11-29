@@ -257,6 +257,8 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(local (comp t)) ; Compile the recognizer before checking the full code-point list.
+
 (define all-code-points ()
   :returns (cps code-point-listp)
   :short "The list of all the code points."

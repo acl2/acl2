@@ -70,7 +70,7 @@
      (list
       (normalization-test-edit-keep 2339)
       (normalization-test-edit-add
-       (list
+       (normalization-test-lines
         (normalization-test-line '(#xA7F1) '(#xA7F1) '(#xA7F1) '(#x0053) '(#x0053)))))
      (normalization-test-part->lines
       (nth 1 *normalization-test-v16.0.0*))))
@@ -80,7 +80,7 @@
      (list
       (normalization-test-edit-keep 920)
       (normalization-test-edit-add
-       (list
+       (normalization-test-lines
         (normalization-test-line '(#x0061 #x0315 #x0300 #x05AE #x1ACF #x0062) '(#x00E0 #x05AE #x1ACF #x0315 #x0062) '(#x0061 #x05AE #x0300 #x1ACF #x0315 #x0062) '(#x00E0 #x05AE #x1ACF #x0315 #x0062) '(#x0061 #x05AE #x0300 #x1ACF #x0315 #x0062))
         (normalization-test-line '(#x0061 #x1ACF #x0315 #x0300 #x05AE #x0062) '(#x0061 #x05AE #x1ACF #x0300 #x0315 #x0062) '(#x0061 #x05AE #x1ACF #x0300 #x0315 #x0062) '(#x0061 #x05AE #x1ACF #x0300 #x0315 #x0062) '(#x0061 #x05AE #x1ACF #x0300 #x0315 #x0062))
         (normalization-test-line '(#x0061 #x0315 #x0300 #x05AE #x1AD0 #x0062) '(#x00E0 #x05AE #x1AD0 #x0315 #x0062) '(#x0061 #x05AE #x0300 #x1AD0 #x0315 #x0062) '(#x00E0 #x05AE #x1AD0 #x0315 #x0062) '(#x0061 #x05AE #x0300 #x1AD0 #x0315 #x0062))
@@ -137,14 +137,14 @@
         (normalization-test-line '(#x0061 #x1AEB #x0345 #x035D #x035C #x0062) '(#x0061 #x035C #x1AEB #x035D #x0345 #x0062) '(#x0061 #x035C #x1AEB #x035D #x0345 #x0062) '(#x0061 #x035C #x1AEB #x035D #x0345 #x0062) '(#x0061 #x035C #x1AEB #x035D #x0345 #x0062))))
       (normalization-test-edit-keep 548)
       (normalization-test-edit-add
-       (list
+       (normalization-test-lines
         (normalization-test-line '(#x0061 #x059A #x0316 #x1DFA #x10EFA #x0062) '(#x0061 #x1DFA #x0316 #x10EFA #x059A #x0062) '(#x0061 #x1DFA #x0316 #x10EFA #x059A #x0062) '(#x0061 #x1DFA #x0316 #x10EFA #x059A #x0062) '(#x0061 #x1DFA #x0316 #x10EFA #x059A #x0062))
         (normalization-test-line '(#x0061 #x10EFA #x059A #x0316 #x1DFA #x0062) '(#x0061 #x1DFA #x10EFA #x0316 #x059A #x0062) '(#x0061 #x1DFA #x10EFA #x0316 #x059A #x0062) '(#x0061 #x1DFA #x10EFA #x0316 #x059A #x0062) '(#x0061 #x1DFA #x10EFA #x0316 #x059A #x0062))
         (normalization-test-line '(#x0061 #x059A #x0316 #x1DFA #x10EFB #x0062) '(#x0061 #x1DFA #x0316 #x10EFB #x059A #x0062) '(#x0061 #x1DFA #x0316 #x10EFB #x059A #x0062) '(#x0061 #x1DFA #x0316 #x10EFB #x059A #x0062) '(#x0061 #x1DFA #x0316 #x10EFB #x059A #x0062))
         (normalization-test-line '(#x0061 #x10EFB #x059A #x0316 #x1DFA #x0062) '(#x0061 #x1DFA #x10EFB #x0316 #x059A #x0062) '(#x0061 #x1DFA #x10EFB #x0316 #x059A #x0062) '(#x0061 #x1DFA #x10EFB #x0316 #x059A #x0062) '(#x0061 #x1DFA #x10EFB #x0316 #x059A #x0062))))
       (normalization-test-edit-keep 372)
       (normalization-test-edit-add
-       (list
+       (normalization-test-lines
         (normalization-test-line '(#x0061 #x0315 #x0300 #x05AE #x1E6E3 #x0062) '(#x00E0 #x05AE #x1E6E3 #x0315 #x0062) '(#x0061 #x05AE #x0300 #x1E6E3 #x0315 #x0062) '(#x00E0 #x05AE #x1E6E3 #x0315 #x0062) '(#x0061 #x05AE #x0300 #x1E6E3 #x0315 #x0062))
         (normalization-test-line '(#x0061 #x1E6E3 #x0315 #x0300 #x05AE #x0062) '(#x0061 #x05AE #x1E6E3 #x0300 #x0315 #x0062) '(#x0061 #x05AE #x1E6E3 #x0300 #x0315 #x0062) '(#x0061 #x05AE #x1E6E3 #x0300 #x0315 #x0062) '(#x0061 #x05AE #x1E6E3 #x0300 #x0315 #x0062))
         (normalization-test-line '(#x0061 #x0315 #x0300 #x05AE #x1E6E6 #x0062) '(#x00E0 #x05AE #x1E6E6 #x0315 #x0062) '(#x0061 #x05AE #x0300 #x1E6E6 #x0315 #x0062) '(#x00E0 #x05AE #x1E6E6 #x0315 #x0062) '(#x0061 #x05AE #x0300 #x1E6E6 #x0315 #x0062))

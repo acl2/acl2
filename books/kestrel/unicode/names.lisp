@@ -475,6 +475,8 @@
 ; They are built when this book is certified
 ; and stored in its certificate.
 
+(local (comp t)) ; Compile the traversal before reversing the name tables.
+
 (defconsts *name-keys-v16.0.0*
   (name-keys-add (all-code-points) *names-v16.0.0* (tmap::empty)))
 
@@ -841,6 +843,8 @@
                  (versionp ver))
      (name-ok x nameless ver)))
 
+  (local (comp t))
+
   (defrulel name-ok-listp-of-all-code-points
     (name-ok-listp (all-code-points)
                    (nameless-ranges (version-fix ver))
@@ -873,6 +877,8 @@
      :guard (and (code-point-listp x)
                  (versionp ver))
      (named-ok x ver)))
+
+  (local (comp t))
 
   (defrulel named-ok-listp-of-the-other-code-points
     (named-ok-listp
@@ -993,6 +999,8 @@
    (std::deflist name-stable-ok-listp (x)
      :guard (code-point-listp x)
      (name-stable-ok x)))
+
+  (local (comp t))
 
   (defrulel name-stable-ok-listp-of-all-code-points
     (name-stable-ok-listp (all-code-points))

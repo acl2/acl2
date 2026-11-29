@@ -37,29 +37,33 @@
      the lexeme is a valid lexeme CST
      (see @(tsee lexeme-cst-okp)),
      which covers the grammar and
-     the side conditions [SC2], [SC10], and [SC13];
+     the side conditions [SC2], [SC4], [SC10], and [SC13];
      it is not empty, and its text starts the input;
      and it satisfies the side conditions
-     [SC3], [SC7], [SC8], [SC9], [SC11], [SC12], and [SC14].
+     [SC3], [SC7], [SC8], [SC9], [SC11], [SC12], [SC14], and [SC16].
      From these, @(tsee lexing-okp-of-lexemize-rust-when-maximal)
      says that the result of the lexer satisfies its specification,
      under the hypothesis that each lexeme is maximal
      (see @(tsee lexeme-cst-list-maximal-p)).")
    (xdoc::p
-    "That the lexemes are maximal is not proved yet.
-     It needs a different kind of argument:
+    "That the lexemes are maximal needs a different kind of argument:
      the theorems here are about the trees that the lexer builds,
      while maximal munch is about all the trees
      that the grammar and the side conditions allow.
      The theorems in @(see lexer-tree-completeness)
      relate the lexing functions to those trees,
-     and @(see lexer-maximal-munch) builds
-     the proof of maximal munch on them.
+     and @(see lexer-maximal-munch) proves maximal munch from them,
+     and with it @(tsee lexing-okp-of-lexemize-rust):
+     the result of the lexer satisfies its specification.
      A few theorems of that kind are here,
      with the theorems about the side conditions that they rest on.
      @('rest-input-of-lex-lexeme-when-block-comment-string-p') says that
      the lexer, if it does not fail,
      takes exactly a complete block comment that starts the input [SC2].
+     @('lex-lexeme-succeeds-when-block-comment-string-p') says that
+     the lexer does not fail on such an input,
+     if the characters are Unicode scalar values
+     and a doc comment has no carriage return [SC3].
      @('rest-input-of-lex-raw-string-content-when-raw-content-string-p'),
      and its companions for raw byte strings and raw C strings,
      say that the function for the content of a raw literal,
@@ -69,8 +73,7 @@
     "The side conditions [SC5] and [SC15] are not part of @(tsee lexing-okp):
      the tokenizer checks them
      (see @(tsee tokenization-conditions-okp)).
-     [SC6] classifies lexemes and rejects none,
-     and [SC4] is not specified yet."))
+     [SC6] classifies lexemes and rejects none."))
   :order-subtopics t
   :default-parent t)
 
@@ -301,6 +304,18 @@
              (not (member-equal #x23 (abnf::tree->string tree)))))
   :enable (lex-ascii-letter abnf::parse-next tree-strings))
 
+(defruledl no-pound-in-lex-non-ascii-identifier-start
+  (b* (((mv tree &) (lex-non-ascii-identifier-start input)))
+    (implies (not (reserrp tree))
+             (not (member-equal #x23 (abnf::tree->string tree)))))
+  :enable (lex-non-ascii-identifier-start abnf::parse-next tree-strings))
+
+(defruledl no-pound-in-lex-non-ascii-identifier-continue
+  (b* (((mv tree &) (lex-non-ascii-identifier-continue input)))
+    (implies (not (reserrp tree))
+             (not (member-equal #x23 (abnf::tree->string tree)))))
+  :enable (lex-non-ascii-identifier-continue abnf::parse-next tree-strings))
+
 (defruledl no-pound-in-lex-dec-digit
   (b* (((mv tree &) (lex-dec-digit input)))
     (implies (not (reserrp tree))
@@ -323,6 +338,7 @@
              (not (member-equal #x23 (abnf::tree->string tree)))))
   :enable (lex-identifier-start
            no-pound-in-lex-ascii-letter
+           no-pound-in-lex-non-ascii-identifier-start
            tree-strings))
 
 (defruledl no-pound-in-lex-identifier-continue
@@ -333,6 +349,7 @@
            no-pound-in-lex-ascii-letter
            no-pound-in-lex-dec-digit
            no-pound-in-parse-ichars-underscore
+           no-pound-in-lex-non-ascii-identifier-continue
            tree-strings))
 
 (defruledl no-pound-in-lex-*-identifier-continue
@@ -470,7 +487,7 @@
 ; The lexer and the specification compute
 ; the value of a unicode escape in the same way.
 
-(defruledl hex-digits-value-is-hex-digits/underscores-value
+(defruled hex-digits-value-is-hex-digits/underscores-value
   (equal (hex-digits-value nats acc)
          (hex-digits/underscores-value nats acc))
   :induct (hex-digits-value nats acc)
@@ -478,7 +495,7 @@
            hex-digits/underscores-value
            hex-digit-code-value))
 
-(defruledl hex-digits/underscores-value-of-append
+(defruled hex-digits/underscores-value-of-append
   (equal (hex-digits/underscores-value (append x y) value)
          (hex-digits/underscores-value
           y (hex-digits/underscores-value x value)))
@@ -521,12 +538,12 @@
 (defruledl unicode-escape-item-value-of-lex-unicode-escape
   (b* (((mv tree &) (lex-unicode-escape input)))
     (implies (not (reserrp tree))
-             (uni-scalar-value-p
+             (unicode::scalar-value-p
               (unicode-escape-item-value
                (abnf::tree-nonleaf nil (list (list tree)))))))
   :enable (lex-unicode-escape
            unicode-escape-item-value
-           uni-scalar-value-p
+           unicode::scalar-value-p-alt-def
            check-tree-utilities
            check-tree-utilities-3-4-5
            hex-digits-value-is-hex-digits/underscores-value
@@ -570,7 +587,7 @@
        (value (unicode-escape-item-value
                (abnf::tree-nonleaf nil (list (list tree))))))
     (implies (not (reserrp tree))
-             (and (uni-scalar-value-p value)
+             (and (unicode::scalar-value-p value)
                   (not (equal value 0)))))
   :enable (lex-c-unicode-escape
            unicode-escape-item-value-is-value-of-tree->string
@@ -1654,6 +1671,7 @@
             (bc-scan rest-input 1))
      :rule-classes nil
      :fn lex-*-block-item)
+   :mutual-recursion lex-block-comment-or-doc-fns
    ;; In each case, only the function of that case is opened,
    ;; and only the scan terms that the case needs.
    :hints (("Goal"
@@ -1918,10 +1936,628 @@
                    (rest (nat-list-fix rest))))
   :enable block-comment-string-p)
 
+; And the lexer does not fail there,
+; if the characters are Unicode scalar values
+; and the comment, if it is a doc comment, has no carriage return [SC3]:
+; that is the last theorem of this part,
+; which the proof of completeness uses.
+; The lexing functions for nested block comments
+; succeed wherever the scan does:
+; an item is a nested comment, on which the scan succeeds too,
+; or a single character;
+; and the items end at the closing */ where the scan ends.
+
+(defruledl scalar-value-listp-of-rest-when-append
+  (implies (and (equal (append x y) z)
+                (unicode::scalar-value-listp z))
+           (unicode::scalar-value-listp y))
+  :induct (len x)
+  :enable (append (:induction len)))
+
+(defruledl bc-scan-of-fail
+  (implies (posp depth)
+           (equal (bc-scan :fail depth) :fail))
+  :enable (bc-scan posp zp))
+
+(defruledl lex-not-star-slash-when-scalar
+  (implies (and (nat-listp input)
+                (consp input)
+                (unicode::scalar-value-p (car input))
+                (not (equal (car input) #x2a))
+                (not (equal (car input) #x2f)))
+           (not (reserrp (mv-nth 0 (lex-not-star-slash input)))))
+  :enable (lex-not-star-slash
+           abnf::parse-next
+           unicode::scalar-value-p-alt-def
+           abnf::not-reserrp-when-treep
+           nfix))
+
+(defruledl lex-not-star-bang-when-scalar
+  (implies (and (nat-listp input)
+                (consp input)
+                (unicode::scalar-value-p (car input))
+                (not (equal (car input) #x2a))
+                (not (equal (car input) #x21)))
+           (not (reserrp (mv-nth 0 (lex-not-star-bang input)))))
+  :enable (lex-not-star-bang
+           abnf::parse-next
+           unicode::scalar-value-p-alt-def
+           abnf::not-reserrp-when-treep
+           nfix))
+
+(local
+ (std::defret-mutual lex-block-comment-or-doc-fns-succeed
+   (defret lex-block-comment-or-doc-succeeds
+     (implies (and (nat-listp input)
+                   (unicode::scalar-value-listp input)
+                   (prefixp (list #x2f #x2a) input)
+                   (not (equal (bc-scan (cddr input) 1) :fail)))
+              (not (reserrp tree)))
+     :rule-classes nil
+     :fn lex-block-comment-or-doc)
+   (defret lex-block-item-succeeds
+     (implies (and (nat-listp input)
+                   (unicode::scalar-value-listp input)
+                   (not (prefixp (list #x2a #x2f) input))
+                   (not (equal (bc-scan input 1) :fail)))
+              (not (reserrp tree)))
+     :rule-classes nil
+     :fn lex-block-item)
+   (defret star-slash-after-lex-*-block-item
+     (implies (and (nat-listp input)
+                   (unicode::scalar-value-listp input)
+                   (not (equal (bc-scan input 1) :fail)))
+              (prefixp (list #x2a #x2f) rest-input))
+     :rule-classes nil
+     :fn lex-*-block-item)
+   :mutual-recursion lex-block-comment-or-doc-fns
+   :hints (("Goal"
+            :in-theory (e/d (parse-ichars-when-caseless-chars
+                             nthcdr
+                             bc-scan-of-2
+                             bc-scan-of-fail
+                             lex-not-star-slash-when-scalar
+                             scalar-value-listp-of-rest-when-append
+                             abnf::not-reserrp-when-treep)
+                            (lex-block-comment-or-doc
+                             lex-block-item
+                             lex-*-block-item
+                             acl2::prefixp-when-prefixp)))
+           (and (acl2::occur-lst '(acl2::flag-is 'lex-block-comment-or-doc)
+                                 clause)
+                '(:expand ((lex-block-comment-or-doc input))))
+           (and (acl2::occur-lst '(acl2::flag-is 'lex-block-item) clause)
+                '(:expand ((lex-block-item input)
+                           (bc-scan input 1))))
+           (and (acl2::occur-lst '(acl2::flag-is 'lex-*-block-item) clause)
+                '(:expand ((lex-*-block-item input))
+                  :use (bc-scan-of-lex-block-item
+                        input-decomposition-of-lex-block-item
+                        (:instance
+                         scalar-value-listp-of-rest-when-append
+                         (x (abnf::tree->string
+                             (mv-nth 0 (lex-block-item input))))
+                         (y (mv-nth 1 (lex-block-item input)))
+                         (z input))))))))
+
+; So the functions for the three kinds of block comments succeed
+; on an input that starts as the lexer requires for the kind,
+; if the scan succeeds after the opening /*.
+
+(defruledl lex-inner-block-doc-succeeds
+  (implies (and (nat-listp input)
+                (unicode::scalar-value-listp input)
+                (prefixp (list #x2f #x2a #x21) input)
+                (not (equal (bc-scan (cddr input) 1) :fail)))
+           (not (reserrp (mv-nth 0 (lex-inner-block-doc input)))))
+  :enable (lex-inner-block-doc
+           parse-ichars-when-caseless-chars
+           nthcdr
+           bc-scan-1-when-not-delimiter
+           abnf::not-reserrp-when-treep)
+  :use (:instance star-slash-after-lex-*-block-item
+                  (input (cdddr input))))
+
+(defruledl lex-outer-block-doc-succeeds
+  (implies (and (nat-listp input)
+                (unicode::scalar-value-listp input)
+                (prefixp (list #x2f #x2a #x2a) input)
+                (not (prefixp (list #x2f #x2a #x2a #x2a) input))
+                (not (prefixp (list #x2f #x2a #x2a #x2f) input))
+                (not (equal (bc-scan (cddr input) 1) :fail)))
+           (not (reserrp (mv-nth 0 (lex-outer-block-doc input)))))
+  :enable (lex-outer-block-doc
+           parse-ichars-when-caseless-chars
+           nthcdr
+           lex-not-star-slash-when-scalar
+           rest-input-of-lex-not-star-slash
+           abnf::not-reserrp-when-treep)
+  :expand ((bc-scan (cddr input) 1)
+           (bc-scan (cdddr input) 1))
+  :use (:instance star-slash-after-lex-*-block-item
+                  (input (cddddr input))))
+
+(defruledl lex-block-comment-succeeds
+  (implies (and (nat-listp input)
+                (unicode::scalar-value-listp input)
+                (prefixp (list #x2f #x2a) input)
+                (not (prefixp (list #x2f #x2a #x21) input))
+                (or (not (prefixp (list #x2f #x2a #x2a) input))
+                    (prefixp (list #x2f #x2a #x2a #x2a) input)
+                    (prefixp (list #x2f #x2a #x2a #x2f) input))
+                (not (equal (bc-scan (cddr input) 1) :fail)))
+           (not (reserrp (mv-nth 0 (lex-block-comment input)))))
+  :enable (lex-block-comment
+           lex-block-first-item
+           parse-ichars-when-caseless-chars
+           nthcdr
+           bc-scan-of-2
+           bc-scan-of-fail
+           lex-not-star-bang-when-scalar
+           abnf::not-reserrp-when-treep)
+  :expand ((bc-scan (cddr input) 1))
+  :use ((:instance bc-scan-of-lex-block-first-item
+                   (input (cddr input)))
+        (:instance star-slash-after-lex-*-block-item
+                   (input (mv-nth 1 (lex-block-first-item (cddr input)))))
+        (:instance lex-block-comment-or-doc-succeeds
+                   (input (cddr input)))
+        (:instance input-decomposition-of-lex-block-first-item
+                   (input (cddr input)))
+        (:instance scalar-value-listp-of-rest-when-append
+                   (x (abnf::tree->string
+                       (mv-nth 0 (lex-block-first-item (cddr input)))))
+                   (y (mv-nth 1 (lex-block-first-item (cddr input))))
+                   (z (cddr input)))))
+
+; The lexer chooses the kind of block comment by its first characters,
+; and rejects a doc comment that has a carriage return.
+
+(defruledl lex-lexeme-succeeds-when-block-comment-ahead
+  (implies (and (nat-listp input)
+                (unicode::scalar-value-listp input)
+                (prefixp (list #x2f #x2a) input)
+                (not (prefixp (list #x2f #x2a #x21) input))
+                (or (not (prefixp (list #x2f #x2a #x2a) input))
+                    (prefixp (list #x2f #x2a #x2a #x2a) input)
+                    (prefixp (list #x2f #x2a #x2a #x2f) input))
+                (not (equal (bc-scan (cddr input) 1) :fail)))
+           (not (reserrp (mv-nth 0 (lex-lexeme input)))))
+  :enable (lex-lexeme
+           lex-comment
+           lex-whitespace
+           lex-whitespace-char
+           abnf::parse-next
+           abnf::not-reserrp-when-treep
+           lex-block-comment-succeeds))
+
+(defruledl lex-lexeme-succeeds-when-inner-block-doc-ahead
+  (implies (and (nat-listp input)
+                (unicode::scalar-value-listp input)
+                (prefixp (list #x2f #x2a #x21) input)
+                (not (equal (bc-scan (cddr input) 1) :fail))
+                (not (member-equal #xd (abnf::tree->string
+                                        (mv-nth 0 (lex-inner-block-doc
+                                                   input))))))
+           (not (reserrp (mv-nth 0 (lex-lexeme input)))))
+  :enable (lex-lexeme
+           lex-comment
+           lex-whitespace
+           lex-whitespace-char
+           abnf::parse-next
+           abnf::not-reserrp-when-treep
+           doc-comment-cr-p
+           lex-inner-block-doc-succeeds))
+
+(defruledl lex-lexeme-succeeds-when-outer-block-doc-ahead
+  (implies (and (nat-listp input)
+                (unicode::scalar-value-listp input)
+                (prefixp (list #x2f #x2a #x2a) input)
+                (not (prefixp (list #x2f #x2a #x2a #x2a) input))
+                (not (prefixp (list #x2f #x2a #x2a #x2f) input))
+                (not (equal (bc-scan (cddr input) 1) :fail))
+                (not (member-equal #xd (abnf::tree->string
+                                        (mv-nth 0 (lex-outer-block-doc
+                                                   input))))))
+           (not (reserrp (mv-nth 0 (lex-lexeme input)))))
+  :enable (lex-lexeme
+           lex-comment
+           lex-whitespace
+           lex-whitespace-char
+           abnf::parse-next
+           abnf::not-reserrp-when-treep
+           doc-comment-cr-p
+           lex-outer-block-doc-succeeds))
+
+; On a complete block comment followed by more input,
+; the comment that a function for doc comments lexes
+; is that comment: it leaves the input after it (see above).
+
+(local
+ (defun two-lists-induction (a c)
+   (if (or (atom a) (atom c))
+       (list a c)
+     (two-lists-induction (cdr a) (cdr c)))))
+
+(defruledl equal-prefixes-when-equal-appends
+  (implies (and (equal (append a b) (append c d))
+                (equal (len a) (len c))
+                (true-listp a)
+                (true-listp c))
+           (equal (equal a c) t))
+  :induct (two-lists-induction a c)
+  :enable (append len)
+  :disable acl2::len-of-cdr)
+
+(local
+ (defmacro def-tree->string-when-block-comment-string-p (fn)
+   `(defruledl ,(acl2::packn-pos
+                 (list 'tree->string-of- fn '-when-block-comment-string-p) fn)
+      (implies (and (nat-listp string)
+                    (block-comment-string-p string)
+                    (nat-listp rest)
+                    (not (reserrp (mv-nth 0 (,fn (append string rest))))))
+               (equal (abnf::tree->string
+                       (mv-nth 0 (,fn (append string rest))))
+                      string))
+      :enable (,(acl2::packn-pos (list 'tree-terminatedp-of- fn) fn))
+      :disable (,(acl2::packn-pos (list 'input-decomposition-of- fn) fn))
+      :use ((:instance ,(acl2::packn-pos
+                         (list 'rest-input-of- fn '-is-bc-scan) fn)
+                       (input (append string rest)))
+            bc-scan-of-cddr-of-append-when-block-comment-string-p
+            (:instance ,(acl2::packn-pos (list 'input-decomposition-of- fn) fn)
+                       (input (append string rest)))
+            (:instance equal-prefixes-when-equal-appends
+                       (a (abnf::tree->string
+                           (mv-nth 0 (,fn (append string rest)))))
+                       (b rest)
+                       (c string)
+                       (d rest))))))
+
+(local
+ (progn
+   (def-tree->string-when-block-comment-string-p lex-inner-block-doc)
+   (def-tree->string-when-block-comment-string-p lex-outer-block-doc)))
+
+; A complete block comment has at least four characters,
+; so the tests on the start of the input are tests on the comment.
+
+(defruledl consp-of-cdddr-when-block-comment-string-p
+  (implies (and (nat-listp string)
+                (block-comment-string-p string))
+           (and (consp string)
+                (consp (cdr string))
+                (consp (cddr string))
+                (consp (cdddr string))))
+  :enable (block-comment-string-p prefixp)
+  :expand ((bc-rest-closes-p (cddr string) 1)
+           (bc-rest-closes-p (cdddr string) 1)
+           (bc-rest-closes-p (cdddr string) 2)
+           (bc-rest-closes-p (cdddr string) 0)
+           (bc-rest-closes-p (cddddr string) 0)
+           (bc-rest-closes-p (cddddr string) 1)
+           (bc-rest-closes-p (cddddr string) 2)))
+
+(defruledl len-when-block-comment-string-p
+  (implies (and (nat-listp string)
+                (block-comment-string-p string))
+           (<= 4 (len string)))
+  :rule-classes :linear
+  :enable len
+  :disable acl2::len-of-cdr
+  :use consp-of-cdddr-when-block-comment-string-p)
+
+(defruledl prefixp-of-append-when-shorter
+  (implies (<= (len p) (len x))
+           (equal (prefixp p (append x y))
+                  (prefixp p x)))
+  :induct (two-lists-induction p x)
+  :enable (prefixp append len)
+  :disable acl2::len-of-cdr)
+
+(defruled lex-lexeme-succeeds-when-block-comment-string-p
+  (implies (and (nat-listp string)
+                (block-comment-string-p string)
+                (unicode::scalar-value-listp string)
+                (nat-listp rest)
+                (unicode::scalar-value-listp rest)
+                (implies (or (prefixp (list #x2f #x2a #x21) string)
+                             (and (prefixp (list #x2f #x2a #x2a) string)
+                                  (not (prefixp (list #x2f #x2a #x2a #x2a)
+                                                string))
+                                  (not (prefixp (list #x2f #x2a #x2a #x2f)
+                                                string))))
+                         (not (member-equal #xd string))))
+           (not (reserrp (mv-nth 0 (lex-lexeme (append string rest))))))
+  :enable (prefixp-of-append-when-shorter
+           len-when-block-comment-string-p
+           tree->string-of-lex-inner-block-doc-when-block-comment-string-p
+           tree->string-of-lex-outer-block-doc-when-block-comment-string-p
+           lex-inner-block-doc-succeeds
+           lex-outer-block-doc-succeeds)
+  :use (bc-scan-of-cddr-of-append-when-block-comment-string-p
+        (:instance lex-lexeme-succeeds-when-block-comment-ahead
+                   (input (append string rest)))
+        (:instance lex-lexeme-succeeds-when-inner-block-doc-ahead
+                   (input (append string rest)))
+        (:instance lex-lexeme-succeeds-when-outer-block-doc-ahead
+                   (input (append string rest))))
+  :expand ((block-comment-string-p string))
+  :disable (acl2::prefixp-of-cons-left
+            acl2::prefixp-of-cons-right
+            acl2::prefixp-of-append-arg2
+            acl2::cdr-of-append
+            acl2::len-of-cdr))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; [SC16] Unclosed block comments.
+
+; On an input that starts with /*, the lexeme is a complete block comment
+; (see above), which is not a lone "/".
+; So a lexeme that is a lone "/" is not followed by a "*".
+
+(defret lexeme-cst-unclosed-comment-okp-of-lex-lexeme
+  (implies (not (reserrp tree))
+           (lexeme-cst-unclosed-comment-okp tree rest-input))
+  :fn lex-lexeme
+  :hints (("Goal"
+           :in-theory (enable lexeme-cst-unclosed-comment-okp
+                              slash-lexeme-cst-p
+                              prefixp)
+           :expand ((nat-list-fix input))
+           :use (input-decomposition-of-lex-lexeme
+                 block-comment-string-p-of-lex-lexeme-when-input-starts))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; [SC4] Identifier characters.
+
+; The condition is about every tree within a lexeme CST:
+; a tree for a non-ASCII character of an identifier
+; has a character with the Unicode property that its place requires.
+; The lexer builds such a tree only with the two functions
+; that test those properties.
+; To state that of the tree for a lexeme,
+; we prove the condition of the tree, or list of trees,
+; that each lexing function returns,
+; in the order in which the lexer defines the functions:
+; each proof opens its function,
+; and uses the theorems for the functions that it calls.
+
+; The trees that the parsing primitives return are leaves.
+
+(defrulel cst-identifier-chars-okp-of-parse-ichars
+  (b* (((mv tree &) (abnf::parse-ichars chars input)))
+    (implies (not (reserrp tree))
+             (cst-identifier-chars-okp tree)))
+  :enable abnf::parse-ichars)
+
+(defrulel cst-identifier-chars-okp-of-parse-schars
+  (b* (((mv tree &) (abnf::parse-schars chars input)))
+    (implies (not (reserrp tree))
+             (cst-identifier-chars-okp tree)))
+  :enable abnf::parse-schars)
+
+; The kind says what the function returns:
+; a tree or an error (:tree), a tree (:tree-always),
+; a list of trees (:list), or a list of trees or an error (:list-result).
+; The functions that return lists are recursive,
+; and the proofs for them are by their induction.
+
+(local
+ (defmacro def-lexed-sc4 (fn &key
+                             (kind ':tree)
+                             (formals '(input))
+                             enable
+                             disable
+                             induct)
+   (b* ((call `(,fn ,@formals))
+        (listp (member-eq kind '(:list :list-result)))
+        (alwaysp (member-eq kind '(:tree-always :list)))
+        (thm (acl2::packn-pos (list (if listp
+                                        'cst-list-identifier-chars-okp-of-
+                                      'cst-identifier-chars-okp-of-)
+                                    fn)
+                              fn))
+        (concl (if listp
+                   `(cst-list-identifier-chars-okp (mv-nth 0 ,call))
+                 `(cst-identifier-chars-okp (mv-nth 0 ,call)))))
+     `(defrulel ,thm
+        ,(if alwaysp
+             concl
+           `(implies (not (reserrp (mv-nth 0 ,call)))
+                     ,concl))
+        :enable (,fn identifier-char-cst-okp ,@enable)
+        ,@(and disable `(:disable ,disable))
+        ,@(and (or listp induct) `(:induct ,call))))))
+
+(local
+ (progn
+   (def-lexed-sc4 lex-whitespace-char)
+   (def-lexed-sc4 lex-ascii-letter)
+   (def-lexed-sc4 lex-ascii-letter-no-e)
+   (def-lexed-sc4 lex-ascii-letter-no-hex-digit)
+   (def-lexed-sc4 lex-non-ascii-identifier-start
+     :enable (tree-strings identifier-start-code-p))
+   (def-lexed-sc4 lex-non-ascii-identifier-continue
+     :enable (tree-strings identifier-continue-code-p))
+   (def-lexed-sc4 lex-dec-digit)
+   (def-lexed-sc4 lex-bin-digit)
+   (def-lexed-sc4 lex-oct-digit)
+   (def-lexed-sc4 lex-not-lf)
+   (def-lexed-sc4 lex-not-slash-bang-lf)
+   (def-lexed-sc4 lex-not-slash-lf)
+   (def-lexed-sc4 lex-not-star-slash)
+   (def-lexed-sc4 lex-not-star-bang)
+   (def-lexed-sc4 lex-hex-digit)
+   (def-lexed-sc4 lex-identifier-start)
+   (def-lexed-sc4 lex-identifier-continue)
+   (def-lexed-sc4 lex-*-whitespace-char :kind :list)
+   (def-lexed-sc4 lex-*-identifier-continue :kind :list)
+   (def-lexed-sc4 lex-*-not-lf :kind :list)
+   (def-lexed-sc4 lex-whitespace)
+   (def-lexed-sc4 lex-identifier-or-keyword)
+   (def-lexed-sc4 lex-raw-identifier)
+   (def-lexed-sc4 lex-raw-lifetime)
+   (def-lexed-sc4 lex-lifetime-token)
+   (def-lexed-sc4 lex-dec-digit/underscore)
+   (def-lexed-sc4 lex-bin-digit/underscore)
+   (def-lexed-sc4 lex-oct-digit/underscore)
+   (def-lexed-sc4 lex-hex-digit/underscore)
+   (def-lexed-sc4 lex-underscore-as-bin-item)
+   (def-lexed-sc4 lex-underscore-as-oct-item)
+   (def-lexed-sc4 lex-underscore-as-hex-item)
+   (def-lexed-sc4 lex-*-dec-digit/underscore :kind :list)
+   (def-lexed-sc4 lex-*-bin-digit/underscore :kind :list)
+   (def-lexed-sc4 lex-*-oct-digit/underscore :kind :list)
+   (def-lexed-sc4 lex-*-hex-digit/underscore :kind :list)
+   (def-lexed-sc4 lex-*-underscore-as-bin-item :kind :list)
+   (def-lexed-sc4 lex-*-underscore-as-oct-item :kind :list)
+   (def-lexed-sc4 lex-*-underscore-as-hex-item :kind :list)
+   (def-lexed-sc4 lex-dec-literal)
+   (def-lexed-sc4 lex-bin-literal)
+   (def-lexed-sc4 lex-oct-literal)
+   (def-lexed-sc4 lex-hex-literal)
+   (def-lexed-sc4 lex-suffix-no-e)
+   (def-lexed-sc4 lex-suffix-no-hex-digit)
+   (def-lexed-sc4 lex-option-suffix-no-e :kind :tree-always)
+   (def-lexed-sc4 lex-option-suffix-no-hex-digit :kind :tree-always)
+   (def-lexed-sc4 lex-integer-literal)
+   (def-lexed-sc4 lex-underscore-as-dec-item)
+   (def-lexed-sc4 lex-*-underscore-as-dec-item :kind :list)
+   (def-lexed-sc4 lex-exponent-letter)
+   (def-lexed-sc4 lex-option-sign :kind :tree-always)
+   (def-lexed-sc4 lex-float-exponent)
+   (def-lexed-sc4 lex-suffix-no-underscore)
+   (def-lexed-sc4 lex-option-suffix-no-underscore :kind :tree-always)
+   (def-lexed-sc4 lex-float-literal)
+   (def-lexed-sc4 lex-nonzero-hex-digit)
+   (def-lexed-sc4 lex-dquote)
+   (def-lexed-sc4 lex-lf)
+   (def-lexed-sc4 lex-skipped-whitespace-char)
+   (def-lexed-sc4 lex-char-literal-char)
+   (def-lexed-sc4 lex-string-literal-char)
+   (def-lexed-sc4 lex-c-string-literal-char)
+   (def-lexed-sc4 lex-raw-string-char)
+   (def-lexed-sc4 lex-raw-c-string-char)
+   (def-lexed-sc4 lex-ascii-for-char)
+   (def-lexed-sc4 lex-ascii-for-string)
+   (def-lexed-sc4 lex-ascii-for-raw)
+   (def-lexed-sc4 lex-suffix)
+   (def-lexed-sc4 lex-option-suffix :kind :tree-always)
+   (def-lexed-sc4 lex-underscore)
+   (def-lexed-sc4 lex-*-underscore :kind :list)
+   (def-lexed-sc4 lex-quote-escape)
+   (def-lexed-sc4 lex-*-skipped-whitespace-char :kind :list)
+   (def-lexed-sc4 lex-string-continue)
+   (def-lexed-sc4 lex-ascii-escape)
+   (def-lexed-sc4 lex-byte-escape)
+   (def-lexed-sc4 lex-c-byte-escape)
+   (def-lexed-sc4 lex-hex-digit-underscores)
+   (def-lexed-sc4 lex-unicode-escape-groups :kind :list :formals (n input))
+   (def-lexed-sc4 lex-unicode-escape)
+   (def-lexed-sc4 lex-c-unicode-escape)
+   (def-lexed-sc4 lex-char-literal-item)
+   (def-lexed-sc4 lex-byte-literal-item)
+   (def-lexed-sc4 lex-string-literal-item)
+   (def-lexed-sc4 lex-*-string-literal-item :kind :list)
+   (def-lexed-sc4 lex-byte-string-literal-item)
+   (def-lexed-sc4 lex-*-byte-string-literal-item :kind :list)
+   (def-lexed-sc4 lex-c-string-literal-item)
+   (def-lexed-sc4 lex-*-c-string-literal-item :kind :list)
+   (def-lexed-sc4 lex-char-literal)
+   (def-lexed-sc4 lex-byte-literal)
+   (def-lexed-sc4 lex-string-literal)
+   (def-lexed-sc4 lex-byte-string-literal)
+   (def-lexed-sc4 lex-c-string-literal)
+   (def-lexed-sc4 lex-raw-string-body :kind :list-result :formals (n input))
+   (def-lexed-sc4 lex-raw-string-content :formals (k n input) :induct t)
+   (def-lexed-sc4 lex-raw-byte-string-body
+     :kind :list-result :formals (n input))
+   (def-lexed-sc4 lex-raw-byte-string-content :formals (k n input) :induct t)
+   (def-lexed-sc4 lex-raw-c-string-body :kind :list-result :formals (n input))
+   (def-lexed-sc4 lex-raw-c-string-content :formals (k n input) :induct t)
+   (def-lexed-sc4 lex-raw-string-literal)
+   (def-lexed-sc4 lex-raw-byte-string-literal)
+   (def-lexed-sc4 lex-raw-c-string-literal)
+   (def-lexed-sc4 lex-punctuation-string :formals (chars input))
+   (def-lexed-sc4 lex-punctuation-cascade
+     :formals (stringlist input) :induct t)
+   (def-lexed-sc4 lex-punctuation)
+   (def-lexed-sc4 lex-delimiter)
+   (def-lexed-sc4 lex-inner-line-doc)
+   (def-lexed-sc4 lex-outer-line-doc)
+   (def-lexed-sc4 lex-line-comment)))
+
+; The condition for the trees of six of these functions,
+; from which the completeness proof builds lexemes
+; to compare with a maximal one.
+
+(defruled cst-identifier-chars-okp-of-lexing-functions
+  (and (implies (not (reserrp (mv-nth 0 (lex-identifier-or-keyword input))))
+                (cst-identifier-chars-okp
+                 (mv-nth 0 (lex-identifier-or-keyword input))))
+       (implies (not (reserrp (mv-nth 0 (lex-lifetime-token input))))
+                (cst-identifier-chars-okp
+                 (mv-nth 0 (lex-lifetime-token input))))
+       (implies (not (reserrp (mv-nth 0 (lex-dec-literal input))))
+                (cst-identifier-chars-okp
+                 (mv-nth 0 (lex-dec-literal input))))
+       (cst-identifier-chars-okp (mv-nth 0 (lex-option-suffix-no-e input)))
+       (implies (not (reserrp (mv-nth 0 (lex-inner-line-doc input))))
+                (cst-identifier-chars-okp
+                 (mv-nth 0 (lex-inner-line-doc input))))
+       (implies (not (reserrp (mv-nth 0 (lex-outer-line-doc input))))
+                (cst-identifier-chars-okp
+                 (mv-nth 0 (lex-outer-line-doc input))))))
+
+; The three functions for nested block comments are mutually recursive;
+; the proof is by their induction, as for [SC2] above.
+
+(local
+ (std::defret-mutual cst-identifier-chars-okp-of-lex-block-comment-or-doc-fns
+   (defret cst-identifier-chars-okp-of-lex-block-comment-or-doc
+     (implies (not (reserrp tree))
+              (cst-identifier-chars-okp tree))
+     :fn lex-block-comment-or-doc)
+   (defret cst-identifier-chars-okp-of-lex-block-item
+     (implies (not (reserrp tree))
+              (cst-identifier-chars-okp tree))
+     :fn lex-block-item)
+   (defret cst-list-identifier-chars-okp-of-lex-*-block-item
+     (cst-list-identifier-chars-okp trees)
+     :fn lex-*-block-item)
+   :mutual-recursion lex-block-comment-or-doc-fns
+   :hints (("Goal"
+            :in-theory (e/d (identifier-char-cst-okp)
+                            (lex-block-comment-or-doc
+                             lex-block-item
+                             lex-*-block-item)))
+           (and (acl2::occur-lst '(acl2::flag-is 'lex-block-comment-or-doc)
+                                 clause)
+                '(:expand ((lex-block-comment-or-doc input))))
+           (and (acl2::occur-lst '(acl2::flag-is 'lex-block-item) clause)
+                '(:expand ((lex-block-item input))))
+           (and (acl2::occur-lst '(acl2::flag-is 'lex-*-block-item) clause)
+                '(:expand ((lex-*-block-item input)))))))
+
+(local
+ (progn
+   (def-lexed-sc4 lex-block-first-item)
+   (def-lexed-sc4 lex-block-comment)
+   (def-lexed-sc4 lex-outer-block-doc)
+   (def-lexed-sc4 lex-inner-block-doc)
+   (def-lexed-sc4 lex-comment :disable (prefix-splitters))
+   (def-lexed-sc4 lex-token-identifier-or-keyword)
+   (def-lexed-sc4 lex-token :disable (prefix-splitters))
+   (def-lexed-sc4 lex-lexeme :disable (prefix-splitters))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; The lexeme is a valid lexeme CST:
-; a lexeme CST that satisfies [SC2], [SC10], and [SC13].
+; a lexeme CST that satisfies [SC2], [SC4], [SC10], and [SC13].
 
 (defret lexeme-cst-okp-of-lex-lexeme
   (implies (not (reserrp tree))
@@ -1939,21 +2575,44 @@
 ; is the specification's:
 ; a period, followed by input that leaves the period to the number.
 
-(defruledl number-period-ahead-p-is-period-and-follower-okp
+; The lexer takes a character as the start of an identifier
+; exactly when the specification says that the character can start one:
+; an ASCII letter, or a non-ASCII character with the property XID_Start.
+; A character with that property is not a surrogate,
+; so it is in the range that the lexer tests first.
+; These two rules are not local: the proofs of maximal munch use them too.
+
+(defruled reserrp-of-lex-identifier-start
+  (equal (reserrp (mv-nth 0 (lex-identifier-start input)))
+         (not (and (consp input)
+                   (identifier-start-code-p (car input)))))
+  :enable (lex-identifier-start
+           lex-ascii-letter
+           lex-non-ascii-identifier-start
+           identifier-start-code-p
+           unicode::xid-start-p-when-ascii
+           unicode::code-point-p
+           unicode::scalar-value-p-alt-def
+           abnf::parse-next
+           abnf::not-reserrp-when-treep
+           nfix)
+  :use (:instance unicode::scalar-value-p-when-xid-start-p
+                  (cp (nfix (car input)))
+                  (ver (unicode-version)))
+  :disable (unicode::scalar-value-p-when-xid-start-p
+            unicode::scalar-value-p))
+
+(defruled number-period-ahead-p-is-period-and-follower-okp
   (equal (number-period-ahead-p input)
          (and (prefixp (list #x2e) (nat-list-fix input))
               (number-period-follower-okp (cdr (nat-list-fix input)))))
   :enable (number-period-ahead-p
            number-period-follower-okp
-           identifier-start-code-p
-           lex-identifier-start
-           lex-ascii-letter
-           abnf::parse-next
-           abnf::not-reserrp-when-treep
-           nfix))
+           reserrp-of-lex-identifier-start))
 
 ; The text of a decimal literal, of an exponent, and of a suffix
-; consists of letters, digits, underscores, and signs.
+; consists of letters, digits, underscores, signs,
+; and non-ASCII characters (in a suffix).
 ; In particular, it has no period.
 
 (local
@@ -1964,7 +2623,8 @@
             (and (<= #x61 code) (<= code #x7a)) ; a-z
             (equal code #x5f) ; _
             (equal code #x2b) ; +
-            (equal code #x2d))))) ; -
+            (equal code #x2d) ; -
+            (<= #x80 code))))) ; non-ASCII
 
 (local
  (defun word-codes-p (codes)
@@ -2015,17 +2675,25 @@
    (def-word-codes lex-ascii-letter-no-e :enable (abnf::parse-next))
    (def-word-codes lex-ascii-letter-no-hex-digit :enable (abnf::parse-next))
    (def-word-codes lex-dec-digit :enable (abnf::parse-next))
+   (def-word-codes lex-non-ascii-identifier-start
+     :enable (abnf::parse-next))
+   (def-word-codes lex-non-ascii-identifier-continue
+     :enable (abnf::parse-next))
    (def-word-codes lex-identifier-start
-     :enable (word-codes-p-of-lex-ascii-letter))
+     :enable (word-codes-p-of-lex-ascii-letter
+              word-codes-p-of-lex-non-ascii-identifier-start))
    (def-word-codes lex-identifier-continue
      :enable (word-codes-p-of-lex-ascii-letter
-              word-codes-p-of-lex-dec-digit))
+              word-codes-p-of-lex-dec-digit
+              word-codes-p-of-lex-non-ascii-identifier-continue))
    (def-word-codes-rep lex-*-identifier-continue lex-identifier-continue)
    (def-word-codes lex-suffix-no-e
      :enable (word-codes-p-of-lex-ascii-letter-no-e
+              word-codes-p-of-lex-non-ascii-identifier-start
               word-codes-p-of-lex-*-identifier-continue))
    (def-word-codes lex-suffix-no-hex-digit
      :enable (word-codes-p-of-lex-ascii-letter-no-hex-digit
+              word-codes-p-of-lex-non-ascii-identifier-start
               word-codes-p-of-lex-*-identifier-continue))
    (def-word-codes lex-suffix-no-underscore
      :enable (word-codes-p-of-lex-identifier-start
@@ -2146,7 +2814,7 @@
 ; and the lexer has checked it,
 ; except after an exponent, where a letter would start a suffix.
 
-(defruledl lex-identifier-continue-fails-after-repetition
+(defruled lex-identifier-continue-fails-after-repetition
   (b* (((mv & rest-input) (lex-*-identifier-continue input)))
     (reserrp (mv-nth 0 (lex-identifier-continue rest-input))))
   :induct (lex-*-identifier-continue input)
@@ -2202,7 +2870,7 @@
   (implies (number-period-follower-okp input)
            (not (exponent-letter-ahead-p input)))
   :enable (number-period-follower-okp
-           identifier-start-code-p
+           identifier-start-code-p-when-ascii
            exponent-letter-ahead-p))
 
 (defruledl not-exponent-letter-ahead-p-after-lex-float-literal
@@ -2265,6 +2933,7 @@
   :enable (lex-option-suffix-no-hex-digit
            lex-suffix-no-hex-digit
            lex-ascii-letter-no-hex-digit
+           lex-non-ascii-identifier-start
            abnf::parse-next
            tree-strings
            digits/underscores-p))
@@ -2276,6 +2945,7 @@
   :enable (lex-option-suffix-no-e
            lex-suffix-no-e
            lex-ascii-letter-no-e
+           lex-non-ascii-identifier-start
            abnf::parse-next
            tree-strings
            digits/underscores-p))
@@ -2537,7 +3207,8 @@
     "It is the hypothesis of
      @(tsee lexing-okp-of-lexemize-rust-when-maximal),
      which proves the other parts of @(tsee lexing-okp) for the lexer.
-     That the lexer's lexemes are maximal is not proved yet."))
+     That the lexer's lexemes are maximal
+     is proved in @(see lexer-maximal-munch)."))
   :measure (len trees)
   (b* ((trees (abnf::tree-list-fix trees))
        (input (nat-list-fix input))
@@ -2574,10 +3245,15 @@
      (see @(tsee lexeme-cst-list-maximal-p)):
      every other part of the specification is proved here.
      That is, each lexeme is a valid lexeme CST
-     (it matches the grammar, and satisfies [SC2], [SC10], and [SC13]);
+     (it matches the grammar,
+     and satisfies [SC2], [SC4], [SC10], and [SC13]);
      it is not empty, and its text starts the remaining input;
-     it satisfies [SC3], [SC7], [SC8], [SC9], [SC11], [SC12], and [SC14];
-     and the lexemes cover the input exactly."))
+     it satisfies [SC3], [SC7], [SC8], [SC9], [SC11], [SC12], [SC14],
+     and [SC16];
+     and the lexemes cover the input exactly.
+     The hypothesis holds of the lexer's result:
+     see @(tsee lexing-okp-of-lexemize-rust),
+     which is this theorem without it."))
   (b* ((trees (lexemize-rust input)))
     (implies (and (not (reserrp trees))
                   (lexeme-cst-list-maximal-p trees input))
