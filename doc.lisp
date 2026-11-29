@@ -63208,11 +63208,15 @@ Subtopics
     an ill-guarded call of UPDATE-FLD); see :DOC invariant-risk.
 
   Such warnings indicate potential slowdown due to aggressive
-  protection by ACL2 against either:
+  protection by ACL2 against any of the following:
 
-    * writing a value of the wrong type to a [stobj] field; or
+    * writing a value of the wrong type to a [stobj] field;
 
-    * performing an out-of-bounds write to an ACL2 [array].
+    * performing an out-of-bounds write to an ACL2 [array]; or
+
+    * calling an exported function of an abstract stobj (see [30m[47m[defabsstobj][0m[0m)
+      that updates that stobj, on arguments that fail to satisfy its
+      [guard].
 
   Whenever a [30m[47m:[0m[0m[30m[47m[program][0m[0m-mode function call can perhaps lead to such a
   write, [guard]-checking is performed by ACL2, even though the
@@ -107455,6 +107459,13 @@ Bug Fixes From AI via Eric Smith
   T[0m[0m to be specified for an exported function.  For an example, see
   [community-book] [30m[47msystem/tests/protect-congruent-stobj.lisp[0m[0m.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  caused by failing to account for [invariant-risk] when a [30m[47m:[0m[0m[30m[47m[program][0m[0m
+  mode function calls an exported function of an abstract [stobj]
+  (see [30m[47m[defabsstobj][0m[0m) outside that function's [guard].  For an
+  example, see [community-book]
+  [30m[47msystem/tests/absstobj-export-invariant-risk.lisp[0m[0m.
+
   Fixed several bugs with [30m[47mdo$[0m[0m that manifested themselves differently
   but were all caused by the same flaw.  The sixth argument of [30m[47mdo$[0m[0m is
   irrelevant to its value and was supposed to be used only to print a
@@ -107560,6 +107571,20 @@ Bug Fixes From AI via Eric Smith
   only one domain may be associated with a well-founded relation by a
   [well-founded-relation] rule.  See [community-book]
   [30m[47msystem/tests/wfr-two-domains.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  based on a failed [30m[47m[include-book][0m[0m of a book containing a different
+  definition of an existing function whose calls are inlined (as with
+  [30m[47m[defun-inline][0m[0m): functions compiled later could inline the book's
+  definition instead of the existing one.  For an example, see
+  [community-book] [30m[47msystem/tests/failed-include-inline-expansion.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  based on undoing (for example, with [30m[47m[ubt!][0m[0m) a redefinition (see
+  [ld-redefinition-action]) of a function whose calls are inlined (as
+  with [30m[47m[defun-inline][0m[0m): functions compiled later could inline the
+  undone definition.  For an example, see [community-book]
+  [30m[47msystem/tests/undone-inline-redefinition.lisp[0m[0m.
 
   A soundness bug in the code the [tau-system] uses to put [30m[47mIF[0m[0m-terms
   into conjunctive or disjunctive normal form, [30m[47mcnf-dnf[0m[0m was fixed.

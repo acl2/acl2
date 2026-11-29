@@ -1,0 +1,17 @@
+; Before certification, redefine the inline function f$inline and then undo
+; that redefinition.  Before the fix, the host Lisp kept the body of the undone
+; definition, (cons 'b x), as its inline expansion for f$inline.
+
+(defun f$inline (x)
+  (declare (xargs :guard t))
+  (cons 'a x))
+
+(deflabel before-redefinition)
+
+(redef!)
+
+(defun f$inline (x)
+  (declare (xargs :guard t))
+  (cons 'b x))
+
+(ubt! 'before-redefinition)

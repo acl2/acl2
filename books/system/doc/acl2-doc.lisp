@@ -110695,6 +110695,20 @@ it."
  well-founded-relation) rule.  See @(see community-book)
  @('system/tests/wfr-two-domains.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug based
+ on a failed @(tsee include-book) of a book containing a different definition
+ of an existing function whose calls are inlined (as with @(tsee
+ defun-inline)): functions compiled later could inline the book's definition
+ instead of the existing one.  For an example, see @(see community-book)
+ @('system/tests/failed-include-inline-expansion.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug based
+ on undoing (for example, with @(tsee ubt!)) a redefinition (see @(see
+ ld-redefinition-action)) of a function whose calls are inlined (as with @(tsee
+ defun-inline)): functions compiled later could inline the undone definition.
+ For an example, see @(see community-book)
+ @('system/tests/undone-inline-redefinition.lisp').</p>
+
  <p>A soundness bug in the code the @(see tau-system) uses to put @('IF')-terms
  into conjunctive or disjunctive normal form, @('cnf-dnf') was fixed.  See
  @('system/tests/tau-cnf-dnf-sign.lisp'),

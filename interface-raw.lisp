@@ -5649,6 +5649,32 @@
 
 (defvar *saved-hcomp-restore-hts* nil)
 
+(defun restore-inline-expansion (fn wrld)
+
+; Fn is a function symbol whose symbol-function has been restored to the raw
+; Lisp code for its definition in wrld, the current ACL2 world, after some
+; other definition of fn was evaluated in raw Lisp (for example, by loading a
+; compiled file; see hcomp-restore-defs).  If calls of fn are inlined (see
+; inline-namep), then the host Lisp may still have the body of that other
+; definition as its inline expansion for fn, which it would use when compiling
+; calls of fn.  Common Lisp provides no way to restore an inline expansion
+; directly, so we evaluate fn's definition in wrld, which (since fn is
+; proclaimed inline) makes that definition the inline expansion again, and then
+; we put back the symbol-function, in case it differs from what that evaluation
+; produces (as when the symbol-function of fn was compiled but is now
+; interpreted (in other than CCL or SBCL), or fn is memoized).  We skip
+; built-in functions, whose raw Lisp code need not be their definitions in
+; wrld; anyhow, a book with a different definition of a built-in function could
+; not be certified.
+
+  (when (and (inline-namep (symbol-name fn))
+             (not (getpropc fn 'predefined nil wrld)))
+    (let ((def (cltl-def-from-name fn wrld)))
+      (when def
+        (let ((old (symbol-function fn)))
+          (eval def)
+          (setf (symbol-function fn) old))))))
+
 (defun hcomp-restore-defs ()
 
 ; See the Essay on Hash Table Support for Compilation.
@@ -5709,6 +5735,19 @@
 
                         (setf (symbol-value k) val))))
                const-restore-ht))
+    (when fn-macro-restore-ht
+
+; Now that all relevant values are restored, we restore the inline expansions
+; of functions given back their old definitions above.  Otherwise, after an
+; include-book that fails (perhaps because the book defines such a function
+; differently), callers compiled later could inline the book's definition.
+
+      (let ((wrld (w *the-live-state*)))
+        (maphash (lambda (k val)
+                   (when (and (consp val)
+                              (eq (car val) 'function))
+                     (restore-inline-expansion k wrld)))
+                 fn-macro-restore-ht)))
     nil))
 
 (defun missing-compiled-book (ctx file reason-msg load-compiled-file state)
@@ -7674,6 +7713,17 @@
                        (cons temp
                              (remove-current-acl2-world-key plist))))))))
 
+(defvar *retracted-inline-fns*
+
+; This variable is bound to nil by retract-world1, and undo-trip pushes onto it
+; each function symbol satisfying inline-namep whose definition it undoes.
+; When the retraction is complete, retract-world1 restores the inline expansion
+; of each such function that is still defined; see restore-inline-expansion.
+; Otherwise, after undoing a redefinition of such a function, functions
+; compiled later could inline the undone definition.
+
+  nil)
+
 (defun-one-output undo-trip (world-name world-key trip)
 
 ; Undo-trip is the function that removes from the ``real'' Common Lisp
@@ -7699,7 +7749,9 @@
 ; "function" is actually a macro.
 
             (dolist (tuple (cdddr (cddr trip)))
-                    (maybe-pop-undo-stack (car tuple))))
+                    (maybe-pop-undo-stack (car tuple))
+                    (when (inline-namep (symbol-name (car tuple)))
+                      (push (car tuple) *retracted-inline-fns*))))
           ((defstobj defabsstobj)
             (let ((name (nth 1 (cddr trip))))
               (maybe-pop-undo-stack name)
@@ -7954,6 +8006,7 @@
   (let ((state *the-live-state*)
         (pair (get name 'acl2-world-pair))
         (processed 0)
+        (*retracted-inline-fns* nil)
         old-wrld world-key)
     (unwind-protect-disable-interrupts-during-cleanup
      (progn
@@ -8050,7 +8103,13 @@
 ; we are about to finish by calling retract-world1, but that seems safest and
 ; relatively cheap.
 
-         (update-wrld-structures wrld state)))
+         (update-wrld-structures wrld state)
+
+; Now that wrld is installed, we restore the inline expansion of each function
+; whose definition was undone above; see *retracted-inline-fns*.
+
+         (dolist (fn (remove-duplicates *retracted-inline-fns* :test #'eq))
+           (restore-inline-expansion fn wrld))))
       ((and (eq name 'current-acl2-world)
             (boundp '*bad-wrld*)
             *bad-wrld*))
