@@ -8406,10 +8406,15 @@
                                         ancestors ens wrld ttree ttree0 pot-lst pt
                                         backchain-limit bkptr+1)
 
+; Ttree is the tag-tree accumulated for the hypotheses preceding (car hyps),
+; extended by the compound-recognizer rune, if any, used for typ (see
+; type-set-relieve-hyps).  We try each binding starting from ttree, so that
+; we keep the assumptions of forced hypotheses preceding (car hyps).
+
   (assert$
    rest-type-alist
    (mv-let
-    (lookup-hyp-ans alist+ ttree rest-type-alist)
+    (lookup-hyp-ans alist+ ttree+ rest-type-alist)
     (search-type-alist-with-rest term typ rest-type-alist alist ttree wrld)
     (cond
      ((null lookup-hyp-ans) (mv nil type-alist ttree0))
@@ -8420,23 +8425,23 @@
                              (cdr backchain-limit-lst)
                              force-flg dwp alist+
                              type-alist ancestors ens wrld
-                             ttree ttree0
+                             ttree+ ttree0
                              pot-lst pt backchain-limit
                              bkptr+1))
      (t ; lookup-hyp-ans and non-nil new value of rest-type-alist
       (mv-let
-       (relieve-hyps-ans type-alist ttree)
+       (relieve-hyps-ans type-alist ttree1)
        (type-set-relieve-hyps rune
                               target
                               (cdr hyps)
                               (cdr backchain-limit-lst)
                               force-flg dwp alist+
                               type-alist ancestors ens wrld
-                              ttree ttree0
+                              ttree+ ttree0
                               pot-lst pt backchain-limit
                               bkptr+1)
        (cond
-        (relieve-hyps-ans (mv relieve-hyps-ans type-alist ttree))
+        (relieve-hyps-ans (mv relieve-hyps-ans type-alist ttree1))
         (t (type-set-relieve-hyps-free term typ rest-type-alist
                                        rune target hyps backchain-limit-lst
                                        force-flg dwp alist type-alist
@@ -8640,42 +8645,48 @@
             (term typ compound-rec-rune?)
             (term-and-typ-to-lookup hyp wrld ens)
             (mv-let
-             (lookup-hyp-ans alist+ ttree rest-type-alist)
+             (lookup-hyp-ans alist+ ttree+ rest-type-alist)
              (search-type-alist-with-rest term typ type-alist alist ttree wrld)
              (cond
               (lookup-hyp-ans
-               (let ((ttree (push-lemma? compound-rec-rune? ttree)))
+               (let ((ttree+ (push-lemma? compound-rec-rune? ttree+)))
                  (cond
                   ((and rest-type-alist
                         (not (eq (caar alist) (caar alist+))) ; free vars
                         (not (oncep-tp rune wrld)))
                    (let ((bkptr+1 (1+ bkptr)))
                      (mv-let
-                       (relieve-hyps-ans type-alist ttree)
+                       (relieve-hyps-ans type-alist ttree1)
                        (type-set-relieve-hyps rune
                                               target
                                               (cdr hyps)
                                               (cdr backchain-limit-lst)
                                               force-flg dwp alist+
                                               type-alist ancestors ens wrld
-                                              ttree ttree0
+                                              ttree+ ttree0
                                               pot-lst pt backchain-limit
                                               bkptr+1)
                        (cond
-                        (relieve-hyps-ans (mv relieve-hyps-ans type-alist ttree))
+                        (relieve-hyps-ans
+                         (mv relieve-hyps-ans type-alist ttree1))
+
+; The failed attempt returned ttree0, so we try the remaining bindings starting
+; from ttree, the tag-tree from before the lookup above.
+
                         (t (type-set-relieve-hyps-free
                             term typ rest-type-alist
                             rune target hyps backchain-limit-lst
                             force-flg dwp alist type-alist
-                            ancestors ens wrld ttree ttree0 pot-lst pt
-                            backchain-limit bkptr+1))))))
+                            ancestors ens wrld
+                            (push-lemma? compound-rec-rune? ttree) ttree0
+                            pot-lst pt backchain-limit bkptr+1))))))
                   (t (type-set-relieve-hyps rune
                                             target
                                             (cdr hyps)
                                             (cdr backchain-limit-lst)
                                             force-flg dwp alist+
                                             type-alist ancestors ens wrld
-                                            ttree ttree0
+                                            ttree+ ttree0
                                             pot-lst pt backchain-limit
                                             (1+ bkptr))))))
               ((free-varsp hyp alist)

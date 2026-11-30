@@ -110396,6 +110396,13 @@ it."
  *boole-set* x y)') to be @('1') instead of the correct value, @('-1').  See
  @(see community-book) @('system/tests/boole-set.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ could apply a @(':')@(tsee type-prescription) rule without a @(see
+ forcing-round) for a @(see force)d hypothesis, when a free variable in a later
+ hypothesis had more than one possible binding.  For an example, see @(see
+ community-book)
+ @('system/tests/type-prescription-free-var-forced-hyp.lisp').</p>
+
  <p>Fixed an assertion failure that could occur when an accessor call in a
  @(tsee stobj-let)'s bindings was on a quoted non-numeric index.  As part of
  the fix, extended a guard optimization for constant indices from just the

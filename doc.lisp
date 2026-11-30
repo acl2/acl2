@@ -107277,6 +107277,13 @@ Bug Fixes From AI via Eric Smith
   *boole-set* x y)[0m[0m to be [30m[47m1[0m[0m instead of the correct value, [30m[47m-1[0m[0m.  See
   [community-book] [30m[47msystem/tests/boole-set.lisp[0m[0m.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that could apply a [30m[47m:[0m[0m[30m[47m[type-prescription][0m[0m rule without a
+  [forcing-round] for a [force]d hypothesis, when a free variable in
+  a later hypothesis had more than one possible binding.  For an
+  example, see [community-book]
+  [30m[47msystem/tests/type-prescription-free-var-forced-hyp.lisp[0m[0m.
+
   Fixed an assertion failure that could occur when an accessor call in
   a [30m[47m[stobj-let][0m[0m's bindings was on a quoted non-numeric index.  As
   part of the fix, extended a guard optimization for constant indices
