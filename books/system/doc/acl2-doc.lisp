@@ -110865,6 +110865,13 @@ it."
  when the lambda was applied.  For more details see @(see community-book)
  @('system/tests/tautologyp-hide-in-lambda.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed a variable representing a @(see df), bound outside an @(tsee mv-let)
+ or @(tsee stobj-let) form, to be used as an ordinary object in the body of
+ that form when the values it binds come from a recursive call.  For an
+ example, see @(see community-book)
+ @('system/tests/df-in-mv-let-body-recursive-producer.lisp').</p>
+
  <p>Fixed a soundness bug in converting some goal terms involving double
  negations to a set of @(see clause)s.  See
  @('system/tests/clausify-tautology-subsumption.lisp') and
