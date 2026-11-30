@@ -107588,6 +107588,14 @@ Bug Fixes From AI via Eric Smith
   [30m[47msystem/tests/wfr-two-domains.lisp[0m[0m.
 
   Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  involving a failed [30m[47m[include-book][0m[0m of a book defining a [stobj] with
+  the same name as an existing non-executable stobj: a later
+  [30m[47m[defstobj][0m[0m event with a field of that stobj type could use the
+  recognizer or creator of the book's stobj.  For an example, see
+  [community-book]
+  [30m[47msystem/tests/failed-include-stobj-discriminator.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
   based on a failed [30m[47m[include-book][0m[0m of a book containing a different
   definition of an existing function whose calls are inlined (as with
   [30m[47m[defun-inline][0m[0m): functions compiled later could inline the book's
@@ -107662,6 +107670,14 @@ Bug Fixes From AI via Eric Smith
   values (and perhaps stobj values) from the hash table.  For an
   example see [community-book]
   [30m[47msystem/tests/ht-get-boundp-stobjs-out.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  for a [stobj] whose only field is an array with an element type,
+  such as [30m[47m(and (member #\\a 1) (not integer))[0m[0m, that the host Lisp (at
+  least SBCL) treats as a subtype of [30m[47mcharacter[0m[0m although ACL2 did not,
+  so that the stobj was represented as a string, which is not
+  recognized as a live stobj.  For an example, see [community-book]
+  [30m[47msystem/tests/single-field-stobj-string.lisp[0m[0m.
 
   Fixed a soundness bug in the raw Lisp definitions of [stobj]
   recognizers, which had failed to guarantee that stobj recognizers
@@ -107751,6 +107767,13 @@ Bug Fixes From AI via Eric Smith
   were not instantiated when the lambda was applied.  For more
   details see [community-book]
   [30m[47msystem/tests/tautologyp-hide-in-lambda.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed a variable representing a [df], bound outside an
+  [30m[47m[mv-let][0m[0m or [30m[47m[stobj-let][0m[0m form, to be used as an ordinary object in
+  the body of that form when the values it binds come from a
+  recursive call.  For an example, see [community-book]
+  [30m[47msystem/tests/df-in-mv-let-body-recursive-producer.lisp[0m[0m.
 
   Fixed a soundness bug in converting some goal terms involving double
   negations to a set of [clause]s.  See
