@@ -5896,8 +5896,8 @@
            ;; Then we read the closed curly brace.
            ((token-punctuatorp token2 "{") ; [attrs] ident {
             (b* (((erp enumers final-comma & parstate)
-                  (parse-enumerator-list parstate)) ; ... { enumers [,]
-                 ((erp last-span parstate) ; ... { enumers [,] }
+                  (parse-enumerator-list parstate)) ; [attrs] ident { enumers [,]
+                 ((erp last-span parstate) ; [attrs] ident { enumers [,] }
                   (read-punctuator "}" parstate)))
               (retok (make-enum-spec :attribs attrspecs
                                      :name? ident
