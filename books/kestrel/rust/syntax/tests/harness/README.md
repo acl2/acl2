@@ -168,8 +168,10 @@ do not tile the input (`rust$::lexeme+span-list-tiles-p`):
 some lexeme does not give back, from its components,
 the code points at its span.
 There should be none.
-It is the check that the making of a source unit ends with
-(`rust$::source-unit-wfp`), which is not yet proved to always succeed.
+That the lexemes tile the input is proved
+(`rust$::lexeme+span-list-tiles-p-of-lexeme-csts-to-lexemes`),
+and with it that every source unit that is made is well-formed
+(`rust$::source-unit-wfp`); here the predicate is run.
 It also takes the converted whole files.
 
 ## Another version of rustc

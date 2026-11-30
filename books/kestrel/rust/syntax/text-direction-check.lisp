@@ -14,6 +14,8 @@
 
 (include-book "kestrel/unicode/bidi-controls" :dir :system)
 
+(local (include-book "tokenizer-correctness"))
+
 (local (include-book "kestrel/lists-light/len" :dir :system))
 (local (include-book "kestrel/typed-lists-light/nat-listp" :dir :system))
 (local (include-book "kestrel/utilities/ordinals" :dir :system))
@@ -79,8 +81,11 @@
      which may be in comments and literals.
      We do not report them either.")
    (xdoc::p
-    "We have not proved that the other kinds of lexemes
-     have none of the nine characters."))
+    "The other kinds of lexemes have none of the nine characters.
+     This is proved:
+     a source unit with no findings has none of them
+     after its shebang, if any
+     (see @(tsee no-text-direction-code-points-when-no-findings))."))
   :order-subtopics t
   :default-parent t)
 
@@ -201,5 +206,188 @@
     "A source unit with no findings is one that
      neither of the two lints of rustc reports
      (see @(see text-direction-check)).
-     The spans of the findings are offsets into the text of the source unit."))
+     The spans of the findings are offsets into the text of the source unit.")
+   (xdoc::p
+    "A source unit with no findings
+     has none of these characters after its shebang, if any:
+     see @(tsee no-text-direction-code-points-when-no-findings)."))
   (lexeme+span-list-text-direction-findings (source-unit->lexemes unit)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; A source unit with no findings has none of the characters,
+; except in a shebang.
+
+; The lexemes that the check does not look at, other than a shebang,
+; have only plain characters
+; (see plain-codes-p-of-tree->string-when-lexeme-plainp),
+; and none of the nine characters is plain:
+; none is an ASCII character, a character that can continue an identifier,
+; or a whitespace character.
+
+(defruledl member-equal-when-in-explicit-formatting-ranges
+  (implies (and (natp c)
+                (or (and (<= #x202a c) (<= c #x202e))
+                    (and (<= #x2066 c) (<= c #x2069))))
+           (member-equal c '(#x202a #x202b #x202c #x202d #x202e
+                             #x2066 #x2067 #x2068 #x2069))))
+
+(defruledl not-plain-code-p-when-explicit-formatting
+  (implies (member-equal c '(#x202a #x202b #x202c #x202d #x202e
+                             #x2066 #x2067 #x2068 #x2069))
+           (not (plain-code-p c))))
+
+(defruledl not-text-direction-code-points-p-when-plain-codes-p
+  (implies (and (plain-codes-p codes)
+                (nat-listp codes))
+           (not (text-direction-code-points-p codes)))
+  :induct (len codes)
+  :enable (text-direction-code-points-p
+           plain-codes-p
+           unicode::bidi-explicit-formatting-p-alt-def
+           (:induction len))
+  :hints ('(:use ((:instance member-equal-when-in-explicit-formatting-ranges
+                             (c (car codes)))
+                  (:instance not-plain-code-p-when-explicit-formatting
+                             (c (car codes)))))))
+
+(defruledl lexeme-plainp-when-no-lint
+  (implies (and (not (lexeme-text-direction-lint lexeme))
+                (not (equal (lexeme-kind lexeme) :shebang)))
+           (lexeme-plainp lexeme))
+  :enable (lexeme-text-direction-lint lexeme-plainp))
+
+; So a lexeme CST whose lexeme is not a finding has none of the characters.
+
+(defruledl lexeme-cst-p-when-lexeme-cst-okp
+  (implies (lexeme-cst-okp tree)
+           (lexeme-cst-p tree))
+  :enable lexeme-cst-okp)
+
+(defruledl nat-listp-of-tree->string-when-lexeme-cst-okp
+  (implies (lexeme-cst-okp tree)
+           (nat-listp (abnf::tree->string tree)))
+  :enable (lexeme-cst-okp lexeme-cst-p cst-matchp$)
+  :use (:instance nat-listp-of-tree->string-when-cst-matchp$
+                  (elem (abnf::element-rulename (abnf::rulename "lexeme")))))
+
+(defruledl no-text-direction-code-points-when-lexeme-not-finding
+  (b* ((lexeme (abs-lexeme tree edition)))
+    (implies (and (lexeme-cst-okp tree)
+                  (lexeme-cst-raw-name-okp tree)
+                  (not (and (lexeme-text-direction-lint lexeme)
+                            (text-direction-code-points-p
+                             (lexeme-code-points lexeme)))))
+             (not (text-direction-code-points-p (abnf::tree->string tree)))))
+  :enable (lexeme-code-points-of-abs-lexeme
+           lexeme-cst-p-when-lexeme-cst-okp
+           nat-listp-of-tree->string-when-lexeme-cst-okp
+           reserrp-of-abs-lexeme-when-lexeme-cst-p
+           lexeme-kind-of-abs-lexeme-not-shebang
+           lexeme-plainp-when-no-lint
+           not-text-direction-code-points-p-when-plain-codes-p)
+  :disable (abnf::tree->string)
+  :use plain-codes-p-of-tree->string-when-lexeme-plainp)
+
+; The lexemes of a correct lexing cover the input:
+; if none is a finding, the input has none of the characters.
+
+(defruledl text-direction-code-points-p-when-prefix-and-rest
+  (implies (and (prefixp x y)
+                (not (text-direction-code-points-p x))
+                (not (text-direction-code-points-p (nthcdr (len x) y))))
+           (not (text-direction-code-points-p y)))
+  :induct (prefixp x y)
+  :enable (prefixp text-direction-code-points-p len fix)
+  :disable acl2::len-of-cdr
+  :expand ((nthcdr (+ 1 (len (cdr x))) y)
+           (nthcdr 0 y)))
+
+(defruledl abs-symbols-to-nats-when-nat-listp
+  (implies (nat-listp x)
+           (equal (abs-symbols-to-nats x) x))
+  :induct t
+  :enable abs-symbols-to-nats)
+
+(local
+ (defun lexing-with-offset-induction (trees input offset)
+   (declare (xargs :measure (len trees)))
+   (b* ((trees (abnf::tree-list-fix trees))
+        (input (nat-list-fix input))
+        ((when (endp trees)) (list input offset))
+        (string (abnf::tree->string (car trees))))
+     (lexing-with-offset-induction (cdr trees)
+                                   (nthcdr (len string) input)
+                                   (+ (nfix offset) (len string))))))
+
+(defruledl no-text-direction-code-points-when-no-findings-of-lexing
+  (b* ((lexemes (lexeme-csts-to-lexemes trees offset edition)))
+    (implies (and (lexing-okp trees input)
+                  (nat-listp input)
+                  (natp offset)
+                  (not (reserrp lexemes))
+                  (not (lexeme+span-list-text-direction-findings lexemes)))
+             (not (text-direction-code-points-p input))))
+  :induct (lexing-with-offset-induction trees input offset)
+  :enable (lexeme+span-list-text-direction-findings
+           text-direction-code-points-p
+           reserrp-of-abs-lexeme-when-lexeme-cst-p
+           lexeme-cst-p-when-lexeme-cst-okp
+           nat-listp-of-tree->string-when-lexeme-cst-okp
+           abs-symbols-to-nats-when-nat-listp
+           nfix)
+  :disable (abnf::tree->string)
+  :expand ((lexing-okp trees input)
+           (lexeme-csts-to-lexemes trees offset edition))
+  :hints ('(:use ((:instance
+                   no-text-direction-code-points-when-lexeme-not-finding
+                   (tree (car (abnf::tree-list-fix trees))))
+                  (:instance
+                   text-direction-code-points-p-when-prefix-and-rest
+                   (x (abnf::tree->string (car (abnf::tree-list-fix trees))))
+                   (y input))))))
+
+; The lexemes of a source unit are those of the text after the shebang,
+; with the lexeme for the shebang before them, which is not looked at.
+
+(defrule no-text-direction-code-points-when-no-findings
+  :short "A source unit with no findings has none of
+          the explicit directional formatting characters
+          after its shebang, if any."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "If @(tsee source-unit-from-source-text) makes a source unit
+     for which @(tsee source-unit-text-direction-findings) finds nothing,
+     then the text has none of the nine characters
+     from where the shebang ends (see @(tsee shebang-length)),
+     which is the start of the text if there is no shebang.")
+   (xdoc::p
+    "The check looks at comments and at character and string literals.
+     The other lexemes, a shebang aside,
+     have only ASCII characters, characters of identifiers,
+     and whitespace characters
+     (see @(tsee plain-codes-p-of-tree->string-when-lexeme-plainp)),
+     and none of the nine characters is one of these.
+     The lexemes cover the text after the shebang,
+     because they are a correct lexing of it.")
+   (xdoc::p
+    "A shebang is not looked at, as rustc does not report it:
+     it is a line for the operating system, and not Rust code."))
+  (b* ((unit (source-unit-from-source-text source edition label))
+       (text (source-text->text source)))
+    (implies (and (not (reserrp unit))
+                  (not (source-unit-text-direction-findings unit)))
+             (not (text-direction-code-points-p
+                   (nthcdr (shebang-length text) text)))))
+  :enable (source-unit-from-source-text
+           source-unit-text-direction-findings
+           lexeme+span-list-text-direction-findings
+           lexeme-text-direction-lint)
+  :use (:instance no-text-direction-code-points-when-no-findings-of-lexing
+                  (trees (lexemize-rust
+                          (nthcdr (shebang-length (source-text->text source))
+                                  (source-text->text source))))
+                  (input (nthcdr (shebang-length (source-text->text source))
+                                 (source-text->text source)))
+                  (offset (shebang-length (source-text->text source)))))

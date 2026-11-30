@@ -168,6 +168,64 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(defrulel scalar-value-listp-when-list-in-scalar-value-set
+  (implies (and (nat-listp nats)
+                (set::list-in nats
+                              (set::union
+                               (acl2::integers-from-to 0 #xD7FF)
+                               (acl2::integers-from-to #xE000 #x10FFFF))))
+           (unicode::scalar-value-listp nats))
+  :rule-classes nil
+  :induct (len nats)
+  :enable (set::list-in
+           unicode::scalar-value-listp
+           unicode::scalar-value-p-alt-def)
+  :disable ((:e acl2::integers-from-to)
+            (:e set::union)))
+
+(defruled scalar-value-listp-of-tree->string-when-cst-matchp$
+  :short "The string of a terminated tree that matches
+          a rule of the lexical grammar
+          consists of Unicode scalar values."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This follows from
+     @('unicode-scalar-values-only-*lexical-grammar*')
+     (see @(tsee *lexical-grammar*)),
+     which is about the terminals in the rules of the grammar,
+     and from the theorem of the ABNF library
+     that relates the terminals in the rules of a grammar
+     to the terminals at the leaves of the trees that match its rules
+     (see @(see abnf::in-terminal-set)).")
+   (xdoc::p
+    "So an input that the grammar derives from the rule @('lexeme'),
+     or from any other rule,
+     has no code point in the surrogate range:
+     no hypothesis that says so is needed
+     in a theorem about such inputs."))
+  (implies (and (cst-matchp$ tree elem)
+                (abnf::element-case elem :rulename))
+           (unicode::scalar-value-listp (abnf::tree->string tree)))
+  :enable (cst-matchp$
+           abnf::element-in-termset-p
+           abnf::nat-listp-of-tree->string-when-terminated
+           unicode-scalar-values-only-*lexical-grammar*)
+  :disable ((:e acl2::integers-from-to)
+            (:e set::union)
+            abnf::leaves-in-termset-when-match-element-in-termset)
+  :use ((:instance abnf::leaves-in-termset-when-match-element-in-termset
+                   (abnf::tree tree)
+                   (abnf::element elem)
+                   (abnf::rules *lexical-grammar*)
+                   (abnf::termset (set::union
+                                   (acl2::integers-from-to 0 #xD7FF)
+                                   (acl2::integers-from-to #xE000 #x10FFFF))))
+        (:instance scalar-value-listp-when-list-in-scalar-value-set
+                   (nats (abnf::tree->string tree)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define unicode-version ()
   :returns (ver unicode::versionp)
   :parents (grammar)

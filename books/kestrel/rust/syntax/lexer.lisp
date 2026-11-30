@@ -155,7 +155,7 @@
      can later be proved equivalent to this one.")
    (xdoc::h3 "Validation against rustc")
    (xdoc::p
-    "The theorems above, and the ones still to be proved,
+    "The theorems above
      relate the lexer to our grammar and its side conditions.
      That the grammar and the side conditions describe
      the inputs that rustc lexes is not something to prove:

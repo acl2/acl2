@@ -35,8 +35,7 @@
      when the lexer succeeds,
      its result satisfies the specification @(tsee lexing-okp).
      This book proves the converse:
-     if some list of lexeme CSTs satisfies the specification
-     for an input, which is a list of Unicode scalar values,
+     if some list of lexeme CSTs satisfies the specification for an input,
      then the lexer succeeds on that input.
      With the uniqueness of correct lexings
      (see @(see lexing-uniqueness)),
@@ -2525,19 +2524,18 @@
   :disable (acl2::len-of-append
             acl2::len-of-cdr))
 
-(local
- (progn
-   (def-identifier-continue-codes-when-tree-match "ascii-letter-no-hex-digit")
-   (def-identifier-continue-codes-when-tree-match "suffix-no-hex-digit"
-     :sc4 t
-     :enable (identifier-continue-codes-p-when-ascii-letter-no-hex-digit
-              identifier-continue-codes-p-when-non-ascii-identifier-start
-              identifier-continue-codes-p-when-identifier-continue-list))
-   (def-identifier-continue-codes-when-tree-match "[ suffix-no-hex-digit ]"
-     :name identifier-continue-codes-p-when-option-suffix-no-hex-digit
-     :sc4 t
-     :enable (inline-groups
-              identifier-continue-codes-p-when-suffix-no-hex-digit))))
+(progn
+  (def-identifier-continue-codes-when-tree-match "ascii-letter-no-hex-digit")
+  (def-identifier-continue-codes-when-tree-match "suffix-no-hex-digit"
+    :sc4 t
+    :enable (identifier-continue-codes-p-when-ascii-letter-no-hex-digit
+             identifier-continue-codes-p-when-non-ascii-identifier-start
+             identifier-continue-codes-p-when-identifier-continue-list))
+  (def-identifier-continue-codes-when-tree-match "[ suffix-no-hex-digit ]"
+    :name identifier-continue-codes-p-when-option-suffix-no-hex-digit
+    :sc4 t
+    :enable (inline-groups
+             identifier-continue-codes-p-when-suffix-no-hex-digit)))
 
 ; A literal with a radix prefix, and an optional suffix:
 ; a theorem about the strings of the two trees.
@@ -3169,57 +3167,55 @@
 ; (which [SC7] rejects as a lexeme, but it is a valid lexeme CST):
 ; the candidate.
 
-(defruledl identifier-continue-codes-p-of-cons-of-code
+(defruled identifier-continue-codes-p-of-cons-of-code
   (equal (identifier-continue-codes-p (cons a x))
          (and (identifier-continue-code-p a)
               (identifier-continue-codes-p x)))
   :enable identifier-continue-codes-p)
 
-(local
- (defmacro def-identifier-continue-codes-when-radix-literal (radix
-                                                             &key digit-enable)
-   (b* ((r (acl2::string-downcase (symbol-name radix)))
-        (digit-rule (concatenate 'string r "-digit"))
-        (item-rule (concatenate 'string "( " r "-digit / \"_\" )"))
-        (lit-rule (concatenate 'string r "-literal"))
-        (pos 'lex-whitespace-char)
-        (digit-thm (acl2::packn-pos
-                    (list 'identifier-continue-codes-p-when- radix '-digit)
-                    pos))
-        (item-thm (acl2::packn-pos
-                   (list 'identifier-continue-codes-p-when- radix '-item)
+(defmacro def-identifier-continue-codes-when-radix-literal (radix
+                                                            &key digit-enable)
+  (b* ((r (acl2::string-downcase (symbol-name radix)))
+       (digit-rule (concatenate 'string r "-digit"))
+       (item-rule (concatenate 'string "( " r "-digit / \"_\" )"))
+       (lit-rule (concatenate 'string r "-literal"))
+       (pos 'lex-whitespace-char)
+       (digit-thm (acl2::packn-pos
+                   (list 'identifier-continue-codes-p-when- radix '-digit)
                    pos))
-        (list-thm (acl2::packn-pos
-                   (list 'identifier-continue-codes-p-when- radix '-item-list)
-                   pos)))
-     `(progn
-        (def-identifier-continue-codes-when-tree-match ,digit-rule
-          :enable ,digit-enable)
-        (def-identifier-continue-codes-when-tree-match ,item-rule
-          :name ,item-thm
-          :enable (inline-groups ,digit-thm))
-        (defruled ,list-thm
-          (implies (cst-list-elem-matchp trees ,item-rule)
-                   (identifier-continue-codes-p
-                    (abnf::tree-list->string trees)))
-          :induct (len trees)
-          :enable (tree-matching
-                   identifier-continue-codes-p-of-append
-                   identifier-continue-codes-p-of-nil
-                   ,item-thm
-                   (:induction len))
-          :disable tree-matching-openers)
-        (def-identifier-continue-codes-when-tree-match ,lit-rule
-          :enable (,digit-thm
-                   ,list-thm
-                   identifier-continue-codes-p-of-cons-of-code))))))
+       (item-thm (acl2::packn-pos
+                  (list 'identifier-continue-codes-p-when- radix '-item)
+                  pos))
+       (list-thm (acl2::packn-pos
+                  (list 'identifier-continue-codes-p-when- radix '-item-list)
+                  pos)))
+    `(progn
+       (def-identifier-continue-codes-when-tree-match ,digit-rule
+         :enable ,digit-enable)
+       (def-identifier-continue-codes-when-tree-match ,item-rule
+         :name ,item-thm
+         :enable (inline-groups ,digit-thm))
+       (defruled ,list-thm
+         (implies (cst-list-elem-matchp trees ,item-rule)
+                  (identifier-continue-codes-p
+                   (abnf::tree-list->string trees)))
+         :induct (len trees)
+         :enable (tree-matching
+                  identifier-continue-codes-p-of-append
+                  identifier-continue-codes-p-of-nil
+                  ,item-thm
+                  (:induction len))
+         :disable tree-matching-openers)
+       (def-identifier-continue-codes-when-tree-match ,lit-rule
+         :enable (,digit-thm
+                  ,list-thm
+                  identifier-continue-codes-p-of-cons-of-code)))))
 
-(local
- (progn
-   (def-identifier-continue-codes-when-radix-literal bin)
-   (def-identifier-continue-codes-when-radix-literal oct)
-   (def-identifier-continue-codes-when-radix-literal hex
-     :digit-enable (identifier-continue-codes-p-when-dec-digit))))
+(progn
+  (def-identifier-continue-codes-when-radix-literal bin)
+  (def-identifier-continue-codes-when-radix-literal oct)
+  (def-identifier-continue-codes-when-radix-literal hex
+    :digit-enable (identifier-continue-codes-p-when-dec-digit)))
 
 (defruledl cons-of-car-and-append-of-cdr
   (implies (consp s)
@@ -4534,11 +4530,22 @@
            (cst-matchp tree "lexeme"))
   :enable (lexeme-cst-p cst-matchp$))
 
+; The characters of a lexeme CST are Unicode scalar values,
+; as are those of every tree of the grammar.
+
+(defruledl scalar-value-listp-of-tree->string-when-lexeme-cst-okp
+  (implies (lexeme-cst-okp tree)
+           (unicode::scalar-value-listp (abnf::tree->string tree)))
+  :enable (lexeme-cst-okp
+           cst-matchp-of-lexeme-when-lexeme-cst-p)
+  :use (:instance scalar-value-listp-of-tree->string-when-cst-matchp$
+                  (elem (abnf::element-rulename (abnf::rulename "lexeme")))))
+
 ; The theorem for one lexeme:
 ; on the string of a lexeme CST followed by the remaining input,
 ; where the two satisfy the conjuncts of lexing-okp for one lexeme,
 ; the lexer succeeds.
-; The characters are Unicode scalar values.
+; The characters of the remaining input are Unicode scalar values.
 
 (defruled lex-lexeme-succeeds-when-lexeme-conditions
   (implies (and (lexeme-cst-okp tree)
@@ -4552,13 +4559,13 @@
                 (lexeme-cst-lifetime-quote-okp tree rest)
                 (lexeme-cst-unclosed-comment-okp tree rest)
                 (nat-listp rest)
-                (unicode::scalar-value-listp (abnf::tree->string tree))
                 (unicode::scalar-value-listp rest))
            (not (reserrp (mv-nth 0 (lex-lexeme
                                     (append (abnf::tree->string tree) rest))))))
   :enable (lexeme-cst-okp
            cst-matchp-of-lexeme-when-lexeme-cst-p)
   :use (lexeme-facts
+        scalar-value-listp-of-tree->string-when-lexeme-cst-okp
         (:instance lex-lexeme-succeeds-when-whitespace
                    (tree (car (car (abnf::tree-nonleaf->branches tree)))))
         (:instance lex-lexeme-succeeds-when-comment
@@ -4597,7 +4604,6 @@
                 (lexeme-cst-lifetime-quote-okp tree rest)
                 (lexeme-cst-unclosed-comment-okp tree rest)
                 (nat-listp rest)
-                (unicode::scalar-value-listp (abnf::tree->string tree))
                 (unicode::scalar-value-listp rest))
            (and (not (reserrp
                       (mv-nth 0 (lex-lexeme
@@ -4649,31 +4655,38 @@
   :enable (prefixp append len nthcdr-of-1+-len)
   :disable acl2::len-of-cdr)
 
-(defruledl scalar-value-listp-of-rest-when-append
-  (implies (and (equal (append x y) z)
-                (unicode::scalar-value-listp z))
-           (unicode::scalar-value-listp y))
-  :induct (len x)
-  :enable (append (:induction len)))
+; An input with a correct lexing consists of Unicode scalar values,
+; since the lexemes do and they cover the input.
 
-(defruledl scalar-value-listp-when-prefixp
+(defruledl scalar-value-listp-when-prefix-and-rest
   (implies (and (prefixp x y)
-                (unicode::scalar-value-listp y)
-                (true-listp x))
-           (unicode::scalar-value-listp x))
+                (unicode::scalar-value-listp x)
+                (unicode::scalar-value-listp (nthcdr (len x) y)))
+           (unicode::scalar-value-listp y))
   :induct (two-lists-induction x y)
-  :enable prefixp)
+  :enable (prefixp len nthcdr-of-1+-len)
+  :disable acl2::len-of-cdr)
+
+(defruledl scalar-value-listp-when-lexing-okp
+  (implies (and (lexing-okp trees input)
+                (nat-listp input))
+           (unicode::scalar-value-listp input))
+  :induct (lexing-okp trees input)
+  :enable (lexing-okp
+           scalar-value-listp-of-tree->string-when-lexeme-cst-okp)
+  :hints ('(:use ((:instance
+                   scalar-value-listp-when-prefix-and-rest
+                   (x (abnf::tree->string (car (abnf::tree-list-fix trees))))
+                   (y input))))))
 
 (defruledl lex-*-lexeme-when-lexing-okp
   (implies (and (lexing-okp trees input)
-                (nat-listp input)
-                (unicode::scalar-value-listp input))
+                (nat-listp input))
            (not (consp (mv-nth 1 (lex-*-lexeme input)))))
   :induct (lexing-okp trees input)
   :enable (lexing-okp
            nat-listp-of-tree->string-when-lexeme-cst-okp
-           append-of-prefix-and-nthcdr
-           scalar-value-listp-when-prefixp)
+           append-of-prefix-and-nthcdr)
   :expand ((lex-*-lexeme input))
   :hints ('(:use ((:instance
                    rest-of-lex-lexeme-when-lexeme-conditions
@@ -4682,12 +4695,11 @@
                                        (car (abnf::tree-list-fix trees))))
                                  input)))
                   (:instance
-                   scalar-value-listp-of-rest-when-append
-                   (x (abnf::tree->string (car (abnf::tree-list-fix trees))))
-                   (y (nthcdr (len (abnf::tree->string
-                                    (car (abnf::tree-list-fix trees))))
-                              input))
-                   (z input))))))
+                   scalar-value-listp-when-lexing-okp
+                   (trees (cdr (abnf::tree-list-fix trees)))
+                   (input (nthcdr (len (abnf::tree->string
+                                        (car (abnf::tree-list-fix trees))))
+                                  input)))))))
 
 (defrule lexemize-rust-succeeds-when-lexing-okp
   :short "The lexer succeeds on every input that has a correct lexing."
@@ -4697,9 +4709,11 @@
     "If some list of lexeme CSTs satisfies the specification
      @(tsee lexing-okp) for an input,
      then @(tsee lexemize-rust) does not fail on that input.
-     The input is a list of Unicode scalar values,
-     which is what the lexer is given
-     (see @(tsee utf-8-string-to-code-points)).")
+     The theorem has no hypothesis on the input:
+     an input that has a correct lexing
+     consists of Unicode scalar values,
+     because the lexemes cover it and their characters are such
+     (see @(tsee scalar-value-listp-of-tree->string-when-cst-matchp$)).")
    (xdoc::p
     "With @(tsee lexing-okp-of-lexemize-rust),
      which says that the result of the lexer, when it does not fail,
@@ -4718,13 +4732,12 @@
      or the lexeme is not maximal [SC1]:
      then a longer valid lexeme CST is exhibited,
      made from what the lexer has lexed when it fails."))
-  (implies (and (lexing-okp trees input)
-                (unicode::scalar-value-listp input))
+  (implies (lexing-okp trees input)
            (not (reserrp (lexemize-rust input))))
   :enable (lexemize-rust
-           unicode::nat-listp-when-code-point-listp
            abnf::not-reserrp-when-tree-listp)
-  :use lex-*-lexeme-when-lexing-okp)
+  :use (:instance lex-*-lexeme-when-lexing-okp
+                  (input (nat-list-fix input))))
 
 (defrule lexeme-cst-list->strings-of-lexemize-rust-when-lexing-okp
   :short "The lexer returns the lexemes of every correct lexing of its input,
@@ -4747,8 +4760,7 @@
     "The CSTs themselves may differ:
      the grammar gives some strings more than one CST
      (see @(see lexing-uniqueness))."))
-  (implies (and (lexing-okp trees input)
-                (unicode::scalar-value-listp input))
+  (implies (lexing-okp trees input)
            (equal (lexeme-cst-list->strings (lexemize-rust input))
                   (lexeme-cst-list->strings trees)))
   :use (lexemize-rust-succeeds-when-lexing-okp
@@ -4758,3 +4770,95 @@
                    (trees2 trees)))
   :disable (lexemize-rust-succeeds-when-lexing-okp
             lexing-okp-of-lexemize-rust))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled scalar-value-listp-of-input-when-lexing-okp
+  :short "An input that has a correct lexing
+          consists of Unicode scalar values."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The lexemes of a correct lexing cover the input,
+     and the characters of a lexeme CST are Unicode scalar values
+     (see @(tsee scalar-value-listp-of-tree->string-when-cst-matchp$)).
+     The specification @(tsee lexing-okp) takes its input
+     as a list of natural numbers, which this theorem refers to."))
+  (implies (lexing-okp trees input)
+           (unicode::scalar-value-listp (nat-list-fix input)))
+  :use (:instance scalar-value-listp-when-lexing-okp
+                  (input (nat-list-fix input))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The string of a tree for the content of a raw literal, for the tokenizer.
+
+; The string determines its parts:
+; the number k of "#" that start it,
+; and the characters between the double quotes,
+; which are what is left when k "#" and a double quote
+; are taken from each end.
+; The tokenizer takes these parts from the string
+; (see abs-raw-content-nats);
+; this theorem says that they give back the string.
+; It follows from the shape of the string, proved above for each kind.
+
+(local (include-book "kestrel/lists-light/take" :dir :system))
+
+(defruledl butlast-of-append-when-short
+  (implies (<= (nfix n) (len b))
+           (equal (butlast (append a b) n)
+                  (append a (butlast b n))))
+  :enable (butlast nfix fix))
+
+(defruledl butlast-when-len-at-most
+  (implies (<= (len x) (nfix n))
+           (equal (butlast x n) nil))
+  :enable (butlast nfix))
+
+(defruledl butlast-of-nthcdr-of-raw-content-shape
+  (implies (and (natp k)
+                (true-listp c))
+           (equal (butlast (nthcdr (+ 1 k)
+                                   (append (acl2::repeat k a)
+                                           (cons q
+                                                 (append c
+                                                         (cons q
+                                                               (acl2::repeat
+                                                                k a))))))
+                           (+ 1 k))
+                  c))
+  :enable (butlast-of-append-when-short
+           butlast-when-len-at-most
+           nfix))
+
+(defruled tree->string-when-raw-content
+  (implies (or (cst-matchp tree "raw-string-content")
+               (cst-matchp tree "raw-byte-string-content")
+               (cst-matchp tree "raw-c-string-content"))
+           (b* ((s (abnf::tree->string tree))
+                (k (count-leading-hashes s)))
+             (equal (append (acl2::repeat k #x23)
+                            (cons #x22
+                                  (append (butlast (nthcdr (+ 1 k) s) (+ 1 k))
+                                          (cons #x22 (acl2::repeat k #x23)))))
+                    s)))
+  :enable (nat-listp-of-tree->string-when-cst-matchp$)
+  :disable (abnf::tree->string)
+  :use ((:instance raw-string-content-shape
+                   (k (count-leading-hashes (abnf::tree->string tree)))
+                   (rest nil))
+        (:instance raw-byte-string-content-shape
+                   (k (count-leading-hashes (abnf::tree->string tree)))
+                   (rest nil))
+        (:instance raw-c-string-content-shape
+                   (k (count-leading-hashes (abnf::tree->string tree)))
+                   (rest nil))
+        (:instance butlast-of-nthcdr-of-raw-content-shape
+                   (k (count-leading-hashes (abnf::tree->string tree)))
+                   (a #x23)
+                   (q #x22)
+                   (c (abnf::tree-list->string
+                       (raw-content-chars
+                        (count-leading-hashes (abnf::tree->string tree))
+                        tree))))))

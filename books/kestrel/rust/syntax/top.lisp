@@ -25,6 +25,7 @@
 (include-book "lexer-maximal-munch")
 (include-book "lexer-completeness")
 (include-book "tokenizer")
+(include-book "tokenizer-correctness")
 (include-book "token-tree-builder")
 (include-book "input-format")
 (include-book "source-units")
@@ -78,11 +79,17 @@
      that the specification allows
      (see @(see lexer-correctness) and @(see lexer-maximal-munch)).
      It is also proved to succeed
-     on every input of Unicode scalar values that has such a lexing
+     on every input that has such a lexing
      (see @(see lexer-completeness)):
      so the lexer and the specification accept the same inputs,
      and split them into lexemes in the same way.
-     The proof for the tokenizer is future work.
+     The tokenizer is proved to reject a correct lexing
+     exactly when the lexing violates one of the two side conditions
+     that are left to it,
+     and to make keyword tokens of exactly the keywords of the edition
+     (see @(see tokenizer-correctness)):
+     so it succeeds on exactly the inputs
+     that are lexically valid in the edition.
      The tokenizer gives each identifier token its name
      in Unicode Normalization Form C, as rustc does,
      and keeps its spelling.
@@ -97,11 +104,13 @@
      A source unit holds the text of a file
      with all its lexemes, whitespace and comments included;
      the spans of tokens are offsets into that text,
-     and every source unit that is made is checked
+     and every source unit that is made is proved
      to give back its text from its lexemes.
      A separate check finds the comments and literals of a source unit
      that have characters that change the direction of text,
      as two lints of rustc do
-     (see @(see text-direction-check)).
+     (see @(see text-direction-check));
+     a source unit in which it finds nothing
+     is proved to have none of these characters after a leading shebang.
      Parsing and printing are future work."))
   :order-subtopics t)

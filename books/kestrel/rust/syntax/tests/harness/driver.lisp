@@ -419,9 +419,10 @@
 ; do not tile the input (see lexeme+span-list-tiles-p):
 ; some lexeme does not give back, from its components,
 ; the code points at its span.
-; There should be no such ids.
-; This is the check that the making of a source unit fails on;
-; here it is run on inputs that are not whole files.
+; There should be no such ids:
+; that the lexemes tile the input is proved
+; (see lexeme+span-list-tiles-p-of-lexeme-csts-to-lexemes);
+; here the predicate is run, on inputs that are not whole files.
 
 (define rv-reprint ((tests rv-test-listp)
                     (edition rust::editionp)

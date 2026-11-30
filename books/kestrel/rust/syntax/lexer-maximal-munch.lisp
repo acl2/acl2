@@ -823,7 +823,7 @@
             (abnf::tree-match-element-p tree element rules))
            (abnf::tree-terminatedp tree)))
 
-(defrulel start-of-identifier-like-codes
+(defrule start-of-identifier-like-codes
   (implies (identifier-like-codes-p i)
            (and (implies (consp i)
                          (and (natp (car i))
@@ -1195,7 +1195,7 @@
             (abnf::tree-match-element-p tree element rules))
            (abnf::tree-terminatedp tree)))
 
-(defrulel third-of-tree->string-when-raw-string-literal
+(defrule third-of-tree->string-when-raw-string-literal
   (implies (cst-matchp tree "raw-string-literal")
            (and (consp (cddr (abnf::tree->string tree)))
                 (implies (equal (cadr (abnf::tree->string tree)) #x23)
