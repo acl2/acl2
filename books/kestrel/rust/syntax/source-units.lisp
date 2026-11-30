@@ -10,6 +10,7 @@
 
 (in-package "RUST$")
 
+(include-book "extra-grammatical-restrictions")
 (include-book "input-format")
 (include-book "token-tree-builder")
 
@@ -17,6 +18,8 @@
 (include-book "kestrel/fty/defresult" :dir :system)
 (include-book "std/strings/cat" :dir :system)
 (include-book "std/util/deflist" :dir :system)
+
+(local (include-book "tokenizer-correctness"))
 
 (local (include-book "kestrel/lists-light/append" :dir :system))
 (local (include-book "kestrel/lists-light/cons" :dir :system))
@@ -158,15 +161,13 @@
      this goes down to the bytes:
      a well-formed source unit determines its file.")
    (xdoc::p
-    "The functions that make source units ensure well-formedness
-     by checking it, on the source unit that they have built,
-     and returning an error if the check fails.
-     That the check never fails,
-     which is a statement about the tokenizer
-     (every lexeme that it makes has the text that was lexed),
-     is not proved yet.
-     It has not failed on any input of our tests
-     (see @(see differential-testing)).")
+    "The functions that make source units return well-formed ones.
+     This is proved, and not checked when a source unit is made:
+     every lexeme that the tokenizer makes has the text that was lexed
+     (see @(tsee lexeme-text-of-abs-lexeme),
+     in @(see tokenizer-correctness)),
+     so the lexemes tile the text
+     (see @(tsee lexeme+span-list-tiles-p-of-lexeme-csts-to-lexemes)).")
    (xdoc::h3 "Lines and columns")
    (xdoc::p
     "The line and the column of an offset
@@ -195,127 +196,8 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; The text of tokens and of lexemes.
-
-(define int-lit-text ((lit int-litp))
-  :returns (text stringp)
-  :short "Text of an integer literal."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is the radix prefix, if any, the digits, and the suffix."))
-  (b* (((int-lit lit)))
-    (str::cat (radix-case lit.radix :dec "" :bin "0b" :oct "0o" :hex "0x")
-              lit.digits
-              lit.suffix)))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define float-lit-text ((lit float-litp))
-  :returns (text stringp)
-  :short "Text of a float literal."
-  (b* (((float-lit lit)))
-    (str::cat lit.text lit.suffix)))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define char-lit-text ((lit char-litp))
-  :returns (text stringp)
-  :short "Text of a character or byte literal."
-  (b* (((char-lit lit)))
-    (str::cat (if lit.byte "b'" "'") lit.text "'" lit.suffix)))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define str-lit-text ((lit str-litp))
-  :returns (text stringp)
-  :short "Text of a string literal, of any kind, raw or not."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is the prefix of the kind, if any;
-     for a raw literal, @('r') and its @('#') characters;
-     the text between double quotes;
-     for a raw literal, its @('#') characters again;
-     and the suffix."))
-  (b* (((str-lit lit))
-       (prefix (str-kind-case lit.kind :plain "" :byte "b" :c "c"))
-       ((unless lit.raw)
-        (str::cat prefix "\"" lit.text "\"" lit.suffix))
-       (hashes (acl2::implode (make-list lit.raw :initial-element #\#))))
-    (str::cat prefix "r" hashes "\"" lit.text "\"" hashes lit.suffix)))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define lit-text ((lit litp))
-  :returns (text stringp)
-  :short "Text of a literal."
-  (lit-case lit
-            :int (int-lit-text lit.int)
-            :float (float-lit-text lit.float)
-            :char (char-lit-text lit.char)
-            :str (str-lit-text lit.str)))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define token-text ((token tokenp))
-  :returns (text stringp)
-  :short "Text of a token."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is the token as it is written in a source text,
-     computed from the components of the token alone.
-     The text of an identifier is its spelling, not its name,
-     which is the spelling in Normalization Form C.
-     The text of a raw identifier starts with @('r#'),
-     and that of a lifetime with a single quote, or with @(''r#') if raw.
-     A doc comment has its markers:
-     @('///') or @('//!') for a line doc comment,
-     and for a block doc comment
-     @('/**') or @('/*!'), and @('*/') at the end.")
-   (xdoc::p
-    "Like the text in the components of tokens,
-     the result is a string that holds UTF-8."))
-  (token-case
-   token
-   :ident (if token.raw (str::cat "r#" token.spelling) token.spelling)
-   :keyword token.name
-   :lifetime (str::cat (if token.raw "'r#" "'") token.name)
-   :lit (lit-text token.lit)
-   :punct token.value
-   :open-delim (delim-case token.delim :paren "(" :bracket "[" :brace "{")
-   :close-delim (delim-case token.delim :paren ")" :bracket "]" :brace "}")
-   :doc-comment (b* ((outer (doc-style-case token.style :outer t :inner nil)))
-                  (if token.block
-                      (str::cat (if outer "/**" "/*!") token.content "*/")
-                    (str::cat (if outer "///" "//!") token.content)))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define lexeme-text ((lexeme lexemep))
-  :returns (text stringp)
-  :short "Text of a lexeme."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is the lexeme as it is written in a source text,
-     computed from the components of the lexeme alone
-     (see @(tsee token-text) for tokens).
-     A comment has its markers:
-     @('//') for a line comment,
-     and @('/*') and @('*/') for a block comment.
-     A shebang starts with @('#!')."))
-  (lexeme-case
-   lexeme
-   :token (token-text lexeme.token)
-   :whitespace lexeme.content
-   :comment (if lexeme.block
-                (str::cat "/*" lexeme.content "*/")
-              (str::cat "//" lexeme.content))
-   :shebang (str::cat "#!" lexeme.content)))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; The code points of tokens and of lexemes.
+; Their text, as a string, is defined with the fixtypes (see lexeme-text).
 
 (define lexeme-code-points ((lexeme lexemep))
   :returns (nats nat-listp)
@@ -716,6 +598,152 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; The lexemes that the tokenizer makes tile the text.
+
+; The lexeme that the tokenizer makes of a lexeme CST
+; has the text of the CST (see lexeme-text-of-abs-lexeme):
+; so its code points are the string of the CST.
+
+(defruledl cst-matchp-of-lexeme-when-lexeme-cst-p
+  (implies (lexeme-cst-p tree)
+           (cst-matchp tree "lexeme"))
+  :enable (lexeme-cst-p cst-matchp$))
+
+(defruledl not-reserrp-of-code-points-to-utf-8-string
+  (implies (unicode::scalar-value-listp nats)
+           (not (reserrp (code-points-to-utf-8-string nats))))
+  :enable (code-points-to-utf-8-string
+           unicode::nat-listp-when-code-point-listp
+           acl2::not-reserrp-when-stringp))
+
+(defruled lexeme-code-points-of-abs-lexeme
+  :short "The lexeme that the tokenizer makes of a lexeme CST
+          has the code points of the CST."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is @(tsee lexeme-text-of-abs-lexeme),
+     with the text decoded:
+     decoding inverts encoding; see
+     @(tsee utf-8-string-to-code-points-of-code-points-to-utf-8-string)."))
+  (implies (and (lexeme-cst-p tree)
+                (lexeme-cst-raw-name-okp tree))
+           (equal (lexeme-code-points (abs-lexeme tree edition))
+                  (abnf::tree->string tree)))
+  :enable (lexeme-code-points
+           lexeme-text-of-abs-lexeme
+           cst-matchp-of-lexeme-when-lexeme-cst-p
+           not-reserrp-of-code-points-to-utf-8-string
+           acl2::not-reserrp-when-nat-listp)
+  :disable (abnf::tree->string
+            utf-8-string-to-code-points-of-code-points-to-utf-8-string)
+  :use ((:instance utf-8-string-to-code-points-of-code-points-to-utf-8-string
+                   (text (abnf::tree->string tree)))
+        (:instance scalar-value-listp-of-tree->string-when-cst-matchp$
+                   (elem (abnf::element-rulename (abnf::rulename "lexeme"))))
+        (:instance nat-listp-of-tree->string-when-cst-matchp$
+                   (elem (abnf::element-rulename (abnf::rulename "lexeme"))))))
+
+; The lexemes of a correct lexing are not empty and cover the input,
+; and the tokenizer gives each one the span of its text.
+
+(defruledl lexeme-cst-p-when-lexeme-cst-okp
+  (implies (lexeme-cst-okp tree)
+           (lexeme-cst-p tree))
+  :enable lexeme-cst-okp)
+
+(defruledl nat-listp-of-tree->string-when-lexeme-cst-okp
+  (implies (lexeme-cst-okp tree)
+           (nat-listp (abnf::tree->string tree)))
+  :enable (lexeme-cst-p-when-lexeme-cst-okp
+           cst-matchp-of-lexeme-when-lexeme-cst-p)
+  :use (:instance nat-listp-of-tree->string-when-cst-matchp$
+                  (elem (abnf::element-rulename (abnf::rulename "lexeme")))))
+
+(defruledl abs-symbols-to-nats-when-nat-listp
+  (implies (nat-listp x)
+           (equal (abs-symbols-to-nats x) x))
+  :induct t
+  :enable abs-symbols-to-nats)
+
+(defruledl +-of-same-and-minus
+  (equal (+ a (- a) x)
+         (fix x))
+  :use (:instance associativity-of-+ (x a) (y (- a)) (z x))
+  :disable associativity-of-+)
+
+(local
+ (defun lexing-with-offset-induction (trees input offset)
+   (declare (xargs :measure (len trees)))
+   (b* ((trees (abnf::tree-list-fix trees))
+        (input (nat-list-fix input))
+        ((when (endp trees)) (list input offset))
+        (string (abnf::tree->string (car trees))))
+     (lexing-with-offset-induction (cdr trees)
+                                   (nthcdr (len string) input)
+                                   (+ (nfix offset) (len string))))))
+
+(defruledl lexeme+span-list-tiles-p-of-lexeme-csts-to-lexemes-lemma
+  (implies (and (lexing-okp trees input)
+                (nat-listp input)
+                (natp offset)
+                (not (reserrp (lexeme-csts-to-lexemes trees offset edition))))
+           (lexeme+span-list-tiles-p
+            (lexeme-csts-to-lexemes trees offset edition)
+            input
+            offset))
+  :induct (lexing-with-offset-induction trees input offset)
+  :enable (lexeme+span-list-tiles-p
+           lexeme-code-points-of-abs-lexeme
+           reserrp-of-abs-lexeme-when-lexeme-cst-p
+           lexeme-cst-p-when-lexeme-cst-okp
+           nat-listp-of-tree->string-when-lexeme-cst-okp
+           abs-symbols-to-nats-when-nat-listp
+           span-length
+           +-of-same-and-minus
+           nfix
+           fix)
+  :disable (abnf::tree->string)
+  :expand ((lexing-okp trees input)
+           (lexeme-csts-to-lexemes trees offset edition)))
+
+(defruled lexeme+span-list-tiles-p-of-lexeme-csts-to-lexemes
+  :short "The lexemes that the tokenizer makes of a correct lexing
+          tile the input."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "If a list of lexeme CSTs satisfies the specification
+     @(tsee lexing-okp) for an input,
+     and @(tsee lexeme-csts-to-lexemes) does not fail on it,
+     then the lexemes with spans that it returns
+     tile the input from the given offset
+     (see @(tsee lexeme+span-list-tiles-p)):
+     each has the code points of its CST
+     (see @(tsee lexeme-code-points-of-abs-lexeme)),
+     and the CSTs of a correct lexing cover the input."))
+  (implies (and (lexing-okp trees input)
+                (not (reserrp (lexeme-csts-to-lexemes trees offset edition))))
+           (lexeme+span-list-tiles-p
+            (lexeme-csts-to-lexemes trees offset edition)
+            input
+            offset))
+  :use (:instance lexeme+span-list-tiles-p-of-lexeme-csts-to-lexemes-lemma
+                  (input (nat-list-fix input))
+                  (offset (nfix offset))))
+
+(defruled lexeme+span-list-shebang-free-p-of-lexeme-csts-to-lexemes
+  :short "The tokenizer makes no shebang lexeme."
+  (implies (not (reserrp (lexeme-csts-to-lexemes trees offset edition)))
+           (lexeme+span-list-shebang-free-p
+            (lexeme-csts-to-lexemes trees offset edition)))
+  :induct (lexeme-csts-to-lexemes trees offset edition)
+  :enable (lexeme-csts-to-lexemes
+           lexeme+span-list-shebang-free-p
+           lexeme-kind-of-abs-lexeme-not-shebang))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; Source units.
 
 (define source-unit-text ((unit source-unitp))
@@ -763,6 +791,124 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; The source unit that is made of a source text is well-formed.
+; The lexemes that the tokenizer makes of the lexer's lexemes
+; tile the text that was lexed, which consists of Unicode scalar values,
+; and none of them is a shebang (see the theorems above).
+; If the text starts with a shebang, the lexeme that is made of it
+; has its code points, which are Unicode scalar values
+; because their encoding succeeds.
+
+(defruledl lexemes-of-lexemize-rust-facts
+  (b* ((trees (lexemize-rust input))
+       (lexemes (lexeme-csts-to-lexemes trees offset edition)))
+    (implies (and (nat-listp input)
+                  (not (reserrp trees))
+                  (not (reserrp lexemes)))
+             (and (unicode::scalar-value-listp input)
+                  (lexeme+span-list-tiles-p lexemes input offset)
+                  (lexeme+span-list-shebang-free-p lexemes))))
+  :enable (lexeme+span-list-tiles-p-of-lexeme-csts-to-lexemes
+           lexeme+span-list-shebang-free-p-of-lexeme-csts-to-lexemes)
+  :use (:instance scalar-value-listp-of-input-when-lexing-okp
+                  (trees (lexemize-rust input))))
+
+(defruledl lexeme+span-list-shebang-free-p-of-cdr
+  (implies (lexeme+span-list-shebang-free-p lexemes)
+           (lexeme+span-list-shebang-free-p (cdr lexemes)))
+  :enable lexeme+span-list-shebang-free-p)
+
+(defruledl start-of-text-when-shebang
+  (implies (and (nat-listp text)
+                (not (equal (shebang-length text) 0)))
+           (and (consp text)
+                (consp (cdr text))
+                (equal (car text) #x23)
+                (equal (cadr text) #x21)))
+  :enable (shebang-length prefixp))
+
+(defruledl list*-of-two-and-cddr
+  (implies (and (consp s)
+                (consp (cdr s))
+                (equal (car s) a)
+                (equal (cadr s) b))
+           (equal (list* a b (cddr s))
+                  s)))
+
+(defruledl lexeme-code-points-of-shebang-lemma
+  (implies (and (nat-listp sh)
+                (consp sh)
+                (consp (cdr sh))
+                (equal (car sh) #x23)
+                (equal (cadr sh) #x21)
+                (not (reserrp (code-points-to-utf-8-string (cddr sh)))))
+           (and (unicode::scalar-value-listp sh)
+                (equal (lexeme-code-points
+                        (lexeme-shebang
+                         (code-points-to-utf-8-string (cddr sh))))
+                       sh)))
+  :enable (lexeme-code-points
+           lexeme-text
+           unicode::scalar-value-listp
+           list*-of-two-and-cddr
+           acl2::not-reserrp-when-nat-listp)
+  :disable (string-append
+            utf-8-string-to-code-points-of-code-points-to-utf-8-string)
+  :expand ((code-points-to-utf-8-string (cddr sh)))
+  :use ((:instance utf-8-string-to-code-points-of-code-points-to-utf-8-string
+                   (text sh))
+        (:instance code-points-to-utf-8-string-of-append
+                   (x (list #x23 #x21))
+                   (y (cddr sh)))))
+
+(defruledl lexeme-code-points-of-shebang
+  (implies (and (nat-listp sh)
+                (consp sh)
+                (consp (cdr sh))
+                (equal (car sh) #x23)
+                (equal (cadr sh) #x21)
+                (not (reserrp (code-points-to-utf-8-string (nthcdr 2 sh)))))
+           (and (unicode::scalar-value-listp sh)
+                (equal (lexeme-code-points
+                        (lexeme-shebang
+                         (code-points-to-utf-8-string (nthcdr 2 sh))))
+                       sh)))
+  :use lexeme-code-points-of-shebang-lemma
+  :expand ((nthcdr 2 sh) (nthcdr 1 (cdr sh))))
+
+(defruledl scalar-value-listp-when-take-and-nthcdr
+  (implies (and (unicode::scalar-value-listp (take n x))
+                (unicode::scalar-value-listp (nthcdr n x))
+                (<= (nfix n) (len x)))
+           (unicode::scalar-value-listp x))
+  :disable (unicode::scalar-value-listp-of-append)
+  :use (:instance unicode::scalar-value-listp-of-append
+                  (acl2::a (take n x))
+                  (acl2::b (nthcdr n x))))
+
+(defruledl source-unit-facts-with-shebang
+  (b* ((sh (shebang-length text))
+       (content (code-points-to-utf-8-string (nthcdr 2 (take sh text)))))
+    (implies (and (nat-listp text)
+                  (not (equal sh 0))
+                  (not (reserrp content))
+                  (unicode::scalar-value-listp (nthcdr sh text))
+                  (lexeme+span-list-tiles-p lexemes (nthcdr sh text) sh))
+             (and (unicode::scalar-value-listp text)
+                  (lexeme+span-list-tiles-p
+                   (cons (lexeme+span (lexeme-shebang content) (span 0 sh))
+                         lexemes)
+                   text
+                   0))))
+  :enable (span-length nfix fix)
+  :expand ((:free (x y) (lexeme+span-list-tiles-p (cons x y) text 0)))
+  :use (start-of-text-when-shebang
+        (:instance lexeme-code-points-of-shebang
+                   (sh (take (shebang-length text) text)))
+        (:instance scalar-value-listp-when-take-and-nthcdr
+                   (n (shebang-length text))
+                   (x text))))
+
 (define source-unit-from-source-text ((source source-textp)
                                       (edition rust::editionp)
                                       (label stringp))
@@ -778,16 +924,12 @@
      Otherwise the whole text is lexed and tokenized.
      It is an error if the lexer or the tokenizer rejects the text.")
    (xdoc::p
-    "Before the source unit is returned,
-     it is checked to be well-formed (see @(tsee source-unit-wfp)),
-     and it is an error if it is not.
-     So every source unit that this function returns is well-formed,
-     as the theorem below says.
-     We have not proved that the check always succeeds,
-     that is, that the tokenizer never makes
-     a lexeme whose text differs from what was lexed;
-     it has succeeded on every input that we have tried
-     (see @(see differential-testing))."))
+    "Every source unit that this function returns is well-formed
+     (see @(tsee source-unit-wfp)), as the theorem below says:
+     the lexemes that the tokenizer makes tile the text that was lexed
+     (see @(tsee lexeme+span-list-tiles-p-of-lexeme-csts-to-lexemes)),
+     because each has the text of its lexeme CST
+     (see @(tsee lexeme-text-of-abs-lexeme))."))
   (b* ((text (source-text->text source))
        (shebang (shebang-length text))
        (trees (lexemize-rust (nthcdr shebang text)))
@@ -800,21 +942,36 @@
           (cons (make-lexeme+span
                  :lexeme (lexeme-shebang content)
                  :span (make-span :start 0 :end shebang))
-                lexemes)))
-       (unit (make-source-unit :label label
-                               :edition edition
-                               :source source
-                               :lexemes lexemes))
-       ((unless (source-unit-wfp unit))
-        (reserrf (list :lexemes-do-not-give-back-the-text))))
-    unit)
+                lexemes))))
+    (make-source-unit :label label
+                      :edition edition
+                      :source source
+                      :lexemes lexemes))
   :guard-hints (("Goal" :in-theory (enable nfix)))
 
   ///
 
   (defret source-unit-wfp-of-source-unit-from-source-text
     (implies (not (reserrp unit))
-             (source-unit-wfp unit)))
+             (source-unit-wfp unit))
+    :hints
+    (("Goal"
+      :in-theory (enable source-unit-wfp
+                         lexeme+span-list-shebang-free-p-of-cdr)
+      :use ((:instance lexemes-of-lexemize-rust-facts
+                       (input (nthcdr (shebang-length
+                                       (source-text->text source))
+                                      (source-text->text source)))
+                       (offset (shebang-length (source-text->text source))))
+            (:instance source-unit-facts-with-shebang
+                       (text (source-text->text source))
+                       (lexemes (lexeme-csts-to-lexemes
+                                 (lexemize-rust
+                                  (nthcdr (shebang-length
+                                           (source-text->text source))
+                                          (source-text->text source)))
+                                 (shebang-length (source-text->text source))
+                                 edition)))))))
 
   (defret source-unit->source-of-source-unit-from-source-text
     (implies (not (reserrp unit))

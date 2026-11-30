@@ -367,6 +367,26 @@
            utf-8-bytes-to-code-points
            utf8-partition-when-utf8=>ustring-not-fail))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruledl nats=>string-of-append
+  (equal (nats=>string (append x y))
+         (string-append (nats=>string x) (nats=>string y)))
+  :enable (nats=>string string-append))
+
+(defruled code-points-to-utf-8-string-of-append
+  :short "The encoding of two lists of code points, one after the other,
+          is the concatenation of their encodings."
+  (implies (and (unicode::scalar-value-listp x)
+                (unicode::scalar-value-listp y))
+           (equal (code-points-to-utf-8-string (append x y))
+                  (string-append (code-points-to-utf-8-string x)
+                                 (code-points-to-utf-8-string y))))
+  :enable (code-points-to-utf-8-string
+           nats=>string-of-append
+           unicode::nat-listp-when-code-point-listp)
+  :disable string-append)
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Byte order mark.

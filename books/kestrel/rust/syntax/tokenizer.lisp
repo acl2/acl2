@@ -115,8 +115,12 @@
      they are total functions on trees
      that use the @('abnf::check-tree-...') utilities
      to destructure the CSTs,
-     returning errors (never expected on lexer output)
-     if the trees do not have the expected shapes.")
+     returning errors
+     if the trees do not have the expected shapes.
+     That never happens on a lexeme CST:
+     the tokenizer rejects exactly the lexings
+     that violate [SC5] or [SC15], described next.
+     This is proved in @(see tokenizer-correctness).")
    (xdoc::p
     "Tokenization is where the edition matters [SC6]:
      an @('identifier-or-keyword') lexeme becomes
@@ -348,7 +352,8 @@
      The classification looks at the spelling.
      rustc looks at the name;
      the two agree, because a keyword, which is in ASCII,
-     is the NFC form of no other text.
+     is the NFC form of no other text:
+     see @(tsee keyword-p-of-identifier-name).
      (NFC brings in no ASCII letter other than @('K'),
      from U+212A, the Kelvin sign, which no keyword has;
      see @(see unicode::ascii-in-nfc).)"))
@@ -376,7 +381,7 @@
      The side condition [SC5] is enforced here, on the spelling
      (the four excluded names are in ASCII and have no @('K'),
      so each is the NFC form of no other text;
-     see @(tsee abs-identifier-or-keyword)):
+     see @(tsee member-equal-of-identifier-name-and-excluded-names)):
      a raw identifier must not be
      @('crate'), @('self'), @('super'), or @('Self')
      (see @(tsee lexeme-cst-raw-name-okp)
@@ -992,7 +997,11 @@
      and one with a @('#') immediately followed by
      another @('#') or by a double quote [SC15],
      in edition 2024 only
-     (see @(tsee tokenization-conditions-okp))."))
+     (see @(tsee tokenization-conditions-okp)).
+     It fails on nothing else:
+     it succeeds on exactly the inputs that have a lexing
+     satisfying @(tsee lexing-in-edition-okp)
+     (see @(see tokenizer-correctness))."))
   (b* ((trees (lexemize-rust input))
        ((when (reserrp trees)) (reserrf-push trees))
        ((fty::okf lexemes) (lexeme-csts-to-lexemes trees 0 edition)))

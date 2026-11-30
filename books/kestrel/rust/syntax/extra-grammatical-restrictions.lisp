@@ -99,7 +99,8 @@
       from the tables in @(see keywords).
       It depends on the edition,
       so it is not part of @(tsee lexing-okp);
-      the tokenizer classifies the lexemes.")
+      the tokenizer classifies the lexemes, as this condition says
+      (see @(tsee keyword-lexeme-cst-p-is-keyword-token-of-abs-lexeme)).")
     (xdoc::li
      "[SC7] Reserved numeric forms
       (text with a radix prefix that is not a literal in that radix;
@@ -1974,11 +1975,11 @@ multi-line\"#")))
    (xdoc::p
     "The trees are the lexemes of the input, in order.")
    (xdoc::p
-    "On the lexer's output,
-     the tokenizer is tested to fail
-     exactly when these conditions do not hold
-     (see @(see differential-testing));
-     proving that is future work."))
+    "On a correct lexing,
+     the tokenizer fails
+     exactly when these conditions do not hold:
+     see @(tsee reserrp-of-lexeme-csts-to-lexemes-when-lexing-okp),
+     in @(see tokenizer-correctness)."))
   (and (lexeme-cst-list-raw-names-okp trees)
        (rust::edition-case
         edition
