@@ -9644,6 +9644,8 @@
             "Illegal attempt to redeclare the single-threaded object ~s0."
             ',name))
           (t
+           (when *hcomp-book-ht* ; early load of compiled file
+             (hcomp-save-stobj-discriminator ',the-live-name))
            (setf (get ',the-live-name 'redundant-raw-lisp-discriminator)
                  (cons 'defstobj
                        (make defstobj-redundant-raw-lisp-discriminator-value

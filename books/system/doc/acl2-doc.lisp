@@ -110710,6 +110710,13 @@ it."
  well-founded-relation) rule.  See @(see community-book)
  @('system/tests/wfr-two-domains.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug
+ involving a failed @(tsee include-book) of a book defining a @(see stobj) with
+ the same name as an existing non-executable stobj: a later @(tsee defstobj)
+ event with a field of that stobj type could use the recognizer or creator of
+ the book's stobj.  For an example, see @(see community-book)
+ @('system/tests/failed-include-stobj-discriminator.lisp').</p>
+
  <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug based
  on a failed @(tsee include-book) of a book containing a different definition
  of an existing function whose calls are inlined (as with @(tsee

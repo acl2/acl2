@@ -5597,6 +5597,26 @@
                           nil))
   nil)
 
+(defun hcomp-save-stobj-discriminator (live-var)
+
+; Live-var is the live variable of a stobj (see the-live-var), whose
+; 'redundant-raw-lisp-discriminator property is about to be set by the raw Lisp
+; defstobj or defabsstobj macro during the early load of a compiled or
+; expansion file by include-book.  We save the existing value of that property,
+; unless one was already saved, for restoration by hcomp-restore-defs after the
+; load.  Otherwise, if the book's events are not all evaluated (as when the
+; include-book fails), this property could be left wrong for an existing stobj
+; using the same live variable, such as a non-executable stobj of the same
+; name.  That would be unsound, because the property is used to generate code
+; and logical definitions for later stobjs; see for example
+; translate-stobj-type-to-guard and get-stobj-creator.
+
+  (let ((ht *hcomp-stobj-discriminator-restore-ht*))
+    (when (and ht
+               (not (nth-value 1 (gethash live-var ht))))
+      (setf (gethash live-var ht)
+            (get live-var 'redundant-raw-lisp-discriminator)))))
+
 (defabbrev reclassifying-value-p (x)
 
 ; See the Essay on Hash Table Support for Compilation.
@@ -5697,8 +5717,10 @@
 ; the relevant value it had before loading these, if any, else is unbound.
 
 ; The variable *saved-hcomp-restore-hts* should have just been assigned to the
-; current value of (list* *hcomp-fn-macro-restore-ht*
-; *hcomp-const-restore-ht*).
+; current value of (list* *hcomp-fn-macro-restore-ht* *hcomp-const-restore-ht*
+; *hcomp-stobj-discriminator-restore-ht*).  The last of these is used to
+; restore the 'redundant-raw-lisp-discriminator property of stobj live
+; variables; see hcomp-save-stobj-discriminator.
 
   (when (null *saved-hcomp-restore-hts*)
     (er hard 'hcomp-restore-defs
@@ -5708,7 +5730,14 @@
          instead try to continue, but you might well encounter errors ~
          regarding having definitions in raw Common Lisp."))
   (let ((fn-macro-restore-ht (car *saved-hcomp-restore-hts*))
-        (const-restore-ht (cdr *saved-hcomp-restore-hts*)))
+        (const-restore-ht (cadr *saved-hcomp-restore-hts*))
+        (stobj-discriminator-restore-ht (cddr *saved-hcomp-restore-hts*)))
+    (when stobj-discriminator-restore-ht
+      (maphash (lambda (k val)
+                 (if val
+                     (setf (get k 'redundant-raw-lisp-discriminator) val)
+                   (remprop k 'redundant-raw-lisp-discriminator)))
+               stobj-discriminator-restore-ht))
     (when fn-macro-restore-ht
       (maphash (lambda (k val)
                  (cond ((eq val *hcomp-fake-value*)
@@ -6284,7 +6313,8 @@
                (declare (ignore c))
                (invoke-restart 'muffle-warning))))
    (let ((*hcomp-fn-macro-restore-ht* (make-hash-table :test 'eq))
-         (*hcomp-const-restore-ht* (make-hash-table :test 'eq)))
+         (*hcomp-const-restore-ht* (make-hash-table :test 'eq))
+         (*hcomp-stobj-discriminator-restore-ht* (make-hash-table :test 'eq)))
 
 ; We need to be careful about handling interrupts.  On the one hand, we want to
 ; take advantage of the "idempotency" provided by acl2-unwind-protect that is
@@ -6328,7 +6358,8 @@
                   (value nil)))
         (setq *saved-hcomp-restore-hts*
               (list* *hcomp-fn-macro-restore-ht*
-                     *hcomp-const-restore-ht*)))
+                     *hcomp-const-restore-ht*
+                     *hcomp-stobj-discriminator-restore-ht*)))
       (progn (hcomp-restore-defs)
              (setq *saved-hcomp-restore-hts* nil)
              state)
