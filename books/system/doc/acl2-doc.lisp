@@ -110782,6 +110782,14 @@ it."
  df) values (and perhaps stobj values) from the hash table.  For an example see
  @(see community-book) @('system/tests/ht-get-boundp-stobjs-out.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug for a
+ @(see stobj) whose only field is an array with an element type, such as
+ @('(and (member #\\a 1) (not integer))'), that the host Lisp (at least SBCL)
+ treats as a subtype of @('character') although ACL2 did not, so that the stobj
+ was represented as a string, which is not recognized as a live stobj.  For an
+ example, see @(see community-book)
+ @('system/tests/single-field-stobj-string.lisp').</p>
+
  <p>Fixed a soundness bug in the raw Lisp definitions of @(see stobj)
  recognizers, which had failed to guarantee that stobj recognizers return
  Boolean values.  See @(see community-book)
