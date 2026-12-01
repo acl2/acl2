@@ -154,6 +154,15 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(fty::deflist form-list
+  :short "Fixtype of lists of formulas."
+  :elt-type form
+  :true-listp t
+  :elementp-of-nil nil
+  :pred form-listp)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (fty::defset form-set
   :short "Fixtype of sets of formulas."
   :elt-type form
