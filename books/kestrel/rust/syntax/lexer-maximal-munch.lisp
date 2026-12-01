@@ -103,7 +103,21 @@
      the second reading extends over that character, and the first does not.
      The lexer fails there
      (see @(tsee lex-integer-literal)),
-     so that every lexeme that it returns is maximal."))
+     so that every lexeme that it returns is maximal.")
+   (xdoc::p
+    "The last part of this book is about the tree that the lexer returns.
+     On the string of a valid lexeme CST followed by any remaining input,
+     if the lexer takes exactly that string, it returns that CST
+     (@(tsee lex-lexeme-tree-when-lexeme-cst-okp)).
+     The proof goes through the same cases:
+     where the lexer may choose a lexeme of another kind than the CST,
+     that lexeme is longer than the string of the CST.
+     The theorem has one hypothesis beyond the ones of the property above,
+     which is the first clause of [SC7]:
+     a decimal literal with a suffix does not start with a radix prefix.
+     From this theorem, the lexemes that the lexer returns
+     are the only lexing of the input that satisfies the specification
+     (see @(tsee lexemize-rust-when-lexing-okp))."))
   :order-subtopics t
   :default-parent t)
 
@@ -2068,3 +2082,1094 @@
            lexeme-cst-list-maximal-p-of-lex-*-lexeme)
   :use lexing-okp-of-lexemize-rust-when-maximal
   :disable lexing-okp-of-lexemize-rust-when-maximal)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The tree that the lexer returns.
+
+; The theorems above say how much input the lexer takes
+; on the string of a valid lexeme CST followed by any remaining input:
+; at least that string.
+; The theorems below say which tree the lexer returns
+; when it takes exactly that string: the CST.
+; They follow the theorems above case by case,
+; and rest on the theorems about trees in the tree-completeness book
+; for the functions that lex each kind.
+; Where the lexer may choose a lexeme of another kind than the CST,
+; that lexeme is longer than the string of the CST,
+; so the lexer does not take exactly that string.
+
+; Whitespace.
+
+(defruledl lex-lexeme-tree-when-whitespace
+  (implies (and (cst-matchp tree "whitespace")
+                (<= (len rest)
+                    (len (mv-nth 1 (lex-lexeme
+                                    (append (abnf::tree->string tree)
+                                            rest))))))
+           (equal (mv-nth 0 (lex-lexeme
+                             (append (abnf::tree->string tree) rest)))
+                  (abnf::tree-nonleaf (abnf::rulename "lexeme")
+                                      (list (list (abnf::tree-fix tree))))))
+  :enable (lex-lexeme
+           lex-whitespace-when-tree-match
+           lex-whitespace-tree-when-tree-match
+           abnf::not-reserrp-when-treep))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Tokens: the function that lexes a token.
+
+; For each kind of token, on the string of a tree of that kind
+; followed by any remaining input,
+; the function, if it takes exactly that string,
+; returns the tree, as a token.
+; The keyword arguments are a side condition on the tree, and the hints.
+
+(local
+ (defmacro def-lex-token-tree-when-kind (rule &key
+                                              hyp enable use expand cases
+                                              (disable '(prefix-splitters)))
+   (b* ((call '(lex-token (append (abnf::tree->string tree) rest))))
+     `(defruledl ,(acl2::packn-pos (list 'lex-token-tree-when-
+                                         (acl2::string-upcase rule))
+                                   'lex-token)
+        (implies (and (cst-matchp tree ,rule)
+                      (cst-identifier-chars-okp tree)
+                      ,@(and hyp (list hyp))
+                      (nat-listp rest)
+                      (not (reserrp (mv-nth 0 ,call)))
+                      (<= (len rest)
+                          (len (mv-nth 1 ,call))))
+                 (equal (mv-nth 0 ,call)
+                        (abnf::tree-nonleaf
+                         (abnf::rulename "token")
+                         (list (list (abnf::tree-fix tree))))))
+        :enable (lex-token
+                 abnf::parse-next
+                 abnf::not-reserrp-when-treep
+                 nat-listp-of-tree->string-when-cst-matchp$
+                 ,@enable)
+        :use ,use
+        ,@(and cases `(:cases ,cases))
+        :expand ,expand
+        :disable ,disable))))
+
+(local
+ (def-lex-token-tree-when-kind "string-literal"
+   :hyp (string-continues-maximal-p
+         (cadr (abnf::tree-nonleaf->branches tree)))
+   :enable (lex-string-literal-when-tree-match
+            lex-string-literal-tree-when-tree-match
+            first-of-tree->string-when-string-literal)))
+
+(local
+ (def-lex-token-tree-when-kind "float-literal"
+   :hyp (implies (equal (car (last (abnf::tree->string tree))) #x2e)
+                 (number-period-follower-okp rest))
+   :enable (nfix
+            lex-float-literal-when-tree-match
+            lex-float-literal-tree-when-tree-match
+            float-literal-ahead-p-when-float-literal
+            first-of-tree->string-when-float-literal
+            prefixp-of-cons-and-append-when-first-differs)))
+
+(local
+ (def-lex-token-tree-when-kind "raw-identifier"
+   :enable (lex-raw-identifier-when-tree-match
+            lex-raw-identifier-tree-when-tree-match)
+   :use (start-of-tree->string-when-raw-identifier
+         (:instance lex-raw-string-literal-when-raw-identifier-ahead
+                    (input (append (abnf::tree->string tree) rest))))
+   :disable (acl2::prefixp-of-cons-right
+             acl2::prefixp-of-append-arg2
+             acl2::len-of-cdr)))
+
+(local
+ (def-lex-token-tree-when-kind "lifetime-token"
+   :enable (lex-lifetime-token-when-tree-match
+            lex-lifetime-token-tree-when-tree-match
+            start-of-tree->string-when-lifetime-token)
+   :use ((:instance lex-char-literal-when-ok
+                    (input (append (abnf::tree->string tree) rest))))
+   :expand ((len (abnf::tree->string tree))
+            (len (cdr (abnf::tree->string tree)))
+            (len (cddr (abnf::tree->string tree))))))
+
+(local
+ (def-lex-token-tree-when-kind "char-literal"
+   :enable (lex-char-literal-when-tree-match
+            lex-char-literal-tree-when-tree-match)
+   :use (start-of-tree->string-when-char-literal
+         (:instance lex-lifetime-token-when-second-is-backslash
+                    (input (append (abnf::tree->string tree) rest)))
+         (:instance lex-lifetime-token-when-third-is-quote
+                    (input (append (abnf::tree->string tree) rest))))))
+
+(local
+ (defmacro def-lex-token-tree-when-prefixed-literal (rule fn &key hyp use)
+   `(def-lex-token-tree-when-kind ,rule
+      :hyp ,hyp
+      :enable (,(acl2::packn-pos (list fn '-when-tree-match) 'lex-token)
+               ,(acl2::packn-pos (list fn '-tree-when-tree-match) 'lex-token))
+      :use (,(acl2::packn-pos (list 'start-of-tree->string-when-
+                                    (acl2::string-upcase rule))
+                              'lex-token)
+            (:instance lex-token-identifier-or-keyword-when-reserved-prefix
+                       (input (append (abnf::tree->string tree) rest)))
+            (:instance lex-identifier-or-keyword-when-letter
+                       (input (append (abnf::tree->string tree) rest)))
+            ,@use)
+      :disable (acl2::prefixp-of-cons-right
+                acl2::prefixp-of-append-arg2
+                acl2::len-of-cdr))))
+
+(local
+ (progn
+   (def-lex-token-tree-when-prefixed-literal "byte-literal"
+     lex-byte-literal)
+   (def-lex-token-tree-when-prefixed-literal "byte-string-literal"
+     lex-byte-string-literal
+     :hyp (string-continues-maximal-p
+           (caddr (abnf::tree-nonleaf->branches tree))))
+   (def-lex-token-tree-when-prefixed-literal "c-string-literal"
+     lex-c-string-literal
+     :hyp (string-continues-maximal-p
+           (caddr (abnf::tree-nonleaf->branches tree))))
+   (def-lex-token-tree-when-prefixed-literal "raw-byte-string-literal"
+     lex-raw-byte-string-literal
+     :hyp (raw-content-string-p
+           (abnf::tree-list->string
+            (cadr (abnf::tree-nonleaf->branches tree)))))
+   (def-lex-token-tree-when-prefixed-literal "raw-c-string-literal"
+     lex-raw-c-string-literal
+     :hyp (raw-content-string-p
+           (abnf::tree-list->string
+            (cadr (abnf::tree-nonleaf->branches tree)))))
+   (def-lex-token-tree-when-prefixed-literal "raw-string-literal"
+     lex-raw-string-literal
+     :hyp (raw-content-string-p
+           (abnf::tree-list->string
+            (cadr (abnf::tree-nonleaf->branches tree))))
+     :use (third-of-tree->string-when-raw-string-literal
+           (:instance lex-raw-identifier-when-third-is-quote-or-pound
+                      (input (append (abnf::tree->string tree) rest)))))))
+
+(defruledl lex-token-tree-when-delimiter
+  (implies (and (cst-matchp tree "delimiter")
+                (nat-listp rest))
+           (equal (mv-nth 0 (lex-token (append (abnf::tree->string tree) rest)))
+                  (abnf::tree-nonleaf (abnf::rulename "token")
+                                      (list (list (abnf::tree-fix tree))))))
+  :enable (tree-matching
+           tree-building
+           lex-token
+           lex-delimiter
+           abnf::parse-next)
+  :disable (prefix-splitters
+            acl2::append-of-cons
+            acl2::append-of-cons-arg1)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+; Punctuation: an identifier that starts with the underscore is longer.
+
+(local
+ (def-lex-token-tree-when-kind "punctuation"
+   :enable (lex-token-identifier-or-keyword
+            lex-punctuation-when-tree-match
+            lex-punctuation-tree-when-tree-match
+            punctuation-start-code-p
+            prefixp-of-cons-and-append-when-first-differs)
+   :use (punctuation-start-code-p-of-first-when-punctuation
+         len-of-tree->string-when-punctuation-and-underscore
+         (:instance len-of-lex-identifier-or-keyword-when-underscore
+                    (input (append (abnf::tree->string tree) rest))))))
+
+; Integer literals: a float literal is longer.
+
+(defruledl len-of-lex-float-literal-bound-<
+  (implies (not (reserrp (mv-nth 0 (lex-float-literal input))))
+           (< (len (mv-nth 1 (lex-float-literal input)))
+              (len (mv-nth 1 (lex-dec-literal input)))))
+  :rule-classes :linear
+  :enable (lex-float-literal
+           len-of-rest-of-parse-ichars-when-caseless-chars))
+
+(defruledl len-of-lex-float-literal-of-dec-literal-and-suffix-no-e-<
+  (implies (and (cst-matchp d "dec-literal")
+                (cst-matchp x "[ suffix-no-e ]")
+                (cst-identifier-chars-okp x)
+                (nat-listp rest)
+                (float-literal-ahead-p
+                 (append (abnf::tree->string d)
+                         (append (abnf::tree->string x) rest)))
+                (not (reserrp
+                      (mv-nth 0 (lex-float-literal
+                                 (append (abnf::tree->string d)
+                                         (append (abnf::tree->string x)
+                                                 rest)))))))
+           (< (len (mv-nth 1 (lex-float-literal
+                              (append (abnf::tree->string d)
+                                      (append (abnf::tree->string x)
+                                              rest)))))
+              (len rest)))
+  :rule-classes :linear
+  :cases ((consp (abnf::tree->string x)))
+  :enable (float-literal-ahead-p
+           lex-dec-literal-when-tree-match
+           lex-*-dec-digit/underscore-when-not-item
+           not-dec-digit/underscore-when-option-suffix-no-e
+           not-exponent-letter-when-option-suffix-no-e
+           exponent-letter-ahead-p-of-append-when-consp
+           number-period-ahead-p-is-period-and-follower-okp
+           identifier-continue-code-p-when-ascii
+           nat-listp-of-tree->string-when-cst-matchp$)
+  :expand ((identifier-continue-codes-p (abnf::tree->string x)))
+  :use ((:instance len-of-lex-float-literal-bound-<
+                   (input (append (abnf::tree->string d)
+                                  (append (abnf::tree->string x) rest))))
+        (:instance len-of-lex-*-dec-digit/underscore-<= (input rest))
+        (:instance identifier-continue-codes-p-when-option-suffix-no-e
+                   (tree x))))
+
+(defruledl lex-float-literal-when-integer-literal-<
+  (implies (and (cst-matchp tree "integer-literal")
+                (cst-identifier-chars-okp tree)
+                (nat-listp rest)
+                (float-literal-ahead-p
+                 (append (abnf::tree->string tree) rest))
+                (not (reserrp
+                      (mv-nth 0 (lex-float-literal
+                                 (append (abnf::tree->string tree) rest))))))
+           (< (len (mv-nth 1 (lex-float-literal
+                              (append (abnf::tree->string tree) rest))))
+              (len rest)))
+  :rule-classes :linear
+  :enable (tree-matching
+           identifier-chars-of-subtrees
+           tree-match-element-p-of-group
+           tree->string-when-no-rulename
+           not-tree-match-element-p-of-rulename-when-leafterm
+           not-float-literal-ahead-p-of-bin-literal
+           not-float-literal-ahead-p-of-oct-literal
+           not-float-literal-ahead-p-of-hex-literal
+           len-of-lex-float-literal-of-dec-literal-and-suffix-no-e-<)
+  :disable (lex-float-literal
+            abnf::tree->string
+            acl2::append-of-cons
+            acl2::append-of-cons-arg1)
+  :expand ((abnf::tree->string tree)
+           (:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+; The theorem for integer literals has the hypothesis from [SC7]
+; of the theorem about trees for the function that lexes them
+; (see lex-integer-literal-tree-when-tree-match).
+
+(local
+ (def-lex-token-tree-when-kind "integer-literal"
+   :hyp (implies (cst-matchp
+                  (car (car (abnf::tree-nonleaf->branches
+                             (car (car (abnf::tree-nonleaf->branches
+                                        tree))))))
+                  "dec-literal")
+                 (not (radix-prefix-p (abnf::tree->string tree))))
+   :enable (nfix
+            lex-integer-literal-when-tree-match
+            lex-integer-literal-tree-when-tree-match
+            lex-float-literal-when-integer-literal-<
+            first-of-tree->string-when-integer-literal
+            prefixp-of-cons-and-append-when-first-differs)))
+
+; Identifiers and keywords: a literal with a prefix, and a raw identifier,
+; are longer than the prefix.
+
+(local
+ (defmacro def-len-of-prefixed-token-bound (fn n)
+   `(defruledl ,(acl2::packn-pos (list 'len-of- fn '-prefix-bound) fn)
+      (implies (not (reserrp (mv-nth 0 (,fn input))))
+               (<= (+ ,n (len (mv-nth 1 (,fn input))))
+                   (len input)))
+      :rule-classes :linear
+      :enable (,fn
+               len-of-rest-of-parse-schars))))
+
+(local
+ (progn
+   (def-len-of-prefixed-token-bound lex-byte-literal 2)
+   (def-len-of-prefixed-token-bound lex-byte-string-literal 2)
+   (def-len-of-prefixed-token-bound lex-c-string-literal 2)
+   (def-len-of-prefixed-token-bound lex-raw-string-literal 2)
+   (def-len-of-prefixed-token-bound lex-raw-byte-string-literal 3)
+   (def-len-of-prefixed-token-bound lex-raw-c-string-literal 3)
+   (def-len-of-prefixed-token-bound lex-raw-identifier 3)))
+
+(local
+ (def-lex-token-tree-when-kind "identifier-or-keyword"
+   :enable (lex-token-identifier-or-keyword
+            nfix
+            lex-identifier-or-keyword-when-tree-match
+            lex-identifier-or-keyword-tree-when-tree-match
+            identifier-like-codes-p-when-identifier-or-keyword
+            first-of-tree->string-when-identifier-or-keyword
+            len-of-lex-byte-literal-prefix-bound
+            len-of-lex-byte-string-literal-prefix-bound
+            len-of-lex-c-string-literal-prefix-bound
+            len-of-lex-raw-string-literal-prefix-bound
+            len-of-lex-raw-byte-string-literal-prefix-bound
+            len-of-lex-raw-c-string-literal-prefix-bound
+            len-of-lex-raw-identifier-prefix-bound)
+   :use (first-of-tree->string-when-identifier-or-keyword-is-start
+         (:instance start-of-identifier-like-codes
+                    (i (abnf::tree->string tree)))
+         (:instance lex-identifier-or-keyword-when-tree-match (rest nil))
+         (:instance lex-identifier-or-keyword-tree-when-tree-match
+                    (rest nil)))
+   :expand ((len (abnf::tree->string tree))
+            (len (cdr (abnf::tree->string tree)))
+            (len (cddr (abnf::tree->string tree))))
+   :disable (acl2::prefixp-of-cons-right
+             acl2::prefixp-of-append-arg2
+             acl2::prefixp-when-equal-lengths
+             acl2::len-of-cdr)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Tokens: the function that lexes a lexeme.
+
+; On an input that starts as no whitespace and no comment does,
+; the lexeme that the lexer returns
+; holds the token that the function for tokens returns.
+
+(defruledl lex-lexeme-tree-when-token-ahead
+  (implies (and (nat-listp input)
+                (consp input)
+                (not (whitespace-code-p (car input)))
+                (not (prefixp '(#x2f #x2f) input))
+                (not (prefixp '(#x2f #x2a) input))
+                (not (reserrp (mv-nth 0 (lex-lexeme input)))))
+           (equal (mv-nth 0 (lex-lexeme input))
+                  (abnf::tree-nonleaf
+                   (abnf::rulename "lexeme")
+                   (list (list (mv-nth 0 (lex-token input)))))))
+  :enable (lex-lexeme
+           lex-whitespace
+           lex-whitespace-char
+           whitespace-code-p
+           abnf::parse-next
+           abnf::not-reserrp-when-treep
+           nfix)
+  :disable prefix-splitters)
+
+(local
+ (defmacro def-lex-lexeme-tree-when-token-kind (rule &key hyp use enable)
+   (b* ((call '(lex-lexeme (append (abnf::tree->string tree) rest))))
+     `(defruledl ,(acl2::packn-pos (list 'lex-lexeme-tree-when-
+                                         (acl2::string-upcase rule))
+                                   'lex-token)
+        (implies (and (cst-matchp tree ,rule)
+                      (cst-identifier-chars-okp tree)
+                      ,@(and hyp (list hyp))
+                      (nat-listp rest)
+                      (not (reserrp (mv-nth 0 ,call)))
+                      (<= (len rest)
+                          (len (mv-nth 1 ,call))))
+                 (equal (mv-nth 0 ,call)
+                        (abnf::tree-nonleaf
+                         (abnf::rulename "lexeme")
+                         (list (list (abnf::tree-nonleaf
+                                      (abnf::rulename "token")
+                                      (list (list (abnf::tree-fix
+                                                   tree)))))))))
+        :enable (,(acl2::packn-pos (list 'lex-token-tree-when-
+                                         (acl2::string-upcase rule))
+                                   'lex-token)
+                 whitespace-code-p
+                 nat-listp-of-tree->string-when-cst-matchp$
+                 ,@enable)
+        :use ((:instance lex-lexeme-when-token-ahead
+                         (input (append (abnf::tree->string tree) rest)))
+              (:instance lex-lexeme-tree-when-token-ahead
+                         (input (append (abnf::tree->string tree) rest)))
+              ,@use)
+        :disable (acl2::prefixp-of-cons-right
+                  acl2::prefixp-of-append-arg2
+                  acl2::len-of-cdr)))))
+
+(local
+ (progn
+   (def-lex-lexeme-tree-when-token-kind "string-literal"
+     :hyp (string-continues-maximal-p
+           (cadr (abnf::tree-nonleaf->branches tree)))
+     :enable (first-of-tree->string-when-string-literal))
+   (def-lex-lexeme-tree-when-token-kind "float-literal"
+     :hyp (implies (equal (car (last (abnf::tree->string tree))) #x2e)
+                   (number-period-follower-okp rest))
+     :enable (first-of-tree->string-when-float-literal))
+   (def-lex-lexeme-tree-when-token-kind "integer-literal"
+     :hyp (implies (cst-matchp
+                    (car (car (abnf::tree-nonleaf->branches
+                               (car (car (abnf::tree-nonleaf->branches
+                                          tree))))))
+                    "dec-literal")
+                   (not (radix-prefix-p (abnf::tree->string tree))))
+     :enable (first-of-tree->string-when-integer-literal))
+   (def-lex-lexeme-tree-when-token-kind "lifetime-token"
+     :enable (start-of-tree->string-when-lifetime-token))
+   (def-lex-lexeme-tree-when-token-kind "char-literal"
+     :use (start-of-tree->string-when-char-literal))
+   (def-lex-lexeme-tree-when-token-kind "byte-literal"
+     :use (start-of-tree->string-when-byte-literal))
+   (def-lex-lexeme-tree-when-token-kind "byte-string-literal"
+     :hyp (string-continues-maximal-p
+           (caddr (abnf::tree-nonleaf->branches tree)))
+     :use (start-of-tree->string-when-byte-string-literal))
+   (def-lex-lexeme-tree-when-token-kind "c-string-literal"
+     :hyp (string-continues-maximal-p
+           (caddr (abnf::tree-nonleaf->branches tree)))
+     :use (start-of-tree->string-when-c-string-literal))
+   (def-lex-lexeme-tree-when-token-kind "raw-string-literal"
+     :hyp (raw-content-string-p
+           (abnf::tree-list->string
+            (cadr (abnf::tree-nonleaf->branches tree))))
+     :use (start-of-tree->string-when-raw-string-literal))
+   (def-lex-lexeme-tree-when-token-kind "raw-byte-string-literal"
+     :hyp (raw-content-string-p
+           (abnf::tree-list->string
+            (cadr (abnf::tree-nonleaf->branches tree))))
+     :use (start-of-tree->string-when-raw-byte-string-literal))
+   (def-lex-lexeme-tree-when-token-kind "raw-c-string-literal"
+     :hyp (raw-content-string-p
+           (abnf::tree-list->string
+            (cadr (abnf::tree-nonleaf->branches tree))))
+     :use (start-of-tree->string-when-raw-c-string-literal))
+   (def-lex-lexeme-tree-when-token-kind "raw-identifier"
+     :use (start-of-tree->string-when-raw-identifier))
+   (def-lex-lexeme-tree-when-token-kind "delimiter"
+     :use (first-of-tree->string-when-delimiter))
+   (def-lex-lexeme-tree-when-token-kind "identifier-or-keyword"
+     :use (first-of-tree->string-when-identifier-or-keyword-not-whitespace
+           first-of-tree->string-when-identifier-or-keyword-is-start))))
+
+; Punctuation: a comment is longer than the "/".
+
+(defruledl len-of-lex-lexeme-bound-when-slash-star
+  (implies (and (nat-listp input)
+                (prefixp '(#x2f #x2a) input)
+                (not (reserrp (mv-nth 0 (lex-lexeme input)))))
+           (<= (+ 2 (len (mv-nth 1 (lex-lexeme input))))
+               (len input)))
+  :rule-classes :linear
+  :enable (lexeme-to-comment
+           lex-block-comment
+           lex-outer-block-doc
+           lex-inner-block-doc
+           len-of-rest-of-parse-ichars-when-caseless-chars
+           nfix
+           fix))
+
+(defruledl lex-lexeme-tree-when-punctuation
+  (implies (and (cst-matchp tree "punctuation")
+                (cst-identifier-chars-okp tree)
+                (nat-listp rest)
+                (not (reserrp
+                      (mv-nth 0 (lex-lexeme
+                                 (append (abnf::tree->string tree) rest)))))
+                (<= (len rest)
+                    (len (mv-nth 1 (lex-lexeme
+                                    (append (abnf::tree->string tree)
+                                            rest))))))
+           (equal (mv-nth 0 (lex-lexeme
+                             (append (abnf::tree->string tree) rest)))
+                  (abnf::tree-nonleaf
+                   (abnf::rulename "lexeme")
+                   (list (list (abnf::tree-nonleaf
+                                (abnf::rulename "token")
+                                (list (list (abnf::tree-fix tree)))))))))
+  :enable (lex-token-tree-when-punctuation
+           whitespace-code-p
+           punctuation-start-code-p
+           nat-listp-of-tree->string-when-cst-matchp$)
+  :use ((:instance lex-lexeme-when-token-ahead
+                   (input (append (abnf::tree->string tree) rest)))
+        (:instance lex-lexeme-tree-when-token-ahead
+                   (input (append (abnf::tree->string tree) rest)))
+        punctuation-start-code-p-of-first-when-punctuation
+        second-of-tree->string-when-punctuation-and-slash
+        (:instance len-of-lex-lexeme-bound-when-two-slashes
+                   (input (append (abnf::tree->string tree) rest)))
+        (:instance len-of-lex-lexeme-bound-when-slash-star
+                   (input (append (abnf::tree->string tree) rest))))
+  :expand ((len (abnf::tree->string tree))
+           (len (cdr (abnf::tree->string tree))))
+  :disable (acl2::prefixp-of-cons-right
+            acl2::prefixp-of-append-arg2
+            acl2::len-of-cdr))
+
+; A tree for a token is a tree for one of the fifteen kinds,
+; and is the token that holds that tree.
+
+(defruledl tree-when-token
+  (implies (cst-matchp tree "token")
+           (equal (abnf::tree-nonleaf
+                   (abnf::rulename "token")
+                   (list (list (abnf::tree-fix
+                                (car (car (abnf::tree-nonleaf->branches
+                                           tree)))))))
+                  (abnf::tree-fix tree)))
+  :enable (tree-matching
+           tree-building)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+; The conclusion is stated on the subtree,
+; so that the proof does not split on what the token is equal to.
+
+(defruledl lex-lexeme-tree-when-token
+  (b* ((sub (car (car (abnf::tree-nonleaf->branches tree))))
+       (items2 (cadr (abnf::tree-nonleaf->branches sub)))
+       (items3 (caddr (abnf::tree-nonleaf->branches sub))))
+    (implies (and (cst-matchp tree "token")
+                  (cst-identifier-chars-okp tree)
+                  (implies (cst-matchp sub "string-literal")
+                           (string-continues-maximal-p items2))
+                  (implies (or (cst-matchp sub "byte-string-literal")
+                               (cst-matchp sub "c-string-literal"))
+                           (string-continues-maximal-p items3))
+                  (implies (or (cst-matchp sub "raw-string-literal")
+                               (cst-matchp sub "raw-byte-string-literal")
+                               (cst-matchp sub "raw-c-string-literal"))
+                           (raw-content-string-p
+                            (abnf::tree-list->string items2)))
+                  (implies (and (cst-matchp sub "float-literal")
+                                (equal (car (last (abnf::tree->string sub)))
+                                       #x2e))
+                           (number-period-follower-okp rest))
+                  (implies (and (cst-matchp sub "integer-literal")
+                                (cst-matchp
+                                 (car (car (abnf::tree-nonleaf->branches
+                                            (car (car
+                                                  (abnf::tree-nonleaf->branches
+                                                   sub))))))
+                                 "dec-literal"))
+                           (not (radix-prefix-p (abnf::tree->string sub))))
+                  (nat-listp rest)
+                  (not (reserrp
+                        (mv-nth 0 (lex-lexeme
+                                   (append (abnf::tree->string tree)
+                                           rest)))))
+                  (<= (len rest)
+                      (len (mv-nth 1 (lex-lexeme
+                                      (append (abnf::tree->string tree)
+                                              rest))))))
+             (equal (mv-nth 0 (lex-lexeme
+                               (append (abnf::tree->string tree) rest)))
+                    (abnf::tree-nonleaf
+                     (abnf::rulename "lexeme")
+                     (list (list (abnf::tree-nonleaf
+                                  (abnf::rulename "token")
+                                  (list (list (abnf::tree-fix sub))))))))))
+  :enable (tree-matching
+           identifier-chars-of-subtrees
+           lex-lexeme-tree-when-identifier-or-keyword
+           lex-lexeme-tree-when-raw-identifier
+           lex-lexeme-tree-when-lifetime-token
+           lex-lexeme-tree-when-char-literal
+           lex-lexeme-tree-when-byte-literal
+           lex-lexeme-tree-when-string-literal
+           lex-lexeme-tree-when-byte-string-literal
+           lex-lexeme-tree-when-c-string-literal
+           lex-lexeme-tree-when-raw-string-literal
+           lex-lexeme-tree-when-raw-byte-string-literal
+           lex-lexeme-tree-when-raw-c-string-literal
+           lex-lexeme-tree-when-integer-literal
+           lex-lexeme-tree-when-float-literal
+           lex-lexeme-tree-when-punctuation
+           lex-lexeme-tree-when-delimiter)
+  :disable (abnf::tree->string
+            abnf::equal-of-tree-nonleaf)
+  :expand ((abnf::tree->string tree)
+           (:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Comments.
+
+; The lexer chooses the kind of a comment by the characters that start it,
+; and returns the tree that the function for that kind returns.
+
+(local
+ (defmacro def-lex-lexeme-tree-when-comment-ahead (kind fn hyps)
+   `(defruledl ,(acl2::packn-pos (list 'lex-lexeme-tree-when- kind '-ahead)
+                                 'lex-token)
+      (implies (and (nat-listp input)
+                    ,@hyps
+                    (not (reserrp (mv-nth 0 (lex-lexeme input)))))
+               (and (not (reserrp (mv-nth 0 (,fn input))))
+                    (equal (mv-nth 1 (lex-lexeme input))
+                           (mv-nth 1 (,fn input)))
+                    (equal (mv-nth 0 (lex-lexeme input))
+                           (abnf::tree-nonleaf
+                            (abnf::rulename "lexeme")
+                            (list (list (abnf::tree-nonleaf
+                                         (abnf::rulename "comment")
+                                         (list (list (mv-nth 0 (,fn
+                                                                input)))))))))))
+      :enable lexeme-to-comment)))
+
+(local
+ (progn
+   (def-lex-lexeme-tree-when-comment-ahead inner-line-doc lex-inner-line-doc
+     ((prefixp '(#x2f #x2f #x21) input)))
+   (def-lex-lexeme-tree-when-comment-ahead outer-line-doc lex-outer-line-doc
+     ((prefixp '(#x2f #x2f #x2f) input)
+      (not (prefixp '(#x2f #x2f #x2f #x2f) input))))
+   (def-lex-lexeme-tree-when-comment-ahead line-comment lex-line-comment
+     ((prefixp '(#x2f #x2f) input)
+      (not (prefixp '(#x2f #x2f #x21) input))
+      (or (not (prefixp '(#x2f #x2f #x2f) input))
+          (prefixp '(#x2f #x2f #x2f #x2f) input))))
+   (def-lex-lexeme-tree-when-comment-ahead inner-block-doc lex-inner-block-doc
+     ((prefixp '(#x2f #x2a #x21) input)))
+   (def-lex-lexeme-tree-when-comment-ahead outer-block-doc lex-outer-block-doc
+     ((prefixp '(#x2f #x2a #x2a) input)
+      (not (prefixp '(#x2f #x2a #x2a #x2a) input))
+      (not (prefixp '(#x2f #x2a #x2a #x2f) input))))
+   (def-lex-lexeme-tree-when-comment-ahead block-comment lex-block-comment
+     ((prefixp '(#x2f #x2a) input)
+      (not (prefixp '(#x2f #x2a #x21) input))
+      (or (not (prefixp '(#x2f #x2a #x2a) input))
+          (prefixp '(#x2f #x2a #x2a #x2a) input)
+          (prefixp '(#x2f #x2a #x2a #x2f) input))))))
+
+; Line comments.
+; Where the lexer chooses another kind than the kind of the tree,
+; it takes more than the string of the tree (see above).
+; The cases are on how the string of the tree and the remaining input start.
+; The theorems for the functions are also used with no remaining input,
+; for the case in which the remaining input is not a cons pair.
+
+(local
+ (defmacro def-lex-lexeme-tree-when-line-comment-kind (rule fn &key cases)
+   (b* ((call '(lex-lexeme (append (abnf::tree->string tree) rest))))
+     `(defruledl ,(acl2::packn-pos (list 'lex-lexeme-tree-when-
+                                         (acl2::string-upcase rule))
+                                   'lex-token)
+        (implies (and (cst-matchp tree ,rule)
+                      (nat-listp rest)
+                      (not (reserrp (mv-nth 0 ,call)))
+                      (<= (len rest)
+                          (len (mv-nth 1 ,call))))
+                 (equal (mv-nth 0 ,call)
+                        (abnf::tree-nonleaf
+                         (abnf::rulename "lexeme")
+                         (list (list (abnf::tree-nonleaf
+                                      (abnf::rulename "comment")
+                                      (list (list (abnf::tree-fix
+                                                   tree)))))))))
+        ,@(and cases `(:cases ,cases))
+        :use ((:instance ,(acl2::packn-pos (list fn '-when-tree-match)
+                                           'lex-token)
+                         (rest nil))
+              (:instance ,(acl2::packn-pos (list fn '-tree-when-tree-match)
+                                           'lex-token)
+                         (rest nil)))
+        :enable (cst-matchp$
+                 lex-lexeme-tree-when-inner-line-doc-ahead
+                 lex-lexeme-tree-when-outer-line-doc-ahead
+                 lex-lexeme-tree-when-line-comment-ahead
+                 ,(acl2::packn-pos (list 'start-of-tree->string-when-
+                                         (acl2::string-upcase rule))
+                                   'lex-token)
+                 ,(acl2::packn-pos (list fn '-when-tree-match) 'lex-token)
+                 ,(acl2::packn-pos (list fn '-tree-when-tree-match)
+                                   'lex-token)
+                 len-of-lex-inner-line-doc-bound
+                 len-of-lex-outer-line-doc-bound
+                 len-of-lex-line-comment-bound
+                 len-of-lex-line-comment-bound-when-four-slashes
+                 abnf::nat-listp-of-tree->string-when-terminated)
+        :disable (acl2::prefixp-of-append-arg2
+                  acl2::prefixp-when-equal-lengths
+                  acl2::prefixp-when-prefixp
+                  abnf::equal-of-tree-nonleaf)))))
+
+(local
+ (def-lex-lexeme-tree-when-line-comment-kind "inner-line-doc"
+   lex-inner-line-doc))
+
+(local
+ (def-lex-lexeme-tree-when-line-comment-kind "outer-line-doc"
+   lex-outer-line-doc
+   :cases ((consp (cdddr (abnf::tree->string tree)))
+           (and (not (consp (cdddr (abnf::tree->string tree))))
+                (consp rest)
+                (equal (car rest) #x2f)))))
+
+(local
+ (def-lex-lexeme-tree-when-line-comment-kind "line-comment"
+   lex-line-comment
+   :cases ((consp (cddr (abnf::tree->string tree)))
+           (and (not (consp (cddr (abnf::tree->string tree))))
+                (consp rest)
+                (equal (car rest) #x21))
+           (and (not (consp (cddr (abnf::tree->string tree))))
+                (consp rest)
+                (equal (car rest) #x2f)
+                (consp (cdr rest))
+                (equal (cadr rest) #x2f))
+           (and (not (consp (cddr (abnf::tree->string tree))))
+                (consp rest)
+                (equal (car rest) #x2f)
+                (not (and (consp (cdr rest))
+                          (equal (cadr rest) #x2f)))))))
+
+; Block comments.
+; The string of a tree for each kind starts
+; as the lexer requires for that kind,
+; and the function for the kind returns the tree
+; (see lex-block-comment-when-tree-match
+; and its companions for the two kinds of doc comments).
+
+(local
+ (defmacro def-lex-lexeme-tree-when-block-comment-kind (rule fn start-thm)
+   (b* ((call '(lex-lexeme (append (abnf::tree->string tree) rest))))
+     `(defruledl ,(acl2::packn-pos (list 'lex-lexeme-tree-when-
+                                         (acl2::string-upcase rule))
+                                   'lex-token)
+        (implies (and (cst-matchp tree ,rule)
+                      (nat-listp rest)
+                      (not (reserrp (mv-nth 0 ,call))))
+                 (equal (mv-nth 0 ,call)
+                        (abnf::tree-nonleaf
+                         (abnf::rulename "lexeme")
+                         (list (list (abnf::tree-nonleaf
+                                      (abnf::rulename "comment")
+                                      (list (list (abnf::tree-fix
+                                                   tree)))))))))
+        :use (,start-thm
+              ,(acl2::packn-pos (list 'start-of-tree->string-when-
+                                      (acl2::string-upcase rule))
+                                'lex-token))
+        :enable (lex-lexeme-tree-when-inner-block-doc-ahead
+                 lex-lexeme-tree-when-outer-block-doc-ahead
+                 lex-lexeme-tree-when-block-comment-ahead
+                 ,(acl2::packn-pos (list fn '-when-tree-match) 'lex-token)
+                 nat-listp-of-tree->string-when-cst-matchp$)
+        :disable (acl2::prefixp-of-append-arg2
+                  acl2::prefixp-when-equal-lengths
+                  acl2::prefixp-when-prefixp
+                  abnf::equal-of-tree-nonleaf)))))
+
+(local
+ (progn
+   (def-lex-lexeme-tree-when-block-comment-kind "inner-block-doc"
+     lex-inner-block-doc
+     doc-start-of-tree->string-when-inner-block-doc)
+   (def-lex-lexeme-tree-when-block-comment-kind "outer-block-doc"
+     lex-outer-block-doc
+     doc-start-of-tree->string-when-outer-block-doc)
+   (def-lex-lexeme-tree-when-block-comment-kind "block-comment"
+     lex-block-comment
+     plain-start-of-tree->string-when-block-comment)))
+
+; A tree for a comment is a tree for one of the six kinds,
+; and is the comment that holds that tree.
+
+(defruledl tree-when-comment
+  (implies (cst-matchp tree "comment")
+           (equal (abnf::tree-nonleaf
+                   (abnf::rulename "comment")
+                   (list (list (abnf::tree-fix
+                                (car (car (abnf::tree-nonleaf->branches
+                                           tree)))))))
+                  (abnf::tree-fix tree)))
+  :enable (tree-matching
+           tree-building)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+(defruledl lex-lexeme-tree-when-comment
+  (implies (and (cst-matchp tree "comment")
+                (nat-listp rest)
+                (not (reserrp
+                      (mv-nth 0 (lex-lexeme
+                                 (append (abnf::tree->string tree) rest)))))
+                (<= (len rest)
+                    (len (mv-nth 1 (lex-lexeme
+                                    (append (abnf::tree->string tree)
+                                            rest))))))
+           (equal (mv-nth 0 (lex-lexeme
+                             (append (abnf::tree->string tree) rest)))
+                  (abnf::tree-nonleaf
+                   (abnf::rulename "lexeme")
+                   (list (list (abnf::tree-nonleaf
+                                (abnf::rulename "comment")
+                                (list (list (abnf::tree-fix
+                                             (car (car
+                                                   (abnf::tree-nonleaf->branches
+                                                    tree))))))))))))
+  :enable (tree-matching
+           lex-lexeme-tree-when-line-comment
+           lex-lexeme-tree-when-outer-line-doc
+           lex-lexeme-tree-when-inner-line-doc
+           lex-lexeme-tree-when-block-comment
+           lex-lexeme-tree-when-outer-block-doc
+           lex-lexeme-tree-when-inner-block-doc)
+  :disable (abnf::tree->string
+            abnf::equal-of-tree-nonleaf)
+  :expand ((abnf::tree->string tree)
+           (:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Valid lexeme CSTs.
+
+; The first clause of [SC7] is stated on a lexeme CST
+; (see lexeme-cst-reserved-number-okp):
+; the CST is not a decimal integer literal
+; whose string starts with a radix prefix.
+; These theorems give it on the subtree for the integer literal,
+; in the form in which the theorem for integer literals above needs it.
+
+(defruled not-dec-literal-first-subtree-when-hex-literal
+  (implies (cst-matchp tree "hex-literal")
+           (not (cst-matchp (car (car (abnf::tree-nonleaf->branches tree)))
+                            "dec-literal")))
+  :enable (tree-matching
+           not-tree-match-element-p-of-rulename-when-leafterm)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+(defruled dec-integer-literal-lexeme-cst-p-when-dec-shape
+  (b* ((tok (car (car (abnf::tree-nonleaf->branches tree))))
+       (sub (car (car (abnf::tree-nonleaf->branches tok)))))
+    (implies (and (cst-matchp tree "lexeme")
+                  (cst-matchp tok "token")
+                  (cst-matchp sub "integer-literal")
+                  (cst-matchp
+                   (car (car (abnf::tree-nonleaf->branches
+                              (car (car (abnf::tree-nonleaf->branches sub))))))
+                   "dec-literal"))
+             (dec-integer-literal-lexeme-cst-p tree)))
+  :enable (dec-integer-literal-lexeme-cst-p
+           check-tree-utilities
+           abnf::check-tree-nonleaf-2
+           abnf::check-tree-list-list-2
+           abnf::check-tree-list-1
+           abnf::not-reserrp-when-tree-list-tuple2p
+           tree-matching
+           tree-match-element-p-of-group
+           not-tree-match-element-p-of-rulename-when-leafterm)
+  :disable (abnf::tree->string)
+  :use ((:instance
+         rulename-when-cst-matchp$
+         (tree (car (car (abnf::tree-nonleaf->branches
+                          (car (car (abnf::tree-nonleaf->branches
+                                     (car (car (abnf::tree-nonleaf->branches
+                                                (car (car (abnf::tree-nonleaf->branches
+                                                           tree)))))))))))))
+         (elem (abnf::element-rulename (abnf::rulename "dec-literal"))))
+        (:instance
+         not-dec-literal-first-subtree-when-hex-literal
+         (tree (car (car (abnf::tree-nonleaf->branches
+                          (car (car (abnf::tree-nonleaf->branches
+                                     (car (car (abnf::tree-nonleaf->branches
+                                                tree)))))))))))
+        (:instance
+         rulename-when-cst-matchp$
+         (tree (car (car (abnf::tree-nonleaf->branches
+                          (car (car (abnf::tree-nonleaf->branches tree)))))))
+         (elem (abnf::element-rulename (abnf::rulename "integer-literal")))))
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)
+           (:free (element rules)
+            (abnf::tree-match-element-p
+             (car (car (abnf::tree-nonleaf->branches tree)))
+             element rules))
+           (abnf::tree-terminatedp
+            (car (car (abnf::tree-nonleaf->branches tree))))
+           (:free (element rules)
+            (abnf::tree-match-element-p
+             (car (car (abnf::tree-nonleaf->branches
+                        (car (car (abnf::tree-nonleaf->branches tree))))))
+             element rules))
+           (abnf::tree-terminatedp
+            (car (car (abnf::tree-nonleaf->branches
+                       (car (car (abnf::tree-nonleaf->branches tree)))))))))
+
+(defrule integer-lexeme-facts
+  (b* ((tok (car (car (abnf::tree-nonleaf->branches tree))))
+       (sub (car (car (abnf::tree-nonleaf->branches tok)))))
+    (implies (and (cst-matchp tree "lexeme")
+                  (cst-matchp tok "token")
+                  (cst-matchp sub "integer-literal"))
+             (and (number-literal-lexeme-cst-p tree)
+                  (abnf::tree-terminatedp tree)
+                  (equal (abnf::tree-nonleaf->rulename? sub)
+                         (abnf::rulename "integer-literal"))
+                  (equal (abnf::tree->string tree)
+                         (abnf::tree->string sub)))))
+  :rule-classes nil
+  :enable (number-literal-lexeme-cst-p
+           check-tree-utilities
+           tree-matching)
+  :disable (abnf::tree->string)
+  :use ((:instance
+         rulename-when-cst-matchp$
+         (tree (car (car (abnf::tree-nonleaf->branches
+                          (car (car (abnf::tree-nonleaf->branches tree)))))))
+         (elem (abnf::element-rulename (abnf::rulename "integer-literal")))))
+  :expand ((abnf::tree->string tree)
+           (abnf::tree->string (car (car (abnf::tree-nonleaf->branches tree))))
+           (:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)
+           (:free (element rules)
+            (abnf::tree-match-element-p
+             (car (car (abnf::tree-nonleaf->branches tree)))
+             element rules))
+           (abnf::tree-terminatedp
+            (car (car (abnf::tree-nonleaf->branches tree))))))
+
+(defruledl not-radix-prefix-p-when-lexeme-of-dec-integer-literal
+  (b* ((tok (car (car (abnf::tree-nonleaf->branches tree))))
+       (sub (car (car (abnf::tree-nonleaf->branches tok)))))
+    (implies (and (not (and (radix-prefix-p (abnf::tree->string tree))
+                            (dec-integer-literal-lexeme-cst-p tree)))
+                  (cst-matchp tree "lexeme")
+                  (cst-matchp tok "token")
+                  (cst-matchp sub "integer-literal")
+                  (cst-matchp
+                   (car (car (abnf::tree-nonleaf->branches
+                              (car (car (abnf::tree-nonleaf->branches sub))))))
+                   "dec-literal"))
+             (not (radix-prefix-p (abnf::tree->string sub)))))
+  :use (integer-lexeme-facts
+        dec-integer-literal-lexeme-cst-p-when-dec-shape))
+
+; The case of a lexeme that holds a token,
+; from the theorem for tokens, the seven theorems
+; about side conditions in the section on valid lexeme CSTs above,
+; and the theorem just above.
+
+(defruledl lex-lexeme-tree-when-lexeme-of-token
+  (b* ((tok (car (car (abnf::tree-nonleaf->branches tree)))))
+    (implies (and (cst-matchp tree "lexeme")
+                  (cst-matchp tok "token")
+                  (cst-identifier-chars-okp tok)
+                  (lexeme-cst-raw-termination-okp tree)
+                  (lexeme-cst-string-continues-okp tree)
+                  (lexeme-cst-float-period-okp tree rest)
+                  (not (and (radix-prefix-p (abnf::tree->string tree))
+                            (dec-integer-literal-lexeme-cst-p tree)))
+                  (nat-listp rest)
+                  (not (reserrp
+                        (mv-nth 0 (lex-lexeme
+                                   (append (abnf::tree->string tok) rest)))))
+                  (<= (len rest)
+                      (len (mv-nth 1 (lex-lexeme
+                                      (append (abnf::tree->string tok)
+                                              rest))))))
+             (equal (mv-nth 0 (lex-lexeme
+                               (append (abnf::tree->string tok) rest)))
+                    (abnf::tree-nonleaf
+                     (abnf::rulename "lexeme")
+                     (list (list (abnf::tree-fix tok)))))))
+  :use ((:instance lex-lexeme-tree-when-token
+                   (tree (car (car (abnf::tree-nonleaf->branches tree)))))
+        (:instance tree-when-token
+                   (tree (car (car (abnf::tree-nonleaf->branches tree)))))
+        string-continues-maximal-p-when-lexeme-of-string-literal
+        string-continues-maximal-p-when-lexeme-of-byte-string-literal
+        string-continues-maximal-p-when-lexeme-of-c-string-literal
+        raw-content-string-p-when-lexeme-of-raw-string-literal
+        raw-content-string-p-when-lexeme-of-raw-byte-string-literal
+        raw-content-string-p-when-lexeme-of-raw-c-string-literal
+        number-period-follower-okp-when-lexeme-of-float-literal
+        not-radix-prefix-p-when-lexeme-of-dec-integer-literal))
+
+; A tree for a lexeme is a tree for whitespace, a comment, or a token,
+; and is the lexeme that holds that tree.
+
+(defruledl tree-when-lexeme
+  (implies (cst-matchp tree "lexeme")
+           (equal (abnf::tree-nonleaf
+                   (abnf::rulename "lexeme")
+                   (list (list (abnf::tree-fix
+                                (car (car (abnf::tree-nonleaf->branches
+                                           tree)))))))
+                  (abnf::tree-fix tree)))
+  :enable (tree-matching
+           tree-building)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+(defruled lex-lexeme-tree-when-lexeme-cst-okp
+  :short "On the string of a valid lexeme CST followed by more input,
+          the lexer, if it takes exactly that string, returns the CST."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This goes with @(tsee lex-lexeme-when-lexeme-cst-okp),
+     which says that the lexer, if it does not fail,
+     leaves at most the input that follows.
+     Here the lexer is assumed to leave at least that input too,
+     so that it takes exactly the string of the CST;
+     the conclusion is that the lexeme that it returns is the CST.
+     So a valid lexeme CST is determined by its string
+     and by the input that follows it.")
+   (xdoc::p
+    "There is one more hypothesis, the first clause of [SC7]
+     (see @(tsee lexeme-cst-reserved-number-okp)):
+     the CST is not a decimal integer literal
+     whose string starts with a radix prefix.
+     Without it the conclusion does not hold.
+     The text @('0b1') is the string of the CST for a binary literal,
+     which is the one that the lexer returns,
+     and it is also the string of the CST
+     for the decimal literal @('0') with the suffix @('b1'),
+     which satisfies @(tsee lexeme-cst-okp)."))
+  (implies (and (lexeme-cst-okp tree)
+                (lexeme-cst-float-period-okp tree rest)
+                (not (and (radix-prefix-p (abnf::tree->string tree))
+                          (dec-integer-literal-lexeme-cst-p tree)))
+                (nat-listp rest)
+                (not (reserrp
+                      (mv-nth 0 (lex-lexeme
+                                 (append (abnf::tree->string tree) rest)))))
+                (<= (len rest)
+                    (len (mv-nth 1 (lex-lexeme
+                                    (append (abnf::tree->string tree)
+                                            rest))))))
+           (equal (mv-nth 0 (lex-lexeme
+                             (append (abnf::tree->string tree) rest)))
+                  (abnf::tree-fix tree)))
+  :enable (lexeme-cst-okp
+           lexeme-cst-p
+           tree-matching
+           identifier-chars-of-subtrees
+           lex-lexeme-tree-when-whitespace
+           lex-lexeme-tree-when-comment)
+  :use (lex-lexeme-tree-when-lexeme-of-token
+        tree-when-lexeme
+        (:instance tree-when-comment
+                   (tree (car (car (abnf::tree-nonleaf->branches tree))))))
+  :disable (abnf::tree->string
+            abnf::equal-of-tree-nonleaf)
+  :expand ((abnf::tree->string tree)
+           (:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))

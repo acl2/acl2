@@ -121,17 +121,8 @@
            (unicode::scalar-value-listp (butlast x n)))
   :enable (butlast nfix fix))
 
-; A tree that matches a rule name is a tree for that rule.
-
-(defruledl rulename-when-cst-matchp$
-  (implies (and (cst-matchp$ tree elem)
-                (abnf::element-case elem :rulename))
-           (and (equal (abnf::tree-kind tree) :nonleaf)
-                (equal (abnf::tree-nonleaf->rulename? tree)
-                       (abnf::element-rulename->get elem))))
-  :enable cst-matchp$
-  :expand ((abnf::tree-match-element-p tree elem *lexical-grammar*)
-           (abnf::tree-terminatedp tree)))
+; A tree that matches a rule name is a tree for that rule
+; (see rulename-when-cst-matchp$).
 
 (defruledl check-tree-nonleaf?-when-cst-matchp$
   (implies (and (cst-matchp$ tree elem)

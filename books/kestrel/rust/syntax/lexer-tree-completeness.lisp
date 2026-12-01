@@ -43,18 +43,31 @@
     "For each lexing function,
      we prove what it does on an input that consists of
      the string of a tree that matches the function's rule
-     followed by any remaining input:
+     followed by any remaining input.
+     One theorem is about the input that the function leaves:
      it leaves exactly the remaining input,
      if the rule fixes where a match ends;
      or it leaves at most the remaining input,
      if the function takes as much input as it can
      (as for a run of whitespace, or the suffix of a literal).
-     This is the form of the completeness theorems of
+     A companion theorem is about the tree that the function returns:
+     it is the tree itself,
+     provided that the function does not go into the remaining input
+     (a hypothesis that is not needed
+     when the rule fixes where a match ends).
+     The two together are the form of the completeness theorems of
      the parser of ABNF grammars
-     (see @(see abnf::grammar-parser-completeness)),
-     except that the conclusions are about the remaining input
-     and not about the tree that is returned
-     (see @(see lexing-uniqueness)).")
+     (see @(see abnf::grammar-parser-completeness)).")
+   (xdoc::p
+    "The companion theorems say that
+     the rules, with the side conditions, are not ambiguous:
+     a function returns one tree,
+     so two trees for the same rule and with the same string,
+     on which the function stops at the same place,
+     are the same tree.
+     For lexemes this is @(tsee lex-lexeme-tree-when-lexeme-cst-okp),
+     from which it follows that an input has at most one correct lexing
+     (see @(tsee lexemize-rust-when-lexing-okp)).")
    (xdoc::p
     "There are such theorems for the lexing functions of:
      the character classes;
@@ -86,7 +99,8 @@
      into the remaining input:
      as far as the digits and underscores at its start.")
    (xdoc::p
-    "The theorems for block comments and for the content of raw literals
+    "For block comments and for the content of raw literals,
+     the theorems about the input that the functions leave
      are about the strings that satisfy [SC2] and [SC10],
      not about trees.
      They are in @(see lexer-correctness),
@@ -99,12 +113,23 @@
      (see @(tsee block-comment-string-p-of-tree->string-when-block-comment),
      @(tsee block-comment-string-p-of-tree->string-when-outer-block-doc),
      and @(tsee block-comment-string-p-of-tree->string-when-inner-block-doc)),
-     so the theorems about strings apply to those trees.")
+     so the theorems about strings apply to those trees.
+     The theorems about the trees that these functions return are here.
+     For the content of a raw literal,
+     the function returns the tree
+     if it stops where the string of the tree ends.
+     For block comments, whose rules fix where a match ends,
+     one theorem for each function gives
+     both the tree and the remaining input;
+     since the rules are mutually recursive,
+     the proof is by induction on the trees.")
    (xdoc::p
     "The theorem for a lexing function is named after the function,
      with @('-when-tree-match') added,
      or with @('-when-tree-list-match') for a function that
-     lexes a repetition.
+     lexes a repetition;
+     the companion about the tree has
+     @('-tree-when-tree-match') and @('-trees-when-tree-list-match').
      With them are theorems about
      the first characters of the strings of trees,
      and about the first characters on which lexing functions fail,
@@ -277,6 +302,18 @@
            (not (abnf::tree-match-element-p tree elem rules)))
   :expand (abnf::tree-match-element-p tree elem rules))
 
+; A tree that matches a rule name is a tree for that rule.
+
+(defruled rulename-when-cst-matchp$
+  (implies (and (cst-matchp$ tree elem)
+                (abnf::element-case elem :rulename))
+           (and (equal (abnf::tree-kind tree) :nonleaf)
+                (equal (abnf::tree-nonleaf->rulename? tree)
+                       (abnf::element-rulename->get elem))))
+  :enable cst-matchp$
+  :expand ((abnf::tree-match-element-p tree elem *lexical-grammar*)
+           (abnf::tree-terminatedp tree)))
+
 ; A list of trees matches a repetition of zero or more elements
 ; exactly when each tree matches the element.
 
@@ -442,6 +479,237 @@
            (not (prefixp (cons a x) (append y z))))
   :enable (prefixp append))
 
+; The match of a fixed string, when it succeeds,
+; leaves the input without the characters of the string.
+
+(defruled len-of-rest-of-parse-ichars-when-caseless-chars
+  (implies (and (syntaxp (quotep chars))
+                (stringp chars)
+                (caseless-chars-p (str::explode chars))
+                (not (reserrp (mv-nth 0 (abnf::parse-ichars chars input)))))
+           (equal (len (mv-nth 1 (abnf::parse-ichars chars input)))
+                  (- (len input) (len (str::explode chars)))))
+  :use (:instance acl2::len-when-prefixp
+                  (x (acl2::chars=>nats (str::explode chars)))
+                  (y (nat-list-fix input)))
+  :enable (abnf::parse-ichars
+           parse-ichars-aux-when-caseless-chars
+           abnf::not-reserrp-when-treep
+           not-reserrp-when-nat-listp
+           nfix)
+  :disable acl2::len-when-prefixp)
+
+(defruled len-of-rest-of-parse-schars
+  (implies (and (syntaxp (quotep chars))
+                (stringp chars)
+                (not (reserrp (mv-nth 0 (abnf::parse-schars chars input)))))
+           (equal (len (mv-nth 1 (abnf::parse-schars chars input)))
+                  (- (len input) (len (str::explode chars)))))
+  :use (:instance acl2::len-when-prefixp
+                  (x (acl2::chars=>nats (str::explode chars)))
+                  (y (nat-list-fix input)))
+  :enable (abnf::parse-schars
+           parse-schars-aux-is-prefix-match
+           abnf::not-reserrp-when-treep
+           not-reserrp-when-nat-listp
+           nfix)
+  :disable acl2::len-when-prefixp)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Comparing the tree that a lexing function builds with a given tree.
+
+; The companion theorems below say that a lexing function returns
+; the tree whose string it is given.
+; The function builds its tree from the trees that
+; the functions that it calls return, and from the leaves for fixed strings;
+; the given tree matches the function's rule,
+; so its branches have the shape that the rule gives them.
+; These rules reduce the equality of the two trees
+; to equalities of their parts.
+
+; An equality with a list that is built with cons
+; becomes equalities with its car and with its cdr.
+; A quoted constant is opened in this way only when its car is
+; a tree or a list of trees:
+; not, for example, a rule name, which starts with a keyword.
+
+(defruled equal-of-cons-right
+  (implies (syntaxp (not (quotep a)))
+           (equal (equal x (cons a b))
+                  (and (consp x)
+                       (equal (car x) a)
+                       (equal (cdr x) b)))))
+
+(defruled equal-of-cons-right-when-constant-trees
+  (implies (and (syntaxp (quotep a))
+                (or (abnf::treep a)
+                    (abnf::tree-listp a)))
+           (equal (equal x (cons a b))
+                  (and (consp x)
+                       (equal (car x) a)
+                       (equal (cdr x) b)))))
+
+(defruled equal-of-nil-when-true-listp
+  (implies (true-listp x)
+           (equal (equal x nil)
+                  (not (consp x)))))
+
+; The trees that match one element are a list of one tree.
+
+(defruled cdr-when-len-is-1
+  (implies (and (equal (len x) 1)
+                (true-listp x))
+           (equal (cdr x) nil))
+  :enable len
+  :disable acl2::len-of-cdr
+  :expand ((len x) (len (cdr x))))
+
+; An equality with a constant tree becomes equalities with its parts.
+; The prover gets a constant tree when a lexing function runs on
+; an input that is constant, such as the string of a punctuation
+; with no remaining input.
+
+(defruled equal-of-constant-leafterm
+  (implies (and (syntaxp (quotep c))
+                (abnf::treep c)
+                (abnf::tree-case c :leafterm))
+           (equal (equal x c)
+                  (and (abnf::treep x)
+                       (abnf::tree-case x :leafterm)
+                       (equal (abnf::tree-leafterm->get x)
+                              (abnf::tree-leafterm->get c)))))
+  :rule-classes
+  (:rewrite
+   (:rewrite
+    :corollary
+    (implies (and (syntaxp (quotep c))
+                  (abnf::treep c)
+                  (abnf::tree-case c :leafterm))
+             (equal (equal c x)
+                    (and (abnf::treep x)
+                         (abnf::tree-case x :leafterm)
+                         (equal (abnf::tree-leafterm->get x)
+                                (abnf::tree-leafterm->get c)))))))
+  :use ((:instance abnf::tree-leafterm-of-fields (x x))
+        (:instance abnf::tree-leafterm-of-fields (x c)))
+  :disable (abnf::tree-leafterm-of-fields
+            abnf::equal-of-tree-leafterm))
+
+(defruled equal-of-constant-nonleaf
+  (implies (and (syntaxp (quotep c))
+                (abnf::treep c)
+                (abnf::tree-case c :nonleaf))
+           (equal (equal x c)
+                  (and (abnf::treep x)
+                       (abnf::tree-case x :nonleaf)
+                       (equal (abnf::tree-nonleaf->rulename? x)
+                              (abnf::tree-nonleaf->rulename? c))
+                       (equal (abnf::tree-nonleaf->branches x)
+                              (abnf::tree-nonleaf->branches c)))))
+  :rule-classes
+  (:rewrite
+   (:rewrite
+    :corollary
+    (implies (and (syntaxp (quotep c))
+                  (abnf::treep c)
+                  (abnf::tree-case c :nonleaf))
+             (equal (equal c x)
+                    (and (abnf::treep x)
+                         (abnf::tree-case x :nonleaf)
+                         (equal (abnf::tree-nonleaf->rulename? x)
+                                (abnf::tree-nonleaf->rulename? c))
+                         (equal (abnf::tree-nonleaf->branches x)
+                                (abnf::tree-nonleaf->branches c)))))))
+  :use ((:instance abnf::tree-nonleaf-of-fields (x x))
+        (:instance abnf::tree-nonleaf-of-fields (x c)))
+  :disable (abnf::tree-nonleaf-of-fields
+            abnf::equal-of-tree-nonleaf))
+
+; The tree for a fixed string that is matched
+; is the leaf with the codes of the string's characters.
+; This is not used as a rewrite rule for the tree:
+; rewriting the tree under the hypothesis that the match succeeds
+; would keep the rewriter from establishing, where it has to,
+; that a match fails.
+; The rules that are used rewrite an equality with the tree,
+; and the tree where it is fixed.
+
+(defruledl tree-of-parse-ichars-when-caseless-chars
+  (implies (and (stringp chars)
+                (caseless-chars-p (str::explode chars))
+                (not (reserrp (mv-nth 0 (abnf::parse-ichars chars input)))))
+           (equal (mv-nth 0 (abnf::parse-ichars chars input))
+                  (abnf::tree-leafterm
+                   (acl2::chars=>nats (str::explode chars)))))
+  :enable (abnf::parse-ichars
+           parse-ichars-aux-when-caseless-chars
+           not-reserrp-when-nat-listp))
+
+(defruledl tree-of-parse-schars
+  (implies (and (stringp chars)
+                (not (reserrp (mv-nth 0 (abnf::parse-schars chars input)))))
+           (equal (mv-nth 0 (abnf::parse-schars chars input))
+                  (abnf::tree-leafterm
+                   (acl2::chars=>nats (str::explode chars)))))
+  :enable (abnf::parse-schars
+           parse-schars-aux-is-prefix-match
+           not-reserrp-when-nat-listp))
+
+(defruled equal-of-tree-of-parse-ichars-when-caseless-chars
+  (implies (and (syntaxp (quotep chars))
+                (stringp chars)
+                (caseless-chars-p (str::explode chars))
+                (not (reserrp (mv-nth 0 (abnf::parse-ichars chars input)))))
+           (equal (equal x (mv-nth 0 (abnf::parse-ichars chars input)))
+                  (equal x (abnf::tree-leafterm
+                            (acl2::chars=>nats (str::explode chars))))))
+  :enable tree-of-parse-ichars-when-caseless-chars)
+
+(defruled equal-of-tree-of-parse-schars
+  (implies (and (syntaxp (quotep chars))
+                (stringp chars)
+                (not (reserrp (mv-nth 0 (abnf::parse-schars chars input)))))
+           (equal (equal x (mv-nth 0 (abnf::parse-schars chars input)))
+                  (equal x (abnf::tree-leafterm
+                            (acl2::chars=>nats (str::explode chars))))))
+  :enable tree-of-parse-schars)
+
+(defruled tree-fix-of-tree-of-parse-ichars-when-caseless-chars
+  (implies (and (syntaxp (quotep chars))
+                (stringp chars)
+                (caseless-chars-p (str::explode chars))
+                (not (reserrp (mv-nth 0 (abnf::parse-ichars chars input)))))
+           (equal (abnf::tree-fix (mv-nth 0 (abnf::parse-ichars chars input)))
+                  (abnf::tree-leafterm
+                   (acl2::chars=>nats (str::explode chars)))))
+  :enable tree-of-parse-ichars-when-caseless-chars)
+
+(defruled tree-fix-of-tree-of-parse-schars
+  (implies (and (syntaxp (quotep chars))
+                (stringp chars)
+                (not (reserrp (mv-nth 0 (abnf::parse-schars chars input)))))
+           (equal (abnf::tree-fix (mv-nth 0 (abnf::parse-schars chars input)))
+                  (abnf::tree-leafterm
+                   (acl2::chars=>nats (str::explode chars)))))
+  :enable tree-of-parse-schars)
+
+(deftheory tree-building
+  '(equal-of-cons-right
+    equal-of-cons-right-when-constant-trees
+    equal-of-nil-when-true-listp
+    cdr-when-len-is-1
+    equal-of-constant-leafterm
+    equal-of-constant-nonleaf
+    abnf::equal-of-tree-leafterm
+    abnf::equal-of-tree-nonleaf
+    equal-of-tree-of-parse-ichars-when-caseless-chars
+    equal-of-tree-of-parse-schars
+    tree-fix-of-tree-of-parse-ichars-when-caseless-chars
+    tree-fix-of-tree-of-parse-schars
+    len-of-rest-of-parse-ichars-when-caseless-chars
+    len-of-rest-of-parse-schars))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Lexing the string of a tree.
@@ -450,15 +718,21 @@
 ; consists of the string of a tree that matches the function's rule,
 ; followed by any remaining input.
 ; This is the form of the completeness theorems of the parser of ABNF
-; grammars (see abnf::grammar-parser-completeness), except that the
-; conclusions are about the input that the function leaves, and not
-; about the tree that it returns.
-; There are two kinds of conclusions.
+; grammars (see abnf::grammar-parser-completeness), in two theorems:
+; one about the input that the function leaves,
+; and a companion about the tree that it returns.
+; There are two kinds of conclusions about the input that is left.
 ; For a function whose rule fixes where a match ends,
 ; the function succeeds and leaves exactly the remaining input.
 ; For a function that takes as much input as it can,
 ; the function leaves at most the remaining input;
 ; and it leaves exactly that if it cannot go on into it.
+; The companion says that the function returns the tree itself.
+; For a function that takes as much input as it can,
+; this is under the hypothesis that it does not go into
+; the remaining input: that it leaves at least as much.
+; (Then it leaves exactly the remaining input,
+; and what it has lexed is the string of the tree.)
 
 ; The proofs open the matching of the tree against its rule,
 ; and use the theorems for the functions that the lexing function calls.
@@ -551,16 +825,38 @@
 ; The rule is in ABNF notation, as for cst-matchp;
 ; a long one can be given as a list of strings, which are joined.
 
+; The macro also generates the companion about the tree,
+; named after the function with -tree-when-tree-match,
+; when :tree or :tree-only is given.
+; The companion has the hypotheses of the theorem;
+; that the function does not fail, for the kinds that may fail;
+; and that the function leaves at least the remaining input,
+; for the kinds that take as much input as they can.
+; Its proof has the hints of the theorem,
+; with the rules that compare trees,
+; and with the rules given as :tree in addition
+; (the companions for the functions that the lexing function calls;
+; t if there are none),
+; or with the rules given as :tree-only in place of
+; the rules that the theorem enables.
+; The argument :tree-hyp is a hypothesis of the companion alone.
+
 (defmacro def-lex-when-tree-match (fn rule kind
                                       &key
                                       name hyp sc4 then
-                                      enable disable expand use)
+                                      enable disable expand use
+                                      tree tree-only tree-hyp)
   (b* ((thm (or name (acl2::packn-pos (list fn '-when-tree-match) fn)))
+       (tree-thm (acl2::packn-pos (list fn '-tree-when-tree-match) fn))
        (rule (if (stringp rule) rule (acl2::string-append-lst rule)))
        (call `(,fn (append (abnf::tree->string tree) rest)))
        (hyps `(and (cst-matchp tree ,rule)
                    ,@(and sc4 '((cst-identifier-chars-okp tree)))
                    ,@(and hyp (list hyp))))
+       (expands `((:free (element rules)
+                   (abnf::tree-match-element-p tree element rules))
+                  (abnf::tree-terminatedp tree)
+                  ,@expand))
        (hints `(:enable (tree-matching
                          ,fn
                          ,@(and sc4 '(identifier-chars-of-subtrees))
@@ -569,62 +865,91 @@
                           acl2::append-of-cons-arg1
                           ,@disable)
                 :use ,use
-                :expand ((:free (element rules)
-                          (abnf::tree-match-element-p tree element rules))
-                         (abnf::tree-terminatedp tree)
-                         ,@expand))))
-    (case kind
-      (:exact
-       `(defruled ,thm
-          (implies ,hyps
-                   (and (not (reserrp (mv-nth 0 ,call)))
-                        (equal (mv-nth 1 ,call)
-                               (nat-list-fix rest))))
-          ,@hints))
-      (:exact-if-ok
-       `(defruled ,thm
-          (implies (and ,hyps
-                        (not (reserrp (mv-nth 0 ,call))))
-                   (equal (mv-nth 1 ,call)
-                          (nat-list-fix rest)))
-          ,@hints))
-      (:at-most
-       `(defruled ,thm
-          (implies ,hyps
-                   (and (not (reserrp (mv-nth 0 ,call)))
-                        (<= (len (mv-nth 1 ,call))
-                            (len rest))))
-          :rule-classes
-          ((:rewrite
-            :corollary (implies ,hyps
-                                (not (reserrp (mv-nth 0 ,call)))))
-           (:linear
-            :corollary (implies ,hyps
-                                (<= (len (mv-nth 1 ,call))
-                                    (len rest)))))
-          ,@hints))
-      (:continues
-       `(defruled ,thm
-          (implies ,hyps
-                   (and (not (reserrp (mv-nth 0 ,call)))
-                        (equal (mv-nth 1 ,call)
-                               (mv-nth 1 (,then rest)))))
-          ,@hints))
-      (:continues-if-ok
-       `(defruled ,thm
-          (implies (and ,hyps
-                        (not (reserrp (mv-nth 0 ,call))))
-                   (equal (mv-nth 1 ,call)
-                          (mv-nth 1 (,then rest))))
-          ,@hints))
-      (t ; :at-most-if-ok
-       `(defruled ,thm
-          (implies (and ,hyps
-                        (not (reserrp (mv-nth 0 ,call))))
-                   (<= (len (mv-nth 1 ,call))
-                       (len rest)))
-          :rule-classes :linear
-          ,@hints)))))
+                :expand ,expands))
+       (okp (member-eq kind '(:exact-if-ok :at-most-if-ok :continues-if-ok)))
+       (greedyp (member-eq kind '(:at-most :at-most-if-ok
+                                  :continues :continues-if-ok)))
+       (tree-events
+        (and (or tree tree-only)
+             `((defruled ,tree-thm
+                 (implies (and ,hyps
+                               ,@(and tree-hyp (list tree-hyp))
+                               ,@(and okp
+                                      `((not (reserrp (mv-nth 0 ,call)))))
+                               ,@(and greedyp
+                                      `((<= (len rest)
+                                            (len (mv-nth 1 ,call))))))
+                          (equal (mv-nth 0 ,call)
+                                 (abnf::tree-fix tree)))
+                 :enable (tree-matching
+                          tree-building
+                          ,fn
+                          ,@(and sc4 '(identifier-chars-of-subtrees))
+                          ,@(or tree-only
+                                (append enable (and (consp tree) tree))))
+                 :disable (acl2::append-of-cons
+                           acl2::append-of-cons-arg1
+                           (:e abnf::tree-leafterm)
+                           (:e abnf::tree-nonleaf)
+                           ,@disable)
+                 :use ,use
+                 :expand ,expands))))
+       (event
+        (case kind
+          (:exact
+           `(defruled ,thm
+              (implies ,hyps
+                       (and (not (reserrp (mv-nth 0 ,call)))
+                            (equal (mv-nth 1 ,call)
+                                   (nat-list-fix rest))))
+              ,@hints))
+          (:exact-if-ok
+           `(defruled ,thm
+              (implies (and ,hyps
+                            (not (reserrp (mv-nth 0 ,call))))
+                       (equal (mv-nth 1 ,call)
+                              (nat-list-fix rest)))
+              ,@hints))
+          (:at-most
+           `(defruled ,thm
+              (implies ,hyps
+                       (and (not (reserrp (mv-nth 0 ,call)))
+                            (<= (len (mv-nth 1 ,call))
+                                (len rest))))
+              :rule-classes
+              ((:rewrite
+                :corollary (implies ,hyps
+                                    (not (reserrp (mv-nth 0 ,call)))))
+               (:linear
+                :corollary (implies ,hyps
+                                    (<= (len (mv-nth 1 ,call))
+                                        (len rest)))))
+              ,@hints))
+          (:continues
+           `(defruled ,thm
+              (implies ,hyps
+                       (and (not (reserrp (mv-nth 0 ,call)))
+                            (equal (mv-nth 1 ,call)
+                                   (mv-nth 1 (,then rest)))))
+              ,@hints))
+          (:continues-if-ok
+           `(defruled ,thm
+              (implies (and ,hyps
+                            (not (reserrp (mv-nth 0 ,call))))
+                       (equal (mv-nth 1 ,call)
+                              (mv-nth 1 (,then rest))))
+              ,@hints))
+          (t ; :at-most-if-ok
+           `(defruled ,thm
+              (implies (and ,hyps
+                            (not (reserrp (mv-nth 0 ,call))))
+                       (<= (len (mv-nth 1 ,call))
+                           (len rest)))
+              :rule-classes :linear
+              ,@hints)))))
+    (if tree-events
+        `(progn ,event ,@tree-events)
+      event)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -634,7 +959,8 @@
   (b* ((fn (acl2::packn-pos (list 'lex- (acl2::string-upcase rulename))
                             'lex-whitespace-char)))
     `(def-lex-when-tree-match ,fn ,rulename :exact
-       :enable (abnf::parse-next nfix))))
+       :enable (abnf::parse-next nfix)
+       :tree t)))
 
 (def-lex-char-class-when-tree-match "whitespace-char")
 (def-lex-char-class-when-tree-match "ascii-letter")
@@ -723,11 +1049,21 @@
 ; The keyword argument says whether the side condition
 ; on identifier characters [SC4] is a hypothesis on the trees.
 
+; Two more theorems are about the trees that the function returns.
+; A repetition function that leaves all its input has taken no element,
+; since an element is not empty.
+; So the repetition function returns the list of trees itself,
+; if it does not go into the remaining input: this is the companion.
+
 (defmacro def-lex-repetition-when-tree-list-match (rep-fn
                                                    elem-fn
                                                    elem-string
                                                    &key sc4)
   (b* ((elem-thm (acl2::packn-pos (list elem-fn '-when-tree-match) rep-fn))
+       (elem-tree-thm (acl2::packn-pos (list elem-fn '-tree-when-tree-match)
+                                       rep-fn))
+       (elem-len-thm (acl2::packn-pos (list 'len-of- elem-fn '-<) rep-fn))
+       (rep-len-thm (acl2::packn-pos (list 'len-of- rep-fn '-<=) rep-fn))
        (len-thm (acl2::packn-pos (list 'len-of- rep-fn '-when-tree-list-match)
                                  rep-fn))
        (rest-thm (acl2::packn-pos (list rep-fn '-when-tree-list-match)
@@ -735,6 +1071,10 @@
        (append-thm (acl2::packn-pos
                     (list rep-fn '-of-append-when-tree-list-match)
                     rep-fn))
+       (none-thm (acl2::packn-pos (list rep-fn '-when-nothing-taken) rep-fn))
+       (trees-thm (acl2::packn-pos (list rep-fn '-trees-when-tree-list-match)
+                                   rep-fn))
+       (call `(,rep-fn (append (abnf::tree-list->string trees) rest)))
        (hyps `((cst-list-elem-matchp trees ,elem-string)
                ,@(and sc4 '((cst-list-identifier-chars-okp trees)))))
        (enable `(tree-matching
@@ -743,6 +1083,29 @@
                  ,@(and sc4 '(identifier-chars-of-subtrees))
                  (:induction len))))
     `(progn
+       (defruled ,none-thm
+         (implies (<= (len input)
+                      (len (mv-nth 1 (,rep-fn input))))
+                  (and (equal (mv-nth 0 (,rep-fn input))
+                              nil)
+                       (equal (mv-nth 1 (,rep-fn input))
+                              (nat-list-fix input))))
+         :expand (,rep-fn input)
+         :use ((:instance ,elem-len-thm)
+               (:instance ,rep-len-thm (input (mv-nth 1 (,elem-fn input)))))
+         :disable (,elem-len-thm ,rep-len-thm))
+       (defruled ,trees-thm
+         (implies (and ,@hyps
+                       (<= (len rest)
+                           (len (mv-nth 1 ,call))))
+                  (equal (mv-nth 0 ,call)
+                         (abnf::tree-list-fix trees)))
+         :induct (len trees)
+         :enable (,@enable
+                  tree-building
+                  ,elem-tree-thm
+                  ,none-thm)
+         :disable tree-matching-openers)
        (defruled ,append-thm
          (implies (and ,@hyps)
                   (equal (mv-nth 1 (,rep-fn
@@ -785,7 +1148,9 @@
 
 (def-lex-when-tree-match lex-whitespace "whitespace" :at-most
   :enable (lex-whitespace-char-when-tree-match
-           len-of-lex-*-whitespace-char-when-tree-list-match))
+           len-of-lex-*-whitespace-char-when-tree-list-match)
+  :tree (lex-whitespace-char-tree-when-tree-match
+         lex-*-whitespace-char-trees-when-tree-list-match))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -795,12 +1160,15 @@
 ; so it leaves at most the remaining input.
 
 (def-lex-when-tree-match lex-inner-line-doc "inner-line-doc" :at-most
-  :enable (len-of-lex-*-not-lf-when-tree-list-match))
+  :enable (len-of-lex-*-not-lf-when-tree-list-match)
+  :tree (lex-*-not-lf-trees-when-tree-list-match))
 
 (def-lex-when-tree-match lex-outer-line-doc "outer-line-doc" :at-most
   :enable (inline-groups
            lex-not-slash-lf-when-tree-match
-           len-of-lex-*-not-lf-when-tree-list-match))
+           len-of-lex-*-not-lf-when-tree-list-match)
+  :tree (lex-not-slash-lf-tree-when-tree-match
+         lex-*-not-lf-trees-when-tree-list-match))
 
 ; In a plain line comment, a second // may follow the first:
 ; there the function for the character after the first // fails,
@@ -817,7 +1185,9 @@
   :enable (inline-groups
            lex-not-slash-bang-lf-when-tree-match
            lex-not-slash-bang-lf-when-slash
-           len-of-lex-*-not-lf-when-tree-list-match))
+           len-of-lex-*-not-lf-when-tree-list-match)
+  :tree (lex-not-slash-bang-lf-tree-when-tree-match
+         lex-*-not-lf-trees-when-tree-list-match))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -894,11 +1264,18 @@
            abnf::not-reserrp-when-treep
            nfix))
 
+; For the companion, the function is run on each of the punctuation strings:
+; where it takes a longer string, it goes into the remaining input.
+
 (def-lex-when-tree-match lex-punctuation "punctuation" :at-most
-  :enable (lex-punctuation-cascade-of-append))
+  :enable (lex-punctuation-cascade-of-append)
+  :tree-only (lex-punctuation-cascade
+              lex-punctuation-string
+              nfix))
 
 (def-lex-when-tree-match lex-delimiter "delimiter" :exact
-  :enable (abnf::parse-next nfix))
+  :enable (abnf::parse-next nfix)
+  :tree t)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -976,20 +1353,26 @@
            lex-dec-digit-when-not-dec-digit
            first-of-tree->string-when-dec-digit
            abnf::parse-next
-           nfix))
+           nfix)
+  :tree (lex-dec-digit-tree-when-tree-match))
 
 (def-lex-when-tree-match lex-quote-escape "quote-escape" :exact
   :enable (lex-dquote-when-tree-match
-           first-of-tree->string-when-dquote))
+           first-of-tree->string-when-dquote)
+  :tree (lex-dquote-tree-when-tree-match))
 
 (def-lex-when-tree-match lex-ascii-escape "ascii-escape" :exact
   :enable (lex-oct-digit-when-tree-match
-           lex-hex-digit-when-tree-match))
+           lex-hex-digit-when-tree-match)
+  :tree (lex-oct-digit-tree-when-tree-match
+         lex-hex-digit-tree-when-tree-match))
 
 (def-lex-when-tree-match lex-byte-escape "byte-escape" :exact
   :enable (lex-hex-digit-when-tree-match
            lex-dquote-when-tree-match
-           first-of-tree->string-when-dquote))
+           first-of-tree->string-when-dquote)
+  :tree (lex-hex-digit-tree-when-tree-match
+         lex-dquote-tree-when-tree-match))
 
 (def-lex-when-tree-match lex-c-byte-escape "c-byte-escape" :exact
   :enable (inline-groups
@@ -997,7 +1380,10 @@
            lex-nonzero-hex-digit-when-zero
            lex-hex-digit-when-tree-match
            lex-dquote-when-tree-match
-           first-of-tree->string-when-dquote))
+           first-of-tree->string-when-dquote)
+  :tree (lex-nonzero-hex-digit-tree-when-tree-match
+         lex-hex-digit-tree-when-tree-match
+         lex-dquote-tree-when-tree-match))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1038,7 +1424,8 @@
   (and (natp first) (not (equal first #x5f)))
   :enable (first-of-tree->string-when-dec-digit))
 
-(def-lex-when-tree-match lex-underscore "\"_\"" :exact)
+(def-lex-when-tree-match lex-underscore "\"_\"" :exact
+  :tree t)
 
 (def-lex-repetition-when-tree-list-match lex-*-underscore
   lex-underscore "\"_\"")
@@ -1047,7 +1434,9 @@
   :exact
   :hyp (reserrp (mv-nth 0 (lex-underscore rest)))
   :enable (lex-hex-digit-when-tree-match
-           lex-*-underscore-when-tree-list-match))
+           lex-*-underscore-when-tree-list-match)
+  :tree (lex-hex-digit-tree-when-tree-match
+         lex-*-underscore-trees-when-tree-list-match))
 
 (def-first-of-tree->string "( hex-digit *\"_\" )"
   (and (natp first) (not (equal first #x5f)))
@@ -1101,6 +1490,29 @@
   :expand ((:free (input) (lex-unicode-escape-groups n input))
            (abnf::tree-list->string trees)))
 
+(defruled lex-unicode-escape-groups-trees-when-tree-list-match
+  (implies (and (cst-list-elem-matchp trees "( hex-digit *\"_\" )")
+                (<= (len trees) (nfix n))
+                (nat-listp rest)
+                (reserrp (mv-nth 0 (lex-hex-digit rest)))
+                (reserrp (mv-nth 0 (lex-underscore rest))))
+           (equal (mv-nth 0 (lex-unicode-escape-groups
+                             n (append (abnf::tree-list->string trees) rest)))
+                  (abnf::tree-list-fix trees)))
+  :induct (lex-unicode-escape-groups-induction trees n)
+  :enable (tree-matching
+           tree-building
+           lex-unicode-escape-groups
+           lex-hex-digit-underscores-when-tree-match
+           lex-hex-digit-underscores-tree-when-tree-match
+           lex-hex-digit-underscores-when-lex-hex-digit-fails
+           lex-underscore-of-groups-when-lex-underscore-fails
+           nfix)
+  :disable (tree-matching-openers
+            tree-list->string-when-consp)
+  :expand ((:free (input) (lex-unicode-escape-groups n input))
+           (abnf::tree-list->string trees)))
+
 ; A list of trees matches a repetition of one to six elements
 ; exactly when it has one to six trees and each matches the element.
 
@@ -1128,7 +1540,9 @@
            lex-underscore-of-groups-when-lex-underscore-fails
            lex-underscore-when-not-underscore
            lex-hex-digit-when-not-hex-digit
-           first-of-tree->string-when-hex-digit-underscores))
+           first-of-tree->string-when-hex-digit-underscores)
+  :tree (lex-hex-digit-underscores-tree-when-tree-match
+         lex-unicode-escape-groups-trees-when-tree-list-match))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1144,7 +1558,9 @@
 
 (def-lex-when-tree-match lex-string-continue "string-continue" :at-most
   :enable (lex-lf-when-tree-match
-           len-of-lex-*-skipped-whitespace-char-when-tree-list-match))
+           len-of-lex-*-skipped-whitespace-char-when-tree-list-match)
+  :tree (lex-lf-tree-when-tree-match
+         lex-*-skipped-whitespace-char-trees-when-tree-list-match))
 
 (def-lex-when-tree-match lex-string-continue "string-continue" :exact
   :name lex-string-continue-when-tree-match-exact
@@ -1268,7 +1684,11 @@
            lex-ascii-escape-when-second-differs
            first-two-of-tree->string-when-quote-escape
            first-two-of-tree->string-when-ascii-escape
-           first-two-of-tree->string-when-unicode-escape))
+           first-two-of-tree->string-when-unicode-escape)
+  :tree (lex-char-literal-char-tree-when-tree-match
+         lex-quote-escape-tree-when-tree-match
+         lex-ascii-escape-tree-when-tree-match
+         lex-unicode-escape-tree-when-tree-match))
 
 (def-lex-when-tree-match lex-byte-literal-item
   "( ascii-for-char / byte-escape )"
@@ -1276,7 +1696,9 @@
   :enable (lex-ascii-for-char-when-tree-match
            lex-byte-escape-when-tree-match
            lex-ascii-for-char-when-backslash
-           first-two-of-tree->string-when-byte-escape))
+           first-two-of-tree->string-when-byte-escape)
+  :tree (lex-ascii-for-char-tree-when-tree-match
+         lex-byte-escape-tree-when-tree-match))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1336,7 +1758,8 @@
            nfix
            identifier-char-cst-okp
            identifier-start-code-p)
-  :use (:instance identifier-char-cst-okp-when-cst-identifier-chars-okp))
+  :use (:instance identifier-char-cst-okp-when-cst-identifier-chars-okp)
+  :tree t)
 
 (def-lex-when-tree-match lex-non-ascii-identifier-continue
   "non-ascii-identifier-continue"
@@ -1346,14 +1769,17 @@
            nfix
            identifier-char-cst-okp
            identifier-continue-code-p)
-  :use (:instance identifier-char-cst-okp-when-cst-identifier-chars-okp))
+  :use (:instance identifier-char-cst-okp-when-cst-identifier-chars-okp)
+  :tree t)
 
 (def-lex-when-tree-match lex-identifier-start "identifier-start" :exact
   :sc4 t
   :enable (lex-ascii-letter-when-tree-match
            lex-non-ascii-identifier-start-when-tree-match
            lex-ascii-letter-when-not-letter
-           first-of-tree->string-when-non-ascii-identifier-start))
+           first-of-tree->string-when-non-ascii-identifier-start)
+  :tree (lex-ascii-letter-tree-when-tree-match
+         lex-non-ascii-identifier-start-tree-when-tree-match))
 
 (defruled lex-identifier-start-when-ascii-and-not-letter
   (implies (and (consp input)
@@ -1384,7 +1810,10 @@
            lex-dec-digit-when-not-dec-digit
            parse-ichars-of-underscore-when-not-underscore
            first-of-tree->string-when-dec-digit
-           first-of-tree->string-when-non-ascii-identifier-continue))
+           first-of-tree->string-when-non-ascii-identifier-continue)
+  :tree (lex-ascii-letter-tree-when-tree-match
+         lex-dec-digit-tree-when-tree-match
+         lex-non-ascii-identifier-continue-tree-when-tree-match))
 
 (def-lex-repetition-when-tree-list-match lex-*-identifier-continue
   lex-identifier-continue "identifier-continue"
@@ -1396,15 +1825,20 @@
   :enable (lex-identifier-start-when-tree-match
            lex-identifier-start-when-ascii-and-not-letter
            lex-identifier-continue-when-tree-match
-           len-of-lex-*-identifier-continue-when-tree-list-match))
+           len-of-lex-*-identifier-continue-when-tree-list-match)
+  :tree (lex-identifier-start-tree-when-tree-match
+         lex-identifier-continue-tree-when-tree-match
+         lex-*-identifier-continue-trees-when-tree-list-match))
 
 (def-lex-when-tree-match lex-suffix "suffix" :at-most
   :sc4 t
-  :enable (lex-identifier-or-keyword-when-tree-match))
+  :enable (lex-identifier-or-keyword-when-tree-match)
+  :tree (lex-identifier-or-keyword-tree-when-tree-match))
 
 (def-lex-when-tree-match lex-option-suffix "[ suffix ]" :at-most
   :sc4 t
-  :enable (lex-suffix-when-tree-match))
+  :enable (lex-suffix-when-tree-match)
+  :tree (lex-suffix-tree-when-tree-match))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1528,11 +1962,13 @@
 
 (def-lex-when-tree-match lex-raw-identifier "raw-identifier" :at-most
   :sc4 t
-  :enable (lex-identifier-or-keyword-when-tree-match))
+  :enable (lex-identifier-or-keyword-when-tree-match)
+  :tree (lex-identifier-or-keyword-tree-when-tree-match))
 
 (def-lex-when-tree-match lex-raw-lifetime "raw-lifetime" :at-most
   :sc4 t
-  :enable (lex-identifier-or-keyword-when-tree-match))
+  :enable (lex-identifier-or-keyword-when-tree-match)
+  :tree (lex-identifier-or-keyword-tree-when-tree-match))
 
 ; The function for lifetimes tries a raw lifetime first.
 ; On the string of a tree for a lifetime that is not raw, it finds one
@@ -1551,9 +1987,9 @@
                 (not (reserrp
                       (mv-nth 0 (lex-raw-lifetime
                                  (append '(#x27) (append i rest)))))))
-           (<= (len (mv-nth 1 (lex-raw-lifetime
-                               (append '(#x27) (append i rest)))))
-               (len rest)))
+           (< (len (mv-nth 1 (lex-raw-lifetime
+                              (append '(#x27) (append i rest)))))
+              (len rest)))
   :rule-classes :linear
   :cases ((consp (cdr i)))
   :expand ((identifier-like-codes-p i)
@@ -1565,9 +2001,34 @@
            nthcdr
            len
            nfix)
-  :disable acl2::len-of-cdr
-  :use (:instance len-of-lex-identifier-or-keyword-<=
+  :disable (acl2::len-of-cdr
+            len-of-lex-identifier-or-keyword-<)
+  :use (:instance len-of-lex-identifier-or-keyword-<
                   (input (nthcdr 3 (append '(#x27) (append i rest))))))
+
+; For the lifetime '_, the function looks for an identifier after the quote.
+; An identifier that starts with an underscore has a second character,
+; so if the function finds one there,
+; it takes more than the string of the tree.
+
+(defruled len-of-lex-identifier-or-keyword-when-underscore
+  (implies (and (consp input)
+                (equal (car input) #x5f)
+                (not (reserrp (mv-nth 0 (lex-identifier-or-keyword input)))))
+           (<= (+ 2 (len (mv-nth 1 (lex-identifier-or-keyword input))))
+               (len input)))
+  :rule-classes :linear
+  :enable (lex-identifier-or-keyword
+           lex-identifier-start-when-ascii-and-not-letter
+           len-of-rest-of-parse-ichars-when-caseless-chars)
+  :use ((:instance len-of-lex-identifier-continue-<
+                   (input (mv-nth 1 (abnf::parse-ichars "_" input))))
+        (:instance len-of-lex-*-identifier-continue-<=
+                   (input (mv-nth 1 (lex-identifier-continue
+                                     (mv-nth 1 (abnf::parse-ichars
+                                                "_" input)))))))
+  :disable (len-of-lex-identifier-continue-<
+            len-of-lex-*-identifier-continue-<=))
 
 (def-lex-when-tree-match lex-lifetime-token "lifetime-token" :at-most
   :sc4 t
@@ -1577,7 +2038,10 @@
            lex-raw-lifetime-when-not-prefix
            len-of-lex-raw-lifetime-of-quote-and-identifier-like
            identifier-like-codes-p-when-identifier-or-keyword
-           first-of-tree->string-when-identifier-or-keyword))
+           first-of-tree->string-when-identifier-or-keyword)
+  :tree (lex-raw-lifetime-tree-when-tree-match
+         lex-identifier-or-keyword-tree-when-tree-match
+         len-of-lex-identifier-or-keyword-when-underscore))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1592,12 +2056,16 @@
   :sc4 t
   :hyp (nat-listp rest)
   :enable (lex-char-literal-item-when-tree-match
-           lex-option-suffix-when-tree-match))
+           lex-option-suffix-when-tree-match)
+  :tree (lex-char-literal-item-tree-when-tree-match
+         lex-option-suffix-tree-when-tree-match))
 
 (def-lex-when-tree-match lex-byte-literal "byte-literal" :at-most
   :sc4 t
   :enable (lex-byte-literal-item-when-tree-match
-           lex-option-suffix-when-tree-match))
+           lex-option-suffix-when-tree-match)
+  :tree (lex-byte-literal-item-tree-when-tree-match
+         lex-option-suffix-tree-when-tree-match))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1699,7 +2167,12 @@
            string-continue-item-cst-p
            check-tree-utilities
            cst-string-continue-nonleaf
-           cst-string-continue-rulename))
+           cst-string-continue-rulename)
+  :tree (lex-string-literal-char-tree-when-tree-match
+         lex-quote-escape-tree-when-tree-match
+         lex-ascii-escape-tree-when-tree-match
+         lex-unicode-escape-tree-when-tree-match
+         lex-string-continue-tree-when-tree-match))
 
 (defruled lex-*-string-literal-item-when-tree-list-match
   (implies
@@ -1741,6 +2214,48 @@
             (append (abnf::tree->string (car trees))
                     (append (abnf::tree-list->string (cdr trees)) rest)))))
 
+(defruled lex-*-string-literal-item-trees-when-tree-list-match
+  (implies
+   (and (cst-list-elem-matchp+
+         trees
+         "( string-literal-char / quote-escape / ascii-escape"
+         " / unicode-escape / string-continue )")
+        (abnf::tree-listp trees)
+        (string-continues-maximal-p trees)
+        (nat-listp rest)
+        (consp rest)
+        (equal (car rest) #x22)
+        (not (reserrp
+              (mv-nth 0 (lex-dquote
+                         (mv-nth 1 (lex-*-string-literal-item
+                                    (append (abnf::tree-list->string trees)
+                                            rest))))))))
+   (equal (mv-nth 0 (lex-*-string-literal-item
+                     (append (abnf::tree-list->string trees) rest)))
+          trees))
+  :induct (len trees)
+  :enable (tree-matching
+           tree-building
+           lex-*-string-literal-item
+           lex-string-literal-item-when-tree-match
+           lex-string-literal-item-tree-when-tree-match
+           lex-string-literal-item-when-dquote
+           lex-dquote-when-not-dquote
+           lex-skipped-whitespace-char-when-not-skipped-whitespace
+           first-of-tree->string-when-string-literal-item
+           string-continues-maximal-p
+           prefixp
+           member-equal
+           (:induction len))
+  :disable tree-matching-openers
+  :expand ((string-continues-maximal-p trees)
+           (lex-*-string-literal-item rest)
+           (lex-*-string-literal-item
+            (append (abnf::tree->string (car trees)) rest))
+           (lex-*-string-literal-item
+            (append (abnf::tree->string (car trees))
+                    (append (abnf::tree-list->string (cdr trees)) rest)))))
+
 (def-lex-when-tree-match lex-string-literal "string-literal" :at-most-if-ok
   :sc4 t
   :hyp (and (nat-listp rest)
@@ -1749,7 +2264,10 @@
   :enable (lex-dquote-when-tree-match
            first-of-tree->string-when-dquote
            lex-*-string-literal-item-when-tree-list-match
-           lex-option-suffix-when-tree-match))
+           lex-option-suffix-when-tree-match)
+  :tree (lex-dquote-tree-when-tree-match
+         lex-*-string-literal-item-trees-when-tree-list-match
+         lex-option-suffix-tree-when-tree-match))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1799,7 +2317,10 @@
            string-continue-item-cst-p
            check-tree-utilities
            cst-string-continue-nonleaf
-           cst-string-continue-rulename))
+           cst-string-continue-rulename)
+  :tree (lex-ascii-for-string-tree-when-tree-match
+         lex-byte-escape-tree-when-tree-match
+         lex-string-continue-tree-when-tree-match))
 
 (defruled lex-*-byte-string-literal-item-when-tree-list-match
   (implies
@@ -1840,6 +2361,47 @@
             (append (abnf::tree->string (car trees))
                     (append (abnf::tree-list->string (cdr trees)) rest)))))
 
+(defruled lex-*-byte-string-literal-item-trees-when-tree-list-match
+  (implies
+   (and (cst-list-elem-matchp
+         trees
+         "( ascii-for-string / byte-escape / string-continue )")
+        (abnf::tree-listp trees)
+        (string-continues-maximal-p trees)
+        (nat-listp rest)
+        (consp rest)
+        (equal (car rest) #x22)
+        (not (reserrp
+              (mv-nth 0 (lex-dquote
+                         (mv-nth 1 (lex-*-byte-string-literal-item
+                                    (append (abnf::tree-list->string trees)
+                                            rest))))))))
+   (equal (mv-nth 0 (lex-*-byte-string-literal-item
+                     (append (abnf::tree-list->string trees) rest)))
+          trees))
+  :induct (len trees)
+  :enable (tree-matching
+           tree-building
+           lex-*-byte-string-literal-item
+           lex-byte-string-literal-item-when-tree-match
+           lex-byte-string-literal-item-tree-when-tree-match
+           lex-byte-string-literal-item-when-dquote
+           lex-dquote-when-not-dquote
+           lex-skipped-whitespace-char-when-not-skipped-whitespace
+           first-of-tree->string-when-byte-string-literal-item
+           string-continues-maximal-p
+           prefixp
+           member-equal
+           (:induction len))
+  :disable tree-matching-openers
+  :expand ((string-continues-maximal-p trees)
+           (lex-*-byte-string-literal-item rest)
+           (lex-*-byte-string-literal-item
+            (append (abnf::tree->string (car trees)) rest))
+           (lex-*-byte-string-literal-item
+            (append (abnf::tree->string (car trees))
+                    (append (abnf::tree-list->string (cdr trees)) rest)))))
+
 (def-lex-when-tree-match lex-byte-string-literal "byte-string-literal"
   :at-most-if-ok
   :sc4 t
@@ -1849,7 +2411,10 @@
   :enable (lex-dquote-when-tree-match
            first-of-tree->string-when-dquote
            lex-*-byte-string-literal-item-when-tree-list-match
-           lex-option-suffix-when-tree-match))
+           lex-option-suffix-when-tree-match)
+  :tree (lex-dquote-tree-when-tree-match
+         lex-*-byte-string-literal-item-trees-when-tree-list-match
+         lex-option-suffix-tree-when-tree-match))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1863,6 +2428,18 @@
   :enable (lex-unicode-escape-when-tree-match)
   :expand ((lex-c-unicode-escape (append (abnf::tree->string tree) rest)))
   :disable (lex-c-unicode-escape))
+
+(defruled lex-c-unicode-escape-tree-when-tree-match
+  (implies (and (cst-matchp tree "unicode-escape")
+                (not (reserrp
+                      (mv-nth 0 (lex-c-unicode-escape
+                                 (append (abnf::tree->string tree) rest))))))
+           (equal (mv-nth 0 (lex-c-unicode-escape
+                             (append (abnf::tree->string tree) rest)))
+                  (abnf::tree-fix tree)))
+  :enable (lex-c-unicode-escape
+           lex-unicode-escape-tree-when-tree-match
+           abnf::not-reserrp-when-treep))
 
 (def-first-of-tree->string "c-string-literal-char"
   (and (natp first) (not (equal first #x22))))
@@ -1914,7 +2491,11 @@
            string-continue-item-cst-p
            check-tree-utilities
            cst-string-continue-nonleaf
-           cst-string-continue-rulename))
+           cst-string-continue-rulename)
+  :tree (lex-c-string-literal-char-tree-when-tree-match
+         lex-c-byte-escape-tree-when-tree-match
+         lex-c-unicode-escape-tree-when-tree-match
+         lex-string-continue-tree-when-tree-match))
 
 (defruled lex-*-c-string-literal-item-when-tree-list-match
   (implies
@@ -1956,6 +2537,48 @@
             (append (abnf::tree->string (car trees))
                     (append (abnf::tree-list->string (cdr trees)) rest)))))
 
+(defruled lex-*-c-string-literal-item-trees-when-tree-list-match
+  (implies
+   (and (cst-list-elem-matchp+
+         trees
+         "( c-string-literal-char / c-byte-escape"
+         " / unicode-escape / string-continue )")
+        (abnf::tree-listp trees)
+        (string-continues-maximal-p trees)
+        (nat-listp rest)
+        (consp rest)
+        (equal (car rest) #x22)
+        (not (reserrp
+              (mv-nth 0 (lex-dquote
+                         (mv-nth 1 (lex-*-c-string-literal-item
+                                    (append (abnf::tree-list->string trees)
+                                            rest))))))))
+   (equal (mv-nth 0 (lex-*-c-string-literal-item
+                     (append (abnf::tree-list->string trees) rest)))
+          trees))
+  :induct (len trees)
+  :enable (tree-matching
+           tree-building
+           lex-*-c-string-literal-item
+           lex-c-string-literal-item-when-tree-match
+           lex-c-string-literal-item-tree-when-tree-match
+           lex-c-string-literal-item-when-dquote
+           lex-dquote-when-not-dquote
+           lex-skipped-whitespace-char-when-not-skipped-whitespace
+           first-of-tree->string-when-c-string-literal-item
+           string-continues-maximal-p
+           prefixp
+           member-equal
+           (:induction len))
+  :disable tree-matching-openers
+  :expand ((string-continues-maximal-p trees)
+           (lex-*-c-string-literal-item rest)
+           (lex-*-c-string-literal-item
+            (append (abnf::tree->string (car trees)) rest))
+           (lex-*-c-string-literal-item
+            (append (abnf::tree->string (car trees))
+                    (append (abnf::tree-list->string (cdr trees)) rest)))))
+
 (def-lex-when-tree-match lex-c-string-literal "c-string-literal"
   :at-most-if-ok
   :sc4 t
@@ -1965,7 +2588,10 @@
   :enable (lex-dquote-when-tree-match
            first-of-tree->string-when-dquote
            lex-*-c-string-literal-item-when-tree-list-match
-           lex-option-suffix-when-tree-match))
+           lex-option-suffix-when-tree-match)
+  :tree (lex-dquote-tree-when-tree-match
+         lex-*-c-string-literal-item-trees-when-tree-list-match
+         lex-option-suffix-tree-when-tree-match))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1983,13 +2609,171 @@
 ; After the content, the function for the literal
 ; takes as much of a suffix as it can.
 
+; The theorems about the trees for the content are about trees.
+; The function for the body of a raw literal
+; takes characters up to a terminator.
+; On the strings of trees for the characters of the body,
+; followed by any remaining input,
+; if it stops exactly where those strings end, it returns those trees:
+; had it stopped before, at an earlier terminator, it would leave more;
+; and had it gone on, it would leave less.
+; Each of those trees is one character.
+
+(local
+ (progn
+   (def-first-of-tree->string "raw-string-char" (natp first))
+   (def-first-of-tree->string "ascii-for-raw" (natp first))
+   (def-first-of-tree->string "raw-c-string-char" (natp first))))
+
+(defmacro def-lex-raw-body-trees-when-tree-list-match (body-fn
+                                                       char-fn
+                                                       char-rule)
+  (b* ((thm (acl2::packn-pos (list body-fn '-trees-when-tree-list-match)
+                             body-fn))
+       (char-thm (acl2::packn-pos (list char-fn '-when-tree-match) body-fn))
+       (char-tree-thm (acl2::packn-pos (list char-fn '-tree-when-tree-match)
+                                       body-fn))
+       (first-thm (acl2::packn-pos (list 'first-of-tree->string-when-
+                                         (acl2::string-upcase char-rule))
+                                   body-fn))
+       (call `(,body-fn n (append (abnf::tree-list->string trees) rest))))
+    `(defruled ,thm
+       (implies (and (cst-list-elem-matchp trees ,char-rule)
+                     (nat-listp rest)
+                     (not (reserrp (mv-nth 0 ,call)))
+                     (<= (len rest) (len (mv-nth 1 ,call)))
+                     (<= (len (mv-nth 1 ,call)) (len rest)))
+                (and (equal (mv-nth 0 ,call)
+                            (abnf::tree-list-fix trees))
+                     (equal (mv-nth 1 ,call)
+                            rest)))
+       :induct (len trees)
+       :enable (tree-matching
+                tree-building
+                ,body-fn
+                ,char-thm
+                ,char-tree-thm
+                ,first-thm
+                (:induction len))
+       :disable tree-matching-openers
+       :expand ((,body-fn n rest)
+                (,body-fn n (append (abnf::tree->string (car trees))
+                                    (append (abnf::tree-list->string
+                                             (cdr trees))
+                                            rest)))))))
+
+(def-lex-raw-body-trees-when-tree-list-match lex-raw-string-body
+  lex-raw-string-char "raw-string-char")
+
+(def-lex-raw-body-trees-when-tree-list-match lex-raw-byte-string-body
+  lex-ascii-for-raw "ascii-for-raw")
+
+(def-lex-raw-body-trees-when-tree-list-match lex-raw-c-string-body
+  lex-raw-c-string-char "raw-c-string-char")
+
+; The function for the content of a raw literal
+; takes a number of "#", the content within them, and as many "#";
+; or, when no "#" is left to take,
+; a double quote, the body, and a double quote.
+; On the string of a tree for the content,
+; if it stops exactly where the string ends, it returns the tree.
+; The proof is by induction on the number of "#",
+; into the tree for the content within them,
+; which is followed by one more "#".
+
+(defruled len-of-tree->string-when-dquote
+  (implies (cst-matchp tree "dquote")
+           (equal (len (abnf::tree->string tree))
+                  1))
+  :enable tree-matching
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+(defruled len-of-rest-of-lex-dquote
+  (implies (not (reserrp (mv-nth 0 (lex-dquote input))))
+           (equal (len (mv-nth 1 (lex-dquote input)))
+                  (1- (len input))))
+  :enable (lex-dquote abnf::parse-next len)
+  :disable acl2::len-of-cdr
+  :expand ((len input) (len (nat-list-fix input))))
+
+(defruled parse-ichars-of-pound-when-not-pound
+  (implies (not (and (consp input)
+                     (equal (car input) #x23)))
+           (reserrp (mv-nth 0 (abnf::parse-ichars "#" input))))
+  :enable (parse-ichars-when-caseless-chars
+           prefixp
+           nfix)
+  :expand (nat-list-fix input))
+
+(local
+ (defun raw-content-trees-induction (k tree rest)
+   (declare (xargs :measure (nfix k)
+                   :hints (("Goal" :in-theory (enable nfix zp)))))
+   (if (zp k)
+       (list tree rest)
+     (raw-content-trees-induction
+      (1- k)
+      (car (cadr (abnf::tree-nonleaf->branches tree)))
+      (append '(#x23) rest)))))
+
+(defmacro def-lex-raw-content-tree-when-tree-match (content-fn
+                                                    content-rule
+                                                    body-fn)
+  (b* ((thm (acl2::packn-pos (list content-fn '-tree-when-tree-match)
+                             content-fn))
+       (body-thm (acl2::packn-pos (list body-fn '-trees-when-tree-list-match)
+                                  content-fn))
+       (call `(,content-fn k n (append (abnf::tree->string tree) rest))))
+    `(defruled ,thm
+       (implies (and (cst-matchp tree ,content-rule)
+                     (nat-listp rest)
+                     (not (reserrp (mv-nth 0 ,call)))
+                     (<= (len rest) (len (mv-nth 1 ,call)))
+                     (<= (len (mv-nth 1 ,call)) (len rest)))
+                (equal (mv-nth 0 ,call)
+                       (abnf::tree-fix tree)))
+       :induct (raw-content-trees-induction k tree rest)
+       :enable (tree-matching
+                tree-building
+                ,content-fn
+                ,body-thm
+                lex-dquote-when-tree-match
+                lex-dquote-tree-when-tree-match
+                lex-dquote-when-not-dquote
+                parse-ichars-of-pound-when-not-pound
+                first-of-tree->string-when-dquote
+                len-of-tree->string-when-dquote
+                len-of-rest-of-lex-dquote
+                not-tree-match-element-p-of-rulename-when-leafterm)
+       :disable (acl2::append-of-cons
+                 acl2::append-of-cons-arg1)
+       :expand ((:free (element rules)
+                 (abnf::tree-match-element-p tree element rules))
+                (abnf::tree-terminatedp tree)
+                (:free (input) (,content-fn k n input))))))
+
+(def-lex-raw-content-tree-when-tree-match lex-raw-string-content
+  "raw-string-content" lex-raw-string-body)
+
+(def-lex-raw-content-tree-when-tree-match lex-raw-byte-string-content
+  "raw-byte-string-content" lex-raw-byte-string-body)
+
+(def-lex-raw-content-tree-when-tree-match lex-raw-c-string-content
+  "raw-c-string-content" lex-raw-c-string-body)
+
+; The literals.
+
 (def-lex-when-tree-match lex-raw-string-literal "raw-string-literal"
   :at-most-if-ok
   :sc4 t
   :hyp (raw-content-string-p
         (abnf::tree-list->string (cadr (abnf::tree-nonleaf->branches tree))))
   :enable (rest-input-of-lex-raw-string-content-when-raw-content-string-p
-           lex-option-suffix-when-tree-match))
+           lex-option-suffix-when-tree-match)
+  :tree (lex-raw-string-content-tree-when-tree-match
+         lex-option-suffix-tree-when-tree-match))
 
 (def-lex-when-tree-match lex-raw-byte-string-literal "raw-byte-string-literal"
   :at-most-if-ok
@@ -1997,7 +2781,9 @@
   :hyp (raw-content-string-p
         (abnf::tree-list->string (cadr (abnf::tree-nonleaf->branches tree))))
   :enable (rest-input-of-lex-raw-byte-string-content-when-raw-content-string-p
-           lex-option-suffix-when-tree-match))
+           lex-option-suffix-when-tree-match)
+  :tree (lex-raw-byte-string-content-tree-when-tree-match
+         lex-option-suffix-tree-when-tree-match))
 
 (def-lex-when-tree-match lex-raw-c-string-literal "raw-c-string-literal"
   :at-most-if-ok
@@ -2005,7 +2791,9 @@
   :hyp (raw-content-string-p
         (abnf::tree-list->string (cadr (abnf::tree-nonleaf->branches tree))))
   :enable (rest-input-of-lex-raw-c-string-content-when-raw-content-string-p
-           lex-option-suffix-when-tree-match))
+           lex-option-suffix-when-tree-match)
+  :tree (lex-raw-c-string-content-tree-when-tree-match
+         lex-option-suffix-tree-when-tree-match))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -2025,6 +2813,9 @@
 ; The first two of these are about the lexing functions alone.
 ; The keyword argument is for the function for a digit
 ; that is not a character class.
+; The last theorem is for the companions about trees:
+; the function for an underscore fails on the string of a tree for a digit,
+; so the underscores before the first digit of a literal end there.
 
 (defmacro def-lex-fails-when-underscore (fn &key enable)
   `(defruled ,(acl2::packn-pos (list fn '-when-underscore) fn)
@@ -2049,12 +2840,28 @@
        (item-rule (acl2::concatenate 'acl2::string
                                      "( " digit-rule " / \"_\" )"))
        (digit-thm (acl2::packn-pos (list digit-fn '-when-tree-match) pkg))
+       (digit-tree-thm (acl2::packn-pos (list digit-fn '-tree-when-tree-match)
+                                        pkg))
        (fails-thm (acl2::packn-pos (list digit-fn '-when-underscore) pkg)))
     `(progn
        (def-lex-fails-when-underscore ,digit-fn :enable ,enable)
        (def-lex-when-tree-match ,item-fn ,item-rule :exact
-         :enable (,digit-thm ,fails-thm))
+         :enable (,digit-thm ,fails-thm)
+         :tree (,digit-tree-thm))
        (def-lex-repetition-when-tree-list-match ,items-fn ,item-fn ,item-rule)
+       (defruled ,(acl2::packn-pos
+                   (list 'lex-underscore-of-append-when- radix '-digit) pkg)
+         (implies (cst-matchp tree ,digit-rule)
+                  (reserrp (mv-nth 0 (lex-underscore
+                                      (append (abnf::tree->string tree)
+                                              rest)))))
+         :use (:instance lex-underscore-when-not-underscore
+                         (input (append (abnf::tree->string tree) rest)))
+         :enable (tree-matching
+                  first-of-tree->string-when-dec-digit)
+         :expand ((:free (element rules)
+                   (abnf::tree-match-element-p tree element rules))
+                  (abnf::tree-terminatedp tree)))
        (defruled ,(acl2::packn-pos (list items-fn '-of- digit-fn) pkg)
          (implies (not (reserrp (mv-nth 0 (,digit-fn input))))
                   (equal (mv-nth 1 (,items-fn (mv-nth 1 (,digit-fn input))))
@@ -2115,7 +2922,9 @@
 (def-lex-when-tree-match lex-dec-literal "dec-literal" :continues
   :then lex-*-dec-digit/underscore
   :enable (lex-dec-digit-when-tree-match
-           lex-*-dec-digit/underscore-of-append-when-tree-list-match))
+           lex-*-dec-digit/underscore-of-append-when-tree-list-match)
+  :tree (lex-dec-digit-tree-when-tree-match
+         lex-*-dec-digit/underscore-trees-when-tree-list-match))
 
 ; The other three literals have, after the prefix,
 ; underscores, a digit, and a list of items.
@@ -2125,13 +2934,24 @@
 ; and the string of the tree, after the prefix, consists of items.
 ; The function fails if a decimal digit follows what it takes [SC7].
 
+; The companions follow the parts of the tree instead:
+; the underscores end where the first digit starts,
+; and the items after that digit are the ones of the tree
+; if the function does not go into the remaining input.
+
 (def-lex-when-tree-match lex-bin-literal "bin-literal" :continues-if-ok
   :then lex-*-bin-digit/underscore
   :enable (lex-*-bin-digit/underscore-of-lex-bin-digit
            lex-*-bin-digit/underscore-of-lex-*-underscore
            lex-*-bin-digit/underscore-of-append-when-underscore-trees-match
            lex-*-bin-digit/underscore-of-append-when-tree-list-match
-           lex-*-bin-digit/underscore-of-append-when-digit-tree-match))
+           lex-*-bin-digit/underscore-of-append-when-digit-tree-match)
+  :tree-only (lex-*-underscore-when-tree-list-match
+              lex-*-underscore-trees-when-tree-list-match
+              lex-underscore-of-append-when-bin-digit
+              lex-bin-digit-when-tree-match
+              lex-bin-digit-tree-when-tree-match
+              lex-*-bin-digit/underscore-trees-when-tree-list-match))
 
 (def-lex-when-tree-match lex-oct-literal "oct-literal" :continues-if-ok
   :then lex-*-oct-digit/underscore
@@ -2139,7 +2959,13 @@
            lex-*-oct-digit/underscore-of-lex-*-underscore
            lex-*-oct-digit/underscore-of-append-when-underscore-trees-match
            lex-*-oct-digit/underscore-of-append-when-tree-list-match
-           lex-*-oct-digit/underscore-of-append-when-digit-tree-match))
+           lex-*-oct-digit/underscore-of-append-when-digit-tree-match)
+  :tree-only (lex-*-underscore-when-tree-list-match
+              lex-*-underscore-trees-when-tree-list-match
+              lex-underscore-of-append-when-oct-digit
+              lex-oct-digit-when-tree-match
+              lex-oct-digit-tree-when-tree-match
+              lex-*-oct-digit/underscore-trees-when-tree-list-match))
 
 (def-lex-when-tree-match lex-hex-literal "hex-literal" :continues-if-ok
   :then lex-*-hex-digit/underscore
@@ -2147,7 +2973,13 @@
            lex-*-hex-digit/underscore-of-lex-*-underscore
            lex-*-hex-digit/underscore-of-append-when-underscore-trees-match
            lex-*-hex-digit/underscore-of-append-when-tree-list-match
-           lex-*-hex-digit/underscore-of-append-when-digit-tree-match))
+           lex-*-hex-digit/underscore-of-append-when-digit-tree-match)
+  :tree-only (lex-*-underscore-when-tree-list-match
+              lex-*-underscore-trees-when-tree-list-match
+              lex-underscore-of-append-when-hex-digit
+              lex-hex-digit-when-tree-match
+              lex-hex-digit-tree-when-tree-match
+              lex-*-hex-digit/underscore-trees-when-tree-list-match))
 
 ; The exponent of a float literal has, after the letter and the sign,
 ; the same three parts, in decimal digits.
@@ -2159,11 +2991,13 @@
 ; but the theorem that it does not fail is not needed
 ; for the remaining input, and is not here.
 
-(def-lex-when-tree-match lex-exponent-letter "( %s\"e\" / %s\"E\" )" :exact)
+(def-lex-when-tree-match lex-exponent-letter "( %s\"e\" / %s\"E\" )" :exact
+  :tree t)
 
 (def-lex-when-tree-match lex-option-sign "[ \"+\" / \"-\" ]" :exact
   :hyp (and (reserrp (mv-nth 0 (abnf::parse-ichars "+" rest)))
-            (reserrp (mv-nth 0 (abnf::parse-ichars "-" rest)))))
+            (reserrp (mv-nth 0 (abnf::parse-ichars "-" rest))))
+  :tree t)
 
 (defruled parse-ichars-of-plus-when-not-plus
   (implies (not (and (consp input)
@@ -2219,7 +3053,18 @@
            lex-*-dec-digit/underscore-of-lex-*-underscore
            lex-*-dec-digit/underscore-of-append-when-underscore-trees-match
            lex-*-dec-digit/underscore-of-append-when-tree-list-match
-           lex-*-dec-digit/underscore-of-append-when-digit-tree-match))
+           lex-*-dec-digit/underscore-of-append-when-digit-tree-match)
+  :tree-only (lex-exponent-letter-when-tree-match
+              lex-exponent-letter-tree-when-tree-match
+              lex-option-sign-when-tree-match
+              lex-option-sign-tree-when-tree-match
+              parse-ichars-of-sign-of-underscores-and-dec-digit
+              lex-*-underscore-when-tree-list-match
+              lex-*-underscore-trees-when-tree-list-match
+              lex-underscore-of-append-when-dec-digit
+              lex-dec-digit-when-tree-match
+              lex-dec-digit-tree-when-tree-match
+              lex-*-dec-digit/underscore-trees-when-tree-list-match))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -2255,7 +3100,10 @@
            lex-non-ascii-identifier-start-when-tree-match
            lex-ascii-letter-no-e-when-non-ascii
            first-of-tree->string-when-non-ascii-identifier-start
-           len-of-lex-*-identifier-continue-when-tree-list-match))
+           len-of-lex-*-identifier-continue-when-tree-list-match)
+  :tree (lex-ascii-letter-no-e-tree-when-tree-match
+         lex-non-ascii-identifier-start-tree-when-tree-match
+         lex-*-identifier-continue-trees-when-tree-list-match))
 
 (def-lex-when-tree-match lex-suffix-no-hex-digit "suffix-no-hex-digit"
   :at-most
@@ -2264,29 +3112,37 @@
            lex-non-ascii-identifier-start-when-tree-match
            lex-ascii-letter-no-hex-digit-when-non-ascii
            first-of-tree->string-when-non-ascii-identifier-start
-           len-of-lex-*-identifier-continue-when-tree-list-match))
+           len-of-lex-*-identifier-continue-when-tree-list-match)
+  :tree (lex-ascii-letter-no-hex-digit-tree-when-tree-match
+         lex-non-ascii-identifier-start-tree-when-tree-match
+         lex-*-identifier-continue-trees-when-tree-list-match))
 
 (def-lex-when-tree-match lex-suffix-no-underscore "suffix-no-underscore"
   :at-most
   :sc4 t
   :enable (lex-identifier-start-when-tree-match
-           len-of-lex-*-identifier-continue-when-tree-list-match))
+           len-of-lex-*-identifier-continue-when-tree-list-match)
+  :tree (lex-identifier-start-tree-when-tree-match
+         lex-*-identifier-continue-trees-when-tree-list-match))
 
 (def-lex-when-tree-match lex-option-suffix-no-e "[ suffix-no-e ]" :at-most
   :sc4 t
-  :enable (lex-suffix-no-e-when-tree-match))
+  :enable (lex-suffix-no-e-when-tree-match)
+  :tree (lex-suffix-no-e-tree-when-tree-match))
 
 (def-lex-when-tree-match lex-option-suffix-no-hex-digit
   "[ suffix-no-hex-digit ]"
   :at-most
   :sc4 t
-  :enable (lex-suffix-no-hex-digit-when-tree-match))
+  :enable (lex-suffix-no-hex-digit-when-tree-match)
+  :tree (lex-suffix-no-hex-digit-tree-when-tree-match))
 
 (def-lex-when-tree-match lex-option-suffix-no-underscore
   "[ suffix-no-underscore ]"
   :at-most
   :sc4 t
-  :enable (lex-suffix-no-underscore-when-tree-match))
+  :enable (lex-suffix-no-underscore-when-tree-match)
+  :tree (lex-suffix-no-underscore-tree-when-tree-match))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -2453,10 +3309,17 @@
 ; A literal with a radix prefix, and an optional suffix.
 ; These theorems are about the strings of the two trees,
 ; which are subtrees of the tree for an integer literal.
+; The companion gives the tree that the function builds from the two:
+; for a binary or an octal literal, with the group of the rule around it
+; (the last argument of the macro says whether there is that group).
+; When the tree has no suffix and the function does not go into
+; the remaining input, the function for the digits has taken nothing
+; of that input, and neither has the function for the suffix.
 
 (defmacro def-lex-integer-literal-of-radix-literal-and-suffix (radix
                                                                suffix
-                                                               pred)
+                                                               pred
+                                                               groupp)
   (b* ((rule (concatenate 'string
                           (acl2::string-downcase (symbol-name radix))
                           "-literal"))
@@ -2471,42 +3334,76 @@
                                  " ]"))
        (call '(lex-integer-literal
                (append (abnf::tree->string h)
-                       (append (abnf::tree->string x) rest)))))
-    `(defruled ,(acl2::packn-pos
-                 (list 'lex-integer-literal-of- radix '-literal-and-suffix)
-                 pos)
-       (implies (and (cst-matchp h ,rule)
-                     (cst-matchp x ,option-rule)
-                     (cst-identifier-chars-okp x)
-                     (not (reserrp (mv-nth 0 ,call))))
-                (<= (len (mv-nth 1 ,call))
-                    (len rest)))
-       :rule-classes :linear
-       :cases ((consp (abnf::tree->string x)))
-       :enable (lex-integer-literal
-                ,(acl2::packn-pos
-                  (list 'start-of-tree->string-when- radix '-literal)
-                  pos)
-                ,(acl2::packn-pos (list lit-fn '-when-tree-match) pos)
-                ,(acl2::packn-pos (list option-fn '-when-tree-match) pos)
-                ,(acl2::packn-pos (list 'not- pred '-when-option- suffix)
-                                  pos)
-                ,(acl2::packn-pos (list items-fn '-when-not-item) pos)
-                nat-listp-of-tree->string-when-cst-matchp$)
-       :disable (acl2::prefixp-of-append-arg2)
-       :use ((:instance ,(acl2::packn-pos (list 'len-of- items-fn '-<=) pos)
-                        (input rest))
-             (:instance ,(acl2::packn-pos (list 'len-of- option-fn '-<=) pos)
-                        (input (mv-nth 1 (,items-fn rest))))))))
+                       (append (abnf::tree->string x) rest))))
+       (enable `(lex-integer-literal
+                 ,(acl2::packn-pos
+                   (list 'start-of-tree->string-when- radix '-literal)
+                   pos)
+                 ,(acl2::packn-pos (list lit-fn '-when-tree-match) pos)
+                 ,(acl2::packn-pos (list option-fn '-when-tree-match) pos)
+                 ,(acl2::packn-pos (list 'not- pred '-when-option- suffix)
+                                   pos)
+                 ,(acl2::packn-pos (list items-fn '-when-not-item) pos)
+                 nat-listp-of-tree->string-when-cst-matchp$))
+       (use `((:instance ,(acl2::packn-pos (list 'len-of- items-fn '-<=) pos)
+                         (input rest))
+              (:instance ,(acl2::packn-pos (list 'len-of- option-fn '-<=) pos)
+                         (input (mv-nth 1 (,items-fn rest)))))))
+    `(progn
+       (defruled ,(acl2::packn-pos
+                   (list 'lex-integer-literal-of- radix '-literal-and-suffix)
+                   pos)
+         (implies (and (cst-matchp h ,rule)
+                       (cst-matchp x ,option-rule)
+                       (cst-identifier-chars-okp x)
+                       (not (reserrp (mv-nth 0 ,call))))
+                  (<= (len (mv-nth 1 ,call))
+                      (len rest)))
+         :rule-classes :linear
+         :cases ((consp (abnf::tree->string x)))
+         :enable ,enable
+         :disable (acl2::prefixp-of-append-arg2)
+         :use ,use)
+       (defruled ,(acl2::packn-pos
+                   (list 'lex-integer-literal-tree-of- radix
+                         '-literal-and-suffix)
+                   pos)
+         (implies (and (cst-matchp h ,rule)
+                       (cst-matchp x ,option-rule)
+                       (cst-identifier-chars-okp x)
+                       (not (reserrp (mv-nth 0 ,call)))
+                       (<= (len rest)
+                           (len (mv-nth 1 ,call))))
+                  (equal (mv-nth 0 ,call)
+                         (abnf::tree-nonleaf
+                          (abnf::rulename "integer-literal")
+                          (list (list ,(if groupp
+                                           '(abnf::tree-nonleaf
+                                             nil (list (list h)))
+                                         'h))
+                                (list x)))))
+         :cases ((consp (abnf::tree->string x)))
+         :enable (,@enable
+                  ,(acl2::packn-pos (list items-fn '-when-nothing-taken) pos)
+                  fix)
+         :disable (acl2::prefixp-of-append-arg2)
+         :use (,@use
+               (:instance ,(acl2::packn-pos
+                            (list lit-fn '-tree-when-tree-match) pos)
+                          (tree h)
+                          (rest (append (abnf::tree->string x) rest)))
+               (:instance ,(acl2::packn-pos
+                            (list option-fn '-tree-when-tree-match) pos)
+                          (tree x)))))))
 
 (def-lex-integer-literal-of-radix-literal-and-suffix
-  bin suffix-no-e dec-digit/underscore)
+  bin suffix-no-e dec-digit/underscore t)
 
 (def-lex-integer-literal-of-radix-literal-and-suffix
-  oct suffix-no-e dec-digit/underscore)
+  oct suffix-no-e dec-digit/underscore t)
 
 (def-lex-integer-literal-of-radix-literal-and-suffix
-  hex suffix-no-hex-digit hex-digit/underscore)
+  hex suffix-no-hex-digit hex-digit/underscore nil)
 
 ; A decimal literal and an optional suffix.
 ; If the string does not start with a radix prefix, the proof is as above.
@@ -2768,11 +3665,144 @@
                    (y (append (abnf::tree->string d)
                               (abnf::tree->string x))))))
 
+; The companion for a decimal literal and an optional suffix
+; has one more hypothesis:
+; the string of the two trees does not start with a radix prefix.
+; This is the first clause of [SC7]
+; (see lexeme-cst-reserved-number-okp).
+; Without it the companion does not hold:
+; on 0b1 the function returns the tree with a binary literal,
+; and not the tree with the decimal literal 0 and the suffix b1.
+; With it, the input can still start with a radix prefix,
+; when the string of the trees is just 0
+; and the remaining input starts with "b", "o", or "x":
+; then the function lexes a literal in the radix of the prefix,
+; which has at least the two characters of the prefix,
+; and so goes into the remaining input.
+
+(defruled start-of-tree->string-when-dec-literal
+  (implies (cst-matchp tree "dec-literal")
+           (and (consp (abnf::tree->string tree))
+                (natp (car (abnf::tree->string tree)))
+                (<= #x30 (car (abnf::tree->string tree)))
+                (<= (car (abnf::tree->string tree)) #x39)))
+  :enable (tree-matching
+           first-of-tree->string-when-dec-digit)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+(defmacro def-len-of-lex-radix-literal-bound (fn)
+  `(defruled ,(acl2::packn-pos (list 'len-of- fn '-bound) fn)
+     (implies (not (reserrp (mv-nth 0 (,fn input))))
+              (<= (+ 2 (len (mv-nth 1 (,fn input))))
+                  (len input)))
+     :rule-classes :linear
+     :enable (,fn
+              len-of-rest-of-parse-schars)))
+
+(def-len-of-lex-radix-literal-bound lex-bin-literal)
+(def-len-of-lex-radix-literal-bound lex-oct-literal)
+(def-len-of-lex-radix-literal-bound lex-hex-literal)
+
+(defruled len-of-lex-integer-literal-bound-when-radix-prefix
+  (implies (and (not (reserrp (mv-nth 0 (lex-integer-literal input))))
+                (or (prefixp '(#x30 #x78) (nat-list-fix input))
+                    (prefixp '(#x30 #x62) (nat-list-fix input))
+                    (prefixp '(#x30 #x6f) (nat-list-fix input))))
+           (<= (+ 2 (len (mv-nth 1 (lex-integer-literal input))))
+               (len input)))
+  :rule-classes :linear
+  :enable (lex-integer-literal
+           len-of-lex-bin-literal-bound
+           len-of-lex-oct-literal-bound
+           len-of-lex-hex-literal-bound)
+  :disable (acl2::prefixp-of-cons-left
+            acl2::prefixp-of-cons-right
+            acl2::len-of-cdr))
+
+; If a list starts an input extended by more input,
+; and does not start the input alone, then it is longer than the input.
+
+(defrulel len-when-prefixp-of-append-and-not-prefixp
+  (implies (and (prefixp p (append s rest))
+                (not (prefixp p s)))
+           (< (len s) (len p)))
+  :rule-classes nil
+  :induct (cdr-cdr-induction p s)
+  :enable (prefixp append len fix)
+  :disable acl2::len-of-cdr)
+
+(defruled lex-integer-literal-tree-of-dec-literal-and-suffix
+  (implies (and (cst-matchp d "dec-literal")
+                (cst-matchp x "[ suffix-no-e ]")
+                (cst-identifier-chars-okp x)
+                (nat-listp rest)
+                (not (radix-prefix-p (append (abnf::tree->string d)
+                                             (abnf::tree->string x))))
+                (not (reserrp
+                      (mv-nth 0 (lex-integer-literal
+                                 (append (abnf::tree->string d)
+                                         (append (abnf::tree->string x)
+                                                 rest))))))
+                (<= (len rest)
+                    (len (mv-nth 1 (lex-integer-literal
+                                    (append (abnf::tree->string d)
+                                            (append (abnf::tree->string x)
+                                                    rest)))))))
+           (equal (mv-nth 0 (lex-integer-literal
+                             (append (abnf::tree->string d)
+                                     (append (abnf::tree->string x)
+                                             rest))))
+                  (abnf::tree-nonleaf
+                   (abnf::rulename "integer-literal")
+                   (list (list (abnf::tree-nonleaf nil (list (list d))))
+                         (list x)))))
+  :cases ((consp (abnf::tree->string x)))
+  :enable (lex-integer-literal
+           radix-prefix-p
+           start-of-tree->string-when-dec-literal
+           lex-dec-literal-when-tree-match
+           lex-option-suffix-no-e-when-tree-match
+           not-dec-digit/underscore-when-option-suffix-no-e
+           lex-*-dec-digit/underscore-when-not-item
+           lex-*-dec-digit/underscore-when-nothing-taken
+           nat-listp-of-tree->string-when-cst-matchp$
+           fix)
+  :disable (acl2::prefixp-of-cons-left
+            acl2::prefixp-of-append-arg2)
+  :use ((:instance len-of-lex-*-dec-digit/underscore-<=
+                   (input rest))
+        (:instance len-of-lex-option-suffix-no-e-<=
+                   (input (mv-nth 1 (lex-*-dec-digit/underscore rest))))
+        (:instance lex-dec-literal-tree-when-tree-match
+                   (tree d)
+                   (rest (append (abnf::tree->string x) rest)))
+        (:instance lex-option-suffix-no-e-tree-when-tree-match
+                   (tree x))
+        (:instance len-of-lex-integer-literal-bound-when-radix-prefix
+                   (input (append (abnf::tree->string d)
+                                  (append (abnf::tree->string x) rest))))
+        (:instance len-when-prefixp-of-append-and-not-prefixp
+                   (p '(#x30 #x78))
+                   (s (append (abnf::tree->string d)
+                              (abnf::tree->string x))))
+        (:instance len-when-prefixp-of-append-and-not-prefixp
+                   (p '(#x30 #x62))
+                   (s (append (abnf::tree->string d)
+                              (abnf::tree->string x))))
+        (:instance len-when-prefixp-of-append-and-not-prefixp
+                   (p '(#x30 #x6f))
+                   (s (append (abnf::tree->string d)
+                              (abnf::tree->string x))))))
+
 ; The theorem for integer literals.
 ; The function builds the group for the literals without a radix prefix
 ; itself, so the proof opens the tree for that group, and only that one:
 ; the strings of the other subtrees stay closed,
 ; for the theorems above to apply.
+; The companion has the hypothesis from [SC7] explained above,
+; for a tree whose literal is decimal.
 
 (defruled tree->string-when-no-rulename
   (implies (and (equal (abnf::tree-kind tree) :nonleaf)
@@ -2793,7 +3823,20 @@
            lex-integer-literal-of-oct-literal-and-suffix
            lex-integer-literal-of-hex-literal-and-suffix)
   :disable (lex-integer-literal abnf::tree->string)
-  :expand ((abnf::tree->string tree)))
+  :expand ((abnf::tree->string tree))
+  :tree-only (tree-match-element-p-of-group
+              tree->string-when-no-rulename
+              not-tree-match-element-p-of-rulename-when-leafterm
+              lex-integer-literal-tree-of-dec-literal-and-suffix
+              lex-integer-literal-tree-of-bin-literal-and-suffix
+              lex-integer-literal-tree-of-oct-literal-and-suffix
+              lex-integer-literal-tree-of-hex-literal-and-suffix)
+  :tree-hyp (implies (cst-matchp
+                      (car (car (abnf::tree-nonleaf->branches
+                                 (car (car (abnf::tree-nonleaf->branches
+                                            tree))))))
+                      "dec-literal")
+                     (not (radix-prefix-p (abnf::tree->string tree)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -2904,18 +3947,6 @@
   not-dec-digit/underscore-when-option-suffix-no-underscore
   :when-consp t
   :enable (not-dec-digit/underscore-when-suffix-no-underscore))
-
-(defruled start-of-tree->string-when-dec-literal
-  (implies (cst-matchp tree "dec-literal")
-           (and (consp (abnf::tree->string tree))
-                (natp (car (abnf::tree->string tree)))
-                (<= #x30 (car (abnf::tree->string tree)))
-                (<= (car (abnf::tree->string tree)) #x39)))
-  :enable (tree-matching
-           first-of-tree->string-when-dec-digit)
-  :expand ((:free (element rules)
-            (abnf::tree-match-element-p tree element rules))
-           (abnf::tree-terminatedp tree)))
 
 (defruled lex-float-literal-of-dec-literal-and-period
   (implies (and (cst-matchp d "dec-literal")
@@ -3062,6 +4093,283 @@
            parse-ichars-when-caseless-chars
            nat-listp-of-tree->string-when-cst-matchp$))
 
+; The companions for the four shapes give the tree that the function builds
+; from the subtrees, when it does not go into the remaining input.
+; Then the functions for the parts that the tree does not have
+; (more digits, an exponent, a suffix) have taken nothing of that input.
+
+(defruled lex-float-literal-tree-of-dec-literal-and-period
+  (implies (and (cst-matchp d "dec-literal")
+                (number-period-follower-okp rest)
+                (nat-listp rest)
+                (not (reserrp
+                      (mv-nth 0 (lex-float-literal
+                                 (append (abnf::tree->string d)
+                                         (append '(#x2e) rest))))))
+                (<= (len rest)
+                    (len (mv-nth 1 (lex-float-literal
+                                    (append (abnf::tree->string d)
+                                            (append '(#x2e) rest)))))))
+           (equal (mv-nth 0 (lex-float-literal
+                             (append (abnf::tree->string d)
+                                     (append '(#x2e) rest))))
+                  (abnf::tree-nonleaf
+                   (abnf::rulename "float-literal")
+                   (list (list d)
+                         (list (abnf::tree-leafterm '(#x2e)))))))
+  :enable (lex-float-literal
+           lex-dec-literal-when-tree-match
+           lex-*-dec-digit/underscore-when-not-item
+           number-period-ahead-p-is-period-and-follower-okp
+           exponent-letter-ahead-p
+           parse-ichars-when-caseless-chars
+           nat-listp-of-tree->string-when-cst-matchp$
+           tree-building
+           fix)
+  :use ((:instance lex-dec-literal-tree-when-tree-match
+                   (tree d)
+                   (rest (append '(#x2e) rest)))
+        (:instance len-of-lex-dec-literal-<
+                   (input rest))
+        (:instance len-of-lex-float-exponent-<=
+                   (input (mv-nth 1 (lex-dec-literal rest))))
+        (:instance len-of-lex-option-suffix-no-underscore-<=
+                   (input (mv-nth 1 (lex-float-exponent
+                                     (mv-nth 1 (lex-dec-literal rest))))))
+        (:instance len-of-lex-option-suffix-no-e-<=
+                   (input (mv-nth 1 (lex-dec-literal rest))))))
+
+(defruled lex-float-literal-tree-of-fraction-and-suffix
+  (implies (and (cst-matchp d "dec-literal")
+                (cst-matchp d2 "dec-literal")
+                (cst-matchp x "[ suffix-no-e ]")
+                (cst-identifier-chars-okp x)
+                (nat-listp rest)
+                (not (reserrp
+                      (mv-nth 0 (lex-float-literal
+                                 (append
+                                  (abnf::tree->string d)
+                                  (append
+                                   '(#x2e)
+                                   (append (abnf::tree->string d2)
+                                           (append (abnf::tree->string x)
+                                                   rest))))))))
+                (<= (len rest)
+                    (len (mv-nth 1 (lex-float-literal
+                                    (append
+                                     (abnf::tree->string d)
+                                     (append
+                                      '(#x2e)
+                                      (append (abnf::tree->string d2)
+                                              (append (abnf::tree->string x)
+                                                      rest)))))))))
+           (equal (mv-nth 0 (lex-float-literal
+                             (append
+                              (abnf::tree->string d)
+                              (append
+                               '(#x2e)
+                               (append (abnf::tree->string d2)
+                                       (append (abnf::tree->string x)
+                                               rest))))))
+                  (abnf::tree-nonleaf
+                   (abnf::rulename "float-literal")
+                   (list (list d)
+                         (list (abnf::tree-leafterm '(#x2e)))
+                         (list d2)
+                         (list x)))))
+  :cases ((consp (abnf::tree->string x)))
+  :enable (lex-float-literal
+           lex-dec-literal-when-tree-match
+           lex-*-dec-digit/underscore-when-not-item
+           lex-*-dec-digit/underscore-when-nothing-taken
+           number-period-ahead-p-is-period-and-follower-okp
+           number-period-follower-okp
+           identifier-start-code-p-when-ascii
+           start-of-tree->string-when-dec-literal
+           exponent-letter-ahead-p-of-append-when-consp
+           exponent-letter-ahead-p-of-cons
+           not-exponent-letter-when-option-suffix-no-e
+           not-dec-digit/underscore-when-option-suffix-no-e
+           lex-option-suffix-no-e-when-tree-match
+           parse-ichars-when-caseless-chars
+           nat-listp-of-tree->string-when-cst-matchp$
+           tree-building
+           fix)
+  :use ((:instance lex-dec-literal-tree-when-tree-match
+                   (tree d)
+                   (rest (append '(#x2e)
+                                 (append (abnf::tree->string d2)
+                                         (append (abnf::tree->string x)
+                                                 rest)))))
+        (:instance lex-dec-literal-tree-when-tree-match
+                   (tree d2)
+                   (rest (append (abnf::tree->string x) rest)))
+        (:instance lex-option-suffix-no-e-tree-when-tree-match
+                   (tree x))
+        (:instance len-of-lex-*-dec-digit/underscore-<=
+                   (input rest))
+        (:instance len-of-lex-option-suffix-no-e-<=
+                   (input (mv-nth 1 (lex-*-dec-digit/underscore rest))))
+        (:instance len-of-lex-float-exponent-<=
+                   (input (mv-nth 1 (lex-*-dec-digit/underscore rest))))
+        (:instance len-of-lex-option-suffix-no-underscore-<=
+                   (input (mv-nth 1 (lex-float-exponent
+                                     (mv-nth 1 (lex-*-dec-digit/underscore
+                                                rest))))))))
+
+(defruled lex-float-literal-tree-of-exponent-and-suffix
+  (implies (and (cst-matchp d "dec-literal")
+                (cst-matchp e "float-exponent")
+                (cst-matchp x "[ suffix-no-underscore ]")
+                (cst-identifier-chars-okp x)
+                (nat-listp rest)
+                (not (reserrp
+                      (mv-nth 0 (lex-float-literal
+                                 (append
+                                  (abnf::tree->string d)
+                                  (append (abnf::tree->string e)
+                                          (append (abnf::tree->string x)
+                                                  rest)))))))
+                (<= (len rest)
+                    (len (mv-nth 1 (lex-float-literal
+                                    (append
+                                     (abnf::tree->string d)
+                                     (append (abnf::tree->string e)
+                                             (append (abnf::tree->string x)
+                                                     rest))))))))
+           (equal (mv-nth 0 (lex-float-literal
+                             (append
+                              (abnf::tree->string d)
+                              (append (abnf::tree->string e)
+                                      (append (abnf::tree->string x)
+                                              rest)))))
+                  (abnf::tree-nonleaf
+                   (abnf::rulename "float-literal")
+                   (list (list d)
+                         (list (abnf::tree-nonleaf nil nil))
+                         (list e)
+                         (list x)))))
+  :cases ((consp (abnf::tree->string x)))
+  :enable (lex-float-literal
+           lex-dec-literal-when-tree-match
+           lex-float-exponent-when-tree-match
+           lex-*-dec-digit/underscore-when-not-item
+           lex-*-dec-digit/underscore-when-nothing-taken
+           exponent-letter-ahead-p-of-append-when-consp
+           exponent-letter-code-p-of-first-when-float-exponent
+           not-dec-digit/underscore-code-p-when-exponent-letter-code-p
+           not-dec-digit/underscore-when-option-suffix-no-underscore
+           lex-option-suffix-no-underscore-when-tree-match
+           nat-listp-of-tree->string-when-cst-matchp$
+           tree-building
+           fix)
+  :use ((:instance lex-dec-literal-tree-when-tree-match
+                   (tree d)
+                   (rest (append (abnf::tree->string e)
+                                 (append (abnf::tree->string x) rest))))
+        (:instance lex-float-exponent-tree-when-tree-match
+                   (tree e)
+                   (rest (append (abnf::tree->string x) rest)))
+        (:instance lex-option-suffix-no-underscore-tree-when-tree-match
+                   (tree x))
+        (:instance len-of-lex-*-dec-digit/underscore-<=
+                   (input rest))
+        (:instance len-of-lex-option-suffix-no-underscore-<=
+                   (input (mv-nth 1 (lex-*-dec-digit/underscore rest))))))
+
+(defruled lex-float-literal-tree-of-fraction-exponent-and-suffix
+  (implies (and (cst-matchp d "dec-literal")
+                (cst-matchp d2 "dec-literal")
+                (cst-matchp e "float-exponent")
+                (cst-matchp x "[ suffix-no-underscore ]")
+                (cst-identifier-chars-okp x)
+                (nat-listp rest)
+                (not (reserrp
+                      (mv-nth 0 (lex-float-literal
+                                 (append
+                                  (abnf::tree->string d)
+                                  (append
+                                   '(#x2e)
+                                   (append
+                                    (abnf::tree->string d2)
+                                    (append
+                                     (abnf::tree->string e)
+                                     (append (abnf::tree->string x)
+                                             rest)))))))))
+                (<= (len rest)
+                    (len (mv-nth 1 (lex-float-literal
+                                    (append
+                                     (abnf::tree->string d)
+                                     (append
+                                      '(#x2e)
+                                      (append
+                                       (abnf::tree->string d2)
+                                       (append
+                                        (abnf::tree->string e)
+                                        (append (abnf::tree->string x)
+                                                rest))))))))))
+           (equal (mv-nth 0 (lex-float-literal
+                             (append
+                              (abnf::tree->string d)
+                              (append
+                               '(#x2e)
+                               (append
+                                (abnf::tree->string d2)
+                                (append
+                                 (abnf::tree->string e)
+                                 (append (abnf::tree->string x)
+                                         rest)))))))
+                  (abnf::tree-nonleaf
+                   (abnf::rulename "float-literal")
+                   (list (list d)
+                         (list (abnf::tree-nonleaf
+                                nil
+                                (list (list (abnf::tree-leafterm '(#x2e)))
+                                      (list d2))))
+                         (list e)
+                         (list x)))))
+  :cases ((consp (abnf::tree->string x)))
+  :enable (lex-float-literal
+           lex-dec-literal-when-tree-match
+           lex-float-exponent-when-tree-match
+           lex-*-dec-digit/underscore-when-not-item
+           lex-*-dec-digit/underscore-when-nothing-taken
+           number-period-ahead-p-is-period-and-follower-okp
+           number-period-follower-okp
+           identifier-start-code-p-when-ascii
+           start-of-tree->string-when-dec-literal
+           exponent-letter-ahead-p-of-append-when-consp
+           exponent-letter-ahead-p-of-cons
+           exponent-letter-code-p-of-first-when-float-exponent
+           not-dec-digit/underscore-code-p-when-exponent-letter-code-p
+           not-dec-digit/underscore-when-option-suffix-no-underscore
+           lex-option-suffix-no-underscore-when-tree-match
+           parse-ichars-when-caseless-chars
+           nat-listp-of-tree->string-when-cst-matchp$
+           tree-building
+           fix)
+  :use ((:instance lex-dec-literal-tree-when-tree-match
+                   (tree d)
+                   (rest (append
+                          '(#x2e)
+                          (append
+                           (abnf::tree->string d2)
+                           (append (abnf::tree->string e)
+                                   (append (abnf::tree->string x) rest))))))
+        (:instance lex-dec-literal-tree-when-tree-match
+                   (tree d2)
+                   (rest (append (abnf::tree->string e)
+                                 (append (abnf::tree->string x) rest))))
+        (:instance lex-float-exponent-tree-when-tree-match
+                   (tree e)
+                   (rest (append (abnf::tree->string x) rest)))
+        (:instance lex-option-suffix-no-underscore-tree-when-tree-match
+                   (tree x))
+        (:instance len-of-lex-*-dec-digit/underscore-<=
+                   (input rest))
+        (:instance len-of-lex-option-suffix-no-underscore-<=
+                   (input (mv-nth 1 (lex-*-dec-digit/underscore rest))))))
+
 ; The theorem for float literals.
 ; The function builds the option for the period and the digits after it
 ; itself, so the proof opens the tree for that option, and only that one.
@@ -3100,7 +4408,15 @@
            (:free (element rules)
             (abnf::tree-match-element-p
              (car (cadr (abnf::tree-nonleaf->branches tree)))
-             element rules))))
+             element rules)))
+  :tree-only (tree->string-when-no-rulename
+              tree->string-when-leafterm
+              not-tree-match-element-p-of-rulename-when-leafterm
+              car-of-last-of-append-when-consp
+              lex-float-literal-tree-of-dec-literal-and-period
+              lex-float-literal-tree-of-fraction-and-suffix
+              lex-float-literal-tree-of-exponent-and-suffix
+              lex-float-literal-tree-of-fraction-exponent-and-suffix))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -3206,6 +4522,7 @@
 (def-start-of-tree->string-when-block-comment "block-comment")
 (def-start-of-tree->string-when-block-comment "outer-block-doc")
 (def-start-of-tree->string-when-block-comment "inner-block-doc")
+(def-start-of-tree->string-when-block-comment "block-comment-or-doc")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -3651,6 +4968,1245 @@
            bc-rest-closes-p-of-append-of-stars
            nat-listp-of-append-when-nat-listp
            abnf::nat-listp-of-tree-list->string-when-terminated)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The trees of block comments.
+
+; The theorems above are about the strings of block comments [SC2].
+; These are about their trees.
+; The rules for block comments say where each part of a comment ends:
+; a star is followed by a slash only where the two close a comment,
+; and a slash by a star only where the two open a nested comment.
+; So, on the string of a tree for a block comment, or for a part of one,
+; followed by any remaining input,
+; the lexing function returns the tree and leaves the remaining input.
+; Each theorem gives both:
+; there is one theorem for each function,
+; named like the theorems above about the remaining input,
+; and no separate companion about the tree.
+; The theorems for a star, for a slash, and for the lists
+; have hypotheses on what follows the string,
+; since those functions look at it.
+
+; Stars and slashes within a block comment.
+
+(defruled lex-block-star-when-not-star
+  (implies (not (and (consp input)
+                     (equal (car input) #x2a)))
+           (reserrp (mv-nth 0 (lex-block-star input))))
+  :enable (lex-block-star
+           parse-ichars-when-caseless-chars
+           prefixp
+           nfix)
+  :expand (nat-list-fix input))
+
+(defruled lex-block-star-when-star-slash
+  (implies (and (consp input)
+                (equal (car input) #x2a)
+                (consp (cdr input))
+                (equal (cadr input) #x2f))
+           (reserrp (mv-nth 0 (lex-block-star input))))
+  :enable (lex-block-star
+           prefixp
+           nfix)
+  :expand ((nat-list-fix input)
+           (nat-list-fix (cdr input))))
+
+(defruled lex-block-slash-when-not-slash
+  (implies (not (and (consp input)
+                     (equal (car input) #x2f)))
+           (reserrp (mv-nth 0 (lex-block-slash input))))
+  :enable (lex-block-slash
+           parse-ichars-when-caseless-chars
+           prefixp
+           nfix)
+  :expand (nat-list-fix input))
+
+(defruled lex-block-slash-when-slash-star
+  (implies (and (consp input)
+                (equal (car input) #x2f)
+                (consp (cdr input))
+                (equal (cadr input) #x2a))
+           (reserrp (mv-nth 0 (lex-block-slash input))))
+  :enable (lex-block-slash
+           prefixp
+           nfix)
+  :expand ((nat-list-fix input)
+           (nat-list-fix (cdr input))))
+
+(defruled car-of-tree-list->string-when-stars
+  (implies (and (cst-list-elem-matchp trees "\"*\"")
+                (consp (abnf::tree-list->string trees)))
+           (equal (car (abnf::tree-list->string trees))
+                  #x2a))
+  :cases ((consp trees))
+  :enable tree-matching)
+
+(defruled car-of-tree-list->string-when-slashes
+  (implies (and (cst-list-elem-matchp trees "\"/\"")
+                (consp (abnf::tree-list->string trees)))
+           (equal (car (abnf::tree-list->string trees))
+                  #x2f))
+  :cases ((consp trees))
+  :enable tree-matching)
+
+; A star that is followed by more stars and then by no slash,
+; and a slash that is followed by more slashes and then by no star.
+
+(defruled lex-block-star-of-append-when-tree-match
+  (implies (and (cst-matchp tree "\"*\"")
+                (cst-list-elem-matchp trees "\"*\"")
+                (nat-listp y)
+                (not (equal (car y) #x2f)))
+           (and (equal (mv-nth 0 (lex-block-star
+                                  (append (abnf::tree->string tree)
+                                          (append
+                                           (abnf::tree-list->string trees)
+                                           y))))
+                       (abnf::tree-fix tree))
+                (equal (mv-nth 1 (lex-block-star
+                                  (append (abnf::tree->string tree)
+                                          (append
+                                           (abnf::tree-list->string trees)
+                                           y))))
+                       (append (abnf::tree-list->string trees) y))))
+  :enable (tree-matching
+           tree-building
+           lex-block-star
+           prefixp
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree-list->string-when-terminated)
+  :disable (acl2::append-of-cons
+            acl2::append-of-cons-arg1)
+  :use car-of-append-of-stars-not-slash
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+(defruled lex-block-slash-of-append-when-tree-match
+  (implies (and (cst-matchp tree "\"/\"")
+                (cst-list-elem-matchp trees "\"/\"")
+                (nat-listp y)
+                (not (equal (car y) #x2a)))
+           (and (equal (mv-nth 0 (lex-block-slash
+                                  (append (abnf::tree->string tree)
+                                          (append
+                                           (abnf::tree-list->string trees)
+                                           y))))
+                       (abnf::tree-fix tree))
+                (equal (mv-nth 1 (lex-block-slash
+                                  (append (abnf::tree->string tree)
+                                          (append
+                                           (abnf::tree-list->string trees)
+                                           y))))
+                       (append (abnf::tree-list->string trees) y))))
+  :enable (tree-matching
+           tree-building
+           lex-block-slash
+           prefixp
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree-list->string-when-terminated)
+  :disable (acl2::append-of-cons
+            acl2::append-of-cons-arg1)
+  :use car-of-append-of-slashes-not-star
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+(defruled lex-*-block-star-of-append-when-tree-list-match
+  (implies (and (cst-list-elem-matchp trees "\"*\"")
+                (nat-listp y)
+                (reserrp (mv-nth 0 (lex-block-star y)))
+                (not (equal (car y) #x2f)))
+           (and (equal (mv-nth 0 (lex-*-block-star
+                                  (append (abnf::tree-list->string trees) y)))
+                       (abnf::tree-list-fix trees))
+                (equal (mv-nth 1 (lex-*-block-star
+                                  (append (abnf::tree-list->string trees) y)))
+                       y)))
+  :induct (len trees)
+  :enable (tree-matching
+           tree-building
+           lex-*-block-star
+           lex-block-star-of-append-when-tree-match
+           car-of-tree-list->string-when-stars
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree-list->string-when-terminated
+           (:induction len))
+  :disable tree-matching-openers
+  :expand ((lex-*-block-star y)
+           (lex-*-block-star
+            (append (abnf::tree->string (car trees))
+                    (append (abnf::tree-list->string (cdr trees)) y)))
+           (:free (elem rules)
+            (abnf::tree-list-match-element-p trees elem rules))
+           (abnf::tree-list-terminatedp trees)))
+
+(defruled lex-*-block-slash-of-append-when-tree-list-match
+  (implies (and (cst-list-elem-matchp trees "\"/\"")
+                (nat-listp y)
+                (reserrp (mv-nth 0 (lex-block-slash y)))
+                (not (equal (car y) #x2a)))
+           (and (equal (mv-nth 0 (lex-*-block-slash
+                                  (append (abnf::tree-list->string trees) y)))
+                       (abnf::tree-list-fix trees))
+                (equal (mv-nth 1 (lex-*-block-slash
+                                  (append (abnf::tree-list->string trees) y)))
+                       y)))
+  :induct (len trees)
+  :enable (tree-matching
+           tree-building
+           lex-*-block-slash
+           lex-block-slash-of-append-when-tree-match
+           car-of-tree-list->string-when-slashes
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree-list->string-when-terminated
+           (:induction len))
+  :disable tree-matching-openers
+  :expand ((lex-*-block-slash y)
+           (lex-*-block-slash
+            (append (abnf::tree->string (car trees))
+                    (append (abnf::tree-list->string (cdr trees)) y)))
+           (:free (elem rules)
+            (abnf::tree-list-match-element-p trees elem rules))
+           (abnf::tree-list-terminatedp trees)))
+
+; Stars with the character after them.
+
+(defruled lex-block-star-run-when-tree-match
+  (implies (and (cst-matchp tree "block-star-run")
+                (nat-listp rest))
+           (and (equal (mv-nth 0 (lex-block-star-run
+                                  (append (abnf::tree->string tree) rest)))
+                       (abnf::tree-fix tree))
+                (equal (mv-nth 1 (lex-block-star-run
+                                  (append (abnf::tree->string tree) rest)))
+                       rest)))
+  :enable (tree-matching
+           tree-building
+           lex-block-star-run
+           lex-block-star-of-append-when-tree-match
+           lex-*-block-star-of-append-when-tree-list-match
+           lex-block-star-when-not-star
+           lex-not-star-slash-when-tree-match
+           lex-not-star-slash-tree-when-tree-match
+           first-of-tree->string-when-not-star-slash
+           car-of-tree-list->string-when-stars
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree->string-when-terminated
+           abnf::nat-listp-of-tree-list->string-when-terminated)
+  :disable (tree-matching-openers
+            acl2::append-of-cons
+            acl2::append-of-cons-arg1)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+(defruled lex-not-star-slash-when-star-or-slash
+  (implies (and (consp input)
+                (or (equal (car input) #x2a)
+                    (equal (car input) #x2f)))
+           (reserrp (mv-nth 0 (lex-not-star-slash input))))
+  :enable (lex-not-star-slash
+           abnf::parse-next))
+
+; The functions for nested comments, one step at a time, on any input.
+
+(defruled lex-block-comment-or-doc-of-open
+  (implies (nat-listp z)
+           (b* (((mv trees-items input2) (lex-*-block-item z))
+                ((mv trees-stars input3) (lex-*-block-star input2))
+                ((mv tree-close input4) (abnf::parse-ichars "*/" input3)))
+             (implies (not (reserrp tree-close))
+                      (and (equal (mv-nth 0 (lex-block-comment-or-doc
+                                             (append '(#x2f #x2a) z)))
+                                  (abnf::tree-nonleaf
+                                   (abnf::rulename "block-comment-or-doc")
+                                   (list (list (abnf::tree-leafterm
+                                                '(#x2f #x2a)))
+                                         trees-items
+                                         trees-stars
+                                         (list tree-close))))
+                           (equal (mv-nth 1 (lex-block-comment-or-doc
+                                             (append '(#x2f #x2a) z)))
+                                  input4)))))
+  :expand ((lex-block-comment-or-doc (append '(#x2f #x2a) z)))
+  :enable (parse-ichars-of-append-codes
+           tree-building)
+  :disable (acl2::append-of-cons
+            acl2::append-of-cons-arg1))
+
+(defruled lex-*-block-item-when-item-fails
+  (implies (and (nat-listp input)
+                (reserrp (mv-nth 0 (lex-block-item input))))
+           (and (equal (mv-nth 0 (lex-*-block-item input))
+                       nil)
+                (equal (mv-nth 1 (lex-*-block-item input))
+                       input)))
+  :expand (lex-*-block-item input))
+
+(defruled lex-*-block-item-when-item-succeeds
+  (implies (and (nat-listp input)
+                (not (reserrp (mv-nth 0 (lex-block-item input)))))
+           (and (equal (mv-nth 0 (lex-*-block-item input))
+                       (cons (mv-nth 0 (lex-block-item input))
+                             (mv-nth 0 (lex-*-block-item
+                                        (mv-nth 1 (lex-block-item input))))))
+                (equal (mv-nth 1 (lex-*-block-item input))
+                       (mv-nth 1 (lex-*-block-item
+                                  (mv-nth 1 (lex-block-item input)))))))
+  :expand (lex-*-block-item input))
+
+(defruled lex-block-item-when-comment-ahead
+  (implies (and (nat-listp input)
+                (prefixp '(#x2f #x2a) input)
+                (not (reserrp (mv-nth 0 (lex-block-comment-or-doc input)))))
+           (and (equal (mv-nth 0 (lex-block-item input))
+                       (abnf::tree-nonleaf
+                        (abnf::rulename "block-item")
+                        (list (list (mv-nth 0 (lex-block-comment-or-doc
+                                               input))))))
+                (equal (mv-nth 1 (lex-block-item input))
+                       (mv-nth 1 (lex-block-comment-or-doc input)))))
+  :expand (lex-block-item input))
+
+(defruled lex-block-item-when-not-star-slash-ahead
+  (implies (and (nat-listp input)
+                (not (reserrp (mv-nth 0 (lex-not-star-slash input)))))
+           (and (equal (mv-nth 0 (lex-block-item input))
+                       (abnf::tree-nonleaf
+                        (abnf::rulename "block-item")
+                        (list (list (mv-nth 0 (lex-not-star-slash input))))))
+                (equal (mv-nth 1 (lex-block-item input))
+                       (mv-nth 1 (lex-not-star-slash input)))))
+  :cases ((and (consp input)
+               (equal (car input) #x2f)))
+  :expand (lex-block-item input)
+  :enable (lex-not-star-slash-when-star-or-slash
+           prefixp))
+
+(defruled lex-block-item-when-star-run-ahead
+  (implies (and (nat-listp input)
+                (not (reserrp (mv-nth 0 (lex-block-star-run input)))))
+           (and (equal (mv-nth 0 (lex-block-item input))
+                       (abnf::tree-nonleaf
+                        (abnf::rulename "block-item")
+                        (list (list (mv-nth 0 (lex-block-star-run input))))))
+                (equal (mv-nth 1 (lex-block-item input))
+                       (mv-nth 1 (lex-block-star-run input)))))
+  :cases ((and (consp input)
+               (equal (car input) #x2a)))
+  :expand (lex-block-item input)
+  :enable (lex-block-star-run
+           lex-block-star-when-not-star
+           lex-not-star-slash-when-star-or-slash
+           prefixp))
+
+(defruled lex-block-item-when-slash-run-ahead
+  (implies (and (nat-listp input)
+                (not (prefixp '(#x2f #x2a) input))
+                (not (reserrp (mv-nth 0 (lex-block-slash-run input)))))
+           (and (equal (mv-nth 0 (lex-block-item input))
+                       (abnf::tree-nonleaf
+                        (abnf::rulename "block-item")
+                        (list (list (mv-nth 0 (lex-block-slash-run input))))))
+                (equal (mv-nth 1 (lex-block-item input))
+                       (mv-nth 1 (lex-block-slash-run input)))))
+  :cases ((and (consp input)
+               (equal (car input) #x2f)))
+  :expand ((lex-block-item input)
+           (lex-block-slash-run input))
+  :enable (lex-block-star-run
+           lex-block-star-when-not-star
+           lex-block-slash-when-not-slash
+           lex-not-star-slash-when-star-or-slash))
+
+(defruled lex-block-item-when-star-ahead-and-run-fails
+  (implies (and (nat-listp input)
+                (consp input)
+                (equal (car input) #x2a)
+                (reserrp (mv-nth 0 (lex-block-star-run input))))
+           (reserrp (mv-nth 0 (lex-block-item input))))
+  :expand ((lex-block-item input)
+           (lex-block-slash-run input))
+  :enable (lex-block-slash-when-not-slash
+           lex-not-star-slash-when-star-or-slash
+           prefixp))
+
+(defruled lex-block-slash-run-when-char-after
+  (b* (((mv tree1 input1) (lex-block-slash input))
+       ((mv trees2 input2) (lex-*-block-slash input1))
+       ((mv tree3 input3) (lex-not-star-slash input2)))
+    (implies (and (not (reserrp tree1))
+                  (not (reserrp tree3)))
+             (and (equal (mv-nth 0 (lex-block-slash-run input))
+                         (abnf::tree-nonleaf
+                          (abnf::rulename "block-slash-run")
+                          (list (cons tree1 trees2)
+                                (list (abnf::tree-nonleaf
+                                       nil (list (list tree3)))))))
+                  (equal (mv-nth 1 (lex-block-slash-run input))
+                         input3))))
+  :expand (lex-block-slash-run input))
+
+(defruled lex-block-slash-run-when-comment-after
+  (b* (((mv tree1 input1) (lex-block-slash input))
+       ((mv trees2 input2) (lex-*-block-slash input1))
+       ((mv tree3 &) (lex-not-star-slash input2))
+       ((mv tree4 input4) (lex-block-comment-or-doc input2)))
+    (implies (and (not (reserrp tree1))
+                  (reserrp tree3)
+                  (not (reserrp tree4)))
+             (and (equal (mv-nth 0 (lex-block-slash-run input))
+                         (abnf::tree-nonleaf
+                          (abnf::rulename "block-slash-run")
+                          (list (cons tree1 trees2)
+                                (list (abnf::tree-nonleaf
+                                       nil (list (list tree4)))))))
+                  (equal (mv-nth 1 (lex-block-slash-run input))
+                         input4))))
+  :expand (lex-block-slash-run input))
+
+; The stars before the closing */ of a comment are not an item.
+
+(defruled lex-block-star-run-of-stars-and-close
+  (implies (and (cst-list-elem-matchp trees "\"*\"")
+                (nat-listp y))
+           (reserrp (mv-nth 0 (lex-block-star-run
+                               (append (abnf::tree-list->string trees)
+                                       (append '(#x2a #x2f) y))))))
+  :cases ((consp trees))
+  :enable (tree-matching
+           lex-block-star-run
+           lex-block-star-of-append-when-tree-match
+           lex-*-block-star-of-append-when-tree-list-match
+           lex-block-star-when-star-slash
+           lex-not-star-slash-when-star-or-slash
+           nat-listp-of-append-when-nat-listp)
+  :disable (tree-matching-openers
+            acl2::append-of-cons
+            acl2::append-of-cons-arg1)
+  :expand ((:free (elem rules)
+            (abnf::tree-list-match-element-p trees elem rules))
+           (abnf::tree-list-terminatedp trees)))
+
+(defruled lex-block-item-of-stars-and-close
+  (implies (and (cst-list-elem-matchp trees "\"*\"")
+                (nat-listp y))
+           (reserrp (mv-nth 0 (lex-block-item
+                               (append (abnf::tree-list->string trees)
+                                       (append '(#x2a #x2f) y))))))
+  :use (:instance lex-block-item-when-star-ahead-and-run-fails
+                  (input (append (abnf::tree-list->string trees)
+                                 (append '(#x2a #x2f) y))))
+  :enable (lex-block-star-run-of-stars-and-close
+           car-of-tree-list->string-when-stars
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree-list->string-when-terminated
+           cst-list-elem-matchp$)
+  :disable (acl2::append-of-cons
+            acl2::append-of-cons-arg1))
+
+; The functions for nested comments on the strings of trees,
+; given what they do on the strings of the trees within.
+
+(defruled lex-block-comment-or-doc-when-tree-match-and-items
+  (implies
+   (and (cst-matchp x "block-comment-or-doc")
+        (nat-listp y)
+        (equal (mv-nth 0 (lex-*-block-item
+                          (append
+                           (abnf::tree-list->string
+                            (cadr (abnf::tree-nonleaf->branches x)))
+                           (append
+                            (abnf::tree-list->string
+                             (caddr (abnf::tree-nonleaf->branches x)))
+                            (append '(#x2a #x2f) y)))))
+               (cadr (abnf::tree-nonleaf->branches x)))
+        (equal (mv-nth 1 (lex-*-block-item
+                          (append
+                           (abnf::tree-list->string
+                            (cadr (abnf::tree-nonleaf->branches x)))
+                           (append
+                            (abnf::tree-list->string
+                             (caddr (abnf::tree-nonleaf->branches x)))
+                            (append '(#x2a #x2f) y)))))
+               (append (abnf::tree-list->string
+                        (caddr (abnf::tree-nonleaf->branches x)))
+                       (append '(#x2a #x2f) y))))
+   (and (equal (mv-nth 0 (lex-block-comment-or-doc
+                          (append (abnf::tree->string x) y)))
+               (abnf::tree-fix x))
+        (equal (mv-nth 1 (lex-block-comment-or-doc
+                          (append (abnf::tree->string x) y)))
+               y)))
+  :enable (tree-matching
+           tree-building
+           lex-block-comment-or-doc-of-open
+           lex-*-block-star-of-append-when-tree-list-match
+           lex-block-star-when-star-slash
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree-list->string-when-terminated)
+  :disable (acl2::append-of-cons
+            acl2::append-of-cons-arg1)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p x element rules))
+           (abnf::tree-terminatedp x)))
+
+; A slash run does not start with /*:
+; after its first slash there is another slash,
+; or a character that is not a star,
+; or the slash that opens a nested comment.
+
+(defruled start-of-tree->string-when-block-slash-run
+  (implies (cst-matchp tree "block-slash-run")
+           (b* ((string (abnf::tree->string tree)))
+             (and (consp string)
+                  (equal (car string) #x2f)
+                  (consp (cdr string))
+                  (not (equal (cadr string) #x2a)))))
+  :enable (tree-matching
+           car-of-tree-list->string-when-slashes
+           first-of-tree->string-when-block-slash-run-end)
+  :disable (tree-match-element-p-of-group)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+(defruled not-prefixp-of-open-when-block-slash-run
+  (implies (cst-matchp tree "block-slash-run")
+           (not (prefixp '(#x2f #x2a)
+                         (append (abnf::tree->string tree) y))))
+  :enable (prefixp)
+  :use start-of-tree->string-when-block-slash-run)
+
+(defruled prefixp-of-open-when-block-comment-or-doc
+  (implies (cst-matchp tree "block-comment-or-doc")
+           (prefixp '(#x2f #x2a)
+                    (append (abnf::tree->string tree) y)))
+  :enable (prefixp)
+  :use start-of-tree->string-when-block-comment-or-doc)
+
+; An item, by the kind of tree in it.
+
+(defruled lex-block-item-when-tree-match-and-comment
+  (implies
+   (and (cst-matchp x "block-item")
+        (nat-listp y)
+        (cst-matchp (car (car (abnf::tree-nonleaf->branches x)))
+                    "block-comment-or-doc")
+        (equal (mv-nth 0 (lex-block-comment-or-doc
+                          (append
+                           (abnf::tree->string
+                            (car (car (abnf::tree-nonleaf->branches x))))
+                           y)))
+               (car (car (abnf::tree-nonleaf->branches x))))
+        (equal (mv-nth 1 (lex-block-comment-or-doc
+                          (append
+                           (abnf::tree->string
+                            (car (car (abnf::tree-nonleaf->branches x))))
+                           y)))
+               y))
+   (and (equal (mv-nth 0 (lex-block-item
+                          (append (abnf::tree->string x) y)))
+               (abnf::tree-fix x))
+        (equal (mv-nth 1 (lex-block-item
+                          (append (abnf::tree->string x) y)))
+               y)))
+  :enable (tree-matching
+           tree-building
+           lex-block-item-when-comment-ahead
+           prefixp-of-open-when-block-comment-or-doc
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree->string-when-terminated)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p x element rules))
+           (abnf::tree-terminatedp x)))
+
+(defruled lex-block-item-when-tree-match-and-slash-run
+  (implies
+   (and (cst-matchp x "block-item")
+        (nat-listp y)
+        (cst-matchp (car (car (abnf::tree-nonleaf->branches x)))
+                    "block-slash-run")
+        (equal (mv-nth 0 (lex-block-slash-run
+                          (append
+                           (abnf::tree->string
+                            (car (car (abnf::tree-nonleaf->branches x))))
+                           y)))
+               (car (car (abnf::tree-nonleaf->branches x))))
+        (equal (mv-nth 1 (lex-block-slash-run
+                          (append
+                           (abnf::tree->string
+                            (car (car (abnf::tree-nonleaf->branches x))))
+                           y)))
+               y))
+   (and (equal (mv-nth 0 (lex-block-item
+                          (append (abnf::tree->string x) y)))
+               (abnf::tree-fix x))
+        (equal (mv-nth 1 (lex-block-item
+                          (append (abnf::tree->string x) y)))
+               y)))
+  :enable (tree-matching
+           tree-building
+           lex-block-item-when-slash-run-ahead
+           not-prefixp-of-open-when-block-slash-run
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree->string-when-terminated)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p x element rules))
+           (abnf::tree-terminatedp x)))
+
+(defruled lex-block-item-when-tree-match-and-not-star-slash
+  (implies
+   (and (cst-matchp x "block-item")
+        (nat-listp y)
+        (cst-matchp (car (car (abnf::tree-nonleaf->branches x)))
+                    "not-star-slash"))
+   (and (equal (mv-nth 0 (lex-block-item
+                          (append (abnf::tree->string x) y)))
+               (abnf::tree-fix x))
+        (equal (mv-nth 1 (lex-block-item
+                          (append (abnf::tree->string x) y)))
+               y)))
+  :enable (tree-matching
+           tree-building
+           lex-block-item-when-not-star-slash-ahead
+           lex-not-star-slash-when-tree-match
+           lex-not-star-slash-tree-when-tree-match
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree->string-when-terminated)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p x element rules))
+           (abnf::tree-terminatedp x)))
+
+(defruled lex-block-item-when-tree-match-and-star-run
+  (implies
+   (and (cst-matchp x "block-item")
+        (nat-listp y)
+        (cst-matchp (car (car (abnf::tree-nonleaf->branches x)))
+                    "block-star-run"))
+   (and (equal (mv-nth 0 (lex-block-item
+                          (append (abnf::tree->string x) y)))
+               (abnf::tree-fix x))
+        (equal (mv-nth 1 (lex-block-item
+                          (append (abnf::tree->string x) y)))
+               y)))
+  :enable (tree-matching
+           tree-building
+           lex-block-item-when-star-run-ahead
+           lex-block-star-run-when-tree-match
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree->string-when-terminated)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p x element rules))
+           (abnf::tree-terminatedp x)))
+
+; A slash run, by the kind of tree after the slashes.
+
+(defruled lex-block-slash-run-when-tree-match-and-not-star-slash
+  (implies
+   (and (cst-matchp x "block-slash-run")
+        (nat-listp y)
+        (cst-matchp (car (car (abnf::tree-nonleaf->branches
+                               (car (cadr (abnf::tree-nonleaf->branches
+                                           x))))))
+                    "not-star-slash"))
+   (and (equal (mv-nth 0 (lex-block-slash-run
+                          (append (abnf::tree->string x) y)))
+               (abnf::tree-fix x))
+        (equal (mv-nth 1 (lex-block-slash-run
+                          (append (abnf::tree->string x) y)))
+               y)))
+  :enable (tree-matching
+           tree-building
+           tree-match-element-p-of-group
+           tree->string-when-no-rulename
+           lex-block-slash-run-when-char-after
+           lex-block-slash-of-append-when-tree-match
+           lex-*-block-slash-of-append-when-tree-list-match
+           lex-block-slash-when-not-slash
+           lex-not-star-slash-when-tree-match
+           lex-not-star-slash-tree-when-tree-match
+           first-of-tree->string-when-not-star-slash
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree->string-when-terminated
+           abnf::nat-listp-of-tree-list->string-when-terminated)
+  :disable (tree-match-element-p-of-char-val
+            tree-match-element-p-of-num-val
+            acl2::append-of-cons
+            acl2::append-of-cons-arg1)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p x element rules))
+           (abnf::tree-terminatedp x)))
+
+(defruled lex-block-slash-run-when-tree-match-and-comment
+  (implies
+   (and (cst-matchp x "block-slash-run")
+        (nat-listp y)
+        (cst-matchp (car (car (abnf::tree-nonleaf->branches
+                               (car (cadr (abnf::tree-nonleaf->branches
+                                           x))))))
+                    "block-comment-or-doc")
+        (equal (mv-nth 0 (lex-block-comment-or-doc
+                          (append
+                           (abnf::tree->string
+                            (car (car (abnf::tree-nonleaf->branches
+                                       (car (cadr
+                                             (abnf::tree-nonleaf->branches
+                                              x)))))))
+                           y)))
+               (car (car (abnf::tree-nonleaf->branches
+                          (car (cadr (abnf::tree-nonleaf->branches x)))))))
+        (equal (mv-nth 1 (lex-block-comment-or-doc
+                          (append
+                           (abnf::tree->string
+                            (car (car (abnf::tree-nonleaf->branches
+                                       (car (cadr
+                                             (abnf::tree-nonleaf->branches
+                                              x)))))))
+                           y)))
+               y))
+   (and (equal (mv-nth 0 (lex-block-slash-run
+                          (append (abnf::tree->string x) y)))
+               (abnf::tree-fix x))
+        (equal (mv-nth 1 (lex-block-slash-run
+                          (append (abnf::tree->string x) y)))
+               y)))
+  :enable (tree-matching
+           tree-building
+           tree-match-element-p-of-group
+           tree->string-when-no-rulename
+           lex-block-slash-run-when-comment-after
+           lex-block-slash-of-append-when-tree-match
+           lex-*-block-slash-of-append-when-tree-list-match
+           lex-block-slash-when-slash-star
+           lex-not-star-slash-when-star-or-slash
+           start-of-tree->string-when-block-comment-or-doc
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree->string-when-terminated
+           abnf::nat-listp-of-tree-list->string-when-terminated)
+  :disable (tree-match-element-p-of-char-val
+            tree-match-element-p-of-num-val
+            acl2::append-of-cons
+            acl2::append-of-cons-arg1)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p x element rules))
+           (abnf::tree-terminatedp x)))
+
+; The induction on the trees:
+; from an item to the nested comment or the slash run in it;
+; from a nested comment to its items,
+; which are followed by its stars, its closing */,
+; and what follows the comment;
+; from a slash run to the nested comment after its slashes;
+; and from a list of items to each item,
+; which is followed by the items after it and what follows the list.
+; The flag says which of the four the tree, or the list of trees, is,
+; so that each step has only the induction hypotheses that it needs.
+
+(local
+ (defun block-tree-induction (flag x y)
+   (declare (xargs :measure (if (member-eq flag '(:comment :item :slash-run))
+                                (abnf::tree-count x)
+                              (abnf::tree-list-count x))
+                   :ruler-extenders :all
+                   :verify-guards nil)
+            (irrelevant y))
+   (b* ((branches (abnf::tree-nonleaf->branches x)))
+     (case flag
+       (:comment
+        (if (and (equal (abnf::tree-kind x) :nonleaf)
+                 (consp branches)
+                 (consp (cdr branches)))
+            (block-tree-induction :items
+                                  (cadr branches)
+                                  (append (abnf::tree-list->string
+                                           (caddr branches))
+                                          (append '(#x2a #x2f) y)))
+          nil))
+       (:item
+        (if (and (equal (abnf::tree-kind x) :nonleaf)
+                 (consp branches)
+                 (consp (car branches)))
+            (list (block-tree-induction :comment (car (car branches)) y)
+                  (block-tree-induction :slash-run (car (car branches)) y))
+          nil))
+       (:slash-run
+        (if (and (equal (abnf::tree-kind x) :nonleaf)
+                 (consp branches)
+                 (consp (cdr branches))
+                 (consp (cadr branches))
+                 (equal (abnf::tree-kind (car (cadr branches))) :nonleaf)
+                 (consp (abnf::tree-nonleaf->branches (car (cadr branches))))
+                 (consp (car (abnf::tree-nonleaf->branches
+                              (car (cadr branches))))))
+            (block-tree-induction :comment
+                                  (car (car (abnf::tree-nonleaf->branches
+                                             (car (cadr branches)))))
+                                  y)
+          nil))
+       (t ; :items
+        (if (consp x)
+            (list (block-tree-induction :item
+                                        (car x)
+                                        (append (abnf::tree-list->string
+                                                 (cdr x))
+                                                y))
+                  (block-tree-induction :items (cdr x) y))
+          nil))))))
+
+(defrulel lex-block-fns-when-tree-match-lemma
+  (implies
+   (nat-listp y)
+   (case flag
+     (:comment
+      (implies (cst-matchp x "block-comment-or-doc")
+               (and (equal (mv-nth 0 (lex-block-comment-or-doc
+                                      (append (abnf::tree->string x) y)))
+                           (abnf::tree-fix x))
+                    (equal (mv-nth 1 (lex-block-comment-or-doc
+                                      (append (abnf::tree->string x) y)))
+                           y))))
+     (:item
+      (implies (cst-matchp x "block-item")
+               (and (equal (mv-nth 0 (lex-block-item
+                                      (append (abnf::tree->string x) y)))
+                           (abnf::tree-fix x))
+                    (equal (mv-nth 1 (lex-block-item
+                                      (append (abnf::tree->string x) y)))
+                           y))))
+     (:slash-run
+      (implies (cst-matchp x "block-slash-run")
+               (and (equal (mv-nth 0 (lex-block-slash-run
+                                      (append (abnf::tree->string x) y)))
+                           (abnf::tree-fix x))
+                    (equal (mv-nth 1 (lex-block-slash-run
+                                      (append (abnf::tree->string x) y)))
+                           y))))
+     (t
+      (implies (and (cst-list-elem-matchp x "block-item")
+                    (reserrp (mv-nth 0 (lex-block-item y))))
+               (and (equal (mv-nth 0 (lex-*-block-item
+                                      (append (abnf::tree-list->string x)
+                                              y)))
+                           (abnf::tree-list-fix x))
+                    (equal (mv-nth 1 (lex-*-block-item
+                                      (append (abnf::tree-list->string x)
+                                              y)))
+                           y))))))
+  :rule-classes nil
+  :induct (block-tree-induction flag x y)
+  :enable (tree-matching
+           tree-building
+           tree-match-element-p-of-group
+           lex-block-comment-or-doc-when-tree-match-and-items
+           lex-block-item-when-tree-match-and-comment
+           lex-block-item-when-tree-match-and-slash-run
+           lex-block-item-when-tree-match-and-not-star-slash
+           lex-block-item-when-tree-match-and-star-run
+           lex-block-slash-run-when-tree-match-and-not-star-slash
+           lex-block-slash-run-when-tree-match-and-comment
+           lex-block-item-of-stars-and-close
+           lex-*-block-item-when-item-fails
+           lex-*-block-item-when-item-succeeds
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree->string-when-terminated
+           abnf::nat-listp-of-tree-list->string-when-terminated)
+  :disable (abnf::tree->string
+            tree-match-element-p-of-char-val
+            tree-match-element-p-of-num-val
+            acl2::append-of-cons
+            acl2::append-of-cons-arg1)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p x element rules))
+           (abnf::tree-terminatedp x)
+           (:free (elem rules)
+            (abnf::tree-list-match-element-p x elem rules))
+           (abnf::tree-list-terminatedp x)))
+
+(defruled lex-block-comment-or-doc-when-tree-match
+  (implies (and (cst-matchp tree "block-comment-or-doc")
+                (nat-listp rest))
+           (and (equal (mv-nth 0 (lex-block-comment-or-doc
+                                  (append (abnf::tree->string tree) rest)))
+                       (abnf::tree-fix tree))
+                (equal (mv-nth 1 (lex-block-comment-or-doc
+                                  (append (abnf::tree->string tree) rest)))
+                       rest)))
+  :use (:instance lex-block-fns-when-tree-match-lemma
+                  (flag :comment)
+                  (x tree)
+                  (y rest)))
+
+(defruled lex-block-item-when-tree-match
+  (implies (and (cst-matchp tree "block-item")
+                (nat-listp rest))
+           (and (equal (mv-nth 0 (lex-block-item
+                                  (append (abnf::tree->string tree) rest)))
+                       (abnf::tree-fix tree))
+                (equal (mv-nth 1 (lex-block-item
+                                  (append (abnf::tree->string tree) rest)))
+                       rest)))
+  :use (:instance lex-block-fns-when-tree-match-lemma
+                  (flag :item)
+                  (x tree)
+                  (y rest)))
+
+(defruled lex-block-slash-run-when-tree-match
+  (implies (and (cst-matchp tree "block-slash-run")
+                (nat-listp rest))
+           (and (equal (mv-nth 0 (lex-block-slash-run
+                                  (append (abnf::tree->string tree) rest)))
+                       (abnf::tree-fix tree))
+                (equal (mv-nth 1 (lex-block-slash-run
+                                  (append (abnf::tree->string tree) rest)))
+                       rest)))
+  :use (:instance lex-block-fns-when-tree-match-lemma
+                  (flag :slash-run)
+                  (x tree)
+                  (y rest)))
+
+(defruled lex-*-block-item-when-tree-list-match
+  (implies (and (cst-list-elem-matchp trees "block-item")
+                (nat-listp rest)
+                (reserrp (mv-nth 0 (lex-block-item rest))))
+           (and (equal (mv-nth 0 (lex-*-block-item
+                                  (append (abnf::tree-list->string trees)
+                                          rest)))
+                       (abnf::tree-list-fix trees))
+                (equal (mv-nth 1 (lex-*-block-item
+                                  (append (abnf::tree-list->string trees)
+                                          rest)))
+                       rest)))
+  :use (:instance lex-block-fns-when-tree-match-lemma
+                  (flag :items)
+                  (x trees)
+                  (y rest)))
+
+; The first item of a plain block comment.
+
+(local
+ (progn
+   (def-first-of-tree->string "\"*\""
+     (equal first #x2a)
+     :name first-of-tree->string-when-star)
+   (def-first-of-tree->string "not-star-bang-slash"
+     (and (not (equal first #x2a))
+          (not (equal first #x2f)))
+     :name first-of-tree->string-when-not-star-bang-slash-not-star-slash)))
+
+(defruled lex-not-star-bang-slash-when-star-or-slash
+  (implies (and (consp input)
+                (or (equal (car input) #x2a)
+                    (equal (car input) #x2f)))
+           (reserrp (mv-nth 0 (lex-not-star-bang-slash input))))
+  :enable (lex-not-star-bang-slash
+           abnf::parse-next))
+
+(defruled lex-block-slash-run-when-not-slash
+  (implies (not (and (consp input)
+                     (equal (car input) #x2f)))
+           (reserrp (mv-nth 0 (lex-block-slash-run input))))
+  :expand (lex-block-slash-run input)
+  :enable lex-block-slash-when-not-slash)
+
+(defruled lex-block-star-of-star
+  (implies (and (nat-listp rest)
+                (not (equal (car rest) #x2f)))
+           (and (equal (mv-nth 0 (lex-block-star (append '(#x2a) rest)))
+                       (abnf::tree-leafterm '(#x2a)))
+                (equal (mv-nth 1 (lex-block-star (append '(#x2a) rest)))
+                       rest)))
+  :enable (tree-matching
+           tree-building
+           lex-block-star
+           prefixp)
+  :disable (acl2::append-of-cons
+            acl2::append-of-cons-arg1))
+
+(defruled lex-block-first-item-when-tree-match
+  (implies (and (cst-matchp tree "block-first-item")
+                (nat-listp rest))
+           (and (equal (mv-nth 0 (lex-block-first-item
+                                  (append (abnf::tree->string tree) rest)))
+                       (abnf::tree-fix tree))
+                (equal (mv-nth 1 (lex-block-first-item
+                                  (append (abnf::tree->string tree) rest)))
+                       rest)))
+  :enable (tree-matching
+           tree-building
+           lex-block-first-item
+           lex-block-comment-or-doc-when-tree-match
+           lex-block-slash-run-when-tree-match
+           lex-block-star-run-when-tree-match
+           lex-block-star-of-star
+           lex-not-star-bang-slash-when-tree-match
+           lex-not-star-bang-slash-tree-when-tree-match
+           lex-not-star-bang-slash-when-star-or-slash
+           lex-block-star-when-not-star
+           prefixp-of-open-when-block-comment-or-doc
+           not-prefixp-of-open-when-block-slash-run
+           start-of-tree->string-when-block-slash-run
+           first-of-tree->string-when-block-star-run
+           first-of-tree->string-when-not-star-bang-slash-not-star-slash
+           not-tree-match-element-p-of-rulename-when-leafterm
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree->string-when-terminated)
+  :disable (acl2::append-of-cons
+            acl2::append-of-cons-arg1
+            acl2::prefixp-of-cons-left
+            acl2::prefixp-of-cons-right
+            acl2::prefixp-of-append-arg2)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+; The stars before the closing */ are not a first item.
+
+(defruled lex-block-first-item-of-stars-and-close
+  (implies (and (cst-list-elem-matchp trees "\"*\"")
+                (nat-listp y))
+           (reserrp (mv-nth 0 (lex-block-first-item
+                               (append (abnf::tree-list->string trees)
+                                       (append '(#x2a #x2f) y))))))
+  :cases ((consp trees))
+  :enable (tree-matching
+           lex-block-first-item
+           lex-block-star-of-append-when-tree-match
+           lex-block-star-when-star-slash
+           lex-block-star-run-of-stars-and-close
+           lex-not-star-bang-slash-when-star-or-slash
+           lex-block-slash-run-when-not-slash
+           first-of-tree->string-when-star
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree->string-when-terminated
+           abnf::nat-listp-of-tree-list->string-when-terminated)
+  :disable (tree-matching-openers
+            acl2::append-of-cons
+            acl2::append-of-cons-arg1
+            acl2::prefixp-of-cons-left
+            acl2::prefixp-of-cons-right
+            acl2::prefixp-of-append-arg2)
+  :expand ((:free (elem rules)
+            (abnf::tree-list-match-element-p trees elem rules))
+           (abnf::tree-list-terminatedp trees)))
+
+; The three kinds of block comments.
+
+(defruled lex-inner-block-doc-when-tree-match
+  (implies (and (cst-matchp tree "inner-block-doc")
+                (nat-listp rest))
+           (and (equal (mv-nth 0 (lex-inner-block-doc
+                                  (append (abnf::tree->string tree) rest)))
+                       (abnf::tree-fix tree))
+                (equal (mv-nth 1 (lex-inner-block-doc
+                                  (append (abnf::tree->string tree) rest)))
+                       rest)))
+  :enable (tree-matching
+           tree-building
+           lex-inner-block-doc
+           lex-*-block-item-when-tree-list-match
+           lex-block-item-of-stars-and-close
+           lex-*-block-star-of-append-when-tree-list-match
+           lex-block-star-when-star-slash
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree-list->string-when-terminated)
+  :disable (acl2::append-of-cons
+            acl2::append-of-cons-arg1)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+(defruled lex-outer-block-doc-when-tree-match
+  (implies (and (cst-matchp tree "outer-block-doc")
+                (nat-listp rest))
+           (and (equal (mv-nth 0 (lex-outer-block-doc
+                                  (append (abnf::tree->string tree) rest)))
+                       (abnf::tree-fix tree))
+                (equal (mv-nth 1 (lex-outer-block-doc
+                                  (append (abnf::tree->string tree) rest)))
+                       rest)))
+  :enable (tree-matching
+           tree-building
+           lex-outer-block-doc
+           lex-not-star-slash-when-tree-match
+           lex-not-star-slash-tree-when-tree-match
+           lex-*-block-item-when-tree-list-match
+           lex-block-item-of-stars-and-close
+           lex-*-block-star-of-append-when-tree-list-match
+           lex-block-star-when-star-slash
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree-list->string-when-terminated)
+  :disable (acl2::append-of-cons
+            acl2::append-of-cons-arg1)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+(defruled lex-block-comment-when-tree-match
+  (implies (and (cst-matchp tree "block-comment")
+                (nat-listp rest))
+           (and (equal (mv-nth 0 (lex-block-comment
+                                  (append (abnf::tree->string tree) rest)))
+                       (abnf::tree-fix tree))
+                (equal (mv-nth 1 (lex-block-comment
+                                  (append (abnf::tree->string tree) rest)))
+                       rest)))
+  :enable (tree-matching
+           tree-building
+           tree-match-element-p-of-option
+           tree->string-when-no-rulename
+           lex-block-comment
+           lex-block-first-item-when-tree-match
+           lex-block-first-item-of-stars-and-close
+           lex-*-block-item-when-tree-list-match
+           lex-block-item-of-stars-and-close
+           lex-*-block-star-of-append-when-tree-list-match
+           lex-block-star-when-star-slash
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree->string-when-terminated
+           abnf::nat-listp-of-tree-list->string-when-terminated)
+  :disable (acl2::append-of-cons
+            acl2::append-of-cons-arg1)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; How the strings of the three kinds of block comments differ at the start.
+
+; The lexer chooses the kind of a block comment by its first characters:
+; an inner doc comment on /*!;
+; an outer doc comment on /**, unless a star or a slash follows;
+; and a plain block comment otherwise.
+; The strings of the trees start accordingly.
+; The string of a tree for a plain block comment
+; does not start as a doc comment does:
+; after the /*, it has no "!",
+; and if it has a "*" there, it has a "*" or a "/" after that.
+
+(defruled doc-start-of-tree->string-when-inner-block-doc
+  (implies (cst-matchp tree "inner-block-doc")
+           (b* ((string (abnf::tree->string tree)))
+             (and (consp string)
+                  (consp (cdr string))
+                  (consp (cddr string))
+                  (equal (car string) #x2f)
+                  (equal (cadr string) #x2a)
+                  (equal (caddr string) #x21))))
+  :enable tree-matching
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+(defruled doc-start-of-tree->string-when-outer-block-doc
+  (implies (cst-matchp tree "outer-block-doc")
+           (b* ((string (abnf::tree->string tree)))
+             (and (consp string)
+                  (consp (cdr string))
+                  (consp (cddr string))
+                  (consp (cdddr string))
+                  (equal (car string) #x2f)
+                  (equal (cadr string) #x2a)
+                  (equal (caddr string) #x2a)
+                  (not (equal (cadddr string) #x2a))
+                  (not (equal (cadddr string) #x2f)))))
+  :enable (tree-matching
+           first-of-tree->string-when-not-star-slash)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+(local
+ (def-first-of-tree->string "not-star-bang-slash"
+   (and (not (equal first #x2a))
+        (not (equal first #x21)))
+   :name first-of-tree->string-when-not-star-bang-slash-not-star-bang))
+
+(defruled start-of-tree->string-when-block-first-item
+  (implies (cst-matchp tree "block-first-item")
+           (b* ((string (abnf::tree->string tree)))
+             (and (consp string)
+                  (not (equal (car string) #x21))
+                  (implies (equal (car string) #x2a)
+                           (and (consp (cdr string))
+                                (equal (cadr string) #x2a))))))
+  :enable (tree-matching
+           not-tree-match-element-p-of-rulename-when-leafterm
+           first-of-tree->string-when-not-star-bang-slash-not-star-bang
+           first-of-tree->string-when-block-comment-or-doc
+           first-of-tree->string-when-block-star-run
+           start-of-tree->string-when-block-slash-run)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+; The same for the first item with the items after it, if they are there:
+; with nothing there, the string is empty.
+
+(defruled start-of-tree->string-when-option-block-items
+  (implies (cst-matchp tree "[ block-first-item *block-item ]")
+           (b* ((string (abnf::tree->string tree)))
+             (and (not (equal (car string) #x21))
+                  (implies (equal (car string) #x2a)
+                           (and (consp (cdr string))
+                                (equal (cadr string) #x2a))))))
+  :enable tree-matching
+  :use (:instance start-of-tree->string-when-block-first-item
+                  (tree (car (car (abnf::tree-nonleaf->branches tree)))))
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+; The stars before the closing */ of a block comment, with that */,
+; start with a star, which is followed by another star or by the slash.
+
+(defruled car-of-append-of-stars-and-star
+  (implies (cst-list-elem-matchp trees "\"*\"")
+           (equal (car (append (abnf::tree-list->string trees)
+                               (cons #x2a y)))
+                  #x2a))
+  :induct (len trees)
+  :enable (tree-matching
+           (:induction len)))
+
+(defruled start-of-append-of-stars-and-close
+  (implies (cst-list-elem-matchp trees "\"*\"")
+           (b* ((string (append (abnf::tree-list->string trees)
+                                '(#x2a #x2f))))
+             (and (equal (car string) #x2a)
+                  (consp (cdr string))
+                  (or (equal (cadr string) #x2a)
+                      (equal (cadr string) #x2f)))))
+  :cases ((consp trees))
+  :enable (tree-matching
+           car-of-append-of-stars-and-star))
+
+; A plain block comment has at least the four characters of /**/.
+
+(defruled plain-start-of-tree->string-when-block-comment
+  (implies (cst-matchp tree "block-comment")
+           (b* ((string (abnf::tree->string tree)))
+             (and (consp (cddr string))
+                  (consp (cdddr string))
+                  (not (prefixp (list #x2f #x2a #x21) string))
+                  (or (not (prefixp (list #x2f #x2a #x2a) string))
+                      (prefixp (list #x2f #x2a #x2a #x2a) string)
+                      (prefixp (list #x2f #x2a #x2a #x2f) string)))))
+  :enable tree-matching
+  :disable tree-match-element-p-of-option
+  :use ((:instance start-of-tree->string-when-option-block-items
+                   (tree (car (cadr (abnf::tree-nonleaf->branches tree)))))
+        (:instance start-of-append-of-stars-and-close
+                   (trees (caddr (abnf::tree-nonleaf->branches tree)))))
+  :cases ((consp (abnf::tree->string
+                  (car (cadr (abnf::tree-nonleaf->branches tree))))))
   :expand ((:free (element rules)
             (abnf::tree-match-element-p tree element rules))
            (abnf::tree-terminatedp tree)))
