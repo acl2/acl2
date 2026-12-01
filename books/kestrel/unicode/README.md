@@ -75,8 +75,9 @@ validated.
   Algorithm, UAX #15 is Unicode Normalization Forms, UAX #24 is Unicode
   Script Property, UAX #31 is Unicode Identifiers and Syntax, UAX #44 is
   the Unicode Character Database.  UTS: Unicode Technical Standard.
-  UTS #39 is Unicode Security Mechanisms, UTS #51 is Unicode Emoji, and
-  UTS #55 is Unicode Source Code Handling.
+  UTS #39 is Unicode Security Mechanisms, UTS #46 is Unicode IDNA
+  Compatibility Processing, UTS #51 is Unicode Emoji, and UTS #55 is
+  Unicode Source Code Handling.
 - A chunk of an identifier is one of the words that its letter case and
   its punctuation make visible: `dromedaryCamel` has the chunks
   `dromedary` and `Camel`, and `snake_case` has `snake`, `_` and `case`
@@ -92,6 +93,8 @@ validated.
   the number of the rule of UAX #44, Section 5.9.2, for the loose matching
   of names: the rule that says which differences between two strings do
   not count when the strings are compared as names.
+- ICU: International Components for Unicode, an implementation of
+  Unicode in C, C++ and Java.
 - UCD: Unicode Character Database.
 
 ## What is here
@@ -2064,6 +2067,136 @@ of the quick check end with
 the line `#end`, which ACL2 writes last, and the programs that read them
 stop if that line is not there.  `validation/compare.py` stops if a file
 does not have a line for each of the 1,114,112 code points.
+
+## Issues found in the specifications and in other software
+
+The proofs, the checks of the tables and the comparisons with other
+implementations found statements of specifications that the data does not
+bear out, gaps in what the specifications say, and differences in other
+software.  They are gathered here.  Each item that the library has
+evidence for says where that evidence is.
+The Unicode documents are the revisions for Unicode 18.0.0, which were the
+current ones when the items were checked again, on 2026-11-30: UAX #15
+revision 58, UAX #31 revision 45, UAX #44 revision 38 and UTS #39
+revision 34.
+
+### In the documents and the data of Unicode
+
+- UAX #15, Section 9, Table 9, says that a code point whose quick check
+  value is Yes is a starter.  That does not hold in the data, for any of
+  the four quick check properties.  Of the 934, 968 and 1,002
+  non-starters of 16.0.0, 17.0.0 and 18.0.0, 891, 925 and 959 have the
+  value Yes for `NFC_Quick_Check` and for `NFKC_Quick_Check`, and 930, 964
+  and 998 have it for `NFD_Quick_Check` and `NFKD_Quick_Check` (counted
+  from `DerivedNormalizationProps.txt` and `DerivedCombiningClass.txt`).
+  An example is U+0316 COMBINING GRAVE ACCENT BELOW, whose canonical
+  combining class is 220; the tests check it.  Two other things that
+  Table 9 says of the value Yes for NFC and NFKC are theorems: the code
+  point never composes with a code point before it, and when its
+  `Decomposition_Mapping` has more than one code point, the first of them
+  has the value Yes too.  See the documentation topic
+  `quick-check-values-of-composed-forms`.
+- UTS #39, Section 4, says that the internal skeleton is idempotent:
+  taking the internal skeleton of an internal skeleton changes nothing.
+  A note in the same section says that the data of the versions before
+  7.0 did not keep that.  It fails in 16.0.0 and in 17.0.0 for thirteen
+  code points: U+01C4, U+01C5, U+01C6, U+048B, U+321D, U+FBA4, U+FBA5,
+  U+FBB0, U+FBB1, U+FE81, U+FE82, U+FEF5 and U+FEF6.  The canonical
+  decompositions of their prototypes have code points that have
+  prototypes of their own.  It holds in 18.0.0.  These facts are
+  theorems, and the documentation topic `skeleton-idempotence` has an
+  example.  The Rust crate `unicode-security` 0.1.2 gives the same
+  skeletons for 16.0.0.
+- UTS #39, Section 4, says that for a string with no character of class
+  `R` or `AL`, the bidirectional skeleton for a paragraph from left to
+  right is the internal skeleton.  That fails for strings with a
+  character of class `AN`, `RLE`, `RLO` or `RLI`.  For example, the
+  Arabic-Indic digits one and two, U+0661 and U+0662, which are of class
+  `AN`, are displayed with U+0662 first when a space is between them.
+  The tests have, for each of the four classes, a string that is
+  displayed in another order than the stored one.  The library leaves
+  out those four classes too, and proves that the bidirectional
+  skeleton is then the internal skeleton
+  (`bidi-skeleton-when-right-to-left-free-p`): see the documentation
+  topic `right-to-left-free`.
+- UTS #39, Section 7, describes the file `confusablesSummary.txt` as
+  grouping each set of confusables together, and Section 4 defines two
+  strings as confusable when they have the same skeleton.  But some
+  groups have members with different skeletons: 73 of the 3,318 groups of
+  16.0.0, 73 of the 3,417 groups of 17.0.0 and 31 of the 3,138 groups of
+  18.0.0.  For example, in 17.0.0, U+00C5 LATIN CAPITAL LETTER A WITH
+  RING ABOVE and U+0226 LATIN CAPITAL LETTER A WITH DOT ABOVE are in one
+  group, and their skeletons are U+0041, U+030A and U+0041, U+0307.  So
+  the library does not use the file as a test.
+- UAX #31 and UAX #44 do not say what the X of `XID_Start` and
+  `XID_Continue` stands for (see "Abbreviations", above).  This is a gap,
+  not an error.
+
+### In RFC 5893, which UTS #46 applies
+
+RFC 5893 is a document of the IETF (the Internet Engineering Task Force),
+not of Unicode.  Its Bidi Rule is part of IDNA2008 (the 2008 revision of
+Internationalized Domain Names for Applications), and UTS #46 applies the
+rule to each label of a domain name when its option `CheckBidi` is on.
+
+- RFC 5893, Section 3, says that the rule is meant to give label
+  uniqueness: two different labels are not displayed alike in the same
+  paragraph.  The rule as Section 2 states it does not give that.  The
+  labels U+05D0, `1`, `-`, `%`, `1` and U+05D0, `%`, `1`, `-`, `1`, where
+  U+05D0 is the Hebrew letter alef and `%` is of class `ET`, satisfy the
+  rule and are displayed alike.  So are U+05D0, `1`, U+200C, U+05D0 and
+  U+05D0, U+200C, `1`, U+05D0, where U+200C ZERO WIDTH NON-JOINER is of
+  class `BN`.  The tests have both pairs.  The library proves that two
+  labels that satisfy the rule and have no character of class `ET` or
+  `BN` are not displayed alike
+  (`bidi-display-is-one-to-one-when-bidi-rule-strict-p`): see the
+  documentation topic `bidi-rule`.  In the tables of IDNA2008 of the
+  Python package `idna` (Unicode 15.1.0), no character of class `ET` is
+  permitted in a label, so the first pair cannot occur there.  But five
+  implementations of UTS #46 accept both labels of that pair, with
+  U+00B0, U+20AC or U+066A in place of `%`, as two different names: see
+  "Comparison with independent implementations", above.
+
+### Outside the documents of Unicode: ICU, Python and CPython
+
+Nothing in this part is in the documents of Unicode, and nothing in it is
+a statement of the Unicode Standard.  ICU and CPython are
+implementations, and the Python Language Reference documents the language
+Python.
+
+- ICU and the levels of the bidirectional algorithm.  ICU 74.2, 76.1,
+  78.3 and 79.1, called as the comparison of the displayed text calls
+  them (see "Comparison with independent implementations", above), give
+  for some strings levels that are not those of the conformance files of
+  UAX #9: for 52 of 30,000 random strings with no character that rule X9
+  removes, and for 64 of 20,000 random strings that can have such
+  characters.  For example, for line 86 of `BidiCharacterTest.txt`,
+  `05D0 0028 05D1 0029 0331` in a paragraph from left to right, ICU gives
+  the levels 1 1 1 1 0, and the file has 1 1 1 1 1.  The same section
+  describes two other differences: ICU puts each character that rule X9
+  removes at the level of the character after it, where UAX #9 says that
+  the place of those characters is not specified; and ICU orders a text
+  of several paragraphs as one line.
+- ICU and names.  ICU 79.1 gives no name for 12,242 code points of 18.0.0
+  whose name comes from rule NR2: the 914 Jurchen characters, U+18E00 to
+  U+19191, and the 11,328 small seal characters, U+3D000 to U+3FC3F.  See
+  "Comparison with independent implementations", above.
+- The Python Language Reference, in the documentation of Python 3.15.2,
+  Section 2.5.4.5, "Named Unicode character", says that `\N{name}` in a
+  string literal denotes the character with that name, and that the
+  aliases of names are accepted.  It does not say whether the letter case
+  of the name matters.
+- CPython 3.13.18, 3.14.6 and 3.15.0b4 take a name or an alias in
+  `\N{...}` in any letter case, and otherwise only as the UCD writes it:
+  `\N{latin small letter a}` is U+0061, but `\N{LATIN SMALL LETTERA}`,
+  which the loose matching of UAX44-LM2 accepts, is an error.  The
+  documentation topic `unicode-coverage` says how a model of CPython can
+  use the library for this.
+- CPython 3.13.18 and 3.14.6: `unicodedata.name` gives no name for the
+  Tangut ideographs, although `unicodedata.lookup` finds U+17000 by the
+  name `TANGUT IDEOGRAPH-17000` (CPython issue 80667).  CPython 3.15.0b4
+  gives the names.  See "Comparison with independent implementations",
+  above.
 
 ## Documentation topics
 
