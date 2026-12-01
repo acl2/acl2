@@ -12,6 +12,9 @@
 
 (include-book "normalization")
 
+(local (include-book "normalization-inert"))
+(local (include-book "normalization-substrings"))
+
 (local (include-book "kestrel/utilities/ordinals" :dir :system))
 (local (include-book "std/lists/top" :dir :system)) ; for more DEFLIST theorems
 
@@ -55,9 +58,8 @@
      See @(see stream-safe-theorems).
      We also prove that putting text in a normalization form
      does not change whether it is in Stream-Safe Text Format,
-     and that the process keeps text that is in NFD or in NFKD in that form.
-     [UAX #15, Section 13] says the same of NFC and NFKC,
-     which we do not prove.
+     and that the process keeps text that is in one of the four forms
+     in that form, as [UAX #15, Section 13] says.
      See @(see stream-safe-and-normalization-forms).")
    (xdoc::p
     "A starter is a code point
@@ -573,9 +575,21 @@
      This is because what the process inserts,
      U+034F COMBINING GRAPHEME JOINER,
      is a starter with no decomposition:
-     the list is still fully decomposed and in canonical order.
-     [UAX #15, Section 13] says the same of NFC and NFKC;
-     that is not proved here."))
+     the list is still fully decomposed and in canonical order.")
+   (xdoc::p
+    "The process also keeps a list that is in NFC in NFC,
+     and a list that is in NFKC in NFKC
+     (see @(tsee nfc-memberp) and @(tsee nfkc-memberp)),
+     as [UAX #15, Section 13] says.
+     U+034F COMBINING GRAPHEME JOINER is inert under normalization
+     (see @(see normalization-inert-code-points)),
+     so a list with that code point in it is in the form
+     exactly when what is before it and what is after it are in the form.
+     What is before and what is after are parts of the list
+     that the process was applied to,
+     with more of these code points inserted in them;
+     and every part of a list in a form is in that form
+     (see @(see normalization-substrings))."))
 
   ;; The format is not changed by the four forms.
 
@@ -667,7 +681,7 @@
     :enable canonically-ordered-p
     :expand (stream-safe-process-from count cps ver))
 
-  ;; The two theorems.
+  ;; The theorems for the two decomposed forms.
 
   (defrule nfd-memberp-of-stream-safe-process
     (implies (nfd-memberp cps ver)
@@ -679,4 +693,93 @@
     (implies (nfkd-memberp cps ver)
              (nfkd-memberp (stream-safe-process cps ver) ver))
     :enable (nfkd-memberp-alt-def
-             stream-safe-process)))
+             stream-safe-process))
+
+  ;; The combining grapheme joiner is inert under normalization.
+
+  (defrulel normalization-inert-p-of-combining-grapheme-joiner
+    (normalization-inert-p *combining-grapheme-joiner* ver)
+    :use lemma
+    :prep-lemmas
+    ((defruled lemma
+       (normalization-inert-p *combining-grapheme-joiner* (version-fix ver))
+       :enable version-fix-in-terms-of-version-case)))
+
+  ;; The result of the process, after a list,
+  ;; is in NFC, or in NFKC, if its argument after the same list is.
+  ;; The induction goes through the argument.
+  ;; The list before it is extended with each code point that is passed;
+  ;; where the process inserts a combining grapheme joiner,
+  ;; it starts again with the code point that follows the joiner.
+
+  (local
+   (define process-induct ((before code-point-listp)
+                           (count natp)
+                           (cps code-point-listp)
+                           (ver versionp))
+     (b* ((count (lnfix count))
+          ((when (endp cps)) nil)
+          (cp (code-point-fix (car cps)))
+          (decomposed (nfkd (list cp) ver))
+          (insert (> (+ count (leading-non-starter-count decomposed ver))
+                     *stream-safe-limit*))
+          (count-before (if insert 0 count))
+          (count-after (non-starter-count-after count-before decomposed ver)))
+       (list (process-induct (append before (list cp))
+                             count-after
+                             (cdr cps)
+                             ver)
+             (process-induct (list cp) count-after (cdr cps) ver)))
+     :measure (len cps)
+     :hooks nil
+     :verify-guards nil))
+
+  (defrulel nfc-memberp-of-append-of-stream-safe-process-from
+    (implies (nfc-memberp (append before cps) ver)
+             (nfc-memberp (append before
+                                  (stream-safe-process-from count cps ver))
+                          ver))
+    :induct (process-induct before count cps ver)
+    :enable process-induct
+    :expand (stream-safe-process-from count cps ver)
+    :hints ('(:use ((:instance nfc-memberp-of-parts-of-append
+                               (cps1 before)
+                               (cps2 cps))
+                    (:instance nfc-memberp-of-parts-of-append
+                               (cps1 (list (car cps)))
+                               (cps2 (cdr cps)))))))
+
+  (defrulel nfkc-memberp-of-append-of-stream-safe-process-from
+    (implies (nfkc-memberp (append before cps) ver)
+             (nfkc-memberp (append before
+                                   (stream-safe-process-from count cps ver))
+                           ver))
+    :induct (process-induct before count cps ver)
+    :enable process-induct
+    :expand (stream-safe-process-from count cps ver)
+    :hints ('(:use ((:instance nfkc-memberp-of-parts-of-append
+                               (cps1 before)
+                               (cps2 cps))
+                    (:instance nfkc-memberp-of-parts-of-append
+                               (cps1 (list (car cps)))
+                               (cps2 (cdr cps)))))))
+
+  ;; The theorems for the two composed forms.
+
+  (defrule nfc-memberp-of-stream-safe-process
+    (implies (nfc-memberp cps ver)
+             (nfc-memberp (stream-safe-process cps ver) ver))
+    :enable stream-safe-process
+    :use (:instance nfc-memberp-of-append-of-stream-safe-process-from
+                    (before nil)
+                    (count 0))
+    :disable nfc-memberp-of-append-of-stream-safe-process-from)
+
+  (defrule nfkc-memberp-of-stream-safe-process
+    (implies (nfkc-memberp cps ver)
+             (nfkc-memberp (stream-safe-process cps ver) ver))
+    :enable stream-safe-process
+    :use (:instance nfkc-memberp-of-append-of-stream-safe-process-from
+                    (before nil)
+                    (count 0))
+    :disable nfkc-memberp-of-append-of-stream-safe-process-from))

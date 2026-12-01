@@ -51,11 +51,14 @@
 (include-book "composing-pairs")
 (include-book "normalization-inert")
 (include-book "normalization-members")
+(include-book "normalization-substrings")
 (include-book "stream-safe")
 (include-book "normalization-across-versions")
 (include-book "identifier-closure")
 (include-book "quick-check")
 (include-book "quick-check-theorems")
+(include-book "quick-check-algorithm")
+(include-book "quick-check-algorithm-theorems")
 (include-book "utf-8")
 (include-book "property-relations")
 (include-book "identifier-status-normalization")
@@ -169,9 +172,15 @@
       and where certain code points of a normalized text come from:
       see @(see normalization-members).")
     (xdoc::li
+     "The proof that every part of a text in a normalization form
+      is in that form:
+      see @(see normalization-substrings).")
+    (xdoc::li
      "The Stream-Safe Text Format,
       which bounds the number of combining marks in a row,
-      and the process that puts text in that format:
+      and the process that puts text in that format,
+      with the proof that the process
+      keeps text in its normalization form:
       see @(see stream-safe).")
     (xdoc::li
      "The quick check properties of the normalization forms,
@@ -180,6 +189,14 @@
       and the proof that the code points that the two composed forms change
       are those whose quick check value is `no':
       see @(see quick-check) and @(see quick-check-theorems).")
+    (xdoc::li
+     "The quick check of a text, which answers yes, no or maybe
+      to whether the text is in a normalization form
+      without normalizing it,
+      and the proof that its answers `yes' and `no' are right
+      for each of the four forms:
+      see @(see quick-check-algorithm)
+      and @(see quick-check-algorithm-theorems).")
     (xdoc::li
      "The @('Pattern_White_Space') property,
       which defines white space:
@@ -429,6 +446,8 @@
       what is before and what is after an inert code point;
       @('kestrel/unicode/normalization-members') for the theorems
       about the code points that occur in a form of a list;
+      @('kestrel/unicode/normalization-substrings') for the theorems
+      that every part of a list in a form is in the form;
       @('kestrel/unicode/stream-safe')
       for @(tsee stream-safe-p) and @(tsee stream-safe-process);
       and @('kestrel/unicode/normalization-across-versions')
@@ -447,6 +466,17 @@
      "@('kestrel/unicode/quick-check-theorems') for the theorems
       that relate the quick check properties to the normalization forms.
       It loads @('quick-check') and @('normalization').")
+    (xdoc::li
+     "@('kestrel/unicode/quick-check-algorithm')
+      for @(tsee nfc-quick-check-of-list)
+      and the same function for each of the other three forms.
+      It loads @('quick-check') and @('combining-classes'),
+      and not @('normalization').
+      @('kestrel/unicode/quick-check-algorithm-theorems') for the theorems
+      that relate the answers of these functions
+      to the normalization forms.
+      It loads @('quick-check-algorithm'), @('normalization')
+      and @('composing-pairs').")
     (xdoc::li
      "@('kestrel/unicode/names') for @(tsee code-point-name),
       @(tsee name-code-point) and @(tsee loose-name-code-point).

@@ -163,15 +163,18 @@ validated.
 | `combining-classes` | `Canonical_Combining_Class`. |
 | `decompositions` | `Decomposition_Mapping`, and the full canonical and compatibility decompositions. |
 | `compositions` | `Full_Composition_Exclusion`, and the pairs that compose. |
-| `normalization` | The canonical ordering and composition algorithms; `nfd`, `nfc`, `nfkd`, `nfkc`; `nfd-memberp`, `nfc-memberp`, `nfkd-memberp`, `nfkc-memberp`; `canonical-equivalent-p`, `compatibility-equivalent-p`. |
+| `normalization` | The canonical ordering and composition algorithms; `nfd`, `nfc`, `nfkd`, `nfkc`; `nfd-memberp`, `nfc-memberp`, `nfkd-memberp`, `nfkc-memberp`; `canonical-equivalent-p`, `compatibility-equivalent-p`.  The proof that canonical composition keeps a list in canonical order, so that text in any of the four forms is in canonical order. |
 | `composing-pairs` | The code points that compose with a code point after them (`composes-with-following-p`) and those that compose with a code point before them (`composes-with-previous-p`); the type of sets of code points. |
 | `normalization-inert` | `normalization-inert-p`: a starter with no decomposition that composes with nothing.  The proof that each of the four forms normalizes separately what is before and what is after such a code point, and leaves it as it is.  Which ASCII code points are inert; `Pattern_White_Space` code points are. |
 | `normalization-members` | Which code points can occur in a normalization form of a list: for an inert ASCII code point, exactly when it occurs in NFD and in NFC; and the proof that NFC brings in no ASCII code point, with three exceptions. |
-| `stream-safe` | The Stream-Safe Text Format (`stream-safe-p`) and the Stream-Safe Text Process (`stream-safe-process`) of UAX #15, with the proof that the process gives text in the format and leaves text in the format unchanged, and that normalizing does not change whether text is in the format. |
+| `normalization-substrings` | The proof that every part of a list in one of the four forms is in that form (UAX #15, Section 1.4, calls this closed under substringing): for two lists one after the other, for the first code points of a list (`take`), and for the rest of it (`nthcdr`). |
+| `stream-safe` | The Stream-Safe Text Format (`stream-safe-p`) and the Stream-Safe Text Process (`stream-safe-process`) of UAX #15, with the proof that the process gives text in the format, leaves text in the format unchanged, and keeps text in each of the four normalization forms in its form, and that normalizing does not change whether text is in the format. |
 | `normalization-across-versions` | The proof that the four normalization forms of a list of code points that are assigned in a version are the same in every later version (the normalization stability of the Unicode Standard), and so are the combining class and the decompositions of an assigned code point, and what two assigned code points compose to.  The same for the Stream-Safe Text Format and Process, and for the quick check properties. |
 | `identifier-closure` | The proof that the four normalization forms take identifiers to identifiers, also when the identifier starts with `$` or `_`; a canonical equivalent of an identifier is an identifier. |
 | `quick-check` | The `NF*_Quick_Check` properties (the normalization functions do not use them). |
 | `quick-check-theorems` | The proof that the quick check is exact for NFD and NFKD, and that the code points that NFC and NFKC change are those whose quick check value is No. |
+| `quick-check-algorithm` | The quick check of a list of code points, which is the algorithm `quickCheck` of UAX #15, Section 9: it goes through the list once and answers Yes, No or Maybe.  `nfd-quick-check-of-list`, `nfc-quick-check-of-list`, `nfkd-quick-check-of-list`, `nfkc-quick-check-of-list`.  It does not load the normalization functions. |
+| `quick-check-algorithm-theorems` | The proof that the answers Yes and No of the quick check are right.  For NFD and NFKD the answer is Yes if the list is in the form and No if it is not.  For NFC and NFKC, a list for which the answer is Yes is in the form, and a list for which the answer is No is not.  What the values Yes and No of `NFC_Quick_Check` and `NFKC_Quick_Check` say about a code point. |
 | `utf-8` | Theorems connecting scalar values to the verified UTF-8 codec of `[books]/unicode`. |
 | `ranges` | The fixtypes of ranges of code points and of lists of ranges, which represent the binary properties. |
 | `range-operations` | Union, intersection, difference and complement of sets of code points given as lists of ranges, each with the theorem that says which code points are in the result; the normal form of a list of ranges; the list of the code points of a list of ranges. |
@@ -336,12 +339,50 @@ over the tables, and so re-checked whenever a version is added:
   exactly when every code point has the value Yes and the list is in
   canonical order, which is what the quick check of UAX #15, Section 9,
   tests.  For these two forms, which have no Maybe values, the quick check
-  is exact.  (The same for NFC and NFKC is not done yet.)
+  is exact.
 - `nfc-changes-p-in-terms-of-quick-check`,
   `nfkc-changes-p-in-terms-of-quick-check`: NFC (or NFKC) changes a code
   point, taken alone, exactly when its `NFC_Quick_Check` (or
   `NFKC_Quick_Check`) is No.  So "the characters that NFKC changes" and
   "the characters whose `NFKC_Quick_Check` is No" are the same set.
+- `nfc-quick-check-of-list` (and the same for the other three forms) is
+  the quick check of a list of code points, the algorithm `quickCheck` of
+  UAX #15, Section 9: it goes through the list once and answers Yes, No or
+  Maybe.  `nfc-memberp-when-nfc-quick-check-of-list-is-yes`,
+  `not-nfc-memberp-when-nfc-quick-check-of-list-is-no` (and the same for
+  NFKC): if the answer is Yes the list is in NFC, and if the answer is No
+  it is not.  When the answer is Maybe the list may or may not be in the
+  form.  `nfd-quick-check-of-list-in-terms-of-nfd-memberp` (and the same
+  for NFKD): for the two decomposed forms the answer is Yes if the list is
+  in the form and No if it is not.  So an implementation can use the quick
+  check in place of normalizing and comparing whenever the answer is not
+  Maybe.
+- `nfc-quick-check-is-not-no-when-member-equal-of-nfc` (and the same for
+  NFKC): no code point of the NFC form of a list has the value No.
+  `not-composes-with-previous-p-when-nfc-quick-check-is-yes`: a code point
+  whose value is Yes does not compose with any code point before it.
+  `nfc-quick-check-is-yes-of-first-of-decomposition-mapping`: if the
+  `Decomposition_Mapping` of a code point whose value is Yes has more than
+  one code point, the first of them has the value Yes.  These are parts of
+  the descriptions of the values in UAX #15, Table 9.  (Table 9 also says
+  that a code point whose value is Yes is a starter.  That does not hold
+  of the values in the Unicode Character Database: U+0316 COMBINING GRAVE
+  ACCENT BELOW has the value Yes, and its combining class is 220.)
+- `starter-p-of-composition`: what two code points compose to is a
+  starter.  `canonically-ordered-p-of-canonical-compose`: the canonical
+  composition of a list in canonical order is in canonical order.
+  `canonically-ordered-p-when-nfc-memberp`,
+  `canonically-ordered-p-when-nfkc-memberp`: so text in NFC, or in NFKC,
+  is in canonical order.
+- `nfc-memberp-of-parts-of-append` (and the same for the other three
+  forms): if two lists, one after the other, make up a list in NFC, then
+  each of the two is in NFC.  `nfc-memberp-of-take`,
+  `nfc-memberp-of-nthcdr`: so the first code points of a list in NFC are
+  in NFC, and so is the rest of the list.  UAX #15, Section 1.4, calls
+  this closed under substringing.  (The converse fails: the letter `a` is
+  in NFC, U+0302 COMBINING CIRCUMFLEX ACCENT is in NFC, and the two
+  together are not.  It holds when the second list starts with an inert
+  code point: see `normalization-inert-p` below.)
 - `composition-when-not-composes-with-following-p`,
   `composition-when-not-composes-with-previous-p`: two code points do not
   compose if the first one is not the first code point of any pair that
@@ -397,10 +438,9 @@ over the tables, and so re-checked whenever a version is added:
   checked on the compatibility decomposition, before it is put in canonical
   order.  `stream-safe-p-of-nfc` (and the same for the other three forms):
   putting text in a normalization form does not change whether it is in
-  the format.  `nfd-memberp-of-stream-safe-process`,
-  `nfkd-memberp-of-stream-safe-process`: the process keeps text that is in
-  NFD, or in NFKD, in that form.  (UAX #15 says the same of NFC and NFKC;
-  that is not proved.)
+  the format.  `nfc-memberp-of-stream-safe-process` (and the same for the
+  other three forms): the process keeps text that is in a normalization
+  form in that form, as UAX #15, Section 13, says.
 
 Theorems about two versions.  `(version<= ver1 ver2)` says that `ver1` is
 `ver2` or was released before it.  The Unicode Standard promises some of
@@ -936,11 +976,14 @@ supported version, and nothing else of this library.
 | `composes-with-following-p`, `composes-with-previous-p`; the type `code-point-set` | `composing-pairs` | `compositions`, and the books that it loads | `unicode-data`, `derived-normalization-props` |
 | `normalization-inert-p`, and the theorems about normalization around an inert code point | `normalization-inert` | `composing-pairs`, `normalization`, `pattern-white-space`, and the books that those load | the tables of `normalization`, and `prop-list` |
 | The theorems about the code points that occur in a normalization form | `normalization-members` | `normalization-inert`, and the books that it loads | the same |
+| The theorems that every part of a list in a normalization form is in that form | `normalization-substrings` | `normalization`, and the books that it loads | the tables of `normalization` |
 | `stream-safe-p`, `stream-safe-process` | `stream-safe` | `normalization`, and the books that it loads | the tables of `normalization` |
 | The theorems that the normalization forms of assigned code points are the same in every later version, and the same for Stream-Safe text and for the quick check properties | `normalization-across-versions` | `normalization`, `stream-safe`, `quick-check`, `general-category`, and the books that those load | the tables of `normalization`, and `derived-general-category` |
 | The theorems that normalizing an identifier gives an identifier | `identifier-closure` | `xid`, `normalization`, and the books that those load | the tables of `xid` and of `normalization` |
 | `nfc-quick-check` and the other three | `quick-check` | `code-points`, `versions`, `ranges` | `derived-normalization-props` |
 | The theorems that the quick check is exact for NFD and NFKD, and `nfc-changes-p`, `nfkc-changes-p` | `quick-check-theorems` | `quick-check`, `normalization`, and the books that those load | the tables of `normalization` |
+| `nfc-quick-check-of-list` and the other three, which are the quick check of a list of code points | `quick-check-algorithm` | `quick-check`, `combining-classes`, and the books that those load | `derived-normalization-props`, `derived-combining-class` |
+| The theorems that the answers Yes and No of the quick check of a list are right | `quick-check-algorithm-theorems` | `quick-check-algorithm`, `normalization`, `composing-pairs`, and the books that those load | the tables of `normalization` |
 | Theorems that what the UTF-8 decoder of `[books]/unicode` returns are scalar values | `utf-8` | `code-points` | none (it loads that decoder) |
 | Theorems that relate properties to each other | `property-relations` | the books of all the properties that it relates, which are most of the library except normalization | the tables of those books |
 
@@ -949,6 +992,9 @@ A front end for a language whose identifiers follow UAX #31 typically needs
 `identifier-closure` to know that what it normalizes is still an identifier,
 and `normalization-inert` to know that normalization does not reach across
 its delimiters;
+`quick-check-algorithm` if it uses the quick check to tell that text is
+already normalized, and then `quick-check-algorithm-theorems` to know that
+the answers Yes and No are right;
 `pattern-white-space` and `bidi-controls` if its white space or the
 characters it rejects are defined by those properties; and `utf-8` if it
 decodes its input with `[books]/unicode`.  A front end for a language that
@@ -1309,6 +1355,18 @@ For example 19.0.0:
      `nfkc-quick-check-of-later-version` fail if the new version gives the
      value Maybe to a code point that had the value Yes, which the
      stability of normalization allows.
+   - The checks of the tables in `quick-check-algorithm-theorems` and in
+     `normalization-substrings` say more than the standard promises about
+     a code point whose `NFC_Quick_Check`, or `NFKC_Quick_Check`, is not
+     No: that it is a non-starter that is its own decomposition, or a
+     starter whose decomposition is a starter, then starters, then
+     non-starters in canonical order, and that composing the first of
+     these with the others, one after the other, gives the code point
+     back.  The checks fail if the new version has a code point of
+     another shape, for example one whose decomposition has a non-starter
+     before a starter.  Then the proofs of the theorems about the quick
+     check of a list for NFC and NFKC, and about the parts of a list in
+     NFC or NFKC, have to be made more general.
    - `block-ranges-of-later-version` fails if the new version changes a
      block; the stability policies do not cover blocks.
    - The check of the tables in the section `skeleton-idempotence` of
@@ -1529,7 +1587,8 @@ and `validation/compare.py` compares the files.  A second file, with 97,080
 pairs of code points (every first of a composing pair with every second of a
 composing pair, Hangul included), compares composition and the NFC form of
 each pair.  A third file compares the Stream-Safe Text Process on sequences
-of code points: see below.
+of code points, and a fourth file the quick check of a list of code
+points: see below.
 
 Run on 2026-11-13, with ACL2 at commit `3ccb342c8` (SBCL 2.6.1):
 
@@ -1599,10 +1658,27 @@ combining acute accents, the code point, and 3 more accents; and the code
 point 16 times between two letters, and once more), and for five other
 sequences: 6,275 sequences for 16.0.0, 6,377 for 17.0.0 and 6,479 for
 18.0.0.  The process inserts U+034F in 1,885 of the sequences for 16.0.0.
-No differences.  The definitions and theorems of `composing-pairs`,
-`normalization-inert` and `normalization-members` are statements about the
-normalization functions, proved in the library; nothing is compared for
-them.
+No differences.
+
+The quick check of a list of code points was compared, on 2026-11-30,
+with the functions `is_nfd_quick`, `is_nfc_quick`, `is_nfkd_quick` and
+`is_nfkc_quick` of `unicode-normalization` (the same three releases), which
+answer Yes, No or Maybe from that crate's own tables.
+`validation/dump.lisp` writes the four answers of the library for four
+sequences for each code point that is not a starter or that has a quick
+check value other than Yes (the code point alone; U+0301 COMBINING ACUTE
+ACCENT and the code point; the code point and U+0316 COMBINING GRAVE
+ACCENT BELOW; and the letter `a`, the code point and U+0301), and for nine
+other sequences: 72,393 sequences for 16.0.0, 72,533 for 17.0.0 and
+72,941 for 18.0.0, each with four answers.  Of the 289,572 answers for
+16.0.0, 80,162 are Yes, 149,530 are No and 59,880 are Maybe.  No
+differences.  This comparison matters for the answer Maybe, about which
+the theorems say nothing.
+
+The definitions and theorems of `composing-pairs`, `normalization-inert`,
+`normalization-members` and `normalization-substrings` are statements
+about the normalization functions, proved in the library; nothing is
+compared for them.
 
 The properties of identifiers, scripts, bidirectional classes, emoji and
 digits were compared on 2026-11-20, for every code point
@@ -1982,8 +2058,9 @@ Python, an interpreter that has `unicodedata2` installed.
 
 The script does not report "no differences" when ACL2 fails or is cut
 short.  It first removes the files that ACL2 wrote for the version in an
-earlier run, and it stops if ACL2 does not write one of its three files.
-The file of the pairs and the file of the Stream-Safe sequences end with
+earlier run, and it stops if ACL2 does not write one of its four files.
+The file of the pairs, the file of the Stream-Safe sequences and the file
+of the quick check end with
 the line `#end`, which ACL2 writes last, and the programs that read them
 stop if that line is not there.  `validation/compare.py` stops if a file
 does not have a line for each of the 1,114,112 code points.
@@ -2026,7 +2103,7 @@ their theorems can be read.  The smaller types of the same kind
 (`identifier-type`, with 12 values and 42 topics, and the ones with fewer
 values) are under the line and keep the generated topics.
 
-With this, the library has about 1,420 topics.  The books of the
+With this, the library has about 1,440 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, and
@@ -2058,19 +2135,23 @@ on the ranges of each of the thirty values, takes well under a second.
 The normalization functions are meant for identifiers and the like: they are
 not tail recursive, and reordering a run of *n* combining marks takes time
 quadratic in *n*.
+The quick check of a list goes through the list once, and it is tail
+recursive: for each code point it looks up the combining class in a map
+and tests membership in one or two lists of ranges.
 The functions of the bidirectional algorithm are written to be read next
 to UAX #9, not for speed: they find a character by its position by going
 through the list, so a paragraph of *n* characters takes time quadratic in
 *n*, and they are not tail recursive.  The 770,241 tests of `BidiTest.txt`,
 on sequences of a few characters, run in about a second and a half.
 
-Certifying all the 177 books from scratch, the tests and the generated
-tables included, took about eight minutes with two jobs
+Certifying all the 180 books from scratch, the tests and the generated
+tables included, took about ten minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
-about twenty to thirty seconds each: `quick-check-theorems`,
+about twenty to forty-five seconds each:
+`quick-check-algorithm-theorems`, `quick-check-theorems`,
 `script-tables` (the type of the scripts is a tagged sum with 179 cases),
-`normalization-across-versions`, `names`, `bidi-rule-display-levels` and
-`code-point-labels`.
+`normalization-across-versions`, `names`, `normalization-substrings`,
+`code-point-labels` and `bidi-rule-display-levels`.
 
 ## License
 

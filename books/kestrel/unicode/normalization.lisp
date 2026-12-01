@@ -351,6 +351,70 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(defsection canonical-order-of-parts
+  :short "Canonical order of the parts of a list,
+          and of two lists put together."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A list of code points is in canonical order
+     (see @(tsee canonically-ordered-p))
+     if no two adjacent code points are out of order.
+     So if two lists, one after the other,
+     make up a list in canonical order,
+     each of the two is in canonical order.
+     In the other direction,
+     two lists in canonical order, one after the other,
+     make up a list in canonical order
+     if the second one is empty or starts with a starter:
+     a starter is never out of order with the code point before it.")
+   (xdoc::p
+    "These rules are disabled."))
+
+  (defruled canonically-ordered-p-of-cdr
+    (implies (canonically-ordered-p cps ver)
+             (canonically-ordered-p (cdr cps) ver))
+    :enable canonically-ordered-p)
+
+  (defruled canonically-ordered-p-of-cons-when-starter-p
+    (implies (starter-p cp ver)
+             (equal (canonically-ordered-p (cons cp cps) ver)
+                    (canonically-ordered-p cps ver)))
+    :enable (canonically-ordered-p
+             starter-p))
+
+  (local
+   (define list-induct (x)
+     :returns (irrelevant null)
+     (if (consp x)
+         (list-induct (cdr x))
+       nil)
+     :hooks nil))
+
+  (defruled canonically-ordered-p-of-append-when-starter-p
+    (implies (and (canonically-ordered-p cps1 ver)
+                  (canonically-ordered-p cps2 ver)
+                  (or (not (consp cps2))
+                      (starter-p (car cps2) ver)))
+             (canonically-ordered-p (append cps1 cps2) ver))
+    :induct (list-induct cps1)
+    :enable (list-induct
+             append
+             canonically-ordered-p
+             starter-p))
+
+  (defruled canonically-ordered-p-of-parts-when-append
+    (implies (canonically-ordered-p (append cps1 cps2) ver)
+             (and (canonically-ordered-p cps1 ver)
+                  (canonically-ordered-p cps2 ver)))
+    :rule-classes :forward-chaining
+    :induct (list-induct cps1)
+    :enable (list-induct
+             append
+             canonically-ordered-p)))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (defsection canonical-ordering-before-decomposition
   :short "Putting a list of code points in canonical order
           before decomposing it
@@ -1064,6 +1128,185 @@
                      ver)
                     (code-point-list-fix cps)))))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection canonical-composition-and-canonical-order
+  :short "Canonical composition keeps a list in canonical order."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "If a list of code points is in canonical order
+     (see @(tsee canonically-ordered-p)),
+     so is its canonical composition.
+     So a list in Normalization Form C or KC is in canonical order,
+     like a list in Normalization Form D or KD.")
+   (xdoc::p
+    "The reason is this.
+     Canonical composition removes code points from the list
+     and replaces starters with code points that they compose to.
+     A code point that two code points compose to is a starter;
+     we prove this by checking, on every code point, for each version,
+     that a code point whose canonical decomposition mapping
+     has two code points,
+     and that does not have the @('Full_Composition_Exclusion') property,
+     is a starter
+     (the precomposed Hangul syllables are among these code points).
+     Removing a non-starter from a list in canonical order
+     leaves the list in canonical order.
+     A starter is only removed when it is right after
+     the starter that it composes with,
+     or after code points that have composed with that starter,
+     so nothing is left between the two."))
+
+  ;; A code point that two code points compose to is a starter.
+
+  (local
+   (define composite-ok ((cp code-point-p) (ver versionp))
+     :returns (yes/no booleanp)
+     (b* (((mv canonical mapping) (decomposition-mapping cp ver)))
+       (or (not canonical)
+           (not (equal (len mapping) 2))
+           (full-composition-exclusion-p cp ver)
+           (starter-p cp ver)))
+     :hooks nil))
+
+  (local
+   (std::deflist composite-ok-listp (x ver)
+     :guard (and (code-point-listp x)
+                 (versionp ver))
+     (composite-ok x ver)))
+
+  (local (comp t))
+
+  (defrulel composite-ok-listp-of-all-code-points
+    (composite-ok-listp (all-code-points) (version-fix ver))
+    :enable (version-fix-in-terms-of-version-case
+             (:e all-code-points))
+    :disable composite-ok-listp-of-cons)
+
+  (defrule starter-p-of-composition
+    (implies (composition first second ver)
+             (starter-p (composition first second ver) ver))
+    :enable composite-ok
+    :use ((:instance composite-ok-when-member-equal-of-composite-ok-listp
+                     (acl2::a (composition first second ver))
+                     (x (all-code-points))
+                     (ver (version-fix ver)))
+          decomposition-mapping-of-composition)
+    :disable decomposition-mapping-of-composition)
+
+  (defrulel canonical-combining-class-of-composition
+    (implies (composition first second ver)
+             (equal (canonical-combining-class (composition first second ver)
+                                               ver)
+                    0))
+    :use starter-p-of-composition
+    :enable starter-p
+    :disable starter-p-of-composition)
+
+  ;; Canonical composition, from a starter on,
+  ;; gives a list that starts with a starter.
+
+  (defrule consp-of-canonical-compose-from-starter
+    (consp (canonical-compose-from-starter starter pending last-ccc cps ver))
+    :rule-classes :type-prescription
+    :induct (canonical-compose-from-starter starter pending last-ccc cps ver)
+    :enable canonical-compose-from-starter
+    :disable nfix)
+
+  (defrule starter-p-of-car-of-canonical-compose-from-starter
+    (implies (starter-p starter ver)
+             (starter-p (car (canonical-compose-from-starter starter
+                                                             pending
+                                                             last-ccc
+                                                             cps
+                                                             ver))
+                        ver))
+    :induct (canonical-compose-from-starter starter pending last-ccc cps ver)
+    :enable (canonical-compose-from-starter
+             starter-p)
+    :disable nfix)
+
+  ;; A list in canonical order, without one of its non-starters,
+  ;; is in canonical order.
+
+  (local
+   (define list-induct (x)
+     :returns (irrelevant null)
+     (if (consp x)
+         (list-induct (cdr x))
+       nil)
+     :hooks nil))
+
+  (defrulel canonically-ordered-p-of-append-of-cdr-when-not-starter-p
+    (implies (and (canonically-ordered-p (append cps1 cps2) ver)
+                  (consp cps2)
+                  (not (starter-p (car cps2) ver)))
+             (canonically-ordered-p (append cps1 (cdr cps2)) ver))
+    :induct (list-induct cps1)
+    :enable (list-induct
+             append
+             canonically-ordered-p
+             starter-p))
+
+  ;; Canonical composition, from a starter on,
+  ;; gives a list in canonical order
+  ;; if the code points that have not composed,
+  ;; followed by the code points still to be processed,
+  ;; are in canonical order.
+
+  (defrulel canonically-ordered-p-of-canonical-compose-from-starter
+    (implies (and (code-point-listp pending)
+                  (starter-p starter ver)
+                  (canonically-ordered-p (append (rev pending) cps) ver))
+             (canonically-ordered-p
+              (canonical-compose-from-starter starter
+                                              pending
+                                              last-ccc
+                                              cps
+                                              ver)
+              ver))
+    :induct (canonical-compose-from-starter starter pending last-ccc cps ver)
+    :enable (canonical-compose-from-starter
+             starter-p
+             canonically-ordered-p-of-cdr
+             canonically-ordered-p-of-cons-when-starter-p
+             canonically-ordered-p-of-append-when-starter-p
+             canonically-ordered-p-of-parts-when-append)
+    :disable nfix)
+
+  ;; The canonical composition of a list starts with a code point
+  ;; of the same class as the one that the list starts with.
+
+  (defrule consp-of-canonical-compose
+    (equal (consp (canonical-compose cps ver))
+           (consp cps))
+    :induct (canonical-compose cps ver)
+    :enable canonical-compose)
+
+  (defrulel canonical-combining-class-of-car-of-canonical-compose
+    (implies (consp cps)
+             (equal (canonical-combining-class
+                     (car (canonical-compose cps ver))
+                     ver)
+                    (canonical-combining-class (car cps) ver)))
+    :enable starter-p
+    :use (:instance starter-p-of-car-of-canonical-compose-from-starter
+                    (starter (car cps))
+                    (pending nil)
+                    (last-ccc 0)
+                    (cps (cdr cps)))
+    :disable starter-p-of-car-of-canonical-compose-from-starter
+    :expand (canonical-compose cps ver))
+
+  (defrule canonically-ordered-p-of-canonical-compose
+    (implies (canonically-ordered-p cps ver)
+             (canonically-ordered-p (canonical-compose cps ver) ver))
+    :induct (canonical-compose cps ver)
+    :enable (canonical-compose
+             canonically-ordered-p
+             starter-p)))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define nfd ((cps code-point-listp) (ver versionp))
@@ -1196,7 +1439,10 @@
 
   (defrule nfc-of-nfc
     (equal (nfc (nfc cps ver) ver)
-           (nfc cps ver))))
+           (nfc cps ver)))
+
+  (defrule canonically-ordered-p-of-nfc
+    (canonically-ordered-p (nfc cps ver) ver)))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -1226,7 +1472,13 @@
                     (code-point-list-fix cps))))
 
   (defrule nfc-memberp-of-nfc
-    (nfc-memberp (nfc cps ver) ver)))
+    (nfc-memberp (nfc cps ver) ver))
+
+  (defrule canonically-ordered-p-when-nfc-memberp
+    (implies (nfc-memberp cps ver)
+             (canonically-ordered-p cps ver))
+    :use canonically-ordered-p-of-nfc
+    :disable canonically-ordered-p-of-nfc))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -1418,7 +1670,10 @@
 
   (defrule nfkc-of-nfc
     (equal (nfkc (nfc cps ver) ver)
-           (nfkc cps ver))))
+           (nfkc cps ver)))
+
+  (defrule canonically-ordered-p-of-nfkc
+    (canonically-ordered-p (nfkc cps ver) ver)))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -1467,7 +1722,11 @@
              (nfc-memberp cps ver))
     :rule-classes (:rewrite :forward-chaining)
     :use nfc-memberp-of-nfkc
-    :disable nfc-memberp-of-nfkc))
+    :disable nfc-memberp-of-nfkc)
+
+  (defrule canonically-ordered-p-when-nfkc-memberp
+    (implies (nfkc-memberp cps ver)
+             (canonically-ordered-p cps ver))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

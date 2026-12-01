@@ -56,7 +56,16 @@
      that the Unicode Consortium derived independently.
      For the two decomposed forms, NFD and NFKD,
      this agreement is also proved, in the book @('quick-check-theorems'):
-     see @(see quick-check-theorems)."))
+     see @(see quick-check-theorems).")
+   (xdoc::p
+    "The quick check of a text, which is the algorithm
+     of [UAX #15, Section 9] that uses these properties,
+     is in the book @('quick-check-algorithm'):
+     see @(see quick-check-algorithm).
+     Its answers `yes' and `no' are proved to be right,
+     for the four forms,
+     in the book @('quick-check-algorithm-theorems'):
+     see @(see quick-check-algorithm-theorems)."))
   :order-subtopics t
   :default-parent t)
 
