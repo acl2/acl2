@@ -13,6 +13,7 @@
 (include-book "syntax")
 (include-book "substitutions")
 (include-book "abbreviations")
+(include-book "axioms")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -29,4 +30,5 @@
      which is currently work in progress."))
   :order-subtopics (logic-syntax
                     logic-substitutions
-                    logic-abbreviations))
+                    logic-abbreviations
+                    axioms))
