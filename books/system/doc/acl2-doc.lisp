@@ -110339,6 +110339,13 @@ it."
  instantiating the constraints.  See the comment in
  @('remove-capture-in-constraint-lst').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ could cause a variable in the initial value form of a @('WITH') clause of a
+ @('DO') @(tsee loop$) expression (see @(see do-loop$)) to be treated as a
+ @(see df) when it is not one, for example @('x') in @('(loop$ with x of-type
+ double-float = x ...)').  For an example, see @(see community-book)
+ @('system/tests/do-loop-with-init-df-scope.lisp').</p>
+
  <p>Applied AI-suggested fix (slightly modified) to eliminate a soundness bug
  in could occur (in SBCL and perhaps other host Lisps) after undoing a
  definition of a function with @(see df) inputs or outputs, for example by
