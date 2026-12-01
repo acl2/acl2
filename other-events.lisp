@@ -87,6 +87,9 @@
 ; we avoid this problem.
 
   nil)
+(defvar *hcomp-stobj-discriminator-restore-ht*
+; See hcomp-save-stobj-discriminator.
+  nil)
 (defvar *declaim-list* nil)
 
 (defvar *hcomp-full-book-string*)
@@ -22670,6 +22673,8 @@
                    single-threaded object ~s0."
                   ',name))
                 (t
+                 (when *hcomp-book-ht* ; early load of compiled file
+                   (hcomp-save-stobj-discriminator ',the-live-name))
                  (setf (get ',the-live-name 'redundant-raw-lisp-discriminator)
                        (cons 'defabsstobj
                              (make defstobj-redundant-raw-lisp-discriminator-value

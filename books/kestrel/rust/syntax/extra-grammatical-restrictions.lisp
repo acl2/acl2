@@ -64,7 +64,18 @@
      "[SC2] Block comment closing: formalized here,
       as @(tsee block-comment-string-p),
       incorporated into lexeme validity
-      via @(tsee lexeme-cst-okp).")
+      via @(tsee lexeme-cst-okp).
+      It is a cross-check, not a restriction that the rules need:
+      the rules for block comments state it themselves,
+      and the string of every CST for a block comment satisfies it
+      (see @(tsee block-comment-string-p-of-tree->string-when-block-comment)
+      and the two theorems for block doc comments next to it),
+      so every lexeme CST satisfies the conjunct
+      (see @(tsee block-comment-string-p-of-tree->string-when-lexeme-cst-p)).
+      Those rules and that proof are intricate,
+      and the predicate is short
+      and is how rustc finds the end of a block comment;
+      so a valid lexeme is required to satisfy both.")
     (xdoc::li
      "[SC3] Carriage return in doc comments:
       formalized here,
@@ -99,7 +110,8 @@
       from the tables in @(see keywords).
       It depends on the edition,
       so it is not part of @(tsee lexing-okp);
-      the tokenizer classifies the lexemes.")
+      the tokenizer classifies the lexemes, as this condition says
+      (see @(tsee keyword-lexeme-cst-p-is-keyword-token-of-abs-lexeme)).")
     (xdoc::li
      "[SC7] Reserved numeric forms
       (text with a radix prefix that is not a literal in that radix;
@@ -182,9 +194,9 @@
      (see @(tsee lexeme-cst-okp)),
      and the maximal-munch condition [SC1] maximizes
      over that constrained set.
-     For example, without [SC2] in the candidate set,
-     maximal munch would extend a block comment
-     past its first balanced closing @('*/')
+     For example, without [SC10] in the candidate set,
+     maximal munch would extend a raw string literal
+     past its closing double quote
      to a later one.
      One side condition on the candidates, [SC14],
      depends on the input after the candidate,
@@ -221,11 +233,13 @@
      It decides between texts of different lengths, and nothing else.
      So where rustc's token is not the longest text that matches a rule,
      a side condition must take the longer texts out of the candidates:
-     that is what [SC2], [SC4], [SC10], and [SC14] do.
+     that is what [SC4], [SC10], and [SC14] do
+     (for block comments, the rules do it themselves,
+     and [SC2] checks it).
      And where the rules give one text two readings,
      maximal munch does not choose between them:
      the grammar or a side condition must exclude one.
-     We know of three such cases.
+     We know of five such cases.
      Text that starts with a radix prefix also reads as
      the decimal literal @('0') with a suffix,
      as in @('0x3') with suffix @('x3');
@@ -239,7 +253,21 @@
      our grammar excludes that reading:
      the suffix of a hexadecimal literal has a rule of its own,
      @('suffix-no-hex-digit'),
-     which does not start with a hexadecimal digit."))
+     which does not start with a hexadecimal digit.
+     In the Reference, the digit that a rule requires
+     after a radix prefix, and in an exponent,
+     is any of the digits there,
+     as in @('0b11') and @('1e12');
+     in our grammar it is the first one:
+     only underscores come before it.
+     And a block comment inside another, as in @('/*/**/*/'),
+     also reads as characters of the outer comment,
+     if a slash and a star in a comment may be any two characters;
+     our grammar excludes that reading:
+     in a block comment, a slash is followed by a star
+     only where the two open a nested comment,
+     and a star by a slash only where the two close a comment
+     (see the rules @('block-star-run') and @('block-slash-run'))."))
   :order-subtopics t
   :default-parent t)
 
@@ -283,7 +311,25 @@
    (xdoc::p
     "The sequence must start with @('/*')
      and reach balanced nesting
-     exactly at its end."))
+     exactly at its end.")
+   (xdoc::p
+    "This is how rustc finds the end of a block comment:
+     it goes through the characters and counts the open comments,
+     taking every @('/*') as the start of a nested comment
+     and every @('*/') as the end of a comment.
+     The rules for block comments say the same
+     in the form of a grammar:
+     the strings of the CSTs for the three kinds of block comments
+     satisfy this predicate
+     (see @(tsee block-comment-string-p-of-tree->string-when-block-comment)),
+     and the lexer, whose CSTs match those rules,
+     succeeds on every string that satisfies it
+     (theorem @('lex-lexeme-succeeds-when-block-comment-string-p')
+     in @(see lexer-correctness)).
+     A valid lexeme CST must satisfy this predicate too
+     (see @(tsee lexeme-cst-okp)):
+     the scan is short, and the rules are not,
+     so each is a check of the other."))
   (b* ((nats (nat-list-fix nats)))
     (and (prefixp (list #x2F #x2A) nats) ; starts with /*
          (bc-rest-closes-p (cddr nats) 1))))
@@ -403,7 +449,7 @@ multi-line */")))
      so that the @('string-continue') subtrees of a valid CST
      cover exactly the text that is skipped.")
    (xdoc::p
-    "Unlike [SC2], this condition does not change
+    "Unlike [SC10], this condition does not change
      which strings have valid lexeme CSTs:
      a literal with a CST that violates it
      also has a CST that satisfies it.
@@ -557,9 +603,8 @@ multi-line\"#")))
      matches the rule for raw string literals,
      with the body @('a\" \"b').
      A raw literal ends at the first double quote
-     that is followed by @('n') @('#'),
-     as a block comment ends at its first balanced @('*/').
-     So, like [SC2], this condition restricts
+     that is followed by @('n') @('#').
+     So this condition restricts
      the candidates of maximal munch [SC1]:
      without it, maximal munch would take the longer text.")
    (xdoc::p
@@ -723,7 +768,7 @@ multi-line\"#")))
        identifiers and keywords, raw identifiers, lifetimes,
        and the suffixes of literals.")
      (xdoc::p
-      "Like [SC2], this condition restricts
+      "Like [SC10], this condition restricts
        the candidates of maximal munch [SC1].
        The rules alone let an identifier extend over
        any non-ASCII character,
@@ -853,9 +898,17 @@ multi-line\"#")))
      [SC10] (raw string termination),
      and [SC13] (string continuations).
      For [SC2], if the lexeme's string starts with @('/*'),
-     the lexeme can only be a block comment, doc comment or not
-     (no other lexeme's string starts that way),
-     and its string must be exactly one complete block comment.
+     its string must be exactly one complete block comment
+     (see @(tsee block-comment-string-p)).
+     This conjunct is a cross-check:
+     every lexeme CST satisfies it
+     (see @(tsee block-comment-string-p-of-tree->string-when-lexeme-cst-p)).
+     A lexeme whose string starts that way is a block comment,
+     doc comment or not,
+     and the rules for block comments give only complete block comments
+     (see @(tsee block-comment-string-p-of-tree->string-when-block-comment)).
+     We keep the conjunct because those rules, and that proof, are intricate,
+     and the condition on the string is short and is rustc's own.
      For [SC4], see @(tsee cst-identifier-chars-okp).
      For [SC10], see @(tsee lexeme-cst-raw-termination-okp).
      For [SC13], see @(tsee lexeme-cst-string-continues-okp).
@@ -1450,12 +1503,12 @@ multi-line\"#")))
      @(tsee number-period-follower-okp).
      Every other lexeme CST satisfies this condition.")
    (xdoc::p
-    "Like [SC2], and unlike [SC8], [SC11], and [SC12],
+    "Like [SC4] and [SC10], and unlike [SC8], [SC11], and [SC12],
      this condition restricts the candidates of maximal munch [SC1]:
      in @('1..2'), the text @('1.') is not a lexeme at all,
      so that the longest lexeme at the start is @('1'),
      and the input is not rejected.
-     But unlike [SC2], it depends on the input after the candidate,
+     But unlike those two, it depends on the input after the candidate,
      so it cannot be a conjunct of @(tsee lexeme-cst-okp),
      which sees only the tree.
      Instead, @(tsee lexeme-cst-maximal-p) requires it of the candidates,
@@ -1974,11 +2027,11 @@ multi-line\"#")))
    (xdoc::p
     "The trees are the lexemes of the input, in order.")
    (xdoc::p
-    "On the lexer's output,
-     the tokenizer is tested to fail
-     exactly when these conditions do not hold
-     (see @(see differential-testing));
-     proving that is future work."))
+    "On a correct lexing,
+     the tokenizer fails
+     exactly when these conditions do not hold:
+     see @(tsee reserrp-of-lexeme-csts-to-lexemes-when-lexing-okp),
+     in @(see tokenizer-correctness)."))
   (and (lexeme-cst-list-raw-names-okp trees)
        (rust::edition-case
         edition

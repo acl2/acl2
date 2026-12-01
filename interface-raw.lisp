@@ -3605,7 +3605,19 @@
                              (not macro-p)
                              `((setf (symbol-function ',oneified-name)
                                      ',(symbol-function oneified-name))))
-                          `(,@(if (not (iff (eq fn 'defmacro) macro-p))
+
+; An AI-generated patch placed the call of restore-proclaim-dfs-form at the end
+; of this progn, but that led to an error in SBCL as follows.
+
+;   (defmacro f (x) `(consp ,x))
+;   (redef!)
+;   (defun f (x y) (declare (type double-float x y)) (df+ x y))
+;   (u)
+;   (defn g (x) (f x))
+;   (g 3) ; Error:  The function ACL2::F is undefined.
+
+                          `(,(restore-proclaim-dfs-form name)
+                            ,@(if (not (iff (eq fn 'defmacro) macro-p))
 
 ; Avoid errors in (at least) CCL, as in this example.
 
@@ -3629,6 +3641,7 @@
                    (get name '*undo-stack*))))
           (t (push `(progn (maybe-untrace! ',name) ; untrace new function
                            (maybe-unmemoize ',name)
+                           ,(restore-proclaim-dfs-form name)
                            (fmakunbound! ',name)
                            (fmakunbound! ',(*1*-symbol name)))
                    (get name '*undo-stack*)))))
@@ -5584,6 +5597,26 @@
                           nil))
   nil)
 
+(defun hcomp-save-stobj-discriminator (live-var)
+
+; Live-var is the live variable of a stobj (see the-live-var), whose
+; 'redundant-raw-lisp-discriminator property is about to be set by the raw Lisp
+; defstobj or defabsstobj macro during the early load of a compiled or
+; expansion file by include-book.  We save the existing value of that property,
+; unless one was already saved, for restoration by hcomp-restore-defs after the
+; load.  Otherwise, if the book's events are not all evaluated (as when the
+; include-book fails), this property could be left wrong for an existing stobj
+; using the same live variable, such as a non-executable stobj of the same
+; name.  That would be unsound, because the property is used to generate code
+; and logical definitions for later stobjs; see for example
+; translate-stobj-type-to-guard and get-stobj-creator.
+
+  (let ((ht *hcomp-stobj-discriminator-restore-ht*))
+    (when (and ht
+               (not (nth-value 1 (gethash live-var ht))))
+      (setf (gethash live-var ht)
+            (get live-var 'redundant-raw-lisp-discriminator)))))
+
 (defabbrev reclassifying-value-p (x)
 
 ; See the Essay on Hash Table Support for Compilation.
@@ -5684,8 +5717,10 @@
 ; the relevant value it had before loading these, if any, else is unbound.
 
 ; The variable *saved-hcomp-restore-hts* should have just been assigned to the
-; current value of (list* *hcomp-fn-macro-restore-ht*
-; *hcomp-const-restore-ht*).
+; current value of (list* *hcomp-fn-macro-restore-ht* *hcomp-const-restore-ht*
+; *hcomp-stobj-discriminator-restore-ht*).  The last of these is used to
+; restore the 'redundant-raw-lisp-discriminator property of stobj live
+; variables; see hcomp-save-stobj-discriminator.
 
   (when (null *saved-hcomp-restore-hts*)
     (er hard 'hcomp-restore-defs
@@ -5695,7 +5730,14 @@
          instead try to continue, but you might well encounter errors ~
          regarding having definitions in raw Common Lisp."))
   (let ((fn-macro-restore-ht (car *saved-hcomp-restore-hts*))
-        (const-restore-ht (cdr *saved-hcomp-restore-hts*)))
+        (const-restore-ht (cadr *saved-hcomp-restore-hts*))
+        (stobj-discriminator-restore-ht (cddr *saved-hcomp-restore-hts*)))
+    (when stobj-discriminator-restore-ht
+      (maphash (lambda (k val)
+                 (if val
+                     (setf (get k 'redundant-raw-lisp-discriminator) val)
+                   (remprop k 'redundant-raw-lisp-discriminator)))
+               stobj-discriminator-restore-ht))
     (when fn-macro-restore-ht
       (maphash (lambda (k val)
                  (cond ((eq val *hcomp-fake-value*)
@@ -6271,7 +6313,8 @@
                (declare (ignore c))
                (invoke-restart 'muffle-warning))))
    (let ((*hcomp-fn-macro-restore-ht* (make-hash-table :test 'eq))
-         (*hcomp-const-restore-ht* (make-hash-table :test 'eq)))
+         (*hcomp-const-restore-ht* (make-hash-table :test 'eq))
+         (*hcomp-stobj-discriminator-restore-ht* (make-hash-table :test 'eq)))
 
 ; We need to be careful about handling interrupts.  On the one hand, we want to
 ; take advantage of the "idempotency" provided by acl2-unwind-protect that is
@@ -6315,7 +6358,8 @@
                   (value nil)))
         (setq *saved-hcomp-restore-hts*
               (list* *hcomp-fn-macro-restore-ht*
-                     *hcomp-const-restore-ht*)))
+                     *hcomp-const-restore-ht*
+                     *hcomp-stobj-discriminator-restore-ht*)))
       (progn (hcomp-restore-defs)
              (setq *saved-hcomp-restore-hts* nil)
              state)
@@ -7025,11 +7069,48 @@
 ; returns the double-floats in those positions.
 
 ; Each value is an ftype form, which has been proclaimed for the associated
-; key.  Any non-nil value would be acceptable, but the ftype form may make it
-; easier to debug problems, by being able to look up what was proclaimed for
-; the associated key.
+; key.  When a definition is undone, the key's value (or absence) from before
+; that definition is restored, as is the corresponding proclamation; see
+; restore-proclaim-dfs-form.
 
   (make-hash-table :test #'eq))
+
+(defun restore-proclaim-dfs (fn dcl)
+
+; Dcl is nil or an ftype form computed by proclaim-dfs for fn.  We make dcl the
+; value of fn in *proclaim-dfs-ht* if dcl is non-nil.  If dcl is nil then we
+; ensure that fn is not a key of *proclaim-dfs-ht* and we proclaim accordingly.
+; In particular, if dcl is nil and fn is a key, then we cancel the ftype that
+; was proclaimed for fn; otherwise, code compiled later could rely on that
+; ftype, which might not hold for the current definition of fn.
+
+  (cond (dcl (setf (gethash fn *proclaim-dfs-ht*) dcl)
+             (proclaim dcl))
+        ((gethash fn *proclaim-dfs-ht*)
+         (remhash fn *proclaim-dfs-ht*)
+
+; If we are undoing a defun of fn and later define fn to be a macro, could the
+; following proclaim form get us in trouble?  It seems unlikely, since we have
+; seen Lisps warn, but not signal an error, when a function is redefined as a
+; macro; and redefinition of fn from function to macro seems similar to
+; proclaiming fn as a function and then defining fn to be a macro.  At any
+; rate, we don't see a better option here, since there is no "unproclaim"
+; available in Common Lisp and we prefer not to use Lisp-dependent code to
+; remove the effects of proclaiming.
+
+; Note that if we are in the process of undoing a redefinition, where the
+; previous definition had been accompanied by an ftype proclamation -- say,
+; because *do-proclaims* is non-nil -- then that previous proclaimation will be
+; overridden here.  That is at most an efficiency issue, and we think it only
+; happens when using redefinition.  While redefinition is supported, we do not
+; promise perfection (e.g., imagine redefining a function as a macro or
+; vice-versa).
+
+; That same issue, of losing an ftype proclamation, applies if we redefine a
+; function that takes or returns dfs and then undo the redefinition.  But,
+; again, this is only an issue with redefinition.
+
+         (proclaim `(ftype function ,fn)))))
 
 (defun proclaim-dfs (fn &aux (wrld (w *the-live-state*)))
 
@@ -7074,9 +7155,18 @@
                  (setf (gethash fn *proclaim-dfs-ht*)
                        dcl)
                  (proclaim dcl)))
-              ((gethash fn *proclaim-dfs-ht*)
-               (remhash fn *proclaim-dfs-ht*))
-              (t nil))))))
+              (t (restore-proclaim-dfs fn nil)))))))
+
+(defun restore-proclaim-dfs-form (fn)
+
+; We return a form that restores the current value (or absence) of fn in
+; *proclaim-dfs-ht*, together with the corresponding proclamation.
+; Maybe-push-undo-stack includes this form in the form it pushes for a new
+; definition of fn, so that undoing that definition restores the ftype
+; proclamation of fn, if any, that agrees with the definition of fn (if any)
+; that is restored.
+
+  `(restore-proclaim-dfs ',fn ',(gethash fn *proclaim-dfs-ht*)))
 
 (defun-one-output add-trip (world-name world-key trip status)
 
@@ -9641,6 +9731,9 @@
 
 ; We avoid proclaiming types dynamically, instead doing so only via the
 ; acl2-proclaims.lisp mechanism.  See the Essay on Proclaiming.
+
+; WARNING: If we ever bind *do-proclaims* to a non-nil value, see the comment
+; in restore-proclaim-dfs and make appropriate modifications.
 
                                   (*do-proclaims* nil))
 

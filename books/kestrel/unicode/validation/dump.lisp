@@ -16,6 +16,7 @@
 (include-book "../bidi-controls")
 (include-book "../normalization")
 (include-book "../stream-safe")
+(include-book "../quick-check-algorithm")
 (include-book "../general-category")
 (include-book "../default-ignorable")
 (include-book "../variation-selectors")
@@ -132,7 +133,18 @@
 ; Each line has a sequence, the character >, and the result of the process,
 ; separated by spaces.
 ;
-; The second file and the third file end with the line #end,
+; A fourth function writes, to a fourth file,
+; the answers of the quick check of a list of code points
+; (the book quick-check-algorithm) for each of the four normalization forms.
+; There are four sequences for each code point that is not a starter
+; or whose value for one of the four quick check properties is not `yes',
+; and a few more.
+; Each line has a sequence, the character >, and the four answers,
+; for NFD, NFC, NFKD and NFKC in that order,
+; each as a letter (Y for `yes', N for `no', M for `maybe'),
+; separated by spaces.
+;
+; The second, third and fourth files end with the line #end,
 ; which is written last.  A program that reads one of them
 ; takes a file without that line to be incomplete.
 ; The first file has a known number of lines.
@@ -456,6 +468,106 @@
                (cons #x61 (make-list 61 :initial-element #x323))
                ver channel state))
        (state (dump-stream-safe-of-code-points 0 ver channel state))
+       (state (princ$ "#end" channel state))
+       (state (newline channel state)))
+    (close-output-channel channel state)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The quick check of a list of code points, on sequences of code points.
+
+; The answer of the quick check, as a letter:
+; Y for `yes', N for `no', M for `maybe'.
+
+(defun dump-quick-check-answer (answer channel state)
+  (declare (xargs :stobjs state))
+  (princ$ (quick-check-value-case answer :yes "Y" :no "N" :maybe "M")
+          channel state))
+
+; A sequence, and the answers for NFD, NFC, NFKD and NFKC, in that order.
+
+(defun dump-quick-check-line (cps ver channel state)
+  (declare (xargs :stobjs state))
+  (b* ((state (dump-nats cps channel state))
+       (state (princ$ " > " channel state))
+       (state (dump-quick-check-answer (nfd-quick-check-of-list cps ver)
+                                       channel state))
+       (state (princ$ " " channel state))
+       (state (dump-quick-check-answer (nfc-quick-check-of-list cps ver)
+                                       channel state))
+       (state (princ$ " " channel state))
+       (state (dump-quick-check-answer (nfkd-quick-check-of-list cps ver)
+                                       channel state))
+       (state (princ$ " " channel state))
+       (state (dump-quick-check-answer (nfkc-quick-check-of-list cps ver)
+                                       channel state)))
+    (newline channel state)))
+
+; The quick check treats alike all the code points
+; that are starters and whose four quick check values are `yes'.
+; The other code points are those that are not starters
+; and those that have a value that is not `yes'.
+
+(defun quick-check-plain-p (cp ver)
+  (and (starter-p cp ver)
+       (quick-check-value-case (nfd-quick-check cp ver) :yes)
+       (quick-check-value-case (nfc-quick-check cp ver) :yes)
+       (quick-check-value-case (nfkd-quick-check cp ver) :yes)
+       (quick-check-value-case (nfkc-quick-check cp ver) :yes)))
+
+; For each of those other code points, four sequences:
+; the code point alone;
+; U+0301 COMBINING ACUTE ACCENT, whose class is 230
+; and whose value is `maybe' for NFC and NFKC, and the code point;
+; the code point and U+0316 COMBINING GRAVE ACCENT BELOW,
+; whose class is 220 and whose four values are `yes';
+; and the letter a, the code point, and U+0301.
+
+(defun dump-quick-check-of-code-points (cp ver channel state)
+  (declare (xargs :stobjs state))
+  (cond ((> cp #x10FFFF) state)
+        ((quick-check-plain-p cp ver)
+         (dump-quick-check-of-code-points (+ 1 cp) ver channel state))
+        (t (b* ((state (dump-quick-check-line (list cp) ver channel state))
+                (state (dump-quick-check-line (list #x301 cp)
+                                              ver channel state))
+                (state (dump-quick-check-line (list cp #x316)
+                                              ver channel state))
+                (state (dump-quick-check-line (list #x61 cp #x301)
+                                              ver channel state)))
+             (dump-quick-check-of-code-points (+ 1 cp) ver channel state)))))
+
+; Write the file.  For example:
+;   (dump-quick-check (version-v16.0.0) "/tmp/acl2-quick-check-16.0.0.txt"
+;                     state)
+
+(defun dump-quick-check (ver filename state)
+  (declare (xargs :stobjs state))
+  (b* (((mv channel state) (open-output-channel filename :character state))
+       ((unless channel)
+        (prog2$ (er hard? 'dump-quick-check "Cannot open ~x0." filename)
+                state))
+       (state (princ$ "#sequence > nfd nfc nfkd nfkc" channel state))
+       (state (newline channel state))
+       ;; a few sequences of plain code points, of marks in canonical order
+       ;; and out of it, and of Hangul:
+       (state (dump-quick-check-line (list #x66 #x6F #x6F) ver channel state))
+       (state (dump-quick-check-line (list #x4E00 #x1F600 #x10FFFF)
+                                     ver channel state))
+       (state (dump-quick-check-line (list #x71 #x323 #x307)
+                                     ver channel state))
+       (state (dump-quick-check-line (list #x71 #x307 #x323)
+                                     ver channel state))
+       (state (dump-quick-check-line (list #x61 #x316 #x62 #x316 #x301 #x63)
+                                     ver channel state))
+       (state (dump-quick-check-line (make-list 100 :initial-element #x316)
+                                     ver channel state))
+       (state (dump-quick-check-line (list #x1100 #x1161 #x11A8)
+                                     ver channel state))
+       (state (dump-quick-check-line (list #xAC00 #x11A8) ver channel state))
+       (state (dump-quick-check-line (list #x0DD9 #x0DCF #x0DCA)
+                                     ver channel state))
+       (state (dump-quick-check-of-code-points 0 ver channel state))
        (state (princ$ "#end" channel state))
        (state (newline channel state)))
     (close-output-channel channel state)))

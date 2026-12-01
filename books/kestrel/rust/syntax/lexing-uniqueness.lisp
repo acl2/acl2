@@ -37,17 +37,14 @@
      (see @(tsee lexeme-cst-list->strings)).
      In particular, they have the same number of lexemes.")
    (xdoc::p
-    "The theorem is about the strings of the CSTs, not the CSTs themselves,
-     because the grammar gives some strings more than one CST.
-     For example, the exponent of the float literal @('1e1_2')
-     matches the rule")
-   (xdoc::codeblock
-    "float-exponent = ( %s\"e\" / %s\"E\" ) [ \"+\" / \"-\" ]"
-    "                 *( dec-digit / \"_\" ) dec-digit *( dec-digit / \"_\" )")
-   (xdoc::p
-    "in two ways:
-     the digit that the rule requires can be the @('1') or the @('2').
-     The specification accepts both CSTs.")
+    "The theorem is about the strings of the CSTs, not the CSTs themselves.
+     We know of no string with two valid lexeme CSTs:
+     the rules and the side conditions are written to leave one
+     (see @(see extra-grammatical-restrictions),
+     which lists the cases that we know of
+     where a text could have two readings).
+     But that a valid lexeme CST is determined by its string
+     is not proved here.")
    (xdoc::p
     "The theorem follows from maximal munch alone
      (see @(tsee lexeme-cst-maximal-p)).

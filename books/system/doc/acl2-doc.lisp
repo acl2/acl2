@@ -110339,6 +110339,14 @@ it."
  instantiating the constraints.  See the comment in
  @('remove-capture-in-constraint-lst').</p>
 
+ <p>Applied AI-suggested fix (slightly modified) to eliminate a soundness bug
+ in could occur (in SBCL and perhaps other host Lisps) after undoing a
+ definition of a function with @(see df) inputs or outputs, for example by
+ using @(tsee ubt!)  after a redefinition (see @(see ld-redefinition-action)):
+ functions compiled later could rely on the double-float types of the undone
+ definition.  For an example, see @(see community-book)
+ @('system/tests/undone-df-redefinition.lisp').</p>
+
  <p>A soundness bug was caused by function @(tsee df-string) due to the
  distinction in raw Lisp between 0.0 and -0.0.  See @(see community-book)
  @('system/tests/df-negative-zero.lisp').</p>
@@ -110387,6 +110395,13 @@ it."
  <p>Fixed a soundness bug in @(tsee boole$), which axiomatized @('(boole$
  *boole-set* x y)') to be @('1') instead of the correct value, @('-1').  See
  @(see community-book) @('system/tests/boole-set.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ could apply a @(':')@(tsee type-prescription) rule without a @(see
+ forcing-round) for a @(see force)d hypothesis, when a free variable in a later
+ hypothesis had more than one possible binding.  For an example, see @(see
+ community-book)
+ @('system/tests/type-prescription-free-var-forced-hyp.lisp').</p>
 
  <p>Fixed an assertion failure that could occur when an accessor call in a
  @(tsee stobj-let)'s bindings was on a quoted non-numeric index.  As part of
@@ -110695,6 +110710,13 @@ it."
  well-founded-relation) rule.  See @(see community-book)
  @('system/tests/wfr-two-domains.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug
+ involving a failed @(tsee include-book) of a book defining a @(see stobj) with
+ the same name as an existing non-executable stobj: a later @(tsee defstobj)
+ event with a field of that stobj type could use the recognizer or creator of
+ the book's stobj.  For an example, see @(see community-book)
+ @('system/tests/failed-include-stobj-discriminator.lisp').</p>
+
  <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug based
  on a failed @(tsee include-book) of a book containing a different definition
  of an existing function whose calls are inlined (as with @(tsee
@@ -110752,6 +110774,12 @@ it."
  <p>Fixed a soundness bug in @(see forward-chaining) that failed to record
  forced hypotheses in certain cases.</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ could apply a rule without a @(see forcing-round) for a @(see force)d
+ hypothesis, when a later @(tsee bind-free) hypothesis of the rule returned a
+ list of alists.  For an example, see @(see community-book)
+ @('system/tests/bind-free-alists-forced-hyp.lisp').</p>
+
  <p>Fixed a soundness bug in the evaluation of calls of @(tsee apply$) on
  @(tsee lambda) objects that contain @(tsee mv-list) calls.  For an example,
  see @(see community-book) @('system/tests/mv-list-quoted-lambda.lisp').</p>
@@ -110760,6 +110788,14 @@ it."
  &ldquo;get?&rdquo; function of a @(see stobj) hash table, to accommodate @(see
  df) values (and perhaps stobj values) from the hash table.  For an example see
  @(see community-book) @('system/tests/ht-get-boundp-stobjs-out.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug for a
+ @(see stobj) whose only field is an array with an element type, such as
+ @('(and (member #\\a 1) (not integer))'), that the host Lisp (at least SBCL)
+ treats as a subtype of @('character') although ACL2 did not, so that the stobj
+ was represented as a string, which is not recognized as a live stobj.  For an
+ example, see @(see community-book)
+ @('system/tests/single-field-stobj-string.lisp').</p>
 
  <p>Fixed a soundness bug in the raw Lisp definitions of @(see stobj)
  recognizers, which had failed to guarantee that stobj recognizers return
@@ -110843,6 +110879,13 @@ it."
  in the body, the variables inside the @('HIDE') term were not instantiated
  when the lambda was applied.  For more details see @(see community-book)
  @('system/tests/tautologyp-hide-in-lambda.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed a variable representing a @(see df), bound outside an @(tsee mv-let)
+ or @(tsee stobj-let) form, to be used as an ordinary object in the body of
+ that form when the values it binds come from a recursive call.  For an
+ example, see @(see community-book)
+ @('system/tests/df-in-mv-let-body-recursive-producer.lisp').</p>
 
  <p>Fixed a soundness bug in converting some goal terms involving double
  negations to a set of @(see clause)s.  See

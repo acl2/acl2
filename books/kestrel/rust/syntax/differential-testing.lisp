@@ -30,9 +30,9 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "The theorems about the lexer (see @(see lexer)),
-     and the ones still to be proved,
-     relate it to our grammar and its side conditions
+    "The theorems about the lexer and the tokenizer
+     (see @(see lexer) and @(see tokenizer-correctness))
+     relate them to our grammar and its side conditions
      (see @(see grammar) and @(see extra-grammatical-restrictions)).
      That the grammar and the side conditions describe
      the inputs that rustc lexes is not something to prove:
@@ -253,7 +253,8 @@
      which is all of them but maximal munch,
      must hold of the CSTs that the lexer returns.")
    (xdoc::p
-    "The tokenizer is checked in the same way.
+    "The tokenizer is checked in the same way,
+     against what is proved of it (see @(see tokenizer-correctness)).
      The lexer accepts two kinds of input that the tokenizer rejects:
      one with a raw identifier or a raw lifetime
      that has an excluded name [SC5],
@@ -274,11 +275,13 @@
      (see @(see source-units)):
      each lexeme, from its own components,
      has the code points that are at its span.
-     The functions that make source units check this,
-     and it is not yet proved that the check never fails.
-     So the tests run the same check on each input
-     that lexes and tokenizes,
-     and on the whole files, which go through the making of a source unit.
+     This is proved of every source unit that is made
+     (see @(tsee lexeme-text-of-abs-lexeme)
+     and @(tsee source-unit-from-source-text)).
+     The tests also check it, by running the predicate
+     (see @(tsee lexeme+span-list-tiles-p)),
+     on each input that lexes and tokenizes,
+     and on the source units made of the whole files.
      The token boundaries that are compared
      with the Reference's interpreter are the spans of the tokens.")
    (xdoc::h3 "How to run the tests")
@@ -383,7 +386,7 @@
       1,497 have a delimiter that is not closed,
       and 9,930 have none of these.
       The 11,427 files of the last two classes are made into source units,
-      and the check of each one succeeds.")
+      each of which is well-formed.")
     (xdoc::li
      "Of the 7,194 probes for the shebang,
       3,343 have an outcome in rustc 1.87.0 that tells

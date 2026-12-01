@@ -61,7 +61,11 @@
       occurs in the list,
       unless it is the semicolon, the grave accent or the letter K
       and the list has a certain other code point:
-      see @(see ascii-in-nfc)."))
+      see @(see ascii-in-nfc).")
+    (xdoc::li
+     "A list whose NFC consists of ASCII code points
+      other than those three is that NFC:
+      see @(see nfc-with-ascii-result)."))
    (xdoc::p
     "So a language that puts its source text in NFC
      can say which ASCII characters of the normalized text
@@ -886,3 +890,156 @@
              nfd)
     ;; See the comment in the previous theorem.
     :disable code-point-p-when-member-equal-of-code-point-listp))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection nfc-with-ascii-result
+  :short "A list whose NFC is in ASCII is that NFC,
+          with three exceptions."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "In every supported version of Unicode,
+     if NFC of a list of code points consists of ASCII code points,
+     none of which is U+003B SEMICOLON, U+0060 GRAVE ACCENT
+     or U+004B LATIN CAPITAL LETTER K,
+     then the list is that NFC.
+     So a language that puts its names in NFC
+     and compares them with ASCII words that have none of the three,
+     as its keywords may be,
+     can as well compare the names as written.")
+   (xdoc::p
+    "The three excluded code points are those of @(see ascii-in-nfc):
+     NFC of U+037E GREEK QUESTION MARK is the semicolon,
+     NFC of U+1FEF GREEK VARIA is the grave accent,
+     and NFC of U+212A KELVIN SIGN is the letter K.")
+   (xdoc::p
+    "This is about the whole list,
+     while @(see ascii-in-nfc) is about one code point of it.
+     The proof goes through NFD, which has the same NFD as NFC has,
+     and NFD of the ASCII result is itself.
+     So the canonical decompositions of the code points of the list,
+     one after the other and then canonically ordered, are ASCII:
+     the ordering did not move any, since none is a non-starter;
+     and by a fact about the tables,
+     which we check on every code point, for each version,
+     a code point whose canonical decomposition is in ASCII
+     is the only code point of that decomposition,
+     or is one of the three above."))
+
+  ;; What is checked for a code point CP:
+  ;; if its canonical decomposition is in ASCII,
+  ;; then that is CP alone, or CP is one of the three exceptions.
+
+  (local
+   (define ascii-decomposition-ok ((cp code-point-p) (ver versionp))
+     :returns (yes/no booleanp)
+     (b* ((cp (code-point-fix cp))
+          (d (decomposition cp nil ver)))
+       (or (not (code-points-below-p d #x80))
+           (equal d (list cp))
+           (and (equal cp #x37E) (equal d (list #x3B)))
+           (and (equal cp #x1FEF) (equal d (list #x60)))
+           (and (equal cp #x212A) (equal d (list #x4B)))))
+     :hooks nil))
+
+  (local
+   (std::deflist ascii-decomposition-ok-listp (x ver)
+     :guard (and (code-point-listp x)
+                 (versionp ver))
+     (ascii-decomposition-ok x ver)))
+
+  (local (comp t))
+
+  (defrulel ascii-decomposition-ok-listp-of-all-code-points
+    (ascii-decomposition-ok-listp (all-code-points) (version-fix ver))
+    :enable (version-fix-in-terms-of-version-case
+             (:e all-code-points))
+    :disable ascii-decomposition-ok-listp-of-cons)
+
+  (defrulel decomposition-when-all-ascii
+    (implies (and (code-point-p cp)
+                  (code-points-below-p (decomposition cp nil ver) #x80))
+             (b* ((d (decomposition cp nil ver)))
+               (or (equal d (list cp))
+                   (and (equal cp #x37E) (equal d (list #x3B)))
+                   (and (equal cp #x1FEF) (equal d (list #x60)))
+                   (and (equal cp #x212A) (equal d (list #x4B))))))
+    :rule-classes nil
+    :enable ascii-decomposition-ok
+    :use
+    (:instance
+     ascii-decomposition-ok-when-member-equal-of-ascii-decomposition-ok-listp
+     (acl2::a cp)
+     (x (all-code-points))
+     (ver (version-fix ver))))
+
+  ;; So the decompositions of the code points of a list,
+  ;; one after the other, are the list, if they are in ASCII
+  ;; and have none of the three code points.
+
+  (defrulel code-points-below-p-of-append
+    (equal (code-points-below-p (append x y) bound)
+           (and (code-points-below-p x bound)
+                (code-points-below-p y bound)))
+    :induct (len x)
+    :enable (code-points-below-p append (:induction len)))
+
+  (defrulel decompose-when-ascii-result
+    (implies (and (code-point-listp cps)
+                  (code-points-below-p (decompose cps nil ver) #x80)
+                  (not (member-equal #x3B (decompose cps nil ver)))
+                  (not (member-equal #x60 (decompose cps nil ver)))
+                  (not (member-equal #x4B (decompose cps nil ver))))
+             (equal (decompose cps nil ver)
+                    cps))
+    :induct (len cps)
+    :enable (decompose (:induction len))
+    :hints ('(:use (:instance decomposition-when-all-ascii (cp (car cps))))))
+
+  ;; Canonical ordering does not change a list of ASCII code points,
+  ;; and its result is in ASCII only if the list is.
+
+  (defrulel code-points-below-p-of-canonical-order-insert
+    (equal (code-points-below-p (canonical-order-insert cp cps ver) bound)
+           (and (< (code-point-fix cp) (nfix bound))
+                (code-points-below-p cps bound)))
+    :induct (canonical-order-insert cp cps ver)
+    :enable (canonical-order-insert code-points-below-p))
+
+  (defrulel code-points-below-p-of-canonical-order
+    (equal (code-points-below-p (canonical-order cps ver) bound)
+           (code-points-below-p cps bound))
+    :induct (canonical-order cps ver)
+    :enable (canonical-order code-points-below-p))
+
+  (defrulel nfd-when-ascii-result
+    (implies (code-points-below-p (nfd cps ver) #x80)
+             (equal (nfd cps ver)
+                    (decompose cps nil ver)))
+    :enable (nfd
+             canonical-order-when-all-below-300)
+    :use (:instance code-points-below-p-when-below-smaller
+                    (cps (decompose cps nil ver))
+                    (bound1 #x80)
+                    (bound2 #x300)))
+
+  (defruled nfc-when-ascii-result
+    (implies (and (code-points-below-p (nfc cps ver) #x80)
+                  (not (member-equal #x3B (nfc cps ver)))
+                  (not (member-equal #x60 (nfc cps ver)))
+                  (not (member-equal #x4B (nfc cps ver))))
+             (equal (nfc cps ver)
+                    (code-point-list-fix cps)))
+    :disable (nfd-when-all-below-a0
+              nfc-when-all-below-a0
+              nfd-when-ascii-result
+              decompose-when-ascii-result)
+    :use ((:instance nfd-when-all-below-a0 (cps (nfc cps ver)))
+          (:instance code-points-below-p-when-below-smaller
+                     (cps (nfc cps ver))
+                     (bound1 #x80)
+                     (bound2 #xA0))
+          (:instance nfd-when-ascii-result)
+          (:instance decompose-when-ascii-result
+                     (cps (code-point-list-fix cps))))))

@@ -75,9 +75,11 @@
      are what makes the property hold;
      they are the conjuncts of @(tsee lexeme-cst-okp),
      and [SC14], which depends on the remaining input.
-     For block comments, the case rests on [SC2]:
-     a valid lexeme CST whose string starts with @('/*')
-     is one complete block comment,
+     For block comments, the case rests on [SC2],
+     which the rules for block comments state:
+     the string of a CST for a block comment
+     is one complete block comment
+     (see @(tsee block-comment-string-p-of-tree->string-when-block-comment)),
      and the lexer takes exactly that comment.
      For identifiers, and for everything that has the form of one,
      it rests on [SC4]: the lexer takes a non-ASCII character
@@ -337,18 +339,13 @@
 
 ; A comment is of one of six kinds.
 ; The three kinds of line comments are above.
-; The grammar rules for the three kinds of block comments overapproximate;
-; a valid lexeme CST whose string starts with /* also satisfies [SC2]:
-; its string is one complete block comment.
+; The string of a tree for any of the three kinds of block comments
+; is one complete block comment [SC2].
 ; On an input that starts with a complete block comment,
 ; the lexer takes exactly that comment.
-; So the hypothesis for block comments is that side condition,
-; as lexeme-cst-okp states it.
 
 (defruledl lex-lexeme-when-comment
   (implies (and (cst-matchp tree "comment")
-                (implies (prefixp '(#x2f #x2a) (abnf::tree->string tree))
-                         (block-comment-string-p (abnf::tree->string tree)))
                 (nat-listp rest)
                 (not (reserrp
                       (mv-nth 0 (lex-lexeme
@@ -361,9 +358,9 @@
            lex-lexeme-when-line-comment
            lex-lexeme-when-outer-line-doc
            lex-lexeme-when-inner-line-doc
-           start-of-tree->string-when-block-comment
-           start-of-tree->string-when-outer-block-doc
-           start-of-tree->string-when-inner-block-doc
+           block-comment-string-p-of-tree->string-when-block-comment
+           block-comment-string-p-of-tree->string-when-outer-block-doc
+           block-comment-string-p-of-tree->string-when-inner-block-doc
            rest-input-of-lex-lexeme-when-block-comment-string-p)
   :expand ((:free (element rules)
             (abnf::tree-match-element-p tree element rules))
@@ -823,7 +820,7 @@
             (abnf::tree-match-element-p tree element rules))
            (abnf::tree-terminatedp tree)))
 
-(defrulel start-of-identifier-like-codes
+(defrule start-of-identifier-like-codes
   (implies (identifier-like-codes-p i)
            (and (implies (consp i)
                          (and (natp (car i))
@@ -1195,7 +1192,7 @@
             (abnf::tree-match-element-p tree element rules))
            (abnf::tree-terminatedp tree)))
 
-(defrulel third-of-tree->string-when-raw-string-literal
+(defrule third-of-tree->string-when-raw-string-literal
   (implies (cst-matchp tree "raw-string-literal")
            (and (consp (cddr (abnf::tree->string tree)))
                 (implies (equal (cadr (abnf::tree->string tree)) #x23)

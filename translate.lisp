@@ -21641,7 +21641,7 @@
 (defun compatible-stobjs-out-p (stobjs-out bound-vars known-stobjs
                                            bound-known-dfs wrld)
 
-; Stobjs-out is a stobjs-out list and bound-vars is a list of variables-vars.
+; Stobjs-out is a stobjs-out list and bound-vars is a list of variables.
 ; We return t iff these correspond in the following three senses: they have the
 ; same length; they are equal at every position where either denotes a known
 ; stobj; and every variable in bound-vars that is in bound-known-dfs
@@ -23004,13 +23004,12 @@
 ; directly that using a type declaration or THE could help, but for now we'll
 ; assume that users of dfs can figure that out.
 
-          (let ((stobjs-out-for-form
-                 (stobjs-out-for-form x known-stobjs top-known-dfs
-                                      wrld state-vars
-                                      bound-stobjs-out))
-                (minimal-known-dfs
-                 (append? bound-known-dfs
-                          (set-difference-eq top-known-dfs bound-vars))))
+          (let* ((stobjs-out-for-form
+                  (stobjs-out-for-form x known-stobjs top-known-dfs
+                                       wrld state-vars
+                                       bound-stobjs-out))
+                 (known-dfs-not-bound (set-difference-eq top-known-dfs bound-vars))
+                 (minimal-known-dfs (append? bound-known-dfs known-dfs-not-bound)))
             (cond
              ((compatible-stobjs-out-p stobjs-out-for-form bound-vars
                                        known-stobjs bound-known-dfs
@@ -23022,9 +23021,10 @@
                              minimal-known-dfs flet-alist cform ctx wrld
                              state-vars)
                 (mv erp val bindings
-                    (collect-by-position '(:df)
-                                         stobjs-out-for-form
-                                         bound-vars))))
+                    (append (collect-by-position '(:df)
+                                                 stobjs-out-for-form
+                                                 bound-vars)
+                            known-dfs-not-bound))))
              (t
               (mv-let (erp val bindings)
                 (trans-er+ cform

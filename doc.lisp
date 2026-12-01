@@ -107222,6 +107222,14 @@ Bug Fixes From AI via Eric Smith
   capture when instantiating the constraints.  See the comment in
   [30m[47mremove-capture-in-constraint-lst[0m[0m.
 
+  Applied AI-suggested fix (slightly modified) to eliminate a soundness
+  bug in could occur (in SBCL and perhaps other host Lisps) after
+  undoing a definition of a function with [df] inputs or outputs, for
+  example by using [30m[47m[ubt!][0m[0m after a redefinition (see
+  [ld-redefinition-action]): functions compiled later could rely on
+  the double-float types of the undone definition.  For an example,
+  see [community-book] [30m[47msystem/tests/undone-df-redefinition.lisp[0m[0m.
+
   A soundness bug was caused by function [30m[47m[df-string][0m[0m due to the
   distinction in raw Lisp between 0.0 and -0.0.  See [community-book]
   [30m[47msystem/tests/df-negative-zero.lisp[0m[0m.
@@ -107268,6 +107276,13 @@ Bug Fixes From AI via Eric Smith
   Fixed a soundness bug in [30m[47m[boole$][0m[0m, which axiomatized [30m[47m(boole$
   *boole-set* x y)[0m[0m to be [30m[47m1[0m[0m instead of the correct value, [30m[47m-1[0m[0m.  See
   [community-book] [30m[47msystem/tests/boole-set.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that could apply a [30m[47m:[0m[0m[30m[47m[type-prescription][0m[0m rule without a
+  [forcing-round] for a [force]d hypothesis, when a free variable in
+  a later hypothesis had more than one possible binding.  For an
+  example, see [community-book]
+  [30m[47msystem/tests/type-prescription-free-var-forced-hyp.lisp[0m[0m.
 
   Fixed an assertion failure that could occur when an accessor call in
   a [30m[47m[stobj-let][0m[0m's bindings was on a quoted non-numeric index.  As
@@ -107573,6 +107588,14 @@ Bug Fixes From AI via Eric Smith
   [30m[47msystem/tests/wfr-two-domains.lisp[0m[0m.
 
   Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  involving a failed [30m[47m[include-book][0m[0m of a book defining a [stobj] with
+  the same name as an existing non-executable stobj: a later
+  [30m[47m[defstobj][0m[0m event with a field of that stobj type could use the
+  recognizer or creator of the book's stobj.  For an example, see
+  [community-book]
+  [30m[47msystem/tests/failed-include-stobj-discriminator.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
   based on a failed [30m[47m[include-book][0m[0m of a book containing a different
   definition of an existing function whose calls are inlined (as with
   [30m[47m[defun-inline][0m[0m): functions compiled later could inline the book's
@@ -107632,6 +107655,12 @@ Bug Fixes From AI via Eric Smith
   Fixed a soundness bug in [forward-chaining] that failed to record
   forced hypotheses in certain cases.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that could apply a rule without a [forcing-round] for a [force]d
+  hypothesis, when a later [30m[47m[bind-free][0m[0m hypothesis of the rule
+  returned a list of alists.  For an example, see [community-book]
+  [30m[47msystem/tests/bind-free-alists-forced-hyp.lisp[0m[0m.
+
   Fixed a soundness bug in the evaluation of calls of [30m[47m[apply$][0m[0m on
   [30m[47m[lambda][0m[0m objects that contain [30m[47m[mv-list][0m[0m calls.  For an example, see
   [community-book] [30m[47msystem/tests/mv-list-quoted-lambda.lisp[0m[0m.
@@ -107641,6 +107670,14 @@ Bug Fixes From AI via Eric Smith
   values (and perhaps stobj values) from the hash table.  For an
   example see [community-book]
   [30m[47msystem/tests/ht-get-boundp-stobjs-out.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  for a [stobj] whose only field is an array with an element type,
+  such as [30m[47m(and (member #\\a 1) (not integer))[0m[0m, that the host Lisp (at
+  least SBCL) treats as a subtype of [30m[47mcharacter[0m[0m although ACL2 did not,
+  so that the stobj was represented as a string, which is not
+  recognized as a live stobj.  For an example, see [community-book]
+  [30m[47msystem/tests/single-field-stobj-string.lisp[0m[0m.
 
   Fixed a soundness bug in the raw Lisp definitions of [stobj]
   recognizers, which had failed to guarantee that stobj recognizers
@@ -107730,6 +107767,13 @@ Bug Fixes From AI via Eric Smith
   were not instantiated when the lambda was applied.  For more
   details see [community-book]
   [30m[47msystem/tests/tautologyp-hide-in-lambda.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed a variable representing a [df], bound outside an
+  [30m[47m[mv-let][0m[0m or [30m[47m[stobj-let][0m[0m form, to be used as an ordinary object in
+  the body of that form when the values it binds come from a
+  recursive call.  For an example, see [community-book]
+  [30m[47msystem/tests/df-in-mv-let-body-recursive-producer.lisp[0m[0m.
 
   Fixed a soundness bug in converting some goal terms involving double
   negations to a set of [clause]s.  See

@@ -77,12 +77,23 @@
       with the theorems that relate them to each other.
       Each passes the conformance test of every supported version.")
     (xdoc::li
+     "The proof that every part of a text in one of the four forms
+      is in that form, which is to say that the forms
+      are closed under substringing [UAX #15, Section 1.4]:
+      see @(see normalization-substrings).")
+    (xdoc::li
      "The four quick check properties [UAX #15, Section 9],
       the proof that the quick check is exact
       for the two decomposed forms, NFD and NFKD,
       and the proof that the code points that NFC and NFKC change
       are those whose quick check value is `no':
       see @(see quick-check) and @(see quick-check-theorems).")
+    (xdoc::li
+     "The quick check of a text, which is the algorithm @('quickCheck')
+      of [UAX #15, Section 9], for each of the four forms,
+      with the proof that its answers `yes' and `no' are right:
+      see @(see quick-check-algorithm)
+      and @(see quick-check-algorithm-theorems).")
     (xdoc::li
      "A condition for a code point to be stable
       under all four forms [UAX #15, Section 9.1],
@@ -92,8 +103,9 @@
     (xdoc::li
      "The Stream-Safe Text Format and the Stream-Safe Text Process
       [UAX #15, Section 13],
-      with the proof that the process gives text in that format
-      and leaves text in that format unchanged,
+      with the proof that the process gives text in that format,
+      leaves text in that format unchanged
+      and keeps text in each of the four forms in its form,
       and that the four forms do not change
       whether text is in that format:
       see @(see stream-safe)."))
@@ -419,17 +431,9 @@
       the encoding forms UTF-16 and UTF-32.")
     (xdoc::li
      "From [UAX #15]:
-      a proof of what the quick check says
-      for the two composed forms, NFC and NFKC,
-      when no code point has the value `no':
-      the library has the properties,
-      and the theorem only for that value;
-      the sets of the code points that are stable under each form,
-      of which the library has a subset that is common to the four;
-      and a proof that the Stream-Safe Text Process
-      keeps text that is in NFC or in NFKC in that form,
-      which [UAX #15, Section 13] says
-      and which the library proves for NFD and NFKD only.")
+      the sets of the code points that are stable under each form
+      [UAX #15, Section 9.1],
+      of which the library has a subset that is common to the four.")
     (xdoc::li
      "From [UAX #31]:
       predicates for the identifiers

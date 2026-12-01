@@ -13,6 +13,8 @@
 (include-book "spans")
 (include-book "keywords")
 
+(include-book "std/strings/cat" :dir :system)
+
 (acl2::controlled-configuration)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -606,3 +608,134 @@
 (assert-event (token+span-listp (list (make-token+span
                                        :token (token-keyword "fn")
                                        :span (irr-span)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The text of tokens and of lexemes.
+
+; For the guards of str::cat with more than two strings,
+; and of the string of the "#" characters of a raw literal.
+(local (include-book "std/typed-lists/character-listp" :dir :system))
+(local (in-theory (enable string-listp)))
+
+(define int-lit-text ((lit int-litp))
+  :returns (text stringp)
+  :short "Text of an integer literal."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the radix prefix, if any, the digits, and the suffix."))
+  (b* (((int-lit lit)))
+    (str::cat (radix-case lit.radix :dec "" :bin "0b" :oct "0o" :hex "0x")
+              lit.digits
+              lit.suffix)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define float-lit-text ((lit float-litp))
+  :returns (text stringp)
+  :short "Text of a float literal."
+  (b* (((float-lit lit)))
+    (str::cat lit.text lit.suffix)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define char-lit-text ((lit char-litp))
+  :returns (text stringp)
+  :short "Text of a character or byte literal."
+  (b* (((char-lit lit)))
+    (str::cat (if lit.byte "b'" "'") lit.text "'" lit.suffix)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define str-lit-text ((lit str-litp))
+  :returns (text stringp)
+  :short "Text of a string literal, of any kind, raw or not."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the prefix of the kind, if any;
+     for a raw literal, @('r') and its @('#') characters;
+     the text between double quotes;
+     for a raw literal, its @('#') characters again;
+     and the suffix."))
+  (b* (((str-lit lit))
+       (prefix (str-kind-case lit.kind :plain "" :byte "b" :c "c"))
+       ((unless lit.raw)
+        (str::cat prefix "\"" lit.text "\"" lit.suffix))
+       (hashes (acl2::implode (make-list lit.raw :initial-element #\#))))
+    (str::cat prefix "r" hashes "\"" lit.text "\"" hashes lit.suffix)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define lit-text ((lit litp))
+  :returns (text stringp)
+  :short "Text of a literal."
+  (lit-case lit
+            :int (int-lit-text lit.int)
+            :float (float-lit-text lit.float)
+            :char (char-lit-text lit.char)
+            :str (str-lit-text lit.str)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define token-text ((token tokenp))
+  :returns (text stringp)
+  :short "Text of a token."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the token as it is written in a source text,
+     computed from the components of the token alone.
+     The text of an identifier is its spelling, not its name,
+     which is the spelling in Normalization Form C.
+     The text of a raw identifier starts with @('r#'),
+     and that of a lifetime with a single quote, or with @(''r#') if raw.
+     A doc comment has its markers:
+     @('///') or @('//!') for a line doc comment,
+     and for a block doc comment
+     @('/**') or @('/*!'), and @('*/') at the end.")
+   (xdoc::p
+    "Like the text in the components of tokens,
+     the result is a string that holds UTF-8.")
+   (xdoc::p
+    "The token that the tokenizer makes of a lexeme CST
+     has the text of the CST:
+     see @(tsee lexeme-text-of-abs-lexeme)."))
+  (token-case
+   token
+   :ident (if token.raw (str::cat "r#" token.spelling) token.spelling)
+   :keyword token.name
+   :lifetime (str::cat (if token.raw "'r#" "'") token.name)
+   :lit (lit-text token.lit)
+   :punct token.value
+   :open-delim (delim-case token.delim :paren "(" :bracket "[" :brace "{")
+   :close-delim (delim-case token.delim :paren ")" :bracket "]" :brace "}")
+   :doc-comment (b* ((outer (doc-style-case token.style :outer t :inner nil)))
+                  (if token.block
+                      (str::cat (if outer "/**" "/*!") token.content "*/")
+                    (str::cat (if outer "///" "//!") token.content)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define lexeme-text ((lexeme lexemep))
+  :returns (text stringp)
+  :short "Text of a lexeme."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the lexeme as it is written in a source text,
+     computed from the components of the lexeme alone
+     (see @(tsee token-text) for tokens).
+     A comment has its markers:
+     @('//') for a line comment,
+     and @('/*') and @('*/') for a block comment.
+     A shebang starts with @('#!')."))
+  (lexeme-case
+   lexeme
+   :token (token-text lexeme.token)
+   :whitespace lexeme.content
+   :comment (if lexeme.block
+                (str::cat "/*" lexeme.content "*/")
+              (str::cat "//" lexeme.content))
+   :shebang (str::cat "#!" lexeme.content)))

@@ -73,11 +73,18 @@
      We prove this by checking it on every code point, for each version;
      so adding a version checks it for that version.")
    (xdoc::p
-    "The corresponding theorems for the two composed forms,
-     NFC and NFKC, whose properties have `maybe' values,
-     are not here yet.
-     For those two forms we only prove
-     which code points have the value `no': see @(see quick-check-no)."))
+    "For the two composed forms, NFC and NFKC,
+     whose properties have `maybe' values,
+     this book proves which code points have the value `no':
+     see @(see quick-check-no).")
+   (xdoc::p
+    "The functions that model the quick check of a text
+     are in the book @('quick-check-algorithm')
+     (see @(see quick-check-algorithm)).
+     The theorems about their answers, for the four forms,
+     are in the book @('quick-check-algorithm-theorems')
+     (see @(see quick-check-algorithm-theorems)),
+     which uses the theorems of this book."))
   :order-subtopics t
   :default-parent t)
 
