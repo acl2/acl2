@@ -16,6 +16,7 @@
 //!     oracle VERSION code-points > FILE
 //!     oracle VERSION pairs PAIRS-FILE
 //!     oracle VERSION stream-safe STREAM-SAFE-FILE
+//!     oracle VERSION quick-check QUICK-CHECK-FILE
 //!     oracle VERSION display-order
 //!
 //! VERSION, e.g. 16.0.0, must be the version of Unicode that the crates
@@ -40,11 +41,18 @@
 //! result is what the stream_safe iterator of unicode-normalization gives
 //! for the sequence.  It exits with status 1 if any line differs.
 //!
-//! Each of those two files ends with the line `#end`, which is written
+//! The fourth form reads a file written by DUMP-QUICK-CHECK of
+//! ../../dump.lisp, with lines `sequence > nfd nfc nfkd nfkc`, where each
+//! of the four answers is Y, N or M (yes, no, maybe), and checks that the
+//! answers are what the functions is_nfd_quick, is_nfc_quick,
+//! is_nfkd_quick and is_nfkc_quick of unicode-normalization give for the
+//! sequence.  It exits with status 1 if any line differs.
+//!
+//! Each of those three files ends with the line `#end`, which is written
 //! last.  A file without that line is not complete: the program stops
 //! with an error.
 //!
-//! The fourth form, which needs unicode-bidi, tests with that crate a
+//! The fifth form, which needs unicode-bidi, tests with that crate a
 //! theorem of the library, BIDI-DISPLAY-ORDER-WHEN-RIGHT-TO-LEFT-FREE-P of
 //! ../../../bidi-left-to-right.lisp: a text with no character of the six
 //! classes that RIGHT-TO-LEFT-CODE-POINT-P of
@@ -55,10 +63,14 @@
 use std::io::{self, BufRead, BufWriter, Write};
 use unicode_normalization::char::{canonical_combining_class, compose};
 use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::{
+    is_nfc_quick, is_nfd_quick, is_nfkc_quick, is_nfkd_quick, IsNormalized,
+};
 
 const USAGE: &str = "usage: oracle VERSION code-points \
                      | oracle VERSION pairs FILE \
                      | oracle VERSION stream-safe FILE \
+                     | oracle VERSION quick-check FILE \
                      | oracle VERSION display-order";
 
 fn die(message: &str) -> ! {
@@ -407,8 +419,9 @@ fn code_points(out: &mut impl Write) -> io::Result<()> {
     Ok(())
 }
 
-/// The lines of a file that the ACL2 functions dump-pairs and
-/// dump-stream-safe write, without the lines that start with #.
+/// The lines of a file that the ACL2 functions dump-pairs,
+/// dump-stream-safe and dump-quick-check write, without the lines that
+/// start with #.
 /// Those functions write the line #end last: a file without it,
 /// for example an empty file or one that ACL2 did not finish, is
 /// rejected, and so is a file with lines after it.
@@ -495,6 +508,60 @@ fn stream_safe(path: &str) -> io::Result<bool> {
     println!(
         "stream-safe@unicode-normalization: {lines} sequences, \
          {skipped} skipped (surrogates), {differences} different"
+    );
+    Ok(differences == 0)
+}
+
+/// The answer of a quick check, as the letter that dump-quick-check writes.
+fn quick_check_letter(answer: IsNormalized) -> &'static str {
+    match answer {
+        IsNormalized::Yes => "Y",
+        IsNormalized::No => "N",
+        IsNormalized::Maybe => "M",
+    }
+}
+
+fn quick_check(path: &str) -> io::Result<bool> {
+    let (mut lines, mut skipped, mut differences) = (0u64, 0u64, 0u64);
+    let (mut yes, mut no, mut maybe) = (0u64, 0u64, 0u64);
+    for line in complete_lines(path)? {
+        lines += 1;
+        let Some((sequence, result)) = line.split_once(" > ") else {
+            die(&format!("bad line: {line}"));
+        };
+        let cp = |s: &str| -> Option<char> {
+            char::from_u32(s.parse().unwrap_or_else(|_| die("bad number")))
+        };
+        let chars: Option<Vec<char>> = sequence.split(' ').map(cp).collect();
+        let Some(chars) = chars else {
+            skipped += 1;
+            continue;
+        };
+        let answers = [
+            quick_check_letter(is_nfd_quick(chars.iter().copied())),
+            quick_check_letter(is_nfc_quick(chars.iter().copied())),
+            quick_check_letter(is_nfkd_quick(chars.iter().copied())),
+            quick_check_letter(is_nfkc_quick(chars.iter().copied())),
+        ];
+        for answer in answers {
+            match answer {
+                "Y" => yes += 1,
+                "N" => no += 1,
+                _ => maybe += 1,
+            }
+        }
+        let here = answers.join(" ");
+        if here != result {
+            differences += 1;
+            if differences <= 20 {
+                println!("DIFFERENT: {line} (here: {here})");
+            }
+        }
+    }
+    println!(
+        "quick-check@unicode-normalization: {lines} sequences, \
+         {skipped} skipped (surrogates), {differences} different \
+         (answers here: {yes} yes, {no} no, {maybe} maybe)"
     );
     Ok(differences == 0)
 }
@@ -669,6 +736,12 @@ fn main() -> io::Result<()> {
         }
         ("stream-safe", 4) => {
             if !stream_safe(&args[3])? {
+                std::process::exit(1);
+            }
+            Ok(())
+        }
+        ("quick-check", 4) => {
+            if !quick_check(&args[3])? {
                 std::process::exit(1);
             }
             Ok(())

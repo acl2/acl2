@@ -840,6 +840,146 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; The quick check of a list of code points.
+
+; For Normalization Form C the answer is `yes' for text
+; whose code points all have the value `yes' and are in canonical order,
+; and then the text is in the form.
+
+(test (quick-check-value-case
+       (nfc-quick-check-of-list '(#x66 #x6F #x6F) *v17*) :yes))
+(test (quick-check-value-case
+       (nfc-quick-check-of-list '(#x00E9) *v16*) :yes))
+(test (quick-check-value-case (nfc-quick-check-of-list nil *v18*) :yes))
+
+; The answer is `no' for a code point whose value is `no',
+; such as U+212B ANGSTROM SIGN,
+; and for marks that are not in canonical order;
+; and then the text is not in the form.
+
+(test (quick-check-value-case
+       (nfc-quick-check-of-list '(#x212B) *v16*) :no))
+(test (quick-check-value-case
+       (nfc-quick-check-of-list '(#x0071 #x0307 #x0323) *v16*) :no))
+(test (quick-check-value-case
+       (nfc-quick-check-of-list '(#x0071 #x0323 #x0307) *v16*) :maybe))
+
+; The answer `maybe' does not say whether the text is in the form.
+; U+0301 COMBINING ACUTE ACCENT has the value `maybe'.
+; After the letter q it stays, so the list is in the form;
+; after the letter a it composes, so the list is not.
+
+(test (quick-check-value-case
+       (nfc-quick-check-of-list '(#x0071 #x0301) *v16*) :maybe))
+(test (nfc-memberp '(#x0071 #x0301) *v16*))
+(test (quick-check-value-case
+       (nfc-quick-check-of-list '(#x0061 #x0301) *v16*) :maybe))
+(test (not (nfc-memberp '(#x0061 #x0301) *v16*)))
+
+; For Normalization Form D the answer is `yes' or `no':
+; `yes' for a letter and its accent, `no' for the accented letter.
+
+(test (quick-check-value-case
+       (nfd-quick-check-of-list '(#x0065 #x0301) *v16*) :yes))
+(test (quick-check-value-case
+       (nfd-quick-check-of-list '(#x00E9) *v16*) :no))
+(test (quick-check-value-case
+       (nfd-quick-check-of-list '(#x0065 #x0323 #x0301) *v18*) :yes))
+(test (quick-check-value-case
+       (nfd-quick-check-of-list '(#x0065 #x0301 #x0323) *v18*) :no))
+
+; The two compatibility forms.
+; U+00A0 NO-BREAK SPACE is in NFC and NFD, and not in NFKC or NFKD.
+
+(test (quick-check-value-case
+       (nfc-quick-check-of-list '(#x00A0) *v16*) :yes))
+(test (quick-check-value-case
+       (nfd-quick-check-of-list '(#x00A0) *v16*) :yes))
+(test (quick-check-value-case
+       (nfkc-quick-check-of-list '(#x00A0) *v16*) :no))
+(test (quick-check-value-case
+       (nfkd-quick-check-of-list '(#x00A0) *v16*) :no))
+(test (quick-check-value-case
+       (nfkc-quick-check-of-list '(#x0071 #x0301) *v17*) :maybe))
+(test (quick-check-value-case
+       (nfkd-quick-check-of-list '(#x0071 #x0301) *v17*) :yes))
+
+; The functions that do the work start from the canonical combining class
+; of the previous code point and from the answer so far.
+; U+0323 COMBINING DOT BELOW has the class 220:
+; after a code point of class 230 it is out of canonical order.
+
+(test (quick-check-value-case
+       (nfd-quick-check-of-list-from 230 (quick-check-value-yes)
+                                     '(#x0323) *v16*)
+       :no))
+(test (quick-check-value-case
+       (nfd-quick-check-of-list-from 0 (quick-check-value-yes)
+                                     '(#x0323) *v16*)
+       :yes))
+(test (quick-check-value-case
+       (nfc-quick-check-of-list-from 0 (quick-check-value-maybe)
+                                     '(#x0071) *v16*)
+       :maybe))
+
+; A code point whose value is `yes' is not always a starter.
+; U+0316 COMBINING GRAVE ACCENT BELOW has the value `yes'
+; for NFC and for NFKC, in every supported version,
+; and its canonical combining class is 220.
+
+(test (quick-check-value-case (nfc-quick-check #x0316 *v16*) :yes))
+(test (quick-check-value-case (nfc-quick-check #x0316 *v17*) :yes))
+(test (quick-check-value-case (nfc-quick-check #x0316 *v18*) :yes))
+(test (quick-check-value-case (nfkc-quick-check #x0316 *v16*) :yes))
+(test (quick-check-value-case (nfkc-quick-check #x0316 *v17*) :yes))
+(test (quick-check-value-case (nfkc-quick-check #x0316 *v18*) :yes))
+(test (equal (canonical-combining-class #x0316 *v16*) 220))
+(test (equal (canonical-combining-class #x0316 *v17*) 220))
+(test (equal (canonical-combining-class #x0316 *v18*) 220))
+(test (not (starter-p #x0316 *v16*)))
+(test (not (starter-p #x0316 *v17*)))
+(test (not (starter-p #x0316 *v18*)))
+(test (not (composes-with-previous-p #x0316 *v16*)))
+(test (composes-with-previous-p #x0301 *v16*))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Parts of a list that is in a normalization form.
+
+; The parts of a list in Normalization Form C are in that form.
+
+(test (nfc-memberp '(#x0071 #x0323 #x0307 #x00E9 #x0301) *v16*))
+(test (nfc-memberp '(#x0071 #x0323) *v16*))
+(test (nfc-memberp '(#x0307 #x00E9 #x0301) *v16*))
+(test (nfc-memberp (take 3 '(#x0071 #x0323 #x0307 #x00E9 #x0301)) *v16*))
+(test (nfc-memberp (nthcdr 4 '(#x0071 #x0323 #x0307 #x00E9 #x0301)) *v16*))
+
+; Two lists in the form, one after the other, may not be in the form
+; [UAX #15, Section 1.4, Table 2]:
+; the letter a is in each of the four forms,
+; and so is U+0302 COMBINING CIRCUMFLEX ACCENT;
+; the two together are in NFD and NFKD, and not in NFC or NFKC,
+; where they compose to U+00E2 LATIN SMALL LETTER A WITH CIRCUMFLEX.
+
+(test (nfc-memberp '(#x0061) *v16*))
+(test (nfc-memberp '(#x0302) *v16*))
+(test (not (nfc-memberp '(#x0061 #x0302) *v16*)))
+(test (equal (nfc '(#x0061 #x0302) *v16*) '(#x00E2)))
+(test (nfkc-memberp '(#x0061) *v18*))
+(test (nfkc-memberp '(#x0302) *v18*))
+(test (not (nfkc-memberp '(#x0061 #x0302) *v18*)))
+(test (nfd-memberp '(#x0061 #x0302) *v16*))
+(test (nfkd-memberp '(#x0061 #x0302) *v16*))
+
+; For NFD and NFKD, two lists in the form may be out of canonical order
+; when put together.
+
+(test (nfd-memberp '(#x0061 #x0307) *v16*))
+(test (nfd-memberp '(#x0323) *v16*))
+(test (not (nfd-memberp '(#x0061 #x0307 #x0323) *v16*)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; Operations on lists of ranges.
 
 ; The results are in normal form:

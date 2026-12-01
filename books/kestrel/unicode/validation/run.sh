@@ -43,7 +43,7 @@
 #
 # The files that ACL2 writes for VERSION are removed from WORK_DIR first,
 # so that what is compared is what this run writes.  The exit status is 0
-# if ACL2 writes its three files to the end and nothing differs.
+# if ACL2 writes its four files to the end and nothing differs.
 
 set -euo pipefail
 
@@ -58,10 +58,11 @@ here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$work"
 work=$(cd "$work" && pwd)
 
-echo "== ACL2: writing $work/acl2-$version.txt, acl2-pairs-$version.txt"
-echo "   and acl2-stream-safe-$version.txt"
+echo "== ACL2: writing $work/acl2-$version.txt, acl2-pairs-$version.txt,"
+echo "   acl2-stream-safe-$version.txt and acl2-quick-check-$version.txt"
 dumps=("$work/acl2-$version.txt" "$work/acl2-pairs-$version.txt"
-       "$work/acl2-stream-safe-$version.txt")
+       "$work/acl2-stream-safe-$version.txt"
+       "$work/acl2-quick-check-$version.txt")
 rm -f "${dumps[@]}"
 # ACL2 exits with status 0 also when a form fails, for example when the
 # book dump is not certified; so the files are checked.  The programs
@@ -73,6 +74,8 @@ ACL2_CUSTOMIZATION=NONE acl2 > "$work/acl2-$version.log" 2>&1 <<EOF2
 (dump-properties (version-v$version) "$work/acl2-$version.txt" state)
 (dump-pairs (version-v$version) "$work/acl2-pairs-$version.txt" state)
 (dump-stream-safe (version-v$version) "$work/acl2-stream-safe-$version.txt"
+                  state)
+(dump-quick-check (version-v$version) "$work/acl2-quick-check-$version.txt"
                   state)
 EOF2
 for file in "${dumps[@]}"; do
@@ -93,6 +96,8 @@ oracle="$here/rust-oracle/v$version/target/release/oracle"
 files+=("$work/rust-$version.txt")
 "$oracle" "$version" pairs "$work/acl2-pairs-$version.txt" || status=1
 "$oracle" "$version" stream-safe "$work/acl2-stream-safe-$version.txt" \
+    || status=1
+"$oracle" "$version" quick-check "$work/acl2-quick-check-$version.txt" \
     || status=1
 if grep -q '^    "have-unicode-bidi",' \
         "$here/rust-oracle/v$version/Cargo.toml"; then
