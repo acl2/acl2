@@ -40,18 +40,18 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defund eqinvapply-rounds (currentround state dw nk)
+(defund eqinvapply-rounds (round state dw nk)
   (declare (xargs :guard (and (acl2::member nk '(4 6 8))
-                              (natp currentround)
-                              (<= currentround (+ -1 (nr nk)))
+                              (natp round)
+                              (<= round (+ -1 (nr nk)))
                               (statep state)
                               (expanded-keyp dw nk))
                   :verify-guards nil ; done below
                   ))
-  (if (zp currentround)
+  (if (zp round)
       state
-    (eqinvapply-round (- (nr nk) currentround)
-                      (eqinvapply-rounds (+ -1 currentround) state dw nk)
+    (eqinvapply-round (- (nr nk) round)
+                      (eqinvapply-rounds (+ -1 round) state dw nk)
                       nk
                       dw)))
 
@@ -76,9 +76,8 @@
          (state (addroundkey state (subrange 0 (+ -1 *nb*) dw))))
     state))
 
-(defthm statep-of-eqinvciphercore
-  (implies  (statep state)
-            (statep (eqinvcipher-core state w nk)))
+(defthm statep-of-eqinvcipher-core
+  (statep (eqinvcipher-core state dw nk))
   :hints (("Goal" :in-theory (enable eqinvcipher-core))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -133,17 +132,17 @@
     (equal (< (if test x1 x2) y)
            (if test (< x1 y) (< x2 y)))))
 
-(local
-  (defthm bv-arrayp-list-8-4-of-invmixcolumns
-    (bv-arrayp-list '8 '4 (invmixcolumns state))
-    :hints (("Goal" :use statep-of-invmixcolumns
-             :in-theory (e/d (invmixcolumns)
-                             (statep-of-invmixcolumns invmixcolumns))))))
-(local
-  (defthm len-of-invmixcolumns
-    (equal (len (invmixcolumns state))
-           4)
-    :hints (("Goal" :in-theory (enable invmixcolumns)))))
+;; (local
+;;   (defthm bv-arrayp-list-8-4-of-invmixcolumns
+;;     (bv-arrayp-list '8 '4 (invmixcolumns state))
+;;     :hints (("Goal" :use statep-of-invmixcolumns
+;;              :in-theory (e/d (invmixcolumns)
+;;                              (statep-of-invmixcolumns invmixcolumns))))))
+;; (local
+;;   (defthm len-of-invmixcolumns
+;;     (equal (len (invmixcolumns state))
+;;            4)
+;;     :hints (("Goal" :in-theory (enable invmixcolumns)))))
 
 (local
   (defthm bv-arrayp-list-of-update-subrange
@@ -198,8 +197,7 @@
 
 (defthm expanded-keyp-of-eqinv-keyexpansion
   (implies (and (acl2::member nk '(4 6 8))
-                (keyp key nk)
-                (inp ciphertext))
+                (keyp key nk))
            (expanded-keyp (eqinv-keyexpansion key nk) nk))
   :hints (("Goal" :in-theory (enable eqinv-keyexpansion))))
 

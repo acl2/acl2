@@ -33,7 +33,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 (local
-  (defthm unsigned-bytep-of-gf256add
+  (defthm unsigned-byte-p-of-gf256add
     (acl2::unsigned-byte-p 8 (binary-gf256add x y))
     :hints (("Goal" :in-theory (enable binary-gf256add)))))
 
@@ -66,6 +66,7 @@
 
 ;; If TERM is a call of operator-name, strip off the call, replacing it with
 ;; argument ARGNUM (0-based).
+;; Could move this to a library.
 (local
   (defun acl2::strip-off (operator-name term argnum)
     (if (and (consp term)
@@ -80,7 +81,7 @@
                          (acl2::strip-off 'gf256mult term2 2))))
 
 (local
-  (defthm acl2::gf256add-commutative-special
+  (defthm gf256add-commutative-special
     (implies (syntaxp (smaller-gf256add-arg-special a b))
              (equal (gf256add b a)
                     (gf256add a b)))
@@ -88,7 +89,7 @@
     :hints (("Goal" :in-theory (enable binary-gf256add)))))
 
 (local
-  (defthm acl2::gf256add-commutative-2-special
+  (defthm gf256add-commutative-2-special
     (implies (syntaxp (smaller-gf256add-arg-special a b))
              (equal (gf256add b (gf256add a c))
                     (gf256add a (gf256add b c))))
@@ -182,19 +183,18 @@
              :use (:instance check-vals-works (max 255))
              :in-theory (disable check-vals-works)))))
 
-(local
-  (defthm invsubbytes-of-subbytes
-    (implies (statep state)
-             (equal (invsubbytes (subbytes state))
-                    state))
-    :hints (("Goal" :in-theory (enable acl2::true-listp-of-cdr
-                                       array-elem-2d
-                                       subbytes invsubbytes)))))
+(defthm invsubbytes-of-subbytes
+  (implies (statep state)
+           (equal (invsubbytes (subbytes state))
+                  state))
+  :hints (("Goal" :in-theory (enable acl2::true-listp-of-cdr
+                                     array-elem-2d
+                                     subbytes invsubbytes))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 
-;; Checks the sbox inversion property for all the values from val down to 0.
+;; Checks the reverse sbox inversion property for all the values from val down to 0.
 (local
   (defun check-vals2 (val)
     (declare (xargs :measure (nfix (+ 1 val))))
@@ -225,15 +225,13 @@
              :use (:instance check-vals2-works (max 255))
              :in-theory (disable check-vals2-works)))))
 
-
-(local
-  (defthm subbytes-of-invsubbytes
-    (implies (statep state)
-             (equal (subbytes (invsubbytes state))
-                    state))
-    :hints (("Goal" :in-theory (enable acl2::true-listp-of-cdr
-                                       array-elem-2d
-                                       subbytes invsubbytes)))))
+(defthm subbytes-of-invsubbytes
+  (implies (statep state)
+           (equal (subbytes (invsubbytes state))
+                  state))
+  :hints (("Goal" :in-theory (enable acl2::true-listp-of-cdr
+                                     array-elem-2d
+                                     subbytes invsubbytes))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -326,8 +324,7 @@
                   (unsigned-byte-p 8 y)
                   (unsigned-byte-p 8 z))
              (equal (gf256add (gf256mult x z) (gf256add (gf256mult y z) rest))
-                    (gf256add (gf256mult (gf256add x y) z) rest)))
-    :hints (("Goal"))))
+                    (gf256add (gf256mult (gf256add x y) z) rest)))))
 
 ;;;
 

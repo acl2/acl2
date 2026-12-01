@@ -16,8 +16,7 @@
 (local (include-book "kestrel/lists-light/rules2" :dir :system))
 (local (include-book "kestrel/lists-light/len" :dir :system))
 (local (include-book "kestrel/lists-light/nth" :dir :system))
-(local (include-book "kestrel/lists-light/subrange" :dir :system))
-(local (include-book "kestrel/crypto/aes/inversion" :dir :system))
+(local (include-book "inversion"))
 
 (local (acl2::defopeners invapply-rounds))
 (local (acl2::defopeners eqinvapply-rounds))
@@ -102,14 +101,13 @@
                   (invmixkey (acl2::take n key))))
   :hints (("Goal" :in-theory (enable invmixkey)))))
 
-(defthm eqinvcipher-correct
+(defthm eqinvcipher-correct-helper
   (implies (and (acl2::member nk '(4 6 8))
-                (keyp key nk)
+                (expanded-keyp dw nk)
                 (inp ciphertext))
-           (equal (eqinvcipher ciphertext (eqinv-keyexpansion key nk) nk)
-                  (invcipher ciphertext (keyexpansion key nk) nk)))
-  :hints (("Goal" :in-theory (enable eqinv-keyexpansion
-                                     keyexpansion
+           (equal (eqinvcipher ciphertext (eqinv-keyexpansion-loop 1 dw nk) nk)
+                  (invcipher ciphertext dw nk)))
+  :hints (("Goal" :in-theory (enable expanded-keyp
                                      eqinvcipher
                                      invcipher
                                      eqinv-keyexpansion-loop
@@ -121,6 +119,14 @@
                                      acl2::memberp
                                      2d-bv-arrayp
                                      ))))
+
+(defthm eqinvcipher-correct
+  (implies (and (acl2::member nk '(4 6 8))
+                (keyp key nk)
+                (inp ciphertext))
+           (equal (eqinvcipher ciphertext (eqinv-keyexpansion key nk) nk)
+                  (invcipher ciphertext (keyexpansion key nk) nk)))
+  :hints (("Goal" :in-theory (enable eqinv-keyexpansion))))
 
 (defthm aes-128-decrypt-equivalent-correct
   (implies (and (inp ciphertext)

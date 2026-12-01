@@ -905,8 +905,7 @@
     state))
 
 (defthm statep-of-invciphercore
-  (implies (statep state)
-           (statep (invcipher-core state w nk)))
+  (statep (invcipher-core state w nk))
   :hints (("Goal" :in-theory (enable invcipher-core))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
