@@ -90,6 +90,11 @@
          (state (eqinvcipher-core state dw nk)))
     (copy-state-to-array state)))
 
+(defthm inp-of-eqinvcipher
+  (implies (inp in)
+           (inp (eqinvcipher in w nk)))
+  :hints (("Goal" :in-theory (enable eqinvcipher))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defund invmixkey (key)
@@ -209,14 +214,20 @@
   (let ((nk 4)) ;nk=4 means 128-bit AES (four 32-bit words)
     (eqinvcipher ciphertext (eqinv-keyexpansion key nk) nk)))
 
+(defthm inp-of-aes-128-decrypt-equivalent (implies (inp ciphertext) (inp (aes-128-decrypt-equivalent ciphertext key)))  :hints (("Goal" :in-theory (enable aes-128-decrypt-equivalent))))
+
 (defund aes-192-decrypt-equivalent (ciphertext key)
   (declare (xargs :guard (and (inp ciphertext)
                               (keyp key 6))))
   (let ((nk 6)) ;nk=6 means 192-bit AES (six 32-bit words)
     (eqinvcipher ciphertext (eqinv-keyexpansion key nk) nk)))
 
+(defthm inp-of-aes-192-decrypt-equivalent (implies (inp ciphertext) (inp (aes-192-decrypt-equivalent ciphertext key))) :hints (("Goal" :in-theory (enable aes-192-decrypt-equivalent))))
+
 (defund aes-256-decrypt-equivalent (ciphertext key)
   (declare (xargs :guard (and (inp ciphertext)
                               (keyp key 8))))
   (let ((nk 8)) ;nk=8 means 256-bit AES (eight 32-bit words)
     (eqinvcipher ciphertext (eqinv-keyexpansion key nk) nk)))
+
+(defthm inp-of-aes-256-decrypt-equivalent (implies (inp ciphertext) (inp (aes-256-decrypt-equivalent ciphertext key))) :hints (("Goal" :in-theory (enable aes-256-decrypt-equivalent))))
