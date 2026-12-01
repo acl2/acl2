@@ -21,11 +21,17 @@ int main(void) {
     _Bool clang_extensions = 0;
   #endif
 
-  // See [CHERI:Table 4.3]
+  // See [CHERI:Table 4.3].
+  // Morello CHERI Clang defines __CHERI__ only in purecap mode;
+  // __has_feature(capabilities) also holds in hybrid mode.
+  _Bool cheri_extensions = 0;
   #if defined(__CHERI__) || defined(_MIPS_ARCH_CHERI)
-    _Bool cheri_extensions = 1;
-  #else
-    _Bool cheri_extensions = 0;
+    cheri_extensions = 1;
+  #endif
+  #if defined(__has_feature)
+    #if __has_feature(capabilities)
+      cheri_extensions = 1;
+    #endif
   #endif
 
   printf("%ld\n", stdc);                 // version -> c standard
