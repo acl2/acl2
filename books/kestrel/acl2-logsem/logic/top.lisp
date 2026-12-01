@@ -11,6 +11,7 @@
 (in-package "ACL2LOGSEM")
 
 (include-book "syntax")
+(include-book "substitutions")
 (include-book "abbreviations")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -27,4 +28,5 @@
      which we plan to do after we have formalized the logic,
      which is currently work in progress."))
   :order-subtopics (logic-syntax
+                    logic-substitutions
                     logic-abbreviations))
