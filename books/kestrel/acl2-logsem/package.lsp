@@ -18,5 +18,7 @@
 (defpkg "ACL2LOGSEM" (append
                       (set-difference-eq *std-pkg-symbols*
                                          '(logic))
-                      '(defmacro+
-                        defxdoc+)))
+                      '(definductive
+                        defmacro+
+                        defxdoc+
+                        enable*)))
