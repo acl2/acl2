@@ -1163,19 +1163,20 @@
   :hints (("Goal" :in-theory (e/d (SUBRANGE CDR-OF-NTHCDR EQUAL-CONS-CASES2)
                                   (anti-subrange)))))
 
-(defthm subrange-of-UPDATE-SUBRANGE-irrel
-  (implies (and (< k m1)
-                (<= m2 (len lst))
-                (<= k (len lst))
-                (natp n)
-                (natp m1)
-                (natp m2)
-                (natp k)
-                )
-           (equal (SUBRANGE N k (UPDATE-SUBRANGE m1 m2 VALS LST))
-                  (SUBRANGE N k LST)))
-  :hints (("Goal" :in-theory (e/d (SUBRANGE UPDATE-SUBRANGE)
-                                  (anti-subrange UPDATE-NTH-OF-UPDATE-SUBRANGE UPDATE-NTH-OF-UPDATE-SUBRANGE-DIFF)))))
+(defthm subrange-of-update-subrange-irrel1
+  (implies (< end1 start2)
+           (equal (subrange start1 end1 (update-subrange start2 end2 vals lst))
+                  (subrange start1 end1 lst)))
+  :hints (("Goal" :in-theory (e/d (subrange update-subrange)
+                                  (anti-subrange update-nth-of-update-subrange update-nth-of-update-subrange-diff)))))
+
+(defthm subrange-of-update-subrange-irrel2
+  (implies (and (< end2 start1)
+                (natp start1))
+           (equal (subrange start1 end1 (update-subrange start2 end2 vals lst))
+                  (subrange start1 end1 lst)))
+  :hints (("Goal" :in-theory (e/d (subrange update-subrange)
+                                  (anti-subrange update-nth-of-update-subrange update-nth-of-update-subrange-diff)))))
 
 (defthm subrange-of-update-subrange-last-portion
   (implies (and (equal (len vals) (+ 1 (- k low)))
