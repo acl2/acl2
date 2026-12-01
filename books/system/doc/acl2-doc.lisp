@@ -110499,6 +110499,14 @@ it."
  example of the issue, see @(see community-book)
  @('system/tests/memoize-invoke-macro-alias.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug for
+ functions memoized with @(':aokp t') (see @(tsee memoize)) that call @(tsee
+ apply$): a stored value could survive a @(tsee defattach) event that changed
+ the attachment of a function called by an applied function.  Now the memo
+ table of such a memoized function is cleared by every @(tsee defattach) event.
+ For an example, see @(see community-book)
+ @('system/tests/memoize-aokp-apply-defattach.lisp').</p>
+
  <p>Fixed a soundness bug due to allowing @(tsee double-float) type @(see
  declaration)s that were not at the top level.  For an example, see @(see
  community-book) @('system/tests/double-float-type-is-atomic.lisp').</p>
