@@ -53,8 +53,7 @@
      the parser of ABNF grammars
      (see @(see abnf::grammar-parser-completeness)),
      except that the conclusions are about the remaining input
-     and not about the tree that is returned:
-     the grammar gives some strings more than one tree
+     and not about the tree that is returned
      (see @(see lexing-uniqueness)).")
    (xdoc::p
     "There are such theorems for the lexing functions of:
@@ -87,14 +86,20 @@
      into the remaining input:
      as far as the digits and underscores at its start.")
    (xdoc::p
-    "The rules for block comments, and for the content of raw literals,
-     allow more strings than are valid;
-     the side conditions [SC2] and [SC10] say which strings are.
-     So the theorems for block comments and for the content of raw literals
-     are about the strings that satisfy those conditions,
+    "The theorems for block comments and for the content of raw literals
+     are about the strings that satisfy [SC2] and [SC10],
      not about trees.
      They are in @(see lexer-correctness),
-     with the other theorems about those conditions.")
+     with the other theorems about those conditions.
+     The rules for the content of raw literals
+     allow more strings than are valid,
+     and [SC10] says which strings are.
+     The rules for block comments allow only strings that satisfy [SC2]:
+     that is proved here, of the trees for the three kinds of block comments
+     (see @(tsee block-comment-string-p-of-tree->string-when-block-comment),
+     @(tsee block-comment-string-p-of-tree->string-when-outer-block-doc),
+     and @(tsee block-comment-string-p-of-tree->string-when-inner-block-doc)),
+     so the theorems about strings apply to those trees.")
    (xdoc::p
     "The theorem for a lexing function is named after the function,
      with @('-when-tree-match') added,
@@ -447,7 +452,7 @@
 ; This is the form of the completeness theorems of the parser of ABNF
 ; grammars (see abnf::grammar-parser-completeness), except that the
 ; conclusions are about the input that the function leaves, and not
-; about the tree that it returns: some strings have more than one tree.
+; about the tree that it returns.
 ; There are two kinds of conclusions.
 ; For a function whose rule fixes where a match ends,
 ; the function succeeds and leaves exactly the remaining input.
@@ -642,7 +647,7 @@
 (def-lex-char-class-when-tree-match "not-slash-bang-lf")
 (def-lex-char-class-when-tree-match "not-slash-lf")
 (def-lex-char-class-when-tree-match "not-star-slash")
-(def-lex-char-class-when-tree-match "not-star-bang")
+(def-lex-char-class-when-tree-match "not-star-bang-slash")
 (def-lex-char-class-when-tree-match "nonzero-hex-digit")
 (def-lex-char-class-when-tree-match "dquote")
 (def-lex-char-class-when-tree-match "lf")
@@ -2011,10 +2016,11 @@
 ; and the functions take all the items that they can.
 ; For each radix, this macro generates:
 ; the theorems for an item and for a list of items;
-; and three theorems that say that the function for a list of items
+; and four theorems that say that the function for a list of items
 ; leaves the same when part of the items has been taken before:
 ; one digit, by the function for a digit;
 ; the underscores at the start, by the function for those;
+; the strings of trees for underscores;
 ; or the string of a tree for a digit.
 ; The first two of these are about the lexing functions alone.
 ; The keyword argument is for the function for a digit
@@ -2032,10 +2038,10 @@
        (digit-fn (acl2::packn-pos (list 'lex- radix '-digit) pkg))
        (item-fn (acl2::packn-pos (list 'lex- radix '-digit/underscore) pkg))
        (items-fn (acl2::packn-pos (list 'lex-*- radix '-digit/underscore) pkg))
-       (underscore-fn (acl2::packn-pos (list 'lex-underscore-as- radix '-item)
-                                       pkg))
-       (underscores-fn (acl2::packn-pos
-                        (list 'lex-*-underscore-as- radix '-item) pkg))
+       (underscore-fn 'lex-underscore)
+       (underscores-fn 'lex-*-underscore)
+       (items-of-underscores-thm
+        (acl2::packn-pos (list items-fn '-of- underscores-fn) pkg))
        (digit-rule (acl2::concatenate
                     'acl2::string
                     (acl2::string-downcase (acl2::symbol-name radix))
@@ -2056,7 +2062,7 @@
          :expand (,items-fn input)
          :enable (,item-fn
                   abnf::not-reserrp-when-treep))
-       (defruled ,(acl2::packn-pos (list items-fn '-of- underscores-fn) pkg)
+       (defruled ,items-of-underscores-thm
          (equal (mv-nth 1 (,items-fn (mv-nth 1 (,underscores-fn input))))
                 (mv-nth 1 (,items-fn input)))
          :induct (,underscores-fn input)
@@ -2064,8 +2070,22 @@
                   ,underscore-fn
                   ,item-fn
                   ,fails-thm
-                  parse-ichars-when-caseless-chars)
+                  parse-ichars-when-caseless-chars
+                  abnf::not-reserrp-when-treep)
          :expand (,items-fn input))
+       (defruled ,(acl2::packn-pos
+                   (list items-fn '-of-append-when-underscore-trees-match) pkg)
+         (implies (cst-list-elem-matchp trees "\"_\"")
+                  (equal (mv-nth 1 (,items-fn
+                                    (append (abnf::tree-list->string trees)
+                                            rest)))
+                         (mv-nth 1 (,items-fn rest))))
+         :enable lex-*-underscore-of-append-when-tree-list-match
+         :use ((:instance ,items-of-underscores-thm
+                          (input (append (abnf::tree-list->string trees)
+                                         rest)))
+               (:instance ,items-of-underscores-thm
+                          (input rest))))
        (defruled ,(acl2::packn-pos
                    (list items-fn '-of-append-when-digit-tree-match) pkg)
          (implies (cst-matchp tree ,digit-rule)
@@ -2098,8 +2118,7 @@
            lex-*-dec-digit/underscore-of-append-when-tree-list-match))
 
 ; The other three literals have, after the prefix,
-; a list of items, a digit, and a list of items.
-; The grammar does not say which of the digits is that digit.
+; underscores, a digit, and a list of items.
 ; The function takes the underscores, the first digit,
 ; and all the items that it can,
 ; which is to take all the items that it can from after the prefix;
@@ -2109,21 +2128,24 @@
 (def-lex-when-tree-match lex-bin-literal "bin-literal" :continues-if-ok
   :then lex-*-bin-digit/underscore
   :enable (lex-*-bin-digit/underscore-of-lex-bin-digit
-           lex-*-bin-digit/underscore-of-lex-*-underscore-as-bin-item
+           lex-*-bin-digit/underscore-of-lex-*-underscore
+           lex-*-bin-digit/underscore-of-append-when-underscore-trees-match
            lex-*-bin-digit/underscore-of-append-when-tree-list-match
            lex-*-bin-digit/underscore-of-append-when-digit-tree-match))
 
 (def-lex-when-tree-match lex-oct-literal "oct-literal" :continues-if-ok
   :then lex-*-oct-digit/underscore
   :enable (lex-*-oct-digit/underscore-of-lex-oct-digit
-           lex-*-oct-digit/underscore-of-lex-*-underscore-as-oct-item
+           lex-*-oct-digit/underscore-of-lex-*-underscore
+           lex-*-oct-digit/underscore-of-append-when-underscore-trees-match
            lex-*-oct-digit/underscore-of-append-when-tree-list-match
            lex-*-oct-digit/underscore-of-append-when-digit-tree-match))
 
 (def-lex-when-tree-match lex-hex-literal "hex-literal" :continues-if-ok
   :then lex-*-hex-digit/underscore
   :enable (lex-*-hex-digit/underscore-of-lex-hex-digit
-           lex-*-hex-digit/underscore-of-lex-*-underscore-as-hex-item
+           lex-*-hex-digit/underscore-of-lex-*-underscore
+           lex-*-hex-digit/underscore-of-append-when-underscore-trees-match
            lex-*-hex-digit/underscore-of-append-when-tree-list-match
            lex-*-hex-digit/underscore-of-append-when-digit-tree-match))
 
@@ -2161,14 +2183,12 @@
            nfix)
   :expand (nat-list-fix input))
 
-(def-first-of-tree->string "( dec-digit / \"_\" )"
-  (and (not (equal first #x2b))
-       (not (equal first #x2d)))
-  :name first-of-tree->string-when-dec-digit/underscore
-  :enable (first-of-tree->string-when-dec-digit))
+(def-first-of-tree->string "\"_\""
+  (equal first #x5f)
+  :name first-of-tree->string-when-underscore)
 
-(defruled parse-ichars-of-sign-of-dec-items-and-dec-digit
-  (implies (and (cst-list-elem-matchp trees "( dec-digit / \"_\" )")
+(defruled parse-ichars-of-sign-of-underscores-and-dec-digit
+  (implies (and (cst-list-elem-matchp trees "\"_\"")
                 (cst-matchp tree "dec-digit"))
            (and (reserrp
                  (mv-nth 0 (abnf::parse-ichars
@@ -2186,7 +2206,7 @@
   :enable (tree-matching
            parse-ichars-of-plus-when-not-plus
            parse-ichars-of-minus-when-not-minus
-           first-of-tree->string-when-dec-digit/underscore
+           first-of-tree->string-when-underscore
            first-of-tree->string-when-dec-digit)
   :disable tree-matching-openers)
 
@@ -2194,9 +2214,10 @@
   :then lex-*-dec-digit/underscore
   :enable (lex-exponent-letter-when-tree-match
            lex-option-sign-when-tree-match
-           parse-ichars-of-sign-of-dec-items-and-dec-digit
+           parse-ichars-of-sign-of-underscores-and-dec-digit
            lex-*-dec-digit/underscore-of-lex-dec-digit
-           lex-*-dec-digit/underscore-of-lex-*-underscore-as-dec-item
+           lex-*-dec-digit/underscore-of-lex-*-underscore
+           lex-*-dec-digit/underscore-of-append-when-underscore-trees-match
            lex-*-dec-digit/underscore-of-append-when-tree-list-match
            lex-*-dec-digit/underscore-of-append-when-digit-tree-match))
 
@@ -3159,16 +3180,13 @@
             (abnf::tree-match-element-p tree element rules))
            (abnf::tree-terminatedp tree)))
 
-; The rules for block comments overapproximate:
-; [SC2] says which of the strings that they give are block comments.
-; So the theorem for block comments is about
+; The theorem for block comments is about
 ; any string that satisfies [SC2], and not about trees:
 ; it is rest-input-of-lex-lexeme-when-block-comment-string-p,
 ; proved with the other theorems about [SC2].
-; A valid lexeme CST satisfies [SC2] if its string starts with /*
-; (see lexeme-cst-okp).
 ; The strings of the trees for the three kinds of block comments
-; start that way.
+; satisfy [SC2], which is proved below.
+; First, how they start.
 
 (defmacro def-start-of-tree->string-when-block-comment (rule)
   `(defruled ,(acl2::packn-pos
@@ -3188,3 +3206,451 @@
 (def-start-of-tree->string-when-block-comment "block-comment")
 (def-start-of-tree->string-when-block-comment "outer-block-doc")
 (def-start-of-tree->string-when-block-comment "inner-block-doc")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The rules for block comments give complete block comments [SC2].
+
+; The string of a tree for any of the three kinds of block comments
+; satisfies block-comment-string-p:
+; its nesting depth returns to zero exactly at its end.
+; The rules say that within a comment
+; a star is followed by a slash only where the two close a comment,
+; and a slash by a star only where the two open a nested comment;
+; so the scan of [SC2], which counts every /* and every */,
+; goes through the string as the tree is built.
+
+; The scan, one step at a time.
+
+(defruledl bc-rest-closes-p-of-cons-when-plain
+  (implies (and (posp d)
+                (natp c)
+                (not (equal c #x2a))
+                (not (equal c #x2f))
+                (nat-listp y))
+           (equal (bc-rest-closes-p (cons c y) d)
+                  (bc-rest-closes-p y d)))
+  :expand ((bc-rest-closes-p (cons c y) d))
+  :enable (posp nfix))
+
+(defruledl bc-rest-closes-p-of-cons-of-star
+  (implies (and (posp d)
+                (nat-listp y)
+                (not (equal (car y) #x2f)))
+           (equal (bc-rest-closes-p (cons #x2a y) d)
+                  (bc-rest-closes-p y d)))
+  :expand ((bc-rest-closes-p (cons #x2a y) d))
+  :enable (posp nfix))
+
+(defruledl bc-rest-closes-p-of-cons-of-slash
+  (implies (and (posp d)
+                (nat-listp y)
+                (not (equal (car y) #x2a)))
+           (equal (bc-rest-closes-p (cons #x2f y) d)
+                  (bc-rest-closes-p y d)))
+  :expand ((bc-rest-closes-p (cons #x2f y) d))
+  :enable (posp nfix))
+
+(defruledl bc-rest-closes-p-of-star-slash
+  (implies (and (posp d)
+                (nat-listp y))
+           (equal (bc-rest-closes-p (list* #x2a #x2f y) d)
+                  (bc-rest-closes-p y (1- d))))
+  :expand ((bc-rest-closes-p (list* #x2a #x2f y) d))
+  :enable (posp nfix))
+
+(defruledl bc-rest-closes-p-of-slash-star
+  (implies (and (posp d)
+                (nat-listp y))
+           (equal (bc-rest-closes-p (list* #x2f #x2a y) d)
+                  (bc-rest-closes-p y (1+ d))))
+  :expand ((bc-rest-closes-p (list* #x2f #x2a y) d))
+  :enable (posp nfix))
+
+(defruledl bc-rest-closes-p-of-append-when-one-plain
+  (implies (and (equal (len x) 1)
+                (nat-listp x)
+                (not (equal (car x) #x2a))
+                (not (equal (car x) #x2f))
+                (posp d)
+                (nat-listp y))
+           (equal (bc-rest-closes-p (append x y) d)
+                  (bc-rest-closes-p y d)))
+  :use (:instance bc-rest-closes-p-of-cons-when-plain (c (car x)))
+  :expand ((append x y)
+           (append (cdr x) y)))
+
+(defruledl nat-listp-of-append-when-nat-listp
+  (implies (and (nat-listp a)
+                (nat-listp b))
+           (nat-listp (append a b))))
+
+; Stars that are not followed by a slash,
+; and slashes that are not followed by a star:
+; the scan goes through them.
+
+(defruledl car-of-append-of-stars-not-slash
+  (implies (and (cst-list-elem-matchp trees "\"*\"")
+                (not (equal (car y) #x2f)))
+           (not (equal (car (append (abnf::tree-list->string trees) y))
+                       #x2f)))
+  :cases ((consp trees))
+  :enable tree-matching)
+
+(defruledl car-of-append-of-slashes-not-star
+  (implies (and (cst-list-elem-matchp trees "\"/\"")
+                (not (equal (car y) #x2a)))
+           (not (equal (car (append (abnf::tree-list->string trees) y))
+                       #x2a)))
+  :cases ((consp trees))
+  :enable tree-matching)
+
+(defruledl bc-rest-closes-p-of-cons-of-star-and-stars
+  (implies (and (abnf::tree-list-terminatedp trees)
+                (abnf::tree-list-match-element-p
+                 trees '(:char-val (:insensitive nil "*")) *lexical-grammar*)
+                (posp d)
+                (nat-listp y)
+                (not (equal (car y) #x2f)))
+           (equal (bc-rest-closes-p
+                   (cons #x2a (append (abnf::tree-list->string trees) y)) d)
+                  (bc-rest-closes-p
+                   (append (abnf::tree-list->string trees) y) d)))
+  :use ((:instance bc-rest-closes-p-of-cons-of-star
+                   (y (append (abnf::tree-list->string trees) y)))
+        car-of-append-of-stars-not-slash)
+  :enable (cst-list-elem-matchp$
+           abnf::nat-listp-of-tree-list->string-when-terminated
+           nat-listp-of-append-when-nat-listp))
+
+(defruledl bc-rest-closes-p-of-cons-of-slash-and-slashes
+  (implies (and (abnf::tree-list-terminatedp trees)
+                (abnf::tree-list-match-element-p
+                 trees '(:char-val (:insensitive nil "/")) *lexical-grammar*)
+                (posp d)
+                (nat-listp y)
+                (not (equal (car y) #x2a)))
+           (equal (bc-rest-closes-p
+                   (cons #x2f (append (abnf::tree-list->string trees) y)) d)
+                  (bc-rest-closes-p
+                   (append (abnf::tree-list->string trees) y) d)))
+  :use ((:instance bc-rest-closes-p-of-cons-of-slash
+                   (y (append (abnf::tree-list->string trees) y)))
+        car-of-append-of-slashes-not-star)
+  :enable (cst-list-elem-matchp$
+           abnf::nat-listp-of-tree-list->string-when-terminated
+           nat-listp-of-append-when-nat-listp))
+
+(defruledl bc-rest-closes-p-of-append-of-stars
+  (implies (and (cst-list-elem-matchp trees "\"*\"")
+                (posp d)
+                (nat-listp y)
+                (not (equal (car y) #x2f)))
+           (equal (bc-rest-closes-p (append (abnf::tree-list->string trees) y)
+                                    d)
+                  (bc-rest-closes-p y d)))
+  :induct (len trees)
+  :enable (tree-matching
+           bc-rest-closes-p-of-cons-of-star-and-stars
+           (:induction len))
+  :expand ((:free (elem rules)
+            (abnf::tree-list-match-element-p trees elem rules))
+           (abnf::tree-list-terminatedp trees)))
+
+(defruledl bc-rest-closes-p-of-append-of-slashes
+  (implies (and (cst-list-elem-matchp trees "\"/\"")
+                (posp d)
+                (nat-listp y)
+                (not (equal (car y) #x2a)))
+           (equal (bc-rest-closes-p (append (abnf::tree-list->string trees) y)
+                                    d)
+                  (bc-rest-closes-p y d)))
+  :induct (len trees)
+  :enable (tree-matching
+           bc-rest-closes-p-of-cons-of-slash-and-slashes
+           (:induction len))
+  :expand ((:free (elem rules)
+            (abnf::tree-list-match-element-p trees elem rules))
+           (abnf::tree-list-terminatedp trees)))
+
+; The parts of a block comment that have no comment nested in them:
+; a character other than a star and a slash,
+; and stars with the character after them.
+
+(local
+ (progn
+   (def-first-of-tree->string "not-star-slash"
+     (and (not (equal first #x2a))
+          (not (equal first #x2f))))
+   (def-first-of-tree->string "block-star-run" (equal first #x2a))
+   (def-first-of-tree->string "block-comment-or-doc" (equal first #x2f))
+   (def-first-of-tree->string "( not-star-slash / block-comment-or-doc )"
+     (not (equal first #x2a))
+     :name first-of-tree->string-when-block-slash-run-end
+     :enable (first-of-tree->string-when-not-star-slash
+              first-of-tree->string-when-block-comment-or-doc))))
+
+(defruledl bc-rest-closes-p-of-append-when-not-star-slash
+  (implies (and (cst-matchp tree "not-star-slash")
+                (posp d)
+                (nat-listp y))
+           (equal (bc-rest-closes-p (append (abnf::tree->string tree) y) d)
+                  (bc-rest-closes-p y d)))
+  :enable (tree-matching
+           bc-rest-closes-p-of-append-when-one-plain)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+(defruledl bc-rest-closes-p-of-append-when-not-star-bang-slash
+  (implies (and (cst-matchp tree "not-star-bang-slash")
+                (posp d)
+                (nat-listp y))
+           (equal (bc-rest-closes-p (append (abnf::tree->string tree) y) d)
+                  (bc-rest-closes-p y d)))
+  :enable (tree-matching
+           bc-rest-closes-p-of-append-when-one-plain)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+(defruledl bc-rest-closes-p-of-append-when-block-star-run
+  (implies (and (cst-matchp tree "block-star-run")
+                (posp d)
+                (nat-listp y))
+           (equal (bc-rest-closes-p (append (abnf::tree->string tree) y) d)
+                  (bc-rest-closes-p y d)))
+  :enable (tree-matching
+           bc-rest-closes-p-of-cons-of-star-and-stars
+           bc-rest-closes-p-of-append-of-stars
+           bc-rest-closes-p-of-append-when-not-star-slash
+           first-of-tree->string-when-not-star-slash
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree->string-when-terminated)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+; The parts in which a comment may be nested:
+; a nested comment, an item, slashes with what follows them,
+; and a list of items.
+; The rules for these are mutually recursive,
+; so the proof is by induction on the trees.
+; The scan goes from a tree, or a list of trees, to what follows it:
+; in the induction, what follows a tree in a list
+; is the rest of the list and what follows the list;
+; and what follows the items of a nested comment
+; is the stars before its closing */, that */,
+; and what follows the comment,
+; with one more comment open.
+
+(local
+ (defun bc-tree-induct (flag x y d)
+   (declare (xargs :measure (if (eq flag :tree)
+                                (abnf::tree-count x)
+                              (abnf::tree-list-count x))
+                   :ruler-extenders :all
+                   :verify-guards nil)
+            (irrelevant y d))
+   (if (eq flag :tree)
+       (if (equal (abnf::tree-kind x) :nonleaf)
+           (b* ((branches (abnf::tree-nonleaf->branches x)))
+             (list (if (and (consp branches)
+                            (consp (car branches)))
+                       (bc-tree-induct :tree (car (car branches)) y d)
+                     nil)
+                   (if (and (consp branches)
+                            (consp (cdr branches)))
+                       (bc-tree-induct :list
+                                       (cadr branches)
+                                       (append (abnf::tree-list->string
+                                                (caddr branches))
+                                               (append '(#x2a #x2f) y))
+                                       (1+ d))
+                     nil)
+                   (if (and (consp branches)
+                            (consp (cdr branches))
+                            (consp (cadr branches)))
+                       (bc-tree-induct :tree (car (cadr branches)) y d)
+                     nil)))
+         nil)
+     (if (consp x)
+         (list (bc-tree-induct :tree
+                               (car x)
+                               (append (abnf::tree-list->string (cdr x)) y)
+                               d)
+               (bc-tree-induct :list (cdr x) y d))
+       nil))))
+
+(defrulel bc-rest-closes-p-of-append-of-block-trees
+  (if (eq flag :tree)
+      (implies (and (or (cst-matchp x "block-comment-or-doc")
+                        (cst-matchp x "block-item")
+                        (cst-matchp x "block-slash-run")
+                        (cst-matchp
+                         x "( not-star-slash / block-comment-or-doc )"))
+                    (posp d)
+                    (nat-listp y))
+               (equal (bc-rest-closes-p (append (abnf::tree->string x) y) d)
+                      (bc-rest-closes-p y d)))
+    (implies (and (cst-list-elem-matchp x "block-item")
+                  (posp d)
+                  (nat-listp y))
+             (equal (bc-rest-closes-p (append (abnf::tree-list->string x) y)
+                                      d)
+                    (bc-rest-closes-p y d))))
+  :rule-classes nil
+  :induct (bc-tree-induct flag x y d)
+  :enable (tree-matching
+           bc-rest-closes-p-of-slash-star
+           bc-rest-closes-p-of-star-slash
+           bc-rest-closes-p-of-append-of-stars
+           bc-rest-closes-p-of-append-of-slashes
+           bc-rest-closes-p-of-cons-of-slash-and-slashes
+           bc-rest-closes-p-of-append-when-not-star-slash
+           bc-rest-closes-p-of-append-when-block-star-run
+           first-of-tree->string-when-block-slash-run-end
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree->string-when-terminated
+           abnf::nat-listp-of-tree-list->string-when-terminated
+           posp
+           fix)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p x element rules))
+           (abnf::tree-terminatedp x)
+           (:free (elem rules)
+            (abnf::tree-list-match-element-p x elem rules))
+           (abnf::tree-list-terminatedp x)))
+
+(defruled bc-rest-closes-p-of-append-when-block-comment-or-doc
+  :short "The scan of [SC2] goes through a nested block comment
+          and leaves the nesting depth as it was."
+  (implies (and (cst-matchp tree "block-comment-or-doc")
+                (posp depth)
+                (nat-listp rest))
+           (equal (bc-rest-closes-p (append (abnf::tree->string tree) rest)
+                                    depth)
+                  (bc-rest-closes-p rest depth)))
+  :use (:instance bc-rest-closes-p-of-append-of-block-trees
+                  (flag :tree)
+                  (x tree)
+                  (y rest)
+                  (d depth)))
+
+(defruledl bc-rest-closes-p-of-append-when-block-slash-run
+  (implies (and (cst-matchp tree "block-slash-run")
+                (posp d)
+                (nat-listp y))
+           (equal (bc-rest-closes-p (append (abnf::tree->string tree) y) d)
+                  (bc-rest-closes-p y d)))
+  :use (:instance bc-rest-closes-p-of-append-of-block-trees
+                  (flag :tree)
+                  (x tree)))
+
+(defruledl bc-rest-closes-p-of-append-when-block-items
+  (implies (and (cst-list-elem-matchp trees "block-item")
+                (posp d)
+                (nat-listp y))
+           (equal (bc-rest-closes-p (append (abnf::tree-list->string trees) y)
+                                    d)
+                  (bc-rest-closes-p y d)))
+  :use (:instance bc-rest-closes-p-of-append-of-block-trees
+                  (flag :list)
+                  (x trees)))
+
+; The first item of a plain block comment,
+; and the first item with the items after it, if they are there.
+
+(defruledl bc-rest-closes-p-of-append-when-block-first-item
+  (implies (and (cst-matchp tree "block-first-item")
+                (posp d)
+                (nat-listp y))
+           (equal (bc-rest-closes-p (append (abnf::tree->string tree) y) d)
+                  (bc-rest-closes-p y d)))
+  :enable (tree-matching
+           not-tree-match-element-p-of-rulename-when-leafterm
+           bc-rest-closes-p-of-cons-of-star
+           bc-rest-closes-p-of-append-when-block-comment-or-doc
+           bc-rest-closes-p-of-append-when-block-slash-run
+           bc-rest-closes-p-of-append-when-block-star-run
+           bc-rest-closes-p-of-append-when-not-star-bang-slash
+           first-of-tree->string-when-block-star-run
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree->string-when-terminated)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+(defruledl bc-rest-closes-p-of-append-when-option-block-items
+  (implies (and (cst-matchp tree "[ block-first-item *block-item ]")
+                (posp d)
+                (nat-listp y))
+           (equal (bc-rest-closes-p (append (abnf::tree->string tree) y) d)
+                  (bc-rest-closes-p y d)))
+  :enable (tree-matching
+           bc-rest-closes-p-of-append-when-block-first-item
+           bc-rest-closes-p-of-append-when-block-items
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree-list->string-when-terminated)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+; The three kinds of block comments.
+
+(defruled block-comment-string-p-of-tree->string-when-block-comment
+  :short "The string of a @('block-comment') CST
+          is one complete block comment [SC2]."
+  (implies (cst-matchp tree "block-comment")
+           (block-comment-string-p (abnf::tree->string tree)))
+  :enable (tree-matching
+           block-comment-string-p
+           bc-rest-closes-p-of-append-of-stars
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree->string-when-terminated
+           abnf::nat-listp-of-tree-list->string-when-terminated)
+  :disable tree-match-element-p-of-option
+  :use (:instance bc-rest-closes-p-of-append-when-option-block-items
+                  (tree (car (cadr (abnf::tree-nonleaf->branches tree))))
+                  (y (append (abnf::tree-list->string
+                              (caddr (abnf::tree-nonleaf->branches tree)))
+                             '(#x2a #x2f)))
+                  (d 1))
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+(defruled block-comment-string-p-of-tree->string-when-outer-block-doc
+  :short "The string of an @('outer-block-doc') CST
+          is one complete block comment [SC2]."
+  (implies (cst-matchp tree "outer-block-doc")
+           (block-comment-string-p (abnf::tree->string tree)))
+  :enable (tree-matching
+           block-comment-string-p
+           bc-rest-closes-p-of-cons-of-star
+           bc-rest-closes-p-of-append-when-not-star-slash
+           first-of-tree->string-when-not-star-slash
+           bc-rest-closes-p-of-append-when-block-items
+           bc-rest-closes-p-of-append-of-stars
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree->string-when-terminated
+           abnf::nat-listp-of-tree-list->string-when-terminated)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+(defruled block-comment-string-p-of-tree->string-when-inner-block-doc
+  :short "The string of an @('inner-block-doc') CST
+          is one complete block comment [SC2]."
+  (implies (cst-matchp tree "inner-block-doc")
+           (block-comment-string-p (abnf::tree->string tree)))
+  :enable (tree-matching
+           block-comment-string-p
+           bc-rest-closes-p-of-cons-when-plain
+           bc-rest-closes-p-of-append-when-block-items
+           bc-rest-closes-p-of-append-of-stars
+           nat-listp-of-append-when-nat-listp
+           abnf::nat-listp-of-tree-list->string-when-terminated)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))

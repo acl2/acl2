@@ -338,8 +338,14 @@
       even where a slash follows its star.
       So in @('/* a /*/') a nested comment starts and nothing ends,
       and rustc rejects the input as an unterminated block comment.
-      We reject it, by the side condition [SC2]
-      (see @(tsee block-comment-string-p)).
+      We reject it too.
+      In our rules for block comments,
+      a slash is followed by a star
+      only where the two open a nested comment,
+      so the block comments are the ones that rustc finds
+      ([SC2]; see @(tsee block-comment-string-p)),
+      and this text is not one;
+      a @('/*') that starts no block comment is rejected by [SC16].
       The same holds for block doc comments, as in @('/*!/*/')."))
    (xdoc::desc
     "A lone underscore right after a character or string literal"

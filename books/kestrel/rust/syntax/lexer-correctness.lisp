@@ -1571,8 +1571,10 @@
 ; the scan at depth 1 stops where the comment ends.
 ; An item, and a sequence of items, leaves the scan at depth 1:
 ; an item is a nested comment, which the scan enters and leaves,
-; or a character that is not part of a /* or of a */,
-; since the lexer looks for those first.
+; or characters none of which is part of a /* or of a */:
+; a star within a comment is not followed by a slash,
+; and a slash within a comment is not followed by a star
+; (see lex-block-star and lex-block-slash).
 
 (defruledl cdr-of-nat-list-fix-is-nat-list-fix-of-cdr
   (equal (cdr (nat-list-fix x))
@@ -1606,6 +1608,16 @@
            (equal (bc-scan x 1) (bc-scan (cdr x) 1)))
   :expand (bc-scan x 1))
 
+; At an opening /*, the scan at depth 1 goes through the nested comment,
+; and then on from its end.
+
+(defruledl bc-scan-1-when-slash-star
+  (implies (prefixp '(#x2f #x2a) x)
+           (equal (bc-scan x 1)
+                  (bc-scan (bc-scan (cddr x) 1) 1)))
+  :expand (bc-scan x 1)
+  :enable bc-scan-of-2)
+
 ; What the proofs below need of the two character classes
 ; used in block comments: each takes one character,
 ; and which characters it excludes.
@@ -1625,20 +1637,119 @@
   :rule-classes nil
   :enable (lex-not-star-slash abnf::parse-next))
 
-(defruledl rest-input-of-lex-not-star-bang
-  (b* (((mv tree rest-input) (lex-not-star-bang input)))
+(defruledl rest-input-of-lex-not-star-bang-slash
+  (b* (((mv tree rest-input) (lex-not-star-bang-slash input)))
     (implies (not (reserrp tree))
              (and (consp input)
                   (equal rest-input (cdr (nat-list-fix input))))))
-  :enable (lex-not-star-bang abnf::parse-next))
+  :enable (lex-not-star-bang-slash abnf::parse-next))
 
-(defrulel car-of-input-when-lex-not-star-bang
-  (implies (not (reserrp (mv-nth 0 (lex-not-star-bang input))))
-           (not (equal (car (nat-list-fix input)) #x2a)))
+(defrulel car-of-input-when-lex-not-star-bang-slash
+  (implies (not (reserrp (mv-nth 0 (lex-not-star-bang-slash input))))
+           (and (not (equal (car (nat-list-fix input)) #x2a))
+                (not (equal (car (nat-list-fix input)) #x2f))))
   :rule-classes nil
-  :enable (lex-not-star-bang abnf::parse-next))
+  :enable (lex-not-star-bang-slash abnf::parse-next))
 
-; The proof is by the induction of the three functions.
+; Each of the functions for the characters, stars, and slashes
+; within a block comment leaves the scan at depth 1 where it was:
+; the scan of what the function leaves is the scan of its input.
+
+(defruledl bc-scan-of-lex-not-star-slash
+  (implies (not (reserrp (mv-nth 0 (lex-not-star-slash input))))
+           (equal (bc-scan (mv-nth 1 (lex-not-star-slash input)) 1)
+                  (bc-scan (nat-list-fix input) 1)))
+  :use car-of-input-when-lex-not-star-slash
+  :expand (bc-scan (nat-list-fix input) 1)
+  :enable (rest-input-of-lex-not-star-slash
+           cdr-of-nat-list-fix-is-nat-list-fix-of-cdr))
+
+(defruledl bc-scan-of-lex-not-star-bang-slash
+  (implies (not (reserrp (mv-nth 0 (lex-not-star-bang-slash input))))
+           (equal (bc-scan (mv-nth 1 (lex-not-star-bang-slash input)) 1)
+                  (bc-scan (nat-list-fix input) 1)))
+  :use car-of-input-when-lex-not-star-bang-slash
+  :expand (bc-scan (nat-list-fix input) 1)
+  :enable (rest-input-of-lex-not-star-bang-slash
+           cdr-of-nat-list-fix-is-nat-list-fix-of-cdr))
+
+(defruledl bc-scan-of-lex-block-star
+  (implies (not (reserrp (mv-nth 0 (lex-block-star input))))
+           (equal (bc-scan (mv-nth 1 (lex-block-star input)) 1)
+                  (bc-scan (nat-list-fix input) 1)))
+  :expand (bc-scan (nat-list-fix input) 1)
+  :enable (lex-block-star
+           parse-ichars-when-caseless-chars
+           nthcdr))
+
+(defruledl bc-scan-of-lex-*-block-star
+  (equal (bc-scan (mv-nth 1 (lex-*-block-star input)) 1)
+         (bc-scan (nat-list-fix input) 1))
+  :induct (lex-*-block-star input)
+  :enable (lex-*-block-star
+           bc-scan-of-lex-block-star))
+
+(defruledl bc-scan-of-lex-block-slash
+  (implies (not (reserrp (mv-nth 0 (lex-block-slash input))))
+           (equal (bc-scan (mv-nth 1 (lex-block-slash input)) 1)
+                  (bc-scan (nat-list-fix input) 1)))
+  :expand (bc-scan (nat-list-fix input) 1)
+  :enable (lex-block-slash
+           parse-ichars-when-caseless-chars
+           nthcdr))
+
+(defruledl bc-scan-of-lex-*-block-slash
+  (equal (bc-scan (mv-nth 1 (lex-*-block-slash input)) 1)
+         (bc-scan (nat-list-fix input) 1))
+  :induct (lex-*-block-slash input)
+  :enable (lex-*-block-slash
+           bc-scan-of-lex-block-slash))
+
+(defruledl bc-scan-of-lex-block-star-run
+  (implies (not (reserrp (mv-nth 0 (lex-block-star-run input))))
+           (equal (bc-scan (mv-nth 1 (lex-block-star-run input)) 1)
+                  (bc-scan (nat-list-fix input) 1)))
+  :enable (lex-block-star-run
+           bc-scan-of-lex-block-star
+           bc-scan-of-lex-*-block-star
+           bc-scan-of-lex-not-star-slash))
+
+; After the items of a comment come the stars before its closing */,
+; and the closing */, where the scan at depth 1 ends.
+
+(defrulel bc-scan-when-stars-and-close
+  (implies (prefixp '(#x2a #x2f) (mv-nth 1 (lex-*-block-star input)))
+           (equal (bc-scan (nat-list-fix input) 1)
+                  (cddr (mv-nth 1 (lex-*-block-star input)))))
+  :rule-classes nil
+  :use (bc-scan-of-lex-*-block-star
+        (:instance bc-scan-1-when-star-slash
+                   (x (mv-nth 1 (lex-*-block-star input))))))
+
+; A nested comment starts with /*.
+
+(defruledl prefixp-of-input-when-lex-block-comment-or-doc
+  (implies (not (reserrp (mv-nth 0 (lex-block-comment-or-doc input))))
+           (prefixp '(#x2f #x2a) (nat-list-fix input)))
+  :expand (lex-block-comment-or-doc input)
+  :enable parse-ichars-when-caseless-chars)
+
+; So a nested comment leaves the scan at depth 1 where it was,
+; if the scan at depth 1 after its opening /* stops where it ends
+; (which the theorem below says, and which is
+; the induction hypothesis in the proof of that theorem).
+
+(defruledl bc-scan-of-lex-block-comment-or-doc-when-closes
+  (implies (and (not (reserrp (mv-nth 0 (lex-block-comment-or-doc input))))
+                (equal (bc-scan (cddr (nat-list-fix input)) 1)
+                       (mv-nth 1 (lex-block-comment-or-doc input))))
+           (equal (bc-scan (mv-nth 1 (lex-block-comment-or-doc input)) 1)
+                  (bc-scan (nat-list-fix input) 1)))
+  :use (prefixp-of-input-when-lex-block-comment-or-doc
+        (:instance bc-scan-1-when-slash-star (x (nat-list-fix input)))))
+
+; The proof for the functions that are mutually recursive
+; is by their induction.
 ; The flag function of the lexer is local to its book,
 ; so we introduce it again here.
 
@@ -1659,9 +1770,14 @@
                      rest-input))
      :rule-classes nil
      :fn lex-block-comment-or-doc)
+   (defret bc-scan-of-lex-block-slash-run
+     (implies (not (reserrp tree))
+              (equal (bc-scan (nat-list-fix input) 1)
+                     (bc-scan rest-input 1)))
+     :rule-classes nil
+     :fn lex-block-slash-run)
    (defret bc-scan-of-lex-block-item
-     (implies (and (not (reserrp tree))
-                   (not (prefixp (list #x2a #x2f) (nat-list-fix input))))
+     (implies (not (reserrp tree))
               (equal (bc-scan (nat-list-fix input) 1)
                      (bc-scan rest-input 1)))
      :rule-classes nil
@@ -1672,56 +1788,53 @@
      :rule-classes nil
      :fn lex-*-block-item)
    :mutual-recursion lex-block-comment-or-doc-fns
-   ;; In each case, only the function of that case is opened,
-   ;; and only the scan terms that the case needs.
+   ;; In each case, only the function of that case is opened.
    :hints (("Goal"
-            :in-theory (e/d (rest-input-of-lex-not-star-slash
-                             parse-ichars-when-caseless-chars
+            :in-theory (e/d (parse-ichars-when-caseless-chars
                              nthcdr
-                             bc-scan-of-2
+                             bc-scan-of-lex-not-star-slash
+                             bc-scan-of-lex-block-slash
+                             bc-scan-of-lex-*-block-slash
+                             bc-scan-of-lex-block-star-run
+                             bc-scan-of-lex-block-comment-or-doc-when-closes
                              cdr-of-nat-list-fix-is-nat-list-fix-of-cdr
                              nat-list-fix-of-bc-scan-when-equal-cddr)
                             (lex-block-comment-or-doc
+                             lex-block-slash-run
                              lex-block-item
                              lex-*-block-item
                              acl2::prefixp-when-prefixp)))
            (and (acl2::occur-lst '(acl2::flag-is 'lex-block-comment-or-doc)
                                  clause)
-                '(:expand ((lex-block-comment-or-doc input)
-                           (bc-scan
-                            (mv-nth 1 (lex-*-block-item
-                                       (nat-list-fix (cddr input))))
-                            1)
-                           (:free (x) (bc-scan x 0)))))
+                '(:expand ((lex-block-comment-or-doc input))
+                  :use (:instance
+                        bc-scan-when-stars-and-close
+                        (input (mv-nth 1 (lex-*-block-item
+                                          (nat-list-fix (cddr input))))))))
+           (and (acl2::occur-lst '(acl2::flag-is 'lex-block-slash-run) clause)
+                '(:expand ((lex-block-slash-run input))))
            (and (acl2::occur-lst '(acl2::flag-is 'lex-block-item) clause)
-                '(:expand ((lex-block-item input)
-                           (bc-scan (nat-list-fix input) 1))))
+                '(:expand ((lex-block-item input))))
            (and (acl2::occur-lst '(acl2::flag-is 'lex-*-block-item) clause)
                 '(:expand ((lex-*-block-item input)))))))
 
-; The first item of a plain block comment also leaves the scan at depth 1,
-; when the comment is not /**/ or /***/,
-; which the lexer lexes as wholes before it looks for a first item.
+; The first item of a plain block comment also leaves the scan at depth 1.
 
 (defrulel bc-scan-of-lex-block-first-item
   (b* (((mv tree rest-input) (lex-block-first-item input)))
-    (implies (and (not (reserrp tree))
-                  (not (prefixp (list #x2a #x2f) (nat-list-fix input)))
-                  (not (prefixp (list #x2a #x2a #x2f) (nat-list-fix input))))
+    (implies (not (reserrp tree))
              (equal (bc-scan (nat-list-fix input) 1)
                     (bc-scan rest-input 1))))
   :rule-classes nil
   :use ((:instance bc-scan-of-lex-block-comment-or-doc
                    (input (nat-list-fix input)))
-        car-of-input-when-lex-not-star-bang)
-  :expand ((bc-scan (nat-list-fix input) 1)
-           (bc-scan (nat-list-fix (cdr input)) 1))
+        (:instance bc-scan-of-lex-block-slash-run
+                   (input (nat-list-fix input))))
   :enable (lex-block-first-item
-           rest-input-of-lex-not-star-bang
-           parse-ichars-when-caseless-chars
-           nthcdr
-           bc-scan-of-2
-           cdr-of-nat-list-fix-is-nat-list-fix-of-cdr))
+           bc-scan-of-lex-block-comment-or-doc-when-closes
+           bc-scan-of-lex-not-star-bang-slash
+           bc-scan-of-lex-block-star
+           bc-scan-of-lex-block-star-run))
 
 ; So, after the opening /* of a block comment or block doc comment,
 ; the scan at depth 1 stops where the comment ends.
@@ -1732,12 +1845,14 @@
              (equal (bc-scan (cddr (nat-list-fix input)) 1)
                     rest-input)))
   :rule-classes nil
-  :use (:instance bc-scan-of-lex-*-block-item
-                  (input (nat-list-fix (cdddr input))))
+  :use ((:instance bc-scan-of-lex-*-block-item
+                   (input (nat-list-fix (cdddr input))))
+        (:instance bc-scan-when-stars-and-close
+                   (input (mv-nth 1 (lex-*-block-item
+                                     (nat-list-fix (cdddr input)))))))
   :enable (lex-inner-block-doc
            parse-ichars-when-caseless-chars
            nthcdr
-           bc-scan-1-when-star-slash
            bc-scan-1-when-not-delimiter
            cdr-of-nat-list-fix-is-nat-list-fix-of-cdr
            nat-list-fix-of-bc-scan-when-equal-cddr))
@@ -1750,13 +1865,15 @@
   :rule-classes nil
   :use ((:instance bc-scan-of-lex-*-block-item
                    (input (nat-list-fix (cddddr input))))
+        (:instance bc-scan-when-stars-and-close
+                   (input (mv-nth 1 (lex-*-block-item
+                                     (nat-list-fix (cddddr input))))))
         (:instance car-of-input-when-lex-not-star-slash
                    (input (nat-list-fix (cdddr input)))))
   :enable (lex-outer-block-doc
            rest-input-of-lex-not-star-slash
            parse-ichars-when-caseless-chars
            nthcdr
-           bc-scan-1-when-star-slash
            bc-scan-1-when-not-delimiter
            cdr-of-nat-list-fix-is-nat-list-fix-of-cdr
            nat-list-fix-of-bc-scan-when-equal-cddr))
@@ -1771,12 +1888,17 @@
                    (input (nat-list-fix (cddr input))))
         (:instance bc-scan-of-lex-*-block-item
                    (input (mv-nth 1 (lex-block-first-item
-                                     (nat-list-fix (cddr input)))))))
+                                     (nat-list-fix (cddr input))))))
+        (:instance bc-scan-when-stars-and-close
+                   (input (mv-nth 1 (lex-*-block-item
+                                     (mv-nth 1 (lex-block-first-item
+                                                (nat-list-fix
+                                                 (cddr input))))))))
+        (:instance bc-scan-when-stars-and-close
+                   (input (nat-list-fix (cddr input)))))
   :enable (lex-block-comment
            parse-ichars-when-caseless-chars
            nthcdr
-           bc-scan-1-when-star-slash
-           bc-scan-1-when-not-delimiter
            cdr-of-nat-list-fix-is-nat-list-fix-of-cdr
            nat-list-fix-of-bc-scan-when-equal-cddr))
 
@@ -1825,13 +1947,12 @@
    (def-block-comment-string-p lex-outer-block-doc)
    (def-block-comment-string-p lex-inner-block-doc)))
 
-; The condition, for every lexeme:
-; if its text starts with /*, the text is one complete block comment.
+; If the input starts with /*, the lexeme is one complete block comment:
+; the lexer lexes a block comment,
+; plain or doc, with one of the three functions above
+; (whitespace does not start with a "/", and the lexer looks for
+; a comment before it lexes a token).
 ; The text of a lexeme starts the input.
-; If the input starts with /*, the lexer lexes a block comment,
-; plain or doc, with one of the three functions above:
-; whitespace does not start with a "/", and the lexer looks for
-; a comment before it lexes a token.
 
 (defruledl prefixp-of-input-when-prefixp-of-lexeme
   (b* (((mv tree &) (lex-lexeme input)))
@@ -1861,6 +1982,9 @@
            block-comment-string-p-of-lex-block-comment
            block-comment-string-p-of-lex-outer-block-doc
            block-comment-string-p-of-lex-inner-block-doc))
+
+; So every lexeme satisfies the condition:
+; if its text starts with /*, the text is one complete block comment.
 
 (defruledl block-comment-string-p-of-lex-lexeme
   (b* (((mv tree &) (lex-lexeme input)))
@@ -1944,8 +2068,10 @@
 ; The lexing functions for nested block comments
 ; succeed wherever the scan does:
 ; an item is a nested comment, on which the scan succeeds too,
-; or a single character;
-; and the items end at the closing */ where the scan ends.
+; or a character, or stars or slashes with what follows them;
+; the function for an item fails only on
+; the stars before the closing */ where the scan ends,
+; so those stars and that */ come after the items.
 
 (defruledl scalar-value-listp-of-rest-when-append
   (implies (and (equal (append x y) z)
@@ -1972,18 +2098,179 @@
            abnf::not-reserrp-when-treep
            nfix))
 
-(defruledl lex-not-star-bang-when-scalar
+(defruledl lex-not-star-bang-slash-when-scalar
   (implies (and (nat-listp input)
                 (consp input)
                 (unicode::scalar-value-p (car input))
                 (not (equal (car input) #x2a))
-                (not (equal (car input) #x21)))
-           (not (reserrp (mv-nth 0 (lex-not-star-bang input)))))
-  :enable (lex-not-star-bang
+                (not (equal (car input) #x21))
+                (not (equal (car input) #x2f)))
+           (not (reserrp (mv-nth 0 (lex-not-star-bang-slash input)))))
+  :enable (lex-not-star-bang-slash
            abnf::parse-next
            unicode::scalar-value-p-alt-def
            abnf::not-reserrp-when-treep
            nfix))
+
+; The scan fails at the end of the input.
+
+(defruledl consp-when-bc-scan-not-fail
+  (implies (not (equal (bc-scan x 1) :fail))
+           (consp x))
+  :expand (bc-scan x 1))
+
+; At an opening /*, if the scan at depth 1 does not fail,
+; neither does the scan of the nested comment.
+
+(defruledl bc-scan-of-cddr-not-fail-when-slash-star
+  (implies (and (equal (car x) #x2f)
+                (equal (cadr x) #x2a)
+                (not (equal (bc-scan x 1) :fail)))
+           (not (equal (bc-scan (cddr x) 1) :fail)))
+  :enable (bc-scan-1-when-slash-star
+           bc-scan-of-fail
+           prefixp))
+
+; When a star within a comment, and a slash within a comment, are lexed.
+
+(defruledl lex-block-star-opener
+  (implies (nat-listp input)
+           (and (equal (reserrp (mv-nth 0 (lex-block-star input)))
+                       (not (and (consp input)
+                                 (equal (car input) #x2a)
+                                 (not (equal (cadr input) #x2f)))))
+                (equal (mv-nth 1 (lex-block-star input))
+                       (if (and (consp input)
+                                (equal (car input) #x2a)
+                                (not (equal (cadr input) #x2f)))
+                           (cdr input)
+                         input))))
+  :enable (lex-block-star
+           parse-ichars-when-caseless-chars
+           nthcdr))
+
+(defruledl lex-block-slash-opener
+  (implies (nat-listp input)
+           (and (equal (reserrp (mv-nth 0 (lex-block-slash input)))
+                       (not (and (consp input)
+                                 (equal (car input) #x2f)
+                                 (not (equal (cadr input) #x2a)))))
+                (equal (mv-nth 1 (lex-block-slash input))
+                       (if (and (consp input)
+                                (equal (car input) #x2f)
+                                (not (equal (cadr input) #x2a)))
+                           (cdr input)
+                         input))))
+  :enable (lex-block-slash
+           parse-ichars-when-caseless-chars
+           nthcdr))
+
+; The stars within a comment end
+; where no star within a comment follows,
+; and not before a slash, unless they are none.
+; Likewise the slashes within a comment, which do not end before a star.
+
+(defruledl lex-block-star-after-lex-*-block-star
+  (implies (nat-listp input)
+           (reserrp (mv-nth 0 (lex-block-star
+                               (mv-nth 1 (lex-*-block-star input))))))
+  :induct (lex-*-block-star input)
+  :enable lex-*-block-star)
+
+(defruledl lex-block-slash-after-lex-*-block-slash
+  (implies (nat-listp input)
+           (reserrp (mv-nth 0 (lex-block-slash
+                               (mv-nth 1 (lex-*-block-slash input))))))
+  :induct (lex-*-block-slash input)
+  :enable lex-*-block-slash)
+
+(defruledl not-slash-after-lex-*-block-star
+  (implies (and (nat-listp input)
+                (not (equal (car input) #x2f)))
+           (not (equal (car (mv-nth 1 (lex-*-block-star input))) #x2f)))
+  :induct (lex-*-block-star input)
+  :enable (lex-*-block-star
+           lex-block-star-opener))
+
+(defruledl not-star-after-lex-*-block-slash
+  (implies (and (nat-listp input)
+                (not (equal (car input) #x2a)))
+           (not (equal (car (mv-nth 1 (lex-*-block-slash input))) #x2a)))
+  :induct (lex-*-block-slash input)
+  :enable (lex-*-block-slash
+           lex-block-slash-opener))
+
+; What these functions leave of an input of Unicode scalar values
+; consists of Unicode scalar values.
+
+(local
+ (defmacro def-scalar-value-listp-of-rest (fn &key ok)
+   `(defruledl ,(acl2::packn-pos (list 'scalar-value-listp-of- fn) fn)
+      (implies (and (nat-listp input)
+                    (unicode::scalar-value-listp input)
+                    ,@(and ok `((not (reserrp (mv-nth 0 (,fn input)))))))
+               (unicode::scalar-value-listp (mv-nth 1 (,fn input))))
+      :use (,(acl2::packn-pos (list 'input-decomposition-of- fn) fn)
+            (:instance scalar-value-listp-of-rest-when-append
+                       (x ,(if ok
+                               `(abnf::tree->string (mv-nth 0 (,fn input)))
+                             `(abnf::tree-list->string
+                               (mv-nth 0 (,fn input)))))
+                       (y (mv-nth 1 (,fn input)))
+                       (z input)))
+      :disable ,(acl2::packn-pos (list 'input-decomposition-of- fn) fn))))
+
+(local
+ (progn
+   (def-scalar-value-listp-of-rest lex-block-star :ok t)
+   (def-scalar-value-listp-of-rest lex-*-block-star)
+   (def-scalar-value-listp-of-rest lex-block-slash :ok t)
+   (def-scalar-value-listp-of-rest lex-*-block-slash)
+   (def-scalar-value-listp-of-rest lex-block-first-item :ok t)
+   (def-scalar-value-listp-of-rest lex-block-item :ok t)))
+
+; A character on which the function for
+; a character other than a star and a slash fails
+; is a star or a slash.
+
+(defrulel car-when-lex-not-star-slash-fails
+  (implies (and (nat-listp x)
+                (consp x)
+                (unicode::scalar-value-listp x)
+                (reserrp (mv-nth 0 (lex-not-star-slash x))))
+           (or (equal (car x) #x2a)
+               (equal (car x) #x2f)))
+  :rule-classes nil
+  :enable lex-not-star-slash-when-scalar)
+
+; The function for a run of stars fails only on
+; the stars before a closing */.
+
+(defruledl star-slash-after-lex-*-block-star-when-run-fails
+  (implies (and (nat-listp input)
+                (unicode::scalar-value-listp input)
+                (not (equal (bc-scan input 1) :fail))
+                (equal (car input) #x2a)
+                (reserrp (mv-nth 0 (lex-block-star-run input))))
+           (prefixp '(#x2a #x2f) (mv-nth 1 (lex-*-block-star input))))
+  :expand ((lex-block-star-run input)
+           (lex-*-block-star input))
+  :enable (lex-block-star-opener
+           bc-scan-of-lex-*-block-star
+           scalar-value-listp-of-lex-*-block-star
+           consp-when-bc-scan-not-fail
+           abnf::not-reserrp-when-treep)
+  :use ((:instance car-when-lex-not-star-slash-fails
+                   (x (mv-nth 1 (lex-*-block-star (cdr input)))))
+        (:instance lex-block-star-after-lex-*-block-star
+                   (input (cdr input)))
+        (:instance lex-block-star-opener
+                   (input (mv-nth 1 (lex-*-block-star (cdr input)))))
+        (:instance not-slash-after-lex-*-block-star
+                   (input (cdr input)))
+        (:instance bc-scan-of-lex-block-star (input input))
+        (:instance consp-when-bc-scan-not-fail
+                   (x (mv-nth 1 (lex-*-block-star (cdr input)))))))
 
 (local
  (std::defret-mutual lex-block-comment-or-doc-fns-succeed
@@ -1995,50 +2282,80 @@
               (not (reserrp tree)))
      :rule-classes nil
      :fn lex-block-comment-or-doc)
-   (defret lex-block-item-succeeds
+   (defret lex-block-slash-run-succeeds
      (implies (and (nat-listp input)
                    (unicode::scalar-value-listp input)
-                   (not (prefixp (list #x2a #x2f) input))
+                   (equal (car input) #x2f)
+                   (not (equal (cadr input) #x2a))
                    (not (equal (bc-scan input 1) :fail)))
               (not (reserrp tree)))
+     :rule-classes nil
+     :fn lex-block-slash-run)
+   (defret star-slash-after-lex-*-block-star-when-lex-block-item-fails
+     (implies (and (nat-listp input)
+                   (unicode::scalar-value-listp input)
+                   (not (equal (bc-scan input 1) :fail))
+                   (reserrp tree))
+              (prefixp (list #x2a #x2f)
+                       (mv-nth 1 (lex-*-block-star input))))
      :rule-classes nil
      :fn lex-block-item)
    (defret star-slash-after-lex-*-block-item
      (implies (and (nat-listp input)
                    (unicode::scalar-value-listp input)
                    (not (equal (bc-scan input 1) :fail)))
-              (prefixp (list #x2a #x2f) rest-input))
+              (prefixp (list #x2a #x2f)
+                       (mv-nth 1 (lex-*-block-star rest-input))))
      :rule-classes nil
      :fn lex-*-block-item)
    :mutual-recursion lex-block-comment-or-doc-fns
    :hints (("Goal"
             :in-theory (e/d (parse-ichars-when-caseless-chars
                              nthcdr
-                             bc-scan-of-2
-                             bc-scan-of-fail
+                             bc-scan-of-cddr-not-fail-when-slash-star
+                             consp-when-bc-scan-not-fail
                              lex-not-star-slash-when-scalar
-                             scalar-value-listp-of-rest-when-append
+                             lex-block-slash-opener
+                             bc-scan-of-lex-block-slash
+                             bc-scan-of-lex-*-block-slash
+                             scalar-value-listp-of-lex-block-slash
+                             scalar-value-listp-of-lex-*-block-slash
+                             scalar-value-listp-of-lex-block-item
+                             star-slash-after-lex-*-block-star-when-run-fails
                              abnf::not-reserrp-when-treep)
                             (lex-block-comment-or-doc
+                             lex-block-slash-run
                              lex-block-item
                              lex-*-block-item
                              acl2::prefixp-when-prefixp)))
            (and (acl2::occur-lst '(acl2::flag-is 'lex-block-comment-or-doc)
                                  clause)
                 '(:expand ((lex-block-comment-or-doc input))))
+           (and (acl2::occur-lst '(acl2::flag-is 'lex-block-slash-run) clause)
+                '(:expand ((lex-block-slash-run input))
+                  :use ((:instance
+                         car-when-lex-not-star-slash-fails
+                         (x (mv-nth 1 (lex-*-block-slash (cdr input)))))
+                        (:instance
+                         consp-when-bc-scan-not-fail
+                         (x (mv-nth 1 (lex-*-block-slash (cdr input)))))
+                        (:instance
+                         lex-block-slash-after-lex-*-block-slash
+                         (input (cdr input)))
+                        (:instance
+                         lex-block-slash-opener
+                         (input (mv-nth 1 (lex-*-block-slash (cdr input)))))
+                        (:instance bc-scan-of-lex-block-slash (input input))
+                        (:instance
+                         not-star-after-lex-*-block-slash
+                         (input (cdr input))))))
            (and (acl2::occur-lst '(acl2::flag-is 'lex-block-item) clause)
-                '(:expand ((lex-block-item input)
-                           (bc-scan input 1))))
+                '(:expand ((lex-block-item input))
+                  :use ((:instance car-when-lex-not-star-slash-fails
+                                   (x input)))))
            (and (acl2::occur-lst '(acl2::flag-is 'lex-*-block-item) clause)
                 '(:expand ((lex-*-block-item input))
-                  :use (bc-scan-of-lex-block-item
-                        input-decomposition-of-lex-block-item
-                        (:instance
-                         scalar-value-listp-of-rest-when-append
-                         (x (abnf::tree->string
-                             (mv-nth 0 (lex-block-item input))))
-                         (y (mv-nth 1 (lex-block-item input)))
-                         (z input))))))))
+                  :use (bc-scan-of-lex-block-item))))))
 
 ; So the functions for the three kinds of block comments succeed
 ; on an input that starts as the lexer requires for the kind,
@@ -2057,6 +2374,36 @@
            abnf::not-reserrp-when-treep)
   :use (:instance star-slash-after-lex-*-block-item
                   (input (cdddr input))))
+
+; The function for the first item of a plain block comment fails only on
+; the stars before the closing */,
+; when the input is not the rest of a doc comment
+; (which starts with "!", or with one star
+; and a character other than a star and a slash).
+
+(defrulel star-slash-after-lex-*-block-star-when-lex-block-first-item-fails
+  (implies (and (nat-listp input)
+                (unicode::scalar-value-listp input)
+                (not (equal (bc-scan input 1) :fail))
+                (not (prefixp (list #x21) input))
+                (or (not (prefixp (list #x2a) input))
+                    (prefixp (list #x2a #x2a) input)
+                    (prefixp (list #x2a #x2f) input))
+                (reserrp (mv-nth 0 (lex-block-first-item input))))
+           (prefixp (list #x2a #x2f) (mv-nth 1 (lex-*-block-star input))))
+  :rule-classes nil
+  :expand ((lex-block-first-item input)
+           (lex-*-block-star input)
+           (bc-scan input 1))
+  :enable (lex-block-star-opener
+           lex-not-star-bang-slash-when-scalar
+           bc-scan-of-cddr-not-fail-when-slash-star
+           consp-when-bc-scan-not-fail
+           abnf::not-reserrp-when-treep)
+  :use (lex-block-comment-or-doc-succeeds
+        lex-block-slash-run-succeeds
+        (:instance star-slash-after-lex-*-block-star-when-run-fails
+                   (input (cdr input)))))
 
 (defruledl lex-outer-block-doc-succeeds
   (implies (and (nat-listp input)
@@ -2088,27 +2435,17 @@
                 (not (equal (bc-scan (cddr input) 1) :fail)))
            (not (reserrp (mv-nth 0 (lex-block-comment input)))))
   :enable (lex-block-comment
-           lex-block-first-item
            parse-ichars-when-caseless-chars
            nthcdr
-           bc-scan-of-2
-           bc-scan-of-fail
-           lex-not-star-bang-when-scalar
+           scalar-value-listp-of-lex-block-first-item
            abnf::not-reserrp-when-treep)
-  :expand ((bc-scan (cddr input) 1))
   :use ((:instance bc-scan-of-lex-block-first-item
                    (input (cddr input)))
         (:instance star-slash-after-lex-*-block-item
                    (input (mv-nth 1 (lex-block-first-item (cddr input)))))
-        (:instance lex-block-comment-or-doc-succeeds
-                   (input (cddr input)))
-        (:instance input-decomposition-of-lex-block-first-item
-                   (input (cddr input)))
-        (:instance scalar-value-listp-of-rest-when-append
-                   (x (abnf::tree->string
-                       (mv-nth 0 (lex-block-first-item (cddr input)))))
-                   (y (mv-nth 1 (lex-block-first-item (cddr input))))
-                   (z (cddr input)))))
+        (:instance
+         star-slash-after-lex-*-block-star-when-lex-block-first-item-fails
+         (input (cddr input)))))
 
 ; The lexer chooses the kind of block comment by its first characters,
 ; and rejects a doc comment that has a carriage return.
@@ -2390,7 +2727,7 @@
    (def-lexed-sc4 lex-not-slash-bang-lf)
    (def-lexed-sc4 lex-not-slash-lf)
    (def-lexed-sc4 lex-not-star-slash)
-   (def-lexed-sc4 lex-not-star-bang)
+   (def-lexed-sc4 lex-not-star-bang-slash)
    (def-lexed-sc4 lex-hex-digit)
    (def-lexed-sc4 lex-identifier-start)
    (def-lexed-sc4 lex-identifier-continue)
@@ -2406,16 +2743,12 @@
    (def-lexed-sc4 lex-bin-digit/underscore)
    (def-lexed-sc4 lex-oct-digit/underscore)
    (def-lexed-sc4 lex-hex-digit/underscore)
-   (def-lexed-sc4 lex-underscore-as-bin-item)
-   (def-lexed-sc4 lex-underscore-as-oct-item)
-   (def-lexed-sc4 lex-underscore-as-hex-item)
+   (def-lexed-sc4 lex-underscore)
    (def-lexed-sc4 lex-*-dec-digit/underscore :kind :list)
    (def-lexed-sc4 lex-*-bin-digit/underscore :kind :list)
    (def-lexed-sc4 lex-*-oct-digit/underscore :kind :list)
    (def-lexed-sc4 lex-*-hex-digit/underscore :kind :list)
-   (def-lexed-sc4 lex-*-underscore-as-bin-item :kind :list)
-   (def-lexed-sc4 lex-*-underscore-as-oct-item :kind :list)
-   (def-lexed-sc4 lex-*-underscore-as-hex-item :kind :list)
+   (def-lexed-sc4 lex-*-underscore :kind :list)
    (def-lexed-sc4 lex-dec-literal)
    (def-lexed-sc4 lex-bin-literal)
    (def-lexed-sc4 lex-oct-literal)
@@ -2425,8 +2758,6 @@
    (def-lexed-sc4 lex-option-suffix-no-e :kind :tree-always)
    (def-lexed-sc4 lex-option-suffix-no-hex-digit :kind :tree-always)
    (def-lexed-sc4 lex-integer-literal)
-   (def-lexed-sc4 lex-underscore-as-dec-item)
-   (def-lexed-sc4 lex-*-underscore-as-dec-item :kind :list)
    (def-lexed-sc4 lex-exponent-letter)
    (def-lexed-sc4 lex-option-sign :kind :tree-always)
    (def-lexed-sc4 lex-float-exponent)
@@ -2447,8 +2778,6 @@
    (def-lexed-sc4 lex-ascii-for-raw)
    (def-lexed-sc4 lex-suffix)
    (def-lexed-sc4 lex-option-suffix :kind :tree-always)
-   (def-lexed-sc4 lex-underscore)
-   (def-lexed-sc4 lex-*-underscore :kind :list)
    (def-lexed-sc4 lex-quote-escape)
    (def-lexed-sc4 lex-*-skipped-whitespace-char :kind :list)
    (def-lexed-sc4 lex-string-continue)
@@ -2513,7 +2842,17 @@
                 (cst-identifier-chars-okp
                  (mv-nth 0 (lex-outer-line-doc input))))))
 
-; The three functions for nested block comments are mutually recursive;
+; The stars and slashes within a block comment.
+
+(local
+ (progn
+   (def-lexed-sc4 lex-block-star)
+   (def-lexed-sc4 lex-*-block-star :kind :list)
+   (def-lexed-sc4 lex-block-slash)
+   (def-lexed-sc4 lex-*-block-slash :kind :list)
+   (def-lexed-sc4 lex-block-star-run)))
+
+; The four functions for nested block comments are mutually recursive;
 ; the proof is by their induction, as for [SC2] above.
 
 (local
@@ -2522,6 +2861,10 @@
      (implies (not (reserrp tree))
               (cst-identifier-chars-okp tree))
      :fn lex-block-comment-or-doc)
+   (defret cst-identifier-chars-okp-of-lex-block-slash-run
+     (implies (not (reserrp tree))
+              (cst-identifier-chars-okp tree))
+     :fn lex-block-slash-run)
    (defret cst-identifier-chars-okp-of-lex-block-item
      (implies (not (reserrp tree))
               (cst-identifier-chars-okp tree))
@@ -2533,11 +2876,14 @@
    :hints (("Goal"
             :in-theory (e/d (identifier-char-cst-okp)
                             (lex-block-comment-or-doc
+                             lex-block-slash-run
                              lex-block-item
                              lex-*-block-item)))
            (and (acl2::occur-lst '(acl2::flag-is 'lex-block-comment-or-doc)
                                  clause)
                 '(:expand ((lex-block-comment-or-doc input))))
+           (and (acl2::occur-lst '(acl2::flag-is 'lex-block-slash-run) clause)
+                '(:expand ((lex-block-slash-run input))))
            (and (acl2::occur-lst '(acl2::flag-is 'lex-block-item) clause)
                 '(:expand ((lex-block-item input))))
            (and (acl2::occur-lst '(acl2::flag-is 'lex-*-block-item) clause)
@@ -2713,9 +3059,8 @@
    (def-word-codes lex-dec-literal
      :enable (word-codes-p-of-lex-dec-digit
               word-codes-p-of-lex-*-dec-digit/underscore))
-   (def-word-codes lex-underscore-as-dec-item)
-   (def-word-codes-rep lex-*-underscore-as-dec-item
-     lex-underscore-as-dec-item)
+   (def-word-codes lex-underscore)
+   (def-word-codes-rep lex-*-underscore lex-underscore)
    (def-word-codes lex-exponent-letter
      :enable (abnf::parse-schars
               abnf::parse-schars-aux
@@ -2725,7 +3070,7 @@
    (def-word-codes lex-float-exponent
      :enable (word-codes-p-of-lex-exponent-letter
               word-codes-p-of-lex-option-sign
-              word-codes-p-of-lex-*-underscore-as-dec-item
+              word-codes-p-of-lex-*-underscore
               word-codes-p-of-lex-dec-digit
               word-codes-p-of-lex-*-dec-digit/underscore))))
 
