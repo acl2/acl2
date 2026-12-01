@@ -110596,6 +110596,13 @@ it."
  &ldquo;Example involving exclusion of parent stobj from
  producer-vars&rdquo;.</p>
 
+ <p>Applied AI-suggested fix (see &ldquo;AI fix 8&rdquo; in ACL2 source file
+ @('serialize-raw.lisp')) to eliminate a soundness bug in @(tsee
+ serialize-read), which could return a value that is not an ACL2 object (in
+ CCL) for a file in an old serialization format that claims to contain no
+ objects.  Such a file now causes an error.  For an example, see @(see
+ community-book) @('system/tests/serialize-read-v1-empty.lisp').</p>
+
  <p>Fixed a soundness bug which was fixed by tweaking the raw Lisp code for
  @(tsee set-bad-lisp-consp-memoize).</p>
 
