@@ -4231,7 +4231,6 @@
 ; For a memoized function x, (number-of-memoized-entries x) is the number of
 ; entries currently stored for x."
 
-  (setq x (coerce-index x))
   (with-global-memoize-lock
    (let ((h (mf-gethash x *memoize-info-ht*)))
      (unless h (error "~a is not memoized." x))

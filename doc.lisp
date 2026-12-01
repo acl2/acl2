@@ -107648,6 +107648,16 @@ Bug Fixes From AI via Eric Smith
   that are [30m[47mhash-table[0m[0m or [30m[47mstobj-table[0m[0m fields.  For an example see
   [community-book] [30m[47msystem/tests/ht-congruent-flush.lisp[0m[0m.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that could allow a [memoize]d function to return a stale value
+  after undoing a [stobj] that was used as a key in a [stobj-table],
+  for example when a [local] [30m[47m[defstobj][0m[0m event in an [30m[47m[encapsulate][0m[0m
+  event was discarded.  For an example, see [community-book]
+  [30m[47msystem/tests/undone-stobj-table-key-memoize.lisp[0m[0m.  The fix is to
+  clear memoized values (with [clear-memoize-tables]); and a warning
+  is issued when that happens; see [stobj-table], specifically its
+  final remark, for relevant discussion.
+
   Fixed a soundness bug due to permitting the [proof-builder]'s
   [30m[47m:SEQUENCE[0m[0m instruction to be invoked directly by the user.  See
   [community-book] [30m[47msystem/tests/pcb-sequence-success-expr.lisp[0m[0m.
@@ -146738,12 +146748,14 @@ Subtopics
   above, [30m[47m(CREATE-ST)[0m[0m) provides a suitable stobj nonetheless.  And if
   that stobj name is among the producer variables of a [30m[47mstobj-let[0m[0m
   form, it will be bound in the underlying hash table when the
-  [30m[47mstobj-let[0m[0m form completes.  End of remark.
+  [30m[47mstobj-let[0m[0m form completes.  End of Remark.
 
-  The remainder of this topic explains the use of stobj-tables by
-  following the example in [community-book]
-  [30m[47mstd/stobjs/stobj-table.lisp[0m[0m.  The first form in that book (after
-  the initial [30m[47m[in-package][0m[0m form) is as follows.
+  We now explain the use of stobj-tables by following the example in
+  [community-book] [30m[47mstd/stobjs/stobj-table.lisp[0m[0m, before concluding
+  with remarks.
+
+  The first form in the book above (after the initial [30m[47m[in-package][0m[0m
+  form) is as follows.
 
     (defstobj stobj-table (tbl :type (stobj-table)))
 
@@ -146845,8 +146857,43 @@ Subtopics
     0
     ACL2 !>
 
-  Finally, we remark that there is nothing special about stobj-table
-  fields with respect to stobj fields of abstract stobjs.")
+  We conclude with remarks.
+
+    * There is nothing special about stobj-table fields with respect to
+      stobj fields of abstract stobjs.
+
+    * You may occasionally see a warning such as the following, pertaining
+      to [memoization].
+
+          ACL2 Warning [Clear-memoize-tables]:  Evaluating (CLEAR-MEMOIZE-TABLES)
+          because the stobj ST1 has an entry being removed from a stobj-table.
+          See :DOC stobj-table.
+
+      The following sequence of commands produces that warning at the
+      final command, [30m[47m(ubt 'st1)[0m[0m; explanation follows.
+
+          (defstobj stobj-table (tbl :type (stobj-table)))
+          (defun st-cnt (stobj-table)
+            (declare (xargs :stobjs stobj-table))
+            (tbl-count stobj-table))
+          (memoize 'st-cnt)
+          (defstobj st1 fld1)
+          (defun update-st1-in-tbl (val stobj-table)
+            (declare (xargs :stobjs stobj-table))
+            (stobj-let ((st1 (tbl-get 'st1 stobj-table (create-st1)))) ; bindings
+                       (st1)                 ; producer variable
+                       (update-fld1 val st1) ; producer
+                       stobj-table           ; consumer
+                       ))
+          (update-st1-in-tbl 3 stobj-table)
+          (st-cnt stobj-table)
+          (ubt 'st1)
+
+      Without clearing memoized values for [30m[47mst-cnt[0m[0m, the value of [30m[47m(st-cnt
+      stobj-table)[0m[0m after that undoing would be 1, when it should be 0
+      because undoing [30m[47mst1[0m[0m removes [30m[47mst1[0m[0m as a key in [30m[47mstobj-table[0m[0m.  ACL2
+      aggressively clears all memoized values in such a case, for
+      simplicity.")
  (STOBJP (POINTERS)
          "See [system-utilities].")
  (STOBJS

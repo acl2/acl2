@@ -110767,6 +110767,16 @@ it."
  are @('hash-table') or @('stobj-table') fields.  For an example see @(see
  community-book) @('system/tests/ht-congruent-flush.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ could allow a @(see memoize)d function to return a stale value after undoing a
+ @(see stobj) that was used as a key in a @(see stobj-table), for example when
+ a @(see local) @(tsee defstobj) event in an @(tsee encapsulate) event was
+ discarded.  For an example, see @(see community-book)
+ @('system/tests/undone-stobj-table-key-memoize.lisp').  The fix is to clear
+ memoized values (with @(see clear-memoize-tables)); and a warning is issued
+ when that happens; see @(see stobj-table), specifically its final remark, for
+ relevant discussion.</p>
+
  <p>Fixed a soundness bug due to permitting the @(see proof-builder)'s
  @(':SEQUENCE') instruction to be invoked directly by the user.  See @(see
  community-book) @('system/tests/pcb-sequence-success-expr.lisp').</p>
@@ -147282,7 +147292,8 @@ work on <tt>(q x)</tt>.</p>
 ; Warning: Keep this in sync with books/std/stobjs/stobj-table.lisp.
 
 ; Note that the raw Lisp implementation of undoing is rather subtle, and not
-; relevant at the user level; so we do not address it here.
+; relevant at the user level; so we do not address it here, other than aspects
+; of it that are user-visible.
 
   :parents (stobj nested-stobjs)
   :short "A @(see stobj) field mapping stobj names to stobjs"
@@ -147381,12 +147392,14 @@ work on <tt>(q x)</tt>.</p>
  provides a suitable stobj nonetheless.  And if that stobj name is among the
  producer variables of a @('stobj-let') form, it will be bound in the
  underlying hash table when the @('stobj-let') form completes.  End of
- remark.</p>
+ Remark.</p>
 
- <p>The remainder of this topic explains the use of stobj-tables by following
- the example in @(see community-book) @('std/stobjs/stobj-table.lisp').  The
- first form in that book (after the initial @(tsee in-package) form) is as
- follows.</p>
+ <p>We now explain the use of stobj-tables by following
+ the example in @(see community-book) @('std/stobjs/stobj-table.lisp'), before
+ concluding with remarks.</p>
+
+ <p>The first form in the book above (after the initial @(tsee in-package)
+ form) is as follows.</p>
 
  @({
  (defstobj stobj-table (tbl :type (stobj-table)))
@@ -147503,8 +147516,52 @@ work on <tt>(q x)</tt>.</p>
  ACL2 !>
  })
 
- <p>Finally, we remark that there is nothing special about stobj-table fields
- with respect to stobj fields of abstract stobjs.</p>")
+ <p>We conclude with remarks.</p>
+
+ <ul>
+
+ <li>There is nothing special about stobj-table fields with respect to stobj
+ fields of abstract stobjs.</li>
+
+ <li>You may occasionally see a warning such as the following, pertaining to
+ @(see memoization).
+
+ @({
+ ACL2 Warning [Clear-memoize-tables]:  Evaluating (CLEAR-MEMOIZE-TABLES)
+ because the stobj ST1 has an entry being removed from a stobj-table.
+ See :DOC stobj-table.
+ })
+
+ The following sequence of commands produces that warning at the final command,
+ @('(ubt 'st1)'); explanation follows.
+
+ @({
+ (defstobj stobj-table (tbl :type (stobj-table)))
+ (defun st-cnt (stobj-table)
+   (declare (xargs :stobjs stobj-table))
+   (tbl-count stobj-table))
+ (memoize 'st-cnt)
+ (defstobj st1 fld1)
+ (defun update-st1-in-tbl (val stobj-table)
+   (declare (xargs :stobjs stobj-table))
+   (stobj-let ((st1 (tbl-get 'st1 stobj-table (create-st1)))) ; bindings
+              (st1)                 ; producer variable
+              (update-fld1 val st1) ; producer
+              stobj-table           ; consumer
+              ))
+ (update-st1-in-tbl 3 stobj-table)
+ (st-cnt stobj-table)
+ (ubt 'st1)
+ })
+
+ Without clearing memoized values for @('st-cnt'), the value of @('(st-cnt
+ stobj-table)') after that undoing would be 1, when it should be 0 because
+ undoing @('st1') removes @('st1') as a key in @('stobj-table').  ACL2
+ aggressively clears all memoized values in such a case, for simplicity.
+
+ </li>
+
+ </ul>")
 
 (defxdoc stop-proof-tree
   :parents (proof-tree)
