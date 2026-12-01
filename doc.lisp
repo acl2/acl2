@@ -107222,6 +107222,13 @@ Bug Fixes From AI via Eric Smith
   capture when instantiating the constraints.  See the comment in
   [30m[47mremove-capture-in-constraint-lst[0m[0m.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that could cause a variable in the initial value form of a [30m[47mWITH[0m[0m
+  clause of a [30m[47mDO[0m[0m [30m[47m[loop$][0m[0m expression (see [do-loop$]) to be treated as
+  a [df] when it is not one, for example [30m[47mx[0m[0m in [30m[47m(loop$ with x of-type
+  double-float = x ...)[0m[0m.  For an example, see [community-book]
+  [30m[47msystem/tests/do-loop-with-init-df-scope.lisp[0m[0m.
+
   Applied AI-suggested fix (slightly modified) to eliminate a soundness
   bug in could occur (in SBCL and perhaps other host Lisps) after
   undoing a definition of a function with [df] inputs or outputs, for
@@ -107376,6 +107383,14 @@ Bug Fixes From AI via Eric Smith
   For an example of the issue, see [community-book]
   [30m[47msystem/tests/memoize-invoke-macro-alias.lisp[0m[0m.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  for functions memoized with [30m[47m:aokp t[0m[0m (see [30m[47m[memoize][0m[0m) that call
+  [30m[47m[apply$][0m[0m: a stored value could survive a [30m[47m[defattach][0m[0m event that
+  changed the attachment of a function called by an applied function.
+  Now the memo table of such a memoized function is cleared by every
+  [30m[47m[defattach][0m[0m event.  For an example, see [community-book]
+  [30m[47msystem/tests/memoize-aokp-apply-defattach.lisp[0m[0m.
+
   Fixed a soundness bug due to allowing [30m[47m[double-float][0m[0m type
   [declaration]s that were not at the top level.  For an example, see
   [community-book] [30m[47msystem/tests/double-float-type-is-atomic.lisp[0m[0m.
@@ -107465,6 +107480,14 @@ Bug Fixes From AI via Eric Smith
   [community-book] [30m[47msystem/tests/nested-stobj-errors-input.lsp[0m[0m under
   the header, ``Example involving exclusion of parent stobj from
   producer-vars''.
+
+  Applied AI-suggested fix (see ``AI fix 8'' in ACL2 source file
+  [30m[47mserialize-raw.lisp[0m[0m) to eliminate a soundness bug in
+  [30m[47m[serialize-read][0m[0m, which could return a value that is not an ACL2
+  object (in CCL) for a file in an old serialization format that
+  claims to contain no objects.  Such a file now causes an error.
+  For an example, see [community-book]
+  [30m[47msystem/tests/serialize-read-v1-empty.lisp[0m[0m.
 
   Fixed a soundness bug which was fixed by tweaking the raw Lisp code
   for [30m[47m[set-bad-lisp-consp-memoize][0m[0m.
@@ -107556,6 +107579,13 @@ Bug Fixes From AI via Eric Smith
 
     ; Formerly an error:
     (foo *ar* 0 1)
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed [guard] verification to omit the guard obligations for
+  the body of a [30m[47m[loop$][0m[0m statement whose iteration variable is
+  declared to have certain types, for example [30m[47mreal[0m[0m or [30m[47mcomplex[0m[0m.  For
+  an example, see [community-book]
+  [30m[47msystem/tests/loop-of-type-real-guards.lisp[0m[0m.
 
   When an [30m[47m:[0m[0m[equivalence] rule is considered for admission, it is no
   longer an error if the indicated equivalence relation is already a

@@ -110704,6 +110704,12 @@ it."
  (foo *ar* 0 1)
  })
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed @(see guard) verification to omit the guard obligations for the body
+ of a @(tsee loop$) statement whose iteration variable is declared to have
+ certain types, for example @('real') or @('complex').  For an example, see
+ @(see community-book) @('system/tests/loop-of-type-real-guards.lisp').</p>
+
  <p>When an @(':')@(see equivalence) rule is considered for admission, it is no
  longer an error if the indicated equivalence relation is already a known
  equivalence relation (other than @('equal')).  Instead, the intended new
