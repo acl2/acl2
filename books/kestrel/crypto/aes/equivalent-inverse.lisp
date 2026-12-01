@@ -114,14 +114,6 @@
          (len key))
   :hints (("Goal" :in-theory (enable invmixkey))))
 
-(defthm bv-arrayp-list-of-update-nth
-  (implies (and (acl2::bv-arrayp bytesize len val)
-;                (natp index)
-                (<= index (len items))
-                (acl2::bv-arrayp-list bytesize len items))
-           (acl2::bv-arrayp-list bytesize len (update-nth index val items)))
-  :hints (("Goal" :in-theory (enable acl2::bv-arrayp-list update-nth))))
-
 (local
   (defthmd update-subrange-of-update-nth
     (implies (and (< low start)
