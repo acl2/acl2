@@ -28,6 +28,7 @@
 (local (include-book "kestrel/bv/slice2" :dir :system))
 (local (include-book "kestrel/arrays-2d/bv-arrays-2d" :dir :system)) ; for BV-ARRAYP-of-GET-COLUMN
 (local (include-book "kestrel/bv/rules" :dir :system)) ; for unsigned-byte-p-when-top-bit-0
+
 (local (in-theory (disable true-listp)))
 
 (local (in-theory (enable acl2::integerp-of-nth-when-bv-arrayp
@@ -363,8 +364,6 @@
 
 ;The bit-vector representation of the special polynomial m(x) = x^8+x^4+x^3+x+1.
 (defconst *m* #b100011011)
-
-(in-theory (disable integer-length))
 
 ; Multiply the polynomial b by the polynomial x, modulo m.  There is of course a
 ;more efficient way to do this while remaining in the 8 bit (not 9 bit) world.
