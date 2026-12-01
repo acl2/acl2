@@ -10,6 +10,7 @@
 
 (in-package "AES")
 
+(include-book "gf")
 (include-book "aes-spec")
 (include-book "inversion")
 (include-book "equivalent-inverse")
