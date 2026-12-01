@@ -1718,12 +1718,13 @@
 ; and if it has a "*" there, it has a "*" or a "/" after that.
 
 (local
- (def-first-of-tree->string "not-star-bang"
-   (and (not (equal first #x2a))
-        (not (equal first #x21)))))
-
-(local
- (def-first-of-tree->string "block-comment-or-doc" (equal first #x2f)))
+ (progn
+   (def-first-of-tree->string "not-star-bang-slash"
+     (and (not (equal first #x2a))
+          (not (equal first #x21))))
+   (def-first-of-tree->string "block-comment-or-doc" (equal first #x2f))
+   (def-first-of-tree->string "block-star-run" (equal first #x2a))
+   (def-first-of-tree->string "block-slash-run" (equal first #x2f))))
 
 (defruledl start-of-tree->string-when-block-first-item
   (implies (cst-matchp tree "block-first-item")
@@ -1734,11 +1735,55 @@
                            (and (consp (cdr string))
                                 (equal (cadr string) #x2a))))))
   :enable (tree-matching
-           first-of-tree->string-when-not-star-bang
-           first-of-tree->string-when-block-comment-or-doc)
+           not-tree-match-element-p-of-rulename-when-leafterm
+           first-of-tree->string-when-not-star-bang-slash
+           first-of-tree->string-when-block-comment-or-doc
+           first-of-tree->string-when-block-star-run
+           first-of-tree->string-when-block-slash-run)
   :expand ((:free (element rules)
             (abnf::tree-match-element-p tree element rules))
            (abnf::tree-terminatedp tree)))
+
+; The same for the first item with the items after it, if they are there:
+; with nothing there, the string is empty.
+
+(defruledl start-of-tree->string-when-option-block-items
+  (implies (cst-matchp tree "[ block-first-item *block-item ]")
+           (b* ((string (abnf::tree->string tree)))
+             (and (not (equal (car string) #x21))
+                  (implies (equal (car string) #x2a)
+                           (and (consp (cdr string))
+                                (equal (cadr string) #x2a))))))
+  :enable tree-matching
+  :use (:instance start-of-tree->string-when-block-first-item
+                  (tree (car (car (abnf::tree-nonleaf->branches tree)))))
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+; The stars before the closing */ of a block comment, with that */,
+; start with a star, which is followed by another star or by the slash.
+
+(defruledl car-of-append-of-stars-and-star
+  (implies (cst-list-elem-matchp trees "\"*\"")
+           (equal (car (append (abnf::tree-list->string trees)
+                               (cons #x2a y)))
+                  #x2a))
+  :induct (len trees)
+  :enable (tree-matching
+           (:induction len)))
+
+(defruledl start-of-append-of-stars-and-close
+  (implies (cst-list-elem-matchp trees "\"*\"")
+           (b* ((string (append (abnf::tree-list->string trees)
+                                '(#x2a #x2f))))
+             (and (equal (car string) #x2a)
+                  (consp (cdr string))
+                  (or (equal (cadr string) #x2a)
+                      (equal (cadr string) #x2f)))))
+  :cases ((consp trees))
+  :enable (tree-matching
+           car-of-append-of-stars-and-star))
 
 (defruledl plain-start-of-tree->string-when-block-comment
   (implies (cst-matchp tree "block-comment")
@@ -1747,19 +1792,44 @@
                   (or (not (prefixp (list #x2f #x2a #x2a) string))
                       (prefixp (list #x2f #x2a #x2a #x2a) string)
                       (prefixp (list #x2f #x2a #x2a #x2f) string)))))
-  :enable (tree-matching
-           start-of-tree->string-when-block-first-item)
+  :enable tree-matching
+  :disable tree-match-element-p-of-option
+  :use ((:instance start-of-tree->string-when-option-block-items
+                   (tree (car (cadr (abnf::tree-nonleaf->branches tree)))))
+        (:instance start-of-append-of-stars-and-close
+                   (trees (caddr (abnf::tree-nonleaf->branches tree)))))
+  :cases ((consp (abnf::tree->string
+                  (car (cadr (abnf::tree-nonleaf->branches tree))))))
   :expand ((:free (element rules)
             (abnf::tree-match-element-p tree element rules))
            (abnf::tree-terminatedp tree)))
 
 ; A comment is of one of six kinds.
+; A comment whose string starts with /* is a block comment,
+; and its string is one complete block comment [SC2].
 ; For the block comments, the lexer succeeds on a complete block comment
 ; (see lex-lexeme-succeeds-when-block-comment-string-p,
 ; proved with the other theorems about [SC2]):
 ; the characters are Unicode scalar values, and [SC3] holds.
 
-(defruledl lex-lexeme-succeeds-when-comment
+(defruledl block-comment-string-p-of-tree->string-when-comment
+  (implies (and (cst-matchp tree "comment")
+                (prefixp '(#x2f #x2a) (abnf::tree->string tree)))
+           (block-comment-string-p (abnf::tree->string tree)))
+  :enable (tree-matching
+           start-of-tree->string-when-line-comment
+           start-of-tree->string-when-outer-line-doc
+           start-of-tree->string-when-inner-line-doc
+           block-comment-string-p-of-tree->string-when-block-comment
+           block-comment-string-p-of-tree->string-when-outer-block-doc
+           block-comment-string-p-of-tree->string-when-inner-block-doc)
+  :disable (abnf::tree->string)
+  :expand ((abnf::tree->string tree)
+           (:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+(defruledl lex-lexeme-succeeds-when-comment-and-closed
   (b* ((sub (car (car (abnf::tree-nonleaf->branches tree)))))
     (implies (and (cst-matchp tree "comment")
                   (implies (prefixp '(#x2f #x2a) (abnf::tree->string tree))
@@ -1800,6 +1870,24 @@
             (abnf::tree-match-element-p tree element rules))
            (abnf::tree-terminatedp tree)))
 
+(defruledl lex-lexeme-succeeds-when-comment
+  (b* ((sub (car (car (abnf::tree-nonleaf->branches tree)))))
+    (implies (and (cst-matchp tree "comment")
+                  (unicode::scalar-value-listp (abnf::tree->string tree))
+                  (nat-listp rest)
+                  (unicode::scalar-value-listp rest)
+                  (lexeme-cst-maximal-p tree rest)
+                  (implies (not (or (cst-matchp sub "line-comment")
+                                    (cst-matchp sub "block-comment")))
+                           (not (member-equal #xd (abnf::tree->string tree)))))
+             (not (reserrp (mv-nth 0 (lex-lexeme
+                                      (append (abnf::tree->string tree)
+                                              rest)))))))
+  :hints (("Goal"
+           :in-theory (theory 'acl2::minimal-theory)
+           :use (lex-lexeme-succeeds-when-comment-and-closed
+                 block-comment-string-p-of-tree->string-when-comment))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Number literals: the digits.
@@ -1807,11 +1895,10 @@
 ; After a radix prefix, and in an exponent,
 ; the lexer takes the underscores, then requires a digit,
 ; and then takes all the digits and underscores that it can.
-; The rules have a list of items (digits and underscores), a digit,
-; and another list of items.
+; The rules have underscores, a digit,
+; and a list of items (digits and underscores).
 ; On the string of trees for those,
-; the lexer finds a digit after the underscores at the start:
-; the first item that is not an underscore, or the required digit.
+; the lexer finds the digit after the underscores at the start.
 
 (local
  (def-first-of-tree->string "bin-digit"
@@ -1822,95 +1909,34 @@
  (defmacro def-digit-after-underscores (radix)
    (b* ((pkg 'lex-dec-digit)
         (digit-fn (acl2::packn-pos (list 'lex- radix '-digit) pkg))
-        (underscore-fn (acl2::packn-pos (list 'lex-underscore-as- radix '-item)
-                                        pkg))
-        (underscores-fn (acl2::packn-pos
-                         (list 'lex-*-underscore-as- radix '-item) pkg))
         (digit-rule (acl2::concatenate
                      'acl2::string
                      (acl2::string-downcase (acl2::symbol-name radix))
                      "-digit"))
-        (item-rule (acl2::concatenate 'acl2::string
-                                      "( " digit-rule " / \"_\" )"))
-        (step-thm (acl2::packn-pos (list underscores-fn '-when-underscore)
-                                   pkg))
-        (stop-thm (acl2::packn-pos (list underscores-fn '-when-not-underscore)
-                                   pkg))
-        (item-thm (acl2::packn-pos (list radix '-item-is-underscore-or-digit)
-                                   pkg))
         (digit-thm (acl2::packn-pos (list digit-fn '-when-tree-match) pkg))
         (first-thm (acl2::packn-pos (list 'first-of-tree->string-when-
                                           (acl2::string-upcase digit-rule))
                                     'lex-whitespace-char)))
-     `(progn
-        (defruledl ,step-thm
-          (implies (and (nat-listp x)
-                        (consp x)
-                        (equal (car x) #x5f))
-                   (equal (mv-nth 1 (,underscores-fn x))
-                          (mv-nth 1 (,underscores-fn (cdr x)))))
-          :expand (,underscores-fn x)
-          :enable (,underscore-fn
-                   parse-ichars-when-caseless-chars
-                   abnf::not-reserrp-when-treep
-                   prefixp
-                   nthcdr))
-        (defruledl ,stop-thm
-          (implies (and (nat-listp x)
-                        (not (and (consp x)
-                                  (equal (car x) #x5f))))
-                   (equal (mv-nth 1 (,underscores-fn x))
-                          x))
-          :expand (,underscores-fn x)
-          :enable (,underscore-fn
-                   parse-ichars-of-underscore-when-not-underscore))
-        (defrulel ,item-thm
-          (implies (and (cst-matchp item ,item-rule)
-                        (nat-listp rest))
-                   (or (equal (abnf::tree->string item) (list #x5f))
-                       (and (consp (abnf::tree->string item))
-                            (not (equal (car (abnf::tree->string item)) #x5f))
-                            (not (reserrp
-                                  (mv-nth 0 (,digit-fn
-                                             (append (abnf::tree->string item)
-                                                     rest))))))))
-          :rule-classes nil
-          :enable (tree-matching
-                   inline-groups
-                   ,digit-thm
-                   ,first-thm)
-          :expand ((:free (element rules)
-                    (abnf::tree-match-element-p item element rules))
-                   (abnf::tree-terminatedp item)))
-        (defruledl ,(acl2::packn-pos
-                     (list digit-fn '-after-leading-underscores) pkg)
-          (implies (and (cst-list-elem-matchp trees ,item-rule)
-                        (cst-matchp dg ,digit-rule)
-                        (nat-listp rest))
-                   (not (reserrp
-                         (mv-nth 0 (,digit-fn
-                                    (mv-nth 1 (,underscores-fn
-                                               (append
-                                                (abnf::tree-list->string trees)
-                                                (append
-                                                 (abnf::tree->string dg)
-                                                 rest)))))))))
-          :induct (len trees)
-          :enable (tree-matching
-                   ,step-thm
-                   ,stop-thm
-                   ,digit-thm
-                   ,first-thm
-                   nat-listp-of-tree->string-when-cst-matchp$
-                   (:induction len))
-          :disable (tree-matching-openers abnf::tree->string)
-          :hints ('(:use (:instance
-                          ,item-thm
-                          (item (car trees))
-                          (rest (append
-                                 (abnf::tree-list->string (cdr trees))
-                                 (append (abnf::tree->string dg)
-                                         rest)))))))))))
+     `(defruledl ,(acl2::packn-pos
+                   (list digit-fn '-after-leading-underscores) pkg)
+        (implies (and (cst-list-elem-matchp trees "\"_\"")
+                      (cst-matchp dg ,digit-rule)
+                      (nat-listp rest))
+                 (not (reserrp
+                       (mv-nth 0 (,digit-fn
+                                  (mv-nth 1 (lex-*-underscore
+                                             (append
+                                              (abnf::tree-list->string trees)
+                                              (append
+                                               (abnf::tree->string dg)
+                                               rest)))))))))
+        :enable (lex-*-underscore-when-tree-list-match
+                 lex-underscore
+                 parse-ichars-of-underscore-when-not-underscore
+                 ,digit-thm
+                 ,first-thm
+                 nat-listp-of-tree->string-when-cst-matchp$)
+        :disable (abnf::tree->string)))))
 
 (local
  (progn
@@ -1932,7 +1958,8 @@
                                    (mv-nth 1 (lex-*-bin-digit/underscore
                                               rest))))))
      :enable (lex-*-bin-digit/underscore-of-lex-bin-digit
-              lex-*-bin-digit/underscore-of-lex-*-underscore-as-bin-item
+              lex-*-bin-digit/underscore-of-lex-*-underscore
+              lex-*-bin-digit/underscore-of-append-when-underscore-trees-match
               lex-*-bin-digit/underscore-of-append-when-tree-list-match
               lex-*-bin-digit/underscore-of-append-when-digit-tree-match
               lex-bin-digit-after-leading-underscores))
@@ -1942,7 +1969,8 @@
                                    (mv-nth 1 (lex-*-oct-digit/underscore
                                               rest))))))
      :enable (lex-*-oct-digit/underscore-of-lex-oct-digit
-              lex-*-oct-digit/underscore-of-lex-*-underscore-as-oct-item
+              lex-*-oct-digit/underscore-of-lex-*-underscore
+              lex-*-oct-digit/underscore-of-append-when-underscore-trees-match
               lex-*-oct-digit/underscore-of-append-when-tree-list-match
               lex-*-oct-digit/underscore-of-append-when-digit-tree-match
               lex-oct-digit-after-leading-underscores))
@@ -1952,7 +1980,8 @@
                                    (mv-nth 1 (lex-*-hex-digit/underscore
                                               rest))))))
      :enable (lex-*-hex-digit/underscore-of-lex-hex-digit
-              lex-*-hex-digit/underscore-of-lex-*-underscore-as-hex-item
+              lex-*-hex-digit/underscore-of-lex-*-underscore
+              lex-*-hex-digit/underscore-of-append-when-underscore-trees-match
               lex-*-hex-digit/underscore-of-append-when-tree-list-match
               lex-*-hex-digit/underscore-of-append-when-digit-tree-match
               lex-hex-digit-after-leading-underscores))
@@ -1960,7 +1989,7 @@
      :hyp (nat-listp rest)
      :enable (lex-exponent-letter-when-tree-match
               lex-option-sign-when-tree-match
-              parse-ichars-of-sign-of-dec-items-and-dec-digit
+              parse-ichars-of-sign-of-underscores-and-dec-digit
               lex-dec-digit-after-leading-underscores))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -3173,6 +3202,20 @@
               (identifier-continue-codes-p x)))
   :enable identifier-continue-codes-p)
 
+(def-identifier-continue-codes-when-tree-match "\"_\""
+  :name identifier-continue-codes-p-when-underscore)
+
+(defruled identifier-continue-codes-p-when-underscore-list
+  (implies (cst-list-elem-matchp trees "\"_\"")
+           (identifier-continue-codes-p (abnf::tree-list->string trees)))
+  :induct (len trees)
+  :enable (tree-matching
+           identifier-continue-codes-p-of-append
+           identifier-continue-codes-p-of-nil
+           identifier-continue-codes-p-when-underscore
+           (:induction len))
+  :disable tree-matching-openers)
+
 (defmacro def-identifier-continue-codes-when-radix-literal (radix
                                                             &key digit-enable)
   (b* ((r (acl2::string-downcase (symbol-name radix)))
@@ -3209,6 +3252,7 @@
        (def-identifier-continue-codes-when-tree-match ,lit-rule
          :enable (,digit-thm
                   ,list-thm
+                  identifier-continue-codes-p-when-underscore-list
                   identifier-continue-codes-p-of-cons-of-code)))))
 
 (progn
@@ -4207,6 +4251,27 @@
            (abnf::tree-terminatedp tree)
            (:free (a b) (digits/underscores-p (cons a b) hexp))))
 
+(defruledl digits/underscores-p-when-underscore
+  (implies (cst-matchp tree "\"_\"")
+           (digits/underscores-p (abnf::tree->string tree) hexp))
+  :enable (tree-matching
+           digits/underscores-p)
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)
+           (:free (a b) (digits/underscores-p (cons a b) hexp))))
+
+(defruledl digits/underscores-p-when-underscore-list
+  (implies (cst-list-elem-matchp trees "\"_\"")
+           (digits/underscores-p (abnf::tree-list->string trees) hexp))
+  :induct (len trees)
+  :enable (tree-matching
+           digits/underscores-p-of-append-2
+           digits/underscores-p-when-underscore
+           (:induction len))
+  :disable tree-matching-openers
+  :expand ((digits/underscores-p nil hexp)))
+
 (local
  (defmacro def-radix-literal-string-p-when-radix-literal (radix hexp
                                                           &key digit-enable)
@@ -4261,6 +4326,7 @@
           :enable (tree-matching
                    radix-literal-string-p
                    digits/underscores-p-of-append-2
+                   digits/underscores-p-when-underscore-list
                    ,digit-thm
                    ,list-thm
                    nat-listp-of-tree->string-when-cst-matchp$
@@ -4530,6 +4596,123 @@
            (cst-matchp tree "lexeme"))
   :enable (lexeme-cst-p cst-matchp$))
 
+; The condition [SC2] in lexeme-cst-okp is a cross-check:
+; every lexeme CST satisfies it.
+; A lexeme CST whose string starts with /* holds a block comment,
+; whose string is one complete block comment (see above, for a comment).
+; Whitespace and tokens do not start with /*:
+; of the tokens, only punctuation starts with a slash,
+; and no punctuation has a star after it.
+
+(local
+ (defmacro def-not-slash-first (rule &key enable)
+   `(def-first-of-tree->string ,rule
+      (not (equal first #x2f))
+      :name ,(acl2::packn-pos (list 'not-slash-first-when-
+                                    (acl2::string-upcase rule))
+                              'lex-whitespace-char)
+      :enable ,enable)))
+
+(local
+ (progn
+   (def-not-slash-first "whitespace-char")
+   (def-not-slash-first "whitespace"
+     :enable (not-slash-first-when-whitespace-char))
+   (def-not-slash-first "ascii-letter")
+   (def-not-slash-first "non-ascii-identifier-start")
+   (def-not-slash-first "identifier-start"
+     :enable (not-slash-first-when-ascii-letter
+              not-slash-first-when-non-ascii-identifier-start))
+   (def-not-slash-first "identifier-or-keyword"
+     :enable (not-slash-first-when-identifier-start))
+   (def-not-slash-first "raw-identifier")
+   (def-not-slash-first "raw-lifetime")
+   (def-not-slash-first "lifetime-token"
+     :enable (not-slash-first-when-raw-lifetime))
+   (def-not-slash-first "char-literal")
+   (def-not-slash-first "byte-literal")
+   (def-not-slash-first "dquote")
+   (def-not-slash-first "string-literal"
+     :enable (not-slash-first-when-dquote))
+   (def-not-slash-first "byte-string-literal")
+   (def-not-slash-first "c-string-literal")
+   (def-not-slash-first "raw-string-literal")
+   (def-not-slash-first "raw-byte-string-literal")
+   (def-not-slash-first "raw-c-string-literal")
+   (def-not-slash-first "dec-digit")
+   (def-not-slash-first "dec-literal"
+     :enable (not-slash-first-when-dec-digit))
+   (def-not-slash-first "float-literal"
+     :enable (not-slash-first-when-dec-literal))
+   (def-not-slash-first "delimiter")))
+
+(defruledl not-slash-first-when-integer-literal
+  (implies (cst-matchp tree "integer-literal")
+           (and (consp (abnf::tree->string tree))
+                (not (equal (car (abnf::tree->string tree)) #x2f))))
+  :use first-of-tree->string-when-integer-literal)
+
+(defruledl not-star-second-when-punctuation
+  (implies (and (cst-matchp tree "punctuation")
+                (equal (car (abnf::tree->string tree)) #x2f))
+           (not (equal (cadr (abnf::tree->string tree)) #x2a)))
+  :enable tree-matching
+  :expand ((:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+(defruledl not-slash-star-when-token
+  (implies (cst-matchp tree "token")
+           (not (prefixp '(#x2f #x2a) (abnf::tree->string tree))))
+  :enable (tree-matching
+           not-star-second-when-punctuation
+           not-slash-first-when-identifier-or-keyword
+           not-slash-first-when-raw-identifier
+           not-slash-first-when-lifetime-token
+           not-slash-first-when-char-literal
+           not-slash-first-when-byte-literal
+           not-slash-first-when-string-literal
+           not-slash-first-when-byte-string-literal
+           not-slash-first-when-c-string-literal
+           not-slash-first-when-raw-string-literal
+           not-slash-first-when-raw-byte-string-literal
+           not-slash-first-when-raw-c-string-literal
+           not-slash-first-when-integer-literal
+           not-slash-first-when-float-literal
+           not-slash-first-when-delimiter)
+  :disable (abnf::tree->string)
+  :expand ((abnf::tree->string tree)
+           (:free (element rules)
+            (abnf::tree-match-element-p tree element rules))
+           (abnf::tree-terminatedp tree)))
+
+(defruled block-comment-string-p-of-tree->string-when-lexeme-cst-p
+  :short "A lexeme CST whose string starts with @('/*')
+          has the string of one complete block comment [SC2]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "So the conjunct for [SC2] in @(tsee lexeme-cst-okp)
+     follows from the grammar:
+     it is a cross-check of the rules for block comments,
+     not a restriction of the valid lexemes.
+     Only a block comment starts with @('/*'),
+     and the string of a CST for a block comment
+     is one complete block comment
+     (see @(tsee block-comment-string-p-of-tree->string-when-block-comment))."))
+  (implies (and (lexeme-cst-p tree)
+                (prefixp '(#x2f #x2a) (abnf::tree->string tree)))
+           (block-comment-string-p (abnf::tree->string tree)))
+  :enable (cst-matchp-of-lexeme-when-lexeme-cst-p
+           prefixp)
+  :use (lexeme-facts
+        (:instance not-slash-first-when-whitespace
+                   (tree (car (car (abnf::tree-nonleaf->branches tree)))))
+        (:instance block-comment-string-p-of-tree->string-when-comment
+                   (tree (car (car (abnf::tree-nonleaf->branches tree)))))
+        (:instance not-slash-star-when-token
+                   (tree (car (car (abnf::tree-nonleaf->branches tree)))))))
+
 ; The characters of a lexeme CST are Unicode scalar values,
 ; as are those of every tree of the grammar.
 
@@ -4757,8 +4940,8 @@
      and from the uniqueness of correct lexings,
      @(tsee equal-of-lexeme-cst-list->strings-when-lexing-okp).")
    (xdoc::p
-    "The CSTs themselves may differ:
-     the grammar gives some strings more than one CST
+    "This is about the strings of the CSTs:
+     that the CSTs themselves are the same is not proved
      (see @(see lexing-uniqueness))."))
   (implies (lexing-okp trees input)
            (equal (lexeme-cst-list->strings (lexemize-rust input))

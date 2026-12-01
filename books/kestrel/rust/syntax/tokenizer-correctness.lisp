@@ -2077,6 +2077,7 @@
    (def-plain-codes-when-tree-match "float-exponent"
      :enable (inline-groups
               identifier-continue-codes-p-when-dec-digit
+              identifier-continue-codes-p-when-underscore-list
               identifier-continue-codes-p-when-dec-item-list))
    (def-plain-codes-when-tree-match "float-literal"
      :sc4 t

@@ -704,10 +704,11 @@
       (and (<= #x30 nat) (<= nat #xd7ff))
       (and (<= #xe000 nat) (<= nat #x10ffff))))
 
-(def-lex-char-class "not-star-bang"
+(def-lex-char-class "not-star-bang-slash"
   (or (<= nat #x20)
       (and (<= #x22 nat) (<= nat #x29))
-      (and (<= #x2b nat) (<= nat #xd7ff))
+      (and (<= #x2b nat) (<= nat #x2e))
+      (and (<= #x30 nat) (<= nat #xd7ff))
       (and (<= #xe000 nat) (<= nat #x10ffff))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1407,13 +1408,10 @@
      @('dec-literal'), @('bin-literal'),
      @('oct-literal'), and @('hex-literal')
      uses an anonymous group @('( <radix>-digit / \"_\" )').
-     For each radix, we generate:
-     a lexing function for one group instance;
-     a lexing function for an underscore-only group instance
-     (used for the part of a radix-prefixed literal
-     before its first digit); and
+     For each radix, we generate
+     a lexing function for one group instance, and
      (separately, via @(tsee def-lex-repetition))
-     lexing functions for @('*') repetitions of the group."))
+     a lexing function for @('*') repetitions of the group."))
 
   (defmacro def-lex-digit/underscore-group (fn-name digit-fn group-string)
     (b* ((len<=-thm (acl2::packn-pos (list 'len-of- fn-name '-<=) fn-name))
@@ -1487,68 +1485,6 @@
            (implies (not (reserrp tree))
                     (abnf::tree-terminatedp tree))
            :hints (("Goal" :use ,match-thm
-                           :in-theory (enable cst-matchp)))))))
-
-  (defmacro def-lex-underscore-item (fn-name group-string)
-    (b* ((len<=-thm (acl2::packn-pos (list 'len-of- fn-name '-<=) fn-name))
-         (len<-thm (acl2::packn-pos (list 'len-of- fn-name '-<) fn-name))
-         (decomp-thm (acl2::packn-pos (list 'input-decomposition-of- fn-name)
-                                      fn-name))
-         (term-thm (acl2::packn-pos (list 'tree-terminatedp-of- fn-name)
-                                    fn-name))
-         (match-thm (acl2::packn-pos (list 'cst-matchp-of- fn-name) fn-name)))
-      `(define ,fn-name ((input nat-listp))
-         :returns (mv (tree abnf::tree-resultp)
-                      (rest-input nat-listp))
-         :short ,(acl2::concatenate
-                  'acl2::string
-                  "Lex an underscore as a @('" group-string "').")
-         (b* (((mv tree1 input1) (abnf::parse-ichars "_" input))
-              ((when (reserrp tree1))
-               (mv (reserrf-push tree1) (nat-list-fix input))))
-           (mv (abnf::make-tree-nonleaf
-                :rulename? nil
-                :branches (list (list tree1)))
-               input1))
-         ///
-         (defret ,len<=-thm
-           (<= (len rest-input) (len input))
-           :rule-classes :linear)
-         (defret ,len<-thm
-           (implies (not (reserrp tree))
-                    (< (len rest-input) (len input)))
-           :rule-classes :linear)
-         (defret ,decomp-thm
-           (implies (not (reserrp tree))
-                    (equal (append (abnf::tree->string tree) rest-input)
-                           (nat-list-fix input)))
-           :hints (("Goal"
-                    :in-theory (enable input-decomposition-of-parse-ichars
-                                       abnf::tree->string
-                                       abnf::tree-list->string
-                                       abnf::tree-list-list->string))))
-         (defret ,match-thm
-           (implies (not (reserrp tree))
-                    (cst-matchp tree ,group-string))
-           :hints (("Goal"
-                    :in-theory
-                    (enable cst-matchp
-                            tree-match-of-make-tree-nonleaf-group-elem
-                            tree-match-element-p-when-cst-matchp$
-                            tree-match-of-parse-ichars-elem
-                            tree-terminatedp-of-parse-ichars
-                            abnf::tree-terminatedp
-                            abnf::tree-list-terminatedp
-                            abnf::tree-list-list-terminatedp
-                            abnf::tree-list-list-match-alternation-p
-                            abnf::tree-list-list-match-concatenation-p
-                            abnf::tree-list-match-repetition-p
-                            abnf::tree-list-match-element-p
-                            abnf::numrep-match-repeat-range-p))))
-         (defret ,term-thm
-           (implies (not (reserrp tree))
-                    (abnf::tree-terminatedp tree))
-           :hints (("Goal" :use ,match-thm
                            :in-theory (enable cst-matchp))))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1565,12 +1501,6 @@
 (def-lex-digit/underscore-group lex-hex-digit/underscore
   lex-hex-digit "( hex-digit / \"_\" )")
 
-(def-lex-underscore-item lex-underscore-as-bin-item "( bin-digit / \"_\" )")
-
-(def-lex-underscore-item lex-underscore-as-oct-item "( oct-digit / \"_\" )")
-
-(def-lex-underscore-item lex-underscore-as-hex-item "( hex-digit / \"_\" )")
-
 (def-lex-repetition lex-*-dec-digit/underscore
   lex-dec-digit/underscore "( dec-digit / \"_\" )" "*( dec-digit / \"_\" )")
 
@@ -1583,14 +1513,51 @@
 (def-lex-repetition lex-*-hex-digit/underscore
   lex-hex-digit/underscore "( hex-digit / \"_\" )" "*( hex-digit / \"_\" )")
 
-(def-lex-repetition lex-*-underscore-as-bin-item
-  lex-underscore-as-bin-item "( bin-digit / \"_\" )" "*( bin-digit / \"_\" )")
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(def-lex-repetition lex-*-underscore-as-oct-item
-  lex-underscore-as-oct-item "( oct-digit / \"_\" )" "*( oct-digit / \"_\" )")
+; The underscores before the first digit of
+; a literal with a radix prefix, and of an exponent.
 
-(def-lex-repetition lex-*-underscore-as-hex-item
-  lex-underscore-as-hex-item "( hex-digit / \"_\" )" "*( hex-digit / \"_\" )")
+(define lex-underscore ((input nat-listp))
+  :returns (mv (tree abnf::tree-resultp)
+               (rest-input nat-listp))
+  :short "Lex a @('\"_\"') element."
+  (b* (((mv tree input1) (abnf::parse-ichars "_" input))
+       ((when (reserrp tree))
+        (mv (reserrf-push tree) (nat-list-fix input))))
+    (mv tree input1))
+  ///
+
+  (defret len-of-lex-underscore-<=
+    (<= (len rest-input) (len input))
+    :rule-classes :linear)
+
+  (defret len-of-lex-underscore-<
+    (implies (not (reserrp tree))
+             (< (len rest-input) (len input)))
+    :rule-classes :linear)
+
+  (defret input-decomposition-of-lex-underscore
+    (implies (not (reserrp tree))
+             (equal (append (abnf::tree->string tree) rest-input)
+                    (nat-list-fix input)))
+    :hints (("Goal" :in-theory (enable input-decomposition-of-parse-ichars))))
+
+  (defret cst-matchp-of-lex-underscore
+    (implies (not (reserrp tree))
+             (cst-matchp tree "\"_\""))
+    :hints (("Goal" :in-theory (enable cst-matchp
+                                       tree-match-of-parse-ichars-elem
+                                       tree-terminatedp-of-parse-ichars))))
+
+  (defret tree-terminatedp-of-lex-underscore
+    (implies (not (reserrp tree))
+             (abnf::tree-terminatedp tree))
+    :hints (("Goal" :use cst-matchp-of-lex-underscore
+                    :in-theory (enable cst-matchp)))))
+
+(def-lex-repetition lex-*-underscore
+  lex-underscore "\"_\"" "*\"_\"")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1661,14 +1628,14 @@
     "The rules @('bin-literal'), @('oct-literal'), and @('hex-literal')
      all have the form")
    (xdoc::codeblock
-    "x-literal = prefix *( x-digit / \"_\" ) x-digit *( x-digit / \"_\" )")
+    "x-literal = prefix *\"_\" x-digit *( x-digit / \"_\" )")
    (xdoc::p
     "Lexing commits to the radix after the prefix [SC7]:
-     underscores before the first digit
-     become the first repetition,
-     the first digit becomes the mandatory element,
+     the underscores before the first digit
+     are the first repetition,
+     the first digit is the mandatory element,
      and everything after it (digits and underscores, greedily)
-     becomes the second repetition.
+     is the second repetition.
      If there is no digit, lexing fails
      (e.g. @('0b') and @('0b_') do not lex, per [SC7]).
      If a decimal digit immediately follows the literal
@@ -1787,15 +1754,15 @@
 
 (def-lex-radix-literal lex-bin-literal
   "0b" "bin-literal"
-  lex-*-underscore-as-bin-item lex-bin-digit lex-*-bin-digit/underscore)
+  lex-*-underscore lex-bin-digit lex-*-bin-digit/underscore)
 
 (def-lex-radix-literal lex-oct-literal
   "0o" "oct-literal"
-  lex-*-underscore-as-oct-item lex-oct-digit lex-*-oct-digit/underscore)
+  lex-*-underscore lex-oct-digit lex-*-oct-digit/underscore)
 
 (def-lex-radix-literal lex-hex-literal
   "0x" "hex-literal"
-  lex-*-underscore-as-hex-item lex-hex-digit lex-*-hex-digit/underscore)
+  lex-*-underscore lex-hex-digit lex-*-hex-digit/underscore)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -2254,11 +2221,6 @@
 ; [SC14] (a float literal that ends with its period) is checked
 ; by number-period-ahead-p, defined with the integer literals above.
 
-(def-lex-underscore-item lex-underscore-as-dec-item "( dec-digit / \"_\" )")
-
-(def-lex-repetition lex-*-underscore-as-dec-item
-  lex-underscore-as-dec-item "( dec-digit / \"_\" )" "*( dec-digit / \"_\" )")
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define lex-exponent-letter ((input nat-listp))
@@ -2392,11 +2354,11 @@
     "After the exponent letter and the optional sign,
      the digits are lexed as in the radix-prefixed integer literals
      (see @(tsee def-lex-radix-literal)):
-     underscores before the first digit
-     become the first repetition,
-     the first digit becomes the mandatory element,
+     the underscores before the first digit
+     are the first repetition,
+     the first digit is the mandatory element,
      and everything after it (digits and underscores, greedily)
-     becomes the second repetition.
+     is the second repetition.
      If there is no digit, lexing fails:
      an exponent without digits is a reserved form [SC7],
      which the callers reject."))
@@ -2404,7 +2366,7 @@
        ((when (reserrp tree-letter))
         (mv (reserrf-push tree-letter) (nat-list-fix input)))
        ((mv tree-sign input2) (lex-option-sign input1))
-       ((mv trees-lead input3) (lex-*-underscore-as-dec-item input2))
+       ((mv trees-lead input3) (lex-*-underscore input2))
        ((mv tree-digit input4) (lex-dec-digit input3))
        ((when (reserrp tree-digit))
         (mv (reserrf (list :no-digits-in-exponent)) (nat-list-fix input)))
@@ -2434,7 +2396,7 @@
                     (nat-list-fix input)))
     :hints (("Goal"
              :in-theory
-             (enable input-decomposition-of-lex-*-underscore-as-dec-item
+             (enable input-decomposition-of-lex-*-underscore
                      abnf::tree->string
                      abnf::tree-list->string
                      abnf::tree-list-list->string))))
@@ -2451,8 +2413,8 @@
                      tree-list-match-repetition-p-when-cst-list-rep-matchp$
                      tree-terminatedp-of-lex-exponent-letter
                      tree-terminatedp-of-lex-option-sign
-                     tree-list-terminatedp-of-lex-*-underscore-as-dec-item
-                     cst-list-elem-matchp-of-lex-*-underscore-as-dec-item
+                     tree-list-terminatedp-of-lex-*-underscore
+                     cst-list-elem-matchp-of-lex-*-underscore
                      cst-matchp-of-lex-dec-digit
                      tree-terminatedp-of-lex-dec-digit
                      cst-list-rep-matchp-of-lex-*-dec-digit/underscore
@@ -2835,49 +2797,6 @@
 
 (def-lex-option lex-option-suffix
   lex-suffix "[ suffix ]")
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define lex-underscore ((input nat-listp))
-  :returns (mv (tree abnf::tree-resultp)
-               (rest-input nat-listp))
-  :short "Lex a @('\"_\"') element."
-  (b* (((mv tree input1) (abnf::parse-ichars "_" input))
-       ((when (reserrp tree))
-        (mv (reserrf-push tree) (nat-list-fix input))))
-    (mv tree input1))
-  ///
-
-  (defret len-of-lex-underscore-<=
-    (<= (len rest-input) (len input))
-    :rule-classes :linear)
-
-  (defret len-of-lex-underscore-<
-    (implies (not (reserrp tree))
-             (< (len rest-input) (len input)))
-    :rule-classes :linear)
-
-  (defret input-decomposition-of-lex-underscore
-    (implies (not (reserrp tree))
-             (equal (append (abnf::tree->string tree) rest-input)
-                    (nat-list-fix input)))
-    :hints (("Goal" :in-theory (enable input-decomposition-of-parse-ichars))))
-
-  (defret cst-matchp-of-lex-underscore
-    (implies (not (reserrp tree))
-             (cst-matchp tree "\"_\""))
-    :hints (("Goal" :in-theory (enable cst-matchp
-                                       tree-match-of-parse-ichars-elem
-                                       tree-terminatedp-of-parse-ichars))))
-
-  (defret tree-terminatedp-of-lex-underscore
-    (implies (not (reserrp tree))
-             (abnf::tree-terminatedp tree))
-    :hints (("Goal" :use cst-matchp-of-lex-underscore
-                    :in-theory (enable cst-matchp)))))
-
-(def-lex-repetition lex-*-underscore
-  lex-underscore "\"_\"" "*\"_\"")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -5138,6 +5057,189 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; The stars and slashes within a block comment.
+
+(define lex-block-star ((input nat-listp))
+  :returns (mv (tree abnf::tree-resultp)
+               (rest-input nat-listp))
+  :short "Lex a @('\"*\"') element within a block comment."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A @('*') immediately followed by a @('/') closes a comment,
+     so it is not one of these elements: the function fails on it."))
+  (b* ((input (nat-list-fix input))
+       ((when (prefixp (list #x2a #x2f) input)) ; */
+        (mv (reserrf (list :found "*/" :required "*")) input))
+       ((mv tree input1) (abnf::parse-ichars "*" input))
+       ((when (reserrp tree))
+        (mv (reserrf-push tree) input)))
+    (mv tree input1))
+  ///
+
+  (defret len-of-lex-block-star-<=
+    (<= (len rest-input) (len input))
+    :rule-classes :linear)
+
+  (defret len-of-lex-block-star-<
+    (implies (not (reserrp tree))
+             (< (len rest-input) (len input)))
+    :rule-classes :linear)
+
+  (defret input-decomposition-of-lex-block-star
+    (implies (not (reserrp tree))
+             (equal (append (abnf::tree->string tree) rest-input)
+                    (nat-list-fix input)))
+    :hints (("Goal" :in-theory (enable input-decomposition-of-parse-ichars))))
+
+  (defret cst-matchp-of-lex-block-star
+    (implies (not (reserrp tree))
+             (cst-matchp tree "\"*\""))
+    :hints (("Goal" :in-theory (enable cst-matchp
+                                       tree-match-of-parse-ichars-elem
+                                       tree-terminatedp-of-parse-ichars))))
+
+  (defret tree-terminatedp-of-lex-block-star
+    (implies (not (reserrp tree))
+             (abnf::tree-terminatedp tree))
+    :hints (("Goal" :use cst-matchp-of-lex-block-star
+                    :in-theory (enable cst-matchp)))))
+
+(def-lex-repetition lex-*-block-star
+  lex-block-star "\"*\"" "*\"*\"")
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define lex-block-slash ((input nat-listp))
+  :returns (mv (tree abnf::tree-resultp)
+               (rest-input nat-listp))
+  :short "Lex a @('\"/\"') element within a block comment."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A @('/') immediately followed by a @('*') opens a nested comment,
+     so it is not one of these elements: the function fails on it."))
+  (b* ((input (nat-list-fix input))
+       ((when (prefixp (list #x2f #x2a) input)) ; /*
+        (mv (reserrf (list :found "/*" :required "/")) input))
+       ((mv tree input1) (abnf::parse-ichars "/" input))
+       ((when (reserrp tree))
+        (mv (reserrf-push tree) input)))
+    (mv tree input1))
+  ///
+
+  (defret len-of-lex-block-slash-<=
+    (<= (len rest-input) (len input))
+    :rule-classes :linear)
+
+  (defret len-of-lex-block-slash-<
+    (implies (not (reserrp tree))
+             (< (len rest-input) (len input)))
+    :rule-classes :linear)
+
+  (defret input-decomposition-of-lex-block-slash
+    (implies (not (reserrp tree))
+             (equal (append (abnf::tree->string tree) rest-input)
+                    (nat-list-fix input)))
+    :hints (("Goal" :in-theory (enable input-decomposition-of-parse-ichars))))
+
+  (defret cst-matchp-of-lex-block-slash
+    (implies (not (reserrp tree))
+             (cst-matchp tree "\"/\""))
+    :hints (("Goal" :in-theory (enable cst-matchp
+                                       tree-match-of-parse-ichars-elem
+                                       tree-terminatedp-of-parse-ichars))))
+
+  (defret tree-terminatedp-of-lex-block-slash
+    (implies (not (reserrp tree))
+             (abnf::tree-terminatedp tree))
+    :hints (("Goal" :use cst-matchp-of-lex-block-slash
+                    :in-theory (enable cst-matchp)))))
+
+(def-lex-repetition lex-*-block-slash
+  lex-block-slash "\"/\"" "*\"/\"")
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define lex-block-star-run ((input nat-listp))
+  :returns (mv (tree abnf::tree-resultp)
+               (rest-input nat-listp))
+  :short "Lex a @('block-star-run')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These are the stars within a block comment that do not close it,
+     with the character after them,
+     which is neither a @('*') nor a @('/').
+     The function fails on the stars before a closing @('*/'):
+     the last of them is not one of these elements
+     (see @(tsee lex-block-star)),
+     and no character other than @('*') and @('/')
+     follows the others."))
+  (b* (((mv tree1 input1) (lex-block-star input))
+       ((when (reserrp tree1))
+        (mv (reserrf-push tree1) (nat-list-fix input)))
+       ((mv trees2 input2) (lex-*-block-star input1))
+       ((mv tree3 input3) (lex-not-star-slash input2))
+       ((when (reserrp tree3))
+        (mv (reserrf-push tree3) (nat-list-fix input))))
+    (mv (abnf::make-tree-nonleaf
+         :rulename? (abnf::rulename "block-star-run")
+         :branches (list (cons tree1 trees2) (list tree3)))
+        input3))
+  ///
+
+  (defret len-of-lex-block-star-run-<=
+    (<= (len rest-input) (len input))
+    :rule-classes :linear)
+
+  (defret len-of-lex-block-star-run-<
+    (implies (not (reserrp tree))
+             (< (len rest-input) (len input)))
+    :rule-classes :linear)
+
+  (defret input-decomposition-of-lex-block-star-run
+    (implies (not (reserrp tree))
+             (equal (append (abnf::tree->string tree) rest-input)
+                    (nat-list-fix input)))
+    :hints (("Goal"
+             :in-theory
+             (enable input-decomposition-of-lex-*-block-star
+                     abnf::tree->string
+                     abnf::tree-list->string
+                     abnf::tree-list-list->string))))
+
+  (defret cst-matchp-of-lex-block-star-run
+    (implies (not (reserrp tree))
+             (cst-matchp tree "block-star-run"))
+    :hints (("Goal"
+             :in-theory
+             (enable cst-matchp
+                     tree-match-of-make-tree-nonleaf-elem
+                     tree-match-element-p-when-cst-matchp$
+                     tree-list-match-element-p-when-cst-list-elem-matchp$
+                     cst-matchp-of-lex-block-star
+                     tree-terminatedp-of-lex-block-star
+                     cst-list-elem-matchp-of-lex-*-block-star
+                     tree-list-terminatedp-of-lex-*-block-star
+                     tree-terminatedp-of-lex-not-star-slash
+                     abnf::tree-terminatedp
+                     abnf::tree-list-terminatedp
+                     abnf::tree-list-list-terminatedp
+                     abnf::tree-list-list-match-alternation-p
+                     abnf::tree-list-list-match-concatenation-p
+                     abnf::tree-list-match-repetition-p
+                     abnf::tree-list-match-element-p
+                     abnf::numrep-match-repeat-range-p))))
+
+  (defret tree-terminatedp-of-lex-block-star-run
+    (implies (not (reserrp tree))
+             (abnf::tree-terminatedp tree))
+    :hints (("Goal" :use cst-matchp-of-lex-block-star-run
+                    :in-theory (enable cst-matchp)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defines lex-block-comment-or-doc-fns
   :short "Lexing functions for (nested) block comments."
   :long
@@ -5157,10 +5259,13 @@
      @(tsee lex-outer-block-doc), and @(tsee lex-inner-block-doc).
      An item that starts with @('/*') is always a nested comment,
      as in rustc.
-     The item repetition stops at the first point where
-     the remaining input starts with @('*/'),
-     which closes the current comment:
-     this realizes the [SC2] side condition
+     An item does not start with @('*/'),
+     which closes the current comment
+     (see @(tsee lex-block-star)),
+     so the item repetition stops there at the latest;
+     it stops before the stars that precede a closing @('*/'),
+     which the function for a comment takes after the items.
+     This is the scan of [SC2]
      (see @(see extra-grammatical-restrictions)).")
    (xdoc::p
     "The termination measure pairs the input length with
@@ -5170,7 +5275,13 @@
      which the @(tsee mbt) test makes available
      to the termination proof.
      Guard verification is deferred until
-     the length theorems are available."))
+     the length theorems are available.")
+   (xdoc::p
+    "The function for a @('block-slash-run') is one of these functions
+     because the slashes may be followed by a nested comment:
+     the last slash before a @('*') opens that comment
+     (see @(tsee lex-block-slash)),
+     and the slashes before it are the run."))
   :verify-guards nil
 
   (define lex-block-comment-or-doc ((input nat-listp))
@@ -5181,7 +5292,8 @@
          ((when (reserrp tree-open))
           (mv (reserrf-push tree-open) (nat-list-fix input)))
          ((mv trees-items input2) (lex-*-block-item input1))
-         ((mv tree-close input3) (abnf::parse-ichars "*/" input2))
+         ((mv trees-stars input3) (lex-*-block-star input2))
+         ((mv tree-close input4) (abnf::parse-ichars "*/" input3))
          ((when (reserrp tree-close))
           (mv (reserrf (list :unclosed-block-comment))
               (nat-list-fix input))))
@@ -5189,13 +5301,42 @@
            :rulename? (abnf::rulename "block-comment-or-doc")
            :branches (list (list tree-open)
                            trees-items
+                           trees-stars
                            (list tree-close)))
+          input4)))
+
+  (define lex-block-slash-run ((input nat-listp))
+    :returns (mv (tree abnf::tree-resultp)
+                 (rest-input nat-listp))
+    :measure (acl2::two-nats-measure (len input) 1)
+    (b* (((mv tree1 input1) (lex-block-slash input))
+         ((when (reserrp tree1))
+          (mv (reserrf-push tree1) (nat-list-fix input)))
+         ((mv trees2 input2) (lex-*-block-slash input1))
+         ((mv tree3 input3) (lex-not-star-slash input2))
+         ((when (not (reserrp tree3)))
+          (mv (abnf::make-tree-nonleaf
+               :rulename? (abnf::rulename "block-slash-run")
+               :branches (list (cons tree1 trees2)
+                               (list (abnf::make-tree-nonleaf
+                                      :rulename? nil
+                                      :branches (list (list tree3))))))
+              input3))
+         ((mv tree3 input3) (lex-block-comment-or-doc input2))
+         ((when (reserrp tree3))
+          (mv (reserrf-push tree3) (nat-list-fix input))))
+      (mv (abnf::make-tree-nonleaf
+           :rulename? (abnf::rulename "block-slash-run")
+           :branches (list (cons tree1 trees2)
+                           (list (abnf::make-tree-nonleaf
+                                  :rulename? nil
+                                  :branches (list (list tree3))))))
           input3)))
 
   (define lex-block-item ((input nat-listp))
     :returns (mv (tree abnf::tree-resultp)
                  (rest-input nat-listp))
-    :measure (acl2::two-nats-measure (len input) 1)
+    :measure (acl2::two-nats-measure (len input) 2)
     (b* ((input (nat-list-fix input))
          ((when (prefixp (list #x2f #x2a) input)) ; starts with /*
           (b* (((mv tree input1) (lex-block-comment-or-doc input))
@@ -5210,28 +5351,24 @@
                :rulename? (abnf::rulename "block-item")
                :branches (list (list tree)))
               input1))
-         ((mv tree input1) (abnf::parse-ichars "*" input))
+         ((mv tree input1) (lex-block-star-run input))
          ((when (not (reserrp tree)))
           (mv (abnf::make-tree-nonleaf
                :rulename? (abnf::rulename "block-item")
                :branches (list (list tree)))
               input1))
-         ((mv tree input1) (abnf::parse-ichars "/" input))
-         ((when (not (reserrp tree)))
-          (mv (abnf::make-tree-nonleaf
-               :rulename? (abnf::rulename "block-item")
-               :branches (list (list tree)))
-              input1)))
-      (mv (reserrf (list :found :end-of-input :required "block-item"))
-          input)))
+         ((mv tree input1) (lex-block-slash-run input))
+         ((when (reserrp tree)) (mv (reserrf-push tree) input)))
+      (mv (abnf::make-tree-nonleaf
+           :rulename? (abnf::rulename "block-item")
+           :branches (list (list tree)))
+          input1)))
 
   (define lex-*-block-item ((input nat-listp))
     :returns (mv (trees abnf::tree-listp)
                  (rest-input nat-listp))
-    :measure (acl2::two-nats-measure (len input) 2)
+    :measure (acl2::two-nats-measure (len input) 3)
     (b* ((input (nat-list-fix input))
-         ((when (prefixp (list #x2a #x2f) input)) ; stop before */ [SC2]
-          (mv nil input))
          ((mv tree input1) (lex-block-item input))
          ((when (reserrp tree)) (mv nil input))
          ((unless (mbt (< (len input1) (len input)))) (mv nil input))
@@ -5245,6 +5382,10 @@
       (<= (len rest-input) (len input))
       :rule-classes :linear
       :fn lex-block-comment-or-doc)
+    (defret len-of-lex-block-slash-run-<=
+      (<= (len rest-input) (len input))
+      :rule-classes :linear
+      :fn lex-block-slash-run)
     (defret len-of-lex-block-item-<=
       (<= (len rest-input) (len input))
       :rule-classes :linear
@@ -5255,9 +5396,11 @@
       :fn lex-*-block-item)
     :hints (("Goal"
              :expand ((lex-block-comment-or-doc input)
+                      (lex-block-slash-run input)
                       (lex-block-item input)
                       (lex-*-block-item input))
              :in-theory (enable lex-block-comment-or-doc
+                                lex-block-slash-run
                                 lex-block-item
                                 lex-*-block-item))))
 
@@ -5267,6 +5410,11 @@
                (< (len rest-input) (len input)))
       :rule-classes :linear
       :fn lex-block-comment-or-doc)
+    (defret len-of-lex-block-slash-run-<
+      (implies (not (reserrp tree))
+               (< (len rest-input) (len input)))
+      :rule-classes :linear
+      :fn lex-block-slash-run)
     (defret len-of-lex-block-item-<
       (implies (not (reserrp tree))
                (< (len rest-input) (len input)))
@@ -5278,9 +5426,11 @@
       :fn lex-*-block-item)
     :hints (("Goal"
              :expand ((lex-block-comment-or-doc input)
+                      (lex-block-slash-run input)
                       (lex-block-item input)
                       (lex-*-block-item input))
              :in-theory (enable lex-block-comment-or-doc
+                                lex-block-slash-run
                                 lex-block-item
                                 lex-*-block-item))))
 
@@ -5292,6 +5442,11 @@
                (equal (append (abnf::tree->string tree) rest-input)
                       (nat-list-fix input)))
       :fn lex-block-comment-or-doc)
+    (defret input-decomposition-of-lex-block-slash-run
+      (implies (not (reserrp tree))
+               (equal (append (abnf::tree->string tree) rest-input)
+                      (nat-list-fix input)))
+      :fn lex-block-slash-run)
     (defret input-decomposition-of-lex-block-item
       (implies (not (reserrp tree))
                (equal (append (abnf::tree->string tree) rest-input)
@@ -5303,21 +5458,29 @@
       :fn lex-*-block-item)
     :hints (("Goal"
              :expand ((lex-block-comment-or-doc input)
+                      (lex-block-slash-run input)
                       (lex-block-item input)
                       (lex-*-block-item input))
              :in-theory (enable lex-block-comment-or-doc
+                                lex-block-slash-run
                                 lex-block-item
                                 lex-*-block-item
                                 input-decomposition-of-parse-ichars
-                                       abnf::tree->string
-                                       abnf::tree-list->string
-                                       abnf::tree-list-list->string))))
+                                input-decomposition-of-lex-*-block-star
+                                input-decomposition-of-lex-*-block-slash
+                                abnf::tree->string
+                                abnf::tree-list->string
+                                abnf::tree-list-list->string))))
 
   (std::defret-mutual cst-matchp-of-lex-block-comment-or-doc-fns
     (defret cst-matchp-of-lex-block-comment-or-doc
       (implies (not (reserrp tree))
                (cst-matchp tree "block-comment-or-doc"))
       :fn lex-block-comment-or-doc)
+    (defret cst-matchp-of-lex-block-slash-run
+      (implies (not (reserrp tree))
+               (cst-matchp tree "block-slash-run"))
+      :fn lex-block-slash-run)
     (defret cst-matchp-of-lex-block-item
       (implies (not (reserrp tree))
                (cst-matchp tree "block-item"))
@@ -5327,20 +5490,31 @@
       :fn lex-*-block-item)
     :hints (("Goal"
              :expand ((lex-block-comment-or-doc input)
+                      (lex-block-slash-run input)
                       (lex-block-item input)
                       (lex-*-block-item input))
              :in-theory
              (enable lex-block-comment-or-doc
+                     lex-block-slash-run
                      lex-block-item
                      lex-*-block-item
                      cst-matchp
                      cst-list-elem-matchp
                      tree-match-of-make-tree-nonleaf-elem
+                     tree-match-of-make-tree-nonleaf-group-elem
                      tree-match-element-p-when-cst-matchp$
                      tree-list-match-element-p-when-cst-list-elem-matchp$
                      tree-match-of-parse-ichars-elem
                      tree-terminatedp-of-parse-ichars
                      tree-terminatedp-of-lex-not-star-slash
+                     cst-matchp-of-lex-block-star-run
+                     tree-terminatedp-of-lex-block-star-run
+                     cst-matchp-of-lex-block-slash
+                     tree-terminatedp-of-lex-block-slash
+                     cst-list-elem-matchp-of-lex-*-block-slash
+                     tree-list-terminatedp-of-lex-*-block-slash
+                     cst-list-elem-matchp-of-lex-*-block-star
+                     tree-list-terminatedp-of-lex-*-block-star
                      abnf::tree-terminatedp
                      abnf::tree-list-terminatedp
                      abnf::tree-list-list-terminatedp
@@ -5355,6 +5529,13 @@
              (abnf::tree-terminatedp tree))
     :fn lex-block-comment-or-doc
     :hints (("Goal" :use cst-matchp-of-lex-block-comment-or-doc
+                    :in-theory (enable cst-matchp))))
+
+  (defret tree-terminatedp-of-lex-block-slash-run
+    (implies (not (reserrp tree))
+             (abnf::tree-terminatedp tree))
+    :fn lex-block-slash-run
+    :hints (("Goal" :use cst-matchp-of-lex-block-slash-run
                     :in-theory (enable cst-matchp))))
 
   (defret tree-terminatedp-of-lex-block-item
@@ -5390,10 +5571,17 @@
   (xdoc::topstring
    (xdoc::p
     "This is what a plain block comment has right after its @('/*'),
-     unless the comment is @('/**/') or @('/***/'):
+     unless only stars come before its closing @('*/'):
      a nested block comment, if the input starts with @('/*');
-     otherwise a character other than @('*') and @('!');
-     otherwise @('**')."))
+     otherwise a character other than @('*'), @('!'), and @('/');
+     otherwise two or more stars
+     and a character other than @('*') and @('/'),
+     that is, a @('*') and a @('block-star-run');
+     otherwise a @('block-slash-run').
+     The function fails on the stars before a closing @('*/'),
+     as the function for a @('block-star-run') does
+     (see @(tsee lex-block-star-run)):
+     those stars are not a first item."))
   (b* ((input (nat-list-fix input))
        ((when (prefixp (list #x2f #x2a) input)) ; /*
         (b* (((mv tree input1) (lex-block-comment-or-doc input))
@@ -5402,13 +5590,21 @@
                :rulename? (abnf::rulename "block-first-item")
                :branches (list (list tree)))
               input1)))
-       ((mv tree input1) (lex-not-star-bang input))
+       ((mv tree input1) (lex-not-star-bang-slash input))
        ((when (not (reserrp tree)))
         (mv (abnf::make-tree-nonleaf
              :rulename? (abnf::rulename "block-first-item")
              :branches (list (list tree)))
             input1))
-       ((mv tree input1) (abnf::parse-ichars "**" input))
+       ((mv tree-star input1) (lex-block-star input))
+       ((when (not (reserrp tree-star)))
+        (b* (((mv tree-run input2) (lex-block-star-run input1))
+             ((when (reserrp tree-run)) (mv (reserrf-push tree-run) input)))
+          (mv (abnf::make-tree-nonleaf
+               :rulename? (abnf::rulename "block-first-item")
+               :branches (list (list tree-star) (list tree-run)))
+              input2)))
+       ((mv tree input1) (lex-block-slash-run input))
        ((when (reserrp tree)) (mv (reserrf-push tree) input)))
     (mv (abnf::make-tree-nonleaf
          :rulename? (abnf::rulename "block-first-item")
@@ -5445,7 +5641,13 @@
                      tree-match-of-parse-ichars-elem
                      tree-terminatedp-of-parse-ichars
                      tree-terminatedp-of-lex-block-comment-or-doc
-                     tree-terminatedp-of-lex-not-star-bang
+                     tree-terminatedp-of-lex-not-star-bang-slash
+                     cst-matchp-of-lex-block-star
+                     tree-terminatedp-of-lex-block-star
+                     cst-matchp-of-lex-block-star-run
+                     tree-terminatedp-of-lex-block-star-run
+                     cst-matchp-of-lex-block-slash-run
+                     tree-terminatedp-of-lex-block-slash-run
                      abnf::tree-terminatedp
                      abnf::tree-list-terminatedp
                      abnf::tree-list-list-terminatedp
@@ -5471,41 +5673,37 @@
   (xdoc::topstring
    (xdoc::p
     "This is a block comment that is not a doc comment.
-     The two fixed forms @('/**/') and @('/***/') are tried first:
-     in an input that starts with @('/***/'),
-     the comment ends there [SC2],
-     while the general form would take the first two stars
-     as the first item and go on past the @('/').
-     In the general form, the items after the first one
+     After the @('/*') there is a first item and other items,
+     or neither:
+     the function for the first item fails
+     when only stars come before the closing @('*/'),
+     as in @('/**/') and @('/***/').
+     The items after the first one, the stars before the closing @('*/'),
+     and the closing @('*/')
      are lexed as in every block comment
      (see @(tsee lex-block-comment-or-doc-fns))."))
-  (b* (((mv tree input1) (abnf::parse-ichars "/**/" input))
-       ((when (not (reserrp tree)))
-        (mv (abnf::make-tree-nonleaf
-             :rulename? (abnf::rulename "block-comment")
-             :branches (list (list tree)))
-            input1))
-       ((mv tree input1) (abnf::parse-ichars "/***/" input))
-       ((when (not (reserrp tree)))
-        (mv (abnf::make-tree-nonleaf
-             :rulename? (abnf::rulename "block-comment")
-             :branches (list (list tree)))
-            input1))
-       ((mv tree1 input1) (abnf::parse-ichars "/*" input))
+  (b* (((mv tree1 input1) (abnf::parse-ichars "/*" input))
        ((when (reserrp tree1))
         (mv (reserrf-push tree1) (nat-list-fix input)))
-       ((mv tree2 input2) (lex-block-first-item input1))
-       ((when (reserrp tree2))
-        (mv (reserrf-push tree2) (nat-list-fix input)))
-       ((mv trees3 input3) (lex-*-block-item input2))
-       ((mv tree4 input4) (abnf::parse-ichars "*/" input3))
+       ((mv tree-first input2) (lex-block-first-item input1))
+       ((mv tree2 input3)
+        (if (reserrp tree-first)
+            (mv (abnf::make-tree-nonleaf :rulename? nil :branches nil)
+                input1)
+          (b* (((mv trees-items input3) (lex-*-block-item input2)))
+            (mv (abnf::make-tree-nonleaf
+                 :rulename? nil
+                 :branches (list (list tree-first) trees-items))
+                input3))))
+       ((mv trees3 input4) (lex-*-block-star input3))
+       ((mv tree4 input5) (abnf::parse-ichars "*/" input4))
        ((when (reserrp tree4))
         (mv (reserrf (list :unclosed-block-comment))
             (nat-list-fix input))))
     (mv (abnf::make-tree-nonleaf
          :rulename? (abnf::rulename "block-comment")
          :branches (list (list tree1) (list tree2) trees3 (list tree4)))
-        input4))
+        input5))
   ///
 
   (defret len-of-lex-block-comment-<=
@@ -5522,6 +5720,7 @@
              (equal (append (abnf::tree->string tree) rest-input)
                     (nat-list-fix input)))
     :hints (("Goal" :in-theory (enable input-decomposition-of-parse-ichars
+                                       input-decomposition-of-lex-*-block-star
                                        abnf::tree->string
                                        abnf::tree-list->string
                                        abnf::tree-list-list->string))))
@@ -5533,11 +5732,15 @@
              :in-theory
              (enable cst-matchp
                      tree-match-of-make-tree-nonleaf-elem
+                     tree-match-of-make-tree-nonleaf-option-elem
                      tree-match-element-p-when-cst-matchp$
+                     tree-list-match-element-p-when-cst-list-elem-matchp$
                      tree-list-match-repetition-p-when-cst-list-rep-matchp$
                      tree-match-of-parse-ichars-elem
                      tree-terminatedp-of-parse-ichars
                      tree-terminatedp-of-lex-block-first-item
+                     cst-list-elem-matchp-of-lex-*-block-star
+                     tree-list-terminatedp-of-lex-*-block-star
                      abnf::tree-terminatedp
                      abnf::tree-list-terminatedp
                      abnf::tree-list-list-terminatedp
@@ -5566,7 +5769,9 @@
      other than @('*') and @('/'):
      with a @('*') there the comment is a plain one,
      and a @('/') there ends the plain comment @('/**/').
-     The remaining items are lexed as in every block comment
+     The items, the stars before the closing @('*/'),
+     and the closing @('*/')
+     are lexed as in every block comment
      (see @(tsee lex-block-comment-or-doc-fns))."))
   (b* (((mv tree1 input1) (abnf::parse-ichars "/**" input))
        ((when (reserrp tree1))
@@ -5575,14 +5780,19 @@
        ((when (reserrp tree2))
         (mv (reserrf-push tree2) (nat-list-fix input)))
        ((mv trees3 input3) (lex-*-block-item input2))
-       ((mv tree4 input4) (abnf::parse-ichars "*/" input3))
-       ((when (reserrp tree4))
+       ((mv trees4 input4) (lex-*-block-star input3))
+       ((mv tree5 input5) (abnf::parse-ichars "*/" input4))
+       ((when (reserrp tree5))
         (mv (reserrf (list :unclosed-block-comment))
             (nat-list-fix input))))
     (mv (abnf::make-tree-nonleaf
          :rulename? (abnf::rulename "outer-block-doc")
-         :branches (list (list tree1) (list tree2) trees3 (list tree4)))
-        input4))
+         :branches (list (list tree1)
+                         (list tree2)
+                         trees3
+                         trees4
+                         (list tree5)))
+        input5))
   ///
 
   (defret len-of-lex-outer-block-doc-<=
@@ -5599,6 +5809,7 @@
              (equal (append (abnf::tree->string tree) rest-input)
                     (nat-list-fix input)))
     :hints (("Goal" :in-theory (enable input-decomposition-of-parse-ichars
+                                       input-decomposition-of-lex-*-block-star
                                        abnf::tree->string
                                        abnf::tree-list->string
                                        abnf::tree-list-list->string))))
@@ -5611,10 +5822,13 @@
              (enable cst-matchp
                      tree-match-of-make-tree-nonleaf-elem
                      tree-match-element-p-when-cst-matchp$
+                     tree-list-match-element-p-when-cst-list-elem-matchp$
                      tree-list-match-repetition-p-when-cst-list-rep-matchp$
                      tree-match-of-parse-ichars-elem
                      tree-terminatedp-of-parse-ichars
                      tree-terminatedp-of-lex-not-star-slash
+                     cst-list-elem-matchp-of-lex-*-block-star
+                     tree-list-terminatedp-of-lex-*-block-star
                      abnf::tree-terminatedp
                      abnf::tree-list-terminatedp
                      abnf::tree-list-list-terminatedp
@@ -5639,20 +5853,23 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "After the @('/*!'), the items are lexed as in every block comment
+    "After the @('/*!'), the items, the stars before the closing @('*/'),
+     and the closing @('*/')
+     are lexed as in every block comment
      (see @(tsee lex-block-comment-or-doc-fns))."))
   (b* (((mv tree1 input1) (abnf::parse-ichars "/*!" input))
        ((when (reserrp tree1))
         (mv (reserrf-push tree1) (nat-list-fix input)))
        ((mv trees2 input2) (lex-*-block-item input1))
-       ((mv tree3 input3) (abnf::parse-ichars "*/" input2))
-       ((when (reserrp tree3))
+       ((mv trees3 input3) (lex-*-block-star input2))
+       ((mv tree4 input4) (abnf::parse-ichars "*/" input3))
+       ((when (reserrp tree4))
         (mv (reserrf (list :unclosed-block-comment))
             (nat-list-fix input))))
     (mv (abnf::make-tree-nonleaf
          :rulename? (abnf::rulename "inner-block-doc")
-         :branches (list (list tree1) trees2 (list tree3)))
-        input3))
+         :branches (list (list tree1) trees2 trees3 (list tree4)))
+        input4))
   ///
 
   (defret len-of-lex-inner-block-doc-<=
@@ -5669,6 +5886,7 @@
              (equal (append (abnf::tree->string tree) rest-input)
                     (nat-list-fix input)))
     :hints (("Goal" :in-theory (enable input-decomposition-of-parse-ichars
+                                       input-decomposition-of-lex-*-block-star
                                        abnf::tree->string
                                        abnf::tree-list->string
                                        abnf::tree-list-list->string))))
@@ -5680,6 +5898,9 @@
              :in-theory
              (enable cst-matchp
                      tree-match-of-make-tree-nonleaf-elem
+                     tree-list-match-element-p-when-cst-list-elem-matchp$
+                     cst-list-elem-matchp-of-lex-*-block-star
+                     tree-list-terminatedp-of-lex-*-block-star
                      tree-list-match-repetition-p-when-cst-list-rep-matchp$
                      tree-match-of-parse-ichars-elem
                      tree-terminatedp-of-parse-ichars

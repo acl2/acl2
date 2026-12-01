@@ -45,10 +45,23 @@
 (test-lexeme-strings "\"a b\";" "\"a b\"" ";")
 (test-lexeme-strings "\"a b\"c" "\"a b\"c") ; c is a suffix
 
-; A lexeme whose string has two CSTs (see the lexing-uniqueness topic):
-; the lexer returns one of them, and the string is the same for both.
+; Block comments with nested comments, and with stars and slashes
+; before and after them and before the closing */.
+
+(test-lexeme-strings "/*/**/*/" "/*/**/*/")
+(test-lexeme-strings "/*//**/*/x" "/*//**/*/" "x")
+(test-lexeme-strings "/***/*" "/***/" "*")
+(test-lexeme-strings "/****/" "/****/")
+(test-lexeme-strings "/*a**//" "/*a**/" "/")
+(test-lexeme-strings "/*a//b**c*/" "/*a//b**c*/")
+(test-lexeme-strings "/** a /* b **/ c **/" "/** a /* b **/ c **/")
+(test-lexeme-strings "/*!**/" "/*!**/")
+
+; Underscores in an exponent and after a radix prefix.
 
 (test-lexeme-strings "1e1_2" "1e1_2")
+(test-lexeme-strings "1e_1_2" "1e_1_2")
+(test-lexeme-strings "0b_1_0" "0b_1_0")
 
 ; The result has one string for each tree.
 
