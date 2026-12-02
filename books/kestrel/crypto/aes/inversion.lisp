@@ -219,9 +219,9 @@
                                      ))))))
 
 (local
-  (defthm gf256mult-aux-of-bvxor-in-acc
-    (equal (gf256mult-aux d n ctxn (bvxor 8 acc val))
-           (bvxor 8 val (gf256mult-aux d n ctxn acc)))
+  (defthm gf256mult-aux-of-bvxor-arg4
+    (equal (gf256mult-aux d n ctxn (gf256add acc val))
+           (gf256add val (gf256mult-aux d n ctxn acc)))
     :hints (("Goal" :in-theory (enable gf256mult-aux binary-gf256add)))))
 
 (local
@@ -230,21 +230,35 @@
                   (unsigned-byte-p 8 acc)
                   (unsigned-byte-p 8 ctxn))
              (equal (gf256mult-aux d n ctxn acc)
-                    (bvxor 8 acc (gf256mult-aux d n ctxn 0))))
-    :hints (("Goal" :use (:instance gf256mult-aux-of-bvxor-in-acc (acc 0) (val acc))
-             :in-theory (disable gf256mult-aux-of-bvxor-in-acc)))))
+                    (gf256add acc (gf256mult-aux d n ctxn 0))))
+    :hints (("Goal" :use (:instance gf256mult-aux-of-bvxor-arg4 (acc 0) (val acc))
+             :in-theory (disable gf256mult-aux-of-bvxor-arg4)))))
 
 (local
-  (defthm gf256mult-aux-of-bvxor-arg1
+  (defthm gf256mult-aux-of-gf256ad-arg1
     (implies (and (bytep d1)
                   (bytep d2)
                   (bytep c-times-x-to-the-n)
                   (natp n)
                   (bytep acc))
-             (equal (gf256mult-aux (bvxor 8 d1 d2) n c-times-x-to-the-n acc)
-                    (bvxor 8 (gf256mult-aux d1 n c-times-x-to-the-n acc)
-                           (gf256mult-aux d2 n c-times-x-to-the-n 0))))
-    :hints (("Goal" :in-theory (enable gf256mult-aux)))))
+             (equal (gf256mult-aux (gf256add d1 d2) n c-times-x-to-the-n acc)
+                    (gf256add (gf256mult-aux d1 n c-times-x-to-the-n acc)
+                              (gf256mult-aux d2 n c-times-x-to-the-n 0))))
+    :hints (("Goal" :in-theory (enable gf256mult-aux binary-gf256add)))))
+
+(local
+  (defthm gf256mult-aux-of-gf256add-arg3
+    (implies (and (bytep d)
+                  (bytep ctxn1)
+                  (bytep ctxn2)
+                  (natp n)
+                  (bytep acc))
+             (equal (gf256mult-aux d n (gf256add ctxn1 ctxn2) acc)
+                    (gf256add (gf256mult-aux d n ctxn1 acc)
+                           (gf256mult-aux d n ctxn2 0))))
+    :hints (("Goal" :in-theory (enable gf256mult-aux binary-gf256add)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defthm gf256mult-of-gf256add-arg2
   (implies (and (unsigned-byte-p 8 x)
@@ -253,31 +267,19 @@
            (equal (gf256mult x (gf256add y z))
                   (gf256add (gf256mult x y)
                             (gf256mult x z))))
-  :hints (("Goal" :in-theory (enable gf256mult binary-gf256add))))
+  :hints (("Goal" :in-theory (enable gf256mult))))
 
 (local
-  (defthm gf256mult-aux-of-bvxor-arg3
-    (implies (and (bytep d)
-                  (bytep ctxn1)
-                  (bytep ctxn2)
-                  (natp n)
-                  (bytep acc))
-             (equal (gf256mult-aux d n (bvxor 8 ctxn1 ctxn2) acc)
-                    (bvxor 8 (gf256mult-aux d n ctxn1 acc)
-                           (gf256mult-aux d n ctxn2 0))))
-    :hints (("Goal" :in-theory (enable gf256mult-aux binary-gf256add)))))
-
-(local
-  (defthm gf256mult-of-gf256add-distributivity
+  (defthm gf256mult-of-gf256add-arg1
     (implies (and (unsigned-byte-p 8 x)
                   (unsigned-byte-p 8 y)
                   (unsigned-byte-p 8 z))
              (equal (gf256mult (gf256add x y) z)
                     (gf256add (gf256mult x z) (gf256mult y z))))
-    :hints (("Goal" :in-theory (enable binary-gf256add gf256mult)))))
+    :hints (("Goal" :in-theory (enable gf256mult)))))
 
 (local
-  (defthm gf256mult-of-gf256add-distributivity-back
+  (defthmd gf256mult-of-gf256add-arg1-back
     (implies (and (syntaxp (quotep x))
                   (syntaxp (quotep y))
                   (unsigned-byte-p 8 x)
@@ -285,8 +287,8 @@
                   (unsigned-byte-p 8 z))
              (equal (gf256add (gf256mult x z) (gf256mult y z))
                     (gf256mult (gf256add x y) z)))
-    :hints (("Goal" :use (:instance gf256mult-of-gf256add-distributivity)
-             :in-theory (disable  gf256mult-of-gf256add-distributivity)))))
+    :hints (("Goal" :use (:instance gf256mult-of-gf256add-arg1)
+             :in-theory (disable  gf256mult-of-gf256add-arg1)))))
 
 (local
   (defthm gf256mult-of-gf256add-distributivity-back-with-rest
@@ -381,7 +383,8 @@
     (implies (byte-arrayp *nb* col)
              (equal (invmixcolumn (mixcolumn col))
                     col))
-    :hints (("Goal" :in-theory (enable mixcolumn invmixcolumn)))))
+    :hints (("Goal" :in-theory (e/d (mixcolumn invmixcolumn gf256mult-of-gf256add-arg1-back)
+                                    (gf256mult-of-gf256add-arg1))))))
 
 (local
   (defthm gf256mult-hack-9
@@ -444,7 +447,8 @@
     (implies (byte-arrayp *nb* col)
              (equal (mixcolumn (invmixcolumn col))
                     col))
-    :hints (("Goal" :in-theory (enable invmixcolumn mixcolumn)))))
+    :hints (("Goal" :in-theory (e/d (invmixcolumn mixcolumn gf256mult-of-gf256add-arg1-back)
+                                    (gf256mult-of-gf256add-arg1))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
