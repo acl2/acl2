@@ -14,6 +14,7 @@
 (include-book "substitutions")
 (include-book "abbreviations")
 (include-book "axioms")
+(include-book "provability")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -31,4 +32,5 @@
   :order-subtopics (logic-syntax
                     logic-substitutions
                     logic-abbreviations
-                    axioms))
+                    axioms
+                    provability))
