@@ -24,10 +24,14 @@
   `(unsigned-byte-p 8 ,item))
 
 
-(defun binary-gf256add (x y)
+(defund binary-gf256add (x y)
   (declare (xargs :guard (and (bytep x)
                               (bytep y))))
   (acl2::bvxor 8 x y))
+
+(defthm bytep-of-binary-GF256add
+  (bytep (binary-gf256add x y))
+  :hints (("Goal" :in-theory (enable binary-gf256add))))
 
 ;adapted from the macro for "+".
 (defmacro gf256add (&rest rst)
@@ -67,7 +71,7 @@
                               (natp n)
                               (bytep c-times-x-to-the-n)
                               (bytep acc))
-                  ))
+                  :guard-hints (("Goal" :in-theory (enable binary-gf256add)))))
   (if (or (not (mbt (natp n)))
           (>= n 8))
       acc
@@ -90,7 +94,7 @@
                 ;(bytep c-times-x-to-the-n)
                 (bytep acc))
            (bytep (GF256MULT-AUX D n c-times-x-to-the-n acc)))
-  :hints (("Goal" :in-theory (enable GF256MULT-AUX))))
+  :hints (("Goal" :in-theory (enable GF256MULT-AUX binary-gf256add))))
 
 (defthm bytep-of-GF256MULT
   (bytep (gf256mult c d))
