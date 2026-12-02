@@ -16,6 +16,7 @@
 
 (include-book "abstract-domains/top")
 (include-book "acl2-arrays/top")
+(include-book "acl2-logsem/top")
 (include-book "acl2pl/top")
 (include-book "algorithm-theories/top")
 (include-book "alists-light/top")
