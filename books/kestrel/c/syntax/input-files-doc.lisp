@@ -61,7 +61,7 @@
      "             :include-dirs       ...  ; default nil"
      "             :process            ...  ; default :validate"
      "             :const              ...  ; required, no default"
-     "             :strict-merge       ...  ; default t"
+     "             :strict-types       ...  ; default t"
      "             :keep-going         ...  ; default nil"
      "             :ienv               ...  ; default (ienv-default)"
      "  )"))
@@ -340,7 +340,7 @@
        let @('*const*') be the name of this constant."))
 
     (xdoc::desc
-     "@(':strict-merge') &mdash; default @('t')"
+     "@(':strict-types') &mdash; default @('t')"
      (xdoc::p
       "Boolean flag saying whether validation rejects
        an identifier with external linkage
