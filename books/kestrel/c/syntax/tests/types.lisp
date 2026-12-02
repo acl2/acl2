@@ -795,7 +795,7 @@
 ;; along with the composite relation on it.
 (define type-composite-and-relation ((x typep) (y typep) (ienv ienvp))
   (b* (((mv composite completions & & &)
-        (type-composite x y nil (tmap::empty) (tset::empty) nil 1)))
+        (type-composite x y nil (tmap::empty) (tset::empty) nil 1 ienv)))
     (list composite
           (type-composite-3p x y composite completions ienv))))
 
@@ -1022,7 +1022,7 @@
             nil)))
        ((mv composite completions composites & next-uid-num)
         (type-composite foo bar completions
-                        (tmap::empty) (tset::empty) nil 3)))
+                        (tmap::empty) (tset::empty) nil 3 (irr-ienv))))
     (list composite
           (tmap::lookup (uid-local 3 nil) completions)
           (tmap::lookup (make-uid-pair
@@ -1073,10 +1073,10 @@
                                     nil)))
        ((mv composite1 & & & next-uid-num1)
         (type-composite foo bar completions
-                        (tmap::empty) (tset::empty) nil 3))
+                        (tmap::empty) (tset::empty) nil 3 (irr-ienv)))
        ((mv composite2 & & & next-uid-num2)
         (type-composite bar foo completions
-                        (tmap::empty) (tset::empty) nil 3)))
+                        (tmap::empty) (tset::empty) nil 3 (irr-ienv))))
     (list composite1 next-uid-num1 composite2 next-uid-num2))
   (let ((bar (make-type-struct :uid (uid-local 2 (filepath "bar.c"))
                                :tag/members (type-struni-tag/members-tagged
@@ -1095,10 +1095,10 @@
         (tmap::update (uid-local 1 (filepath "foo.c")) (list member) nil))
        ((mv composite1 & & & &)
         (type-composite foo bar completions
-                        (tmap::empty) (tset::empty) nil 3))
+                        (tmap::empty) (tset::empty) nil 3 (irr-ienv)))
        ((mv composite2 & & & &)
         (type-composite bar foo completions
-                        (tmap::empty) (tset::empty) nil 3)))
+                        (tmap::empty) (tset::empty) nil 3 (irr-ienv))))
     (list composite1 composite2))
   (let ((foo (make-type-struct :uid (uid-local 1 (filepath "foo.c"))
                                :tag/members (type-struni-tag/members-tagged
@@ -1143,7 +1143,7 @@
             nil)))
        ((mv composite completions & & next-uid-num)
         (type-composite foo bar completions
-                        (tmap::empty) (tset::empty) nil 3)))
+                        (tmap::empty) (tset::empty) nil 3 (irr-ienv))))
     (list (tmap::lookup (uid-local 3 nil) completions)
           next-uid-num
           (type-composite-3p foo bar composite completions (irr-ienv))))
@@ -1195,7 +1195,8 @@
                       (make-type-struni-member :name? (ident "q")
                                                :type array-inc)))))
        ((mv composite completions & & next-uid-num)
-        (type-composite foo bar nil (tmap::empty) (tset::empty) nil 3)))
+        (type-composite
+          foo bar nil (tmap::empty) (tset::empty) nil 3 (irr-ienv))))
     (list composite
           completions
           next-uid-num
@@ -1245,7 +1246,7 @@
                                     nil)))
        ((mv composite1 & & & &)
         (type-composite foo bar completions
-                        (tmap::empty) (tset::empty) nil 3))
+                        (tmap::empty) (tset::empty) nil 3 (irr-ienv)))
        ((mv composite2 & & & &)
         (type-composite foo
                         bar
@@ -1255,7 +1256,8 @@
                         (tmap::empty)
                         (tset::empty)
                         nil
-                        3)))
+                        3
+                        (irr-ienv))))
     (list composite1
           (type-composite-3p foo bar composite1 completions (irr-ienv))
           composite2))
@@ -1294,9 +1296,118 @@
                            :kind (type-array-kind-incomplete))
           (make-type-array :of (type-sint)
                            :kind (make-type-array-kind-const-len :len 10))
-          nil (tmap::empty) (tset::empty) nil 1)))
+          nil (tmap::empty) (tset::empty) nil 1 (irr-ienv))))
     (list composites next-uid-num))
   (list (tmap::empty) 1))
+
+;;;;;;;;;;;;;;;;;;;;
+
+;; Conflicting types
+
+;; The contradiction type absorbs any type, in either order.
+(acl2::assert-equal
+  (list (type-composite-and-relation
+          (type-contradiction) (type-sint) (irr-ienv))
+        (type-composite-and-relation
+          (type-sint) (type-contradiction) (irr-ienv)))
+  (list (list (type-contradiction) nil)
+        (list (type-contradiction) nil)))
+
+;; The composite of different basic types is the contradiction type.
+(acl2::assert-equal
+  (type-composite-and-relation (type-sint) (type-float) (irr-ienv))
+  (list (type-contradiction) nil))
+
+;; The composite of pointers to conflicting types
+;; is a pointer to the contradiction type.
+(acl2::assert-equal
+  (type-composite-and-relation (make-type-pointer :to (type-sint))
+                               (make-type-pointer :to (type-float))
+                               (irr-ienv))
+  (list (make-type-pointer :to (type-contradiction)) nil))
+
+;; The composite of arrays of different lengths is the contradiction type.
+(acl2::assert-equal
+  (type-composite-and-relation
+    (make-type-array :of (type-sint)
+                     :kind (make-type-array-kind-const-len :len 3))
+    (make-type-array :of (type-sint)
+                     :kind (make-type-array-kind-const-len :len 4))
+    (irr-ienv))
+  (list (type-contradiction) nil))
+
+;; The composite of complete structs across translation units
+;; whose corresponding members have conflicting types
+;; is a new structure type
+;; whose member has the contradiction type.
+(acl2::assert-equal
+  (b* ((tag/members (type-struni-tag/members-tagged (ident "s")))
+       (foo (make-type-struct :uid (uid-local 1 (filepath "foo.c"))
+                              :tag/members tag/members))
+       (bar (make-type-struct :uid (uid-local 2 (filepath "bar.c"))
+                              :tag/members tag/members))
+       (completions
+        (tmap::update (uid-local 1 (filepath "foo.c"))
+                      (list (make-type-struni-member :name? (ident "x")
+                                                     :type (type-sint)))
+                      (tmap::update (uid-local 2 (filepath "bar.c"))
+                                    (list (make-type-struni-member
+                                            :name? (ident "x")
+                                            :type (type-float)))
+                                    nil)))
+       ((mv composite completions & & &)
+        (type-composite foo bar completions
+                        (tmap::empty) (tset::empty) nil 3 (irr-ienv))))
+    (list composite
+          (tmap::lookup (uid-local 3 nil) completions)))
+  (list (make-type-struct :uid (uid-local 3 nil)
+                          :tag/members (type-struni-tag/members-tagged
+                                         (ident "s")))
+        (list (make-type-struni-member :name? (ident "x")
+                                       :type (type-contradiction)))))
+
+;; The composite of complete structs across translation units
+;; whose members have different names
+;; is the contradiction type.
+(acl2::assert-equal
+  (b* ((tag/members (type-struni-tag/members-tagged (ident "s")))
+       (foo (make-type-struct :uid (uid-local 1 (filepath "foo.c"))
+                              :tag/members tag/members))
+       (bar (make-type-struct :uid (uid-local 2 (filepath "bar.c"))
+                              :tag/members tag/members))
+       (completions
+        (tmap::update (uid-local 1 (filepath "foo.c"))
+                      (list (make-type-struni-member :name? (ident "x")
+                                                     :type (type-sint)))
+                      (tmap::update (uid-local 2 (filepath "bar.c"))
+                                    (list (make-type-struni-member
+                                            :name? (ident "y")
+                                            :type (type-sint)))
+                                    nil)))
+       ((mv composite & & & &)
+        (type-composite foo bar completions
+                        (tmap::empty) (tset::empty) nil 3 (irr-ienv))))
+    composite)
+  (type-contradiction))
+
+;; A prototype parameter that is incompatible with
+;; the promoted parameter of an old-style parameter list
+;; has the contradiction type in the composite.
+(acl2::assert-equal
+  (type-composite-and-relation
+    (make-type-function :ret (type-sint)
+                        :params (make-type-params-prototype
+                                  :params (list (type-float))
+                                  :ellipsis nil))
+    (make-type-function :ret (type-sint)
+                        :params (make-type-params-old-style
+                                  :params (list (type-float))))
+    (irr-ienv))
+  (list (make-type-function :ret (type-sint)
+                            :params (make-type-params-prototype
+                                      :params (list (type-contradiction))
+                                      :ellipsis nil))
+        nil))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

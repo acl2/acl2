@@ -3301,13 +3301,219 @@
            type-array-kind-fix-when-const-len)
   :disable type-array-kind-const-len-of-fields)
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define type-composite-conflictp ((x typep)
+                                  (y typep)
+                                  (ienv ienvp))
+  :returns (yes/no booleanp)
+  :short "Check whether two types conflict at the top level,
+          so that their composite is the contradiction type."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This follows the checks of @(tsee type-compatible-3p-aux)
+     that make the types definitely incompatible
+     without comparing their component types:
+     either type is the contradiction type;
+     an unknown scalar or arithmetic type is paired with
+     a type that is definitely not scalar or arithmetic;
+     the types have different kinds,
+     except an enumerated type with an integer type;
+     they are different basic types;
+     they are structure or union types with different tags,
+     of which one is tagged and the other is not,
+     or that are distinct types in the same translation unit;
+     they are untagged structure types whose members have different names;
+     they are array types whose kinds are definitely incompatible;
+     or they are function types whose parameters do not correspond.
+     The parameters do not correspond if
+     both are prototypes with
+     different numbers of parameters or ellipsis terminators,
+     if a prototype with an ellipsis terminator is paired with
+     an old-style or unspecified parameter list,
+     or if a prototype is paired with an old-style parameter list
+     with a different number of parameters.")
+   (xdoc::p
+    "Where the types do not conflict at the top level,
+     @(tsee type-composite-aux) constructs the composites of their components,
+     so that conflicts between components
+     make only those components the contradiction type.")
+   (xdoc::p
+    "The members of tagged structure types are in the completions,
+     which this check does not look up.
+     @(tsee type-composite-aux) and @(tsee type-composite-input-p)
+     check that the members of two complete structure types
+     have the same names,
+     after checking the pairs of structure types they have already handled,
+     so that the check is made once for each pair."))
+  (b* (((when (or (type-case x :contradiction)
+                  (type-case y :contradiction)))
+        t)
+       ((when (or (type-case x '(:unknown :unknown-builtin))
+                  (type-case y '(:unknown :unknown-builtin))))
+        nil)
+       ((when (type-case x :unknown-scalar))
+        (not (3vl::may (type-scalar-3p y))))
+       ((when (type-case y :unknown-scalar))
+        (not (3vl::may (type-scalar-3p x))))
+       ((when (type-case x :unknown-arithmetic))
+        (not (3vl::may (type-arithmetic-3p y))))
+       ((when (type-case y :unknown-arithmetic))
+        (not (3vl::may (type-arithmetic-3p x))))
+       (c23p (c::standard-case (ienv->std ienv) :c23)))
+    (type-case
+      x
+      :struct
+      (type-case
+        y
+        :struct
+        (b* (((when (equal x.uid y.uid)) nil)
+             (same-tunit? (uid-same-tunit-p x.uid y.uid)))
+          (type-struni-tag/members-case
+            x.tag/members
+            :tagged
+            (type-struni-tag/members-case
+              y.tag/members
+              :tagged
+              (or (not (equal x.tag/members.tag y.tag/members.tag))
+                  (and same-tunit? (not c23p)))
+              :untagged t)
+            :untagged
+            (type-struni-tag/members-case
+              y.tag/members
+              :tagged t
+              :untagged (or same-tunit?
+                            (not (type-struni-member-list-same-names-p
+                                   x.tag/members.members
+                                   y.tag/members.members))))))
+        :otherwise t)
+      :union
+      (type-case
+        y
+        :union
+        (b* (((when (equal x.uid y.uid)) nil)
+             (same-tunit? (uid-same-tunit-p x.uid y.uid)))
+          (type-struni-tag/members-case
+            x.tag/members
+            :tagged
+            (type-struni-tag/members-case
+              y.tag/members
+              :tagged (or (not (equal x.tag/members.tag y.tag/members.tag))
+                          (and same-tunit? (not c23p)))
+              :untagged t)
+            :untagged
+            (type-struni-tag/members-case
+              y.tag/members
+              :tagged t
+              :untagged same-tunit?)))
+        :otherwise t)
+      :array
+      (type-case
+        y
+        :array (not (3vl::may
+                     (type-array-kind-compatible-3p x.kind y.kind)))
+        :otherwise t)
+      :pointer (not (type-case y :pointer))
+      :function
+      (type-case
+        y
+        :function
+        (type-params-case
+          x.params
+          :prototype
+          (type-params-case
+            y.params
+            :prototype (or (not (equal x.params.ellipsis y.params.ellipsis))
+                           (not (equal (len x.params.params)
+                                       (len y.params.params))))
+            :old-style (or x.params.ellipsis
+                           (not (equal (len x.params.params)
+                                       (len y.params.params))))
+            :unspecified x.params.ellipsis)
+          :old-style
+          (type-params-case
+            y.params
+            :prototype (or y.params.ellipsis
+                           (not (equal (len x.params.params)
+                                       (len y.params.params))))
+            :otherwise nil)
+          :unspecified
+          (type-params-case
+            y.params
+            :prototype y.params.ellipsis
+            :otherwise nil))
+        :otherwise t)
+      :enum (not (3vl::may (type-integer-3p y)))
+      :otherwise (if (type-case y :enum)
+                     (not (3vl::may (type-integer-3p x)))
+                   (not (type-equiv x y))))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define type-list-replace-incompatible ((x type-listp)
+                                        (y type-listp)
+                                        (completions type-completions-p)
+                                        (ienv ienvp))
+  :returns (types type-listp)
+  :short "Replace with the contradiction type
+          each type in a list that is incompatible with
+          the corresponding type in another list."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The types in the first list
+     that have no corresponding type in the second list are kept."))
+  (b* (((when (endp x)) nil)
+       ((when (endp y)) (type-list-fix x))
+       (type (if (3vl::may
+                  (type-compatible-3p (first x) (first y) completions ienv))
+                 (type-fix (first x))
+               (type-contradiction))))
+    (cons type
+          (type-list-replace-incompatible
+            (rest x) (rest y) completions ienv))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define type-params-prototype-composite ((proto type-params-p)
+                                         (other type-params-p)
+                                         (completions type-completions-p)
+                                         (ienv ienvp))
+  :guard (type-params-case proto :prototype)
+  :returns (composite type-params-p)
+  :short "Construct the parameter portion of a composite function type
+          from a prototype and an old-style or unspecified parameter list."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The composite is the prototype [C17:6.2.7/3] [C23:6.2.7/3],
+     except that each parameter type of the prototype
+     that is incompatible with the corresponding parameter type
+     of the old-style parameter list after default argument promotion,
+     or, if the other parameter list is unspecified,
+     with itself after default argument promotion
+     [C17:6.7.6.3/15] [C23:6.7.7.4/15],
+     is replaced with the contradiction type."))
+  (b* (((type-params-prototype proto) proto)
+       (promoted (type-list-default-arg-promote
+                   (type-params-case other
+                                     :old-style other.params
+                                     :otherwise proto.params)
+                   ienv)))
+    (make-type-params-prototype
+      :params (type-list-replace-incompatible
+                proto.params promoted completions ienv)
+      :ellipsis proto.ellipsis)))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defines type/type-list-composite-input-p
   (define type-composite-input-p ((x typep)
                                   (y typep)
                                   (completions type-completions-p)
-                                  (assumed uid-pair-setp))
+                                  (assumed uid-pair-setp)
+                                  (ienv ienvp))
     :returns (mv (yes/no booleanp)
                  (assumed$
                   (and (uid-pair-setp assumed$)
@@ -3327,7 +3533,12 @@
        which is the common case across translation units.
        For the other kinds of types the construction needs no check,
        because it returns an input that is the composite by itself,
-       e.g. a prototype along with an old-style parameter list.")
+       e.g. an old-style parameter list along with an unspecified one.
+       Two types that conflict (see @(tsee type-composite-conflictp)),
+       and two complete structure types whose members have different names,
+       have the contradiction type as composite,
+       so the check holds for them
+       only if the first one is the contradiction type.")
      (xdoc::p
       "The @('assumed') set contains the pairs of @(see UID)s
        of the structure types whose first type is assumed to be
@@ -3345,6 +3556,9 @@
          (assumed (uid-pair-sfix assumed))
          ((when (3vl::must (type-equal-3p x y)))
           (mv t assumed))
+         ;; Two conflicting types have the contradiction type as composite.
+         ((when (type-composite-conflictp x y ienv))
+          (mv (type-case x :contradiction) assumed))
          ;; The more specific of two unknown types is the composite.
          ((when (type-case x :unknown))
           (mv (type-case y :unknown) assumed))
@@ -3371,19 +3585,19 @@
           (b* (((unless (equal x.kind
                                (type-array-kind-composite x.kind y.kind)))
                 (mv nil assumed)))
-            (type-composite-input-p x.of y.of completions assumed))
+            (type-composite-input-p x.of y.of completions assumed ienv))
           :otherwise (mv t assumed))
         :pointer
         (type-case
           y
-          :pointer (type-composite-input-p x.to y.to completions assumed)
+          :pointer (type-composite-input-p x.to y.to completions assumed ienv)
           :otherwise (mv t assumed))
         :function
         (type-case
           y
           :function
           (b* (((mv yes/no assumed1)
-                (type-composite-input-p x.ret y.ret completions assumed))
+                (type-composite-input-p x.ret y.ret completions assumed ienv))
                ((unless yes/no)
                 (mv nil assumed))
                (assumed (if (mbt (and (uid-pair-setp assumed1)
@@ -3391,7 +3605,7 @@
                             assumed1
                           assumed)))
             (type-params-composite-input-p
-              x.params y.params completions assumed))
+              x.params y.params completions assumed ienv))
           :otherwise (mv t assumed))
         :struct
         (type-case
@@ -3417,16 +3631,22 @@
                    ;; Both inputs are complete.
                    (pair (make-uid-pair :first x.uid :second y.uid))
                    ((when (tset::in pair assumed))
-                    (mv t assumed)))
+                    (mv t assumed))
+                   ;; Members with different names conflict.
+                   ((unless (type-struni-member-list-same-names-p
+                             x-members y-members))
+                    (mv nil assumed)))
                 (type-struni-member-list-composite-input-p
                   x-members y-members completions
-                  (tset::insert pair assumed)))
+                  (tset::insert pair assumed)
+                  ienv))
               :untagged
               (type-struni-member-list-composite-input-p
                 x.tag/members.members
                 (type-struni-tag/members-untagged->members y.tag/members)
                 completions
-                assumed)))
+                assumed
+                ienv)))
           :otherwise (mv t assumed))
         :union
         (type-case
@@ -3462,7 +3682,8 @@
     ((x type-struni-member-listp)
      (y type-struni-member-listp)
      (completions type-completions-p)
-     (assumed uid-pair-setp))
+     (assumed uid-pair-setp)
+     (ienv ienvp))
     :returns (mv (yes/no booleanp)
                  (assumed$
                   (and (uid-pair-setp assumed$)
@@ -3481,7 +3702,7 @@
          ((type-struni-member member-y) (first y))
          ((mv yes/no assumed1)
           (type-composite-input-p
-            member-x.type member-y.type completions assumed))
+            member-x.type member-y.type completions assumed ienv))
          ((unless yes/no)
           (mv nil assumed))
          (assumed (if (mbt (and (uid-pair-setp assumed1)
@@ -3489,7 +3710,7 @@
                       assumed1
                     assumed)))
       (type-struni-member-list-composite-input-p
-        (rest x) (rest y) completions assumed))
+        (rest x) (rest y) completions assumed ienv))
     :measure (two-nats-measure
               (tset::cardinality
                 (tset::diff
@@ -3503,7 +3724,8 @@
   (define type-params-composite-input-p ((x type-params-p)
                                          (y type-params-p)
                                          (completions type-completions-p)
-                                         (assumed uid-pair-setp))
+                                         (assumed uid-pair-setp)
+                                         (ienv ienvp))
     :returns (mv (yes/no booleanp)
                  (assumed$
                   (and (uid-pair-setp assumed$)
@@ -3523,9 +3745,12 @@
             (type-params-prototype->params x)
             (type-params-prototype->params y)
             completions
-            assumed))
+            assumed
+            ienv))
          ((when x-prototypep)
-          (mv t assumed))
+          (mv (equal (type-params-prototype-composite x y completions ienv)
+                     x)
+              assumed))
          ((when y-prototypep)
           (mv nil assumed)))
       (mv (or (type-params-case x :old-style)
@@ -3543,7 +3768,8 @@
   (define type-list-composite-input-p ((x type-listp)
                                        (y type-listp)
                                        (completions type-completions-p)
-                                       (assumed uid-pair-setp))
+                                       (assumed uid-pair-setp)
+                                       (ienv ienvp))
     :returns (mv (yes/no booleanp)
                  (assumed$
                   (and (uid-pair-setp assumed$)
@@ -3559,14 +3785,15 @@
          ((when (endp y))
           (mv nil assumed))
          ((mv yes/no assumed1)
-          (type-composite-input-p (first x) (first y) completions assumed))
+          (type-composite-input-p
+            (first x) (first y) completions assumed ienv))
          ((unless yes/no)
           (mv nil assumed))
          (assumed (if (mbt (and (uid-pair-setp assumed1)
                                 (tset::subset assumed assumed1)))
                       assumed1
                     assumed)))
-      (type-list-composite-input-p (rest x) (rest y) completions assumed))
+      (type-list-composite-input-p (rest x) (rest y) completions assumed ienv))
     :measure (two-nats-measure
               (tset::cardinality
                 (tset::diff
@@ -3591,12 +3818,13 @@
     (("Goal"
       :in-theory (disable type-fix-when-enum)
       :expand
-      ((type-composite-input-p x y completions assumed)
-       (type-composite-input-p (type-fix x) y completions assumed)
-       (type-composite-input-p x (type-fix y) completions assumed)
+      ((type-composite-input-p x y completions assumed ienv)
+       (type-composite-input-p (type-fix x) y completions assumed ienv)
+       (type-composite-input-p x (type-fix y) completions assumed ienv)
        (type-composite-input-p
-         x y (type-completions-fix completions) assumed)
-       (type-composite-input-p x y completions (uid-pair-sfix assumed)))))))
+         x y (type-completions-fix completions) assumed ienv)
+       (type-composite-input-p x y completions (uid-pair-sfix assumed) ienv)
+       (type-composite-input-p x y completions assumed (ienv-fix ienv)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -3608,7 +3836,8 @@
                               (composites uid-pair-uid-mapp)
                               (inputs uid-pair-setp)
                               (tunit? filepath-optionp)
-                              (next-uid-num natp))
+                              (next-uid-num natp)
+                              (ienv ienvp))
     :returns (mv (composite typep)
                  (completions$ type-completions-p)
                  (composites$
@@ -3617,15 +3846,30 @@
                                 (tmap::submap composites composites$))))
                  (inputs$ uid-pair-setp)
                  (next-uid-num$ natp))
-    :short "Construct a composite of two compatible types
+    :short "Construct a composite of two types
             [C17:6.2.7/3] [C23:6.2.7/3]."
     :long
     (xdoc::topstring
      (xdoc::p
       "This is the constructive counterpart of @(tsee type-composite-3p):
-       the intent is that the result satisfies that relation
-       with respect to the extended completions map.
-       The input types are assumed to be compatible.")
+       the intent is that, for compatible input types,
+       the result satisfies that relation
+       with respect to the extended completions map.")
+     (xdoc::p
+      "The input types may also be incompatible,
+       even though the standard defines composites
+       only for compatible types.
+       For instance, an identifier with external linkage
+       may be declared with incompatible types
+       in different translation units,
+       which is undefined behavior [C17:6.2.7/2]
+       but may occasionally occur in real code.
+       Where the input types conflict,
+       the composite has the contradiction type (see @(see type)),
+       which absorbs any other type when constructing a composite.
+       The contradiction type replaces
+       the smallest component types that conflict,
+       and the rest of the composite is constructed as for compatible types.")
      (xdoc::p
       "The @('original-completions') map
        is the one at the start of the construction;
@@ -3655,6 +3899,10 @@
       "If the two types are definitely the same type,
        according to @(tsee type-equal-3p),
        that type is the composite [C23:6.2.7/3].
+       If the two types conflict,
+       according to @(tsee type-composite-conflictp),
+       which is never the case for compatible types,
+       the composite is the contradiction type.
        When one input is an unknown type,
        the composite is the more specific input.
        Otherwise, the composite is built by kind:
@@ -3670,6 +3918,8 @@
        If both are complete,
        the one recorded in @('composites') for the pair of inputs,
        if it has been composed already;
+       otherwise the contradiction type,
+       if their members have different names;
        otherwise an input whose members are already the composites
        of the corresponding members,
        as checked by @(tsee type-struni-member-list-composite-input-p),
@@ -3686,8 +3936,7 @@
        and the first is returned.
        For the other kinds, an input that is the composite by itself
        is returned without a separate check,
-       e.g. a prototype along with an old-style parameter list,
-       and an old-style parameter list along with an unspecified one,
+       e.g. an old-style parameter list along with an unspecified one,
        which constrains later declarations more.")
      (xdoc::p
       "The measure counts the pairs of keys of @('original-completions')
@@ -3706,6 +3955,9 @@
          ;; have that type as composite.
          ((when (3vl::must (type-equal-3p x y)))
           (mv x completions composites inputs next-uid-num))
+         ;; Two conflicting types have the contradiction type as composite.
+         ((when (type-composite-conflictp x y ienv))
+          (mv (type-contradiction) completions composites inputs next-uid-num))
          ;; The more specific of two unknown types wins.
          ((when (type-case x :unknown))
           (mv y completions composites inputs next-uid-num))
@@ -3732,7 +3984,7 @@
           (b* (((mv of completions composites inputs next-uid-num)
                 (type-composite-aux
                   x.of y.of original-completions completions composites
-                  inputs tunit? next-uid-num)))
+                  inputs tunit? next-uid-num ienv)))
             (mv (make-type-array
                   :of of
                   :kind (type-array-kind-composite x.kind y.kind))
@@ -3748,7 +4000,7 @@
           (b* (((mv to completions composites inputs next-uid-num)
                 (type-composite-aux
                   x.to y.to original-completions completions composites
-                  inputs tunit? next-uid-num)))
+                  inputs tunit? next-uid-num ienv)))
             (mv (make-type-pointer :to to)
                 completions
                 composites
@@ -3762,7 +4014,7 @@
           (b* (((mv ret completions composites1 inputs next-uid-num)
                 (type-composite-aux
                   x.ret y.ret original-completions completions composites
-                  inputs tunit? next-uid-num))
+                  inputs tunit? next-uid-num ienv))
                (composites (if (mbt (and (uid-pair-uid-mapp composites1)
                                          (tmap::submap composites
                                                        composites1)))
@@ -3771,7 +4023,7 @@
                ((mv params completions composites inputs next-uid-num)
                 (type-params-composite-aux
                   x.params y.params original-completions completions composites
-                  inputs tunit? next-uid-num)))
+                  inputs tunit? next-uid-num ienv)))
             (mv (make-type-function :ret ret :params params)
                 completions
                 composites
@@ -3816,10 +4068,16 @@
                    ;; which is already known for the pairs in INPUTS.
                    ((when (tset::in pair inputs))
                     (mv x completions composites inputs next-uid-num))
+                   ;; Members with different names conflict.
+                   ((unless (type-struni-member-list-same-names-p
+                             x-members y-members))
+                    (mv (type-contradiction)
+                        completions composites inputs next-uid-num))
                    ((mv x-inputp x-inputs)
                     (type-struni-member-list-composite-input-p
                       x-members y-members original-completions
-                      (tset::insert pair inputs)))
+                      (tset::insert pair inputs)
+                      ienv))
                    ((when x-inputp)
                     (mv x completions composites x-inputs next-uid-num))
                    (swapped (uid-pair-swap pair))
@@ -3828,7 +4086,8 @@
                    ((mv y-inputp y-inputs)
                     (type-struni-member-list-composite-input-p
                       y-members x-members original-completions
-                      (tset::insert swapped inputs)))
+                      (tset::insert swapped inputs)
+                      ienv))
                    ((when y-inputp)
                     (mv y completions composites y-inputs next-uid-num))
                    ;; Otherwise, a new structure type,
@@ -3840,7 +4099,7 @@
                    ((mv members completions composites inputs next-uid-num)
                     (type-struni-member-list-composite-aux
                       x-members y-members original-completions completions
-                      composites inputs tunit? next-uid-num))
+                      composites inputs tunit? next-uid-num ienv))
                    (completions
                     (tmap::update composite-uid members completions)))
                 (mv (make-type-struct :uid composite-uid
@@ -3858,12 +4117,12 @@
                                 y.tag/members))
                    ((mv x-inputp x-inputs)
                     (type-struni-member-list-composite-input-p
-                      x-members y-members original-completions inputs))
+                      x-members y-members original-completions inputs ienv))
                    ((when x-inputp)
                     (mv x completions composites x-inputs next-uid-num))
                    ((mv y-inputp y-inputs)
                     (type-struni-member-list-composite-input-p
-                      y-members x-members original-completions inputs))
+                      y-members x-members original-completions inputs ienv))
                    ((when y-inputp)
                     (mv y completions composites y-inputs next-uid-num))
                    (composite-uid (uid-local next-uid-num tunit?))
@@ -3871,7 +4130,7 @@
                    ((mv members completions composites inputs next-uid-num)
                     (type-struni-member-list-composite-aux
                       x-members y-members original-completions completions
-                      composites inputs tunit? next-uid-num)))
+                      composites inputs tunit? next-uid-num ienv)))
                 (mv (make-type-struct
                       :uid composite-uid
                       :tag/members (type-struni-tag/members-untagged members))
@@ -3926,7 +4185,8 @@
      (composites uid-pair-uid-mapp)
      (inputs uid-pair-setp)
      (tunit? filepath-optionp)
-     (next-uid-num natp))
+     (next-uid-num natp)
+     (ienv ienvp))
     :returns (mv (members type-struni-member-listp)
                  (completions$ type-completions-p)
                  (composites$
@@ -3942,7 +4202,8 @@
      (xdoc::p
       "The lists are assumed to have the same length
        and correspondingly named members,
-       as they do when they come from compatible types;
+       as checked by @(tsee type-composite-aux) before calling this function
+       for structure types;
        the names are taken from the first list."))
     (b* ((completions (type-completions-fix completions))
          (composites (uid-pair-uid-mfix composites))
@@ -3955,7 +4216,7 @@
          ((mv type completions composites1 inputs next-uid-num)
           (type-composite-aux
             member-x.type member-y.type original-completions completions
-            composites inputs tunit? next-uid-num))
+            composites inputs tunit? next-uid-num ienv))
          (composites (if (mbt (and (uid-pair-uid-mapp composites1)
                                    (tmap::submap composites composites1)))
                          composites1
@@ -3963,7 +4224,7 @@
          ((mv members completions composites inputs next-uid-num)
           (type-struni-member-list-composite-aux
             (rest x) (rest y) original-completions completions composites
-            inputs tunit? next-uid-num)))
+            inputs tunit? next-uid-num ienv)))
       (mv (cons (make-type-struni-member :name? member-x.name? :type type)
                 members)
           completions
@@ -3987,7 +4248,8 @@
                                      (composites uid-pair-uid-mapp)
                                      (inputs uid-pair-setp)
                                      (tunit? filepath-optionp)
-                                     (next-uid-num natp))
+                                     (next-uid-num natp)
+                                     (ienv ienvp))
     :returns (mv (params type-params-p)
                  (completions$ type-completions-p)
                  (composites$
@@ -4003,8 +4265,11 @@
      (xdoc::p
       "If both inputs are prototypes, the composite is a prototype
        with composite parameters and the ellipsis terminator of the inputs,
-       which agree on it since they are compatible.
-       If exactly one input is a prototype, it is the composite.
+       which agree on it since the function types do not conflict
+       (see @(tsee type-composite-conflictp)).
+       If exactly one input is a prototype,
+       the composite is constructed from it
+       by @(tsee type-params-prototype-composite).
        If neither is, the standard imposes no requirement,
        and we prefer an old-style one over an unspecified one,
        since it constrains later declarations more."))
@@ -4022,7 +4287,7 @@
                ((mv params completions composites inputs next-uid-num)
                 (type-list-composite-aux
                   x.params y.params original-completions completions composites
-                  inputs tunit? next-uid-num)))
+                  inputs tunit? next-uid-num ienv)))
             (mv (make-type-params-prototype :params params
                                             :ellipsis x.ellipsis)
                 completions
@@ -4030,9 +4295,17 @@
                 inputs
                 next-uid-num)))
          ((when x-prototypep)
-          (mv x completions composites inputs next-uid-num))
+          (mv (type-params-prototype-composite x y original-completions ienv)
+              completions
+              composites
+              inputs
+              next-uid-num))
          ((when y-prototypep)
-          (mv y completions composites inputs next-uid-num))
+          (mv (type-params-prototype-composite y x original-completions ienv)
+              completions
+              composites
+              inputs
+              next-uid-num))
          ((when (type-params-case x :old-style))
           (mv x completions composites inputs next-uid-num))
          ((when (type-params-case y :old-style))
@@ -4054,7 +4327,8 @@
                                    (composites uid-pair-uid-mapp)
                                    (inputs uid-pair-setp)
                                    (tunit? filepath-optionp)
-                                   (next-uid-num natp))
+                                   (next-uid-num natp)
+                                   (ienv ienvp))
     :returns (mv (types type-listp)
                  (completions$ type-completions-p)
                  (composites$
@@ -4069,7 +4343,8 @@
     (xdoc::topstring
      (xdoc::p
       "The lists are assumed to have the same length,
-       as they do when they come from compatible types."))
+       as they do when they come from prototypes that do not conflict
+       (see @(tsee type-composite-conflictp))."))
     (b* ((completions (type-completions-fix completions))
          (composites (uid-pair-uid-mfix composites))
          (inputs (uid-pair-sfix inputs))
@@ -4079,7 +4354,7 @@
          ((mv type completions composites1 inputs next-uid-num)
           (type-composite-aux
             (first x) (first y) original-completions completions composites
-            inputs tunit? next-uid-num))
+            inputs tunit? next-uid-num ienv))
          (composites (if (mbt (and (uid-pair-uid-mapp composites1)
                                    (tmap::submap composites composites1)))
                          composites1
@@ -4087,7 +4362,7 @@
          ((mv types completions composites inputs next-uid-num)
           (type-list-composite-aux
             (rest x) (rest y) original-completions completions composites
-            inputs tunit? next-uid-num)))
+            inputs tunit? next-uid-num ienv)))
       (mv (cons type types) completions composites inputs next-uid-num))
     :measure (two-nats-measure
               (tset::cardinality
@@ -4114,13 +4389,14 @@
                         (composites uid-pair-uid-mapp)
                         (inputs uid-pair-setp)
                         (tunit? filepath-optionp)
-                        (next-uid-num natp))
+                        (next-uid-num natp)
+                        (ienv ienvp))
   :returns (mv (composite typep)
                (completions$ type-completions-p)
                (composites$ uid-pair-uid-mapp)
                (inputs$ uid-pair-setp)
                (next-uid-num$ natp))
-  :short "Construct a composite of two compatible types
+  :short "Construct a composite of two types
           [C17:6.2.7/3] [C23:6.2.7/3]."
   :long
   (xdoc::topstring
@@ -4129,4 +4405,4 @@
      The completions map is extended with the completions
      of the constructed struct types."))
   (type-composite-aux
-    x y completions completions composites inputs tunit? next-uid-num))
+    x y completions completions composites inputs tunit? next-uid-num ienv))
