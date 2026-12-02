@@ -43,7 +43,13 @@
      the same strings as the given ones.")
    (xdoc::p
     "So the lexer and the specification accept the same inputs,
-     and split them into lexemes in the same way."))
+     and split them into lexemes in the same way.")
+   (xdoc::p
+    "The lexemes that the lexer returns are also the given ones as trees
+     (@(tsee lexemize-rust-when-lexing-okp)).
+     So an input has at most one correct lexing
+     (@(tsee equal-of-tree-list-fix-when-lexing-okp)):
+     the lexical grammar, with its side conditions, is not ambiguous."))
   :order-subtopics t
   :default-parent t)
 
@@ -1713,96 +1719,9 @@
 ; The lexer chooses the kind of a block comment by its first characters,
 ; and applies [SC3] to the kinds that it takes for doc comments.
 ; The string of a tree for a plain block comment
-; does not start as a doc comment does:
-; after the /*, it has no "!",
-; and if it has a "*" there, it has a "*" or a "/" after that.
-
-(local
- (progn
-   (def-first-of-tree->string "not-star-bang-slash"
-     (and (not (equal first #x2a))
-          (not (equal first #x21))))
-   (def-first-of-tree->string "block-comment-or-doc" (equal first #x2f))
-   (def-first-of-tree->string "block-star-run" (equal first #x2a))
-   (def-first-of-tree->string "block-slash-run" (equal first #x2f))))
-
-(defruledl start-of-tree->string-when-block-first-item
-  (implies (cst-matchp tree "block-first-item")
-           (b* ((string (abnf::tree->string tree)))
-             (and (consp string)
-                  (not (equal (car string) #x21))
-                  (implies (equal (car string) #x2a)
-                           (and (consp (cdr string))
-                                (equal (cadr string) #x2a))))))
-  :enable (tree-matching
-           not-tree-match-element-p-of-rulename-when-leafterm
-           first-of-tree->string-when-not-star-bang-slash
-           first-of-tree->string-when-block-comment-or-doc
-           first-of-tree->string-when-block-star-run
-           first-of-tree->string-when-block-slash-run)
-  :expand ((:free (element rules)
-            (abnf::tree-match-element-p tree element rules))
-           (abnf::tree-terminatedp tree)))
-
-; The same for the first item with the items after it, if they are there:
-; with nothing there, the string is empty.
-
-(defruledl start-of-tree->string-when-option-block-items
-  (implies (cst-matchp tree "[ block-first-item *block-item ]")
-           (b* ((string (abnf::tree->string tree)))
-             (and (not (equal (car string) #x21))
-                  (implies (equal (car string) #x2a)
-                           (and (consp (cdr string))
-                                (equal (cadr string) #x2a))))))
-  :enable tree-matching
-  :use (:instance start-of-tree->string-when-block-first-item
-                  (tree (car (car (abnf::tree-nonleaf->branches tree)))))
-  :expand ((:free (element rules)
-            (abnf::tree-match-element-p tree element rules))
-           (abnf::tree-terminatedp tree)))
-
-; The stars before the closing */ of a block comment, with that */,
-; start with a star, which is followed by another star or by the slash.
-
-(defruledl car-of-append-of-stars-and-star
-  (implies (cst-list-elem-matchp trees "\"*\"")
-           (equal (car (append (abnf::tree-list->string trees)
-                               (cons #x2a y)))
-                  #x2a))
-  :induct (len trees)
-  :enable (tree-matching
-           (:induction len)))
-
-(defruledl start-of-append-of-stars-and-close
-  (implies (cst-list-elem-matchp trees "\"*\"")
-           (b* ((string (append (abnf::tree-list->string trees)
-                                '(#x2a #x2f))))
-             (and (equal (car string) #x2a)
-                  (consp (cdr string))
-                  (or (equal (cadr string) #x2a)
-                      (equal (cadr string) #x2f)))))
-  :cases ((consp trees))
-  :enable (tree-matching
-           car-of-append-of-stars-and-star))
-
-(defruledl plain-start-of-tree->string-when-block-comment
-  (implies (cst-matchp tree "block-comment")
-           (b* ((string (abnf::tree->string tree)))
-             (and (not (prefixp (list #x2f #x2a #x21) string))
-                  (or (not (prefixp (list #x2f #x2a #x2a) string))
-                      (prefixp (list #x2f #x2a #x2a #x2a) string)
-                      (prefixp (list #x2f #x2a #x2a #x2f) string)))))
-  :enable tree-matching
-  :disable tree-match-element-p-of-option
-  :use ((:instance start-of-tree->string-when-option-block-items
-                   (tree (car (cadr (abnf::tree-nonleaf->branches tree)))))
-        (:instance start-of-append-of-stars-and-close
-                   (trees (caddr (abnf::tree-nonleaf->branches tree)))))
-  :cases ((consp (abnf::tree->string
-                  (car (cadr (abnf::tree-nonleaf->branches tree))))))
-  :expand ((:free (element rules)
-            (abnf::tree-match-element-p tree element rules))
-           (abnf::tree-terminatedp tree)))
+; does not start as a doc comment does
+; (see plain-start-of-tree->string-when-block-comment,
+; in the book about the trees that the lexing functions return).
 
 ; A comment is of one of six kinds.
 ; A comment whose string starts with /* is a block comment,
@@ -2741,16 +2660,6 @@
   :enable cst-matchp$
   :expand ((:free (element rules)
             (abnf::tree-match-element-p tree element rules))))
-
-(defruledl not-dec-literal-first-subtree-when-hex-literal
-  (implies (cst-matchp tree "hex-literal")
-           (not (cst-matchp (car (car (abnf::tree-nonleaf->branches tree)))
-                            "dec-literal")))
-  :enable (tree-matching
-           not-tree-match-element-p-of-rulename-when-leafterm)
-  :expand ((:free (element rules)
-            (abnf::tree-match-element-p tree element rules))
-           (abnf::tree-terminatedp tree)))
 
 (local
  (defmacro integer-literal-dec-shape-p (tree)
@@ -3815,18 +3724,6 @@
                                     (append (abnf::tree->string tree) rest))))))
   :use (:instance lex-lexeme-succeeds-when-punctuation (tree0 tree)))
 
-; A tree that matches a rule name is a tree for that rule.
-
-(defruledl rulename-when-cst-matchp$
-  (implies (and (cst-matchp$ tree elem)
-                (abnf::element-case elem :rulename))
-           (and (equal (abnf::tree-kind tree) :nonleaf)
-                (equal (abnf::tree-nonleaf->rulename? tree)
-                       (abnf::element-rulename->get elem))))
-  :enable cst-matchp$
-  :expand ((abnf::tree-match-element-p tree elem *lexical-grammar*)
-           (abnf::tree-terminatedp tree)))
-
 ; The conditions of the theorems for the kinds of tokens,
 ; other than validity and maximality,
 ; as one predicate on the tree for the kind and the remaining input.
@@ -4361,94 +4258,10 @@
             (abnf::tree-match-element-p tree element rules))
            (abnf::tree-terminatedp tree)))
 
-(defruledl dec-integer-literal-lexeme-cst-p-when-dec-shape
-  (b* ((tok (car (car (abnf::tree-nonleaf->branches tree))))
-       (sub (car (car (abnf::tree-nonleaf->branches tok)))))
-    (implies (and (cst-matchp tree "lexeme")
-                  (cst-matchp tok "token")
-                  (cst-matchp sub "integer-literal")
-                  (integer-literal-dec-shape-p sub))
-             (dec-integer-literal-lexeme-cst-p tree)))
-  :enable (dec-integer-literal-lexeme-cst-p
-           check-tree-utilities
-           abnf::check-tree-nonleaf-2
-           abnf::check-tree-list-list-2
-           abnf::check-tree-list-1
-           abnf::not-reserrp-when-tree-list-tuple2p
-           tree-matching
-           tree-match-element-p-of-group
-           not-tree-match-element-p-of-rulename-when-leafterm)
-  :disable (abnf::tree->string)
-  :use ((:instance
-         rulename-when-cst-matchp$
-         (tree (car (car (abnf::tree-nonleaf->branches
-                          (car (car (abnf::tree-nonleaf->branches
-                                     (car (car (abnf::tree-nonleaf->branches
-                                                (car (car (abnf::tree-nonleaf->branches
-                                                           tree)))))))))))))
-         (elem (abnf::element-rulename (abnf::rulename "dec-literal"))))
-        (:instance
-         not-dec-literal-first-subtree-when-hex-literal
-         (tree (car (car (abnf::tree-nonleaf->branches
-                          (car (car (abnf::tree-nonleaf->branches
-                                     (car (car (abnf::tree-nonleaf->branches
-                                                tree)))))))))))
-        (:instance
-         rulename-when-cst-matchp$
-         (tree (car (car (abnf::tree-nonleaf->branches
-                          (car (car (abnf::tree-nonleaf->branches tree)))))))
-         (elem (abnf::element-rulename (abnf::rulename "integer-literal")))))
-  :expand ((:free (element rules)
-            (abnf::tree-match-element-p tree element rules))
-           (abnf::tree-terminatedp tree)
-           (:free (element rules)
-            (abnf::tree-match-element-p
-             (car (car (abnf::tree-nonleaf->branches tree)))
-             element rules))
-           (abnf::tree-terminatedp
-            (car (car (abnf::tree-nonleaf->branches tree))))
-           (:free (element rules)
-            (abnf::tree-match-element-p
-             (car (car (abnf::tree-nonleaf->branches
-                        (car (car (abnf::tree-nonleaf->branches tree))))))
-             element rules))
-           (abnf::tree-terminatedp
-            (car (car (abnf::tree-nonleaf->branches
-                       (car (car (abnf::tree-nonleaf->branches tree)))))))))
-
-(defrulel integer-lexeme-facts
-  (b* ((tok (car (car (abnf::tree-nonleaf->branches tree))))
-       (sub (car (car (abnf::tree-nonleaf->branches tok)))))
-    (implies (and (cst-matchp tree "lexeme")
-                  (cst-matchp tok "token")
-                  (cst-matchp sub "integer-literal"))
-             (and (number-literal-lexeme-cst-p tree)
-                  (abnf::tree-terminatedp tree)
-                  (equal (abnf::tree-nonleaf->rulename? sub)
-                         (abnf::rulename "integer-literal"))
-                  (equal (abnf::tree->string tree)
-                         (abnf::tree->string sub)))))
-  :rule-classes nil
-  :enable (number-literal-lexeme-cst-p
-           check-tree-utilities
-           tree-matching)
-  :disable (abnf::tree->string)
-  :use ((:instance
-         rulename-when-cst-matchp$
-         (tree (car (car (abnf::tree-nonleaf->branches
-                          (car (car (abnf::tree-nonleaf->branches tree)))))))
-         (elem (abnf::element-rulename (abnf::rulename "integer-literal")))))
-  :expand ((abnf::tree->string tree)
-           (abnf::tree->string (car (car (abnf::tree-nonleaf->branches tree))))
-           (:free (element rules)
-            (abnf::tree-match-element-p tree element rules))
-           (abnf::tree-terminatedp tree)
-           (:free (element rules)
-            (abnf::tree-match-element-p
-             (car (car (abnf::tree-nonleaf->branches tree)))
-             element rules))
-           (abnf::tree-terminatedp
-            (car (car (abnf::tree-nonleaf->branches tree))))))
+; A lexeme that holds an integer literal:
+; see integer-lexeme-facts
+; and dec-integer-literal-lexeme-cst-p-when-dec-shape,
+; in the book about maximal munch.
 
 (defruledl token-conditions-p-when-lexeme-of-integer-literal
   (b* ((tok (car (car (abnf::tree-nonleaf->branches tree))))
@@ -4813,6 +4626,45 @@
                    (input (append (abnf::tree->string tree) rest)))
         lex-lexeme-when-lexeme-cst-okp))
 
+; And the lexeme that the lexer returns is the CST:
+; the lexer takes exactly the string of the CST,
+; and then it returns the CST
+; (see lex-lexeme-tree-when-lexeme-cst-okp, in the book about maximal munch).
+; That theorem needs the first clause of [SC7] of the CST,
+; which is part of the conjunct of the specification
+; about the reserved forms of numbers.
+
+(defruledl number-literal-lexeme-cst-p-when-dec-integer-literal-lexeme-cst-p
+  (implies (dec-integer-literal-lexeme-cst-p tree)
+           (number-literal-lexeme-cst-p tree))
+  :enable (dec-integer-literal-lexeme-cst-p
+           number-literal-lexeme-cst-p
+           abnf::check-tree-nonleaf-2
+           abnf::check-tree-nonleaf
+           abnf::check-tree-nonleaf?))
+
+(defruledl tree-of-lex-lexeme-when-lexeme-conditions
+  (implies (and (lexeme-cst-okp tree)
+                (lexeme-cst-maximal-p tree rest)
+                (lexeme-cst-doc-comment-cr-okp tree)
+                (lexeme-cst-unicode-escapes-okp tree)
+                (lexeme-cst-float-period-okp tree rest)
+                (lexeme-cst-reserved-number-okp tree rest)
+                (lexeme-cst-reserved-prefix-okp tree rest)
+                (lexeme-cst-literal-underscore-okp tree rest)
+                (lexeme-cst-lifetime-quote-okp tree rest)
+                (lexeme-cst-unclosed-comment-okp tree rest)
+                (nat-listp rest)
+                (unicode::scalar-value-listp rest))
+           (equal (mv-nth 0 (lex-lexeme
+                             (append (abnf::tree->string tree) rest)))
+                  (abnf::tree-fix tree)))
+  :enable (lexeme-cst-reserved-number-okp
+           lexeme-cst-okp
+           number-literal-lexeme-cst-p-when-dec-integer-literal-lexeme-cst-p)
+  :use (rest-of-lex-lexeme-when-lexeme-conditions
+        lex-lexeme-tree-when-lexeme-cst-okp))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; All the lexemes.
@@ -4820,7 +4672,8 @@
 ; The lexer lexes one lexeme after another.
 ; On an input with a correct lexing, it takes the first lexeme of the lexing
 ; and goes on from the input after it, of which
-; the other lexemes are a correct lexing: so it takes the whole input.
+; the other lexemes are a correct lexing: so it takes the whole input,
+; and the lexemes that it returns are the ones of the lexing.
 
 (defruledl nthcdr-of-1+-len
   (implies (consp y)
@@ -4873,6 +4726,35 @@
   :expand ((lex-*-lexeme input))
   :hints ('(:use ((:instance
                    rest-of-lex-lexeme-when-lexeme-conditions
+                   (tree (car (abnf::tree-list-fix trees)))
+                   (rest (nthcdr (len (abnf::tree->string
+                                       (car (abnf::tree-list-fix trees))))
+                                 input)))
+                  (:instance
+                   scalar-value-listp-when-lexing-okp
+                   (trees (cdr (abnf::tree-list-fix trees)))
+                   (input (nthcdr (len (abnf::tree->string
+                                        (car (abnf::tree-list-fix trees))))
+                                  input)))))))
+
+(defruledl trees-of-lex-*-lexeme-when-lexing-okp
+  (implies (and (lexing-okp trees input)
+                (nat-listp input))
+           (equal (mv-nth 0 (lex-*-lexeme input))
+                  (abnf::tree-list-fix trees)))
+  :induct (lexing-okp trees input)
+  :enable (lexing-okp
+           nat-listp-of-tree->string-when-lexeme-cst-okp
+           append-of-prefix-and-nthcdr)
+  :expand ((lex-*-lexeme input))
+  :hints ('(:use ((:instance
+                   rest-of-lex-lexeme-when-lexeme-conditions
+                   (tree (car (abnf::tree-list-fix trees)))
+                   (rest (nthcdr (len (abnf::tree->string
+                                       (car (abnf::tree-list-fix trees))))
+                                 input)))
+                  (:instance
+                   tree-of-lex-lexeme-when-lexeme-conditions
                    (tree (car (abnf::tree-list-fix trees)))
                    (rest (nthcdr (len (abnf::tree->string
                                        (car (abnf::tree-list-fix trees))))
@@ -4940,9 +4822,9 @@
      and from the uniqueness of correct lexings,
      @(tsee equal-of-lexeme-cst-list->strings-when-lexing-okp).")
    (xdoc::p
-    "This is about the strings of the CSTs:
-     that the CSTs themselves are the same is not proved
-     (see @(see lexing-uniqueness))."))
+    "This is about the strings of the CSTs.
+     The CSTs themselves are the same too:
+     see @(tsee lexemize-rust-when-lexing-okp)."))
   (implies (lexing-okp trees input)
            (equal (lexeme-cst-list->strings (lexemize-rust input))
                   (lexeme-cst-list->strings trees)))
@@ -4953,6 +4835,65 @@
                    (trees2 trees)))
   :disable (lexemize-rust-succeeds-when-lexing-okp
             lexing-okp-of-lexemize-rust))
+
+; The list of CSTs is a free variable of this theorem as a rewrite rule,
+; so the theorem is disabled.
+
+(defruled lexemize-rust-when-lexing-okp
+  :short "The lexer returns every correct lexing of its input."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "If a list of lexeme CSTs satisfies the specification
+     @(tsee lexing-okp) for an input,
+     then @(tsee lexemize-rust) returns that list
+     (the list as fixed by @('abnf::tree-list-fix'),
+     since the specification fixes its arguments).
+     So the specification determines the lexeme CSTs of an input,
+     and not just their strings:
+     an input has at most one correct lexing
+     (see @(tsee equal-of-tree-list-fix-when-lexing-okp)),
+     and the lexical grammar, with its side conditions, is not ambiguous.")
+   (xdoc::p
+    "The proof is by induction on the lexing.
+     On the string of the first lexeme followed by the rest of the input,
+     the lexer succeeds and takes exactly that string
+     (see @(tsee lexemize-rust-succeeds-when-lexing-okp));
+     and when the lexer takes exactly the string of a valid lexeme CST,
+     it returns that CST
+     (see @(tsee lex-lexeme-tree-when-lexeme-cst-okp)).
+     The latter rests on a theorem of the same form
+     for each lexing function:
+     see @(see lexer-tree-completeness)."))
+  (implies (lexing-okp trees input)
+           (equal (lexemize-rust input)
+                  (abnf::tree-list-fix trees)))
+  :enable (lexemize-rust)
+  :use ((:instance lex-*-lexeme-when-lexing-okp
+                   (input (nat-list-fix input)))
+        (:instance trees-of-lex-*-lexeme-when-lexing-okp
+                   (input (nat-list-fix input)))))
+
+(defrule equal-of-tree-list-fix-when-lexing-okp
+  :short "An input has at most one correct lexing."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Two lists of lexeme CSTs that satisfy the specification
+     @(tsee lexing-okp) for the same input are the same list:
+     each is the list that the lexer returns
+     (see @(tsee lexemize-rust-when-lexing-okp)).
+     The theorem @(tsee equal-of-lexeme-cst-list->strings-when-lexing-okp),
+     which is about the strings of the lexemes,
+     follows from the specification alone;
+     this one goes through the lexer."))
+  (implies (and (lexing-okp trees1 input)
+                (lexing-okp trees2 input))
+           (equal (abnf::tree-list-fix trees1)
+                  (abnf::tree-list-fix trees2)))
+  :rule-classes nil
+  :use ((:instance lexemize-rust-when-lexing-okp (trees trees1))
+        (:instance lexemize-rust-when-lexing-okp (trees trees2))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

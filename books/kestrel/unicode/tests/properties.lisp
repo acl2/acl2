@@ -2211,3 +2211,52 @@
                          *ltr* *v17*))
 (test (not (bidi-confusable-p '(#x61 #x202E #x62 #x63) '(#x61 #x62 #x63)
                               *ltr* *v17*)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The three classes of confusable strings, for every string
+; and each direction of the paragraph.
+
+; The two lists of the example of [UTS #39, Section 4]
+; have letters of two scripts each, so their resolved script sets are empty.
+; They are mixed-script confusables for a paragraph from left to right,
+; and are not confusable for a paragraph from right to left.
+
+(test (equal (resolved-script-set *uts39-s1* *v17*) (script-set-of nil)))
+(test (equal (resolved-script-set *uts39-s2* *v17*) (script-set-of nil)))
+(test (bidi-mixed-script-confusable-p *uts39-s1* *uts39-s2* *ltr* *v16*))
+(test (bidi-mixed-script-confusable-p *uts39-s1* *uts39-s2* *ltr* *v17*))
+(test (bidi-mixed-script-confusable-p *uts39-s1* *uts39-s2* *ltr* *v18*))
+(test (not (bidi-single-script-confusable-p *uts39-s1* *uts39-s2*
+                                            *ltr* *v17*)))
+(test (not (bidi-whole-script-confusable-p *uts39-s1* *uts39-s2*
+                                           *ltr* *v17*)))
+(test (not (bidi-mixed-script-confusable-p *uts39-s1* *uts39-s2*
+                                           *rtl* *v17*)))
+
+; U+05E1 HEBREW LETTER SAMEKH and U+0647 ARABIC LETTER HEH
+; both have the prototype o, U+006F LATIN SMALL LETTER O.
+; Each of the three letters is single-script,
+; so any two of them are whole-script confusables, for each direction.
+; The Hebrew letter has the bidirectional class R,
+; so the functions of confusable-kinds do not apply to it.
+
+(test (not (right-to-left-free-p '(#x5E1) *v17*)))
+(test (bidi-whole-script-confusable-p '(#x5E1) '(#x647) *ltr* *v17*))
+(test (bidi-whole-script-confusable-p '(#x5E1) '(#x647) *rtl* *v17*))
+(test (bidi-whole-script-confusable-p '(#x5E1) '(#x647)
+                                      *first-strong* *v17*))
+(test (bidi-whole-script-confusable-p '(#x5E1) '(#x6F) *ltr* *v17*))
+(test (bidi-whole-script-confusable-p '(#x647) '(#x6F) *rtl* *v18*))
+
+; For lists with no character that can make text be displayed
+; from right to left, and a direction that is not from right to left,
+; these are the functions of confusable-kinds:
+; the examples of [UTS #39, Section 4] give the same answers.
+
+(test (bidi-mixed-script-confusable-p *paypal* *paypal-with-cyrillic-a*
+                                      *ltr* *v17*))
+(test (bidi-whole-script-confusable-p *scope* *scope-in-cyrillic*
+                                      *first-strong* *v17*))
+(test (bidi-single-script-confusable-p *ljeto-with-digraph* *ljeto*
+                                       *ltr* *v17*))

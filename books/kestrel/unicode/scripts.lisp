@@ -12,6 +12,7 @@
 
 (include-book "versions")
 (include-book "script-tables")
+(include-book "range-trees")
 
 (include-book "data/v16.0.0/scripts")
 (include-book "data/v17.0.0/scripts")
@@ -82,12 +83,22 @@
   (defrule script-runs-cover-all-code-points
     (script-run-list-covers-p 0 #x10FFFF (script-runs ver))))
 
+;;;;;;;;;;;;;;;;;;;;
+
+(def-range-tree script-tree
+  :runs (script-runs ver)
+  :runs-name script
+  :enable (script-runs)
+  :short "The search tree of the runs of @('Script'),
+          in a version of Unicode.")
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define code-point-script ((cp code-point-p) (ver versionp))
   :returns (script script-p)
   :short "The @('Script') of a code point, in a version of Unicode."
-  (script-run-list-lookup cp (script-runs ver))
+  (mbe :logic (script-run-list-lookup cp (script-runs ver))
+       :exec (script-range-tree-lookup cp (script-tree ver)))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;
@@ -139,6 +150,15 @@
     (script-extensions-run-list-covers-p 0 #x10FFFF
                                          (script-extensions-runs ver))))
 
+;;;;;;;;;;;;;;;;;;;;
+
+(def-range-tree script-extensions-tree
+  :runs (script-extensions-runs ver)
+  :runs-name script-extensions
+  :enable (script-extensions-runs)
+  :short "The search tree of the runs of @('Script_Extensions'),
+          in a version of Unicode.")
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define code-point-script-extensions ((cp code-point-p) (ver versionp))
@@ -153,7 +173,10 @@
      The scripts are in the order
      of the file @('ScriptExtensions.txt'),
      which is the order of their four-letter codes."))
-  (script-extensions-run-list-lookup cp (script-extensions-runs ver))
+  (mbe :logic (script-extensions-run-list-lookup
+               cp (script-extensions-runs ver))
+       :exec (script-extensions-range-tree-lookup
+              cp (script-extensions-tree ver)))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;

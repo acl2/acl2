@@ -12,6 +12,7 @@
 
 (include-book "bidi-controls")
 (include-book "bidi-class-tables")
+(include-book "range-trees")
 
 (acl2::controlled-configuration)
 
@@ -79,12 +80,22 @@
   (defrule bidi-class-runs-cover-all-code-points
     (bidi-class-run-list-covers-p 0 #x10FFFF (bidi-class-runs ver))))
 
+;;;;;;;;;;;;;;;;;;;;
+
+(def-range-tree bidi-class-tree
+  :runs (bidi-class-runs ver)
+  :runs-name bidi-class
+  :enable (bidi-class-runs)
+  :short "The search tree of the runs of @('Bidi_Class'),
+          in a version of Unicode.")
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define code-point-bidi-class ((cp code-point-p) (ver versionp))
   :returns (class bidi-class-p)
   :short "The @('Bidi_Class') of a code point, in a version of Unicode."
-  (bidi-class-run-list-lookup cp (bidi-class-runs ver))
+  (mbe :logic (bidi-class-run-list-lookup cp (bidi-class-runs ver))
+       :exec (bidi-class-range-tree-lookup cp (bidi-class-tree ver)))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;

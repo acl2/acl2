@@ -38,13 +38,13 @@
      In particular, they have the same number of lexemes.")
    (xdoc::p
     "The theorem is about the strings of the CSTs, not the CSTs themselves.
-     We know of no string with two valid lexeme CSTs:
-     the rules and the side conditions are written to leave one
+     The rules and the side conditions are written
+     to leave one reading of each text
      (see @(see extra-grammatical-restrictions),
-     which lists the cases that we know of
-     where a text could have two readings).
-     But that a valid lexeme CST is determined by its string
-     is not proved here.")
+     which lists the cases where a text could have two readings).
+     That two correct lexings of an input are also the same CSTs
+     is proved with the lexer, which returns that reading:
+     see @(tsee equal-of-tree-list-fix-when-lexing-okp).")
    (xdoc::p
     "The theorem follows from maximal munch alone
      (see @(tsee lexeme-cst-maximal-p)).

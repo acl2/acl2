@@ -29,7 +29,7 @@
                            acl2::slice-upper-bound-linear)))
 
 ;todo: push back to aes-spec
-(in-theory (disable cipher invcipher keyp binary-gf256add))
+(in-theory (disable keyp binary-gf256add))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 (local

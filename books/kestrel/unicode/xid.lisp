@@ -12,6 +12,7 @@
 
 (include-book "versions")
 (include-book "ranges")
+(include-book "range-trees")
 
 (include-book "data/v16.0.0/derived-core-properties")
 (include-book "data/v17.0.0/derived-core-properties")
@@ -91,6 +92,24 @@
                 :v18.0.0 *xid-continue-v18.0.0*)
   :hooks (:fix))
 
+;;;;;;;;;;;;;;;;;;;;
+
+(def-range-tree xid-start-tree
+  :ranges (xid-start-ranges ver)
+  :enable (xid-start-ranges)
+  :short "The search tree of the ranges of the code points
+          that have the @('XID_Start') property,
+          in a version of Unicode.")
+
+;;;;;;;;;;;;;;;;;;;;
+
+(def-range-tree xid-continue-tree
+  :ranges (xid-continue-ranges ver)
+  :enable (xid-continue-ranges)
+  :short "The search tree of the ranges of the code points
+          that have the @('XID_Continue') property,
+          in a version of Unicode.")
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define xid-start-p ((cp code-point-p) (ver versionp))
@@ -102,7 +121,8 @@
    (xdoc::p
     "That is, check if the code point can start an identifier.
      See @(see xid) for the name of the property."))
-  (code-point-in-ranges-p cp (xid-start-ranges ver))
+  (mbe :logic (code-point-in-ranges-p cp (xid-start-ranges ver))
+       :exec (code-point-in-range-tree-p cp (xid-start-tree ver)))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;
@@ -117,7 +137,8 @@
     "That is, check if the code point can continue an identifier;
      the code points that can start one can also continue one.
      See @(see xid) for the name of the property."))
-  (code-point-in-ranges-p cp (xid-continue-ranges ver))
+  (mbe :logic (code-point-in-ranges-p cp (xid-continue-ranges ver))
+       :exec (code-point-in-range-tree-p cp (xid-continue-tree ver)))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

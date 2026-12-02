@@ -19,7 +19,8 @@
 ; The scripts, and the ACL2 book that runs the front end on
 ; the test inputs, are in tests/harness; its README.md has the commands.
 ; The numbers in the section on results are from 2026-11-23,
-; and those of the tokenizer against its specification from 2026-11-25:
+; those of the tokenizer against its specification from 2026-11-25,
+; and those of the kinds of tokens and of the keywords from 2026-12-01:
 ; update them, with the versions, when the comparison is run again.
 
 (defxdoc+ differential-testing
@@ -64,12 +65,11 @@
      and otherwise the count says how many tokens the input has.
      The two sides agree on an input if both reject it,
      or if both accept it and count the same number of tokens.
-     This is a coarse comparison:
-     it does not look at the kinds of the tokens,
+     This comparison does not look at the kinds of the tokens,
      or at where each token starts and ends,
-     though a wrong boundary usually changes the count.
-     The comparison with the second oracle, below,
-     does look at the boundaries.")
+     though a wrong boundary usually changes the count;
+     on the inputs that both sides accept,
+     the comparison with rustc's lexer, below, does.")
    (xdoc::p
     "For the two sides to count the same things,
      the following is done.")
@@ -171,14 +171,74 @@
      For these there are cases written by hand,
      each with the result expected of rustc,
      which a script checks.")
+   (xdoc::h3 "Kinds of tokens")
+   (xdoc::p
+    "For the kinds of the tokens, and their boundaries,
+     we run rustc's lexer itself, outside the compiler.
+     Its first layer is the crate @('rustc_lexer'),
+     which gives the kind and the length of each token,
+     whitespace and comments included.
+     rust-analyzer uses it as the published crate @('ra-ap-rustc_lexer'),
+     whose version 0.105.0 has the source files of @('rustc_lexer')
+     in rustc 1.87.0.
+     A small program runs the inputs through it,
+     and then does to its tokens what the layer above it does
+     before rustc's parser gets them,
+     where that changes the tokens of an input that rustc accepts:
+     it joins punctuation characters that no whitespace or comment separates,
+     as @('<') and @('=') into @('<='),
+     and in edition 2021 it takes alone
+     the @('#') of a reserved guard [SC15],
+     then lexes again after it.")
+   (xdoc::p
+    "On each input that rustc and our lexer and tokenizer accept,
+     we compare our lexemes with these tokens:
+     where each one starts and ends;
+     its kind (whitespace; a comment, or a doc comment,
+     of each form and style;
+     an identifier or a lifetime, raw or not;
+     a literal of each kind, with the radix of an integer;
+     punctuation; or a delimiter);
+     where the suffix of a literal starts;
+     and the number of @('#') of a raw string literal.
+     A keyword is compared as an identifier,
+     since @('rustc_lexer') does not tell them apart.
+     The steps of the layer above @('rustc_lexer')
+     are written again in the program, not taken from rustc,
+     so they are checked:
+     on each input that rustc accepts,
+     the program must find no error on the tokens,
+     and count as many tokens as rustc.")
+   (xdoc::h3 "Keywords")
+   (xdoc::p
+    "rustc tells a keyword from an identifier with its table of symbols,
+     whose first entries are the keywords, in groups,
+     and with predicates on the positions of the entries,
+     which take the edition.
+     For each word of the table of rustc 1.87.0
+     that has the form of an identifier
+     (the keywords, and about 2,100 other symbols),
+     and in each edition,
+     we compare the token that our tokenizer makes of the word,
+     and of the word after @('r#'),
+     and the class of the word in our tables (see @(see keywords)),
+     with the class that the table and its predicates give the word,
+     and with what rustc does:
+     rustc accepts the word as the name of a function
+     exactly when it is not a keyword,
+     and after @('r#') exactly when it can be a raw identifier [SC5].
+     The script that reads the table first checks
+     that the predicates are those of rustc 1.87.0.")
    (xdoc::h3 "Oracles")
    (xdoc::p
     "The authority is rustc, at the version that the library follows,
      1.87.0 (see @(see grammar)).
-     We use the released compiler, as described above.
-     Other projects call rustc's lexer inside their own process,
-     which gives rustc's tokens themselves
-     but needs a nightly compiler and its internal interfaces;
+     We use the released compiler, as described above,
+     and, for the kinds of the tokens, the first layer of its lexer.
+     Other projects call the whole of rustc's lexer
+     inside their own process,
+     through rustc's internal interfaces,
+     which need a nightly compiler;
      we have not done that.")
    (xdoc::p
     "A second oracle is the interpreter of the Rust Reference's grammar,
@@ -192,12 +252,13 @@
      we also run rustc 1.100.0 on the inputs,
      to see where the two versions of rustc differ.")
    (xdoc::p
-    "Two things that look like oracles are not.
-     The crate @('rustc_lexer'), the first layer of rustc's lexer,
-     accepts inputs that rustc's lexing stage as a whole rejects:
-     it marks many errors on its tokens and leaves the rejection
-     to the layer above it.
-     And the crate @('proc-macro2') has a lexer of its own,
+    "The crate @('rustc_lexer') is not an oracle of which inputs lex:
+     it accepts inputs that rustc's lexing stage as a whole rejects,
+     since it marks many errors on its tokens
+     and leaves the rejection to the layer above it.
+     So its tokens are compared only on inputs that rustc accepts.
+     And the crate @('proc-macro2') is not an oracle at all:
+     it has a lexer of its own,
      which accepts some suffixes and exponents that rustc rejects.")
    (xdoc::h3 "Inputs")
    (xdoc::ul
@@ -314,6 +375,15 @@
       On the 23,381 inputs where the builder reports an error,
       rustc's first error about delimiters is of the same kind.")
     (xdoc::li
+     "On the 144,794 inputs that rustc and our lexer and tokenizer accept
+      in edition 2021, and the 143,013 in edition 2024,
+      our lexemes are the tokens of rustc's lexer,
+      with the same boundaries, kinds, suffixes, and numbers of @('#'):
+      486,189 lexemes in edition 2021 and 477,647 in edition 2024.
+      On each input that rustc accepts,
+      the program around @('rustc_lexer') finds no error
+      and counts as rustc does.")
+    (xdoc::li
      "The CSTs of the 168,337 inputs that lex
       satisfy the executable conjuncts of the specification.")
     (xdoc::li
@@ -374,7 +444,23 @@
      count the same number of tokens in every file,
      and our builder accepts the tokens of every file:
      about 285,000 tokens, in about 40,700 delimited groups.
-     The lexemes of every file give back its text.")
+     The lexemes of every file give back its text,
+     and they are the tokens of rustc's lexer,
+     with the same boundaries and kinds:
+     410,223 lexemes, among them 7,305 doc comments.")
+   (xdoc::p
+    "For the 65 keywords of the table of rustc 1.87.0
+     that have the form of an identifier,
+     and the 2,118 other symbols of the table that do,
+     in each of the two editions,
+     our tokenizer and our tables agree with the table of rustc
+     and with rustc itself.
+     The table has eight weak keywords that our tables do not have:
+     @('auto'), @('builtin'), @('catch'), @('contract_ensures'),
+     @('contract_requires'), @('default'), @('reuse'), and @('yeet').
+     They serve unstable features or rustc itself,
+     the Reference does not list them,
+     and rustc's lexer, like ours, takes them as identifiers.")
    (xdoc::p
     "On the 31,120 generated whole files, for the input format:")
    (xdoc::ul
@@ -417,10 +503,14 @@
      When both sides reject an input,
      they may do so for different reasons,
      and the comparison does not see that.
-     The comparison with rustc sees only the number of tokens,
-     and the one that sees their boundaries
-     is with a description of a later version of Rust.
-     On whole files the comparison sees less:
+     The kinds and the boundaries of the tokens are compared
+     with the first layer of rustc's lexer,
+     with the steps above it written again,
+     and those steps are checked only through the number of tokens.
+     The values of literals and the names of identifiers
+     are not compared.
+     On the generated whole files, for the input format,
+     the comparison sees less:
      the class of the file,
      and the shebang where a probe's outcome tells.
      And the tests do not take the place of
