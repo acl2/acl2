@@ -14,13 +14,16 @@
 (include-book "gf")
 (local (include-book "kestrel/bv/bvchop" :dir :system))
 (local (include-book "kestrel/bv/bvxor" :dir :system))
-(local (include-book "kestrel/bv/rules" :dir :system)) ; reduce?
+(local (include-book "kestrel/bv/bitxor" :dir :system))
+(local (include-book "kestrel/bv/getbit" :dir :system))
+(local (include-book "kestrel/bv/rules" :dir :system)) ; reduce? ; for bvxor-blast
 
 (local (in-theory (disable unsigned-byte-p
                            ;; for speed:
-                           acl2::rewrite-unsigned-byte-p-when-term-size-is-larger
-                           acl2::slice-too-high-is-0
-                           acl2::slice-upper-bound-linear)))
+                           ;acl2::rewrite-unsigned-byte-p-when-term-size-is-larger
+                           ;acl2::slice-too-high-is-0
+                           ;acl2::slice-upper-bound-linear
+                           )))
 
 (defthm gf256add-of-0-arg1
   (equal (gf256add 0 y)

@@ -92,7 +92,7 @@
 
 (defthm inp-of-eqinvcipher
   (implies (inp in)
-           (inp (eqinvcipher in w nk)))
+           (inp (eqinvcipher in dw nk)))
   :hints (("Goal" :in-theory (enable eqinvcipher))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

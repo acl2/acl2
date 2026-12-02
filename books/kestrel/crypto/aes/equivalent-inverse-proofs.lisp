@@ -42,7 +42,7 @@
                 (integerp i)
                 (<= nk i)
                 (equal bound (* *nb* (+ 1 (nr nk))))
-                (<= i (+ 1 bound))
+                (<= i bound)
                 (expanded-keyp w nk))
            (equal (len (keyexpansionloop2 i bound nk w))
                   (* *nb* (+ (nr nk) 1))))
@@ -56,7 +56,7 @@
                 (integerp i)
                 (<= nk i)
                 (equal bound (* *nb* (+ 1 (nr nk))))
-                (<= i (+ 1 bound))
+                (<= i bound)
                 (expanded-keyp w nk))
            ;; todo: rename bv-arrayp-list !
            (acl2::bv-arrayp-list 8 4 (keyexpansionloop2 i bound nk w)))
