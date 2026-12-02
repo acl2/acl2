@@ -1,5 +1,6 @@
-; This book was produced by Claude and passed along by Eric Smith.  It
-; illustrates a soundness bug fixed before ACL2 Version 8.8.
+; This book was produced by Claude (other than a modification to f-lambda$
+; below for ACL2(r)) and passed along by Eric Smith.  It illustrates a
+; soundness bug fixed before ACL2 Version 8.8.
 
 ; Guard verification generates guard obligations for the LAMBDA object in the
 ; translation of a loop$ statement only when that LAMBDA object is well-formed.
@@ -90,12 +91,19 @@
 
 ; A lambda$ with :split-types t may now declare type real, since its type
 ; expression is the translated term (rationalp x).
+; Matt K. mod: At least, that is the case in ACL2.  But in ACL2(r) the
+; corresponding translation is (realp x), so we use rational-realp in the guard
+; so that this book will certify in both ACL2 and ACL2(r).
+
+; A lambda$ with :split-types t may now declare type real, since the
+; translation of its type expression in ACL2 is the translated term (rationalp
+; x).  In ACL2(r) that translation is (realp x), so we use the
 
 (defun f-lambda$ (lst)
   (declare (xargs :guard (rational-listp lst)))
   (collect$ (lambda$ (x)
                      (declare (type real x)
-                              (xargs :guard (rationalp x) :split-types t))
+                              (xargs :guard (real/rationalp x) :split-types t))
                      (- x))
             lst))
 
