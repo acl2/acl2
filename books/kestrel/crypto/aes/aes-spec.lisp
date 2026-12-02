@@ -572,7 +572,7 @@
 
 ;W is the expanded key
 ;IN is a list of 16 bytes
-(defun cipher (in w nk)
+(defund cipher (in w nk)
   (declare (xargs :guard (and (inp in)
                               (acl2::member nk '(4 6 8))
                               (expanded-keyp w nk))))
@@ -833,7 +833,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defun invcipher (in w nk)
+(defund invcipher (in w nk)
   (declare (xargs :guard (and (inp in)
                               (acl2::member nk '(4 6 8))
                               (expanded-keyp w nk))))
