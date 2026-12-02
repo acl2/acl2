@@ -23,6 +23,7 @@
 (defmacro bytep (item)
   `(unsigned-byte-p 8 ,item))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defund binary-gf256add (x y)
   (declare (xargs :guard (and (bytep x)
@@ -42,8 +43,12 @@
               (cons 0 (cons (car rst) nil))))
     0))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ;The bit-vector representation of the special polynomial m(x) = x^8+x^4+x^3+x+1.
 (defconst *m* #b100011011)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Multiply the polynomial b by the polynomial x, modulo m.  There is of course a
 ;more efficient way to do this while remaining in the 8 bit (not 9 bit) world.
@@ -59,6 +64,8 @@
   (implies (bytep b)
            (bytep (xtime b)))
   :hints (("Goal" :in-theory (enable acl2::bvshl xtime))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;We traverse the bits of d from 0 to 7.  For each bit n, if d[n] is 1, we add
 ;c*x^n to the accumulator, where x is the polynomial 'x'.  We maintain
@@ -80,6 +87,11 @@
            (c-times-x-to-the-n (xtime c-times-x-to-the-n)))
       (gf256mult-aux d (+ 1 n) c-times-x-to-the-n acc))))
 
+(defthm bytep-of-gf256mult-aux
+  (implies (bytep acc)
+           (bytep (gf256mult-aux d n c-times-x-to-the-n acc)))
+  :hints (("Goal" :in-theory (enable gf256mult-aux))))
+
 (defund gf256mult (c d)
   (declare (xargs :guard (and (bytep c)
                               (bytep d))))
@@ -89,13 +101,6 @@
                  0     ;initial accumulator
                  ))
 
-(defthm bytep-of-GF256MULT-AUX
-  (IMPLIES (AND ;(bytep d)
-                ;(bytep c-times-x-to-the-n)
-                (bytep acc))
-           (bytep (GF256MULT-AUX D n c-times-x-to-the-n acc)))
-  :hints (("Goal" :in-theory (enable GF256MULT-AUX binary-gf256add))))
-
-(defthm bytep-of-GF256MULT
+(defthm bytep-of-gf256mult
   (bytep (gf256mult c d))
   :hints (("Goal" :in-theory (enable gf256mult))))
