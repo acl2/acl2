@@ -12,6 +12,7 @@
 
 (include-book "versions")
 (include-book "block-tables")
+(include-book "range-trees")
 
 (include-book "data/v16.0.0/blocks")
 (include-book "data/v17.0.0/blocks")
@@ -76,6 +77,15 @@
   (defrule block-runs-cover-all-code-points
     (block-run-list-covers-p 0 #x10FFFF (block-runs ver))))
 
+;;;;;;;;;;;;;;;;;;;;
+
+(def-range-tree block-tree
+  :runs (block-runs ver)
+  :runs-name block
+  :enable (block-runs)
+  :short "The search tree of the runs of @('Block'),
+          in a version of Unicode.")
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define code-point-block ((cp code-point-p) (ver versionp))
@@ -85,7 +95,8 @@
   (xdoc::topstring
    (xdoc::p
     "The result is @('\"No_Block\"') if the code point is in no block."))
-  (block-run-list-lookup cp (block-runs ver))
+  (mbe :logic (block-run-list-lookup cp (block-runs ver))
+       :exec (block-range-tree-lookup cp (block-tree ver)))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;

@@ -12,6 +12,7 @@
 
 (include-book "decompositions")
 (include-book "ranges")
+(include-book "range-trees")
 
 (include-book "data/v16.0.0/derived-normalization-props")
 (include-book "data/v17.0.0/derived-normalization-props")
@@ -79,6 +80,15 @@
                 :v18.0.0 *full-composition-exclusion-v18.0.0*)
   :hooks (:fix))
 
+;;;;;;;;;;;;;;;;;;;;
+
+(def-range-tree full-composition-exclusion-tree
+  :ranges (full-composition-exclusion-ranges ver)
+  :enable (full-composition-exclusion-ranges)
+  :short "The search tree of the ranges of the code points
+          that have the @('Full_Composition_Exclusion') property,
+          in a version of Unicode.")
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define full-composition-exclusion-p ((cp code-point-p) (ver versionp))
@@ -86,7 +96,10 @@
   :short "Check if a code point has
           the @('Full_Composition_Exclusion') property,
           in a version of Unicode."
-  (code-point-in-ranges-p cp (full-composition-exclusion-ranges ver))
+  (mbe :logic (code-point-in-ranges-p
+               cp (full-composition-exclusion-ranges ver))
+       :exec (code-point-in-range-tree-p
+              cp (full-composition-exclusion-tree ver)))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

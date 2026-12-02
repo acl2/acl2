@@ -281,7 +281,11 @@
       [UTS #39, Section 4], for every string:
       see @(see bidirectional-skeleton).
       The skeleton and the confusable strings of that section
-      are the case of the direction from left to right.")
+      are the case of the direction from left to right.
+      The three classes of confusable strings
+      (single-script, mixed-script and whole-script confusables),
+      for every string and each direction:
+      see @(see bidi-confusable-kinds).")
     (xdoc::li
      "The skeleton of a string and the confusable strings
       [UTS #39, Section 4], without the bidirectional algorithm,
@@ -466,9 +470,6 @@
       Also [UAX #14], line breaking.")
     (xdoc::li
      "From [UTS #39]:
-      the three classes of confusable strings
-      for the strings that are not displayed
-      in the order in which they are stored;
       whether a string has a whole-script confusable at all
       [UTS #39, Section 4.1];
       and the restriction levels [UTS #39, Section 5.2].")

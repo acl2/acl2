@@ -1,0 +1,27 @@
+# Rust Library
+#
+# Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+#
+# License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+#
+# Author: Eric McCarthy (bendyarm on GitHub)
+
+[package]
+name = "rustc-lexer-driver"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# rustc's lexer, the crate rustc_lexer,
+# as published on crates.io for rust-analyzer.
+# The source files of version 0.105.0 are those of compiler/rustc_lexer
+# in the repository rust-lang/rust at the tag 1.87.0,
+# the version of rustc that the ACL2 lexer follows.
+# Cargo.lock pins the crates that rustc_lexer uses
+# (unicode-xid, unicode-properties, and memchr)
+# to their versions in the Cargo.lock of rust-lang/rust at that tag.
+[dependencies]
+ra-ap-rustc_lexer = "=0.105.0"
+serde_json = "1"
+
+[workspace]
