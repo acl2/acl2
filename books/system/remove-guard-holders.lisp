@@ -547,4 +547,3 @@
 ; (verify-termination possibly-clean-up-dirty-lambda-objects)
 ; (skip-proofs (verify-guards possibly-clean-up-dirty-lambda-objects))
 ; (verify-termination remove-guard-holders)
-
