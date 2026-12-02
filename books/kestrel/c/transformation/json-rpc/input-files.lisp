@@ -72,7 +72,7 @@
        and whose member values are arrays of strings
        denoting the extra arguments for the corresponding files."))
     (xdoc::desc
-     "@('\"strict-merge\"') &mdash; optional, default @('true')"
+     "@('\"strict-types\"') &mdash; optional, default @('true')"
      (xdoc::p
       "A boolean saying whether to reject
        an identifier with external linkage
@@ -106,7 +106,7 @@
     "base-dir"
     "preprocess"
     "preprocess-args"
-    "strict-merge"
+    "strict-types"
     "extensions"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -126,11 +126,11 @@
        ((erp base-dir) (param->base-dir obj))
        ((erp preprocess) (param->preprocess obj))
        ((erp preprocess-args) (param->preprocess-args obj))
-       ((erp strict-merge) (param->boolean "strict-merge" obj t))
+       ((erp strict-types) (param->boolean "strict-types" obj t))
        ((erp ienv) (param->ienv obj))
        ((mv erp code state)
         (c$::input-files-prog-fn t files base-dir preprocess preprocess-args
-                                 nil nil :validate nil nil strict-merge nil
+                                 nil nil :validate nil nil strict-types nil
                                  ienv state))
        ((when erp)
         (reterr

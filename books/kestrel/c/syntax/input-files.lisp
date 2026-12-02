@@ -348,15 +348,15 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define input-files-process-strict-merge (strict-merge)
-  :returns (mv erp (new-strict-merge booleanp))
-  :short "Process the @(':strict-merge') input."
+(define input-files-process-strict-types (strict-types)
+  :returns (mv erp (new-strict-types booleanp))
+  :short "Process the @(':strict-types') input."
   (b* (((reterr) nil)
-       ((unless (booleanp strict-merge))
-        (reterr (msg "The :STRICT-MERGE input must be a boolean ~
+       ((unless (booleanp strict-types))
+        (reterr (msg "The :STRICT-TYPES input must be a boolean ~
                       but it is ~x0 instead."
-                     strict-merge))))
-    (retok strict-merge)))
+                     strict-types))))
+    (retok strict-types)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -396,7 +396,7 @@
                                     process
                                     (const-presentp booleanp)
                                     const
-                                    strict-merge
+                                    strict-types
                                     keep-going
                                     ienv
                                     (progp booleanp)
@@ -412,7 +412,7 @@
                (new-include-dirs string-listp)
                (new-process input-files-process-inputp)
                (new-const symbolp)
-               (strict-merge booleanp)
+               (strict-types booleanp)
                (keep-going booleanp)
                (ienv ienvp))
   :short "Process the inputs."
@@ -443,7 +443,7 @@
         (input-files-process-include-dirs preprocessor include-dirs))
        ((erp process) (input-files-process-process process))
        ((erp const) (input-files-process-const const-presentp const progp))
-       ((erp strict-merge) (input-files-process-strict-merge strict-merge))
+       ((erp strict-types) (input-files-process-strict-types strict-types))
        ((erp keep-going) (input-files-process-keep-going keep-going))
        ((erp ienv) (input-files-process-ienv ienv)))
     (retok files
@@ -454,7 +454,7 @@
            include-dirs
            process
            const
-           strict-merge
+           strict-types
            keep-going
            ienv))
   :guard-hints (("Goal" :in-theory (enable acl2::alistp-when-symbol-alistp)))
@@ -684,7 +684,7 @@
                                          preprocess-extra-args)
                                         (string-listp preprocess-extra-args)))
                                    (process input-files-process-inputp)
-                                   (strict-merge booleanp)
+                                   (strict-types booleanp)
                                    (keep-going booleanp)
                                    (ienv ienvp)
                                    (tumap filepath-trans-unit-mapp)
@@ -724,7 +724,7 @@
               (mv nil (valid-merge-state-fix mstate)))
              ((mv erp new-mstate)
               (valid-merge-trans-unit
-                externals completions mstate ienv strict-merge))
+                externals completions mstate ienv strict-types))
              ((when erp)
               (mv (msg "Error in translation unit ~x0: ~@1"
                        (filepath->string path)
@@ -739,7 +739,7 @@
                                                preprocessor
                                                preprocess-extra-args
                                                process
-                                               strict-merge
+                                               strict-types
                                                keep-going
                                                ienv
                                                tumap
@@ -752,7 +752,7 @@
                                preprocessor
                                preprocess-extra-args
                                process
-                               strict-merge
+                               strict-types
                                keep-going
                                ienv
                                tumap
@@ -792,7 +792,7 @@
                                     preprocess-extra-args)
                                    (string-listp preprocess-extra-args)))
                               (process input-files-process-inputp)
-                              (strict-merge booleanp)
+                              (strict-types booleanp)
                               (keep-going booleanp)
                               (ienv ienvp)
                               state)
@@ -825,7 +825,7 @@
                                    preprocessor
                                    preprocess-extra-args
                                    process
-                                   strict-merge
+                                   strict-types
                                    keep-going
                                    ienv
                                    nil
@@ -875,7 +875,7 @@
                                (options ppoptionsp)
                                (include-dirs string-listp)
                                (process input-files-process-inputp)
-                               (strict-merge booleanp)
+                               (strict-types booleanp)
                                (keep-going booleanp)
                                (ienv ienvp)
                                state)
@@ -933,7 +933,7 @@
        ((when (eq process :disambiguate)) (retok tunits state))
        ;; Validation is required, if we get here.
        ((erp tunits)
-        (valid-trans-ensemble tunits ienv strict-merge keep-going)))
+        (valid-trans-ensemble tunits ienv strict-types keep-going)))
     (retok tunits state))
 
   ///
@@ -956,7 +956,7 @@
                                 (include-dirs string-listp)
                                 (process input-files-process-inputp)
                                 (const symbolp)
-                                (strict-merge booleanp)
+                                (strict-types booleanp)
                                 (keep-going booleanp)
                                 (ienv ienvp)
                                 (progp booleanp)
@@ -975,7 +975,7 @@
      Besides the events, we also return the code ensemble
      resulting from processing the (possibly preprocessed) files,
      together with the implementation environment
-     and the @(':strict-merge') flag.
+     and the @(':strict-types') flag.
      If the programmatic interface is being used,
      no events are actually generated."))
   (b* (((reterr) nil (irr-code-ensemble) state)
@@ -988,7 +988,7 @@
                                    options
                                    include-dirs
                                    process
-                                   strict-merge
+                                   strict-types
                                    keep-going
                                    ienv
                                    state)
@@ -997,13 +997,13 @@
                                 preprocessor
                                 preprocess-extra-args
                                 process
-                                strict-merge
+                                strict-types
                                 keep-going
                                 ienv
                                 state)))
        (code (make-code-ensemble :trans-units tunits
                                  :ienv ienv
-                                 :strict-merge strict-merge))
+                                 :strict-types strict-types))
        ;; Generate :CONST constant with the code ensemble.
        (events (if progp nil (list `(defconst ,const ',code)))))
     (retok events code state))
@@ -1033,7 +1033,7 @@
                                                    process
                                                    (const-presentp booleanp)
                                                    const
-                                                   strict-merge
+                                                   strict-types
                                                    keep-going
                                                    ienv
                                                    (progp booleanp)
@@ -1059,7 +1059,7 @@
              include-dirs
              process
              const
-             strict-merge
+             strict-types
              keep-going
              ienv)
         (input-files-process-inputs files-presentp
@@ -1072,7 +1072,7 @@
                                     process
                                     const-presentp
                                     const
-                                    strict-merge
+                                    strict-types
                                     keep-going
                                     ienv
                                     progp
@@ -1086,7 +1086,7 @@
                                 include-dirs
                                 process
                                 const
-                                strict-merge
+                                strict-types
                                 keep-going
                                 ienv
                                 progp
@@ -1115,7 +1115,7 @@
                         process
                         (const-presentp booleanp)
                         const
-                        strict-merge
+                        strict-types
                         keep-going
                         ienv
                         (ctx ctxp)
@@ -1138,7 +1138,7 @@
                                                    process
                                                    const-presentp
                                                    const
-                                                   strict-merge
+                                                   strict-types
                                                    keep-going
                                                    ienv
                                                    nil
@@ -1158,7 +1158,7 @@
                               (include-dirs 'nil)
                               (process ':validate)
                               (const 'nil const-presentp)
-                              (strict-merge 't)
+                              (strict-types 't)
                               (keep-going 'nil)
                               (ienv 'nil))
     `(make-event-terse
@@ -1172,7 +1172,7 @@
                        ',process
                        ',const-presentp
                        ',const
-                       ',strict-merge
+                       ',strict-types
                        ',keep-going
                        ,ienv
                        'input-files
@@ -1197,7 +1197,7 @@
     "                  :preprocess-options ...  ; default nil"
     "                  :include-dirs       ...  ; default nil"
     "                  :process            ...  ; default :validate"
-    "                  :strict-merge       ...  ; default t"
+    "                  :strict-types       ...  ; default t"
     "                  :keep-going         ...  ; default nil"
     "                  :ienv               ...  ; default (ienv-default)"
     "  )")
@@ -1241,7 +1241,7 @@
                              process
                              (const-presentp booleanp)
                              const
-                             strict-merge
+                             strict-types
                              keep-going
                              ienv
                              state)
@@ -1265,7 +1265,7 @@
                                                    process
                                                    const-presentp
                                                    const
-                                                   strict-merge
+                                                   strict-types
                                                    keep-going
                                                    ienv
                                                    t
@@ -1292,7 +1292,7 @@
                                    (include-dirs 'nil)
                                    (process ':validate)
                                    (const 'nil const-presentp)
-                                   (strict-merge 't)
+                                   (strict-types 't)
                                    (keep-going 'nil)
                                    (ienv 'nil))
     `(input-files-prog-fn ',files-presentp
@@ -1305,7 +1305,7 @@
                           ',process
                           ',const-presentp
                           ',const
-                          ',strict-merge
+                          ',strict-types
                           ',keep-going
                           ,ienv
                           state)))

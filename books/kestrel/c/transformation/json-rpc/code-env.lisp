@@ -145,7 +145,7 @@
      e.g. because it contains new constructs.
      Before such an output is stored in the environment,
      it is validated again,
-     with the same implementation environment and @('strict-merge') flag.
+     with the same implementation environment and @('strict-types') flag.
      This also refreshes any annotations that the transformation
      may have made out of date."))
   (b* (((reterr) (irr-ann-code-ensemble))
@@ -154,7 +154,7 @@
         (retmsg$ "Internal error: the transformed code is ambiguous."))
        ((erp trans-units)
         (c$::valid-trans-ensemble
-          code.trans-units code.ienv code.strict-merge nil))
+          code.trans-units code.ienv code.strict-types nil))
        ;; TODO: remove once it is proved that validation produces
        ;; an annotated term.
        ((unless (c$::trans-ensemble-annop trans-units))

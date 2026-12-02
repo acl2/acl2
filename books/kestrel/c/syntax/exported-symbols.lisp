@@ -562,7 +562,7 @@
     code-ensemblep
     code-ensemble->trans-units
     code-ensemble->ienv
-    code-ensemble->strict-merge
+    code-ensemble->strict-types
     make-code-ensemble
     change-code-ensemble
 
