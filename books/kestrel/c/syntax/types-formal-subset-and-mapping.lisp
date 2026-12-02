@@ -172,7 +172,8 @@
      :unknown-builtin (reterr (msg "Type ~x0 not supported." (type-fix type)))
      :unknown-scalar (reterr (msg "Type ~x0 not supported." (type-fix type)))
      :unknown-arithmetic (reterr (msg "Type ~x0 not supported."
-                                      (type-fix type)))))
+                                      (type-fix type)))
+     :contradiction (reterr (msg "Type ~x0 not supported." (type-fix type)))))
   :measure (type-count type)
   :verify-guards :after-returns
 

@@ -249,7 +249,10 @@
        i.e. of keys of the completions map,
        so the number of pairs of keys not in the set
        serves as the first component of the measure."))
-    (b* (((when (or (type-case x '(:unknown :unknown-builtin))
+    (b* (((when (or (type-case x :contradiction)
+                    (type-case y :contradiction)))
+          nil)
+         ((when (or (type-case x '(:unknown :unknown-builtin))
                     (type-case y '(:unknown :unknown-builtin))))
           :unknown)
          ((when (type-case x :unknown-scalar))
@@ -578,25 +581,29 @@
   (local
     (defthm-type/type-list-compatible-3p-aux-flag
       (defthm type-compatible-3p-aux-when-same-lemma
-        (implies (equal x y)
+        (implies (and (equal x y)
+                      (not (type-has-contradictionp x)))
                  (iff (type-compatible-3p-aux
                         x y completions assumed ienv)
                       t))
         :flag type-compatible-3p-aux)
       (defthm type-struni-member-list-compatible-3p-aux-when-same-lemma
-        (implies (equal x y)
+        (implies (and (equal x y)
+                      (not (type-struni-member-list-has-contradictionp x)))
                  (iff (type-struni-member-list-compatible-3p-aux
                         x y completions assumed ienv)
                       t))
         :flag type-struni-member-list-compatible-3p-aux)
       (defthm type-params-compatible-3p-aux-when-same-lemma
-        (implies (equal x y)
+        (implies (and (equal x y)
+                      (not (type-params-has-contradictionp x)))
                  (iff (type-params-compatible-3p-aux
                         x y completions assumed ienv)
                       t))
         :flag type-params-compatible-3p-aux)
       (defthm type-list-compatible-3p-aux-when-same-lemma
-        (implies (equal x y)
+        (implies (and (equal x y)
+                      (not (type-list-has-contradictionp x)))
                  (iff (type-list-compatible-3p-aux
                         x y completions assumed ienv)
                       t))
@@ -607,37 +614,51 @@
                        type-struni-member-list-compatible-3p-aux
                        type-params-compatible-3p-aux
                        type-list-compatible-3p-aux
-                       type/type-list-compatible-3p-aux-flag)))))
+                       type/type-list-compatible-3p-aux-flag
+                       type-has-contradictionp
+                       type-struni-member-list-has-contradictionp
+                       type-params-has-contradictionp
+                       type-list-has-contradictionp)))))
 
   (defrule type-compatible-3p-aux-under-iff-when-same
+    (implies (not (type-has-contradictionp x))
     (iff (type-compatible-3p-aux x x completions assumed ienv)
-         t))
-
-  (defrule type-struni-member-list-compatible-3p-aux-under-iff-when-same
-    (iff (type-struni-member-list-compatible-3p-aux
-           x x completions assumed ienv)
-         t))
-
-  (defrule type-params-compatible-3p-aux-under-iff-when-same
-    (iff (type-params-compatible-3p-aux x x completions assumed ienv)
-         t))
-
-  (defrule type-list-compatible-3p-aux-under-iff-when-same
-    (iff (type-list-compatible-3p-aux x x completions assumed ienv)
          t)))
 
+  (defrule type-struni-member-list-compatible-3p-aux-under-iff-when-same
+    (implies (not (type-struni-member-list-has-contradictionp x))
+             (iff (type-struni-member-list-compatible-3p-aux
+                    x x completions assumed ienv)
+                  t)))
+
+  (defrule type-params-compatible-3p-aux-under-iff-when-same
+    (implies (not (type-params-has-contradictionp x))
+             (iff (type-params-compatible-3p-aux x x completions assumed ienv)
+                  t)))
+
+  (defrule type-list-compatible-3p-aux-under-iff-when-same
+    (implies (not (type-list-has-contradictionp x))
+             (iff (type-list-compatible-3p-aux x x completions assumed ienv)
+                  t))))
+
 (defrule may-of-type-compatible-3p-aux-when-same
-  (3vl::may (type-compatible-3p-aux x x completions assumed ienv)))
+  (implies (not (type-has-contradictionp x))
+           (3vl::may (type-compatible-3p-aux x x completions assumed ienv))))
 
 (defrule may-of-type-struni-member-list-compatible-3p-aux-when-same
+  (implies (not (type-struni-member-list-has-contradictionp x))
   (3vl::may (type-struni-member-list-compatible-3p-aux
-              x x completions assumed ienv)))
+                        x x completions assumed ienv))))
 
 (defrule may-of-type-params-compatible-3p-aux-when-same
-  (3vl::may (type-params-compatible-3p-aux x x completions assumed ienv)))
+  (implies (not (type-params-has-contradictionp x))
+           (3vl::may
+             (type-params-compatible-3p-aux x x completions assumed ienv))))
 
 (defrule may-of-type-list-compatible-3p-aux-when-same
-  (3vl::may (type-list-compatible-3p-aux x x completions assumed ienv)))
+  (implies (not (type-list-has-contradictionp x))
+           (3vl::may
+             (type-list-compatible-3p-aux x x completions assumed ienv))))
 
 (defthm-type/type-list-compatible-3p-aux-flag
   (defthm type-compatible-3p-aux-symmetric
@@ -1523,6 +1544,9 @@
        the check is linear in the number of reachable pairs,
        instead of the number of paths to them."))
     (b* ((visited (uid-pair-sfix visited))
+         ((when (or (type-case x :contradiction)
+                    (type-case y :contradiction)))
+          (mv nil visited))
          ((when (or (type-case x '(:unknown :unknown-builtin))
                     (type-case y '(:unknown :unknown-builtin))))
           (mv :unknown visited))
@@ -2091,6 +2115,9 @@
      is established by the following cases:")
    (xdoc::ul
     (xdoc::li
+     "If any type is the contradiction type, the result is @('nil')
+      (see @(see type)).")
+    (xdoc::li
      "If any type is unknown, or unknown built-in,
       the result is unknown.")
     (xdoc::li
@@ -2186,12 +2213,14 @@
   ///
 
   (defrule type-compatible-3p-under-iff-when-same
+    (implies (not (type-has-contradictionp x))
     (iff (type-compatible-3p x x completions ienv)
-         t)
+                  t))
     :enable type-compatible-3p)
 
   (defrule may-of-type-compatible-3p-when-same
-    (3vl::may (type-compatible-3p x x completions ienv))
+    (implies (not (type-has-contradictionp x))
+             (3vl::may (type-compatible-3p x x completions ienv)))
     :enable type-compatible-3p)
 
   (defrule type-compatible-3p-symmetric
@@ -3176,12 +3205,14 @@
   :disable type-composite-conditions-3p-symmetric)
 
 (defrule type-composite-3p-under-iff-when-same
+  (implies (not (type-has-contradictionp x))
   (iff (type-composite-3p x x x completions ienv)
-       t)
+                t))
   :enable type-composite-3p)
 
 (defrule may-of-type-composite-3p-when-same
-  (3vl::may (type-composite-3p x x x completions ienv)))
+  (implies (not (type-has-contradictionp x))
+           (3vl::may (type-composite-3p x x x completions ienv))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
