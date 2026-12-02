@@ -8760,6 +8760,7 @@
            assert
            #+ccl ccl:defstatic
            declaim
+           #+non-standard-analysis proclaim ; for proclaim involving *1*floor
            def-basic-type-sets
            defbadge
            defwarrant
