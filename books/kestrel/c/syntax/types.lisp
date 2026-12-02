@@ -210,10 +210,27 @@
         the previously described unknown type to be at least scalar.")
       (xdoc::li
        "An ``unknown arithmetic'' type that restricts
-        the previously described unknown type to be at least arithmetic."))
+        the previously described unknown type to be at least arithmetic.")
+      (xdoc::li
+       "A ``contradiction'' type that represents
+        the absence of any consistent type,
+        e.g. for an entity declared with incompatible types."))
      (xdoc::p
       "The unknown built-in, scalar, and arithmetic types
        are useful to improve the precision of our validation.")
+     (xdoc::p
+      "The unknown types and the contradiction type
+       can be viewed as sets of types:
+       the unknown type is the set of all types,
+       and the contradiction type is the empty set.
+       Ordering types by precision, with the more precise types below,
+       the unknown type is the top element
+       and the contradiction type is the bottom element.
+       Checks on types, such as @(tsee type-integer-3p),
+       answer @('nil') for the contradiction type.
+       This is a convention:
+       since the contradiction type stands for no type,
+       any answer holds vacuously.")
      (xdoc::p
       "Besides the approximations noted above,
        currently we do not capture atomic types [C17:6.2.5/20],
@@ -255,6 +272,7 @@
     (:unknown-builtin ())
     (:unknown-scalar ())
     (:unknown-arithmetic ())
+    (:contradiction ())
     :pred typep
     :layout :fulltree
     :measure (two-nats-measure (acl2-count x) 0))
@@ -733,6 +751,63 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(defines type/type-list-has-contradictionp
+  (define type-has-contradictionp ((type typep))
+    :returns (yes/no booleanp)
+    :short "Check if a type is or is derived from the contradiction type."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "This looks through array, pointer, and function types,
+       but not into the members of structure and union types,
+       which are identified by their @(see UID)s."))
+    (type-case
+     type
+     :contradiction t
+     :array (type-has-contradictionp type.of)
+     :pointer (type-has-contradictionp type.to)
+     :function (or (type-has-contradictionp type.ret)
+                   (type-params-has-contradictionp type.params))
+     :otherwise nil)
+    :measure (type-count type))
+
+  (define type-params-has-contradictionp ((params type-params-p))
+    :returns (yes/no booleanp)
+    :short "Check if a parameter type of a function type
+            is or is derived from the contradiction type."
+    (type-params-case
+     params
+     :prototype (type-list-has-contradictionp params.params)
+     :old-style (type-list-has-contradictionp params.params)
+     :unspecified nil)
+    :measure (type-params-count params))
+
+  (define type-list-has-contradictionp ((types type-listp))
+    :returns (yes/no booleanp)
+    :short "Check if a type in a list
+            is or is derived from the contradiction type."
+    (and (not (endp types))
+         (or (type-has-contradictionp (first types))
+             (type-list-has-contradictionp (rest types))))
+    :measure (type-list-count types))
+
+  ///
+
+  (fty::deffixequiv-mutual type/type-list-has-contradictionp))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define type-struni-member-list-has-contradictionp
+  ((members type-struni-member-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the type of a member in a list of structure or union members
+          is or is derived from the contradiction type."
+  (and (not (endp members))
+       (or (type-has-contradictionp (type-struni-member->type (first members)))
+           (type-struni-member-list-has-contradictionp (rest members)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define type-derived-3p ((type typep))
   :returns (3vl 3vl::p)
   :short "Check if the type is a derived type."
@@ -1173,7 +1248,9 @@
       "This is equality of types,
        accommodating the imprecision of the representation")
      (xdoc::p
-      "If either type is one of the unknown types,
+      "If either type is the contradiction type, the result is @('nil')
+       (see @(see type)).
+       Otherwise, if either type is one of the unknown types,
        the types may be equal if the other type
        may be of the kind that the unknown type stands for.
        Otherwise, two types of different kinds are different.
@@ -1183,7 +1260,10 @@
        since we do not currently distinguish different enumerations.
        The remaining types are equal
        if they are represented identically."))
-    (cond ((or (type-case x :unknown)
+    (cond ((or (type-case x :contradiction)
+               (type-case y :contradiction))
+           nil)
+          ((or (type-case x :unknown)
                (type-case x :unknown-builtin)
                (type-case y :unknown)
                (type-case y :unknown-builtin))
@@ -1322,17 +1402,20 @@
   (local
     (defthm-type/type-list-equal-3p-flag
       (defthm type-equal-3p-when-same-lemma
-        (implies (equal x y)
+        (implies (and (equal x y)
+                      (not (type-has-contradictionp x)))
                  (iff (type-equal-3p x y)
                       t))
         :flag type-equal-3p)
       (defthm type-params-equal-3p-when-same-lemma
-        (implies (equal x y)
+        (implies (and (equal x y)
+                      (not (type-params-has-contradictionp x)))
                  (iff (type-params-equal-3p x y)
                       t))
         :flag type-params-equal-3p)
       (defthm type-list-equal-3p-when-same-lemma
-        (implies (equal x y)
+        (implies (and (equal x y)
+                      (not (type-list-has-contradictionp x)))
                  (iff (type-list-equal-3p x y)
                       t))
         :flag type-list-equal-3p)
@@ -1340,28 +1423,37 @@
                :in-theory (enable type-equal-3p
                                   type-params-equal-3p
                                   type-list-equal-3p
+                                  type-has-contradictionp
+                                  type-params-has-contradictionp
+                                  type-list-has-contradictionp
                                   (:i type/type-list-equal-3p-flag))))))
 
   (defrule type-equal-3p-under-iff-when-same
+    (implies (not (type-has-contradictionp x))
     (iff (type-equal-3p x x)
-         t))
-
-  (defrule type-params-equal-3p-under-iff-when-same
-    (iff (type-params-equal-3p x x)
-         t))
-
-  (defrule type-list-equal-3p-under-iff-when-same
-    (iff (type-list-equal-3p x x)
          t)))
 
+  (defrule type-params-equal-3p-under-iff-when-same
+    (implies (not (type-params-has-contradictionp x))
+             (iff (type-params-equal-3p x x)
+                  t)))
+
+  (defrule type-list-equal-3p-under-iff-when-same
+    (implies (not (type-list-has-contradictionp x))
+             (iff (type-list-equal-3p x x)
+                  t))))
+
 (defrule may-of-type-equal-3p-when-same
-  (3vl::may (type-equal-3p x x)))
+  (implies (not (type-has-contradictionp x))
+           (3vl::may (type-equal-3p x x))))
 
 (defrule may-of-type-params-equal-3p-when-same
-  (3vl::may (type-params-equal-3p x x)))
+  (implies (not (type-params-has-contradictionp x))
+           (3vl::may (type-params-equal-3p x x))))
 
 (defrule may-of-type-list-equal-3p-when-same
-  (3vl::may (type-list-equal-3p x x)))
+  (implies (not (type-list-has-contradictionp x))
+           (3vl::may (type-list-equal-3p x x))))
 
 (defthm-type/type-list-equal-3p-flag
   (defthm type-equal-3p-symmetric
@@ -1862,7 +1954,8 @@
       :unknown nil
       :unknown-builtin nil
       :unknown-scalar nil
-      :unknown-arithmetic nil))
+      :unknown-arithmetic nil
+      :contradiction nil))
   :measure (type-count type))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

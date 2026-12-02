@@ -268,7 +268,8 @@
        :unknown t
        :unknown-builtin nil
        :unknown-scalar t
-       :unknown-arithmetic nil))
+       :unknown-arithmetic nil
+       :contradiction t))
     :no-function nil
     :measure (nfix limit))
 
@@ -559,7 +560,10 @@
        because it could be a pointer to an unsafe type
        (e.g. structs that contain the struct being split).
        But an unknown arithmetic type is safe,
-       because it can never be or contain the struct being split."))
+       because it can never be or contain the struct being split.
+       We regard the contradiction type as unsafe too,
+       because it may come from conflicting types,
+       any of which may be unsafe."))
     (b* (((when (zp limit)) (raise "Internal error: limit exhausted.")))
       (type-case
        type
@@ -604,7 +608,8 @@
        :unknown (sts-reject (type-fix type))
        :unknown-builtin t
        :unknown-scalar (sts-reject (type-fix type))
-       :unknown-arithmetic t))
+       :unknown-arithmetic t
+       :contradiction (sts-reject (type-fix type))))
     :no-function nil
     :measure (nfix limit))
 

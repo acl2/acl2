@@ -432,6 +432,34 @@
     (irr-ienv))
   :unknown)
 
+;;;;;;;;;;;;;;;;;;;;
+
+;; Contradiction type
+
+;; The contradiction type is not compatible with a known type.
+(acl2::assert-equal
+  (type-compatible-3p (type-contradiction) (type-sint) nil (irr-ienv))
+  nil)
+
+;; It is not compatible with the unknown type either.
+(acl2::assert-equal
+  (type-compatible-3p (type-unknown) (type-contradiction) nil (irr-ienv))
+  nil)
+
+;; It is not even compatible with itself.
+(acl2::assert-equal
+  (type-compatible-3p (type-contradiction) (type-contradiction) nil (irr-ienv))
+  nil)
+
+;; The same holds for types derived from it.
+(acl2::assert-equal
+  (type-compatible-3p
+    (make-type-pointer :to (type-contradiction))
+    (make-type-pointer :to (type-contradiction))
+    nil
+    (irr-ienv))
+  nil)
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; Composite relation
