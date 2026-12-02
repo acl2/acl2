@@ -24,8 +24,8 @@
 ;; LONG-BYTES is the number of bytes of longs (default 8).
 ;; LLONG-BYTES is the number of bytes of long longs (default 8).
 ;; PLAIN-CHAR-SIGNEDP is T if plain chars are signed, else NIL (the default).
-;; STRICT-TYPES is NIL to accept identifiers with external linkage
-;; declared with incompatible types in different units, else T (the default).
+;; STRICT-TYPES is NIL to accept incompatible types
+;; where a composite type is constructed, else T (the default).
 ;; KEEP-GOING is T to continue past a failing unit, else NIL (the default).
 ;; Optional COND may be over variables AST.
 
@@ -2972,10 +2972,94 @@ extern struct s x;
 extern struct s x;
 ")
 
-;; Conflicts within a translation unit are still rejected.
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; Incompatible types within a translation unit.
+
+;; Without strict types,
+;; incompatible types are accepted where a composite type is constructed.
+;; With strict types, they are rejected.
+
+;; Redeclaration in the same scope [C17:6.7/4].
+(test-valid
+ "extern int a[10];
+extern int a[20];
+"
+ :strict-types nil)
+
 (test-valid-fail
  "extern int a[10];
 extern int a[20];
+")
+
+;; Redeclaration of an identifier declared in a block [C17:6.2.7/2].
+(test-valid
+ "void f(void) {
+  extern int x;
+}
+float x;
+"
+ :strict-types nil)
+
+(test-valid-fail
+ "void f(void) {
+  extern int x;
+}
+float x;
+")
+
+;; Definition of a function declared before [C17:6.7/4].
+(test-valid
+ "int f(int);
+int f(float a) { return 0; }
+"
+ :strict-types nil)
+
+(test-valid-fail
+ "int f(int);
+int f(float a) { return 0; }
+")
+
+;; Structure operands of a conditional expression [C17:6.5.15/3].
+(test-valid
+ "struct s { int a; };
+struct t { int a; };
+void f(int c, struct s x, struct t y) {
+  c ? x : y;
+}
+"
+ :strict-types nil)
+
+(test-valid-fail
+ "struct s { int a; };
+struct t { int a; };
+void f(int c, struct s x, struct t y) {
+  c ? x : y;
+}
+")
+
+;; Pointer operands of a conditional expression [C17:6.5.15/3].
+(test-valid
+ "void f(int c, int *p, float *q) {
+  c ? p : q;
+}
+"
+ :strict-types nil)
+
+(test-valid-fail
+ "void f(int c, int *p, float *q) {
+  c ? p : q;
+}
+")
+
+;; Without strict types,
+;; uses of the conflicting parts are still rejected.
+(test-valid-fail
+ "int x;
+float x;
+void f(void) {
+  x + 1;
+}
 "
  :strict-types nil)
 

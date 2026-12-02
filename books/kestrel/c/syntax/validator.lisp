@@ -121,14 +121,17 @@
      a validation table,
      the number of the next unused local"
     (xdoc::seetopic "uid" "unique identifier")
-    ", and an implementation environment.
+    ", an implementation environment,
+     and a flag saying whether incompatible types are rejected
+     (see @(tsee valid-trans-ensemble)).
      It is analogous to @(tsee dstate).")
    (xdoc::p
-    "The implementation environment is constant &mdash;
-     i.e. it is never updated once set."))
+    "The implementation environment and the flag are constant &mdash;
+     i.e. they are never updated once set."))
   ((table valid-table)
    (next-uid-num nat)
-   (ienv ienv))
+   (ienv ienv)
+   (strict-types bool))
   :pred vstatep
   :layout :fulltree)
 
@@ -139,11 +142,13 @@
   :type vstatep
   :body (vstate (irr-valid-table)
                 0
-                (irr-ienv)))
+                (irr-ienv)
+                t))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define init-vstate ((ienv ienvp)
+                     (strict-types booleanp)
                      (filepath filepathp))
   :returns (vstate vstatep)
   :short "Initial validator state."
@@ -154,7 +159,8 @@
      and no local unique identifiers have been used yet."))
   (make-vstate :table (init-valid-table filepath (ienv->dialect ienv))
                :next-uid-num 0
-               :ienv ienv)
+               :ienv ienv
+               :strict-types strict-types)
   :inline t)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -2429,7 +2435,18 @@
      and the common type in the other cases
      [C17:6.5.15/5].
      Since pointers may be involved, we need to perform
-     array-to-pointer and function-to-pointer conversions."))
+     array-to-pointer and function-to-pointer conversions.")
+   (xdoc::p
+    "If the @('strict-types') flag is @('nil')
+     (see @(tsee valid-trans-ensemble)),
+     two incompatible structure types, union types, or pointer types
+     are also accepted,
+     and the result has their composite type,
+     which has the contradiction type where they conflict.
+     For pointer types, this applies only if
+     neither operand is a null pointer constant
+     or a pointer to @('void')
+     as in the cases above."))
   (b* (((reterr) (irr-type) (vstate-fix vstate))
        (ienv (vstate->ienv vstate))
        ((when (or (type-case type-test '(:unknown :unknown-builtin))
@@ -2457,11 +2474,13 @@
         (retok (type-uaconvert type2 type3 ienv) (vstate-fix vstate)))
        ((when (and (type-case type2 :struct)
                    (type-case type3 :struct)))
-        (b* (((unless (3vl::may
-                       (type-compatible-3p type2
+        (b* (((when (and (vstate->strict-types vstate)
+                         (not (3vl::may
+                               (type-compatible-3p
+                                type2
                                            type3
                                            (vstate->completions vstate)
-                                           ienv)))
+                                ienv)))))
               (retmsg$ "Struct types ~x0 and ~x1 are incompatible."
                        type2
                        type3))
@@ -2470,12 +2489,14 @@
           (retok composite vstate)))
        ((when (and (type-case type2 :union)
                    (type-case type3 :union)))
-        (b* (((unless (3vl::may
-                       (type-compatible-3p type2
+        (b* (((when (and (vstate->strict-types vstate)
+                         (not (3vl::may
+                               (type-compatible-3p
+                                type2
                                            type3
                                            (vstate->completions vstate)
-                                           ienv)))
-              (retmsg$ "Struct types ~x0 and ~x1 are incompatible."
+                                ienv)))))
+              (retmsg$ "Union types ~x0 and ~x1 are incompatible."
                        type2
                        type3))
              ((mv composite vstate)
@@ -2507,7 +2528,13 @@
                               (not (type-case type-to3 :function)))
                          (and (type-case type-to3 :void)
                               (not (type-case type-to2 :function)))))))
-        (retok (make-type-pointer :to (type-void)) (vstate-fix vstate))))
+        (retok (make-type-pointer :to (type-void)) (vstate-fix vstate)))
+       ((when (and (not (vstate->strict-types vstate))
+                   (type-case type2 :pointer)
+                   (type-case type3 :pointer)))
+        (b* (((mv composite vstate)
+              (vstate-make-type-composite type2 type3 vstate)))
+          (retok composite vstate))))
     (retmsg$ "In the conditional expression ~x0, ~
               the second operand has type ~x1 ~
               and the third operand has type ~x2."
@@ -7107,7 +7134,9 @@
        If we find the identifier has already been declared
        with external linkage in this translation unit,
        possibly in an unrelated scope,
-       we check that the types are compatible [C17:6.2.2/2] [C17:6.2.7/2].
+       we check that the types are compatible [C17:6.2.2/2] [C17:6.2.7/2],
+       if the @('strict-types') flag is @('t')
+       (see @(tsee valid-trans-ensemble)).
        Declarations in different translation units are checked
        when merging the information from the translation units
        (see @(tsee valid-trans-ensemble)).
@@ -7132,7 +7161,11 @@
        If instead both have internal or external linkage,
        they must refer to the same entity,
        and so we ensure that the types are compatible
-       [C17:6.2.7/2] [C17:6.7/4].
+       [C17:6.2.7/2] [C17:6.7/4],
+       if the @('strict-types') flag is @('t').
+       If the flag is @('nil'), incompatible types are accepted,
+       and the composite type recorded for the identifier
+       has the contradiction type where they conflict.
        We also need to check that the linkages are the same,
        in which case we still add the identifier to the table,
        to record that it is also declared in the current scope;
@@ -7212,6 +7245,7 @@
          (ext-info? (vstate-lookup-ext ident vstate))
          ((when (and (linkage-case linkage :external)
                      ext-info?
+                     (vstate->strict-types vstate)
                      (not (3vl::may
                            (type-compatible-3p
                             (valid-ext-info->type ext-info?)
@@ -7260,6 +7294,7 @@
                     with associated information ~x1."
                    ident info?))
          ((when (and linked-redecl-p
+                     (vstate->strict-types vstate)
                      (not (3vl::may
                            (type-compatible-3p
                             type
@@ -8352,6 +8387,14 @@
      it is an error;
      it is also an error if the linkages do not match.
      And it is an error if the function is alread defined.
+     As for declarations (see @(tsee valid-init-declor)),
+     the type must be compatible with
+     the ones of previous declarations of the function,
+     if the @('strict-types') flag is @('t')
+     (see @(tsee valid-trans-ensemble));
+     if the flag is @('nil'), incompatible types are accepted,
+     and the composite type recorded for the function
+     has the contradiction type where they conflict.
      If all the checks pass, we add the function to the table,
      which overwrites the previous entry,
      but the only information actually overwritten
@@ -8418,6 +8461,7 @@
        (ext-info? (vstate-lookup-ext ident vstate))
        ((when (and (linkage-case linkage :external)
                    ext-info?
+                   (vstate->strict-types vstate)
                    (not (3vl::may
                          (type-compatible-3p
                           (valid-ext-info->type ext-info?)
@@ -8469,11 +8513,13 @@
                         its associated information is ~x1."
                        (fundef-fix fundef) info))
              ((valid-ord-info-objfun info) info)
-             ((unless (3vl::may
-                       (type-compatible-3p info.type
+             ((when (and (vstate->strict-types vstate)
+                         (not (3vl::may
+                               (type-compatible-3p
+                                info.type
                                            type
                                            (vstate->completions vstate)
-                                           ienv)))
+                                ienv)))))
               (retmsg$ "The name of the function definition ~x0 ~
                         is already in the file scope, ~
                         but it has type ~x1."
@@ -8740,7 +8786,8 @@
 
 (define valid-trans-unit ((filepath filepathp)
                           (tunit trans-unitp)
-                          (ienv ienvp))
+                          (ienv ienvp)
+                          (strict-types booleanp))
   :guard (trans-unit-unambp tunit)
   :returns (mv (erp maybe-msgp)
                (new-tunit trans-unitp)
@@ -8765,7 +8812,9 @@
      The translation unit is validated independently from
      any other translation unit,
      starting from the initial validator state
-     returned by @(tsee init-vstate).")
+     returned by @(tsee init-vstate),
+     which includes the @('strict-types') flag
+     (see @(tsee valid-trans-ensemble)).")
    (xdoc::p
     "If validation is successful,
      we add the final validation table
@@ -8776,7 +8825,7 @@
      (see @(tsee valid-merge-trans-unit))."))
   (b* (((reterr) (irr-trans-unit) (tmap::empty) (tmap::empty))
        (dialect (ienv->dialect ienv))
-       (vstate (init-vstate ienv filepath))
+       (vstate (init-vstate ienv strict-types filepath))
        (vstate (vstate-add-built-in-funs (built-in-functions-for dialect) vstate))
        (vstate (vstate-add-built-in-vars (built-in-vars-for dialect) vstate))
        (vstate (vstate-add-built-in-typedefs (built-in-typedefs-for dialect)
@@ -8836,14 +8885,9 @@
      and they occur in practical code,
      which compilers and linkers accept.
      If @('strict-types') is @('t'), we reject them.
-     Otherwise, we keep the type merged so far,
-     ignoring the incompatible type in the translation unit.
-     Thus, the merged type is the composite of
-     the types of the first declaration
-     and of the later ones compatible with it,
-     in the order in which the translation units are merged,
-     and it is not necessarily compatible with
-     the types of the other declarations.")
+     Otherwise, we update the merged type to the composite anyway,
+     which has the contradiction type where the types conflict
+     (see @(tsee type-composite)).")
    (xdoc::p
     "The composite types do not belong to any translation unit,
      so the structure types that they may need
@@ -8874,17 +8918,12 @@
                                  mstate.completions
                                  mstate.compatible-pairs
                                  ienv))
-       ((unless (3vl::may compatible))
-        (if strict-types
+       ((when (and strict-types
+                   (not (3vl::may compatible))))
             (retmsg$ "The identifier ~x0 with external linkage has type ~x1, ~
                       which is incompatible with its type ~x2 ~
                       in the translation units validated before."
-                     ident info.type prev.type)
-          (valid-merge-externals-loop
-           (tmap::next cursor)
-           (valid-merge-state-fix mstate)
-           ienv
-           strict-types)))
+                 ident info.type prev.type))
        ((mv type completions composites composite-inputs next-uid-num)
         (type-composite prev.type
                         info.type
@@ -8967,7 +9006,7 @@
      in the order of their file paths,
      starting from the initial merge state.
      The @('strict-types') flag is described in
-     @(tsee valid-merge-externals-loop).
+     @(tsee valid-trans-ensemble).
      We return the merged information."))
   (b* (((mv erp new-tumap mstate)
         (valid-filepath-trans-unit-map-loop
@@ -9001,7 +9040,7 @@
           (path (set::head paths))
           (tunit (omap::lookup path tumap))
           ((mv erp new-tunit tu-externals tu-completions)
-           (valid-trans-unit path tunit ienv))
+           (valid-trans-unit path tunit ienv strict-types))
           ((mv erp new-mstate)
            (if erp
                (mv erp (irr-valid-merge-state))
@@ -9074,12 +9113,26 @@
      and we merge the information that concerns
      multiple translation units
      (identifiers with external linkage and type completions),
-     checking that it is consistent across translation units,
-     according to the @('strict-types') flag
-     (see @(tsee valid-merge-externals-loop)).
+     checking that it is consistent across translation units.
      The merged information is
      the @(tsee trans-ensemble-vinfo) annotation
-     on the resulting ensemble."))
+     on the resulting ensemble.")
+   (xdoc::p
+    "The @('strict-types') flag says whether incompatible types are rejected
+     where the validator constructs a composite type:
+     in redeclarations of identifiers with linkage
+     (see @(tsee valid-init-declor) and @(tsee valid-fundef)),
+     in the second and third operands of conditional expressions
+     (see @(tsee valid-cond)),
+     and in declarations of identifiers with external linkage
+     in different translation units
+     (see @(tsee valid-merge-externals-loop)).
+     If the flag is @('t'), incompatible types are rejected there.
+     Otherwise, they are accepted,
+     and the composite has the contradiction type where the types conflict
+     (see @(tsee type-composite)).
+     Later uses of the conflicting parts may still be rejected,
+     because type checks do not accept the contradiction type."))
   (b* (((reterr) (irr-trans-ensemble))
        (tumap (trans-ensemble->units tuens))
        ((erp new-tumap externals completions)
