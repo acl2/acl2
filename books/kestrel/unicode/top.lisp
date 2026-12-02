@@ -15,6 +15,7 @@
 (include-book "ranges")
 (include-book "range-operations")
 (include-book "runs")
+(include-book "range-trees")
 (include-book "maps")
 (include-book "general-category-tables")
 (include-book "general-category")
@@ -67,6 +68,7 @@
 (include-book "bidi-skeleton")
 (include-book "mixed-scripts")
 (include-book "confusable-kinds")
+(include-book "bidi-confusable-kinds")
 (include-book "mixed-numbers")
 (include-book "identifier-chunks")
 (include-book "name-tables")
@@ -136,7 +138,8 @@
       and the three classes of confusable strings,
       of Unicode Security Mechanisms:
       see @(see confusables), @(see confusable-detection),
-      @(see bidirectional-skeleton) and @(see confusable-kinds).")
+      @(see bidirectional-skeleton), @(see confusable-kinds)
+      and @(see bidi-confusable-kinds).")
     (xdoc::li
      "Mixed-script detection and mixed-number detection,
       of the same specification:
@@ -323,7 +326,11 @@
      "@('kestrel/unicode/range-operations')
       for @(tsee ranges-union), @(tsee ranges-intersection),
       @(tsee ranges-difference) and @(tsee ranges-complement).
-      It loads no tables.")
+      It loads no tables.
+      @('kestrel/unicode/range-trees')
+      for @(tsee range-tree-from-entries), @(tsee range-tree-find)
+      and the macro @(tsee def-range-tree).
+      It loads no tables either.")
     (xdoc::li
      "@('kestrel/unicode/id') for @(tsee id-start-p)
       and @(tsee id-continue-p), which loads @('xid');
@@ -364,6 +371,10 @@
       @('kestrel/unicode/confusable-kinds')
       for @(tsee whole-script-confusable-p) and the other two classes,
       which loads @('skeleton') and @('mixed-scripts');
+      @('kestrel/unicode/bidi-confusable-kinds')
+      for @(tsee bidi-whole-script-confusable-p)
+      and the other two classes, for each direction of the paragraph,
+      which loads @('bidi-skeleton') and @('confusable-kinds');
       @('kestrel/unicode/mixed-numbers')
       for @(tsee mixed-number-systems-p),
       which loads @('decimal-digits');
@@ -692,6 +703,10 @@
    (xdoc::p
     "Membership in a list of ranges takes time linear in the number of ranges,
      and so does a lookup in a list of runs.
+     The functions of the properties whose tables are long
+     look up search trees of the tables in execution,
+     in time logarithmic in the length of the table:
+     see @(see range-trees).
      A lookup in a map takes time logarithmic in the size of the map.")
    (xdoc::p
     "Lists of ranges can be combined as sets of code points,
@@ -701,6 +716,7 @@
                     range-operations
                     maps
                     runs
+                    range-trees
                     general-category-tables
                     script-tables
                     bidi-class-tables

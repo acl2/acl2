@@ -1,14 +1,14 @@
 Source files (not including doc.lisp):
 ------------------------------------
   CODE LINES:
-  165350 lines,   7370754 characters
+  165377 lines,   7372091 characters
   COMMENT LINES:
-   95146 lines,   5772967 characters
+   95180 lines,   5775345 characters
   BLANK LINES:
-   39137 lines,     39137 characters
+   39148 lines,     39148 characters
   TOTAL:
-  299633 lines,  13182858 characters
+  299705 lines,  13186584 characters
 ------------------------------------
 Documentation (file books/system/doc/acl2-doc.lisp):
-  176949 lines,   7797301 characters
+  177034 lines,   7801055 characters
 ------------------------------------

@@ -309,7 +309,7 @@
            (equal (aes::cipher b (aes::keyexpansion key 4) 4)
                   (y-final key b)))
   :hints (("Goal" :do-not-induct t
-           :in-theory (e/d (aes::cipher-core y0-fold yfin-fold)
+           :in-theory (e/d (aes::cipher aes::cipher-core y0-fold yfin-fold)
                            (aes::apply-round aes::apply-rounds aes::subbytes aes::shiftrows aes::mixcolumns aes::addroundkey aes::copyarraytostate aes::copy-state-to-array aes::keyexpansion y-chain y-final kk-iter map-sbox16 sr1-bytes kmix-bytes xorbytes bytes->cols aes::inp nth acl2::subrange)))))
 
 (defthm y-final-is-aes-128-encrypt

@@ -14,6 +14,10 @@ and, if so, on how many token trees it has;
 when the delimiters do not match, it is also on the kind of error.
 The comparison with the Reference's interpreter
 is also on where each token starts and ends.
+The comparison with rustc's lexer, on the inputs that both sides accept,
+is on the kind of each lexeme and where it starts and ends;
+and the keywords of the tokenizer are compared
+with rustc's table of symbols and with rustc.
 For the input layer, the inputs are the bytes of whole files,
 and the comparison is on the kind of error, if any,
 and on whether the file starts with a shebang.
@@ -27,6 +31,8 @@ and on whether the file starts with a shebang.
 - ACL2, with the book `kestrel/rust/syntax/tests/harness/driver` certified.
 - For the Reference's interpreter, cargo with the toolchain 1.100.0
   (`rustup toolchain install 1.100.0`), and access to GitHub when building.
+- For rustc's lexer, cargo with the toolchain 1.87.0,
+  and access to crates.io when building.
 
 ## The data directory
 
@@ -131,6 +137,85 @@ and those on which two versions of rustc differ.
 This runs them and reports any that does not come out as expected:
 
     python3 input_format.py hand --toolchain 1.87.0 --toolchain 1.100.0
+
+## Kinds of tokens
+
+For the kind of each token, and where it starts and ends,
+`rustc-lexer-driver` runs the inputs through rustc's lexer itself:
+the crate `rustc_lexer`, as published for rust-analyzer
+(`ra-ap-rustc_lexer` 0.105.0, whose source files are those of
+`rustc_lexer` at the tag 1.87.0 of rust-lang/rust).
+It then does to these tokens what rustc 1.87.0 does
+before its parser gets them, where that changes them
+(see "How the comparison works" below).
+Build it with its output outside the books, and run it in each edition:
+
+    cargo +1.87.0 build --release --manifest-path rustc-lexer-driver/Cargo.toml --target-dir $DATA/rustc-lexer-driver-target
+    $DATA/rustc-lexer-driver-target/release/rustc-lexer-driver $DATA/tests $DATA/rustc-lexer-2021 --edition 2021
+    $DATA/rustc-lexer-driver-target/release/rustc-lexer-driver $DATA/tests $DATA/rustc-lexer-2024 --edition 2024
+
+    (rust$::rv-go-kinds "/data/tests.lsp" "/data/acl2-kinds-2021.lsp" (rust::edition-2021) state)
+    (rust$::rv-go-kinds "/data/tests.lsp" "/data/acl2-kinds-2024.lsp" (rust::edition-2024) state)
+
+    python3 compare_kinds.py $DATA/tests $DATA/rustc-1.87.0-2021 $DATA/rustc-lexer-2021 $DATA/acl2-kinds-2021.lsp
+    python3 compare_kinds.py $DATA/tests $DATA/rustc-1.87.0-2024 $DATA/rustc-lexer-2024 $DATA/acl2-kinds-2024.lsp
+
+On each input that rustc and the ACL2 lexer and tokenizer accept,
+`compare_kinds.py` compares the lexemes, whitespace and comments included:
+where each one starts and ends, its kind,
+where the suffix of a literal starts,
+and the number of `#` of a raw string literal.
+A keyword is compared as an identifier:
+rustc's lexer does not tell them apart (see the next section).
+The script also checks the driver:
+on each input that rustc accepts,
+the driver must find no error and count as many token trees as rustc.
+There should be no disagreement.
+
+For the whole files (`--deep` because their results from rustc are):
+
+    $DATA/rustc-lexer-driver-target/release/rustc-lexer-driver $DATA/files.json $DATA/files-rustc-lexer.json --edition 2021
+    (rust$::rv-go-kinds "/data/files.lsp" "/data/files-acl2-kinds.lsp" (rust::edition-2021) state)
+    python3 compare_kinds.py $DATA/files.json $DATA/files-rustc.json $DATA/files-rustc-lexer.json $DATA/files-acl2-kinds.lsp --deep
+
+## Keywords
+
+rustc tells a keyword from an identifier with its table of symbols,
+`compiler/rustc_span/src/symbol.rs`,
+whose first entries are the keywords, in groups,
+and with predicates on the positions of the entries,
+which take the edition.
+`keywords.py` reads the table of rustc 1.87.0,
+after checking that the predicates are those of 1.87.0:
+
+    curl -sfL -o $DATA/symbol-1.87.0.rs https://raw.githubusercontent.com/rust-lang/rust/1.87.0/compiler/rustc_span/src/symbol.rs
+    python3 keywords.py words $DATA/symbol-1.87.0.rs $DATA/keyword-words.lsp
+    python3 keywords.py rustc $DATA/symbol-1.87.0.rs $DATA/keywords-rustc-1.87.0.json
+
+    (rust$::rv-go-keywords "/data/keyword-words.lsp" "/data/keywords-acl2.lsp" state)
+
+    python3 keywords.py compare $DATA/symbol-1.87.0.rs $DATA/keywords-acl2.lsp $DATA/keywords-rustc-1.87.0.json
+
+The words are those of the table that have the form of an identifier:
+the keywords, and about 2,100 other symbols.
+For each word and edition, the ACL2 side gives
+the token that the tokenizer makes of the word,
+and of the word after `r#`,
+and the class of the word in the keyword tables
+(strict, reserved, weak, or none).
+`keywords.py compare` checks these against the class that the table gives,
+and against rustc:
+rustc accepts a word as the name of a function (`fn w() {}`)
+exactly when it is not a keyword,
+and as a raw identifier (`fn r#w() {}`) exactly when it can be raw.
+There should be no problem.
+The script also lists the weak keywords of the table
+beside those of the ACL2 tables.
+The table has eight that the ACL2 tables do not
+(`auto`, `builtin`, `catch`, `contract_ensures`, `contract_requires`,
+`default`, `reuse`, and `yeet`):
+they serve unstable features or rustc itself,
+and the lexer takes them as identifiers.
 
 ## The lexer against its specification
 
@@ -281,6 +366,32 @@ and puts each input after a `;` and a line feed,
 because the interpreter treats the start of its input
 as the start of a file.
 
+**rustc's lexer.**
+`rustc_lexer` is the first layer of rustc's lexer:
+it gives the kind and the length of each token,
+whitespace and comments included,
+and it marks errors on the tokens instead of rejecting the input.
+The layer above it, in rustc, rejects the input on those errors,
+and changes some tokens before the parser gets them.
+On an input that rustc accepts in edition 2021 or 2024,
+two of its steps change tokens,
+and the driver does them, with the rules of rustc 1.87.0.
+It joins punctuation characters that no whitespace or comment separates,
+as `Token::glue` does in rustc,
+so that `>>=` is one token, as in the ACL2 lexer.
+And in edition 2021 it takes the `#` of a reserved guard alone,
+and lexes again after it
+(edition 2024 rejects reserved guards).
+It also takes `_`, which `rustc_lexer` lexes as an identifier,
+as punctuation, as the ACL2 lexer does.
+These steps are written again in the driver, not taken from rustc,
+so `compare_kinds.py` checks them against the counts of rustc.
+Whether an input is accepted is taken from rustc itself,
+since the driver sees only some of the errors.
+The offsets of the tokens are in the input
+with a line feed appended and each CR LF pair replaced by LF,
+as on the ACL2 side.
+
 **The input layer.**
 `input_format.py` gives rustc each file as it is, as a library crate,
 so rustc's parser and later phases see the tokens,
@@ -344,3 +455,6 @@ so read the examples of a tagged group before trusting it.
 | `compare_results.py` | Compares two directories of results (two versions of rustc, or the Reference's interpreter and rustc) |
 | `compare_bounds.py` | Compares the token boundaries of the ACL2 lexer with those of the Reference's interpreter |
 | `reference-driver/` | Runs the short inputs through the Reference's interpreter |
+| `rustc-lexer-driver/` | Runs the short inputs and the whole files through rustc's lexer, giving the kind and the boundaries of each token |
+| `compare_kinds.py` | Compares the kinds and the boundaries of the ACL2 lexemes with those of the tokens of rustc's lexer |
+| `keywords.py` | Compares the keywords of the ACL2 tokenizer with rustc's table of symbols and with rustc |

@@ -90,6 +90,14 @@
   :hints (("Goal" :in-theory (e/d (bv-arrayp-list nth) (;nth-of-cdr
                                                         )))))
 
+(defthm bv-arrayp-list-of-update-nth
+  (implies (and (acl2::bv-arrayp bytesize len val)
+;                (natp index)
+                (<= index (len items))
+                (acl2::bv-arrayp-list bytesize len items))
+           (acl2::bv-arrayp-list bytesize len (update-nth index val items)))
+  :hints (("Goal" :in-theory (enable acl2::bv-arrayp-list update-nth))))
+
 (defthm all-unsigned-byte-p-of-nth2
   (implies (and (bv-arrayp-list bytesize len item)
                 (< m (len item))

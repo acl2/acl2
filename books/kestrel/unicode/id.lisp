@@ -11,6 +11,7 @@
 (in-package "UNICODE")
 
 (include-book "xid")
+(include-book "range-trees")
 
 (include-book "data/v16.0.0/prop-list")
 (include-book "data/v17.0.0/prop-list")
@@ -74,6 +75,15 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(def-range-tree id-start-tree
+  :ranges (id-start-ranges ver)
+  :enable (id-start-ranges)
+  :short "The search tree of the ranges of the code points
+          that have the @('ID_Start') property,
+          in a version of Unicode.")
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define id-continue-ranges ((ver versionp))
   :returns (ranges range-listp)
   :short "The ranges of the code points
@@ -84,6 +94,15 @@
                 :v17.0.0 *id-continue-v17.0.0*
                 :v18.0.0 *id-continue-v18.0.0*)
   :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(def-range-tree id-continue-tree
+  :ranges (id-continue-ranges ver)
+  :enable (id-continue-ranges)
+  :short "The search tree of the ranges of the code points
+          that have the @('ID_Continue') property,
+          in a version of Unicode.")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -97,7 +116,8 @@
     "That is, check if it can start an identifier
      in the default identifier syntax of [UAX #31].
      See @(see id-properties) for the name of the property."))
-  (code-point-in-ranges-p cp (id-start-ranges ver))
+  (mbe :logic (code-point-in-ranges-p cp (id-start-ranges ver))
+       :exec (code-point-in-range-tree-p cp (id-start-tree ver)))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;
@@ -112,7 +132,8 @@
     "That is, check if it can continue an identifier
      in the default identifier syntax of [UAX #31].
      See @(see id-properties) for the name of the property."))
-  (code-point-in-ranges-p cp (id-continue-ranges ver))
+  (mbe :logic (code-point-in-ranges-p cp (id-continue-ranges ver))
+       :exec (code-point-in-range-tree-p cp (id-continue-tree ver)))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

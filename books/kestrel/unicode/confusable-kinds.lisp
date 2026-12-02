@@ -55,6 +55,14 @@
      single-script confusables or mixed-script confusables, and not both;
      and whole-script confusables are mixed-script confusables.")
    (xdoc::p
+    "The functions here are defined with @(tsee confusable-p),
+     and have its guard:
+     lists with no character
+     that can make text be displayed from right to left
+     (see @(tsee right-to-left-free-p)).
+     For every list, and for each direction of the paragraph,
+     see @(see bidi-confusable-kinds).")
+   (xdoc::p
     "The specification also asks
      whether a string has a whole-script confusable at all,
      which is a question about every other string.

@@ -7007,12 +7007,17 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
         'state))
 
 #+(and non-standard-analysis (not acl2-loop-only))
+(progn
+
+(proclaim `(ftype (function (t t) (values t)) ,(*1*-symbol 'floor)))
+
 (defun floor1 (x)
 
 ; See "Historical Comment from Ruben Gamboa" comment in the definition of floor
 ; for an explanation of why we need this function.
 
-  (floor x 1))
+  (values (floor x 1)))
+)
 
 #+acl2-loop-only
 (progn
@@ -11525,6 +11530,25 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
    ((null (cdr lst)) (car lst))
    (t (cons 'or lst))))
 
+; The following two macros return terms that are EQUAL to (real/rationalp x)
+; and (complex/complex-rationalp x), respectively.  If tflg is t then these
+; terms are translated, i.e., they do not call the macro real/rationalp or
+; complex/complex-rationalp.
+
+(defmacro real/rationalp? (tflg x)
+  `(list (if ,tflg
+             #+non-standard-analysis 'realp
+             #-non-standard-analysis 'rationalp
+             'real/rationalp)
+         ,x))
+
+(defmacro complex/complex-rationalp? (tflg x)
+  `(list (if ,tflg
+             #+non-standard-analysis 'complexp
+             #-non-standard-analysis 'complex-rationalp
+             'complex/complex-rationalp)
+         ,x))
+
 ; We define translate-declaration-to-guard and accompanying functions in
 ; program mode, including the-fn, simply so that they take up a little less
 ; space in the image by avoiding the need to store 'def-bodies and
@@ -11645,8 +11669,8 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
          (translate-declaration-to-guard/integer-gen (cadr x) var
                                                      (caddr x) tflg))
         ((eq x 'rational) (list 'rationalp var))
-        ((eq x 'real) (list 'real/rationalp var))
-        ((eq x 'complex) (list 'complex/complex-rationalp var))
+        ((eq x 'real) (real/rationalp? tflg var))
+        ((eq x 'complex) (complex/complex-rationalp? tflg var))
         ((eq x 'number) (list 'acl2-numberp var))
         ((and (consp x)
               (eq (car x) 'rational)
@@ -11730,11 +11754,11 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
               ((eq lower-bound '*)
                (cond
                 ((eq upper-bound '*)
-                 (list 'real/rationalp var))
+                 (real/rationalp? tflg var))
                 (t (conjoin?
                     tflg
                     (list
-                     (list 'real/rationalp var)
+                     (real/rationalp? tflg var)
                      (cond ((consp upper-bound)
                             (list '< var (kwote? tflg (car upper-bound))))
                            (t (<=? tflg var (kwote? tflg upper-bound)))))))))
@@ -11743,14 +11767,14 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
                    (conjoin?
                     tflg
                     (list
-                     (list 'real/rationalp var)
+                     (real/rationalp? tflg var)
                      (cond ((consp lower-bound)
                             (list '< (kwote? tflg (car lower-bound)) var))
                            (t (<=? tflg (kwote? tflg lower-bound) var))))))
                   (t (conjoin?
                       tflg
                       (list
-                       (list 'real/rationalp var)
+                       (real/rationalp? tflg var)
                        (cond
                         ((consp lower-bound)
                          (list '< (kwote? tflg (car lower-bound)) var))
@@ -11891,7 +11915,7 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
                (t nil)))
         ((eq (car x) 'and)
          (cond ((true-listp x)
-                (cond ((null (cdr x)) t)
+                (cond ((null (cdr x)) (kwote? tflg t))
                       (t (let ((args (translate-declaration-to-guard-gen-lst
                                       (cdr x)
                                       var
@@ -11927,7 +11951,7 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
                   (cond ((and r i)
                          (conjoin?
                           tflg
-                          (list (list 'complex/complex-rationalp var) r i)))
+                          (list (complex/complex-rationalp? tflg var) r i)))
                         (t nil))))
                (t nil)))
         (t (translate-declaration-to-guard1-gen x var tflg wrld))))

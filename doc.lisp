@@ -107222,6 +107222,13 @@ Bug Fixes From AI via Eric Smith
   capture when instantiating the constraints.  See the comment in
   [30m[47mremove-capture-in-constraint-lst[0m[0m.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that could cause a variable in the initial value form of a [30m[47mWITH[0m[0m
+  clause of a [30m[47mDO[0m[0m [30m[47m[loop$][0m[0m expression (see [do-loop$]) to be treated as
+  a [df] when it is not one, for example [30m[47mx[0m[0m in [30m[47m(loop$ with x of-type
+  double-float = x ...)[0m[0m.  For an example, see [community-book]
+  [30m[47msystem/tests/do-loop-with-init-df-scope.lisp[0m[0m.
+
   Applied AI-suggested fix (slightly modified) to eliminate a soundness
   bug in could occur (in SBCL and perhaps other host Lisps) after
   undoing a definition of a function with [df] inputs or outputs, for
@@ -107376,6 +107383,14 @@ Bug Fixes From AI via Eric Smith
   For an example of the issue, see [community-book]
   [30m[47msystem/tests/memoize-invoke-macro-alias.lisp[0m[0m.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  for functions memoized with [30m[47m:aokp t[0m[0m (see [30m[47m[memoize][0m[0m) that call
+  [30m[47m[apply$][0m[0m: a stored value could survive a [30m[47m[defattach][0m[0m event that
+  changed the attachment of a function called by an applied function.
+  Now the memo table of such a memoized function is cleared by every
+  [30m[47m[defattach][0m[0m event.  For an example, see [community-book]
+  [30m[47msystem/tests/memoize-aokp-apply-defattach.lisp[0m[0m.
+
   Fixed a soundness bug due to allowing [30m[47m[double-float][0m[0m type
   [declaration]s that were not at the top level.  For an example, see
   [community-book] [30m[47msystem/tests/double-float-type-is-atomic.lisp[0m[0m.
@@ -107465,6 +107480,14 @@ Bug Fixes From AI via Eric Smith
   [community-book] [30m[47msystem/tests/nested-stobj-errors-input.lsp[0m[0m under
   the header, ``Example involving exclusion of parent stobj from
   producer-vars''.
+
+  Applied AI-suggested fix (see ``AI fix 8'' in ACL2 source file
+  [30m[47mserialize-raw.lisp[0m[0m) to eliminate a soundness bug in
+  [30m[47m[serialize-read][0m[0m, which could return a value that is not an ACL2
+  object (in CCL) for a file in an old serialization format that
+  claims to contain no objects.  Such a file now causes an error.
+  For an example, see [community-book]
+  [30m[47msystem/tests/serialize-read-v1-empty.lisp[0m[0m.
 
   Fixed a soundness bug which was fixed by tweaking the raw Lisp code
   for [30m[47m[set-bad-lisp-consp-memoize][0m[0m.
@@ -107557,6 +107580,13 @@ Bug Fixes From AI via Eric Smith
     ; Formerly an error:
     (foo *ar* 0 1)
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed [guard] verification to omit the guard obligations for
+  the body of a [30m[47m[loop$][0m[0m statement whose iteration variable is
+  declared to have certain types, for example [30m[47mreal[0m[0m or [30m[47mcomplex[0m[0m.  For
+  an example, see [community-book]
+  [30m[47msystem/tests/loop-of-type-real-guards.lisp[0m[0m.
+
   When an [30m[47m:[0m[0m[equivalence] rule is considered for admission, it is no
   longer an error if the indicated equivalence relation is already a
   known equivalence relation (other than [30m[47mequal[0m[0m).  Instead, the
@@ -107647,6 +107677,16 @@ Bug Fixes From AI via Eric Smith
   Fixed a soundness bug in the handling of memoization and stobj fields
   that are [30m[47mhash-table[0m[0m or [30m[47mstobj-table[0m[0m fields.  For an example see
   [community-book] [30m[47msystem/tests/ht-congruent-flush.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that could allow a [memoize]d function to return a stale value
+  after undoing a [stobj] that was used as a key in a [stobj-table],
+  for example when a [local] [30m[47m[defstobj][0m[0m event in an [30m[47m[encapsulate][0m[0m
+  event was discarded.  For an example, see [community-book]
+  [30m[47msystem/tests/undone-stobj-table-key-memoize.lisp[0m[0m.  The fix is to
+  clear memoized values (with [clear-memoize-tables]); and a warning
+  is issued when that happens; see [stobj-table], specifically its
+  final remark, for relevant discussion.
 
   Fixed a soundness bug due to permitting the [proof-builder]'s
   [30m[47m:SEQUENCE[0m[0m instruction to be invoked directly by the user.  See
@@ -146738,12 +146778,14 @@ Subtopics
   above, [30m[47m(CREATE-ST)[0m[0m) provides a suitable stobj nonetheless.  And if
   that stobj name is among the producer variables of a [30m[47mstobj-let[0m[0m
   form, it will be bound in the underlying hash table when the
-  [30m[47mstobj-let[0m[0m form completes.  End of remark.
+  [30m[47mstobj-let[0m[0m form completes.  End of Remark.
 
-  The remainder of this topic explains the use of stobj-tables by
-  following the example in [community-book]
-  [30m[47mstd/stobjs/stobj-table.lisp[0m[0m.  The first form in that book (after
-  the initial [30m[47m[in-package][0m[0m form) is as follows.
+  We now explain the use of stobj-tables by following the example in
+  [community-book] [30m[47mstd/stobjs/stobj-table.lisp[0m[0m, before concluding
+  with remarks.
+
+  The first form in the book above (after the initial [30m[47m[in-package][0m[0m
+  form) is as follows.
 
     (defstobj stobj-table (tbl :type (stobj-table)))
 
@@ -146845,8 +146887,43 @@ Subtopics
     0
     ACL2 !>
 
-  Finally, we remark that there is nothing special about stobj-table
-  fields with respect to stobj fields of abstract stobjs.")
+  We conclude with remarks.
+
+    * There is nothing special about stobj-table fields with respect to
+      stobj fields of abstract stobjs.
+
+    * You may occasionally see a warning such as the following, pertaining
+      to [memoization].
+
+          ACL2 Warning [Clear-memoize-tables]:  Evaluating (CLEAR-MEMOIZE-TABLES)
+          because the stobj ST1 has an entry being removed from a stobj-table.
+          See :DOC stobj-table.
+
+      The following sequence of commands produces that warning at the
+      final command, [30m[47m(ubt 'st1)[0m[0m; explanation follows.
+
+          (defstobj stobj-table (tbl :type (stobj-table)))
+          (defun st-cnt (stobj-table)
+            (declare (xargs :stobjs stobj-table))
+            (tbl-count stobj-table))
+          (memoize 'st-cnt)
+          (defstobj st1 fld1)
+          (defun update-st1-in-tbl (val stobj-table)
+            (declare (xargs :stobjs stobj-table))
+            (stobj-let ((st1 (tbl-get 'st1 stobj-table (create-st1)))) ; bindings
+                       (st1)                 ; producer variable
+                       (update-fld1 val st1) ; producer
+                       stobj-table           ; consumer
+                       ))
+          (update-st1-in-tbl 3 stobj-table)
+          (st-cnt stobj-table)
+          (ubt 'st1)
+
+      Without clearing memoized values for [30m[47mst-cnt[0m[0m, the value of [30m[47m(st-cnt
+      stobj-table)[0m[0m after that undoing would be 1, when it should be 0
+      because undoing [30m[47mst1[0m[0m removes [30m[47mst1[0m[0m as a key in [30m[47mstobj-table[0m[0m.  ACL2
+      aggressively clears all memoized values in such a case, for
+      simplicity.")
  (STOBJP (POINTERS)
          "See [system-utilities].")
  (STOBJS

@@ -110339,6 +110339,13 @@ it."
  instantiating the constraints.  See the comment in
  @('remove-capture-in-constraint-lst').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ could cause a variable in the initial value form of a @('WITH') clause of a
+ @('DO') @(tsee loop$) expression (see @(see do-loop$)) to be treated as a
+ @(see df) when it is not one, for example @('x') in @('(loop$ with x of-type
+ double-float = x ...)').  For an example, see @(see community-book)
+ @('system/tests/do-loop-with-init-df-scope.lisp').</p>
+
  <p>Applied AI-suggested fix (slightly modified) to eliminate a soundness bug
  in could occur (in SBCL and perhaps other host Lisps) after undoing a
  definition of a function with @(see df) inputs or outputs, for example by
@@ -110499,6 +110506,14 @@ it."
  example of the issue, see @(see community-book)
  @('system/tests/memoize-invoke-macro-alias.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug for
+ functions memoized with @(':aokp t') (see @(tsee memoize)) that call @(tsee
+ apply$): a stored value could survive a @(tsee defattach) event that changed
+ the attachment of a function called by an applied function.  Now the memo
+ table of such a memoized function is cleared by every @(tsee defattach) event.
+ For an example, see @(see community-book)
+ @('system/tests/memoize-aokp-apply-defattach.lisp').</p>
+
  <p>Fixed a soundness bug due to allowing @(tsee double-float) type @(see
  declaration)s that were not at the top level.  For an example, see @(see
  community-book) @('system/tests/double-float-type-is-atomic.lisp').</p>
@@ -110587,6 +110602,13 @@ it."
  @('system/tests/nested-stobj-errors-input.lsp') under the header,
  &ldquo;Example involving exclusion of parent stobj from
  producer-vars&rdquo;.</p>
+
+ <p>Applied AI-suggested fix (see &ldquo;AI fix 8&rdquo; in ACL2 source file
+ @('serialize-raw.lisp')) to eliminate a soundness bug in @(tsee
+ serialize-read), which could return a value that is not an ACL2 object (in
+ CCL) for a file in an old serialization format that claims to contain no
+ objects.  Such a file now causes an error.  For an example, see @(see
+ community-book) @('system/tests/serialize-read-v1-empty.lisp').</p>
 
  <p>Fixed a soundness bug which was fixed by tweaking the raw Lisp code for
  @(tsee set-bad-lisp-consp-memoize).</p>
@@ -110682,6 +110704,12 @@ it."
  (foo *ar* 0 1)
  })
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed @(see guard) verification to omit the guard obligations for the body
+ of a @(tsee loop$) statement whose iteration variable is declared to have
+ certain types, for example @('real') or @('complex').  For an example, see
+ @(see community-book) @('system/tests/loop-of-type-real-guards.lisp').</p>
+
  <p>When an @(':')@(see equivalence) rule is considered for admission, it is no
  longer an error if the indicated equivalence relation is already a known
  equivalence relation (other than @('equal')).  Instead, the intended new
@@ -110766,6 +110794,16 @@ it."
  <p>Fixed a soundness bug in the handling of memoization and stobj fields that
  are @('hash-table') or @('stobj-table') fields.  For an example see @(see
  community-book) @('system/tests/ht-congruent-flush.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ could allow a @(see memoize)d function to return a stale value after undoing a
+ @(see stobj) that was used as a key in a @(see stobj-table), for example when
+ a @(see local) @(tsee defstobj) event in an @(tsee encapsulate) event was
+ discarded.  For an example, see @(see community-book)
+ @('system/tests/undone-stobj-table-key-memoize.lisp').  The fix is to clear
+ memoized values (with @(see clear-memoize-tables)); and a warning is issued
+ when that happens; see @(see stobj-table), specifically its final remark, for
+ relevant discussion.</p>
 
  <p>Fixed a soundness bug due to permitting the @(see proof-builder)'s
  @(':SEQUENCE') instruction to be invoked directly by the user.  See @(see
@@ -147282,7 +147320,8 @@ work on <tt>(q x)</tt>.</p>
 ; Warning: Keep this in sync with books/std/stobjs/stobj-table.lisp.
 
 ; Note that the raw Lisp implementation of undoing is rather subtle, and not
-; relevant at the user level; so we do not address it here.
+; relevant at the user level; so we do not address it here, other than aspects
+; of it that are user-visible.
 
   :parents (stobj nested-stobjs)
   :short "A @(see stobj) field mapping stobj names to stobjs"
@@ -147381,12 +147420,14 @@ work on <tt>(q x)</tt>.</p>
  provides a suitable stobj nonetheless.  And if that stobj name is among the
  producer variables of a @('stobj-let') form, it will be bound in the
  underlying hash table when the @('stobj-let') form completes.  End of
- remark.</p>
+ Remark.</p>
 
- <p>The remainder of this topic explains the use of stobj-tables by following
- the example in @(see community-book) @('std/stobjs/stobj-table.lisp').  The
- first form in that book (after the initial @(tsee in-package) form) is as
- follows.</p>
+ <p>We now explain the use of stobj-tables by following
+ the example in @(see community-book) @('std/stobjs/stobj-table.lisp'), before
+ concluding with remarks.</p>
+
+ <p>The first form in the book above (after the initial @(tsee in-package)
+ form) is as follows.</p>
 
  @({
  (defstobj stobj-table (tbl :type (stobj-table)))
@@ -147503,8 +147544,52 @@ work on <tt>(q x)</tt>.</p>
  ACL2 !>
  })
 
- <p>Finally, we remark that there is nothing special about stobj-table fields
- with respect to stobj fields of abstract stobjs.</p>")
+ <p>We conclude with remarks.</p>
+
+ <ul>
+
+ <li>There is nothing special about stobj-table fields with respect to stobj
+ fields of abstract stobjs.</li>
+
+ <li>You may occasionally see a warning such as the following, pertaining to
+ @(see memoization).
+
+ @({
+ ACL2 Warning [Clear-memoize-tables]:  Evaluating (CLEAR-MEMOIZE-TABLES)
+ because the stobj ST1 has an entry being removed from a stobj-table.
+ See :DOC stobj-table.
+ })
+
+ The following sequence of commands produces that warning at the final command,
+ @('(ubt 'st1)'); explanation follows.
+
+ @({
+ (defstobj stobj-table (tbl :type (stobj-table)))
+ (defun st-cnt (stobj-table)
+   (declare (xargs :stobjs stobj-table))
+   (tbl-count stobj-table))
+ (memoize 'st-cnt)
+ (defstobj st1 fld1)
+ (defun update-st1-in-tbl (val stobj-table)
+   (declare (xargs :stobjs stobj-table))
+   (stobj-let ((st1 (tbl-get 'st1 stobj-table (create-st1)))) ; bindings
+              (st1)                 ; producer variable
+              (update-fld1 val st1) ; producer
+              stobj-table           ; consumer
+              ))
+ (update-st1-in-tbl 3 stobj-table)
+ (st-cnt stobj-table)
+ (ubt 'st1)
+ })
+
+ Without clearing memoized values for @('st-cnt'), the value of @('(st-cnt
+ stobj-table)') after that undoing would be 1, when it should be 0 because
+ undoing @('st1') removes @('st1') as a key in @('stobj-table').  ACL2
+ aggressively clears all memoized values in such a case, for simplicity.
+
+ </li>
+
+ </ul>")
 
 (defxdoc stop-proof-tree
   :parents (proof-tree)

@@ -114,7 +114,8 @@ validated.
 | `confusables` | The prototypes of confusable characters (`prototype`), from the data of UTS #39, with the proof that each code point of a prototype is its own prototype. |
 | `skeleton` | The internal skeleton of a string (`internal-skeleton`): NFD, removal of the default ignorable code points, prototypes, NFD.  The proof that taking it twice is the same as taking it once in 18.0.0, and in 16.0.0 and 17.0.0 except for thirteen code points.  The skeleton (`skeleton`) and the confusable strings (`confusable-p`), for the lists that have no code point that starts right-to-left text; this book does not load the bidirectional algorithm. |
 | `bidi-skeleton` | The bidirectional skeleton of a string, for every list of code points and each direction of the paragraph (`bidi-skeleton`), and the strings that are confusable for a direction (`bidi-confusable-p`).  The proof that `skeleton` and `confusable-p` agree with them on the lists that satisfy their guard. |
-| `confusable-kinds` | The three classes of confusable strings: single-script, mixed-script and whole-script confusables. |
+| `confusable-kinds` | The three classes of confusable strings: single-script, mixed-script and whole-script confusables, for the lists that have no code point that starts right-to-left text. |
+| `bidi-confusable-kinds` | The three classes of confusable strings for every list of code points and each direction of the paragraph, defined with `bidi-confusable-p`.  The proof that they agree with those of `confusable-kinds` on the lists that satisfy their guard. |
 | `mixed-scripts` | Mixed-script detection: the augmented script set of a code point, the resolved script set of a list (`resolved-script-set`), and whether a list is single-script (`single-script-p`). |
 | `mixed-numbers` | Mixed-number detection: whether a list has decimal digits of more than one system (`mixed-number-systems-p`). |
 | `identifier-chunks` | The identifier word boundaries of UTS #55 (`identifier-word-boundary-p`) and the chunks of an identifier (`identifier-chunks`), with the proofs that the chunks put together are the identifier and that no chunk is empty. |
@@ -182,7 +183,8 @@ validated.
 | `ranges` | The fixtypes of ranges of code points and of lists of ranges, which represent the binary properties. |
 | `range-operations` | Union, intersection, difference and complement of sets of code points given as lists of ranges, each with the theorem that says which code points are in the result; the normal form of a list of ranges; the list of the code points of a list of ranges. |
 | `maps` | The fixtypes of the tree maps from code points to values, which represent the properties with a default value: combining classes, decompositions, the classes of the explicit formatting characters, the values of the decimal digits, and the prototypes of confusable characters. |
-| `runs` | The macro `defruns`, which introduces, for a property with many values, the fixtype of runs of code points with the same value, the lookup, the ranges of a value (or, when the values are sets, of the code points whose set has an element), and the theorems that relate them. |
+| `runs` | The macro `defruns`, which introduces, for a property with many values, the fixtype of runs of code points with the same value, the lookup, the ranges of a value (or, when the values are sets, of the code points whose set has an element), the lookup in a search tree of the runs, and the theorems that relate them. |
+| `range-trees` | Search trees of ranges of code points, each with a value, and their lookup, which takes time logarithmic in the number of ranges.  The proof that the lookup in the tree of an ordered list finds the entry that the lookup in the list finds.  The macro `def-range-tree`, which introduces the trees of a table for the supported versions; the functions of the properties with long tables use them in execution. |
 | `general-category-tables` | The fixtype of the thirty values of `General_Category`, the list of the thirty values (`general-category-values`), and the runs of that property. |
 | `script-tables` | The fixtype of the scripts, defined from one table of their codes and names (`*script-table*`); the runs of `Script` and of `Script_Extensions`. |
 | `bidi-class-tables` | The fixtype of the twenty-three values of `Bidi_Class`, with the predicates for the strong, weak, neutral and explicit formatting classes; the runs of that property. |
@@ -536,6 +538,22 @@ an element exactly when the element is in its set.  So a fact about every
 code point is proved by evaluation on a few thousand ranges; most of the
 theorems below are proved that way.
 
+The functions of the properties with long tables look up search trees of
+the tables in execution (`range-trees`, `def-range-tree`).  They keep their
+definitions, which go through the lists, so no proof about the properties
+sees the trees.
+
+- `range-tree-find-of-range-tree-from-entries`: the lookup in the search
+  tree of a list of entries in increasing order, with no entry empty and
+  no two overlapping (`range-entries-ordered-p`), finds the entry that
+  the lookup in the list finds.  It follows from
+  `range-tree-entries-of-range-tree-from-entries` (the entries of the
+  tree of a list, from left to right, are the list) and
+  `range-tree-find-when-range-entries-ordered-p` (in a tree whose entries
+  are in order, the lookup finds the entry that the lookup in the list of
+  the entries finds).  For each table, `def-range-tree` proves by
+  evaluation that its entries are in order, in every supported version.
+
 About identifiers:
 
 - `id-start-p-in-terms-of-general-category`,
@@ -850,7 +868,10 @@ About the bidirectional skeleton:
   is not the internal skeleton.
 - The three classes of confusable strings (`confusable-kinds`) are
   defined with `confusable-p`, so only for the lists that satisfy its
-  guard.
+  guard.  For every list, the classes of the specification are those of
+  `bidi-confusable-kinds` for the direction from left to right:
+  `bidi-single-script-confusable-p-when-right-to-left-free-p` and the
+  same theorem for the other two classes say that they agree.
 - `name-code-point-of-code-point-name`,
   `code-point-name-of-name-code-point`: the name of a code point gives the
   code point back, and the code point with a name has that name.
@@ -937,19 +958,19 @@ supported version, and nothing else of this library.
 | To get | Include | Books of this library that it loads | Tables that it loads |
 |--------|---------|-------------------------------------|----------------------|
 | `code-point-p`, `scalar-value-p`, and the types of their lists | `code-points` | | |
-| `xid-start-p`, `xid-continue-p`, `xid-identifier-p`, `optional-start-p` | `xid` | `code-points`, `versions`, `ranges` | `derived-core-properties` |
+| `xid-start-p`, `xid-continue-p`, `xid-identifier-p`, `optional-start-p` | `xid` | `code-points`, `versions`, `ranges`, `range-trees` | `derived-core-properties` |
 | `id-start-p`, `id-continue-p`, `other-id-start-p`, `other-id-continue-p` | `id` | `xid`, and the books that it loads | `derived-core-properties`, `prop-list` |
 | `id-compat-math-start-p`, `id-compat-math-continue-p` | `id-compat-math` | `id`, and the books that it loads | the same |
-| `code-point-script`, `script-ranges`, `code-point-script-extensions`, `script-extensions-ranges`; the type `script` | `scripts` | `code-points`, `versions`, `ranges`, `runs`, `script-tables` | `scripts`, `script-extensions` |
-| `code-point-bidi-class`, `bidi-class-ranges`; the type `bidi-class` and its predicates such as `bidi-class-right-to-left-p` | `bidi-class` | `bidi-controls`, `runs`, `bidi-class-tables`, and the books that those load | `derived-bidi-class`, `prop-list` |
-| `code-point-block`, `block-ranges`, `block-names` | `blocks` | `code-points`, `versions`, `ranges`, `runs`, `block-tables` | `blocks` |
+| `code-point-script`, `script-ranges`, `code-point-script-extensions`, `script-extensions-ranges`; the type `script` | `scripts` | `code-points`, `versions`, `ranges`, `range-trees`, `runs`, `script-tables` | `scripts`, `script-extensions` |
+| `code-point-bidi-class`, `bidi-class-ranges`; the type `bidi-class` and its predicates such as `bidi-class-right-to-left-p` | `bidi-class` | `bidi-controls`, `range-trees`, `runs`, `bidi-class-tables`, and the books that those load | `derived-bidi-class`, `prop-list` |
+| `code-point-block`, `block-ranges`, `block-names` | `blocks` | `code-points`, `versions`, `ranges`, `range-trees`, `runs`, `block-tables` | `blocks` |
 | `code-point-name`, `name-code-point`, `loose-name-code-point`, `name-loose-key`, `jamo-short-name`, `hangul-syllable-name` | `names` | `name-tables`, `hangul`, `general-category`, and the books that those load | `derived-name`, `jamo`, `derived-general-category` |
 | `code-point-name-aliases`, `name-alias-code-point`, `name-or-alias-code-point`, `loose-name-or-alias-code-point`, `find-name-alias`; the types `name-alias` and `name-alias-type` | `name-aliases` | `names`, and the books that it loads | `name-aliases`, and the tables of `names` |
 | `code-point-basic-type`, `basic-type-ranges`; the type `basic-type` | `code-point-types` | `general-category`, `noncharacters`, `range-operations`, and the books that those load | `derived-general-category`, `prop-list` |
 | `code-point-label`, `code-point-name-or-label`, `label-code-point`, `loose-label-code-point` | `code-point-labels` | `name-aliases`, `code-point-types`, and the books that those load | the tables of `name-aliases` and of `code-point-types` |
-| `emoji-p`, `emoji-presentation-p`, `emoji-modifier-p`, `emoji-modifier-base-p`, `emoji-component-p`, `extended-pictographic-p`, `regional-indicator-p` | `emoji` | `code-points`, `versions`, `ranges` | `emoji-data`, `prop-list` |
+| `emoji-p`, `emoji-presentation-p`, `emoji-modifier-p`, `emoji-modifier-base-p`, `emoji-component-p`, `extended-pictographic-p`, `regional-indicator-p` | `emoji` | `code-points`, `versions`, `ranges`, `range-trees` | `emoji-data`, `prop-list` |
 | `decimal-digit-value`, `decimal-digit-p`, `decimal-digit-zero` | `decimal-digits` | `code-points`, `versions`, `ranges`, `maps` | `unicode-data` |
-| `identifier-allowed-p`, `code-point-identifier-types`, `identifier-type-ranges`; the type `identifier-type` | `identifier-status` | `code-points`, `versions`, `ranges`, `runs`, `identifier-type-tables` | `identifier-status`, `identifier-type` |
+| `identifier-allowed-p`, `code-point-identifier-types`, `identifier-type-ranges`; the type `identifier-type` | `identifier-status` | `code-points`, `versions`, `ranges`, `range-trees`, `runs`, `identifier-type-tables` | `identifier-status`, `identifier-type` |
 | The theorems that relate the identifier status and types to NFKC | `identifier-status-normalization` | `property-relations`, `quick-check-theorems`, and the books that those load | the tables of those books |
 | `prototype`, `replace-by-prototypes` | `confusables` | `versions`, `maps` | `confusables` |
 | `internal-skeleton`, `skeleton`, `confusable-p` | `skeleton` | `confusables`, `normalization`, `default-ignorable`, `right-to-left-free`, and the books that those load | the tables of those books |
@@ -960,12 +981,14 @@ supported version, and nothing else of this library.
 | `bidi-clusters-weak-classes`, `bidi-cluster-weak-class` | `bidi-rule-display-weak` | `bidi-rule-display`, `bidi-weak-types`, and the books that those load | the tables of those books |
 | the theorems `bidi-display-when-bidi-rule-wide-p` and `bidi-display-is-one-to-one-when-bidi-rule-wide-p`, and the same two for `bidi-rule-strict-p` | `bidi-rule-display-theorem` | `bidi-rule-display-order`, `bidi-rule-display-levels`, `bidi-rule-left-to-right-label`, and the books that those load, which are the whole algorithm | the tables of those books |
 | `single-script-confusable-p`, `mixed-script-confusable-p`, `whole-script-confusable-p` | `confusable-kinds` | `skeleton`, `mixed-scripts`, and the books that those load | the tables of those books |
+| `bidi-single-script-confusable-p`, `bidi-mixed-script-confusable-p`, `bidi-whole-script-confusable-p` | `bidi-confusable-kinds` | `bidi-skeleton`, `confusable-kinds`, and the books that those load | the tables of those books |
 | `code-point-augmented-script-set`, `resolved-script-set`, `single-script-p`, `mixed-script-p`; the types `writing-system` and `script-set` | `mixed-scripts` | `scripts`, and the books that it loads | `scripts`, `script-extensions` |
 | `decimal-digit-zeros`, `mixed-number-systems-p` | `mixed-numbers` | `decimal-digits`, and the books that it loads | `unicode-data` |
 | `identifier-word-boundary-p`, `identifier-chunks` | `identifier-chunks` | `general-category`, `scripts`, `range-operations`, and the books that those load | `derived-general-category`, `scripts`, `script-extensions` |
-| `code-point-general-category`, `general-category-ranges`, `assigned-p`; the type `general-category` and its predicates such as `general-category-letter-p` | `general-category` | `code-points`, `versions`, `ranges`, `general-category-tables` | `derived-general-category` |
+| `code-point-general-category`, `general-category-ranges`, `assigned-p`; the type `general-category` and its predicates such as `general-category-letter-p` | `general-category` | `code-points`, `versions`, `ranges`, `range-trees`, `general-category-tables` | `derived-general-category` |
 | `general-category-changes`, `general-category-changes-of-assigned`, and the theorem that the `General_Category` of an assigned code point stays the same, with one exception | `general-category-changes` | `general-category`, `range-operations`, and the books that those load | `derived-general-category` |
 | `ranges-union`, `ranges-intersection`, `ranges-difference`, `ranges-complement`, `ranges-normalize`, `range-list-code-points` | `range-operations` | `code-points`, `ranges` | none |
+| `range-tree-from-entries`, `range-tree-find`, `range-entries-find`, `range-entries-ordered-p`, `def-range-tree` | `range-trees` | `code-points`, `versions`, `ranges` | none |
 | `pattern-white-space-p` | `pattern-white-space` | `code-points`, `versions`, `ranges` | `prop-list` |
 | `white-space-p` | `white-space` | `code-points`, `versions`, `ranges` | `prop-list` |
 | `pattern-syntax-p` | `pattern-syntax` | `code-points`, `versions`, `ranges` | `prop-list` |
@@ -975,7 +998,7 @@ supported version, and nothing else of this library.
 | `code-point-bidi-bracket`; the type `bidi-bracket` | `bidi-brackets` | `versions`, `maps` | `bidi-brackets` |
 | `code-point-bidi-mirroring-glyph` | `bidi-mirroring` | `bidi-brackets`, and the books that it loads | `bidi-brackets`, `bidi-mirroring` |
 | `bidi-levels`, `bidi-display-order`, `bidi-display`, `bidi-arrange`, `bidi-paragraph-levels`, `bidi-paragraph-embedding-level`; the types `bidi-char`, `paragraph-direction` and `bidi-shown-char`; `bidi-confined-p`, `bidi-guarded-segments-p`, `bidi-self-contained-segments-p`; the theorems about the algorithm | `bidirectional-algorithm` | `bidi-display` and the six other books of the rules, `bidi-rearrangement`, `right-to-left-free`, `bidi-left-to-right`, `bidi-confinement`, `bidi-guarded-theorem`, `bidi-self-contained`, `bidi-class`, `bidi-brackets`, `bidi-mirroring`, `decompositions`, `general-category`, `kestrel/lists-light/perm`, `std/lists/flatten`, and the books that those load | `derived-bidi-class`, `bidi-brackets`, `bidi-mirroring`, `unicode-data`, `derived-general-category` |
-| `nfd`, `nfc`, `nfkd`, `nfkc`; `nfd-memberp` and the other three; `canonical-equivalent-p`, `compatibility-equivalent-p` | `normalization` | `code-points`, `versions`, `ranges`, `maps`, `hangul`, `combining-classes`, `decompositions`, `compositions` | `unicode-data`, `derived-combining-class`, `derived-normalization-props` |
+| `nfd`, `nfc`, `nfkd`, `nfkc`; `nfd-memberp` and the other three; `canonical-equivalent-p`, `compatibility-equivalent-p` | `normalization` | `code-points`, `versions`, `ranges`, `range-trees`, `maps`, `hangul`, `combining-classes`, `decompositions`, `compositions` | `unicode-data`, `derived-combining-class`, `derived-normalization-props` |
 | `composes-with-following-p`, `composes-with-previous-p`; the type `code-point-set` | `composing-pairs` | `compositions`, and the books that it loads | `unicode-data`, `derived-normalization-props` |
 | `normalization-inert-p`, and the theorems about normalization around an inert code point | `normalization-inert` | `composing-pairs`, `normalization`, `pattern-white-space`, and the books that those load | the tables of `normalization`, and `prop-list` |
 | The theorems about the code points that occur in a normalization form | `normalization-members` | `normalization-inert`, and the books that it loads | the same |
@@ -983,7 +1006,7 @@ supported version, and nothing else of this library.
 | `stream-safe-p`, `stream-safe-process` | `stream-safe` | `normalization`, and the books that it loads | the tables of `normalization` |
 | The theorems that the normalization forms of assigned code points are the same in every later version, and the same for Stream-Safe text and for the quick check properties | `normalization-across-versions` | `normalization`, `stream-safe`, `quick-check`, `general-category`, and the books that those load | the tables of `normalization`, and `derived-general-category` |
 | The theorems that normalizing an identifier gives an identifier | `identifier-closure` | `xid`, `normalization`, and the books that those load | the tables of `xid` and of `normalization` |
-| `nfc-quick-check` and the other three | `quick-check` | `code-points`, `versions`, `ranges` | `derived-normalization-props` |
+| `nfc-quick-check` and the other three | `quick-check` | `code-points`, `versions`, `ranges`, `range-trees` | `derived-normalization-props` |
 | The theorems that the quick check is exact for NFD and NFKD, and `nfc-changes-p`, `nfkc-changes-p` | `quick-check-theorems` | `quick-check`, `normalization`, and the books that those load | the tables of `normalization` |
 | `nfc-quick-check-of-list` and the other three, which are the quick check of a list of code points | `quick-check-algorithm` | `quick-check`, `combining-classes`, and the books that those load | `derived-normalization-props`, `derived-combining-class` |
 | The theorems that the answers Yes and No of the quick check of a list are right | `quick-check-algorithm-theorems` | `quick-check-algorithm`, `normalization`, `composing-pairs`, and the books that those load | the tables of `normalization` |
@@ -1052,11 +1075,13 @@ categories can also be had as lists of ranges, with
   `pattern-white-space-p-alt-def`, `bidi-control-p-alt-def`,
   `bidi-explicit-formatting-p-alt-def`, `join-control-p-alt-def`,
   `variation-selector-p-alt-def` and `noncharacter-p-alt-def`.
-- **Speed of `General_Category`.**  `code-point-general-category` goes
-  through the list of runs, about 4,100 of them, until it finds the run of
-  the code point; `general-category-ranges` goes through the whole list at
-  each call.  That is enough for proofs and for tests.  A faster lookup,
-  proved equal to this one, is not there yet.
+- **Speed of the lookups.**  `code-point-general-category` and the other
+  functions of the properties with long tables are defined by going
+  through the table, and they look up a search tree of the table in
+  execution (see `range-trees`), so a call takes time logarithmic in the
+  length of the table.  `general-category-ranges` and the other functions
+  that return the ranges of a value go through the whole list of runs at
+  each call.
 
 ## Versions
 
@@ -1297,20 +1322,21 @@ For example 19.0.0:
    `noncharacters`, `deprecated`, `prepended-concatenation-marks`,
    `combining-classes`, `decompositions`, `compositions`, `composing-pairs`,
    `quick-check`, `names`, `name-aliases`),
-   add the `include-book`
-   of the new data book and a `:v19.0.0` line to each selector;
-   `grep -n v18.0.0 *.lisp` finds every place.  In `decompositions`,
-   `compositions` and `composing-pairs`, also copy the block that defines
-   and checks the computed tables.  In `skeleton`, add a `:v19.0.0 nil`
-   line to `internal-skeleton-unstable-code-points`.  In `names`, also
-   copy the constant `*name-keys-v18.0.0*` with its two assertions, and
-   add the new version to the local function `name-stable-ok` and to the
-   local lemma `code-point-name-in-terms-of-version-case`.  In
+   add the `include-book` of the new data book and a `:v19.0.0` line to each
+   selector; `grep -n v18.0.0 *.lisp` finds every place.  In `range-trees`,
+   add the new version to `*def-range-tree-versions*`, from which
+   `def-range-tree` makes the search trees of each version.  In
+   `decompositions`, `compositions` and `composing-pairs`, also copy the
+   block that defines and checks the computed tables.  In `skeleton`, add a
+   `:v19.0.0 nil` line to `internal-skeleton-unstable-code-points`.  In
+   `names`, also copy the constant `*name-keys-v18.0.0*` with its two
+   assertions, and add the new version to the local function `name-stable-ok`
+   and to the local lemma `code-point-name-in-terms-of-version-case`.  In
    `name-aliases`, do the same with `*name-alias-keys-v18.0.0*`,
    `aliases-stable-ok` and
-   `code-point-name-aliases-in-terms-of-version-case`; the assertion on
-   the size of the new constant has the number of aliases of the new
-   version.  In `code-point-types`, add the new version to the local lemma
+   `code-point-name-aliases-in-terms-of-version-case`; the assertion on the
+   size of the new constant has the number of aliases of the new version.  In
+   `code-point-types`, add the new version to the local lemma
    `basic-type-ranges-in-terms-of-version-case`.
 5. Read Section 5.1 of the revision of UTS #39 for the new version.  If
    the rules for the augmented script set have changed, as they did in
@@ -2247,13 +2273,25 @@ the books of the display of names 39.
 Lookups in the maps (combining classes, decompositions, compositions) take
 time logarithmic in the size of the map, and so do membership tests in the
 sets of code points (the code points that compose with others).
-Membership in a list of ranges
-(the binary properties, such as `XID_Start`) takes time linear in the
-number of ranges, which is a few hundred for the largest properties.
-A lookup of `General_Category` takes time linear in the number of runs,
-which is about 4,100; the same goes for `Script` (about 1,700 runs),
-`Script_Extensions` (1,900), `Bidi_Class` (1,300), `Block` (400) and
-`Identifier_Type` (2,400 in 16.0.0, and 5,200 in the later versions).
+The functions of the properties with long tables look up search trees of
+the tables in execution, in time logarithmic in the length of the table
+(`range-trees`).  These are the binary properties whose lists have more
+than forty ranges (`XID_Start`, `XID_Continue`, `ID_Start`,
+`ID_Continue`, the `NF*_Quick_Check` properties,
+`Full_Composition_Exclusion`, `Emoji`, `Emoji_Presentation`,
+`Extended_Pictographic` and `Identifier_Status`, with up to 1,600 ranges),
+and the properties with many values: `General_Category` (about 4,200
+runs), `Script` (1,700), `Script_Extensions` (1,900), `Bidi_Class`
+(1,300), `Block` (400) and `Identifier_Type` (2,400 in 16.0.0, and 5,200
+in the later versions).  For example, going through every code point in
+18.0.0 takes about a tenth of a second for `General_Category`, and about
+28 seconds with the lookup in the list of runs that defines it; 0.06
+seconds for `XID_Continue`, and 6 with the list; 0.09 seconds for
+`NFKC_Quick_Check`, and 2.3 with the lists.  Membership in the lists of
+the other binary properties, which have at most forty ranges, takes time
+linear in the number of ranges.  The functions that give the ranges of a
+value of a property with many values, such as `general-category-ranges`,
+go through the whole list of runs.
 The value of a decimal digit is a lookup in a tree map, and so is the
 prototype of a code point.  The name of a code point is a test for the
 Hangul syllables, a search in the list of the patterns, which has about
@@ -2270,15 +2308,15 @@ not tail recursive, and reordering a run of *n* combining marks takes time
 quadratic in *n*.
 The quick check of a list goes through the list once, and it is tail
 recursive: for each code point it looks up the combining class in a map
-and tests membership in one or two lists of ranges.
+and one or two search trees of ranges.
 The functions of the bidirectional algorithm are written to be read next
 to UAX #9, not for speed: they find a character by its position by going
 through the list, so a paragraph of *n* characters takes time quadratic in
 *n*, and they are not tail recursive.  The 770,241 tests of `BidiTest.txt`,
 on sequences of a few characters, run in about a second and a half.
 
-Certifying all the 180 books from scratch, the tests and the generated
-tables included, took about ten minutes with two jobs
+Certifying all the 182 books from scratch, the tests and the generated
+tables included, takes about eight minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about twenty to forty-five seconds each:
 `quick-check-algorithm-theorems`, `quick-check-theorems`,

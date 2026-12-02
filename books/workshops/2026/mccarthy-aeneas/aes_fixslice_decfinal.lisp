@@ -318,7 +318,7 @@
            (equal (aes::invcipher b (aes::keyexpansion key 4) 4)
                   (z-final key b)))
   :hints (("Goal" :do-not-induct t
-           :in-theory (e/d (aes::invcipher-core z0-fold zfin-fold)
+           :in-theory (e/d (aes::invcipher aes::invcipher-core z0-fold zfin-fold)
                            (aes::invapply-round aes::invapply-rounds aes::invsubbytes aes::invshiftrows aes::invmixcolumns aes::addroundkey aes::subbytes aes::shiftrows aes::mixcolumns aes::copyarraytostate aes::copy-state-to-array aes::keyexpansion z-chain z-final kk-iter invsbox16 map-invsbox16 inv-shift-rows-1-bytes inv-shift-rows-2-bytes inv-shift-rows-3-bytes shift-rows-2-bytes imc0-bytes imc1-bytes imc2-bytes imc3-bytes xorbytes bytes->cols aes::inp nth acl2::subrange)))))
 
 (defthm z-final-is-aes-128-decrypt

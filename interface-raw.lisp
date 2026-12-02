@@ -3665,10 +3665,28 @@
 
 ; The only effect of defstobj or defabsstobj handled here is to arrange that
 ; when we undo a stobj definition, we invalidate the stobj name for purposes of
-; stobj-tables.  See current-stobj-gensym.
+; stobj-tables.  See current-stobj-gensym.  If the name has been used as a
+; stobj-table key, then this removes its entries from every stobj-table (as
+; modeled logically by retract-stobj-tables), so memo tables may contain values
+; computed before that change, for example by a memoized function that counts
+; the entries of a stobj-table.  In that case we clear all memo tables, which
+; is simpler than finding the relevant ones: they can belong to functions of
+; stobjs that contain stobj-tables only indirectly, for example in child
+; stobjs.
 
-         (push `(remhash ',name
-                         (the hash-table *current-stobj-gensym-ht*))
+         (push `(when (remhash ',name
+                               (the hash-table *current-stobj-gensym-ht*))
+                  (loop for pair in (table-alist 'memoize-table (w *the-live-state*))
+                        when (not (zerop (number-of-memoized-entries (car pair))))
+                        do
+                        (progn (warning$ nil "Clear-memoize-tables"
+                                         "Evaluating ~x0 because the stobj ~
+                                          ~x1 has an entry being removed from ~
+                                          a stobj-table.  See :DOC ~
+                                          stobj-table."
+                                         '(clear-memoize-tables)
+                                         ',name)
+                               (return (clear-memoize-tables)))))
                (get name '*undo-stack*)))
         (defpkg
           (let ((temp (find-non-hidden-package-entry
@@ -8742,6 +8760,7 @@
            assert
            #+ccl ccl:defstatic
            declaim
+           #+non-standard-analysis proclaim ; for proclaim involving *1*floor
            def-basic-type-sets
            defbadge
            defwarrant

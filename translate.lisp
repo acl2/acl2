@@ -24399,9 +24399,6 @@
              (init-form (if (caddr (car tuples))
                             (cadddr (car tuples))
                           *nil*))
-             (known-dfs (if (eq spec 'double-float)
-                            (cons var known-dfs)
-                          known-dfs))
              (stobjs-out-simple (if (eq stobjs-out t)
                                     t
                                   (if (eq spec 'double-float)
@@ -24430,6 +24427,17 @@
                                       known-dfs
                                       nil ; flet-alist
                                       cform ctx wrld state-vars))
+              (known-dfs
+
+; Raw Lisp LOOP binds the WITH variables sequentially, so init-form (above) is
+; in the scope of the earlier WITH variables but not of var, while the guard
+; (below) and the later init-forms are in the scope of var.  So only now do we
+; add var to known-dfs if it has type double-float, else remove it.  (Formerly
+; var was added before translating its own init-form, and was never removed.)
+
+               (trans-value
+                (adjust-known-dfs-for-var-tuples (list (car tuples))
+                                                 known-dfs)))
               (guard-term (translate11 guard-form
                                        nil ; ilk
                                        stobjs-out-simple
