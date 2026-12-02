@@ -110387,6 +110387,13 @@ it."
 
  </ul>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that in
+ @(tsee include-book) for books containing @(see redundant-events): loading the
+ compiled file could replace existing code, including attachments, by code from
+ those events, which can differ (for example, because of @(tsee attach-stobj)
+ or a later @(tsee defattach) event).  For examples, see @(see community-book)
+ @('system/tests/redundant-event-early-load.lisp').</p>
+
  <p>Monotonicity properties of @(tsee df-round) and @(tsee to-df) &mdash;
  @('constrained-to-df-monotonicity'), @('to-df-monotonicity'), and
  @('df-round-monotonicity') &mdash; have been removed, because they are

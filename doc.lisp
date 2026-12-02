@@ -107267,6 +107267,14 @@ Bug Fixes From AI via Eric Smith
       [30m[47m[encapsulate][0m[0m event; see
       [30m[47msystem/tests/measure-fn-redundancy-encap.lisp[0m[0m.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that in [30m[47m[include-book][0m[0m for books containing [redundant-events]:
+  loading the compiled file could replace existing code, including
+  attachments, by code from those events, which can differ (for
+  example, because of [30m[47m[attach-stobj][0m[0m or a later [30m[47m[defattach][0m[0m event).
+  For examples, see [community-book]
+  [30m[47msystem/tests/redundant-event-early-load.lisp[0m[0m.
+
   Monotonicity properties of [30m[47m[df-round][0m[0m and [30m[47m[to-df][0m[0m ---
   [30m[47mconstrained-to-df-monotonicity[0m[0m, [30m[47mto-df-monotonicity[0m[0m, and
   [30m[47mdf-round-monotonicity[0m[0m --- have been removed, because they are

@@ -4967,6 +4967,21 @@
 ; certify-book.  In this case, that will be the :logic mode definition; the
 ; redundant event is properly ignored.
 
+; However, the expansion file still contains the redundant event itself, so
+; loading the compiled file assigns relevant values to the symbols that it
+; defines, which need not be add-trip symbols of the book (for example, when
+; the book contains a verbatim copy of a definition from an included book).
+; Then nothing would restore those symbols after the load, yet their relevant
+; values from the compiled file can be wrong when the book is included: for
+; example, a function compiled for a generic stobj that has since been given
+; an attachment by attach-stobj, or an attachment that a later defattach event
+; has removed.  So just before computing each *hcomp-xxx-alist*, we call
+; function hcomp-note-raw-defs to associate *hcomp-fake-value* in
+; *hcomp-xxx-ht* with every symbol that the expansion file defines at the top
+; level and that is not already a key of *hcomp-xxx-ht*.  Each such symbol is
+; thus an unqualified add-trip symbol, so its relevant value is restored after
+; the early load of the compiled file.
+
 ; The third main step, writing forms to the expansion file, is rather
 ; straightforward based on the discussion above.  We bind the current package
 ; to "ACL2", and then write a sequence of forms as follows.
@@ -7026,6 +7041,61 @@
          (and entry
               (eq ,fn
                   (access memoize-info-ht-entry entry :old-fn))))))
+
+(defun hcomp-note-raw-defs (form)
+
+; See the Essay on Hash Table Support for Compilation, in particular the
+; paragraph about redundant events in Part 3.  Form is to be written to the
+; expansion file of the book being certified, so it will be evaluated in raw
+; Lisp by the early load of the book's compiled file.  We associate
+; *hcomp-fake-value* in the appropriate *hcomp-xxx-ht* with each symbol that
+; form defines at the top level as a function, macro, or variable, unless that
+; symbol is already a key of that hash table.  So every such symbol is an
+; add-trip symbol, possibly unqualified, which ensures that its relevant value
+; is restored after the early load (see hcomp-restore-defs).
+
+  (loop
+   (when (or (atom form)
+             (not (symbolp (car form))))
+     (return nil))
+   (let ((ht (case (car form)
+               (defun *hcomp-fn-ht*)
+               (defmacro *hcomp-macro-ht*)
+               ((defparameter defvar) *hcomp-const-ht*)
+               (otherwise nil))))
+     (cond
+      (ht (let ((name (and (consp (cdr form))
+                           (cadr form))))
+            (when (and name
+                       (symbolp name)
+                       (not (nth-value 1 (gethash name ht))))
+              (setf (gethash name ht) *hcomp-fake-value*)))
+          (return nil))
+      ((eq (car form) 'progn)
+       (dolist (x (cdr form))
+         (hcomp-note-raw-defs x))
+       (return nil))
+      ((member-eq (car form)
+                  '(with-cbd with-current-package with-prover-time-limit))
+
+; The raw Lisp expansion of each of these event wrappers (see
+; chk-embedded-event-form) places the event below a binding.
+
+       (setq form (car (last form))))
+      ((or (member-eq (car form) '(defg defv))
+
+; We skip defg and defv, which in CCL introduce static variables, which may not
+; be made unbound.  The raw Lisp definition of defstobj uses defv for the
+; variable (st-lst name), which add-trip leaves alone if it is already bound.
+
+           (special-operator-p (car form))
+           (null (macro-function (car form))))
+       (return nil))
+      (t
+
+; The following takes care of encapsulate calls.
+
+       (setq form (macroexpand-1 form)))))))
 
 (defun hcomp-alists-from-hts ()
   (let ((fn-alist nil)

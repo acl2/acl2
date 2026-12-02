@@ -15320,7 +15320,13 @@
          (print-objects ans2 ch state))
        #-acl2-loop-only
        (mv-let (fn-alist const-alist macro-alist)
-               (hcomp-alists-from-hts)
+               (progn (hcomp-note-raw-defs
+                       (cons 'progn
+                             (append portcullis-cmds
+                                     (subst-by-position expansion-alist
+                                                        (cdr ev-lst)
+                                                        1))))
+                      (hcomp-alists-from-hts))
                (pprogn (print-object$ `(setq *hcomp-fn-alist*
                                          ',fn-alist)
                                       ch state)
