@@ -27,7 +27,30 @@
      @($t \\neq \\mathtt{NIL}$), where @($t$) is a term [PDL:9.1].
      Thus, we define two collections of axioms:
      one consisting of formulas, and one consisting of terms;
-     the latter are meant to abbreviate the formula mentioned above."))
+     the latter are meant to abbreviate the formula mentioned above.")
+   (xdoc::p
+    "The axioms that we formalize here are taken from [PDL] and [impl].
+     The two are largely, but not completely, aligned:
+     each one has some axioms that the other one does not have,
+     and some axioms in both are formulated differently.
+     There are a few reasons for this:")
+   (xdoc::ul
+    (xdoc::li
+     "Axioms expressed as formulas (i.e. not as terms) in [PDL]
+      are not expressible directly in [impl].")
+    (xdoc::li
+     "[impl] has evolved since [PDL] was written.")
+    (xdoc::li
+     "[PDL] and [impl] have different purposes:
+      the former is a specification, while the latter is an implementation."))
+   (xdoc::p
+    "Since our purpose here is to provide a specification,
+     we follow primarily [PDL],
+     with the necessary extensions and adaptations based on [impl].
+     The current formulation is work in progress:
+     not all axioms are present, as signaled by `TODO's in the file.
+     Even after the `TODO's are removed,
+     we expect that some revisions and updates may be needed or useful."))
   :order-subtopics t
   :default-parent t)
 
