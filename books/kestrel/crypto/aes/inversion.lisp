@@ -11,6 +11,7 @@
 (in-package "AES")
 
 (include-book "aes-spec")
+(local (include-book "gf-proofs"))
 (local (include-book "kestrel/bv/bvchop" :dir :system))
 (local (include-book "kestrel/bv/unsigned-byte-p" :dir :system))
 (local (include-book "kestrel/bv/bvcat" :dir :system))
@@ -30,35 +31,6 @@
 
 ;todo: push back to aes-spec
 (in-theory (disable keyp))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-(local
-  (defthm unsigned-byte-p-of-gf256add
-    (acl2::unsigned-byte-p 8 (binary-gf256add x y))
-    :hints (("Goal" :in-theory (enable binary-gf256add)))))
-
-(local
-  (defthm gf256add-of-0-arg1
-    (equal (gf256add 0 y)
-           (bvchop 8 y))
-    :hints (("Goal" :in-theory (enable binary-gf256add)))))
-
-(local
-  (defthm gf256add-same
-    (equal (gf256add x x)
-           0)
-    :hints (("Goal" :in-theory (enable binary-gf256add)))))
-
-(local
-  (defthm gf256add-same-alt
-    (equal (gf256add x x y)
-           (bvchop 8 y))
-    :hints (("Goal" :in-theory (enable binary-gf256add)))))
-
-(defthm gf256add-associative
-  (equal (gf256add (gf256add x y) z)
-         (gf256add x (gf256add y z)))
-  :hints (("Goal" :in-theory (enable binary-gf256add))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -402,22 +374,6 @@
              (equal (gf256mult 11 (gf256mult 2 x))
                     (gf256mult 22 x)))
     :hints (("Goal" :in-theory (enable usbp-8-cases)))))
-
-
-(local
-  (defthm gf256mult-of-1-arg1
-    (implies (unsigned-byte-p 8 x)
-             (equal (gf256mult 1 x)
-                    x))
-    :hints (("Goal" :in-theory (enable usbp-8-cases)))))
-
-(local
-  (defthm gf256mult-of-0-arg1
-    (implies (unsigned-byte-p 8 x)
-             (equal (gf256mult 0 x)
-                    0))
-    :hints (("Goal" :in-theory (enable usbp-8-cases)))))
-
 
 ;; First gf256mult-of-gf256add-arg2 fires to distribute.  Then we collect like addends (using the special commute rules) and combine.
 (local
