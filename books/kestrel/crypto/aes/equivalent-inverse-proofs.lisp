@@ -17,6 +17,7 @@
 (local (include-book "kestrel/lists-light/rules2" :dir :system))
 (local (include-book "kestrel/lists-light/len" :dir :system))
 (local (include-book "kestrel/lists-light/nth" :dir :system))
+(local (include-book "kestrel/bv/bvxor" :dir :system))
 
 (local (acl2::defopeners invapply-rounds))
 (local (acl2::defopeners eqinvapply-rounds))

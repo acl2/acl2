@@ -12,9 +12,9 @@
 (in-package "AES")
 
 (include-book "portcullis")
-(include-book "kestrel/bv/bvxor" :dir :system)
-(include-book "kestrel/bv/getbit" :dir :system)
-(include-book "kestrel/bv/bvshl" :dir :system)
+(include-book "kestrel/bv/bvxor-def" :dir :system)
+(include-book "kestrel/bv/getbit-def" :dir :system)
+(include-book "kestrel/bv/bvshl-def" :dir :system)
 ;(local (include-book "kestrel/bv/bvcat" :dir :system))
 (local (include-book "kestrel/bv/rules" :dir :system)) ; for unsigned-byte-p-when-top-bit-0
 

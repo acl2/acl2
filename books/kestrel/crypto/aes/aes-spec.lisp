@@ -24,6 +24,7 @@
 (local (include-book "kestrel/lists-light/len" :dir :system))
 (local (include-book "kestrel/arithmetic-light/mod" :dir :system))
 (local (include-book "kestrel/bv/unsigned-byte-p" :dir :system))
+(local (include-book "kestrel/bv/bvxor" :dir :system))
 
 (local (in-theory (e/d (acl2::integerp-of-nth-when-bv-arrayp
                         acl2::<=-of-0-and-nth-when-bv-arrayp)
