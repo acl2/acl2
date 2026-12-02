@@ -555,6 +555,20 @@
   :induct t
   :enable type-struni-member-list-lookup)
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define type-struni-member-list-same-names-p ((x type-struni-member-listp)
+                                              (y type-struni-member-listp))
+  :returns (yes/no booleanp)
+  :short "Check whether two lists of structure or union members
+          have the same names, in the same order."
+  (if (endp x)
+      (endp y)
+    (and (not (endp y))
+         (equal (type-struni-member->name? (first x))
+                (type-struni-member->name? (first y)))
+         (type-struni-member-list-same-names-p (rest x) (rest y)))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (fty::deffold-reduce well-formed-p

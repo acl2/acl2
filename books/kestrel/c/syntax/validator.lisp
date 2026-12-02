@@ -566,7 +566,7 @@
   (xdoc::topstring
    (xdoc::p
     "This wraps @(tsee type-composite),
-     passing the @('completions') and @('next-uid-num')
+     passing the @('completions'), @('next-uid-num'), and @('ienv')
      from the validation state,
      so that new structure types get local @(see UID)s
      for the current translation unit,
@@ -578,7 +578,8 @@
                         (tmap::empty)
                         (tset::empty)
                         (vstate->filepath vstate)
-                        vstate.next-uid-num))
+                        vstate.next-uid-num
+                        vstate.ienv))
        (table (change-valid-table vstate.table :completions completions)))
     (mv composite
         (change-vstate vstate :table table :next-uid-num next-uid-num))))
@@ -8891,7 +8892,8 @@
                         mstate.composites
                         mstate.composite-inputs
                         nil
-                        mstate.next-uid-num))
+                        mstate.next-uid-num
+                        ienv))
        (externals (if (equal type prev.type)
                       mstate.externals
                     (tmap::update ident
