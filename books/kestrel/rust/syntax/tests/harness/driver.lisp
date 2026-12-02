@@ -413,6 +413,185 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; Kinds of lexemes: (rv-go-kinds in out edition state) writes, for each test,
+; ("id" . :err) if the lexer or the tokenizer rejects the input, or
+; ("id" (kind start end suffix hashes) ...) with, for each lexeme,
+; whitespace and comments included:
+; its kind, named as rustc-lexer-driver names the kinds of rustc's tokens;
+; the code-point offsets of its start and end in the input (end exclusive);
+; for a literal, the offset where its suffix starts (its end if it has none);
+; and for a raw string literal, its number of #.
+; The last two are nil for the other lexemes.
+; compare_kinds.py compares them with the tokens of rustc's lexer.
+; It returns the number of tests.
+
+; The number of code points of a string that holds UTF-8,
+; as the strings in tokens do.
+
+(define rv-code-point-length ((string stringp))
+  :returns (n natp)
+  :parents nil
+  (b* ((nats (utf-8-string-to-code-points string)))
+    (if (reserrp nats) 0 (len nats))))
+
+(define rv-lit-kind ((lit litp))
+  :parents nil
+  (lit-case lit
+            :int (b* ((radix (int-lit->radix lit.int)))
+                   (radix-case radix
+                               :dec :int-dec
+                               :bin :int-bin
+                               :oct :int-oct
+                               :hex :int-hex))
+            :float :float
+            :char (if (char-lit->byte lit.char) :byte :char)
+            :str (b* (((str-lit str) lit.str))
+                   (str-kind-case str.kind
+                                  :plain (if str.raw :raw-str :str)
+                                  :byte (if str.raw :raw-byte-str :byte-str)
+                                  :c (if str.raw :raw-c-str :c-str)))))
+
+(define rv-lit-suffix ((lit litp))
+  :returns (suffix stringp)
+  :parents nil
+  (lit-case lit
+            :int (int-lit->suffix lit.int)
+            :float (float-lit->suffix lit.float)
+            :char (char-lit->suffix lit.char)
+            :str (str-lit->suffix lit.str)))
+
+(define rv-lexeme-kind ((lexeme lexemep))
+  :parents nil
+  (lexeme-case
+   lexeme
+   :token (b* ((tok lexeme.token))
+            (token-case
+             tok
+             :ident (if tok.raw :raw-ident :ident)
+             :keyword :keyword
+             :lifetime (if tok.raw :raw-lifetime :lifetime)
+             :lit (rv-lit-kind tok.lit)
+             :punct :punct
+             :open-delim :open-delim
+             :close-delim :close-delim
+             :doc-comment (if (doc-style-case tok.style :outer t :inner nil)
+                              (if tok.block :doc-outer-block :doc-outer-line)
+                            (if tok.block :doc-inner-block :doc-inner-line))))
+   :whitespace :whitespace
+   :comment (if lexeme.block :block-comment :line-comment)
+   :shebang :shebang))
+
+(define rv-kinds-aux ((lexemes lexeme+span-listp) (acc true-listp))
+  :returns (kinds true-listp :hyp (true-listp acc))
+  :parents nil
+  (if (endp lexemes)
+      (revappend acc nil)
+    (b* (((lexeme+span lexeme) (car lexemes))
+         (start (span->start lexeme.span))
+         (end (span->end lexeme.span))
+         (lit (and (lexeme-case lexeme.lexeme :token)
+                   (token-case (lexeme-token->token lexeme.lexeme) :lit)
+                   (token-lit->lit (lexeme-token->token lexeme.lexeme))))
+         (suffix (and lit (- end (rv-code-point-length (rv-lit-suffix lit)))))
+         (hashes (and lit
+                      (lit-case lit :str)
+                      (str-lit->raw (lit-str->str lit)))))
+      (rv-kinds-aux (cdr lexemes)
+                    (cons (list (rv-lexeme-kind lexeme.lexeme) start end suffix hashes)
+                          acc)))))
+
+(define rv-kinds1 ((nats nat-listp) (edition rust::editionp))
+  :parents nil
+  (b* ((nats (rv-normalize nats))
+       (trees (lexemize-rust nats))
+       ((when (reserrp trees)) :err)
+       (lexemes (lexeme-csts-to-lexemes trees 0 edition))
+       ((when (reserrp lexemes)) :err))
+    (rv-kinds-aux lexemes nil)))
+
+(define rv-kinds ((tests rv-test-listp) (edition rust::editionp) (acc true-listp))
+  :returns (results true-listp :hyp (true-listp acc))
+  :parents nil
+  (if (endp tests)
+      (revappend acc nil)
+    (rv-kinds (cdr tests)
+              edition
+              (cons (cons (caar tests) (rv-kinds1 (cdar tests) edition)) acc)))
+  :guard-hints (("Goal" :in-theory (enable rv-testp))))
+
+(define rv-go-kinds ((in stringp) (out stringp) (edition rust::editionp) state)
+  :returns (mv (n natp) state)
+  :parents nil
+  (b* (((mv tests state) (rv-read-tests in state))
+       (state (rv-write (rv-kinds tests edition nil) out state)))
+    (mv (len tests) state)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Keywords: (rv-go-keywords in out state) reads a list of words
+; (strings in ASCII, written by keywords.py) and writes, for each word w,
+; ("w" tok raw class tok raw class), for the editions 2021 and 2024:
+; the kind of the token that the tokenizer makes of w
+; (:keyword, :ident, :punct, or :other),
+; or :err if it rejects w, or :not-one-token;
+; the same for r#w, a raw identifier being :raw-ident;
+; and the class of w in the keyword tables
+; (:strict, :reserved, :weak, or nil).
+; keywords.py compares them with rustc's table of symbols and with rustc.
+; It returns the number of words.
+
+(define rv-token-kind-of ((text stringp) (edition rust::editionp))
+  :parents nil
+  (b* ((nats (utf-8-string-to-code-points text))
+       ((when (reserrp nats)) :not-utf-8)
+       (toks (tokenize-rust nats edition))
+       ((when (reserrp toks)) :err)
+       ((unless (and (consp toks) (endp (cdr toks)))) :not-one-token)
+       (tok (token+span->token (car toks))))
+    (token-case tok
+                :ident (if tok.raw :raw-ident :ident)
+                :keyword :keyword
+                :punct :punct
+                :otherwise :other)))
+
+(define rv-keyword-class ((word stringp) (edition rust::editionp))
+  :parents nil
+  (cond ((strict-keyword-p word edition) :strict)
+        ((reserved-keyword-p word edition) :reserved)
+        ((weak-keyword-p word) :weak)
+        (t nil)))
+
+(define rv-keywords1 ((word stringp) (edition rust::editionp))
+  :returns (results true-listp)
+  :parents nil
+  (list (rv-token-kind-of word edition)
+        (rv-token-kind-of (str::cat "r#" word) edition)
+        (rv-keyword-class word edition)))
+
+(define rv-keywords ((words string-listp) (acc true-listp))
+  :returns (results true-listp :hyp (true-listp acc))
+  :parents nil
+  (if (endp words)
+      (revappend acc nil)
+    (rv-keywords (cdr words)
+                 (cons (cons (car words)
+                             (append (rv-keywords1 (car words) (rust::edition-2021))
+                                     (rv-keywords1 (car words) (rust::edition-2024))))
+                       acc))))
+
+(define rv-go-keywords ((in stringp) (out stringp) state)
+  :returns (mv (n natp) state)
+  :parents nil
+  (b* (((mv erp objects state) (acl2::read-objects-from-file in state))
+       (words (and (not erp) (consp objects) (car objects)))
+       ((unless (string-listp words))
+        (prog2$ (cw "~x0 does not hold a list of strings.~%" in)
+                (mv 0 state)))
+       (state (rv-write (rv-keywords words nil) out state)))
+    (mv (len words) state)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; The lexemes against the text: (rv-go-reprint in edition state) returns
 ; a list of the number of inputs that lex and tokenize,
 ; and the ids of those among them whose lexemes, with their spans,
