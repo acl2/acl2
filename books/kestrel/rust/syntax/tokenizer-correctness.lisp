@@ -76,13 +76,17 @@
     "With the theorems about the lexer
      (see @(see lexer-correctness), @(see lexer-maximal-munch),
      and @(see lexer-completeness)),
-     these give the two theorems about @(tsee tokenize-rust):
-     @(tsee lexing-in-edition-okp-of-lexemize-rust) and
-     @(tsee tokenize-rust-succeeds-when-lexing-in-edition-okp).
+     these give the theorems about @(tsee tokenize-rust):
+     @(tsee lexing-in-edition-okp-of-lexemize-rust),
+     @(tsee tokenize-rust-succeeds-when-lexing-in-edition-okp), and
+     @(tsee tokenize-rust-when-lexing-in-edition-okp).
      So the tokenizer succeeds on exactly the inputs
      that are lexically valid in the edition:
      those that have a lexing
-     that satisfies @(tsee lexing-in-edition-okp)."))
+     that satisfies @(tsee lexing-in-edition-okp).
+     On those inputs it returns the tokens of that lexing,
+     which is the only one
+     (see @(tsee equal-of-tree-list-fix-when-lexing-okp))."))
   :order-subtopics t
   :default-parent t)
 
@@ -1004,50 +1008,45 @@
   :enable (lexing-in-edition-okp
            reserrp-of-tokenize-rust))
 
-; The conditions that tokenization checks are about
-; the strings of the lexemes:
-; so they hold of the lexemes of the lexer
-; if they hold of any correct lexing of the input,
-; which has the same strings.
+; On an input with a correct lexing in the edition,
+; the lexer returns that lexing (see lexemize-rust-when-lexing-okp),
+; and the tokenizer makes its tokens from it.
 
-(local
- (defun two-lexings-induction (trees1 trees2 input)
-   (declare (xargs :measure (len trees1)))
-   (b* ((trees1 (abnf::tree-list-fix trees1))
-        (trees2 (abnf::tree-list-fix trees2))
-        (input (nat-list-fix input))
-        ((when (or (endp trees1) (endp trees2))) (list input)))
-     (two-lexings-induction (cdr trees1)
-                            (cdr trees2)
-                            (nthcdr (len (abnf::tree->string (car trees1)))
-                                    input)))))
-
-(defruledl lexeme-cst-list-raw-names-okp-when-same-strings
-  (implies (equal (lexeme-cst-list->strings trees1)
-                  (lexeme-cst-list->strings trees2))
-           (equal (lexeme-cst-list-raw-names-okp trees1)
-                  (lexeme-cst-list-raw-names-okp trees2)))
-  :induct (two-lexings-induction trees1 trees2 input)
-  :enable (lexeme-cst-raw-name-okp)
-  :disable (abnf::tree->string)
-  :expand ((lexeme-cst-list->strings trees1)
-           (lexeme-cst-list->strings trees2)
-           (lexeme-cst-list-raw-names-okp trees1)
-           (lexeme-cst-list-raw-names-okp trees2)))
-
-(defruledl lexeme-cst-list-reserved-guards-okp-when-same-strings
-  (implies (equal (lexeme-cst-list->strings trees1)
-                  (lexeme-cst-list->strings trees2))
-           (equal (lexeme-cst-list-reserved-guards-okp trees1 input)
-                  (lexeme-cst-list-reserved-guards-okp trees2 input)))
-  :induct (two-lexings-induction trees1 trees2 input)
-  :enable (lexeme-cst-reserved-guard-okp
-           pound-lexeme-cst-p)
-  :disable (abnf::tree->string)
-  :expand ((lexeme-cst-list->strings trees1)
-           (lexeme-cst-list->strings trees2)
-           (lexeme-cst-list-reserved-guards-okp trees1 input)
-           (lexeme-cst-list-reserved-guards-okp trees2 input)))
+(defruled tokenize-rust-when-lexing-in-edition-okp
+  :short "The tokenizer returns the tokens of
+          every correct lexing of its input in the edition."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "If a list of lexeme CSTs satisfies the specification
+     @(tsee lexing-in-edition-okp) for an input and an edition,
+     then @(tsee tokenize-rust) returns the tokens
+     that @(tsee lexeme-csts-to-lexemes) and @(tsee lexeme+span-list->tokens)
+     make from those CSTs.
+     The lexer returns those CSTs
+     (see @(tsee lexemize-rust-when-lexing-okp)),
+     and the tokenizer does not fail on them,
+     since they satisfy the conditions that tokenization checks
+     (see @(tsee reserrp-of-lexeme-csts-to-lexemes-when-lexing-okp)).")
+   (xdoc::p
+    "An input has at most one correct lexing
+     (see @(tsee equal-of-tree-list-fix-when-lexing-okp)),
+     so the tokens of an input are determined by the specification,
+     and not by a choice that the lexer makes.
+     With @(tsee lexing-in-edition-okp-of-lexemize-rust),
+     this theorem says what the tokenizer does
+     in terms of the specification alone:
+     it fails on an input that has no correct lexing in the edition,
+     and on any other input it returns the tokens of that lexing."))
+  (implies (lexing-in-edition-okp trees input edition)
+           (equal (tokenize-rust input edition)
+                  (lexeme+span-list->tokens
+                   (lexeme-csts-to-lexemes trees 0 edition))))
+  :enable (tokenize-rust
+           lexing-in-edition-okp
+           lexemize-rust-when-lexing-okp
+           reserrp-of-lexeme-csts-to-lexemes-when-lexing-okp
+           abnf::not-reserrp-when-tree-listp))
 
 (defrule tokenize-rust-succeeds-when-lexing-in-edition-okp
   :short "The tokenizer succeeds on every input
@@ -1057,15 +1056,9 @@
    (xdoc::p
     "If some list of lexeme CSTs satisfies the specification
      @(tsee lexing-in-edition-okp) for an input and an edition,
-     then @(tsee tokenize-rust) does not fail on them.
-     The lexer succeeds on the input,
-     and its lexemes have the strings of the given ones
-     (see @(tsee lexemize-rust-succeeds-when-lexing-okp) and
-     @(tsee lexeme-cst-list->strings-of-lexemize-rust-when-lexing-okp));
-     the conditions that tokenization checks
-     are about those strings only;
-     and the tokenizer fails on nothing else
-     (see @(tsee reserrp-of-tokenize-rust)).")
+     then @(tsee tokenize-rust) does not fail on that input and edition:
+     it returns the tokens made from those CSTs
+     (see @(tsee tokenize-rust-when-lexing-in-edition-okp)).")
    (xdoc::p
     "With @(tsee lexing-in-edition-okp-of-lexemize-rust),
      this gives that the tokenizer succeeds on exactly the inputs
@@ -1074,19 +1067,8 @@
      that satisfies @(tsee lexing-in-edition-okp)."))
   (implies (lexing-in-edition-okp trees input edition)
            (not (reserrp (tokenize-rust input edition))))
-  :enable (lexing-in-edition-okp
-           reserrp-of-tokenize-rust
-           tokenization-conditions-okp)
-  :disable (lexemize-rust-succeeds-when-lexing-okp
-            lexeme-cst-list->strings-of-lexemize-rust-when-lexing-okp)
-  :use (lexemize-rust-succeeds-when-lexing-okp
-        lexeme-cst-list->strings-of-lexemize-rust-when-lexing-okp
-        (:instance lexeme-cst-list-raw-names-okp-when-same-strings
-                   (trees1 (lexemize-rust input))
-                   (trees2 trees))
-        (:instance lexeme-cst-list-reserved-guards-okp-when-same-strings
-                   (trees1 (lexemize-rust input))
-                   (trees2 trees))))
+  :enable (tokenize-rust-when-lexing-in-edition-okp
+           not-reserrp-when-token+span-listp))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
