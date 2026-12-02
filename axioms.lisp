@@ -7007,12 +7007,17 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
         'state))
 
 #+(and non-standard-analysis (not acl2-loop-only))
+(progn
+
+(proclaim `(ftype (function (t t) (values t)) ,(*1*-symbol 'floor)))
+
 (defun floor1 (x)
 
 ; See "Historical Comment from Ruben Gamboa" comment in the definition of floor
 ; for an explanation of why we need this function.
 
-  (floor x 1))
+  (values (floor x 1)))
+)
 
 #+acl2-loop-only
 (progn
