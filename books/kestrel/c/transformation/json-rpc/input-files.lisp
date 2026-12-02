@@ -74,9 +74,9 @@
     (xdoc::desc
      "@('\"strict-types\"') &mdash; optional, default @('true')"
      (xdoc::p
-      "A boolean saying whether to reject
-       an identifier with external linkage
-       declared with incompatible types in different files."))
+      "A boolean saying whether to reject incompatible types
+       where validation constructs a composite type
+       (see the @(':strict-types') input of @(tsee c$::input-files))."))
     (xdoc::desc
      "@('\"extensions\"') &mdash; optional, default @('\"gcc\"')"
      (xdoc::p

@@ -604,6 +604,7 @@
                                     preprocess-extra-args)
                                    (string-listp preprocess-extra-args)))
                               (process input-files-process-inputp)
+                              (strict-types booleanp)
                               (ienv ienvp)
                               state)
   :guard (not (equal preprocessor ""))
@@ -662,7 +663,7 @@
        ((when (eq process :disambiguate))
         (retok tunit (tmap::empty) (tmap::empty) state))
        ((mv erp tunit externals completions)
-        (valid-trans-unit path tunit ienv))
+        (valid-trans-unit path tunit ienv strict-types))
        ((when erp)
         (reterr (msg "Error in translation unit ~x0: ~@1" file erp))))
     (retok tunit externals completions state))
@@ -716,6 +717,7 @@
                               preprocessor
                               preprocess-extra-args
                               process
+                              strict-types
                               ienv
                               state))
        ((mv erp new-mstate)
