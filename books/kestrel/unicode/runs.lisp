@@ -11,6 +11,7 @@
 (in-package "UNICODE")
 
 (include-book "ranges")
+(include-book "range-trees")
 
 (acl2::controlled-configuration)
 
@@ -100,6 +101,16 @@
       which returns the ranges of the runs of a list
       that have a given value.")
     (xdoc::li
+     "@('general-category-run-list-entries'),
+      which returns the entries of a search tree of a list of runs
+      (see @(see range-trees)),
+      and @('general-category-range-tree-lookup'),
+      which returns the value that a search tree gives to a code point,
+      with the theorem
+      @('general-category-range-tree-lookup-of-range-tree-from-entries'):
+      if the entries of a list of runs are in increasing order,
+      the lookup in their tree gives the value that the list gives.")
+    (xdoc::li
      "@('general-category-run-list-covers-p'),
       which checks that the runs of a list cover,
       in order and exactly once,
@@ -156,6 +167,16 @@
          (run-list (acl2::packn-pos (list name '-run-list) pkg))
          (run-listp (acl2::packn-pos (list name '-run-listp) pkg))
          (lookup (acl2::packn-pos (list name '-run-list-lookup) pkg))
+         (entries (acl2::packn-pos (list name '-run-list-entries) pkg))
+         (lookup-in-terms-of-entries
+          (acl2::packn-pos
+           (list name '-run-list-lookup-in-terms-of-range-entries-find)
+           pkg))
+         (tree-lookup (acl2::packn-pos (list name '-range-tree-lookup) pkg))
+         (tree-lookup-of-tree-from-entries
+          (acl2::packn-pos
+           (list name '-range-tree-lookup-of-range-tree-from-entries)
+           pkg))
          (ranges (acl2::packn-pos (list name '-run-list-ranges) pkg))
          (member-ranges
           (acl2::packn-pos (list name '-run-list-member-ranges) pkg))
@@ -248,6 +269,68 @@
                           run.value
                         (,lookup cp (cdr runs))))))
            :hooks (:fix))
+
+         (define ,entries ((runs ,run-listp))
+           :returns (entries range-entry-listp)
+           :short ,(concatenate
+                    'string
+                    "The entries of a search tree of a list of runs "
+                    of-the-property ".")
+           :long
+           (xdoc::topstring
+            (xdoc::p
+             "There is one entry for each run, in the same order,
+              with the same code points and the same value.
+              See @(see range-trees)."))
+           (cond ((endp runs) nil)
+                 (t (b* (((,run run) (car runs)))
+                      (cons (make-range-entry :min run.min
+                                              :max run.max
+                                              :value run.value)
+                            (,entries (cdr runs))))))
+           :hooks (:fix)
+           ///
+           (defruled ,lookup-in-terms-of-entries
+             (equal (,lookup cp runs)
+                    (b* ((entry (range-entries-find cp (,entries runs)))
+                         ((unless entry) ,default)
+                         (value (range-entry->value entry)))
+                      (if (,value-pred value) value ,default)))
+             :induct (,entries runs)
+             :enable (,lookup
+                      range-entries-find
+                      code-point-in-range-entry-p)))
+
+         (define ,tree-lookup ((cp code-point-p) (tree range-treep))
+           :returns (value ,value-pred)
+           :short ,(concatenate
+                    'string
+                    "The value " of-the-property
+                    " that a search tree gives to a code point.")
+           :long
+           (xdoc::topstring
+            (xdoc::p
+             "This is the value of the entry that the tree finds
+              (see @(tsee range-tree-find)),
+              if it is a value of the property,
+              or else the default value of the property,
+              which is also the result if the tree finds no entry.
+              For the tree of the entries of a list of runs
+              that are in increasing order,
+              it is the value that the list gives to the code point."))
+           (b* ((entry (range-tree-find cp tree))
+                ((unless entry) ,default)
+                (value (range-entry->value entry)))
+             (if (,value-pred value) value ,default))
+           :hooks (:fix)
+           ///
+           (defrule ,tree-lookup-of-tree-from-entries
+             (implies (range-entries-ordered-p (,entries runs))
+                      (equal (,tree-lookup
+                              cp
+                              (range-tree-from-entries (,entries runs)))
+                             (,lookup cp runs)))
+             :enable ,lookup-in-terms-of-entries))
 
          ,@(if elements
 

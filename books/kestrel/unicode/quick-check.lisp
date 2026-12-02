@@ -12,6 +12,7 @@
 
 (include-book "versions")
 (include-book "ranges")
+(include-book "range-trees")
 
 (include-book "data/v16.0.0/derived-normalization-props")
 (include-book "data/v17.0.0/derived-normalization-props")
@@ -93,6 +94,15 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(def-range-tree nfd-quick-check-no-tree
+  :ranges (nfd-quick-check-no-ranges ver)
+  :enable (nfd-quick-check-no-ranges)
+  :short "The search tree of the ranges of the code points
+          whose @('NFD_Quick_Check') is `no',
+          in a version of Unicode.")
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define nfc-quick-check-no-ranges ((ver versionp))
   :returns (ranges range-listp)
   :short "The ranges of the code points
@@ -103,6 +113,15 @@
                 :v17.0.0 *nfc-quick-check-no-v17.0.0*
                 :v18.0.0 *nfc-quick-check-no-v18.0.0*)
   :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(def-range-tree nfc-quick-check-no-tree
+  :ranges (nfc-quick-check-no-ranges ver)
+  :enable (nfc-quick-check-no-ranges)
+  :short "The search tree of the ranges of the code points
+          whose @('NFC_Quick_Check') is `no',
+          in a version of Unicode.")
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -119,6 +138,15 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(def-range-tree nfc-quick-check-maybe-tree
+  :ranges (nfc-quick-check-maybe-ranges ver)
+  :enable (nfc-quick-check-maybe-ranges)
+  :short "The search tree of the ranges of the code points
+          whose @('NFC_Quick_Check') is `maybe',
+          in a version of Unicode.")
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define nfkd-quick-check-no-ranges ((ver versionp))
   :returns (ranges range-listp)
   :short "The ranges of the code points
@@ -129,6 +157,15 @@
                 :v17.0.0 *nfkd-quick-check-no-v17.0.0*
                 :v18.0.0 *nfkd-quick-check-no-v18.0.0*)
   :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(def-range-tree nfkd-quick-check-no-tree
+  :ranges (nfkd-quick-check-no-ranges ver)
+  :enable (nfkd-quick-check-no-ranges)
+  :short "The search tree of the ranges of the code points
+          whose @('NFKD_Quick_Check') is `no',
+          in a version of Unicode.")
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -145,6 +182,15 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(def-range-tree nfkc-quick-check-no-tree
+  :ranges (nfkc-quick-check-no-ranges ver)
+  :enable (nfkc-quick-check-no-ranges)
+  :short "The search tree of the ranges of the code points
+          whose @('NFKC_Quick_Check') is `no',
+          in a version of Unicode.")
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define nfkc-quick-check-maybe-ranges ((ver versionp))
   :returns (ranges range-listp)
   :short "The ranges of the code points
@@ -156,6 +202,15 @@
                 :v18.0.0 *nfkc-quick-check-maybe-v18.0.0*)
   :hooks (:fix))
 
+;;;;;;;;;;;;;;;;;;;;
+
+(def-range-tree nfkc-quick-check-maybe-tree
+  :ranges (nfkc-quick-check-maybe-ranges ver)
+  :enable (nfkc-quick-check-maybe-ranges)
+  :short "The search tree of the ranges of the code points
+          whose @('NFKC_Quick_Check') is `maybe',
+          in a version of Unicode.")
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define nfd-quick-check ((cp code-point-p) (ver versionp))
@@ -166,7 +221,10 @@
   (xdoc::topstring
    (xdoc::p
     "For this form the value is never `maybe'."))
-  (cond ((code-point-in-ranges-p cp (nfd-quick-check-no-ranges ver))
+  (cond ((mbe :logic (code-point-in-ranges-p
+                      cp (nfd-quick-check-no-ranges ver))
+              :exec (code-point-in-range-tree-p
+                     cp (nfd-quick-check-no-tree ver)))
          (quick-check-value-no))
         (t (quick-check-value-yes)))
   :hooks (:fix))
@@ -177,9 +235,15 @@
   :returns (value quick-check-value-p)
   :short "The @('NFC_Quick_Check') of a code point,
           in a version of Unicode."
-  (cond ((code-point-in-ranges-p cp (nfc-quick-check-no-ranges ver))
+  (cond ((mbe :logic (code-point-in-ranges-p
+                      cp (nfc-quick-check-no-ranges ver))
+              :exec (code-point-in-range-tree-p
+                     cp (nfc-quick-check-no-tree ver)))
          (quick-check-value-no))
-        ((code-point-in-ranges-p cp (nfc-quick-check-maybe-ranges ver))
+        ((mbe :logic (code-point-in-ranges-p
+                      cp (nfc-quick-check-maybe-ranges ver))
+              :exec (code-point-in-range-tree-p
+                     cp (nfc-quick-check-maybe-tree ver)))
          (quick-check-value-maybe))
         (t (quick-check-value-yes)))
   :hooks (:fix))
@@ -194,7 +258,10 @@
   (xdoc::topstring
    (xdoc::p
     "For this form the value is never `maybe'."))
-  (cond ((code-point-in-ranges-p cp (nfkd-quick-check-no-ranges ver))
+  (cond ((mbe :logic (code-point-in-ranges-p
+                      cp (nfkd-quick-check-no-ranges ver))
+              :exec (code-point-in-range-tree-p
+                     cp (nfkd-quick-check-no-tree ver)))
          (quick-check-value-no))
         (t (quick-check-value-yes)))
   :hooks (:fix))
@@ -205,9 +272,15 @@
   :returns (value quick-check-value-p)
   :short "The @('NFKC_Quick_Check') of a code point,
           in a version of Unicode."
-  (cond ((code-point-in-ranges-p cp (nfkc-quick-check-no-ranges ver))
+  (cond ((mbe :logic (code-point-in-ranges-p
+                      cp (nfkc-quick-check-no-ranges ver))
+              :exec (code-point-in-range-tree-p
+                     cp (nfkc-quick-check-no-tree ver)))
          (quick-check-value-no))
-        ((code-point-in-ranges-p cp (nfkc-quick-check-maybe-ranges ver))
+        ((mbe :logic (code-point-in-ranges-p
+                      cp (nfkc-quick-check-maybe-ranges ver))
+              :exec (code-point-in-range-tree-p
+                     cp (nfkc-quick-check-maybe-tree ver)))
          (quick-check-value-maybe))
         (t (quick-check-value-yes)))
   :hooks (:fix))

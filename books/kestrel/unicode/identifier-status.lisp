@@ -12,6 +12,7 @@
 
 (include-book "versions")
 (include-book "identifier-type-tables")
+(include-book "range-trees")
 
 (include-book "data/v16.0.0/identifier-status")
 (include-book "data/v17.0.0/identifier-status")
@@ -88,6 +89,15 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(def-range-tree identifier-allowed-tree
+  :ranges (identifier-allowed-ranges ver)
+  :enable (identifier-allowed-ranges)
+  :short "The search tree of the ranges of the code points
+          whose @('Identifier_Status') is @('Allowed'),
+          in a version of Unicode.")
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define identifier-allowed-p ((cp code-point-p) (ver versionp))
   :returns (yes/no booleanp)
   :short "Check if the @('Identifier_Status') of a code point
@@ -98,7 +108,8 @@
     "The property has two values:
      if this function returns @('nil'),
      the status of the code point is @('Restricted')."))
-  (code-point-in-ranges-p cp (identifier-allowed-ranges ver))
+  (mbe :logic (code-point-in-ranges-p cp (identifier-allowed-ranges ver))
+       :exec (code-point-in-range-tree-p cp (identifier-allowed-tree ver)))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -119,6 +130,15 @@
     (identifier-type-run-list-covers-p 0 #x10FFFF
                                        (identifier-type-runs ver))))
 
+;;;;;;;;;;;;;;;;;;;;
+
+(def-range-tree identifier-type-tree
+  :runs (identifier-type-runs ver)
+  :runs-name identifier-type
+  :enable (identifier-type-runs)
+  :short "The search tree of the runs of @('Identifier_Type'),
+          in a version of Unicode.")
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define code-point-identifier-types ((cp code-point-p) (ver versionp))
@@ -132,7 +152,8 @@
      which stands for a set; it is never empty.
      The types are in the order
      of the file @('IdentifierType.txt')."))
-  (identifier-type-run-list-lookup cp (identifier-type-runs ver))
+  (mbe :logic (identifier-type-run-list-lookup cp (identifier-type-runs ver))
+       :exec (identifier-type-range-tree-lookup cp (identifier-type-tree ver)))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;

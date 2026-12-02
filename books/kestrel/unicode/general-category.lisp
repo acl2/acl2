@@ -12,6 +12,7 @@
 
 (include-book "versions")
 (include-book "general-category-tables")
+(include-book "range-trees")
 
 (include-book "data/v16.0.0/derived-general-category")
 (include-book "data/v17.0.0/derived-general-category")
@@ -82,13 +83,25 @@
     (general-category-run-list-covers-p 0 #x10FFFF
                                         (general-category-runs ver))))
 
+;;;;;;;;;;;;;;;;;;;;
+
+(def-range-tree general-category-tree
+  :runs (general-category-runs ver)
+  :runs-name general-category
+  :enable (general-category-runs)
+  :short "The search tree of the runs of @('General_Category'),
+          in a version of Unicode.")
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define code-point-general-category ((cp code-point-p) (ver versionp))
   :returns (gc general-category-p)
   :short "The @('General_Category') of a code point,
           in a version of Unicode."
-  (general-category-run-list-lookup cp (general-category-runs ver))
+  (mbe :logic (general-category-run-list-lookup
+               cp (general-category-runs ver))
+       :exec (general-category-range-tree-lookup
+              cp (general-category-tree ver)))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;

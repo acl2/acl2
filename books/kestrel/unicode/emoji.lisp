@@ -12,6 +12,7 @@
 
 (include-book "versions")
 (include-book "ranges")
+(include-book "range-trees")
 
 (include-book "data/v16.0.0/emoji-data")
 (include-book "data/v17.0.0/emoji-data")
@@ -90,11 +91,21 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(def-range-tree emoji-tree
+  :ranges (emoji-ranges ver)
+  :enable (emoji-ranges)
+  :short "The search tree of the ranges of the code points
+          that have the @('Emoji') property,
+          in a version of Unicode.")
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define emoji-p ((cp code-point-p) (ver versionp))
   :returns (yes/no booleanp)
   :short "Check if a code point has the @('Emoji') property,
           in a version of Unicode."
-  (code-point-in-ranges-p cp (emoji-ranges ver))
+  (mbe :logic (code-point-in-ranges-p cp (emoji-ranges ver))
+       :exec (code-point-in-range-tree-p cp (emoji-tree ver)))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -112,11 +123,21 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(def-range-tree emoji-presentation-tree
+  :ranges (emoji-presentation-ranges ver)
+  :enable (emoji-presentation-ranges)
+  :short "The search tree of the ranges of the code points
+          that have the @('Emoji_Presentation') property,
+          in a version of Unicode.")
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define emoji-presentation-p ((cp code-point-p) (ver versionp))
   :returns (yes/no booleanp)
   :short "Check if a code point has the @('Emoji_Presentation') property,
           in a version of Unicode."
-  (code-point-in-ranges-p cp (emoji-presentation-ranges ver))
+  (mbe :logic (code-point-in-ranges-p cp (emoji-presentation-ranges ver))
+       :exec (code-point-in-range-tree-p cp (emoji-presentation-tree ver)))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -239,11 +260,21 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(def-range-tree extended-pictographic-tree
+  :ranges (extended-pictographic-ranges ver)
+  :enable (extended-pictographic-ranges)
+  :short "The search tree of the ranges of the code points
+          that have the @('Extended_Pictographic') property,
+          in a version of Unicode.")
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define extended-pictographic-p ((cp code-point-p) (ver versionp))
   :returns (yes/no booleanp)
   :short "Check if a code point has the @('Extended_Pictographic') property,
           in a version of Unicode."
-  (code-point-in-ranges-p cp (extended-pictographic-ranges ver))
+  (mbe :logic (code-point-in-ranges-p cp (extended-pictographic-ranges ver))
+       :exec (code-point-in-range-tree-p cp (extended-pictographic-tree ver)))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
