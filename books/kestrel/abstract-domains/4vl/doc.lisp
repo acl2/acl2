@@ -11,6 +11,9 @@
 (include-book "xdoc/constructors" :dir :system)
 (include-book "xdoc/defxdoc-plus" :dir :system)
 
+;; Defines the SV package, which the link to sv::4vec below needs.
+(include-book "centaur/sv/portcullis" :dir :system)
+
 (include-book "top")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
