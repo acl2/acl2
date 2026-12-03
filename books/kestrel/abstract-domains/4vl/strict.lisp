@@ -82,6 +82,7 @@
      are macros taking any number of arguments,
      nested to the right like their counterparts,
      with the same results for zero and one arguments.")))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define binary-strict-and$inline
@@ -217,6 +218,7 @@
 (defrule refines-of-strict-and-and-and
   (refines (strict-and x y) (and x y))
   :enable refines)
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define binary-strict-or$inline
@@ -352,6 +354,7 @@
 (defrule refines-of-strict-or-and-or
   (refines (strict-or x y) (or x y))
   :enable refines)
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define binary-strict-xor$inline
@@ -359,7 +362,8 @@
    (y p))
   :returns (exclusive-disjunction p)
   :parents (strict-operators)
-  :short "Exclusive disjunction of two @(see 4vl) values, absorbing @(':contradiction')."
+  :short "Exclusive disjunction of two @(see 4vl) values,
+          absorbing @(':contradiction')."
   (let ((x (fix x))
         (y (fix y)))
     (if (acl2::or (eq x :contradiction)
@@ -479,6 +483,7 @@
 (defrule refines-of-strict-xor-and-xor
   (refines (strict-xor x y) (xor x y))
   :enable refines)
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define binary-strict-iff$inline
@@ -486,7 +491,8 @@
    (y p))
   :returns (biconditional p)
   :parents (strict-operators)
-  :short "Equivalence of two @(see 4vl) values as propositions, absorbing @(':contradiction')."
+  :short "Equivalence of two @(see 4vl) values as propositions,
+          absorbing @(':contradiction')."
   (let ((x (fix x))
         (y (fix y)))
     (if (acl2::or (eq x :contradiction)

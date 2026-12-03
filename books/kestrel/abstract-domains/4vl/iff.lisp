@@ -178,6 +178,7 @@
 (defruled iff-becomes-not-of-xor-definition
   (equal (iff x y)
          (not (xor x y)))
+  :rule-classes :definition
   :enable extensionality)
 
 (defruled iff-when-booleanp
