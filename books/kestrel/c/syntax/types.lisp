@@ -874,7 +874,7 @@
   :returns (3vl 3vl::p)
   :short "Check if a type is a standard integer type [C17:6.2.5/7]."
   (3vl::or (type-standard-signed-integer-3p type)
-       (type-standard-unsigned-integer-3p type))
+           (type-standard-unsigned-integer-3p type))
 
   ///
 
@@ -883,7 +883,7 @@
                   (syntaxp (quotep kind)))
              (equal (type-standard-integer-3p type)
                     (3vl::or (type-standard-signed-integer-3p type)
-                         (type-standard-unsigned-integer-3p type))))))
+                             (type-standard-unsigned-integer-3p type))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -951,7 +951,7 @@
   :returns (3vl 3vl::p)
   :short "Check if a type is a floating type [C17:6.2.5/11]."
   (3vl::or (type-real-floating-3p type)
-       (type-complex-3p type))
+           (type-complex-3p type))
 
   ///
 
@@ -960,7 +960,7 @@
                   (syntaxp (quotep kind)))
              (equal (type-floating-3p type)
                     (3vl::or (type-real-floating-3p type)
-                         (type-complex-3p type))))))
+                             (type-complex-3p type))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -968,9 +968,9 @@
   :returns (3vl 3vl::p)
   :short "Check if a type is a basic type [C17:6.2.5/14]."
   (3vl::or (type-case type :char)
-       (type-signed-integer-3p type)
-       (type-unsigned-integer-3p type)
-       (type-floating-3p type))
+           (type-signed-integer-3p type)
+           (type-unsigned-integer-3p type)
+           (type-floating-3p type))
 
   ///
 
@@ -979,9 +979,9 @@
                   (syntaxp (quotep kind)))
              (equal (type-basic-3p type)
                     (3vl::or (equal kind :char)
-                         (type-signed-integer-3p type)
-                         (type-unsigned-integer-3p type)
-                         (type-floating-3p type))))))
+                             (type-signed-integer-3p type)
+                             (type-unsigned-integer-3p type)
+                             (type-floating-3p type))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1019,9 +1019,9 @@
   :returns (3vl 3vl::p)
   :short "Check if a type is an integer type [C17:6.2.5/17]."
   (3vl::or (type-case type :char)
-       (type-signed-integer-3p type)
-       (type-unsigned-integer-3p type)
-       (type-case type :enum))
+           (type-signed-integer-3p type)
+           (type-unsigned-integer-3p type)
+           (type-case type :enum))
 
   ///
 
@@ -1030,9 +1030,9 @@
                   (syntaxp (quotep kind)))
              (equal (type-integer-3p type)
                     (3vl::or (equal kind :char)
-                         (type-signed-integer-3p type)
-                         (type-unsigned-integer-3p type)
-                         (equal kind :enum))))))
+                             (type-signed-integer-3p type)
+                             (type-unsigned-integer-3p type)
+                             (equal kind :enum))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1040,7 +1040,7 @@
   :returns (3vl 3vl::p)
   :short "Check if a type is a real type [C17:6.2.5/17]."
   (3vl::or (type-integer-3p type)
-       (type-real-floating-3p type))
+           (type-real-floating-3p type))
 
   ///
 
@@ -1049,7 +1049,7 @@
                   (syntaxp (quotep kind)))
              (equal (type-real-3p type)
                     (3vl::or (type-integer-3p type)
-                         (type-real-floating-3p type))))))
+                             (type-real-floating-3p type))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1057,8 +1057,8 @@
   :returns (3vl 3vl::p)
   :short "Check if a type is an arithmetic type [C17:6.2.5/18]."
   (3vl::or (type-integer-3p type)
-       (type-floating-3p type)
-       (type-case type :unknown-arithmetic))
+           (type-floating-3p type)
+           (type-case type :unknown-arithmetic))
 
   ///
 
@@ -1067,8 +1067,8 @@
                   (syntaxp (quotep kind)))
              (equal (type-arithmetic-3p type)
                     (3vl::or (type-integer-3p type)
-                         (type-floating-3p type)
-                         (equal kind :unknown-arithmetic)))))
+                             (type-floating-3p type)
+                             (equal kind :unknown-arithmetic)))))
 
   (defrule type-arithmetic-3p-when-type-integer-3p
     (implies (3vl::must (type-integer-3p type))
@@ -1080,8 +1080,8 @@
   :returns (3vl 3vl::p)
   :short "Check if a type is a scalar type [C17:6.2.5/21]."
   (3vl::or (type-arithmetic-3p type)
-       (type-case type :pointer)
-       (type-case type :unknown-scalar))
+           (type-case type :pointer)
+           (type-case type :unknown-scalar))
 
   ///
 
@@ -1090,8 +1090,8 @@
                   (syntaxp (quotep kind)))
              (equal (type-scalar-3p type)
                     (3vl::or (type-arithmetic-3p type)
-                         (equal kind :pointer)
-                         (equal kind :unknown-scalar))))))
+                             (equal kind :pointer)
+                             (equal kind :unknown-scalar))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1202,7 +1202,7 @@
                (type-case
                  y
                  :array (3vl::and$ (type-array-kind-equal-3p x.kind y.kind)
-                               (type-equal-3p x.of y.of))
+                                   (type-equal-3p x.of y.of))
                  :otherwise nil)
                :pointer
                (type-case
@@ -1213,8 +1213,8 @@
                (type-case
                  y
                  :function (3vl::and$ (type-equal-3p x.ret y.ret)
-                                  (type-params-equal-3p
-                                   x.params y.params))
+                                      (type-params-equal-3p
+                                       x.params y.params))
                  :otherwise nil)
                :struct
                (type-case
@@ -1268,7 +1268,7 @@
          ((when (endp y))
           nil))
       (3vl::and$ (type-equal-3p (first x) (first y))
-             (type-list-equal-3p (rest x) (rest y))))
+                 (type-list-equal-3p (rest x) (rest y))))
     :measure (+ (type-list-count x)
                 (type-list-count y)))
 
@@ -1299,7 +1299,7 @@
        ((unless (equal member-x.name? member-y.name?))
         nil))
     (3vl::and$ (type-equal-3p member-x.type member-y.type)
-           (type-struni-member-list-equal-3p (rest x) (rest y))))
+               (type-struni-member-list-equal-3p (rest x) (rest y))))
   :verify-guards :after-returns)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1309,7 +1309,7 @@
        t)
   :enable type-array-kind-equal-3p)
 
-(defrule 3possibly-type-array-kind-equal-3p-when-same
+(defrule may-of-type-array-kind-equal-3p-when-same
   (3vl::may (type-array-kind-equal-3p x x))
   :enable type-array-kind-equal-3p)
 
@@ -1354,13 +1354,13 @@
     (iff (type-list-equal-3p x x)
          t)))
 
-(defrule 3possibly-type-equal-3p-when-same
+(defrule may-of-type-equal-3p-when-same
   (3vl::may (type-equal-3p x x)))
 
-(defrule 3possibly-type-params-equal-3p-when-same
+(defrule may-of-type-params-equal-3p-when-same
   (3vl::may (type-params-equal-3p x x)))
 
-(defrule 3possibly-type-list-equal-3p-when-same
+(defrule may-of-type-list-equal-3p-when-same
   (3vl::may (type-list-equal-3p x x)))
 
 (defthm-type/type-list-equal-3p-flag
