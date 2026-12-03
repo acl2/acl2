@@ -191,13 +191,13 @@
 
 ;; The connection to 4vl.
 
-(defrule 4vl-may-when-p
+(defruled 4vl-may-when-p
   (acl2::implies (p x)
                  (equal (4vl::may x)
                         (may (double-rewrite x))))
   :enable may)
 
-(defrule 4vl-must-when-p
+(defruled 4vl-must-when-p
   (acl2::implies (p x)
                  (equal (4vl::must x)
                         (must (double-rewrite x))))

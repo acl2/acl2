@@ -93,8 +93,7 @@
   :enable (or
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule associativity-of-or
   (equal (or (or x y) z)
@@ -102,8 +101,7 @@
   :enable (or
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule commutativity-of-or
   (equal (or y x)
@@ -111,8 +109,7 @@
   :enable (or
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule commutativity-2-of-or
   (equal (or y x z)
@@ -120,8 +117,7 @@
   :enable (or
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule or-of-nil
   (equal (or nil y)
@@ -129,8 +125,7 @@
   :enable (or
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule or-of-arg1-and-nil
   (equal (or x nil)
@@ -138,8 +133,7 @@
   :enable (or
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule or-of-t
   (equal (or t y)
@@ -147,8 +141,7 @@
   :enable (or
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule or-of-arg1-and-t
   (equal (or x t)
@@ -156,8 +149,7 @@
   :enable (or
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule idempotence-of-or
   (equal (or x x)
@@ -165,8 +157,7 @@
   :enable (or
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule or-contraction
   (equal (or x x y)
@@ -174,8 +165,7 @@
   :enable (or
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defruled or-when-booleanp
   (acl2::implies (acl2::and (booleanp x)
@@ -185,8 +175,7 @@
   :enable (or
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule or-when-booleanp-cheap
   (acl2::implies (acl2::and (booleanp x)
@@ -203,8 +192,7 @@
   :enable (or
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule may-of-or
   (equal (may (or x y))
@@ -213,8 +201,7 @@
   :enable (or
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule must-of-or
   (equal (must (or x y))
@@ -223,8 +210,7 @@
   :enable (or
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -234,8 +220,7 @@
   :enable (or
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule not-of-or
   (equal (not (or x y))
@@ -243,8 +228,7 @@
   :enable (or
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule absorption-of-and
   (equal (and x (or x y))
@@ -252,8 +236,7 @@
   :enable (or
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule absorption-of-or
   (equal (or x (and x y))
@@ -261,8 +244,7 @@
   :enable (or
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defruled distributivity-of-and-over-or
   (equal (and x (or y z))
@@ -270,8 +252,7 @@
   :enable (or
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defruled distributivity-of-or-over-and
   (equal (or x (and y z))
@@ -279,14 +260,13 @@
   :enable (or
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; The connection to 4vl.
 
-(defrule 4vl-or-when-p
+(defruled 4vl-or-when-p
   (acl2::implies (acl2::and (p x)
                             (p y))
                  (equal (4vl::or x y)

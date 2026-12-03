@@ -84,8 +84,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule strictly-refines-when-booleanp-of-arg1-cheap
   (acl2::implies (booleanp x)
@@ -101,8 +100,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule strictly-refines-when-booleanp-of-arg2-cheap
   (acl2::implies (booleanp y)
@@ -117,8 +115,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule strictly-refines-when-not-booleanp-of-arg1-cheap
   (acl2::implies (acl2::not (booleanp x))
@@ -134,8 +131,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule strictly-refines-when-not-booleanp-of-arg2-cheap
   (acl2::implies (acl2::not (booleanp y))
@@ -150,8 +146,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defruled asymmetry-of-strictly-refines
   (acl2::implies (strictly-refines x y)
@@ -160,8 +155,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule asymmetry-of-strictly-refines-forward-chaining
   (acl2::implies (strictly-refines x y)
@@ -177,8 +171,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule arg2-under-equiv-when-strictly-refines-forward-chaining
   (acl2::implies (strictly-refines x y)
@@ -188,8 +181,7 @@
            to-4vl
            fix
            p
-           equiv)
-  :disable (from-4vl))
+           equiv))
 
 ;; Strict refinement is technically transitive, but it isn't a useful rule,
 ;; since it is trivialized by
@@ -202,8 +194,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defruled booleanp-when-strictly-refines
   (acl2::implies (acl2::and (equiv x$ (double-rewrite x))
@@ -213,8 +204,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule booleanp-when-strictly-refines-forward-chaining
   (acl2::implies (strictly-refines x y)
@@ -271,8 +261,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule refines-when-booleanp-of-arg2-cheap
   (acl2::implies (booleanp y)
@@ -289,8 +278,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule refines-when-not-booleanp-of-arg1-cheap
   (acl2::implies (acl2::not (booleanp x))
@@ -306,8 +294,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule refines-when-not-booleanp-of-arg2-cheap
   (acl2::implies (acl2::not (booleanp y))
@@ -322,8 +309,7 @@
            to-4vl
            fix
            p
-           equiv)
-  :disable (from-4vl))
+           equiv))
 
 (defruled refines-of-t
   (equal (refines t y)
@@ -332,8 +318,7 @@
            to-4vl
            fix
            p
-           equiv)
-  :disable (from-4vl))
+           equiv))
 
 (defrule reflexivity-of-refines
   (refines x x)
@@ -341,8 +326,7 @@
            to-4vl
            fix
            p
-           equiv)
-  :disable (from-4vl))
+           equiv))
 
 (defruled antisymmetry-of-refines-weak
   (acl2::implies (acl2::and (refines x y)
@@ -352,8 +336,7 @@
            to-4vl
            fix
            p
-           equiv)
-  :disable (from-4vl))
+           equiv))
 
 (defruled antisymmetry-of-refines
   (equal (acl2::and (refines x y)
@@ -363,8 +346,7 @@
            to-4vl
            fix
            p
-           equiv)
-  :disable (from-4vl))
+           equiv))
 
 (defrule antisymmetry-of-refines-forward-chaining
   (acl2::implies (acl2::and (refines x y)
@@ -381,8 +363,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule refines-when-strictly-refines
   (acl2::implies (strictly-refines x y)
@@ -391,8 +372,7 @@
            to-4vl
            fix
            p
-           strictly-refines)
-  :disable (from-4vl))
+           strictly-refines))
 
 (defruled strictly-refines-when-not-refines
   (acl2::implies (acl2::not (refines x y))
@@ -401,8 +381,7 @@
            to-4vl
            fix
            p
-           strictly-refines)
-  :disable (from-4vl))
+           strictly-refines))
 
 (defrule strictly-refines-when-not-refines-forward-chaining
   (acl2::implies (acl2::not (refines x y))
@@ -422,8 +401,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defruled antimonotonicity-of-must
   (acl2::implies (acl2::and (refines x0 x1)
@@ -433,8 +411,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defruled monotonicity-of-not-weak
   (acl2::implies (refines x0 x1)
@@ -443,8 +420,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule monotonicity-of-not
   (equal (refines (not x0) (not x1))
@@ -453,8 +429,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule monotonicity-of-and
   (acl2::implies (acl2::and (refines x0 x1)
@@ -464,8 +439,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule monotonicity-of-or
   (acl2::implies (acl2::and (refines x0 x1)
@@ -475,8 +449,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule monotonicity-of-xor
   (acl2::implies (acl2::and (refines x0 x1)
@@ -486,8 +459,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule monotonicity-of-implies
   (acl2::implies (acl2::and (refines x0 x1)
@@ -497,8 +469,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule monotonicity-of-iff
   (acl2::implies (acl2::and (refines x0 x1)
@@ -508,14 +479,13 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; The connection to 4vl.
 
-(defrule 4vl-refines-when-p
+(defruled 4vl-refines-when-p
   (acl2::implies (acl2::and (p x)
                             (p y))
                  (equal (4vl::refines x y)
@@ -526,7 +496,7 @@
 (theory-invariant (incompatible! (:definition refines$inline)
                                  (:rewrite 4vl-refines-when-p)))
 
-(defrule 4vl-strictly-refines-when-p
+(defruled 4vl-strictly-refines-when-p
   (acl2::implies (acl2::and (p x)
                             (p y))
                  (equal (4vl::strictly-refines x y)

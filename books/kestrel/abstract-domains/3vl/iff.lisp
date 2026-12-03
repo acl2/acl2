@@ -103,8 +103,7 @@
   :enable (iff
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule associativity-of-iff
   (equal (iff (iff x y) z)
@@ -112,8 +111,7 @@
   :enable (iff
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule commutativity-of-iff
   (equal (iff y x)
@@ -121,8 +119,7 @@
   :enable (iff
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule commutativity-2-of-iff
   (equal (iff y x z)
@@ -130,8 +127,7 @@
   :enable (iff
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defruled iff-when-not-booleanp-of-arg1
   (acl2::implies (acl2::not (booleanp x))
@@ -140,8 +136,7 @@
   :enable (iff
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule iff-when-not-booleanp-of-arg1-cheap
   (acl2::implies (acl2::not (booleanp x))
@@ -157,8 +152,7 @@
   :enable (iff
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule iff-when-not-booleanp-of-arg2-cheap
   (acl2::implies (acl2::not (booleanp y))
@@ -173,8 +167,7 @@
   :enable (iff
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule iff-of-arg1-and-nil
   (equal (iff x nil)
@@ -182,8 +175,7 @@
   :enable (iff
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule iff-of-t
   (equal (iff t y)
@@ -191,8 +183,7 @@
   :enable (iff
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule iff-of-arg1-and-t
   (equal (iff x t)
@@ -200,8 +191,7 @@
   :enable (iff
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defruled iff-when-booleanp
   (acl2::implies (acl2::and (booleanp x)
@@ -212,8 +202,7 @@
   :enable (iff
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule iff-when-booleanp-cheap
   (acl2::implies (acl2::and (booleanp x)
@@ -231,8 +220,7 @@
   :enable (iff
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule must-of-iff
   (equal (must (iff x y))
@@ -241,8 +229,7 @@
   :enable (iff
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defruled iff-becomes-not-of-xor-definition
   (equal (iff x y)
@@ -251,14 +238,13 @@
   :enable (iff
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; The connection to 4vl.
 
-(defrule 4vl-iff-when-p
+(defruled 4vl-iff-when-p
   (acl2::implies (acl2::and (p x)
                             (p y))
                  (equal (4vl::iff x y)
@@ -283,5 +269,4 @@
   :enable (iff
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))

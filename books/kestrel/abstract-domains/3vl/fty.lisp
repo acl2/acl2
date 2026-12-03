@@ -22,4 +22,5 @@
   :pred p
   :fix fix
   :equiv equiv
+  :topic 3vl
   :hints (("Goal" :in-theory (enable equiv))))

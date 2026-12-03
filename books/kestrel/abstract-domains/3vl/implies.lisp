@@ -75,8 +75,7 @@
   :enable (implies
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule implies-of-nil
   (equal (implies nil y)
@@ -84,8 +83,7 @@
   :enable (implies
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule implies-of-arg1-and-nil
   (equal (implies x nil)
@@ -93,8 +91,7 @@
   :enable (implies
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule implies-of-t
   (equal (implies t y)
@@ -102,8 +99,7 @@
   :enable (implies
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule implies-of-arg1-and-t
   (equal (implies x t)
@@ -111,8 +107,7 @@
   :enable (implies
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defruled implies-when-booleanp
   (acl2::implies (acl2::and (booleanp x)
@@ -123,8 +118,7 @@
   :enable (implies
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule implies-when-booleanp-cheap
   (acl2::implies (acl2::and (booleanp x)
@@ -142,8 +136,7 @@
   :enable (implies
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule must-of-implies
   (equal (must (implies x y))
@@ -152,14 +145,13 @@
   :enable (implies
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; The connection to 4vl.
 
-(defrule 4vl-implies-when-p
+(defruled 4vl-implies-when-p
   (acl2::implies (acl2::and (p x)
                             (p y))
                  (equal (4vl::implies x y)
@@ -183,5 +175,4 @@
   :enable (implies
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))

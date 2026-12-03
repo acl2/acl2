@@ -185,8 +185,7 @@
   :enable (and
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule must-of-and
   (equal (must (and x y))
@@ -195,14 +194,13 @@
   :enable (and
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; The connection to 4vl.
 
-(defrule 4vl-and-when-p
+(defruled 4vl-and-when-p
   (acl2::implies (acl2::and (p x)
                             (p y))
                  (equal (4vl::and x y)

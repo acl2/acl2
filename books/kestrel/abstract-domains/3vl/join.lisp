@@ -90,8 +90,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule commutativity-of-join
   (equal (join y x)
@@ -100,8 +99,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule commutativity-2-of-join
   (equal (join y x z)
@@ -110,8 +108,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule idempotence-of-join
   (equal (join x x)
@@ -120,8 +117,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule join-contraction
   (equal (join x x y)
@@ -130,8 +126,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defruled join-when-not-booleanp-of-arg1
   (acl2::implies (acl2::not (booleanp x))
@@ -141,8 +136,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule join-when-not-booleanp-of-arg1-cheap
   (acl2::implies (acl2::not (booleanp x))
@@ -159,8 +153,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule join-when-not-booleanp-of-arg2-cheap
   (acl2::implies (acl2::not (booleanp y))
@@ -177,8 +170,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defruled monotonicity-of-join-right
   (acl2::implies (refines y0 y1)
@@ -188,8 +180,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule monotonicity-of-join
   (acl2::implies (acl2::and (refines x0 x1)
@@ -200,8 +191,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule join-under-iff
   (acl2::iff (join x y)
@@ -211,8 +201,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule may-of-join
   (equal (may (join x y))
@@ -222,8 +211,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule must-of-join
   (equal (must (join x y))
@@ -233,8 +221,7 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 (defrule truth-monotonicity-of-join
   (acl2::implies (acl2::and (truth<= x0 x1)
@@ -245,14 +232,13 @@
            to-4vl
            fix
            p
-           booleanp)
-  :disable (from-4vl))
+           booleanp))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; The connection to 4vl.
 
-(defrule 4vl-join-when-p
+(defruled 4vl-join-when-p
   (acl2::implies (acl2::and (p x)
                             (p y))
                  (equal (4vl::join x y)

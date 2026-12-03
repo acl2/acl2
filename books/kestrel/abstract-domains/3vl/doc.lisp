@@ -59,15 +59,16 @@
    (xdoc::section
     "Relation to @(see acl2::4vl)"
     (xdoc::p
-     "The rules in the ruleset @('3vl::from-4vl'), enabled by default,
+     "The rules in the ruleset @('3vl::from-4vl'), disabled by default,
       rewrite @(see acl2::4vl) operators applied to 3vl values
       into the 3vl operators.
       For instance, @('(4vl::and x y)') becomes @('(and x y)')
-      when @('x') and @('y') are both @(tsee p).")
+      when @('x') and @('y') are both @(tsee p).
+      To use them, enable the theory @('(enable* 3vl::from-4vl)').")
     (xdoc::p
      "The ruleset @('3vl::to-4vl') holds the definitions of the 3vl operators,
       which rewrite them into @(see acl2::4vl) operators.
       The two rulesets undo each other, so enable at most one of them.
       To reason about a 3vl term in @(see acl2::4vl) terms,
-      use the theory @('(e/d* (3vl::to-4vl) (3vl::from-4vl))').")))
+      enable the theory @('(enable* 3vl::to-4vl)').")))
   :order-subtopics t)

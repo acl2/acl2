@@ -85,8 +85,7 @@
            to-4vl
            fix
            p
-           equiv)
-  :disable (from-4vl))
+           equiv))
 
 (defrule truth<=-of-t
   (equal (truth<= t y)
@@ -95,8 +94,7 @@
            to-4vl
            fix
            p
-           equiv)
-  :disable (from-4vl))
+           equiv))
 
 (defrule truth<=-of-arg1-and-nil
   (equal (truth<= x nil)
@@ -105,8 +103,7 @@
            to-4vl
            fix
            p
-           equiv)
-  :disable (from-4vl))
+           equiv))
 
 (defrule truth<=-of-arg1-and-t
   (truth<= x t)
@@ -114,8 +111,7 @@
            to-4vl
            fix
            p
-           equiv)
-  :disable (from-4vl))
+           equiv))
 
 (defruled truth<=-when-booleanp
   (acl2::implies (acl2::and (booleanp x)
@@ -127,8 +123,7 @@
            to-4vl
            fix
            p
-           equiv)
-  :disable (from-4vl))
+           equiv))
 
 (defrule reflexivity-of-truth<=
   (truth<= x x)
@@ -136,8 +131,7 @@
            to-4vl
            fix
            p
-           equiv)
-  :disable (from-4vl))
+           equiv))
 
 (defruled antisymmetry-of-truth<=-weak
   (acl2::implies (acl2::and (truth<= x y)
@@ -147,8 +141,7 @@
            to-4vl
            fix
            p
-           equiv)
-  :disable (from-4vl))
+           equiv))
 
 (defruled antisymmetry-of-truth<=
   (equal (acl2::and (truth<= x y)
@@ -158,8 +151,7 @@
            to-4vl
            fix
            p
-           equiv)
-  :disable (from-4vl))
+           equiv))
 
 (defrule antisymmetry-of-truth<=-forward-chaining
   (acl2::implies (acl2::and (truth<= x y)
@@ -174,8 +166,7 @@
   :enable (truth<=
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule totality-of-truth<=-forward-chaining
   (acl2::implies (acl2::not (truth<= x y))
@@ -190,8 +181,7 @@
   :enable (truth<=
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 ;; The same rule with the hypotheses in the other order,
 ;; so that the free variable is bound from a known upper bound.
@@ -241,24 +231,21 @@
   :enable (truth<
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule truth<-of-t
   (acl2::not (truth< t y))
   :enable (truth<
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule truth<-of-arg1-and-nil
   (acl2::not (truth< x nil))
   :enable (truth<
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule truth<-of-arg1-and-t
   (equal (truth< x t)
@@ -266,16 +253,14 @@
   :enable (truth<
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule irreflexivity-of-truth<
   (acl2::not (truth< x x))
   :enable (truth<
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defruled asymmetry-of-truth<
   (acl2::implies (truth< x y)
@@ -283,8 +268,7 @@
   :enable (truth<
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule asymmetry-of-truth<-forward-chaining
   (acl2::implies (truth< x y)
@@ -299,8 +283,7 @@
   :enable (truth<
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule truth<=-when-truth<
   (acl2::implies (truth< x y)
@@ -309,8 +292,7 @@
            to-4vl
            fix
            p
-           truth<)
-  :disable (from-4vl))
+           truth<))
 
 (defruled truth<-when-not-truth<=
   (acl2::implies (acl2::not (truth<= x y))
@@ -319,8 +301,7 @@
            to-4vl
            fix
            p
-           truth<)
-  :disable (from-4vl))
+           truth<))
 
 (defrule truth<-when-not-truth<=-forward-chaining
   (acl2::implies (acl2::not (truth<= x y))
@@ -339,8 +320,7 @@
            to-4vl
            fix
            p
-           equiv)
-  :disable (from-4vl))
+           equiv))
 
 (defruled truth<=-becomes-equiv-of-or
   (equal (truth<= x y)
@@ -349,8 +329,7 @@
            to-4vl
            fix
            p
-           equiv)
-  :disable (from-4vl))
+           equiv))
 
 ;; Since the truth order is total, and is a minimum and or a maximum.
 ;; These rules must precede the meet and join laws below,
@@ -365,8 +344,7 @@
   :enable (truth<=
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule truth<=-of-arg1-and-or
   (equal (truth<= x (or y z))
@@ -375,8 +353,7 @@
   :enable (truth<=
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule truth<=-of-arg1-and-and
   (equal (truth<= x (and y z))
@@ -385,8 +362,7 @@
   :enable (truth<=
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule truth<=-of-or
   (equal (truth<= (or x y) z)
@@ -395,8 +371,7 @@
   :enable (truth<=
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule truth-monotonicity-of-and
   (acl2::implies (acl2::and (truth<= x0 x1)
@@ -405,8 +380,7 @@
   :enable (truth<=
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule truth-monotonicity-of-or
   (acl2::implies (acl2::and (truth<= x0 x1)
@@ -415,8 +389,7 @@
   :enable (truth<=
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule truth<=-of-not
   (equal (truth<= (not x) (not y))
@@ -424,8 +397,7 @@
   :enable (truth<=
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -437,8 +409,7 @@
   :enable (truth<=
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule truth<=-of-arg1-and-unknown
   (equal (truth<= x :unknown)
@@ -446,8 +417,7 @@
   :enable (truth<=
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defruled truth<=-becomes-may-and-must
   (equal (truth<= x y)
@@ -456,8 +426,7 @@
   :enable (truth<=
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule may-when-truth<=
   (acl2::implies (acl2::and (truth<= x y)
@@ -466,8 +435,7 @@
   :enable (truth<=
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule must-when-truth<=
   (acl2::implies (acl2::and (truth<= x y)
@@ -476,8 +444,7 @@
   :enable (truth<=
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 ;; The relation to implication: the truth order sits strictly between the two
 ;; projections of implies.
@@ -488,8 +455,7 @@
   :enable (truth<=
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule truth<=-when-must-of-implies-forward-chaining
   (acl2::implies (must (implies x y))
@@ -503,14 +469,13 @@
   :enable (truth<=
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; The connection to 4vl.
 
-(defrule 4vl-truth<=-when-p
+(defruled 4vl-truth<=-when-p
   (acl2::implies (acl2::and (p x)
                             (p y))
                  (equal (4vl::truth<= x y)
@@ -521,7 +486,7 @@
 (theory-invariant (incompatible! (:definition truth<=$inline)
                                  (:rewrite 4vl-truth<=-when-p)))
 
-(defrule 4vl-truth<-when-p
+(defruled 4vl-truth<-when-p
   (acl2::implies (acl2::and (p x)
                             (p y))
                  (equal (4vl::truth< x y)

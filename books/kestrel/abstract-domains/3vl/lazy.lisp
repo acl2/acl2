@@ -8,7 +8,6 @@
 
 (in-package "3VL")
 
-(include-book "std/util/defrule" :dir :system)
 (include-book "xdoc/constructors" :dir :system)
 
 (include-book "type-defs")
@@ -17,46 +16,6 @@
 (include-book "and-defs")
 (include-book "or-defs")
 (include-book "implies-defs")
-
-(local (include-book "std/basic/controlled-configuration" :dir :system))
-(local (acl2::controlled-configuration :hooks nil :type-prescription :none))
-
-(local (include-book "type"))
-(local (include-book "may-must"))
-(local (include-book "not"))
-(local (include-book "and"))
-(local (include-book "or"))
-(local (include-book "implies"))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-;; The guard obligations of the macros below are discharged by these rules,
-;; so a book using the macros needs them in its world.
-
-(defrule and-of-nil
-  (equal (and nil y)
-         nil)
-  :enable (and
-           fix
-           p))
-
-(defrule or-of-t
-  (equal (or t y)
-         t)
-  :enable (or
-           to-4vl
-           fix
-           p)
-  :disable (from-4vl))
-
-(defrule implies-of-nil
-  (equal (implies nil y)
-         t)
-  :enable (implies
-           to-4vl
-           fix
-           p)
-  :disable (from-4vl))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -73,7 +32,11 @@
    (xdoc::p
     "The macro expands to an @(tsee mbe)
      whose proof obligation is discharged by @('and-of-nil')
-     during guard verification.")))
+     during guard verification.
+     That rule is in
+     @('[books]/kestrel/abstract-domains/3vl/and.lisp'),
+     which a book using the macro should include,
+     typically locally.")))
 
 (defmacro binary-and$ (x y)
   `(mbe :logic (and ,x ,y)
@@ -104,7 +67,11 @@
    (xdoc::p
     "The macro expands to an @(tsee mbe)
      whose proof obligation is discharged by @('or-of-t')
-     during guard verification.")))
+     during guard verification.
+     That rule is in
+     @('[books]/kestrel/abstract-domains/3vl/or.lisp'),
+     which a book using the macro should include,
+     typically locally.")))
 
 (defmacro binary-or$ (x y)
   `(mbe :logic (or ,x ,y)
@@ -135,7 +102,11 @@
    (xdoc::p
     "The macro expands to an @(tsee mbe)
      whose proof obligation is discharged by @('implies-of-nil')
-     during guard verification.")))
+     during guard verification.
+     That rule is in
+     @('[books]/kestrel/abstract-domains/3vl/implies.lisp'),
+     which a book using the macro should include,
+     typically locally.")))
 
 (defmacro implies$ (x y)
   `(mbe :logic (implies ,x ,y)

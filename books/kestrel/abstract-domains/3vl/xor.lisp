@@ -88,8 +88,7 @@
   :enable (xor
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule associativity-of-xor
   (equal (xor (xor x y) z)
@@ -97,8 +96,7 @@
   :enable (xor
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule commutativity-of-xor
   (equal (xor y x)
@@ -106,8 +104,7 @@
   :enable (xor
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule commutativity-2-of-xor
   (equal (xor y x z)
@@ -115,8 +112,7 @@
   :enable (xor
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule xor-of-nil
   (equal (xor nil y)
@@ -124,8 +120,7 @@
   :enable (xor
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule xor-of-arg1-and-nil
   (equal (xor x nil)
@@ -133,8 +128,7 @@
   :enable (xor
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule xor-of-t
   (equal (xor t y)
@@ -142,8 +136,7 @@
   :enable (xor
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule xor-of-arg1-and-t
   (equal (xor x t)
@@ -151,8 +144,7 @@
   :enable (xor
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule xor-of-unknown
   (equal (xor :unknown y)
@@ -160,8 +152,7 @@
   :enable (xor
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule xor-of-arg1-and-unknown
   (equal (xor x :unknown)
@@ -169,8 +160,7 @@
   :enable (xor
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule xor-of-not
   (equal (xor (not x) y)
@@ -178,8 +168,7 @@
   :enable (xor
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule xor-of-arg1-and-not
   (equal (xor x (not y))
@@ -187,8 +176,7 @@
   :enable (xor
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defruled xor-when-booleanp
   (acl2::implies (acl2::and (booleanp x)
@@ -199,8 +187,7 @@
            to-4vl
            fix
            p
-           acl2::xor)
-  :disable (from-4vl))
+           acl2::xor))
 
 (defrule xor-when-booleanp-cheap
   (acl2::implies (acl2::and (booleanp x)
@@ -217,8 +204,7 @@
   :enable (xor
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule must-of-xor
   (equal (must (xor x y))
@@ -227,14 +213,13 @@
   :enable (xor
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; The connection to 4vl.
 
-(defrule 4vl-xor-when-p
+(defruled 4vl-xor-when-p
   (acl2::implies (acl2::and (p x)
                             (p y))
                  (equal (4vl::xor x y)

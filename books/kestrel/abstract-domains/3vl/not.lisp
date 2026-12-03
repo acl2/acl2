@@ -57,8 +57,7 @@
   :enable (not
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule not-involution
   (equal (not (not x))
@@ -66,8 +65,7 @@
   :enable (not
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defruled not-when-booleanp
   (acl2::implies (booleanp x)
@@ -76,8 +74,7 @@
   :enable (not
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule not-when-booleanp-cheap
   (acl2::implies (booleanp x)
@@ -92,8 +89,7 @@
   :enable (not
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 (defrule must-of-not
   (equal (must (not x))
@@ -101,14 +97,13 @@
   :enable (not
            to-4vl
            fix
-           p)
-  :disable (from-4vl))
+           p))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; The connection to 4vl.
 
-(defrule 4vl-not-when-p
+(defruled 4vl-not-when-p
   (acl2::implies (p x)
                  (equal (4vl::not x)
                         (not (double-rewrite x))))
