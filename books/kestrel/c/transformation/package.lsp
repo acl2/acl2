@@ -28,9 +28,7 @@
                                     type
                                     typep))
                c$::*exported-symbols*
-               '(3definitely
-                 3possibly
-                 bool
+               '(bool
                  constant-symbolp
                  constant-value
                  defirrelevant

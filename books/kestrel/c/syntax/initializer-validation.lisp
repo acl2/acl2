@@ -420,7 +420,7 @@
 
 (define subobjects-from-type ((type typep)
                               (completions type-completions-p))
-  :guard (or (3definitely (type-aggregate-3p type))
+  :guard (or (3vl::must (type-aggregate-3p type))
              (type-case type '(:union :unknown)))
   :returns (mv (erp maybe-msgp)
                (unknownp booleanp)
@@ -473,7 +473,7 @@
 (define subobjects-stack-enter ((stack initer-subobjects-stack-p)
                                 (completions type-completions-p))
   :guard (and (not (subobjects-stack-end-p stack))
-              (or (3definitely
+              (or (3vl::must
                     (type-aggregate-3p (subobjects-stack-peek-type stack)))
                   (type-case (subobjects-stack-peek-type stack) :union)))
   :returns (mv (erp maybe-msgp)
@@ -500,7 +500,7 @@
 (define initer-context-enter ((ctx initer-context-p)
                               (completions type-completions-p))
   :guard (and (not (initer-context-end-p ctx))
-              (or (3definitely (type-aggregate-3p (initer-context->type ctx)))
+              (or (3vl::must (type-aggregate-3p (initer-context->type ctx)))
                   (type-case (initer-context->type ctx) :union)))
   :returns (mv (erp maybe-msgp)
                (stack initer-subobjects-stack-p))

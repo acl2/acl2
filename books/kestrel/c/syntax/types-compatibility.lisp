@@ -23,7 +23,12 @@
 
 (acl2::controlled-configuration)
 
-(local (include-book "kestrel/abstract-domains/many-valued-logics/3vl" :dir :system))
+(local (include-book "kestrel/abstract-domains/3vl/type" :dir :system))
+(local (include-book "kestrel/abstract-domains/3vl/may-must" :dir :system))
+(local (include-book "kestrel/abstract-domains/3vl/and" :dir :system))
+(local (include-book "kestrel/abstract-domains/3vl/or" :dir :system))
+(local (include-book "kestrel/abstract-domains/3vl/truth-order" :dir :system))
+(local (include-book "kestrel/abstract-domains/3vl/join" :dir :system))
 (local (include-book "kestrel/data/tmap/delete" :dir :system))
 (local (include-book "kestrel/data/tmap/submap" :dir :system))
 (local (include-book "kestrel/data/tset/subset" :dir :system))
@@ -152,7 +157,7 @@
 
 (define type-array-kind-compatible-3p ((x type-array-kindp)
                                        (y type-array-kindp))
-  :returns (3vl 3p)
+  :returns (3vl 3vl::p)
   :short "Check whether two array kinds are compatible."
   :long
   (xdoc::topstring
@@ -209,7 +214,7 @@
   :enable type-array-kind-compatible-3p)
 
 (defrule 3possibly-type-array-kind-compatible-3p-when-same
-  (3possibly (type-array-kind-compatible-3p x x))
+  (3vl::may (type-array-kind-compatible-3p x x))
   :enable type-array-kind-compatible-3p)
 
 (defrule type-array-kind-compatible-3p-symmetric
@@ -225,7 +230,7 @@
                                   (completions type-completions-p)
                                   (assumed uid-pair-setp)
                                   (ienv ienvp))
-    :returns (3vl 3p)
+    :returns (3vl 3vl::p)
     :short "Auxiliary function for checking whether
             two @(see type)s are compatible."
     :long
@@ -248,13 +253,13 @@
                     (type-case y '(:unknown :unknown-builtin))))
           :unknown)
          ((when (type-case x :unknown-scalar))
-          (3and (type-scalar-3p y) :unknown))
+          (3vl::and (type-scalar-3p y) :unknown))
          ((when (type-case y :unknown-scalar))
-          (3and (type-scalar-3p x) :unknown))
+          (3vl::and (type-scalar-3p x) :unknown))
          ((when (type-case x :unknown-arithmetic))
-          (3and (type-arithmetic-3p y) :unknown))
+          (3vl::and (type-arithmetic-3p y) :unknown))
          ((when (type-case y :unknown-arithmetic))
-          (3and (type-arithmetic-3p x) :unknown)))
+          (3vl::and (type-arithmetic-3p x) :unknown)))
       ;; Both types are known.
       (type-case
         x
@@ -355,7 +360,7 @@
         :array
         (type-case
           y
-          :array (3and$ (type-array-kind-compatible-3p x.kind y.kind)
+          :array (3vl::and$ (type-array-kind-compatible-3p x.kind y.kind)
                         (type-compatible-3p-aux
                           x.of y.of completions assumed ienv))
           :otherwise nil)
@@ -367,15 +372,15 @@
         :function
         (type-case
           y
-          :function (3and$ (type-compatible-3p-aux
+          :function (3vl::and$ (type-compatible-3p-aux
                              x.ret y.ret completions assumed ienv)
                            (type-params-compatible-3p-aux
                              x.params y.params completions assumed ienv))
           :otherwise nil)
-        :enum (3and (type-integer-3p y) :unknown)
+        :enum (3vl::and (type-integer-3p y) :unknown)
         :otherwise
         (if (type-case y :enum)
-            (3and (type-integer-3p x) :unknown)
+            (3vl::and (type-integer-3p x) :unknown)
           (type-equiv x y))))
     :measure (two-nats-measure
               (tset::cardinality
@@ -392,7 +397,7 @@
      (completions type-completions-p)
      (assumed uid-pair-setp)
      (ienv ienvp))
-    :returns (3vl 3p)
+    :returns (3vl 3vl::p)
     :short "Check whether two lists of struct/union members are compatible
             [C17:6.2.7/1] [C23:6.2.7/1]."
     :long
@@ -408,7 +413,7 @@
          ((type-struni-member member-y) (first y))
          ((unless (equal member-x.name? member-y.name?))
           nil))
-      (3and$ (type-compatible-3p-aux
+      (3vl::and$ (type-compatible-3p-aux
                member-x.type member-y.type completions assumed ienv)
              (type-struni-member-list-compatible-3p-aux
                (rest x) (rest y) completions assumed ienv)))
@@ -427,7 +432,7 @@
                                          (completions type-completions-p)
                                          (assumed uid-pair-setp)
                                          (ienv ienvp))
-    :returns (3vl 3p)
+    :returns (3vl 3vl::p)
     :short "Check whether the parameter portions of two function @(see type)s
             are compatible [C17:6.7.6.3/15] [C23:6.7.7.4/15]."
     :long
@@ -534,7 +539,7 @@
                                        (completions type-completions-p)
                                        (assumed uid-pair-setp)
                                        (ienv ienvp))
-    :returns (3vl 3p)
+    :returns (3vl 3vl::p)
     :short "Check whether two @(see type-list)s are compatible [C17:6.2.7]."
     :long
     (xdoc::topstring
@@ -546,7 +551,7 @@
           (endp y))
          ((when (endp y))
           nil))
-      (3and$ (type-compatible-3p-aux
+      (3vl::and$ (type-compatible-3p-aux
                (first x) (first y) completions assumed ienv)
              (type-list-compatible-3p-aux
                (rest x) (rest y) completions assumed ienv)))
@@ -598,8 +603,7 @@
         :flag type-list-compatible-3p-aux)
       :hints (("Goal"
                :in-theory
-               (enable 3and
-                       type-compatible-3p-aux
+               (enable type-compatible-3p-aux
                        type-struni-member-list-compatible-3p-aux
                        type-params-compatible-3p-aux
                        type-list-compatible-3p-aux
@@ -623,21 +627,17 @@
          t)))
 
 (defrule 3possibly-type-compatible-3p-aux-when-same
-  (3possibly (type-compatible-3p-aux x x completions assumed ienv))
-  :enable (3possibly 3equiv))
+  (3vl::may (type-compatible-3p-aux x x completions assumed ienv)))
 
 (defrule 3possibly-type-struni-member-list-compatible-3p-aux-when-same
-  (3possibly (type-struni-member-list-compatible-3p-aux
-               x x completions assumed ienv))
-  :enable (3possibly 3equiv))
+  (3vl::may (type-struni-member-list-compatible-3p-aux
+               x x completions assumed ienv)))
 
 (defrule 3possibly-type-params-compatible-3p-aux-when-same
-  (3possibly (type-params-compatible-3p-aux x x completions assumed ienv))
-  :enable (3possibly 3equiv))
+  (3vl::may (type-params-compatible-3p-aux x x completions assumed ienv)))
 
 (defrule 3possibly-type-list-compatible-3p-aux-when-same
-  (3possibly (type-list-compatible-3p-aux x x completions assumed ienv))
-  :enable (3possibly 3equiv))
+  (3vl::may (type-list-compatible-3p-aux x x completions assumed ienv)))
 
 (defthm-type/type-list-compatible-3p-aux-flag
   (defthm type-compatible-3p-aux-symmetric
@@ -682,7 +682,7 @@
   (defthm type-compatible-3p-aux-when-submap
     (implies (tmap::submap (type-completions-fix completions1)
                            (type-completions-fix completions))
-             (3truth<= (type-compatible-3p-aux
+             (3vl::truth<= (type-compatible-3p-aux
                          x y completions assumed ienv)
                        (type-compatible-3p-aux
                          x y completions1 assumed ienv)))
@@ -694,7 +694,7 @@
   (defthm type-struni-member-list-compatible-3p-aux-when-submap
     (implies (tmap::submap (type-completions-fix completions1)
                            (type-completions-fix completions))
-             (3truth<= (type-struni-member-list-compatible-3p-aux
+             (3vl::truth<= (type-struni-member-list-compatible-3p-aux
                          x y completions assumed ienv)
                        (type-struni-member-list-compatible-3p-aux
                          x y completions1 assumed ienv)))
@@ -706,7 +706,7 @@
   (defthm type-params-compatible-3p-aux-when-submap
     (implies (tmap::submap (type-completions-fix completions1)
                            (type-completions-fix completions))
-             (3truth<= (type-params-compatible-3p-aux
+             (3vl::truth<= (type-params-compatible-3p-aux
                          x y completions assumed ienv)
                        (type-params-compatible-3p-aux
                          x y completions1 assumed ienv)))
@@ -718,7 +718,7 @@
   (defthm type-list-compatible-3p-aux-when-submap
     (implies (tmap::submap (type-completions-fix completions1)
                            (type-completions-fix completions))
-             (3truth<= (type-list-compatible-3p-aux
+             (3vl::truth<= (type-list-compatible-3p-aux
                          x y completions assumed ienv)
                        (type-list-compatible-3p-aux
                          x y completions1 assumed ienv)))
@@ -740,7 +740,7 @@
 
 (defthm-type/type-list-compatible-3p-aux-flag
   (defthm type-compatible-3p-aux-of-union
-    (3truth<= (type-compatible-3p-aux
+    (3vl::truth<= (type-compatible-3p-aux
                 x y completions assumed ienv)
               (type-compatible-3p-aux
                 x y completions
@@ -756,7 +756,7 @@
                                       (uid-pair-sfix extra))
                          ienv)))))
   (defthm type-struni-member-list-compatible-3p-aux-of-union
-    (3truth<= (type-struni-member-list-compatible-3p-aux
+    (3vl::truth<= (type-struni-member-list-compatible-3p-aux
                 x y completions assumed ienv)
               (type-struni-member-list-compatible-3p-aux
                 x y completions
@@ -772,7 +772,7 @@
                                       (uid-pair-sfix extra))
                          ienv)))))
   (defthm type-params-compatible-3p-aux-of-union
-    (3truth<= (type-params-compatible-3p-aux
+    (3vl::truth<= (type-params-compatible-3p-aux
                 x y completions assumed ienv)
               (type-params-compatible-3p-aux
                 x y completions
@@ -788,7 +788,7 @@
                                       (uid-pair-sfix extra))
                          ienv)))))
   (defthm type-list-compatible-3p-aux-of-union
-    (3truth<= (type-list-compatible-3p-aux
+    (3vl::truth<= (type-list-compatible-3p-aux
                 x y completions assumed ienv)
               (type-list-compatible-3p-aux
                 x y completions
@@ -814,7 +814,7 @@
 (defrule type-compatible-3p-aux-when-subset
   (implies (tset::subset (uid-pair-sfix assumed)
                          (uid-pair-sfix assumed2))
-           (3truth<= (type-compatible-3p-aux
+           (3vl::truth<= (type-compatible-3p-aux
                        x y completions assumed ienv)
                      (type-compatible-3p-aux
                        x y completions assumed2 ienv)))
@@ -825,7 +825,7 @@
 (defrule type-struni-member-list-compatible-3p-aux-when-subset
   (implies (tset::subset (uid-pair-sfix assumed)
                          (uid-pair-sfix assumed2))
-           (3truth<= (type-struni-member-list-compatible-3p-aux
+           (3vl::truth<= (type-struni-member-list-compatible-3p-aux
                        x y completions assumed ienv)
                      (type-struni-member-list-compatible-3p-aux
                        x y completions assumed2 ienv)))
@@ -836,7 +836,7 @@
 (defrule type-params-compatible-3p-aux-when-subset
   (implies (tset::subset (uid-pair-sfix assumed)
                          (uid-pair-sfix assumed2))
-           (3truth<= (type-params-compatible-3p-aux
+           (3vl::truth<= (type-params-compatible-3p-aux
                        x y completions assumed ienv)
                      (type-params-compatible-3p-aux
                        x y completions assumed2 ienv)))
@@ -847,7 +847,7 @@
 (defrule type-list-compatible-3p-aux-when-subset
   (implies (tset::subset (uid-pair-sfix assumed)
                          (uid-pair-sfix assumed2))
-           (3truth<= (type-list-compatible-3p-aux
+           (3vl::truth<= (type-list-compatible-3p-aux
                        x y completions assumed ienv)
                      (type-list-compatible-3p-aux
                        x y completions assumed2 ienv)))
@@ -861,11 +861,11 @@
 ;; or from the submap or subset hypothesis.
 
 (defrule 3possibly-type-compatible-3p-aux-when-submap-fix
-  (implies (and (3possibly (type-compatible-3p-aux
+  (implies (and (3vl::may (type-compatible-3p-aux
                        x y completions assumed ienv))
                 (tmap::submap (type-completions-fix completions1)
                               (type-completions-fix completions)))
-           (3possibly (type-compatible-3p-aux
+           (3vl::may (type-compatible-3p-aux
                    x y completions1 assumed ienv)))
   :use type-compatible-3p-aux-when-submap
   :disable type-compatible-3p-aux-when-submap)
@@ -873,19 +873,19 @@
 (defrule 3possibly-type-compatible-3p-aux-when-submap
   (implies (and (tmap::submap completions1 completions)
                 (type-completions-p completions)
-                (3possibly (type-compatible-3p-aux
+                (3vl::may (type-compatible-3p-aux
                        x y completions assumed ienv)))
-           (3possibly (type-compatible-3p-aux
+           (3vl::may (type-compatible-3p-aux
                    x y completions1 assumed ienv)))
   :use 3possibly-type-compatible-3p-aux-when-submap-fix
   :disable 3possibly-type-compatible-3p-aux-when-submap-fix)
 
 (defrule 3possibly-type-struni-member-list-compatible-3p-aux-when-submap-fix
-  (implies (and (3possibly (type-struni-member-list-compatible-3p-aux
+  (implies (and (3vl::may (type-struni-member-list-compatible-3p-aux
                        x y completions assumed ienv))
                 (tmap::submap (type-completions-fix completions1)
                               (type-completions-fix completions)))
-           (3possibly (type-struni-member-list-compatible-3p-aux
+           (3vl::may (type-struni-member-list-compatible-3p-aux
                    x y completions1 assumed ienv)))
   :use type-struni-member-list-compatible-3p-aux-when-submap
   :disable type-struni-member-list-compatible-3p-aux-when-submap)
@@ -893,19 +893,19 @@
 (defrule 3possibly-type-struni-member-list-compatible-3p-aux-when-submap
   (implies (and (tmap::submap completions1 completions)
                 (type-completions-p completions)
-                (3possibly (type-struni-member-list-compatible-3p-aux
+                (3vl::may (type-struni-member-list-compatible-3p-aux
                        x y completions assumed ienv)))
-           (3possibly (type-struni-member-list-compatible-3p-aux
+           (3vl::may (type-struni-member-list-compatible-3p-aux
                    x y completions1 assumed ienv)))
   :use 3possibly-type-struni-member-list-compatible-3p-aux-when-submap-fix
   :disable 3possibly-type-struni-member-list-compatible-3p-aux-when-submap-fix)
 
 (defrule 3possibly-type-params-compatible-3p-aux-when-submap-fix
-  (implies (and (3possibly (type-params-compatible-3p-aux
+  (implies (and (3vl::may (type-params-compatible-3p-aux
                        x y completions assumed ienv))
                 (tmap::submap (type-completions-fix completions1)
                               (type-completions-fix completions)))
-           (3possibly (type-params-compatible-3p-aux
+           (3vl::may (type-params-compatible-3p-aux
                    x y completions1 assumed ienv)))
   :use type-params-compatible-3p-aux-when-submap
   :disable type-params-compatible-3p-aux-when-submap)
@@ -913,19 +913,19 @@
 (defrule 3possibly-type-params-compatible-3p-aux-when-submap
   (implies (and (tmap::submap completions1 completions)
                 (type-completions-p completions)
-                (3possibly (type-params-compatible-3p-aux
+                (3vl::may (type-params-compatible-3p-aux
                        x y completions assumed ienv)))
-           (3possibly (type-params-compatible-3p-aux
+           (3vl::may (type-params-compatible-3p-aux
                    x y completions1 assumed ienv)))
   :use 3possibly-type-params-compatible-3p-aux-when-submap-fix
   :disable 3possibly-type-params-compatible-3p-aux-when-submap-fix)
 
 (defrule 3possibly-type-list-compatible-3p-aux-when-submap-fix
-  (implies (and (3possibly (type-list-compatible-3p-aux
+  (implies (and (3vl::may (type-list-compatible-3p-aux
                        x y completions assumed ienv))
                 (tmap::submap (type-completions-fix completions1)
                               (type-completions-fix completions)))
-           (3possibly (type-list-compatible-3p-aux
+           (3vl::may (type-list-compatible-3p-aux
                    x y completions1 assumed ienv)))
   :use type-list-compatible-3p-aux-when-submap
   :disable type-list-compatible-3p-aux-when-submap)
@@ -933,19 +933,19 @@
 (defrule 3possibly-type-list-compatible-3p-aux-when-submap
   (implies (and (tmap::submap completions1 completions)
                 (type-completions-p completions)
-                (3possibly (type-list-compatible-3p-aux
+                (3vl::may (type-list-compatible-3p-aux
                        x y completions assumed ienv)))
-           (3possibly (type-list-compatible-3p-aux
+           (3vl::may (type-list-compatible-3p-aux
                    x y completions1 assumed ienv)))
   :use 3possibly-type-list-compatible-3p-aux-when-submap-fix
   :disable 3possibly-type-list-compatible-3p-aux-when-submap-fix)
 
 (defrule 3definitely-type-compatible-3p-aux-when-submap-fix
-  (implies (and (3definitely (type-compatible-3p-aux
+  (implies (and (3vl::must (type-compatible-3p-aux
                        x y completions assumed ienv))
                 (tmap::submap (type-completions-fix completions1)
                               (type-completions-fix completions)))
-           (3definitely (type-compatible-3p-aux
+           (3vl::must (type-compatible-3p-aux
                    x y completions1 assumed ienv)))
   :use type-compatible-3p-aux-when-submap
   :disable type-compatible-3p-aux-when-submap)
@@ -953,19 +953,19 @@
 (defrule 3definitely-type-compatible-3p-aux-when-submap
   (implies (and (tmap::submap completions1 completions)
                 (type-completions-p completions)
-                (3definitely (type-compatible-3p-aux
+                (3vl::must (type-compatible-3p-aux
                        x y completions assumed ienv)))
-           (3definitely (type-compatible-3p-aux
+           (3vl::must (type-compatible-3p-aux
                    x y completions1 assumed ienv)))
   :use 3definitely-type-compatible-3p-aux-when-submap-fix
   :disable 3definitely-type-compatible-3p-aux-when-submap-fix)
 
 (defrule 3definitely-type-struni-member-list-compatible-3p-aux-when-submap-fix
-  (implies (and (3definitely (type-struni-member-list-compatible-3p-aux
+  (implies (and (3vl::must (type-struni-member-list-compatible-3p-aux
                        x y completions assumed ienv))
                 (tmap::submap (type-completions-fix completions1)
                               (type-completions-fix completions)))
-           (3definitely (type-struni-member-list-compatible-3p-aux
+           (3vl::must (type-struni-member-list-compatible-3p-aux
                    x y completions1 assumed ienv)))
   :use type-struni-member-list-compatible-3p-aux-when-submap
   :disable type-struni-member-list-compatible-3p-aux-when-submap)
@@ -973,20 +973,20 @@
 (defrule 3definitely-type-struni-member-list-compatible-3p-aux-when-submap
   (implies (and (tmap::submap completions1 completions)
                 (type-completions-p completions)
-                (3definitely (type-struni-member-list-compatible-3p-aux
+                (3vl::must (type-struni-member-list-compatible-3p-aux
                        x y completions assumed ienv)))
-           (3definitely (type-struni-member-list-compatible-3p-aux
+           (3vl::must (type-struni-member-list-compatible-3p-aux
                    x y completions1 assumed ienv)))
   :use 3definitely-type-struni-member-list-compatible-3p-aux-when-submap-fix
   :disable
   3definitely-type-struni-member-list-compatible-3p-aux-when-submap-fix)
 
 (defrule 3definitely-type-params-compatible-3p-aux-when-submap-fix
-  (implies (and (3definitely (type-params-compatible-3p-aux
+  (implies (and (3vl::must (type-params-compatible-3p-aux
                        x y completions assumed ienv))
                 (tmap::submap (type-completions-fix completions1)
                               (type-completions-fix completions)))
-           (3definitely (type-params-compatible-3p-aux
+           (3vl::must (type-params-compatible-3p-aux
                    x y completions1 assumed ienv)))
   :use type-params-compatible-3p-aux-when-submap
   :disable type-params-compatible-3p-aux-when-submap)
@@ -994,19 +994,19 @@
 (defrule 3definitely-type-params-compatible-3p-aux-when-submap
   (implies (and (tmap::submap completions1 completions)
                 (type-completions-p completions)
-                (3definitely (type-params-compatible-3p-aux
+                (3vl::must (type-params-compatible-3p-aux
                        x y completions assumed ienv)))
-           (3definitely (type-params-compatible-3p-aux
+           (3vl::must (type-params-compatible-3p-aux
                    x y completions1 assumed ienv)))
   :use 3definitely-type-params-compatible-3p-aux-when-submap-fix
   :disable 3definitely-type-params-compatible-3p-aux-when-submap-fix)
 
 (defrule 3definitely-type-list-compatible-3p-aux-when-submap-fix
-  (implies (and (3definitely (type-list-compatible-3p-aux
+  (implies (and (3vl::must (type-list-compatible-3p-aux
                        x y completions assumed ienv))
                 (tmap::submap (type-completions-fix completions1)
                               (type-completions-fix completions)))
-           (3definitely (type-list-compatible-3p-aux
+           (3vl::must (type-list-compatible-3p-aux
                    x y completions1 assumed ienv)))
   :use type-list-compatible-3p-aux-when-submap
   :disable type-list-compatible-3p-aux-when-submap)
@@ -1014,19 +1014,19 @@
 (defrule 3definitely-type-list-compatible-3p-aux-when-submap
   (implies (and (tmap::submap completions1 completions)
                 (type-completions-p completions)
-                (3definitely (type-list-compatible-3p-aux
+                (3vl::must (type-list-compatible-3p-aux
                        x y completions assumed ienv)))
-           (3definitely (type-list-compatible-3p-aux
+           (3vl::must (type-list-compatible-3p-aux
                    x y completions1 assumed ienv)))
   :use 3definitely-type-list-compatible-3p-aux-when-submap-fix
   :disable 3definitely-type-list-compatible-3p-aux-when-submap-fix)
 
 (defrule 3possibly-type-compatible-3p-aux-when-subset-fix
-  (implies (and (3possibly (type-compatible-3p-aux
+  (implies (and (3vl::may (type-compatible-3p-aux
                        x y completions assumed ienv))
                 (tset::subset (uid-pair-sfix assumed)
                               (uid-pair-sfix assumed2)))
-           (3possibly (type-compatible-3p-aux
+           (3vl::may (type-compatible-3p-aux
                    x y completions assumed2 ienv)))
   :use type-compatible-3p-aux-when-subset
   :disable type-compatible-3p-aux-when-subset)
@@ -1034,19 +1034,19 @@
 (defrule 3possibly-type-compatible-3p-aux-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-pair-setp assumed2)
-                (3possibly (type-compatible-3p-aux
+                (3vl::may (type-compatible-3p-aux
                        x y completions assumed ienv)))
-           (3possibly (type-compatible-3p-aux
+           (3vl::may (type-compatible-3p-aux
                    x y completions assumed2 ienv)))
   :use 3possibly-type-compatible-3p-aux-when-subset-fix
   :disable 3possibly-type-compatible-3p-aux-when-subset-fix)
 
 (defrule 3possibly-type-struni-member-list-compatible-3p-aux-when-subset-fix
-  (implies (and (3possibly (type-struni-member-list-compatible-3p-aux
+  (implies (and (3vl::may (type-struni-member-list-compatible-3p-aux
                        x y completions assumed ienv))
                 (tset::subset (uid-pair-sfix assumed)
                               (uid-pair-sfix assumed2)))
-           (3possibly (type-struni-member-list-compatible-3p-aux
+           (3vl::may (type-struni-member-list-compatible-3p-aux
                    x y completions assumed2 ienv)))
   :use type-struni-member-list-compatible-3p-aux-when-subset
   :disable type-struni-member-list-compatible-3p-aux-when-subset)
@@ -1054,19 +1054,19 @@
 (defrule 3possibly-type-struni-member-list-compatible-3p-aux-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-pair-setp assumed2)
-                (3possibly (type-struni-member-list-compatible-3p-aux
+                (3vl::may (type-struni-member-list-compatible-3p-aux
                        x y completions assumed ienv)))
-           (3possibly (type-struni-member-list-compatible-3p-aux
+           (3vl::may (type-struni-member-list-compatible-3p-aux
                    x y completions assumed2 ienv)))
   :use 3possibly-type-struni-member-list-compatible-3p-aux-when-subset-fix
   :disable 3possibly-type-struni-member-list-compatible-3p-aux-when-subset-fix)
 
 (defrule 3possibly-type-params-compatible-3p-aux-when-subset-fix
-  (implies (and (3possibly (type-params-compatible-3p-aux
+  (implies (and (3vl::may (type-params-compatible-3p-aux
                        x y completions assumed ienv))
                 (tset::subset (uid-pair-sfix assumed)
                               (uid-pair-sfix assumed2)))
-           (3possibly (type-params-compatible-3p-aux
+           (3vl::may (type-params-compatible-3p-aux
                    x y completions assumed2 ienv)))
   :use type-params-compatible-3p-aux-when-subset
   :disable type-params-compatible-3p-aux-when-subset)
@@ -1074,19 +1074,19 @@
 (defrule 3possibly-type-params-compatible-3p-aux-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-pair-setp assumed2)
-                (3possibly (type-params-compatible-3p-aux
+                (3vl::may (type-params-compatible-3p-aux
                        x y completions assumed ienv)))
-           (3possibly (type-params-compatible-3p-aux
+           (3vl::may (type-params-compatible-3p-aux
                    x y completions assumed2 ienv)))
   :use 3possibly-type-params-compatible-3p-aux-when-subset-fix
   :disable 3possibly-type-params-compatible-3p-aux-when-subset-fix)
 
 (defrule 3possibly-type-list-compatible-3p-aux-when-subset-fix
-  (implies (and (3possibly (type-list-compatible-3p-aux
+  (implies (and (3vl::may (type-list-compatible-3p-aux
                        x y completions assumed ienv))
                 (tset::subset (uid-pair-sfix assumed)
                               (uid-pair-sfix assumed2)))
-           (3possibly (type-list-compatible-3p-aux
+           (3vl::may (type-list-compatible-3p-aux
                    x y completions assumed2 ienv)))
   :use type-list-compatible-3p-aux-when-subset
   :disable type-list-compatible-3p-aux-when-subset)
@@ -1094,19 +1094,19 @@
 (defrule 3possibly-type-list-compatible-3p-aux-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-pair-setp assumed2)
-                (3possibly (type-list-compatible-3p-aux
+                (3vl::may (type-list-compatible-3p-aux
                        x y completions assumed ienv)))
-           (3possibly (type-list-compatible-3p-aux
+           (3vl::may (type-list-compatible-3p-aux
                    x y completions assumed2 ienv)))
   :use 3possibly-type-list-compatible-3p-aux-when-subset-fix
   :disable 3possibly-type-list-compatible-3p-aux-when-subset-fix)
 
 (defrule 3definitely-type-compatible-3p-aux-when-subset-fix
-  (implies (and (3definitely (type-compatible-3p-aux
+  (implies (and (3vl::must (type-compatible-3p-aux
                        x y completions assumed ienv))
                 (tset::subset (uid-pair-sfix assumed)
                               (uid-pair-sfix assumed2)))
-           (3definitely (type-compatible-3p-aux
+           (3vl::must (type-compatible-3p-aux
                    x y completions assumed2 ienv)))
   :use type-compatible-3p-aux-when-subset
   :disable type-compatible-3p-aux-when-subset)
@@ -1114,19 +1114,19 @@
 (defrule 3definitely-type-compatible-3p-aux-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-pair-setp assumed2)
-                (3definitely (type-compatible-3p-aux
+                (3vl::must (type-compatible-3p-aux
                        x y completions assumed ienv)))
-           (3definitely (type-compatible-3p-aux
+           (3vl::must (type-compatible-3p-aux
                    x y completions assumed2 ienv)))
   :use 3definitely-type-compatible-3p-aux-when-subset-fix
   :disable 3definitely-type-compatible-3p-aux-when-subset-fix)
 
 (defrule 3definitely-type-struni-member-list-compatible-3p-aux-when-subset-fix
-  (implies (and (3definitely (type-struni-member-list-compatible-3p-aux
+  (implies (and (3vl::must (type-struni-member-list-compatible-3p-aux
                        x y completions assumed ienv))
                 (tset::subset (uid-pair-sfix assumed)
                               (uid-pair-sfix assumed2)))
-           (3definitely (type-struni-member-list-compatible-3p-aux
+           (3vl::must (type-struni-member-list-compatible-3p-aux
                    x y completions assumed2 ienv)))
   :use type-struni-member-list-compatible-3p-aux-when-subset
   :disable type-struni-member-list-compatible-3p-aux-when-subset)
@@ -1134,20 +1134,20 @@
 (defrule 3definitely-type-struni-member-list-compatible-3p-aux-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-pair-setp assumed2)
-                (3definitely (type-struni-member-list-compatible-3p-aux
+                (3vl::must (type-struni-member-list-compatible-3p-aux
                        x y completions assumed ienv)))
-           (3definitely (type-struni-member-list-compatible-3p-aux
+           (3vl::must (type-struni-member-list-compatible-3p-aux
                    x y completions assumed2 ienv)))
   :use 3definitely-type-struni-member-list-compatible-3p-aux-when-subset-fix
   :disable
   3definitely-type-struni-member-list-compatible-3p-aux-when-subset-fix)
 
 (defrule 3definitely-type-params-compatible-3p-aux-when-subset-fix
-  (implies (and (3definitely (type-params-compatible-3p-aux
+  (implies (and (3vl::must (type-params-compatible-3p-aux
                        x y completions assumed ienv))
                 (tset::subset (uid-pair-sfix assumed)
                               (uid-pair-sfix assumed2)))
-           (3definitely (type-params-compatible-3p-aux
+           (3vl::must (type-params-compatible-3p-aux
                    x y completions assumed2 ienv)))
   :use type-params-compatible-3p-aux-when-subset
   :disable type-params-compatible-3p-aux-when-subset)
@@ -1155,19 +1155,19 @@
 (defrule 3definitely-type-params-compatible-3p-aux-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-pair-setp assumed2)
-                (3definitely (type-params-compatible-3p-aux
+                (3vl::must (type-params-compatible-3p-aux
                        x y completions assumed ienv)))
-           (3definitely (type-params-compatible-3p-aux
+           (3vl::must (type-params-compatible-3p-aux
                    x y completions assumed2 ienv)))
   :use 3definitely-type-params-compatible-3p-aux-when-subset-fix
   :disable 3definitely-type-params-compatible-3p-aux-when-subset-fix)
 
 (defrule 3definitely-type-list-compatible-3p-aux-when-subset-fix
-  (implies (and (3definitely (type-list-compatible-3p-aux
+  (implies (and (3vl::must (type-list-compatible-3p-aux
                        x y completions assumed ienv))
                 (tset::subset (uid-pair-sfix assumed)
                               (uid-pair-sfix assumed2)))
-           (3definitely (type-list-compatible-3p-aux
+           (3vl::must (type-list-compatible-3p-aux
                    x y completions assumed2 ienv)))
   :use type-list-compatible-3p-aux-when-subset
   :disable type-list-compatible-3p-aux-when-subset)
@@ -1175,9 +1175,9 @@
 (defrule 3definitely-type-list-compatible-3p-aux-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-pair-setp assumed2)
-                (3definitely (type-list-compatible-3p-aux
+                (3vl::must (type-list-compatible-3p-aux
                        x y completions assumed ienv)))
-           (3definitely (type-list-compatible-3p-aux
+           (3vl::must (type-list-compatible-3p-aux
                    x y completions assumed2 ienv)))
   :use 3definitely-type-list-compatible-3p-aux-when-subset-fix
   :disable 3definitely-type-list-compatible-3p-aux-when-subset-fix)
@@ -1191,7 +1191,7 @@
                                     (completions type-completions-p)
                                     (assumed uid-pair-setp)
                                     (ienv ienvp))
-  :returns (3vl 3p)
+  :returns (3vl 3vl::p)
   :short "Compare the members of the structure types of a pair of @(see UID)s,
           as @(tsee type-compatible-3p-aux) does
           when the pair is not assumed compatible."
@@ -1237,7 +1237,7 @@
 (defrule uid-pair-compatible-3p-aux-when-subset
   (implies (tset::subset (uid-pair-sfix assumed)
                          (uid-pair-sfix assumed2))
-           (3truth<= (uid-pair-compatible-3p-aux
+           (3vl::truth<= (uid-pair-compatible-3p-aux
                        pair completions assumed ienv)
                      (uid-pair-compatible-3p-aux
                        pair completions assumed2 ienv)))
@@ -1249,14 +1249,14 @@
                                         (completions type-completions-p)
                                         (assumed uid-pair-setp)
                                         (ienv ienvp))
-  :returns (3vl 3p)
+  :returns (3vl 3vl::p)
   :short "Conjoin the comparisons of @(tsee uid-pair-compatible-3p-aux)
           over a set of pairs of @(see UID)s."
   (b* ((pairs (uid-pair-sfix pairs))
        ((when (tset::emptyp pairs))
         t)
        (pair (tset::min pairs)))
-    (3and (uid-pair-compatible-3p-aux pair completions assumed ienv)
+    (3vl::and (uid-pair-compatible-3p-aux pair completions assumed ienv)
           (uid-pair-set-compatible-3p-aux
             (tset::delete pair pairs) completions assumed ienv)))
   :measure (tset::cardinality (uid-pair-sfix pairs))
@@ -1276,7 +1276,7 @@
   (implies (tset::in pair (uid-pair-sfix pairs))
            (equal (uid-pair-set-compatible-3p-aux
                    pairs completions assumed ienv)
-                  (3and (uid-pair-compatible-3p-aux
+                  (3vl::and (uid-pair-compatible-3p-aux
                          pair completions assumed ienv)
                         (uid-pair-set-compatible-3p-aux
                          (tset::delete pair (uid-pair-sfix pairs))
@@ -1302,7 +1302,7 @@
                 (uid-pairp pair))
            (equal (uid-pair-set-compatible-3p-aux
                     (tset::insert pair pairs) completions assumed ienv)
-                  (3and (uid-pair-compatible-3p-aux
+                  (3vl::and (uid-pair-compatible-3p-aux
                           pair completions assumed ienv)
                         (uid-pair-set-compatible-3p-aux
                           pairs completions assumed ienv))))
@@ -1317,7 +1317,7 @@
                 (uid-pair-setp e)
                 (tset::subset d e))
            (equal (uid-pair-set-compatible-3p-aux e completions assumed ienv)
-                  (3and (uid-pair-set-compatible-3p-aux
+                  (3vl::and (uid-pair-set-compatible-3p-aux
                           d completions assumed ienv)
                         (uid-pair-set-compatible-3p-aux
                           (tset::diff e d) completions assumed ienv))))
@@ -1330,7 +1330,7 @@
 
 (defrule 3truth<=-of-uid-pair-set-compatible-3p-aux-when-in
   (implies (tset::in pair (uid-pair-sfix pairs))
-           (3truth<= (uid-pair-set-compatible-3p-aux
+           (3vl::truth<= (uid-pair-set-compatible-3p-aux
                        pairs completions assumed ienv)
                      (uid-pair-compatible-3p-aux
                        pair completions assumed ienv)))
@@ -1353,7 +1353,7 @@
   (implies (and (tset::in pair (uid-pair-sfix pairs))
                 (tset::subset (uid-pair-sfix base)
                               (uid-pair-sfix assumed)))
-           (3truth<= (uid-pair-set-compatible-3p-aux
+           (3vl::truth<= (uid-pair-set-compatible-3p-aux
                        pairs completions base ienv)
                      (uid-pair-compatible-3p-aux
                        pair completions assumed ienv)))
@@ -1365,11 +1365,11 @@
   (defthmd 3truth<=-of-type-compatible-3p-aux-of-union
     (implies (and (tset::subset (uid-pair-sfix base)
                                 (uid-pair-sfix assumed))
-                  (3truth<= 3vl (uid-pair-set-compatible-3p-aux
+                  (3vl::truth<= 3vl (uid-pair-set-compatible-3p-aux
                                   pairs completions base ienv))
-                  (not (3truth<= 3vl (type-compatible-3p-aux
+                  (not (3vl::truth<= 3vl (type-compatible-3p-aux
                                        x y completions assumed ienv))))
-             (3truth<= (type-compatible-3p-aux
+             (3vl::truth<= (type-compatible-3p-aux
                          x y completions
                          (tset::union (uid-pair-sfix assumed)
                                       (uid-pair-sfix pairs))
@@ -1387,11 +1387,11 @@
   (defthmd 3truth<=-of-type-struni-member-list-compatible-3p-aux-of-union
     (implies (and (tset::subset (uid-pair-sfix base)
                                 (uid-pair-sfix assumed))
-                  (3truth<= 3vl (uid-pair-set-compatible-3p-aux
+                  (3vl::truth<= 3vl (uid-pair-set-compatible-3p-aux
                                   pairs completions base ienv))
-                  (not (3truth<= 3vl (type-struni-member-list-compatible-3p-aux
+                  (not (3vl::truth<= 3vl (type-struni-member-list-compatible-3p-aux
                                        x y completions assumed ienv))))
-             (3truth<= (type-struni-member-list-compatible-3p-aux
+             (3vl::truth<= (type-struni-member-list-compatible-3p-aux
                          x y completions
                          (tset::union (uid-pair-sfix assumed)
                                       (uid-pair-sfix pairs))
@@ -1402,11 +1402,11 @@
   (defthmd 3truth<=-of-type-params-compatible-3p-aux-of-union
     (implies (and (tset::subset (uid-pair-sfix base)
                                 (uid-pair-sfix assumed))
-                  (3truth<= 3vl (uid-pair-set-compatible-3p-aux
+                  (3vl::truth<= 3vl (uid-pair-set-compatible-3p-aux
                                   pairs completions base ienv))
-                  (not (3truth<= 3vl (type-params-compatible-3p-aux
+                  (not (3vl::truth<= 3vl (type-params-compatible-3p-aux
                                        x y completions assumed ienv))))
-             (3truth<= (type-params-compatible-3p-aux
+             (3vl::truth<= (type-params-compatible-3p-aux
                          x y completions
                          (tset::union (uid-pair-sfix assumed)
                                       (uid-pair-sfix pairs))
@@ -1417,11 +1417,11 @@
   (defthmd 3truth<=-of-type-list-compatible-3p-aux-of-union
     (implies (and (tset::subset (uid-pair-sfix base)
                                 (uid-pair-sfix assumed))
-                  (3truth<= 3vl (uid-pair-set-compatible-3p-aux
+                  (3vl::truth<= 3vl (uid-pair-set-compatible-3p-aux
                                   pairs completions base ienv))
-                  (not (3truth<= 3vl (type-list-compatible-3p-aux
+                  (not (3vl::truth<= 3vl (type-list-compatible-3p-aux
                                        x y completions assumed ienv))))
-             (3truth<= (type-list-compatible-3p-aux
+             (3vl::truth<= (type-list-compatible-3p-aux
                          x y completions
                          (tset::union (uid-pair-sfix assumed)
                                       (uid-pair-sfix pairs))
@@ -1440,21 +1440,21 @@
 
 (defruled 3truth<=-of-uid-pair-compatible-3p-aux-of-union
   (implies (and (tset::subset (uid-pair-sfix base) (uid-pair-sfix assumed))
-                (3truth<= 3vl (uid-pair-set-compatible-3p-aux
+                (3vl::truth<= 3vl (uid-pair-set-compatible-3p-aux
                                 pairs completions base ienv))
-                (not (3truth<= 3vl (uid-pair-compatible-3p-aux
+                (not (3vl::truth<= 3vl (uid-pair-compatible-3p-aux
                                      pair completions assumed ienv)))
-                (3truth<= (uid-pair-compatible-3p-aux
+                (3vl::truth<= (uid-pair-compatible-3p-aux
                             pair completions assumed ienv)
                           z))
-           (3truth<= (uid-pair-compatible-3p-aux
+           (3vl::truth<= (uid-pair-compatible-3p-aux
                        pair completions
                        (tset::union (uid-pair-sfix assumed)
                                     (uid-pair-sfix pairs))
                        ienv)
                      z))
   :enable (uid-pair-compatible-3p-aux
-           acl2::transitivity-of-3truth<=-swapped)
+           3vl::transitivity-of-truth<=-swapped)
   :use (:instance
          3truth<=-of-type-struni-member-list-compatible-3p-aux-of-union
          (x (tmap::lookup (uid-pair->first pair)
@@ -1467,11 +1467,11 @@
 (defruled 3truth<=-of-uid-pair-set-compatible-3p-aux-of-union
   (implies (and (uid-pair-setp pairs2)
                 (tset::subset (uid-pair-sfix base) (uid-pair-sfix assumed))
-                (3truth<= 3vl (uid-pair-set-compatible-3p-aux
+                (3vl::truth<= 3vl (uid-pair-set-compatible-3p-aux
                                 pairs completions base ienv))
-                (not (3truth<= 3vl (uid-pair-set-compatible-3p-aux
+                (not (3vl::truth<= 3vl (uid-pair-set-compatible-3p-aux
                                      pairs2 completions assumed ienv))))
-           (3truth<= (uid-pair-set-compatible-3p-aux
+           (3vl::truth<= (uid-pair-set-compatible-3p-aux
                        pairs2 completions
                        (tset::union (uid-pair-sfix assumed)
                                     (uid-pair-sfix pairs))
@@ -1486,7 +1486,7 @@
             uid-pair-set-compatible-3p-aux
             3truth<=-of-uid-pair-compatible-3p-aux-of-union))
    ("Subgoal *1/2"
-    :cases ((3truth<= 3vl (uid-pair-compatible-3p-aux
+    :cases ((3vl::truth<= 3vl (uid-pair-compatible-3p-aux
                             (tset::min pairs2) completions assumed ienv))))))
 
 ;;;;;;;;;;;;;;;;;;;;
@@ -1497,7 +1497,7 @@
                                    (completions type-completions-p)
                                    (visited uid-pair-setp)
                                    (ienv ienvp))
-    :returns (mv (3vl 3p)
+    :returns (mv (3vl 3vl::p)
                  (visited$
                   (and (uid-pair-setp visited$)
                        (implies (uid-pair-setp visited)
@@ -1524,13 +1524,13 @@
                     (type-case y '(:unknown :unknown-builtin))))
           (mv :unknown visited))
          ((when (type-case x :unknown-scalar))
-          (mv (3and (type-scalar-3p y) :unknown) visited))
+          (mv (3vl::and (type-scalar-3p y) :unknown) visited))
          ((when (type-case y :unknown-scalar))
-          (mv (3and (type-scalar-3p x) :unknown) visited))
+          (mv (3vl::and (type-scalar-3p x) :unknown) visited))
          ((when (type-case x :unknown-arithmetic))
-          (mv (3and (type-arithmetic-3p y) :unknown) visited))
+          (mv (3vl::and (type-arithmetic-3p y) :unknown) visited))
          ((when (type-case y :unknown-arithmetic))
-          (mv (3and (type-arithmetic-3p x) :unknown) visited)))
+          (mv (3vl::and (type-arithmetic-3p x) :unknown) visited)))
       (type-case
         x
         :struct
@@ -1621,7 +1621,7 @@
                ((unless kinds) (mv nil visited))
                ((mv ofs visited)
                 (type-compatible-3p-exec x.of y.of completions visited ienv)))
-            (mv (3and kinds ofs) visited))
+            (mv (3vl::and kinds ofs) visited))
           :otherwise (mv nil visited))
         :pointer
         (type-case
@@ -1642,12 +1642,12 @@
                ((mv params visited)
                 (type-params-compatible-3p-exec
                   x.params y.params completions visited ienv)))
-            (mv (3and rets params) visited))
+            (mv (3vl::and rets params) visited))
           :otherwise (mv nil visited))
-        :enum (mv (3and (type-integer-3p y) :unknown) visited)
+        :enum (mv (3vl::and (type-integer-3p y) :unknown) visited)
         :otherwise
         (if (type-case y :enum)
-            (mv (3and (type-integer-3p x) :unknown) visited)
+            (mv (3vl::and (type-integer-3p x) :unknown) visited)
           (mv (type-equiv x y) visited))))
     :measure (two-nats-measure
               (tset::cardinality
@@ -1664,7 +1664,7 @@
      (completions type-completions-p)
      (visited uid-pair-setp)
      (ienv ienvp))
-    :returns (mv (3vl 3p)
+    :returns (mv (3vl 3vl::p)
                  (visited$
                   (and (uid-pair-setp visited$)
                        (implies (uid-pair-setp visited)
@@ -1691,7 +1691,7 @@
          ((mv rest visited)
           (type-struni-member-list-compatible-3p-exec
             (rest x) (rest y) completions visited ienv)))
-      (mv (3and first rest) visited))
+      (mv (3vl::and first rest) visited))
     :measure (two-nats-measure
               (tset::cardinality
                 (tset::diff
@@ -1707,7 +1707,7 @@
                                           (completions type-completions-p)
                                           (visited uid-pair-setp)
                                           (ienv ienvp))
-    :returns (mv (3vl 3p)
+    :returns (mv (3vl 3vl::p)
                  (visited$
                   (and (uid-pair-setp visited$)
                        (implies (uid-pair-setp visited)
@@ -1778,7 +1778,7 @@
                                         (completions type-completions-p)
                                         (visited uid-pair-setp)
                                         (ienv ienvp))
-    :returns (mv (3vl 3p)
+    :returns (mv (3vl 3vl::p)
                  (visited$
                   (and (uid-pair-setp visited$)
                        (implies (uid-pair-setp visited)
@@ -1800,7 +1800,7 @@
          ((mv rest visited)
           (type-list-compatible-3p-exec
             (rest x) (rest y) completions visited ienv)))
-      (mv (3and first rest) visited))
+      (mv (3vl::and first rest) visited))
     :measure (two-nats-measure
               (tset::cardinality
                 (tset::diff
@@ -1833,20 +1833,20 @@
 ;; are replaced by them.
 
 (defruled 3truth<=-and-uid-pair-set-compatible-3p-aux-of-diff
-  (implies (and (3truth<= p (uid-pair-set-compatible-3p-aux
+  (implies (and (3vl::truth<= p (uid-pair-set-compatible-3p-aux
                               (tset::diff s1 (uid-pair-sfix s))
                               completions s ienv))
-                (3truth<= b1 (uid-pair-set-compatible-3p-aux
+                (3vl::truth<= b1 (uid-pair-set-compatible-3p-aux
                                (tset::diff s2 s1) completions s1 ienv))
-                (3truth<= b b1)
+                (3vl::truth<= b b1)
                 (uid-pair-setp s1)
                 (uid-pair-setp s2)
                 (tset::subset (uid-pair-sfix s) s1)
                 (tset::subset s1 s2)
-                (not (3truth<= p (uid-pair-set-compatible-3p-aux
+                (not (3vl::truth<= p (uid-pair-set-compatible-3p-aux
                                    (tset::diff s2 (uid-pair-sfix s))
                                    completions s ienv))))
-           (3truth<= b
+           (3vl::truth<= b
                      (uid-pair-set-compatible-3p-aux
                        (tset::diff s2 (uid-pair-sfix s))
                        completions s ienv)))
@@ -1860,18 +1860,18 @@
                    (assumed s)
                    (pairs (tset::diff s1 (uid-pair-sfix s)))
                    (base s)))
-  :enable (acl2::transitivity-of-3truth<=-swapped
+  :enable (3vl::transitivity-of-truth<=-swapped
            tset::diff-of-diff-and-diff-becomes-diff-of-union))
 
 (defruled 3and-of-type-struni-member-list-compatible-3p-aux-of-visited
   (implies (and (uid-pair-setp s1)
                 (tset::subset (uid-pair-sfix s) s1)
-                (3truth<= p (uid-pair-set-compatible-3p-aux
+                (3vl::truth<= p (uid-pair-set-compatible-3p-aux
                               (tset::diff s1 (uid-pair-sfix s))
                               completions s ienv)))
-           (equal (3and p (type-struni-member-list-compatible-3p-aux
+           (equal (3vl::and p (type-struni-member-list-compatible-3p-aux
                             x y completions s1 ienv))
-                  (3and p (type-struni-member-list-compatible-3p-aux
+                  (3vl::and p (type-struni-member-list-compatible-3p-aux
                             x y completions s ienv))))
   :use ((:instance
           3truth<=-of-type-struni-member-list-compatible-3p-aux-of-union
@@ -1879,61 +1879,61 @@
           (assumed s)
           (pairs (tset::diff s1 (uid-pair-sfix s)))
           (base s))
-        (:instance acl2::antisymmetry-of-3truth<=-weak
-                   (x (3and p (type-struni-member-list-compatible-3p-aux
+        (:instance 3vl::antisymmetry-of-truth<=-weak
+                   (x (3vl::and p (type-struni-member-list-compatible-3p-aux
                                 x y completions s1 ienv)))
-                   (y (3and p (type-struni-member-list-compatible-3p-aux
+                   (y (3vl::and p (type-struni-member-list-compatible-3p-aux
                                 x y completions s ienv)))))
-  :enable acl2::3equiv)
+  :enable 3vl::equiv)
 
 (defruled 3and-of-type-params-compatible-3p-aux-of-visited
   (implies (and (uid-pair-setp s1)
                 (tset::subset (uid-pair-sfix s) s1)
-                (3truth<= p (uid-pair-set-compatible-3p-aux
+                (3vl::truth<= p (uid-pair-set-compatible-3p-aux
                               (tset::diff s1 (uid-pair-sfix s))
                               completions s ienv)))
-           (equal (3and p (type-params-compatible-3p-aux
+           (equal (3vl::and p (type-params-compatible-3p-aux
                             x y completions s1 ienv))
-                  (3and p (type-params-compatible-3p-aux
+                  (3vl::and p (type-params-compatible-3p-aux
                             x y completions s ienv))))
   :use ((:instance 3truth<=-of-type-params-compatible-3p-aux-of-union
                    (3vl p)
                    (assumed s)
                    (pairs (tset::diff s1 (uid-pair-sfix s)))
                    (base s))
-        (:instance acl2::antisymmetry-of-3truth<=-weak
-                   (x (3and p (type-params-compatible-3p-aux
+        (:instance 3vl::antisymmetry-of-truth<=-weak
+                   (x (3vl::and p (type-params-compatible-3p-aux
                                 x y completions s1 ienv)))
-                   (y (3and p (type-params-compatible-3p-aux
+                   (y (3vl::and p (type-params-compatible-3p-aux
                                 x y completions s ienv)))))
-  :enable acl2::3equiv)
+  :enable 3vl::equiv)
 
 (defruled 3and-of-type-list-compatible-3p-aux-of-visited
   (implies (and (uid-pair-setp s1)
                 (tset::subset (uid-pair-sfix s) s1)
-                (3truth<= p (uid-pair-set-compatible-3p-aux
+                (3vl::truth<= p (uid-pair-set-compatible-3p-aux
                               (tset::diff s1 (uid-pair-sfix s))
                               completions s ienv)))
-           (equal (3and p (type-list-compatible-3p-aux
+           (equal (3vl::and p (type-list-compatible-3p-aux
                             x y completions s1 ienv))
-                  (3and p (type-list-compatible-3p-aux
+                  (3vl::and p (type-list-compatible-3p-aux
                             x y completions s ienv))))
   :use ((:instance 3truth<=-of-type-list-compatible-3p-aux-of-union
                    (3vl p)
                    (assumed s)
                    (pairs (tset::diff s1 (uid-pair-sfix s)))
                    (base s))
-        (:instance acl2::antisymmetry-of-3truth<=-weak
-                   (x (3and p (type-list-compatible-3p-aux
+        (:instance 3vl::antisymmetry-of-truth<=-weak
+                   (x (3vl::and p (type-list-compatible-3p-aux
                                 x y completions s1 ienv)))
-                   (y (3and p (type-list-compatible-3p-aux
+                   (y (3vl::and p (type-list-compatible-3p-aux
                                 x y completions s ienv)))))
-  :enable acl2::3equiv)
+  :enable 3vl::equiv)
 
 (defruled 3truth<=-of-uid-pair-compatible-3p-aux-and-set-of-diff
   (b* ((comparison (uid-pair-compatible-3p-aux pair completions s ienv))
        (visited (tset::insert pair (uid-pair-sfix s))))
-    (implies (and (3truth<= comparison
+    (implies (and (3vl::truth<= comparison
                             (uid-pair-set-compatible-3p-aux
                               (tset::diff s1 visited)
                               completions visited ienv))
@@ -1941,7 +1941,7 @@
                   (uid-pair-setp s1)
                   (not (tset::in pair (uid-pair-sfix s)))
                   (tset::subset visited s1))
-             (3truth<= comparison
+             (3vl::truth<= comparison
                        (uid-pair-set-compatible-3p-aux
                          (tset::diff s1 (uid-pair-sfix s))
                          completions s ienv))))
@@ -1963,7 +1963,7 @@
          (visited (uid-pair-sfix visited)))
       (and (equal 3vl
                   (type-compatible-3p-aux x y completions visited ienv))
-           (3truth<= 3vl
+           (3vl::truth<= 3vl
                      (uid-pair-set-compatible-3p-aux
                        (tset::diff visited$ visited)
                        completions visited ienv))))
@@ -1979,7 +1979,7 @@
       (and (equal 3vl
                   (type-struni-member-list-compatible-3p-aux
                     x y completions visited ienv))
-           (3truth<= 3vl
+           (3vl::truth<= 3vl
                      (uid-pair-set-compatible-3p-aux
                        (tset::diff visited$ visited)
                        completions visited ienv))))
@@ -1995,7 +1995,7 @@
       (and (equal 3vl
                   (type-params-compatible-3p-aux
                     x y completions visited ienv))
-           (3truth<= 3vl
+           (3vl::truth<= 3vl
                      (uid-pair-set-compatible-3p-aux
                        (tset::diff visited$ visited)
                        completions visited ienv))))
@@ -2011,7 +2011,7 @@
       (and (equal 3vl
                   (type-list-compatible-3p-aux
                     x y completions visited ienv))
-           (3truth<= 3vl
+           (3vl::truth<= 3vl
                      (uid-pair-set-compatible-3p-aux
                        (tset::diff visited$ visited)
                        completions visited ienv))))
@@ -2037,7 +2037,7 @@
                             (y typep)
                             (completions type-completions-p)
                             (ienv ienvp))
-  :returns (3vl 3p)
+  :returns (3vl 3vl::p)
   :short "Check whether two @(see type)s are compatible
           [C17:6.2.7] [C23:6.2.7]."
   :long
@@ -2188,7 +2188,7 @@
     :enable type-compatible-3p)
 
   (defrule 3possibly-type-compatible-3p-when-same
-    (3possibly (type-compatible-3p x x completions ienv))
+    (3vl::may (type-compatible-3p x x completions ienv))
     :enable type-compatible-3p)
 
   (defrule type-compatible-3p-symmetric
@@ -2202,40 +2202,40 @@
   (defrule type-compatible-3p-when-submap
     (implies (tmap::submap (type-completions-fix completions1)
                            (type-completions-fix completions))
-             (3truth<= (type-compatible-3p x y completions ienv)
+             (3vl::truth<= (type-compatible-3p x y completions ienv)
                        (type-compatible-3p x y completions1 ienv)))
     :enable (type-compatible-3p
              type-compatible-3p-aux-when-submap))
 
   (defrule 3possibly-type-compatible-3p-when-submap-fix
-    (implies (and (3possibly (type-compatible-3p x y completions ienv))
+    (implies (and (3vl::may (type-compatible-3p x y completions ienv))
                   (tmap::submap (type-completions-fix completions1)
                                 (type-completions-fix completions)))
-             (3possibly (type-compatible-3p x y completions1 ienv)))
+             (3vl::may (type-compatible-3p x y completions1 ienv)))
     :use type-compatible-3p-when-submap
     :disable type-compatible-3p-when-submap)
 
   (defrule 3possibly-type-compatible-3p-when-submap
     (implies (and (tmap::submap completions1 completions)
                   (type-completions-p completions)
-                  (3possibly (type-compatible-3p x y completions ienv)))
-             (3possibly (type-compatible-3p x y completions1 ienv)))
+                  (3vl::may (type-compatible-3p x y completions ienv)))
+             (3vl::may (type-compatible-3p x y completions1 ienv)))
     :use 3possibly-type-compatible-3p-when-submap-fix
     :disable 3possibly-type-compatible-3p-when-submap-fix)
 
   (defrule 3definitely-type-compatible-3p-when-submap-fix
-    (implies (and (3definitely (type-compatible-3p x y completions ienv))
+    (implies (and (3vl::must (type-compatible-3p x y completions ienv))
                   (tmap::submap (type-completions-fix completions1)
                                 (type-completions-fix completions)))
-             (3definitely (type-compatible-3p x y completions1 ienv)))
+             (3vl::must (type-compatible-3p x y completions1 ienv)))
     :use type-compatible-3p-when-submap
     :disable type-compatible-3p-when-submap)
 
   (defrule 3definitely-type-compatible-3p-when-submap
     (implies (and (tmap::submap completions1 completions)
                   (type-completions-p completions)
-                  (3definitely (type-compatible-3p x y completions ienv)))
-             (3definitely (type-compatible-3p x y completions1 ienv)))
+                  (3vl::must (type-compatible-3p x y completions ienv)))
+             (3vl::must (type-compatible-3p x y completions1 ienv)))
     :use 3definitely-type-compatible-3p-when-submap-fix
     :disable 3definitely-type-compatible-3p-when-submap-fix))
 
@@ -2244,7 +2244,7 @@
 (define type-array-kind-composite-conditions-3p ((x type-array-kindp)
                                                  (y type-array-kindp)
                                                  (composite type-array-kindp))
-  :returns (3vl 3p)
+  :returns (3vl 3vl::p)
   :short "Check whether an array kind satisfies the conditions
           for being the composite of two array kinds,
           other than compatibility."
@@ -2291,7 +2291,7 @@
   :enable type-array-kind-composite-conditions-3p)
 
 (defrule 3possibly-type-array-kind-composite-conditions-3p-when-same
-  (3possibly (type-array-kind-composite-conditions-3p x x x))
+  (3vl::may (type-array-kind-composite-conditions-3p x x x))
   :enable type-array-kind-composite-conditions-3p)
 
 (defrule type-array-kind-composite-conditions-3p-symmetric
@@ -2308,7 +2308,7 @@
                                         (completions type-completions-p)
                                         (assumed uid-triple-setp)
                                         (ienv ienvp))
-    :returns (3vl 3p)
+    :returns (3vl 3vl::p)
     :short "Check whether a type satisfies the conditions
             for being a composite of two types,
             other than compatibility [C17:6.2.7/3] [C23:6.2.7/3]."
@@ -2412,7 +2412,7 @@
             :array
             (b* (((type-array y) y)
                  ((type-array composite) composite))
-              (3and$ (type-array-kind-composite-conditions-3p
+              (3vl::and$ (type-array-kind-composite-conditions-3p
                        x.kind y.kind composite.kind)
                      (type-composite-conditions-3p
                        x.of y.of composite.of completions assumed ienv)))
@@ -2424,7 +2424,7 @@
             :function
             (b* (((type-function y) y)
                  ((type-function composite) composite))
-              (3and$ (type-composite-conditions-3p
+              (3vl::and$ (type-composite-conditions-3p
                        x.ret y.ret composite.ret
                        completions assumed ienv)
                      (type-params-composite-conditions-3p
@@ -2551,17 +2551,17 @@
          ;; [C23:6.2.7/3]: if the input types are the same type,
          ;; the composite is that type; otherwise the conditions apply.
          ;; C17 has no such rule.
-         (c23p-and-same (3and$ c23p (type-equal-3p x y)))
-         ((unless (3possibly c23p-and-same))
+         (c23p-and-same (3vl::and$ c23p (type-equal-3p x y)))
+         ((unless (3vl::may c23p-and-same))
           conditions-by-kind)
-         (composite-is-input (3and$ (type-equal-3p composite x)
+         (composite-is-input (3vl::and$ (type-equal-3p composite x)
                                     (type-equal-3p composite y)))
-         ((when (3definitely c23p-and-same))
+         ((when (3vl::must c23p-and-same))
           composite-is-input))
       ;; We cannot tell whether the input types are the same type,
       ;; so we do not know which case applies.
       ;; The result is definite only if both cases give the same answer.
-      (3join composite-is-input conditions-by-kind))
+      (3vl::join composite-is-input conditions-by-kind))
     :measure (two-nats-measure
               (tset::cardinality
                 (tset::diff
@@ -2580,7 +2580,7 @@
      (completions type-completions-p)
      (assumed uid-triple-setp)
      (ienv ienvp))
-    :returns (3vl 3p)
+    :returns (3vl 3vl::p)
     :short "Check whether a list of structure or union members
             satisfies the conditions for consisting of composites
             of the corresponding members of two lists of members."
@@ -2601,7 +2601,7 @@
          ((unless (and (equal member-x.name? member-y.name?)
                        (equal member-composite.name? member-x.name?)))
           nil))
-      (3and$ (type-composite-conditions-3p
+      (3vl::and$ (type-composite-conditions-3p
                member-x.type member-y.type member-composite.type
                completions assumed ienv)
              (type-struni-member-list-composite-conditions-3p
@@ -2624,7 +2624,7 @@
                                                (completions type-completions-p)
                                                (assumed uid-triple-setp)
                                                (ienv ienvp))
-    :returns (3vl 3p)
+    :returns (3vl 3vl::p)
     :short "Check whether the parameter portion of a function type
             satisfies the conditions for being the composite
             of the parameter portions of two function types
@@ -2677,7 +2677,7 @@
                                              (completions type-completions-p)
                                              (assumed uid-triple-setp)
                                              (ienv ienvp))
-    :returns (3vl 3p)
+    :returns (3vl 3vl::p)
     :short "Check whether a list of types satisfies the conditions
             for consisting of composites
             of the corresponding elements of two lists of types."
@@ -2689,7 +2689,7 @@
           (and (endp y) (endp composite)))
          ((when (or (endp y) (endp composite)))
           nil))
-      (3and$ (type-composite-conditions-3p
+      (3vl::and$ (type-composite-conditions-3p
                (first x) (first y) (first composite)
                completions assumed ienv)
              (type-list-composite-conditions-3p
@@ -2800,9 +2800,7 @@
         :flag type-list-composite-conditions-3p)
       :hints (("Goal"
                :in-theory
-               (enable 3and
-                       3join
-                       type-composite-conditions-3p
+               (enable type-composite-conditions-3p
                        type-struni-member-list-composite-conditions-3p
                        type-params-composite-conditions-3p
                        type-list-composite-conditions-3p
@@ -2829,30 +2827,26 @@
          t)))
 
 (defrule 3possibly-type-composite-conditions-3p-when-same
-  (3possibly (type-composite-conditions-3p
-               x x x completions assumed ienv))
-  :enable (3possibly 3equiv))
+  (3vl::may (type-composite-conditions-3p
+               x x x completions assumed ienv)))
 
 (defrule 3possibly-type-struni-member-list-composite-conditions-3p-when-same
-  (3possibly (type-struni-member-list-composite-conditions-3p
-               x x x completions assumed ienv))
-  :enable (3possibly 3equiv))
+  (3vl::may (type-struni-member-list-composite-conditions-3p
+               x x x completions assumed ienv)))
 
 (defrule 3possibly-type-params-composite-conditions-3p-when-same
-  (3possibly (type-params-composite-conditions-3p
-               x x x completions assumed ienv))
-  :enable (3possibly 3equiv))
+  (3vl::may (type-params-composite-conditions-3p
+               x x x completions assumed ienv)))
 
 (defrule 3possibly-type-list-composite-conditions-3p-when-same
-  (3possibly (type-list-composite-conditions-3p
-               x x x completions assumed ienv))
-  :enable (3possibly 3equiv))
+  (3vl::may (type-list-composite-conditions-3p
+               x x x completions assumed ienv)))
 
 ;; Monotonicity in the assumed triples.
 
 (defthm-type/type-list-composite-conditions-3p-flag
   (defthm type-composite-conditions-3p-of-union
-    (3truth<= (type-composite-conditions-3p
+    (3vl::truth<= (type-composite-conditions-3p
                 x y composite completions assumed ienv)
               (type-composite-conditions-3p
                 x y composite completions
@@ -2869,7 +2863,7 @@
                               (uid-triple-sfix extra))
                  ienv)))))
   (defthm type-struni-member-list-composite-conditions-3p-of-union
-    (3truth<= (type-struni-member-list-composite-conditions-3p
+    (3vl::truth<= (type-struni-member-list-composite-conditions-3p
                 x y composite completions assumed ienv)
               (type-struni-member-list-composite-conditions-3p
                 x y composite completions
@@ -2886,7 +2880,7 @@
                               (uid-triple-sfix extra))
                  ienv)))))
   (defthm type-params-composite-conditions-3p-of-union
-    (3truth<= (type-params-composite-conditions-3p
+    (3vl::truth<= (type-params-composite-conditions-3p
                 x y composite completions assumed ienv)
               (type-params-composite-conditions-3p
                 x y composite completions
@@ -2903,7 +2897,7 @@
                               (uid-triple-sfix extra))
                  ienv)))))
   (defthm type-list-composite-conditions-3p-of-union
-    (3truth<= (type-list-composite-conditions-3p
+    (3vl::truth<= (type-list-composite-conditions-3p
                 x y composite completions assumed ienv)
               (type-list-composite-conditions-3p
                 x y composite completions
@@ -2930,7 +2924,7 @@
 (defrule type-composite-conditions-3p-when-subset
   (implies (tset::subset (uid-triple-sfix assumed)
                          (uid-triple-sfix assumed2))
-           (3truth<= (type-composite-conditions-3p
+           (3vl::truth<= (type-composite-conditions-3p
                        x y composite completions assumed ienv)
                      (type-composite-conditions-3p
                        x y composite completions assumed2 ienv)))
@@ -2941,7 +2935,7 @@
 (defrule type-struni-member-list-composite-conditions-3p-when-subset
   (implies (tset::subset (uid-triple-sfix assumed)
                          (uid-triple-sfix assumed2))
-           (3truth<= (type-struni-member-list-composite-conditions-3p
+           (3vl::truth<= (type-struni-member-list-composite-conditions-3p
                        x y composite completions assumed ienv)
                      (type-struni-member-list-composite-conditions-3p
                        x y composite completions assumed2 ienv)))
@@ -2952,7 +2946,7 @@
 (defrule type-params-composite-conditions-3p-when-subset
   (implies (tset::subset (uid-triple-sfix assumed)
                          (uid-triple-sfix assumed2))
-           (3truth<= (type-params-composite-conditions-3p
+           (3vl::truth<= (type-params-composite-conditions-3p
                        x y composite completions assumed ienv)
                      (type-params-composite-conditions-3p
                        x y composite completions assumed2 ienv)))
@@ -2963,7 +2957,7 @@
 (defrule type-list-composite-conditions-3p-when-subset
   (implies (tset::subset (uid-triple-sfix assumed)
                          (uid-triple-sfix assumed2))
-           (3truth<= (type-list-composite-conditions-3p
+           (3vl::truth<= (type-list-composite-conditions-3p
                        x y composite completions assumed ienv)
                      (type-list-composite-conditions-3p
                        x y composite completions assumed2 ienv)))
@@ -2977,11 +2971,11 @@
 ;; or from the subset hypothesis.
 
 (defrule 3possibly-type-composite-conditions-3p-when-subset-fix
-  (implies (and (3possibly (type-composite-conditions-3p
+  (implies (and (3vl::may (type-composite-conditions-3p
                        x y composite completions assumed ienv))
                 (tset::subset (uid-triple-sfix assumed)
                               (uid-triple-sfix assumed2)))
-           (3possibly (type-composite-conditions-3p
+           (3vl::may (type-composite-conditions-3p
                    x y composite completions assumed2 ienv)))
   :use type-composite-conditions-3p-when-subset
   :disable type-composite-conditions-3p-when-subset)
@@ -2989,20 +2983,20 @@
 (defrule 3possibly-type-composite-conditions-3p-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-triple-setp assumed2)
-                (3possibly (type-composite-conditions-3p
+                (3vl::may (type-composite-conditions-3p
                        x y composite completions assumed ienv)))
-           (3possibly (type-composite-conditions-3p
+           (3vl::may (type-composite-conditions-3p
                    x y composite completions assumed2 ienv)))
   :use 3possibly-type-composite-conditions-3p-when-subset-fix
   :disable 3possibly-type-composite-conditions-3p-when-subset-fix)
 
 (defrule
   3possibly-type-struni-member-list-composite-conditions-3p-when-subset-fix
-  (implies (and (3possibly (type-struni-member-list-composite-conditions-3p
+  (implies (and (3vl::may (type-struni-member-list-composite-conditions-3p
                        x y composite completions assumed ienv))
                 (tset::subset (uid-triple-sfix assumed)
                               (uid-triple-sfix assumed2)))
-           (3possibly (type-struni-member-list-composite-conditions-3p
+           (3vl::may (type-struni-member-list-composite-conditions-3p
                    x y composite completions assumed2 ienv)))
   :use type-struni-member-list-composite-conditions-3p-when-subset
   :disable type-struni-member-list-composite-conditions-3p-when-subset)
@@ -3010,20 +3004,20 @@
 (defrule 3possibly-type-struni-member-list-composite-conditions-3p-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-triple-setp assumed2)
-                (3possibly (type-struni-member-list-composite-conditions-3p
+                (3vl::may (type-struni-member-list-composite-conditions-3p
                        x y composite completions assumed ienv)))
-           (3possibly (type-struni-member-list-composite-conditions-3p
+           (3vl::may (type-struni-member-list-composite-conditions-3p
                    x y composite completions assumed2 ienv)))
   :use 3possibly-type-struni-member-list-composite-conditions-3p-when-subset-fix
   :disable
   3possibly-type-struni-member-list-composite-conditions-3p-when-subset-fix)
 
 (defrule 3possibly-type-params-composite-conditions-3p-when-subset-fix
-  (implies (and (3possibly (type-params-composite-conditions-3p
+  (implies (and (3vl::may (type-params-composite-conditions-3p
                        x y composite completions assumed ienv))
                 (tset::subset (uid-triple-sfix assumed)
                               (uid-triple-sfix assumed2)))
-           (3possibly (type-params-composite-conditions-3p
+           (3vl::may (type-params-composite-conditions-3p
                    x y composite completions assumed2 ienv)))
   :use type-params-composite-conditions-3p-when-subset
   :disable type-params-composite-conditions-3p-when-subset)
@@ -3031,19 +3025,19 @@
 (defrule 3possibly-type-params-composite-conditions-3p-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-triple-setp assumed2)
-                (3possibly (type-params-composite-conditions-3p
+                (3vl::may (type-params-composite-conditions-3p
                        x y composite completions assumed ienv)))
-           (3possibly (type-params-composite-conditions-3p
+           (3vl::may (type-params-composite-conditions-3p
                    x y composite completions assumed2 ienv)))
   :use 3possibly-type-params-composite-conditions-3p-when-subset-fix
   :disable 3possibly-type-params-composite-conditions-3p-when-subset-fix)
 
 (defrule 3possibly-type-list-composite-conditions-3p-when-subset-fix
-  (implies (and (3possibly (type-list-composite-conditions-3p
+  (implies (and (3vl::may (type-list-composite-conditions-3p
                        x y composite completions assumed ienv))
                 (tset::subset (uid-triple-sfix assumed)
                               (uid-triple-sfix assumed2)))
-           (3possibly (type-list-composite-conditions-3p
+           (3vl::may (type-list-composite-conditions-3p
                    x y composite completions assumed2 ienv)))
   :use type-list-composite-conditions-3p-when-subset
   :disable type-list-composite-conditions-3p-when-subset)
@@ -3051,19 +3045,19 @@
 (defrule 3possibly-type-list-composite-conditions-3p-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-triple-setp assumed2)
-                (3possibly (type-list-composite-conditions-3p
+                (3vl::may (type-list-composite-conditions-3p
                        x y composite completions assumed ienv)))
-           (3possibly (type-list-composite-conditions-3p
+           (3vl::may (type-list-composite-conditions-3p
                    x y composite completions assumed2 ienv)))
   :use 3possibly-type-list-composite-conditions-3p-when-subset-fix
   :disable 3possibly-type-list-composite-conditions-3p-when-subset-fix)
 
 (defrule 3definitely-type-composite-conditions-3p-when-subset-fix
-  (implies (and (3definitely (type-composite-conditions-3p
+  (implies (and (3vl::must (type-composite-conditions-3p
                        x y composite completions assumed ienv))
                 (tset::subset (uid-triple-sfix assumed)
                               (uid-triple-sfix assumed2)))
-           (3definitely (type-composite-conditions-3p
+           (3vl::must (type-composite-conditions-3p
                    x y composite completions assumed2 ienv)))
   :use type-composite-conditions-3p-when-subset
   :disable type-composite-conditions-3p-when-subset)
@@ -3071,20 +3065,20 @@
 (defrule 3definitely-type-composite-conditions-3p-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-triple-setp assumed2)
-                (3definitely (type-composite-conditions-3p
+                (3vl::must (type-composite-conditions-3p
                        x y composite completions assumed ienv)))
-           (3definitely (type-composite-conditions-3p
+           (3vl::must (type-composite-conditions-3p
                    x y composite completions assumed2 ienv)))
   :use 3definitely-type-composite-conditions-3p-when-subset-fix
   :disable 3definitely-type-composite-conditions-3p-when-subset-fix)
 
 (defrule
   3definitely-type-struni-member-list-composite-conditions-3p-when-subset-fix
-  (implies (and (3definitely (type-struni-member-list-composite-conditions-3p
+  (implies (and (3vl::must (type-struni-member-list-composite-conditions-3p
                        x y composite completions assumed ienv))
                 (tset::subset (uid-triple-sfix assumed)
                               (uid-triple-sfix assumed2)))
-           (3definitely (type-struni-member-list-composite-conditions-3p
+           (3vl::must (type-struni-member-list-composite-conditions-3p
                    x y composite completions assumed2 ienv)))
   :use type-struni-member-list-composite-conditions-3p-when-subset
   :disable type-struni-member-list-composite-conditions-3p-when-subset)
@@ -3092,9 +3086,9 @@
 (defrule 3definitely-type-struni-member-list-composite-conditions-3p-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-triple-setp assumed2)
-                (3definitely (type-struni-member-list-composite-conditions-3p
+                (3vl::must (type-struni-member-list-composite-conditions-3p
                        x y composite completions assumed ienv)))
-           (3definitely (type-struni-member-list-composite-conditions-3p
+           (3vl::must (type-struni-member-list-composite-conditions-3p
                    x y composite completions assumed2 ienv)))
   :use
   3definitely-type-struni-member-list-composite-conditions-3p-when-subset-fix
@@ -3102,11 +3096,11 @@
   3definitely-type-struni-member-list-composite-conditions-3p-when-subset-fix)
 
 (defrule 3definitely-type-params-composite-conditions-3p-when-subset-fix
-  (implies (and (3definitely (type-params-composite-conditions-3p
+  (implies (and (3vl::must (type-params-composite-conditions-3p
                        x y composite completions assumed ienv))
                 (tset::subset (uid-triple-sfix assumed)
                               (uid-triple-sfix assumed2)))
-           (3definitely (type-params-composite-conditions-3p
+           (3vl::must (type-params-composite-conditions-3p
                    x y composite completions assumed2 ienv)))
   :use type-params-composite-conditions-3p-when-subset
   :disable type-params-composite-conditions-3p-when-subset)
@@ -3114,19 +3108,19 @@
 (defrule 3definitely-type-params-composite-conditions-3p-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-triple-setp assumed2)
-                (3definitely (type-params-composite-conditions-3p
+                (3vl::must (type-params-composite-conditions-3p
                        x y composite completions assumed ienv)))
-           (3definitely (type-params-composite-conditions-3p
+           (3vl::must (type-params-composite-conditions-3p
                    x y composite completions assumed2 ienv)))
   :use 3definitely-type-params-composite-conditions-3p-when-subset-fix
   :disable 3definitely-type-params-composite-conditions-3p-when-subset-fix)
 
 (defrule 3definitely-type-list-composite-conditions-3p-when-subset-fix
-  (implies (and (3definitely (type-list-composite-conditions-3p
+  (implies (and (3vl::must (type-list-composite-conditions-3p
                        x y composite completions assumed ienv))
                 (tset::subset (uid-triple-sfix assumed)
                               (uid-triple-sfix assumed2)))
-           (3definitely (type-list-composite-conditions-3p
+           (3vl::must (type-list-composite-conditions-3p
                    x y composite completions assumed2 ienv)))
   :use type-list-composite-conditions-3p-when-subset
   :disable type-list-composite-conditions-3p-when-subset)
@@ -3134,9 +3128,9 @@
 (defrule 3definitely-type-list-composite-conditions-3p-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-triple-setp assumed2)
-                (3definitely (type-list-composite-conditions-3p
+                (3vl::must (type-list-composite-conditions-3p
                        x y composite completions assumed ienv)))
-           (3definitely (type-list-composite-conditions-3p
+           (3vl::must (type-list-composite-conditions-3p
                    x y composite completions assumed2 ienv)))
   :use 3definitely-type-list-composite-conditions-3p-when-subset-fix
   :disable 3definitely-type-list-composite-conditions-3p-when-subset-fix)
@@ -3148,7 +3142,7 @@
                            (composite typep)
                            (completions type-completions-p)
                            (ienv ienvp))
-  :returns (3vl 3p)
+  :returns (3vl 3vl::p)
   :short "Check whether a type is a composite of two types
           [C17:6.2.7/3] [C23:6.2.7/3]."
   :long
@@ -3164,7 +3158,7 @@
      and the putative composite must be compatible with both.
      The remaining conditions are checked by
      @(tsee type-composite-conditions-3p)."))
-  (3and$ (type-compatible-3p x y completions ienv)
+  (3vl::and$ (type-compatible-3p x y completions ienv)
          (type-compatible-3p composite x completions ienv)
          (type-compatible-3p composite y completions ienv)
          (type-composite-conditions-3p
@@ -3181,11 +3175,10 @@
 (defrule type-composite-3p-under-iff-when-same
   (iff (type-composite-3p x x x completions ienv)
        t)
-  :enable (type-composite-3p 3and))
+  :enable type-composite-3p)
 
 (defrule 3possibly-type-composite-3p-when-same
-  (3possibly (type-composite-3p x x x completions ienv))
-  :enable (3possibly 3equiv))
+  (3vl::may (type-composite-3p x x x completions ienv)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -3245,7 +3238,7 @@
   :disable ((:e type-array-kind-const-len)))
 
 (defrule type-array-kind-composite-symmetric
-  (implies (3possibly (type-array-kind-compatible-3p x y))
+  (implies (3vl::may (type-array-kind-compatible-3p x y))
            (equal (type-array-kind-composite y x)
                   (type-array-kind-composite x y)))
   :enable (type-array-kind-compatible-3p
@@ -3256,8 +3249,8 @@
 
 (defrule
   3possibly-type-array-kind-compatible-3p-of-type-array-kind-composite-left
-  (implies (3possibly (type-array-kind-compatible-3p x y))
-           (3possibly (type-array-kind-compatible-3p
+  (implies (3vl::may (type-array-kind-compatible-3p x y))
+           (3vl::may (type-array-kind-compatible-3p
                         (type-array-kind-composite x y) x)))
   :enable (type-array-kind-compatible-3p
            type-array-kind-composite
@@ -3266,8 +3259,8 @@
 
 (defrule
   3possibly-type-array-kind-compatible-3p-of-type-array-kind-composite-right
-  (implies (3possibly (type-array-kind-compatible-3p x y))
-           (3possibly (type-array-kind-compatible-3p
+  (implies (3vl::may (type-array-kind-compatible-3p x y))
+           (3vl::may (type-array-kind-compatible-3p
                         (type-array-kind-composite x y) y)))
   :enable (type-array-kind-compatible-3p
            type-array-kind-composite
@@ -3316,7 +3309,7 @@
          (y (type-fix y))
          (completions (type-completions-fix completions))
          (assumed (uid-pair-sfix assumed))
-         ((when (3definitely (type-equal-3p x y)))
+         ((when (3vl::must (type-equal-3p x y)))
           (mv t assumed))
          ;; The more specific of two unknown types is the composite.
          ((when (type-case x :unknown))
@@ -3677,7 +3670,7 @@
          (next-uid-num (lnfix next-uid-num))
          ;; Two types that are definitely the same type
          ;; have that type as composite.
-         ((when (3definitely (type-equal-3p x y)))
+         ((when (3vl::must (type-equal-3p x y)))
           (mv x completions composites inputs next-uid-num))
          ;; The more specific of two unknown types wins.
          ((when (type-case x :unknown))

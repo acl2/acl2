@@ -15,7 +15,7 @@
 (include-book "std/util/defrule" :dir :system)
 (include-book "std/util/error-value-tuples" :dir :system)
 
-(include-book "kestrel/abstract-domains/many-valued-logics/3vl" :dir :system)
+(include-book "kestrel/abstract-domains/3vl/defs" :dir :system)
 (include-book "kestrel/data/tmap/cursor/defs" :dir :system)
 (include-book "kestrel/data/tmap/size-defs" :dir :system)
 (include-book "kestrel/utilities/er-soft-plus" :dir :system)
@@ -40,6 +40,9 @@
 (local (acl2::controlled-configuration :hooks nil))
 (local (include-book "std/basic/controlled-configuration" :dir :system))
 
+(local (include-book "kestrel/abstract-domains/3vl/type" :dir :system))
+(local (include-book "kestrel/abstract-domains/3vl/may-must" :dir :system))
+(local (include-book "kestrel/abstract-domains/3vl/or" :dir :system))
 (local (include-book "kestrel/data/tmap/top" :dir :system))
 (local (include-book "kestrel/data/tset/cardinality" :dir :system))
 (local (include-book "kestrel/data/tset/delete" :dir :system))
@@ -275,7 +278,7 @@
 (define sts-splittablep
   ((type c$::typep)
    (struct-uid c$::uidp))
-  :returns (splittable acl2::3p)
+  :returns (splittable 3vl::p)
   :short "Recognize a splittable type."
   :long
   (xdoc::topstring
@@ -303,7 +306,7 @@
   :measure (c$::type-count type))
 
 (defrule sts-splittablep-type-prescription
-  (acl2::3p (sts-splittablep type struct-uid))
+  (3vl::p (sts-splittablep type struct-uid))
   :rule-classes
   ((:type-prescription :typed-term (sts-splittablep type struct-uid))))
 
@@ -348,7 +351,7 @@
   (b* (((when (endp members)) nil)
        ((c$::type-struni-member member) (first members)))
     (or (not member.name?)
-        (acl2::3definitely (sts-splittablep member.type struct-uid))
+        (3vl::must (sts-splittablep member.type struct-uid))
         (not (tset::in member.name? right-members))
         (sts-any-left-members-p (rest members) struct-uid right-members)))
   :verify-guards :after-returns)
@@ -369,7 +372,7 @@
   (b* (((when (endp members)) nil)
        ((c$::type-struni-member member) (first members)))
     (or (and member.name?
-             (or (acl2::3definitely (sts-splittablep member.type struct-uid))
+             (or (3vl::must (sts-splittablep member.type struct-uid))
                  (and (tset::in member.name? right-members) t)))
         (sts-any-right-members-p (rest members) struct-uid right-members)))
   :verify-guards :after-returns)
@@ -401,7 +404,7 @@
        ((c$::type-struni-member member) (first members)))
     (or (and (or (not member.name?)
                  (not (tset::in member.name? right-members)))
-             (not (acl2::3definitely (sts-splittablep member.type struct-uid)))
+             (not (3vl::must (sts-splittablep member.type struct-uid)))
              (type-may-refer-to-struct-spec-p
                member.type
                (make-sts-struct-spec :uid struct-uid)
@@ -453,7 +456,7 @@
     ((type c$::typep)
      (struct-uid c$::uidp)
      (in-chain booleanp))
-    :returns (occurs acl2::3p)
+    :returns (occurs 3vl::p)
     :parents (type/type-list-struct-occurs-unsupported-p)
     :short "Check whether the split struct type occurs in a type
             in an unsupported context."
@@ -520,7 +523,7 @@
                            nil))
       :array (type-struct-occurs-unsupported-p type.of struct-uid nil)
       :pointer (type-struct-occurs-unsupported-p type.to struct-uid in-chain)
-      :function (acl2::3or
+      :function (3vl::or
                   (type-struct-occurs-unsupported-p type.ret struct-uid t)
                   (type-params-struct-occurs-unsupported-p type.params struct-uid))
       :otherwise nil)
@@ -529,7 +532,7 @@
   (define type-params-struct-occurs-unsupported-p
     ((params c$::type-params-p)
      (struct-uid c$::uidp))
-    :returns (occurs acl2::3p)
+    :returns (occurs 3vl::p)
     :parents (type/type-list-struct-occurs-unsupported-p)
     :short "Check whether the split struct type occurs
             in function type parameters
@@ -546,7 +549,7 @@
   (define type-param-list-struct-occurs-unsupported-p
     ((types type-listp)
      (struct-uid c$::uidp))
-    :returns (occurs acl2::3p)
+    :returns (occurs 3vl::p)
     :parents (type/type-list-struct-occurs-unsupported-p)
     :short "Check whether the split struct type occurs
             in any function parameter type
@@ -566,7 +569,7 @@
       and leaves the parameter type unchanged.")
     (if (endp types)
         nil
-      (acl2::3or
+      (3vl::or
         (b* ((type (first types)))
           (if (eq (sts-splittablep type struct-uid) t)
               nil
@@ -578,7 +581,7 @@
     ((members c$::type-struni-member-listp)
      (struct-uid c$::uidp)
      (in-chain booleanp))
-    :returns (occurs acl2::3p)
+    :returns (occurs 3vl::p)
     :parents (type/type-list-struct-occurs-unsupported-p)
     :short "Check whether the split struct type occurs
             in any struct/union member type
@@ -602,7 +605,7 @@
                  (eq (sts-splittablep member.type struct-uid) t))
             (type-member-list-struct-occurs-unsupported-p
               (rest members) struct-uid in-chain)
-          (acl2::3or
+          (3vl::or
             (type-struct-occurs-unsupported-p
               member.type
               struct-uid
@@ -5310,7 +5313,7 @@
                 (c$::type-struct->uid current-type?)
               (c$::irr-uid)))
        ((when (or (not current-type?)
-                  (not (3possibly
+                  (not (3vl::may
                         (c$::type-compatible-3p
                           primary-type
                           current-type?
