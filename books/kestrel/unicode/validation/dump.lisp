@@ -36,6 +36,8 @@
 (include-book "../mixed-scripts")
 (include-book "../names")
 (include-book "../code-point-labels")
+(include-book "../grapheme-cluster-break")
+(include-book "../indic-conjunct-break")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -108,6 +110,10 @@
 ;           file NameAliases.txt, separated by vertical bars;
 ;           each is the alias, a colon, and its type; empty if it has none
 ;   label   its label; empty if it has a name
+;   gcb     its Grapheme_Cluster_Break, by its name in the file
+;           GraphemeBreakProperty.txt, such as SpacingMark, or Other
+;   incb    its Indic_Conjunct_Break: None, Linker, Consonant or Extend
+;   gext    1 if it has Grapheme_Extend, 0 otherwise
 ;
 ; Numbers are in decimal; the code points of a sequence, and the items
 ; of a set, are separated by spaces.
@@ -297,7 +303,16 @@
        (state (dump-name-aliases (code-point-name-aliases cp ver)
                                  channel state))
        (state (princ$ ";" channel state))
-       (state (princ$ (code-point-label cp ver) channel state)))
+       (state (princ$ (code-point-label cp ver) channel state))
+       (state (princ$ ";" channel state))
+       (state (princ$ (grapheme-cluster-break-name
+                       (code-point-grapheme-cluster-break cp ver))
+                      channel state))
+       (state (princ$ ";" channel state))
+       (state (princ$ (indic-conjunct-break-name
+                       (code-point-indic-conjunct-break cp ver))
+                      channel state))
+       (state (dump-flag (grapheme-extend-p cp ver) channel state)))
     (newline channel state)))
 
 (defun dump-code-points (cp ver channel state)
@@ -322,8 +337,9 @@
        (state (princ$ "ids;idc;sc;scx;bc;blk;dd;" channel state))
        (state (princ$ "emoji;epres;emod;ebase;ecomp;extpict;ri;idst;idty;"
                       channel state))
-       (state (princ$ "skel;skelk;skelm;ass;wspace;name;aliases;label"
+       (state (princ$ "skel;skelk;skelm;ass;wspace;name;aliases;label;"
                       channel state))
+       (state (princ$ "gcb;incb;gext" channel state))
        (state (newline channel state))
        (state (dump-code-points 0 ver channel state)))
     (close-output-channel channel state)))

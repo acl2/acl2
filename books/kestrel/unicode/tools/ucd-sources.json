@@ -64,6 +64,14 @@
       "sha256": "ff58e5823bd095166564a006e47d111130813dcf8bf234ef79fa51a870edb48f",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/UnicodeData.txt"
     },
+    "auxiliary/GraphemeBreakProperty.txt": {
+      "sha256": "c29360bd6f7132811d701d29069541e827eb44bfc4c8fbde8c370d6982689dc1",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/auxiliary/GraphemeBreakProperty.txt"
+    },
+    "auxiliary/GraphemeBreakTest.txt": {
+      "sha256": "ee2b9354d270ac061b29f09662cafea06341d77e704b8cc6bd72aaeeda363cb5",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/auxiliary/GraphemeBreakTest.txt"
+    },
     "emoji/emoji-data.txt": {
       "sha256": "f1365a5173eee18e1f98b240cdc492e84a25f1ce7e0c9d1094eb29c41a22696a",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/emoji/emoji-data.txt"
@@ -166,6 +174,14 @@
       "sha256": "2e1efc1dcb59c575eedf5ccae60f95229f706ee6d031835247d843c11d96470c",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/UnicodeData.txt"
     },
+    "auxiliary/GraphemeBreakProperty.txt": {
+      "sha256": "d6b51d1d2ae5c33b451b7ed994b48f1f4dc62b2272a5831e7fd418514a6bae89",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/auxiliary/GraphemeBreakProperty.txt"
+    },
+    "auxiliary/GraphemeBreakTest.txt": {
+      "sha256": "e2d134d2c52919bace503ebb6a551c1855fe1a1faec18478c78fff254a1793ec",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/auxiliary/GraphemeBreakTest.txt"
+    },
     "emoji/emoji-data.txt": {
       "sha256": "2cb2bb9455cda83e8481541ecf5b6dfda66a3bb89efa3fa7c5297eccf607b72b",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/emoji/emoji-data.txt"
@@ -267,6 +283,14 @@
     "UnicodeData.txt": {
       "sha256": "0736451de439ae7baf1425136617da495e09ee5afbe6e394374db7009ea08950",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/UnicodeData.txt"
+    },
+    "auxiliary/GraphemeBreakProperty.txt": {
+      "sha256": "0839dcb79e4ac639ecd538b1abf7c9d22e3f9dd265b7e182d33627aa4d75b45a",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/auxiliary/GraphemeBreakProperty.txt"
+    },
+    "auxiliary/GraphemeBreakTest.txt": {
+      "sha256": "b0cf047ee94485bbdc846de2b902f5f8a815f6b674f9d04223cddadd91c9df31",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/auxiliary/GraphemeBreakTest.txt"
     },
     "emoji/emoji-data.txt": {
       "sha256": "80d00f8e616a0ef27fd6b8de3b758c06383b5d917e2977709578e68baf733bf1",

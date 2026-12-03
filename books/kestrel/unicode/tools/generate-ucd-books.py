@@ -70,8 +70,10 @@ What is read, and how:
     values like any others; nothing here removes them.
 
   * The properties with many values (General_Category, Bidi_Class,
-    Script, Script_Extensions, Block, Identifier_Type) are written as
-    lists of runs that cover every code point, the defaults included.
+    Script, Script_Extensions, Block, Identifier_Type,
+    Grapheme_Cluster_Break) are written as lists of runs that cover every
+    code point, the defaults included.  Indic_Conjunct_Break is written
+    as the lists of ranges of its three values other than None.
     The default of Script_Extensions is written "<script>" in its file:
     it is the set of the one script that the Script property gives.
 
@@ -91,6 +93,9 @@ What is read, and how:
   * The aliases of the names are read from NameAliases.txt.  A code
     point can have several; they are kept in the order of the file.
 
+  * GraphemeBreakTest.txt is written with, for each line, the rules
+    that its comment gives for the positions inside its string; the
+    script checks that they agree with the breaks of the line.
   * The lines of NormalizationTest.txt are written in full for the
     lowest version only.  The book of a later version writes each part
     as edits of the lines of the same part of the version before it
@@ -139,6 +144,8 @@ UCD_FILES = {
     "extracted/DerivedName.txt": True,
     "Jamo.txt": True,
     "NameAliases.txt": True,
+    "auxiliary/GraphemeBreakProperty.txt": True,
+    "auxiliary/GraphemeBreakTest.txt": True,
     "CompositionExclusions.txt": False,
     "extracted/DerivedDecompositionType.txt": False,
     "PropertyValueAliases.txt": False,
@@ -171,6 +178,24 @@ BIDI_EXPLICIT_FORMATTING = ["LRE", "RLE", "LRO", "RLO", "PDF",
 # UAX #44, Table 12.  This is also the order of the constructors of the
 # ACL2 type general-category; the names of the constructors are the long
 # aliases, which this script takes from PropertyValueAliases.txt.
+# The values of Grapheme_Cluster_Break in the order of UAX #29, Table 2,
+# without the four obsolete ones, which no code point has; Other is the
+# default.
+GRAPHEME_CLUSTER_BREAKS = ["CR", "LF", "Control", "Extend", "ZWJ",
+                           "Regional_Indicator", "Prepend", "SpacingMark",
+                           "L", "V", "T", "LV", "LVT", "Other"]
+
+# The rules of UAX #29, Section 3.1.1, as numbered in the comments of
+# GraphemeBreakTest.txt, for the positions inside a string.
+GRAPHEME_BREAK_RULES = {"3.0": "gb3", "4.0": "gb4", "5.0": "gb5",
+                        "6.0": "gb6", "7.0": "gb7", "8.0": "gb8",
+                        "9.0": "gb9", "9.1": "gb9a", "9.2": "gb9b",
+                        "9.3": "gb9c", "11.0": "gb11", "12.0": "gb12",
+                        "13.0": "gb13", "999.0": "gb999"}
+
+# The rules that break.
+GRAPHEME_BREAKING_RULES = {"gb4", "gb5", "gb999"}
+
 GENERAL_CATEGORIES = ["Lu", "Ll", "Lt", "Lm", "Lo",
                       "Mn", "Mc", "Me",
                       "Nd", "Nl", "No",
@@ -653,7 +678,13 @@ class Book:
         self.lines[-1] += "))"
         self.blank()
         self.assert_equal("(len %s)" % const, len(runs))
-        self.assert_holds("(%s 0 #x10FFFF %s)" % (covers, const))
+        form = "(%s 0 #x10FFFF %s)" % (covers, const)
+        if len(" " + form + ")") <= 80:
+            self.assert_holds(form)
+        else:
+            self.lines.append("(assert-event")
+            self.lines.append(" (%s" % covers)
+            self.lines.append("  0 #x10FFFF %s))" % const)
         self.blank()
         return const
 
@@ -731,10 +762,19 @@ def book_derived_core_properties(version, sources):
                     binary_property(source, parsed,
                                     "Default_Ignorable_Code_Point"),
                     "Default_Ignorable_Code_Point")
-    for name in ["ID_Start", "ID_Continue"]:
+    for name in ["ID_Start", "ID_Continue", "Grapheme_Extend"]:
         book.rule()
         book.range_list(name.lower().replace("_", "-"),
                         binary_property(source, parsed, name), name)
+    incb = enumerated_property(source, parsed, "InCB")
+    if set(incb) != {"None", "Linker", "Consonant", "Extend"}:
+        die("%s: the values of InCB are not None, Linker, Consonant"
+            " and Extend" % source.relpath)
+    for value in ["Linker", "Consonant", "Extend"]:
+        book.rule()
+        book.range_list("indic-conjunct-break-" + value.lower(),
+                        [v == value for v in incb],
+                        "Indic_Conjunct_Break=" + value)
     return book
 
 
@@ -756,7 +796,8 @@ def book_prop_list(version, sources):
                  "Prepended_Concatenation_Mark", "Pattern_Syntax",
                  "Other_ID_Start", "Other_ID_Continue",
                  "ID_Compat_Math_Start", "ID_Compat_Math_Continue",
-                 "Regional_Indicator", "White_Space"]:
+                 "Regional_Indicator", "White_Space",
+                 "Other_Grapheme_Extend"]:
         book.rule()
         book.range_list(name.lower().replace("_", "-"),
                         binary_property(source, parsed, name), name)
@@ -1472,6 +1513,134 @@ def book_identifier_type(version, sources):
              " (identifier-type-%s)" % t.lower().replace("_", "-"),
              " %s)" % const],
             count[t])
+    return book
+
+
+def book_grapheme_break_property(version, sources):
+    source = sources["auxiliary/GraphemeBreakProperty.txt"]
+    book = Book(version, "grapheme-break-property",
+                "Grapheme_Cluster_Break, from"
+                " auxiliary/GraphemeBreakProperty.txt.",
+                [source], ["grapheme-cluster-break-tables"],
+                ["std/util/defconsts"])
+    value = enumerated_property(source, parse_property_file(source))
+    if set(value) != set(GRAPHEME_CLUSTER_BREAKS):
+        die("%s: the values are not the fourteen of UAX #29, Table 2"
+            % source.relpath)
+    runs = to_runs(value)
+    count = {v: 0 for v in GRAPHEME_CLUSTER_BREAKS}
+    for lo, hi, v in runs:
+        count[v] += hi - lo + 1
+    book.comment(
+        "The Grapheme_Cluster_Break of every code point, as a list of"
+        " runs:\n"
+        "each run is a first code point, a last code point,\n"
+        "and the value that all the code points from the first to the last"
+        " have.\n"
+        "A run is written as a triple, with the name of the value;\n"
+        "the macro grapheme-cluster-break-run-table makes the list of runs"
+        " from\nthe triples.\n"
+        "The runs are maximal and in order, and cover every code point.\n"
+        "The code points that the file does not list have the value"
+        " Other,\nas its @missing line says.\n"
+        "%d runs.  Code points per value:" % len(runs))
+    for v in GRAPHEME_CLUSTER_BREAKS:
+        book.comment("  %-18s %7d" % (v, count[v]))
+    book.blank()
+    const = book.run_table("grapheme-cluster-break",
+                           "grapheme-cluster-break-run-table",
+                           "grapheme-cluster-break-run-list-covers-p", runs,
+                           lambda v: [v])
+    book.comment("The number of code points that have each value.")
+    book.blank()
+    for v in GRAPHEME_CLUSTER_BREAKS:
+        name = re.sub(r"(?<=[a-z])(?=[A-Z])", "-", v).lower()
+        book.assert_range_list_size(
+            ["(grapheme-cluster-break-run-list-ranges",
+             " (grapheme-cluster-break-%s)" % name.replace("_", "-"),
+             " %s)" % const],
+            count[v])
+    return book
+
+
+def book_grapheme_break_test(version, sources):
+    source = sources["auxiliary/GraphemeBreakTest.txt"]
+    book = Book(version, "grapheme-break-test",
+                "The test of the extended grapheme clusters,"
+                " auxiliary/GraphemeBreakTest.txt.",
+                [source], [], [])
+    tests = []
+    for number, line in enumerate(source.lines, start=1):
+        where = "%s:%d" % (source.relpath, number)
+        if not line.strip() or line.startswith("#"):
+            continue
+        if "#" not in line:
+            die("%s: no comment with the rules" % where)
+        data, comment = line.split("#", 1)
+        tokens = data.split()
+        if len(tokens) < 3 or len(tokens) % 2 == 0 \
+           or tokens[0] != "\u00f7" or tokens[-1] != "\u00f7":
+            die("%s: not a string between two breaks" % where)
+        cps = [int(t, 16) for t in tokens[1::2]]
+        marks = tokens[2:-1:2]
+        numbers = re.findall(r"\[([0-9.]+)\]", comment)
+        # The start and the end of the string are [0.2] and [0.3] up to
+        # Unicode 17.0.0, and [1.0] and [2.0] from 18.0.0 on.
+        if len(numbers) != len(cps) + 1 \
+           or numbers[0] not in ("0.2", "1.0") \
+           or numbers[-1] not in ("0.3", "2.0"):
+            die("%s: the rules in the comment do not fit the string"
+                % where)
+        rules = []
+        for mark, n in zip(marks, numbers[1:-1]):
+            if n not in GRAPHEME_BREAK_RULES or mark not in "\u00f7\u00d7":
+                die("%s: unknown rule %s or mark %s" % (where, n, mark))
+            rule = GRAPHEME_BREAK_RULES[n]
+            if (mark == "\u00f7") != (rule in GRAPHEME_BREAKING_RULES):
+                die("%s: the mark does not fit rule %s" % (where, n))
+            rules.append(rule)
+        tests.append((cps, rules))
+    book.comment(
+        "The lines of the file, in order: for each line,\n"
+        "the code points of the string, and the rules of UAX #29,"
+        " Section 3.1.1,\nthat the comment of the line gives"
+        " for the positions inside the string,\n"
+        "from left to right; the rules GB4, GB5 and GB999 break,"
+        " the others do not.\n"
+        "The breaks of the line are where these rules break;"
+        " this script checks it.\n"
+        "The string of a line is never empty, and it always has a break"
+        " at its start\nand at its end (rules GB1 and GB2).\n"
+        "%d lines." % len(tests))
+    book.blank()
+    const = book.constant("grapheme-break-test")
+    book.lines.append("(defconst %s" % const)
+    first = True
+    for cps, rules in tests:
+        head = "  '(" if first else "    "
+        first = False
+        text = "(%s)" % " ".join(hexcp(cp) for cp in cps)
+        rule_text = "(%s)" % " ".join(":" + r for r in rules)
+        line = head + "(" + text + " " + rule_text + ")"
+        if len(line) <= 79:
+            book.lines.append(line)
+            continue
+        # The code points, then the rules, each on as many lines as they
+        # take.
+        for words, indent, close in [
+                ([hexcp(cp) for cp in cps], head + "((", ")"),
+                ([":" + r for r in rules], "     (", "))")]:
+            current = indent + words[0]
+            for word in words[1:]:
+                if len(current) + 1 + len(word) > 77:
+                    book.lines.append(current)
+                    current = " " * len(indent) + word
+                else:
+                    current += " " + word
+            book.lines.append(current + close)
+    book.lines[-1] += "))"
+    book.blank()
+    book.assert_equal("(len %s)" % const, len(tests))
     return book
 
 
@@ -2294,7 +2463,9 @@ BOOKS = [book_derived_core_properties,
          book_jamo,
          book_derived_name,
          book_name_aliases,
-         book_normalization_test]
+         book_normalization_test,
+         book_grapheme_break_property,
+         book_grapheme_break_test]
 
 
 ###############################################################################

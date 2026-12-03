@@ -182,6 +182,23 @@
      "The @('Pattern_White_Space') and @('Pattern_Syntax') properties:
       see @(see pattern-white-space) and @(see pattern-syntax)."))
    (xdoc::p
+    "From [UAX #29], Unicode Text Segmentation:")
+   (xdoc::ul
+    (xdoc::li
+     "The @('Grapheme_Cluster_Break') property [UAX #29, Table 2],
+      checked against the descriptions of that table:
+      see @(see grapheme-cluster-break-property).")
+    (xdoc::li
+     "The rules for the boundaries of grapheme clusters
+      [UAX #29, Section 3.1.1],
+      with the form of rule GB9c of each version,
+      and the extended grapheme clusters of a text,
+      with the proofs that no cluster is empty,
+      that the clusters put together are the text,
+      and that the clusters are the pieces
+      between the positions whose rules make a boundary:
+      see @(see grapheme-cluster-boundaries)."))
+   (xdoc::p
     "From [UAX #44], the Unicode Character Database,
      the following properties, each for every supported version:")
    (xdoc::ul
@@ -256,7 +273,13 @@
       @('Other_ID_Start'), @('Other_ID_Continue'),
       @('ID_Compat_Math_Start'), @('ID_Compat_Math_Continue'),
       @('Pattern_White_Space') and @('Pattern_Syntax'), as said above;
-      and @('Regional_Indicator'), with the emoji properties below."))
+      and @('Regional_Indicator'), with the emoji properties below.")
+    (xdoc::li
+     "@('Grapheme_Extend'), with @('Other_Grapheme_Extend')
+      and the proof that it is what @('DerivedCoreProperties.txt')
+      derives it from: see @(see grapheme-extend).
+      @('Indic_Conjunct_Break'):
+      see @(see indic-conjunct-break-property)."))
    (xdoc::p
     "From [UTS #39], Unicode Security Mechanisms:")
    (xdoc::ul
@@ -423,7 +446,7 @@
       the named sequences [Unicode, Section 4.8];
       case mappings, case folding,
       and the properties @('Alphabetic'), @('Lowercase'), @('Uppercase'),
-      @('Cased'), @('Case_Ignorable') and @('Grapheme_Extend');
+      @('Cased') and @('Case_Ignorable');
       numeric values other than those of the decimal digits;
       the property @('Bidi_Mirrored');
       @('Joining_Type') and the other properties
@@ -465,8 +488,9 @@
       and the higher-level protocols [UAX #9, Section 4.3]
       other than giving the direction of a paragraph.")
     (xdoc::li
-     "[UAX #29], text segmentation:
-      grapheme clusters, words and sentences.
+     "From [UAX #29]:
+      the legacy grapheme clusters,
+      and the boundaries of words and of sentences.
       Also [UAX #14], line breaking.")
     (xdoc::li
      "From [UTS #39]:
@@ -615,9 +639,9 @@
       and, of [UTS #39], the skeleton
       and the bidirectional skeleton of a string,
       mixed-script detection and mixed-number detection,
-      and the names of characters, the aliases of the names
+      the names of characters, the aliases of the names
       and the labels of the code points without a name,
+      and the extended grapheme clusters of [UAX #29],
       which are modeled.
-      It also takes grapheme clusters and emoji sequences,
-      which are not.")))
+      It also takes emoji sequences, which are not.")))
   :order-subtopics t)

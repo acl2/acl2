@@ -124,7 +124,8 @@ def main():
                  "nchar", "dep", "pcm", "psyn", "ids", "idc", "sc", "scx",
                  "bc", "blk", "dd", "emoji", "epres", "emod", "ebase",
                  "ecomp", "extpict", "ri", "idst", "idty", "skel", "skelk",
-                 "skelm", "ass", "wspace", "name", "aliases", "label"]:
+                 "skelm", "ass", "wspace", "name", "aliases", "label",
+                 "gcb", "incb", "gext"]:
         if name not in index:
             die("%s: no column %s" % (sys.argv[1], name))
 

@@ -73,8 +73,9 @@ validated.
   it treats as one neutral character.
 - UAX: Unicode Standard Annex.  UAX #9 is the Unicode Bidirectional
   Algorithm, UAX #15 is Unicode Normalization Forms, UAX #24 is Unicode
-  Script Property, UAX #31 is Unicode Identifiers and Syntax, UAX #44 is
-  the Unicode Character Database.  UTS: Unicode Technical Standard.
+  Script Property, UAX #29 is Unicode Text Segmentation, UAX #31 is
+  Unicode Identifiers and Syntax, UAX #44 is the Unicode Character
+  Database.  UTS: Unicode Technical Standard.
   UTS #39 is Unicode Security Mechanisms, UTS #46 is Unicode IDNA
   Compatibility Processing, UTS #51 is Unicode Emoji, and UTS #55 is
   Unicode Source Code Handling.
@@ -93,6 +94,12 @@ validated.
   the number of the rule of UAX #44, Section 5.9.2, for the loose matching
   of names: the rule that says which differences between two strings do
   not count when the strings are compared as names.
+- A grapheme cluster is what a reader takes as one character, such as a
+  letter with its accents or a flag made of two regional indicators.
+  UAX #29 defines two kinds, the extended grapheme clusters, which it
+  recommends, and the legacy ones; this library has the extended ones.
+  Its rules for the boundaries between clusters are numbered GB1 to
+  GB999.  `InCB` is short for the property `Indic_Conjunct_Break`.
 - ICU: International Components for Unicode, an implementation of
   Unicode in C, C++ and Java.
 - UCD: Unicode Character Database.
@@ -119,6 +126,10 @@ validated.
 | `mixed-scripts` | Mixed-script detection: the augmented script set of a code point, the resolved script set of a list (`resolved-script-set`), and whether a list is single-script (`single-script-p`). |
 | `mixed-numbers` | Mixed-number detection: whether a list has decimal digits of more than one system (`mixed-number-systems-p`). |
 | `identifier-chunks` | The identifier word boundaries of UTS #55 (`identifier-word-boundary-p`) and the chunks of an identifier (`identifier-chunks`), with the proofs that the chunks put together are the identifier and that no chunk is empty. |
+| `grapheme-clusters` | The rules of UAX #29, Section 3.1.1, for the boundaries of grapheme clusters (`grapheme-boundary-rule-at`, `grapheme-boundary-p`), with the form of rule GB9c of each version, and the extended grapheme clusters of a list of code points (`grapheme-clusters`), with the proofs that no cluster is empty, that the clusters put together are the list, and that the clusters are the pieces between the positions whose rules make a boundary (`grapheme-pieces`). |
+| `grapheme-cluster-break` | `Grapheme_Cluster_Break` (`code-point-grapheme-cluster-break`), with the proofs that its values are what UAX #29, Table 2, describes: `Extend` is `Grapheme_Extend` or `Emoji_Modifier`, `SpacingMark` and `Control` are as described (except that the tag characters are `Extend`, not `Control`), and `LV` and `LVT` are the Hangul syllables without and with a trailing consonant. |
+| `grapheme-extend` | `Grapheme_Extend` and `Other_Grapheme_Extend`, with the proof that `Grapheme_Extend` is `Me`, `Mn` and `Other_Grapheme_Extend`. |
+| `indic-conjunct-break` | `Indic_Conjunct_Break` (`code-point-indic-conjunct-break`), with the proof that its three lists of ranges have no code point in common. |
 | `pattern-white-space` | `Pattern_White_Space`. |
 | `white-space` | `White_Space` (`white-space-p`): the spaces and line separators of ordinary text, which is another set than `Pattern_White_Space`. |
 | `pattern-syntax` | `Pattern_Syntax`. |
@@ -190,19 +201,21 @@ validated.
 | `bidi-class-tables` | The fixtype of the twenty-three values of `Bidi_Class`, with the predicates for the strong, weak, neutral and explicit formatting classes; the runs of that property. |
 | `block-tables` | The runs of `Block`, whose values are the names of the blocks, as strings. |
 | `identifier-type-tables` | The fixtype of the twelve values of `Identifier_Type`, and the runs of that property, whose values are lists of types. |
+| `grapheme-cluster-break-tables` | The fixtype of the fourteen values of `Grapheme_Cluster_Break`, and the runs of that property. |
 | `name-tables` | The fixtypes of the tables of the names: the tree maps from code points to names, the patterns of the names that end in the code point, and the tree maps from the keys of loose matching to code points.  The fixtypes of the aliases of the names, of their types, and of the tree maps from code points to lists of aliases. |
 | `coverage` | Documentation only: what the library models of each Unicode specification, what it does not, and for which programming languages that is enough. |
 | `top` | All of the above, and the overview topics of the documentation. |
 | `data/v<version>/` | **Generated** tables, one book per file of the Unicode Character Database, and three books from the data files of UTS #39. |
 | `data/bidi/` | **Generated**: the two conformance files of the bidirectional algorithm, which are the same for all the supported versions. |
 | `data/names/` | **Generated**: the names of the Hangul syllables as `DerivedName.txt` lists them, which are the same for all the supported versions.  Only a test loads it. |
-| `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt` and `BidiCharacterTest.txt`. |
+| `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt` and `GraphemeBreakTest.txt`. |
 | `tools/` | The generator of the data books, and the pinned SHA-256 of its inputs. |
-| `validation/` | Tools to compare the library, on every code point, with other implementations, and to compare the displayed text of random strings with ICU. |
+| `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, and to compare the grapheme clusters of random strings with the Rust crate `unicode-segmentation`. |
 
 What is not modeled is listed, specification by specification, in the
 documentation topic `unicode-coverage` (book `coverage`).  Among other
-things: case mappings, text segmentation, emoji sequences, the names
+things: case mappings, the boundaries of words, sentences and lines,
+emoji sequences, the names
 of sequences of characters, and collation.  That topic is also the
 only place where the library names programming languages: it says, for C,
 Java, Python, Rust, Scheme and Remora, whether the library has all that
@@ -676,6 +689,35 @@ About the chunks of an identifier (UTS #55):
   `not-script-set-empty-p-of-code-point-augmented-script-set`: a single
   code point is never mixed-script.
 
+About grapheme clusters (UAX #29).  What says that the rules are right is
+the test `GraphemeBreakTest.txt` (see "Validation"); these theorems are
+about the clusters and the properties:
+
+- `flatten-of-grapheme-clusters`: the extended grapheme clusters of a
+  list, put together in order, are the list.
+  `not-member-equal-of-nil-and-grapheme-clusters`: no cluster is empty.
+  `consp-of-grapheme-clusters`: a list has a cluster exactly when it is
+  not empty.  `grapheme-clusters-in-terms-of-grapheme-pieces`: the
+  clusters are the pieces between the positions whose rules make a
+  boundary.
+- `grapheme-cluster-break-extend-iff`: a code point has the
+  `Grapheme_Cluster_Break` value `Extend` exactly when it has
+  `Grapheme_Extend` or `Emoji_Modifier` (UAX #29, Table 2).
+  `grapheme-cluster-break-ranges-of-spacing-mark` and
+  `grapheme-cluster-break-ranges-of-control`: the code points of
+  `SpacingMark` and of `Control` are those that Table 2 describes, except
+  that those of `Grapheme_Extend` are not `Control` (see "Issues found in
+  the specifications and in other software").
+  `code-point-grapheme-cluster-break-when-hangul-syllable-p`: a Hangul
+  syllable is `LV` if it has no trailing consonant and `LVT` if it has
+  one, by the arithmetic of the Hangul syllables; and only Hangul
+  syllables are `LV` or `LVT`.
+- `grapheme-extend-p-in-terms-of-other-properties`: `Grapheme_Extend` is
+  `Me`, `Mn` and `Other_Grapheme_Extend`, as `DerivedCoreProperties.txt`
+  says.  `indic-conjunct-break-consonant-iff` and two more: the three
+  lists of ranges of `Indic_Conjunct_Break` have no code point in common,
+  so each value is had exactly by the code points of its list.
+
 About the Unicode Bidirectional Algorithm.  What says that the
 definitions are right is the conformance tests (see "Validation"); these
 theorems are about what the algorithm does:
@@ -985,6 +1027,10 @@ supported version, and nothing else of this library.
 | `code-point-augmented-script-set`, `resolved-script-set`, `single-script-p`, `mixed-script-p`; the types `writing-system` and `script-set` | `mixed-scripts` | `scripts`, and the books that it loads | `scripts`, `script-extensions` |
 | `decimal-digit-zeros`, `mixed-number-systems-p` | `mixed-numbers` | `decimal-digits`, and the books that it loads | `unicode-data` |
 | `identifier-word-boundary-p`, `identifier-chunks` | `identifier-chunks` | `general-category`, `scripts`, `range-operations`, and the books that those load | `derived-general-category`, `scripts`, `script-extensions` |
+| `grapheme-extend-p`, `other-grapheme-extend-p` | `grapheme-extend` | `general-category`, `range-operations`, `range-trees`, and the books that those load | `derived-core-properties`, `prop-list`, `derived-general-category` |
+| `code-point-indic-conjunct-break`; the type `indic-conjunct-break` | `indic-conjunct-break` | `code-points`, `versions`, `ranges`, `range-trees`, `range-operations` | `derived-core-properties` |
+| `code-point-grapheme-cluster-break`, `grapheme-cluster-break-ranges`; the type `grapheme-cluster-break` | `grapheme-cluster-break` | `grapheme-cluster-break-tables`, `grapheme-extend`, `emoji`, `default-ignorable`, `prepended-concatenation-marks`, `hangul`, and the books that those load | `grapheme-break-property`, and the tables of those books |
+| `grapheme-clusters`, `grapheme-boundary-p`, `grapheme-boundary-rule-at`, `grapheme-boundary-rules`, `grapheme-pieces`; the type `grapheme-boundary-rule` | `grapheme-clusters` | `grapheme-cluster-break`, `indic-conjunct-break`, and the books that those load | the tables of those books |
 | `code-point-general-category`, `general-category-ranges`, `assigned-p`; the type `general-category` and its predicates such as `general-category-letter-p` | `general-category` | `code-points`, `versions`, `ranges`, `range-trees`, `general-category-tables` | `derived-general-category` |
 | `general-category-changes`, `general-category-changes-of-assigned`, and the theorem that the `General_Category` of an assigned code point stays the same, with one exception | `general-category-changes` | `general-category`, `range-operations`, and the books that those load | `derived-general-category` |
 | `ranges-union`, `ranges-intersection`, `ranges-difference`, `ranges-complement`, `ranges-normalize`, `range-list-code-points` | `range-operations` | `code-points`, `ranges` | none |
@@ -1112,8 +1158,8 @@ of UTS #39:
 
 | UCD file | Generated book | Tables |
 |----------|----------------|--------|
-| `DerivedCoreProperties.txt` | `derived-core-properties` | `XID_Start`, `XID_Continue`, `Default_Ignorable_Code_Point`, `ID_Start`, `ID_Continue` |
-| `PropList.txt` | `prop-list` | `Pattern_White_Space`, `Bidi_Control`, `Join_Control`, `Variation_Selector`, `Noncharacter_Code_Point`, `Deprecated`, `Prepended_Concatenation_Mark`, `Pattern_Syntax`, `Other_ID_Start`, `Other_ID_Continue`, `ID_Compat_Math_Start`, `ID_Compat_Math_Continue`, `Regional_Indicator` |
+| `DerivedCoreProperties.txt` | `derived-core-properties` | `XID_Start`, `XID_Continue`, `Default_Ignorable_Code_Point`, `ID_Start`, `ID_Continue`, `Grapheme_Extend`; the ranges of the three values of `Indic_Conjunct_Break` other than `None` |
+| `PropList.txt` | `prop-list` | `Pattern_White_Space`, `Bidi_Control`, `Join_Control`, `Variation_Selector`, `Noncharacter_Code_Point`, `Deprecated`, `Prepended_Concatenation_Mark`, `Pattern_Syntax`, `Other_ID_Start`, `Other_ID_Continue`, `ID_Compat_Math_Start`, `ID_Compat_Math_Continue`, `Regional_Indicator`, `White_Space`, `Other_Grapheme_Extend` |
 | `extracted/DerivedGeneralCategory.txt` | `derived-general-category` | `General_Category` |
 | `extracted/DerivedCombiningClass.txt` | `derived-combining-class` | `Canonical_Combining_Class` |
 | `UnicodeData.txt` | `unicode-data` | `Decomposition_Mapping` (canonical and compatibility); the values of the decimal digits |
@@ -1135,6 +1181,8 @@ of UTS #39:
 | `BidiTest.txt` | `bidi-test`, in `data/bidi/` | The conformance test vectors on bidirectional classes, once for all versions |
 | `BidiCharacterTest.txt` | `bidi-character-test`, in `data/bidi/` | The conformance test vectors on code points, once for all versions |
 | `NormalizationTest.txt` | `normalization-test` | The conformance test vectors |
+| `auxiliary/GraphemeBreakProperty.txt` | `grapheme-break-property` | `Grapheme_Cluster_Break` |
+| `auxiliary/GraphemeBreakTest.txt` | `grapheme-break-test` | The test of the grapheme clusters: for each line, the code points and the rules of its positions |
 
 Three more files are read only to interpret or cross-check those:
 `PropertyValueAliases.txt`, `CompositionExclusions.txt`, and
@@ -1172,7 +1220,14 @@ How the generator reads the UCD:
   that `Scripts.txt` gives to the code point.
 - **The properties with many values are written as runs that cover every
   code point**, the defaults included: `Unknown` for the script,
-  `No_Block` for the block, `Not_Character` for the identifier type.
+  `No_Block` for the block, `Not_Character` for the identifier type,
+  `Other` for `Grapheme_Cluster_Break`.
+- **`GraphemeBreakTest.txt` is written with its rules.**  For each line,
+  the book has the code points and the rule that the comment of the line
+  gives for each position inside the string; the generator checks that
+  the rules that break are where the line has breaks.  The comments
+  number the start and the end of the string 0.2 and 0.3 up to 17.0.0,
+  and 1.0 and 2.0 from 18.0.0 on.
 - **The scripts are checked against the type.**  The book `scripts` of a
   version asserts that every script of `PropertyValueAliases.txt`, with
   its code and its long name, is an entry of `*script-table*`.
@@ -1321,7 +1376,8 @@ For example 19.0.0:
    `default-ignorable`, `variation-selectors`, `join-controls`,
    `noncharacters`, `deprecated`, `prepended-concatenation-marks`,
    `combining-classes`, `decompositions`, `compositions`, `composing-pairs`,
-   `quick-check`, `names`, `name-aliases`),
+   `quick-check`, `names`, `name-aliases`, `grapheme-extend`,
+   `indic-conjunct-break`, `grapheme-cluster-break`),
    add the `include-book` of the new data book and a `:v19.0.0` line to each
    selector; `grep -n v18.0.0 *.lisp` finds every place.  In `range-trees`,
    add the new version to `*def-range-tree-versions*`, from which
@@ -1341,12 +1397,18 @@ For example 19.0.0:
 5. Read Section 5.1 of the revision of UTS #39 for the new version.  If
    the rules for the augmented script set have changed, as they did in
    the revision for 18.0.0, change `augment-script-extensions` in
-   `mixed-scripts`, with a condition on the version.
+   `mixed-scripts`, with a condition on the version.  Read Section 3.1.1
+   of the revision of UAX #29 for the new version, and its list of
+   modifications: in `grapheme-clusters`, `gb9c-left-context-p` selects
+   the form of rule GB9c by version, and needs a line for the new
+   version; a rule that changes otherwise needs the same kind of
+   condition.
 6. In `tests/`, copy `normalization-test-v18.0.0.lisp` and
    `quick-check-v18.0.0.lisp`, changing the version, and add to
-   `bidi-character-test.lisp` the assertion for the new version, and to
-   `names.lisp`, `name-aliases.lisp` and `code-point-types.lisp` the
-   tests of the new version that count code points or aliases.
+   `bidi-character-test.lisp` and `grapheme-break-test.lisp` the
+   assertions for the new version, and to `names.lisp`,
+   `name-aliases.lisp` and `code-point-types.lisp` the tests of the new
+   version that count code points or aliases.
    Then run the generator with `--check` for each of the older versions.
    If it says that a book of `data/bidi/` differs, the new version has
    changed a test case of `BidiTest.txt` or `BidiCharacterTest.txt`:
@@ -1468,6 +1530,14 @@ there is no formal specification to prove that against.  The evidence is:
   brackets: 91,707 lines, each checked for the paragraph embedding level,
   the resolved levels and the order of display, in each of the three
   versions.
+- `grapheme-break-test`: **all of `GraphemeBreakTest.txt`**, for each
+  version (1,093 lines for 16.0.0, 766 for 17.0.0, 853 for 18.0.0): for
+  each position inside the string of a line, the rule of UAX #29 that
+  decides it is the rule that the comment of the line gives, and the
+  extended grapheme clusters of the string are the pieces between its
+  breaks.  Then examples, among them the change of rule GB9c in 18.0.0: a
+  Devanagari virama with no consonant before it keeps the consonant after
+  it in its cluster in 18.0.0 and not in 17.0.0.
 - `bidi-confinement`: the theorem that a plain text whose segments are
   guarded is confined, checked by running the algorithm on every text of
   one to four characters over sixteen characters (one for each of the
@@ -1983,11 +2053,13 @@ by `validation/icu-oracle.py`, which calls the C functions of ICU4C: with
 ICU 76.1 for 16.0.0, ICU 78.3 for 17.0.0 and ICU 79.1 for 18.0.0, each
 built from the source of its release by `validation/icu/build-icu.sh`.
 ICU has its own tables and its own code for normalization, names and
-skeletons.  The oracle writes 41 columns: all the columns of the dump but
+skeletons.  The oracle writes 44 columns: all the columns of the dump but
 the earlier definition of the skeleton, the augmented script set, the
-labels, and the aliases that are not corrections.  No differences, on
-each of the 1,114,112 code points, the surrogates and the unassigned
-code points included:
+labels, and the aliases that are not corrections.  Three of them,
+`Grapheme_Cluster_Break`, `Indic_Conjunct_Break` and `Grapheme_Extend`,
+were added on 2026-12-01, and compared then with the same versions of
+ICU; no other oracle has them.  No differences, on each of the 1,114,112
+code points, the surrogates and the unassigned code points included:
 
 - What this adds to the comparisons above.  In the three versions:
   `Block` and `Identifier_Type`, and every property on the code points
@@ -2017,10 +2089,11 @@ code points included:
   hyphens and low lines (ICU has `Latin_1_Supplement` where `Blocks.txt`
   has `Latin-1 Supplement`), and the identifier types as a set.
 - As a control, comparing the 17.0.0 output of the library with the
-  oracle of ICU 79.1 reports differences in 22 of the 41 columns: 13,007
+  oracle of ICU 79.1 reports differences in 25 of the 44 columns: 13,007
   code points in `General_Category` and in `Script`, 12,976 in `Block`,
   13,124 in `Identifier_Type`, 2,529 in the skeleton, 1 in
-  `Identifier_Status`.
+  `Identifier_Status`, 37 in `Grapheme_Cluster_Break` and in
+  `Grapheme_Extend`, 42 in `Indic_Conjunct_Break`.
 
 For 18.0.0 the library was also compared, on 2026-11-27, with the Python
 module `unicodedata2` 18.0.0 (in Python 3.12.3), which has the functions
@@ -2033,6 +2106,39 @@ on every code point, the 12,242 that ICU has no name for included;
 `Bidi_Class` on the 312,389 assigned code points; the NFC form of the
 97,080 pairs; the second implementation of the skeleton, above, with NFD
 from that module; and the 481 aliases, each found by its `lookup`.
+
+The extended grapheme clusters were compared on 2026-12-01 with the Rust
+crate `unicode-segmentation`, version 1.12.0 for 16.0.0 and version
+1.13.3 for 17.0.0 (each says which version of Unicode it implements), by
+the program in `validation/rust-graphemes` and the book
+`validation/compare-graphemes`.  The program draws strings of one to
+twelve code points from 63 code points that have every value of
+`Grapheme_Cluster_Break` and of `Indic_Conjunct_Break`, and some with
+`Extended_Pictographic`, and writes them with the lengths of their
+clusters as the crate gives them.  On 200,000 strings for each of the two
+versions, the clusters of the library are the same; every rule from GB3
+to GB999 decides some of the positions.  There is no release of the crate
+for 18.0.0, and the builds of ICU in `validation/icu` leave out the data
+of its break iterators; so for 18.0.0 the clusters are checked by
+`GraphemeBreakTest.txt` alone, which tests the change of rule GB9c.  To
+repeat this (it needs `cargo` and `acl2`):
+
+```
+cert.pl validation/compare-graphemes
+(cd validation/rust-graphemes/v16.0.0 && cargo run --release -- 200000 7) \
+  > /tmp/graphemes-16.lsp
+(cd validation/rust-graphemes/v17.0.0 && cargo run --release -- 200000 7) \
+  > /tmp/graphemes-17.lsp
+```
+
+and then, in ACL2:
+
+```
+(include-book "validation/compare-graphemes")
+(in-package "UNICODE")
+(compare-graphemes (version-v16.0.0) "/tmp/graphemes-16.lsp" state)
+(compare-graphemes (version-v17.0.0) "/tmp/graphemes-17.lsp" state)
+```
 
 Not compared with another implementation: the bidirectional skeleton as
 a whole (its two parts are, above: the displayed text and the internal
@@ -2154,6 +2260,20 @@ revision 34.
   RING ABOVE and U+0226 LATIN CAPITAL LETTER A WITH DOT ABOVE are in one
   group, and their skeletons are U+0041, U+030A and U+0041, U+0307.  So
   the library does not use the file as a test.
+- UAX #29, Table 2, describes the values of `Grapheme_Cluster_Break`
+  with other properties.  Its descriptions of `Control` and of `Extend`
+  overlap: `Control` has every format character except U+000D, U+000A,
+  U+200C, U+200D and those with `Prepended_Concatenation_Mark`, and
+  `Extend` has every character with `Grapheme_Extend`.  The 96 tag
+  characters U+E0020..U+E007F are format characters with
+  `Grapheme_Extend` (through `Other_Grapheme_Extend`), so they fit both;
+  `GraphemeBreakProperty.txt` gives them `Extend`, in 16.0.0, 17.0.0 and
+  18.0.0.  Table 2 calls its lists of characters illustrative and the
+  file normative, so the data is not wrong, but the descriptions do not
+  define the property.  The library proves that the code points of
+  `Control` are those of the description without those of
+  `Grapheme_Extend` (`grapheme-cluster-break-ranges-of-control`), and
+  that the other descriptions it can check hold as written.
 - UAX #31 and UAX #44 do not say what the X of `XID_Start` and
   `XID_Continue` stands for (see "Abbreviations", above).  This is a gap,
   not an error.
@@ -2259,14 +2379,17 @@ that show a definition: the functions that `defruns` introduces for each
 table of runs (17 topics for each of six properties) keep theirs, because
 the macro writes their definitions, and their topics are where those and
 their theorems can be read.  The smaller types of the same kind
-(`identifier-type`, with 12 values and 42 topics, and the ones with fewer
-values) are under the line and keep the generated topics.
+(`identifier-type`, with 12 values and 42 topics; `grapheme-cluster-break`
+and `grapheme-boundary-rule`, with 14 values and 48 topics each;
+and the ones with fewer values) are under the line and keep the generated
+topics.
 
-With this, the library has about 1,440 topics.  The books of the
+With this, the library has about 1,700 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
-one type, are under the line.  The book of the Bidi Rule has 29, and
-the books of the display of names 39.
+one type, are under the line.  The book of the Bidi Rule has 29, the
+books of the display of names 39, and the books of the grapheme clusters
+and their three properties 178.
 
 ## Performance
 
@@ -2276,22 +2399,23 @@ sets of code points (the code points that compose with others).
 The functions of the properties with long tables look up search trees of
 the tables in execution, in time logarithmic in the length of the table
 (`range-trees`).  These are the binary properties whose lists have more
-than forty ranges (`XID_Start`, `XID_Continue`, `ID_Start`,
-`ID_Continue`, the `NF*_Quick_Check` properties,
-`Full_Composition_Exclusion`, `Emoji`, `Emoji_Presentation`,
-`Extended_Pictographic` and `Identifier_Status`, with up to 1,600 ranges),
-and the properties with many values: `General_Category` (about 4,200
-runs), `Script` (1,700), `Script_Extensions` (1,900), `Bidi_Class`
-(1,300), `Block` (400) and `Identifier_Type` (2,400 in 16.0.0, and 5,200
-in the later versions).  For example, going through every code point in
-18.0.0 takes about a tenth of a second for `General_Category`, and about
-28 seconds with the lookup in the list of runs that defines it; 0.06
-seconds for `XID_Continue`, and 6 with the list; 0.09 seconds for
-`NFKC_Quick_Check`, and 2.3 with the lists.  Membership in the lists of
-the other binary properties, which have at most forty ranges, takes time
-linear in the number of ranges.  The functions that give the ranges of a
-value of a property with many values, such as `general-category-ranges`,
-go through the whole list of runs.
+than forty ranges (`XID_Start`, `XID_Continue`, `ID_Start`, `ID_Continue`,
+the `NF*_Quick_Check` properties, `Full_Composition_Exclusion`, `Emoji`,
+`Emoji_Presentation`, `Extended_Pictographic`, `Identifier_Status` and
+`Grapheme_Extend`, with up to 1,600 ranges), the values `Consonant` and
+`Extend` of `Indic_Conjunct_Break`, and the properties with many values:
+`General_Category` (about 4,200 runs), `Script` (1,700),
+`Script_Extensions` (1,900), `Grapheme_Cluster_Break` (1,700),
+`Bidi_Class` (1,300), `Block` (400) and `Identifier_Type` (2,400 in
+16.0.0, and 5,200 in the later versions).  For example, going through
+every code point in 18.0.0 takes about a tenth of a second for
+`General_Category`, and about 28 seconds with the lookup in the list of
+runs that defines it; 0.06 seconds for `XID_Continue`, and 6 with the
+list; 0.09 seconds for `NFKC_Quick_Check`, and 2.3 with the lists.
+Membership in the lists of the other binary properties, which have at most
+forty ranges, takes time linear in the number of ranges.  The functions
+that give the ranges of a value of a property with many values, such as
+`general-category-ranges`, go through the whole list of runs.
 The value of a decimal digit is a lookup in a tree map, and so is the
 prototype of a code point.  The name of a code point is a test for the
 Hangul syllables, a search in the list of the patterns, which has about
@@ -2314,9 +2438,14 @@ to UAX #9, not for speed: they find a character by its position by going
 through the list, so a paragraph of *n* characters takes time quadratic in
 *n*, and they are not tail recursive.  The 770,241 tests of `BidiTest.txt`,
 on sequences of a few characters, run in about a second and a half.
+The rule for a position between two grapheme clusters looks back over
+the code points before it only as far as rules GB9c, GB11, GB12 and GB13
+need, which is to the first code point that does not fit their patterns,
+so the clusters of a list of *n* code points take time linear in *n* for
+ordinary text; but `grapheme-clusters` is not tail recursive.
 
-Certifying all the 182 books from scratch, the tests and the generated
-tables included, takes about eight minutes with two jobs
+Certifying all the 194 books from scratch, the tests and the generated
+tables included, takes about seven minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about twenty to forty-five seconds each:
 `quick-check-algorithm-theorems`, `quick-check-theorems`,

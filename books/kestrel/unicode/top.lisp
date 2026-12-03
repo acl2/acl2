@@ -76,6 +76,11 @@
 (include-book "name-aliases")
 (include-book "code-point-types")
 (include-book "code-point-labels")
+(include-book "grapheme-cluster-break-tables")
+(include-book "grapheme-extend")
+(include-book "indic-conjunct-break")
+(include-book "grapheme-cluster-break")
+(include-book "grapheme-clusters")
 (include-book "coverage")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -264,6 +269,17 @@
       such as graphic, control and reserved:
       see @(see code-point-types).")
     (xdoc::li
+     "The extended grapheme clusters of a text,
+      which are what a reader takes as single characters,
+      with the rules of Unicode Text Segmentation that define them,
+      the @('Grapheme_Cluster_Break') property,
+      and the @('Grapheme_Extend') and @('Indic_Conjunct_Break')
+      properties that the rules also use:
+      see @(see grapheme-cluster-boundaries),
+      @(see grapheme-cluster-break-property),
+      @(see grapheme-extend)
+      and @(see indic-conjunct-break-property).")
+    (xdoc::li
      "Six more properties of characters
       that a lexer may have to reject, report or treat specially:
       the default ignorable code points, the variation selectors,
@@ -381,6 +397,15 @@
       @('kestrel/unicode/identifier-chunks')
       for @(tsee identifier-chunks),
       which loads @('general-category') and @('scripts').")
+    (xdoc::li
+     "@('kestrel/unicode/grapheme-clusters')
+      for @(tsee grapheme-clusters) and @(tsee grapheme-boundary-p),
+      which loads @('grapheme-cluster-break')
+      (for @(tsee code-point-grapheme-cluster-break)),
+      @('grapheme-extend') (for @(tsee grapheme-extend-p)),
+      @('indic-conjunct-break')
+      (for @(tsee code-point-indic-conjunct-break))
+      and @('emoji').")
     (xdoc::li
      "@('kestrel/unicode/pattern-white-space')
       for @(tsee pattern-white-space-p),
@@ -588,6 +613,8 @@
     "The books in the @('tests') directory run, when they are certified,
      the whole normalization conformance test
      of the Unicode Character Database,
+     the conformance tests of the bidirectional algorithm,
+     and the test of the grapheme clusters,
      for each supported version.
      In addition, the results of the functions of this library
      on every code point have been compared with those of
@@ -649,6 +676,10 @@
                     name-aliases
                     code-point-labels
                     code-point-types
+                    grapheme-cluster-boundaries
+                    grapheme-cluster-break-property
+                    grapheme-extend
+                    indic-conjunct-break-property
                     tables))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -680,8 +711,9 @@
       Each of these properties has a topic
       for the type of its values and for its runs:
       @(see general-category-tables), @(see script-tables),
-      @(see bidi-class-tables), @(see block-tables)
-      and @(see identifier-type-tables)."))
+      @(see bidi-class-tables), @(see block-tables),
+      @(see identifier-type-tables)
+      and @(see grapheme-cluster-break-tables)."))
    (xdoc::p
     "The names of the characters have tables of their own,
      a map from code points to strings and a list of patterns,
@@ -722,4 +754,5 @@
                     bidi-class-tables
                     block-tables
                     identifier-type-tables
+                    grapheme-cluster-break-tables
                     name-tables))
