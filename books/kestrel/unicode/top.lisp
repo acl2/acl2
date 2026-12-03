@@ -81,6 +81,8 @@
 (include-book "indic-conjunct-break")
 (include-book "grapheme-cluster-break")
 (include-book "grapheme-clusters")
+(include-book "variation-sequences")
+(include-book "emoji-sequences")
 (include-book "coverage")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -280,6 +282,12 @@
       @(see grapheme-extend)
       and @(see indic-conjunct-break-property).")
     (xdoc::li
+     "The emoji sequences, such as flags, keycaps, skin tones and families,
+      with the sets of them that are recommended for general interchange,
+      and the variation sequences,
+      which ask for a particular form of a character:
+      see @(see emoji-sequences) and @(see variation-sequences).")
+    (xdoc::li
      "Six more properties of characters
       that a lexer may have to reject, report or treat specially:
       the default ignorable code points, the variation selectors,
@@ -406,6 +414,18 @@
       @('indic-conjunct-break')
       (for @(tsee code-point-indic-conjunct-break))
       and @('emoji').")
+    (xdoc::li
+     "@('kestrel/unicode/variation-sequences')
+      for @(tsee variation-sequence-p),
+      @(tsee standardized-variation-sequence-p)
+      and @(tsee emoji-variation-sequence-p),
+      which loads @('grapheme-clusters'), @('variation-selectors'),
+      @('code-point-types'), @('combining-classes'), @('quick-check')
+      and @('scripts');
+      @('kestrel/unicode/emoji-sequences')
+      for @(tsee rgi-emoji-p), @(tsee emoji-sequence-p)
+      and the predicates of the kinds of emoji sequences,
+      which loads @('variation-sequences').")
     (xdoc::li
      "@('kestrel/unicode/pattern-white-space')
       for @(tsee pattern-white-space-p),
@@ -623,7 +643,9 @@
      the Python standard library, and the ICU library.
      The tools for that are in the @('validation') directory,
      and the file @('README.md') says how to run them
-     and what was compared.")
+     and what was compared.
+     The sets of emoji that are recommended for general interchange
+     have been compared with those of the ICU library too.")
    (xdoc::h3 "References")
    (xdoc::p
     "In the documentation of this library,
@@ -634,6 +656,7 @@
      [UAX #9] is the Unicode Bidirectional Algorithm,
      [UAX #15] is Unicode Normalization Forms,
      [UAX #24] is Unicode Script Property,
+     [UAX #29] is Unicode Text Segmentation,
      [UAX #31] is Unicode Identifiers and Syntax,
      and [UAX #44] is the Unicode Character Database.
      [UTS #n] refers to the Unicode Technical Standard with that number:
@@ -680,6 +703,8 @@
                     grapheme-cluster-break-property
                     grapheme-extend
                     indic-conjunct-break-property
+                    emoji-sequences
+                    variation-sequences
                     tables))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -714,6 +739,10 @@
       @(see bidi-class-tables), @(see block-tables),
       @(see identifier-type-tables)
       and @(see grapheme-cluster-break-tables)."))
+   (xdoc::p
+    "The emoji sequences and the variation sequences
+     are lists of lists of code points:
+     see @(see emoji-sequences) and @(see variation-sequences).")
    (xdoc::p
     "The names of the characters have tables of their own,
      a map from code points to strings and a list of patterns,

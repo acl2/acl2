@@ -100,6 +100,18 @@ validated.
   recommends, and the legacy ones; this library has the extended ones.
   Its rules for the boundaries between clusters are numbered GB1 to
   GB999.  `InCB` is short for the property `Indic_Conjunct_Break`.
+- An emoji sequence is an emoji made of several code points (UTS #51,
+  Section 1.4.5), such as a flag, a keycap, an emoji with a skin tone or a
+  family.  UTS #51 numbers its definitions ED-1 to ED-28.  RGI stands for
+  "recommended for general interchange": the emoji that UTS #51 lists as
+  meant to be shown as one emoji.  ZWJ is U+200D ZERO WIDTH JOINER, which
+  joins the parts of an emoji ZWJ sequence.
+- A variation selector asks for a particular form of the character
+  before it, and the two make a variation sequence (the Unicode Standard,
+  Section 3.6.2, D57a to D57h, in 18.0.0, and Section 23.4 in 16.0.0 and
+  17.0.0).  The standardized variation sequences are those that
+  `StandardizedVariants.txt` lists, and the emoji variation sequences
+  those of `emoji/emoji-variation-sequences.txt`.
 - ICU: International Components for Unicode, an implementation of
   Unicode in C, C++ and Java.
 - UCD: Unicode Character Database.
@@ -130,6 +142,8 @@ validated.
 | `grapheme-cluster-break` | `Grapheme_Cluster_Break` (`code-point-grapheme-cluster-break`), with the proofs that its values are what UAX #29, Table 2, describes: `Extend` is `Grapheme_Extend` or `Emoji_Modifier`, `SpacingMark` and `Control` are as described (except that the tag characters are `Extend`, not `Control`), and `LV` and `LVT` are the Hangul syllables without and with a trailing consonant. |
 | `grapheme-extend` | `Grapheme_Extend` and `Other_Grapheme_Extend`, with the proof that `Grapheme_Extend` is `Me`, `Mn` and `Other_Grapheme_Extend`. |
 | `indic-conjunct-break` | `Indic_Conjunct_Break` (`code-point-indic-conjunct-break`), with the proof that its three lists of ranges have no code point in common. |
+| `variation-sequences` | The variation sequences (`variation-sequence-p`), with their first code points (`variation-base-p`), and the standardized and emoji variation sequences that the UCD lists (`standardized-variation-sequence-p`, `emoji-variation-sequence-p`).  The proofs that each listed sequence is a variation sequence, that a standardized one uses a Mongolian free variation selector exactly when its first code point is Mongolian, that an emoji one is an emoji character with U+FE0E or U+FE0F and that the other of the two is listed with it, that no sequence is listed as both, and that every variation sequence is one extended grapheme cluster. |
+| `emoji-sequences` | The emoji sequences of UTS #51 (`emoji-sequence-p`), with a predicate for each kind (presentation, modifier, flag, tag, keycap, core and ZWJ sequences), and the RGI emoji sets (`basic-emoji-p`, the lists of the keycap sequences, `rgi-emoji-modifier-sequence-p`, `rgi-emoji-flag-sequence-p`, `rgi-emoji-tag-sequence-p`, `rgi-emoji-zwj-sequence-p`, and their union `rgi-emoji-p`).  The proofs that the sets are what UTS #51 describes, that each RGI sequence is of its kind, that every RGI emoji, every emoji core sequence and every emoji tag sequence is one extended grapheme cluster, and that some emoji ZWJ sequences are two. |
 | `pattern-white-space` | `Pattern_White_Space`. |
 | `white-space` | `White_Space` (`white-space-p`): the spaces and line separators of ordinary text, which is another set than `Pattern_White_Space`. |
 | `pattern-syntax` | `Pattern_Syntax`. |
@@ -205,18 +219,17 @@ validated.
 | `name-tables` | The fixtypes of the tables of the names: the tree maps from code points to names, the patterns of the names that end in the code point, and the tree maps from the keys of loose matching to code points.  The fixtypes of the aliases of the names, of their types, and of the tree maps from code points to lists of aliases. |
 | `coverage` | Documentation only: what the library models of each Unicode specification, what it does not, and for which programming languages that is enough. |
 | `top` | All of the above, and the overview topics of the documentation. |
-| `data/v<version>/` | **Generated** tables, one book per file of the Unicode Character Database, and three books from the data files of UTS #39. |
+| `data/v<version>/` | **Generated** tables, from files of the Unicode Character Database, three data files of UTS #39 and two of UTS #51 (see "The data"). |
 | `data/bidi/` | **Generated**: the two conformance files of the bidirectional algorithm, which are the same for all the supported versions. |
 | `data/names/` | **Generated**: the names of the Hangul syllables as `DerivedName.txt` lists them, which are the same for all the supported versions.  Only a test loads it. |
-| `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt` and `GraphemeBreakTest.txt`. |
+| `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt` and `GraphemeBreakTest.txt`, and examples of emoji sequences and variation sequences. |
 | `tools/` | The generator of the data books, and the pinned SHA-256 of its inputs. |
-| `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, and to compare the grapheme clusters of random strings with the Rust crate `unicode-segmentation`. |
+| `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, to compare the grapheme clusters of random strings with the Rust crate `unicode-segmentation`, and to compare the RGI emoji sets with ICU. |
 
 What is not modeled is listed, specification by specification, in the
 documentation topic `unicode-coverage` (book `coverage`).  Among other
 things: case mappings, the boundaries of words, sentences and lines,
-emoji sequences, the names
-of sequences of characters, and collation.  That topic is also the
+the names of sequences of characters, and collation.  That topic is also the
 only place where the library names programming languages: it says, for C,
 Java, Python, Rust, Scheme and Remora, whether the library has all that
 their lexical rules take from Unicode.
@@ -718,6 +731,47 @@ about the clusters and the properties:
   lists of ranges of `Indic_Conjunct_Break` have no code point in common,
   so each value is had exactly by the code points of its list.
 
+About emoji sequences (UTS #51) and variation sequences.  What says that
+the sets are right is the comparison with ICU (see "Validation"); these
+theorems check them against the definitions of the specifications:
+
+- `basic-emoji-p-alt-def`: the basic emoji (UTS #51, ED-20) are the code
+  points with `Emoji_Presentation` but the regional indicators, and the
+  emoji presentation sequences that are emoji variation sequences and
+  whose first code point has neither `Emoji_Presentation` nor
+  `Emoji_Component`.  `member-equal-of-emoji-keycap-sequences`: the
+  keycap sequences that the file lists are all the emoji keycap sequences
+  (ED-14c, ED-21).
+  `emoji-modifier-sequence-p-when-rgi-emoji-modifier-sequence-p` and
+  three more: each RGI modifier, flag, tag and ZWJ sequence is of its
+  kind (ED-22 to ED-25).  `emoji-sequence-p-when-rgi-emoji-p`: each RGI
+  emoji is an emoji sequence (ED-17, ED-27).
+- `grapheme-clusters-when-rgi-emoji-p`,
+  `grapheme-clusters-when-emoji-core-sequence-p` and
+  `grapheme-clusters-when-emoji-tag-sequence-p`: every RGI emoji, every
+  emoji core sequence and every emoji tag sequence is one extended
+  grapheme cluster.  `emoji-zwj-sequences-of-two-grapheme-clusters`: two
+  emoji ZWJ sequences that are two clusters each (see "Issues found in the
+  specifications and in other software").
+  `not-member-equal-of-zwj-when-emoji-zwj-element-p`: no element of an
+  emoji ZWJ sequence has U+200D in it, so the elements are the pieces
+  between the joiners.
+- `variation-sequence-p-when-standardized-variation-sequence-p` and
+  `variation-sequence-p-when-emoji-variation-sequence-p`: each listed
+  sequence is a variation sequence (D57c).
+  `mongolian-free-variation-selector-p-when-standardized`: a standardized
+  variation sequence uses a Mongolian free variation selector exactly when
+  its first code point is in the Mongolian script (D57e).
+  `emoji-p-when-emoji-variation-sequence-p`,
+  `selector-when-emoji-variation-sequence-p` and
+  `emoji-variation-sequence-p-of-text-and-emoji-selectors`: an emoji
+  variation sequence is an emoji character followed by U+FE0E or U+FE0F,
+  and the characters listed with one are those listed with the other
+  (D57f; UTS #51, ED-8a, ED-9a).
+  `not-standardized-variation-sequence-p-when-emoji`: no sequence is
+  listed as both.  `grapheme-clusters-when-variation-sequence-p`: every
+  variation sequence is one extended grapheme cluster.
+
 About the Unicode Bidirectional Algorithm.  What says that the
 definitions are right is the conformance tests (see "Validation"); these
 theorems are about what the algorithm does:
@@ -1031,6 +1085,8 @@ supported version, and nothing else of this library.
 | `code-point-indic-conjunct-break`; the type `indic-conjunct-break` | `indic-conjunct-break` | `code-points`, `versions`, `ranges`, `range-trees`, `range-operations` | `derived-core-properties` |
 | `code-point-grapheme-cluster-break`, `grapheme-cluster-break-ranges`; the type `grapheme-cluster-break` | `grapheme-cluster-break` | `grapheme-cluster-break-tables`, `grapheme-extend`, `emoji`, `default-ignorable`, `prepended-concatenation-marks`, `hangul`, and the books that those load | `grapheme-break-property`, and the tables of those books |
 | `grapheme-clusters`, `grapheme-boundary-p`, `grapheme-boundary-rule-at`, `grapheme-boundary-rules`, `grapheme-pieces`; the type `grapheme-boundary-rule` | `grapheme-clusters` | `grapheme-cluster-break`, `indic-conjunct-break`, and the books that those load | the tables of those books |
+| `variation-base-p`, `variation-sequence-p`, `standardized-variation-sequence-p`, `emoji-variation-sequence-p`, `mongolian-free-variation-selector-p` | `variation-sequences` | `grapheme-clusters`, `variation-selectors`, `code-point-types`, `combining-classes`, `quick-check`, `scripts`, and the books that those load | `variation-sequences`, and the tables of those books |
+| `emoji-sequence-p` and the predicates of its kinds, `zwj-split`, `basic-emoji-p`, `rgi-emoji-p` and the predicates and lists of the RGI sets | `emoji-sequences` | `emoji`, `variation-sequences`, and the books that those load | `emoji-sequences`, and the tables of those books |
 | `code-point-general-category`, `general-category-ranges`, `assigned-p`; the type `general-category` and its predicates such as `general-category-letter-p` | `general-category` | `code-points`, `versions`, `ranges`, `range-trees`, `general-category-tables` | `derived-general-category` |
 | `general-category-changes`, `general-category-changes-of-assigned`, and the theorem that the `General_Category` of an assigned code point stays the same, with one exception | `general-category-changes` | `general-category`, `range-operations`, and the books that those load | `derived-general-category` |
 | `ranges-union`, `ranges-intersection`, `ranges-difference`, `ranges-complement`, `ranges-normalize`, `range-list-code-points` | `range-operations` | `code-points`, `ranges` | none |
@@ -1153,8 +1209,8 @@ versions.  The documentation topic `versions` has the whole list.
 The books in `data/v<version>/` are written by
 `tools/generate-ucd-books.py` from these files of the Unicode Character
 Database (UCD) of that version, at
-`https://www.unicode.org/Public/<version>/ucd/`, and from three data files
-of UTS #39:
+`https://www.unicode.org/Public/<version>/ucd/`, from three data files
+of UTS #39, and from two data files of UTS #51:
 
 | UCD file | Generated book | Tables |
 |----------|----------------|--------|
@@ -1177,6 +1233,8 @@ of UTS #39:
 | `extracted/DerivedName.txt` | `derived-name` | `Name`: the names that are listed one by one, and a pattern for each range of the names that end in the code point.  The book of 16.0.0 has every listed name; the book of a later version has the names that the version adds |
 | `Jamo.txt` | `jamo` | `Jamo_Short_Name` |
 | `NameAliases.txt` | `name-aliases` | `Name_Alias`: for each code point that has aliases, the list of them, each with its type, in the order of the file |
+| `StandardizedVariants.txt` and `emoji/emoji-variation-sequences.txt` | `variation-sequences` | The standardized and the emoji variation sequences, without the descriptions of the appearance that they ask for |
+| `emoji-sequences.txt` and `emoji-zwj-sequences.txt` of UTS #51 | `emoji-sequences` | The RGI emoji sets: the basic emoji, as a list of ranges of single code points and a list of sequences, the keycap sequences, and the RGI modifier, flag, tag and ZWJ sequences, each set in the order of its file |
 | `extracted/DerivedName.txt` | `hangul-syllable-names`, in `data/names/` | The names of the Hangul syllables, once for all versions, for a test |
 | `BidiTest.txt` | `bidi-test`, in `data/bidi/` | The conformance test vectors on bidirectional classes, once for all versions |
 | `BidiCharacterTest.txt` | `bidi-character-test`, in `data/bidi/` | The conformance test vectors on code points, once for all versions |
@@ -1194,6 +1252,18 @@ moved: they are at `https://www.unicode.org/Public/security/16.0.0/` for
 17.0.0 on.  The generator knows both places (`canonical_url`), and expects
 the three files in the subdirectory `security/` of the directory it is
 given.
+
+The two files of UTS #51 are not in the `ucd/` directory either, and they
+moved too: they are at `https://www.unicode.org/Public/emoji/16.0/` for
+16.0.0, and at `https://www.unicode.org/Public/<version>/emoji/` from
+17.0.0 on.  The generator expects them in the subdirectory `uts51/` of the
+directory it is given, because `emoji/` there is the directory of the UCD
+that has `emoji-data.txt` and `emoji-variation-sequences.txt`.  For them,
+the generator checks the number of sequences of each section of a file
+against the line `# Total elements:` that ends the section, and that no
+sequence is listed twice; for `emoji-variation-sequences.txt`, that each
+`text style` line ends with U+FE0E and each `emoji style` line with
+U+FE0F.
 
 For `confusables.txt` the generator checks that the number of entries is
 the one in the last line of the file, that no code point is listed twice
@@ -1377,7 +1447,8 @@ For example 19.0.0:
    `noncharacters`, `deprecated`, `prepended-concatenation-marks`,
    `combining-classes`, `decompositions`, `compositions`, `composing-pairs`,
    `quick-check`, `names`, `name-aliases`, `grapheme-extend`,
-   `indic-conjunct-break`, `grapheme-cluster-break`),
+   `indic-conjunct-break`, `grapheme-cluster-break`,
+   `variation-sequences`, `emoji-sequences`),
    add the `include-book` of the new data book and a `:v19.0.0` line to each
    selector; `grep -n v18.0.0 *.lisp` finds every place.  In `range-trees`,
    add the new version to `*def-range-tree-versions*`, from which
@@ -1402,13 +1473,16 @@ For example 19.0.0:
    modifications: in `grapheme-clusters`, `gb9c-left-context-p` selects
    the form of rule GB9c by version, and needs a line for the new
    version; a rule that changes otherwise needs the same kind of
-   condition.
+   condition.  Read the definitions ED-8a to ED-27 of the revision of
+   UTS #51 for the new version, which `emoji-sequences` models, and
+   Section 3.6.2 of the core specification, for the variation sequences.
 6. In `tests/`, copy `normalization-test-v18.0.0.lisp` and
    `quick-check-v18.0.0.lisp`, changing the version, and add to
    `bidi-character-test.lisp` and `grapheme-break-test.lisp` the
    assertions for the new version, and to `names.lisp`,
    `name-aliases.lisp` and `code-point-types.lisp` the tests of the new
-   version that count code points or aliases.
+   version that count code points or aliases.  In `emoji-sequences.lisp`,
+   add a line for the new version to the macro `assert-in-all-versions`.
    Then run the generator with `--check` for each of the older versions.
    If it says that a book of `data/bidi/` differs, the new version has
    changed a test case of `BidiTest.txt` or `BidiCharacterTest.txt`:
@@ -1538,6 +1612,10 @@ there is no formal specification to prove that against.  The evidence is:
   breaks.  Then examples, among them the change of rule GB9c in 18.0.0: a
   Devanagari virama with no consonant before it keeps the consonant after
   it in its cluster in 18.0.0 and not in 17.0.0.
+- `emoji-sequences`: examples of each kind of emoji sequence, in and out
+  of the RGI sets (a flag of two regional indicators that is no region, a
+  keycap without U+FE0F, an emoji that is new in 17.0.0), of their
+  grapheme clusters, and of variation sequences, assigned and not.
 - `bidi-confinement`: the theorem that a plain text whose segments are
   guarded is confined, checked by running the algorithm on every text of
   one to four characters over sixteen characters (one for each of the
@@ -2140,6 +2218,35 @@ and then, in ACL2:
 (compare-graphemes (version-v17.0.0) "/tmp/graphemes-17.lsp" state)
 ```
 
+The RGI emoji sets were compared on 2026-12-02 with those of ICU 76.1
+(Unicode 16.0.0), 78.3 (17.0.0) and 79.1 (18.0.0), built as above, by the
+script `validation/icu-emoji.py` and the book
+`validation/compare-emoji`.  ICU has the seven properties of strings of
+UTS #51 (`Basic_Emoji`, `Emoji_Keycap_Sequence`, the four RGI sets of
+sequences, and `RGI_Emoji`), and gives the strings of each.  For each
+property and each version, every string of ICU is in the set of the
+library, and the two sets have the same number of strings (3,790 RGI
+emoji in 16.0.0, 3,953 in 17.0.0 and 3,972 in 18.0.0).  ICU has no
+property for the variation sequences, so those are checked by the
+theorems alone.  To repeat this:
+
+```
+cert.pl validation/compare-emoji
+python3 validation/icu-emoji.py 16.0.0 ICU_76_LIB_DIR > /tmp/emoji-16.lsp
+python3 validation/icu-emoji.py 17.0.0 ICU_78_LIB_DIR > /tmp/emoji-17.lsp
+python3 validation/icu-emoji.py 18.0.0 ICU_79_LIB_DIR > /tmp/emoji-18.lsp
+```
+
+and then, in ACL2:
+
+```
+(include-book "validation/compare-emoji")
+(in-package "UNICODE")
+(compare-emoji (version-v16.0.0) "/tmp/emoji-16.lsp" state)
+(compare-emoji (version-v17.0.0) "/tmp/emoji-17.lsp" state)
+(compare-emoji (version-v18.0.0) "/tmp/emoji-18.lsp" state)
+```
+
 Not compared with another implementation: the bidirectional skeleton as
 a whole (its two parts are, above: the displayed text and the internal
 skeleton; and the tests have the worked example of UTS #39); the
@@ -2274,6 +2381,18 @@ revision 34.
   `Control` are those of the description without those of
   `Grapheme_Extend` (`grapheme-cluster-break-ranges-of-control`), and
   that the other descriptions it can check hold as written.
+- UTS #51, ED-17, says that all emoji sequences are single grapheme
+  clusters.  That holds for the emoji core sequences and the emoji tag
+  sequences, which the library proves, and for the RGI emoji ZWJ
+  sequences, but not for every emoji ZWJ sequence.  By ED-16, an emoji
+  ZWJ sequence joins any emoji ZWJ elements, and rule GB11 of UAX #29
+  keeps a joiner with what follows it only when that is a pictograph and
+  the element before the joiner ends with one.  The flags of the United
+  States and of the United Kingdom joined by U+200D, and U+0031 DIGIT ONE
+  and U+0032 DIGIT TWO joined by U+200D (digits are emoji characters), are
+  emoji ZWJ sequences of two grapheme clusters each, in 16.0.0, 17.0.0
+  and 18.0.0 (`emoji-zwj-sequences-of-two-grapheme-clusters`).  The note
+  is the same in the revisions of UTS #51 for the three versions.
 - UAX #31 and UAX #44 do not say what the X of `XID_Start` and
   `XID_Continue` stands for (see "Abbreviations", above).  This is a gap,
   not an error.
@@ -2384,12 +2503,13 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 1,700 topics.  The books of the
+With this, the library has about 1,740 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
-books of the display of names 39, and the books of the grapheme clusters
-and their three properties 178.
+books of the display of names 39, the books of the grapheme clusters
+and their three properties 178, and the books of the emoji sequences and
+of the variation sequences 39.
 
 ## Performance
 
@@ -2443,8 +2563,12 @@ the code points before it only as far as rules GB9c, GB11, GB12 and GB13
 need, which is to the first code point that does not fit their patterns,
 so the clusters of a list of *n* code points take time linear in *n* for
 ordinary text; but `grapheme-clusters` is not tail recursive.
+Whether a list of code points is an RGI emoji, or an assigned variation
+sequence, is a search in lists of up to 1,614 sequences (the RGI emoji
+ZWJ sequences), in time linear in their length.  The predicates of the
+kinds of emoji sequences look at each code point a few times at most.
 
-Certifying all the 194 books from scratch, the tests and the generated
+Certifying all the 205 books from scratch, the tests and the generated
 tables included, takes about seven minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about twenty to forty-five seconds each:
@@ -2456,7 +2580,8 @@ about twenty to forty-five seconds each:
 ## License
 
 The books and tools are under the 3-clause BSD license of ACL2.  The tables
-in `data/` are derived from the Unicode Character Database, which is
-Copyright © Unicode, Inc. and is distributed under the Unicode License V3
-(`Unicode-3.0`), a permissive license that requires its notice to accompany
-copies of the data; the notice is in the file `LICENSE-UNICODE`.
+in `data/` are derived from the Unicode Character Database and from data
+files of UTS #39 and UTS #51, which are Copyright © Unicode, Inc. and are
+distributed under the Unicode License V3 (`Unicode-3.0`), a permissive
+license that requires its notice to accompany copies of the data; the
+notice is in the file `LICENSE-UNICODE`.

@@ -27,14 +27,16 @@ Usage:
     UCD_DIR    A directory laid out like
                https://www.unicode.org/Public/<VERSION>/ucd/
                (so the extracted/ files are in UCD_DIR/extracted/ and
-               emoji-data.txt is in UCD_DIR/emoji/), with the two data
-               files of UTS #39 that are read in UCD_DIR/security/.
+               emoji-data.txt is in UCD_DIR/emoji/), with the data
+               files of UTS #39 that are read in UCD_DIR/security/ and
+               the two data files of UTS #51 that are read in
+               UCD_DIR/uts51/.
     --fetch    Download into UCD_DIR the needed files that are not
                already there.  The files of the UCD come from --base-url,
                which defaults to
                https://www.unicode.org/Public/<VERSION>/ucd/;
-               the files of UTS #39 come from where the Unicode
-               Consortium publishes them for that version (see
+               the files of UTS #39 and UTS #51 come from where the
+               Unicode Consortium publishes them for that version (see
                canonical_url below).
     --pin      Record the SHA-256 of each file read for this version in
                ucd-sources.json (next to this script).  This is how a new
@@ -77,9 +79,25 @@ What is read, and how:
     The default of Script_Extensions is written "<script>" in its file:
     it is the set of the one script that the Script property gives.
 
-  * IdentifierStatus.txt and IdentifierType.txt are data files of
-    UTS #39, not of the UCD.  They have a version of Unicode in their
-    headers, which is checked like those of the UCD files.
+  * IdentifierStatus.txt, IdentifierType.txt and confusables.txt are
+    data files of UTS #39, not of the UCD.  They have a version of
+    Unicode in their headers, which is checked like those of the UCD
+    files.
+
+  * emoji-sequences.txt and emoji-zwj-sequences.txt are data files of
+    UTS #51, not of the UCD either; they are read in UCD_DIR/uts51/,
+    because UCD_DIR/emoji/ is the emoji/ directory of the UCD.  Each
+    set of sequences that they list is written as a list of lists of
+    code points, in the order of the file.  A range X..Y of
+    Basic_Emoji stands for the code points X to Y, each one alone;
+    those are written as a list of ranges.  The "# Total elements:"
+    line at the end of each section is checked.
+
+  * Of StandardizedVariants.txt and emoji/emoji-variation-sequences.txt
+    only the sequences are written, not the descriptions of the
+    appearance that they ask for.  The script checks that each "text
+    style" line ends with U+FE0E and each "emoji style" line with
+    U+FE0F.
 
   * The names of the characters are read from extracted/DerivedName.txt
     and cross-checked with UnicodeData.txt and Jamo.txt.  The table of
@@ -146,6 +164,10 @@ UCD_FILES = {
     "NameAliases.txt": True,
     "auxiliary/GraphemeBreakProperty.txt": True,
     "auxiliary/GraphemeBreakTest.txt": True,
+    "StandardizedVariants.txt": True,
+    "emoji/emoji-variation-sequences.txt": True,
+    "uts51/emoji-sequences.txt": True,
+    "uts51/emoji-zwj-sequences.txt": True,
     "CompositionExclusions.txt": False,
     "extracted/DerivedDecompositionType.txt": False,
     "PropertyValueAliases.txt": False,
@@ -230,14 +252,25 @@ def canonical_url(version, relpath):
 
     The data files of UTS #39 are outside the ucd/ directory, and they
     moved: up to Unicode 16.0.0 they are in Public/security/<version>/,
-    and from 17.0.0 on in Public/<version>/security/.
+    and from 17.0.0 on in Public/<version>/security/.  The data files of
+    UTS #51 that are read in uts51/ moved in the same way: up to Unicode
+    16.0.0 they are in Public/emoji/<major>.<minor>/, and from 17.0.0 on
+    in Public/<version>/emoji/.
     """
+    major = int(version.split(".")[0])
     if relpath.startswith("security/"):
         name = relpath[len("security/"):]
-        if int(version.split(".")[0]) <= 16:
+        if major <= 16:
             return ("https://www.unicode.org/Public/security/%s/%s"
                     % (version, name))
         return ("https://www.unicode.org/Public/%s/security/%s"
+                % (version, name))
+    if relpath.startswith("uts51/"):
+        name = relpath[len("uts51/"):]
+        if major <= 16:
+            return ("https://www.unicode.org/Public/emoji/%s/%s"
+                    % (".".join(version.split(".")[:2]), name))
+        return ("https://www.unicode.org/Public/%s/emoji/%s"
                 % (version, name))
     return "https://www.unicode.org/Public/%s/ucd/%s" % (version, relpath)
 
@@ -561,7 +594,7 @@ class Book:
     """The text of one generated book."""
 
     def __init__(self, version, name, title, sources, includes,
-                 system_includes=()):
+                 system_includes=(), derived_from=None):
         self.version = version
         self.name = name
         self.lines = []
@@ -589,10 +622,16 @@ class Book:
             out("; Source: " + source.url)
             out("; SHA-256: " + source.sha256)
         out(";")
-        out("; The tables in this file are derived from"
-            " the Unicode Character Database,")
-        out("; which is Copyright (C) Unicode, Inc."
-            " and is distributed under the")
+        if derived_from is None:
+            out("; The tables in this file are derived from"
+                " the Unicode Character Database,")
+            out("; which is Copyright (C) Unicode, Inc."
+                " and is distributed under the")
+        else:
+            out("; The tables in this file are derived from"
+                " the data files of %s," % derived_from)
+            out("; which are Copyright (C) Unicode, Inc."
+                " and are distributed under the")
         out("; Unicode License V3;"
             " see the file LICENSE-UNICODE two directories up.")
         out("")
@@ -1438,7 +1477,8 @@ def book_identifier_status(version, sources):
     book = Book(version, "identifier-status",
                 "Identifier_Status, from the file IdentifierStatus.txt"
                 " of UTS #39.",
-                [source], ["ranges"], ["std/util/defconsts"])
+                [source], ["ranges"], ["std/util/defconsts"],
+                derived_from="UTS #39")
     parsed = parse_property_file(source)
     value = enumerated_property(source, parsed)
     if set(value) != {"Allowed", "Restricted"}:
@@ -1461,7 +1501,7 @@ def book_identifier_type(version, sources):
                 "Identifier_Type, from the file IdentifierType.txt"
                 " of UTS #39.",
                 [source], ["identifier-type-tables"],
-                ["std/util/defconsts"])
+                ["std/util/defconsts"], derived_from="UTS #39")
     entries, missing = parse_property_file(source)
     if [fields for _, _, fields in missing] != [["Not_Character"]]:
         die("%s: the default is not Not_Character" % source.relpath)
@@ -1766,6 +1806,213 @@ def read_normalization_test(version):
     return result
 
 
+def write_sequence_list(book, name, sequences, what):
+    """Emit a constant whose value is a list of lists of code points, one
+    list on each line, in the given order, and check its length when the
+    book is certified."""
+    book.comment("%s: %d sequences." % (what, len(sequences)))
+    book.blank()
+    const = book.constant(name)
+    book.lines.append("(defconst %s" % const)
+    if not sequences:
+        book.lines.append("  nil)")
+    else:
+        for i, cps in enumerate(sequences):
+            head = "  '(" if i == 0 else "    "
+            words = [hexcp(cp) for cp in cps]
+            current = head + "(" + words[0]
+            for word in words[1:]:
+                if len(current) + 1 + len(word) > 77:
+                    book.lines.append(current)
+                    current = " " * (len(head) + 1) + word
+                else:
+                    current += " " + word
+            book.lines.append(current + ")")
+        book.lines[-1] += "))"
+    book.blank()
+    book.assert_holds("(code-point-list-listp %s)" % const)
+    book.assert_equal("(len %s)" % const, len(sequences))
+    book.blank()
+
+
+def parse_sequence_line(fields, where):
+    """The code points of the first field of a line that lists a
+    sequence: code points in hex, separated by spaces."""
+    cps = []
+    for field in fields[0].split():
+        lo, hi = parse_cp_range(field, where)
+        if lo != hi or 0xD800 <= lo <= 0xDFFF:
+            die("%s: not a sequence of scalar values: %r"
+                % (where, fields[0]))
+        cps.append(lo)
+    if not cps:
+        die("%s: no code points" % where)
+    return cps
+
+
+def parse_emoji_sequences(source, types):
+    """Parse a data file of UTS #51 whose lines are
+    'code points ; type_field ; description # comment'.
+
+    Return a dict from each of TYPES to the list of the sequences listed
+    under it, in file order; each sequence is a list of code points.  A
+    range X..Y, which only Basic_Emoji has, stands for the sequences of
+    one code point X to Y.  Each section of the file ends with a line
+    '# Total elements: N', and N must be the number of its sequences.
+    """
+    sequences = {t: [] for t in types}
+    seen = set()
+    count = 0
+    sections = 0
+    for number, line in enumerate(source.lines, start=1):
+        where = "%s:%d" % (source.relpath, number)
+        m = re.match(r"^# Total elements: (\d+)\s*$", line)
+        if m:
+            if int(m.group(1)) != count:
+                die("%s: %d elements in the section, not %s"
+                    % (where, count, m.group(1)))
+            count = 0
+            sections += 1
+            continue
+        data = line.split("#", 1)[0].strip()
+        if not data:
+            continue
+        fields = [f.strip() for f in data.split(";")]
+        if len(fields) != 3 or fields[1] not in sequences:
+            die("%s: not 'code points ; type_field ; description'"
+                " with a known type_field" % where)
+        if ".." in fields[0]:
+            if fields[1] != "Basic_Emoji":
+                die("%s: a range under %s" % (where, fields[1]))
+            lo, hi = parse_cp_range(fields[0], where)
+            if lo <= 0xDFFF and hi >= 0xD800:
+                die("%s: surrogates in the range" % where)
+            new = [[cp] for cp in range(lo, hi + 1)]
+        else:
+            new = [parse_sequence_line(fields, where)]
+        for cps in new:
+            if tuple(cps) in seen:
+                die("%s: sequence listed twice" % where)
+            seen.add(tuple(cps))
+            sequences[fields[1]].append(cps)
+        count += len(new)
+    if count or not sections:
+        die("%s: sequences after the last total" % source.relpath)
+    for t in types:
+        if not sequences[t]:
+            die("%s: nothing under %s" % (source.relpath, t))
+    return sequences
+
+
+def book_emoji_sequences(version, sources):
+    seq_source = sources["uts51/emoji-sequences.txt"]
+    zwj_source = sources["uts51/emoji-zwj-sequences.txt"]
+    book = Book(version, "emoji-sequences",
+                "The RGI emoji, from emoji-sequences.txt"
+                " and emoji-zwj-sequences.txt.",
+                [seq_source, zwj_source], ["code-points", "ranges"],
+                ["std/util/defconsts"], derived_from="UTS #51")
+    # In the order of UTS #51, ED-20 to ED-24.
+    types = ["Basic_Emoji", "Emoji_Keycap_Sequence",
+             "RGI_Emoji_Modifier_Sequence", "RGI_Emoji_Flag_Sequence",
+             "RGI_Emoji_Tag_Sequence"]
+    sequences = parse_emoji_sequences(seq_source, types)
+    zwj = parse_emoji_sequences(
+        zwj_source, ["RGI_Emoji_ZWJ_Sequence"])["RGI_Emoji_ZWJ_Sequence"]
+    book.comment(
+        "Each list below is the set of sequences that one type_field\n"
+        "of the files lists (UTS #51, ED-20 to ED-25), in the order of"
+        " the file.\nThe Basic_Emoji of one code point are written as"
+        " a list of ranges,\nand the others as a list of sequences.")
+    book.blank()
+    book.rule()
+    has = [False] * NUM_CP
+    longer = []
+    for cps in sequences["Basic_Emoji"]:
+        if len(cps) == 1:
+            has[cps[0]] = True
+        else:
+            longer.append(cps)
+    book.range_list("basic-emoji-characters", has,
+                    "Basic_Emoji, the code points alone")
+    write_sequence_list(book, "basic-emoji-sequences", longer,
+                        "Basic_Emoji, the sequences of several"
+                        " code points")
+    for t, name in [("Emoji_Keycap_Sequence", "emoji-keycap-sequences"),
+                    ("RGI_Emoji_Modifier_Sequence",
+                     "rgi-emoji-modifier-sequences"),
+                    ("RGI_Emoji_Flag_Sequence", "rgi-emoji-flag-sequences"),
+                    ("RGI_Emoji_Tag_Sequence", "rgi-emoji-tag-sequences")]:
+        book.rule()
+        write_sequence_list(book, name, sequences[t], t)
+    book.rule()
+    write_sequence_list(book, "rgi-emoji-zwj-sequences", zwj,
+                        "RGI_Emoji_ZWJ_Sequence")
+    return book
+
+
+def book_variation_sequences(version, sources):
+    sv_source = sources["StandardizedVariants.txt"]
+    ev_source = sources["emoji/emoji-variation-sequences.txt"]
+    book = Book(version, "variation-sequences",
+                "Standardized and emoji variation sequences,"
+                " from two files of the UCD.",
+                [sv_source, ev_source], ["code-points"], [])
+    # StandardizedVariants.txt: 'sequence; description; environments',
+    # where the environments are some of isolate, initial, medial and
+    # final, or none.
+    standardized = []
+    seen = set()
+    for number, line in enumerate(sv_source.lines, start=1):
+        where = "%s:%d" % (sv_source.relpath, number)
+        data = line.split("#", 1)[0].strip()
+        if not data:
+            continue
+        fields = [f.strip() for f in data.split(";")]
+        if len(fields) != 3 or not fields[1] \
+           or not set(fields[2].split()) <= {"isolate", "initial",
+                                             "medial", "final"}:
+            die("%s: not 'sequence; description; environments'" % where)
+        cps = parse_sequence_line(fields, where)
+        if tuple(cps) in seen:
+            die("%s: sequence listed twice" % where)
+        seen.add(tuple(cps))
+        standardized.append(cps)
+    # emoji-variation-sequences.txt: 'sequence ; style;', where the
+    # style is "text style" or "emoji style".
+    emoji = []
+    seen = set()
+    for number, line in enumerate(ev_source.lines, start=1):
+        where = "%s:%d" % (ev_source.relpath, number)
+        data = line.split("#", 1)[0].strip()
+        if not data:
+            continue
+        fields = [f.strip() for f in data.split(";")]
+        if len(fields) != 3 or fields[2] \
+           or fields[1] not in ("text style", "emoji style"):
+            die("%s: not 'sequence ; style;'" % where)
+        cps = parse_sequence_line(fields, where)
+        selector = 0xFE0E if fields[1] == "text style" else 0xFE0F
+        if cps[-1] != selector:
+            die("%s: %s does not end with U+%04X"
+                % (where, fields[1], selector))
+        if tuple(cps) in seen:
+            die("%s: sequence listed twice" % where)
+        seen.add(tuple(cps))
+        emoji.append(cps)
+    book.comment(
+        "The sequences that the two files list, in the order of the"
+        " files.\nThe descriptions of the appearance are not written.")
+    book.blank()
+    book.rule()
+    write_sequence_list(book, "standardized-variation-sequences",
+                        standardized, "StandardizedVariants.txt")
+    book.rule()
+    write_sequence_list(book, "emoji-variation-sequences", emoji,
+                        "emoji-variation-sequences.txt")
+    return book
+
+
 def book_normalization_test(version, sources):
     source = sources["NormalizationTest.txt"]
     parts = [(number, [tuple(map(tuple, columns)) for columns in tests])
@@ -1877,7 +2124,8 @@ def book_confusables(version, sources):
     book = Book(version, "confusables",
                 "Prototypes of confusable characters,"
                 " from the file confusables.txt of UTS #39.",
-                [source], ["maps"], ["std/util/defconsts"])
+                [source], ["maps"], ["std/util/defconsts"],
+                derived_from="UTS #39")
     prototype = {}
     total = None
     for number, line in enumerate(source.lines, start=1):
@@ -2465,7 +2713,9 @@ BOOKS = [book_derived_core_properties,
          book_name_aliases,
          book_normalization_test,
          book_grapheme_break_property,
-         book_grapheme_break_test]
+         book_grapheme_break_test,
+         book_emoji_sequences,
+         book_variation_sequences]
 
 
 ###############################################################################
@@ -2784,7 +3034,8 @@ def fetch(version, ucd_dir, base_url):
         path = ucd_dir / relpath
         if path.exists():
             continue
-        if base_url is None or relpath.startswith("security/"):
+        if base_url is None or relpath.startswith(("security/",
+                                                    "uts51/")):
             url = canonical_url(version, relpath)
         else:
             url = base_url.rstrip("/") + "/" + relpath

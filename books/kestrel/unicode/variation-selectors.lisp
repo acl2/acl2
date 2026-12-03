@@ -37,7 +37,9 @@
    (xdoc::p
     "There are 260 variation selectors, in four ranges,
      and they are the same in all the supported versions:
-     see the theorem @('variation-selector-p-alt-def')."))
+     see the theorem @('variation-selector-p-alt-def').
+     The sequences of a character and a variation selector
+     are in @(see variation-sequences)."))
   :order-subtopics t
   :default-parent t)
 

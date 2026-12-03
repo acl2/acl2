@@ -73,7 +73,7 @@
      and @('Extended_Pictographic') lost code points
      in Unicode 17.0.0 and in Unicode 18.0.0.
      The emoji sequences, which are made of several code points,
-     are not in this library."))
+     are in @(see emoji-sequences)."))
   :order-subtopics t
   :default-parent t)
 

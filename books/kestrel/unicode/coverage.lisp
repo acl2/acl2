@@ -64,6 +64,15 @@
       see @(tsee canonical-equivalent-p)
       and @(tsee compatibility-equivalent-p).")
     (xdoc::li
+     "Variation sequences [Unicode, D57a to D57f]:
+      the variation bases, the variation sequences,
+      and the standardized and emoji variation sequences
+      that the Unicode Character Database lists:
+      see @(see variation-sequences).
+      The ideographic variation sequences [Unicode, D57g]
+      are not modeled: they are in the Ideographic Variation Database,
+      not in the Unicode Character Database.")
+    (xdoc::li
      "The connection of the code points of this library
       to a verified decoder and encoder of UTF-8
       [Unicode, Section 3.9], which is in another library:
@@ -342,7 +351,15 @@
       @('Emoji'), @('Emoji_Presentation'), @('Emoji_Modifier'),
       @('Emoji_Modifier_Base'), @('Emoji_Component')
       and @('Extended_Pictographic'):
-      see @(see emoji)."))
+      see @(see emoji).")
+    (xdoc::li
+     "The emoji sequences [UTS #51, ED-9a to ED-17]
+      and the sets of emoji that are recommended for general interchange
+      [UTS #51, ED-20 to ED-27], checked against each other,
+      with the proofs that every emoji core sequence,
+      every emoji tag sequence and every RGI emoji
+      is one extended grapheme cluster:
+      see @(see emoji-sequences)."))
    (xdoc::p
     "From [UTS #46], Unicode IDNA Compatibility Processing,
      and from [RFC 5893], to which it refers:")
@@ -507,8 +524,10 @@
       which is guidance for the design of programming languages
       and of the tools that show their source code.")
     (xdoc::li
-     "From [UTS #51]: the emoji sequences,
-      and the choice between text and emoji presentation.")
+     "From [UTS #51]: the emoji presentation of text
+      [UTS #51, Section 4], beyond the sequences that ask for it,
+      and the emoji that are qualified and unqualified
+      [UTS #51, ED-17a to ED-19].")
     (xdoc::li
      "From [UTS #46]: the mapping of the characters of a domain name,
       the other validity criteria,
@@ -624,7 +643,7 @@
       Identifiers are not normalized.
       See @(tsee code-point-general-category).")
     (xdoc::li
-     (xdoc::b "Remora: not sufficient.")
+     (xdoc::b "Remora: sufficient.")
      " The lexical syntax of Remora,
       as specified in the document
       `Unicode in the lexical syntax of Remora',
@@ -641,7 +660,11 @@
       mixed-script detection and mixed-number detection,
       the names of characters, the aliases of the names
       and the labels of the code points without a name,
-      and the extended grapheme clusters of [UAX #29],
+      the extended grapheme clusters of [UAX #29],
+      and the emoji sequences and variation sequences,
       which are modeled.
-      It also takes emoji sequences, which are not.")))
+      The rules for joiners inside identifiers
+      of [UTS #39, Section 3.1.1.1],
+      which an open question of that document considers,
+      are not.")))
   :order-subtopics t)

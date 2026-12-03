@@ -17,8 +17,8 @@
 ; Source: https://www.unicode.org/Public/17.0.0/security/confusables.txt
 ; SHA-256: 091c7f82fc39ef208faf8f94d29c244de99254675e09de163160c810d13ef22a
 ;
-; The tables in this file are derived from the Unicode Character Database,
-; which is Copyright (C) Unicode, Inc. and is distributed under the
+; The tables in this file are derived from the data files of UTS #39,
+; which are Copyright (C) Unicode, Inc. and are distributed under the
 ; Unicode License V3; see the file LICENSE-UNICODE two directories up.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
