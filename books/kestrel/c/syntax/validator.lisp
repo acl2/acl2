@@ -129,7 +129,8 @@
   ((table valid-table)
    (next-uid-num nat)
    (ienv ienv))
-  :pred vstatep)
+  :pred vstatep
+  :layout :fulltree)
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -620,7 +621,8 @@
    (composite-inputs uid-pair-set)
    (composites uid-pair-uid-map)
    (next-uid-num nat))
-  :pred valid-merge-statep)
+  :pred valid-merge-statep
+  :layout :fulltree)
 
 ;;;;;;;;;;;;;;;;;;;;
 

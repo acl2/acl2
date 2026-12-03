@@ -318,7 +318,8 @@
    (macros macro-table)
    (file filepath)
    (ienv ienv))
-  :pred dstatep)
+  :pred dstatep
+  :layout :fulltree)
 
 ;;;;;;;;;;;;;;;;;;;;
 
