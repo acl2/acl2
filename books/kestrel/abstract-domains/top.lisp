@@ -11,10 +11,15 @@
 (include-book "xdoc/constructors" :dir :system)
 
 (include-book "intervals/top")
-(include-book "many-valued-logics/top")
+(include-book "3vl/doc")
+(include-book "4vl/doc")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defxdoc abstract-domains
   :parents (kestrel-books)
   :short "A collection of abstract domains.")
+
+(defxdoc many-valued-logics
+  :parents (abstract-domains)
+  :short "Logics with more than the two boolean values.")

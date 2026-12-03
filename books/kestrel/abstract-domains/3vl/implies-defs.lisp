@@ -6,16 +6,17 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(in-package "ACL2")
+(in-package "3VL")
 
-(include-book "xdoc/constructors" :dir :system)
+(include-book "kestrel/abstract-domains/4vl/implies-defs" :dir :system)
 
-(include-book "3vl")
-(include-book "3vl-defs")
-(include-book "3vl-fty")
+(include-book "type-defs")
+
+(local (include-book "std/util/defredundant" :dir :system))
+(local (include-book "implies"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defxdoc many-valued-logics
-  :parents (abstract-domains)
-  :short "Logics with more than the two boolean values.")
+(std::defredundant
+  :names (implies
+          ))
