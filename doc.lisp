@@ -31150,10 +31150,19 @@ Requirements of [30m[47mDefwarrant[0m[0m
   conditions checked by [30m[47mdefwarrant[0m[0m since many users use [30m[47mdefwarrant[0m[0m to
   issue both a badge and a warrant.
 
-  Basic conditions include that [30m[47mfn[0m[0m is in [30m[47m:[0m[0m[30m[47m[logic][0m[0m-mode and that its
-  justification (i.e., the measure, well-founded relation, and domain
-  predicate used to admit [30m[47mfn[0m[0m) be expressible without any reference to
-  [30m[47m[apply$][0m[0m, [30m[47m[ev$][0m[0m, or [30m[47m[apply$-userfn][0m[0m.
+  Basic conditions include that [30m[47mfn[0m[0m is defined, is in [30m[47m:[0m[0m[30m[47m[logic][0m[0m-mode and
+  that its justification (i.e., the measure, well-founded relation,
+  and domain predicate used to admit [30m[47mfn[0m[0m) be entirely independent of
+  [30m[47m[apply$][0m[0m, [30m[47m[ev$][0m[0m, and [30m[47m[apply$-userfn][0m[0m.  That is, the functions
+  involved in the justification of [30m[47mfn[0m[0m must be introduceable in a
+  world in which [30m[47mapply$[0m[0m has not been admitted.  We discuss this
+  notion futher below in the section titled [31;1mPaths to Apply$[0m.
+  Similarly, no sibling of [30m[47mfn[0m[0m, i.e., no function introduced in the
+  same event as [30m[47mfn[0m[0m, as by, say, [30m[47m[mutual-recursion][0m[0m, may depend on
+  [30m[47mapply$[0m[0m nor may any constraint on functions used by [30m[47mfn[0m[0m.  Thus, [30m[47mfn[0m[0m
+  may call [30m[47mapply$[0m[0m explicitly in its body and it may call functions
+  that call [30m[47mapply$[0m[0m, etc., but the other logical infrastructure
+  involved in the definition of [30m[47mfn[0m[0m must not depend on [30m[47mapply$[0m[0m.
 
   [30m[47mDefwarrant[0m[0m imposes some additional conditions on [30m[47mfn[0m[0m, but exactly what
   those conditions are depends on a certain ``reachability'' test
@@ -31217,7 +31226,8 @@ Requirements of [30m[47mDefwarrant[0m[0m
   which would possibly raise termination issues.
 
   Regardless of whether [30m[47mapply$[0m[0m is reachable, if the requisite
-  conditions are not met, [30m[47mdefwarrant[0m[0m causes an error.
+  conditions are not met, [30m[47mdefwarrant[0m[0m causes an error. See [31;1mPaths to
+  Apply$[0m below for details.
 
   If the requisite conditions are met, [30m[47mdefwarrant[0m[0m obtains or constructs
   the [badge] for [30m[47mfn[0m[0m, setting the arity and out arity appropriately
@@ -31256,6 +31266,54 @@ Requirements of [30m[47mDefwarrant[0m[0m
 
   [30m[47mDefwarrant[0m[0m also proves that [30m[47m[fn-equal][0m[0m is a congruence relation for
   each [30m[47m:FN[0m[0m position of [30m[47mfn[0m[0m.
+
+
+Paths to Apply$
+
+  To analyze whether [30m[47mapply$[0m[0m is reachable from [30m[47mfn[0m[0m we construct all paths
+  from [30m[47mfn[0m[0m to [30m[47mapply$[0m[0m, tracing function calls through the body, the
+  justification, and any constraints on functions so mentioned,
+  including siblings of [30m[47mfn[0m[0m such as other members of a mutually
+  recursive clique.  A ``path'' is an alternating list of function
+  symbols and relations starting with the function, [30m[47mfn[0m[0m, to be
+  warranted and ending with [30m[47mapply$[0m[0m.  The relations are denoted by the
+  keywords [30m[47m:calls[0m[0m, [30m[47m:justified-by[0m[0m, [30m[47m:constrained-by[0m[0m, and [30m[47m:sibling[0m[0m.  An
+  example path starting at [30m[47mfn[0m[0m and involving the function symbols [30m[47mg1[0m[0m,
+  ..., [30m[47mg6[0m[0m is
+
+    (fn :CALLS g1           ; fn calls g1 (from within fn's body)
+        :CALLS g2           ; g1 calls g2
+        :JUSTIFIED-BY g3    ; g2's justification involves g3
+        :CALLS g4           ; g3 calls g4
+        :CONSTRAINED-BY g5  ; g4 is constrained in terms of g5
+        :SIBLING g6         ; g5 has a sibling g6
+        :CALLS APPLY$)      ; g6 calls APPLY$
+
+  If there is any path to [30m[47mapply$[0m[0m mentioning any relation other than
+  [30m[47m:CALLS[0m[0m, [30m[47mfn[0m[0m cannot be warranted because the necessary infrastructure
+  cannot be introduced before [30m[47mapply$[0m[0m.
+
+  When [30m[47mdefwarrant[0m[0m rejects a function for this reason, it prints out all
+  the offending paths to [30m[47mapply$[0m[0m.
+
+  All these paths must be eliminated to warrant [30m[47mfn[0m[0m.  For example, a
+  constraint may mention a [scion] of [30m[47mapply$[0m[0m, like [30m[47m[always$][0m[0m or
+  [30m[47m[collect$][0m[0m, which can be replaced by a call of an appropriately
+  defined recursive function.  E.g., [30m[47m(always$ (lambda$ (x) (natp x))
+  lst)[0m[0m is just [30m[47m(nat-listp lst)[0m[0m, provided [30m[47mlst[0m[0m is a [30m[47m[true-listp][0m[0m.
+  Similarly, a [30m[47m[loop$][0m[0m might have been used for convenience but could
+  be replaced by a recursive function.  Or perhaps a
+  [30m[47m[mutual-recursion][0m[0m or an [30m[47m[encapsulate][0m[0m can be rearranged so that
+  the function that [30m[47mfn[0m[0m calls is isolated from its sibling which calls
+  [30m[47mapply$[0m[0m, or perhaps a mutually recursive clique can be replaced by
+  ``flagged mutual recursion'' as illustrated in
+  [mutual-recursion-proof-example] and as mechanized in the
+  [community-book] [make-flag].
+
+  In many cases, dependence on [30m[47mapply$[0m[0m can be eliminated.  One can even
+  imagine recognizing ``eliminable dependence'' on [30m[47mapply$[0m[0m and extend
+  the model explaining [30m[47mapply$[0m[0m.  But that is beyond the scope of our
+  current implementation.
 
 
 Subtopics
@@ -107126,6 +107184,15 @@ Changes to Existing Features
   and if two lists are supplied, then at least one of those lists
   must satisfy [30m[47m[eqlable-listp][0m[0m.  See the release note item below
   about a fix for a soundness bug in [30m[47m[search][0m[0m.
+
+  [30m[47m[Defwarrant][0m[0m now does a more thorough check for ``hidden'' dependence
+  on [30m[47m[apply$][0m[0m, as in constraints, termination justifications, and
+  siblings (e.g., other members of a [30m[47m[mutual-recursion][0m[0m clique).
+  When it finds a dependence on [30m[47mapply$[0m[0m that prohibits the issuing of
+  a warrant, it prints out a ``path'' describing how [30m[47mapply$[0m[0m is
+  reached.  This feature actually applies more generally to any
+  member of the constant, [30m[47m*apply$-userfn-callers*[0m[0m.  See [defwarrant]
+  for documentation.
 
 
 New Features

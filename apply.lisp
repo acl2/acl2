@@ -1172,133 +1172,6 @@
                                    alist1)))))))
  )
 
-(defun nonsensical-justification-term (fn wrld)
-
-; Let m, rel, and mp be the measure term, the well-founded relation, and the
-; domain predicate used in the justification of fn.  We return the essentially
-; meaningless term (rel m (mp X)).  This term has the property that if g is
-; ancestral in it, then g is correspondingly ancestral in
-; m, or in the definition of rel, or in the definition of mp.
-
-  (declare (xargs :mode :program))
-  (let ((just (getpropc fn 'justification nil wrld)))
-    (if just
-        (let ((m (access justification just :measure))
-              (rel (access justification just :rel))
-              (mp (access justification just :mp)))
-          (fcons-term* rel m (fcons-term* mp 'x)))
-        *t*)))
-
-(defun bad-ancestor1 (flg jflg x bad-fns wrld seen)
-
-; With the proper settings of the first two flag arguments, this function
-; determines whether any function symbol listed in bad-fns is ancestral in term
-; x.
-
-; This is a flagged mutual recursion where flg = t means x is a list of terms;
-; else x is a term.  When jflg=t causes the function to also check the measure,
-; well-founded relation, and domain predicate used to admit fn.  Otherwise, we
-; just check the body.
-
-; We walk through the relevant term(s) and consider every function symbol
-; called.  If we find a call of a function listed in bad-fns, we return the
-; first such fn found.  Otherwise, we return the list of all functions seen so
-; far.  We need to accumulate the list of functions seen to avoid loops
-; (through recursive calls) and redundant explorations of functions already
-; explored.  So the final answer is either a non-nil symbol, meaning we found
-; that particular bad function, or else is a list (nil or cons) meaning we did
-; not.
-
-  (declare (xargs :mode :program))
-  (cond
-   ((and seen (symbolp seen))
-    seen)
-   (flg ; x is a list of terms
-    (cond ((null x) seen)
-          (t (bad-ancestor1
-              nil
-              jflg
-              (car x)
-              bad-fns
-              wrld
-              (bad-ancestor1 t jflg (cdr x) bad-fns wrld seen)))))
-   ((variablep x) seen)
-   ((fquotep x) seen)
-   ((flambda-applicationp x)
-    (bad-ancestor1
-     nil
-     jflg
-     (lambda-body (ffn-symb x))
-     bad-fns
-     wrld
-     (bad-ancestor1 t jflg (cdr x) bad-fns wrld seen)))
-   ((member-eq (ffn-symb x) bad-fns) (ffn-symb x))
-   ((member-eq (ffn-symb x) seen)
-    (bad-ancestor1 t jflg (fargs x) bad-fns wrld seen))
-   (jflg
-    (bad-ancestor1
-     nil
-     jflg
-     (body (ffn-symb x) nil wrld)
-     bad-fns
-     wrld
-     (bad-ancestor1
-      t
-      jflg
-      (fargs x)
-      bad-fns
-      wrld
-      (bad-ancestor1
-       nil
-       jflg
-       (nonsensical-justification-term (ffn-symb x) wrld)
-       bad-fns
-       wrld
-       (cons (ffn-symb x) seen)))))
-   (t
-    (bad-ancestor1
-     nil
-     jflg
-     (body (ffn-symb x) nil wrld)
-     bad-fns
-     wrld
-     (bad-ancestor1
-      t
-      jflg
-      (fargs x)
-      bad-fns
-      wrld
-      (cons (ffn-symb x) seen))))))
-
-(defun bad-ancestor (jflg term bad-fns wrld)
-
-; We return the first element of bad-fns that is ancestral in term, or nil if
-; none is.  Jflg determines whether the ancestral sweep includes justifications
-; or not.
-
-  (declare (xargs :mode :program))
-  (let ((ans (bad-ancestor1 nil jflg term bad-fns wrld nil)))
-    (if (and ans (symbolp ans))
-        ans
-        nil)))
-
-(defun not-pre-apply$-definable (fnp x wrld)
-
-; If fnp, then x is a function symbol; else it is a term.  We return nil if the
-; function symbol x (or every function symbol in term x, as per fnp) can be
-; defined before apply$ (actually, before apply$-userfn).  Otherwise we return
-; a symbol, g, naming a ``bad'' function that is ancestral (in the jflg=t
-; sense) in fn.  G is always some element of *apply$-userfn-callers* and is
-; just used in an error about why we can't issue a warrant.
-
-  (declare (xargs :mode :program))
-  (bad-ancestor t
-                (if fnp
-                    (fcons-term x (formals x wrld))
-                    x)
-                *apply$-userfn-callers*
-                wrld))
-
 (defun lex-measure-terms (term)
 
 ; If term is (the translation of) an LLIST term, (llist t1 ... tk), we return
@@ -1689,6 +1562,223 @@
                          ~x0 failed unexpectedly."
                         fn)))))))
 
+; We are now going to develop find-paths-to-apply$, where a ``path to apply$''
+; from a function symbol, fn, is a list of alternating fnnames and
+; ``operators'' describing the relationship between the fnnames on either side
+; of the operator.  An example path is:
+
+; (FN :CALLS G1              ; FN calls G1 (directly in its body) 
+;     :CALLS H1              ;  G1 calls H1 (directly in its body) 
+;     :JUSTIFIED-BY M1       ;   H1 uses M1 in its justification
+;     :CONSTRAINED-BY P1     ;    M1 is constrained by P1
+;     :CALLS APPLY$)         ;     P1 calls APPLY$ (directly in its body)
+
+; Operators are :CALLS, :JUSTIFIED-BY, :CONSTRAINED-BY, and :SIBLING.  SIBLING
+; denotes that the two functions were introduced at the same time, as in
+; mutual-recursion or constrained functions in an encapsulate.  (It is possible
+; one sibling involves apply$ and the other doesn't.  If that's the case,
+; neither can be introduced before APPLY$.)
+
+; We only keep paths that actually end in apply$ (or any other
+; *apply$-userfn-callers*).  We don't try to extend a path past the first
+; apply$ (even though the apply$ may invoke other functions that also reach
+; apply$).  But we do find every path that includes an apply$.
+
+; Paths are built in reverse order.  We call them rpaths.  The root of every
+; rpath is (fn).  When we dive into the justification of fn, we add
+; :justified-by to the front, producing the partial rpath (:justified-by fn).
+; Then we explore each function involved in the measure and add them, successively,
+; to that partial rpath, etc. 
+
+; Henceforth, by ``rpath'' we mean a reversed partial path whose car is a
+; function symbol (not an op).  An ``op-rpath'' is an op consed onto an rpath.
+
+(defun already-on-rpathp (fn rpath)
+; An rpath always has an odd length.
+  (declare (xargs :mode :program))
+  (cond ((endp rpath)
+         nil)
+        ((eq fn (car rpath))
+         t)
+        (t (already-on-rpathp fn (cddr rpath)))))
+
+(defun bad-path-p (sflg jflg cflg path)
+
+; A path, from fn to apply$ (or its siblings), is considered bad if it contains
+; a :sibling op (when sflg), a :justified-by op (when jflg) or a
+; :constrained-by op (when cflg).
+
+  (declare (xargs :mode :program))
+  (cond ((endp path) nil)
+        ((endp (cdr path)) nil)
+        ((or (and sflg
+                  (eq :sibling (cadr path)))
+             (and jflg
+                  (eq :justified-by (cadr path)))
+             (and cflg
+                  (eq :constrained-by (cadr path))))
+         t)
+        (t (bad-path-p sflg jflg cflg (cddr path)))))
+
+(defun collect-bad-paths (s-flg j-flg cflg paths)
+
+; We filter out the good paths and keep just the bad ones.  If a function has
+; any bad paths, defwarrant will reject that function.
+
+  (declare (xargs :mode :program))
+  (cond ((endp paths) nil)
+        ((bad-path-p s-flg j-flg cflg (car paths))
+         (cons (car paths)
+               (collect-bad-paths s-flg j-flg cflg (cdr paths))))
+        (t (collect-bad-paths s-flg j-flg cflg (cdr paths)))))
+
+(defun justification-fns (fn wrld)
+
+; We return the list of all the function names used in the justification
+; (measure, well-founded relation, and domain) of the function fn.
+
+  (declare (xargs :mode :program))
+  (let ((just (getpropc fn 'justification nil wrld)))
+    (cond
+     (just
+      (union-eq
+       (all-fnnames
+        (access justification just :measure))
+       (list (access justification just :rel)
+             (access justification just :mp))))
+     (t nil))))
+
+(defun collect-non-defun-constraints (constraints origins)
+
+; The two args are a list of constraints and a list of origins, as collected by
+; constraint-info+ (see constraint-info for a comment).  The two lists are the
+; same length.  We collect all the constraints except the one(s) attributed to
+; DEFUN.
+
+  (declare (xargs :mode :program))
+  (cond ((endp constraints) nil)
+        ((and (consp (car origins))
+              (eq (car (car origins)) 'DEFUN))
+         (collect-non-defun-constraints (cdr constraints)
+                                        (cdr origins)))
+        (t (cons (car constraints)
+                 (collect-non-defun-constraints (cdr constraints)
+                                                (cdr origins))))))
+
+(defun constraint-fns (fn wrld)
+  (declare (xargs :mode :program))
+  (cond
+   ((getpropc fn 'constrainedp nil wrld)
+    (mv-let (flg x origins)
+      (constraint-info+ fn wrld)
+      (cond
+       ((null flg)
+
+; Origins is either (DEFUN ...) or (DEFCHOOSE ...) and x is either the defining
+; axiom or the constraint term on fn.  We deal with the body of term elsewhere,
+; so we ignore the DEFUN case and just collect all the fnnames in the constraint
+; term.
+
+        (cond ((eq (car origins) 'DEFUN)
+               nil)
+              (t
+
+; But if it's a DEFCHOOSE we collect the function symbols involved in the
+; constraint.  In this case, x is the constraint imposed on fn by defchoose.
+; But when we get the function symbols involved in the constraint we remove fn
+; itself.  You can't constrain fn without mentioning fn.  We also remove fn's
+; siblings, if any, since siblings are handled elsewhere too.
+
+               (set-difference-eq (all-fnnames x) (siblings fn wrld)))))
+       ((unknown-constraints-p x)
+
+; Fn has unknown constraints, but they involve the supporters found in (cdr x).
+; We collect all those supporters, again removing the siblings of fn.
+
+        (let ((supporters (cdr x)))
+          (set-difference-eq supporters (siblings fn wrld))))
+       (t
+
+; Fn is an ordinary constrained function introduced by an encapsulate.  The
+; constraints, on fn and its siblings, are listed in constraints below.  We
+; collect all the fns involved in the constraints, except fn and its siblings.
+
+        (let ((fn-constraints
+               (collect-non-defun-constraints x origins)))
+          (set-difference-eq (all-fnnames-lst fn-constraints)
+                             (siblings fn wrld)))))))
+   (t
+
+; If g isn't constrained, we just skip it.
+
+    nil)))
+
+(mutual-recursion
+
+; rpath always starts with a function symbol
+
+; op-rpath always starts with an op followed by a function symbol, i.e., an
+;  op-rpath is an op consed onto an rpath, i.e., (cdr op-rpath) is an rpath.
+
+(defun find-paths-to-apply$ (rpath wrld ans)
+  (declare (xargs :mode :program))
+  (let* ((fn (car rpath))
+         (just-fns (set-difference-eq (justification-fns fn wrld)
+                                      '(acl2-count o< o-p)))
+         (just-paths
+          (find-paths-to-apply$-lst just-fns
+                                    (cons :justified-by rpath)
+                                    wrld
+                                    nil))
+         (ans (revappend just-paths ans))
+         (called-fns (set-difference-eq
+                      (all-fnnames (or (body fn nil wrld) *t*))
+                      (siblings fn wrld)))
+         (called-paths
+          (find-paths-to-apply$-lst called-fns
+                                    (cons :calls rpath)
+                                    wrld
+                                    nil))
+         (ans (revappend called-paths ans))
+         (sibling-paths
+
+; There is no point in forming an rpath of the form (x :sibling y :sibling z
+; ...), i.e., two :siblings in a row, because we know by construction that y is
+; a sibling of z and that x is a sibling of y, so we'll eventually form (x
+; :sibling z ...).
+
+          (if (eq (cadr rpath) :sibling)
+              nil
+              (find-paths-to-apply$-lst
+               (remove1-eq fn (siblings fn wrld))
+               (cons :sibling rpath)
+               wrld
+               nil)))
+         (ans (revappend sibling-paths ans)))
+    ans))
+
+(defun find-paths-to-apply$-lst (fns op-rpath wrld ans)
+  (declare (xargs :mode :program))
+  (cond
+   ((endp fns)
+    ans)
+   (t (let ((fn (car fns)))
+        (cond
+         ((already-on-rpathp fn (cdr op-rpath))
+          (find-paths-to-apply$-lst (cdr fns) op-rpath wrld ans))
+         ((member-eq fn *apply$-userfn-callers*)
+          (find-paths-to-apply$-lst (cdr fns) op-rpath wrld
+                                    (cons (revappend (cons fn op-rpath) nil) ans)))
+         (t (let* ((ans
+                    (find-paths-to-apply$ (cons fn op-rpath) wrld ans))
+                   (ans
+                    (find-paths-to-apply$-lst (constraint-fns fn wrld)
+                                              (cons :constrained-by (cons fn op-rpath))
+                                              wrld
+                                              ans)))
+              (find-paths-to-apply$-lst (cdr fns) op-rpath wrld ans))))))))
+)
+
 (defun ok-defbadge (fn wrld)
 
 ; We determine whether it is ok to call defbadge on fn.  We return (mv msg flg
@@ -1765,198 +1855,41 @@
 ; probably be too low-level, and this one is still accurate, since CL behavior
 ; differs from logical behavior with respect to handling of state.
 
-          (mv (msg "~x0 cannot be badged because apply$ is prohibited from ~
+      (mv (msg "~x0 cannot be badged because apply$ is prohibited from ~
                     calling it.  This is generally because its Common Lisp ~
                     behavior is different from its logical behavior."
-                   fn)
-              nil nil))
-     ((null (bad-ancestor
-             nil ; j-flg (we do not care about the justification)
-             body
-             *apply$-userfn-callers*
-             wrld))
+               fn)
+          nil nil))
+     (t (let ((paths (find-paths-to-apply$ (list fn) wrld nil)))
+          (cond
+           ((null paths)
 
 ; If fn is not ancestrally dependent on apply$ we can badge it, even if it's
 ; part of a mutually recursive clique and/or some of its subfunctions are not
 ; badged.
 
-      (mv nil nil
-          (make apply$-badge
-                :arity (arity fn wrld)
-                :out-arity (length (getpropc fn 'stobjs-out nil wrld))
-                :ilks t)))
-     ((cdr (getpropc fn 'recursivep nil wrld))
-      (mv (msg "~x0 cannot be badged because it is mutually recursive clique ~
+            (mv nil nil
+                (make apply$-badge
+                      :arity (arity fn wrld)
+                      :out-arity (length (getpropc fn 'stobjs-out nil wrld))
+                      :ilks t)))
+           ((cdr (getpropc fn 'recursivep nil wrld))
+            (mv (msg "~x0 cannot be badged because it is mutually recursive clique ~
                 with ~&1.  Unfortunately, we cannot yet analyze such cliques."
-               fn
-               (remove1-eq fn (getpropc fn 'recursivep nil wrld)))
-          nil nil))
-     ((quick-check-for-tamenessp fn body wrld)
-      (mv nil nil
-          (make apply$-badge
-                :arity (arity fn wrld)
-                :out-arity
-                (length (getpropc fn 'stobjs-out nil wrld))
-                :ilks t)))
-     (t (mv-let (msg badge)
-          (badger fn wrld)
-          (cond (msg (mv msg nil nil))
-                (t (mv nil nil badge))))))))
-
-(defun collect-non-defun-constraints (constraints origins)
-
-; The two args are a list of constraints and a list of origins, as collected by
-; constraint-info+ (see constraint-info for a comment).  The two lists are the
-; same length.  We collect all the constraints except the one(s) attributed to
-; DEFUN.
-
-  (declare (xargs :mode :program))
-  (cond ((endp constraints) nil)
-        ((and (consp (car origins))
-              (eq (car (car origins)) 'DEFUN))
-         (collect-non-defun-constraints (cdr constraints)
-                                        (cdr origins)))
-        (t (cons (car constraints)
-                 (collect-non-defun-constraints (cdr constraints)
-                                                (cdr origins))))))
-
-(defun collect-constrained-subr-triples1 (fn subrs wrld triples)
-
-; Fn's body calls all the fnnames in subrs.  We collect (fn g g-constraints)
-; for every g in subrs that is constrained, where g-constraints is the list of
-; constraints on g.  g-constraints is always a list and every element is a term
-; -- UNLESS one of the constraints is *unknown-constraints* in which case
-; g-constraints is a singleton list containing that token.
-
-; Warning: The triples we collect are different from the triples
-; constraint-info+ returns, even though we use constraint-info+ below.
-
-; Here is a description, from constraint-info, of the triples (mv flg x
-; origins) it returns and we transform into the triples (list fn g
-; g-constraints) we want.
-
-; Repeating more succinctly: when flg is nil, x is a term and origins is a
-; single token.  When flg is non-nil it is a function name, and one of two
-; cases obtains.  First, x satisfies unknown-constraints-p and origins is nil,
-; or, second, x is a list of terms and origins is an equally long list of
-; origin tokens.
-
-  (declare (xargs :mode :program))
-  (cond ((endp subrs) triples)
-        ((getpropc (car subrs) 'constrainedp nil wrld)
-         (let ((g (car subrs)))
-           (mv-let (flg x origins) 
-             (constraint-info+ g wrld)
-             (cond
-              ((null flg)
-; Origins is either (DEFUN ...) or (DEFCHOOSE ...).
-               (cond ((eq (car origins) 'DEFUN)
-                      (collect-constrained-subr-triples1
-                       fn (cdr subrs) wrld triples))
-                     (t (collect-constrained-subr-triples1
-                         fn (cdr subrs) wrld
-                         (cons (list fn g (list x)) triples)))))
-              ((unknown-constraints-p x)
-
-; If g satisfies unknown constraints, we quit scanning for the constraints of
-; other subrs because having unknown constraints in the answer will cause us to
-; reject the warranting of fn.  We ignore the previously collected triples and
-; just return the singleton list containing this unknown.
-
-               (list (list fn g x)))
-              (t (let ((g-constraints
-                        (collect-non-defun-constraints x origins)))
-                   (collect-constrained-subr-triples1
-                    fn (cdr subrs) wrld
-                    (cons (list fn g g-constraints) triples))))))))
-        (t (collect-constrained-subr-triples1 fn (cdr subrs) wrld triples))))
-
-(defun collect-constrained-subr-triples (fn wrld)
-
-; For every g in the body of fn we collect the triple (fn g g-constraints),
-; where g is a constrained function called by fn and g-constraints is list of
-; constraint terms on g.  However, there is a special case: if any g called by
-; fn has unknown constraints, we return ((fn g x)), where
-; (unknown-constraints-p x).  That is, if some called g has unknown
-; constraints, we do not collect info on every constrained g called by fn.
-
-  (declare (xargs :mode :program))
-  (collect-constrained-subr-triples1 fn
-                                     (all-fnnames (body fn nil wrld))
-                                     wrld nil))
-
-; Recap of where we are in the plan: We are trying to decide whether fn can be
-; warranted.  It has passed the regular test on its measure and the check for
-; bad ancestors.  But now we're considering the constraints on the functions it
-; calls.  We've collect a list of constrained-subr-triples, each element of the
-; form (fn g g-constraints), where g is a constrained function called in the
-; body of fn and g-constraints is its contraints.  We want to know whether
-; apply$ et al are ancestral in any of these constraints.  If there is a g
-; whose constraints are built on apply$, etc., we refuse to warrant fn.  To
-; this end, we now find the first such g.
-
-(mutual-recursion
-
-(defun apply$-reachablep (term wrld seen)
-
-; We answer the question: is apply$ (actually, any fn in
-; *apply$-userfn-callers*) reachable from the bodies of the function symbols
-; mentioned in term.  We return (mv flg seen), where flg is t if apply$ is
-; reachable and nil otherwise.  Seen is an artifact that can be ignored at the
-; top-level.
-
-  (declare (xargs :mode :program))
-  (cond
-   ((variablep term) (mv nil seen))
-   ((fquotep term) (mv nil seen))
-   ((flambdap (ffn-symb term))
-    (mv-let (flg seen)
-      (apply$-reachablep (lambda-body (ffn-symb term))
-                         wrld seen)
-      (if flg
-          (mv t seen)
-          (apply$-reachablep-lst (fargs term) wrld seen))))
-   ((member-eq (ffn-symb term) seen)
-    (mv nil seen))
-   ((member-eq (ffn-symb term) *apply$-userfn-callers*)
-    (mv t seen))
-   (t (mv-let (flg seen)
-        (apply$-reachablep (body (ffn-symb term) nil wrld)
-                           wrld
-                           (cons (ffn-symb term) seen))
-        (if flg
-            (mv t seen)
-            (apply$-reachablep-lst (fargs term) wrld seen))))))
-
-(defun apply$-reachablep-lst (terms wrld seen)
-  (cond ((endp terms) (mv nil seen))
-        (t (mv-let (flg seen)
-             (apply$-reachablep (car terms)
-                                wrld
-                                seen)
-             (if flg
-                 (mv t seen)
-                 (apply$-reachablep-lst (cdr terms) wrld seen)))))))
-
-(defun apply$-reachable-in-constraints (triples wrld seen)
-
-; Triples is a list of triples of the form (fn g g-constraints), where g is a
-; constrained function called in the body of fn and g-constraints is its
-; contraints.  We want to know whether apply$ et al are ancestral in any of
-; these constraints.  We return (mv flg seen), where flg is nil if apply$ is
-; not reachable and is the g of the first triple we encounter such that apply$
-; is reachable from the g's constraints.
-
-  (declare (xargs :mode :program))
-  (cond
-   ((endp triples) (mv nil seen))
-   (t (mv-let (flg seen)
-        (apply$-reachablep-lst (caddr (car triples))
-                               wrld
-                               seen)
-        (if flg
-            (mv (cadr (car triples)) seen)
-            (apply$-reachable-in-constraints (cdr triples) wrld seen))))))
+                     fn
+                     (remove1-eq fn (getpropc fn 'recursivep nil wrld)))
+                nil nil))
+           ((quick-check-for-tamenessp fn body wrld)
+            (mv nil nil
+                (make apply$-badge
+                      :arity (arity fn wrld)
+                      :out-arity
+                      (length (getpropc fn 'stobjs-out nil wrld))
+                      :ilks t)))
+           (t (mv-let (msg badge)
+                (badger fn wrld)
+                (cond (msg (mv msg nil nil))
+                      (t (mv nil nil badge)))))))))))
 
 (defun chk-acceptable-defwarrant1 (fn ens wrld)
 
@@ -1989,91 +1922,61 @@
     (mv t (msg "Defwarrant expects a defined, :logic mode function symbol as ~
                 its argument and ~x0 is not one."
                fn)))
-; Next, we need to find out if the justification of fn, if any, is dependent on
-; apply$-userfn.  If so, fn can't be warranted UNLESS fn is do$!
 
-   (t (let ((bad-fn
-             (if (eq fn 'do$) ;;; Do$ Wart
-                 nil
-               (not-pre-apply$-definable
-                nil
-                (nonsensical-justification-term fn wrld)
-                wrld))))
+; Next, we collect all bad paths, i.e., paths from fn to apply$ or any other
+; *apply$-userfn-caller* that go through a :sibling, :justified-by or
+; :constrained-by op.  However, if fn is do$ we allow :justified-by paths
+; because we know it's ok in the case of do$.  So we set the jflg (meaning look
+; for :justified-by) unless fn is do$, and we set the sflg and cflg (meaning
+; look for :sibling and :constrained-by ops).
+
+   (t (let* ((paths (find-paths-to-apply$ (list fn) wrld nil))
+             (bad-paths (collect-bad-paths
+                         t                  ; sflg
+                         (not (eq fn 'do$)) ; jflg
+                         t                  ; cflg
+                         paths)))
         (cond
-         (bad-fn
+         (bad-paths
 
-; A dependence on apply$-userfn was found in the justification of fn.
+; A dependence on apply$-userfn was found in the justification or constraints
+; supporting fn.
 
-          (mv t (msg "~x0 cannot be warranted because some part of its ~
-                      justification (i.e., its measure, well-founded ~
-                      relation, or domain predicate) ancestrally calls or is ~
-                      justified in terms of ~x1."
+          (mv t (msg "~x0 cannot be warranted because it an~-ces~-tral~-ly ~
+                      de~-pends on apply$ through siblings, con~-straints or ~
+                      ter~-mi~-na~-tion jus~-ti~-fi~-ca~-tions.  The ~
+                      offending path~#1~[ is~/s are~] shown below.~%~X23.  ~
+                      See :DOC defwarrant for suggestions for how paths to ~
+                      apply$ can sometimes be eliminated."
                      fn
-                     bad-fn)))
-         (t
-; Next we check that all constrained functions called by fn are free of
-; dependence on apply$.
+                     (if (cdr bad-paths) 1 0)
+                     (if (cdr bad-paths) bad-paths (car bad-paths))
+                     nil)))
+         ((null paths)
 
-          (let ((constrained-subr-triples
-                 (collect-constrained-subr-triples fn wrld)))
+; If paths is empty, there are no paths to apply$.  So fn belongs in the G1 group
+; of the apply$ model.
+
+          (mv nil nil)) ; no events necessary
+         (t 
+
+; Otherwise, fn might belong in G2 because (a) paths is non-empty, so there are
+; paths to apply$, and (b) bad-paths is empty, so all the paths to apply$ are
+; :call/:sibling paths.  Fn will be in G2 if we warrant it.  But its
+; justification must fit within the model's justification of the apply$ clique.
+
+          (mv-let
+            (flg val)
+            (g2-justification fn ens wrld)
+
+; If flg is t, val is either nil or a list of two events (an observation to
+; explain and a defthm establishing that the measure is a natp) that must be
+; admitted to justify warranting fn.  If flg nil, val is an error msg and we
+; signal a soft error.
+
             (cond
-             ((and (consp constrained-subr-triples)
-                   (null (cdr constrained-subr-triples))
-                   (unknown-constraints-p
-                    (caddr (car constrained-subr-triples))))
-
-              (mv t (msg "~x0 cannot be warranted because it calls the ~
-                          constrained function ~x1 which has unknown ~
-                          constraints."
-                         fn
-                         (cadr (car constrained-subr-triples)))))
-             (t
-              (mv-let (flg seen)
-                (apply$-reachable-in-constraints
-                 constrained-subr-triples
-                 wrld
-                 nil)
-                (declare (ignore seen))
-                (cond
-                 (flg
-                  (mv t (msg "~x0 cannot be warranted because it calls the ~
-                              constrained function ~x1 whose constraints ~
-                              depend on apply$ or apply$-userfn."
-                             fn
-                             flg)))
-                 (t
-                  (let ((body (body fn nil wrld)))
-
-; At this point we know fn is a candidate for either G1 or G2.  It is G1 if its
-; body doesn't depend on apply$-userfn.  Otherwise, it is G2 if it meets
-; certain constraints.
-
-                    (cond
-                     ((null (bad-ancestor
-                             nil ; j-flg (we no longer care about the justification)
-                             body
-                             *apply$-userfn-callers*
-                             wrld))
-
-; Fn is in G1, so we warrant it.
-
-                      (mv nil nil)) ; no events necessary
-
-; Fn will be in G2 if we warrant it.  But its justification must fit within
-; the model's justification of the apply clique.
-
-                     (t
-                      (mv-let
-                        (flg val)
-                        (g2-justification fn ens wrld)
-
-; If flg is t, val is either nil or a list of two events that must be admitted
-; to justify warranting fn.  If flg nil, val is an error msg and we signal a
-; soft error.
-
-                        (cond
-                         (flg (mv nil val)) ; two events to admit
-                         (t (mv t val)))))))))))))))))))
+             (flg (mv nil val)) ; two events to admit
+             (t (mv t val))))))))))
 
 (defun badge-table-guard1 (new-lst old-lst ens wrld)
 

@@ -27783,10 +27783,19 @@ of @('term'). This can be retrieved with @(tsee getpropc).</p>
   @('defwarrant') since many users use @('defwarrant') to issue both a badge
   and a warrant.</p>
 
-  <p>Basic conditions include that @('fn') is in @(':')@(tsee logic)-mode and
-  that its justification (i.e., the measure, well-founded relation, and domain
-  predicate used to admit @('fn')) be expressible without any reference to
-  @(tsee apply$), @(tsee ev$), or @(tsee apply$-userfn).</p>
+  <p>Basic conditions include that @('fn') is defined, is in @(':')@(tsee
+  logic)-mode and that its justification (i.e., the measure, well-founded
+  relation, and domain predicate used to admit @('fn')) be entirely independent
+  of @(tsee apply$), @(tsee ev$), and @(tsee apply$-userfn).  That is, the
+  functions involved in the justification of @('fn') must be introduceable in a
+  world in which @('apply$') has not been admitted.  We discuss this notion
+  futher below in the section titled <b>Paths to Apply$</b>.  Similarly, no
+  sibling of @('fn'), i.e., no function introduced in the same event as
+  @('fn'), as by, say, @(tsee mutual-recursion), may depend on @('apply$') nor
+  may any constraint on functions used by @('fn').  Thus, @('fn') may call
+  @('apply$') explicitly in its body and it may call functions that call
+  @('apply$'), etc., but the other logical infrastructure involved in the
+  definition of @('fn') must not depend on @('apply$').</p>
 
   <p>@('Defwarrant') imposes some additional conditions on @('fn'), but exactly
   what those conditions are depends on a certain ``reachability'' test detailed
@@ -27851,7 +27860,8 @@ of @('term'). This can be retrieved with @(tsee getpropc).</p>
   raise termination issues.</p>
 
   <p>Regardless of whether @('apply$') is reachable, if the requisite
-  conditions are not met, @('defwarrant') causes an error.</p>
+  conditions are not met, @('defwarrant') causes an error. See
+  <b>Paths to Apply$</b> below for details.</p>
 
   <p>If the requisite conditions are met, @('defwarrant') obtains or constructs
   the @(see badge) for @('fn'), setting the arity and out arity appropriately
@@ -27889,7 +27899,54 @@ of @('term'). This can be retrieved with @(tsee getpropc).</p>
   source file @('apply-raw.lisp').</p>
 
   <p>@('Defwarrant') also proves that @(tsee fn-equal) is a congruence
-  relation for each @(':FN') position of @('fn').</p>")
+  relation for each @(':FN') position of @('fn').</p>
+
+  <h3>Paths to Apply$</h3>
+
+  <p>To analyze whether @('apply$') is reachable from @('fn') we construct all
+  paths from @('fn') to @('apply$'), tracing function calls through the body,
+  the justification, and any constraints on functions so mentioned, including
+  siblings of @('fn') such as other members of a mutually recursive clique.  A
+  ``path'' is an alternating list of function symbols and relations starting
+  with the function, @('fn'), to be warranted and ending with @('apply$').  The
+  relations are denoted by the keywords @(':calls'), @(':justified-by'),
+  @(':constrained-by'), and @(':sibling').  An example path starting at @('fn')
+  and involving the function symbols @('g1'), ..., @('g6') is</p>
+
+  @({
+  (fn :CALLS g1           ; fn calls g1 (from within fn's body)
+      :CALLS g2           ; g1 calls g2
+      :JUSTIFIED-BY g3    ; g2's justification involves g3
+      :CALLS g4           ; g3 calls g4
+      :CONSTRAINED-BY g5  ; g4 is constrained in terms of g5
+      :SIBLING g6         ; g5 has a sibling g6
+      :CALLS APPLY$)      ; g6 calls APPLY$
+  })
+
+  <p>If there is any path to @('apply$') mentioning any relation other than
+  @(':CALLS'), @('fn') cannot be warranted because the necessary infrastructure
+  cannot be introduced before @('apply$').</p>
+
+  <p>When @('defwarrant') rejects a function for this reason, it prints out
+  all the offending paths to @('apply$').</p>
+
+  <p>All these paths must be eliminated to warrant @('fn').  For example, a
+  constraint may mention a @(see scion) of @('apply$'), like @(tsee always$) or
+  @(tsee collect$), which can be replaced by a call of an appropriately defined
+  recursive function.  E.g., @('(always$ (lambda$ (x) (natp x)) lst)') is just
+  @('(nat-listp lst)'), provided @('lst') is a @(tsee true-listp).  Similarly,
+  a @(tsee loop$) might have been used for convenience but could be replaced by
+  a recursive function.  Or perhaps a @(tsee mutual-recursion) or an @(tsee
+  encapsulate) can be rearranged so that the function that @('fn') calls is
+  isolated from its sibling which calls @('apply$'), or perhaps a mutually
+  recursive clique can be replaced by ``flagged mutual recursion'' as
+  illustrated in @(see mutual-recursion-proof-example) and as mechanized in the
+  @(see community-book) @(see make-flag).</p>
+
+  <p>In many cases, dependence on @('apply$') can be eliminated.  One can even
+  imagine recognizing ``eliminable dependence'' on @('apply$') and extend the
+  model explaining @('apply$').  But that is beyond the scope of our current
+  implementation.</p>")
 
 (defxdoc delete-assoc
   :parents (alists acl2-built-ins)
@@ -110247,6 +110304,14 @@ it."
  if so and if two lists are supplied, then at least one of those lists must
  satisfy @(tsee eqlable-listp).  See the release note item below about a fix
  for a soundness bug in @(tsee search).</p>
+
+ <p>@(tsee Defwarrant) now does a more thorough check for ``hidden'' dependence
+ on @(tsee apply$), as in constraints, termination justifications, and
+ siblings (e.g., other members of a @(tsee mutual-recursion) clique).  When it
+ finds a dependence on @('apply$') that prohibits the issuing of a warrant, it
+ prints out a ``path'' describing how @('apply$') is reached.  This feature
+ actually applies more generally to any member of the constant,
+ @('*apply$-userfn-callers*').  See @(see defwarrant) for documentation.</p>
 
  <h3>New Features</h3>
 
