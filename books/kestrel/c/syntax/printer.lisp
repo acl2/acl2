@@ -186,7 +186,8 @@
    (indent-level nat)
    (options priopt)
    (dialect c::dialect))
-  :pred pristatep)
+  :pred pristatep
+  :layout :fulltree)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

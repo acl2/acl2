@@ -12,6 +12,7 @@
 
 (include-book "positions")
 (include-book "spans")
+(include-book "node-information")
 (include-book "keywords")
 (include-book "tokens")
 (include-book "token-trees")
