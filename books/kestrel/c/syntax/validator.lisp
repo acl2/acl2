@@ -621,7 +621,8 @@
    (composite-inputs uid-pair-set)
    (composites uid-pair-uid-map)
    (next-uid-num nat))
-  :pred valid-merge-statep)
+  :pred valid-merge-statep
+  :layout :fulltree)
 
 ;;;;;;;;;;;;;;;;;;;;
 
