@@ -41,10 +41,10 @@ compare.py compares these three columns accordingly.
 Where the columns come from:
 
     xids, xidc, pws, bidic, fce, di, vs, jc, nchar, dep, pcm, psyn, ids,
-    idc, emoji, epres, emod, ebase, ecomp, extpict, ri, wspace
+    idc, emoji, epres, emod, ebase, ecomp, extpict, ri, wspace, gext
             the set of the code points that have the binary property
             (u_getBinaryPropertySet)
-    ccc, gc, sc, bc, bidif, blk, idst
+    ccc, gc, sc, bc, bidif, blk, idst, gcb, incb
             the value of the property (u_getIntPropertyValue), and for
             all but ccc and idst its name (u_getPropertyValueName)
     scx     uscript_getScriptExtensions
@@ -91,6 +91,7 @@ BINARY = [
     ("emod", "Emoji_Modifier"), ("ebase", "Emoji_Modifier_Base"),
     ("ecomp", "Emoji_Component"), ("extpict", "Extended_Pictographic"),
     ("ri", "Regional_Indicator"), ("wspace", "White_Space"),
+    ("gext", "Grapheme_Extend"),
 ]
 
 COLUMNS = ["xids", "xidc", "pws", "bidic", "bidif", "ccc", "fce", "dm",
@@ -98,7 +99,7 @@ COLUMNS = ["xids", "xidc", "pws", "bidic", "bidif", "ccc", "fce", "dm",
            "dep", "pcm", "psyn", "ids", "idc", "sc", "scx", "bc", "blk",
            "dd", "emoji", "epres", "emod", "ebase", "ecomp", "extpict",
            "ri", "idst", "idty", "skel", "skelm", "wspace", "name",
-           "correction"]
+           "correction", "gcb", "incb", "gext"]
 
 EXPLICIT_FORMATTING = {"LRE", "RLE", "LRO", "RLO", "PDF",
                        "LRI", "RLI", "FSI", "PDI"}
@@ -261,6 +262,8 @@ def main():
     dt_prop = property_enum("Decomposition_Type")
     idst_prop = property_enum("Identifier_Status")
     idty_prop = property_enum("Identifier_Type")
+    gcb_prop = property_enum("Grapheme_Cluster_Break")
+    incb_prop = property_enum("Indic_Conjunct_Break")
     digit_value = function("u_charDigitValue", c_int32, [c_int32])
 
     codes = (c_int * 64)()
@@ -335,6 +338,10 @@ def main():
         if status not in ("Allowed", "Restricted"):
             die("Identifier_Status of U+%04X is %s" % (cp, status))
         row["idst"] = "1" if status == "Allowed" else "0"
+        row["gcb"] = value_name(gcb_prop, get_int(cp, gcb_prop),
+                                U_LONG_PROPERTY_NAME)
+        row["incb"] = value_name(incb_prop, get_int(cp, incb_prop),
+                                 U_LONG_PROPERTY_NAME)
 
         count = get_scx(cp, codes, 64, ctypes.byref(error))
         check("uscript_getScriptExtensions")

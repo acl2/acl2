@@ -60,13 +60,29 @@
       "sha256": "9e88f0a677df47311106340be8ede2ecdacd9c1c931831218d2be6d5508e0039",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/Scripts.txt"
     },
+    "StandardizedVariants.txt": {
+      "sha256": "36e799b2c5d902af094b4dd2cb60622bffc079824bfd0bf62e3a636d698b3fb5",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/StandardizedVariants.txt"
+    },
     "UnicodeData.txt": {
       "sha256": "ff58e5823bd095166564a006e47d111130813dcf8bf234ef79fa51a870edb48f",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/UnicodeData.txt"
     },
+    "auxiliary/GraphemeBreakProperty.txt": {
+      "sha256": "c29360bd6f7132811d701d29069541e827eb44bfc4c8fbde8c370d6982689dc1",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/auxiliary/GraphemeBreakProperty.txt"
+    },
+    "auxiliary/GraphemeBreakTest.txt": {
+      "sha256": "ee2b9354d270ac061b29f09662cafea06341d77e704b8cc6bd72aaeeda363cb5",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/auxiliary/GraphemeBreakTest.txt"
+    },
     "emoji/emoji-data.txt": {
       "sha256": "f1365a5173eee18e1f98b240cdc492e84a25f1ce7e0c9d1094eb29c41a22696a",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/emoji/emoji-data.txt"
+    },
+    "emoji/emoji-variation-sequences.txt": {
+      "sha256": "71d93ec015011371a027ba2bc0a63155d381c6e0b94a586c1a88a49400cd6864",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/emoji/emoji-variation-sequences.txt"
     },
     "extracted/DerivedBidiClass.txt": {
       "sha256": "71ed943a49c58568d8d92e80ecc2ba2f06e62aee9c8ebb0e6e8bd2c3ed8b180e",
@@ -99,6 +115,14 @@
     "security/confusables.txt": {
       "sha256": "95bd0aad6dced5ebc63436f459c06ab21a8d107cd842fb57f5c3a1e91bca8611",
       "url": "https://www.unicode.org/Public/security/16.0.0/confusables.txt"
+    },
+    "uts51/emoji-sequences.txt": {
+      "sha256": "3fe3c77e72e8f26df302dc7d99b106c5d08fd808ef7246fb5d4502d659fe659c",
+      "url": "https://www.unicode.org/Public/emoji/16.0/emoji-sequences.txt"
+    },
+    "uts51/emoji-zwj-sequences.txt": {
+      "sha256": "9423ec235474356f970a696506737e2d5d65453a67f45df66b8bbe920c3fab83",
+      "url": "https://www.unicode.org/Public/emoji/16.0/emoji-zwj-sequences.txt"
     }
   },
   "17.0.0": {
@@ -162,13 +186,29 @@
       "sha256": "9f5e50d3abaee7d6ce09480f325c706f485ae3240912527e651954d2d6b035bf",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/Scripts.txt"
     },
+    "StandardizedVariants.txt": {
+      "sha256": "f55100b2fb11d3d75a37b8c1ab752192dbd1c4b12328c5ec6b38e3807c0ca597",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/StandardizedVariants.txt"
+    },
     "UnicodeData.txt": {
       "sha256": "2e1efc1dcb59c575eedf5ccae60f95229f706ee6d031835247d843c11d96470c",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/UnicodeData.txt"
     },
+    "auxiliary/GraphemeBreakProperty.txt": {
+      "sha256": "d6b51d1d2ae5c33b451b7ed994b48f1f4dc62b2272a5831e7fd418514a6bae89",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/auxiliary/GraphemeBreakProperty.txt"
+    },
+    "auxiliary/GraphemeBreakTest.txt": {
+      "sha256": "e2d134d2c52919bace503ebb6a551c1855fe1a1faec18478c78fff254a1793ec",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/auxiliary/GraphemeBreakTest.txt"
+    },
     "emoji/emoji-data.txt": {
       "sha256": "2cb2bb9455cda83e8481541ecf5b6dfda66a3bb89efa3fa7c5297eccf607b72b",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/emoji/emoji-data.txt"
+    },
+    "emoji/emoji-variation-sequences.txt": {
+      "sha256": "bb3d09ef03f206012c7532dd52dc0a21c9efddba0135ea4cf0d9201b8b9bba7e",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/emoji/emoji-variation-sequences.txt"
     },
     "extracted/DerivedBidiClass.txt": {
       "sha256": "4867b4b7f0731ed1bfcd34cc6251211ff1542541fce0734b6fbda139ee80b3a4",
@@ -201,6 +241,14 @@
     "security/confusables.txt": {
       "sha256": "091c7f82fc39ef208faf8f94d29c244de99254675e09de163160c810d13ef22a",
       "url": "https://www.unicode.org/Public/17.0.0/security/confusables.txt"
+    },
+    "uts51/emoji-sequences.txt": {
+      "sha256": "12cc8267dc33cbd11ed32bcf6fc5dc2ad9c7a77bae1bdfba2f41b1b9b3ead8dd",
+      "url": "https://www.unicode.org/Public/17.0.0/emoji/emoji-sequences.txt"
+    },
+    "uts51/emoji-zwj-sequences.txt": {
+      "sha256": "5b25441daed2322b068c5e70cda522946a4f0274df864445a1965a92e5fc5cad",
+      "url": "https://www.unicode.org/Public/17.0.0/emoji/emoji-zwj-sequences.txt"
     }
   },
   "18.0.0": {
@@ -264,13 +312,29 @@
       "sha256": "0071fd81b6aeae25f6e8bce8efec3066a6476a91b49bdb2f52dc76e817862a6a",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/Scripts.txt"
     },
+    "StandardizedVariants.txt": {
+      "sha256": "c7ae634a7e2bb0932258548a1e81df984fbb38e30cecf4269391d6a4f94581ac",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/StandardizedVariants.txt"
+    },
     "UnicodeData.txt": {
       "sha256": "0736451de439ae7baf1425136617da495e09ee5afbe6e394374db7009ea08950",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/UnicodeData.txt"
     },
+    "auxiliary/GraphemeBreakProperty.txt": {
+      "sha256": "0839dcb79e4ac639ecd538b1abf7c9d22e3f9dd265b7e182d33627aa4d75b45a",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/auxiliary/GraphemeBreakProperty.txt"
+    },
+    "auxiliary/GraphemeBreakTest.txt": {
+      "sha256": "b0cf047ee94485bbdc846de2b902f5f8a815f6b674f9d04223cddadd91c9df31",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/auxiliary/GraphemeBreakTest.txt"
+    },
     "emoji/emoji-data.txt": {
       "sha256": "80d00f8e616a0ef27fd6b8de3b758c06383b5d917e2977709578e68baf733bf1",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/emoji/emoji-data.txt"
+    },
+    "emoji/emoji-variation-sequences.txt": {
+      "sha256": "ff1707564aa1f1b2fcf4ec92d609d4cb26940bc0d4dcf07f5328ad6879e84da3",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/emoji/emoji-variation-sequences.txt"
     },
     "extracted/DerivedBidiClass.txt": {
       "sha256": "d9e23222522551348ea1ccfbb4f62efbf98982afb95840f8959c08ed992c5607",
@@ -303,6 +367,14 @@
     "security/confusables.txt": {
       "sha256": "6ed3ee967c9dfdf6677d563c9985182fbc50a2efb7d6059cd57b2e2ce18f5b92",
       "url": "https://www.unicode.org/Public/18.0.0/security/confusables.txt"
+    },
+    "uts51/emoji-sequences.txt": {
+      "sha256": "1823dce71f3dd9cb0ad1976797baee4ffbdc1909756f43af8ce4c57f732843a4",
+      "url": "https://www.unicode.org/Public/18.0.0/emoji/emoji-sequences.txt"
+    },
+    "uts51/emoji-zwj-sequences.txt": {
+      "sha256": "f61b5213bdf85a57741a9f903cb38d0f39a3d13be6ff4aca3b39857e859a9191",
+      "url": "https://www.unicode.org/Public/18.0.0/emoji/emoji-zwj-sequences.txt"
     }
   }
 }

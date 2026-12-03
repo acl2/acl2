@@ -17,8 +17,8 @@
 ; Source: https://www.unicode.org/Public/18.0.0/security/IdentifierStatus.txt
 ; SHA-256: 5863c7d99ca18f213c41c7318aa5528bebfb6d32ec0f1d5944e37192c119aebd
 ;
-; The tables in this file are derived from the Unicode Character Database,
-; which is Copyright (C) Unicode, Inc. and is distributed under the
+; The tables in this file are derived from the data files of UTS #39,
+; which are Copyright (C) Unicode, Inc. and are distributed under the
 ; Unicode License V3; see the file LICENSE-UNICODE two directories up.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
