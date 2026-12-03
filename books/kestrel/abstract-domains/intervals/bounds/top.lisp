@@ -1,0 +1,23 @@
+; Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+;
+; License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+;
+; Author: Grant Jurgensen (grant@kestrel.edu)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(in-package "INTERVAL")
+
+(include-book "defs")
+(include-book "type")
+(include-book "order")
+(include-book "min-max")
+(include-book "inp")
+(include-book "consistent")
+(include-book "add")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; This book includes every bounds book, to certify them together and to check
+;; for name collisions. Users should include only the books they need: the
+;; "-defs" books non-locally, and the matching rules books locally.

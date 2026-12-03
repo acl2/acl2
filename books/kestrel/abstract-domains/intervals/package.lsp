@@ -31,6 +31,7 @@
                    associativity-of-+
                    binary-*
                    binary-+
+                   boundp
                    commutativity-of-+
                    emptyp
                    fix
@@ -38,4 +39,5 @@
                    intersect
                    max
                    min
+                   open
                    ))))
