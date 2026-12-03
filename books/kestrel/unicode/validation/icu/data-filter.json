@@ -1,6 +1,8 @@
 {
   "strategy": "additive",
   "featureFilters": {
+    "brkitr_rules": "include",
+    "brkitr_tree": "include",
     "cnvalias": "include",
     "confusables": "include",
     "misc": "include",

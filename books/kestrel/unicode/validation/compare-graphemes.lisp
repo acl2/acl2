@@ -20,7 +20,8 @@
 ; with those that another implementation gives,
 ; on test cases that are read from a file.
 ; The program in the directory rust-graphemes writes such a file
-; with the Rust crate unicode-segmentation:
+; with the Rust crate unicode-segmentation,
+; and the script icu-graphemes.py writes one with ICU:
 ; see the section "Validation" of ../README.md.
 ;
 ; The file has one object, a list of cases, each of the form
