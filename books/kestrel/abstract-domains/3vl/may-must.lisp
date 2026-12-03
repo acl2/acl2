@@ -51,6 +51,15 @@
   :rule-classes :congruence
   :enable may)
 
+(defrule may-when-iff-congruence
+  (acl2::implies (acl2::iff x0 x1)
+                 (equal (may x0)
+                        (may x1)))
+  :rule-classes :congruence
+  :enable (may
+           fix
+           p))
+
 (defruled may-when-booleanp
   (acl2::implies (booleanp x)
                  (equal (may x)

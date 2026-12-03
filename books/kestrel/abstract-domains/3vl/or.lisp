@@ -196,6 +196,16 @@
   :rule-classes ((:rewrite :backchain-limit-lst (0 0)))
   :by or-when-booleanp)
 
+(defrule or-under-iff
+  (acl2::iff (or x y)
+             (acl2::or (double-rewrite x)
+                       (double-rewrite y)))
+  :enable (or
+           to-4vl
+           fix
+           p)
+  :disable (from-4vl))
+
 (defrule may-of-or
   (equal (may (or x y))
          (acl2::or (may x)

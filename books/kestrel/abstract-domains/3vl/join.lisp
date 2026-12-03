@@ -203,6 +203,17 @@
            booleanp)
   :disable (from-4vl))
 
+(defrule join-under-iff
+  (acl2::iff (join x y)
+             (acl2::or (double-rewrite x)
+                       (double-rewrite y)))
+  :enable (join
+           to-4vl
+           fix
+           p
+           booleanp)
+  :disable (from-4vl))
+
 (defrule may-of-join
   (equal (may (join x y))
          (acl2::or (may x)

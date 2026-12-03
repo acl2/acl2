@@ -170,6 +170,14 @@
   :rule-classes ((:rewrite :backchain-limit-lst (0 0)))
   :by and-when-booleanp)
 
+(defrule and-under-iff
+  (acl2::iff (and x y)
+             (acl2::and (double-rewrite x)
+                        (double-rewrite y)))
+  :enable (and
+           fix
+           p))
+
 (defrule may-of-and
   (equal (may (and x y))
          (acl2::and (may x)
