@@ -1,0 +1,28 @@
+# Unicode Library
+#
+# Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+#
+# License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+#
+# Author: Eric McCarthy (bendyarm on GitHub)
+
+# The crate unicode-segmentation at the version that implements
+# Unicode 17.0.0 (it says so itself, in UNICODE_VERSION).
+# There is no release of it for Unicode 18.0.0.
+
+[package]
+name = "graphemes-v17-0-0"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "graphemes"
+path = "../src/main.rs"
+
+[dependencies]
+unicode-segmentation = "=1.13.3"
+
+[profile.release]
+debug-assertions = true
+overflow-checks = true

@@ -64,6 +64,15 @@
       see @(tsee canonical-equivalent-p)
       and @(tsee compatibility-equivalent-p).")
     (xdoc::li
+     "Variation sequences [Unicode, D57a to D57f]:
+      the variation bases, the variation sequences,
+      and the standardized and emoji variation sequences
+      that the Unicode Character Database lists:
+      see @(see variation-sequences).
+      The ideographic variation sequences [Unicode, D57g]
+      are not modeled: they are in the Ideographic Variation Database,
+      not in the Unicode Character Database.")
+    (xdoc::li
      "The connection of the code points of this library
       to a verified decoder and encoder of UTF-8
       [Unicode, Section 3.9], which is in another library:
@@ -182,6 +191,23 @@
      "The @('Pattern_White_Space') and @('Pattern_Syntax') properties:
       see @(see pattern-white-space) and @(see pattern-syntax)."))
    (xdoc::p
+    "From [UAX #29], Unicode Text Segmentation:")
+   (xdoc::ul
+    (xdoc::li
+     "The @('Grapheme_Cluster_Break') property [UAX #29, Table 2],
+      checked against the descriptions of that table:
+      see @(see grapheme-cluster-break-property).")
+    (xdoc::li
+     "The rules for the boundaries of grapheme clusters
+      [UAX #29, Section 3.1.1],
+      with the form of rule GB9c of each version,
+      and the extended grapheme clusters of a text,
+      with the proofs that no cluster is empty,
+      that the clusters put together are the text,
+      and that the clusters are the pieces
+      between the positions whose rules make a boundary:
+      see @(see grapheme-cluster-boundaries)."))
+   (xdoc::p
     "From [UAX #44], the Unicode Character Database,
      the following properties, each for every supported version:")
    (xdoc::ul
@@ -256,7 +282,13 @@
       @('Other_ID_Start'), @('Other_ID_Continue'),
       @('ID_Compat_Math_Start'), @('ID_Compat_Math_Continue'),
       @('Pattern_White_Space') and @('Pattern_Syntax'), as said above;
-      and @('Regional_Indicator'), with the emoji properties below."))
+      and @('Regional_Indicator'), with the emoji properties below.")
+    (xdoc::li
+     "@('Grapheme_Extend'), with @('Other_Grapheme_Extend')
+      and the proof that it is what @('DerivedCoreProperties.txt')
+      derives it from: see @(see grapheme-extend).
+      @('Indic_Conjunct_Break'):
+      see @(see indic-conjunct-break-property)."))
    (xdoc::p
     "From [UTS #39], Unicode Security Mechanisms:")
    (xdoc::ul
@@ -319,7 +351,15 @@
       @('Emoji'), @('Emoji_Presentation'), @('Emoji_Modifier'),
       @('Emoji_Modifier_Base'), @('Emoji_Component')
       and @('Extended_Pictographic'):
-      see @(see emoji)."))
+      see @(see emoji).")
+    (xdoc::li
+     "The emoji sequences [UTS #51, ED-9a to ED-17]
+      and the sets of emoji that are recommended for general interchange
+      [UTS #51, ED-20 to ED-27], checked against each other,
+      with the proofs that every emoji core sequence,
+      every emoji tag sequence and every RGI emoji
+      is one extended grapheme cluster:
+      see @(see emoji-sequences)."))
    (xdoc::p
     "From [UTS #46], Unicode IDNA Compatibility Processing,
      and from [RFC 5893], to which it refers:")
@@ -423,7 +463,7 @@
       the named sequences [Unicode, Section 4.8];
       case mappings, case folding,
       and the properties @('Alphabetic'), @('Lowercase'), @('Uppercase'),
-      @('Cased'), @('Case_Ignorable') and @('Grapheme_Extend');
+      @('Cased') and @('Case_Ignorable');
       numeric values other than those of the decimal digits;
       the property @('Bidi_Mirrored');
       @('Joining_Type') and the other properties
@@ -465,8 +505,9 @@
       and the higher-level protocols [UAX #9, Section 4.3]
       other than giving the direction of a paragraph.")
     (xdoc::li
-     "[UAX #29], text segmentation:
-      grapheme clusters, words and sentences.
+     "From [UAX #29]:
+      the legacy grapheme clusters,
+      and the boundaries of words and of sentences.
       Also [UAX #14], line breaking.")
     (xdoc::li
      "From [UTS #39]:
@@ -483,8 +524,10 @@
       which is guidance for the design of programming languages
       and of the tools that show their source code.")
     (xdoc::li
-     "From [UTS #51]: the emoji sequences,
-      and the choice between text and emoji presentation.")
+     "From [UTS #51]: the emoji presentation of text
+      [UTS #51, Section 4], beyond the sequences that ask for it,
+      and the emoji that are qualified and unqualified
+      [UTS #51, ED-17a to ED-19].")
     (xdoc::li
      "From [UTS #46]: the mapping of the characters of a domain name,
       the other validity criteria,
@@ -600,7 +643,7 @@
       Identifiers are not normalized.
       See @(tsee code-point-general-category).")
     (xdoc::li
-     (xdoc::b "Remora: not sufficient.")
+     (xdoc::b "Remora: sufficient.")
      " The lexical syntax of Remora,
       as specified in the document
       `Unicode in the lexical syntax of Remora',
@@ -615,9 +658,13 @@
       and, of [UTS #39], the skeleton
       and the bidirectional skeleton of a string,
       mixed-script detection and mixed-number detection,
-      and the names of characters, the aliases of the names
+      the names of characters, the aliases of the names
       and the labels of the code points without a name,
+      the extended grapheme clusters of [UAX #29],
+      and the emoji sequences and variation sequences,
       which are modeled.
-      It also takes grapheme clusters and emoji sequences,
-      which are not.")))
+      The rules for joiners inside identifiers
+      of [UTS #39, Section 3.1.1.1],
+      which an open question of that document considers,
+      are not.")))
   :order-subtopics t)
