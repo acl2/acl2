@@ -111109,6 +111109,12 @@ it."
 
  </ul>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed a function @(see memoize)d without @(':aokp t') to store a result that
+ depended on @(see warrant)s, as computed by @(tsee apply$) on a @(see lambda)
+ object or by a @(tsee loop$) expression.  For an example, see @(see
+ community-book) @('system/tests/memoize-warrant-shortcuts.lisp').</p>
+
  <p>Fixed a soundness bug that allowed a @(tsee table) event to supply
  arbitrary code to run for a function memoized with @(tsee memoize-partial)
  (or with the @(':total') argument of @(tsee memoize)).  For an example, see

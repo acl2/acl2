@@ -18993,7 +18993,14 @@
   (let ((term (loop$-alist-term loop$-form
                                 (global-val 'loop$-alist
                                             (w *the-live-state*)))))
-    `(cond (*aokp* (loop ,@(remove-loop$-guards args)))
+    `(cond (*aokp*
+
+; The Common Lisp loop calls user-defined functions directly, where the logical
+; translation (term) would call apply$-userfn.  So we record the use of an
+; attachment; see the corresponding comment in apply$-lambda.
+
+            (update-attached-fn-called 'apply$-userfn)
+            (loop ,@(remove-loop$-guards args)))
            (t ,(or term
                    '(error "Unable to translate loop$ (defun given directly ~
                             to raw Lisp?)."))))))

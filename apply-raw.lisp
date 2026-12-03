@@ -4228,6 +4228,14 @@
        ((eq (access cl-cache-line line :status) :GOOD)
         (cond
          ((apply (access cl-cache-line line :guard-code) args)
+
+; The compiled code calls user-defined functions directly, where the logical
+; definition of apply$-lambda would call apply$-userfn.  So we record the use
+; of an attachment, as apply$-userfn does (see throw-or-attach), so that a
+; function memoized with :aokp nil does not store a result that may depend on
+; warrants.  (This is conservative, since the body might call only primitives.)
+
+          (update-attached-fn-called 'apply$-userfn)
           (return-from apply$-lambda
                        (apply (access cl-cache-line line :lambda-code) args)))
 ; If the guard of a :GOOD lambda fails to hold, we either throw an error or

@@ -108000,6 +108000,12 @@ Bug Fixes From AI via Eric Smith
       declaration of that total function; see [community-book]
       [30m[47msystem/tests/memoize-partial-loop-flet-capture.lisp[0m[0m.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed a function [memoize]d without [30m[47m:aokp t[0m[0m to store a
+  result that depended on [warrant]s, as computed by [30m[47m[apply$][0m[0m on a
+  [lambda] object or by a [30m[47m[loop$][0m[0m expression.  For an example, see
+  [community-book] [30m[47msystem/tests/memoize-warrant-shortcuts.lisp[0m[0m.
+
   Fixed a soundness bug that allowed a [30m[47m[table][0m[0m event to supply
   arbitrary code to run for a function memoized with
   [30m[47m[memoize-partial][0m[0m (or with the [30m[47m:total[0m[0m argument of [30m[47m[memoize][0m[0m).  For
