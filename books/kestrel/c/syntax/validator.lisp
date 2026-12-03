@@ -129,7 +129,8 @@
   ((table valid-table)
    (next-uid-num nat)
    (ienv ienv))
-  :pred vstatep)
+  :pred vstatep
+  :layout :fulltree)
 
 ;;;;;;;;;;;;;;;;;;;;
 
