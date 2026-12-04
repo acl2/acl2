@@ -21,6 +21,7 @@
 (include-book "add")
 (include-book "negate")
 (include-book "add-precise")
+(include-book "integral/top")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

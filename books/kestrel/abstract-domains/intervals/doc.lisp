@@ -48,7 +48,10 @@
      The least element is @('(empty)')
      and the greatest is @(tsee full).")
    (xdoc::p
-    "Intervals support @(see arithmetic).")))
+    "Intervals support @(see arithmetic).")
+   (xdoc::p
+    "An interval may also stand for a range of integers
+     (see @(see integral-intervals)).")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -77,6 +80,45 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(defxdoc integral-intervals
+  :parents (intervals)
+  :short "Intervals that stand for ranges of integers."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Every interval is a range of rationals;
+     there is no separate type of intervals over the integers.
+     A range of integers is instead represented by an integral interval
+     (see @(tsee integralp)):
+     one that is empty,
+     or whose bounds are each infinite or closed with an integer value.
+     For instance, the integers from 1 to 5
+     are represented by @($[1, 5]$).")
+   (xdoc::p
+    "An integral interval still contains rationals that are not integers:
+     @($[1, 5]$) contains @($3/2$).
+     Whether an interval stands for a range of integers
+     is not recorded in the interval.
+     It is up to the client to keep track of this,
+     and to consider only the integers that such an interval contains.")
+   (xdoc::p
+    "Any interval may be tightened to an integral one
+     (see @(tsee tighten)).
+     This is the greatest integral interval that it contains,
+     and it contains the same integers.
+     For instance, @($(0, 11/2]$) tightens to @($[1, 5]$).
+     Two intervals with the same tightening
+     are equivalent as ranges of integers (see @(tsee integral-equiv)).")
+   (xdoc::p
+    "The integral intervals are closed under
+     @(tsee intersect), @(tsee hull),
+     and the addition, negation and subtraction of @(see arithmetic).
+     Addition remains precise:
+     every integer in a sum of integral intervals
+     is the sum of an integer from each (see @(tsee i+-witness)).")))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defxdoc bounds
   :parents (intervals)
   :short "Bounds of @(see intervals)."
@@ -97,4 +139,8 @@
      and the greatest upper bound under @(tsee upper<=).")
    (xdoc::p
     "A lower bound and an upper bound are consistent
-     when some rational satisfies both (see @(tsee consistentp)).")))
+     when some rational satisfies both (see @(tsee consistentp)).")
+   (xdoc::p
+    "A bound is integral when it is infinite,
+     or closed with an integer value (see @(tsee bound-integralp)).
+     These are the bounds of @(see integral-intervals).")))

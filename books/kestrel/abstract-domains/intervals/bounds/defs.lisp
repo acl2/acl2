@@ -16,6 +16,8 @@
 (include-book "complement-defs")
 (include-book "add-defs")
 (include-book "negate-defs")
+(include-book "integral-defs")
+(include-book "tighten-defs")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

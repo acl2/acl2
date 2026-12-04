@@ -123,6 +123,16 @@
   :rule-classes :forward-chaining
   :by not-equal-of-empty-when-inp)
 
+(defruled inp-when-inp-and-inp-and-<=
+  (implies (and (inp r0 interval)
+                (inp r1 interval)
+                (<= (rfix r0) (rfix r))
+                (<= (rfix r) (rfix r1)))
+           (inp r interval))
+  :enable (inp
+           lower-inp-when-lower-inp-and-<=
+           upper-inp-when-upper-inp-and-<=))
+
 (defrule inp-of-bound-value-of-lower-when-bound-closedp
   (implies (bound-closedp (lower interval))
            (inp (bound-value (lower interval)) interval))
