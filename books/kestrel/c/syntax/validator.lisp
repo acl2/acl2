@@ -1413,20 +1413,20 @@
        (type1 (type-apconvert type-arg1))
        (type2 (type-apconvert type-arg2))
        ((when (and (type-case type1 :pointer)
-                   (4vl::may (type-integer-3p type2))))
+                   (4vl::may (type-integer-4p type2))))
         (retok (type-pointer->to type1)))
        ((when (and (type-case type2 :pointer)
-                   (4vl::may (type-integer-3p type1))))
+                   (4vl::may (type-integer-4p type1))))
         (retok (type-pointer->to type2)))
        ((when (and (or (type-case type1 :unknown-scalar) ; type1 could be
                        (type-case type1 :unknown)        ; pointer
                        (type-case type1 :unknown-builtin))
-                   (4vl::may (type-integer-3p type2))))
+                   (4vl::may (type-integer-4p type2))))
         (retok (type-unknown)))
        ((when (and (or (type-case type2 :unknown-scalar) ; type2 could be
                        (type-case type2 :unknown)        ; pointer
                        (type-case type2 :unknown-builtin))
-                   (4vl::may (type-integer-3p type1))))
+                   (4vl::may (type-integer-4p type1))))
         (retok (type-unknown))))
     (retmsg$ "In the array subscripting expression ~x0, ~
               the first sub-expression has type ~x1, ~
@@ -1490,21 +1490,21 @@
        (type1 type-arg1)
        (type2 (type-fpconvert (type-apconvert type-arg2))))
     (if (or (and (type-case type1 :unknown-scalar)
-                 (4vl::must (type-scalar-3p type2))) ; includes unknown scalar
+                 (4vl::must (type-scalar-4p type2))) ; includes unknown scalar
             ;; The next two include unknown arithmetic.
-            (and (4vl::must (type-arithmetic-3p type1))
+            (and (4vl::must (type-arithmetic-4p type1))
                  (or (type-case type2 :unknown-scalar)
-                     (4vl::must (type-arithmetic-3p type2))))
+                     (4vl::must (type-arithmetic-4p type2))))
             (and (or (type-case type1 :struct)
                      (type-case type1 :union))
-                 (4vl::may (type-compatible-3p type1 type2 completions ienv)))
+                 (4vl::may (type-compatible-4p type1 type2 completions ienv)))
             (and (type-case type1 :pointer)
                  (or (type-case type2 :unknown-scalar) ; could be pointer
                      (and (type-case type2 :pointer)
                           (let ((type-to1 (type-pointer->to type1))
                                 (type-to2 (type-pointer->to type2)))
                             (or (4vl::may
-                                 (type-compatible-3p
+                                 (type-compatible-4p
                                   type-to1 type-to2 completions ienv))
                                 (and (type-case type-to1 :void)
                                      (or (ienv->gcc/clang ienv)
@@ -1899,7 +1899,7 @@
                                       (type-case type-arg :unknown-builtin)
                                       (type-case type-arg :unknown-scalar)))
                             (retok (type-unknown-arithmetic)))
-                           ((unless (4vl::must (type-arithmetic-3p type-arg)))
+                           ((unless (4vl::must (type-arithmetic-4p type-arg)))
                             (reterr msg)))
                         ;; also works when type-arg is unknown arithmetic:
                         (retok (type-integer-promote type-arg ienv))))
@@ -1908,13 +1908,13 @@
                                (type-case type-arg :unknown-scalar)
                                (type-case type-arg :unknown-arithmetic)))
                      (retok (type-unknown-arithmetic)))
-                    ((unless (4vl::must (type-integer-3p type-arg)))
+                    ((unless (4vl::must (type-integer-4p type-arg)))
                      (reterr msg)))
                  (retok (type-integer-promote type-arg ienv))))
       (:lognot (b* (((when (type-case type-arg '(:unknown :unknown-builtin)))
                      (retok (type-sint)))
                     (type (type-fpconvert (type-apconvert type-arg)))
-                    ((unless (4vl::must (type-scalar-3p type)))
+                    ((unless (4vl::must (type-scalar-4p type)))
                      (reterr msg)))
                  ;; also works when type is unknown scalar or arithmetic:
                  (retok (type-sint))))
@@ -1925,7 +1925,7 @@
              (retok (type-unknown-scalar)))
             ((when (type-case type-arg :unknown-arithmetic))
              (retok (type-unknown-arithmetic)))
-            ((unless (or (4vl::must (type-real-3p type-arg))
+            ((unless (or (4vl::must (type-real-4p type-arg))
                          (type-case type-arg :pointer)))
              (reterr msg)))
          (retok (type-fix type-arg))))
@@ -2121,16 +2121,16 @@
                                    (type-some-unknownp type-arg2)))
                          (retok (type-unknown-arithmetic)))
                         ((unless (and (4vl::must
-                                        (type-arithmetic-3p type-arg1))
+                                        (type-arithmetic-4p type-arg1))
                                       (4vl::must
-                                        (type-arithmetic-3p type-arg2))))
+                                        (type-arithmetic-4p type-arg2))))
                          (reterr msg)))
                      (retok (type-uaconvert type-arg1 type-arg2 ienv))))
       (:rem (b* (((when (or (type-some-unknownp type-arg1)
                             (type-some-unknownp type-arg2)))
                   (retok (type-unknown-arithmetic)))
-                 ((unless (and (4vl::must (type-integer-3p type-arg1))
-                               (4vl::must (type-integer-3p type-arg2))))
+                 ((unless (and (4vl::must (type-integer-4p type-arg1))
+                               (4vl::must (type-integer-4p type-arg2))))
                   (reterr msg)))
               (retok (type-uaconvert type-arg1 type-arg2 ienv))))
       (:add (b* (((when (or (type-some-unknownp type-arg1)
@@ -2138,14 +2138,14 @@
                   (retok (type-unknown-scalar)))
                  (type1 (type-apconvert type-arg1))
                  (type2 (type-apconvert type-arg2)))
-              (cond ((and (4vl::must (type-arithmetic-3p type1))
-                          (4vl::must (type-arithmetic-3p type2)))
+              (cond ((and (4vl::must (type-arithmetic-4p type1))
+                          (4vl::must (type-arithmetic-4p type2)))
                      (retok (type-uaconvert type1 type2 ienv)))
-                    ((and (4vl::must (type-integer-3p type1))
+                    ((and (4vl::must (type-integer-4p type1))
                           (type-case type2 :pointer))
                      (retok type2))
                     ((and (type-case type1 :pointer)
-                          (4vl::must (type-integer-3p type2)))
+                          (4vl::must (type-integer-4p type2)))
                      (retok type1))
                     (t (reterr msg)))))
       (:sub (b* (((when (or (type-some-unknownp type-arg1)
@@ -2153,11 +2153,11 @@
                   (retok (type-unknown-scalar)))
                  (type1 (type-apconvert type-arg1))
                  (type2 (type-apconvert type-arg2)))
-              (cond ((and (4vl::must (type-arithmetic-3p type1))
-                          (4vl::must (type-arithmetic-3p type2)))
+              (cond ((and (4vl::must (type-arithmetic-4p type1))
+                          (4vl::must (type-arithmetic-4p type2)))
                      (retok (type-uaconvert type1 type2 ienv)))
                     ((and (type-case type1 :pointer)
-                          (4vl::must (type-integer-3p type2)))
+                          (4vl::must (type-integer-4p type2)))
                      (retok type1))
                     ((and (type-case type1 :pointer)
                           (type-case type2 :pointer))
@@ -2166,9 +2166,9 @@
       ((:shl :shr) (b* (((when (or (type-some-unknownp type-arg1)
                                    (type-some-unknownp type-arg2)))
                          (retok (type-unknown-arithmetic)))
-                        ((unless (and (4vl::must (type-integer-3p type-arg1))
+                        ((unless (and (4vl::must (type-integer-4p type-arg1))
                                       (4vl::must
-                                        (type-integer-3p type-arg2))))
+                                        (type-integer-4p type-arg2))))
                          (reterr msg)))
                      (retok (type-integer-promote type-arg1 ienv))))
       ((:lt :gt :le :ge)
@@ -2177,8 +2177,8 @@
              (retok (type-sint)))
             (type1 (type-apconvert type-arg1))
             (type2 (type-apconvert type-arg2))
-            ((unless (or (and (4vl::must (type-real-3p type1))
-                              (4vl::must (type-real-3p type2)))
+            ((unless (or (and (4vl::must (type-real-4p type1))
+                              (4vl::must (type-real-4p type2)))
                          (if (type-case type1 :pointer)
                              (or (and (type-case type2 :pointer)
                                       (let ((type-to1 (type-pointer->to type1))
@@ -2188,7 +2188,7 @@
                                              (not (type-case type-to2
                                                              :function))
                                              (4vl::may
-                                              (type-compatible-3p
+                                              (type-compatible-4p
                                                type-to1
                                                type-to2
                                                completions
@@ -2208,11 +2208,11 @@
              (retok (type-sint)))
             (type1 (type-fpconvert (type-apconvert type-arg1)))
             (type2 (type-fpconvert (type-apconvert type-arg2)))
-            ((unless (or (and (4vl::must (type-arithmetic-3p type1))
-                              (4vl::must (type-arithmetic-3p type2)))
+            ((unless (or (and (4vl::must (type-arithmetic-4p type1))
+                              (4vl::must (type-arithmetic-4p type2)))
                          (if (type-case type1 :pointer)
                              (or (4vl::may
-                                  (type-compatible-3p
+                                  (type-compatible-4p
                                    type1 type2 completions ienv))
                                  (and (type-case type2 :pointer)
                                       (let ((type-to1 (type-pointer->to type1))
@@ -2234,8 +2234,8 @@
        (b* (((when (or (type-some-unknownp type-arg1)
                        (type-some-unknownp type-arg2)))
              (retok (type-unknown-arithmetic)))
-            ((unless (and (4vl::must (type-integer-3p type-arg1))
-                          (4vl::must (type-integer-3p type-arg2))))
+            ((unless (and (4vl::must (type-integer-4p type-arg1))
+                          (4vl::must (type-integer-4p type-arg2))))
              (reterr msg)))
          (retok (type-uaconvert type-arg1 type-arg2 ienv))))
       ((:logand :logor)
@@ -2244,8 +2244,8 @@
              (retok (type-sint)))
             (type1 (type-fpconvert (type-apconvert type-arg1)))
             (type2 (type-fpconvert (type-apconvert type-arg2)))
-            ((unless (and (4vl::must (type-scalar-3p type1))
-                          (4vl::must (type-scalar-3p type2))))
+            ((unless (and (4vl::must (type-scalar-4p type1))
+                          (4vl::must (type-scalar-4p type2))))
              (reterr msg)))
          (retok (type-sint))))
       (:asg
@@ -2258,15 +2258,15 @@
        (b* (((when (or (type-some-unknownp type-arg1)
                        (type-some-unknownp type-arg2)))
              (retok (type-unknown-arithmetic)))
-            ((unless (and (4vl::must (type-arithmetic-3p type-arg1))
-                          (4vl::must (type-arithmetic-3p type-arg2))))
+            ((unless (and (4vl::must (type-arithmetic-4p type-arg1))
+                          (4vl::must (type-arithmetic-4p type-arg2))))
              (reterr msg)))
          (retok (type-fix type-arg1))))
       (:asg-rem (b* (((when (or (type-some-unknownp type-arg1)
                                 (type-some-unknownp type-arg2)))
                       (retok (type-unknown-arithmetic)))
-                     ((unless (and (4vl::must (type-integer-3p type-arg1))
-                                   (4vl::must (type-integer-3p type-arg2))))
+                     ((unless (and (4vl::must (type-integer-4p type-arg1))
+                                   (4vl::must (type-integer-4p type-arg2))))
                       (reterr msg)))
                   (retok (type-fix type-arg1))))
       ((:asg-add :asg-sub)
@@ -2274,18 +2274,18 @@
                        (type-some-unknownp type-arg2)))
              (retok (type-unknown-scalar)))
             (type2 (type-fpconvert (type-apconvert type-arg2)))
-            ((unless (or (and (4vl::must (type-arithmetic-3p type-arg1))
-                              (4vl::must (type-arithmetic-3p type2)))
+            ((unless (or (and (4vl::must (type-arithmetic-4p type-arg1))
+                              (4vl::must (type-arithmetic-4p type2)))
                          (and (type-case type-arg1 :pointer)
-                              (4vl::must (type-integer-3p type2)))))
+                              (4vl::must (type-integer-4p type2)))))
              (reterr msg)))
          (retok (type-fix type-arg1))))
       ((:asg-shl :asg-shr :asg-and :asg-xor :asg-ior)
        (b* (((when (or (type-some-unknownp type-arg1)
                        (type-some-unknownp type-arg2)))
              (retok (type-unknown-arithmetic)))
-            ((unless (and (4vl::must (type-integer-3p type-arg1))
-                          (4vl::must (type-integer-3p type-arg2))))
+            ((unless (and (4vl::must (type-integer-4p type-arg1))
+                          (4vl::must (type-integer-4p type-arg2))))
              (reterr msg)))
          (retok (type-fix type-arg1))))
       (t (prog2$ (impossible) (retmsg$ ""))))))
@@ -2374,14 +2374,14 @@
        ((when (and (ienv->gcc/clang ienv)
                    (type-case type-cast :struct)))
         (if (4vl::may
-             (type-compatible-3p type-cast type-arg completions ienv))
+             (type-compatible-4p type-cast type-arg completions ienv))
             (retok (type-fix type-cast))
           (retmsg$ "In the cast expression ~x0, ~
                     the argument expression has type ~x1, ~
                     which is not compatible with the cast type ~x2."
                    (expr-fix expr) (type-fix type-arg) (type-fix type-cast))))
        ((unless (or (type-case type-cast :void)
-                    (4vl::must (type-scalar-3p type-cast))))
+                    (4vl::must (type-scalar-4p type-cast))))
         (retmsg$ "In the cast expression ~x0, the cast type is ~x1."
                  (expr-fix expr) (type-fix type-cast)))
        ((when (or (type-case type-arg :unknown)
@@ -2391,7 +2391,7 @@
         (retok (type-fix type-cast)))
        (type1-arg (type-fpconvert (type-apconvert type-arg)))
        ((unless (or (type-case type-cast :void)
-                    (4vl::must (type-scalar-3p type1-arg))))
+                    (4vl::must (type-scalar-4p type1-arg))))
         (retmsg$ "In the cast expression ~x0, ~
                   the argument expression has type ~x1."
                  (expr-fix expr) (type-fix type-arg))))
@@ -2456,7 +2456,7 @@
        (type1 (type-fpconvert (type-apconvert type-test)))
        (type2 (type-fpconvert (type-apconvert type-then)))
        (type3 (type-fpconvert (type-apconvert type-else)))
-       ((unless (4vl::must (type-scalar-3p type1)))
+       ((unless (4vl::must (type-scalar-4p type1)))
         (retmsg$ "In the conditional expression ~x0, ~
                   the first operand has type ~x1."
                  (expr-fix expr) (type-fix type-test)))
@@ -2469,14 +2469,14 @@
        ((when (or (type-case type2 :unknown-scalar)
                   (type-case type3 :unknown-scalar)))
         (retok (type-unknown-scalar) (vstate-fix vstate)))
-       ((when (and (4vl::must (type-arithmetic-3p type2))
-                   (4vl::must (type-arithmetic-3p type3))))
+       ((when (and (4vl::must (type-arithmetic-4p type2))
+                   (4vl::must (type-arithmetic-4p type3))))
         (retok (type-uaconvert type2 type3 ienv) (vstate-fix vstate)))
        ((when (and (type-case type2 :struct)
                    (type-case type3 :struct)))
         (b* (((when (and (vstate->strict-types vstate)
                          (not (4vl::may
-                               (type-compatible-3p
+                               (type-compatible-4p
                                 type2
                                            type3
                                            (vstate->completions vstate)
@@ -2491,7 +2491,7 @@
                    (type-case type3 :union)))
         (b* (((when (and (vstate->strict-types vstate)
                          (not (4vl::may
-                               (type-compatible-3p
+                               (type-compatible-4p
                                 type2
                                            type3
                                            (vstate->completions vstate)
@@ -2504,7 +2504,7 @@
           (retok composite vstate)))
        ((when (and (type-case type2 :pointer)
                    (4vl::may
-                    (type-compatible-3p type2
+                    (type-compatible-4p type2
                                         type3
                                         (vstate->completions vstate)
                                         ienv))))
@@ -3318,7 +3318,7 @@
                              complit-type
                              (set::union types-type types-desiniters)
                              vstate)))
-                   ((4vl::must (type-scalar-3p target-type))
+                   ((4vl::must (type-scalar-4p target-type))
                     (b* (((unless (and (consp expr.elems)
                                        (endp (cdr expr.elems))))
                           (retmsg$ "The initializer list ~x0 ~
@@ -3387,7 +3387,7 @@
                           (valid-stringlit-list
                            (expr-string->strings str-expr) ienv))
                          ((unless (and (4vl::may
-                                        (type-compatible-3p
+                                        (type-compatible-4p
                                          (type-array->of target-type)
                                          (type-array->of str-type)
                                          (vstate->completions vstate)
@@ -3399,7 +3399,7 @@
                                        ;; we know that these types must be
                                        ;; integer types.
                                        (4vl::must
-                                         (type-integer-3p
+                                         (type-integer-4p
                                            (type-array->of target-type)))))
                           (retmsg$ "Cannot initialize type ~x0 ~
                                      with string literal ~x1 ~
@@ -3426,7 +3426,7 @@
                              complit-type
                              types-type
                              (vstate-fix vstate))))
-                   ((or (4vl::must (type-aggregate-3p target-type))
+                   ((or (4vl::must (type-aggregate-4p target-type))
                         (type-case target-type :union))
                     (b* (((erp subobjects-stack)
                           (initer-context-enter
@@ -4585,7 +4585,7 @@
        :alignas-expr
        (b* (((erp new-expr type types vstate)
              (valid-const-expr align.expr vstate))
-            ((unless (4vl::may (type-integer-3p type)))
+            ((unless (4vl::may (type-integer-4p type)))
              (retmsg$ "In the alignment specifier ~x0, ~
                        the argument has type ~x1."
                       (align-spec-fix align) type)))
@@ -4923,7 +4923,7 @@
                           (initer-context-unknown)
                           types
                           vstate))))
-         ((when (4vl::must (type-scalar-3p target-type)))
+         ((when (4vl::must (type-scalar-4p target-type)))
           (b* (((erp expr)
                 (b* (((reterr) (irr-expr)))
                   (initer-case
@@ -4986,10 +4986,10 @@
                         ((unless
                              (if (type-case (type-array->of str-type) :char)
                                  (4vl::may
-                                   (type-character-3p
+                                   (type-character-4p
                                      (type-array->of target-type)))
                                (4vl::may
-                                (type-compatible-3p
+                                (type-compatible-4p
                                  (type-array->of target-type)
                                  (type-array->of str-type)
                                  (vstate->completions vstate)
@@ -5042,7 +5042,7 @@
                              (initer-context-unknown)
                            (initer-context-fix ctx)))
                         ((unless (and (4vl::may
-                                       (type-compatible-3p
+                                       (type-compatible-4p
                                         (type-array->of target-type)
                                         (type-array->of str-type)
                                         (vstate->completions vstate)
@@ -5054,7 +5054,7 @@
                                       ;; that these types must be integer
                                       ;; types.
                                       (4vl::must
-                                        (type-integer-3p
+                                        (type-integer-4p
                                           (type-array->of target-type)))))
                          (retok nil nil nil nil nil))
                         (info (make-type-vinfo :type str-type))
@@ -5078,7 +5078,7 @@
                    (b* (((erp new-expr type types vstate)
                          (valid-expr (initer-single->expr initer) vstate))
                         ((unless (4vl::may
-                                  (type-compatible-3p
+                                  (type-compatible-4p
                                    type
                                    target-type
                                    (vstate->completions vstate)
@@ -5089,7 +5089,7 @@
                             (initer-context-fix ctx)
                             types
                             vstate)))
-                  ((and (or (4vl::must (type-aggregate-3p target-type))
+                  ((and (or (4vl::must (type-aggregate-4p target-type))
                             (type-case target-type :union))
                         (initer-case initer :list))
                    ;; A brace-enclosed initializer starts a new brace level.
@@ -5117,7 +5117,7 @@
                   (t (retok nil nil nil nil nil)))))
          ((when successp)
           (retok new-initer new-ctx return-types new-vstate))
-         ((unless (and (or (4vl::must (type-aggregate-3p target-type))
+         ((unless (and (or (4vl::must (type-aggregate-4p target-type))
                            (type-case target-type :union))
                        (initer-case initer :single)
                        (initer-context-case ctx :stack)))
@@ -5361,13 +5361,13 @@
              (valid-const-expr designor.index vstate))
             ((erp new-range? range?-type? range?-types vstate)
              (valid-const-expr-option designor.range? vstate))
-            ((unless (4vl::may (type-integer-3p index-type)))
+            ((unless (4vl::may (type-integer-4p index-type)))
              (retmsg$ "The first or only index of the designator ~x0 ~
                        has type ~x1."
                       (designor-fix designor)
                       index-type))
             ((unless (or (not range?-type?)
-                         (4vl::may (type-integer-3p range?-type?))))
+                         (4vl::may (type-integer-4p range?-type?))))
              (retmsg$ "The second index of the designator ~x0 ~
                        has type ~x1."
                       (designor-fix designor)
@@ -5820,7 +5820,7 @@
             ((erp new-expr? index-type? more-types vstate)
              (valid-expr-option dirdeclor.size? vstate))
             ((when (and index-type?
-                        (not (4vl::may (type-integer-3p index-type?)))))
+                        (not (4vl::may (type-integer-4p index-type?)))))
              (retmsg$ "The index expression ~
                        of the direct declarator ~x0 ~
                        has type ~x1."
@@ -5857,7 +5857,7 @@
              (valid-dirdeclor dirdeclor.declor fundef-params-p type vstate))
             ((erp new-expr index-type more-types vstate)
              (valid-expr dirdeclor.size vstate))
-            ((unless (4vl::may (type-integer-3p index-type)))
+            ((unless (4vl::may (type-integer-4p index-type)))
              (retmsg$ "The index expression ~
                        of the direct declarator ~x0 ~
                        has type ~x1."
@@ -5886,7 +5886,7 @@
              (valid-dirdeclor dirdeclor.declor fundef-params-p type vstate))
             ((erp new-expr index-type more-types vstate)
              (valid-expr dirdeclor.size vstate))
-            ((unless (4vl::may (type-integer-3p index-type)))
+            ((unless (4vl::may (type-integer-4p index-type)))
              (retmsg$ "The index expression ~
                        of the direct declarator ~x0 ~
                        has type ~x1."
@@ -6132,7 +6132,7 @@
             ((erp new-size? index-type? more-types vstate)
              (valid-expr-option dirabsdeclor.size? vstate))
             ((when (and index-type?
-                        (not (4vl::may (type-integer-3p index-type?)))))
+                        (not (4vl::may (type-integer-4p index-type?)))))
              (retmsg$ "The index expression ~
                        of the direct abstract declarator ~x0 ~
                        has type ~x1."
@@ -6170,7 +6170,7 @@
              (valid-dirabsdeclor-option dirabsdeclor.declor? type vstate))
             ((erp new-size index-type more-types vstate)
              (valid-expr dirabsdeclor.size vstate))
-            ((unless (4vl::may (type-integer-3p index-type)))
+            ((unless (4vl::may (type-integer-4p index-type)))
              (retmsg$ "The index expression ~
                        of the direct abstract declarator ~x0 ~
                        has type ~x1."
@@ -6199,7 +6199,7 @@
              (valid-dirabsdeclor-option dirabsdeclor.declor? type vstate))
             ((erp new-size index-type more-types vstate)
              (valid-expr dirabsdeclor.size vstate))
-            ((unless (4vl::may (type-integer-3p index-type)))
+            ((unless (4vl::may (type-integer-4p index-type)))
              (retmsg$ "The index expression ~
                        of the direct abstract declarator ~x0 ~
                        has type ~x1."
@@ -6831,7 +6831,7 @@
          ((erp new-expr? width-type? more-types vstate)
           (valid-const-expr-option structdeclor.expr? vstate))
          ((when (and width-type?
-                     (not (4vl::may (type-integer-3p width-type?)))))
+                     (not (4vl::may (type-integer-4p width-type?)))))
           (retmsg$ "The structure declarator ~x0 ~
                     has a width of type ~x1."
                    (struct-declor-fix structdeclor)
@@ -6981,7 +6981,7 @@
          ((erp new-value? type? types vstate)
           (valid-const-expr-option enumer.value? vstate))
          ((when (and type?
-                     (not (4vl::may (type-integer-3p type?)))))
+                     (not (4vl::may (type-integer-4p type?)))))
           (retmsg$ "The value of the numerator ~x0 has type ~x1."
                    (enumer-fix enumer) type?)))
       (retok (make-enumer :name enumer.name :value? new-value?) types vstate))
@@ -7033,7 +7033,7 @@
          ((statassert statassert) statassert)
          ((erp new-test type types vstate)
           (valid-const-expr statassert.test vstate))
-         ((unless (4vl::may (type-integer-3p type)))
+         ((unless (4vl::may (type-integer-4p type)))
           (retmsg$ "The expression in the static assertion declaration ~x0 ~
                     has type ~x1."
                    (statassert-fix statassert)
@@ -7206,7 +7206,7 @@
                            currentp
                            (or (not (valid-ord-info-case info? :typedef))
                                (not (4vl::may
-                                     (type-compatible-3p
+                                     (type-compatible-4p
                                       (valid-ord-info-typedef->def info?)
                                       type
                                       (vstate->completions vstate)
@@ -7247,7 +7247,7 @@
                      ext-info?
                      (vstate->strict-types vstate)
                      (not (4vl::may
-                           (type-compatible-3p
+                           (type-compatible-4p
                             (valid-ext-info->type ext-info?)
                             type
                             (vstate->completions vstate)
@@ -7296,7 +7296,7 @@
          ((when (and linked-redecl-p
                      (vstate->strict-types vstate)
                      (not (4vl::may
-                           (type-compatible-3p
+                           (type-compatible-4p
                             type
                             (valid-ord-info-objfun->type info?)
                             (vstate->completions vstate)
@@ -7573,14 +7573,14 @@
        :casexpr
        (b* (((erp new-expr type types vstate)
              (valid-const-expr label.expr vstate))
-            ((unless (4vl::may (type-integer-3p type)))
+            ((unless (4vl::may (type-integer-4p type)))
              (retmsg$ "The first or only 'case' expression ~
                        in the label ~x0 has type ~x1."
                       (label-fix label) type))
             ((erp new-range? type? more-types vstate)
              (valid-const-expr-option label.range? vstate))
             ((when (and type?
-                        (not (4vl::may (type-integer-3p type?)))))
+                        (not (4vl::may (type-integer-4p type?)))))
              (retmsg$ "The second 'case' expression ~
                        in the label ~x0 has type ~x1."
                       (label-fix label) type?)))
@@ -7713,7 +7713,7 @@
             ((erp new-test test-type test-types vstate)
              (valid-expr stmt.test vstate))
             ((unless (4vl::may
-                      (type-scalar-3p
+                      (type-scalar-4p
                        (type-fpconvert (type-apconvert test-type)))))
              (retmsg$ "The test of the statement ~x0 has type ~x1."
                       (stmt-fix stmt) test-type))
@@ -7731,7 +7731,7 @@
             ((erp new-test test-type test-types vstate)
              (valid-expr stmt.test vstate))
             ((unless (4vl::may
-                      (type-scalar-3p
+                      (type-scalar-4p
                        (type-fpconvert (type-apconvert test-type)))))
              (retmsg$ "The test of the statement ~x0 has type ~x1."
                       (stmt-fix stmt) test-type))
@@ -7752,7 +7752,7 @@
        (b* ((vstate (vstate-push-scope vstate))
             ((erp new-target target-type target-types vstate)
              (valid-expr stmt.target vstate))
-            ((unless (4vl::may (type-integer-3p target-type)))
+            ((unless (4vl::may (type-integer-4p target-type)))
              (retmsg$ "The target of the statement ~x0 has type ~x1."
                       (stmt-fix stmt) target-type))
             (vstate (vstate-push-scope vstate))
@@ -7769,7 +7769,7 @@
             ((erp new-test test-type test-types vstate)
              (valid-expr stmt.test vstate))
             ((unless (4vl::may
-                      (type-scalar-3p
+                      (type-scalar-4p
                        (type-fpconvert (type-apconvert test-type)))))
              (retmsg$ "The test of the statement ~x0 has type ~x1."
                       (stmt-fix stmt) test-type))
@@ -7792,7 +7792,7 @@
             ((erp new-test test-type test-types vstate)
              (valid-expr stmt.test vstate))
             ((unless (4vl::may
-                      (type-scalar-3p
+                      (type-scalar-4p
                        (type-fpconvert (type-apconvert test-type)))))
              (retmsg$ "The test of the statement ~x0 has type ~x1."
                       (stmt-fix stmt) test-type))
@@ -7809,7 +7809,7 @@
              (valid-expr-option stmt.test vstate))
             ((when (and test-type?
                         (not (4vl::may
-                              (type-scalar-3p
+                              (type-scalar-4p
                                (type-fpconvert
                                 (type-apconvert test-type?)))))))
              (retmsg$ "The test of the statement ~x0 has type ~x1."
@@ -7837,7 +7837,7 @@
              (valid-expr-option stmt.test vstate))
             ((when (and test-type?
                         (not (4vl::may
-                              (type-scalar-3p
+                              (type-scalar-4p
                                (type-fpconvert
                                 (type-apconvert test-type?)))))))
              (retmsg$ "The test of the statement ~x0 has type ~x1."
@@ -8463,7 +8463,7 @@
                    ext-info?
                    (vstate->strict-types vstate)
                    (not (4vl::may
-                         (type-compatible-3p
+                         (type-compatible-4p
                           (valid-ext-info->type ext-info?)
                           type
                           (vstate->completions vstate)
@@ -8515,7 +8515,7 @@
              ((valid-ord-info-objfun info) info)
              ((when (and (vstate->strict-types vstate)
                          (not (4vl::may
-                               (type-compatible-3p
+                               (type-compatible-4p
                                 info.type
                                            type
                                            (vstate->completions vstate)
@@ -8913,7 +8913,7 @@
          strict-types))
        ((valid-ext-info prev) prev?)
        ((mv compatible compatible-pairs)
-        (type-compatible-3p-exec prev.type
+        (type-compatible-4p-exec prev.type
                                  info.type
                                  mstate.completions
                                  mstate.compatible-pairs

@@ -45,7 +45,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define expr-integer-type-3p ((expr exprp))
+(define expr-integer-type-4p ((expr exprp))
   :guard (expr-unambp expr)
   :returns (4vl 4vl::p)
   :short "Four-valued check of whether an expression has integer type."
@@ -67,30 +67,30 @@
        ((unless (expr-annop expr))
         :unknown)
        (type (expr-type expr)))
-    (type-integer-3p type)))
+    (type-integer-4p type)))
 
-(define expr-arithmetic-type-3p ((expr exprp))
+(define expr-arithmetic-type-4p ((expr exprp))
   :guard (expr-unambp expr)
   :returns (4vl 4vl::p)
   :short "Four-valued check of whether an expression has arithmetic type."
   (if (expr-annop expr)
       (b* ((type (expr-type expr)))
-        (type-arithmetic-3p type))
+        (type-arithmetic-4p type))
     :unknown))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define tyname-integer-type-3p ((tyname tynamep))
+(define tyname-integer-type-4p ((tyname tynamep))
   :returns (4vl 4vl::p)
   :short "Four-valued check of whether a type name denotes an integer type."
   (if (tyname-annop tyname)
       (b* ((type (type-vinfo->type (tyname->info tyname))))
-        (type-integer-3p type))
+        (type-integer-4p type))
     :unknown))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define type-sizeof-result-const-3p ((type typep))
+(define type-sizeof-result-const-4p ((type typep))
   :returns (4vl 4vl::p)
   :short "Four-valued check of whether @('sizeof') of a type
           produces an integer constant."
@@ -119,7 +119,7 @@
     type
     :array (type-array-kind-case
              type.kind
-             :const-len (type-sizeof-result-const-3p type.of)
+             :const-len (type-sizeof-result-const-4p type.of)
              :nonconst-len nil
              :otherwise :unknown)
     :unknown :unknown
@@ -130,23 +130,23 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define expr-sizeof-result-const-3p ((expr exprp))
+(define expr-sizeof-result-const-4p ((expr exprp))
   :guard (expr-unambp expr)
   :returns (4vl 4vl::p)
   :short "Four-valued check of whether @('sizeof') of an expression
           produces an integer constant."
   (if (expr-annop expr)
-      (type-sizeof-result-const-3p (expr-type expr))
+      (type-sizeof-result-const-4p (expr-type expr))
     :unknown))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define tyname-sizeof-result-const-3p ((tyname tynamep))
+(define tyname-sizeof-result-const-4p ((tyname tynamep))
   :returns (4vl 4vl::p)
   :short "Four-valued check of whether @('sizeof') of a type name
           produces an integer constant."
   (if (tyname-annop tyname)
-      (type-sizeof-result-const-3p
+      (type-sizeof-result-const-4p
        (type-vinfo->type (tyname->info tyname)))
     :unknown))
 
@@ -171,8 +171,8 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defines expr-ice-core-3p
-  (define expr-ice-core-3p
+(defines expr-ice-core-4p
+  (define expr-ice-core-4p
     ((expr exprp)
      (evaluatedp 4vl::p)
      (cast-restrictionsp booleanp)
@@ -379,38 +379,38 @@
        :string
        extended-operand
        :paren
-       (expr-ice-core-3p
+       (expr-ice-core-4p
         expr.inner evaluatedp cast-restrictionsp dialect)
        :gensel
        (b* ((assoc-evaluatedp (4vl::and evaluatedp :unknown)))
          (4vl::and
-           (expr-ice-core-3p
+           (expr-ice-core-4p
             expr.control nil cast-restrictionsp dialect)
-           (genassoc-list-ice-core-3p
+           (genassoc-list-ice-core-4p
             expr.assocs assoc-evaluatedp cast-restrictionsp dialect)
            :unknown))
        :arrsub
        (4vl::and
-        (expr-ice-core-3p
+        (expr-ice-core-4p
          expr.arg1 evaluatedp cast-restrictionsp dialect)
-        (expr-ice-core-3p
+        (expr-ice-core-4p
          expr.arg2 evaluatedp cast-restrictionsp dialect)
         extended-operand)
        :funcall
        (4vl::and
         (4vl::not evaluatedp)
-        (expr-ice-core-3p
+        (expr-ice-core-4p
          expr.fun evaluatedp cast-restrictionsp dialect)
-        (expr-list-ice-core-3p
+        (expr-list-ice-core-4p
          expr.args evaluatedp cast-restrictionsp dialect))
        :member
        (4vl::and
-        (expr-ice-core-3p
+        (expr-ice-core-4p
          expr.arg evaluatedp cast-restrictionsp dialect)
         extended-operand)
        :memberp
        (4vl::and
-        (expr-ice-core-3p
+        (expr-ice-core-4p
          expr.arg evaluatedp cast-restrictionsp dialect)
         extended-operand)
        :complit
@@ -419,11 +419,11 @@
        (unop-case
          expr.op
          :sizeof
-         (expr-sizeof-result-const-3p expr.arg)
+         (expr-sizeof-result-const-4p expr.arg)
          :alignof
          :unknown
          :otherwise
-         (b* ((arg (expr-ice-core-3p
+         (b* ((arg (expr-ice-core-4p
                     expr.arg evaluatedp cast-restrictionsp dialect))
               (operator
                (cond
@@ -445,7 +445,7 @@
        :label-addr
        :unknown
        :sizeof
-       (tyname-sizeof-result-const-3p expr.type)
+       (tyname-sizeof-result-const-4p expr.type)
        :sizeof-ambig
        (prog2$ (impossible) :unknown)
        :alignof
@@ -466,16 +466,16 @@
                     (expr-case expr.arg '(:ident :member :complit)))
                :unknown)
               (t
-               (expr-ice-core-3p
+               (expr-ice-core-4p
                 expr.arg evaluatedp cast-restrictionsp dialect))))
             (type-name
-             (tyname-ice-core-3p
+             (tyname-ice-core-4p
               expr.type evaluatedp cast-restrictionsp dialect))
             (types
              (if cast-restrictionsp
                  (4vl::and
-                  (expr-arithmetic-type-3p expr.arg)
-                  (tyname-integer-type-3p expr.type))
+                  (expr-arithmetic-type-4p expr.arg)
+                  (tyname-integer-type-4p expr.type))
                t))
             (representable
              (if (eq evaluatedp nil)
@@ -489,19 +489,19 @@
               :asg-shl :asg-shr :asg-and :asg-xor :asg-ior))
            (4vl::and
             (4vl::not evaluatedp)
-            (expr-ice-core-3p
+            (expr-ice-core-4p
              expr.arg1 evaluatedp cast-restrictionsp dialect)
-            (expr-ice-core-3p
+            (expr-ice-core-4p
              expr.arg2 evaluatedp cast-restrictionsp dialect))
          (b* ((arg1
-               (expr-ice-core-3p
+               (expr-ice-core-4p
                 expr.arg1 evaluatedp cast-restrictionsp dialect))
               (arg2-evaluatedp
                (if (binop-case expr.op '(:logand :logor))
                    (4vl::and evaluatedp :unknown)
                  evaluatedp))
               (arg2
-               (expr-ice-core-3p
+               (expr-ice-core-4p
                 expr.arg2
                 arg2-evaluatedp
                 cast-restrictionsp
@@ -523,7 +523,7 @@
              (4vl::and args :unknown)))))
        :cond
        (b* ((test
-             (expr-ice-core-3p
+             (expr-ice-core-4p
               expr.test evaluatedp cast-restrictionsp dialect))
             (branch-evaluatedp
              (4vl::and evaluatedp :unknown))
@@ -531,7 +531,7 @@
              (expr-option-case
               expr.then
               :some
-              (expr-ice-core-3p
+              (expr-ice-core-4p
                expr.then.val
                branch-evaluatedp
                cast-restrictionsp
@@ -539,7 +539,7 @@
               :none
               :unknown))
             (else
-             (expr-ice-core-3p
+             (expr-ice-core-4p
               expr.else
               branch-evaluatedp
               cast-restrictionsp
@@ -548,9 +548,9 @@
        :comma
        (4vl::and
         (4vl::not evaluatedp)
-        (expr-ice-core-3p
+        (expr-ice-core-4p
          expr.first evaluatedp cast-restrictionsp dialect)
-        (expr-ice-core-3p
+        (expr-ice-core-4p
          expr.next evaluatedp cast-restrictionsp dialect))
        :cast/call-ambig
        (prog2$ (impossible) :unknown)
@@ -573,7 +573,7 @@
        :va-arg
        (4vl::and
         (4vl::not evaluatedp)
-        (expr-ice-core-3p
+        (expr-ice-core-4p
          expr.list evaluatedp cast-restrictionsp dialect)
         :unknown)
        :convertvector
@@ -581,11 +581,11 @@
        :bit-cast
        :unknown
        :extension
-       (expr-ice-core-3p
+       (expr-ice-core-4p
         expr.expr evaluatedp cast-restrictionsp dialect)))
     :measure (expr-count expr))
 
-  (define tyname-ice-core-3p
+  (define tyname-ice-core-4p
     ((tyname tynamep)
      (evaluatedp 4vl::p)
      (cast-restrictionsp booleanp)
@@ -595,14 +595,14 @@
     :short "Apply the recursive ICE check within a type name."
     (b* (((tyname tyname) tyname)
          (specquals
-          (spec/qual-list-ice-core-3p
+          (spec/qual-list-ice-core-4p
            tyname.specquals evaluatedp cast-restrictionsp dialect))
          (declor
           (absdeclor-option-case
            tyname.declor?
            :none t
            :some
-           (absdeclor-ice-core-3p
+           (absdeclor-ice-core-4p
             tyname.declor?.val
             evaluatedp
             cast-restrictionsp
@@ -610,7 +610,7 @@
       (4vl::and specquals declor))
     :measure (tyname-count tyname))
 
-  (define spec/qual-list-ice-core-3p
+  (define spec/qual-list-ice-core-4p
     ((specquals spec/qual-listp)
      (evaluatedp 4vl::p)
      (cast-restrictionsp booleanp)
@@ -621,13 +621,13 @@
             a specifier-qualifier list."
     (or (endp specquals)
         (4vl::and
-         (spec/qual-ice-core-3p
+         (spec/qual-ice-core-4p
           (car specquals) evaluatedp cast-restrictionsp dialect)
-         (spec/qual-list-ice-core-3p
+         (spec/qual-list-ice-core-4p
           (cdr specquals) evaluatedp cast-restrictionsp dialect)))
     :measure (spec/qual-list-count specquals))
 
-  (define spec/qual-ice-core-3p
+  (define spec/qual-ice-core-4p
     ((specqual spec/qual-p)
      (evaluatedp 4vl::p)
      (cast-restrictionsp booleanp)
@@ -639,14 +639,14 @@
     (spec/qual-case
      specqual
      :typespec
-     (type-spec-ice-core-3p
+     (type-spec-ice-core-4p
       specqual.spec evaluatedp cast-restrictionsp dialect)
      :typequal t
      :align :unknown
      :attrib :unknown)
     :measure (spec/qual-count specqual))
 
-  (define type-spec-ice-core-3p
+  (define type-spec-ice-core-4p
     ((typespec type-specp)
      (evaluatedp 4vl::p)
      (cast-restrictionsp booleanp)
@@ -657,7 +657,7 @@
     (type-spec-case
      typespec
      :atomic
-     (tyname-ice-core-3p
+     (tyname-ice-core-4p
       typespec.type evaluatedp cast-restrictionsp dialect)
      :struct
      (if (and (endp (struni-spec->attribs typespec.spec))
@@ -677,12 +677,12 @@
      :struct-empty :unknown
      :typeof-expr
      (4vl::and
-      (expr-ice-core-3p
+      (expr-ice-core-4p
        typespec.expr (4vl::and evaluatedp :unknown) nil dialect)
       :unknown)
      :typeof-type
      (4vl::and
-      (tyname-ice-core-3p
+      (tyname-ice-core-4p
        typespec.type (4vl::and evaluatedp :unknown) nil dialect)
       :unknown)
      :typeof-ambig (prog2$ (impossible) :unknown)
@@ -690,7 +690,7 @@
      :otherwise t)
     :measure (type-spec-count typespec))
 
-  (define absdeclor-ice-core-3p
+  (define absdeclor-ice-core-4p
     ((declor absdeclorp)
      (evaluatedp 4vl::p)
      (cast-restrictionsp booleanp)
@@ -708,7 +708,7 @@
            declor.direct?
            :none t
            :some
-           (dirabsdeclor-ice-core-3p
+           (dirabsdeclor-ice-core-4p
             declor.direct?.val
             evaluatedp
             cast-restrictionsp
@@ -716,7 +716,7 @@
       (4vl::and pointers direct))
     :measure (absdeclor-count declor))
 
-  (define dirabsdeclor-ice-core-3p
+  (define dirabsdeclor-ice-core-4p
     ((declor dirabsdeclorp)
      (evaluatedp 4vl::p)
      (cast-restrictionsp booleanp)
@@ -730,7 +730,7 @@
      :dummy-base
      (prog2$ (impossible) :unknown)
      :paren
-     (absdeclor-ice-core-3p
+     (absdeclor-ice-core-4p
       declor.inner evaluatedp cast-restrictionsp dialect)
      :array
      (4vl::and
@@ -738,7 +738,7 @@
        declor.declor?
        :none t
        :some
-       (dirabsdeclor-ice-core-3p
+       (dirabsdeclor-ice-core-4p
         declor.declor?.val evaluatedp cast-restrictionsp dialect))
       (if (typequal/attribspec-list-expr-free-p declor.qualspecs)
           t
@@ -747,7 +747,7 @@
        declor.size?
        :none t
        :some
-       (expr-ice-core-3p
+       (expr-ice-core-4p
         declor.size?.val evaluatedp cast-restrictionsp dialect)))
      :array-static1
      (4vl::and
@@ -755,12 +755,12 @@
        declor.declor?
        :none t
        :some
-       (dirabsdeclor-ice-core-3p
+       (dirabsdeclor-ice-core-4p
         declor.declor?.val evaluatedp cast-restrictionsp dialect))
       (if (typequal/attribspec-list-expr-free-p declor.qualspecs)
           t
         :unknown)
-      (expr-ice-core-3p
+      (expr-ice-core-4p
        declor.size evaluatedp cast-restrictionsp dialect))
      :array-static2
      (4vl::and
@@ -768,19 +768,19 @@
        declor.declor?
        :none t
        :some
-       (dirabsdeclor-ice-core-3p
+       (dirabsdeclor-ice-core-4p
         declor.declor?.val evaluatedp cast-restrictionsp dialect))
       (if (typequal/attribspec-list-expr-free-p declor.qualspecs)
           t
         :unknown)
-      (expr-ice-core-3p
+      (expr-ice-core-4p
        declor.size evaluatedp cast-restrictionsp dialect))
      :array-star
      (dirabsdeclor-option-case
       declor.declor?
       :none t
       :some
-      (dirabsdeclor-ice-core-3p
+      (dirabsdeclor-ice-core-4p
        declor.declor?.val evaluatedp cast-restrictionsp dialect))
      :function
      (4vl::and
@@ -788,14 +788,14 @@
        declor.declor?
        :none t
        :some
-       (dirabsdeclor-ice-core-3p
+       (dirabsdeclor-ice-core-4p
         declor.declor?.val evaluatedp cast-restrictionsp dialect))
       (if (endp declor.params)
           t
         :unknown)))
     :measure (dirabsdeclor-count declor))
 
-  (define expr-list-ice-core-3p
+  (define expr-list-ice-core-4p
     ((exprs expr-listp)
      (evaluatedp 4vl::p)
      (cast-restrictionsp booleanp)
@@ -805,13 +805,13 @@
     :short "Apply the recursive ICE check to a list of expressions."
     (or (endp exprs)
         (4vl::and
-         (expr-ice-core-3p
+         (expr-ice-core-4p
           (car exprs) evaluatedp cast-restrictionsp dialect)
-         (expr-list-ice-core-3p
+         (expr-list-ice-core-4p
           (cdr exprs) evaluatedp cast-restrictionsp dialect)))
     :measure (expr-list-count exprs))
 
-  (define genassoc-list-ice-core-3p
+  (define genassoc-list-ice-core-4p
     ((assocs genassoc-listp)
      (evaluatedp 4vl::p)
      (cast-restrictionsp booleanp)
@@ -825,14 +825,14 @@
           (genassoc-case
            assoc
            :type
-           (expr-ice-core-3p
+           (expr-ice-core-4p
             assoc.expr evaluatedp cast-restrictionsp dialect)
            :default
-           (expr-ice-core-3p
+           (expr-ice-core-4p
             assoc.expr evaluatedp cast-restrictionsp dialect))))
       (4vl::and
        first
-       (genassoc-list-ice-core-3p
+       (genassoc-list-ice-core-4p
         (cdr assocs) evaluatedp cast-restrictionsp dialect)))
     :measure (genassoc-list-count assocs))
 
@@ -840,7 +840,7 @@
   :verify-guards :after-returns
   ///
 
-  (fty::deffixequiv-mutual expr-ice-core-3p))
+  (fty::deffixequiv-mutual expr-ice-core-4p))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -878,7 +878,7 @@
      Whether the candidate itself occurs in an unevaluated context
      of a larger expression does not change its ICE status.")
    (xdoc::p
-    "The recursive checks are performed by @(tsee expr-ice-core-3p)."))
+    "The recursive checks are performed by @(tsee expr-ice-core-4p)."))
   (4vl::and
-   (expr-integer-type-3p expr)
-   (expr-ice-core-3p expr t t dialect)))
+   (expr-integer-type-4p expr)
+   (expr-ice-core-4p expr t t dialect)))

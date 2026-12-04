@@ -24,7 +24,7 @@
 ;; Array types
 
 (acl2::assert-equal
-  (type-compatible-3p
+  (type-compatible-4p
     (make-type-array :of (type-sint)
                      :kind (make-type-array-kind-const-len :len 10))
     (make-type-array :of (type-sint)
@@ -34,7 +34,7 @@
   t)
 
 (acl2::assert-equal
-  (type-compatible-3p
+  (type-compatible-4p
     (make-type-array :of (type-sint)
                      :kind (make-type-array-kind-const-len :len 10))
     (make-type-array :of (type-sint)
@@ -44,7 +44,7 @@
   nil)
 
 (acl2::assert-equal
-  (type-compatible-3p
+  (type-compatible-4p
     (make-type-array :of (type-sint)
                      :kind (make-type-array-kind-const-len :len 10))
     (make-type-array :of (type-sint)
@@ -54,7 +54,7 @@
   :unknown)
 
 (acl2::assert-equal
-  (type-compatible-3p
+  (type-compatible-4p
     (make-type-array :of (type-sint)
                      :kind (make-type-array-kind-const-len :len 10))
     (make-type-array :of (type-sint)
@@ -64,7 +64,7 @@
   t)
 
 (acl2::assert-equal
-  (type-compatible-3p
+  (type-compatible-4p
     (make-type-array :of (type-sint)
                      :kind (type-array-kind-unknown-complete))
     (make-type-array :of (type-sint)
@@ -74,7 +74,7 @@
   t)
 
 (acl2::assert-equal
-  (type-compatible-3p
+  (type-compatible-4p
     (make-type-array :of (type-sint)
                      :kind (type-array-kind-incomplete))
     (make-type-array :of (type-uint)
@@ -88,7 +88,7 @@
 ;; Function types
 
 (acl2::assert-equal
-  (type-compatible-3p
+  (type-compatible-4p
     (make-type-function :ret (type-sint)
                         :params (make-type-params-prototype
                                   :params (list (type-uint)
@@ -106,7 +106,7 @@
   :unknown)
 
 (acl2::assert-equal
-  (type-compatible-3p
+  (type-compatible-4p
     (make-type-function :ret (type-sint)
                         :params (make-type-params-prototype
                                   :params (list (type-uint)
@@ -124,7 +124,7 @@
   nil)
 
 (acl2::assert-equal
-  (type-compatible-3p
+  (type-compatible-4p
     (make-type-function :ret (type-sint)
                         :params (make-type-params-prototype
                                   :params (list (type-uint)
@@ -141,7 +141,7 @@
   nil)
 
 (acl2::assert-equal
-  (type-compatible-3p
+  (type-compatible-4p
     (make-type-function :ret (type-sint)
                         :params (make-type-params-prototype
                                   :params (list (type-uint)
@@ -157,7 +157,7 @@
   t)
 
 (acl2::assert-equal
-  (type-compatible-3p
+  (type-compatible-4p
     (make-type-function :ret (type-sint)
                         :params (make-type-params-prototype
                                   :params (list (type-sint)
@@ -173,7 +173,7 @@
   t)
 
 (acl2::assert-equal
-  (type-compatible-3p
+  (type-compatible-4p
     (make-type-function :ret (type-sint)
                         :params (make-type-params-prototype
                                   :params (list (type-slong)
@@ -189,7 +189,7 @@
   nil)
 
 (acl2::assert-equal
-  (type-compatible-3p
+  (type-compatible-4p
     (make-type-function :ret (type-sint)
                         :params (make-type-params-prototype
                                   :params (list (type-sint)
@@ -206,7 +206,7 @@
 ;; Struct and union types
 
 (acl2::assert-equal
-  (type-compatible-3p
+  (type-compatible-4p
     (make-type-struct :uid (uid-local 42 (filepath "foo.c"))
                       :tag/members (type-struni-tag/members-tagged
                                      (ident "my_struct")))
@@ -230,7 +230,7 @@
   t)
 
 (acl2::assert-equal
-  (type-compatible-3p
+  (type-compatible-4p
     (make-type-struct :uid (uid-local 42 (filepath "foo.c"))
                       :tag/members (type-struni-tag/members-tagged
                                      (ident "my_struct")))
@@ -254,7 +254,7 @@
   nil)
 
 (acl2::assert-equal
-  (type-compatible-3p
+  (type-compatible-4p
     (make-type-struct :uid (uid-local 42 (filepath "foo.c"))
                       :tag/members (type-struni-tag/members-tagged
                                      (ident "my_struct")))
@@ -280,7 +280,7 @@
 ;; Untagged structs declared in separate translation units
 ;; are compatible if their members are [C17:6.2.7/1] [C23:6.2.7/1].
 (acl2::assert-equal
-  (type-compatible-3p
+  (type-compatible-4p
     (make-type-struct :uid (uid-local 1 (filepath "foo.c"))
                       :tag/members (type-struni-tag/members-untagged
                                      (list (make-type-struni-member
@@ -297,7 +297,7 @@
 
 ;; Untagged structs declared in the same translation unit are distinct types.
 (acl2::assert-equal
-  (type-compatible-3p
+  (type-compatible-4p
     (make-type-struct :uid (uid-local 1 (filepath "foo.c"))
                       :tag/members (type-struni-tag/members-untagged
                                      (list (make-type-struni-member
@@ -315,7 +315,7 @@
 ;; A tagged struct that is incomplete in its translation unit
 ;; is compatible with a complete one with the same tag.
 (acl2::assert-equal
-  (type-compatible-3p
+  (type-compatible-4p
     (make-type-struct :uid (uid-local 1 (filepath "foo.c"))
                       :tag/members (type-struni-tag/members-tagged
                                      (ident "my_struct")))
@@ -331,7 +331,7 @@
 
 ;; A member of unknown type makes the answer unknown.
 (acl2::assert-equal
-  (type-compatible-3p
+  (type-compatible-4p
     (make-type-struct :uid (uid-local 1 (filepath "foo.c"))
                       :tag/members (type-struni-tag/members-tagged
                                      (ident "my_struct")))
@@ -375,7 +375,7 @@
               (list (make-type-struni-member :name? (ident "p")
                                              :type (make-type-pointer :to bar)))
               nil)))))
-    (type-compatible-3p foo bar completions (irr-ienv)))
+    (type-compatible-4p foo bar completions (irr-ienv)))
   t)
 
 ;; The struct type of one translation unit points to itself,
@@ -407,14 +407,14 @@
                       :name? (ident "p")
                       :type (make-type-pointer :to bar-file)))
               nil)))))
-    (type-compatible-3p foo bar-block completions (irr-ienv)))
+    (type-compatible-4p foo bar-block completions (irr-ienv)))
   nil)
 
 ;; Complete unions with the same tag in separate translation units
 ;; are compatible if their members correspond in some order,
 ;; which is not checked yet.
 (acl2::assert-equal
-  (type-compatible-3p
+  (type-compatible-4p
     (make-type-union :uid (uid-local 1 (filepath "foo.c"))
                      :tag/members (type-struni-tag/members-tagged
                                     (ident "my_union")))
@@ -439,22 +439,22 @@
 ;; Compatibility with the contradiction type is a contradiction:
 ;; both compatible and incompatible, vacuously.
 (acl2::assert-equal
-  (type-compatible-3p (type-contradiction) (type-sint) nil (irr-ienv))
+  (type-compatible-4p (type-contradiction) (type-sint) nil (irr-ienv))
   :contradiction)
 
 ;; The same holds with the unknown type.
 (acl2::assert-equal
-  (type-compatible-3p (type-unknown) (type-contradiction) nil (irr-ienv))
+  (type-compatible-4p (type-unknown) (type-contradiction) nil (irr-ienv))
   :contradiction)
 
 ;; The same holds with the contradiction type itself.
 (acl2::assert-equal
-  (type-compatible-3p (type-contradiction) (type-contradiction) nil (irr-ienv))
+  (type-compatible-4p (type-contradiction) (type-contradiction) nil (irr-ienv))
   :contradiction)
 
 ;; The same holds for types derived from it.
 (acl2::assert-equal
-  (type-compatible-3p
+  (type-compatible-4p
     (make-type-pointer :to (type-contradiction))
     (make-type-pointer :to (type-contradiction))
     nil
@@ -471,7 +471,7 @@
 
 ;; An array of known size is the composite with an incomplete array.
 (acl2::assert-equal
-  (type-composite-3p
+  (type-composite-4p
     (make-type-array :of (type-sint)
                      :kind (make-type-array-kind-const-len :len 10))
     (make-type-array :of (type-sint)
@@ -484,7 +484,7 @@
 
 ;; The incomplete array is not.
 (acl2::assert-equal
-  (type-composite-3p
+  (type-composite-4p
     (make-type-array :of (type-sint)
                      :kind (make-type-array-kind-const-len :len 10))
     (make-type-array :of (type-sint)
@@ -498,7 +498,7 @@
 ;; A variable length array may have an unevaluated size expression,
 ;; in which case the behavior is undefined.
 (acl2::assert-equal
-  (type-composite-3p
+  (type-composite-4p
     (make-type-array :of (type-sint)
                      :kind (type-array-kind-nonconst-len))
     (make-type-array :of (type-sint)
@@ -523,8 +523,8 @@
        (unspec (make-type-function
                  :ret (type-sint)
                  :params (type-params-unspecified))))
-    (list (type-composite-3p proto unspec proto nil (irr-ienv))
-          (type-composite-3p proto unspec unspec nil (irr-ienv))))
+    (list (type-composite-4p proto unspec proto nil (irr-ienv))
+          (type-composite-4p proto unspec unspec nil (irr-ienv))))
   (list t nil))
 
 ;; Parameters are composed.
@@ -547,8 +547,8 @@
                :params (make-type-params-prototype
                          :params (list array-10)
                          :ellipsis nil))))
-    (list (type-composite-3p f-inc f-10 f-10 nil (irr-ienv))
-          (type-composite-3p f-inc f-10 f-inc nil (irr-ienv))))
+    (list (type-composite-4p f-inc f-10 f-10 nil (irr-ienv))
+          (type-composite-4p f-inc f-10 f-inc nil (irr-ienv))))
   (list t nil))
 
 ;; In C23, the composite of a type with itself is that type;
@@ -565,8 +565,8 @@
        (c23 (change-ienv (irr-ienv)
                          :dialect (c::make-dialect
                                     :std (c::standard-c23)))))
-    (list (type-composite-3p unspec unspec proto nil (irr-ienv))
-          (type-composite-3p unspec unspec proto nil c23)))
+    (list (type-composite-4p unspec unspec proto nil (irr-ienv))
+          (type-composite-4p unspec unspec proto nil c23)))
   (list t nil))
 
 ;;;;;;;;;;;;;;;;;;;;
@@ -580,8 +580,8 @@
   (b* ((c23 (change-ienv (irr-ienv)
                          :dialect (c::make-dialect
                                     :std (c::standard-c23)))))
-    (list (type-composite-3p (type-enum) (type-enum) (type-sint) nil (irr-ienv))
-          (type-composite-3p (type-enum) (type-enum) (type-sint) nil c23)))
+    (list (type-composite-4p (type-enum) (type-enum) (type-sint) nil (irr-ienv))
+          (type-composite-4p (type-enum) (type-enum) (type-sint) nil c23)))
   (list :unknown nil))
 
 ;;;;;;;;;;;;;;;;;;;;
@@ -617,18 +617,18 @@
                       (tmap::update (uid-local 2 (filepath "bar.c"))
                                     (list member-10)
                                     nil))))
-    (list (type-composite-3p
+    (list (type-composite-4p
             foo bar composite
             (tmap::update (uid-local 3 nil) (list member-10) completions)
             (irr-ienv))
-          (type-composite-3p
+          (type-composite-4p
             foo bar composite
             (tmap::update (uid-local 3 nil) (list member-inc) completions)
             (irr-ienv))
-          (type-composite-3p foo bar composite completions (irr-ienv))
+          (type-composite-4p foo bar composite completions (irr-ienv))
           ;; The second input already satisfies the conditions.
-          (type-composite-3p foo bar bar completions (irr-ienv))
-          (type-composite-3p foo bar foo completions (irr-ienv))))
+          (type-composite-4p foo bar bar completions (irr-ienv))
+          (type-composite-4p foo bar foo completions (irr-ienv))))
   (list t nil nil t nil))
 
 ;; With exactly one complete input, the composite has its members;
@@ -643,17 +643,17 @@
                                     :tag/members tag/members))
        (members (list (make-type-struni-member :name? (ident "x")
                                                :type (type-sint)))))
-    (list (type-composite-3p
+    (list (type-composite-4p
             foo bar composite
             (tmap::update (uid-local 1 (filepath "foo.c")) members
                           (tmap::update (uid-local 3 nil) members nil))
             (irr-ienv))
-          (type-composite-3p
+          (type-composite-4p
             foo bar composite
             (tmap::update (uid-local 1 (filepath "foo.c")) members nil)
             (irr-ienv))
-          (type-composite-3p foo bar composite nil (irr-ienv))
-          (type-composite-3p
+          (type-composite-4p foo bar composite nil (irr-ienv))
+          (type-composite-4p
             foo bar composite
             (tmap::update (uid-local 3 nil) members nil)
             (irr-ienv))))
@@ -684,8 +684,8 @@
                       :name? (ident "p")
                       :type (make-type-pointer :to composite)))
               nil)))))
-    (list (type-composite-3p foo bar composite completions (irr-ienv))
-          (type-composite-3p foo bar foo completions (irr-ienv))))
+    (list (type-composite-4p foo bar composite completions (irr-ienv))
+          (type-composite-4p foo bar foo completions (irr-ienv))))
   (list t t))
 
 ;; In C23, the composite of a struct type with itself is that type,
@@ -707,8 +707,8 @@
        (c23 (change-ienv (irr-ienv)
                          :dialect (c::make-dialect
                                     :std (c::standard-c23)))))
-    (list (type-composite-3p foo foo bar completions (irr-ienv))
-          (type-composite-3p foo foo bar completions c23)))
+    (list (type-composite-4p foo foo bar completions (irr-ienv))
+          (type-composite-4p foo foo bar completions c23)))
   (list t nil))
 
 ;; Complete unions are not matched member-wise yet.
@@ -722,7 +722,7 @@
                                    :tag/members tag/members))
        (members (list (make-type-struni-member :name? (ident "x")
                                                :type (type-sint)))))
-    (type-composite-3p
+    (type-composite-4p
       foo bar composite
       (tmap::update
         (uid-local 1 (filepath "foo.c"))
@@ -798,7 +798,7 @@
   (b* (((mv composite completions & & &)
         (type-composite x y nil (tmap::empty) (tset::empty) nil 1 ienv)))
     (list composite
-          (type-composite-3p x y composite completions ienv))))
+          (type-composite-4p x y composite completions ienv))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -894,7 +894,7 @@
               :ret (type-sint)
               :params (make-type-params-old-style
                         :params (list (type-sint))))))
-    (list (type-composite-3p old unspec unspec nil (irr-ienv))
+    (list (type-composite-4p old unspec unspec nil (irr-ienv))
           (type-composite-and-relation old unspec (irr-ienv))
           (type-composite-and-relation unspec old (irr-ienv))))
   (let ((old (make-type-function
@@ -1031,7 +1031,7 @@
                           :second (uid-local 2 (filepath "bar.c")))
                         composites)
           next-uid-num
-          (type-composite-3p foo bar composite completions (irr-ienv))))
+          (type-composite-4p foo bar composite completions (irr-ienv))))
   (b* ((array-10 (make-type-pointer
                    :to (make-type-array
                          :of (type-sint)
@@ -1147,7 +1147,7 @@
                         (tmap::empty) (tset::empty) nil 3 (irr-ienv))))
     (list (tmap::lookup (uid-local 3 nil) completions)
           next-uid-num
-          (type-composite-3p foo bar composite completions (irr-ienv))))
+          (type-composite-4p foo bar composite completions (irr-ienv))))
   (b* ((composite (make-type-struct :uid (uid-local 3 nil)
                                     :tag/members
                                     (type-struni-tag/members-tagged
@@ -1201,7 +1201,7 @@
     (list composite
           completions
           next-uid-num
-          (type-composite-3p foo bar composite completions (irr-ienv))))
+          (type-composite-4p foo bar composite completions (irr-ienv))))
   (b* ((array-10 (make-type-pointer
                    :to (make-type-array
                          :of (type-sint)
@@ -1260,7 +1260,7 @@
                         3
                         (irr-ienv))))
     (list composite1
-          (type-composite-3p foo bar composite1 completions (irr-ienv))
+          (type-composite-4p foo bar composite1 completions (irr-ienv))
           composite2))
   (b* ((tag/members (type-struni-tag/members-tagged (ident "u")))
        (foo (make-type-union :uid (uid-local 1 (filepath "foo.c"))

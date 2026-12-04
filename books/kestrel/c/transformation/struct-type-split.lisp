@@ -5320,7 +5320,7 @@
               (c$::irr-uid)))
        ((when (or (not current-type?)
                   (not (4vl::may
-                        (c$::type-compatible-3p
+                        (c$::type-compatible-4p
                           primary-type
                           current-type?
                           completions

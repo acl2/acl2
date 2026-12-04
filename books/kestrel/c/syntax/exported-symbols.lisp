@@ -818,7 +818,7 @@
 
     type-formalp
     type-to-value-kind
-    type-integer-3p
+    type-integer-4p
 
     iconst-vinfo
 
