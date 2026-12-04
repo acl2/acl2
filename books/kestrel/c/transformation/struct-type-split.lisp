@@ -5319,7 +5319,7 @@
                 (c$::type-struct->uid current-type?)
               (c$::irr-uid)))
        ((when (or (not current-type?)
-                  (not (3vl::may
+                  (not (4vl::may
                         (c$::type-compatible-3p
                           primary-type
                           current-type?

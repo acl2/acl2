@@ -3052,13 +3052,24 @@ void f(int c, struct s x, struct t y) {
 }
 ")
 
-;; Without strict types,
-;; uses of the conflicting parts are still rejected.
-(test-valid-fail
+;; Without strict types, a conflicting part is accepted
+;; where its type must have a property, such as being arithmetic,
+;; which the contradiction type has vacuously,
+;; but rejected where its type must be compatible with another type.
+(test-valid
  "int x;
 float x;
 void f(void) {
   x + 1;
+}
+"
+ :strict-types nil)
+
+(test-valid-fail
+ "int x;
+float x;
+void f(void) {
+  int *p = &x;
 }
 "
  :strict-types nil)
