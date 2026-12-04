@@ -945,7 +945,7 @@
        the order in which the entries are checked:
        updating a map at a fresh key checks the new value and the old map,
        in whatever order.
-       See the theorem @('check-dims-of-string-expr-value-map-of-update') =
+       See the theorem @('check-dims-of-string-expr-value-map-of-update')
        below."))
     (b* (((when (omap::emptyp (string-expr-value-map-fix map))) :unit)
          (eval (omap::head-val map))
