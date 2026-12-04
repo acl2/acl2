@@ -344,7 +344,8 @@
 ;; Gets the leaves of the bitxor nest that would result from bitxoring darg1 and darg2.
 ;; No translation-array in this one.
 ;; We put the constant before other leaves, which we sort.
-(defun bitxor-nest-leaves2 (darg1 darg2 dag-array dag-len)
+;; TODO: Should we cancel pairs of duplicates?
+(defund bitxor-nest-leaves2 (darg1 darg2 dag-array dag-len)
   (declare (xargs :guard (and (pseudo-dag-arrayp 'dag-array dag-array dag-len)
                               (dargp-less-than darg1 dag-len)
                               (dargp-less-than darg2 dag-len))
@@ -389,7 +390,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; Returns a nodenum, or nil
-(defun find-bitxor-node-with-same-leaves (candidates target-bitxor-leaves dag-array dag-len)
+(defund find-bitxor-node-with-same-leaves (candidates target-bitxor-leaves dag-array dag-len)
   (declare (xargs :guard (and (nat-listp candidates)
                               (pseudo-dag-arrayp 'dag-array dag-array dag-len)
                               (all-< candidates dag-len))))
@@ -416,6 +417,13 @@
    :hints (("Goal" :in-theory (enable find-bitxor-node-with-same-leaves)))))
 
 (local
+ (defthm <-of-find-bitxor-node-with-same-leaves
+   (implies (and (find-bitxor-node-with-same-leaves candidates target-bvxor-leaves dag-array dag-len) ; no error
+                 (all-< candidates bound))
+            (< (find-bitxor-node-with-same-leaves candidates target-bvxor-leaves dag-array dag-len) bound))
+   :hints (("Goal" :in-theory (enable find-bitxor-node-with-same-leaves)))))
+
+(local
  (defthm not-consp-of-find-bitxor-node-with-same-leaves
    (implies (and (find-bitxor-node-with-same-leaves candidates target-bvxor-leaves dag-array dag-len) ; no error
                  (nat-listp candidates))
@@ -423,7 +431,7 @@
    :hints (("Goal" :in-theory (enable find-bitxor-node-with-same-leaves)))))
 
 ;; Returns a nodenum, or nil
-(defun find-bvxor-node-with-same-leaves (candidates size target-bvxor-leaves dag-array dag-len)
+(defund find-bvxor-node-with-same-leaves (candidates size target-bvxor-leaves dag-array dag-len)
   (declare (xargs :guard (and (nat-listp candidates)
                               (natp size)
                               (pseudo-dag-arrayp 'dag-array dag-array dag-len)
@@ -450,6 +458,13 @@
    :hints (("Goal" :in-theory (enable find-bvxor-node-with-same-leaves)))))
 
 (local
+ (defthm <-of-find-bvxor-node-with-same-leaves
+   (implies (and (find-bvxor-node-with-same-leaves candidates size target-bvxor-leaves dag-array dag-len) ; no error
+                 (all-< candidates bound))
+            (< (find-bvxor-node-with-same-leaves candidates size target-bvxor-leaves dag-array dag-len) bound))
+   :hints (("Goal" :in-theory (enable find-bvxor-node-with-same-leaves)))))
+
+(local
  (defthm not-consp-of-find-bvxor-node-with-same-leaves
    (implies (and (find-bvxor-node-with-same-leaves candidates size target-bvxor-leaves dag-array dag-len) ; no error
                  (nat-listp candidates))
@@ -472,10 +487,12 @@
                               (bounded-darg-listp dargs (get-dag-len rewrite-stobj2)))
                   :guard-hints (("Goal" :in-theory (enable all-rationalp-when-nat-listp)))
                   :stobjs rewrite-stobj2))
-  (if (and (eq fn 'bitxor)
+  (if (and (eq fn 'bitxor) ; (bitxor <arg1> <arg2>)
            (consp (cdr dargs)) ; for guards
            )
-      (b* ((sig (bitxor-signature (first dargs) (second dargs) rewrite-stobj2))
+      (b* ((darg1 (first dargs))
+           (darg2 (second dargs))
+           (sig (bitxor-signature darg1 darg2 rewrite-stobj2))
            ;; get all the nodes with the same signature:
            (candidates (xor-signature-to-nodenums-map-get sig rewrite-stobj2))
            (dag-array (get-dag-array rewrite-stobj2))
@@ -484,14 +501,9 @@
             (er hard? 'add-function-call-expr-to-dag-array-compact "Candidate too big.")
             (mv :candidate-too-big nil rewrite-stobj2))
            ;; combine the leaves from both args:
-           (bitxor-leaves (bitxor-nest-leaves2 (first dargs) (second dargs) dag-array dag-len))
+           (bitxor-leaves (bitxor-nest-leaves2 darg1 darg2 dag-array dag-len))
            ;; (- (cw "~x0 candidates.~%" (len candidates)))
-           (maybe-equivalent-nodenum (find-bitxor-node-with-same-leaves candidates bitxor-leaves dag-array dag-len))
-           ((when (and maybe-equivalent-nodenum
-                       (not (< maybe-equivalent-nodenum dag-len)) ; todo: prove this can't happen
-                       ))
-            (er hard? 'add-function-call-expr-to-dag-array-compact "Node too big.")
-            (mv :candidate-too-big nil rewrite-stobj2)))
+           (maybe-equivalent-nodenum (find-bitxor-node-with-same-leaves candidates bitxor-leaves dag-array dag-len)))
         (if maybe-equivalent-nodenum
             (mv (erp-nil) maybe-equivalent-nodenum rewrite-stobj2)
           ;; no pre-existing node found:
@@ -524,12 +536,7 @@
               (mv :candidate-too-big nil rewrite-stobj2))
              (bvxor-leaves (bvxor-nest-leaves2 (second dargs) (third dargs) (unquote (first dargs)) dag-array dag-len))
              ;; (- (cw "~x0 candidates.~%" (len candidates)))
-             (maybe-equivalent-nodenum (find-bvxor-node-with-same-leaves candidates size bvxor-leaves dag-array dag-len))
-             ((when (and maybe-equivalent-nodenum
-                         (not (< maybe-equivalent-nodenum dag-len)) ; todo: prove this can't happen
-                         ))
-              (er hard? 'add-function-call-expr-to-dag-array-compact "Node too big.")
-              (mv :candidate-too-big nil rewrite-stobj2)))
+             (maybe-equivalent-nodenum (find-bvxor-node-with-same-leaves candidates size bvxor-leaves dag-array dag-len)))
           (if maybe-equivalent-nodenum
               (mv (erp-nil) maybe-equivalent-nodenum rewrite-stobj2)
             ;; no pre-existing node found:
