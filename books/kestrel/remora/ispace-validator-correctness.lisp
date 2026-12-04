@@ -219,7 +219,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defsection ispace-validator-soundness
+(defsection ispace-validator-sound
   :short "Soundness of the ispace validator."
   :long
   (xdoc::topstring
@@ -359,7 +359,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defsection ispace-validator-completeness
+(defsection ispace-validator-complete
   :short "Completeness of the ispace validator."
   :long
   (xdoc::topstring
@@ -531,14 +531,14 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defsection ispace-validator-equivalence
+(defsection ispace-validator-correct
   :short "Equivalence of the ispace validator and ispace validity."
   :long
   (xdoc::topstring
    (xdoc::p
     "These combine
-     @(see ispace-validator-soundness) and
-     @(see ispace-validator-completeness),
+     @(see ispace-validator-sound) and
+     @(see ispace-validator-complete),
      in the two forms described in @(see ispace-validator-correctness).
      The equalities hold because
      both the validator and the validity predicates are boolean-valued."))
