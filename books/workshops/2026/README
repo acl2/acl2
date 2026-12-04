@@ -15,6 +15,8 @@ monjil-ray/
 
 Kuter Bora and Mark Greenstreet Erlang in ACL2: a Continuation-Passing-Style Evaluator
 
+bora-greenstreet/
+
 ------------------------------
 
 Pablo Cayuela
@@ -66,7 +68,7 @@ An Alternative Proof in ACL2(r) of Euler's Solution to the Basel Problem
 Ruben Gamboa
 Towards Formalizing the Semantics of Lifting Argument Frames When Evaluating Remora Expressions
 
-gamboa-remora-lifting/
+[books]/kestrel/remora/
 
 ------------------------------
 

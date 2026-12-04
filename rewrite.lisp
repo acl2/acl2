@@ -18392,7 +18392,7 @@ its attachment is ignored during proofs"))))
                   unify-subst0 ttree0 allp
                   rw-cache-alist rw-cache-alist-new)
                  :obj nil :geneqv nil :pequiv-info nil ; all ignored
-                 :ttree (accumulate-rw-cache t ttree1 ttree0)))))))))))))
+                 :ttree (accumulate-rw-cache t ttree1 ttree)))))))))))))
 
 (defun relieve-hyps1 (rune target hyps backchain-limit-lst
                            unify-subst bkptr unify-subst0

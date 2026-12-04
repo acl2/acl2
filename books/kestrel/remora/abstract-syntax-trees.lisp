@@ -50,7 +50,9 @@
    (xdoc::p
     "Our ASTs contain some information absent from the concrete syntax,
      such as certain type annotations.
-     These are calculated by validation.")
+     These are calculated by "
+    (xdoc::seetopic "validator" "validation")
+    ".")
    (xdoc::p
     "Our ASTs are, in certain parts, more general than the concrete syntax,
      e.g. they allow certain required type information to be omitted.
@@ -422,7 +424,7 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "Given that types are partitioned into two kinds
+    "Given that types are partitioned into two kinds,
      similarly to how ispaces are partitioned into two sorts,
      and given that expressions and atoms are defined separately below,
      it may seem natural to also partition the definition of types
@@ -430,8 +432,9 @@
      However, the Remora syntax allows atom-kinded types
      wherever array-kinded types are expected:
      the atom-kinded type stands for a zero-rank array type,
-     and this lifting must be made explicit by type inference.
-     Also note that ispaces and expressions/atoms
+     and this lifting will be soon made explicit by "
+    (xdoc::seetopic "validator" "validation")
+    ". Also note that ispaces and expressions/atoms
      have a different recursive structure than types,
      making those more naturally amenable to a partitioned definition."))
 
@@ -613,21 +616,6 @@
     (implies (typep x)
              (equal (type-option-some->val x) x))
     :enable type-option-some->val))
-
-;;;;;;;;;;
-
-(defruled type-option-some->val-when-typep
-  :short "A type, as an optional type, is its own value."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is left disabled because its left side is general enough
-     to interfere elsewhere (it perturbs the @(tsee fty::deffixequiv) proofs
-     of some predicates over optional types);
-     it is enabled where type annotations are unfolded."))
-  (implies (typep x)
-           (equal (type-option-some->val x) x))
-  :enable type-option-some->val)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

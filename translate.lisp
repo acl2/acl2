@@ -18993,7 +18993,14 @@
   (let ((term (loop$-alist-term loop$-form
                                 (global-val 'loop$-alist
                                             (w *the-live-state*)))))
-    `(cond (*aokp* (loop ,@(remove-loop$-guards args)))
+    `(cond (*aokp*
+
+; The Common Lisp loop calls user-defined functions directly, where the logical
+; translation (term) would call apply$-userfn.  So we record the use of an
+; attachment; see the corresponding comment in apply$-lambda.
+
+            (update-attached-fn-called 'apply$-userfn)
+            (loop ,@(remove-loop$-guards args)))
            (t ,(or term
                    '(error "Unable to translate loop$ (defun given directly ~
                             to raw Lisp?)."))))))
@@ -21641,7 +21648,7 @@
 (defun compatible-stobjs-out-p (stobjs-out bound-vars known-stobjs
                                            bound-known-dfs wrld)
 
-; Stobjs-out is a stobjs-out list and bound-vars is a list of variables-vars.
+; Stobjs-out is a stobjs-out list and bound-vars is a list of variables.
 ; We return t iff these correspond in the following three senses: they have the
 ; same length; they are equal at every position where either denotes a known
 ; stobj; and every variable in bound-vars that is in bound-known-dfs
@@ -21674,6 +21681,15 @@
                     ((member-eq var known-dfs)
                      (remove1-eq var known-dfs))
                     (t known-dfs)))))))
+
+(defun vars-of-type-double-float-in-var-tuples (twvts)
+  (cond ((endp twvts) nil)
+        (t (let ((tuple (car twvts)))
+             (cond
+              ((eq (cadr tuple) 'double-float)
+               (cons (car tuple)
+                     (vars-of-type-double-float-in-var-tuples (cdr twvts))))
+              (t (vars-of-type-double-float-in-var-tuples (cdr twvts))))))))
 
 (defun bad-dfs-in-out (arg2 arg3 wrld)
 
@@ -22272,8 +22288,8 @@
                            new-stobjs-out stobjs-out bindings known-stobjs
                            flet-alist ctx wrld state-vars)))
 
-(defun translate11-flet (x stobjs-out bindings known-stobjs flet-alist
-                           ctx wrld state-vars)
+(defun translate11-flet (x stobjs-out bindings known-stobjs known-dfs
+                           flet-alist ctx wrld state-vars)
 
 ; X is a form whose car is FLET.  When we checked in January 2019, only Allegro
 ; CL and CMUCL complained upon compilation if a function bound by an FLET is
@@ -22330,8 +22346,7 @@
                                          state-vars)))
                (translate11 body
                             nil ; ilk
-                            stobjs-out bindings known-stobjs
-                            nil ; known-dfs
+                            stobjs-out bindings known-stobjs known-dfs
                             flet-alist x ctx wrld state-vars)))))))))))
 
 (defun translate11-macrolet-alist-rec (defs stobjs-out bindings known-stobjs
@@ -22420,8 +22435,8 @@
                                (change state-vars state-vars
                                        :in-macrolet-def name)))))))
 
-(defun translate11-macrolet (x stobjs-out bindings known-stobjs flet-alist
-                               ctx wrld state-vars)
+(defun translate11-macrolet (x stobjs-out bindings known-stobjs known-dfs
+                               flet-alist ctx wrld state-vars)
 
 ; Since the body of a macrolet definition cannot call any symbol defined in a
 ; superior macrolet or flet, we can process the bindings sequentially.  Thus
@@ -22465,8 +22480,7 @@
              (translate11-macrolet-alist defs stobjs-out bindings known-stobjs
                                          flet-alist x ctx wrld
                                          state-vars)))
-           (translate11 body nil stobjs-out bindings known-stobjs
-                        nil ; known-dfs
+           (translate11 body nil stobjs-out bindings known-stobjs known-dfs
                         flet-alist
                         x ctx wrld state-vars)))))))))
 
@@ -22997,13 +23011,12 @@
 ; directly that using a type declaration or THE could help, but for now we'll
 ; assume that users of dfs can figure that out.
 
-          (let ((stobjs-out-for-form
-                 (stobjs-out-for-form x known-stobjs top-known-dfs
-                                      wrld state-vars
-                                      bound-stobjs-out))
-                (minimal-known-dfs
-                 (append? bound-known-dfs
-                          (set-difference-eq top-known-dfs bound-vars))))
+          (let* ((stobjs-out-for-form
+                  (stobjs-out-for-form x known-stobjs top-known-dfs
+                                       wrld state-vars
+                                       bound-stobjs-out))
+                 (known-dfs-not-bound (set-difference-eq top-known-dfs bound-vars))
+                 (minimal-known-dfs (append? bound-known-dfs known-dfs-not-bound)))
             (cond
              ((compatible-stobjs-out-p stobjs-out-for-form bound-vars
                                        known-stobjs bound-known-dfs
@@ -23015,9 +23028,10 @@
                              minimal-known-dfs flet-alist cform ctx wrld
                              state-vars)
                 (mv erp val bindings
-                    (collect-by-position '(:df)
-                                         stobjs-out-for-form
-                                         bound-vars))))
+                    (append (collect-by-position '(:df)
+                                                 stobjs-out-for-form
+                                                 bound-vars)
+                            known-dfs-not-bound))))
              (t
               (mv-let (erp val bindings)
                 (trans-er+ cform
@@ -24392,9 +24406,6 @@
              (init-form (if (caddr (car tuples))
                             (cadddr (car tuples))
                           *nil*))
-             (known-dfs (if (eq spec 'double-float)
-                            (cons var known-dfs)
-                          known-dfs))
              (stobjs-out-simple (if (eq stobjs-out t)
                                     t
                                   (if (eq spec 'double-float)
@@ -24423,6 +24434,17 @@
                                       known-dfs
                                       nil ; flet-alist
                                       cform ctx wrld state-vars))
+              (known-dfs
+
+; Raw Lisp LOOP binds the WITH variables sequentially, so init-form (above) is
+; in the scope of the earlier WITH variables but not of var, while the guard
+; (below) and the later init-forms are in the scope of var.  So only now do we
+; add var to known-dfs if it has type double-float, else remove it.  (Formerly
+; var was added before translating its own init-form, and was never removed.)
+
+               (trans-value
+                (adjust-known-dfs-for-var-tuples (list (car tuples))
+                                                 known-dfs)))
               (guard-term (translate11 guard-form
                                        nil ; ilk
                                        stobjs-out-simple
@@ -24573,7 +24595,7 @@
 ; In this case, parse is the error msg.
           (trans-er+? cform x ctx "~@0" parse))
          ((eq (car parse) 'FOR)
-          (mv-let (vsts untilc whenc op lobodyc)
+          (mv-let (vsts untilc whenc op lobodyc saved-known-dfs)
 
 ; vsts = a list of 1 or more vst tuples, each of the form (var spec target).
 ;        where var is a ``variable'', spec is the ``type spec'' or T, and
@@ -24593,6 +24615,7 @@
                 (nth 3 parse) ; whenc
                 (nth 4 parse) ; op
                 (nth 5 parse) ; bodyc
+                known-dfs
                 )
             (cond
              ((and whenc (or (eq op 'ALWAYS) (eq op 'THEREIS)))
@@ -24614,6 +24637,16 @@
 ; type-guard-wrt-LOOP$-IVARS target-thing), and go read the comment in
 ; translate-vsts for a precise description!
 
+                (df-vars ; ignored -- only error-checking here
+                 (let ((vars (vars-of-type-double-float-in-var-tuples tvsts)))
+                   (if vars
+                       (trans-er+? cform x ctx
+                                   "It is illegal to specify OF-TYPE ~
+                                    DOUBLE-FLOAT for an iteration variable of ~
+                                    a FOR loop$ expression, as was done for ~
+                                    ~&0."
+                                   vars)
+                     (trans-value nil))))
                 (known-dfs
                  (trans-value
                   (adjust-known-dfs-for-var-tuples tvsts known-dfs)))
@@ -24809,7 +24842,7 @@
                       lobodyc lobody-free-vars))))
                   nil
                   stobjs-out-simple ; only DO returns stobj or multiple values
-                  bindings known-stobjs known-dfs flet-alist
+                  bindings known-stobjs saved-known-dfs flet-alist
                   cform ctx wrld state-vars)))))))
          (t ; (eq (car parse) 'DO)
           (mv-let (wvts mform values do-bodyc fin-bodyc finp)
@@ -26589,8 +26622,8 @@
     (translate11-let x nil nil stobjs-out bindings known-stobjs known-dfs
                      flet-alist ctx wrld state-vars))
    ((eq (car x) 'flet) ; (flet bindings form)
-    (translate11-flet x stobjs-out bindings known-stobjs flet-alist ctx wrld
-                      state-vars))
+    (translate11-flet x stobjs-out bindings known-stobjs known-dfs flet-alist
+                      ctx wrld state-vars))
    ((and (not (eq stobjs-out t))
          (null (cdr x)) ; optimization
          (stobj-creatorp (car x) wrld))
@@ -26602,8 +26635,8 @@
                 in theorems."
                (car x)))
    ((eq (car x) 'macrolet) ; (macrolet bindings form)
-    (translate11-macrolet x stobjs-out bindings known-stobjs flet-alist ctx
-                          wrld state-vars))
+    (translate11-macrolet x stobjs-out bindings known-stobjs known-dfs
+                          flet-alist ctx wrld state-vars))
    ((eql (arity (car x) wrld) (length (cdr x)))
     (cond ((untouchable-fn-p (car x)
                              wrld

@@ -8546,6 +8546,12 @@
 (mutual-recursion
 
 (defun maybe-contained-in-character (type)
+
+; This function returns true when type is a subtype of character.  Because of
+; types like (or character (integer 1 0)), we may also return true when type is
+; not a subtype of character, though we hope not to return true more than
+; necessary for a simple check like this.
+
   (cond ((atom type)
          (or (eq type 'character)
              (eq type 'standard-char)
@@ -8554,7 +8560,13 @@
 ; type.  But we have decided to be conservative here.
 
              (eq type 'nil)))
-        ((eq (car type) 'and)
+        ((or (eq (car type) 'and)
+
+; By including the 'or case, we deal with subtypes of character like (or
+; character (integer 1 0)) but also sweep in non-subtypes of character like (or
+; character integer).
+
+             (eq (car type) 'or))
          (some-maybe-contained-in-character (cdr type)))
         ((eq (car type) 'member)
 
@@ -8576,22 +8588,15 @@
 ; of character, we are conservative here.
 
          t)
-        ((eq (car type) 'or)
-         (all-maybe-contained-in-character (cdr type)))
         (t nil)))
 
 (defun some-maybe-contained-in-character (lst)
   (cond ((endp lst) nil)
         (t (or (maybe-contained-in-character (car lst))
                (some-maybe-contained-in-character (cdr lst))))))
-
-(defun all-maybe-contained-in-character (lst)
-  (cond ((endp lst) t)
-        (t (and (maybe-contained-in-character (car lst))
-                (all-maybe-contained-in-character (cdr lst))))))
 )
 
-(defun single-field-type-p (type)
+(defun single-field-type-p (type init)
 
 ; Normally, when a stobj has a single field which is either an array or a hash
 ; table, the "backbone" of the stobj is omitted, avoiding one level of
@@ -8602,11 +8607,36 @@
 ; live stobjs not being strings.  See community book
 ; books/system/tests/stobj-issues.lisp.  Here, we check whether we can safely
 ; give the special "single-field" treatment of avoiding the "backbone", based
-; on the type of the single field, returning t only if that is indeed safe.
+; on the type of the single field and its initial value, init, returning t only
+; if that is indeed safe.
 
   (and (consp type)
        (cond ((eq (car type) 'array)
-              (not (maybe-contained-in-character (cadr type))))
+              (and (not (maybe-contained-in-character (cadr type)))
+
+; The syntactic test above originally missed some element types that are
+; contained in character, such as (and (member #\a 1) (not integer)) and (or
+; character (integer 1 0)), which SBCL upgrades to a character type, making the
+; array a string.  That oversight has been corrected.  But to be extra
+; thorough, we also check init, noting that a string contains only characters
+; and init satisfies the element type (see chk-stobj-field-etype) -- so if init
+; is not a character, then the array is not a string.  See community book
+; books/system/tests/single-field-stobj-string.lisp.
+
+; The test on init, below, was suggested by AI to correct the bug illustrated
+; in the book mentioned above.  But we took it on ourselves to modify
+; maybe-contained-in-character as well, to avoid incompleteness.  Note that
+; (defstobj st (fld :type (array (or character integer) (3)) :initially #\a))
+; no longer passes this test, thus avoiding a level of indirection when
+; accessing the resulting stobj array.  That loss of efficiency is unfortunate,
+; especially since the init test below probably makes unnecessary the call
+; above of maybe-contained-in-character.  But we expect that it is probably
+; rare for a stobj array element types to be a disjunction including character,
+; so we keep both tests here in the hope that their disjunction is a complete
+; test, for all Lisp implementations, to guarantee that the stobj array is
+; never a string.
+
+                   (not (characterp init))))
              ((or (eq (car type) 'hash-table)
                   (eq (car type) 'stobj-table))
               t)
@@ -8758,7 +8788,7 @@
 
              (and (= n 0)
                   (null (cdr field-templates))
-                  (single-field-type-p type)))
+                  (single-field-type-p type init)))
             (fld (if single-fieldp
                      var
                    `(svref ,var ,n)))
@@ -9192,7 +9222,10 @@
           (and (= len 1)
                (single-field-type-p (access defstobj-field-template
                                             (car field-templates)
-                                            :type)))))
+                                            :type)
+                                    (access defstobj-field-template
+                                            (car field-templates)
+                                            :init)))))
     (cond
      (single-fieldp `,(car raw-init-fields))
      (t `(cond
@@ -9558,13 +9591,20 @@
     `(progn
        ,@(and (null congruent-to)
 
-; It has occurred to us that this defg form might be avoidable when
+; It has occurred to us that this defv form might be avoidable when
 ; non-memoizable is true, since the purpose of st-lst is probably only to
 ; support memoize-flush.  However, it seems harmless enough to lay down this
 ; form even when non-memoizable is true, so we go ahead and do so rather than
 ; think carefully about avoiding it.
 
-              `((defg ,(st-lst name) nil)))
+; We use defv rather than defg so that an existing value is not reset, as is
+; also the case in add-trip.  Otherwise, when a book containing a redundant
+; copy of this defstobj event is included, the early load of its compiled file
+; would empty the list of memoize tables to flush when the stobj is updated
+; (see memoize-flush), and memoized functions could then return stale results.
+; For an example, see books/system/tests/redundant-event-early-load.lisp.
+
+              `((defv ,(st-lst name) nil)))
 
 ; Now we lay down the defuns of the recognizers, accessors and updaters as
 ; generated by defstobj-raw-defs.  The boilerplate below just adds the DEFUN to
@@ -9611,6 +9651,8 @@
             "Illegal attempt to redeclare the single-threaded object ~s0."
             ',name))
           (t
+           (when *hcomp-book-ht* ; early load of compiled file
+             (hcomp-save-stobj-discriminator ',the-live-name))
            (setf (get ',the-live-name 'redundant-raw-lisp-discriminator)
                  (cons 'defstobj
                        (make defstobj-redundant-raw-lisp-discriminator-value

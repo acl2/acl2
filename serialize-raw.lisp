@@ -1541,6 +1541,17 @@
     (unless (typep arr-size 'fixnum)
       (error "Serialized object is too large."))
 
+; <<Start AI fix 8>>
+    (when (eql arr-size 0)
+
+; This case only arises for a V1 object, whose object count includes the top
+; object and hence is positive.  Without this check we would return (svref arr
+; -1), which at low safety need not be an ACL2 object; see the Essay on Bad
+; Objects and Serialize.
+
+      (error "Invalid serialized object, object count is 0."))
+; <<End AI fix 8>>
+
     (let* ((arr     (ser-make-array-wrapper arr-size))
            (decoder (make-ser-decoder :array arr
                                       :free 0

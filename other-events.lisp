@@ -87,6 +87,9 @@
 ; we avoid this problem.
 
   nil)
+(defvar *hcomp-stobj-discriminator-restore-ht*
+; See hcomp-save-stobj-discriminator.
+  nil)
 (defvar *declaim-list* nil)
 
 (defvar *hcomp-full-book-string*)
@@ -3199,7 +3202,7 @@
 (defconst *signature-keywords*
   '(:GUARD
     #+non-standard-analysis :CLASSICALP
-    :STOBJS :DFS :FORMALS :GLOBAL-STOBJS :TRANSPARENT))
+    :STOBJS :DFS :FORMALS :GLOBAL-STOBJS :TRANSPARENT :INVARIANT-RISK))
 
 (defun duplicate-key-in-keyword-value-listp (l)
   (declare (xargs :guard (keyword-value-listp l)))
@@ -3451,6 +3454,8 @@
               (not (booleanp (cadr (assoc-keyword :CLASSICALP
                                                   kwd-value-list))))
               (not (booleanp (cadr (assoc-keyword :TRANSPARENT
+                                                  kwd-value-list))))
+              (not (booleanp (cadr (assoc-keyword :INVARIANT-RISK
                                                   kwd-value-list)))))
 
 ; If :CLASSICALP or :TRANSPARENT is not bound in kwd-value-list, then the
@@ -3460,13 +3465,15 @@
           (mv (msg "The object ~x0 is not a legal signature.  The value of ~
                     the ~x1 keyword must be Boolean; see :DOC signature."
                    x
-                   #-non-standard-analysis
-                   :TRANSPARENT
-                   #+non-standard-analysis
-                   (if (not (booleanp (cadr (assoc-keyword :CLASSICALP
-                                                           kwd-value-list))))
-                       :CLASSICALP
-                     :TRANSPARENT))
+                   (cond #+non-standard-analysis
+                         ((not (booleanp (cadr (assoc-keyword :CLASSICALP
+                                                              kwd-value-list))))
+                          :CLASSICALP)
+                         ((not (booleanp (cadr (assoc-keyword :TRANSPARENT
+                                                              kwd-value-list))))
+                          :TRANSPARENT)
+                         (t
+                          :INVARIANT-RISK)))
               nil nil nil nil nil nil))
          (t
           (let* ((formals-tail (assoc-keyword :FORMALS kwd-value-list))
@@ -3523,6 +3530,8 @@
               (not (booleanp (cadr (assoc-keyword :CLASSICALP
                                                   kwd-value-list))))
               (not (booleanp (cadr (assoc-keyword :TRANSPARENT
+                                                  kwd-value-list))))
+              (not (booleanp (cadr (assoc-keyword :INVARIANT-RISK
                                                   kwd-value-list)))))
 
 ; If :CLASSICALP or :TRANSPARENT is not bound in kwd-value-list, then the
@@ -3532,13 +3541,15 @@
           (mv (msg "The object ~x0 is not a legal signature.  The value of ~
                     the ~x1 keyword must be Boolean; see :DOC signature."
                    x
-                   #-non-standard-analysis
-                   :TRANSPARENT
-                   #+non-standard-analysis
-                   (if (not (booleanp (cadr (assoc-keyword :CLASSICALP
-                                                           kwd-value-list))))
-                       :CLASSICALP
-                     :TRANSPARENT))
+                   (cond #+non-standard-analysis
+                         ((not (booleanp (cadr (assoc-keyword :CLASSICALP
+                                                              kwd-value-list))))
+                          :CLASSICALP)
+                         ((not (booleanp (cadr (assoc-keyword :TRANSPARENT
+                                                              kwd-value-list))))
+                          :TRANSPARENT)
+                         (t
+                          :INVARIANT-RISK)))
               nil nil nil nil nil nil))
          (t
           (let* ((stobjs-tail (assoc-keyword :STOBJS kwd-value-list))
@@ -6146,7 +6157,23 @@
 
               (or (member-eq (car names) exports-with-sig-ancestors)
                   (intersectp-eq exports-with-sig-ancestors
-                                 (all-fnnames (guard (car names) nil wrld)))))
+                                 (all-fnnames (guard (car names) nil wrld)))
+
+; The guard proof obligation also contains the type declarations of the
+; function when it is defined with :split-types t, as well as the guards of
+; lambda objects that occur in the special conjectures for loop$ expressions
+; (see special-conjectures).  So we check those too, for simplicity checking
+; the guards of all well-formed lambda objects in the guard and body.
+
+                  (intersectp-eq exports-with-sig-ancestors
+                                 (all-fnnames1
+                                  nil
+                                  (getpropc (car names) 'split-types-term *t*
+                                            wrld)
+                                  (all-fnnames-lst
+                                   (lambda-object-guard-lst
+                                    (collect-well-formed-lambda-objects
+                                     (car names) wrld)))))))
          (cons (car names)
                (bogus-exported-compliants
                 (cdr names) exports-with-sig-ancestors wrld)))
@@ -6207,6 +6234,21 @@
         (t
          (cons (car infectious-fns)
                (transparent-mismatch transparent (cdr infectious-fns) wrld)))))
+
+(defun put-invariant-risk-sigs (fns kwd-value-list-lst wrld)
+
+; Fns is a list of symbols in one-one correspondence with kwd-value-list-lst,
+; which is a list of keyword-value-listps for which :invariant-risk t indicates
+; that the corresponding function should be marked as having invariant-risk.
+
+  (cond ((endp fns) wrld)
+        (t (put-invariant-risk-sigs
+            (cdr fns)
+            (cdr kwd-value-list-lst)
+            (if (cadr (assoc-keyword :invariant-risk
+                                     (car kwd-value-list-lst)))
+                (putprop (car fns) 'invariant-risk (car fns) wrld)
+              wrld)))))
 
 (defun encapsulate-pass-2 (insigs kwd-value-list-lst ev-lst
                                   saved-acl2-defaults-table only-pass-p ctx
@@ -6527,7 +6569,18 @@
                               :DOC transparent-functions."
                              sig-fns transparent-mismatch)))
                       (t
-                       (let* ((wrld2
+                       (let* ((wrld2a (if transparent ; see comment above
+                                           (putprop (car sig-fns)
+                                                    'constrainedp
+                                                    (make transparent-rec
+                                                          :names nil)
+                                                    wrld)
+                                         wrld))
+                              (wrld2b (put-invariant-risk-sigs
+                                       sig-fns
+                                       kwd-value-list-lst
+                                       wrld2a))
+                              (wrld2
                                (putprop-constraints
                                 (car sig-fns)
                                 (remove1-eq (car sig-fns) constrained-fns)
@@ -6576,14 +6629,8 @@
                                                  (remove1 (car sig-fns)
                                                           constrained-fns))
                                          constrained-fns)
-                                       (if transparent ; see comment above
-                                           (putprop (car sig-fns)
-                                                    'constrainedp
-                                                    (make transparent-rec
-                                                          :names nil)
-                                                    wrld)
-                                         wrld))))
-                                  wrld)))
+                                       wrld2b)))
+                                  wrld2b)))
                               (state (set-w 'extension wrld2 state))
                               (bogus-exported-compliants
                                (bogus-exported-compliants
@@ -15273,7 +15320,13 @@
          (print-objects ans2 ch state))
        #-acl2-loop-only
        (mv-let (fn-alist const-alist macro-alist)
-               (hcomp-alists-from-hts)
+               (progn (hcomp-note-raw-defs
+                       (cons 'progn
+                             (append portcullis-cmds
+                                     (subst-by-position expansion-alist
+                                                        (cdr ev-lst)
+                                                        1))))
+                      (hcomp-alists-from-hts))
                (pprogn (print-object$ `(setq *hcomp-fn-alist*
                                          ',fn-alist)
                                       ch state)
@@ -22626,6 +22679,8 @@
                    single-threaded object ~s0."
                   ',name))
                 (t
+                 (when *hcomp-book-ht* ; early load of compiled file
+                   (hcomp-save-stobj-discriminator ',the-live-name))
                  (setf (get ',the-live-name 'redundant-raw-lisp-discriminator)
                        (cons 'defabsstobj
                              (make defstobj-redundant-raw-lisp-discriminator-value
@@ -24516,6 +24571,39 @@
                        msg))
               (t (value nil)))))))
 
+(defun absstobj-method-invariant-risk (method wrld)
+
+; Method is an absstobj-method record for a primitive, fn, of an abstract
+; stobj, st, and wrld contains the 'stobjs-in property for fn.  We return fn if
+; fn updates st and its guard is not a conjunction of recognizer calls on its
+; stobj formals; otherwise we return nil.
+
+; The {CORRESPONDENCE} and {PRESERVED} theorems for fn assume its guard.  So if
+; raw Lisp code, for example for a :program mode function, calls fn on
+; arguments that violate that guard, then the live foundational stobj may no
+; longer correspond to any abstract stobj -- even if the :exec function of fn
+; has no invariant-risk, for example because it only updates fields of type t.
+; Invariant-risk for fn avoids such calls by checking the guard of fn.  (See
+; books/system/tests/absstobj-export-invariant-risk.lisp for an example showing
+; how a guard violation could be exploited to prove nil in ACL2 Version_8.7,
+; because fn was not noted as having invariant-risk.)  Setting the
+; 'invariant-risk property for fn is unnecessary if this guard holds for every
+; call of fn, because each of its conjuncts is the recognizer of a stobj formal
+; applied to that formal, which is bound to a live stobj.
+
+  (let ((fn (access absstobj-method method :NAME))
+        (posn (access absstobj-method method :STOBJS-IN-POSN)))
+    (and posn ; else method is for the creator
+         (let ((stobjs-in (stobjs-in fn wrld)))
+           (and (member-eq (nth posn stobjs-in) ; st
+                           (access absstobj-method method :STOBJS-OUT))
+                (not (subsetp-equal
+                      (flatten-ands-in-lit
+                       (access absstobj-method method :GUARD-POST))
+                      (stobj-recognizer-terms (remove-eq nil stobjs-in)
+                                              wrld)))
+                fn)))))
+
 (defun make-absstobj-tuples (methods)
 
 ; Warning: If you change this, look for places that access absstobj tuples,
@@ -24534,13 +24622,17 @@
 ; trivially derives from the invariant-risk of its :exec function, fn_E, since
 ; a call of fn in raw Lisp is just the corresponding call of fn_E.
 
+; But fn can have invariant-risk even when fn_E does not, because fn has its
+; own guard; see absstobj-method-invariant-risk.
+
   (cond ((endp methods) wrld)
         (t (let ((method (car methods)))
              (put-defabsstobj-invariant-risk
               (cdr methods)
               (let ((invariant-risk
-                     (getpropc (access absstobj-method method :EXEC)
-                               'invariant-risk nil wrld)))
+                     (or (getpropc (access absstobj-method method :EXEC)
+                                   'invariant-risk nil wrld)
+                         (absstobj-method-invariant-risk method wrld))))
                 (cond (invariant-risk
                        (putprop (access absstobj-method method :NAME)
                                 'invariant-risk invariant-risk wrld))
@@ -31077,6 +31169,14 @@
                               ~x1~@2, because the two functions were ~
                               introduced in the same event.~@3"
                              g f unless-ttag see-doc))
+                        ((and (getpropc g 'invariant-risk nil wrld)
+                              (not (getpropc f 'invariant-risk nil wrld)))
+                         (er soft ctx
+                             "The function ~x0 is an illegal attachment for ~
+                              ~x1, because ~x0 has invariant-risk but ~x1 was ~
+                              not introduced with a specification of ~
+                              :INVARIANT-RISK T.  See :DOC invariant-risk."
+                             g f))
                         (t
                          (process-defattach-args1
                           (cdr args) ctx wrld state
@@ -33638,6 +33738,16 @@
 ; handling this case as though the attachments to apply$-userfn and
 ; badge-userfn have changed.
 
+; But the result of a call of apply$-userfn can also change without any change
+; to the badge-table: doppelganger-apply$-userfn calls badged functions, so a
+; result stored for fn may depend on the attachment of any extended ancestor
+; of any badged function, and those are not recorded in the
+; :ext-anc-attachments field for fn.  So when apply$-userfn is an extended
+; ancestor of fn, ext-anc-attachments-valid-p conservatively treats every
+; function in *defattach-fns* as having had its attachment changed, so that
+; the memo table for fn is cleared by every defattach event (and every undoing
+; of one), including the one generated by defwarrant.
+
 ; Note that we do not concern ourselves with extended-ancestors of
 ; doppelganger-apply$-userfn or doppelganger-badge-userfn, because these
 ; functions are untouchable.  Thus, they should never arise except as extended
@@ -33801,7 +33911,8 @@
 ; contains special-name, which is actually
 ; *special-cltl-cmd-attachment-mark-name*, and either apply$-userfn or
 ; badge-userfn is in ext-anc-attachments.  In that case we return that special
-; mark.
+; mark.  Another special case is that apply$-userfn is in ext-anc-attachments
+; and fns is non-empty, in which case we return a member of fns.
 
 ; Acc is initially t, but is nil when we find that an alist needs to grow.
 
@@ -33813,6 +33924,12 @@
         special-name
       (ext-anc-attachments-valid-p
        (cdr fns) ext-anc-attachments special-name wrld acc)))
+   ((hons-get 'apply$-userfn ext-anc-attachments)
+
+; A stored value may depend on the attachment of (car fns) through a call of
+; apply$-userfn; see the Essay on Memoization with Attachments.
+
+    (car fns))
    (t (let* ((f (car fns))
              (alist (cdr (hons-get f ext-anc-attachments)))
              (missing (ext-anc-attachment-missing alist wrld)))

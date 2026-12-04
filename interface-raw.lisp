@@ -3014,6 +3014,12 @@
         *dmr-interval*))
 
 (defun dmr-start-fn-raw (state)
+  (when *wormholep*
+
+; Opening *dmr-file-name* in a wormhole would create or change that file, which
+; is not undone when leaving the wormhole.
+
+    (wormhole-er 'dmr-start-fn nil))
   (initialize-dmr-interval-used)
   (or (boundp '*dmr-file-name*)
       (setq *dmr-file-name* (dmr-file-name)))
@@ -3599,7 +3605,19 @@
                              (not macro-p)
                              `((setf (symbol-function ',oneified-name)
                                      ',(symbol-function oneified-name))))
-                          `(,@(if (not (iff (eq fn 'defmacro) macro-p))
+
+; An AI-generated patch placed the call of restore-proclaim-dfs-form at the end
+; of this progn, but that led to an error in SBCL as follows.
+
+;   (defmacro f (x) `(consp ,x))
+;   (redef!)
+;   (defun f (x y) (declare (type double-float x y)) (df+ x y))
+;   (u)
+;   (defn g (x) (f x))
+;   (g 3) ; Error:  The function ACL2::F is undefined.
+
+                          `(,(restore-proclaim-dfs-form name)
+                            ,@(if (not (iff (eq fn 'defmacro) macro-p))
 
 ; Avoid errors in (at least) CCL, as in this example.
 
@@ -3623,6 +3641,7 @@
                    (get name '*undo-stack*))))
           (t (push `(progn (maybe-untrace! ',name) ; untrace new function
                            (maybe-unmemoize ',name)
+                           ,(restore-proclaim-dfs-form name)
                            (fmakunbound! ',name)
                            (fmakunbound! ',(*1*-symbol name)))
                    (get name '*undo-stack*)))))
@@ -3646,10 +3665,28 @@
 
 ; The only effect of defstobj or defabsstobj handled here is to arrange that
 ; when we undo a stobj definition, we invalidate the stobj name for purposes of
-; stobj-tables.  See current-stobj-gensym.
+; stobj-tables.  See current-stobj-gensym.  If the name has been used as a
+; stobj-table key, then this removes its entries from every stobj-table (as
+; modeled logically by retract-stobj-tables), so memo tables may contain values
+; computed before that change, for example by a memoized function that counts
+; the entries of a stobj-table.  In that case we clear all memo tables, which
+; is simpler than finding the relevant ones: they can belong to functions of
+; stobjs that contain stobj-tables only indirectly, for example in child
+; stobjs.
 
-         (push `(remhash ',name
-                         (the hash-table *current-stobj-gensym-ht*))
+         (push `(when (remhash ',name
+                               (the hash-table *current-stobj-gensym-ht*))
+                  (loop for pair in (table-alist 'memoize-table (w *the-live-state*))
+                        when (not (zerop (number-of-memoized-entries (car pair))))
+                        do
+                        (progn (warning$ nil "Clear-memoize-tables"
+                                         "Evaluating ~x0 because the stobj ~
+                                          ~x1 has an entry being removed from ~
+                                          a stobj-table.  See :DOC ~
+                                          stobj-table."
+                                         '(clear-memoize-tables)
+                                         ',name)
+                               (return (clear-memoize-tables)))))
                (get name '*undo-stack*)))
         (defpkg
           (let ((temp (find-non-hidden-package-entry
@@ -4930,6 +4967,21 @@
 ; certify-book.  In this case, that will be the :logic mode definition; the
 ; redundant event is properly ignored.
 
+; However, the expansion file still contains the redundant event itself, so
+; loading the compiled file assigns relevant values to the symbols that it
+; defines, which need not be add-trip symbols of the book (for example, when
+; the book contains a verbatim copy of a definition from an included book).
+; Then nothing would restore those symbols after the load, yet their relevant
+; values from the compiled file can be wrong when the book is included: for
+; example, a function compiled for a generic stobj that has since been given
+; an attachment by attach-stobj, or an attachment that a later defattach event
+; has removed.  So just before computing each *hcomp-xxx-alist*, we call
+; function hcomp-note-raw-defs to associate *hcomp-fake-value* in
+; *hcomp-xxx-ht* with every symbol that the expansion file defines at the top
+; level and that is not already a key of *hcomp-xxx-ht*.  Each such symbol is
+; thus an unqualified add-trip symbol, so its relevant value is restored after
+; the early load of the compiled file.
+
 ; The third main step, writing forms to the expansion file, is rather
 ; straightforward based on the discussion above.  We bind the current package
 ; to "ACL2", and then write a sequence of forms as follows.
@@ -5578,6 +5630,26 @@
                           nil))
   nil)
 
+(defun hcomp-save-stobj-discriminator (live-var)
+
+; Live-var is the live variable of a stobj (see the-live-var), whose
+; 'redundant-raw-lisp-discriminator property is about to be set by the raw Lisp
+; defstobj or defabsstobj macro during the early load of a compiled or
+; expansion file by include-book.  We save the existing value of that property,
+; unless one was already saved, for restoration by hcomp-restore-defs after the
+; load.  Otherwise, if the book's events are not all evaluated (as when the
+; include-book fails), this property could be left wrong for an existing stobj
+; using the same live variable, such as a non-executable stobj of the same
+; name.  That would be unsound, because the property is used to generate code
+; and logical definitions for later stobjs; see for example
+; translate-stobj-type-to-guard and get-stobj-creator.
+
+  (let ((ht *hcomp-stobj-discriminator-restore-ht*))
+    (when (and ht
+               (not (nth-value 1 (gethash live-var ht))))
+      (setf (gethash live-var ht)
+            (get live-var 'redundant-raw-lisp-discriminator)))))
+
 (defabbrev reclassifying-value-p (x)
 
 ; See the Essay on Hash Table Support for Compilation.
@@ -5643,6 +5715,32 @@
 
 (defvar *saved-hcomp-restore-hts* nil)
 
+(defun restore-inline-expansion (fn wrld)
+
+; Fn is a function symbol whose symbol-function has been restored to the raw
+; Lisp code for its definition in wrld, the current ACL2 world, after some
+; other definition of fn was evaluated in raw Lisp (for example, by loading a
+; compiled file; see hcomp-restore-defs).  If calls of fn are inlined (see
+; inline-namep), then the host Lisp may still have the body of that other
+; definition as its inline expansion for fn, which it would use when compiling
+; calls of fn.  Common Lisp provides no way to restore an inline expansion
+; directly, so we evaluate fn's definition in wrld, which (since fn is
+; proclaimed inline) makes that definition the inline expansion again, and then
+; we put back the symbol-function, in case it differs from what that evaluation
+; produces (as when the symbol-function of fn was compiled but is now
+; interpreted (in other than CCL or SBCL), or fn is memoized).  We skip
+; built-in functions, whose raw Lisp code need not be their definitions in
+; wrld; anyhow, a book with a different definition of a built-in function could
+; not be certified.
+
+  (when (and (inline-namep (symbol-name fn))
+             (not (getpropc fn 'predefined nil wrld)))
+    (let ((def (cltl-def-from-name fn wrld)))
+      (when def
+        (let ((old (symbol-function fn)))
+          (eval def)
+          (setf (symbol-function fn) old))))))
+
 (defun hcomp-restore-defs ()
 
 ; See the Essay on Hash Table Support for Compilation.
@@ -5652,8 +5750,10 @@
 ; the relevant value it had before loading these, if any, else is unbound.
 
 ; The variable *saved-hcomp-restore-hts* should have just been assigned to the
-; current value of (list* *hcomp-fn-macro-restore-ht*
-; *hcomp-const-restore-ht*).
+; current value of (list* *hcomp-fn-macro-restore-ht* *hcomp-const-restore-ht*
+; *hcomp-stobj-discriminator-restore-ht*).  The last of these is used to
+; restore the 'redundant-raw-lisp-discriminator property of stobj live
+; variables; see hcomp-save-stobj-discriminator.
 
   (when (null *saved-hcomp-restore-hts*)
     (er hard 'hcomp-restore-defs
@@ -5663,7 +5763,14 @@
          instead try to continue, but you might well encounter errors ~
          regarding having definitions in raw Common Lisp."))
   (let ((fn-macro-restore-ht (car *saved-hcomp-restore-hts*))
-        (const-restore-ht (cdr *saved-hcomp-restore-hts*)))
+        (const-restore-ht (cadr *saved-hcomp-restore-hts*))
+        (stobj-discriminator-restore-ht (cddr *saved-hcomp-restore-hts*)))
+    (when stobj-discriminator-restore-ht
+      (maphash (lambda (k val)
+                 (if val
+                     (setf (get k 'redundant-raw-lisp-discriminator) val)
+                   (remprop k 'redundant-raw-lisp-discriminator)))
+               stobj-discriminator-restore-ht))
     (when fn-macro-restore-ht
       (maphash (lambda (k val)
                  (cond ((eq val *hcomp-fake-value*)
@@ -5703,6 +5810,19 @@
 
                         (setf (symbol-value k) val))))
                const-restore-ht))
+    (when fn-macro-restore-ht
+
+; Now that all relevant values are restored, we restore the inline expansions
+; of functions given back their old definitions above.  Otherwise, after an
+; include-book that fails (perhaps because the book defines such a function
+; differently), callers compiled later could inline the book's definition.
+
+      (let ((wrld (w *the-live-state*)))
+        (maphash (lambda (k val)
+                   (when (and (consp val)
+                              (eq (car val) 'function))
+                     (restore-inline-expansion k wrld)))
+                 fn-macro-restore-ht)))
     nil))
 
 (defun missing-compiled-book (ctx file reason-msg load-compiled-file state)
@@ -6226,7 +6346,8 @@
                (declare (ignore c))
                (invoke-restart 'muffle-warning))))
    (let ((*hcomp-fn-macro-restore-ht* (make-hash-table :test 'eq))
-         (*hcomp-const-restore-ht* (make-hash-table :test 'eq)))
+         (*hcomp-const-restore-ht* (make-hash-table :test 'eq))
+         (*hcomp-stobj-discriminator-restore-ht* (make-hash-table :test 'eq)))
 
 ; We need to be careful about handling interrupts.  On the one hand, we want to
 ; take advantage of the "idempotency" provided by acl2-unwind-protect that is
@@ -6270,7 +6391,8 @@
                   (value nil)))
         (setq *saved-hcomp-restore-hts*
               (list* *hcomp-fn-macro-restore-ht*
-                     *hcomp-const-restore-ht*)))
+                     *hcomp-const-restore-ht*
+                     *hcomp-stobj-discriminator-restore-ht*)))
       (progn (hcomp-restore-defs)
              (setq *saved-hcomp-restore-hts* nil)
              state)
@@ -6920,6 +7042,61 @@
               (eq ,fn
                   (access memoize-info-ht-entry entry :old-fn))))))
 
+(defun hcomp-note-raw-defs (form)
+
+; See the Essay on Hash Table Support for Compilation, in particular the
+; paragraph about redundant events in Part 3.  Form is to be written to the
+; expansion file of the book being certified, so it will be evaluated in raw
+; Lisp by the early load of the book's compiled file.  We associate
+; *hcomp-fake-value* in the appropriate *hcomp-xxx-ht* with each symbol that
+; form defines at the top level as a function, macro, or variable, unless that
+; symbol is already a key of that hash table.  So every such symbol is an
+; add-trip symbol, possibly unqualified, which ensures that its relevant value
+; is restored after the early load (see hcomp-restore-defs).
+
+  (loop
+   (when (or (atom form)
+             (not (symbolp (car form))))
+     (return nil))
+   (let ((ht (case (car form)
+               (defun *hcomp-fn-ht*)
+               (defmacro *hcomp-macro-ht*)
+               ((defparameter defvar) *hcomp-const-ht*)
+               (otherwise nil))))
+     (cond
+      (ht (let ((name (and (consp (cdr form))
+                           (cadr form))))
+            (when (and name
+                       (symbolp name)
+                       (not (nth-value 1 (gethash name ht))))
+              (setf (gethash name ht) *hcomp-fake-value*)))
+          (return nil))
+      ((eq (car form) 'progn)
+       (dolist (x (cdr form))
+         (hcomp-note-raw-defs x))
+       (return nil))
+      ((member-eq (car form)
+                  '(with-cbd with-current-package with-prover-time-limit))
+
+; The raw Lisp expansion of each of these event wrappers (see
+; chk-embedded-event-form) places the event below a binding.
+
+       (setq form (car (last form))))
+      ((or (member-eq (car form) '(defg defv))
+
+; We skip defg and defv, which in CCL introduce static variables, which may not
+; be made unbound.  The raw Lisp definition of defstobj uses defv for the
+; variable (st-lst name), which add-trip leaves alone if it is already bound.
+
+           (special-operator-p (car form))
+           (null (macro-function (car form))))
+       (return nil))
+      (t
+
+; The following takes care of encapsulate calls.
+
+       (setq form (macroexpand-1 form)))))))
+
 (defun hcomp-alists-from-hts ()
   (let ((fn-alist nil)
         (const-alist nil)
@@ -6980,11 +7157,48 @@
 ; returns the double-floats in those positions.
 
 ; Each value is an ftype form, which has been proclaimed for the associated
-; key.  Any non-nil value would be acceptable, but the ftype form may make it
-; easier to debug problems, by being able to look up what was proclaimed for
-; the associated key.
+; key.  When a definition is undone, the key's value (or absence) from before
+; that definition is restored, as is the corresponding proclamation; see
+; restore-proclaim-dfs-form.
 
   (make-hash-table :test #'eq))
+
+(defun restore-proclaim-dfs (fn dcl)
+
+; Dcl is nil or an ftype form computed by proclaim-dfs for fn.  We make dcl the
+; value of fn in *proclaim-dfs-ht* if dcl is non-nil.  If dcl is nil then we
+; ensure that fn is not a key of *proclaim-dfs-ht* and we proclaim accordingly.
+; In particular, if dcl is nil and fn is a key, then we cancel the ftype that
+; was proclaimed for fn; otherwise, code compiled later could rely on that
+; ftype, which might not hold for the current definition of fn.
+
+  (cond (dcl (setf (gethash fn *proclaim-dfs-ht*) dcl)
+             (proclaim dcl))
+        ((gethash fn *proclaim-dfs-ht*)
+         (remhash fn *proclaim-dfs-ht*)
+
+; If we are undoing a defun of fn and later define fn to be a macro, could the
+; following proclaim form get us in trouble?  It seems unlikely, since we have
+; seen Lisps warn, but not signal an error, when a function is redefined as a
+; macro; and redefinition of fn from function to macro seems similar to
+; proclaiming fn as a function and then defining fn to be a macro.  At any
+; rate, we don't see a better option here, since there is no "unproclaim"
+; available in Common Lisp and we prefer not to use Lisp-dependent code to
+; remove the effects of proclaiming.
+
+; Note that if we are in the process of undoing a redefinition, where the
+; previous definition had been accompanied by an ftype proclamation -- say,
+; because *do-proclaims* is non-nil -- then that previous proclaimation will be
+; overridden here.  That is at most an efficiency issue, and we think it only
+; happens when using redefinition.  While redefinition is supported, we do not
+; promise perfection (e.g., imagine redefining a function as a macro or
+; vice-versa).
+
+; That same issue, of losing an ftype proclamation, applies if we redefine a
+; function that takes or returns dfs and then undo the redefinition.  But,
+; again, this is only an issue with redefinition.
+
+         (proclaim `(ftype function ,fn)))))
 
 (defun proclaim-dfs (fn &aux (wrld (w *the-live-state*)))
 
@@ -7029,9 +7243,18 @@
                  (setf (gethash fn *proclaim-dfs-ht*)
                        dcl)
                  (proclaim dcl)))
-              ((gethash fn *proclaim-dfs-ht*)
-               (remhash fn *proclaim-dfs-ht*))
-              (t nil))))))
+              (t (restore-proclaim-dfs fn nil)))))))
+
+(defun restore-proclaim-dfs-form (fn)
+
+; We return a form that restores the current value (or absence) of fn in
+; *proclaim-dfs-ht*, together with the corresponding proclamation.
+; Maybe-push-undo-stack includes this form in the form it pushes for a new
+; definition of fn, so that undoing that definition restores the ftype
+; proclamation of fn, if any, that agrees with the definition of fn (if any)
+; that is restored.
+
+  `(restore-proclaim-dfs ',fn ',(gethash fn *proclaim-dfs-ht*)))
 
 (defun-one-output add-trip (world-name world-key trip status)
 
@@ -7668,6 +7891,17 @@
                        (cons temp
                              (remove-current-acl2-world-key plist))))))))
 
+(defvar *retracted-inline-fns*
+
+; This variable is bound to nil by retract-world1, and undo-trip pushes onto it
+; each function symbol satisfying inline-namep whose definition it undoes.
+; When the retraction is complete, retract-world1 restores the inline expansion
+; of each such function that is still defined; see restore-inline-expansion.
+; Otherwise, after undoing a redefinition of such a function, functions
+; compiled later could inline the undone definition.
+
+  nil)
+
 (defun-one-output undo-trip (world-name world-key trip)
 
 ; Undo-trip is the function that removes from the ``real'' Common Lisp
@@ -7693,7 +7927,9 @@
 ; "function" is actually a macro.
 
             (dolist (tuple (cdddr (cddr trip)))
-                    (maybe-pop-undo-stack (car tuple))))
+                    (maybe-pop-undo-stack (car tuple))
+                    (when (inline-namep (symbol-name (car tuple)))
+                      (push (car tuple) *retracted-inline-fns*))))
           ((defstobj defabsstobj)
             (let ((name (nth 1 (cddr trip))))
               (maybe-pop-undo-stack name)
@@ -7948,6 +8184,7 @@
   (let ((state *the-live-state*)
         (pair (get name 'acl2-world-pair))
         (processed 0)
+        (*retracted-inline-fns* nil)
         old-wrld world-key)
     (unwind-protect-disable-interrupts-during-cleanup
      (progn
@@ -8044,7 +8281,13 @@
 ; we are about to finish by calling retract-world1, but that seems safest and
 ; relatively cheap.
 
-         (update-wrld-structures wrld state)))
+         (update-wrld-structures wrld state)
+
+; Now that wrld is installed, we restore the inline expansion of each function
+; whose definition was undone above; see *retracted-inline-fns*.
+
+         (dolist (fn (remove-duplicates *retracted-inline-fns* :test #'eq))
+           (restore-inline-expansion fn wrld))))
       ((and (eq name 'current-acl2-world)
             (boundp '*bad-wrld*)
             *bad-wrld*))
@@ -8355,8 +8598,9 @@
   (defun-overrides mfc-ts-fn (term mfc state forcep)
     (mv-let (ans ttree)
             (mfc-ts-raw term mfc state forcep)
-            (declare (ignore ttree))
-            ans))
+            (if (mfc-forced-ttreep forcep ttree)
+                *ts-unknown*
+              ans)))
   (defun-overrides mfc-ts-ttree (term mfc state forcep)
     (mfc-ts-raw term mfc state forcep))
 
@@ -8364,8 +8608,9 @@
     (mv-let (ans ttree)
             (mfc-rw-raw term nil obj equiv-info mfc 'mfc-rw state
                         forcep)
-            (declare (ignore ttree))
-            ans))
+            (if (mfc-forced-ttreep forcep ttree)
+                term
+              ans)))
   (defun-overrides mfc-rw-ttree (term obj equiv-info mfc state forcep)
     (mfc-rw-raw term nil obj equiv-info mfc 'mfc-rw state forcep))
 
@@ -8373,8 +8618,9 @@
     (mv-let (ans ttree)
             (mfc-rw-raw term alist obj equiv-info mfc 'mfc-rw+ state
                         forcep)
-            (declare (ignore ttree))
-            ans))
+            (if (mfc-forced-ttreep forcep ttree)
+                (sublis-var alist term)
+              ans)))
   (defun-overrides mfc-rw+-ttree (term alist obj equiv-info mfc state forcep)
     (mfc-rw-raw term alist obj equiv-info mfc 'mfc-rw+ state forcep))
 
@@ -8383,15 +8629,19 @@
     (mv-let (ans ttree)
             (mfc-relieve-hyp-raw hyp alist rune target bkptr mfc state
                                  forcep)
-            (declare (ignore ttree))
-            ans))
+            (and (not (mfc-forced-ttreep forcep ttree))
+                 ans)))
   (defun-overrides mfc-relieve-hyp-ttree (hyp alist rune target bkptr mfc
                                               state forcep)
     (mfc-relieve-hyp-raw hyp alist rune target bkptr mfc state
                          forcep))
 
   (defun-overrides mfc-ap-fn (term mfc state forcep)
-    (mfc-ap-raw term mfc state forcep)))
+    (let ((contradictionp (mfc-ap-raw term mfc state forcep)))
+      (and contradictionp
+           (not (mfc-forced-ttreep forcep
+                                   (access poly contradictionp :ttree)))
+           contradictionp))))
 
 #+ccl
 (defun stack-access-defeat-hook-default (fn)
@@ -8580,6 +8830,7 @@
            assert
            #+ccl ccl:defstatic
            declaim
+           #+non-standard-analysis proclaim ; for proclaim involving *1*floor
            def-basic-type-sets
            defbadge
            defwarrant
@@ -9569,6 +9820,9 @@
 
 ; We avoid proclaiming types dynamically, instead doing so only via the
 ; acl2-proclaims.lisp mechanism.  See the Essay on Proclaiming.
+
+; WARNING: If we ever bind *do-proclaims* to a non-nil value, see the comment
+; in restore-proclaim-dfs and make appropriate modifications.
 
                                   (*do-proclaims* nil))
 

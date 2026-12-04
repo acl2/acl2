@@ -538,10 +538,13 @@
                    (mv val1 val2 top)))
       (list val1 val2))))
 
-; There is no need to mark the function defined just above with invariant-risk.
+; There is no need to mark the function defined just above with invariant-risk
+; because of its stobj-let, which only reads child stobjs (also see
+; read-only-stobj-let-test-2 below).  But it calls resize-subs, which has
+; invariant-risk because its guard requires (natp n).
 
 (assert! (equal (getpropc 'read-only-stobj-let-test 'invariant-risk)
-                nil))
+                'resize-subs))
 
 (assert! (equal (read-only-stobj-let-test 1 1)
                 '(nil nil)))
@@ -570,6 +573,9 @@
              (mv (fld0$c sub1$c)
                  (fld0$c sub2$c))
              (cons val1 val2)))
+
+(assert! (equal (getpropc 'read-only-stobj-let-test-2 'invariant-risk)
+                nil))
 
 (make-event (er-progn (trans-eval-no-warning '(let ((top (resize-subs 2 top)))
                                                 (update-top-at-0-to-3 top))

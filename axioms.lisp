@@ -3990,6 +3990,43 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
         acl2_*1*_acl2::member-equal
         acl2_*1*_acl2::brr-data-mirror))
 
+; The next form was written by AI (including comments), for use in to-df.
+; Although AI restricted to CCL, we have applied the fix to GCL as well after
+; books/system/tests/to-df-overflow-infinity-ccl-only.lisp failed to certify.
+; It is fine to add other Lisps as needed.
+
+; <<Start AI fix 0>>
+
+#+(and (or ccl gcl) (not acl2-loop-only))
+(eval-when (:compile-toplevel :load-toplevel :execute)
+
+(declaim (inline ccl-to-df-check))
+(defun ccl-to-df-check (f x)
+
+; CCL (at least through Version 1.14) can return an infinity, instead of
+; signaling floating-point-overflow, when converting a rational just below
+; 2^1024 in magnitude to a double-float; see
+; https://github.com/Clozure/ccl/issues/748.  For example:
+
+;   ? (float (1- (expt 2 1024)) 0d0)
+;   1D++0
+
+; Since (rational +infinity) is 2^1024 in CCL, such a result let us prove nil,
+; e.g., by evaluating (df/ 1 (to-df r)) to 0.  So we signal the overflow that
+; the conversion should have signaled, as SBCL does and as CCL itself does for
+; 2^1024 and beyond.  Here f is the result of (float x 0.0D0).
+
+  (declare (type double-float f))
+  (if (and (<= f most-positive-double-float)
+           (>= f most-negative-double-float))
+      f
+    (error 'floating-point-overflow
+           :operation 'float
+           :operands (list x 0.0D0))))
+)
+
+; <<End AI fix 0>>
+
 #-acl2-loop-only
 (defmacro to-df (x)
 
@@ -4034,16 +4071,25 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
 ; Fortunately, even though that's unfortunate, it doesn't seem to be important
 ; for our purposes.
 
+; AI discovered that CCL can return an infinite value; see
+; books/system/tests/ratio-overflow-infinity-ccl-only.lisp.  So it suggested
+; adding the #+ccl code below; see also ccl-to-df-check.
+
   (cond ((rationalp x) ; compute suitable constant at compile time
-         (float x 0.0D0))
+         #-(or ccl gcl) (float x 0.0D0)
+         #+(or ccl gcl) (ccl-to-df-check (float x 0.0D0) x))
         ((and (consp x)
               (eq (car x) 'quote)
               (consp (cdr x))
               (rationalp (cadr x))
               (null (cddr x)))
-         (float (cadr x) 0.0D0))
+         #-(or ccl gcl) (float (cadr x) 0.0D0)
+         #+(or ccl gcl) (ccl-to-df-check (float (cadr x) 0.0D0) (cadr x)))
         (t
-         `(float ,x 0.0D0))))
+         #-(or ccl gcl) `(float ,x 0.0D0)
+         #+(or ccl gcl) (let ((var (gensym "TO-DF-ARG")))
+                          `(let ((,var ,x))
+                             (ccl-to-df-check (float ,var 0.0D0) ,var))))))
 
 (defun boolean-listp (lst)
   (declare (xargs :guard t))
@@ -6961,12 +7007,17 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
         'state))
 
 #+(and non-standard-analysis (not acl2-loop-only))
+(progn
+
+(proclaim `(ftype (function (t t) (values t)) ,(*1*-symbol 'floor)))
+
 (defun floor1 (x)
 
 ; See "Historical Comment from Ruben Gamboa" comment in the definition of floor
 ; for an explanation of why we need this function.
 
-  (floor x 1))
+  (values (floor x 1)))
+)
 
 #+acl2-loop-only
 (progn
@@ -11479,6 +11530,25 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
    ((null (cdr lst)) (car lst))
    (t (cons 'or lst))))
 
+; The following two macros return terms that are EQUAL to (real/rationalp x)
+; and (complex/complex-rationalp x), respectively.  If tflg is t then these
+; terms are translated, i.e., they do not call the macro real/rationalp or
+; complex/complex-rationalp.
+
+(defmacro real/rationalp? (tflg x)
+  `(list (if ,tflg
+             #+non-standard-analysis 'realp
+             #-non-standard-analysis 'rationalp
+             'real/rationalp)
+         ,x))
+
+(defmacro complex/complex-rationalp? (tflg x)
+  `(list (if ,tflg
+             #+non-standard-analysis 'complexp
+             #-non-standard-analysis 'complex-rationalp
+             'complex/complex-rationalp)
+         ,x))
+
 ; We define translate-declaration-to-guard and accompanying functions in
 ; program mode, including the-fn, simply so that they take up a little less
 ; space in the image by avoiding the need to store 'def-bodies and
@@ -11599,8 +11669,8 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
          (translate-declaration-to-guard/integer-gen (cadr x) var
                                                      (caddr x) tflg))
         ((eq x 'rational) (list 'rationalp var))
-        ((eq x 'real) (list 'real/rationalp var))
-        ((eq x 'complex) (list 'complex/complex-rationalp var))
+        ((eq x 'real) (real/rationalp? tflg var))
+        ((eq x 'complex) (complex/complex-rationalp? tflg var))
         ((eq x 'number) (list 'acl2-numberp var))
         ((and (consp x)
               (eq (car x) 'rational)
@@ -11684,11 +11754,11 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
               ((eq lower-bound '*)
                (cond
                 ((eq upper-bound '*)
-                 (list 'real/rationalp var))
+                 (real/rationalp? tflg var))
                 (t (conjoin?
                     tflg
                     (list
-                     (list 'real/rationalp var)
+                     (real/rationalp? tflg var)
                      (cond ((consp upper-bound)
                             (list '< var (kwote? tflg (car upper-bound))))
                            (t (<=? tflg var (kwote? tflg upper-bound)))))))))
@@ -11697,14 +11767,14 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
                    (conjoin?
                     tflg
                     (list
-                     (list 'real/rationalp var)
+                     (real/rationalp? tflg var)
                      (cond ((consp lower-bound)
                             (list '< (kwote? tflg (car lower-bound)) var))
                            (t (<=? tflg (kwote? tflg lower-bound) var))))))
                   (t (conjoin?
                       tflg
                       (list
-                       (list 'real/rationalp var)
+                       (real/rationalp? tflg var)
                        (cond
                         ((consp lower-bound)
                          (list '< (kwote? tflg (car lower-bound)) var))
@@ -11845,7 +11915,7 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
                (t nil)))
         ((eq (car x) 'and)
          (cond ((true-listp x)
-                (cond ((null (cdr x)) t)
+                (cond ((null (cdr x)) (kwote? tflg t))
                       (t (let ((args (translate-declaration-to-guard-gen-lst
                                       (cdr x)
                                       var
@@ -11881,7 +11951,7 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
                   (cond ((and r i)
                          (conjoin?
                           tflg
-                          (list (list 'complex/complex-rationalp var) r i)))
+                          (list (complex/complex-rationalp? tflg var) r i)))
                         (t nil))))
                (t nil)))
         (t (translate-declaration-to-guard1-gen x var tflg wrld))))
@@ -13824,7 +13894,14 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
     (cond
      ((null old)
       (compress1 name ar))
-     ((eq (car old) ar)
+     ((and (eq (car old) ar)
+
+; The alist associated with name is not necessarily compressed, since aset1 may
+; have consed a pair onto it.  But if it starts with the header, then it was
+; returned by compress1 or by the recompression in aset1; so it is compressed
+; (or else its :order is nil, in which case compress1 returns it unchanged).
+
+           (eq (caar ar) :header))
       ar)
      (t (prog2$ (flush-compress name)
                 (compress1 name ar))))))
@@ -22922,7 +22999,7 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
     pc-single-step-primitive
     pc-single-step
     pc-top pc-main pc-main-loop pc-main1 install-initial-state-stack
-    state-from-instructions state-stack-from-instructions
+    state-from-instructions
     assign-event-name-and-rule-classes
     save-fn
     ev-synp
@@ -27797,12 +27874,12 @@ Lisp definition."
                              end1p end2p)
   (declare (xargs :guard t)
            (ignore from-end))
-  (and (cond ((not (member-eq test '(equal char-equal)))
+  (and (cond ((not (member-eq test '(eql equal char-equal)))
               (er hard? 'search
-                  "For the macro ~x0, only the :test values ~x1 and ~x2 are ~
-                   supported; ~x3 is not.  If you need other tests supported, ~
-                   please contact the ACL2 implementors."
-                  'search 'equal 'char-equal test))
+                  "For the macro ~x0, only the :test values ~x1, ~x2, and ~x3 ~
+                   are supported; ~x4 is not.  If you need other tests ~
+                   supported, please contact the ACL2 implementors."
+                  'search 'eql 'equal 'char-equal test))
              ((and (stringp seq1)
                    (stringp seq2))
               t)
@@ -27814,7 +27891,15 @@ Lisp definition."
                   'search 'char-equal))
              ((and (true-listp seq1)
                    (true-listp seq2))
-              t)
+
+; Search-fn compares members of the two lists using equal, regardless of test.
+; But in raw Lisp, search is the Common Lisp function, which compares them
+; using eql when test is eql, which is the default :test (as in Common Lisp).
+; So in that case we insist that eql and equal agree on those comparisons.
+
+              (or (not (eq test 'eql))
+                  (eqlable-listp seq1)
+                  (eqlable-listp seq2)))
              (t
               (er hard? 'search
                   "The first two arguments of ~x0 must both evaluate to true ~
@@ -28028,9 +28113,13 @@ Lisp definition."
 #+acl2-loop-only
 (defmacro search (seq1 seq2
                        &key
-                       from-end (test ''equal)
+                       from-end (test ''eql)
                        (start1 '0) (start2 '0)
                        (end1 'nil end1p) (end2 'nil end2p))
+
+; The default :test is eql, as for the Common Lisp function search, which is
+; what a call of search invokes in raw Lisp.  See search-fn-guard.
+
   `(search-fn ,seq1 ,seq2 ,from-end ,test ,start1 ,start2 ,end1 ,end2
               ,end1p ,end2p))
 
@@ -28073,8 +28162,15 @@ Lisp definition."
                    (true-listp (nthcdr n x)))))
 
  (defun count-fn (item sequence start end)
+
+; In raw Lisp, count is the Common Lisp function, which compares item to
+; members of sequence using eql, while count-listp uses equal.  So when
+; sequence is a list, the guard below (in analogy to the guard of member)
+; ensures that eql and equal agree on those comparisons.
+
    (declare (xargs :guard (and (if (true-listp sequence)
-                                   t
+                                   (or (eqlablep item)
+                                       (eqlable-listp sequence))
                                  (stringp sequence))
                                (natp start)
                                (or (null end)
@@ -28594,6 +28690,12 @@ Lisp definition."
   (declare (ignore file))
   #-acl2-loop-only
   (when (live-state-p state)
+    (when *wormholep*
+
+; Deleting a file in a wormhole would be a change to the file system that is
+; not undone when leaving the wormhole.
+
+      (wormhole-er 'delete-file$ (list file)))
     (return-from
      delete-file$
      (mv (our-ignore-errors

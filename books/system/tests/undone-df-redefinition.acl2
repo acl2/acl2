@@ -1,0 +1,18 @@
+; Before certification, redefine f, which returns a rational, as a function
+; that returns a double-float (see :DOC df), and then undo that redefinition.
+; Before the fix, the host Lisp kept the double-float return type proclaimed
+; for the undone definition of f.
+
+(defun f (x)
+  (declare (xargs :guard t))
+  (if (rationalp x) x 0))
+
+(deflabel before-redefinition)
+
+(redef!)
+
+(defun f (x)
+  (declare (xargs :guard t))
+  (to-df (if (rationalp x) x 0)))
+
+(ubt! 'before-redefinition)

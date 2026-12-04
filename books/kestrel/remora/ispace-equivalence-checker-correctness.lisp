@@ -784,7 +784,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defsection normalize-dim-soundness
+(defsection normalize-dim-sound
   :short "Dimensions are equivalent to their normal forms."
   :long
   (xdoc::topstring
@@ -811,7 +811,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defsection normalize-dim-completeness
+(defsection normalize-dim-complete
   :short "Equivalent dimensions have the same normal form."
   :long
   (xdoc::topstring
@@ -1153,7 +1153,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defsection normalize-shape/ispace-soundness
+(defsection normalize-shape/ispace-sound
   :short "Shapes and ispaces are equivalent to their normal forms."
   :long
   (xdoc::topstring
@@ -1161,7 +1161,7 @@
     "This is proved by induction on the structure of shapes and ispaces,
      via the theorems in @(see normalize-shape/ispace-by-kind)
      and the fact that dimensions are equivalent to their normal forms
-     (see @(see normalize-dim-soundness)).
+     (see @(see normalize-dim-sound)).
      The induction scheme is the one of the first pass,
      which recurs on the components of shapes and ispaces.")
    (xdoc::p
@@ -1242,7 +1242,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defsection normalize-shape/ispace-completeness
+(defsection normalize-shape/ispace-complete
   :short "Equivalent shapes and ispaces have the same normal form."
   :long
   (xdoc::topstring
@@ -1250,7 +1250,7 @@
     "This is proved by induction on the proof validity predicates,
      via the theorems in @(see normalize-shape/ispace-by-kind)
      and the fact that equivalent dimensions have the same normal form
-     (see @(see normalize-dim-completeness)).
+     (see @(see normalize-dim-complete)).
      The theorems about normal forms
      turn the equality of the normal forms
      of the conclusion of each inference rule
@@ -1261,8 +1261,8 @@
     "The lemmas for lists of shapes and ispaces
      are formulated on the concatenation of the shapes
      and on the splice of the ispaces,
-     like the theorems in @(see normalize-shape/ispace-soundness).
-     As in @(see normalize-dim-completeness),
+     like the theorems in @(see normalize-shape/ispace-sound).
+     As in @(see normalize-dim-complete),
      we disable the rules that would turn
      the equalities between the shapes and ispaces in the conclusion
      and calls of the constructors
@@ -1329,7 +1329,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defsection ispace-equivalence-checker-soundness
+(defsection ispace-equivalence-checker-sound
   :short "Soundness of the ispace equivalence checker."
   :long
   (xdoc::topstring
@@ -1339,8 +1339,8 @@
      according to the inference rules.
      This follows from the fact that
      each of them is equivalent to its normal form
-     (see @(see normalize-dim-soundness)
-     and @(see normalize-shape/ispace-soundness)),
+     (see @(see normalize-dim-sound)
+     and @(see normalize-shape/ispace-sound)),
      given that the two normal forms are equal.")
    (xdoc::p
     "The hypotheses that the ASTs have the right types are needed
@@ -1379,7 +1379,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defsection ispace-equivalence-checker-completeness
+(defsection ispace-equivalence-checker-complete
   :short "Completeness of the ispace equivalence checker."
   :long
   (xdoc::topstring
@@ -1388,8 +1388,8 @@
      according to the inference rules,
      the checker succeeds on them.
      This is because they have the same normal form
-     (see @(see normalize-dim-completeness)
-     and @(see normalize-shape/ispace-completeness))."))
+     (see @(see normalize-dim-complete)
+     and @(see normalize-shape/ispace-complete))."))
 
   (defruled dim-equivp-when-dim-eq
     (implies (dim-eq dim1 dim2)
@@ -1411,15 +1411,15 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defsection ispace-equivalence-checker-equivalence
+(defsection ispace-equivalence-checker-correct
   :short "Equivalence of the ispace equivalence checker
           and ispace equivalence."
   :long
   (xdoc::topstring
    (xdoc::p
     "These combine
-     @(see ispace-equivalence-checker-soundness) and
-     @(see ispace-equivalence-checker-completeness).
+     @(see ispace-equivalence-checker-sound) and
+     @(see ispace-equivalence-checker-complete).
      The equalities hold because
      both the checker and the equivalence predicates are boolean-valued."))
 
