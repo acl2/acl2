@@ -10,6 +10,7 @@
 
 (in-package "UNICODE")
 
+(include-book "code-point-types")
 (include-book "grapheme-clusters")
 (include-book "normalization")
 
@@ -21,7 +22,7 @@
 
 (defxdoc+ grapheme-clusters-of-canonical-equivalents
   :parents (grapheme-cluster-boundaries)
-  :short "The extended grapheme clusters of canonically equivalent texts."
+  :short "The grapheme clusters of canonically equivalent texts."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -32,12 +33,14 @@
      or in Normalization Form D (NFD):
      see @(see normalization) for the forms,
      and @(tsee canonical-equivalent-p) for canonical equivalence.
-     For the extended grapheme clusters,
-     this holds for every text without the character
+     This holds for every text without the character
      U+21AE LEFT RIGHT ARROW WITH STROKE,
-     in each supported version of Unicode:
-     the extended grapheme clusters of the NFD form of the text
-     are the NFD forms of the clusters of the text, in order.
+     in each supported version of Unicode,
+     for the extended grapheme clusters
+     and for the legacy ones
+     (see @(see legacy-grapheme-cluster-boundaries)):
+     the grapheme clusters of the NFD form of the text
+     are the NFD forms of the grapheme clusters of the text, in order.
      So two canonically equivalent texts
      without that character
      have the same number of clusters,
@@ -52,7 +55,7 @@
      Rule GB11 keeps a zero width joiner
      with a pictographic character after it,
      so U+1F468 MAN, U+200D ZERO WIDTH JOINER, U+21AE
-     is two extended grapheme clusters,
+     is two grapheme clusters, in each variant,
      and its NFD form,
      U+1F468, U+200D, U+2194, U+0338, is one.
      The same text with U+21AE first and U+1F468 last
@@ -73,7 +76,15 @@
      so the boundaries can still be found from the NFD form,
      except with U+21AE.")
    (xdoc::p
-    "The proof follows the two steps of NFD.
+    "[UAX #29, Section 6.1] names features of the rules
+     that make the boundaries the same for canonically equivalent texts:
+     there is never a boundary within a sequence of nonspacing marks,
+     and never a boundary between a base character
+     and the nonspacing marks after it.
+     See @(see grapheme-cluster-boundaries-at-nonspacing-marks).")
+   (xdoc::p
+    "The proof is the same for the two variants,
+     and it follows the two steps of NFD.
      Canonical ordering only exchanges adjacent non-starters,
      that is, code points whose @('Canonical_Combining_Class') is not 0.
      In each supported version,
@@ -87,7 +98,7 @@
      In each supported version,
      for every code point except U+21AE,
      the rules see the decomposition as they see the code point:
-     there is no boundary inside the decomposition,
+     there is no boundary inside the decomposition, in either variant,
      its first code point is seen as the code point
      by the rules that look at the code point after a position,
      and the decomposition, read backward,
@@ -152,7 +163,8 @@
    :hooks nil))
 
 (local
- (define boundary-of-classes ((a symbolp)
+ (define boundary-of-classes ((legacy booleanp)
+                              (a symbolp)
                               (b symbolp)
                               (b-consonant booleanp)
                               (b-pictographic booleanp)
@@ -166,19 +178,25 @@
          ((and (eq a :l) (member-eq b '(:l-lv-lvt :v))) nil)
          ((and (eq a :lv-v) (member-eq b '(:v :t))) nil)
          ((and (eq a :lvt-t) (eq b :t)) nil)
-         ((member-eq b '(:extend-zwj :spacing-mark)) nil)
-         ((eq a :prepend) nil)
-         ((and b-consonant conjunct) nil)
+         ((eq b :extend-zwj) nil)
+         ((and (not legacy) (eq b :spacing-mark)) nil)
+         ((and (not legacy) (eq a :prepend)) nil)
+         ((and (not legacy) b-consonant conjunct) nil)
          ((and zwj-pictographic b-pictographic) nil)
          ((and (eq b :ri) (oddp (nfix ris))) nil)
          (t t))
    :hooks nil))
+
+(local
+ (in-theory (disable grapheme-clusters-from-in-terms-of-grapheme-pieces
+                     grapheme-clusters-in-terms-of-grapheme-pieces)))
 
 (defruledl grapheme-boundary-p-in-terms-of-classes
   (implies (and (consp before)
                 (consp after))
            (equal (grapheme-boundary-p before after ver)
                   (boundary-of-classes
+                   nil
                    (before-class (car before) ver)
                    (after-class (car after) ver)
                    (consonant-p (car after) ver)
@@ -197,39 +215,124 @@
            member-equal
            nfix))
 
-(defrulel grapheme-boundary-p-when-not-consp
-  (and (implies (not (consp before))
-                (equal (grapheme-boundary-p before after ver)
-                       (consp after)))
-       (implies (not (consp after))
-                (equal (grapheme-boundary-p before after ver)
-                       (consp before))))
-  :enable grapheme-boundary-p)
+(defruledl legacy-grapheme-boundary-p-in-terms-of-classes
+  (implies (and (consp before)
+                (consp after))
+           (equal (legacy-grapheme-boundary-p before after ver)
+                  (boundary-of-classes
+                   t
+                   (before-class (car before) ver)
+                   (after-class (car after) ver)
+                   (consonant-p (car after) ver)
+                   (extended-pictographic-p (car after) ver)
+                   (gb9c-left-context-p before ver)
+                   (zwj-pictographic-before-p before ver)
+                   (regional-indicators-before before ver))))
+  :enable (legacy-grapheme-boundary-p
+           legacy-grapheme-boundary-rule-at
+           grapheme-boundary-rule-breaks-p
+           boundary-of-classes
+           before-class
+           after-class
+           zwj-pictographic-before-p
+           member-equal
+           nfix))
+
+; The proof is for both variants of grapheme clusters at once:
+; LEGACY is t for the legacy variant and nil for the extended one.
 
 (local
- (in-theory (disable grapheme-clusters-from-in-terms-of-grapheme-pieces
-                     grapheme-clusters-in-terms-of-grapheme-pieces)))
+ (define gc-boundary-p ((legacy booleanp)
+                        (before code-point-listp)
+                        (after code-point-listp)
+                        (ver versionp))
+   :returns (yes/no booleanp)
+   (if legacy
+       (legacy-grapheme-boundary-p before after ver)
+     (grapheme-boundary-p before after ver))))
 
-(defrulel grapheme-clusters-from-when-not-consp
+(defruledl gc-boundary-p-in-terms-of-classes
+  (implies (and (consp before)
+                (consp after))
+           (equal (gc-boundary-p legacy before after ver)
+                  (boundary-of-classes
+                   legacy
+                   (before-class (car before) ver)
+                   (after-class (car after) ver)
+                   (consonant-p (car after) ver)
+                   (extended-pictographic-p (car after) ver)
+                   (gb9c-left-context-p before ver)
+                   (zwj-pictographic-before-p before ver)
+                   (regional-indicators-before before ver))))
+  :enable (gc-boundary-p
+           grapheme-boundary-p-in-terms-of-classes
+           legacy-grapheme-boundary-p-in-terms-of-classes
+           boundary-of-classes))
+
+(local
+ (define gc-clusters-from ((legacy booleanp)
+                           (before code-point-listp)
+                           (after code-point-listp)
+                           (ver versionp))
+   :returns (clusters code-point-list-listp)
+   (b* (((when (endp after)) nil)
+        (cp (code-point-fix (car after)))
+        (before (cons cp (code-point-list-fix before)))
+        (clusters (gc-clusters-from legacy before (cdr after) ver))
+        ((when (or (endp clusters)
+                   (gc-boundary-p legacy before (cdr after) ver)))
+         (cons (list cp) clusters)))
+     (cons (cons cp (car clusters))
+           (cdr clusters)))
+   :verify-guards nil
+   ///
+   (defrule consp-of-gc-clusters-from
+     (equal (consp (gc-clusters-from legacy before after ver))
+            (consp after))
+     :induct t)))
+
+(defruledl grapheme-clusters-from-in-terms-of-gc-clusters-from
+  (equal (grapheme-clusters-from before after ver)
+         (gc-clusters-from nil before after ver))
+  :induct (grapheme-clusters-from before after ver)
+  :enable (gc-clusters-from grapheme-clusters-from gc-boundary-p))
+
+(defruledl legacy-grapheme-clusters-from-in-terms-of-gc-clusters-from
+  (equal (legacy-grapheme-clusters-from before after ver)
+         (gc-clusters-from t before after ver))
+  :induct (legacy-grapheme-clusters-from before after ver)
+  :enable (gc-clusters-from legacy-grapheme-clusters-from gc-boundary-p))
+
+(defrulel gc-boundary-p-when-not-consp
+  (and (implies (not (consp before))
+                (equal (gc-boundary-p legacy before after ver)
+                       (consp after)))
+       (implies (not (consp after))
+                (equal (gc-boundary-p legacy before after ver)
+                       (consp before))))
+  :enable (gc-boundary-p grapheme-boundary-p legacy-grapheme-boundary-p))
+
+(defrulel gc-clusters-from-when-not-consp
   (implies (not (consp after))
-           (equal (grapheme-clusters-from before after ver)
+           (equal (gc-clusters-from legacy before after ver)
                   nil))
-  :expand (grapheme-clusters-from before after ver))
+  :expand (gc-clusters-from legacy before after ver))
 
-(defrulel grapheme-clusters-from-of-list
-  (equal (grapheme-clusters-from before (list cp) ver)
+(defrulel gc-clusters-from-of-list
+  (equal (gc-clusters-from legacy before (list cp) ver)
          (list (list (code-point-fix cp))))
-  :expand ((grapheme-clusters-from before (list cp) ver)
-           (grapheme-clusters-from (cons (code-point-fix cp)
-                                         (code-point-list-fix before))
-                                   nil
-                                   ver)))
+  :expand ((gc-clusters-from legacy before (list cp) ver)
+           (gc-clusters-from legacy
+                             (cons (code-point-fix cp)
+                                   (code-point-list-fix before))
+                             nil
+                             ver)))
 
-(defrulel car-of-car-of-grapheme-clusters-from
+(defrulel car-of-car-of-gc-clusters-from
   (implies (consp after)
-           (equal (car (car (grapheme-clusters-from before after ver)))
+           (equal (car (car (gc-clusters-from legacy before after ver)))
                   (code-point-fix (car after))))
-  :expand (grapheme-clusters-from before after ver))
+  :expand (gc-clusters-from legacy before after ver))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -353,38 +456,38 @@
                   (before-class (car (append v (list* q p b))) ver)))
   :cases ((consp v)))
 
-(defrulel grapheme-boundary-p-of-swap
+(defrulel gc-boundary-p-of-swap
   (implies (and (not (starter-p p ver))
                 (not (starter-p q ver)))
-           (equal (grapheme-boundary-p (append v (list* p q b)) after ver)
-                  (grapheme-boundary-p (append v (list* q p b)) after ver)))
+           (equal (gc-boundary-p legacy (append v (list* p q b)) after ver)
+                  (gc-boundary-p legacy (append v (list* q p b)) after ver)))
   :cases ((consp after))
-  :enable grapheme-boundary-p-in-terms-of-classes)
+  :enable gc-boundary-p-in-terms-of-classes)
 
-(defrulel grapheme-boundary-p-of-swap-at-start
+(defrulel gc-boundary-p-of-swap-at-start
   (implies (and (not (starter-p p ver))
                 (not (starter-p q ver)))
-           (equal (grapheme-boundary-p (list* p q b) after ver)
-                  (grapheme-boundary-p (list* q p b) after ver)))
+           (equal (gc-boundary-p legacy (list* p q b) after ver)
+                  (gc-boundary-p legacy (list* q p b) after ver)))
   :cases ((consp after))
-  :enable (grapheme-boundary-p-in-terms-of-classes
+  :enable (gc-boundary-p-in-terms-of-classes
            gb9c-left-context-p
            gb9c-conjunct-before-p
            gb9c-linker-before-p
            zwj-pictographic-before-p
            regional-indicators-before))
 
-(defrulel grapheme-boundary-p-of-swap-after-one
+(defrulel gc-boundary-p-of-swap-after-one
   (implies (and (not (starter-p p ver))
                 (not (starter-p q ver)))
-           (equal (grapheme-boundary-p (cons a (append v (list* p q b)))
+           (equal (gc-boundary-p legacy (cons a (append v (list* p q b)))
                                        after
                                        ver)
-                  (grapheme-boundary-p (cons a (append v (list* q p b)))
+                  (gc-boundary-p legacy (cons a (append v (list* q p b)))
                                        after
                                        ver)))
   :cases ((consp after))
-  :enable (grapheme-boundary-p-in-terms-of-classes
+  :enable (gc-boundary-p-in-terms-of-classes
            gb9c-left-context-p
            gb9c-conjunct-before-p
            gb9c-linker-before-p
@@ -397,38 +500,38 @@
        v
      (swap-induct (cons (code-point-fix (car after)) v) (cdr after)))))
 
-(defrulel grapheme-clusters-from-of-swap
+(defrulel gc-clusters-from-of-swap
   (implies (and (not (starter-p p ver))
                 (not (starter-p q ver))
                 (code-point-listp v)
                 (code-point-p p)
                 (code-point-p q)
                 (code-point-listp b))
-           (equal (grapheme-clusters-from (append v (list* p q b)) after ver)
-                  (grapheme-clusters-from (append v (list* q p b)) after ver)))
+           (equal (gc-clusters-from legacy (append v (list* p q b)) after ver)
+                  (gc-clusters-from legacy (append v (list* q p b)) after ver)))
   :induct (swap-induct v after)
-  :expand ((grapheme-clusters-from (append v (list* p q b)) after ver)
-           (grapheme-clusters-from (append v (list* q p b)) after ver)))
+  :expand ((gc-clusters-from legacy (append v (list* p q b)) after ver)
+           (gc-clusters-from legacy (append v (list* q p b)) after ver)))
 
-(defrulel grapheme-clusters-from-of-swap-at-start
+(defrulel gc-clusters-from-of-swap-at-start
   (implies (and (not (starter-p p ver))
                 (not (starter-p q ver))
                 (code-point-p p)
                 (code-point-p q)
                 (code-point-listp b))
-           (equal (grapheme-clusters-from (list* p q b) after ver)
-                  (grapheme-clusters-from (list* q p b) after ver)))
-  :use (:instance grapheme-clusters-from-of-swap (v nil)))
+           (equal (gc-clusters-from legacy (list* p q b) after ver)
+                  (gc-clusters-from legacy (list* q p b) after ver)))
+  :use (:instance gc-clusters-from-of-swap (v nil)))
 
 ; Putting a non-starter in its place in a canonically ordered list
 ; changes only the first cluster.
 
-(defrulel grapheme-boundary-p-between-non-starters
+(defrulel gc-boundary-p-between-non-starters
   (implies (and (not (starter-p a ver))
                 (consp after)
                 (not (starter-p (car after) ver)))
-           (not (grapheme-boundary-p (cons a before) after ver)))
-  :enable (grapheme-boundary-p-in-terms-of-classes
+           (not (gc-boundary-p legacy (cons a before) after ver)))
+  :enable (gc-boundary-p-in-terms-of-classes
            boundary-of-classes))
 
 (defrulel not-starter-p-of-car-of-canonical-order-insert
@@ -451,32 +554,33 @@
          (insert-induct cp (cdr cps) (cons (car cps) before) ver)
        before))))
 
-(defrulel grapheme-clusters-from-of-canonical-order-insert
+(defrulel gc-clusters-from-of-canonical-order-insert
   (implies (and (not (starter-p cp ver))
                 (code-point-p cp)
                 (code-point-listp cps)
                 (code-point-listp before))
-           (equal (grapheme-clusters-from before
+           (equal (gc-clusters-from legacy before
                                           (canonical-order-insert cp cps ver)
                                           ver)
-                  (b* ((clusters (grapheme-clusters-from before
+                  (b* ((clusters (gc-clusters-from legacy before
                                                          (cons cp cps)
                                                          ver)))
                     (cons (canonical-order-insert cp (cdr (car clusters)) ver)
                           (cdr clusters)))))
   :induct (insert-induct cp cps before ver)
   :enable (canonical-order-insert starter-p)
-  :expand ((grapheme-clusters-from before (cons cp cps) ver)
-           (grapheme-clusters-from before
+  :expand ((gc-clusters-from legacy before (cons cp cps) ver)
+           (gc-clusters-from legacy before
                                    (cons (car cps)
                                          (canonical-order-insert cp
                                                                  (cdr cps)
                                                                  ver))
                                    ver)
-           (grapheme-clusters-from (cons (car cps) before)
+           (gc-clusters-from legacy before (list (car cps) cp) ver)
+           (gc-clusters-from legacy (cons (car cps) before)
                                    (cons cp (cdr cps))
                                    ver)
-           (grapheme-clusters-from (cons cp before) cps ver)))
+           (gc-clusters-from legacy (cons cp before) cps ver)))
 
 ; The clusters of the canonical order of a list
 ; are the canonical orders of the clusters of the list.
@@ -570,13 +674,13 @@
   :expand ((:with canonical-order-in-terms-of-starter-p
             (canonical-order cps ver))))
 
-(defrulel grapheme-boundary-p-of-canonical-order
+(defrulel gc-boundary-p-of-canonical-order
   (implies (consp before)
-           (equal (grapheme-boundary-p before (canonical-order cps ver) ver)
-                  (grapheme-boundary-p before cps ver)))
+           (equal (gc-boundary-p legacy before (canonical-order cps ver) ver)
+                  (gc-boundary-p legacy before cps ver)))
   :cases ((not (consp cps))
           (starter-p (car cps) ver))
-  :enable grapheme-boundary-p-in-terms-of-classes)
+  :enable gc-boundary-p-in-terms-of-classes)
 
 (local
  (defun order-induct (cps before)
@@ -584,18 +688,18 @@
        before
      (order-induct (cdr cps) (cons (code-point-fix (car cps)) before)))))
 
-(defrulel grapheme-clusters-from-of-canonical-order
+(defrulel gc-clusters-from-of-canonical-order
   (implies (and (code-point-listp before)
                 (code-point-listp cps))
-           (equal (grapheme-clusters-from before (canonical-order cps ver) ver)
+           (equal (gc-clusters-from legacy before (canonical-order cps ver) ver)
                   (canonical-order-of-each
-                   (grapheme-clusters-from before cps ver)
+                   (gc-clusters-from legacy before cps ver)
                    ver)))
   :induct (order-induct cps before)
   :expand ((:with canonical-order-in-terms-of-starter-p
             (canonical-order cps ver))
-           (grapheme-clusters-from before cps ver)
-           (grapheme-clusters-from before
+           (gc-clusters-from legacy before cps ver)
+           (gc-clusters-from legacy before
                                    (cons (car cps)
                                          (canonical-order (cdr cps) ver))
                                    ver)))
@@ -605,8 +709,8 @@
 ; Canonical decomposition.
 
 ; Two adjacent code points between which no rule makes a boundary,
-; whatever comes before and after them:
-; rules GB3 to GB9b decide the position from the two alone.
+; in either variant, whatever comes before and after them:
+; rules GB3 to GB9 decide the position from the two alone.
 
 (local
  (define pair-no-break-p ((a code-point-p) (b code-point-p) (ver versionp))
@@ -618,8 +722,7 @@
           (or (and (eq a-class :l) (member-eq b-class '(:l-lv-lvt :v)))
               (and (eq a-class :lv-v) (member-eq b-class '(:v :t)))
               (and (eq a-class :lvt-t) (eq b-class :t))
-              (member-eq b-class '(:extend-zwj :spacing-mark))
-              (eq a-class :prepend))
+              (eq b-class :extend-zwj))
           t))))
 
 (local
@@ -631,11 +734,11 @@
             (pairs-no-break-p (cdr cps) ver)))
    :hooks ((:fix :omit (cps)))))
 
-(defrulel grapheme-boundary-p-when-pair-no-break-p
+(defrulel gc-boundary-p-when-pair-no-break-p
   (implies (and (consp after)
                 (pair-no-break-p a (car after) ver))
-           (not (grapheme-boundary-p (cons a before) after ver)))
-  :enable (grapheme-boundary-p-in-terms-of-classes
+           (not (gc-boundary-p legacy (cons a before) after ver)))
+  :enable (gc-boundary-p-in-terms-of-classes
            boundary-of-classes
            pair-no-break-p))
 
@@ -911,17 +1014,17 @@
                   (car (decomposition (car cps) nil ver))))
   :expand (decompose cps nil ver))
 
-(defrulel grapheme-boundary-p-of-decompose
+(defrulel gc-boundary-p-of-decompose
   (implies (and (code-point-listp before)
                 (code-point-listp after)
                 (not (member-equal #x21ae before))
                 (not (member-equal #x21ae after)))
-           (equal (grapheme-boundary-p (decompose-before before ver)
+           (equal (gc-boundary-p legacy (decompose-before before ver)
                                        (decompose after nil ver)
                                        ver)
-                  (grapheme-boundary-p before after ver)))
+                  (gc-boundary-p legacy before after ver)))
   :cases ((and (consp before) (consp after)))
-  :enable grapheme-boundary-p-in-terms-of-classes)
+  :enable gc-boundary-p-in-terms-of-classes)
 
 ; The clusters of a list that starts with a list without boundaries.
 
@@ -931,23 +1034,34 @@
        before
      (append-induct (cdr u) (cons (car u) before)))))
 
-(defrulel grapheme-clusters-from-of-append
+(defrulel gc-clusters-from-when-pairs-no-break-p
+  (implies (and (consp u)
+                (pairs-no-break-p u ver)
+                (code-point-listp u)
+                (code-point-listp before))
+           (equal (gc-clusters-from legacy before u ver)
+                  (list u)))
+  :induct (append-induct u before)
+  :enable pairs-no-break-p
+  :expand ((gc-clusters-from legacy before u ver)))
+
+(defrulel gc-clusters-from-of-append
   (implies (and (consp u)
                 (pairs-no-break-p u ver)
                 (code-point-listp u)
                 (code-point-listp before)
                 (code-point-listp w))
-           (equal (grapheme-clusters-from before (append u w) ver)
+           (equal (gc-clusters-from legacy before (append u w) ver)
                   (b* ((before (append (rev u) before))
-                       (clusters (grapheme-clusters-from before w ver)))
+                       (clusters (gc-clusters-from legacy before w ver)))
                     (if (or (endp clusters)
-                            (grapheme-boundary-p before w ver))
+                            (gc-boundary-p legacy before w ver))
                         (cons u clusters)
                       (cons (append u (car clusters)) (cdr clusters))))))
   :induct (append-induct u before)
   :enable pairs-no-break-p
-  :expand ((grapheme-clusters-from before (append u w) ver)
-           (grapheme-clusters-from before (cons (car u) w) ver)))
+  :expand ((gc-clusters-from legacy before (append u w) ver)
+           (gc-clusters-from legacy before (cons (car u) w) ver)))
 
 ; The clusters of the decomposition of a list
 ; are the decompositions of the clusters of the list.
@@ -990,19 +1104,19 @@
                  (decompose cps nil ver)))
   :expand (decompose (cons cp cps) nil ver))
 
-(defrulel grapheme-clusters-from-of-decompose
+(defrulel gc-clusters-from-of-decompose
   (implies (and (code-point-listp before)
                 (code-point-listp after)
                 (not (member-equal #x21ae before))
                 (not (member-equal #x21ae after)))
-           (equal (grapheme-clusters-from (decompose-before before ver)
+           (equal (gc-clusters-from legacy (decompose-before before ver)
                                           (decompose after nil ver)
                                           ver)
-                  (decompose-each (grapheme-clusters-from before after ver)
+                  (decompose-each (gc-clusters-from legacy before after ver)
                                   ver)))
   :induct (order-induct after before)
   :expand ((decompose after nil ver)
-           (grapheme-clusters-from before after ver)))
+           (gc-clusters-from legacy before after ver)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1034,18 +1148,29 @@
   :induct (len cps)
   :enable (code-point-fix len))
 
+(defrulel gc-clusters-from-of-nfd
+  (implies (not (member-equal #x21ae cps))
+           (equal (gc-clusters-from legacy nil (nfd cps ver) ver)
+                  (nfd-of-each (gc-clusters-from legacy nil cps ver) ver)))
+  :enable nfd
+  :use (:instance gc-clusters-from-of-decompose
+                  (before nil)
+                  (after (code-point-list-fix cps))))
+
 (defsection grapheme-clusters-of-canonical-equivalents-theorems
-  :short "The extended grapheme clusters of the NFD form of a text,
+  :short "The grapheme clusters of the NFD form of a text,
           and of canonically equivalent texts."
   :long
   (xdoc::topstring
    (xdoc::p
     "For a text without U+21AE,
-     the clusters of its NFD form are the NFD forms of its clusters.
+     the extended grapheme clusters of its NFD form
+     are the NFD forms of its extended grapheme clusters,
+     and the same holds for the legacy grapheme clusters.
      For two canonically equivalent texts without U+21AE,
-     the NFD forms of their clusters are the same.
+     the NFD forms of their clusters are the same, in each variant.
      U+1F468, U+200D, U+21AE is a text
-     whose clusters are not those of its NFD form.
+     whose clusters are not those of its NFD form, in each variant.
      U+1000, U+102B is a combining character sequence
      of two extended grapheme clusters."))
 
@@ -1053,10 +1178,25 @@
     (implies (not (member-equal #x21ae cps))
              (equal (grapheme-clusters (nfd cps ver) ver)
                     (nfd-of-each (grapheme-clusters cps ver) ver)))
-    :enable (grapheme-clusters nfd)
-    :use (:instance grapheme-clusters-from-of-decompose
-                    (before nil)
-                    (after (code-point-list-fix cps))))
+    :enable (grapheme-clusters
+             grapheme-clusters-from-in-terms-of-gc-clusters-from))
+
+  (defrule legacy-grapheme-clusters-of-nfd
+    (implies (not (member-equal #x21ae cps))
+             (equal (legacy-grapheme-clusters (nfd cps ver) ver)
+                    (nfd-of-each (legacy-grapheme-clusters cps ver) ver)))
+    :enable (legacy-grapheme-clusters
+             legacy-grapheme-clusters-from-in-terms-of-gc-clusters-from))
+
+  (defruledl nfd-of-each-of-grapheme-clusters
+    (implies (not (member-equal #x21ae cps))
+             (equal (nfd-of-each (grapheme-clusters cps ver) ver)
+                    (grapheme-clusters (nfd cps ver) ver))))
+
+  (defruledl nfd-of-each-of-legacy-grapheme-clusters
+    (implies (not (member-equal #x21ae cps))
+             (equal (nfd-of-each (legacy-grapheme-clusters cps ver) ver)
+                    (legacy-grapheme-clusters (nfd cps ver) ver))))
 
   (defrule grapheme-clusters-when-canonical-equivalent-p
     (implies (and (canonical-equivalent-p cps1 cps2 ver)
@@ -1065,19 +1205,31 @@
              (equal (nfd-of-each (grapheme-clusters cps1 ver) ver)
                     (nfd-of-each (grapheme-clusters cps2 ver) ver)))
     :rule-classes nil
-    :enable canonical-equivalent-p
-    :use ((:instance grapheme-clusters-of-nfd (cps cps1))
-          (:instance grapheme-clusters-of-nfd (cps cps2)))
+    :enable (canonical-equivalent-p nfd-of-each-of-grapheme-clusters)
     :disable grapheme-clusters-of-nfd)
+
+  (defrule legacy-grapheme-clusters-when-canonical-equivalent-p
+    (implies (and (canonical-equivalent-p cps1 cps2 ver)
+                  (not (member-equal #x21ae cps1))
+                  (not (member-equal #x21ae cps2)))
+             (equal (nfd-of-each (legacy-grapheme-clusters cps1 ver) ver)
+                    (nfd-of-each (legacy-grapheme-clusters cps2 ver) ver)))
+    :rule-classes nil
+    :enable (canonical-equivalent-p nfd-of-each-of-legacy-grapheme-clusters)
+    :disable legacy-grapheme-clusters-of-nfd)
 
   (defrule grapheme-clusters-of-nfd-counterexample
     (b* ((ver (version-fix ver))
          (cps '(#x1F468 #x200D #x21AE)))
-      (and (equal (grapheme-clusters cps ver)
-                  '((#x1F468 #x200D) (#x21AE)))
-           (equal (nfd cps ver)
+      (and (equal (nfd cps ver)
                   '(#x1F468 #x200D #x2194 #x0338))
+           (equal (grapheme-clusters cps ver)
+                  '((#x1F468 #x200D) (#x21AE)))
            (equal (grapheme-clusters (nfd cps ver) ver)
+                  '((#x1F468 #x200D #x2194 #x0338)))
+           (equal (legacy-grapheme-clusters cps ver)
+                  '((#x1F468 #x200D) (#x21AE)))
+           (equal (legacy-grapheme-clusters (nfd cps ver) ver)
                   '((#x1F468 #x200D #x2194 #x0338)))))
     :rule-classes nil
     :enable version-fix-in-terms-of-version-case)
@@ -1089,5 +1241,149 @@
                   :spacing-mark)
            (equal (grapheme-clusters '(#x1000 #x102B) ver)
                   '((#x1000) (#x102B)))))
+    :rule-classes nil
+    :enable version-fix-in-terms-of-version-case))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The graphic characters, checked on every code point:
+; none has the Grapheme_Cluster_Break value Control, CR or LF.
+
+(local
+ (define graphic-ok ((cp code-point-p) (ver versionp))
+   :returns (yes/no booleanp)
+   (implies (equal (code-point-basic-type cp ver) (basic-type-graphic))
+            (not (member-eq (before-class cp ver) '(:cr :control-lf))))
+   :hooks nil))
+
+(local
+ (std::deflist graphic-ok-listp (x ver)
+   :guard (and (code-point-listp x)
+               (versionp ver))
+   (graphic-ok x ver)))
+
+(defrulel graphic-ok-listp-of-all-code-points
+  (graphic-ok-listp (all-code-points) (version-fix ver))
+  :enable (version-fix-in-terms-of-version-case
+           (:e all-code-points))
+  :disable graphic-ok-listp-of-cons)
+
+(defrulel before-class-when-graphic
+  (implies (equal (code-point-basic-type cp ver) (basic-type-graphic))
+           (and (not (equal (before-class cp ver) :cr))
+                (not (equal (before-class cp ver) :control-lf))))
+  :enable graphic-ok
+  :use (:instance graphic-ok-when-member-equal-of-graphic-ok-listp
+                  (acl2::a (code-point-fix cp))
+                  (acl2::x (all-code-points))
+                  (ver (version-fix ver))))
+
+(defrulel grapheme-cluster-break-when-nonspacing-mark
+  (implies (equal (code-point-general-category cp ver)
+                  (general-category-nonspacing-mark))
+           (equal (code-point-grapheme-cluster-break cp ver)
+                  (grapheme-cluster-break-extend)))
+  :enable (grapheme-cluster-break-extend-iff
+           grapheme-extend-p-in-terms-of-other-properties)
+  :disable ((:e grapheme-cluster-break-extend)
+            (:e general-category-nonspacing-mark)))
+
+(defrulel classes-when-nonspacing-mark
+  (implies (equal (code-point-general-category cp ver)
+                  (general-category-nonspacing-mark))
+           (and (equal (before-class cp ver) :other)
+                (equal (after-class cp ver) :extend-zwj)))
+  :enable (before-class after-class))
+
+(defsection grapheme-cluster-boundaries-at-nonspacing-marks
+  :short "There is no grapheme cluster boundary
+          before a nonspacing mark
+          that comes after a nonspacing mark or a base character."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "[UAX #29, Section 6.1] says that
+     there is never a break within a sequence of nonspacing marks,
+     and never a break between a base character
+     and the nonspacing marks after it.
+     A nonspacing mark is a code point
+     whose general category is @('Mn') (@('Nonspacing_Mark')).
+     A base character [Unicode, D51] is a graphic character
+     (see @(see code-point-types))
+     that is not a combining mark,
+     that is, whose general category is not one of
+     @('Mn'), @('Mc') (@('Spacing_Mark')) and @('Me') (@('Enclosing_Mark')).
+     These hold for the extended and the legacy grapheme clusters,
+     in each supported version.")
+   (xdoc::p
+    "Every nonspacing mark has the @('Grapheme_Cluster_Break') @('Extend'),
+     because it has the property @('Grapheme_Extend')
+     (see @(see grapheme-extend-derivation)),
+     and, in each supported version,
+     no graphic character has the @('Grapheme_Cluster_Break')
+     @('Control'), @('CR') or @('LF'),
+     which is checked on every code point;
+     so rule GB9 keeps the two code points together.")
+   (xdoc::p
+    "[UAX #29, Section 6.1] adds that the @('Grapheme_Cluster_Break')
+     of some characters, such as U+09BE BENGALI VOWEL SIGN AA,
+     is @('Extend') to deal with particular compositions.
+     U+09BE is a spacing mark with the property @('Grapheme_Extend'),
+     so its @('Grapheme_Cluster_Break') is @('Extend'),
+     not @('SpacingMark').
+     The canonical decomposition of U+09CB BENGALI VOWEL SIGN O,
+     whose @('Grapheme_Cluster_Break') is @('SpacingMark'),
+     is U+09C7 BENGALI VOWEL SIGN E, U+09BE;
+     U+0995 BENGALI LETTER KA, U+09CB
+     is two legacy grapheme clusters,
+     and so is its NFD form,
+     because rule GB9 keeps U+09BE with U+09C7.
+     The theorems of @(see grapheme-clusters-of-canonical-equivalents-theorems)
+     hold for every such composition."))
+
+  (defrule grapheme-boundary-p-between-nonspacing-marks
+    (implies (and (consp before)
+                  (consp after)
+                  (equal (code-point-general-category (car before) ver)
+                         (general-category-nonspacing-mark))
+                  (equal (code-point-general-category (car after) ver)
+                         (general-category-nonspacing-mark)))
+             (and (not (grapheme-boundary-p before after ver))
+                  (not (legacy-grapheme-boundary-p before after ver))))
+    :enable (grapheme-boundary-p-in-terms-of-classes
+             legacy-grapheme-boundary-p-in-terms-of-classes
+             boundary-of-classes))
+
+  (defrule grapheme-boundary-p-between-base-character-and-nonspacing-mark
+    (implies (and (consp before)
+                  (consp after)
+                  (equal (code-point-basic-type (car before) ver)
+                         (basic-type-graphic))
+                  (not (general-category-mark-p
+                        (code-point-general-category (car before) ver)))
+                  (equal (code-point-general-category (car after) ver)
+                         (general-category-nonspacing-mark)))
+             (and (not (grapheme-boundary-p before after ver))
+                  (not (legacy-grapheme-boundary-p before after ver))))
+    :enable (grapheme-boundary-p-in-terms-of-classes
+             legacy-grapheme-boundary-p-in-terms-of-classes
+             boundary-of-classes))
+
+  (defrule grapheme-cluster-break-of-bengali-vowel-sign-aa-example
+    (b* ((ver (version-fix ver)))
+      (and (equal (code-point-general-category #x09BE ver)
+                  (general-category-spacing-mark))
+           (equal (code-point-grapheme-cluster-break #x09BE ver)
+                  (grapheme-cluster-break-extend))
+           (equal (code-point-grapheme-cluster-break #x09C7 ver)
+                  (grapheme-cluster-break-spacing-mark))
+           (equal (code-point-grapheme-cluster-break #x09CB ver)
+                  (grapheme-cluster-break-spacing-mark))
+           (equal (nfd '(#x0995 #x09CB) ver)
+                  '(#x0995 #x09C7 #x09BE))
+           (equal (legacy-grapheme-clusters '(#x0995 #x09CB) ver)
+                  '((#x0995) (#x09CB)))
+           (equal (legacy-grapheme-clusters '(#x0995 #x09C7 #x09BE) ver)
+                  '((#x0995) (#x09C7 #x09BE)))))
     :rule-classes nil
     :enable version-fix-in-terms-of-version-case))

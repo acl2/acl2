@@ -52,8 +52,10 @@
      of the Unicode Character Database, for each supported version,
      as the three lists of the ranges of the code points
      that have the values other than @('None').
-     The file derives it from properties that are not in this library,
-     such as @('Indic_Syllabic_Category').
+     The file derives it from other properties,
+     as [UAX #44] says;
+     see @(see indic-conjunct-break-derivation)
+     for that derivation, checked in each supported version.
      The three lists have no code point in common, in every version:
      the theorems here check it.")
    (xdoc::p
