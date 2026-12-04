@@ -1856,7 +1856,7 @@
        (we extract the latter via @(tsee car) of @(tsee car).")
      (xdoc::p
       "The chunking performed by the builders is exact:
-       see @('posp-of-len-over-car-of-dims) in @(tsee nat-list-product)
+       see @('posp-of-len-over-car-of-dims') in @(tsee nat-list-product)
        and @('expr-value-list-listp-of-list-split-by-len-over-car-of-dims')
        in @(tsee expr-value-list-list)."))
     (cond ((endp valss) nil)
