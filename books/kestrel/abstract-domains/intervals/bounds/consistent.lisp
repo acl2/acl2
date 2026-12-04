@@ -96,6 +96,12 @@
          (< (rfix lower) (rfix upper)))
   :enable consistentp)
 
+(defrule consistentp-of-same
+  (equal (consistentp bound bound)
+         (or (not (bound-finitep bound))
+             (bound-closedp bound)))
+  :enable consistentp)
+
 (defruled consistentp-when-not-bound-finitep-of-arg1
   (implies (not (bound-finitep lower))
            (consistentp lower upper))
@@ -125,6 +131,20 @@
   :enable (consistentp
            lower-inp
            upper-inp))
+
+(defrule upper-inp-of-bound-value-when-consistentp
+  (implies (and (consistentp lower upper)
+                (bound-closedp lower))
+           (upper-inp (bound-value lower) upper))
+  :enable (consistentp
+           upper-inp))
+
+(defrule lower-inp-of-bound-value-when-consistentp
+  (implies (and (consistentp lower upper)
+                (bound-closedp upper))
+           (lower-inp (bound-value upper) lower))
+  :enable (consistentp
+           lower-inp))
 
 (defruled consistentp-when-consistentp-and-lower<=
   (implies (and (consistentp lower1 upper)

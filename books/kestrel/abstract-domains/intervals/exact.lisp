@@ -1,4 +1,4 @@
-; Copyright (C) 2025 Kestrel Institute (http://www.kestrel.edu)
+; Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
 ;
 ; License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
 ;
@@ -12,50 +12,43 @@
 (include-book "std/util/defrule" :dir :system)
 (include-book "xdoc/constructors" :dir :system)
 
-(local (include-book "std/basic/controlled-configuration" :dir :system))
-(local (acl2::controlled-configuration :hooks nil))
+(include-book "bounds/type-defs")
+(include-book "type-defs")
+(include-book "interval-defs")
 
-(local (include-book "noninterval-arith-support"))
-(include-book "core")
+(local (include-book "std/basic/controlled-configuration" :dir :system))
+(local (acl2::controlled-configuration :hooks nil :type-prescription :none))
+
+(local (include-book "kestrel/utilities/arith-fix-and-equiv" :dir :system))
+
+(local (include-book "bounds/type"))
+(local (include-book "bounds/consistent"))
+(local (include-book "type"))
+(local (include-book "interval"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define exactp ((interval intervalp))
   :guard (not (emptyp interval))
-  :returns (yes/no booleanp)
+  :returns (yes/no booleanp :rule-classes :type-prescription)
   :parents (intervals)
-  :short "Recognize exact intervals."
+  :short "Check that an interval contains exactly one rational."
   :long
-  (xdoc::topstring
-   (xdoc::p
-     "By ``exact,'' we mean intervals which include exactly one element, such
-      as those constructed via @(tsee exact)."))
-  (mbe :logic (and (bounded-below-p interval)
-                   (bounded-above-p interval)
-                   (equal (min interval)
-                          (max interval)))
-       :exec (let ((min (min interval))
-                   (max (max interval)))
-               (and (the (or rational null) min)
-                    (the (or rational null) max)
-                    (= (the rational min)
-                       (the rational max))))))
+  (xdoc::topstring-p
+   "Such an interval has the form @($[a, a]$):
+    its lower bound is closed, and equal to its upper bound.
+    See @(tsee exact).")
+  (let ((lower (lower interval)))
+    (and (bound-closedp lower)
+         (equal lower (upper interval)))))
 
 ;;;;;;;;;;;;;;;;;;;;
-
-(in-theory (disable (:t exactp)))
-
-(defrule exactp-type-prescription
-  (booleanp (exactp interval))
-  :rule-classes ((:type-prescription :typed-term (exactp interval))))
 
 (defrule exactp-compound-recognizer
   (implies (exactp interval)
            (consp interval))
   :rule-classes :compound-recognizer
-  :enable (exactp
-           min
-           interval))
+  :enable exactp)
 
 (defrule exactp-when-equiv-congruence
   (implies (equiv interval0 interval1)
@@ -64,238 +57,168 @@
   :rule-classes :congruence
   :enable exactp)
 
-(defruled bounded-below-p-when-exactp
-  (implies (exactp interval)
-           (bounded-below-p interval))
-  :enable exactp)
-
-(defrule bounded-below-p-when-exactp-forward-chaining
-  (implies (exactp interval)
-           (bounded-below-p interval))
-  :rule-classes :forward-chaining
-  :by bounded-below-p-when-exactp)
-
-(defruled bounded-above-p-when-exactp
-  (implies (exactp interval)
-           (bounded-above-p interval))
-  :enable exactp)
-
-(defrule bounded-above-p-when-exactp-forward-chaining
-  (implies (exactp interval)
-           (bounded-above-p interval))
-  :rule-classes :forward-chaining
-  :by bounded-above-p-when-exactp)
-
-(defruled boundedp-when-exactp
-  (implies (exactp interval)
-           (boundedp interval))
-  :enable exactp)
-
-(defrule boundedp-when-exactp-forward-chaining
-  (implies (exactp interval)
-           (boundedp interval))
-  :rule-classes :forward-chaining
-  :by boundedp-when-exactp)
-
-;; We normalize toward min
-(defruled max-when-exactp
-  (implies (exactp interval)
-           (equal (max interval)
-                  (min interval)))
-  :enable exactp)
-
-(defrule max-when-exactp-forward-chaining
-  (implies (exactp interval)
-           (equal (max interval)
-                  (min interval)))
-  :rule-classes :forward-chaining
-  :by max-when-exactp)
-
-(defrule max-when-exactp-cheap
-  (implies (exactp interval)
-           (equal (max interval)
-                  (min interval)))
-  :rule-classes ((:rewrite :backchain-limit-lst (0)))
-  :by max-when-exactp)
-
-(defruled exactp-when-not-bounded-below-p
-  (implies (not (bounded-below-p interval))
-           (not (exactp interval))))
-
-(defrule exactp-when-not-bounded-below-p-cheap
-  (implies (not (bounded-below-p interval))
-           (not (exactp interval)))
-  :rule-classes ((:rewrite :backchain-limit-lst (0)))
-  :by exactp-when-not-bounded-below-p)
-
-(defruled exactp-when-not-bounded-above-p
-  (implies (not (bounded-above-p interval))
-           (not (exactp interval))))
-
-(defrule exactp-when-not-bounded-above-p-cheap
-  (implies (not (bounded-above-p interval))
-           (not (exactp interval)))
-  :rule-classes ((:rewrite :backchain-limit-lst (0)))
-  :by exactp-when-not-bounded-above-p)
-
-(defruled exactp-when-not-equal-min-max
-  (implies (not (equal (min interval) (max interval)))
-           (not (exactp interval))))
-
-(defrule exactp-when-not-equal-min-max-cheap
-  (implies (not (equal (min interval) (max interval)))
-           (not (exactp interval)))
-  :rule-classes ((:rewrite :backchain-limit-lst (0)))
-  :by exactp-when-not-equal-min-max)
+(defrule exactp-of-empty
+  (not (exactp (empty))))
 
 (defruled intervalp-when-exactp
-  (implies (exactp interval)
+  (implies (exactp (double-rewrite interval))
            (intervalp interval))
-  :enable (exactp
-           min
-           max
-           bounded-below-p
-           bounded-above-p
-           interval)
-  :disable (min-under-iff
-            max-under-iff))
+  :enable exactp)
 
 (defrule intervalp-when-exactp-forward-chaining
   (implies (exactp interval)
            (intervalp interval))
   :rule-classes :forward-chaining
-  :by intervalp-when-exactp)
+  :enable intervalp-when-exactp)
 
 (defruled exactp-when-not-intervalp
   (implies (not (intervalp interval))
            (not (exactp interval))))
 
-(defrule exactp-when-not-intervalp-forward-chaining
+(defrule exactp-when-not-intervalp-cheap
   (implies (not (intervalp interval))
            (not (exactp interval)))
-  :rule-classes :forward-chaining
+  :rule-classes ((:rewrite :backchain-limit-lst (0)))
   :by exactp-when-not-intervalp)
 
-(defruled exactp-when-emptyp
-  (implies (emptyp interval)
-           (not (exactp interval)))
+(defruled bound-closedp-of-lower-when-exactp
+  (implies (exactp interval)
+           (bound-closedp (lower interval)))
   :enable exactp)
 
-(defrule exactp-when-emptyp-cheap
-  (implies (emptyp interval)
+(defrule bound-closedp-of-lower-when-exactp-forward-chaining
+  (implies (exactp interval)
+           (bound-closedp (lower interval)))
+  :rule-classes :forward-chaining
+  :by bound-closedp-of-lower-when-exactp)
+
+(defruled upper-when-exactp
+  (implies (exactp interval)
+           (equal (upper interval)
+                  (lower interval)))
+  :enable exactp)
+
+(defrule upper-when-exactp-cheap
+  (implies (exactp interval)
+           (equal (upper interval)
+                  (lower interval)))
+  :rule-classes ((:rewrite :backchain-limit-lst (0)))
+  :by upper-when-exactp)
+
+(defrule upper-when-exactp-forward-chaining
+  (implies (exactp interval)
+           (equal (upper interval)
+                  (lower interval)))
+  :rule-classes :forward-chaining
+  :by upper-when-exactp)
+
+(defruled exactp-when-not-bound-closedp-of-lower
+  (implies (not (bound-closedp (lower interval)))
+           (not (exactp interval))))
+
+(defrule exactp-when-not-bound-closedp-of-lower-cheap
+  (implies (not (bound-closedp (lower interval)))
            (not (exactp interval)))
   :rule-classes ((:rewrite :backchain-limit-lst (0)))
-  :by exactp-when-emptyp)
+  :by exactp-when-not-bound-closedp-of-lower)
 
-(defrule exactp-of-empty
-  (not (exactp (empty))))
+(defruled exactp-when-not-equal-lower-upper
+  (implies (not (equal (lower interval) (upper interval)))
+           (not (exactp interval))))
+
+(defrule exactp-when-not-equal-lower-upper-cheap
+  (implies (not (equal (lower interval) (upper interval)))
+           (not (exactp interval)))
+  :rule-classes ((:rewrite :backchain-limit-lst (0)))
+  :by exactp-when-not-equal-lower-upper)
 
 (defrule exactp-of-interval
-  (equal (exactp (interval min max))
-         (and min
-              max
-              (equal (rfix min) (rfix max))))
+  (equal (exactp (interval lower upper))
+         (and (bound-closedp lower)
+              (equal (bound-fix upper) lower)))
   :enable (exactp
-           interval
-           min
-           max
-           bounded-below-p
-           bounded-above-p
-           intervalp)
-  :disable (min-under-iff
-            max-under-iff))
+           lower-of-interval))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define exact ((val rationalp))
+(define exact ((value rationalp))
   :returns (interval intervalp)
   :parents (intervals)
-  :short "Construct an exact interval."
+  :short "Construct the interval containing exactly one rational."
   :long
-  (xdoc::topstring
-   (xdoc::p
-     "The resulting interval contains exactly one element &mdash; the argument
-      to the constructor."))
-  (interval (rational-fix val) (rational-fix val))
+  (xdoc::topstring-p
+   "For a rational @($a$), this is the interval @($[a, a]$).")
+  (interval (closed value) (closed value))
   :inline t)
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(in-theory (disable (:e exact) (:t exact)))
+(in-theory (disable (:e exact)))
 
 (defrule exact-type-prescription
-  (consp (exact val))
+  (consp (exact value))
   :rule-classes :type-prescription
   :enable (exact
            interval))
 
-(defrule exact-under-iff
-  (iff (exact val)
-       t))
-
-(defrule exactp-of-exact
-  (exactp (exact val))
+(defrule exact-when-rational-equiv-congruence
+  (implies (rational-equiv value0 value1)
+           (equal (exact value0)
+                  (exact value1)))
+  :rule-classes :congruence
   :enable exact)
 
-(defrule bounded-below-p-of-exact
-  (bounded-below-p (exact val))
-  :enable bounded-below-p-when-exactp)
+(defrule exact-under-iff
+  (exact value))
 
-(defrule bounded-above-p-of-exact
-  (bounded-above-p (exact val))
-  :enable bounded-above-p-when-exactp)
+(defrule exactp-of-exact
+  (exactp (exact value))
+  :enable exact)
 
-(defrule max-of-exact
-  (equal (max (exact val))
-         (min (exact val)))
-  :enable max-when-exactp)
+(defrule lower-of-exact
+  (equal (lower (exact value))
+         (closed value))
+  :enable exact)
 
-(defrule min-of-exact
-  (equal (min (exact val))
-         (rfix val))
-  :enable (exact
-           min-of-interval))
+(defrule upper-of-exact
+  (equal (upper (exact value))
+         (closed value))
+  :enable exact)
 
-;; TODO: disable by default?
-;; If so, add a rule for exact of min of exact.
-(defrule exact-of-min-when-exactp
+(defrule equal-of-exact-and-exact
+  (equal (equal (exact x) (exact y))
+         (equal (rfix x) (rfix y)))
+  :enable extensionality)
+
+(defrule exact-of-bound-value-of-lower-when-exactp
   (implies (exactp interval)
-           (equal (exact (min interval))
+           (equal (exact (bound-value (lower interval)))
                   interval))
-  :enable (exact
-           exactp))
+  :enable extensionality)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define get (interval)
-  :guard (mbe :logic (exactp interval)
-              :exec (and (intervalp interval)
-                         (not (emptyp interval))
-                         (exactp interval)))
-  :returns (val rationalp)
+(define get ((interval intervalp))
+  :guard (and (not (emptyp interval))
+              (exactp interval))
+  :returns (value rationalp :rule-classes :type-prescription)
   :parents (exact)
-  :short "Get the value of an @(see exact) interval."
+  :short "Get the rational contained in an @(see exact) interval."
   :long
-  (xdoc::topstring
-   (xdoc::p
-     "The @(see min) and @(see max) values of an @(see exact) interval are
-      equal. Logically, we normalize toward @(tsee min). In code, however, it
-      may be clearer to call @(tsee get). This is a synonym for @(tsee min)
-      when the argument is @(see exact) (&mdash; otherwise, it returns
-      @('0'))."))
+  (xdoc::topstring-p
+   "This is the value of the lower bound,
+    which is also that of the upper bound.
+    Logically, we normalize toward the lower bound;
+    in code, it may be clearer to call @('get').
+    If the interval is not exact (contrary to the guard),
+    we logically return @('0').")
   (mbe :logic (if (exactp interval)
-                  (min interval)
+                  (bound-value (lower interval))
                 0)
-       :exec (min interval))
+       :exec (bound-value (lower interval)))
   :inline t)
 
 ;;;;;;;;;;;;;;;;;;;;
-
-(in-theory (disable (:t get)))
-
-(defrule get-type-prescription
-  (rationalp (get interval))
-  :rule-classes :type-prescription)
 
 (defrule get-when-equiv-congruence
   (implies (equiv interval0 interval1)
@@ -304,34 +227,11 @@
   :rule-classes :congruence
   :enable get)
 
-(defruled get-when-emptyp
-  (implies (emptyp interval)
+(defrule get-when-exactp
+  (implies (exactp interval)
            (equal (get interval)
-                  0)))
-
-(defrule get-when-emptyp-cheap
-  (implies (emptyp interval)
-           (equal (get interval)
-                  0))
-  :rule-classes ((:rewrite :backchain-limit-lst (0)))
-  :by get-when-emptyp)
-
-(defrule get-of-empty
-  (equal (get (empty))
-         0))
-
-(defruled get-when-not-intervalp
-  (implies (not (intervalp interval))
-           (equal (get interval)
-                  0))
+                  (bound-value (lower interval))))
   :enable get)
-
-(defruled get-when-not-intervalp-cheap
-  (implies (not (intervalp interval))
-           (equal (get interval)
-                  0))
-  :rule-classes ((:rewrite :backchain-limit-lst (0)))
-  :by get-when-not-intervalp)
 
 (defruled get-when-not-exactp
   (implies (not (exactp interval))
@@ -345,9 +245,3 @@
                   0))
   :rule-classes ((:rewrite :backchain-limit-lst (0)))
   :by get-when-not-exactp)
-
-(defrule get-when-exactp
-  (implies (exactp interval)
-           (equal (get interval)
-                  (min interval)))
-  :enable get)

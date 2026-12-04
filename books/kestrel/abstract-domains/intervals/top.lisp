@@ -8,14 +8,18 @@
 
 (in-package "INTERVAL")
 
-(include-book "noninterval-arith-support")
 (include-book "bounds/top")
-(include-book "core")
+(include-book "defs")
+(include-book "type")
+(include-book "interval")
+(include-book "exact")
 (include-book "inp")
-(include-book "subintervalp")
-(include-book "arithmetic")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; This book includes every interval book, to certify them together and to
+;; check for name collisions. Users should include only the books they need:
+;; the "-defs" books non-locally, and the matching rules books locally.
 
 ;; See also other interval arithmetic theories:
 ;; - nonstd/nsa/intervals

@@ -16,9 +16,6 @@
   (append '(define-sk
             defxdoc
             defxdoc+
-            maybe-rational-equiv
-            maybe-rational-fix
-            maybe-rationalp
             number-equiv
             rational-equiv
             rational-fix
@@ -37,7 +34,5 @@
                    fix
                    get
                    intersect
-                   max
-                   min
                    open
                    ))))

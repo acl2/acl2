@@ -313,7 +313,7 @@
   :by bound-finitep-when-bound-closedp)
 
 (defruled boundp-when-bound-closedp
-  (implies (bound-closedp bound)
+  (implies (bound-closedp (double-rewrite bound))
            (boundp bound))
   :enable (bound-closedp
            boundp))
@@ -322,7 +322,7 @@
   (implies (bound-closedp bound)
            (boundp bound))
   :rule-classes :forward-chaining
-  :by boundp-when-bound-closedp)
+  :enable boundp-when-bound-closedp)
 
 (defruled bound-closedp-when-not-bound-finitep
   (implies (not (bound-finitep bound))
@@ -432,26 +432,42 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defruled bound-extensionality-no-backchain-limit
-  (implies (and (boundp x)
-                (boundp y))
-           (equal (equal x y)
-                  (and (equal (bound-finitep x) (bound-finitep y))
-                       (equal (bound-closedp x) (bound-closedp y))
-                       (equal (bound-value x) (bound-value y)))))
-  :enable (bound-value
+(defruled bound-equiv-extensionality
+  (equal (bound-equiv x y)
+         (and (equal (bound-finitep x) (bound-finitep y))
+              (equal (bound-closedp x) (bound-closedp y))
+              (equal (bound-value x) (bound-value y))))
+  :enable (bound-equiv
+           bound-value
            bound-closedp
            bound-finitep
+           bound-fix
            boundp)
   :disable bound-fix-under-iff)
 
+(defruled bound-extensionality-no-backchain-limit
+  (implies (and (boundp x)
+                (boundp y)
+                (bound-equiv x$ (double-rewrite x))
+                (bound-equiv y$ (double-rewrite y)))
+           (equal (equal x y)
+                  (and (equal (bound-finitep x$) (bound-finitep y$))
+                       (equal (bound-closedp x$) (bound-closedp y$))
+                       (equal (bound-value x$) (bound-value y$)))))
+  :use (:instance bound-equiv-extensionality
+                  (x x$)
+                  (y y$))
+  :enable bound-equiv)
+
 (defruled bound-extensionality
   (implies (and (boundp x)
-                (boundp y))
+                (boundp y)
+                (bound-equiv x$ (double-rewrite x))
+                (bound-equiv y$ (double-rewrite y)))
            (equal (equal x y)
-                  (and (equal (bound-finitep x) (bound-finitep y))
-                       (equal (bound-closedp x) (bound-closedp y))
-                       (equal (bound-value x) (bound-value y)))))
+                  (and (equal (bound-finitep x$) (bound-finitep y$))
+                       (equal (bound-closedp x$) (bound-closedp y$))
+                       (equal (bound-value x$) (bound-value y$)))))
   :parents (bounds)
   :short "Extensional equality of @(see bounds)."
   :long
@@ -459,13 +475,5 @@
    "Two bounds are equal exactly when they agree on
     @(tsee bound-finitep), @(tsee bound-closedp), and @(tsee bound-value).
     Enable this rule to prove an equality that way.")
-  :rule-classes ((:rewrite :backchain-limit-lst (1 1)))
+  :rule-classes ((:rewrite :backchain-limit-lst (1 1 nil nil)))
   :by bound-extensionality-no-backchain-limit)
-
-(defruled bound-equiv-extensionality
-  (equal (bound-equiv x y)
-         (and (equal (bound-finitep x) (bound-finitep y))
-              (equal (bound-closedp x) (bound-closedp y))
-              (equal (bound-value x) (bound-value y))))
-  :enable (bound-equiv
-           bound-extensionality-no-backchain-limit))
