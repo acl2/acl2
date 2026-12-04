@@ -360,6 +360,11 @@
              x)
   :rule-classes (:rewrite :rewrite-quoted-constant))
 
+(defthm rfix-under-rational-equiv
+  (rational-equiv (rfix x)
+                  x)
+  :rule-classes (:rewrite :rewrite-quoted-constant))
+
 (defthm fix-under-number-equiv
   (number-equiv (fix x)
                 x)
