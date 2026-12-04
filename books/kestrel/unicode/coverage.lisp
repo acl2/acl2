@@ -73,6 +73,20 @@
       are not modeled: they are in the Ideographic Variation Database,
       not in the Unicode Character Database.")
     (xdoc::li
+     "The encoding forms UTF-16 and UTF-32
+      [Unicode, D77 to D85a, D87 to D91]:
+      the code units of each scalar value,
+      well-formed code unit sequences, decoding,
+      and U+FFFD Substitution of Maximal Subparts
+      [Unicode, Section 3.9.6, D93a, D93b]:
+      see @(see utf-16) and @(see utf-32).")
+    (xdoc::li
+     "The encoding schemes UTF-16BE, UTF-16LE, UTF-16,
+      UTF-32BE, UTF-32LE and UTF-32
+      [Unicode, D94, D96 to D101],
+      with their byte order marks:
+      see @(see encoding-schemes).")
+    (xdoc::li
      "The connection of the code points of this library
       to a verified decoder and encoder of UTF-8
       [Unicode, Section 3.9], which is in another library:
@@ -206,7 +220,15 @@
       that the clusters put together are the text,
       and that the clusters are the pieces
       between the positions whose rules make a boundary:
-      see @(see grapheme-cluster-boundaries)."))
+      see @(see grapheme-cluster-boundaries).")
+    (xdoc::li
+     "The statement of [UAX #29, Section 3]
+      that grapheme clusters remain unchanged
+      across all canonically equivalent forms of a text,
+      proved for the extended grapheme clusters
+      of every text without U+21AE,
+      the one character for which it does not hold:
+      see @(see grapheme-clusters-of-canonical-equivalents)."))
    (xdoc::p
     "From [UAX #44], the Unicode Character Database,
      the following properties, each for every supported version:")
@@ -472,7 +494,11 @@
       under `What is modeled' above.")
     (xdoc::li
      "From [Unicode], Chapter 3:
-      the encoding forms UTF-16 and UTF-32.")
+      the conversion between two encoding forms
+      directly from code units to code units [Unicode, D93];
+      and U+FFFD Substitution of Maximal Subparts for UTF-8
+      [Unicode, Section 3.9.6, Tables 3-8 to 3-11],
+      whose decoder is in another library.")
     (xdoc::li
      "From [UAX #15]:
       the sets of the code points that are stable under each form
@@ -545,7 +571,7 @@
      that those rules mention can be defined
      from the functions of this library, with nothing added.
      It does not mean that the library has a lexer for the language.
-     The specifications were read in November 2026.")
+     The specifications were read in November and December 2026.")
    (xdoc::p
     "An implementation of a language
      uses one version of Unicode.
@@ -563,10 +589,29 @@
       whether the dollar sign is allowed
       is left to the implementation.
       See @(tsee xid-start-p), @(tsee xid-continue-p),
-      @(tsee optional-start-p) and @(tsee nfc-memberp).")
+      @(tsee optional-start-p) and @(tsee nfc-memberp).
+      The character constants and string literals
+      with the prefix @('u') are made of code units of type @('char16_t'),
+      encoded in UTF-16,
+      and those with the prefix @('U') of code units of type @('char32_t'),
+      encoded in UTF-32
+      [ISO/IEC 9899:2024, Sections 6.4.5.5 and 6.4.6].
+      See @(see utf-16) and @(see utf-32).")
     (xdoc::li
      (xdoc::b "Java: sufficient.")
-     " The Java Language Specification [Section 3.8]
+     " The Java Language Specification, Java SE 25 Edition,
+      represents the text of a program
+      as a sequence of UTF-16 code units [Section 3.1],
+      and a Unicode escape @('\\uXXXX') denotes one code unit
+      [Sections 3.2 and 3.3],
+      so a supplementary character in an identifier
+      is written as two escapes,
+      a high surrogate followed by a low surrogate [Section 3.8],
+      and a character literal is one code unit [Section 3.10.4].
+      See @(see utf-16):
+      @(tsee utf-16-decode) gives the code points of code units,
+      combining each surrogate pair.
+      The specification [Section 3.8]
       defines the characters of identifiers
       by two methods of the class @('Character'),
       which are defined by the general category of a character:

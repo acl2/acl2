@@ -61,6 +61,9 @@
 (include-book "quick-check-algorithm")
 (include-book "quick-check-algorithm-theorems")
 (include-book "utf-8")
+(include-book "utf-16")
+(include-book "utf-32")
+(include-book "encoding-schemes")
 (include-book "property-relations")
 (include-book "identifier-status-normalization")
 (include-book "confusables")
@@ -81,6 +84,7 @@
 (include-book "indic-conjunct-break")
 (include-book "grapheme-cluster-break")
 (include-book "grapheme-clusters")
+(include-book "grapheme-clusters-normalization")
 (include-book "variation-sequences")
 (include-book "emoji-sequences")
 (include-book "coverage")
@@ -111,6 +115,18 @@
     (xdoc::li
      "Code points and scalar values:
       see @(see code-points).")
+    (xdoc::li
+     "The encoding forms UTF-16 and UTF-32,
+      where UTF is short for Unicode Transformation Format,
+      each with a definition that follows the Standard
+      and faster executable code proved equal to it,
+      the proofs that decoding undoes encoding,
+      and the proof that the decoders replace
+      what is not well-formed by U+FFFD
+      as Section 3.9.6 of the Standard describes;
+      and the encoding schemes that write their code units as bytes,
+      with the byte order marks:
+      see @(see utf-16), @(see utf-32) and @(see encoding-schemes).")
     (xdoc::li
      "The @('General_Category') property,
       which says whether a code point is a letter, a mark, a number,
@@ -280,7 +296,10 @@
       see @(see grapheme-cluster-boundaries),
       @(see grapheme-cluster-break-property),
       @(see grapheme-extend)
-      and @(see indic-conjunct-break-property).")
+      and @(see indic-conjunct-break-property).
+      The clusters of canonically equivalent texts
+      are canonically equivalent, except with one character:
+      see @(see grapheme-clusters-of-canonical-equivalents).")
     (xdoc::li
      "The emoji sequences, such as flags, keycaps, skin tones and families,
       with the sets of them that are recommended for general interchange,
@@ -317,13 +336,15 @@
      and what it does not model,
      is listed in @(see unicode-coverage).")
    (xdoc::p
-    "This library does not deal with encodings either.
-     The library @(see acl2::unicode) (in @('[books]/unicode'))
-     has a verified UTF-8 decoder and encoder,
-     and @('[books]/kestrel/unicode-light') has
+    "For UTF-8, the library @(see acl2::unicode)
+     (in @('[books]/unicode'))
+     has a verified decoder and encoder,
+     and the book @('utf-8') of this library
+     connects the scalar values here to it: see @(see utf-8).
+     @('[books]/kestrel/unicode-light') has
      lightweight utilities for UTF-8 and UTF-16;
-     the book @('utf-8') of this library
-     connects the code points here to the former.")
+     the decoder of UTF-16 here combines surrogate pairs
+     with its function @('acl2::combine-utf-16-surrogates').")
    (xdoc::h3 "Including parts of the library")
    (xdoc::p
     "The book @('top') has everything,
@@ -413,7 +434,11 @@
       @('grapheme-extend') (for @(tsee grapheme-extend-p)),
       @('indic-conjunct-break')
       (for @(tsee code-point-indic-conjunct-break))
-      and @('emoji').")
+      and @('emoji');
+      @('kestrel/unicode/grapheme-clusters-normalization')
+      for the theorems about the grapheme clusters
+      of canonically equivalent texts,
+      which loads @('grapheme-clusters') and @('normalization').")
     (xdoc::li
      "@('kestrel/unicode/variation-sequences')
       for @(tsee variation-sequence-p),
@@ -557,6 +582,12 @@
      "@('kestrel/unicode/utf-8') for the theorems that connect this library
       to the UTF-8 decoder of @('[books]/unicode'), which it loads.")
     (xdoc::li
+     "@('kestrel/unicode/utf-16') and @('kestrel/unicode/utf-32')
+      for the encoding forms UTF-16 and UTF-32,
+      and @('kestrel/unicode/encoding-schemes')
+      for their encoding schemes; it loads the other two.
+      None of the three loads a table.")
+    (xdoc::li
      "@('kestrel/unicode/property-relations') for the theorems
       that relate properties to each other.
       It loads the books of all the properties that it relates."))
@@ -645,7 +676,9 @@
      and the file @('README.md') says how to run them
      and what was compared.
      The sets of emoji that are recommended for general interchange
-     have been compared with those of the ICU library too.")
+     have been compared with those of the ICU library too,
+     and the encoders and decoders of UTF-16 and UTF-32
+     with the codecs of Python.")
    (xdoc::h3 "References")
    (xdoc::p
     "In the documentation of this library,
@@ -676,6 +709,9 @@
     ", which say what will not change in later versions of the standard;
      its policies are cited by their names."))
   :order-subtopics (code-points
+                    utf-16
+                    utf-32
+                    encoding-schemes
                     versions
                     xid
                     id-properties

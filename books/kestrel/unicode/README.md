@@ -54,6 +54,15 @@ validated.
   Two strings are confusable when they have the same skeleton.  The
   specification writes `internalSkeleton` for the skeleton that does not
   look at the order of display, and `bidiSkeleton` for the one that does.
+- UTF is short for Unicode Transformation Format: UTF-8, UTF-16 and
+  UTF-32 are the three encoding forms of the Unicode Standard, which
+  write a scalar value as one or more code units of 8, 16 or 32 bits.
+  In the names of the encoding schemes UTF-16BE, UTF-16LE, UTF-32BE and
+  UTF-32LE, BE is short for big-endian (the most significant byte of a
+  code unit first) and LE for little-endian (the least significant byte
+  first).  BOM is short for byte order mark, the character U+FEFF at the
+  start of the bytes of the UTF-16 or UTF-32 encoding scheme, which says
+  which byte order they are in.
 - `Hanb`, `Hntl`, `Jpan` and `Kore` are the codes, in ISO 15924, of four
   writing systems that use several scripts: Han with Bopomofo,
   traditional Han with Latin, Japanese and Korean.  They are not values
@@ -139,6 +148,7 @@ validated.
 | `mixed-numbers` | Mixed-number detection: whether a list has decimal digits of more than one system (`mixed-number-systems-p`). |
 | `identifier-chunks` | The identifier word boundaries of UTS #55 (`identifier-word-boundary-p`) and the chunks of an identifier (`identifier-chunks`), with the proofs that the chunks put together are the identifier and that no chunk is empty. |
 | `grapheme-clusters` | The rules of UAX #29, Section 3.1.1, for the boundaries of grapheme clusters (`grapheme-boundary-rule-at`, `grapheme-boundary-p`), with the form of rule GB9c of each version, and the extended grapheme clusters of a list of code points (`grapheme-clusters`), with the proofs that no cluster is empty, that the clusters put together are the list, and that the clusters are the pieces between the positions whose rules make a boundary (`grapheme-pieces`). |
+| `grapheme-clusters-normalization` | The extended grapheme clusters of canonically equivalent lists (UAX #29, Section 3): the proof that for a list without U+21AE the clusters of its NFD form are the NFD forms of its clusters (`grapheme-clusters-of-nfd`), so that canonical equivalents without U+21AE have clusters that are canonical equivalents one by one, and a list with U+21AE for which that fails. |
 | `grapheme-cluster-break` | `Grapheme_Cluster_Break` (`code-point-grapheme-cluster-break`), with the proofs that its values are what UAX #29, Table 2, describes: `Extend` is `Grapheme_Extend` or `Emoji_Modifier`, `SpacingMark` and `Control` are as described (except that the tag characters are `Extend`, not `Control`), and `LV` and `LVT` are the Hangul syllables without and with a trailing consonant. |
 | `grapheme-extend` | `Grapheme_Extend` and `Other_Grapheme_Extend`, with the proof that `Grapheme_Extend` is `Me`, `Mn` and `Other_Grapheme_Extend`. |
 | `indic-conjunct-break` | `Indic_Conjunct_Break` (`code-point-indic-conjunct-break`), with the proof that its three lists of ranges have no code point in common. |
@@ -205,6 +215,9 @@ validated.
 | `quick-check-algorithm` | The quick check of a list of code points, which is the algorithm `quickCheck` of UAX #15, Section 9: it goes through the list once and answers Yes, No or Maybe.  `nfd-quick-check-of-list`, `nfc-quick-check-of-list`, `nfkd-quick-check-of-list`, `nfkc-quick-check-of-list`.  It does not load the normalization functions. |
 | `quick-check-algorithm-theorems` | The proof that the answers Yes and No of the quick check are right.  For NFD and NFKD the answer is Yes if the list is in the form and No if it is not.  For NFC and NFKC, a list for which the answer is Yes is in the form, and a list for which the answer is No is not.  What the values Yes and No of `NFC_Quick_Check` and `NFKC_Quick_Check` say about a code point. |
 | `utf-8` | Theorems connecting scalar values to the verified UTF-8 codec of `[books]/unicode`. |
+| `utf-16` | The encoding form UTF-16: the code units of a scalar value as Table 3-5 of the Standard gives their bits (`utf-16-encode-scalar-value`, with `utf-16-high-surrogate` and `utf-16-low-surrogate`), with faster executable code proved equal to it; `utf-16-encode`, `utf-16-decode` and `utf-16-well-formed-p`, with tail-recursive executable code.  The proofs that a sequence of code units is well-formed exactly when it is the encoding of a list of scalar values (`utf-16-encoded-p`, defined with a quantifier), that decoding undoes encoding and encoding undoes the decoding of a well-formed sequence, so that the encoding is one-to-one, and that the decoder, which puts U+FFFD for each isolated surrogate, does the U+FFFD Substitution of Maximal Subparts of Section 3.9.6 of the Standard, whose definitions are formalized with quantifiers. |
+| `utf-32` | The encoding form UTF-32, with the same functions and theorems as `utf-16`; a code unit that is not a scalar value is ill-formed, and the decoder puts U+FFFD for it. |
+| `encoding-schemes` | The encoding schemes UTF-16BE, UTF-16LE, UTF-32BE and UTF-32LE (`utf-16-serialize`, `utf-16-deserialize`, `utf-32-serialize`, `utf-32-deserialize`, with the type `byte-order`), and the UTF-16 and UTF-32 encoding schemes, which read a byte order mark (`utf-16-scheme-deserialize`, `utf-32-scheme-deserialize`).  The proofs that deserializing undoes serializing, also after a byte order mark of either order, and, without a byte order mark, exactly when the first code unit does not look like one. |
 | `ranges` | The fixtypes of ranges of code points and of lists of ranges, which represent the binary properties. |
 | `range-operations` | Union, intersection, difference and complement of sets of code points given as lists of ranges, each with the theorem that says which code points are in the result; the normal form of a list of ranges; the list of the code points of a list of ranges. |
 | `maps` | The fixtypes of the tree maps from code points to values, which represent the properties with a default value: combining classes, decompositions, the classes of the explicit formatting characters, the values of the decimal digits, and the prototypes of confusable characters. |
@@ -222,9 +235,9 @@ validated.
 | `data/v<version>/` | **Generated** tables, from files of the Unicode Character Database, three data files of UTS #39 and two of UTS #51 (see "The data"). |
 | `data/bidi/` | **Generated**: the two conformance files of the bidirectional algorithm, which are the same for all the supported versions. |
 | `data/names/` | **Generated**: the names of the Hangul syllables as `DerivedName.txt` lists them, which are the same for all the supported versions.  Only a test loads it. |
-| `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt` and `GraphemeBreakTest.txt`, and examples of emoji sequences and variation sequences. |
+| `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt` and `GraphemeBreakTest.txt`, examples of emoji sequences and variation sequences, and the examples of the encoding forms and schemes in Chapter 3 of the Standard. |
 | `tools/` | The generator of the data books, and the pinned SHA-256 of its inputs. |
-| `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, to compare the grapheme clusters of random strings with the Rust crate `unicode-segmentation`, and to compare the RGI emoji sets with ICU. |
+| `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, to compare the grapheme clusters of random strings with the Rust crate `unicode-segmentation` and with ICU, to compare the RGI emoji sets with ICU, and to compare the encoders and decoders of UTF-16 and UTF-32 with the codecs of Python. |
 
 What is not modeled is listed, specification by specification, in the
 documentation topic `unicode-coverage` (book `coverage`).  Among other
@@ -234,9 +247,12 @@ only place where the library names programming languages: it says, for C,
 Java, Python, Rust, Scheme and Remora, whether the library has all that
 their lexical rules take from Unicode.
 
-Encodings are elsewhere and are not rebuilt here: `[books]/unicode` has a
-verified UTF-8 decoder and encoder, and `[books]/kestrel/unicode-light` has
-utilities for UTF-8 and UTF-16 (this library uses its surrogate recognizers).
+UTF-16 and UTF-32 are here; UTF-8 is not rebuilt here: `[books]/unicode`
+has a verified UTF-8 decoder and encoder, which the book `utf-8` connects
+to the scalar values of this library.  `[books]/kestrel/unicode-light` has
+utilities for UTF-8 and UTF-16; this library uses its surrogate
+recognizers, and the UTF-16 decoder its function that combines a
+surrogate pair.
 
 ## Using it
 
@@ -249,7 +265,9 @@ utilities for UTF-8 and UTF-16 (this library uses its surrogate recognizers).
 
 All the functions are in logic mode with guards verified.  Their arguments
 and results have fixtypes: code points, scalar values, lists of those,
-precomposed Hangul syllables, versions, ranges, and maps.  The property
+precomposed Hangul syllables, versions, ranges, maps, and the code units
+and bytes of the encodings, which are `acl2::ubyte16`, `acl2::ubyte32`
+and `acl2::ubyte8` of `[books]/kestrel/fty`.  The property
 functions take a code point; the normalization functions take a list of
 code points.
 
@@ -730,6 +748,19 @@ about the clusters and the properties:
   says.  `indic-conjunct-break-consonant-iff` and two more: the three
   lists of ranges of `Indic_Conjunct_Break` have no code point in common,
   so each value is had exactly by the code points of its list.
+- `grapheme-clusters-of-nfd`: for a list without U+21AE, the extended
+  grapheme clusters of its NFD form are the NFD forms of its clusters,
+  in order (UAX #29, Section 3).
+  `grapheme-clusters-when-canonical-equivalent-p`: so two canonical
+  equivalents without U+21AE have the same number of clusters, and their
+  clusters are canonical equivalents one by one.
+  `grapheme-clusters-of-nfd-counterexample`: a list with U+21AE for which
+  that fails (see "Issues found in the specifications and in other
+  software").  The proof uses facts about the data that are checked on
+  every code point: every non-starter has the `Grapheme_Cluster_Break`
+  `Extend`, the `Indic_Conjunct_Break` `Extend` or `Linker`, and not
+  `Extended_Pictographic`; and the rules see the canonical decomposition
+  of every code point but U+21AE as they see the code point.
 
 About emoji sequences (UTS #51) and variation sequences.  What says that
 the sets are right is the comparison with ICU (see "Validation"); these
@@ -1031,6 +1062,54 @@ About the bidirectional skeleton:
   points for which `code-point-name-or-label` gives strings that match
   loosely are the same code point.
 
+About the encoding forms UTF-16 and UTF-32 and their encoding schemes
+(Unicode, Sections 3.9 and 3.10).  What says that the functions agree
+with other implementations is the comparison with Python (see
+"Validation"); these theorems check them against the definitions:
+
+- The guard proof of `utf-16-encode-scalar-value` shows that the code
+  units that Table 3-5 gives, written with `acl2::slice` and
+  `acl2::bvcat` as in the table, are those that most implementations
+  compute, by subtracting `#x10000` and splitting the 20 bits that are
+  left; it checks every scalar value from `#x10000` to `#x10FFFF`.
+- `utf-16-decode-of-utf-16-encode`, `utf-16-encode-of-utf-16-decode`:
+  decoding undoes encoding, and encoding undoes the decoding of a
+  well-formed sequence.  `equal-of-utf-16-encode`,
+  `equal-of-utf-16-encode-scalar-value`: so the encoding is one-to-one
+  (Unicode, D79).
+- `utf-16-encoded-p-is-utf-16-well-formed-p`: a sequence of code units
+  follows the specification of UTF-16, that is, it is the encoding of a
+  list of scalar values (D85, D87), exactly when `utf-16-well-formed-p`
+  says so.  `utf-16-encoded-p-witness-is-utf-16-decode`: the scalar
+  values that the quantifier finds are those that the decoder gives.
+- `utf-16-substitute-maximal-subparts-is-utf-16-decode`: the decoder does
+  the U+FFFD Substitution of Maximal Subparts (Section 3.9.6), as defined
+  with the unconvertible offsets of D93a and the maximal subparts of
+  D93b.  `utf-16-unconvertible-p-alt-def`,
+  `utf-16-maximal-subpart-length-when-unconvertible-p`: in UTF-16 an
+  offset is unconvertible where an isolated surrogate starts, and the
+  maximal subpart there is that one code unit.
+- `utf-16-encode-of-append`, `utf-16-well-formed-p-of-append`,
+  `utf-16-decode-of-append`: encoding and decoding go with
+  concatenation, the latter when the first part is well-formed.
+  `utf-16-concatenation-example`: two ill-formed sequences whose
+  concatenation is well-formed (D89).
+- Most of these have a counterpart for UTF-32, with `utf-32` in place of
+  `utf-16`; in UTF-32 the concatenation of two sequences is well-formed
+  exactly when both are, and the maximal subpart at an unconvertible
+  offset is the code unit there that is not a scalar value.
+- `utf-16-deserialize-of-utf-16-serialize`,
+  `utf-16-serialize-of-utf-16-deserialize`, and the same for UTF-32:
+  deserializing undoes serializing, and serializing undoes deserializing
+  bytes that make whole code units.
+- `utf-16-scheme-deserialize-with-big-endian-mark`,
+  `utf-16-scheme-deserialize-with-little-endian-mark`,
+  `utf-16-scheme-deserialize-without-mark`, and the same for UTF-32: the
+  UTF-16 and UTF-32 encoding schemes give back the code units after a
+  byte order mark of either order, and, without a byte order mark,
+  exactly when the first code unit is not `#xFEFF` or `#xFFFE` (for
+  UTF-32, `#x0000FEFF` or `#xFFFE0000`), which would be taken for one.
+
 And about two versions, besides the theorems listed further up:
 `stream-safe-p-of-later-version`, `stream-safe-process-of-later-version`
 (text of assigned characters stays in Stream-Safe Text Format, and the
@@ -1085,6 +1164,7 @@ supported version, and nothing else of this library.
 | `code-point-indic-conjunct-break`; the type `indic-conjunct-break` | `indic-conjunct-break` | `code-points`, `versions`, `ranges`, `range-trees`, `range-operations` | `derived-core-properties` |
 | `code-point-grapheme-cluster-break`, `grapheme-cluster-break-ranges`; the type `grapheme-cluster-break` | `grapheme-cluster-break` | `grapheme-cluster-break-tables`, `grapheme-extend`, `emoji`, `default-ignorable`, `prepended-concatenation-marks`, `hangul`, and the books that those load | `grapheme-break-property`, and the tables of those books |
 | `grapheme-clusters`, `grapheme-boundary-p`, `grapheme-boundary-rule-at`, `grapheme-boundary-rules`, `grapheme-pieces`; the type `grapheme-boundary-rule` | `grapheme-clusters` | `grapheme-cluster-break`, `indic-conjunct-break`, and the books that those load | the tables of those books |
+| `nfd-of-each`, and the theorem `grapheme-clusters-of-nfd` | `grapheme-clusters-normalization` | `grapheme-clusters`, `normalization`, and the books that those load | the tables of those books |
 | `variation-base-p`, `variation-sequence-p`, `standardized-variation-sequence-p`, `emoji-variation-sequence-p`, `mongolian-free-variation-selector-p` | `variation-sequences` | `grapheme-clusters`, `variation-selectors`, `code-point-types`, `combining-classes`, `quick-check`, `scripts`, and the books that those load | `variation-sequences`, and the tables of those books |
 | `emoji-sequence-p` and the predicates of its kinds, `zwj-split`, `basic-emoji-p`, `rgi-emoji-p` and the predicates and lists of the RGI sets | `emoji-sequences` | `emoji`, `variation-sequences`, and the books that those load | `emoji-sequences`, and the tables of those books |
 | `code-point-general-category`, `general-category-ranges`, `assigned-p`; the type `general-category` and its predicates such as `general-category-letter-p` | `general-category` | `code-points`, `versions`, `ranges`, `range-trees`, `general-category-tables` | `derived-general-category` |
@@ -1113,6 +1193,9 @@ supported version, and nothing else of this library.
 | `nfc-quick-check-of-list` and the other three, which are the quick check of a list of code points | `quick-check-algorithm` | `quick-check`, `combining-classes`, and the books that those load | `derived-normalization-props`, `derived-combining-class` |
 | The theorems that the answers Yes and No of the quick check of a list are right | `quick-check-algorithm-theorems` | `quick-check-algorithm`, `normalization`, `composing-pairs`, and the books that those load | the tables of `normalization` |
 | Theorems that what the UTF-8 decoder of `[books]/unicode` returns are scalar values | `utf-8` | `code-points` | none (it loads that decoder) |
+| `utf-16-encode-scalar-value`, `utf-16-encode`, `utf-16-decode`, `utf-16-well-formed-p`, `utf-16-encoded-p`, and the definitions of Section 3.9.6 for UTF-16 | `utf-16` | `code-points` | none |
+| The same for UTF-32 | `utf-32` | `code-points` | none |
+| `utf-16-serialize`, `utf-16-deserialize`, `utf-16-scheme-deserialize`, the same for UTF-32; the type `byte-order` | `encoding-schemes` | `utf-16`, `utf-32` | none |
 | Theorems that relate properties to each other | `property-relations` | the books of all the properties that it relates, which are most of the library except normalization | the tables of those books |
 
 A front end for a language whose identifiers follow UAX #31 typically needs
@@ -1124,8 +1207,10 @@ its delimiters;
 already normalized, and then `quick-check-algorithm-theorems` to know that
 the answers Yes and No are right;
 `pattern-white-space` and `bidi-controls` if its white space or the
-characters it rejects are defined by those properties; and `utf-8` if it
-decodes its input with `[books]/unicode`.  A front end for a language that
+characters it rejects are defined by those properties; `utf-8` if it
+decodes its input with `[books]/unicode`; `utf-16` or `utf-32` if its
+text or its literals are made of UTF-16 or UTF-32 code units; and
+`encoding-schemes` if it reads them from bytes.  A front end for a language that
 has escape sequences that denote a character by its name needs `names`,
 or `name-aliases` if an alias can be written for the name.
 A front end for a language that
@@ -1730,6 +1815,14 @@ there is no formal specification to prove that against.  The evidence is:
   because of the number of their digits or of their type, and the two
   aliases, `PRIVATE USE-1` and `PRIVATE USE-2`, whose keys for loose
   matching look like those of labels.
+- `encodings`: the code units of the scalar values at the ends of the
+  rows of Table 3-5 and of the code points of Table 3-4, in UTF-16 and
+  UTF-32; well-formed and ill-formed code unit sequences and what the
+  decoders give for them; the byte sequences of every row of Tables 3-12
+  and 3-13; the byte order marks; bytes after the last whole code unit,
+  which are ignored; and the two code units that do not come back when
+  they are serialized without a byte order mark.  The examples of D89,
+  D90, D91 and D96 to D101 are theorems of the books themselves.
 
 The conformance test of normalization takes about ten seconds per
 version, and the quick-check test about twenty.  The two conformance
@@ -2196,10 +2289,7 @@ twelve code points from 63 code points that have every value of
 clusters as the crate gives them.  On 200,000 strings for each of the two
 versions, the clusters of the library are the same; every rule from GB3
 to GB999 decides some of the positions.  There is no release of the crate
-for 18.0.0, and the builds of ICU in `validation/icu` leave out the data
-of its break iterators; so for 18.0.0 the clusters are checked by
-`GraphemeBreakTest.txt` alone, which tests the change of rule GB9c.  To
-repeat this (it needs `cargo` and `acl2`):
+for 18.0.0.  To repeat this (it needs `cargo` and `acl2`):
 
 ```
 cert.pl validation/compare-graphemes
@@ -2216,6 +2306,89 @@ and then, in ACL2:
 (in-package "UNICODE")
 (compare-graphemes (version-v16.0.0) "/tmp/graphemes-16.lsp" state)
 (compare-graphemes (version-v17.0.0) "/tmp/graphemes-17.lsp" state)
+```
+
+The extended grapheme clusters were compared on 2026-12-03 with ICU too:
+ICU 77.1 for 16.0.0, 78.3 for 17.0.0 and 79.1 for 18.0.0, built as
+above, by the script `validation/icu-graphemes.py` and the book
+`validation/compare-graphemes`.  The script gives the clusters of the
+character break iterator of ICU (`ubrk_open` with `UBRK_CHARACTER`, for
+the root locale), on the strings that the Rust program draws for the
+same number of strings and the same seed.  On those 200,000 strings for
+each of the three versions, the clusters of the library are those of
+ICU.  In each version every rule from GB3 to GB999 decides some of the
+positions; rule GB9c decides 679 of them in 16.0.0, 2,098 in 17.0.0 and
+15,819 in 18.0.0.  ICU 77.1 also has Unicode 16.0.0.  With ICU 76.1,
+which the comparisons above use for 16.0.0, the clusters of 73 of the
+strings are different: see "Issues found in the specifications and in
+other software", below.  The rules of ICU are written with the
+properties that are compared above on every code point, so the strings
+check how the rules are applied.  To repeat this:
+
+```
+cert.pl validation/compare-graphemes
+validation/icu/build-icu.sh release-77-1 \
+  457157a92aa053e632cc7fcfd0e12f8a943b2d11 ICU_77_DIR
+python3 validation/icu-graphemes.py 16.0.0 ICU_77_DIR/lib 200000 7 \
+  > /tmp/icu-graphemes-16.lsp
+python3 validation/icu-graphemes.py 17.0.0 ICU_78_LIB_DIR 200000 7 \
+  > /tmp/icu-graphemes-17.lsp
+python3 validation/icu-graphemes.py 18.0.0 ICU_79_LIB_DIR 200000 7 \
+  > /tmp/icu-graphemes-18.lsp
+```
+
+and then, in ACL2:
+
+```
+(include-book "validation/compare-graphemes")
+(in-package "UNICODE")
+(compare-graphemes (version-v16.0.0) "/tmp/icu-graphemes-16.lsp" state)
+(compare-graphemes (version-v17.0.0) "/tmp/icu-graphemes-17.lsp" state)
+(compare-graphemes (version-v18.0.0) "/tmp/icu-graphemes-18.lsp" state)
+```
+
+The encoders and decoders of UTF-16 and UTF-32, and the encoding
+schemes, were compared on 2026-12-03 with the codecs of Python 3.13.18,
+by the script `validation/python-encodings.py` and the book
+`validation/compare-encodings`.  The bytes of all 1,112,064 scalar values,
+in order, in UTF-16BE, UTF-16LE, UTF-32BE and UTF-32LE, as this library
+writes them, are those of the codecs `utf-16-be`, `utf-16-le`,
+`utf-32-be` and `utf-32-le`.  On 100,000 random sequences of one to
+twelve code units of each of four kinds, the decoders of this library
+give the code points that Python gives with the error handler `replace`:
+UTF-16 code units, about half of them surrogates, decoded by `utf-16-be`;
+UTF-32 code units, some of them surrogates or above `#x10FFFF`, decoded by
+`utf-32-be`; and the bytes of such code units after a byte order mark of
+either order, decoded by `utf-16` and `utf-32`, which read the byte order
+mark.  89,204, 91,738, 89,467 and 91,672 of the sequences of the four
+kinds are ill-formed.  Python puts one U+FFFD for each isolated surrogate
+code unit of UTF-16 and for each code unit of UTF-32 that is not a scalar
+value, which is the U+FFFD Substitution of Maximal Subparts that the
+decoders of this library are proved to do.  Without a byte order mark,
+the codecs `utf-16` and `utf-32` of Python read the bytes in the byte
+order of the machine, where the Standard says big-endian (D98, D101), so
+the comparison gives them a byte order mark.  Python also puts U+FFFD for
+the bytes after the last whole code unit, which the deserializers here
+ignore.  To repeat this:
+
+```
+cert.pl validation/compare-encodings
+python3 validation/python-encodings.py cases 100000 7 > /tmp/encodings.lsp
+```
+
+then, in ACL2:
+
+```
+(include-book "validation/compare-encodings")
+(in-package "UNICODE")
+(compare-encodings "/tmp/encodings.lsp" state)
+(write-encodings "/tmp" state)
+```
+
+and then:
+
+```
+python3 validation/python-encodings.py check /tmp
 ```
 
 The RGI emoji sets were compared on 2026-12-02 with those of ICU 76.1
@@ -2315,9 +2488,9 @@ bear out, gaps in what the specifications say, and differences in other
 software.  They are gathered here.  Each item that the library has
 evidence for says where that evidence is.
 The Unicode documents are the revisions for Unicode 18.0.0, which were the
-current ones when the items were checked again, on 2026-11-30: UAX #15
-revision 58, UAX #31 revision 45, UAX #44 revision 38 and UTS #39
-revision 34.
+current ones when the items were last checked, between 2026-11-30 and
+2026-12-03: UAX #15 revision 58, UAX #29 revision 49, UAX #31 revision
+45, UAX #44 revision 38, UTS #39 revision 34 and UTS #51 revision 31.
 
 ### In the documents and the data of Unicode
 
@@ -2381,6 +2554,38 @@ revision 34.
   `Control` are those of the description without those of
   `Grapheme_Extend` (`grapheme-cluster-break-ranges-of-control`), and
   that the other descriptions it can check hold as written.
+- UAX #29, Section 3, says that grapheme clusters, legacy and extended,
+  remain unchanged across all canonically equivalent forms of a text, so
+  that the boundaries are the same whether the text is in NFC or in NFD.
+  For the extended grapheme clusters, that fails in 16.0.0, 17.0.0 and
+  18.0.0 because of one character, U+21AE LEFT RIGHT ARROW WITH STROKE.
+  Its canonical decomposition is U+2194 LEFT RIGHT ARROW followed by
+  U+0338 COMBINING LONG SOLIDUS OVERLAY, and U+2194 has
+  `Extended_Pictographic`, which U+21AE does not have.  Rule GB11 keeps a
+  zero width joiner with a pictograph after it, so U+1F468 MAN, U+200D
+  ZERO WIDTH JOINER, U+21AE is two extended grapheme clusters, and its
+  NFD form, U+1F468, U+200D, U+2194, U+0338, is one
+  (`grapheme-clusters-of-nfd-counterexample`).  U+21AE, U+200D, U+1F468
+  is two clusters too, and its NFD form one.  ICU 76.1, 77.1, 78.3 and
+  79.1 give the same clusters as the library for these four strings.
+  U+21AE is the only exception: the library proves that for a text
+  without U+21AE, the extended grapheme clusters of its NFD form are the
+  NFD forms of its clusters (`grapheme-clusters-of-nfd`), so that two
+  canonically equivalent texts without U+21AE have clusters that are
+  canonically equivalent one by one.  The fix could be to give U+21AE
+  `Extended_Pictographic`, or to state the exception.
+- UAX #29, Section 2, says that boundaries never occur within a
+  combining character sequence or a conjoining sequence, so that the
+  boundaries of a text can be found from those of its NFD form.  The
+  extended grapheme clusters do have boundaries inside some combining
+  character sequences: U+1000 MYANMAR LETTER KA followed by U+102B
+  MYANMAR VOWEL SIGN TALL AA, whose general category is `Mc`, is a
+  combining character sequence (the Unicode Standard, D56) and two
+  extended grapheme clusters, in 16.0.0, 17.0.0 and 18.0.0, because
+  Table 2 leaves U+102B and a few other spacing marks out of
+  `SpacingMark` (`grapheme-clusters-of-combining-character-sequence-example`).
+  Those spacing marks are starters, which canonical equivalence does not
+  move, so the conclusion holds anyway, but for U+21AE (above).
 - UTS #51, ED-17, says that all emoji sequences are single grapheme
   clusters.  That holds for the emoji core sequences and the emoji tag
   sequences, which the library proves, and for the RGI emoji ZWJ
@@ -2442,6 +2647,25 @@ Python.
   removes at the level of the character after it, where UAX #9 says that
   the place of those characters is not specified; and ICU orders a text
   of several paragraphs as one line.
+- ICU and rule GB9c.  The character break iterator of ICU 76.1, which
+  has Unicode 16.0.0, does not have rule GB9c of UAX #29, but an earlier
+  rule of CLDR (issue CLDR-10994), which its file of rules, `char.txt`,
+  calls GB 9.3.  That rule defines a conjunct with other sets: the
+  consonants and the viramas of six scripts, by
+  `Indic_Syllabic_Category`, and between them only the characters whose
+  `Grapheme_Cluster_Break` is `Extend` and whose
+  `Canonical_Combining_Class` is not 0, and U+200D ZERO WIDTH JOINER.  So
+  ICU 76.1 puts a boundary before the second consonant when a character
+  between the two has `Indic_Conjunct_Break` `Extend` and class 0, such
+  as U+FE0F VARIATION SELECTOR-16, a tag character or an emoji modifier.
+  For example, U+0915, U+094D, U+FE0F, U+0915 (two Devanagari letters ka
+  joined by a virama, with the selector after the virama) is one extended
+  grapheme cluster in 16.0.0, and two for ICU 76.1.  That is the case in
+  each of the 73 strings of the comparison of the clusters with ICU whose
+  clusters ICU 76.1 gives otherwise (see "Comparison with independent
+  implementations", above).  ICU 77.1, which also has Unicode 16.0.0, has
+  rule GB9c, written with `Indic_Conjunct_Break`, and gives the clusters
+  of the library on those strings.
 - ICU and names.  ICU 79.1 gives no name for 12,242 code points of 18.0.0
   whose name comes from rule NR2: the 914 Jurchen characters, U+18E00 to
   U+19191, and the 11,328 small seal characters, U+3D000 to U+3FC3F.  See
@@ -2503,13 +2727,14 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 1,740 topics.  The books of the
+With this, the library has about 1,810 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
 books of the display of names 39, the books of the grapheme clusters
-and their three properties 178, and the books of the emoji sequences and
-of the variation sequences 39.
+and their three properties 178, the books of the emoji sequences and
+of the variation sequences 39, and the books of UTF-16, UTF-32 and their
+encoding schemes 65.
 
 ## Performance
 
@@ -2567,8 +2792,12 @@ Whether a list of code points is an RGI emoji, or an assigned variation
 sequence, is a search in lists of up to 1,614 sequences (the RGI emoji
 ZWJ sequences), in time linear in their length.  The predicates of the
 kinds of emoji sequences look at each code point a few times at most.
+The encoders, decoders, serializers and deserializers of UTF-16 and
+UTF-32, and the checks of well-formedness, go through their input once
+and are tail recursive in execution: decoding three million UTF-16 code
+units takes about a fifth of a second.
 
-Certifying all the 205 books from scratch, the tests and the generated
+Certifying all the 211 books from scratch, the tests and the generated
 tables included, takes about seven minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about twenty to forty-five seconds each:

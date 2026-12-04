@@ -39,8 +39,8 @@
      they are reserved for the UTF-16 encoding form.
      A Unicode scalar value is
      any code point that is not a surrogate [Unicode, D76].
-     Scalar values are what the Unicode encoding forms,
-     and UTF-8 in particular, encode.")
+     Scalar values are what the Unicode encoding forms encode:
+     see @(see utf-8), @(see utf-16) and @(see utf-32).")
    (xdoc::p
     "We represent code points as ACL2 natural numbers,
      never as ACL2 characters,

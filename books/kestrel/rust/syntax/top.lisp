@@ -32,6 +32,8 @@
 (include-book "source-units")
 (include-book "text-direction-check")
 (include-book "differential-testing")
+(include-book "abstract-syntax-trees")
+(include-book "abstract-syntax-operations")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -113,5 +115,11 @@
      (see @(see text-direction-check));
      a source unit in which it finds nothing
      is proved to have none of these characters after a leading shebang.
+     The abstract syntax covers the syntax rules
+     of the Reference at 1.87.0,
+     with a fixtype or constructor named after each rule
+     (see @(see abstract-syntax-trees)),
+     and every node carries its node information
+     (see @(see node-information)).
      Parsing and printing are future work."))
   :order-subtopics t)

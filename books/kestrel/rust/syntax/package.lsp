@@ -23,11 +23,18 @@
 ; (see :DOC C$::SYNTAX-FOR-TOOLS).
 ; The "RUST" package (see ../package.lsp) is for the language formalization.
 
+; Some symbols of the standard packages are not imported,
+; so that the names of Rust constructs are free in this package:
+; the abstract syntax names its fixtypes and constructors
+; after the rules of the Rust Reference
+; (e.g. FUNCTION, TYPE, and UNION, for the rules Function, Type, and Union).
+
 (defpkg "RUST$" (append
                  (set-difference-eq *std-pkg-symbols*
                                     '(block
                                       break
                                       error
+                                      function
                                       loop
                                       newline
                                       position
@@ -37,6 +44,7 @@
                                       type
                                       typep
                                       union
+                                      set::union
                                       unread-char
                                       value
                                       values))
