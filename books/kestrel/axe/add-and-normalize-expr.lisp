@@ -417,6 +417,13 @@
    :hints (("Goal" :in-theory (enable find-bitxor-node-with-same-leaves)))))
 
 (local
+ (defthm <-of-find-bitxor-node-with-same-leaves
+   (implies (and (find-bitxor-node-with-same-leaves candidates target-bvxor-leaves dag-array dag-len) ; no error
+                 (all-< candidates bound))
+            (< (find-bitxor-node-with-same-leaves candidates target-bvxor-leaves dag-array dag-len) bound))
+   :hints (("Goal" :in-theory (enable find-bitxor-node-with-same-leaves)))))
+
+(local
  (defthm not-consp-of-find-bitxor-node-with-same-leaves
    (implies (and (find-bitxor-node-with-same-leaves candidates target-bvxor-leaves dag-array dag-len) ; no error
                  (nat-listp candidates))
@@ -448,6 +455,13 @@
    (implies (and (find-bvxor-node-with-same-leaves candidates size target-bvxor-leaves dag-array dag-len) ; no error
                  (nat-listp candidates))
             (natp (find-bvxor-node-with-same-leaves candidates size target-bvxor-leaves dag-array dag-len)))
+   :hints (("Goal" :in-theory (enable find-bvxor-node-with-same-leaves)))))
+
+(local
+ (defthm <-of-find-bvxor-node-with-same-leaves
+   (implies (and (find-bvxor-node-with-same-leaves candidates size target-bvxor-leaves dag-array dag-len) ; no error
+                 (all-< candidates bound))
+            (< (find-bvxor-node-with-same-leaves candidates size target-bvxor-leaves dag-array dag-len) bound))
    :hints (("Goal" :in-theory (enable find-bvxor-node-with-same-leaves)))))
 
 (local
@@ -489,12 +503,7 @@
            ;; combine the leaves from both args:
            (bitxor-leaves (bitxor-nest-leaves2 darg1 darg2 dag-array dag-len))
            ;; (- (cw "~x0 candidates.~%" (len candidates)))
-           (maybe-equivalent-nodenum (find-bitxor-node-with-same-leaves candidates bitxor-leaves dag-array dag-len))
-           ((when (and maybe-equivalent-nodenum
-                       (not (< maybe-equivalent-nodenum dag-len)) ; todo: prove this can't happen
-                       ))
-            (er hard? 'add-function-call-expr-to-dag-array-compact "Node too big.")
-            (mv :candidate-too-big nil rewrite-stobj2)))
+           (maybe-equivalent-nodenum (find-bitxor-node-with-same-leaves candidates bitxor-leaves dag-array dag-len)))
         (if maybe-equivalent-nodenum
             (mv (erp-nil) maybe-equivalent-nodenum rewrite-stobj2)
           ;; no pre-existing node found:
@@ -527,12 +536,7 @@
               (mv :candidate-too-big nil rewrite-stobj2))
              (bvxor-leaves (bvxor-nest-leaves2 (second dargs) (third dargs) (unquote (first dargs)) dag-array dag-len))
              ;; (- (cw "~x0 candidates.~%" (len candidates)))
-             (maybe-equivalent-nodenum (find-bvxor-node-with-same-leaves candidates size bvxor-leaves dag-array dag-len))
-             ((when (and maybe-equivalent-nodenum
-                         (not (< maybe-equivalent-nodenum dag-len)) ; todo: prove this can't happen
-                         ))
-              (er hard? 'add-function-call-expr-to-dag-array-compact "Node too big.")
-              (mv :candidate-too-big nil rewrite-stobj2)))
+             (maybe-equivalent-nodenum (find-bvxor-node-with-same-leaves candidates size bvxor-leaves dag-array dag-len)))
           (if maybe-equivalent-nodenum
               (mv (erp-nil) maybe-equivalent-nodenum rewrite-stobj2)
             ;; no pre-existing node found:
