@@ -164,7 +164,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define type-array-kind-compatible-3p ((x type-array-kindp)
+(define type-array-kind-compatible-4p ((x type-array-kindp)
                                        (y type-array-kindp))
   :returns (4vl 4vl::p)
   :short "Check whether two array kinds are compatible."
@@ -217,24 +217,24 @@
                   :unknown
                 t)))
 
-(defrule type-array-kind-compatible-3p-under-iff-when-same
-  (iff (type-array-kind-compatible-3p x x)
+(defrule type-array-kind-compatible-4p-under-iff-when-same
+  (iff (type-array-kind-compatible-4p x x)
        t)
-  :enable type-array-kind-compatible-3p)
+  :enable type-array-kind-compatible-4p)
 
-(defrule may-of-type-array-kind-compatible-3p-when-same
-  (4vl::may (type-array-kind-compatible-3p x x))
-  :enable type-array-kind-compatible-3p)
+(defrule may-of-type-array-kind-compatible-4p-when-same
+  (4vl::may (type-array-kind-compatible-4p x x))
+  :enable type-array-kind-compatible-4p)
 
-(defrule type-array-kind-compatible-3p-symmetric
-  (equal (type-array-kind-compatible-3p y x)
-         (type-array-kind-compatible-3p x y))
-  :enable type-array-kind-compatible-3p)
+(defrule type-array-kind-compatible-4p-symmetric
+  (equal (type-array-kind-compatible-4p y x)
+         (type-array-kind-compatible-4p x y))
+  :enable type-array-kind-compatible-4p)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defines type/type-list-compatible-3p-aux
-  (define type-compatible-3p-aux ((x typep)
+(defines type/type-list-compatible-4p-aux
+  (define type-compatible-4p-aux ((x typep)
                                   (y typep)
                                   (completions type-completions-p)
                                   (assumed uid-pair-setp)
@@ -245,7 +245,7 @@
     :long
     (xdoc::topstring
      (xdoc::p
-      "See @(tsee type-compatible-3p) for the notion of compatibility
+      "See @(tsee type-compatible-4p) for the notion of compatibility
        and the meaning of the four-valued result.")
      (xdoc::p
       "The @('assumed') set contains the pairs of @(see UID)s
@@ -265,13 +265,13 @@
                     (type-case y '(:unknown :unknown-builtin))))
           :unknown)
          ((when (type-case x :unknown-scalar))
-          (4vl::and (type-scalar-3p y) :unknown))
+          (4vl::and (type-scalar-4p y) :unknown))
          ((when (type-case y :unknown-scalar))
-          (4vl::and (type-scalar-3p x) :unknown))
+          (4vl::and (type-scalar-4p x) :unknown))
          ((when (type-case x :unknown-arithmetic))
-          (4vl::and (type-arithmetic-3p y) :unknown))
+          (4vl::and (type-arithmetic-4p y) :unknown))
          ((when (type-case y :unknown-arithmetic))
-          (4vl::and (type-arithmetic-3p x) :unknown)))
+          (4vl::and (type-arithmetic-4p x) :unknown)))
       ;; Both types are known.
       (type-case
         x
@@ -307,7 +307,7 @@
                      ;; with any struct with the same tag.
                      ((unless (and x-foundp y-foundp))
                       t))
-                  (type-struni-member-list-compatible-3p-aux
+                  (type-struni-member-list-compatible-4p-aux
                     x-members
                     y-members
                     completions
@@ -322,7 +322,7 @@
                 ;; Distinct types in the same translation unit.
                 (if same-tunit?
                     nil
-                  (type-struni-member-list-compatible-3p-aux
+                  (type-struni-member-list-compatible-4p-aux
                     x.tag/members.members
                     y.tag/members.members
                     completions
@@ -372,27 +372,27 @@
         :array
         (type-case
           y
-          :array (4vl::and$ (type-array-kind-compatible-3p x.kind y.kind)
-                            (type-compatible-3p-aux
+          :array (4vl::and$ (type-array-kind-compatible-4p x.kind y.kind)
+                            (type-compatible-4p-aux
                               x.of y.of completions assumed ienv))
           :otherwise nil)
         :pointer
         (type-case
           y
-          :pointer (type-compatible-3p-aux x.to y.to completions assumed ienv)
+          :pointer (type-compatible-4p-aux x.to y.to completions assumed ienv)
           :otherwise nil)
         :function
         (type-case
           y
-          :function (4vl::and$ (type-compatible-3p-aux
+          :function (4vl::and$ (type-compatible-4p-aux
                                  x.ret y.ret completions assumed ienv)
-                               (type-params-compatible-3p-aux
+                               (type-params-compatible-4p-aux
                                  x.params y.params completions assumed ienv))
           :otherwise nil)
-        :enum (4vl::and (type-integer-3p y) :unknown)
+        :enum (4vl::and (type-integer-4p y) :unknown)
         :otherwise
         (if (type-case y :enum)
-            (4vl::and (type-integer-3p x) :unknown)
+            (4vl::and (type-integer-4p x) :unknown)
           (type-equiv x y))))
     :measure (two-nats-measure
               (tset::cardinality
@@ -403,7 +403,7 @@
                   (uid-pair-sfix assumed)))
               (max (type-count x) (type-count y))))
 
-  (define type-struni-member-list-compatible-3p-aux
+  (define type-struni-member-list-compatible-4p-aux
     ((x type-struni-member-listp)
      (y type-struni-member-listp)
      (completions type-completions-p)
@@ -416,7 +416,7 @@
     (xdoc::topstring
      (xdoc::p
       "This implements the ``correspondence'' check
-       described in @(tsee type-compatible-3p)."))
+       described in @(tsee type-compatible-4p)."))
     (b* (((when (endp x))
           (endp y))
          ((when (endp y))
@@ -425,9 +425,9 @@
          ((type-struni-member member-y) (first y))
          ((unless (equal member-x.name? member-y.name?))
           nil))
-      (4vl::and$ (type-compatible-3p-aux
+      (4vl::and$ (type-compatible-4p-aux
                    member-x.type member-y.type completions assumed ienv)
-                 (type-struni-member-list-compatible-3p-aux
+                 (type-struni-member-list-compatible-4p-aux
                    (rest x) (rest y) completions assumed ienv)))
     :measure (two-nats-measure
               (tset::cardinality
@@ -439,7 +439,7 @@
               (max (type-struni-member-list-count x)
                    (type-struni-member-list-count y))))
 
-  (define type-params-compatible-3p-aux ((x type-params-p)
+  (define type-params-compatible-4p-aux ((x type-params-p)
                                          (y type-params-p)
                                          (completions type-completions-p)
                                          (assumed uid-pair-setp)
@@ -493,12 +493,12 @@
       (type-params-case
         y
         :prototype (if (equal x.ellipsis y.ellipsis)
-                       (type-list-compatible-3p-aux
+                       (type-list-compatible-4p-aux
                          x.params y.params completions assumed ienv)
                      nil)
         :old-style (if x.ellipsis
                        nil
-                     (type-list-compatible-3p-aux
+                     (type-list-compatible-4p-aux
                        x.params
                        (type-list-default-arg-promote y.params ienv)
                        completions
@@ -506,7 +506,7 @@
                        ienv))
         :unspecified (if x.ellipsis
                          nil
-                       (type-list-compatible-3p-aux
+                       (type-list-compatible-4p-aux
                          x.params
                          (type-list-default-arg-promote x.params ienv)
                          completions
@@ -517,7 +517,7 @@
         y
         :prototype (if y.ellipsis
                        nil
-                     (type-list-compatible-3p-aux
+                     (type-list-compatible-4p-aux
                        (type-list-default-arg-promote x.params ienv)
                        y.params
                        completions
@@ -529,7 +529,7 @@
         y
         :prototype (if y.ellipsis
                        nil
-                     (type-list-compatible-3p-aux
+                     (type-list-compatible-4p-aux
                        (type-list-default-arg-promote y.params ienv)
                        y.params
                        completions
@@ -546,7 +546,7 @@
               (max (type-params-count x)
                    (type-params-count y))))
 
-  (define type-list-compatible-3p-aux ((x type-listp)
+  (define type-list-compatible-4p-aux ((x type-listp)
                                        (y type-listp)
                                        (completions type-completions-p)
                                        (assumed uid-pair-setp)
@@ -563,9 +563,9 @@
           (endp y))
          ((when (endp y))
           nil))
-      (4vl::and$ (type-compatible-3p-aux
+      (4vl::and$ (type-compatible-4p-aux
                    (first x) (first y) completions assumed ienv)
-                 (type-list-compatible-3p-aux
+                 (type-list-compatible-4p-aux
                    (rest x) (rest y) completions assumed ienv)))
     :measure (two-nats-measure
               (tset::cardinality
@@ -584,649 +584,649 @@
   :flag-local nil
   ///
 
-  (fty::deffixequiv-mutual type/type-list-compatible-3p-aux))
+  (fty::deffixequiv-mutual type/type-list-compatible-4p-aux))
 
 (local
-  (defthm-type/type-list-compatible-3p-aux-flag
-    (defthm type-compatible-3p-aux-when-same-lemma
+  (defthm-type/type-list-compatible-4p-aux-flag
+    (defthm type-compatible-4p-aux-when-same-lemma
       (implies (and (equal x y)
                     (not (type-has-contradictionp x)))
-               (4vl::may (type-compatible-3p-aux
+               (4vl::may (type-compatible-4p-aux
                            x y completions assumed ienv)))
-      :flag type-compatible-3p-aux)
-    (defthm type-struni-member-list-compatible-3p-aux-when-same-lemma
+      :flag type-compatible-4p-aux)
+    (defthm type-struni-member-list-compatible-4p-aux-when-same-lemma
       (implies (and (equal x y)
                     (not (type-struni-member-list-has-contradictionp x)))
-               (4vl::may (type-struni-member-list-compatible-3p-aux
+               (4vl::may (type-struni-member-list-compatible-4p-aux
                            x y completions assumed ienv)))
-      :flag type-struni-member-list-compatible-3p-aux)
-    (defthm type-params-compatible-3p-aux-when-same-lemma
+      :flag type-struni-member-list-compatible-4p-aux)
+    (defthm type-params-compatible-4p-aux-when-same-lemma
       (implies (and (equal x y)
                     (not (type-params-has-contradictionp x)))
-               (4vl::may (type-params-compatible-3p-aux
+               (4vl::may (type-params-compatible-4p-aux
                            x y completions assumed ienv)))
-      :flag type-params-compatible-3p-aux)
-    (defthm type-list-compatible-3p-aux-when-same-lemma
+      :flag type-params-compatible-4p-aux)
+    (defthm type-list-compatible-4p-aux-when-same-lemma
       (implies (and (equal x y)
                     (not (type-list-has-contradictionp x)))
-               (4vl::may (type-list-compatible-3p-aux
+               (4vl::may (type-list-compatible-4p-aux
                            x y completions assumed ienv)))
-      :flag type-list-compatible-3p-aux)
+      :flag type-list-compatible-4p-aux)
     :hints (("Goal"
              :in-theory
-             (enable type-compatible-3p-aux
-                     type-struni-member-list-compatible-3p-aux
-                     type-params-compatible-3p-aux
-                     type-list-compatible-3p-aux
-                     type/type-list-compatible-3p-aux-flag
+             (enable type-compatible-4p-aux
+                     type-struni-member-list-compatible-4p-aux
+                     type-params-compatible-4p-aux
+                     type-list-compatible-4p-aux
+                     type/type-list-compatible-4p-aux-flag
                      type-has-contradictionp
                      type-struni-member-list-has-contradictionp
                      type-params-has-contradictionp
                      type-list-has-contradictionp)))))
 
-(defrule may-of-type-compatible-3p-aux-when-same
+(defrule may-of-type-compatible-4p-aux-when-same
   (implies (not (type-has-contradictionp x))
-           (4vl::may (type-compatible-3p-aux x x completions assumed ienv))))
+           (4vl::may (type-compatible-4p-aux x x completions assumed ienv))))
 
-(defrule may-of-type-struni-member-list-compatible-3p-aux-when-same
+(defrule may-of-type-struni-member-list-compatible-4p-aux-when-same
   (implies (not (type-struni-member-list-has-contradictionp x))
-           (4vl::may (type-struni-member-list-compatible-3p-aux
+           (4vl::may (type-struni-member-list-compatible-4p-aux
                        x x completions assumed ienv))))
 
-(defrule may-of-type-params-compatible-3p-aux-when-same
+(defrule may-of-type-params-compatible-4p-aux-when-same
   (implies (not (type-params-has-contradictionp x))
            (4vl::may
-             (type-params-compatible-3p-aux x x completions assumed ienv))))
+             (type-params-compatible-4p-aux x x completions assumed ienv))))
 
-(defrule may-of-type-list-compatible-3p-aux-when-same
+(defrule may-of-type-list-compatible-4p-aux-when-same
   (implies (not (type-list-has-contradictionp x))
            (4vl::may
-             (type-list-compatible-3p-aux x x completions assumed ienv))))
+             (type-list-compatible-4p-aux x x completions assumed ienv))))
 
-(defrule type-compatible-3p-aux-under-iff-when-same
+(defrule type-compatible-4p-aux-under-iff-when-same
   (implies (not (type-has-contradictionp x))
-           (iff (type-compatible-3p-aux x x completions assumed ienv)
+           (iff (type-compatible-4p-aux x x completions assumed ienv)
                 t))
-  :use may-of-type-compatible-3p-aux-when-same
-  :disable may-of-type-compatible-3p-aux-when-same)
+  :use may-of-type-compatible-4p-aux-when-same
+  :disable may-of-type-compatible-4p-aux-when-same)
 
-(defrule type-struni-member-list-compatible-3p-aux-under-iff-when-same
+(defrule type-struni-member-list-compatible-4p-aux-under-iff-when-same
   (implies (not (type-struni-member-list-has-contradictionp x))
-           (iff (type-struni-member-list-compatible-3p-aux
+           (iff (type-struni-member-list-compatible-4p-aux
                   x x completions assumed ienv)
                 t))
-  :use may-of-type-struni-member-list-compatible-3p-aux-when-same
-  :disable may-of-type-struni-member-list-compatible-3p-aux-when-same)
+  :use may-of-type-struni-member-list-compatible-4p-aux-when-same
+  :disable may-of-type-struni-member-list-compatible-4p-aux-when-same)
 
-(defrule type-params-compatible-3p-aux-under-iff-when-same
+(defrule type-params-compatible-4p-aux-under-iff-when-same
   (implies (not (type-params-has-contradictionp x))
-           (iff (type-params-compatible-3p-aux x x completions assumed ienv)
+           (iff (type-params-compatible-4p-aux x x completions assumed ienv)
                 t))
-  :use may-of-type-params-compatible-3p-aux-when-same
-  :disable may-of-type-params-compatible-3p-aux-when-same)
+  :use may-of-type-params-compatible-4p-aux-when-same
+  :disable may-of-type-params-compatible-4p-aux-when-same)
 
-(defrule type-list-compatible-3p-aux-under-iff-when-same
+(defrule type-list-compatible-4p-aux-under-iff-when-same
   (implies (not (type-list-has-contradictionp x))
-           (iff (type-list-compatible-3p-aux x x completions assumed ienv)
+           (iff (type-list-compatible-4p-aux x x completions assumed ienv)
                 t))
-  :use may-of-type-list-compatible-3p-aux-when-same
-  :disable may-of-type-list-compatible-3p-aux-when-same)
+  :use may-of-type-list-compatible-4p-aux-when-same
+  :disable may-of-type-list-compatible-4p-aux-when-same)
 
-(defthm-type/type-list-compatible-3p-aux-flag
-  (defthm type-compatible-3p-aux-symmetric
-    (equal (type-compatible-3p-aux
+(defthm-type/type-list-compatible-4p-aux-flag
+  (defthm type-compatible-4p-aux-symmetric
+    (equal (type-compatible-4p-aux
              y x completions (uid-pair-set-swap assumed) ienv)
-           (type-compatible-3p-aux x y completions assumed ienv))
-    :flag type-compatible-3p-aux
-    :hints ('(:expand (type-compatible-3p-aux
+           (type-compatible-4p-aux x y completions assumed ienv))
+    :flag type-compatible-4p-aux
+    :hints ('(:expand (type-compatible-4p-aux
                         y x completions (uid-pair-set-swap assumed) ienv))))
-  (defthm type-struni-member-list-compatible-3p-aux-symmetric
-    (equal (type-struni-member-list-compatible-3p-aux
+  (defthm type-struni-member-list-compatible-4p-aux-symmetric
+    (equal (type-struni-member-list-compatible-4p-aux
              y x completions (uid-pair-set-swap assumed) ienv)
-           (type-struni-member-list-compatible-3p-aux
+           (type-struni-member-list-compatible-4p-aux
              x y completions assumed ienv))
-    :flag type-struni-member-list-compatible-3p-aux
-    :hints ('(:expand (type-struni-member-list-compatible-3p-aux
+    :flag type-struni-member-list-compatible-4p-aux
+    :hints ('(:expand (type-struni-member-list-compatible-4p-aux
                         y x completions (uid-pair-set-swap assumed) ienv))))
-  (defthm type-params-compatible-3p-aux-symmetric
-    (equal (type-params-compatible-3p-aux
+  (defthm type-params-compatible-4p-aux-symmetric
+    (equal (type-params-compatible-4p-aux
              y x completions (uid-pair-set-swap assumed) ienv)
-           (type-params-compatible-3p-aux x y completions assumed ienv))
-    :flag type-params-compatible-3p-aux
-    :hints ('(:expand (type-params-compatible-3p-aux
+           (type-params-compatible-4p-aux x y completions assumed ienv))
+    :flag type-params-compatible-4p-aux
+    :hints ('(:expand (type-params-compatible-4p-aux
                         y x completions (uid-pair-set-swap assumed) ienv))))
-  (defthm type-list-compatible-3p-aux-symmetric
-    (equal (type-list-compatible-3p-aux
+  (defthm type-list-compatible-4p-aux-symmetric
+    (equal (type-list-compatible-4p-aux
              y x completions (uid-pair-set-swap assumed) ienv)
-           (type-list-compatible-3p-aux x y completions assumed ienv))
-    :flag type-list-compatible-3p-aux
-    :hints ('(:expand (type-list-compatible-3p-aux
+           (type-list-compatible-4p-aux x y completions assumed ienv))
+    :flag type-list-compatible-4p-aux
+    :hints ('(:expand (type-list-compatible-4p-aux
                         y x completions (uid-pair-set-swap assumed) ienv))))
   :hints (("Goal"
-           :in-theory (enable type-compatible-3p-aux
-                              type-struni-member-list-compatible-3p-aux
-                              type-params-compatible-3p-aux
-                              type-list-compatible-3p-aux
-                              type/type-list-compatible-3p-aux-flag))))
+           :in-theory (enable type-compatible-4p-aux
+                              type-struni-member-list-compatible-4p-aux
+                              type-params-compatible-4p-aux
+                              type-list-compatible-4p-aux
+                              type/type-list-compatible-4p-aux-flag))))
 
 ;; Anti-monotonicity in the completions map.
 
-(defthm-type/type-list-compatible-3p-aux-flag
-  (defthm type-compatible-3p-aux-when-submap
+(defthm-type/type-list-compatible-4p-aux-flag
+  (defthm type-compatible-4p-aux-when-submap
     (implies (tmap::submap (type-completions-fix completions1)
                            (type-completions-fix completions))
-             (4vl::truth<= (type-compatible-3p-aux
+             (4vl::truth<= (type-compatible-4p-aux
                              x y completions assumed ienv)
-                           (type-compatible-3p-aux
+                           (type-compatible-4p-aux
                              x y completions1 assumed ienv)))
-    :flag type-compatible-3p-aux
-    :hints ('(:expand ((type-compatible-3p-aux
+    :flag type-compatible-4p-aux
+    :hints ('(:expand ((type-compatible-4p-aux
                          x y completions assumed ienv)
-                       (type-compatible-3p-aux
+                       (type-compatible-4p-aux
                          x y completions1 assumed ienv)))))
-  (defthm type-struni-member-list-compatible-3p-aux-when-submap
+  (defthm type-struni-member-list-compatible-4p-aux-when-submap
     (implies (tmap::submap (type-completions-fix completions1)
                            (type-completions-fix completions))
-             (4vl::truth<= (type-struni-member-list-compatible-3p-aux
+             (4vl::truth<= (type-struni-member-list-compatible-4p-aux
                              x y completions assumed ienv)
-                           (type-struni-member-list-compatible-3p-aux
+                           (type-struni-member-list-compatible-4p-aux
                              x y completions1 assumed ienv)))
-    :flag type-struni-member-list-compatible-3p-aux
-    :hints ('(:expand ((type-struni-member-list-compatible-3p-aux
+    :flag type-struni-member-list-compatible-4p-aux
+    :hints ('(:expand ((type-struni-member-list-compatible-4p-aux
                          x y completions assumed ienv)
-                       (type-struni-member-list-compatible-3p-aux
+                       (type-struni-member-list-compatible-4p-aux
                          x y completions1 assumed ienv)))))
-  (defthm type-params-compatible-3p-aux-when-submap
+  (defthm type-params-compatible-4p-aux-when-submap
     (implies (tmap::submap (type-completions-fix completions1)
                            (type-completions-fix completions))
-             (4vl::truth<= (type-params-compatible-3p-aux
+             (4vl::truth<= (type-params-compatible-4p-aux
                              x y completions assumed ienv)
-                           (type-params-compatible-3p-aux
+                           (type-params-compatible-4p-aux
                              x y completions1 assumed ienv)))
-    :flag type-params-compatible-3p-aux
-    :hints ('(:expand ((type-params-compatible-3p-aux
+    :flag type-params-compatible-4p-aux
+    :hints ('(:expand ((type-params-compatible-4p-aux
                          x y completions assumed ienv)
-                       (type-params-compatible-3p-aux
+                       (type-params-compatible-4p-aux
                          x y completions1 assumed ienv)))))
-  (defthm type-list-compatible-3p-aux-when-submap
+  (defthm type-list-compatible-4p-aux-when-submap
     (implies (tmap::submap (type-completions-fix completions1)
                            (type-completions-fix completions))
-             (4vl::truth<= (type-list-compatible-3p-aux
+             (4vl::truth<= (type-list-compatible-4p-aux
                              x y completions assumed ienv)
-                           (type-list-compatible-3p-aux
+                           (type-list-compatible-4p-aux
                              x y completions1 assumed ienv)))
-    :flag type-list-compatible-3p-aux
-    :hints ('(:expand ((type-list-compatible-3p-aux
+    :flag type-list-compatible-4p-aux
+    :hints ('(:expand ((type-list-compatible-4p-aux
                          x y completions assumed ienv)
-                       (type-list-compatible-3p-aux
+                       (type-list-compatible-4p-aux
                          x y completions1 assumed ienv)))))
   :hints (("Goal"
            :in-theory
            (enable tmap::lookup-when-submap-and-in-of-keys
-                   type-compatible-3p-aux
-                   type-struni-member-list-compatible-3p-aux
-                   type-params-compatible-3p-aux
-                   type-list-compatible-3p-aux
-                   type/type-list-compatible-3p-aux-flag))))
+                   type-compatible-4p-aux
+                   type-struni-member-list-compatible-4p-aux
+                   type-params-compatible-4p-aux
+                   type-list-compatible-4p-aux
+                   type/type-list-compatible-4p-aux-flag))))
 
 ;; Monotonicity in the assumed pairs.
 
-(defthm-type/type-list-compatible-3p-aux-flag
-  (defthm type-compatible-3p-aux-of-union
-    (4vl::truth<= (type-compatible-3p-aux
+(defthm-type/type-list-compatible-4p-aux-flag
+  (defthm type-compatible-4p-aux-of-union
+    (4vl::truth<= (type-compatible-4p-aux
                     x y completions assumed ienv)
-                  (type-compatible-3p-aux
+                  (type-compatible-4p-aux
                     x y completions
                     (tset::union (uid-pair-sfix assumed)
                                  (uid-pair-sfix extra))
                     ienv))
-    :flag type-compatible-3p-aux
-    :hints ('(:expand ((type-compatible-3p-aux
+    :flag type-compatible-4p-aux
+    :hints ('(:expand ((type-compatible-4p-aux
                          x y completions assumed ienv)
-                       (type-compatible-3p-aux
+                       (type-compatible-4p-aux
                          x y completions
                          (tset::union (uid-pair-sfix assumed)
                                       (uid-pair-sfix extra))
                          ienv)))))
-  (defthm type-struni-member-list-compatible-3p-aux-of-union
-    (4vl::truth<= (type-struni-member-list-compatible-3p-aux
+  (defthm type-struni-member-list-compatible-4p-aux-of-union
+    (4vl::truth<= (type-struni-member-list-compatible-4p-aux
                     x y completions assumed ienv)
-                  (type-struni-member-list-compatible-3p-aux
+                  (type-struni-member-list-compatible-4p-aux
                     x y completions
                     (tset::union (uid-pair-sfix assumed)
                                  (uid-pair-sfix extra))
                     ienv))
-    :flag type-struni-member-list-compatible-3p-aux
-    :hints ('(:expand ((type-struni-member-list-compatible-3p-aux
+    :flag type-struni-member-list-compatible-4p-aux
+    :hints ('(:expand ((type-struni-member-list-compatible-4p-aux
                          x y completions assumed ienv)
-                       (type-struni-member-list-compatible-3p-aux
+                       (type-struni-member-list-compatible-4p-aux
                          x y completions
                          (tset::union (uid-pair-sfix assumed)
                                       (uid-pair-sfix extra))
                          ienv)))))
-  (defthm type-params-compatible-3p-aux-of-union
-    (4vl::truth<= (type-params-compatible-3p-aux
+  (defthm type-params-compatible-4p-aux-of-union
+    (4vl::truth<= (type-params-compatible-4p-aux
                     x y completions assumed ienv)
-                  (type-params-compatible-3p-aux
+                  (type-params-compatible-4p-aux
                     x y completions
                     (tset::union (uid-pair-sfix assumed)
                                  (uid-pair-sfix extra))
                     ienv))
-    :flag type-params-compatible-3p-aux
-    :hints ('(:expand ((type-params-compatible-3p-aux
+    :flag type-params-compatible-4p-aux
+    :hints ('(:expand ((type-params-compatible-4p-aux
                          x y completions assumed ienv)
-                       (type-params-compatible-3p-aux
+                       (type-params-compatible-4p-aux
                          x y completions
                          (tset::union (uid-pair-sfix assumed)
                                       (uid-pair-sfix extra))
                          ienv)))))
-  (defthm type-list-compatible-3p-aux-of-union
-    (4vl::truth<= (type-list-compatible-3p-aux
+  (defthm type-list-compatible-4p-aux-of-union
+    (4vl::truth<= (type-list-compatible-4p-aux
                     x y completions assumed ienv)
-                  (type-list-compatible-3p-aux
+                  (type-list-compatible-4p-aux
                     x y completions
                     (tset::union (uid-pair-sfix assumed)
                                  (uid-pair-sfix extra))
                     ienv))
-    :flag type-list-compatible-3p-aux
-    :hints ('(:expand ((type-list-compatible-3p-aux
+    :flag type-list-compatible-4p-aux
+    :hints ('(:expand ((type-list-compatible-4p-aux
                          x y completions assumed ienv)
-                       (type-list-compatible-3p-aux
+                       (type-list-compatible-4p-aux
                          x y completions
                          (tset::union (uid-pair-sfix assumed)
                                       (uid-pair-sfix extra))
                          ienv)))))
   :hints (("Goal"
            :in-theory
-           (enable type-compatible-3p-aux
-                   type-struni-member-list-compatible-3p-aux
-                   type-params-compatible-3p-aux
-                   type-list-compatible-3p-aux
-                   type/type-list-compatible-3p-aux-flag))))
+           (enable type-compatible-4p-aux
+                   type-struni-member-list-compatible-4p-aux
+                   type-params-compatible-4p-aux
+                   type-list-compatible-4p-aux
+                   type/type-list-compatible-4p-aux-flag))))
 
-(defrule type-compatible-3p-aux-when-subset
+(defrule type-compatible-4p-aux-when-subset
   (implies (tset::subset (uid-pair-sfix assumed)
                          (uid-pair-sfix assumed2))
-           (4vl::truth<= (type-compatible-3p-aux
+           (4vl::truth<= (type-compatible-4p-aux
                            x y completions assumed ienv)
-                         (type-compatible-3p-aux
+                         (type-compatible-4p-aux
                            x y completions assumed2 ienv)))
-  :use (:instance type-compatible-3p-aux-of-union
+  :use (:instance type-compatible-4p-aux-of-union
                   (extra assumed2))
-  :disable type-compatible-3p-aux-of-union)
+  :disable type-compatible-4p-aux-of-union)
 
-(defrule type-struni-member-list-compatible-3p-aux-when-subset
+(defrule type-struni-member-list-compatible-4p-aux-when-subset
   (implies (tset::subset (uid-pair-sfix assumed)
                          (uid-pair-sfix assumed2))
-           (4vl::truth<= (type-struni-member-list-compatible-3p-aux
+           (4vl::truth<= (type-struni-member-list-compatible-4p-aux
                            x y completions assumed ienv)
-                         (type-struni-member-list-compatible-3p-aux
+                         (type-struni-member-list-compatible-4p-aux
                            x y completions assumed2 ienv)))
-  :use (:instance type-struni-member-list-compatible-3p-aux-of-union
+  :use (:instance type-struni-member-list-compatible-4p-aux-of-union
                   (extra assumed2))
-  :disable type-struni-member-list-compatible-3p-aux-of-union)
+  :disable type-struni-member-list-compatible-4p-aux-of-union)
 
-(defrule type-params-compatible-3p-aux-when-subset
+(defrule type-params-compatible-4p-aux-when-subset
   (implies (tset::subset (uid-pair-sfix assumed)
                          (uid-pair-sfix assumed2))
-           (4vl::truth<= (type-params-compatible-3p-aux
+           (4vl::truth<= (type-params-compatible-4p-aux
                            x y completions assumed ienv)
-                         (type-params-compatible-3p-aux
+                         (type-params-compatible-4p-aux
                            x y completions assumed2 ienv)))
-  :use (:instance type-params-compatible-3p-aux-of-union
+  :use (:instance type-params-compatible-4p-aux-of-union
                   (extra assumed2))
-  :disable type-params-compatible-3p-aux-of-union)
+  :disable type-params-compatible-4p-aux-of-union)
 
-(defrule type-list-compatible-3p-aux-when-subset
+(defrule type-list-compatible-4p-aux-when-subset
   (implies (tset::subset (uid-pair-sfix assumed)
                          (uid-pair-sfix assumed2))
-           (4vl::truth<= (type-list-compatible-3p-aux
+           (4vl::truth<= (type-list-compatible-4p-aux
                            x y completions assumed ienv)
-                         (type-list-compatible-3p-aux
+                         (type-list-compatible-4p-aux
                            x y completions assumed2 ienv)))
-  :use (:instance type-list-compatible-3p-aux-of-union
+  :use (:instance type-list-compatible-4p-aux-of-union
                   (extra assumed2))
-  :disable type-list-compatible-3p-aux-of-union)
+  :disable type-list-compatible-4p-aux-of-union)
 
 ;; The boolean projections of the two monotonicity properties,
 ;; binding the free map or set either from the projected fact
 ;; (the -fix versions, with fixed hypotheses)
 ;; or from the submap or subset hypothesis.
 
-(defrule may-of-type-compatible-3p-aux-when-submap-fix
-  (implies (and (4vl::may (type-compatible-3p-aux
+(defrule may-of-type-compatible-4p-aux-when-submap-fix
+  (implies (and (4vl::may (type-compatible-4p-aux
                             x y completions assumed ienv))
                 (tmap::submap (type-completions-fix completions1)
                               (type-completions-fix completions)))
-           (4vl::may (type-compatible-3p-aux
+           (4vl::may (type-compatible-4p-aux
                        x y completions1 assumed ienv)))
-  :use type-compatible-3p-aux-when-submap
-  :disable type-compatible-3p-aux-when-submap)
+  :use type-compatible-4p-aux-when-submap
+  :disable type-compatible-4p-aux-when-submap)
 
-(defrule may-of-type-compatible-3p-aux-when-submap
+(defrule may-of-type-compatible-4p-aux-when-submap
   (implies (and (tmap::submap completions1 completions)
                 (type-completions-p completions)
-                (4vl::may (type-compatible-3p-aux
+                (4vl::may (type-compatible-4p-aux
                             x y completions assumed ienv)))
-           (4vl::may (type-compatible-3p-aux
+           (4vl::may (type-compatible-4p-aux
                        x y completions1 assumed ienv)))
-  :use may-of-type-compatible-3p-aux-when-submap-fix
-  :disable may-of-type-compatible-3p-aux-when-submap-fix)
+  :use may-of-type-compatible-4p-aux-when-submap-fix
+  :disable may-of-type-compatible-4p-aux-when-submap-fix)
 
-(defrule may-of-type-struni-member-list-compatible-3p-aux-when-submap-fix
-  (implies (and (4vl::may (type-struni-member-list-compatible-3p-aux
+(defrule may-of-type-struni-member-list-compatible-4p-aux-when-submap-fix
+  (implies (and (4vl::may (type-struni-member-list-compatible-4p-aux
                             x y completions assumed ienv))
                 (tmap::submap (type-completions-fix completions1)
                               (type-completions-fix completions)))
-           (4vl::may (type-struni-member-list-compatible-3p-aux
+           (4vl::may (type-struni-member-list-compatible-4p-aux
                        x y completions1 assumed ienv)))
-  :use type-struni-member-list-compatible-3p-aux-when-submap
-  :disable type-struni-member-list-compatible-3p-aux-when-submap)
+  :use type-struni-member-list-compatible-4p-aux-when-submap
+  :disable type-struni-member-list-compatible-4p-aux-when-submap)
 
-(defrule may-of-type-struni-member-list-compatible-3p-aux-when-submap
+(defrule may-of-type-struni-member-list-compatible-4p-aux-when-submap
   (implies (and (tmap::submap completions1 completions)
                 (type-completions-p completions)
-                (4vl::may (type-struni-member-list-compatible-3p-aux
+                (4vl::may (type-struni-member-list-compatible-4p-aux
                             x y completions assumed ienv)))
-           (4vl::may (type-struni-member-list-compatible-3p-aux
+           (4vl::may (type-struni-member-list-compatible-4p-aux
                        x y completions1 assumed ienv)))
-  :use may-of-type-struni-member-list-compatible-3p-aux-when-submap-fix
-  :disable may-of-type-struni-member-list-compatible-3p-aux-when-submap-fix)
+  :use may-of-type-struni-member-list-compatible-4p-aux-when-submap-fix
+  :disable may-of-type-struni-member-list-compatible-4p-aux-when-submap-fix)
 
-(defrule may-of-type-params-compatible-3p-aux-when-submap-fix
-  (implies (and (4vl::may (type-params-compatible-3p-aux
+(defrule may-of-type-params-compatible-4p-aux-when-submap-fix
+  (implies (and (4vl::may (type-params-compatible-4p-aux
                             x y completions assumed ienv))
                 (tmap::submap (type-completions-fix completions1)
                               (type-completions-fix completions)))
-           (4vl::may (type-params-compatible-3p-aux
+           (4vl::may (type-params-compatible-4p-aux
                        x y completions1 assumed ienv)))
-  :use type-params-compatible-3p-aux-when-submap
-  :disable type-params-compatible-3p-aux-when-submap)
+  :use type-params-compatible-4p-aux-when-submap
+  :disable type-params-compatible-4p-aux-when-submap)
 
-(defrule may-of-type-params-compatible-3p-aux-when-submap
+(defrule may-of-type-params-compatible-4p-aux-when-submap
   (implies (and (tmap::submap completions1 completions)
                 (type-completions-p completions)
-                (4vl::may (type-params-compatible-3p-aux
+                (4vl::may (type-params-compatible-4p-aux
                             x y completions assumed ienv)))
-           (4vl::may (type-params-compatible-3p-aux
+           (4vl::may (type-params-compatible-4p-aux
                        x y completions1 assumed ienv)))
-  :use may-of-type-params-compatible-3p-aux-when-submap-fix
-  :disable may-of-type-params-compatible-3p-aux-when-submap-fix)
+  :use may-of-type-params-compatible-4p-aux-when-submap-fix
+  :disable may-of-type-params-compatible-4p-aux-when-submap-fix)
 
-(defrule may-of-type-list-compatible-3p-aux-when-submap-fix
-  (implies (and (4vl::may (type-list-compatible-3p-aux
+(defrule may-of-type-list-compatible-4p-aux-when-submap-fix
+  (implies (and (4vl::may (type-list-compatible-4p-aux
                             x y completions assumed ienv))
                 (tmap::submap (type-completions-fix completions1)
                               (type-completions-fix completions)))
-           (4vl::may (type-list-compatible-3p-aux
+           (4vl::may (type-list-compatible-4p-aux
                        x y completions1 assumed ienv)))
-  :use type-list-compatible-3p-aux-when-submap
-  :disable type-list-compatible-3p-aux-when-submap)
+  :use type-list-compatible-4p-aux-when-submap
+  :disable type-list-compatible-4p-aux-when-submap)
 
-(defrule may-of-type-list-compatible-3p-aux-when-submap
+(defrule may-of-type-list-compatible-4p-aux-when-submap
   (implies (and (tmap::submap completions1 completions)
                 (type-completions-p completions)
-                (4vl::may (type-list-compatible-3p-aux
+                (4vl::may (type-list-compatible-4p-aux
                             x y completions assumed ienv)))
-           (4vl::may (type-list-compatible-3p-aux
+           (4vl::may (type-list-compatible-4p-aux
                        x y completions1 assumed ienv)))
-  :use may-of-type-list-compatible-3p-aux-when-submap-fix
-  :disable may-of-type-list-compatible-3p-aux-when-submap-fix)
+  :use may-of-type-list-compatible-4p-aux-when-submap-fix
+  :disable may-of-type-list-compatible-4p-aux-when-submap-fix)
 
-(defrule must-of-type-compatible-3p-aux-when-submap-fix
-  (implies (and (4vl::must (type-compatible-3p-aux
+(defrule must-of-type-compatible-4p-aux-when-submap-fix
+  (implies (and (4vl::must (type-compatible-4p-aux
                              x y completions assumed ienv))
                 (tmap::submap (type-completions-fix completions1)
                               (type-completions-fix completions)))
-           (4vl::must (type-compatible-3p-aux
+           (4vl::must (type-compatible-4p-aux
                         x y completions1 assumed ienv)))
-  :use type-compatible-3p-aux-when-submap
-  :disable type-compatible-3p-aux-when-submap)
+  :use type-compatible-4p-aux-when-submap
+  :disable type-compatible-4p-aux-when-submap)
 
-(defrule must-of-type-compatible-3p-aux-when-submap
+(defrule must-of-type-compatible-4p-aux-when-submap
   (implies (and (tmap::submap completions1 completions)
                 (type-completions-p completions)
-                (4vl::must (type-compatible-3p-aux
+                (4vl::must (type-compatible-4p-aux
                              x y completions assumed ienv)))
-           (4vl::must (type-compatible-3p-aux
+           (4vl::must (type-compatible-4p-aux
                         x y completions1 assumed ienv)))
-  :use must-of-type-compatible-3p-aux-when-submap-fix
-  :disable must-of-type-compatible-3p-aux-when-submap-fix)
+  :use must-of-type-compatible-4p-aux-when-submap-fix
+  :disable must-of-type-compatible-4p-aux-when-submap-fix)
 
-(defrule must-of-type-struni-member-list-compatible-3p-aux-when-submap-fix
-  (implies (and (4vl::must (type-struni-member-list-compatible-3p-aux
+(defrule must-of-type-struni-member-list-compatible-4p-aux-when-submap-fix
+  (implies (and (4vl::must (type-struni-member-list-compatible-4p-aux
                              x y completions assumed ienv))
                 (tmap::submap (type-completions-fix completions1)
                               (type-completions-fix completions)))
-           (4vl::must (type-struni-member-list-compatible-3p-aux
+           (4vl::must (type-struni-member-list-compatible-4p-aux
                         x y completions1 assumed ienv)))
-  :use type-struni-member-list-compatible-3p-aux-when-submap
-  :disable type-struni-member-list-compatible-3p-aux-when-submap)
+  :use type-struni-member-list-compatible-4p-aux-when-submap
+  :disable type-struni-member-list-compatible-4p-aux-when-submap)
 
-(defrule must-of-type-struni-member-list-compatible-3p-aux-when-submap
+(defrule must-of-type-struni-member-list-compatible-4p-aux-when-submap
   (implies (and (tmap::submap completions1 completions)
                 (type-completions-p completions)
-                (4vl::must (type-struni-member-list-compatible-3p-aux
+                (4vl::must (type-struni-member-list-compatible-4p-aux
                              x y completions assumed ienv)))
-           (4vl::must (type-struni-member-list-compatible-3p-aux
+           (4vl::must (type-struni-member-list-compatible-4p-aux
                         x y completions1 assumed ienv)))
-  :use must-of-type-struni-member-list-compatible-3p-aux-when-submap-fix
+  :use must-of-type-struni-member-list-compatible-4p-aux-when-submap-fix
   :disable
-  must-of-type-struni-member-list-compatible-3p-aux-when-submap-fix)
+  must-of-type-struni-member-list-compatible-4p-aux-when-submap-fix)
 
-(defrule must-of-type-params-compatible-3p-aux-when-submap-fix
-  (implies (and (4vl::must (type-params-compatible-3p-aux
+(defrule must-of-type-params-compatible-4p-aux-when-submap-fix
+  (implies (and (4vl::must (type-params-compatible-4p-aux
                              x y completions assumed ienv))
                 (tmap::submap (type-completions-fix completions1)
                               (type-completions-fix completions)))
-           (4vl::must (type-params-compatible-3p-aux
+           (4vl::must (type-params-compatible-4p-aux
                         x y completions1 assumed ienv)))
-  :use type-params-compatible-3p-aux-when-submap
-  :disable type-params-compatible-3p-aux-when-submap)
+  :use type-params-compatible-4p-aux-when-submap
+  :disable type-params-compatible-4p-aux-when-submap)
 
-(defrule must-of-type-params-compatible-3p-aux-when-submap
+(defrule must-of-type-params-compatible-4p-aux-when-submap
   (implies (and (tmap::submap completions1 completions)
                 (type-completions-p completions)
-                (4vl::must (type-params-compatible-3p-aux
+                (4vl::must (type-params-compatible-4p-aux
                              x y completions assumed ienv)))
-           (4vl::must (type-params-compatible-3p-aux
+           (4vl::must (type-params-compatible-4p-aux
                         x y completions1 assumed ienv)))
-  :use must-of-type-params-compatible-3p-aux-when-submap-fix
-  :disable must-of-type-params-compatible-3p-aux-when-submap-fix)
+  :use must-of-type-params-compatible-4p-aux-when-submap-fix
+  :disable must-of-type-params-compatible-4p-aux-when-submap-fix)
 
-(defrule must-of-type-list-compatible-3p-aux-when-submap-fix
-  (implies (and (4vl::must (type-list-compatible-3p-aux
+(defrule must-of-type-list-compatible-4p-aux-when-submap-fix
+  (implies (and (4vl::must (type-list-compatible-4p-aux
                              x y completions assumed ienv))
                 (tmap::submap (type-completions-fix completions1)
                               (type-completions-fix completions)))
-           (4vl::must (type-list-compatible-3p-aux
+           (4vl::must (type-list-compatible-4p-aux
                         x y completions1 assumed ienv)))
-  :use type-list-compatible-3p-aux-when-submap
-  :disable type-list-compatible-3p-aux-when-submap)
+  :use type-list-compatible-4p-aux-when-submap
+  :disable type-list-compatible-4p-aux-when-submap)
 
-(defrule must-of-type-list-compatible-3p-aux-when-submap
+(defrule must-of-type-list-compatible-4p-aux-when-submap
   (implies (and (tmap::submap completions1 completions)
                 (type-completions-p completions)
-                (4vl::must (type-list-compatible-3p-aux
+                (4vl::must (type-list-compatible-4p-aux
                              x y completions assumed ienv)))
-           (4vl::must (type-list-compatible-3p-aux
+           (4vl::must (type-list-compatible-4p-aux
                         x y completions1 assumed ienv)))
-  :use must-of-type-list-compatible-3p-aux-when-submap-fix
-  :disable must-of-type-list-compatible-3p-aux-when-submap-fix)
+  :use must-of-type-list-compatible-4p-aux-when-submap-fix
+  :disable must-of-type-list-compatible-4p-aux-when-submap-fix)
 
-(defrule may-of-type-compatible-3p-aux-when-subset-fix
-  (implies (and (4vl::may (type-compatible-3p-aux
+(defrule may-of-type-compatible-4p-aux-when-subset-fix
+  (implies (and (4vl::may (type-compatible-4p-aux
                             x y completions assumed ienv))
                 (tset::subset (uid-pair-sfix assumed)
                               (uid-pair-sfix assumed2)))
-           (4vl::may (type-compatible-3p-aux
+           (4vl::may (type-compatible-4p-aux
                        x y completions assumed2 ienv)))
-  :use type-compatible-3p-aux-when-subset
-  :disable type-compatible-3p-aux-when-subset)
+  :use type-compatible-4p-aux-when-subset
+  :disable type-compatible-4p-aux-when-subset)
 
-(defrule may-of-type-compatible-3p-aux-when-subset
+(defrule may-of-type-compatible-4p-aux-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-pair-setp assumed2)
-                (4vl::may (type-compatible-3p-aux
+                (4vl::may (type-compatible-4p-aux
                             x y completions assumed ienv)))
-           (4vl::may (type-compatible-3p-aux
+           (4vl::may (type-compatible-4p-aux
                        x y completions assumed2 ienv)))
-  :use may-of-type-compatible-3p-aux-when-subset-fix
-  :disable may-of-type-compatible-3p-aux-when-subset-fix)
+  :use may-of-type-compatible-4p-aux-when-subset-fix
+  :disable may-of-type-compatible-4p-aux-when-subset-fix)
 
-(defrule may-of-type-struni-member-list-compatible-3p-aux-when-subset-fix
-  (implies (and (4vl::may (type-struni-member-list-compatible-3p-aux
+(defrule may-of-type-struni-member-list-compatible-4p-aux-when-subset-fix
+  (implies (and (4vl::may (type-struni-member-list-compatible-4p-aux
                             x y completions assumed ienv))
                 (tset::subset (uid-pair-sfix assumed)
                               (uid-pair-sfix assumed2)))
-           (4vl::may (type-struni-member-list-compatible-3p-aux
+           (4vl::may (type-struni-member-list-compatible-4p-aux
                        x y completions assumed2 ienv)))
-  :use type-struni-member-list-compatible-3p-aux-when-subset
-  :disable type-struni-member-list-compatible-3p-aux-when-subset)
+  :use type-struni-member-list-compatible-4p-aux-when-subset
+  :disable type-struni-member-list-compatible-4p-aux-when-subset)
 
-(defrule may-of-type-struni-member-list-compatible-3p-aux-when-subset
+(defrule may-of-type-struni-member-list-compatible-4p-aux-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-pair-setp assumed2)
-                (4vl::may (type-struni-member-list-compatible-3p-aux
+                (4vl::may (type-struni-member-list-compatible-4p-aux
                             x y completions assumed ienv)))
-           (4vl::may (type-struni-member-list-compatible-3p-aux
+           (4vl::may (type-struni-member-list-compatible-4p-aux
                        x y completions assumed2 ienv)))
-  :use may-of-type-struni-member-list-compatible-3p-aux-when-subset-fix
-  :disable may-of-type-struni-member-list-compatible-3p-aux-when-subset-fix)
+  :use may-of-type-struni-member-list-compatible-4p-aux-when-subset-fix
+  :disable may-of-type-struni-member-list-compatible-4p-aux-when-subset-fix)
 
-(defrule may-of-type-params-compatible-3p-aux-when-subset-fix
-  (implies (and (4vl::may (type-params-compatible-3p-aux
+(defrule may-of-type-params-compatible-4p-aux-when-subset-fix
+  (implies (and (4vl::may (type-params-compatible-4p-aux
                             x y completions assumed ienv))
                 (tset::subset (uid-pair-sfix assumed)
                               (uid-pair-sfix assumed2)))
-           (4vl::may (type-params-compatible-3p-aux
+           (4vl::may (type-params-compatible-4p-aux
                        x y completions assumed2 ienv)))
-  :use type-params-compatible-3p-aux-when-subset
-  :disable type-params-compatible-3p-aux-when-subset)
+  :use type-params-compatible-4p-aux-when-subset
+  :disable type-params-compatible-4p-aux-when-subset)
 
-(defrule may-of-type-params-compatible-3p-aux-when-subset
+(defrule may-of-type-params-compatible-4p-aux-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-pair-setp assumed2)
-                (4vl::may (type-params-compatible-3p-aux
+                (4vl::may (type-params-compatible-4p-aux
                             x y completions assumed ienv)))
-           (4vl::may (type-params-compatible-3p-aux
+           (4vl::may (type-params-compatible-4p-aux
                        x y completions assumed2 ienv)))
-  :use may-of-type-params-compatible-3p-aux-when-subset-fix
-  :disable may-of-type-params-compatible-3p-aux-when-subset-fix)
+  :use may-of-type-params-compatible-4p-aux-when-subset-fix
+  :disable may-of-type-params-compatible-4p-aux-when-subset-fix)
 
-(defrule may-of-type-list-compatible-3p-aux-when-subset-fix
-  (implies (and (4vl::may (type-list-compatible-3p-aux
+(defrule may-of-type-list-compatible-4p-aux-when-subset-fix
+  (implies (and (4vl::may (type-list-compatible-4p-aux
                             x y completions assumed ienv))
                 (tset::subset (uid-pair-sfix assumed)
                               (uid-pair-sfix assumed2)))
-           (4vl::may (type-list-compatible-3p-aux
+           (4vl::may (type-list-compatible-4p-aux
                        x y completions assumed2 ienv)))
-  :use type-list-compatible-3p-aux-when-subset
-  :disable type-list-compatible-3p-aux-when-subset)
+  :use type-list-compatible-4p-aux-when-subset
+  :disable type-list-compatible-4p-aux-when-subset)
 
-(defrule may-of-type-list-compatible-3p-aux-when-subset
+(defrule may-of-type-list-compatible-4p-aux-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-pair-setp assumed2)
-                (4vl::may (type-list-compatible-3p-aux
+                (4vl::may (type-list-compatible-4p-aux
                             x y completions assumed ienv)))
-           (4vl::may (type-list-compatible-3p-aux
+           (4vl::may (type-list-compatible-4p-aux
                        x y completions assumed2 ienv)))
-  :use may-of-type-list-compatible-3p-aux-when-subset-fix
-  :disable may-of-type-list-compatible-3p-aux-when-subset-fix)
+  :use may-of-type-list-compatible-4p-aux-when-subset-fix
+  :disable may-of-type-list-compatible-4p-aux-when-subset-fix)
 
-(defrule must-of-type-compatible-3p-aux-when-subset-fix
-  (implies (and (4vl::must (type-compatible-3p-aux
+(defrule must-of-type-compatible-4p-aux-when-subset-fix
+  (implies (and (4vl::must (type-compatible-4p-aux
                              x y completions assumed ienv))
                 (tset::subset (uid-pair-sfix assumed)
                               (uid-pair-sfix assumed2)))
-           (4vl::must (type-compatible-3p-aux
+           (4vl::must (type-compatible-4p-aux
                         x y completions assumed2 ienv)))
-  :use type-compatible-3p-aux-when-subset
-  :disable type-compatible-3p-aux-when-subset)
+  :use type-compatible-4p-aux-when-subset
+  :disable type-compatible-4p-aux-when-subset)
 
-(defrule must-of-type-compatible-3p-aux-when-subset
+(defrule must-of-type-compatible-4p-aux-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-pair-setp assumed2)
-                (4vl::must (type-compatible-3p-aux
+                (4vl::must (type-compatible-4p-aux
                              x y completions assumed ienv)))
-           (4vl::must (type-compatible-3p-aux
+           (4vl::must (type-compatible-4p-aux
                         x y completions assumed2 ienv)))
-  :use must-of-type-compatible-3p-aux-when-subset-fix
-  :disable must-of-type-compatible-3p-aux-when-subset-fix)
+  :use must-of-type-compatible-4p-aux-when-subset-fix
+  :disable must-of-type-compatible-4p-aux-when-subset-fix)
 
-(defrule must-of-type-struni-member-list-compatible-3p-aux-when-subset-fix
-  (implies (and (4vl::must (type-struni-member-list-compatible-3p-aux
+(defrule must-of-type-struni-member-list-compatible-4p-aux-when-subset-fix
+  (implies (and (4vl::must (type-struni-member-list-compatible-4p-aux
                              x y completions assumed ienv))
                 (tset::subset (uid-pair-sfix assumed)
                               (uid-pair-sfix assumed2)))
-           (4vl::must (type-struni-member-list-compatible-3p-aux
+           (4vl::must (type-struni-member-list-compatible-4p-aux
                         x y completions assumed2 ienv)))
-  :use type-struni-member-list-compatible-3p-aux-when-subset
-  :disable type-struni-member-list-compatible-3p-aux-when-subset)
+  :use type-struni-member-list-compatible-4p-aux-when-subset
+  :disable type-struni-member-list-compatible-4p-aux-when-subset)
 
-(defrule must-of-type-struni-member-list-compatible-3p-aux-when-subset
+(defrule must-of-type-struni-member-list-compatible-4p-aux-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-pair-setp assumed2)
-                (4vl::must (type-struni-member-list-compatible-3p-aux
+                (4vl::must (type-struni-member-list-compatible-4p-aux
                              x y completions assumed ienv)))
-           (4vl::must (type-struni-member-list-compatible-3p-aux
+           (4vl::must (type-struni-member-list-compatible-4p-aux
                         x y completions assumed2 ienv)))
-  :use must-of-type-struni-member-list-compatible-3p-aux-when-subset-fix
+  :use must-of-type-struni-member-list-compatible-4p-aux-when-subset-fix
   :disable
-  must-of-type-struni-member-list-compatible-3p-aux-when-subset-fix)
+  must-of-type-struni-member-list-compatible-4p-aux-when-subset-fix)
 
-(defrule must-of-type-params-compatible-3p-aux-when-subset-fix
-  (implies (and (4vl::must (type-params-compatible-3p-aux
+(defrule must-of-type-params-compatible-4p-aux-when-subset-fix
+  (implies (and (4vl::must (type-params-compatible-4p-aux
                              x y completions assumed ienv))
                 (tset::subset (uid-pair-sfix assumed)
                               (uid-pair-sfix assumed2)))
-           (4vl::must (type-params-compatible-3p-aux
+           (4vl::must (type-params-compatible-4p-aux
                         x y completions assumed2 ienv)))
-  :use type-params-compatible-3p-aux-when-subset
-  :disable type-params-compatible-3p-aux-when-subset)
+  :use type-params-compatible-4p-aux-when-subset
+  :disable type-params-compatible-4p-aux-when-subset)
 
-(defrule must-of-type-params-compatible-3p-aux-when-subset
+(defrule must-of-type-params-compatible-4p-aux-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-pair-setp assumed2)
-                (4vl::must (type-params-compatible-3p-aux
+                (4vl::must (type-params-compatible-4p-aux
                              x y completions assumed ienv)))
-           (4vl::must (type-params-compatible-3p-aux
+           (4vl::must (type-params-compatible-4p-aux
                         x y completions assumed2 ienv)))
-  :use must-of-type-params-compatible-3p-aux-when-subset-fix
-  :disable must-of-type-params-compatible-3p-aux-when-subset-fix)
+  :use must-of-type-params-compatible-4p-aux-when-subset-fix
+  :disable must-of-type-params-compatible-4p-aux-when-subset-fix)
 
-(defrule must-of-type-list-compatible-3p-aux-when-subset-fix
-  (implies (and (4vl::must (type-list-compatible-3p-aux
+(defrule must-of-type-list-compatible-4p-aux-when-subset-fix
+  (implies (and (4vl::must (type-list-compatible-4p-aux
                              x y completions assumed ienv))
                 (tset::subset (uid-pair-sfix assumed)
                               (uid-pair-sfix assumed2)))
-           (4vl::must (type-list-compatible-3p-aux
+           (4vl::must (type-list-compatible-4p-aux
                         x y completions assumed2 ienv)))
-  :use type-list-compatible-3p-aux-when-subset
-  :disable type-list-compatible-3p-aux-when-subset)
+  :use type-list-compatible-4p-aux-when-subset
+  :disable type-list-compatible-4p-aux-when-subset)
 
-(defrule must-of-type-list-compatible-3p-aux-when-subset
+(defrule must-of-type-list-compatible-4p-aux-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-pair-setp assumed2)
-                (4vl::must (type-list-compatible-3p-aux
+                (4vl::must (type-list-compatible-4p-aux
                              x y completions assumed ienv)))
-           (4vl::must (type-list-compatible-3p-aux
+           (4vl::must (type-list-compatible-4p-aux
                         x y completions assumed2 ienv)))
-  :use must-of-type-list-compatible-3p-aux-when-subset-fix
-  :disable must-of-type-list-compatible-3p-aux-when-subset-fix)
+  :use must-of-type-list-compatible-4p-aux-when-subset-fix
+  :disable must-of-type-list-compatible-4p-aux-when-subset-fix)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; The following definitions and theorems prepare for the proof equating
 ;; the -exec version of compatibility to the logical version given above.
 
-(define uid-pair-compatible-3p-aux ((pair uid-pairp)
+(define uid-pair-compatible-4p-aux ((pair uid-pairp)
                                     (completions type-completions-p)
                                     (assumed uid-pair-setp)
                                     (ienv ienvp))
   :returns (4vl 4vl::p)
   :short "Compare the members of the structure types of a pair of @(see UID)s,
-          as @(tsee type-compatible-3p-aux) does
+          as @(tsee type-compatible-4p-aux) does
           when the pair is not assumed compatible."
   (b* (((uid-pair pair) pair)
        (completions (type-completions-fix completions))
@@ -1237,7 +1237,7 @@
         (tmap::lookup? pair.second completions))
        ((unless (and x-foundp y-foundp))
         t))
-    (type-struni-member-list-compatible-3p-aux
+    (type-struni-member-list-compatible-4p-aux
       x-members
       y-members
       completions
@@ -1248,75 +1248,75 @@
 ;; is folded into this function,
 ;; so that the theorems below apply to the check as it makes it.
 
-(defruled type-struni-member-list-compatible-3p-aux-becomes-uid-pair
+(defruled type-struni-member-list-compatible-4p-aux-becomes-uid-pair
   (implies
     (and (tset::in first
                    (tmap::keys (type-completions-fix completions)))
          (tset::in second
                    (tmap::keys (type-completions-fix completions))))
-    (equal (type-struni-member-list-compatible-3p-aux
+    (equal (type-struni-member-list-compatible-4p-aux
              (tmap::lookup first (type-completions-fix completions))
              (tmap::lookup second (type-completions-fix completions))
              completions
              (tset::insert (uid-pair first second) (uid-pair-sfix assumed))
              ienv)
-           (uid-pair-compatible-3p-aux (uid-pair first second)
+           (uid-pair-compatible-4p-aux (uid-pair first second)
                                        completions assumed ienv)))
-  :enable uid-pair-compatible-3p-aux)
+  :enable uid-pair-compatible-4p-aux)
 
 ;; The comparison is monotone in the assumed pairs,
 ;; as the check it makes is.
 
-(defrule uid-pair-compatible-3p-aux-when-subset
+(defrule uid-pair-compatible-4p-aux-when-subset
   (implies (tset::subset (uid-pair-sfix assumed)
                          (uid-pair-sfix assumed2))
-           (4vl::truth<= (uid-pair-compatible-3p-aux
+           (4vl::truth<= (uid-pair-compatible-4p-aux
                            pair completions assumed ienv)
-                         (uid-pair-compatible-3p-aux
+                         (uid-pair-compatible-4p-aux
                            pair completions assumed2 ienv)))
-  :enable uid-pair-compatible-3p-aux)
+  :enable uid-pair-compatible-4p-aux)
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define uid-pair-set-compatible-3p-aux ((pairs uid-pair-setp)
+(define uid-pair-set-compatible-4p-aux ((pairs uid-pair-setp)
                                         (completions type-completions-p)
                                         (assumed uid-pair-setp)
                                         (ienv ienvp))
   :returns (4vl 4vl::p)
-  :short "Conjoin the comparisons of @(tsee uid-pair-compatible-3p-aux)
+  :short "Conjoin the comparisons of @(tsee uid-pair-compatible-4p-aux)
           over a set of pairs of @(see UID)s."
   (b* ((pairs (uid-pair-sfix pairs))
        ((when (tset::emptyp pairs))
         t)
        (pair (tset::min pairs)))
-    (4vl::and (uid-pair-compatible-3p-aux pair completions assumed ienv)
-              (uid-pair-set-compatible-3p-aux
+    (4vl::and (uid-pair-compatible-4p-aux pair completions assumed ienv)
+              (uid-pair-set-compatible-4p-aux
                 (tset::delete pair pairs) completions assumed ienv)))
   :measure (tset::cardinality (uid-pair-sfix pairs))
   :verify-guards :after-returns)
 
-(defrule uid-pair-set-compatible-3p-aux-of-empty
-  (equal (uid-pair-set-compatible-3p-aux
+(defrule uid-pair-set-compatible-4p-aux-of-empty
+  (equal (uid-pair-set-compatible-4p-aux
            (tset::empty) completions assumed ienv)
          t)
-  :enable uid-pair-set-compatible-3p-aux)
+  :enable uid-pair-set-compatible-4p-aux)
 
 ;;;;;;;;;;;;;;;;;;;;
 
 ;; The conjunction does not depend on the order of the elements.
 
-(defruled uid-pair-set-compatible-3p-aux-when-in
+(defruled uid-pair-set-compatible-4p-aux-when-in
   (implies (tset::in pair (uid-pair-sfix pairs))
-           (equal (uid-pair-set-compatible-3p-aux
+           (equal (uid-pair-set-compatible-4p-aux
                    pairs completions assumed ienv)
-                  (4vl::and (uid-pair-compatible-3p-aux
+                  (4vl::and (uid-pair-compatible-4p-aux
                              pair completions assumed ienv)
-                            (uid-pair-set-compatible-3p-aux
+                            (uid-pair-set-compatible-4p-aux
                              (tset::delete pair (uid-pair-sfix pairs))
                              completions assumed ienv))))
   :induct (uid-pair-set-induction pairs pair)
   :enable (uid-pair-set-induction
-           uid-pair-set-compatible-3p-aux)
+           uid-pair-set-compatible-4p-aux)
   :prep-lemmas
   ((define uid-pair-set-induction (pairs pair)
      (b* ((pairs (uid-pair-sfix pairs))
@@ -1330,44 +1330,44 @@
      :measure (tset::cardinality (uid-pair-sfix pairs))
      :verify-guards nil)))
 
-(defrule uid-pair-set-compatible-3p-aux-of-insert
+(defrule uid-pair-set-compatible-4p-aux-of-insert
   (implies (and (uid-pair-setp pairs)
                 (uid-pairp pair))
-           (equal (uid-pair-set-compatible-3p-aux
+           (equal (uid-pair-set-compatible-4p-aux
                     (tset::insert pair pairs) completions assumed ienv)
-                  (4vl::and (uid-pair-compatible-3p-aux
+                  (4vl::and (uid-pair-compatible-4p-aux
                               pair completions assumed ienv)
-                            (uid-pair-set-compatible-3p-aux
+                            (uid-pair-set-compatible-4p-aux
                               pairs completions assumed ienv))))
-  :use ((:instance uid-pair-set-compatible-3p-aux-when-in
+  :use ((:instance uid-pair-set-compatible-4p-aux-when-in
                    (pairs (tset::insert pair pairs)))
-        uid-pair-set-compatible-3p-aux-when-in))
+        uid-pair-set-compatible-4p-aux-when-in))
 
 ;; Splitting the conjunction over a set into a subset and the difference.
 
-(defruled uid-pair-set-compatible-3p-aux-when-subset
+(defruled uid-pair-set-compatible-4p-aux-when-subset
   (implies (and (uid-pair-setp d)
                 (uid-pair-setp e)
                 (tset::subset d e))
-           (equal (uid-pair-set-compatible-3p-aux e completions assumed ienv)
-                  (4vl::and (uid-pair-set-compatible-3p-aux
+           (equal (uid-pair-set-compatible-4p-aux e completions assumed ienv)
+                  (4vl::and (uid-pair-set-compatible-4p-aux
                               d completions assumed ienv)
-                            (uid-pair-set-compatible-3p-aux
+                            (uid-pair-set-compatible-4p-aux
                               (tset::diff e d) completions assumed ienv))))
   :induct (tset::min-delete-induction d)
-  :enable (uid-pair-set-compatible-3p-aux
+  :enable (uid-pair-set-compatible-4p-aux
            tset::diff-of-arg1-and-delete-when-in-of-arg1
            tset::min-delete-induction))
 
 ;; The conjunction over a set is below each of its members.
 
-(defrule truth<=-of-uid-pair-set-compatible-3p-aux-when-in
+(defrule truth<=-of-uid-pair-set-compatible-4p-aux-when-in
   (implies (tset::in pair (uid-pair-sfix pairs))
-           (4vl::truth<= (uid-pair-set-compatible-3p-aux
+           (4vl::truth<= (uid-pair-set-compatible-4p-aux
                            pairs completions assumed ienv)
-                         (uid-pair-compatible-3p-aux
+                         (uid-pair-compatible-4p-aux
                            pair completions assumed ienv)))
-  :enable uid-pair-set-compatible-3p-aux-when-in)
+  :enable uid-pair-set-compatible-4p-aux-when-in)
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -1382,102 +1382,102 @@
 ;; then for the whole check, by induction;
 ;; then for the comparison of a pair and for the conjunction over a set.
 
-(defrule truth<=-of-uid-pair-set-compatible-3p-aux-when-in-and-subset
+(defrule truth<=-of-uid-pair-set-compatible-4p-aux-when-in-and-subset
   (implies (and (tset::in pair (uid-pair-sfix pairs))
                 (tset::subset (uid-pair-sfix base)
                               (uid-pair-sfix assumed)))
-           (4vl::truth<= (uid-pair-set-compatible-3p-aux
+           (4vl::truth<= (uid-pair-set-compatible-4p-aux
                            pairs completions base ienv)
-                         (uid-pair-compatible-3p-aux
+                         (uid-pair-compatible-4p-aux
                            pair completions assumed ienv)))
-  :use (:instance truth<=-of-uid-pair-set-compatible-3p-aux-when-in
+  :use (:instance truth<=-of-uid-pair-set-compatible-4p-aux-when-in
                   (assumed base))
-  :disable truth<=-of-uid-pair-set-compatible-3p-aux-when-in)
+  :disable truth<=-of-uid-pair-set-compatible-4p-aux-when-in)
 
-(defthm-type/type-list-compatible-3p-aux-flag
-  (defthmd truth<=-of-type-compatible-3p-aux-of-union
+(defthm-type/type-list-compatible-4p-aux-flag
+  (defthmd truth<=-of-type-compatible-4p-aux-of-union
     (implies (tset::subset (uid-pair-sfix base)
                            (uid-pair-sfix assumed))
-             (4vl::truth<= (4vl::and (uid-pair-set-compatible-3p-aux
+             (4vl::truth<= (4vl::and (uid-pair-set-compatible-4p-aux
                                        pairs completions base ienv)
-                                     (type-compatible-3p-aux
+                                     (type-compatible-4p-aux
                                        x y completions
                                        (tset::union (uid-pair-sfix assumed)
                                                     (uid-pair-sfix pairs))
                                        ienv))
-                           (type-compatible-3p-aux
+                           (type-compatible-4p-aux
                              x y completions assumed ienv)))
-    :flag type-compatible-3p-aux
-    :hints ('(:expand ((type-compatible-3p-aux
+    :flag type-compatible-4p-aux
+    :hints ('(:expand ((type-compatible-4p-aux
                          x y completions assumed ienv)
-                       (type-compatible-3p-aux
+                       (type-compatible-4p-aux
                          x y completions
                          (tset::union (uid-pair-sfix assumed)
                                       (uid-pair-sfix pairs))
                          ienv)))))
-  (defthmd truth<=-of-type-struni-member-list-compatible-3p-aux-of-union
+  (defthmd truth<=-of-type-struni-member-list-compatible-4p-aux-of-union
     (implies (tset::subset (uid-pair-sfix base)
                            (uid-pair-sfix assumed))
-             (4vl::truth<= (4vl::and (uid-pair-set-compatible-3p-aux
+             (4vl::truth<= (4vl::and (uid-pair-set-compatible-4p-aux
                                        pairs completions base ienv)
-                                     (type-struni-member-list-compatible-3p-aux
+                                     (type-struni-member-list-compatible-4p-aux
                                        x y completions
                                        (tset::union (uid-pair-sfix assumed)
                                                     (uid-pair-sfix pairs))
                                        ienv))
-                           (type-struni-member-list-compatible-3p-aux
+                           (type-struni-member-list-compatible-4p-aux
                              x y completions assumed ienv)))
-    :flag type-struni-member-list-compatible-3p-aux)
-  (defthmd truth<=-of-type-params-compatible-3p-aux-of-union
+    :flag type-struni-member-list-compatible-4p-aux)
+  (defthmd truth<=-of-type-params-compatible-4p-aux-of-union
     (implies (tset::subset (uid-pair-sfix base)
                            (uid-pair-sfix assumed))
-             (4vl::truth<= (4vl::and (uid-pair-set-compatible-3p-aux
+             (4vl::truth<= (4vl::and (uid-pair-set-compatible-4p-aux
                                        pairs completions base ienv)
-                                     (type-params-compatible-3p-aux
+                                     (type-params-compatible-4p-aux
                                        x y completions
                                        (tset::union (uid-pair-sfix assumed)
                                                     (uid-pair-sfix pairs))
                                        ienv))
-                           (type-params-compatible-3p-aux
+                           (type-params-compatible-4p-aux
                              x y completions assumed ienv)))
-    :flag type-params-compatible-3p-aux)
-  (defthmd truth<=-of-type-list-compatible-3p-aux-of-union
+    :flag type-params-compatible-4p-aux)
+  (defthmd truth<=-of-type-list-compatible-4p-aux-of-union
     (implies (tset::subset (uid-pair-sfix base)
                            (uid-pair-sfix assumed))
-             (4vl::truth<= (4vl::and (uid-pair-set-compatible-3p-aux
+             (4vl::truth<= (4vl::and (uid-pair-set-compatible-4p-aux
                                        pairs completions base ienv)
-                                     (type-list-compatible-3p-aux
+                                     (type-list-compatible-4p-aux
                                        x y completions
                                        (tset::union (uid-pair-sfix assumed)
                                                     (uid-pair-sfix pairs))
                                        ienv))
-                           (type-list-compatible-3p-aux
+                           (type-list-compatible-4p-aux
                              x y completions assumed ienv)))
-    :flag type-list-compatible-3p-aux)
+    :flag type-list-compatible-4p-aux)
   :hints
   (("Goal"
     :in-theory
-    (enable type-struni-member-list-compatible-3p-aux
-            type-params-compatible-3p-aux
-            type-list-compatible-3p-aux
-            type-struni-member-list-compatible-3p-aux-becomes-uid-pair
-            type/type-list-compatible-3p-aux-flag
+    (enable type-struni-member-list-compatible-4p-aux
+            type-params-compatible-4p-aux
+            type-list-compatible-4p-aux
+            type-struni-member-list-compatible-4p-aux-becomes-uid-pair
+            type/type-list-compatible-4p-aux-flag
             4vl::transitivity-of-truth<=-swapped))))
 
-(defruled truth<=-of-uid-pair-compatible-3p-aux-of-union
+(defruled truth<=-of-uid-pair-compatible-4p-aux-of-union
   (implies (tset::subset (uid-pair-sfix base) (uid-pair-sfix assumed))
-           (4vl::truth<= (4vl::and (uid-pair-set-compatible-3p-aux
+           (4vl::truth<= (4vl::and (uid-pair-set-compatible-4p-aux
                                      pairs completions base ienv)
-                                   (uid-pair-compatible-3p-aux
+                                   (uid-pair-compatible-4p-aux
                                      pair completions
                                      (tset::union (uid-pair-sfix assumed)
                                                   (uid-pair-sfix pairs))
                                      ienv))
-                         (uid-pair-compatible-3p-aux
+                         (uid-pair-compatible-4p-aux
                            pair completions assumed ienv)))
-  :enable uid-pair-compatible-3p-aux
+  :enable uid-pair-compatible-4p-aux
   :use (:instance
-         truth<=-of-type-struni-member-list-compatible-3p-aux-of-union
+         truth<=-of-type-struni-member-list-compatible-4p-aux-of-union
          (x (tmap::lookup (uid-pair->first pair)
                           (type-completions-fix completions)))
          (y (tmap::lookup (uid-pair->second pair)
@@ -1485,28 +1485,28 @@
          (assumed (tset::insert (uid-pair-fix pair)
                                 (uid-pair-sfix assumed)))))
 
-(defruled truth<=-of-uid-pair-set-compatible-3p-aux-of-union
+(defruled truth<=-of-uid-pair-set-compatible-4p-aux-of-union
   (implies (and (uid-pair-setp pairs2)
                 (tset::subset (uid-pair-sfix base) (uid-pair-sfix assumed)))
-           (4vl::truth<= (4vl::and (uid-pair-set-compatible-3p-aux
+           (4vl::truth<= (4vl::and (uid-pair-set-compatible-4p-aux
                                      pairs completions base ienv)
-                                   (uid-pair-set-compatible-3p-aux
+                                   (uid-pair-set-compatible-4p-aux
                                      pairs2 completions
                                      (tset::union (uid-pair-sfix assumed)
                                                   (uid-pair-sfix pairs))
                                      ienv))
-                         (uid-pair-set-compatible-3p-aux
+                         (uid-pair-set-compatible-4p-aux
                            pairs2 completions assumed ienv)))
   :induct (tset::min-delete-induction pairs2)
   :enable (tset::min-delete-induction
-           uid-pair-set-compatible-3p-aux
-           truth<=-of-uid-pair-compatible-3p-aux-of-union
+           uid-pair-set-compatible-4p-aux
+           truth<=-of-uid-pair-compatible-4p-aux-of-union
            4vl::transitivity-of-truth<=-swapped))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defines type/type-list-compatible-3p-exec
-  (define type-compatible-3p-exec ((x typep)
+(defines type/type-list-compatible-4p-exec
+  (define type-compatible-4p-exec ((x typep)
                                    (y typep)
                                    (completions type-completions-p)
                                    (visited uid-pair-setp)
@@ -1516,11 +1516,11 @@
                   (and (uid-pair-setp visited$)
                        (implies (uid-pair-setp visited)
                                 (tset::subset visited visited$)))))
-    :short "Executable counterpart of @(tsee type-compatible-3p-aux)."
+    :short "Executable counterpart of @(tsee type-compatible-4p-aux)."
     :long
     (xdoc::topstring
      (xdoc::p
-      "This makes the same comparisons as @(tsee type-compatible-3p-aux),
+      "This makes the same comparisons as @(tsee type-compatible-4p-aux),
        but the set of pairs of @(see UID)s of the tagged structure types
        whose members have been compared is threaded through the check
        and returned, instead of being passed down only:
@@ -1541,13 +1541,13 @@
                     (type-case y '(:unknown :unknown-builtin))))
           (mv :unknown visited))
          ((when (type-case x :unknown-scalar))
-          (mv (4vl::and (type-scalar-3p y) :unknown) visited))
+          (mv (4vl::and (type-scalar-4p y) :unknown) visited))
          ((when (type-case y :unknown-scalar))
-          (mv (4vl::and (type-scalar-3p x) :unknown) visited))
+          (mv (4vl::and (type-scalar-4p x) :unknown) visited))
          ((when (type-case x :unknown-arithmetic))
-          (mv (4vl::and (type-arithmetic-3p y) :unknown) visited))
+          (mv (4vl::and (type-arithmetic-4p y) :unknown) visited))
          ((when (type-case y :unknown-arithmetic))
-          (mv (4vl::and (type-arithmetic-3p x) :unknown) visited)))
+          (mv (4vl::and (type-arithmetic-4p x) :unknown) visited)))
       (type-case
         x
         :struct
@@ -1577,7 +1577,7 @@
                       (tmap::lookup? y.uid completions))
                      ((unless (and x-foundp y-foundp))
                       (mv t visited)))
-                  (type-struni-member-list-compatible-3p-exec
+                  (type-struni-member-list-compatible-4p-exec
                     x-members
                     y-members
                     completions
@@ -1591,7 +1591,7 @@
                 :untagged
                 (if same-tunit?
                     (mv nil visited)
-                  (type-struni-member-list-compatible-3p-exec
+                  (type-struni-member-list-compatible-4p-exec
                     x.tag/members.members
                     y.tag/members.members
                     completions
@@ -1634,37 +1634,37 @@
         (type-case
           y
           :array
-          (b* ((kinds (type-array-kind-compatible-3p x.kind y.kind))
+          (b* ((kinds (type-array-kind-compatible-4p x.kind y.kind))
                ((unless kinds) (mv nil visited))
                ((mv ofs visited)
-                (type-compatible-3p-exec x.of y.of completions visited ienv)))
+                (type-compatible-4p-exec x.of y.of completions visited ienv)))
             (mv (4vl::and kinds ofs) visited))
           :otherwise (mv nil visited))
         :pointer
         (type-case
           y
-          :pointer (type-compatible-3p-exec x.to y.to completions visited ienv)
+          :pointer (type-compatible-4p-exec x.to y.to completions visited ienv)
           :otherwise (mv nil visited))
         :function
         (type-case
           y
           :function
           (b* (((mv rets visited1)
-                (type-compatible-3p-exec x.ret y.ret completions visited ienv))
+                (type-compatible-4p-exec x.ret y.ret completions visited ienv))
                ((unless rets) (mv nil visited))
                (visited (if (mbt (and (uid-pair-setp visited1)
                                       (tset::subset visited visited1)))
                             visited1
                           visited))
                ((mv params visited)
-                (type-params-compatible-3p-exec
+                (type-params-compatible-4p-exec
                   x.params y.params completions visited ienv)))
             (mv (4vl::and rets params) visited))
           :otherwise (mv nil visited))
-        :enum (mv (4vl::and (type-integer-3p y) :unknown) visited)
+        :enum (mv (4vl::and (type-integer-4p y) :unknown) visited)
         :otherwise
         (if (type-case y :enum)
-            (mv (4vl::and (type-integer-3p x) :unknown) visited)
+            (mv (4vl::and (type-integer-4p x) :unknown) visited)
           (mv (type-equiv x y) visited))))
     :measure (two-nats-measure
               (tset::cardinality
@@ -1675,7 +1675,7 @@
                   (uid-pair-sfix visited)))
               (max (type-count x) (type-count y))))
 
-  (define type-struni-member-list-compatible-3p-exec
+  (define type-struni-member-list-compatible-4p-exec
     ((x type-struni-member-listp)
      (y type-struni-member-listp)
      (completions type-completions-p)
@@ -1687,7 +1687,7 @@
                        (implies (uid-pair-setp visited)
                                 (tset::subset visited visited$)))))
     :short "Executable counterpart of
-            @(tsee type-struni-member-list-compatible-3p-aux)."
+            @(tsee type-struni-member-list-compatible-4p-aux)."
     (b* ((visited (uid-pair-sfix visited))
          ((when (endp x))
           (mv (endp y) visited))
@@ -1698,7 +1698,7 @@
          ((unless (equal member-x.name? member-y.name?))
           (mv nil visited))
          ((mv first visited1)
-          (type-compatible-3p-exec
+          (type-compatible-4p-exec
             member-x.type member-y.type completions visited ienv))
          ((unless first) (mv nil visited))
          (visited (if (mbt (and (uid-pair-setp visited1)
@@ -1706,7 +1706,7 @@
                       visited1
                     visited))
          ((mv rest visited)
-          (type-struni-member-list-compatible-3p-exec
+          (type-struni-member-list-compatible-4p-exec
             (rest x) (rest y) completions visited ienv)))
       (mv (4vl::and first rest) visited))
     :measure (two-nats-measure
@@ -1719,7 +1719,7 @@
               (max (type-struni-member-list-count x)
                    (type-struni-member-list-count y))))
 
-  (define type-params-compatible-3p-exec ((x type-params-p)
+  (define type-params-compatible-4p-exec ((x type-params-p)
                                           (y type-params-p)
                                           (completions type-completions-p)
                                           (visited uid-pair-setp)
@@ -1729,7 +1729,7 @@
                   (and (uid-pair-setp visited$)
                        (implies (uid-pair-setp visited)
                                 (tset::subset visited visited$)))))
-    :short "Executable counterpart of @(tsee type-params-compatible-3p-aux)."
+    :short "Executable counterpart of @(tsee type-params-compatible-4p-aux)."
     (b* ((visited (uid-pair-sfix visited)))
       (type-params-case
         x
@@ -1737,12 +1737,12 @@
         (type-params-case
           y
           :prototype (if (equal x.ellipsis y.ellipsis)
-                         (type-list-compatible-3p-exec
+                         (type-list-compatible-4p-exec
                            x.params y.params completions visited ienv)
                        (mv nil visited))
           :old-style (if x.ellipsis
                          (mv nil visited)
-                       (type-list-compatible-3p-exec
+                       (type-list-compatible-4p-exec
                          x.params
                          (type-list-default-arg-promote y.params ienv)
                          completions
@@ -1750,7 +1750,7 @@
                          ienv))
           :unspecified (if x.ellipsis
                            (mv nil visited)
-                         (type-list-compatible-3p-exec
+                         (type-list-compatible-4p-exec
                            x.params
                            (type-list-default-arg-promote x.params ienv)
                            completions
@@ -1761,7 +1761,7 @@
           y
           :prototype (if y.ellipsis
                          (mv nil visited)
-                       (type-list-compatible-3p-exec
+                       (type-list-compatible-4p-exec
                          (type-list-default-arg-promote x.params ienv)
                          y.params
                          completions
@@ -1773,7 +1773,7 @@
           y
           :prototype (if y.ellipsis
                          (mv nil visited)
-                       (type-list-compatible-3p-exec
+                       (type-list-compatible-4p-exec
                          (type-list-default-arg-promote y.params ienv)
                          y.params
                          completions
@@ -1790,7 +1790,7 @@
               (max (type-params-count x)
                    (type-params-count y))))
 
-  (define type-list-compatible-3p-exec ((x type-listp)
+  (define type-list-compatible-4p-exec ((x type-listp)
                                         (y type-listp)
                                         (completions type-completions-p)
                                         (visited uid-pair-setp)
@@ -1800,14 +1800,14 @@
                   (and (uid-pair-setp visited$)
                        (implies (uid-pair-setp visited)
                                 (tset::subset visited visited$)))))
-    :short "Executable counterpart of @(tsee type-list-compatible-3p-aux)."
+    :short "Executable counterpart of @(tsee type-list-compatible-4p-aux)."
     (b* ((visited (uid-pair-sfix visited))
          ((when (endp x))
           (mv (endp y) visited))
          ((when (endp y))
           (mv nil visited))
          ((mv first visited1)
-          (type-compatible-3p-exec
+          (type-compatible-4p-exec
             (first x) (first y) completions visited ienv))
          ((unless first) (mv nil visited))
          (visited (if (mbt (and (uid-pair-setp visited1)
@@ -1815,7 +1815,7 @@
                       visited1
                     visited))
          ((mv rest visited)
-          (type-list-compatible-3p-exec
+          (type-list-compatible-4p-exec
             (rest x) (rest y) completions visited ienv)))
       (mv (4vl::and first rest) visited))
     :measure (two-nats-measure
@@ -1836,7 +1836,7 @@
   :flag-local nil
   ///
 
-  (fty::deffixequiv-mutual type/type-list-compatible-3p-exec))
+  (fty::deffixequiv-mutual type/type-list-compatible-4p-exec))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -1849,11 +1849,11 @@
 ;; as they appear once the results of the threaded checks
 ;; are replaced by them.
 
-(defruled truth<=-and-uid-pair-set-compatible-3p-aux-of-diff
-  (implies (and (4vl::truth<= p (uid-pair-set-compatible-3p-aux
+(defruled truth<=-and-uid-pair-set-compatible-4p-aux-of-diff
+  (implies (and (4vl::truth<= p (uid-pair-set-compatible-4p-aux
                                   (tset::diff s1 (uid-pair-sfix s))
                                   completions s ienv))
-                (4vl::truth<= b1 (uid-pair-set-compatible-3p-aux
+                (4vl::truth<= b1 (uid-pair-set-compatible-4p-aux
                                    (tset::diff s2 s1) completions s1 ienv))
                 (4vl::truth<= b b1)
                 (uid-pair-setp s1)
@@ -1861,14 +1861,14 @@
                 (tset::subset (uid-pair-sfix s) s1)
                 (tset::subset s1 s2))
            (4vl::truth<= (4vl::and p b)
-                         (uid-pair-set-compatible-3p-aux
+                         (uid-pair-set-compatible-4p-aux
                            (tset::diff s2 (uid-pair-sfix s))
                            completions s ienv)))
-  :use ((:instance uid-pair-set-compatible-3p-aux-when-subset
+  :use ((:instance uid-pair-set-compatible-4p-aux-when-subset
                    (d (tset::diff s1 (uid-pair-sfix s)))
                    (e (tset::diff s2 (uid-pair-sfix s)))
                    (assumed s))
-        (:instance truth<=-of-uid-pair-set-compatible-3p-aux-of-union
+        (:instance truth<=-of-uid-pair-set-compatible-4p-aux-of-union
                    (pairs2 (tset::diff s2 s1))
                    (assumed s)
                    (pairs (tset::diff s1 (uid-pair-sfix s)))
@@ -1876,11 +1876,11 @@
   :enable (4vl::transitivity-of-truth<=-swapped
            tset::diff-of-diff-and-diff-becomes-diff-of-union))
 
-(defruled truth<=-and-uid-pair-set-compatible-3p-aux-of-diff-commuted
-  (implies (and (4vl::truth<= p (uid-pair-set-compatible-3p-aux
+(defruled truth<=-and-uid-pair-set-compatible-4p-aux-of-diff-commuted
+  (implies (and (4vl::truth<= p (uid-pair-set-compatible-4p-aux
                                   (tset::diff s1 (uid-pair-sfix s))
                                   completions s ienv))
-                (4vl::truth<= b1 (uid-pair-set-compatible-3p-aux
+                (4vl::truth<= b1 (uid-pair-set-compatible-4p-aux
                                    (tset::diff s2 s1) completions s1 ienv))
                 (4vl::truth<= b b1)
                 (uid-pair-setp s1)
@@ -1888,83 +1888,83 @@
                 (tset::subset (uid-pair-sfix s) s1)
                 (tset::subset s1 s2))
            (4vl::truth<= (4vl::and b p)
-                         (uid-pair-set-compatible-3p-aux
+                         (uid-pair-set-compatible-4p-aux
                            (tset::diff s2 (uid-pair-sfix s))
                            completions s ienv)))
-  :use truth<=-and-uid-pair-set-compatible-3p-aux-of-diff)
+  :use truth<=-and-uid-pair-set-compatible-4p-aux-of-diff)
 
-(defruled and-of-type-struni-member-list-compatible-3p-aux-of-visited
+(defruled and-of-type-struni-member-list-compatible-4p-aux-of-visited
   (implies (and (uid-pair-setp s1)
                 (tset::subset (uid-pair-sfix s) s1)
-                (4vl::truth<= p (uid-pair-set-compatible-3p-aux
+                (4vl::truth<= p (uid-pair-set-compatible-4p-aux
                                   (tset::diff s1 (uid-pair-sfix s))
                                   completions s ienv)))
-           (equal (4vl::and p (type-struni-member-list-compatible-3p-aux
+           (equal (4vl::and p (type-struni-member-list-compatible-4p-aux
                                 x y completions s1 ienv))
-                  (4vl::and p (type-struni-member-list-compatible-3p-aux
+                  (4vl::and p (type-struni-member-list-compatible-4p-aux
                                 x y completions s ienv))))
   :use ((:instance
-          truth<=-of-type-struni-member-list-compatible-3p-aux-of-union
+          truth<=-of-type-struni-member-list-compatible-4p-aux-of-union
           (assumed s)
           (pairs (tset::diff s1 (uid-pair-sfix s)))
           (base s))
         (:instance 4vl::antisymmetry-of-truth<=-weak
-                   (x (4vl::and p (type-struni-member-list-compatible-3p-aux
+                   (x (4vl::and p (type-struni-member-list-compatible-4p-aux
                                     x y completions s1 ienv)))
-                   (y (4vl::and p (type-struni-member-list-compatible-3p-aux
+                   (y (4vl::and p (type-struni-member-list-compatible-4p-aux
                                     x y completions s ienv)))))
   :enable (4vl::equiv
            4vl::transitivity-of-truth<=-swapped))
 
-(defruled and-of-type-params-compatible-3p-aux-of-visited
+(defruled and-of-type-params-compatible-4p-aux-of-visited
   (implies (and (uid-pair-setp s1)
                 (tset::subset (uid-pair-sfix s) s1)
-                (4vl::truth<= p (uid-pair-set-compatible-3p-aux
+                (4vl::truth<= p (uid-pair-set-compatible-4p-aux
                                   (tset::diff s1 (uid-pair-sfix s))
                                   completions s ienv)))
-           (equal (4vl::and p (type-params-compatible-3p-aux
+           (equal (4vl::and p (type-params-compatible-4p-aux
                                 x y completions s1 ienv))
-                  (4vl::and p (type-params-compatible-3p-aux
+                  (4vl::and p (type-params-compatible-4p-aux
                                 x y completions s ienv))))
-  :use ((:instance truth<=-of-type-params-compatible-3p-aux-of-union
+  :use ((:instance truth<=-of-type-params-compatible-4p-aux-of-union
                    (assumed s)
                    (pairs (tset::diff s1 (uid-pair-sfix s)))
                    (base s))
         (:instance 4vl::antisymmetry-of-truth<=-weak
-                   (x (4vl::and p (type-params-compatible-3p-aux
+                   (x (4vl::and p (type-params-compatible-4p-aux
                                     x y completions s1 ienv)))
-                   (y (4vl::and p (type-params-compatible-3p-aux
+                   (y (4vl::and p (type-params-compatible-4p-aux
                                     x y completions s ienv)))))
   :enable (4vl::equiv
            4vl::transitivity-of-truth<=-swapped))
 
-(defruled and-of-type-list-compatible-3p-aux-of-visited
+(defruled and-of-type-list-compatible-4p-aux-of-visited
   (implies (and (uid-pair-setp s1)
                 (tset::subset (uid-pair-sfix s) s1)
-                (4vl::truth<= p (uid-pair-set-compatible-3p-aux
+                (4vl::truth<= p (uid-pair-set-compatible-4p-aux
                                   (tset::diff s1 (uid-pair-sfix s))
                                   completions s ienv)))
-           (equal (4vl::and p (type-list-compatible-3p-aux
+           (equal (4vl::and p (type-list-compatible-4p-aux
                                 x y completions s1 ienv))
-                  (4vl::and p (type-list-compatible-3p-aux
+                  (4vl::and p (type-list-compatible-4p-aux
                                 x y completions s ienv))))
-  :use ((:instance truth<=-of-type-list-compatible-3p-aux-of-union
+  :use ((:instance truth<=-of-type-list-compatible-4p-aux-of-union
                    (assumed s)
                    (pairs (tset::diff s1 (uid-pair-sfix s)))
                    (base s))
         (:instance 4vl::antisymmetry-of-truth<=-weak
-                   (x (4vl::and p (type-list-compatible-3p-aux
+                   (x (4vl::and p (type-list-compatible-4p-aux
                                     x y completions s1 ienv)))
-                   (y (4vl::and p (type-list-compatible-3p-aux
+                   (y (4vl::and p (type-list-compatible-4p-aux
                                     x y completions s ienv)))))
   :enable (4vl::equiv
            4vl::transitivity-of-truth<=-swapped))
 
-(defruled truth<=-of-uid-pair-compatible-3p-aux-and-set-of-diff
-  (b* ((comparison (uid-pair-compatible-3p-aux pair completions s ienv))
+(defruled truth<=-of-uid-pair-compatible-4p-aux-and-set-of-diff
+  (b* ((comparison (uid-pair-compatible-4p-aux pair completions s ienv))
        (visited (tset::insert pair (uid-pair-sfix s))))
     (implies (and (4vl::truth<= comparison
-                                (uid-pair-set-compatible-3p-aux
+                                (uid-pair-set-compatible-4p-aux
                                   (tset::diff s1 visited)
                                   completions visited ienv))
                   (uid-pairp pair)
@@ -1972,98 +1972,98 @@
                   (not (tset::in pair (uid-pair-sfix s)))
                   (tset::subset visited s1))
              (4vl::truth<= comparison
-                           (uid-pair-set-compatible-3p-aux
+                           (uid-pair-set-compatible-4p-aux
                              (tset::diff s1 (uid-pair-sfix s))
                              completions s ienv))))
-  :use ((:instance truth<=-of-uid-pair-set-compatible-3p-aux-of-union
+  :use ((:instance truth<=-of-uid-pair-set-compatible-4p-aux-of-union
                    (pairs2 (tset::diff s1 (tset::insert
                                             pair (uid-pair-sfix s))))
                    (assumed s)
                    (pairs (tset::insert pair (tset::empty)))
                    (base s)))
-  :enable (uid-pair-set-compatible-3p-aux-when-in
+  :enable (uid-pair-set-compatible-4p-aux-when-in
            4vl::transitivity-of-truth<=-swapped)
-  :restrict ((uid-pair-set-compatible-3p-aux-when-in ((pair pair)))))
+  :restrict ((uid-pair-set-compatible-4p-aux-when-in ((pair pair)))))
 
-(defthm-type/type-list-compatible-3p-exec-flag
-  (defthm type-compatible-3p-exec-correct
+(defthm-type/type-list-compatible-4p-exec-flag
+  (defthm type-compatible-4p-exec-correct
     (b* (((mv 4vl visited$)
-          (type-compatible-3p-exec x y completions visited ienv))
+          (type-compatible-4p-exec x y completions visited ienv))
          (visited (uid-pair-sfix visited)))
       (and (equal 4vl
-                  (type-compatible-3p-aux x y completions visited ienv))
+                  (type-compatible-4p-aux x y completions visited ienv))
            (4vl::truth<= 4vl
-                         (uid-pair-set-compatible-3p-aux
+                         (uid-pair-set-compatible-4p-aux
                            (tset::diff visited$ visited)
                            completions visited ienv))))
-    :flag type-compatible-3p-exec
-    :hints ('(:expand ((type-compatible-3p-exec x y completions visited ienv)
-                       (type-compatible-3p-aux
+    :flag type-compatible-4p-exec
+    :hints ('(:expand ((type-compatible-4p-exec x y completions visited ienv)
+                       (type-compatible-4p-aux
                          x y completions visited ienv)))))
-  (defthm type-struni-member-list-compatible-3p-exec-correct
+  (defthm type-struni-member-list-compatible-4p-exec-correct
     (b* (((mv 4vl visited$)
-          (type-struni-member-list-compatible-3p-exec
+          (type-struni-member-list-compatible-4p-exec
             x y completions visited ienv))
          (visited (uid-pair-sfix visited)))
       (and (equal 4vl
-                  (type-struni-member-list-compatible-3p-aux
+                  (type-struni-member-list-compatible-4p-aux
                     x y completions visited ienv))
            (4vl::truth<= 4vl
-                         (uid-pair-set-compatible-3p-aux
+                         (uid-pair-set-compatible-4p-aux
                            (tset::diff visited$ visited)
                            completions visited ienv))))
-    :flag type-struni-member-list-compatible-3p-exec
-    :hints ('(:expand ((type-struni-member-list-compatible-3p-exec
+    :flag type-struni-member-list-compatible-4p-exec
+    :hints ('(:expand ((type-struni-member-list-compatible-4p-exec
                          x y completions visited ienv)
-                       (type-struni-member-list-compatible-3p-aux
+                       (type-struni-member-list-compatible-4p-aux
                          x y completions visited ienv)))))
-  (defthm type-params-compatible-3p-exec-correct
+  (defthm type-params-compatible-4p-exec-correct
     (b* (((mv 4vl visited$)
-          (type-params-compatible-3p-exec x y completions visited ienv))
+          (type-params-compatible-4p-exec x y completions visited ienv))
          (visited (uid-pair-sfix visited)))
       (and (equal 4vl
-                  (type-params-compatible-3p-aux
+                  (type-params-compatible-4p-aux
                     x y completions visited ienv))
            (4vl::truth<= 4vl
-                         (uid-pair-set-compatible-3p-aux
+                         (uid-pair-set-compatible-4p-aux
                            (tset::diff visited$ visited)
                            completions visited ienv))))
-    :flag type-params-compatible-3p-exec
-    :hints ('(:expand ((type-params-compatible-3p-exec
+    :flag type-params-compatible-4p-exec
+    :hints ('(:expand ((type-params-compatible-4p-exec
                          x y completions visited ienv)
-                       (type-params-compatible-3p-aux
+                       (type-params-compatible-4p-aux
                          x y completions visited ienv)))))
-  (defthm type-list-compatible-3p-exec-correct
+  (defthm type-list-compatible-4p-exec-correct
     (b* (((mv 4vl visited$)
-          (type-list-compatible-3p-exec x y completions visited ienv))
+          (type-list-compatible-4p-exec x y completions visited ienv))
          (visited (uid-pair-sfix visited)))
       (and (equal 4vl
-                  (type-list-compatible-3p-aux
+                  (type-list-compatible-4p-aux
                     x y completions visited ienv))
            (4vl::truth<= 4vl
-                         (uid-pair-set-compatible-3p-aux
+                         (uid-pair-set-compatible-4p-aux
                            (tset::diff visited$ visited)
                            completions visited ienv))))
-    :flag type-list-compatible-3p-exec
-    :hints ('(:expand ((type-list-compatible-3p-exec
+    :flag type-list-compatible-4p-exec
+    :hints ('(:expand ((type-list-compatible-4p-exec
                          x y completions visited ienv)
-                       (type-list-compatible-3p-aux
+                       (type-list-compatible-4p-aux
                          x y completions visited ienv)))))
   :hints
   (("Goal"
     :in-theory
-    (enable type/type-list-compatible-3p-exec-flag
-            type-struni-member-list-compatible-3p-aux-becomes-uid-pair
-            truth<=-and-uid-pair-set-compatible-3p-aux-of-diff
-            truth<=-and-uid-pair-set-compatible-3p-aux-of-diff-commuted
-            and-of-type-struni-member-list-compatible-3p-aux-of-visited
-            and-of-type-params-compatible-3p-aux-of-visited
-            and-of-type-list-compatible-3p-aux-of-visited
-            truth<=-of-uid-pair-compatible-3p-aux-and-set-of-diff))))
+    (enable type/type-list-compatible-4p-exec-flag
+            type-struni-member-list-compatible-4p-aux-becomes-uid-pair
+            truth<=-and-uid-pair-set-compatible-4p-aux-of-diff
+            truth<=-and-uid-pair-set-compatible-4p-aux-of-diff-commuted
+            and-of-type-struni-member-list-compatible-4p-aux-of-visited
+            and-of-type-params-compatible-4p-aux-of-visited
+            and-of-type-list-compatible-4p-aux-of-visited
+            truth<=-of-uid-pair-compatible-4p-aux-and-set-of-diff))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define type-compatible-3p ((x typep)
+(define type-compatible-4p ((x typep)
                             (y typep)
                             (completions type-completions-p)
                             (ienv ienvp))
@@ -2107,12 +2107,12 @@
      that the two types are compatible.
      This is what makes the definition terminate
      on self-referential and mutually recursive structure types.
-     See @('type-compatible-3p-aux') and the @('assumed') accumulator.
-     For execution, we use @(tsee type-compatible-3p-exec),
+     See @('type-compatible-4p-aux') and the @('assumed') accumulator.
+     For execution, we use @(tsee type-compatible-4p-exec),
      which threads that set through the check instead,
      so that a pair reachable along many paths is compared once;
      it computes the same result,
-     as proved by @('type-compatible-3p-exec-correct').")
+     as proved by @('type-compatible-4p-exec-correct').")
    (xdoc::p
     "Our approximate notion of type compatibility
      is established by the following cases:")
@@ -2184,12 +2184,12 @@
      "Array types are compatible
       if their element types are compatible
       and their kinds are compatible
-      (see @(tsee type-array-kind-compatible-3p)).")
+      (see @(tsee type-array-kind-compatible-4p)).")
     (xdoc::li
      "Function types are compatible if
       their return types are compatible [C17:6.7.6.3/15]
       and their @(tsee type-params) are compatible
-      (see @(tsee type-params-compatible-3p-aux)).")
+      (see @(tsee type-params-compatible-4p-aux)).")
     (xdoc::li
      "For any other case, the types are compatible only if they are equal."))
    (xdoc::section
@@ -2207,76 +2207,76 @@
      (xdoc::li
       "Two tagged union types are compared as if
        they were declared in separate translation units [C23:6.2.7/1]."))))
-  (mbe :logic (type-compatible-3p-aux x y completions (tset::empty) ienv)
+  (mbe :logic (type-compatible-4p-aux x y completions (tset::empty) ienv)
        :exec (b* (((mv 4vl &)
-                   (type-compatible-3p-exec
+                   (type-compatible-4p-exec
                      x y completions (tset::empty) ienv)))
                4vl))
 
   ///
 
-  (defrule type-compatible-3p-under-iff-when-same
+  (defrule type-compatible-4p-under-iff-when-same
     (implies (not (type-has-contradictionp x))
-    (iff (type-compatible-3p x x completions ienv)
+    (iff (type-compatible-4p x x completions ienv)
                   t))
-    :enable type-compatible-3p)
+    :enable type-compatible-4p)
 
-  (defrule may-of-type-compatible-3p-when-same
+  (defrule may-of-type-compatible-4p-when-same
     (implies (not (type-has-contradictionp x))
-             (4vl::may (type-compatible-3p x x completions ienv)))
-    :enable type-compatible-3p)
+             (4vl::may (type-compatible-4p x x completions ienv)))
+    :enable type-compatible-4p)
 
-  (defrule type-compatible-3p-symmetric
-    (equal (type-compatible-3p y x completions ienv)
-           (type-compatible-3p x y completions ienv))
-    :enable type-compatible-3p
-    :use (:instance type-compatible-3p-aux-symmetric
+  (defrule type-compatible-4p-symmetric
+    (equal (type-compatible-4p y x completions ienv)
+           (type-compatible-4p x y completions ienv))
+    :enable type-compatible-4p
+    :use (:instance type-compatible-4p-aux-symmetric
                     (assumed (tset::empty)))
-    :disable type-compatible-3p-aux-symmetric)
+    :disable type-compatible-4p-aux-symmetric)
 
-  (defrule type-compatible-3p-when-submap
+  (defrule type-compatible-4p-when-submap
     (implies (tmap::submap (type-completions-fix completions1)
                            (type-completions-fix completions))
-             (4vl::truth<= (type-compatible-3p x y completions ienv)
-                           (type-compatible-3p x y completions1 ienv)))
-    :enable (type-compatible-3p
-             type-compatible-3p-aux-when-submap))
+             (4vl::truth<= (type-compatible-4p x y completions ienv)
+                           (type-compatible-4p x y completions1 ienv)))
+    :enable (type-compatible-4p
+             type-compatible-4p-aux-when-submap))
 
-  (defrule may-of-type-compatible-3p-when-submap-fix
-    (implies (and (4vl::may (type-compatible-3p x y completions ienv))
+  (defrule may-of-type-compatible-4p-when-submap-fix
+    (implies (and (4vl::may (type-compatible-4p x y completions ienv))
                   (tmap::submap (type-completions-fix completions1)
                                 (type-completions-fix completions)))
-             (4vl::may (type-compatible-3p x y completions1 ienv)))
-    :use type-compatible-3p-when-submap
-    :disable type-compatible-3p-when-submap)
+             (4vl::may (type-compatible-4p x y completions1 ienv)))
+    :use type-compatible-4p-when-submap
+    :disable type-compatible-4p-when-submap)
 
-  (defrule may-of-type-compatible-3p-when-submap
+  (defrule may-of-type-compatible-4p-when-submap
     (implies (and (tmap::submap completions1 completions)
                   (type-completions-p completions)
-                  (4vl::may (type-compatible-3p x y completions ienv)))
-             (4vl::may (type-compatible-3p x y completions1 ienv)))
-    :use may-of-type-compatible-3p-when-submap-fix
-    :disable may-of-type-compatible-3p-when-submap-fix)
+                  (4vl::may (type-compatible-4p x y completions ienv)))
+             (4vl::may (type-compatible-4p x y completions1 ienv)))
+    :use may-of-type-compatible-4p-when-submap-fix
+    :disable may-of-type-compatible-4p-when-submap-fix)
 
-  (defrule must-of-type-compatible-3p-when-submap-fix
-    (implies (and (4vl::must (type-compatible-3p x y completions ienv))
+  (defrule must-of-type-compatible-4p-when-submap-fix
+    (implies (and (4vl::must (type-compatible-4p x y completions ienv))
                   (tmap::submap (type-completions-fix completions1)
                                 (type-completions-fix completions)))
-             (4vl::must (type-compatible-3p x y completions1 ienv)))
-    :use type-compatible-3p-when-submap
-    :disable type-compatible-3p-when-submap)
+             (4vl::must (type-compatible-4p x y completions1 ienv)))
+    :use type-compatible-4p-when-submap
+    :disable type-compatible-4p-when-submap)
 
-  (defrule must-of-type-compatible-3p-when-submap
+  (defrule must-of-type-compatible-4p-when-submap
     (implies (and (tmap::submap completions1 completions)
                   (type-completions-p completions)
-                  (4vl::must (type-compatible-3p x y completions ienv)))
-             (4vl::must (type-compatible-3p x y completions1 ienv)))
-    :use must-of-type-compatible-3p-when-submap-fix
-    :disable must-of-type-compatible-3p-when-submap-fix))
+                  (4vl::must (type-compatible-4p x y completions ienv)))
+             (4vl::must (type-compatible-4p x y completions1 ienv)))
+    :use must-of-type-compatible-4p-when-submap-fix
+    :disable must-of-type-compatible-4p-when-submap-fix))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define type-array-kind-composite-conditions-3p ((x type-array-kindp)
+(define type-array-kind-composite-conditions-4p ((x type-array-kindp)
                                                  (y type-array-kindp)
                                                  (composite type-array-kindp))
   :returns (4vl 4vl::p)
@@ -2288,7 +2288,7 @@
    (xdoc::p
     "This captures the rules for the sizes of composite array types
      [C17:6.2.7/3] [C23:6.2.7/3];
-     the element types are handled in @(tsee type-composite-conditions-3p).
+     the element types are handled in @(tsee type-composite-conditions-4p).
      As there, the input kinds are assumed to be compatible.")
    (xdoc::p
     "If either input has constant length, the composite has constant length,
@@ -2320,24 +2320,24 @@
            (type-array-kind-case composite :incomplete))
           (t :unknown))))
 
-(defrule type-array-kind-composite-conditions-3p-under-iff-when-same
-  (iff (type-array-kind-composite-conditions-3p x x x)
+(defrule type-array-kind-composite-conditions-4p-under-iff-when-same
+  (iff (type-array-kind-composite-conditions-4p x x x)
        t)
-  :enable type-array-kind-composite-conditions-3p)
+  :enable type-array-kind-composite-conditions-4p)
 
-(defrule may-of-type-array-kind-composite-conditions-3p-when-same
-  (4vl::may (type-array-kind-composite-conditions-3p x x x))
-  :enable type-array-kind-composite-conditions-3p)
+(defrule may-of-type-array-kind-composite-conditions-4p-when-same
+  (4vl::may (type-array-kind-composite-conditions-4p x x x))
+  :enable type-array-kind-composite-conditions-4p)
 
-(defrule type-array-kind-composite-conditions-3p-symmetric
-  (equal (type-array-kind-composite-conditions-3p y x composite)
-         (type-array-kind-composite-conditions-3p x y composite))
-  :enable type-array-kind-composite-conditions-3p)
+(defrule type-array-kind-composite-conditions-4p-symmetric
+  (equal (type-array-kind-composite-conditions-4p y x composite)
+         (type-array-kind-composite-conditions-4p x y composite))
+  :enable type-array-kind-composite-conditions-4p)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defines type/type-list-composite-conditions-3p
-  (define type-composite-conditions-3p ((x typep)
+(defines type/type-list-composite-conditions-4p
+  (define type-composite-conditions-4p ((x typep)
                                         (y typep)
                                         (composite typep)
                                         (completions type-completions-p)
@@ -2353,7 +2353,7 @@
       "These are the conditions on the composite
        beyond its being compatible with the two input types,
        which are themselves compatible;
-       @(tsee type-composite-3p) checks compatibility too.
+       @(tsee type-composite-4p) checks compatibility too.
        Here compatibility is assumed, also for the component types,
        since compatibility is recursive.")
      (xdoc::p
@@ -2374,7 +2374,7 @@
      (xdoc::ul
       (xdoc::li
        "For array types, the array kinds must satisfy
-        @(tsee type-array-kind-composite-conditions-3p),
+        @(tsee type-array-kind-composite-conditions-4p),
         and the element type must be a composite of the element types
         [C17:6.2.7/3] [C23:6.2.7/3].")
       (xdoc::li
@@ -2384,7 +2384,7 @@
        "For function types, the return type
         must be a composite of the return types,
         and the parameters must satisfy
-        @(tsee type-params-composite-conditions-3p)
+        @(tsee type-params-composite-conditions-4p)
         [C17:6.2.7/3] [C23:6.2.7/3].")
       (xdoc::li
        "For structure types, the composite is formed member-wise
@@ -2393,7 +2393,7 @@
         of its rules to the member types [C17:6.2.7/3]:
         if both inputs are complete, so is the composite,
         and its members satisfy
-        @(tsee type-struni-member-list-composite-conditions-3p);
+        @(tsee type-struni-member-list-composite-conditions-4p);
         if exactly one input is complete, the composite is complete
         and its members are equal to that input's;
         if both inputs are incomplete, so is the composite.")
@@ -2414,7 +2414,7 @@
       "The @('assumed') set contains the triples of @(see UID)s
        of the tagged structure types whose members are being checked,
        i.e. whose composite relation is currently assumed,
-       analogously to the pairs in @(tsee type-compatible-3p-aux).
+       analogously to the pairs in @(tsee type-compatible-4p-aux).
        When such a triple is encountered again while checking the members,
        it is accepted.
        The set only grows along the recursion,
@@ -2447,22 +2447,22 @@
               :array
               (b* (((type-array y) y)
                    ((type-array composite) composite))
-                (4vl::and$ (type-array-kind-composite-conditions-3p
+                (4vl::and$ (type-array-kind-composite-conditions-4p
                              x.kind y.kind composite.kind)
-                           (type-composite-conditions-3p
+                           (type-composite-conditions-4p
                              x.of y.of composite.of completions assumed ienv)))
               :pointer
               (b* (((type-pointer y) y)
                    ((type-pointer composite) composite))
-                (type-composite-conditions-3p
+                (type-composite-conditions-4p
                   x.to y.to composite.to completions assumed ienv))
               :function
               (b* (((type-function y) y)
                    ((type-function composite) composite))
-                (4vl::and$ (type-composite-conditions-3p
+                (4vl::and$ (type-composite-conditions-4p
                              x.ret y.ret composite.ret
                              completions assumed ienv)
-                           (type-params-composite-conditions-3p
+                           (type-params-composite-conditions-4p
                              x.params y.params composite.params
                              completions assumed ienv)))
               :struct
@@ -2498,12 +2498,12 @@
                        ((unless x-foundp)
                         ;; Only y is complete,
                         ;; so the composite has its members.
-                        (type-struni-member-list-equal-3p
+                        (type-struni-member-list-equal-4p
                           composite-members y-members))
                        ((unless y-foundp)
                         ;; Only x is complete,
                         ;; so the composite has its members.
-                        (type-struni-member-list-equal-3p
+                        (type-struni-member-list-equal-4p
                           composite-members x-members))
                        ;; Both x and y are complete.
                        (triple (make-uid-triple :first x.uid
@@ -2512,7 +2512,7 @@
                        ;; The triple is already assumed.
                        ((when (tset::in triple assumed))
                         t))
-                    (type-struni-member-list-composite-conditions-3p
+                    (type-struni-member-list-composite-conditions-4p
                       x-members
                       y-members
                       composite-members
@@ -2520,7 +2520,7 @@
                       (tset::insert triple assumed)
                       ienv))
                   :untagged
-                  (type-struni-member-list-composite-conditions-3p
+                  (type-struni-member-list-composite-conditions-4p
                    x.tag/members.members
                    (type-struni-tag/members-untagged->members y.tag/members)
                    (type-struni-tag/members-untagged->members
@@ -2561,12 +2561,12 @@
                        ((unless x-foundp)
                         ;; Only y is complete,
                         ;; so the composite has its members.
-                        (type-struni-member-list-equal-3p
+                        (type-struni-member-list-equal-4p
                           composite-members y-members))
                        ((unless y-foundp)
                         ;; Only x is complete,
                         ;; so the composite has its members.
-                        (type-struni-member-list-equal-3p
+                        (type-struni-member-list-equal-4p
                           composite-members x-members))
                        ;; Both x and y are complete.
                        (triple (make-uid-triple :first x.uid
@@ -2586,11 +2586,11 @@
          ;; [C23:6.2.7/3]: if the input types are the same type,
          ;; the composite is that type; otherwise the conditions apply.
          ;; C17 has no such rule.
-         (c23p-and-same (4vl::and$ c23p (type-equal-3p x y)))
+         (c23p-and-same (4vl::and$ c23p (type-equal-4p x y)))
          ((unless (4vl::may c23p-and-same))
           conditions-by-kind)
-         (composite-is-input (4vl::and$ (type-equal-3p composite x)
-                                        (type-equal-3p composite y)))
+         (composite-is-input (4vl::and$ (type-equal-4p composite x)
+                                        (type-equal-4p composite y)))
          ((when (4vl::must c23p-and-same))
           composite-is-input))
       ;; We cannot tell whether the input types are the same type,
@@ -2608,7 +2608,7 @@
                  (type-count y)
                  (type-count composite))))
 
-  (define type-struni-member-list-composite-conditions-3p
+  (define type-struni-member-list-composite-conditions-4p
     ((x type-struni-member-listp)
      (y type-struni-member-listp)
      (composite type-struni-member-listp)
@@ -2636,10 +2636,10 @@
          ((unless (and (equal member-x.name? member-y.name?)
                        (equal member-composite.name? member-x.name?)))
           nil))
-      (4vl::and$ (type-composite-conditions-3p
+      (4vl::and$ (type-composite-conditions-4p
                    member-x.type member-y.type member-composite.type
                    completions assumed ienv)
-                 (type-struni-member-list-composite-conditions-3p
+                 (type-struni-member-list-composite-conditions-4p
                    (rest x) (rest y) (rest composite)
                    completions assumed ienv)))
     :measure (two-nats-measure
@@ -2653,7 +2653,7 @@
                  (type-struni-member-list-count y)
                  (type-struni-member-list-count composite))))
 
-  (define type-params-composite-conditions-3p ((x type-params-p)
+  (define type-params-composite-conditions-4p ((x type-params-p)
                                                (y type-params-p)
                                                (composite type-params-p)
                                                (completions type-completions-p)
@@ -2674,7 +2674,7 @@
        the composite is a prototype with the same parameter list.
        If neither input is a prototype,
        there is no requirement beyond compatibility,
-       which is checked in @(tsee type-composite-3p)."))
+       which is checked in @(tsee type-composite-4p)."))
     (b* ((x-prototypep (type-params-case x :prototype))
          (y-prototypep (type-params-case y :prototype))
          ((unless (or x-prototypep y-prototypep))
@@ -2687,13 +2687,13 @@
                ((type-params-prototype y) y))
             (if (and (equal composite.ellipsis x.ellipsis)
                      (equal composite.ellipsis y.ellipsis))
-                (type-list-composite-conditions-3p
+                (type-list-composite-conditions-4p
                   x.params y.params composite.params completions assumed ienv)
               nil)))
          (prototype (if x-prototypep x y))
          ((type-params-prototype prototype) prototype))
       (if (equal composite.ellipsis prototype.ellipsis)
-          (type-list-equal-3p composite.params prototype.params)
+          (type-list-equal-4p composite.params prototype.params)
         nil))
     :measure (two-nats-measure
               (tset::cardinality
@@ -2706,7 +2706,7 @@
                  (type-params-count y)
                  (type-params-count composite))))
 
-  (define type-list-composite-conditions-3p ((x type-listp)
+  (define type-list-composite-conditions-4p ((x type-listp)
                                              (y type-listp)
                                              (composite type-listp)
                                              (completions type-completions-p)
@@ -2724,10 +2724,10 @@
           (and (endp y) (endp composite)))
          ((when (or (endp y) (endp composite)))
           nil))
-      (4vl::and$ (type-composite-conditions-3p
+      (4vl::and$ (type-composite-conditions-4p
                    (first x) (first y) (first composite)
                    completions assumed ienv)
-                 (type-list-composite-conditions-3p
+                 (type-list-composite-conditions-4p
                    (rest x) (rest y) (rest composite)
                    completions assumed ienv)))
     :measure (two-nats-measure
@@ -2749,433 +2749,433 @@
   :flag-local nil
   ///
 
-  (fty::deffixequiv-mutual type/type-list-composite-conditions-3p
+  (fty::deffixequiv-mutual type/type-list-composite-conditions-4p
     :hints (("Goal" :in-theory (disable type-fix-when-enum)))))
 
 ;; Symmetry in the two input types.
 
-(defthm-type/type-list-composite-conditions-3p-flag
-  (defthm type-composite-conditions-3p-symmetric
-    (equal (type-composite-conditions-3p
+(defthm-type/type-list-composite-conditions-4p-flag
+  (defthm type-composite-conditions-4p-symmetric
+    (equal (type-composite-conditions-4p
              y x composite completions (uid-triple-set-swap assumed) ienv)
-           (type-composite-conditions-3p
+           (type-composite-conditions-4p
              x y composite completions assumed ienv))
-    :flag type-composite-conditions-3p
-    :hints ('(:expand (type-composite-conditions-3p
+    :flag type-composite-conditions-4p
+    :hints ('(:expand (type-composite-conditions-4p
                         y x composite completions
                         (uid-triple-set-swap assumed) ienv))))
-  (defthm type-struni-member-list-composite-conditions-3p-symmetric
-    (equal (type-struni-member-list-composite-conditions-3p
+  (defthm type-struni-member-list-composite-conditions-4p-symmetric
+    (equal (type-struni-member-list-composite-conditions-4p
              y x composite completions (uid-triple-set-swap assumed) ienv)
-           (type-struni-member-list-composite-conditions-3p
+           (type-struni-member-list-composite-conditions-4p
              x y composite completions assumed ienv))
-    :flag type-struni-member-list-composite-conditions-3p
-    :hints ('(:expand (type-struni-member-list-composite-conditions-3p
+    :flag type-struni-member-list-composite-conditions-4p
+    :hints ('(:expand (type-struni-member-list-composite-conditions-4p
                         y x composite completions
                         (uid-triple-set-swap assumed) ienv))))
-  (defthm type-params-composite-conditions-3p-symmetric
-    (equal (type-params-composite-conditions-3p
+  (defthm type-params-composite-conditions-4p-symmetric
+    (equal (type-params-composite-conditions-4p
              y x composite completions (uid-triple-set-swap assumed) ienv)
-           (type-params-composite-conditions-3p
+           (type-params-composite-conditions-4p
              x y composite completions assumed ienv))
-    :flag type-params-composite-conditions-3p
-    :hints ('(:expand (type-params-composite-conditions-3p
+    :flag type-params-composite-conditions-4p
+    :hints ('(:expand (type-params-composite-conditions-4p
                         y x composite completions
                         (uid-triple-set-swap assumed) ienv))))
-  (defthm type-list-composite-conditions-3p-symmetric
-    (equal (type-list-composite-conditions-3p
+  (defthm type-list-composite-conditions-4p-symmetric
+    (equal (type-list-composite-conditions-4p
              y x composite completions (uid-triple-set-swap assumed) ienv)
-           (type-list-composite-conditions-3p
+           (type-list-composite-conditions-4p
              x y composite completions assumed ienv))
-    :flag type-list-composite-conditions-3p
-    :hints ('(:expand (type-list-composite-conditions-3p
+    :flag type-list-composite-conditions-4p
+    :hints ('(:expand (type-list-composite-conditions-4p
                         y x composite completions
                         (uid-triple-set-swap assumed) ienv))))
   :hints (("Goal"
            :in-theory
-           (enable type-composite-conditions-3p
-                   type-struni-member-list-composite-conditions-3p
-                   type-params-composite-conditions-3p
-                   type-list-composite-conditions-3p
-                   type/type-list-composite-conditions-3p-flag))))
+           (enable type-composite-conditions-4p
+                   type-struni-member-list-composite-conditions-4p
+                   type-params-composite-conditions-4p
+                   type-list-composite-conditions-4p
+                   type/type-list-composite-conditions-4p-flag))))
 
 ;; Reflexivity: a type is never definitely not a composite of itself
 ;; with itself.
 
 (local
-  (defthm-type/type-list-composite-conditions-3p-flag
-    (defthm type-composite-conditions-3p-when-same-lemma
+  (defthm-type/type-list-composite-conditions-4p-flag
+    (defthm type-composite-conditions-4p-when-same-lemma
       (implies (and (equal y x)
                     (equal composite x))
-               (4vl::may (type-composite-conditions-3p
+               (4vl::may (type-composite-conditions-4p
                            x y composite completions assumed ienv)))
-      :flag type-composite-conditions-3p)
-    (defthm type-struni-member-list-composite-conditions-3p-when-same-lemma
+      :flag type-composite-conditions-4p)
+    (defthm type-struni-member-list-composite-conditions-4p-when-same-lemma
       (implies (and (equal y x)
                     (equal composite x))
-               (4vl::may (type-struni-member-list-composite-conditions-3p
+               (4vl::may (type-struni-member-list-composite-conditions-4p
                            x y composite completions assumed ienv)))
-      :flag type-struni-member-list-composite-conditions-3p)
-    (defthm type-params-composite-conditions-3p-when-same-lemma
+      :flag type-struni-member-list-composite-conditions-4p)
+    (defthm type-params-composite-conditions-4p-when-same-lemma
       (implies (and (equal y x)
                     (equal composite x))
-               (4vl::may (type-params-composite-conditions-3p
+               (4vl::may (type-params-composite-conditions-4p
                            x y composite completions assumed ienv)))
-      :flag type-params-composite-conditions-3p)
-    (defthm type-list-composite-conditions-3p-when-same-lemma
+      :flag type-params-composite-conditions-4p)
+    (defthm type-list-composite-conditions-4p-when-same-lemma
       (implies (and (equal y x)
                     (equal composite x))
-               (4vl::may (type-list-composite-conditions-3p
+               (4vl::may (type-list-composite-conditions-4p
                            x y composite completions assumed ienv)))
-      :flag type-list-composite-conditions-3p)
+      :flag type-list-composite-conditions-4p)
     :hints (("Goal"
              :in-theory
-             (enable type-composite-conditions-3p
-                     type-struni-member-list-composite-conditions-3p
-                     type-params-composite-conditions-3p
-                     type-list-composite-conditions-3p
-                     type/type-list-composite-conditions-3p-flag)))))
+             (enable type-composite-conditions-4p
+                     type-struni-member-list-composite-conditions-4p
+                     type-params-composite-conditions-4p
+                     type-list-composite-conditions-4p
+                     type/type-list-composite-conditions-4p-flag)))))
 
-(defrule may-of-type-composite-conditions-3p-when-same
-  (4vl::may (type-composite-conditions-3p
+(defrule may-of-type-composite-conditions-4p-when-same
+  (4vl::may (type-composite-conditions-4p
               x x x completions assumed ienv)))
 
-(defrule may-of-type-struni-member-list-composite-conditions-3p-when-same
-  (4vl::may (type-struni-member-list-composite-conditions-3p
+(defrule may-of-type-struni-member-list-composite-conditions-4p-when-same
+  (4vl::may (type-struni-member-list-composite-conditions-4p
               x x x completions assumed ienv)))
 
-(defrule may-of-type-params-composite-conditions-3p-when-same
-  (4vl::may (type-params-composite-conditions-3p
+(defrule may-of-type-params-composite-conditions-4p-when-same
+  (4vl::may (type-params-composite-conditions-4p
               x x x completions assumed ienv)))
 
-(defrule may-of-type-list-composite-conditions-3p-when-same
-  (4vl::may (type-list-composite-conditions-3p
+(defrule may-of-type-list-composite-conditions-4p-when-same
+  (4vl::may (type-list-composite-conditions-4p
               x x x completions assumed ienv)))
 
-(defrule type-composite-conditions-3p-under-iff-when-same
-  (iff (type-composite-conditions-3p
+(defrule type-composite-conditions-4p-under-iff-when-same
+  (iff (type-composite-conditions-4p
          x x x completions assumed ienv)
        t)
-  :use may-of-type-composite-conditions-3p-when-same
-  :disable may-of-type-composite-conditions-3p-when-same)
+  :use may-of-type-composite-conditions-4p-when-same
+  :disable may-of-type-composite-conditions-4p-when-same)
 
-(defrule type-struni-member-list-composite-conditions-3p-under-iff-when-same
-  (iff (type-struni-member-list-composite-conditions-3p
+(defrule type-struni-member-list-composite-conditions-4p-under-iff-when-same
+  (iff (type-struni-member-list-composite-conditions-4p
          x x x completions assumed ienv)
        t)
-  :use may-of-type-struni-member-list-composite-conditions-3p-when-same
-  :disable may-of-type-struni-member-list-composite-conditions-3p-when-same)
+  :use may-of-type-struni-member-list-composite-conditions-4p-when-same
+  :disable may-of-type-struni-member-list-composite-conditions-4p-when-same)
 
-(defrule type-params-composite-conditions-3p-under-iff-when-same
-  (iff (type-params-composite-conditions-3p
+(defrule type-params-composite-conditions-4p-under-iff-when-same
+  (iff (type-params-composite-conditions-4p
          x x x completions assumed ienv)
        t)
-  :use may-of-type-params-composite-conditions-3p-when-same
-  :disable may-of-type-params-composite-conditions-3p-when-same)
+  :use may-of-type-params-composite-conditions-4p-when-same
+  :disable may-of-type-params-composite-conditions-4p-when-same)
 
-(defrule type-list-composite-conditions-3p-under-iff-when-same
-  (iff (type-list-composite-conditions-3p
+(defrule type-list-composite-conditions-4p-under-iff-when-same
+  (iff (type-list-composite-conditions-4p
          x x x completions assumed ienv)
        t)
-  :use may-of-type-list-composite-conditions-3p-when-same
-  :disable may-of-type-list-composite-conditions-3p-when-same)
+  :use may-of-type-list-composite-conditions-4p-when-same
+  :disable may-of-type-list-composite-conditions-4p-when-same)
 
 ;; Monotonicity in the assumed triples.
 
-(defthm-type/type-list-composite-conditions-3p-flag
-  (defthm type-composite-conditions-3p-of-union
-    (4vl::truth<= (type-composite-conditions-3p
+(defthm-type/type-list-composite-conditions-4p-flag
+  (defthm type-composite-conditions-4p-of-union
+    (4vl::truth<= (type-composite-conditions-4p
                     x y composite completions assumed ienv)
-                  (type-composite-conditions-3p
+                  (type-composite-conditions-4p
                     x y composite completions
                     (tset::union (uid-triple-sfix assumed)
                                  (uid-triple-sfix extra))
                     ienv))
-    :flag type-composite-conditions-3p
+    :flag type-composite-conditions-4p
     :hints ('(:expand
-              ((type-composite-conditions-3p
+              ((type-composite-conditions-4p
                  x y composite completions assumed ienv)
-               (type-composite-conditions-3p
+               (type-composite-conditions-4p
                  x y composite completions
                  (tset::union (uid-triple-sfix assumed)
                               (uid-triple-sfix extra))
                  ienv)))))
-  (defthm type-struni-member-list-composite-conditions-3p-of-union
-    (4vl::truth<= (type-struni-member-list-composite-conditions-3p
+  (defthm type-struni-member-list-composite-conditions-4p-of-union
+    (4vl::truth<= (type-struni-member-list-composite-conditions-4p
                     x y composite completions assumed ienv)
-                  (type-struni-member-list-composite-conditions-3p
+                  (type-struni-member-list-composite-conditions-4p
                     x y composite completions
                     (tset::union (uid-triple-sfix assumed)
                                  (uid-triple-sfix extra))
                     ienv))
-    :flag type-struni-member-list-composite-conditions-3p
+    :flag type-struni-member-list-composite-conditions-4p
     :hints ('(:expand
-              ((type-struni-member-list-composite-conditions-3p
+              ((type-struni-member-list-composite-conditions-4p
                  x y composite completions assumed ienv)
-               (type-struni-member-list-composite-conditions-3p
+               (type-struni-member-list-composite-conditions-4p
                  x y composite completions
                  (tset::union (uid-triple-sfix assumed)
                               (uid-triple-sfix extra))
                  ienv)))))
-  (defthm type-params-composite-conditions-3p-of-union
-    (4vl::truth<= (type-params-composite-conditions-3p
+  (defthm type-params-composite-conditions-4p-of-union
+    (4vl::truth<= (type-params-composite-conditions-4p
                     x y composite completions assumed ienv)
-                  (type-params-composite-conditions-3p
+                  (type-params-composite-conditions-4p
                     x y composite completions
                     (tset::union (uid-triple-sfix assumed)
                                  (uid-triple-sfix extra))
                     ienv))
-    :flag type-params-composite-conditions-3p
+    :flag type-params-composite-conditions-4p
     :hints ('(:expand
-              ((type-params-composite-conditions-3p
+              ((type-params-composite-conditions-4p
                  x y composite completions assumed ienv)
-               (type-params-composite-conditions-3p
+               (type-params-composite-conditions-4p
                  x y composite completions
                  (tset::union (uid-triple-sfix assumed)
                               (uid-triple-sfix extra))
                  ienv)))))
-  (defthm type-list-composite-conditions-3p-of-union
-    (4vl::truth<= (type-list-composite-conditions-3p
+  (defthm type-list-composite-conditions-4p-of-union
+    (4vl::truth<= (type-list-composite-conditions-4p
                     x y composite completions assumed ienv)
-                  (type-list-composite-conditions-3p
+                  (type-list-composite-conditions-4p
                     x y composite completions
                     (tset::union (uid-triple-sfix assumed)
                                  (uid-triple-sfix extra))
                     ienv))
-    :flag type-list-composite-conditions-3p
+    :flag type-list-composite-conditions-4p
     :hints ('(:expand
-              ((type-list-composite-conditions-3p
+              ((type-list-composite-conditions-4p
                  x y composite completions assumed ienv)
-               (type-list-composite-conditions-3p
+               (type-list-composite-conditions-4p
                  x y composite completions
                  (tset::union (uid-triple-sfix assumed)
                               (uid-triple-sfix extra))
                  ienv)))))
   :hints (("Goal"
            :in-theory
-           (enable type-composite-conditions-3p
-                   type-struni-member-list-composite-conditions-3p
-                   type-params-composite-conditions-3p
-                   type-list-composite-conditions-3p
-                   type/type-list-composite-conditions-3p-flag))))
+           (enable type-composite-conditions-4p
+                   type-struni-member-list-composite-conditions-4p
+                   type-params-composite-conditions-4p
+                   type-list-composite-conditions-4p
+                   type/type-list-composite-conditions-4p-flag))))
 
-(defrule type-composite-conditions-3p-when-subset
+(defrule type-composite-conditions-4p-when-subset
   (implies (tset::subset (uid-triple-sfix assumed)
                          (uid-triple-sfix assumed2))
-           (4vl::truth<= (type-composite-conditions-3p
+           (4vl::truth<= (type-composite-conditions-4p
                            x y composite completions assumed ienv)
-                         (type-composite-conditions-3p
+                         (type-composite-conditions-4p
                            x y composite completions assumed2 ienv)))
-  :use (:instance type-composite-conditions-3p-of-union
+  :use (:instance type-composite-conditions-4p-of-union
                   (extra assumed2))
-  :disable type-composite-conditions-3p-of-union)
+  :disable type-composite-conditions-4p-of-union)
 
-(defrule type-struni-member-list-composite-conditions-3p-when-subset
+(defrule type-struni-member-list-composite-conditions-4p-when-subset
   (implies (tset::subset (uid-triple-sfix assumed)
                          (uid-triple-sfix assumed2))
-           (4vl::truth<= (type-struni-member-list-composite-conditions-3p
+           (4vl::truth<= (type-struni-member-list-composite-conditions-4p
                            x y composite completions assumed ienv)
-                         (type-struni-member-list-composite-conditions-3p
+                         (type-struni-member-list-composite-conditions-4p
                            x y composite completions assumed2 ienv)))
-  :use (:instance type-struni-member-list-composite-conditions-3p-of-union
+  :use (:instance type-struni-member-list-composite-conditions-4p-of-union
                   (extra assumed2))
-  :disable type-struni-member-list-composite-conditions-3p-of-union)
+  :disable type-struni-member-list-composite-conditions-4p-of-union)
 
-(defrule type-params-composite-conditions-3p-when-subset
+(defrule type-params-composite-conditions-4p-when-subset
   (implies (tset::subset (uid-triple-sfix assumed)
                          (uid-triple-sfix assumed2))
-           (4vl::truth<= (type-params-composite-conditions-3p
+           (4vl::truth<= (type-params-composite-conditions-4p
                            x y composite completions assumed ienv)
-                         (type-params-composite-conditions-3p
+                         (type-params-composite-conditions-4p
                            x y composite completions assumed2 ienv)))
-  :use (:instance type-params-composite-conditions-3p-of-union
+  :use (:instance type-params-composite-conditions-4p-of-union
                   (extra assumed2))
-  :disable type-params-composite-conditions-3p-of-union)
+  :disable type-params-composite-conditions-4p-of-union)
 
-(defrule type-list-composite-conditions-3p-when-subset
+(defrule type-list-composite-conditions-4p-when-subset
   (implies (tset::subset (uid-triple-sfix assumed)
                          (uid-triple-sfix assumed2))
-           (4vl::truth<= (type-list-composite-conditions-3p
+           (4vl::truth<= (type-list-composite-conditions-4p
                            x y composite completions assumed ienv)
-                         (type-list-composite-conditions-3p
+                         (type-list-composite-conditions-4p
                            x y composite completions assumed2 ienv)))
-  :use (:instance type-list-composite-conditions-3p-of-union
+  :use (:instance type-list-composite-conditions-4p-of-union
                   (extra assumed2))
-  :disable type-list-composite-conditions-3p-of-union)
+  :disable type-list-composite-conditions-4p-of-union)
 
 ;; The boolean projections of monotonicity,
 ;; binding the free set either from the projected fact
 ;; (the -fix versions, with a fixed hypothesis)
 ;; or from the subset hypothesis.
 
-(defrule may-of-type-composite-conditions-3p-when-subset-fix
-  (implies (and (4vl::may (type-composite-conditions-3p
+(defrule may-of-type-composite-conditions-4p-when-subset-fix
+  (implies (and (4vl::may (type-composite-conditions-4p
                             x y composite completions assumed ienv))
                 (tset::subset (uid-triple-sfix assumed)
                               (uid-triple-sfix assumed2)))
-           (4vl::may (type-composite-conditions-3p
+           (4vl::may (type-composite-conditions-4p
                        x y composite completions assumed2 ienv)))
-  :use type-composite-conditions-3p-when-subset
-  :disable type-composite-conditions-3p-when-subset)
+  :use type-composite-conditions-4p-when-subset
+  :disable type-composite-conditions-4p-when-subset)
 
-(defrule may-of-type-composite-conditions-3p-when-subset
+(defrule may-of-type-composite-conditions-4p-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-triple-setp assumed2)
-                (4vl::may (type-composite-conditions-3p
+                (4vl::may (type-composite-conditions-4p
                             x y composite completions assumed ienv)))
-           (4vl::may (type-composite-conditions-3p
+           (4vl::may (type-composite-conditions-4p
                        x y composite completions assumed2 ienv)))
-  :use may-of-type-composite-conditions-3p-when-subset-fix
-  :disable may-of-type-composite-conditions-3p-when-subset-fix)
+  :use may-of-type-composite-conditions-4p-when-subset-fix
+  :disable may-of-type-composite-conditions-4p-when-subset-fix)
 
 (defrule
-  may-of-type-struni-member-list-composite-conditions-3p-when-subset-fix
-  (implies (and (4vl::may (type-struni-member-list-composite-conditions-3p
+  may-of-type-struni-member-list-composite-conditions-4p-when-subset-fix
+  (implies (and (4vl::may (type-struni-member-list-composite-conditions-4p
                             x y composite completions assumed ienv))
                 (tset::subset (uid-triple-sfix assumed)
                               (uid-triple-sfix assumed2)))
-           (4vl::may (type-struni-member-list-composite-conditions-3p
+           (4vl::may (type-struni-member-list-composite-conditions-4p
                        x y composite completions assumed2 ienv)))
-  :use type-struni-member-list-composite-conditions-3p-when-subset
-  :disable type-struni-member-list-composite-conditions-3p-when-subset)
+  :use type-struni-member-list-composite-conditions-4p-when-subset
+  :disable type-struni-member-list-composite-conditions-4p-when-subset)
 
-(defrule may-of-type-struni-member-list-composite-conditions-3p-when-subset
+(defrule may-of-type-struni-member-list-composite-conditions-4p-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-triple-setp assumed2)
-                (4vl::may (type-struni-member-list-composite-conditions-3p
+                (4vl::may (type-struni-member-list-composite-conditions-4p
                             x y composite completions assumed ienv)))
-           (4vl::may (type-struni-member-list-composite-conditions-3p
+           (4vl::may (type-struni-member-list-composite-conditions-4p
                        x y composite completions assumed2 ienv)))
-  :use may-of-type-struni-member-list-composite-conditions-3p-when-subset-fix
+  :use may-of-type-struni-member-list-composite-conditions-4p-when-subset-fix
   :disable
-  may-of-type-struni-member-list-composite-conditions-3p-when-subset-fix)
+  may-of-type-struni-member-list-composite-conditions-4p-when-subset-fix)
 
-(defrule may-of-type-params-composite-conditions-3p-when-subset-fix
-  (implies (and (4vl::may (type-params-composite-conditions-3p
+(defrule may-of-type-params-composite-conditions-4p-when-subset-fix
+  (implies (and (4vl::may (type-params-composite-conditions-4p
                             x y composite completions assumed ienv))
                 (tset::subset (uid-triple-sfix assumed)
                               (uid-triple-sfix assumed2)))
-           (4vl::may (type-params-composite-conditions-3p
+           (4vl::may (type-params-composite-conditions-4p
                        x y composite completions assumed2 ienv)))
-  :use type-params-composite-conditions-3p-when-subset
-  :disable type-params-composite-conditions-3p-when-subset)
+  :use type-params-composite-conditions-4p-when-subset
+  :disable type-params-composite-conditions-4p-when-subset)
 
-(defrule may-of-type-params-composite-conditions-3p-when-subset
+(defrule may-of-type-params-composite-conditions-4p-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-triple-setp assumed2)
-                (4vl::may (type-params-composite-conditions-3p
+                (4vl::may (type-params-composite-conditions-4p
                             x y composite completions assumed ienv)))
-           (4vl::may (type-params-composite-conditions-3p
+           (4vl::may (type-params-composite-conditions-4p
                        x y composite completions assumed2 ienv)))
-  :use may-of-type-params-composite-conditions-3p-when-subset-fix
-  :disable may-of-type-params-composite-conditions-3p-when-subset-fix)
+  :use may-of-type-params-composite-conditions-4p-when-subset-fix
+  :disable may-of-type-params-composite-conditions-4p-when-subset-fix)
 
-(defrule may-of-type-list-composite-conditions-3p-when-subset-fix
-  (implies (and (4vl::may (type-list-composite-conditions-3p
+(defrule may-of-type-list-composite-conditions-4p-when-subset-fix
+  (implies (and (4vl::may (type-list-composite-conditions-4p
                             x y composite completions assumed ienv))
                 (tset::subset (uid-triple-sfix assumed)
                               (uid-triple-sfix assumed2)))
-           (4vl::may (type-list-composite-conditions-3p
+           (4vl::may (type-list-composite-conditions-4p
                        x y composite completions assumed2 ienv)))
-  :use type-list-composite-conditions-3p-when-subset
-  :disable type-list-composite-conditions-3p-when-subset)
+  :use type-list-composite-conditions-4p-when-subset
+  :disable type-list-composite-conditions-4p-when-subset)
 
-(defrule may-of-type-list-composite-conditions-3p-when-subset
+(defrule may-of-type-list-composite-conditions-4p-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-triple-setp assumed2)
-                (4vl::may (type-list-composite-conditions-3p
+                (4vl::may (type-list-composite-conditions-4p
                             x y composite completions assumed ienv)))
-           (4vl::may (type-list-composite-conditions-3p
+           (4vl::may (type-list-composite-conditions-4p
                        x y composite completions assumed2 ienv)))
-  :use may-of-type-list-composite-conditions-3p-when-subset-fix
-  :disable may-of-type-list-composite-conditions-3p-when-subset-fix)
+  :use may-of-type-list-composite-conditions-4p-when-subset-fix
+  :disable may-of-type-list-composite-conditions-4p-when-subset-fix)
 
-(defrule must-of-type-composite-conditions-3p-when-subset-fix
-  (implies (and (4vl::must (type-composite-conditions-3p
+(defrule must-of-type-composite-conditions-4p-when-subset-fix
+  (implies (and (4vl::must (type-composite-conditions-4p
                              x y composite completions assumed ienv))
                 (tset::subset (uid-triple-sfix assumed)
                               (uid-triple-sfix assumed2)))
-           (4vl::must (type-composite-conditions-3p
+           (4vl::must (type-composite-conditions-4p
                         x y composite completions assumed2 ienv)))
-  :use type-composite-conditions-3p-when-subset
-  :disable type-composite-conditions-3p-when-subset)
+  :use type-composite-conditions-4p-when-subset
+  :disable type-composite-conditions-4p-when-subset)
 
-(defrule must-of-type-composite-conditions-3p-when-subset
+(defrule must-of-type-composite-conditions-4p-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-triple-setp assumed2)
-                (4vl::must (type-composite-conditions-3p
+                (4vl::must (type-composite-conditions-4p
                              x y composite completions assumed ienv)))
-           (4vl::must (type-composite-conditions-3p
+           (4vl::must (type-composite-conditions-4p
                         x y composite completions assumed2 ienv)))
-  :use must-of-type-composite-conditions-3p-when-subset-fix
-  :disable must-of-type-composite-conditions-3p-when-subset-fix)
+  :use must-of-type-composite-conditions-4p-when-subset-fix
+  :disable must-of-type-composite-conditions-4p-when-subset-fix)
 
 (defrule
-  must-of-type-struni-member-list-composite-conditions-3p-when-subset-fix
-  (implies (and (4vl::must (type-struni-member-list-composite-conditions-3p
+  must-of-type-struni-member-list-composite-conditions-4p-when-subset-fix
+  (implies (and (4vl::must (type-struni-member-list-composite-conditions-4p
                              x y composite completions assumed ienv))
                 (tset::subset (uid-triple-sfix assumed)
                               (uid-triple-sfix assumed2)))
-           (4vl::must (type-struni-member-list-composite-conditions-3p
+           (4vl::must (type-struni-member-list-composite-conditions-4p
                         x y composite completions assumed2 ienv)))
-  :use type-struni-member-list-composite-conditions-3p-when-subset
-  :disable type-struni-member-list-composite-conditions-3p-when-subset)
+  :use type-struni-member-list-composite-conditions-4p-when-subset
+  :disable type-struni-member-list-composite-conditions-4p-when-subset)
 
-(defrule must-of-type-struni-member-list-composite-conditions-3p-when-subset
+(defrule must-of-type-struni-member-list-composite-conditions-4p-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-triple-setp assumed2)
-                (4vl::must (type-struni-member-list-composite-conditions-3p
+                (4vl::must (type-struni-member-list-composite-conditions-4p
                              x y composite completions assumed ienv)))
-           (4vl::must (type-struni-member-list-composite-conditions-3p
+           (4vl::must (type-struni-member-list-composite-conditions-4p
                         x y composite completions assumed2 ienv)))
   :use
-  must-of-type-struni-member-list-composite-conditions-3p-when-subset-fix
+  must-of-type-struni-member-list-composite-conditions-4p-when-subset-fix
   :disable
-  must-of-type-struni-member-list-composite-conditions-3p-when-subset-fix)
+  must-of-type-struni-member-list-composite-conditions-4p-when-subset-fix)
 
-(defrule must-of-type-params-composite-conditions-3p-when-subset-fix
-  (implies (and (4vl::must (type-params-composite-conditions-3p
+(defrule must-of-type-params-composite-conditions-4p-when-subset-fix
+  (implies (and (4vl::must (type-params-composite-conditions-4p
                              x y composite completions assumed ienv))
                 (tset::subset (uid-triple-sfix assumed)
                               (uid-triple-sfix assumed2)))
-           (4vl::must (type-params-composite-conditions-3p
+           (4vl::must (type-params-composite-conditions-4p
                         x y composite completions assumed2 ienv)))
-  :use type-params-composite-conditions-3p-when-subset
-  :disable type-params-composite-conditions-3p-when-subset)
+  :use type-params-composite-conditions-4p-when-subset
+  :disable type-params-composite-conditions-4p-when-subset)
 
-(defrule must-of-type-params-composite-conditions-3p-when-subset
+(defrule must-of-type-params-composite-conditions-4p-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-triple-setp assumed2)
-                (4vl::must (type-params-composite-conditions-3p
+                (4vl::must (type-params-composite-conditions-4p
                              x y composite completions assumed ienv)))
-           (4vl::must (type-params-composite-conditions-3p
+           (4vl::must (type-params-composite-conditions-4p
                         x y composite completions assumed2 ienv)))
-  :use must-of-type-params-composite-conditions-3p-when-subset-fix
-  :disable must-of-type-params-composite-conditions-3p-when-subset-fix)
+  :use must-of-type-params-composite-conditions-4p-when-subset-fix
+  :disable must-of-type-params-composite-conditions-4p-when-subset-fix)
 
-(defrule must-of-type-list-composite-conditions-3p-when-subset-fix
-  (implies (and (4vl::must (type-list-composite-conditions-3p
+(defrule must-of-type-list-composite-conditions-4p-when-subset-fix
+  (implies (and (4vl::must (type-list-composite-conditions-4p
                              x y composite completions assumed ienv))
                 (tset::subset (uid-triple-sfix assumed)
                               (uid-triple-sfix assumed2)))
-           (4vl::must (type-list-composite-conditions-3p
+           (4vl::must (type-list-composite-conditions-4p
                         x y composite completions assumed2 ienv)))
-  :use type-list-composite-conditions-3p-when-subset
-  :disable type-list-composite-conditions-3p-when-subset)
+  :use type-list-composite-conditions-4p-when-subset
+  :disable type-list-composite-conditions-4p-when-subset)
 
-(defrule must-of-type-list-composite-conditions-3p-when-subset
+(defrule must-of-type-list-composite-conditions-4p-when-subset
   (implies (and (tset::subset assumed assumed2)
                 (uid-triple-setp assumed2)
-                (4vl::must (type-list-composite-conditions-3p
+                (4vl::must (type-list-composite-conditions-4p
                              x y composite completions assumed ienv)))
-           (4vl::must (type-list-composite-conditions-3p
+           (4vl::must (type-list-composite-conditions-4p
                         x y composite completions assumed2 ienv)))
-  :use must-of-type-list-composite-conditions-3p-when-subset-fix
-  :disable must-of-type-list-composite-conditions-3p-when-subset-fix)
+  :use must-of-type-list-composite-conditions-4p-when-subset-fix
+  :disable must-of-type-list-composite-conditions-4p-when-subset-fix)
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define type-composite-3p ((x typep)
+(define type-composite-4p ((x typep)
                            (y typep)
                            (composite typep)
                            (completions type-completions-p)
@@ -3195,32 +3195,32 @@
     "The two input types must be compatible,
      and the putative composite must be compatible with both.
      The remaining conditions are checked by
-     @(tsee type-composite-conditions-3p)."))
-  (4vl::and$ (type-compatible-3p x y completions ienv)
-             (type-compatible-3p composite x completions ienv)
-             (type-compatible-3p composite y completions ienv)
-             (type-composite-conditions-3p
+     @(tsee type-composite-conditions-4p)."))
+  (4vl::and$ (type-compatible-4p x y completions ienv)
+             (type-compatible-4p composite x completions ienv)
+             (type-compatible-4p composite y completions ienv)
+             (type-composite-conditions-4p
                x y composite completions (tset::empty) ienv)))
 
-(defrule type-composite-3p-symmetric
-  (equal (type-composite-3p y x composite completions ienv)
-         (type-composite-3p x y composite completions ienv))
-  :enable type-composite-3p
-  :use (:instance type-composite-conditions-3p-symmetric
+(defrule type-composite-4p-symmetric
+  (equal (type-composite-4p y x composite completions ienv)
+         (type-composite-4p x y composite completions ienv))
+  :enable type-composite-4p
+  :use (:instance type-composite-conditions-4p-symmetric
                   (assumed (tset::empty)))
-  :disable type-composite-conditions-3p-symmetric)
+  :disable type-composite-conditions-4p-symmetric)
 
-(defrule may-of-type-composite-3p-when-same
+(defrule may-of-type-composite-4p-when-same
   (implies (not (type-has-contradictionp x))
-           (4vl::may (type-composite-3p x x x completions ienv)))
-  :enable type-composite-3p)
+           (4vl::may (type-composite-4p x x x completions ienv)))
+  :enable type-composite-4p)
 
-(defrule type-composite-3p-under-iff-when-same
+(defrule type-composite-4p-under-iff-when-same
   (implies (not (type-has-contradictionp x))
-           (iff (type-composite-3p x x x completions ienv)
+           (iff (type-composite-4p x x x completions ienv)
                 t))
-  :use may-of-type-composite-3p-when-same
-  :disable may-of-type-composite-3p-when-same)
+  :use may-of-type-composite-4p-when-same
+  :disable may-of-type-composite-4p-when-same)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -3280,31 +3280,31 @@
   :disable ((:e type-array-kind-const-len)))
 
 (defrule type-array-kind-composite-symmetric
-  (implies (4vl::may (type-array-kind-compatible-3p x y))
+  (implies (4vl::may (type-array-kind-compatible-4p x y))
            (equal (type-array-kind-composite y x)
                   (type-array-kind-composite x y)))
-  :enable (type-array-kind-compatible-3p
+  :enable (type-array-kind-compatible-4p
            type-array-kind-composite
            type-array-kind-fix-when-const-len)
   :disable ((:e type-array-kind-const-len)
             type-array-kind-const-len-of-fields))
 
 (defrule
-  may-of-type-array-kind-compatible-3p-of-type-array-kind-composite-left
-  (implies (4vl::may (type-array-kind-compatible-3p x y))
-           (4vl::may (type-array-kind-compatible-3p
+  may-of-type-array-kind-compatible-4p-of-type-array-kind-composite-left
+  (implies (4vl::may (type-array-kind-compatible-4p x y))
+           (4vl::may (type-array-kind-compatible-4p
                        (type-array-kind-composite x y) x)))
-  :enable (type-array-kind-compatible-3p
+  :enable (type-array-kind-compatible-4p
            type-array-kind-composite
            type-array-kind-fix-when-const-len)
   :disable type-array-kind-const-len-of-fields)
 
 (defrule
-  may-of-type-array-kind-compatible-3p-of-type-array-kind-composite-right
-  (implies (4vl::may (type-array-kind-compatible-3p x y))
-           (4vl::may (type-array-kind-compatible-3p
+  may-of-type-array-kind-compatible-4p-of-type-array-kind-composite-right
+  (implies (4vl::may (type-array-kind-compatible-4p x y))
+           (4vl::may (type-array-kind-compatible-4p
                        (type-array-kind-composite x y) y)))
-  :enable (type-array-kind-compatible-3p
+  :enable (type-array-kind-compatible-4p
            type-array-kind-composite
            type-array-kind-fix-when-const-len)
   :disable type-array-kind-const-len-of-fields)
@@ -3320,7 +3320,7 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "This follows the checks of @(tsee type-compatible-3p-aux)
+    "This follows the checks of @(tsee type-compatible-4p-aux)
      that make the types definitely incompatible
      without comparing their component types:
      either type is the contradiction type;
@@ -3362,13 +3362,13 @@
                   (type-case y '(:unknown :unknown-builtin))))
         nil)
        ((when (type-case x :unknown-scalar))
-        (not (4vl::may (type-scalar-3p y))))
+        (not (4vl::may (type-scalar-4p y))))
        ((when (type-case y :unknown-scalar))
-        (not (4vl::may (type-scalar-3p x))))
+        (not (4vl::may (type-scalar-4p x))))
        ((when (type-case x :unknown-arithmetic))
-        (not (4vl::may (type-arithmetic-3p y))))
+        (not (4vl::may (type-arithmetic-4p y))))
        ((when (type-case y :unknown-arithmetic))
-        (not (4vl::may (type-arithmetic-3p x))))
+        (not (4vl::may (type-arithmetic-4p x))))
        (c23p (c::standard-case (ienv->std ienv) :c23)))
     (type-case
       x
@@ -3420,7 +3420,7 @@
       (type-case
         y
         :array (not (4vl::may
-                     (type-array-kind-compatible-3p x.kind y.kind)))
+                     (type-array-kind-compatible-4p x.kind y.kind)))
         :otherwise t)
       :pointer (not (type-case y :pointer))
       :function
@@ -3452,9 +3452,9 @@
             :prototype y.params.ellipsis
             :otherwise nil))
         :otherwise t)
-      :enum (not (4vl::may (type-integer-3p y)))
+      :enum (not (4vl::may (type-integer-4p y)))
       :otherwise (if (type-case y :enum)
-                     (not (4vl::may (type-integer-3p x)))
+                     (not (4vl::may (type-integer-4p x)))
                    (not (type-equiv x y))))))
 
 ;;;;;;;;;;;;;;;;;;;;
@@ -3475,7 +3475,7 @@
   (b* (((when (endp x)) nil)
        ((when (endp y)) (type-list-fix x))
        (type (if (4vl::may
-                  (type-compatible-3p (first x) (first y) completions ienv))
+                  (type-compatible-4p (first x) (first y) completions ienv))
                  (type-fix (first x))
                (type-contradiction))))
     (cons type
@@ -3562,7 +3562,7 @@
          (y (type-fix y))
          (completions (type-completions-fix completions))
          (assumed (uid-pair-sfix assumed))
-         ((when (eq (type-equal-3p x y) t))
+         ((when (eq (type-equal-4p x y) t))
           (mv t assumed))
          ;; Two conflicting types have the contradiction type as composite.
          ((when (type-composite-conflictp x y ienv))
@@ -3859,7 +3859,7 @@
     :long
     (xdoc::topstring
      (xdoc::p
-      "This is the constructive counterpart of @(tsee type-composite-3p):
+      "This is the constructive counterpart of @(tsee type-composite-4p):
        the intent is that, for compatible input types,
        the result satisfies that relation
        with respect to the extended completions map.")
@@ -3905,7 +3905,7 @@
        numbered starting from @('next-uid-num').")
      (xdoc::p
       "If the two types are definitely the same type,
-       i.e. @(tsee type-equal-3p) answers @('t'),
+       i.e. @(tsee type-equal-4p) answers @('t'),
        that type is the composite [C23:6.2.7/3].
        If the two types conflict,
        according to @(tsee type-composite-conflictp),
@@ -3961,7 +3961,7 @@
          (next-uid-num (lnfix next-uid-num))
          ;; Two types that are definitely the same type
          ;; have that type as composite.
-         ((when (eq (type-equal-3p x y) t))
+         ((when (eq (type-equal-4p x y) t))
           (mv x completions composites inputs next-uid-num))
          ;; Two conflicting types have the contradiction type as composite.
          ((when (type-composite-conflictp x y ienv))

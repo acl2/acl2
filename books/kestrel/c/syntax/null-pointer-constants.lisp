@@ -62,7 +62,7 @@
                            :non-null nil
                            :null t)
                 :otherwise nil))
-   :otherwise (b* (((unless (4vl::must (type-integer-3p type)))
+   :otherwise (b* (((unless (4vl::must (type-integer-4p type)))
                     nil)
                    (val (const-eval-expr expr ienv))
                    ((when (value-case val :unknown))
