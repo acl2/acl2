@@ -895,11 +895,15 @@
                                (pdoc-empty)))))
       :capp
       ;; Surface form (grammar at-app-exp):
-      ;;   "@" exp ws type-args ws ispace-args *( ws exp )
-      ;; The "@" is a prefix of the function expression, not a separate
-      ;; head: it is written against it, with no space and no opportunity
-      ;; to break the line between them.  So the head of the call form is
-      ;; the "@" and the function concatenated, as in the :cfun sig.
+      ;;   "@" ws exp ws type-args ws ispace-args *( ws exp )
+      ;; The grammar allows whitespace, and thus a line break,
+      ;; between the "@" and the function expression,
+      ;; but we print the "@" as a prefix of the function expression,
+      ;; not as a separate head:
+      ;; the head of the call form is the "@" and the function concatenated,
+      ;; with no space and no pdoc-line between them,
+      ;; so the layout cannot break the line there.
+      ;; The :cfun sig differs: there the "@" is followed by a pdoc-line.
       (b* (((ok fun) (expr-to-pdoc e.fun))
            ((ok args-doc)
             (if (consp e.args)
