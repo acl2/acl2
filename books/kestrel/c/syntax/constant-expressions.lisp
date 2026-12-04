@@ -12,12 +12,15 @@
 
 (include-book "validation-annotations")
 
-(include-book "kestrel/abstract-domains/many-valued-logics/3vl" :dir :system)
+(include-book "kestrel/abstract-domains/3vl/defs" :dir :system)
 
 (local (in-theory (enable* abstract-syntax-unambp-rules)))
 (acl2::controlled-configuration)
 
 (local (include-book "kestrel/utilities/ordinals" :dir :system))
+(local (include-book "kestrel/abstract-domains/3vl/type" :dir :system))
+(local (include-book "kestrel/abstract-domains/3vl/not" :dir :system))
+(local (include-book "kestrel/abstract-domains/3vl/and" :dir :system))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -44,7 +47,7 @@
 
 (define expr-integer-type-3p ((expr exprp))
   :guard (expr-unambp expr)
-  :returns (3vl 3p)
+  :returns (3vl 3vl::p)
   :short "Three-valued check of whether an expression has integer type."
   :long
   (xdoc::topstring-p
@@ -68,7 +71,7 @@
 
 (define expr-arithmetic-type-3p ((expr exprp))
   :guard (expr-unambp expr)
-  :returns (3vl 3p)
+  :returns (3vl 3vl::p)
   :short "Three-valued check of whether an expression has arithmetic type."
   (if (expr-annop expr)
       (b* ((type (expr-type expr)))
@@ -78,7 +81,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define tyname-integer-type-3p ((tyname tynamep))
-  :returns (3vl 3p)
+  :returns (3vl 3vl::p)
   :short "Three-valued check of whether a type name denotes an integer type."
   (if (tyname-annop tyname)
       (b* ((type (type-vinfo->type (tyname->info tyname))))
@@ -88,7 +91,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define type-sizeof-result-const-3p ((type typep))
-  :returns (3vl 3p)
+  :returns (3vl 3vl::p)
   :short "Three-valued check of whether @('sizeof') of a type
           produces an integer constant."
   :long
@@ -126,7 +129,7 @@
 
 (define expr-sizeof-result-const-3p ((expr exprp))
   :guard (expr-unambp expr)
-  :returns (3vl 3p)
+  :returns (3vl 3vl::p)
   :short "Three-valued check of whether @('sizeof') of an expression
           produces an integer constant."
   (if (expr-annop expr)
@@ -136,7 +139,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define tyname-sizeof-result-const-3p ((tyname tynamep))
-  :returns (3vl 3p)
+  :returns (3vl 3vl::p)
   :short "Three-valued check of whether @('sizeof') of a type name
           produces an integer constant."
   (if (tyname-annop tyname)
@@ -168,11 +171,11 @@
 (defines expr-ice-core-3p
   (define expr-ice-core-3p
     ((expr exprp)
-     (evaluatedp 3p)
+     (evaluatedp 3vl::p)
      (cast-restrictionsp booleanp)
      (dialect c::dialectp))
     :guard (expr-unambp expr)
-    :returns (3vl 3p)
+    :returns (3vl 3vl::p)
     :short "Recursive core of the integer constant expression (ICE) check."
     :long
     (xdoc::topstring
@@ -376,34 +379,34 @@
        (expr-ice-core-3p
         expr.inner evaluatedp cast-restrictionsp dialect)
        :gensel
-       (b* ((assoc-evaluatedp (3and evaluatedp :unknown)))
-         (3and
+       (b* ((assoc-evaluatedp (3vl::and evaluatedp :unknown)))
+         (3vl::and
            (expr-ice-core-3p
             expr.control nil cast-restrictionsp dialect)
            (genassoc-list-ice-core-3p
             expr.assocs assoc-evaluatedp cast-restrictionsp dialect)
            :unknown))
        :arrsub
-       (3and
+       (3vl::and
         (expr-ice-core-3p
          expr.arg1 evaluatedp cast-restrictionsp dialect)
         (expr-ice-core-3p
          expr.arg2 evaluatedp cast-restrictionsp dialect)
         extended-operand)
        :funcall
-       (3and
-        (3not evaluatedp)
+       (3vl::and
+        (3vl::not evaluatedp)
         (expr-ice-core-3p
          expr.fun evaluatedp cast-restrictionsp dialect)
         (expr-list-ice-core-3p
          expr.args evaluatedp cast-restrictionsp dialect))
        :member
-       (3and
+       (3vl::and
         (expr-ice-core-3p
          expr.arg evaluatedp cast-restrictionsp dialect)
         extended-operand)
        :memberp
-       (3and
+       (3vl::and
         (expr-ice-core-3p
          expr.arg evaluatedp cast-restrictionsp dialect)
         extended-operand)
@@ -428,14 +431,14 @@
                 ((unop-case
                    expr.op
                    '(:preinc :predec :postinc :postdec))
-                 (3not evaluatedp))
+                 (3vl::not evaluatedp))
                 ((unop-case expr.op :minus)
                  (if evaluatedp :unknown t))
                 ((unop-case expr.op '(:real :imag))
                  :unknown)
                 (t
                  (prog2$ (impossible) :unknown)))))
-           (3and arg operator)))
+           (3vl::and arg operator)))
        :label-addr
        :unknown
        :sizeof
@@ -467,7 +470,7 @@
               expr.type evaluatedp cast-restrictionsp dialect))
             (types
              (if cast-restrictionsp
-                 (3and
+                 (3vl::and
                   (expr-arithmetic-type-3p expr.arg)
                   (tyname-integer-type-3p expr.type))
                t))
@@ -475,14 +478,14 @@
              (if (eq evaluatedp nil)
                  t
                :unknown)))
-         (3and operand type-name types representable))
+         (3vl::and operand type-name types representable))
        :binary
        (if (binop-case
             expr.op
             '(:asg :asg-mul :asg-div :asg-rem :asg-add :asg-sub
               :asg-shl :asg-shr :asg-and :asg-xor :asg-ior))
-           (3and
-            (3not evaluatedp)
+           (3vl::and
+            (3vl::not evaluatedp)
             (expr-ice-core-3p
              expr.arg1 evaluatedp cast-restrictionsp dialect)
             (expr-ice-core-3p
@@ -492,7 +495,7 @@
                 expr.arg1 evaluatedp cast-restrictionsp dialect))
               (arg2-evaluatedp
                (if (binop-case expr.op '(:logand :logor))
-                   (3and evaluatedp :unknown)
+                   (3vl::and evaluatedp :unknown)
                  evaluatedp))
               (arg2
                (expr-ice-core-3p
@@ -500,7 +503,7 @@
                 arg2-evaluatedp
                 cast-restrictionsp
                 dialect))
-              (args (3and arg1 arg2)))
+              (args (3vl::and arg1 arg2)))
            (cond
             ((binop-case
               expr.op
@@ -511,16 +514,16 @@
               expr.op
               '(:mul :div :rem :add :sub :shl :shr))
              (if evaluatedp
-                 (3and args :unknown)
+                 (3vl::and args :unknown)
                args))
             (t
-             (3and args :unknown)))))
+             (3vl::and args :unknown)))))
        :cond
        (b* ((test
              (expr-ice-core-3p
               expr.test evaluatedp cast-restrictionsp dialect))
             (branch-evaluatedp
-             (3and evaluatedp :unknown))
+             (3vl::and evaluatedp :unknown))
             (then
              (expr-option-case
               expr.then
@@ -538,10 +541,10 @@
               branch-evaluatedp
               cast-restrictionsp
               dialect)))
-         (3and test then else))
+         (3vl::and test then else))
        :comma
-       (3and
-        (3not evaluatedp)
+       (3vl::and
+        (3vl::not evaluatedp)
         (expr-ice-core-3p
          expr.first evaluatedp cast-restrictionsp dialect)
         (expr-ice-core-3p
@@ -565,8 +568,8 @@
        :offsetof
        :unknown
        :va-arg
-       (3and
-        (3not evaluatedp)
+       (3vl::and
+        (3vl::not evaluatedp)
         (expr-ice-core-3p
          expr.list evaluatedp cast-restrictionsp dialect)
         :unknown)
@@ -581,11 +584,11 @@
 
   (define tyname-ice-core-3p
     ((tyname tynamep)
-     (evaluatedp 3p)
+     (evaluatedp 3vl::p)
      (cast-restrictionsp booleanp)
      (dialect c::dialectp))
     :guard (tyname-unambp tyname)
-    :returns (3vl 3p)
+    :returns (3vl 3vl::p)
     :short "Apply the recursive ICE check within a type name."
     (b* (((tyname tyname) tyname)
          (specquals
@@ -601,20 +604,20 @@
             evaluatedp
             cast-restrictionsp
             dialect))))
-      (3and specquals declor))
+      (3vl::and specquals declor))
     :measure (tyname-count tyname))
 
   (define spec/qual-list-ice-core-3p
     ((specquals spec/qual-listp)
-     (evaluatedp 3p)
+     (evaluatedp 3vl::p)
      (cast-restrictionsp booleanp)
      (dialect c::dialectp))
     :guard (spec/qual-list-unambp specquals)
-    :returns (3vl 3p)
+    :returns (3vl 3vl::p)
     :short "Apply the recursive ICE check within
             a specifier-qualifier list."
     (or (endp specquals)
-        (3and
+        (3vl::and
          (spec/qual-ice-core-3p
           (car specquals) evaluatedp cast-restrictionsp dialect)
          (spec/qual-list-ice-core-3p
@@ -623,11 +626,11 @@
 
   (define spec/qual-ice-core-3p
     ((specqual spec/qual-p)
-     (evaluatedp 3p)
+     (evaluatedp 3vl::p)
      (cast-restrictionsp booleanp)
      (dialect c::dialectp))
     :guard (spec/qual-unambp specqual)
-    :returns (3vl 3p)
+    :returns (3vl 3vl::p)
     :short "Apply the recursive ICE check within
             a specifier or qualifier."
     (spec/qual-case
@@ -642,11 +645,11 @@
 
   (define type-spec-ice-core-3p
     ((typespec type-specp)
-     (evaluatedp 3p)
+     (evaluatedp 3vl::p)
      (cast-restrictionsp booleanp)
      (dialect c::dialectp))
     :guard (type-spec-unambp typespec)
-    :returns (3vl 3p)
+    :returns (3vl 3vl::p)
     :short "Apply the recursive ICE check within a type specifier."
     (type-spec-case
      typespec
@@ -670,14 +673,14 @@
        :unknown)
      :struct-empty :unknown
      :typeof-expr
-     (3and
+     (3vl::and
       (expr-ice-core-3p
-       typespec.expr (3and evaluatedp :unknown) nil dialect)
+       typespec.expr (3vl::and evaluatedp :unknown) nil dialect)
       :unknown)
      :typeof-type
-     (3and
+     (3vl::and
       (tyname-ice-core-3p
-       typespec.type (3and evaluatedp :unknown) nil dialect)
+       typespec.type (3vl::and evaluatedp :unknown) nil dialect)
       :unknown)
      :typeof-ambig (prog2$ (impossible) :unknown)
      :auto-type :unknown
@@ -686,11 +689,11 @@
 
   (define absdeclor-ice-core-3p
     ((declor absdeclorp)
-     (evaluatedp 3p)
+     (evaluatedp 3vl::p)
      (cast-restrictionsp booleanp)
      (dialect c::dialectp))
     :guard (absdeclor-unambp declor)
-    :returns (3vl 3p)
+    :returns (3vl 3vl::p)
     :short "Apply the recursive ICE check within an abstract declarator."
     (b* (((absdeclor declor) declor)
          (pointers
@@ -707,16 +710,16 @@
             evaluatedp
             cast-restrictionsp
             dialect))))
-      (3and pointers direct))
+      (3vl::and pointers direct))
     :measure (absdeclor-count declor))
 
   (define dirabsdeclor-ice-core-3p
     ((declor dirabsdeclorp)
-     (evaluatedp 3p)
+     (evaluatedp 3vl::p)
      (cast-restrictionsp booleanp)
      (dialect c::dialectp))
     :guard (dirabsdeclor-unambp declor)
-    :returns (3vl 3p)
+    :returns (3vl 3vl::p)
     :short "Apply the recursive ICE check within
             a direct abstract declarator."
     (dirabsdeclor-case
@@ -727,7 +730,7 @@
      (absdeclor-ice-core-3p
       declor.inner evaluatedp cast-restrictionsp dialect)
      :array
-     (3and
+     (3vl::and
       (dirabsdeclor-option-case
        declor.declor?
        :none t
@@ -744,7 +747,7 @@
        (expr-ice-core-3p
         declor.size?.val evaluatedp cast-restrictionsp dialect)))
      :array-static1
-     (3and
+     (3vl::and
       (dirabsdeclor-option-case
        declor.declor?
        :none t
@@ -757,7 +760,7 @@
       (expr-ice-core-3p
        declor.size evaluatedp cast-restrictionsp dialect))
      :array-static2
-     (3and
+     (3vl::and
       (dirabsdeclor-option-case
        declor.declor?
        :none t
@@ -777,7 +780,7 @@
       (dirabsdeclor-ice-core-3p
        declor.declor?.val evaluatedp cast-restrictionsp dialect))
      :function
-     (3and
+     (3vl::and
       (dirabsdeclor-option-case
        declor.declor?
        :none t
@@ -791,14 +794,14 @@
 
   (define expr-list-ice-core-3p
     ((exprs expr-listp)
-     (evaluatedp 3p)
+     (evaluatedp 3vl::p)
      (cast-restrictionsp booleanp)
      (dialect c::dialectp))
     :guard (expr-list-unambp exprs)
-    :returns (3vl 3p)
+    :returns (3vl 3vl::p)
     :short "Apply the recursive ICE check to a list of expressions."
     (or (endp exprs)
-        (3and
+        (3vl::and
          (expr-ice-core-3p
           (car exprs) evaluatedp cast-restrictionsp dialect)
          (expr-list-ice-core-3p
@@ -807,11 +810,11 @@
 
   (define genassoc-list-ice-core-3p
     ((assocs genassoc-listp)
-     (evaluatedp 3p)
+     (evaluatedp 3vl::p)
      (cast-restrictionsp booleanp)
      (dialect c::dialectp))
     :guard (genassoc-list-unambp assocs)
-    :returns (3vl 3p)
+    :returns (3vl 3vl::p)
     :short "Apply the recursive ICE check to generic associations."
     (b* (((when (endp assocs)) t)
          (assoc (car assocs))
@@ -824,7 +827,7 @@
            :default
            (expr-ice-core-3p
             assoc.expr evaluatedp cast-restrictionsp dialect))))
-      (3and
+      (3vl::and
        first
        (genassoc-list-ice-core-3p
         (cdr assocs) evaluatedp cast-restrictionsp dialect)))
@@ -840,7 +843,7 @@
 
 (define expr-ice-p ((expr exprp) (dialect c::dialectp))
   :guard (expr-unambp expr)
-  :returns (3vl 3p)
+  :returns (3vl 3vl::p)
   :short "Check whether an expression is an integer constant expression (ICE)."
   :long
   (xdoc::topstring
@@ -873,6 +876,6 @@
      of a larger expression does not change its ICE status.")
    (xdoc::p
     "The recursive checks are performed by @(tsee expr-ice-core-3p)."))
-  (3and
+  (3vl::and
    (expr-integer-type-3p expr)
    (expr-ice-core-3p expr t t dialect)))

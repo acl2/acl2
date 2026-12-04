@@ -602,3 +602,12 @@
            (equal (update-subrange (len lst) end vals lst)
                   (append lst (take (+ 1 (- end (len lst))) vals))))
   :hints (("Goal" :in-theory (enable update-subrange equal-of-append update-subrange-of-0))))
+
+(defthmd update-subrange-of-update-nth
+  (implies (and (< low start)
+                (natp start)
+                (natp end)
+                (natp low))
+           (equal (update-subrange start end vals (update-nth low val arr))
+                  (update-nth low val (update-subrange start end vals arr))))
+  :hints (("Goal" :in-theory (enable update-subrange))))

@@ -92,7 +92,7 @@
 
 (defthm inp-of-eqinvcipher
   (implies (inp in)
-           (inp (eqinvcipher in w nk)))
+           (inp (eqinvcipher in dw nk)))
   :hints (("Goal" :in-theory (enable eqinvcipher))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -113,16 +113,6 @@
   (equal (len (invmixkey key))
          (len key))
   :hints (("Goal" :in-theory (enable invmixkey))))
-
-(local
-  (defthmd update-subrange-of-update-nth
-    (implies (and (< low start)
-                  (natp start)
-                  (natp end)
-                  (natp low))
-             (equal (acl2::update-subrange start end vals (update-nth low val arr))
-                    (update-nth low val (acl2::update-subrange start end vals arr))))
-    :hints (("Goal" :in-theory (enable acl2::update-subrange)))))
 
 (local
   (defthm <-of-if-1
@@ -151,7 +141,7 @@
                   (<= start end)
                   (< end (len list)))
              (bv-arrayp-list size length (acl2::update-subrange start end vals list)))
-    :hints (("Goal" :in-theory (e/d (bv-arrayp-list acl2::update-subrange update-subrange-of-update-nth)
+    :hints (("Goal" :in-theory (e/d (bv-arrayp-list acl2::update-subrange acl2::update-subrange-of-update-nth)
                                     (acl2::update-nth-of-update-subrange-diff update-nth))))))
 
 (defund eqinv-keyexpansion-loop (round dw nk)

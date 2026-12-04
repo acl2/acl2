@@ -1,0 +1,26 @@
+; Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+;
+; License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+;
+; Author: Grant Jurgensen (grant@kestrel.edu)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(in-package "4VL")
+
+(include-book "centaur/fty/fixtype" :dir :system)
+
+(include-book "type-defs")
+
+(set-induction-depth-limit 0)
+
+(local (include-book "type"))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(fty::deffixtype type
+  :pred p
+  :fix fix
+  :equiv equiv
+  :topic 4vl
+  :hints (("Goal" :in-theory (enable equiv))))

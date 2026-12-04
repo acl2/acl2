@@ -21,6 +21,7 @@
 (in-package "ACL2")
 (include-book "aes_fixslice_cipherops")
 (local (include-book "kestrel/bv/logxor" :dir :system))
+(local (include-book "kestrel/bv/bvxor" :dir :system))
 (local (in-theory (disable len-when-wstatep true-listp-when-wstatep)))
 
 ;; single ShiftRows as a byte op (the spec-side round uses exactly one).

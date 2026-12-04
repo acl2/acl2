@@ -12,9 +12,9 @@
 (in-package "AES")
 
 (include-book "portcullis")
-(include-book "kestrel/bv/bvxor" :dir :system)
-(include-book "kestrel/bv/getbit" :dir :system)
-(include-book "kestrel/bv/bvshl" :dir :system)
+(include-book "kestrel/bv/bvxor-def" :dir :system)
+(include-book "kestrel/bv/getbit-def" :dir :system)
+(include-book "kestrel/bv/bvshl-def" :dir :system)
 ;(local (include-book "kestrel/bv/bvcat" :dir :system))
 (local (include-book "kestrel/bv/rules" :dir :system)) ; for unsigned-byte-p-when-top-bit-0
 
@@ -23,11 +23,16 @@
 (defmacro bytep (item)
   `(unsigned-byte-p 8 ,item))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defun binary-gf256add (x y)
+(defund binary-gf256add (x y)
   (declare (xargs :guard (and (bytep x)
                               (bytep y))))
   (acl2::bvxor 8 x y))
+
+(defthm bytep-of-binary-GF256add
+  (bytep (binary-gf256add x y))
+  :hints (("Goal" :in-theory (enable binary-gf256add))))
 
 ;adapted from the macro for "+".
 (defmacro gf256add (&rest rst)
@@ -38,8 +43,12 @@
               (cons 0 (cons (car rst) nil))))
     0))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ;The bit-vector representation of the special polynomial m(x) = x^8+x^4+x^3+x+1.
 (defconst *m* #b100011011)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Multiply the polynomial b by the polynomial x, modulo m.  There is of course a
 ;more efficient way to do this while remaining in the 8 bit (not 9 bit) world.
@@ -56,6 +65,8 @@
            (bytep (xtime b)))
   :hints (("Goal" :in-theory (enable acl2::bvshl xtime))))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ;We traverse the bits of d from 0 to 7.  For each bit n, if d[n] is 1, we add
 ;c*x^n to the accumulator, where x is the polynomial 'x'.  We maintain
 ;c-times-x-to-the-n to be equal to c*x^n by repeatedly calling xtime.
@@ -67,7 +78,7 @@
                               (natp n)
                               (bytep c-times-x-to-the-n)
                               (bytep acc))
-                  ))
+                  :guard-hints (("Goal" :in-theory (enable binary-gf256add)))))
   (if (or (not (mbt (natp n)))
           (>= n 8))
       acc
@@ -75,6 +86,11 @@
            (acc (if (acl2::eql 1 bit) (gf256add acc c-times-x-to-the-n) acc))
            (c-times-x-to-the-n (xtime c-times-x-to-the-n)))
       (gf256mult-aux d (+ 1 n) c-times-x-to-the-n acc))))
+
+(defthm bytep-of-gf256mult-aux
+  (implies (bytep acc)
+           (bytep (gf256mult-aux d n c-times-x-to-the-n acc)))
+  :hints (("Goal" :in-theory (enable gf256mult-aux))))
 
 (defund gf256mult (c d)
   (declare (xargs :guard (and (bytep c)
@@ -85,13 +101,6 @@
                  0     ;initial accumulator
                  ))
 
-(defthm bytep-of-GF256MULT-AUX
-  (IMPLIES (AND ;(bytep d)
-                ;(bytep c-times-x-to-the-n)
-                (bytep acc))
-           (bytep (GF256MULT-AUX D n c-times-x-to-the-n acc)))
-  :hints (("Goal" :in-theory (enable GF256MULT-AUX))))
-
-(defthm bytep-of-GF256MULT
+(defthm bytep-of-gf256mult
   (bytep (gf256mult c d))
   :hints (("Goal" :in-theory (enable gf256mult))))

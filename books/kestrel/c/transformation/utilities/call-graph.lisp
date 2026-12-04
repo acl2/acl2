@@ -15,7 +15,7 @@
 (include-book "xdoc/defxdoc-plus" :dir :system)
 (include-book "xdoc/constructors" :dir :system)
 
-(include-book "kestrel/abstract-domains/many-valued-logics/3vl" :dir :system)
+(include-book "kestrel/abstract-domains/3vl/defs" :dir :system)
 
 (include-book "kestrel/data/graph/add-edge-defs" :dir :system)
 (include-book "kestrel/data/graph/add-node-defs" :dir :system)
@@ -43,6 +43,7 @@
 
 (local (include-book "kestrel/utilities/ordinals" :dir :system))
 
+(local (include-book "kestrel/abstract-domains/3vl/type" :dir :system))
 (local (include-book "kestrel/data/graph/add-edge" :dir :system))
 (local (include-book "kestrel/data/graph/add-node" :dir :system))
 (local (include-book "kestrel/data/graph/graph" :dir :system))
@@ -308,7 +309,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define cg-calls-3p ((caller uidp) (callee uidp) (call-graph graph::graphp))
-  :returns (3vl acl2::3p)
+  :returns (3vl 3vl::p)
   :short "Check whether a function contains a call of another function."
   :long
   (xdoc::topstring
@@ -329,7 +330,7 @@
           (t nil))))
 
 (define cg-calls+-3p ((caller uidp) (callee uidp) (call-graph graph::graphp))
-  :returns (3vl acl2::3p)
+  :returns (3vl 3vl::p)
   :short "Check whether a function contains a call of another function,
           directly or through a chain of calls."
   :long
@@ -350,7 +351,7 @@
           (t nil))))
 
 (define cg-recursive-3p ((fn uidp) (call-graph graph::graphp))
-  :returns (3vl acl2::3p)
+  :returns (3vl 3vl::p)
   :short "Check whether a function is recursive, directly or mutually."
   :long
   (xdoc::topstring-p

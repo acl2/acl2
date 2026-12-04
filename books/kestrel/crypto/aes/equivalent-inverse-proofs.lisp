@@ -12,11 +12,12 @@
 (in-package "AES")
 
 (include-book "equivalent-inverse")
+(local (include-book "gf-proofs"))
 (local (include-book "kestrel/utilities/defopeners" :dir :system))
 (local (include-book "kestrel/lists-light/rules2" :dir :system))
 (local (include-book "kestrel/lists-light/len" :dir :system))
 (local (include-book "kestrel/lists-light/nth" :dir :system))
-(local (include-book "inversion"))
+(local (include-book "kestrel/bv/bvxor" :dir :system))
 
 (local (acl2::defopeners invapply-rounds))
 (local (acl2::defopeners eqinvapply-rounds))
@@ -42,7 +43,7 @@
                 (integerp i)
                 (<= nk i)
                 (equal bound (* *nb* (+ 1 (nr nk))))
-                (<= i (+ 1 bound))
+                (<= i bound)
                 (expanded-keyp w nk))
            (equal (len (keyexpansionloop2 i bound nk w))
                   (* *nb* (+ (nr nk) 1))))
@@ -56,7 +57,7 @@
                 (integerp i)
                 (<= nk i)
                 (equal bound (* *nb* (+ 1 (nr nk))))
-                (<= i (+ 1 bound))
+                (<= i bound)
                 (expanded-keyp w nk))
            ;; todo: rename bv-arrayp-list !
            (acl2::bv-arrayp-list 8 4 (keyexpansionloop2 i bound nk w)))

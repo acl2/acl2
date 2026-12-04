@@ -24,14 +24,11 @@
 (local (include-book "kestrel/lists-light/len" :dir :system))
 (local (include-book "kestrel/arithmetic-light/mod" :dir :system))
 (local (include-book "kestrel/bv/unsigned-byte-p" :dir :system))
-(local (include-book "kestrel/bv/slice2" :dir :system))
-(local (include-book "kestrel/arrays-2d/bv-arrays-2d" :dir :system)) ; for BV-ARRAYP-of-GET-COLUMN
-(local (include-book "kestrel/bv/rules" :dir :system)) ; for unsigned-byte-p-when-top-bit-0
+(local (include-book "kestrel/bv/bvxor" :dir :system))
 
-(local (in-theory (disable true-listp)))
-
-(local (in-theory (enable acl2::integerp-of-nth-when-bv-arrayp
-                          acl2::<=-of-0-and-nth-when-bv-arrayp)))
+(local (in-theory (e/d (acl2::integerp-of-nth-when-bv-arrayp
+                        acl2::<=-of-0-and-nth-when-bv-arrayp)
+                       (true-listp))))
 
 (local
  (defthm nonneg-of-nth-when-all-unsigned-byte-p
@@ -563,9 +560,8 @@
          (state (addroundkey state (subrange (* (nr nk) *nb*) (+ -1 (* (+ 1 (nr nk)) *nb*)) w))))
     state))
 
-(defthm statep-of-ciphercore
-  (implies (statep state)
-           (statep (cipher-core state w nk)))
+(defthm statep-of-cipher-core
+  (statep (cipher-core state w nk))
   :hints (("Goal" :in-theory (enable cipher-core))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -599,11 +595,9 @@
              (bvxor 8 (wordbyte3 x) (wordbyte3 y))))
 
 (defthm wordp-of-wordxor
-  (implies (and (wordp x)
-                (wordp y))
-           (wordp (wordxor x y)))
+  (wordp (wordxor x y))
   :hints (("Goal" :in-theory (enable ;wordp
-                                     wordxor))))
+                               wordxor))))
 
 (defund subword (word)
   (declare (xargs :guard (wordp word)))
@@ -690,15 +684,14 @@
                 (keyp key nk)
                 ;(<= (* 4 nk) (len key)) ;okay?
                 ;(acl2::bv-arrayp 8 (len key) key)
-                (expanded-keyp w nk)
-                (equal len (* *nb* (+ 1 (nr nk))))
-                )
+                (expanded-keyp w nk))
            (expanded-keyp (keyexpansionloop1 i nk key w) nk))
-  :hints (("Goal" :in-theory (e/d (KEYEXPANSIONLOOP1
+  :hints (("Goal" :in-theory (e/d (keyexpansionloop1
                                    expanded-keyp
-                            acl2::bv-arrayp) ( ;ACL2::NTH-TIMES
-                                                          ;make-word
-                                                          ))
+                                   acl2::bv-arrayp)
+                                  (;ACL2::NTH-TIMES
+                                   ;make-word
+                                   ))
            :do-not '(generalize eliminate-destructors))))
 
 (defund keyexpansionloop2 (i bound nk w)
@@ -707,7 +700,7 @@
                               (integerp i)
                               (<= nk i)
                               (equal bound (* *nb* (+ 1 (nr nk))))
-                              (<= i (+ 1 bound))
+                              (<= i bound)
                               (expanded-keyp w nk))
                   :guard-hints (("Goal" :in-theory (e/d (expanded-keyp)
                                                         (ACL2::BV-ARRAYP))))))
@@ -730,7 +723,7 @@
                 (integerp i)
                 (<= nk i)
                 (equal bound (* *nb* (+ 1 (nr nk))))
-                (<= i (+ 1 bound))
+                (<= i bound)
                 (expanded-keyp w nk))
            (expanded-keyp (keyexpansionloop2 i bound nk w) nk))
   :hints (("Goal" :in-theory (e/d (keyexpansionloop2
@@ -742,6 +735,7 @@
            )))
 
 ;key is a list of (* 4 nk) usb8's
+;; TODO: Clarify to match FIPS-197 better.
 (defund keyexpansion (key nk)
   (declare (xargs :guard (and (acl2::member nk '(4 6 8))
                               (keyp key nk))))
@@ -759,14 +753,6 @@
            :in-theory (enable keyexpansion (:e acl2::repeat)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-;prove that it returns the right type
-
-;; in[16]: 128 bit plaintext, xxx bit key
-;; out: 128 bit cipher text
-;; copy plaintext into state
-;; encrypt state
-;; copy state to output
 
 (defund invapply-round (round state nk w)
   (declare (xargs :guard (and (acl2::member nk '(4 6 8))
@@ -791,18 +777,18 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;;todo: make tailrecursive?
-(defund invapply-rounds (currentround state w nk)
+(defund invapply-rounds (round state w nk)
   (declare (xargs :guard (and (acl2::member nk '(4 6 8))
-                              (natp currentround)
-                              (<= currentround (+ -1 (nr nk)))
+                              (natp round)
+                              (<= round (+ -1 (nr nk)))
                               (statep state)
                               (expanded-keyp w nk))
                   :verify-guards nil ; done below
                   ))
-  (if (zp currentround)
+  (if (zp round)
       state
-    (invapply-round (- (nr nk) currentround)
-                    (invapply-rounds (+ -1 currentround) state w nk)
+    (invapply-round (- (nr nk) round)
+                    (invapply-rounds (+ -1 round) state w nk)
                     nk
                     w)))
 
@@ -827,7 +813,7 @@
          (state (addroundkey state (subrange 0 (+ -1 *nb*) w))))
     state))
 
-(defthm statep-of-invciphercore
+(defthm statep-of-invcipher-core
   (statep (invcipher-core state w nk))
   :hints (("Goal" :in-theory (enable invcipher-core))))
 
