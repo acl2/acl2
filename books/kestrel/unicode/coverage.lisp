@@ -206,7 +206,15 @@
       that the clusters put together are the text,
       and that the clusters are the pieces
       between the positions whose rules make a boundary:
-      see @(see grapheme-cluster-boundaries)."))
+      see @(see grapheme-cluster-boundaries).")
+    (xdoc::li
+     "The statement of [UAX #29, Section 3]
+      that grapheme clusters remain unchanged
+      across all canonically equivalent forms of a text,
+      proved for the extended grapheme clusters
+      of every text without U+21AE,
+      the one character for which it does not hold:
+      see @(see grapheme-clusters-of-canonical-equivalents)."))
    (xdoc::p
     "From [UAX #44], the Unicode Character Database,
      the following properties, each for every supported version:")
@@ -545,7 +553,7 @@
      that those rules mention can be defined
      from the functions of this library, with nothing added.
      It does not mean that the library has a lexer for the language.
-     The specifications were read in November 2026.")
+     The specifications were read in November and December 2026.")
    (xdoc::p
     "An implementation of a language
      uses one version of Unicode.
@@ -565,8 +573,20 @@
       See @(tsee xid-start-p), @(tsee xid-continue-p),
       @(tsee optional-start-p) and @(tsee nfc-memberp).")
     (xdoc::li
-     (xdoc::b "Java: sufficient.")
-     " The Java Language Specification [Section 3.8]
+     (xdoc::b "Java: not sufficient.")
+     " The Java Language Specification, Java SE 25 Edition,
+      represents the text of a program
+      as a sequence of UTF-16 code units [Section 3.1],
+      and a Unicode escape @('\\uXXXX') denotes one code unit
+      [Sections 3.2 and 3.3],
+      so a supplementary character in an identifier
+      is written as two escapes,
+      a high surrogate followed by a low surrogate [Section 3.8],
+      and a character literal is one code unit [Section 3.10.4].
+      This library does not model UTF-16:
+      see `What is not modeled' above.
+      The rest is here.
+      The specification [Section 3.8]
       defines the characters of identifiers
       by two methods of the class @('Character'),
       which are defined by the general category of a character:

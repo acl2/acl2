@@ -7,8 +7,8 @@
 #
 # Author: Eric McCarthy (bendyarm on GitHub)
 
-# Build the ICU library (ICU4C) of one release from its source, for
-# ../icu-oracle.py.  See the section "Validation" of ../../README.md.
+# Build the ICU library (ICU4C) of one release from its source, for the
+# scripts ../icu-*.py.  See the section "Validation" of ../../README.md.
 #
 # Usage:
 #
@@ -22,8 +22,10 @@
 #              then in PREFIX/lib
 #
 # The libraries are built with the data that data-filter.json (in the
-# directory of this script) lists, which leaves out the locale data: the
-# oracle does not use it, and the build takes a few minutes without it.
+# directory of this script) lists: what the scripts of the directory
+# above use, which includes the rules of the break iterators.  It leaves
+# out the rest, such as most of the locale data and the dictionaries of
+# the break iterators, and the build takes a few minutes without them.
 # Only the directory icu4c/source of the repository is fetched, into a
 # temporary directory, which is removed at the end.
 #
@@ -32,7 +34,7 @@
 set -euo pipefail
 
 if [ $# -ne 3 ]; then
-    sed -n '10,30p' "$0"
+    sed -n '10,32p' "$0"
     exit 2
 fi
 tag=$1

@@ -81,6 +81,7 @@
 (include-book "indic-conjunct-break")
 (include-book "grapheme-cluster-break")
 (include-book "grapheme-clusters")
+(include-book "grapheme-clusters-normalization")
 (include-book "variation-sequences")
 (include-book "emoji-sequences")
 (include-book "coverage")
@@ -280,7 +281,10 @@
       see @(see grapheme-cluster-boundaries),
       @(see grapheme-cluster-break-property),
       @(see grapheme-extend)
-      and @(see indic-conjunct-break-property).")
+      and @(see indic-conjunct-break-property).
+      The clusters of canonically equivalent texts
+      are canonically equivalent, except with one character:
+      see @(see grapheme-clusters-of-canonical-equivalents).")
     (xdoc::li
      "The emoji sequences, such as flags, keycaps, skin tones and families,
       with the sets of them that are recommended for general interchange,
@@ -413,7 +417,11 @@
       @('grapheme-extend') (for @(tsee grapheme-extend-p)),
       @('indic-conjunct-break')
       (for @(tsee code-point-indic-conjunct-break))
-      and @('emoji').")
+      and @('emoji');
+      @('kestrel/unicode/grapheme-clusters-normalization')
+      for the theorems about the grapheme clusters
+      of canonically equivalent texts,
+      which loads @('grapheme-clusters') and @('normalization').")
     (xdoc::li
      "@('kestrel/unicode/variation-sequences')
       for @(tsee variation-sequence-p),
