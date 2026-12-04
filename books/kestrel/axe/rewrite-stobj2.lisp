@@ -66,7 +66,7 @@
   (the-dag-parent-array :type t :initially nil) ; todo: strengthen pred? will always be named 'dag-parent-array
   (the-dag-constant-alist :type (satisfies dag-constant-alistp) :initially nil)
   (the-dag-variable-alist :type (satisfies dag-variable-alistp) :initially nil)
-  ;; map from nodenums to xor-signatures (the size of 1000 is just a hint):
+  ;; map from nodenums to their xor-signatures (the size of 1000 is just a hint):
   (nodenum-to-xor-signature-map :type (hash-table eql 1000 (satisfies xor-signature-p))
                                 :initially ;;*default-xor-signature* ; todo: better way to specify the initial value?
                                 ((nodenum-leaf-count . 0)
@@ -536,8 +536,10 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-;; Populates the 2 fields of the stobj related to xor signatures
-;; Every relevant node below index should already have info stored.
+;; Populates the 2 stobj fields related to xor signatures, for all
+;; bitxor/bvxor nodes from NODENUM through DAG-LEN - 1.
+;; Every relevant node below NODENUM should already have info stored.
+;; This is called when loading a DAG into rewrite-stobj2 before we rewrite it.
 ;; TODO: What about removing duplicates, since x XOR x = 0?
 (defund set-xor-signature-fields (nodenum rewrite-stobj2)
   (declare (xargs :guard (and (natp nodenum)
@@ -545,46 +547,42 @@
                   :stobjs rewrite-stobj2
                   :measure (+ 1 (nfix (- (nfix (get-dag-len rewrite-stobj2)) (nfix nodenum))))
                   :guard-hints (("Goal" :in-theory (e/d (wf-rewrite-stobj2p
-                                                         wf-dagp
-                                                         ;; todo:
-                                                         bvxor-signature
-                                                         bitxor-signature
-                                                         nth ; todo
-                                                         )
+                                                         wf-dagp)
                                                         (wf-rewrite-stobj2p-conjuncts))))))
   (if (or (not (mbt (and (natp nodenum) ; for termination
                          (natp (get-dag-len rewrite-stobj2)))))
           (>= nodenum (get-dag-len rewrite-stobj2)))
       rewrite-stobj2
     (let* ((dag-array (get-dag-array rewrite-stobj2))
-           (expr (aref1 'dag-array dag-array nodenum)))
-      (if (not (and (consp expr)
-                    (not (eq 'quote (car expr)))))
-          (set-xor-signature-fields (+ 1 nodenum) rewrite-stobj2)
-        ;; expr is a function call:
-        (let* ((fn (ffn-symb expr)))
-          (if (and (eq 'bitxor fn) ; (bitxor x y)
-                   (consp (cdr (dargs expr))))
-              (let* ((sig (bitxor-signature (darg1 expr) (darg2 expr) rewrite-stobj2))
-                     ;; Set the signature for this node:
-                     (rewrite-stobj2 (nodenum-to-xor-signature-map-put nodenum sig rewrite-stobj2))
-                     ;; Add this node to the list of nodes that have this signature:
-                     (rewrite-stobj2 (xor-signature-to-nodenums-map-put sig (cons nodenum (xor-signature-to-nodenums-map-get sig rewrite-stobj2)) rewrite-stobj2)))
-                (set-xor-signature-fields (+ 1 nodenum) rewrite-stobj2))
-            (if (and (eq 'bvxor fn) ; (bvxor size x y)
-                     (consp (cddr (dargs expr)))
-                     (consp (darg1 expr)) ; checks for quotep
-                     (natp (unquote (darg1 expr))))
-                (b* ((quoted-size (darg1 expr))
-                     (size (unquote quoted-size))
-                     (sig (bvxor-signature size (darg2 expr) (darg3 expr) rewrite-stobj2))
-                     ;; Set the signature for this node:
-                     (rewrite-stobj2 (nodenum-to-xor-signature-map-put nodenum sig rewrite-stobj2))
-                     ;; Add this node to the list of nodes that have this signature: -- todo: this mixes bvxor (of all sizes) and bitxor (may be ok)
-                     (rewrite-stobj2 (xor-signature-to-nodenums-map-put sig (cons nodenum (xor-signature-to-nodenums-map-get sig rewrite-stobj2)) rewrite-stobj2)))
-                  (set-xor-signature-fields (+ 1 nodenum) rewrite-stobj2))
-              ;; not an xor (that we can handle):
-              (set-xor-signature-fields (+ 1 nodenum) rewrite-stobj2))))))))
+           (expr (aref1 'dag-array dag-array nodenum))
+           (rewrite-stobj2 (if (not (consp expr))
+                               ;; can't be a bitxor or a bvxor:
+                               rewrite-stobj2
+                             ;; expr is a function call or quotep:
+                             (let* ((fn (ffn-symb expr)))
+                               (if (and (eq 'bitxor fn) ; (bitxor x y)
+                                        (consp (cdr (dargs expr))))
+                                   (let* ((sig (bitxor-signature (darg1 expr) (darg2 expr) rewrite-stobj2))
+                                          ;; Set the signature for this node:
+                                          (rewrite-stobj2 (nodenum-to-xor-signature-map-put nodenum sig rewrite-stobj2))
+                                          ;; Add this node to the list of nodes that have this signature:
+                                          (rewrite-stobj2 (xor-signature-to-nodenums-map-put sig (cons nodenum (xor-signature-to-nodenums-map-get sig rewrite-stobj2)) rewrite-stobj2)))
+                                     rewrite-stobj2)
+                                 (if (and (eq 'bvxor fn) ; (bvxor size x y)
+                                          (consp (cddr (dargs expr)))
+                                          (consp (darg1 expr)) ; checks for quotep
+                                          (natp (unquote (darg1 expr))))
+                                     (let* ((quoted-size (darg1 expr))
+                                            (size (unquote quoted-size))
+                                            (sig (bvxor-signature size (darg2 expr) (darg3 expr) rewrite-stobj2))
+                                            ;; Set the signature for this node:
+                                            (rewrite-stobj2 (nodenum-to-xor-signature-map-put nodenum sig rewrite-stobj2))
+                                            ;; Add this node to the list of nodes that have this signature: -- todo: this mixes bvxor (of all sizes) and bitxor (may be ok)
+                                            (rewrite-stobj2 (xor-signature-to-nodenums-map-put sig (cons nodenum (xor-signature-to-nodenums-map-get sig rewrite-stobj2)) rewrite-stobj2)))
+                                       rewrite-stobj2)
+                                   ;; not an xor (that we can handle):
+                                   rewrite-stobj2))))))
+      (set-xor-signature-fields (+ 1 nodenum) rewrite-stobj2))))
 
 (defthm set-xor-signature-fields-return-type
   (implies (and (natp nodenum)
