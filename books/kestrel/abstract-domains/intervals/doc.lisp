@@ -41,7 +41,12 @@
      also written @(tsee full).")
    (xdoc::p
     "Each interval has exactly one representation.
-     In particular, there is exactly one empty interval.")))
+     In particular, there is exactly one empty interval.")
+   (xdoc::p
+    "Intervals form a bounded lattice under @(tsee subintervalp).
+     The meet is @(tsee intersect) and the join is @(tsee hull).
+     The least element is @('(empty)')
+     and the greatest is @(tsee full).")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

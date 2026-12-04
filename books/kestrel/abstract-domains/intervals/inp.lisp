@@ -25,6 +25,7 @@
 (local (include-book "kestrel/utilities/arith-fix-and-equiv" :dir :system))
 
 (local (include-book "bounds/type"))
+(local (include-book "bounds/order"))
 (local (include-book "bounds/inp"))
 (local (include-book "bounds/consistent"))
 (local (include-book "type"))

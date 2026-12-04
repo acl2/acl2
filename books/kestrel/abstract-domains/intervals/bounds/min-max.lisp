@@ -99,6 +99,19 @@
   :rule-classes ((:rewrite :backchain-limit-lst (0)))
   :by lower-min-when-not-lower<=)
 
+(defruled lower-min-when-lower<=-arg2-arg1
+  (implies (lower<= y x)
+           (equal (lower-min x y)
+                  (bound-fix y)))
+  :enable lower-min)
+
+(defrule lower-min-when-lower<=-arg2-arg1-cheap
+  (implies (lower<= y x)
+           (equal (lower-min x y)
+                  (bound-fix y)))
+  :rule-classes ((:rewrite :backchain-limit-lst (0)))
+  :by lower-min-when-lower<=-arg2-arg1)
+
 (defrule lower<=-of-lower-min-left
   (lower<= (lower-min x y) x)
   :enable lower-min)
@@ -128,7 +141,7 @@
   (equal (lower-min y x)
          (lower-min x y))
   :enable (lower-min
-           bound-extensionality))
+           equal-of-bounds))
 
 (defrule commutativity-2-of-lower-min
   (equal (lower-min y x z)
@@ -260,6 +273,19 @@
   :rule-classes ((:rewrite :backchain-limit-lst (0)))
   :by lower-max-when-not-lower<=)
 
+(defruled lower-max-when-lower<=-arg2-arg1
+  (implies (lower<= y x)
+           (equal (lower-max x y)
+                  (bound-fix x)))
+  :enable lower-max)
+
+(defrule lower-max-when-lower<=-arg2-arg1-cheap
+  (implies (lower<= y x)
+           (equal (lower-max x y)
+                  (bound-fix x)))
+  :rule-classes ((:rewrite :backchain-limit-lst (0)))
+  :by lower-max-when-lower<=-arg2-arg1)
+
 (defrule lower<=-of-arg1-and-lower-max-left
   (lower<= x (lower-max x y))
   :enable lower-max)
@@ -289,7 +315,7 @@
   (equal (lower-max y x)
          (lower-max x y))
   :enable (lower-max
-           bound-extensionality))
+           equal-of-bounds))
 
 (defrule commutativity-2-of-lower-max
   (equal (lower-max y x z)
@@ -430,6 +456,19 @@
   :rule-classes ((:rewrite :backchain-limit-lst (0)))
   :by upper-min-when-not-upper<=)
 
+(defruled upper-min-when-upper<=-arg2-arg1
+  (implies (upper<= y x)
+           (equal (upper-min x y)
+                  (bound-fix y)))
+  :enable upper-min)
+
+(defrule upper-min-when-upper<=-arg2-arg1-cheap
+  (implies (upper<= y x)
+           (equal (upper-min x y)
+                  (bound-fix y)))
+  :rule-classes ((:rewrite :backchain-limit-lst (0)))
+  :by upper-min-when-upper<=-arg2-arg1)
+
 (defrule upper<=-of-upper-min-left
   (upper<= (upper-min x y) x)
   :enable upper-min)
@@ -459,7 +498,7 @@
   (equal (upper-min y x)
          (upper-min x y))
   :enable (upper-min
-           bound-extensionality))
+           equal-of-bounds))
 
 (defrule commutativity-2-of-upper-min
   (equal (upper-min y x z)
@@ -588,6 +627,19 @@
   :rule-classes ((:rewrite :backchain-limit-lst (0)))
   :by upper-max-when-not-upper<=)
 
+(defruled upper-max-when-upper<=-arg2-arg1
+  (implies (upper<= y x)
+           (equal (upper-max x y)
+                  (bound-fix x)))
+  :enable upper-max)
+
+(defrule upper-max-when-upper<=-arg2-arg1-cheap
+  (implies (upper<= y x)
+           (equal (upper-max x y)
+                  (bound-fix x)))
+  :rule-classes ((:rewrite :backchain-limit-lst (0)))
+  :by upper-max-when-upper<=-arg2-arg1)
+
 (defrule upper<=-of-arg1-and-upper-max-left
   (upper<= x (upper-max x y))
   :enable upper-max)
@@ -617,7 +669,7 @@
   (equal (upper-max y x)
          (upper-max x y))
   :enable (upper-max
-           bound-extensionality))
+           equal-of-bounds))
 
 (defrule commutativity-2-of-upper-max
   (equal (upper-max y x z)

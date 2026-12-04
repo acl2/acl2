@@ -70,6 +70,17 @@
          (not (bound-finitep x)))
   :enable lower<=)
 
+(defruled lower<=-when-not-bound-finitep-of-arg1
+  (implies (not (bound-finitep x))
+           (lower<= x y))
+  :enable lower<=)
+
+(defrule lower<=-when-not-bound-finitep-of-arg1-cheap
+  (implies (not (bound-finitep x))
+           (lower<= x y))
+  :rule-classes ((:rewrite :backchain-limit-lst (0)))
+  :by lower<=-when-not-bound-finitep-of-arg1)
+
 (defrule lower<=-of-closed-and-closed
   (equal (lower<= (closed x) (closed y))
          (<= (rfix x) (rfix y)))
@@ -99,7 +110,7 @@
                 (lower<= y x))
            (bound-equiv x y))
   :enable (lower<=
-           bound-equiv-extensionality))
+           bound-equiv-of-bounds))
 
 (defruled antisymmetry-of-lower<=
   (equal (and (lower<= x y)
@@ -195,6 +206,17 @@
   (upper<= x nil)
   :enable upper<=)
 
+(defruled upper<=-when-not-bound-finitep-of-arg2
+  (implies (not (bound-finitep y))
+           (upper<= x y))
+  :enable upper<=)
+
+(defrule upper<=-when-not-bound-finitep-of-arg2-cheap
+  (implies (not (bound-finitep y))
+           (upper<= x y))
+  :rule-classes ((:rewrite :backchain-limit-lst (0)))
+  :by upper<=-when-not-bound-finitep-of-arg2)
+
 (defrule upper<=-of-closed-and-closed
   (equal (upper<= (closed x) (closed y))
          (<= (rfix x) (rfix y)))
@@ -224,7 +246,7 @@
                 (upper<= y x))
            (bound-equiv x y))
   :enable (upper<=
-           bound-equiv-extensionality))
+           bound-equiv-of-bounds))
 
 (defruled antisymmetry-of-upper<=
   (equal (and (upper<= x y)

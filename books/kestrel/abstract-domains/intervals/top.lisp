@@ -14,6 +14,10 @@
 (include-book "interval")
 (include-book "exact")
 (include-book "inp")
+(include-book "subintervalp")
+(include-book "extensionality")
+(include-book "intersect")
+(include-book "hull")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

@@ -188,13 +188,13 @@
 (defrule equal-of-exact-and-exact
   (equal (equal (exact x) (exact y))
          (equal (rfix x) (rfix y)))
-  :enable extensionality)
+  :enable equal-of-intervals)
 
 (defrule exact-of-bound-value-of-lower-when-exactp
   (implies (exactp interval)
            (equal (exact (bound-value (lower interval)))
                   interval))
-  :enable extensionality)
+  :enable equal-of-intervals)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

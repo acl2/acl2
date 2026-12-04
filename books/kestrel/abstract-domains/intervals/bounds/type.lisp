@@ -432,7 +432,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defruled bound-equiv-extensionality
+(defruled bound-equiv-of-bounds
   (equal (bound-equiv x y)
          (and (equal (bound-finitep x) (bound-finitep y))
               (equal (bound-closedp x) (bound-closedp y))
@@ -445,7 +445,7 @@
            boundp)
   :disable bound-fix-under-iff)
 
-(defruled bound-extensionality-no-backchain-limit
+(defruled equal-of-bounds-no-backchain-limit
   (implies (and (boundp x)
                 (boundp y)
                 (bound-equiv x$ (double-rewrite x))
@@ -454,12 +454,12 @@
                   (and (equal (bound-finitep x$) (bound-finitep y$))
                        (equal (bound-closedp x$) (bound-closedp y$))
                        (equal (bound-value x$) (bound-value y$)))))
-  :use (:instance bound-equiv-extensionality
+  :use (:instance bound-equiv-of-bounds
                   (x x$)
                   (y y$))
   :enable bound-equiv)
 
-(defruled bound-extensionality
+(defruled equal-of-bounds
   (implies (and (boundp x)
                 (boundp y)
                 (bound-equiv x$ (double-rewrite x))
@@ -468,12 +468,5 @@
                   (and (equal (bound-finitep x$) (bound-finitep y$))
                        (equal (bound-closedp x$) (bound-closedp y$))
                        (equal (bound-value x$) (bound-value y$)))))
-  :parents (bounds)
-  :short "Extensional equality of @(see bounds)."
-  :long
-  (xdoc::topstring-p
-   "Two bounds are equal exactly when they agree on
-    @(tsee bound-finitep), @(tsee bound-closedp), and @(tsee bound-value).
-    Enable this rule to prove an equality that way.")
   :rule-classes ((:rewrite :backchain-limit-lst (1 1 nil nil)))
-  :by bound-extensionality-no-backchain-limit)
+  :by equal-of-bounds-no-backchain-limit)

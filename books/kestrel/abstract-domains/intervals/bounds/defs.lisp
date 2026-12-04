@@ -13,6 +13,7 @@
 (include-book "min-max-defs")
 (include-book "inp-defs")
 (include-book "consistent-defs")
+(include-book "complement-defs")
 (include-book "add-defs")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

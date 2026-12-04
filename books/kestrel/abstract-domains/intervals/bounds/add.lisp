@@ -119,19 +119,19 @@
 (defrule associativity-of-bound-+
   (equal (bound-+ (bound-+ x y) z)
          (bound-+ x y z))
-  :enable (bound-extensionality
+  :enable (equal-of-bounds
            bound-value-of-bound-+))
 
 (defrule commutativity-of-bound-+
   (equal (bound-+ y x)
          (bound-+ x y))
-  :enable (bound-extensionality
+  :enable (equal-of-bounds
            bound-value-of-bound-+))
 
 (defrule commutativity-2-of-bound-+
   (equal (bound-+ y x z)
          (bound-+ x y z))
-  :enable (bound-extensionality
+  :enable (equal-of-bounds
            bound-value-of-bound-+))
 
 (defrule bound-+-of-nil
@@ -146,7 +146,7 @@
 (defrule bound-+-of-closed-0
   (equal (bound-+ (closed 0) y)
          (bound-fix y))
-  :enable (bound-extensionality
+  :enable (equal-of-bounds
            bound-value-of-bound-+))
 
 (defrule bound-+-of-arg1-and-closed-0

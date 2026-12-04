@@ -318,7 +318,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defruled equiv-extensionality
+(defruled equiv-of-intervals
   (equal (equiv x y)
          (and (equal (equal x (empty)) (equal y (empty)))
               (equal (lower x) (lower y))
@@ -328,7 +328,7 @@
            upper
            fix))
 
-(defruled extensionality-no-backchain-limit
+(defruled equal-of-intervals-no-backchain-limit
   (implies (and (syntaxp (and (not (equal x ''nil))
                               (not (equal x '(empty$inline)))
                               (not (equal y ''nil))
@@ -341,12 +341,12 @@
                   (and (equal (equal x (empty)) (equal y (empty)))
                        (equal (lower x$) (lower y$))
                        (equal (upper x$) (upper y$)))))
-  :use (:instance equiv-extensionality
+  :use (:instance equiv-of-intervals
                   (x x$)
                   (y y$))
   :enable equiv)
 
-(defruled extensionality
+(defruled equal-of-intervals
   (implies (and (syntaxp (and (not (equal x ''nil))
                               (not (equal x '(empty$inline)))
                               (not (equal y ''nil))
@@ -359,16 +359,8 @@
                   (and (equal (equal x (empty)) (equal y (empty)))
                        (equal (lower x$) (lower y$))
                        (equal (upper x$) (upper y$)))))
-  :parents (intervals)
-  :short "Extensional equality of @(see intervals)."
-  :long
-  (xdoc::topstring-p
-   "Two intervals are equal exactly when they are both empty or both nonempty,
-    and they agree on @(tsee lower) and @(tsee upper).
-    Enable this rule to prove an equality that way.
-    It does not apply to a comparison with @('(empty)').")
   :rule-classes ((:rewrite :backchain-limit-lst (nil 1 1 nil nil)))
-  :by extensionality-no-backchain-limit)
+  :by equal-of-intervals-no-backchain-limit)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

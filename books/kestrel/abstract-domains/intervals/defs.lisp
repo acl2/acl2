@@ -13,6 +13,9 @@
 (include-book "interval-defs")
 (include-book "exact-defs")
 (include-book "inp-defs")
+(include-book "subintervalp-defs")
+(include-book "intersect-defs")
+(include-book "hull-defs")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

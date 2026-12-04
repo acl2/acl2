@@ -231,16 +231,36 @@
   :rule-classes :congruence
   :enable consistentp-witness)
 
-(defrule lower-inp-of-consistentp-witness
-  (implies (consistentp lower upper)
-           (lower-inp (consistentp-witness lower upper) lower))
-  :enable (consistentp-witness
-           consistentp
-           lower-inp))
+(defrule lower-inp-of-consistentp-witness-when-lower<=
+  (implies (and (consistentp lower1 upper)
+                (lower<= lower0 lower1))
+           (lower-inp (consistentp-witness lower1 upper) lower0))
+  :disable lower-inp-when-lower<=
+  :use (:instance lower-inp-when-lower<=
+                  (x lower0)
+                  (y lower1)
+                  (r (consistentp-witness lower1 upper)))
+  :prep-lemmas
+  ((defrule lemma
+     (implies (consistentp lower upper)
+              (lower-inp (consistentp-witness lower upper) lower))
+     :enable (consistentp-witness
+              consistentp
+              lower-inp))))
 
-(defrule upper-inp-of-consistentp-witness
-  (implies (consistentp lower upper)
-           (upper-inp (consistentp-witness lower upper) upper))
-  :enable (consistentp-witness
-           consistentp
-           upper-inp))
+(defrule upper-inp-of-consistentp-witness-when-upper<=
+  (implies (and (consistentp lower upper0)
+                (upper<= upper0 upper1))
+           (upper-inp (consistentp-witness lower upper0) upper1))
+  :disable upper-inp-when-upper<=
+  :use (:instance upper-inp-when-upper<=
+                  (x upper0)
+                  (y upper1)
+                  (r (consistentp-witness lower upper0)))
+  :prep-lemmas
+  ((defrule lemma
+     (implies (consistentp lower upper)
+              (upper-inp (consistentp-witness lower upper) upper))
+     :enable (consistentp-witness
+              consistentp
+              upper-inp))))

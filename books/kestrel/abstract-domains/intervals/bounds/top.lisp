@@ -14,6 +14,7 @@
 (include-book "min-max")
 (include-book "inp")
 (include-book "consistent")
+(include-book "complement")
 (include-book "add")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
