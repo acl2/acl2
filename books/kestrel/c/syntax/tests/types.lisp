@@ -436,20 +436,21 @@
 
 ;; Contradiction type
 
-;; The contradiction type is not compatible with a known type.
+;; Compatibility with the contradiction type is a contradiction:
+;; both compatible and incompatible, vacuously.
 (acl2::assert-equal
   (type-compatible-3p (type-contradiction) (type-sint) nil (irr-ienv))
-  nil)
+  :contradiction)
 
-;; It is not compatible with the unknown type either.
+;; The same holds with the unknown type.
 (acl2::assert-equal
   (type-compatible-3p (type-unknown) (type-contradiction) nil (irr-ienv))
-  nil)
+  :contradiction)
 
-;; It is not even compatible with itself.
+;; The same holds with the contradiction type itself.
 (acl2::assert-equal
   (type-compatible-3p (type-contradiction) (type-contradiction) nil (irr-ienv))
-  nil)
+  :contradiction)
 
 ;; The same holds for types derived from it.
 (acl2::assert-equal
@@ -458,7 +459,7 @@
     (make-type-pointer :to (type-contradiction))
     nil
     (irr-ienv))
-  nil)
+  :contradiction)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
