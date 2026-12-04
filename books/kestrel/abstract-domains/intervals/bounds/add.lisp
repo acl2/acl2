@@ -14,7 +14,9 @@
 
 (include-book "type-defs")
 (include-book "order-defs")
+(include-book "min-max-defs")
 (include-book "inp-defs")
+(include-book "consistent-defs")
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
 (local (acl2::controlled-configuration :hooks nil :type-prescription :none))
@@ -23,7 +25,23 @@
 
 (local (include-book "type"))
 (local (include-book "order"))
+(local (include-book "min-max"))
 (local (include-book "inp"))
+(local (include-book "consistent"))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; Library extensions
+
+(defrulel <-of-+-of-arg1-and--
+  (equal (< (acl2::+ x (acl2::- y)) z)
+         (< x (acl2::+ y z)))
+  :cases ((< (acl2::+ x (acl2::- y)) z)))
+
+(defrulel <-of-arg1-and-+-of-arg1-and--
+  (equal (< z (acl2::+ x (acl2::- y)))
+         (< (acl2::+ y z) x))
+  :cases ((< z (acl2::+ x (acl2::- y)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -194,9 +212,11 @@
   :enable lower<=)
 
 (defrule lower-inp-of-+-and-bound-+
-  (implies (and (lower-inp a x)
-                (lower-inp b y))
-           (lower-inp (acl2::+ (rfix a) (rfix b))
+  (implies (and (rationalp a)
+                (rationalp b)
+                (lower-inp (double-rewrite a) x)
+                (lower-inp (double-rewrite b) y))
+           (lower-inp (acl2::+ a b)
                       (bound-+ x y)))
   :enable lower-inp)
 
@@ -222,8 +242,79 @@
   :enable upper<=)
 
 (defrule upper-inp-of-+-and-bound-+
-  (implies (and (upper-inp a x)
-                (upper-inp b y))
-           (upper-inp (acl2::+ (rfix a) (rfix b))
+  (implies (and (rationalp a)
+                (rationalp b)
+                (upper-inp (double-rewrite a) x)
+                (upper-inp (double-rewrite b) y))
+           (upper-inp (acl2::+ a b)
                       (bound-+ x y)))
   :enable upper-inp)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defrule consistentp-of-bound-+-and-bound-+
+  (implies (and (consistentp lower0 upper0)
+                (consistentp lower1 upper1))
+           (consistentp (bound-+ lower0 lower1)
+                        (bound-+ upper0 upper1)))
+  :enable consistentp)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defrule lower-inp-of-arg1-and-bound-+-of-closed
+  (equal (lower-inp r (bound-+ (closed value) y))
+         (lower-inp (acl2::- (rfix r) (rfix value)) y))
+  :enable lower-inp)
+
+(defrule lower-inp-of-arg1-and-bound-+-of-arg1-and-closed
+  (equal (lower-inp r (bound-+ x (closed value)))
+         (lower-inp (acl2::- (rfix r) (rfix value)) x))
+  :enable lower-inp)
+
+(defrule upper-inp-of-arg1-and-bound-+-of-closed
+  (equal (upper-inp r (bound-+ (closed value) y))
+         (upper-inp (acl2::- (rfix r) (rfix value)) y))
+  :enable upper-inp)
+
+(defrule upper-inp-of-arg1-and-bound-+-of-arg1-and-closed
+  (equal (upper-inp r (bound-+ x (closed value)))
+         (upper-inp (acl2::- (rfix r) (rfix value)) x))
+  :enable upper-inp)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defruled bound-+-of-arg1-and-lower-min
+  (equal (bound-+ x (lower-min y z))
+         (lower-min (bound-+ x y) (bound-+ x z)))
+  :enable (lower-min
+           bound-equiv)
+  :use (:instance antisymmetry-of-lower<=-weak
+                  (x (bound-+ x y))
+                  (y (bound-+ x z))))
+
+(defruled bound-+-of-arg1-and-lower-max
+  (equal (bound-+ x (lower-max y z))
+         (lower-max (bound-+ x y) (bound-+ x z)))
+  :enable (lower-max
+           bound-equiv)
+  :use (:instance antisymmetry-of-lower<=-weak
+                  (x (bound-+ x y))
+                  (y (bound-+ x z))))
+
+(defruled bound-+-of-arg1-and-upper-min
+  (equal (bound-+ x (upper-min y z))
+         (upper-min (bound-+ x y) (bound-+ x z)))
+  :enable (upper-min
+           bound-equiv)
+  :use (:instance antisymmetry-of-upper<=-weak
+                  (x (bound-+ x y))
+                  (y (bound-+ x z))))
+
+(defruled bound-+-of-arg1-and-upper-max
+  (equal (bound-+ x (upper-max y z))
+         (upper-max (bound-+ x y) (bound-+ x z)))
+  :enable (upper-max
+           bound-equiv)
+  :use (:instance antisymmetry-of-upper<=-weak
+                  (x (bound-+ x y))
+                  (y (bound-+ x z))))

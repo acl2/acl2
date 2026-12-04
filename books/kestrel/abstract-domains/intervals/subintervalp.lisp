@@ -181,6 +181,11 @@
   :enable (subintervalp
            inp))
 
+(defrule inp-of-arbitrary-when-subintervalp
+  (implies (and (subintervalp x y)
+                (not (equal x (empty))))
+           (inp (arbitrary x) y)))
+
 (defrule lower<=-of-lower-and-lower-when-subintervalp
   (implies (and (subintervalp x y)
                 (not (equal x (empty))))

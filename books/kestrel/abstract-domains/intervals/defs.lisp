@@ -16,6 +16,9 @@
 (include-book "subintervalp-defs")
 (include-book "intersect-defs")
 (include-book "hull-defs")
+(include-book "add-defs")
+(include-book "negate-defs")
+(include-book "add-precise-defs")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

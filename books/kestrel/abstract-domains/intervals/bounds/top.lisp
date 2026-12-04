@@ -16,6 +16,7 @@
 (include-book "consistent")
 (include-book "complement")
 (include-book "add")
+(include-book "negate")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

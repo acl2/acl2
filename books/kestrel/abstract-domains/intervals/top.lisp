@@ -18,6 +18,9 @@
 (include-book "extensionality")
 (include-book "intersect")
 (include-book "hull")
+(include-book "add")
+(include-book "negate")
+(include-book "add-precise")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

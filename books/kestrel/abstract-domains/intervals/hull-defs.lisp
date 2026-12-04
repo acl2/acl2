@@ -20,8 +20,8 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (std::defredundant
-  :names (binary-hull$inline
+  :names (binary-hull
           hull
           ))
 
-(add-macro-fn hull binary-hull$inline t)
+(add-macro-fn hull binary-hull t)

@@ -20,8 +20,8 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (std::defredundant
-  :names (binary-intersect$inline
+  :names (binary-intersect
           intersect
           ))
 
-(add-macro-fn intersect binary-intersect$inline t)
+(add-macro-fn intersect binary-intersect t)

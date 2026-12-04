@@ -15,6 +15,7 @@
 (include-book "consistent-defs")
 (include-book "complement-defs")
 (include-book "add-defs")
+(include-book "negate-defs")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

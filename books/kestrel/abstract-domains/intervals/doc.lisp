@@ -46,7 +46,34 @@
     "Intervals form a bounded lattice under @(tsee subintervalp).
      The meet is @(tsee intersect) and the join is @(tsee hull).
      The least element is @('(empty)')
-     and the greatest is @(tsee full).")))
+     and the greatest is @(tsee full).")
+   (xdoc::p
+    "Intervals support @(see arithmetic).")))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defxdoc arithmetic
+  :parents (intervals)
+  :short "Arithmetic on @(see intervals)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Each arithmetic operation on intervals
+     corresponds to an operation on rationals.
+     The interval operation is sound:
+     when each interval argument contains
+     the corresponding rational argument,
+     the resulting interval contains the rational result.
+     For instance, if @('a') is in @('x') and @('b') is in @('y'),
+     then the sum of @('a') and @('b') is in @('(+ x y)').")
+   (xdoc::p
+    "The operations here are also precise:
+     every rational in the resulting interval
+     is the result of the rational operation
+     on some rationals in the interval arguments.
+     For instance, every rational in @('(+ x y)')
+     is the sum of a rational in @('x') and a rational in @('y')
+     (see @(tsee +-witness)).")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

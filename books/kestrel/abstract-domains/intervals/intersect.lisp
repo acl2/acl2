@@ -46,11 +46,11 @@
      It contains a rational when every argument does.")
    (xdoc::p
     "@('intersect') is a macro taking any number of arguments,
-     which it nests to the right using @(tsee binary-intersect$inline).
+     which it nests to the right using @(tsee binary-intersect).
      With no arguments, it returns @('(full)');
      with one, it returns the @(tsee fix) of that argument.")))
 
-(define binary-intersect$inline
+(define binary-intersect
   ((x intervalp)
    (y intervalp))
   :returns (intersect intervalp)
@@ -66,10 +66,10 @@
   (if (endp intervals)
       '(full)
     (if (rest intervals)
-        (xxxjoin 'binary-intersect$inline intervals)
+        (xxxjoin 'binary-intersect intervals)
       (list 'fix (first intervals)))))
 
-(add-macro-fn intersect binary-intersect$inline t)
+(add-macro-fn intersect binary-intersect t)
 
 ;;;;;;;;;;;;;;;;;;;;
 

@@ -59,11 +59,11 @@
      and the rationals that lie between the arguments.")
    (xdoc::p
     "@('hull') is a macro taking any number of arguments,
-     which it nests to the right using @(tsee binary-hull$inline).
+     which it nests to the right using @(tsee binary-hull).
      With no arguments, it returns @('(empty)');
      with one, it returns the @(tsee fix) of that argument.")))
 
-(define binary-hull$inline
+(define binary-hull
   ((x intervalp)
    (y intervalp))
   :returns (hull intervalp)
@@ -78,10 +78,10 @@
   (if (endp intervals)
       '(empty)
     (if (rest intervals)
-        (xxxjoin 'binary-hull$inline intervals)
+        (xxxjoin 'binary-hull intervals)
       (list 'fix (first intervals)))))
 
-(add-macro-fn hull binary-hull$inline t)
+(add-macro-fn hull binary-hull t)
 
 ;;;;;;;;;;;;;;;;;;;;
 
