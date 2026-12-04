@@ -22,7 +22,9 @@
 ; (depends-on "grammar/characters.abnf")
 ; (depends-on "grammar/characters-c17.abnf")
 ; (depends-on "grammar/characters-c23.abnf")
+
 ; (depends-on "grammar/comments.abnf")
+
 ; (depends-on "grammar/keywords-c17.abnf")
 ; (depends-on "grammar/keywords-c23.abnf")
 ; (depends-on "grammar/keywords-gcc-clang.abnf")
@@ -37,14 +39,19 @@
 ; (depends-on "grammar/keywords-c23-clang-nocheri.abnf")
 ; (depends-on "grammar/keywords-c17-clang-cheri.abnf")
 ; (depends-on "grammar/keywords-c23-clang-cheri.abnf")
+
 ; (depends-on "grammar/identifiers.abnf")
 ; (depends-on "grammar/identifiers-c17.abnf")
 ; (depends-on "grammar/identifiers-c23.abnf")
+
 ; (depends-on "grammar/identifier-lists.abnf")
+
 ; (depends-on "grammar/universal-character-names.abnf")
+
 ; (depends-on "grammar/integer-constants.abnf")
 ; (depends-on "grammar/integer-constants-c17.abnf")
 ; (depends-on "grammar/integer-constants-c23.abnf")
+
 ; (depends-on "grammar/floating-constants.abnf")
 ; (depends-on "grammar/floating-constants-c17.abnf")
 ; (depends-on "grammar/floating-constants-c23.abnf")
@@ -52,36 +59,53 @@
 ; (depends-on "grammar/floating-constants-c23-nogcc.abnf")
 ; (depends-on "grammar/floating-constants-c17-gcc.abnf")
 ; (depends-on "grammar/floating-constants-c23-gcc.abnf")
+
 ; (depends-on "grammar/enumeration-constants.abnf")
+
 ; (depends-on "grammar/encoding-prefixes.abnf")
+
 ; (depends-on "grammar/character-constants.abnf")
 ; (depends-on "grammar/character-constants-c17.abnf")
 ; (depends-on "grammar/character-constants-c23.abnf")
+
 ; (depends-on "grammar/simple-escapes-std.abnf")
 ; (depends-on "grammar/simple-escapes-ext.abnf")
+
 ; (depends-on "grammar/constants-c17.abnf")
 ; (depends-on "grammar/constants-c23.abnf")
+
 ; (depends-on "grammar/string-literals-c17.abnf")
 ; (depends-on "grammar/string-literals-c23.abnf")
+
 ; (depends-on "grammar/punctuators-c17.abnf")
 ; (depends-on "grammar/punctuators-c23.abnf")
+
 ; (depends-on "grammar/header-names.abnf")
+
 ; (depends-on "grammar/preprocessing-numbers-c17.abnf")
 ; (depends-on "grammar/preprocessing-numbers-c23.abnf")
+
 ; (depends-on "grammar/preprocessing-tokens-c17.abnf")
 ; (depends-on "grammar/preprocessing-tokens-c23.abnf")
+
 ; (depends-on "grammar/preprocessing-lexemes.abnf")
+
 ; (depends-on "grammar/preprocessing-expressions.abnf")
 ; (depends-on "grammar/preprocessing-expressions-c17.abnf")
 ; (depends-on "grammar/preprocessing-expressions-c23.abnf")
+
 ; (depends-on "grammar/preprocessing-directives.abnf")
 ; (depends-on "grammar/preprocessing-directives-c17.abnf")
 ; (depends-on "grammar/preprocessing-directives-c23.abnf")
+
 ; (depends-on "grammar/standard-pragmas.abnf")
 ; (depends-on "grammar/standard-pragmas-c17.abnf")
 ; (depends-on "grammar/standard-pragmas-c23.abnf")
+
 ; (depends-on "grammar/tokens.abnf")
+
 ; (depends-on "grammar/lexemes.abnf")
+
 ; (depends-on "grammar/expressions.abnf")
 ; (depends-on "grammar/expressions-c17.abnf")
 ; (depends-on "grammar/expressions-c23.abnf")
@@ -93,8 +117,11 @@
 ; (depends-on "grammar/expressions-c17-clang.abnf")
 ; (depends-on "grammar/expressions-c23-gcc.abnf")
 ; (depends-on "grammar/expressions-c23-clang.abnf")
+
 ; (depends-on "grammar/attributes.abnf")
+
 ; (depends-on "grammar/assembly.abnf")
+
 ; (depends-on "grammar/grammar-rest.abnf")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
