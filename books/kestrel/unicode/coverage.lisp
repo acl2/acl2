@@ -73,6 +73,20 @@
       are not modeled: they are in the Ideographic Variation Database,
       not in the Unicode Character Database.")
     (xdoc::li
+     "The encoding forms UTF-16 and UTF-32
+      [Unicode, D77 to D85a, D87 to D91]:
+      the code units of each scalar value,
+      well-formed code unit sequences, decoding,
+      and U+FFFD Substitution of Maximal Subparts
+      [Unicode, Section 3.9.6, D93a, D93b]:
+      see @(see utf-16) and @(see utf-32).")
+    (xdoc::li
+     "The encoding schemes UTF-16BE, UTF-16LE, UTF-16,
+      UTF-32BE, UTF-32LE and UTF-32
+      [Unicode, D94, D96 to D101],
+      with their byte order marks:
+      see @(see encoding-schemes).")
+    (xdoc::li
      "The connection of the code points of this library
       to a verified decoder and encoder of UTF-8
       [Unicode, Section 3.9], which is in another library:
@@ -480,7 +494,11 @@
       under `What is modeled' above.")
     (xdoc::li
      "From [Unicode], Chapter 3:
-      the encoding forms UTF-16 and UTF-32.")
+      the conversion between two encoding forms
+      directly from code units to code units [Unicode, D93];
+      and U+FFFD Substitution of Maximal Subparts for UTF-8
+      [Unicode, Section 3.9.6, Tables 3-8 to 3-11],
+      whose decoder is in another library.")
     (xdoc::li
      "From [UAX #15]:
       the sets of the code points that are stable under each form
@@ -571,9 +589,16 @@
       whether the dollar sign is allowed
       is left to the implementation.
       See @(tsee xid-start-p), @(tsee xid-continue-p),
-      @(tsee optional-start-p) and @(tsee nfc-memberp).")
+      @(tsee optional-start-p) and @(tsee nfc-memberp).
+      The character constants and string literals
+      with the prefix @('u') are made of code units of type @('char16_t'),
+      encoded in UTF-16,
+      and those with the prefix @('U') of code units of type @('char32_t'),
+      encoded in UTF-32
+      [ISO/IEC 9899:2024, Sections 6.4.5.5 and 6.4.6].
+      See @(see utf-16) and @(see utf-32).")
     (xdoc::li
-     (xdoc::b "Java: not sufficient.")
+     (xdoc::b "Java: sufficient.")
      " The Java Language Specification, Java SE 25 Edition,
       represents the text of a program
       as a sequence of UTF-16 code units [Section 3.1],
@@ -583,9 +608,9 @@
       is written as two escapes,
       a high surrogate followed by a low surrogate [Section 3.8],
       and a character literal is one code unit [Section 3.10.4].
-      This library does not model UTF-16:
-      see `What is not modeled' above.
-      The rest is here.
+      See @(see utf-16):
+      @(tsee utf-16-decode) gives the code points of code units,
+      combining each surrogate pair.
       The specification [Section 3.8]
       defines the characters of identifiers
       by two methods of the class @('Character'),
