@@ -108039,6 +108039,14 @@ Bug Fixes From AI via Eric Smith
   tau predicate instead of only treating it as negation. See
   [community-book] [30m[47msystem/tests/tau-not-recognizer-conjunctive.lisp[0m[0m.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  in the evaluation of calls of [30m[47m[apply$][0m[0m on [30m[47m[lambda$][0m[0m expressions
+  that specify [30m[47m:split-types t[0m[0m: their [30m[47m[type][0m[0m [declaration]s were
+  checked before their guards, so functions in those declarations
+  could be run on arguments that violate their guards.  For an
+  example, see [community-book]
+  [30m[47msystem/tests/lambda-split-types-guard-order.lisp[0m[0m.
+
   Fixed a soundness bug in the implementation of [30m[47m[apply$][0m[0m for [badge]d
   functions applied to the wrong number of arguments.  The original
   implementation failed to check that the list of arguments was a

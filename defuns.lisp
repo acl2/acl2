@@ -9667,13 +9667,25 @@
              (edcls
               (edcls-from-lambda-object-dcls-short-cut (cddr lambda$-expr)))
              (guard-lst
-              (get-guards2 edcls '(types guards) nil wrld nil nil nil)))
+              (get-guards2 edcls
+                           (if (cadr (assoc-keyword
+                                      :split-types
+                                      (cdr (assoc-eq 'xargs edcls))))
+                               '(guards)
+                             '(types guards))
+                           nil wrld nil nil nil)))
 
 ; Guard-lst is the list of untranslated conjuncts in the guard (plus any TYPE
 ; declarations) typed in the original lambda$.  It can be run directly in raw
 ; Lisp (when x is guard verified).  Note that the guard of the guard is T, but
 ; we don't bother to declare it below because the compiler can't make use of
 ; that.
+
+; However, with :split-types t the guard of x is just the :guard, which
+; includes the TYPE expressions as conjuncts (see translate11-lambda-object),
+; and the guards of its conjuncts were verified in that order.  So in that case
+; we omit the TYPE declarations above: checking them first could call
+; guard-verified functions outside their guards.
 
 ; We'll create the lambda expression for the body by just re-using the whole
 ; lambda$-expr, after replacing the 'lambda$ by 'lambda.  The right
