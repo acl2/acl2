@@ -1,0 +1,7 @@
+; Before cert.pl certifies pcert-complete-recertified-sub-book.lisp, the
+; following ld carries out the test described in that book.  The test is in a
+; separate file because it calls certify-book, which cert.pl ignores in .acl2
+; files.  The :ld-error-action below causes a failure of the test to make
+; pcert-complete-recertified-sub-book.lisp fail to certify.
+
+(ld "pcert-complete-recertified-sub-book/run.lsp" :ld-error-action '(:exit 1))

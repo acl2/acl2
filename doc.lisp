@@ -13461,10 +13461,11 @@ Subtopics
   book-hash is an alist that records, for a given book ([30m[47m.lisp[0m[0m file),
   its file size (in bytes) and its write-date.
 
-  You can arrange for a book-hash to be a checksum instead of an alist,
-  which gives a bit greater security, as illustrated in an example
-  provided below.  See [checksum].  Nevertheless, the (default) use
-  of book-hash alists may be worthwhile, in spite of the decreased
+  You can arrange for a book-hash to be a [checksum] instead of an
+  alist, which gives a bit greater security, as illustrated in an
+  example provided below.  (This happens automatically during
+  [provisional-certification].)  Nevertheless, the (default) use of
+  book-hash alists may be worthwhile, in spite of the decreased
   security, because of faster times for [30m[47m[certify-book][0m[0m and
   [30m[47m[include-book][0m[0m when using book-hash alists instead of checksums.
   If you want to use checksums, however, there are these two ways to
@@ -13476,10 +13477,9 @@ Subtopics
       this effect is to supply the argument [30m[47mACL2_BOOK_HASH_ALISTP=NIL[0m[0m
       with your [30m[47m\"make\"[0m[0m command.
 
-    * After starting ACL2, set [state] global variable [30m[47mbook-hash-alistp[0m[0m to
-      [30m[47mnil[0m[0m, e.g.: [30m[47m(assign book-hash-alistp nil)[0m[0m.  (Set this variable
-      to [30m[47mt[0m[0m to revert to the default behavior: [30m[47m(assign
-      book-hash-alistp t)[0m[0m.)
+    * After starting ACL2, evaluate [30m[47m(set-book-hash-alistp nil state)[0m[0m.
+      (Replace [30m[47mnil[0m[0m by [30m[47mt[0m[0m to revert to the default behavior:
+      [30m[47m(set-book-hash-alistp t state)[0m[0m.)
 
   The simple example below illustrates the potential weakness of
   book-hash alists (as compared to checksums), by exploiting the fact
@@ -13494,7 +13494,7 @@ Subtopics
 
   Now start ACL2 and run these commands.
 
-    (assign book-hash-alistp t) ; a no-op, by default
+    (set-book-hash-alistp t state) ; a no-op, by default
     (certify-book \"foo\")
     (read-file \"foo.cert\" state)
     (quit)
@@ -13587,7 +13587,7 @@ Subtopics
 
     (certify-book \"sub\")
     (u)
-    (assign book-hash-alistp t)
+    (set-book-hash-alistp t state)
     (certify-book \"top\") ; contains the event (include-book \"sub\")
     (u)
     (include-book \"top\") ; no problem!
@@ -13601,22 +13601,23 @@ Subtopics
     :u
     (certify-book \"top\") ; contains the event (include-book \"sub\")
     :u
-    (assign book-hash-alistp t)
+    (set-book-hash-alistp t state)
     (certify-book \"sub\") ; now the book-hash for sub is an alist
     :u
     ; Error: mismatch for book-hash values for \"sub\" in
     ;        new sub.cert and earlier top.cert.
     (include-book \"top\")
 
-  That said, ACL2 does not care about the current value of state global
-  [30m[47mbook-hash-alistp[0m[0m at [30m[47minclude-book[0m[0m time.  For example, the following
-  works without error: ACL2 sees the checksum stored in [30m[47msub.cert[0m[0m, so
-  at [30m[47minclude-book[0m[0m time it computes a checksum for the book [30m[47m\"sub\"[0m[0m, not
-  an alist, even though [30m[47m'book-hash-alistp[0m[0m has value [30m[47mt[0m[0m.
+  That said, ACL2 does not care about prior evaluations of
+  [30m[47mset-book-hash-alistp[0m[0m at [30m[47minclude-book[0m[0m time.  For example, the
+  following works without error: ACL2 sees the checksum stored in
+  [30m[47msub.cert[0m[0m, so at [30m[47minclude-book[0m[0m time it computes a checksum for the
+  book [30m[47m\"sub\"[0m[0m, not an alist, even if we previously evaluated
+  [30m[47m(set-book-hash-alistp t state)[0m[0m.
 
-    (assign book-hash-alistp nil)
+    (set-book-hash-alistp nil state)
     (certify-book \"foo\")
-    (assign book-hash-alistp t)
+    (set-book-hash-alistp t state)
     (include-book \"foo\")
 
   We conclude by discussing a rather insidious book-hash mismatch that
@@ -107227,7 +107228,12 @@ New Features
   such an enhancement.
 
 
-Heuristic and Efficiency Improvements
+Heuristic and Efficiency Changes
+
+  [Certificate] files produced using [provisional-certification] now
+  store checksums, to avoid a soundness issue (discussed further
+  below).  This may slow down provisional certification for large
+  collections of large books.
 
 
 Bug Fixes From AI via Eric Smith
@@ -107949,10 +107955,14 @@ Bug Fixes From AI via Eric Smith
   creator during a proof about a [stobj-table].  See [community-book]
   [30m[47msystem/tests/star1-stobj-let-creator-non-live.lisp[0m[0m.
 
-  Fixed a soundness bug in [provisional-certification] that could occur
-  when changing and recertifying a sub-book before the final
-  certification takes place.  For details see a comment in ACL2
-  source function [30m[47minclude-book-alist-uncertified-books[0m[0m.
+  Applied fixes for unsoundness in [provisional-certification],
+  produced with some help from AI, that could occur when changing and
+  recertifying a sub-book before the final certification takes place.
+  For some details see a comment in ACL2 source function
+  [30m[47minclude-book-alist-uncertified-books[0m[0m, and for some examples, see
+  [community-books]
+  [30m[47msystem/tests/pcert-complete-recertified-sub-book.lisp[0m[0m and
+  [30m[47msystem/tests/pcert-complete-recertified-sub-book-2.lisp[0m[0m.
 
   Fixed a soundness bug in [tau] related to properly encoding the
   assumption that something is non-[30m[47mNIL[0m[0m when it is also assumed to be
@@ -122771,10 +122781,11 @@ Subtopics
       keyword argument [30m[47m:pcert :complete[0m[0m.  It checks that every
       included book (including every one that is [30m[47m[local][0m[0mly included)
       has a [30m[47m.cert[0m[0m file that is at least as recent as the
-      corresponding book.  The effect is to move [30m[47mbk.pcert1[0m[0m to
-      [30m[47mbk.cert[0m[0m.  Note that all arguments of [30m[47mcertify-book[0m[0m other than
-      the [30m[47m:pcert[0m[0m argument are ignored for this procedure, other than
-      for some trivial argument checking.
+      corresponding book, and that is consistent with the information
+      recorded for that book in [30m[47mbk.pcert1[0m[0m.  The effect is to move
+      [30m[47mbk.pcert1[0m[0m to [30m[47mbk.cert[0m[0m.  Note that all arguments of [30m[47mcertify-book[0m[0m
+      other than the [30m[47m:pcert[0m[0m argument are ignored for this procedure,
+      other than for some trivial argument checking.
 
   You can combine the Pcertify and Convert procedures into a single
   procedure, Pcertify+, which may be useful for books that contain
@@ -122859,12 +122870,12 @@ Subtopics
   sub-book, have been modified.
 
   Provisional certification makes it a bit easier for a determined user
-  to subvert correctness.  For example, the Complete procedure only
-  checks write dates to ensure that each sub-book's [30m[47m.cert[0m[0m file is no
-  older than the corresponding [30m[47m.lisp[0m[0m file, but it does not look
-  inside [30m[47m.cert[0m[0m files of sub-books; in particular it does not look at
-  their [book-hash] information.  Of course, the automatic dependency
-  analysis provided by classic ACL2 `make'-based certification avoids
+  to subvert correctness.  For example, the Complete procedure checks
+  write dates to ensure that each sub-book's [30m[47m.cert[0m[0m file is no older
+  than the corresponding [30m[47m.lisp[0m[0m file, and it checks that the
+  [book-hash] information in that [30m[47m.cert[0m[0m file has not changed since
+  the proofs were done.  Of course, the automatic dependency analysis
+  provided by classic ACL2 `make'-based certification can avoid
   accidental problems of this sort.  And, book-hash information will
   indeed be applied at [30m[47m[include-book][0m[0m time, at least for sub-books
   included non-[local]ly.

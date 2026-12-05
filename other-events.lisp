@@ -6251,8 +6251,8 @@
               wrld)))))
 
 (defun encapsulate-pass-2 (insigs kwd-value-list-lst ev-lst
-                                  saved-acl2-defaults-table only-pass-p ctx
-                                  state)
+                                  saved-acl2-defaults-table only-pass-p
+                                  same-pcert-books ctx state)
 
 ; Warning: This function uses set-w and hence may only be called within a
 ; revert-world-on-error.  See the statement of policy in set-w.
@@ -6360,6 +6360,41 @@
              (wrld (w state))
              (new-trips (new-trips wrld proto-wrld3))
              (empty-p (and (null insigs)
+
+; The following conjunct, same-pcert-books, is probably not necessary.  But it
+; will be true anyhow unless the encapsulate included a book that was only
+; provisionally-certified, and in that case it may avoid some constermation, as
+; described in the following example.
+
+; Suppose bk.lisp contains the event, (defthm nil-proved nil :rule-classes
+; nil).  Now suppose we evaluate the following forms.
+
+;   (certify-book "bk" 0 nil :pcert :create)
+;   (u)
+;   (encapsulate
+;     () 
+;     (local (include-book "bk" :uncertified-okp nil))
+;     (thm nil :hints (("Goal" :use nil-proved))))
+
+; We have allegedly proved nil by including only a certified book.  Without the
+; conjunct of same-pcert-books below, this is an empty encapsulate, which does
+; not appear in the world: Evaluation of (pbt 0) shows us in the boot-strap
+; world.  So it is sound to certify a book (not provisionally) on top of this
+; world.  However, it may be disconcerting that we have proved nil in this
+; session, where we have certified a book.  With the following conjunct, the
+; encapsulate is not empty, which disallows (non-provisional) certification.
+
+; Note that even without this conjunct, certification fails for a given book in
+; the following two cases:
+
+; - when that book contains the encapsulate above, because
+;   provisionally-certified books are considered uncertified; and
+
+; - when that book is certified in a world containing the form
+;   (include-book "bk" :uncertified-okp nil), since that populates world global
+;   'pcert-books which in turn disallows certification.
+
+                           same-pcert-books
                            (not (assoc-eq 'event-landmark new-trips))))
              (fast-cert-extension
               (and empty-p
@@ -8741,6 +8776,8 @@
     (with-ctx-summarized
      ctx
      (let* ((wrld1 (w state))
+            (saved-pcert-books
+             (global-val 'pcert-books wrld1))
             (saved-proved-functional-instances-alist
              (global-val 'proved-functional-instances-alist wrld1))
             (saved-acl2-defaults-table
@@ -8844,8 +8881,6 @@
                             (global-val 'skip-proofs-seen wrld2))
                            (post-pass-1-include-book-alist-all
                             (global-val 'include-book-alist-all wrld2))
-                           (post-pass-1-pcert-books
-                            (global-val 'pcert-books wrld2))
                            (post-pass-1-ttags-seen
                             (global-val 'ttags-seen wrld2))
                            (post-pass-1-proof-supporters-alist
@@ -8854,6 +8889,8 @@
                             (global-val 'cert-replay wrld2))
                            (post-pass-1-proved-functional-instances-alist
                             (global-val 'proved-functional-instances-alist wrld2))
+                           (post-pass-1-pcert-books
+                            (global-val 'pcert-books wrld2))
                            (cert-data
 
 ; We currently save cert-data only for trivial encapsulates.  See the Essay on
@@ -8891,7 +8928,10 @@
                                          kwd-value-list-lst
                                          new-ev-lst
                                          saved-acl2-defaults-table
-                                         nil ctx state))))
+                                         nil
+                                         (equal saved-pcert-books
+                                                post-pass-1-pcert-books)
+                                         ctx state))))
                               (pprogn
                                (f-put-global 'last-make-event-expansion
                                              new-event-form
@@ -9106,7 +9146,7 @@
                         kwd-value-list-lst
                         ev-lst
                         saved-acl2-defaults-table
-                        t ctx state)))
+                        t t ctx state)))
                    (let* ((empty-encapsulate-p
                            (eq (car expansion-alist0/retval) :empty-encapsulate))
                           (expansion-alist
@@ -10936,6 +10976,20 @@
 
 (defmacro pcert-op-p (cert-op)
   `(member-eq ,cert-op '(:create-pcert :create+convert-pcert :convert-pcert)))
+
+(defun set-book-hash-alistp (val state)
+  (declare (xargs :guard (state-p state)))
+  (cond ((member-eq val '(t nil))
+         (cond ((and (eq val t)
+                     (pcert-op-p (cert-op state)))
+                (er soft 'set-book-hash-alistp
+                    "It is illegal to call set-book-hash-alistp with value t ~
+                     during provisional certification."
+                    val))
+               (t (assign book-hash-alistp val))))
+        (t (er soft 'set-book-hash-alistp
+               "Illegal value for set-book-hash-alistp (must be Boolean): ~x0."
+               val))))
 
 (defrec cert-obj
 
@@ -12871,14 +12925,15 @@
                    certificate file with extension .pcert0 or .pcert1, but ~
                    not with extension .cert.~|~%~@1~|~%A certify-book command ~
                    is thus illegal in this world unless a :pcert keyword ~
-                   argument is specified to be :create or :convert."
+                   argument is specified to be ~v2."
 
 ; This error message may be printed with sysfiles.  It is of a sufficiently low
 ; level that this seems reasonable: good information is more important than a
 ; pleasant shape.
 
-                books
-                (print-indented-list-msg books 2 ""))))
+                  books
+                  (print-indented-list-msg books 2 "")
+                  '(:create :convert :complete))))
            ((ttag wrld)
 
 ; We disallow an active ttag at certification time because we don't want to
@@ -14278,10 +14333,6 @@
            nil))))
 
 (defun include-book-pcert-p (certified-p cert-obj full-book-string ctx state)
-
-; This function is called by include-book-install-event, which supplies
-; parameters satisfying constraints not described here.
-
   (cond ((and certified-p
               (access cert-obj cert-obj :pcert-info))
          (pprogn
@@ -14312,22 +14363,20 @@
         (t (value nil))))
 
 (defun include-book-install-event (certified-p
-                                   behalf-of-certify-flg cert-obj
+                                   behalf-of-certify-flg
                                    cddr-event-form full-book-string
                                    cert-full-book-name full-book-name
                                    old-include-book-path certification-tuple
                                    post-alist ttags-info old-ttags-seen
                                    saved-acl2-defaults-table
                                    old-skip-proofs-seen
-                                   cert-obj-skipped-proofsp
+                                   cert-obj-skipped-proofsp pcert-p
                                    ctx wrld3 state)
 
 ; This function is called by include-book-fn1, which supplies parameters
 ; satisfying constraints not described here.
 
-  (er-let* ((declaim-list (get-declaim-list state))
-            (pcert-p (include-book-pcert-p certified-p cert-obj
-                                           full-book-string ctx state)))
+  (er-let* ((declaim-list (get-declaim-list state)))
     (install-event
      (if behalf-of-certify-flg
          declaim-list
@@ -14725,6 +14774,34 @@
                                 cert-obj post-alist actual-alist
                                 suspect-book-action-alist full-book-string
                                 ctx state))
+                              (pcert-p (include-book-pcert-p
+                                        certified-p cert-obj full-book-string
+                                        ctx state))
+                              (ignored-val
+                               (cond
+                                ((and certified-p
+                                      pcert-p
+                                      (f-get-global 'certify-book-info state)
+                                      (not (pcert-op-p (cert-op state))))
+
+; So far we have allowed a provisionally certified book to be considered
+; certified.  But we now consider it to be uncertified unless we are in the
+; process of doing a provisional certification operation.  The error produced
+; by include-book-er1 does not quite fit here, so we use er.
+
+                                 (er soft ctx
+                                     "Illegal attempt to include ~
+                                      provisionally certified book, ~x0, ~
+                                      while attempting certification (not ~
+                                      provisional) of a book, ~x1."
+                                     full-book-string
+                                     (book-name-to-filename
+                                      (access certify-book-info
+                                              (f-get-global 'certify-book-info
+                                                            state)
+                                              :full-book-name)
+                                      wrld3 ctx)))
+                                (t (value nil))))
                               (cert-obj-skipped-proofsp
                                (value (and certified-p
                                            cert-obj-skipped-proofsp)))
@@ -14777,13 +14854,13 @@
                                                   state)
                                   state)
                                 (include-book-install-event
-                                 certified-p behalf-of-certify-flg cert-obj
+                                 certified-p behalf-of-certify-flg
                                  cddr-event-form full-book-string
                                  cert-full-book-name full-book-name
                                  old-include-book-path certification-tuple
                                  post-alist ttags-info old-ttags-seen
                                  saved-acl2-defaults-table old-skip-proofs-seen
-                                 cert-obj-skipped-proofsp
+                                 cert-obj-skipped-proofsp pcert-p
                                  ctx wrld3 state))))))))))))))))))))))
 
 (defun chk-include-book-inputs (load-compiled-file
@@ -16357,6 +16434,55 @@
                          encountered was ~x1."
                         full-book-name post-alist)))))
 
+(defun include-book-alist-recertified-books (alist acc ctx wrld state)
+
+; Alist is a post-alist from a .pcert1 file, as for
+; include-book-alist-uncertified-books, which has found no uncertified book in
+; alist.  We collect each book in alist, even if locally included, whose .cert
+; file does not record the familiar-name, cert-annotations, and book-hash
+; recorded for it in alist, as include-book checks for non-local sub-books
+; (see include-book-alist-subsetp).  Such a book has presumably been certified
+; again since the proofs were done for the .pcert1 file, perhaps in a different
+; world or using skip-proofs, so those proofs may depend on events that are not
+; in that .cert file and were never proved.  Note that by default a book-hash
+; is an alist (see :DOC book-hash), so that this check does not notice a
+; change only to portcullis commands; that would require recording more about
+; each sub-book in the .pcert0 file.
+
+  (cond ((endp alist) (value acc))
+        (t (let* ((entry0 (car alist))
+                  (entry (if (eq (car entry0) 'local)
+                             (cadr entry0)
+                           entry0))
+                  (full-book-string (book-name-to-filename (car entry) wrld
+                                                           ctx))
+                  (cert-name (convert-book-string-to-cert full-book-string t)))
+             (er-let* ((cert-post-alist
+                        (post-alist-from-pcert1
+                         cert-name
+                         (msg "Unable to open file ~x0 for input." cert-name)
+                         ctx state)))
+               (include-book-alist-recertified-books
+                (cdr alist)
+
+; An include-book-alist entry is of the form (full-book-name directory-name
+; familiar-name cert-annotations . book-hash).  For efficiency, we compare only
+; the book-hash in the integer case.  Note that the book-hash should be an
+; integer when the book was provisionally certificied (i.e., with pcert); but
+; even though the book currently being certified when the present function is
+; called, the sub-books might have been certified in the normal manner (i.e.,
+; not with pcert).
+
+                (let ((cddr-entry (cddr entry))
+                      (cddr-other-entry (cddr (car cert-post-alist))))
+                  (cond ((if (or (integerp (cddr cddr-entry))
+                                 (integerp (cddr cddr-other-entry)))
+                             (eql (cddr cddr-entry) (cddr cddr-other-entry))
+                           (equal cddr-entry cddr-other-entry))
+                         acc)
+                        (t (cons full-book-string acc))))
+                ctx wrld state))))))
+
 (defun certify-book-finish-complete (full-book-string full-book-name ctx state)
 
 ; Wart: Perhaps we should convert compiled-file and expansion-file to OS-style
@@ -16387,7 +16513,13 @@
                     nil              ; accumulator
                     pcert1-date
                     ctx (w state) state)
-                 (value nil))))
+                 (value nil)))
+              (recertified-books
+               (if (or uncertified-books
+                       (null pcert1-date))
+                   (value nil)
+                 (include-book-alist-recertified-books
+                  (cdr post-alist) nil ctx (w state) state))))
       (cond
        (uncertified-books
         (er soft ctx
@@ -16399,6 +16531,18 @@
             pcert1-file
             cert-file
             uncertified-books))
+       (recertified-books
+        (er soft ctx
+            "Unable to complete the renaming of ~x0 to ~x1, because for ~
+             ~#2~[~/each of ~]the included book~#2~[~/s~] listed below, its ~
+             certificate file does not record the same certificate ~
+             annotations and book-hash (see :DOC book-hash) as are recorded ~
+             for it in the former file.  Perhaps that book was certified ~
+             again after it was used for the proofs recorded in the former ~
+             file.~|~%~&2"
+            pcert1-file
+            cert-file
+            recertified-books))
        ((null pcert1-file) ; impossible?
         (er soft ctx
             "Unable to complete the renaming of ~x0 to ~x1, because the ~
@@ -17600,7 +17744,7 @@
                   "Illegal value of :pcert, ~x0~@1.  See :DOC certify-book."
                   pcert
                   (cond (pcert-env
-                         (msg " (from environment variable ACL2_PCERT_ARG=~x0"
+                         (msg " (from environment variable ACL2_PCERT=~x0)"
                               pcert-env))
                         (t ""))))))))
 
@@ -18385,7 +18529,7 @@
        ((warnings-as-errors nil))
        (save-parallelism-settings
         (er-let* ((pcert-env (cond ((eq pcert :default)
-                                    (getenv! "ACL2_PCERT_ARG" state))
+                                    (getenv! "ACL2_PCERT" state))
                                    (t (value nil))))
                   (pcert (cond ((not pcert-env)
                                 (value (if (eq pcert :default)
@@ -18398,14 +18542,26 @@
                                 (value t))
                                (t (value (intern (string-upcase pcert-env)
                                                  "KEYWORD")))))
-                  (ttags-seen0 (value (global-val 'ttags-seen (w state)))))
+                  (ttags-seen0 (value (global-val 'ttags-seen (w state))))
+                  (book-hash-alistp
+                   (value (if pcert
+
+; If we are using provisional certification, then a trivial book-hash based on
+; the file's length and write-date is insufficient.  See for example
+; books/system/tests/pcert-complete-recertified-sub-book-2.lisp.
+
+                              nil
+                            (f-get-global 'book-hash-alistp state)))))
           (mv-let
             (full-book-string full-book-name directory-name familiar-name)
             (parse-book-name (cbd) user-book-name ".lisp" ctx state)
             (cond
              ((eq pcert :complete)
-              (certify-book-finish-complete full-book-string full-book-name
-                                            ctx state))
+              (state-global-let*
+               ((book-hash-alistp ; see comment above on book-hash-alistp
+                 book-hash-alistp))
+               (certify-book-finish-complete full-book-string full-book-name
+                                             ctx state)))
              (t
               #+(and (not acl2-loop-only) acl2-pass2-def-time-info)
               (setf (svref *pass2-def-time-info* 1) full-book-name)
@@ -18458,7 +18614,9 @@
                   (defaxioms-okp-cert defaxioms-okp)
                   (skip-proofs-okp-cert skip-proofs-okp)
                   (guard-checking-on ; see Essay on Guard Checking
-                   t))
+                   t)
+                  (book-hash-alistp ; see comment above on book-hash-alistp
+                   book-hash-alistp))
                  (er-let* ((compile-flg
                             (certify-book-compile-flg compile-flg cert-op ctx
                                                       state))

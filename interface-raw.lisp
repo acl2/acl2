@@ -11038,7 +11038,7 @@
              (when fast-cert-mode-val
                (set-fast-cert fast-cert-mode-val state))
              (when book-hash-alistp-env
-               (f-put-global 'book-hash-alistp t *the-live-state*))
+               (set-book-hash-alistp t *the-live-state*))
              (when user-home-dir
                (f-put-global 'user-home-dir user-home-dir *the-live-state*))
 ; The following needs to wait for user-homedir-pathname.
