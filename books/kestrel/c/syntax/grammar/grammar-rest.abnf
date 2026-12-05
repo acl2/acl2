@@ -552,7 +552,7 @@ translation-unit = *translation-item
 ; The conditional constructs start with any of #if, #ifdef, and #ifndef,
 ; may contain any number of #elif's, an optional #else, and a mandatory #endif.
 ; We also allow line comments as translation items;
-; this only concerns like comments that appear at the top level,
+; this only concerns line comments that appear at the top level,
 ; while others are discarded along with white space.
 
 translation-item = external-declaration
