@@ -543,9 +543,8 @@
   :guard (and (declon-unambp declon)
               (declon-annop declon))
   :returns (mv (erp maybe-msgp)
-               (tag identp)
-               (mems ident-listp)
-               (types type-listp))
+               (tag c::identp)
+               (memtypes c::member-type-listp))
   :short "Check if a declaration is that of a struct type
           that we currently support for proof generation."
   :long
@@ -557,8 +556,9 @@
      (except for plain @('char'),
      for which we do not have formal semantics yet).
      If that is the case, we return the tag,
-     and the names and types of the members."))
-  (b* (((reterr) (irr-ident) nil nil)
+     and the members with their types,
+     as represented in the language formalization."))
+  (b* (((reterr) (c::ident "irrelevant") nil)
        ((unless (and (declon-case declon :declon)
                      (not (declon-declon->extension declon))
                      (endp (declon-declon->declors declon))))
@@ -578,20 +578,21 @@
                      suspec.name?
                      (consp suspec.members)))
         (retmsg$ "Unsupported proof generation for ~x0." (declon-fix declon)))
-       (tag suspec.name?)
-       ((erp mems types) (stsp-check-struct-type-declon-loop suspec.members)))
-    (retok tag mems types))
+       ((erp tag) (ldm-ident suspec.name?)
+        :iferr (msg$ "Unsupported proof generation for ~x0."
+                     (declon-fix declon)))
+       ((erp memtypes) (stsp-check-struct-type-declon-loop suspec.members)))
+    (retok tag memtypes))
 
   :prepwork
   ((define stsp-check-struct-type-declon-loop ((members struct-declon-listp))
      :guard (and (struct-declon-list-unambp members)
                  (struct-declon-list-annop members))
      :returns (mv (erp maybe-msgp)
-                  (mems ident-listp)
-                  (types type-listp))
+                  (memtypes c::member-type-listp))
      :parents nil
-     (b* (((reterr) nil nil)
-          ((when (endp members)) (retok nil nil))
+     (b* (((reterr) nil)
+          ((when (endp members)) (retok nil))
           (sdeclon (struct-declon-fix (car members)))
           ((unless (struct-declon-case sdeclon :member))
            (retmsg$ "Unsupported proof generation for ~x0." sdeclon))
@@ -616,21 +617,13 @@
                         (not (type-case type :char))))
            (retmsg$ "Unsupported proof generation for ~x0." sdeclon))
           (mem (declor->ident sdeclor.declor?))
-          ((erp mems types) (stsp-check-struct-type-declon-loop (cdr members))))
-       (retok (cons mem mems) (cons type types)))
-
-     ///
-
-     (defret len-of-stsp-check-struct-type-declon-loop
-       (implies (not erp)
-                (equal (len types) (len mems)))
-       :hints (("Goal" :induct t)))))
-
-  ///
-
-  (defret len-of-stsp-check-struct-type-declon
-    (implies (not erp)
-             (equal (len types) (len mems)))))
+          ((erp cmem) (ldm-ident mem)
+           :iferr (msg$ "Unsupported proof generation for ~x0." sdeclon))
+          ((erp ctype) (ldm-type type)
+           :iferr (msg$ "Unsupported proof generation for ~x0." sdeclon))
+          (memtype (c::make-member-type :name cmem :type ctype))
+          ((erp memtypes) (stsp-check-struct-type-declon-loop (cdr members))))
+       (retok (cons memtype memtypes))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -684,36 +677,6 @@
         (retmsg$ "Unsupported proof generation for ~x0." (declon-fix declon)))
        (name (dirdeclor-ident->ident declor.direct)))
     (retok tag name)))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define stsp-member-types ((mems ident-listp)
-                           (types type-listp))
-  :guard (equal (len types) (len mems))
-  :returns (mv (erp maybe-msgp)
-               (cmemtypes c::member-type-listp))
-  :short "Map the names and types of the members of a struct type
-          to member types in the language formalization."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is used for the old, left new, and right new struct types.
-     The generated equivalence predicate on struct values
-     passes the member types returned by this function,
-     along with the tags,
-     to @(tsee c::struct-value-splitp)."))
-  (b* (((reterr) nil)
-       ((when (endp mems)) (retok nil))
-       ((erp cmem) (ldm-ident (car mems)) :iferr "")
-       ((erp ctype) (ldm-type (car types)) :iferr "")
-       (cmemtype (c::make-member-type :name cmem :type ctype))
-       ((erp cmemtypes) (stsp-member-types (cdr mems) (cdr types))))
-    (retok (cons cmemtype cmemtypes)))
-  :hooks
-  ((:fix
-    :hints (("Goal" :induct t
-             :in-theory (enable c$::cdr-of-type-list-fix
-                                ident-list-fix))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1771,52 +1734,46 @@
      of the old, left new, and right new struct types,
      as represented in the language formalization."))
   (b* (((reterr) nil nil nil nil)
-       ((erp old-tag old-mems old-types)
+       ((erp old-tag old-memtypes)
         (stsp-check-struct-type-declon old-declon))
-       ((erp newl-tag newl-mems newl-types)
+       ((erp newl-tag newl-memtypes)
         (stsp-check-struct-type-declon new-declon))
-       ((erp newr-tag newr-mems newr-types)
+       ((erp newr-tag newr-memtypes)
         (stsp-check-struct-type-declon new-declon2))
-       ((erp old-ctag) (ldm-ident old-tag) :iferr "")
-       ((erp newl-ctag) (ldm-ident newl-tag) :iferr "")
-       ((erp newr-ctag) (ldm-ident newr-tag) :iferr "")
-       ((erp old-cmemtypes) (stsp-member-types old-mems old-types))
-       ((erp newl-cmemtypes) (stsp-member-types newl-mems newl-types))
-       ((erp newr-cmemtypes) (stsp-member-types newr-mems newr-types))
-       ((unless (equal old-ctag (c::ident-fix tag)))
+       ((unless (equal old-tag (c::ident-fix tag)))
         (retmsg$ "Unsupported proof generation for ~x0."
                  (declon-fix old-declon)))
-       ((unless (equal newl-ctag (c::ident-fix tag)))
+       ((unless (equal newl-tag (c::ident-fix tag)))
         (retmsg$ "Unsupported proof generation for ~x0."
                  (declon-fix new-declon)))
-       ((unless (equal newr-ctag (c::ident-fix tag2)))
+       ((unless (equal newr-tag (c::ident-fix tag2)))
         (retmsg$ "Unsupported proof generation for ~x0."
                  (declon-fix new-declon2)))
+       (old-mems (c::member-type-list->name-list old-memtypes))
+       (newl-mems (c::member-type-list->name-list newl-memtypes))
+       (newr-mems (c::member-type-list->name-list newr-memtypes))
        ((unless (and (consp old-mems)
                      (consp newl-mems)
                      (consp newr-mems)
                      (no-duplicatesp-equal old-mems)
                      (not (intersectp-equal newl-mems newr-mems))
                      (set-equiv old-mems (append newl-mems newr-mems))
-                     (set-equiv (c::ident-list-fix rmems)
-                                (c::member-type-list->name-list
-                                 newr-cmemtypes))))
+                     (set-equiv (c::ident-list-fix rmems) newr-mems)))
         (retmsg$ "Unsupported proof generation for ~&0."
                  (list (declon-fix old-declon)
                        (declon-fix new-declon)
                        (declon-fix new-declon2))))
        (equiv-pred
-        (stsp-struct-value-equiv old-ctag
-                                 newl-ctag
-                                 newr-ctag
-                                 old-cmemtypes
-                                 newl-cmemtypes
-                                 newr-cmemtypes)))
+        (stsp-struct-value-equiv old-tag
+                                 newl-tag
+                                 newr-tag
+                                 old-memtypes
+                                 newl-memtypes
+                                 newr-memtypes)))
     (retok (list equiv-pred)
-           old-cmemtypes
-           newl-cmemtypes
-           newr-cmemtypes))
-  :guard-hints (("Goal" :in-theory (enable c$::true-listp-when-ident-listp))))
+           old-memtypes
+           newl-memtypes
+           newr-memtypes)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
