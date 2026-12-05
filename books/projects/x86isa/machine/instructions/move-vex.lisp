@@ -716,6 +716,8 @@
        ((when badlength?)
         (!!fault-fresh :gp 0 :instruction-length badlength?)) ;; #GP(0)
 
+       (rex-byte (rex-byte-from-vex-prefixes proc-mode vex-prefixes))
+
        ;; Index of source register, which is in R/M.
        ((the (unsigned-byte 4) xmm/ymm-index) (reg-index r/m rex-byte #.*b*))
 
@@ -819,6 +821,8 @@
        (badlength? (check-instruction-length start-rip temp-rip 0))
        ((when badlength?)
         (!!fault-fresh :gp 0 :instruction-length badlength?)) ;; #GP(0)
+
+       (rex-byte (rex-byte-from-vex-prefixes proc-mode vex-prefixes))
 
        ;; Index of source register, which is in R/M.
        ((the (unsigned-byte 4) xmm/ymm-index) (reg-index r/m rex-byte #.*b*))
