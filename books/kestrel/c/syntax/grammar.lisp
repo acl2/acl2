@@ -19,6 +19,8 @@
 
 (acl2::controlled-configuration)
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; (depends-on "grammar/characters.abnf")
 ; (depends-on "grammar/characters-c17.abnf")
 ; (depends-on "grammar/characters-c23.abnf")
@@ -155,7 +157,9 @@
      whose grammar rules are in other files and are dialect-dependent.
      A file @('<something>-*.abnf') contains grammar rules
      used to define the syntactic category in only some C dialects,
-     as described by the actual content of @('*') in the file name pattern.")
+     as described by the actual content of @('*') in the file name pattern.
+     See @(tsee grammar-for) for how the grammar rules in these files
+     are combined for each C dialect.")
    (xdoc::p
     "[C17:5.2.1] [C23:5.3.1] provide requirements on the source character set,
      i.e. the character set used to write the C code,
