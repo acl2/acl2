@@ -1,7 +1,7 @@
 ; C Library
 ;
-; Copyright (C) 2025 Kestrel Institute (http://www.kestrel.edu)
-; Copyright (C) 2025 Kestrel Technology LLC (http://kestreltechnology.com)
+; Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+; Copyright (C) 2026 Kestrel Technology LLC (http://kestreltechnology.com)
 ;
 ; License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
 ;
@@ -13,6 +13,7 @@
 
 (include-book "kestrel/fty/defresult" :dir :system)
 (include-book "kestrel/fty/defset" :dir :system)
+(include-book "std/util/defprojection" :dir :system)
 
 ; to generate more typed list theorems in FTY::DEFLIST:
 (local (include-book "std/lists/append" :dir :system))
@@ -66,6 +67,17 @@
   :true-listp t
   :elementp-of-nil nil
   :pred ident-listp)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(encapsulate
+  ()
+  (local (in-theory (enable string-listp)))
+  (std::defprojection ident-list-of (x)
+    :guard (string-listp x)
+    :returns (idents ident-listp)
+    :short "Lift @(tsee ident) to lists."
+    (ident x)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

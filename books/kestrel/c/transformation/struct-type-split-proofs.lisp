@@ -374,12 +374,24 @@
   :returns (mv (erp maybe-msgp)
                (old-code code-ensemblep)
                (new-code code-ensemblep)
-               (tag identp)
-               (tag2 identp)
-               (rmems ident-listp))
+               (tag c::identp)
+               (tag2 c::identp)
+               (rmems c::ident-listp))
   :short "Process all the inputs."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "We turn the tags and the member names
+     into identifiers of the language formalization,
+     not of the syntax for tools,
+     because we use them for proof generation,
+     not for code transformation."))
   (b* (((reterr)
-        (irr-code-ensemble) (irr-code-ensemble) (irr-ident) (irr-ident) nil)
+        (irr-code-ensemble)
+        (irr-code-ensemble)
+        (c::ident "irrelevant")
+        (c::ident "irrelevant")
+        nil)
        ((erp old-code) (stsp-process-const-old/new const-old 'const-old wrld))
        ((erp new-code) (stsp-process-const-old/new const-new 'const-new wrld))
        ((unless (stringp struct-tag))
@@ -398,9 +410,9 @@
                  right-members)))
     (retok old-code
            new-code
-           (ident struct-tag)
-           (ident new-tag)
-           (ident-list-of right-members)))
+           (c::ident struct-tag)
+           (c::ident new-tag)
+           (c::ident-list-of right-members)))
 
   ///
 
@@ -447,16 +459,27 @@
      a struct tag to two struct tags,
      and a struct object to two struct objects.
      This data structure captures this mapping,
-     as a tuple of the involved identifiers.
+     as a tuple of the involved identifiers,
+     along with the members, with their types,
+     of the struct types with those tags.
      This will be generalized to richer mappings,
      involving multiple objects,
-     but this is what we support for now."))
-  ((old-tag ident)
-   (newl-tag ident)
-   (newr-tag ident)
-   (old-name ident)
-   (newl-name ident)
-   (newr-name ident))
+     but this is what we support for now.")
+   (xdoc::p
+    "The identifiers and the members
+     are the ones of the language formalization,
+     not the ones of the syntax for tools,
+     because this mapping is used for proof generation,
+     not for code transformation."))
+  ((old-tag c::ident)
+   (newl-tag c::ident)
+   (newr-tag c::ident)
+   (old-memtypes c::member-type-list)
+   (newl-memtypes c::member-type-list)
+   (newr-memtypes c::member-type-list)
+   (old-name c::ident)
+   (newl-name c::ident)
+   (newr-name c::ident))
   :pred stsp-mappingp)
 
 ;;;;;;;;;;
@@ -464,12 +487,15 @@
 (defirrelevant irr-stsp-mapping
   :short "An irrelevant mapping for STS proofs."
   :type stsp-mappingp
-  :body (make-stsp-mapping :old-tag (irr-ident)
-                           :newl-tag (irr-ident)
-                           :newr-tag (irr-ident)
-                           :old-name (irr-ident)
-                           :newl-name (irr-ident)
-                           :newr-name (irr-ident)))
+  :body (make-stsp-mapping :old-tag (c::ident "irrelevant")
+                           :newl-tag (c::ident "irrelevant")
+                           :newr-tag (c::ident "irrelevant")
+                           :old-memtypes nil
+                           :newl-memtypes nil
+                           :newr-memtypes nil
+                           :old-name (c::ident "irrelevant")
+                           :newl-name (c::ident "irrelevant")
+                           :newr-name (c::ident "irrelevant")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -488,19 +514,19 @@
     "This fixtype captures the possible stages of that scan.
      Starting with @(':init'),
      we switch to @(':types') when we have found the struct types
-     (where we store all the members, their types, and the left members,
-     while the right members are available from the user inputs),
+     (where we store the members, with their types,
+     of the old, left new, and right new struct types),
      then to @(':objects') when we have found the struct objects
      (where we store the mapping of the old and new struct tags and objects).
      See the scanning code for details.
-     The member names and types must have the same length."))
+     The members are represented as in the language formalization,
+     not as in the syntax for tools,
+     because they are used for proof generation,
+     not for code transformation."))
   (:init ())
-  (:types ((mems ident-list
-                 :reqfix (if (equal (len types) (len mems)) mems nil))
-           (types type-list
-                  :reqfix (if (equal (len types) (len mems)) types nil))
-           (lmems ident-list))
-   :require (equal (len types) (len mems)))
+  (:types ((old-memtypes c::member-type-list)
+           (newl-memtypes c::member-type-list)
+           (newr-memtypes c::member-type-list)))
   (:objects ((mapping stsp-mapping)))
   :pred stsp-stagep)
 
@@ -517,9 +543,8 @@
   :guard (and (declon-unambp declon)
               (declon-annop declon))
   :returns (mv (erp maybe-msgp)
-               (tag identp)
-               (mems ident-listp)
-               (types type-listp))
+               (tag c::identp)
+               (memtypes c::member-type-listp))
   :short "Check if a declaration is that of a struct type
           that we currently support for proof generation."
   :long
@@ -531,8 +556,9 @@
      (except for plain @('char'),
      for which we do not have formal semantics yet).
      If that is the case, we return the tag,
-     and the names and types of the members."))
-  (b* (((reterr) (irr-ident) nil nil)
+     and the members with their types,
+     as represented in the language formalization."))
+  (b* (((reterr) (c::ident "irrelevant") nil)
        ((unless (and (declon-case declon :declon)
                      (not (declon-declon->extension declon))
                      (endp (declon-declon->declors declon))))
@@ -552,20 +578,21 @@
                      suspec.name?
                      (consp suspec.members)))
         (retmsg$ "Unsupported proof generation for ~x0." (declon-fix declon)))
-       (tag suspec.name?)
-       ((erp mems types) (stsp-check-struct-type-declon-loop suspec.members)))
-    (retok tag mems types))
+       ((erp tag) (ldm-ident suspec.name?)
+        :iferr (msg$ "Unsupported proof generation for ~x0."
+                     (declon-fix declon)))
+       ((erp memtypes) (stsp-check-struct-type-declon-loop suspec.members)))
+    (retok tag memtypes))
 
   :prepwork
   ((define stsp-check-struct-type-declon-loop ((members struct-declon-listp))
      :guard (and (struct-declon-list-unambp members)
                  (struct-declon-list-annop members))
      :returns (mv (erp maybe-msgp)
-                  (mems ident-listp)
-                  (types type-listp))
+                  (memtypes c::member-type-listp))
      :parents nil
-     (b* (((reterr) nil nil)
-          ((when (endp members)) (retok nil nil))
+     (b* (((reterr) nil)
+          ((when (endp members)) (retok nil))
           (sdeclon (struct-declon-fix (car members)))
           ((unless (struct-declon-case sdeclon :member))
            (retmsg$ "Unsupported proof generation for ~x0." sdeclon))
@@ -590,21 +617,13 @@
                         (not (type-case type :char))))
            (retmsg$ "Unsupported proof generation for ~x0." sdeclon))
           (mem (declor->ident sdeclor.declor?))
-          ((erp mems types) (stsp-check-struct-type-declon-loop (cdr members))))
-       (retok (cons mem mems) (cons type types)))
-
-     ///
-
-     (defret len-of-stsp-check-struct-type-declon-loop
-       (implies (not erp)
-                (equal (len types) (len mems)))
-       :hints (("Goal" :induct t)))))
-
-  ///
-
-  (defret len-of-stsp-check-struct-type-declon
-    (implies (not erp)
-             (equal (len types) (len mems)))))
+          ((erp cmem) (ldm-ident mem)
+           :iferr (msg$ "Unsupported proof generation for ~x0." sdeclon))
+          ((erp ctype) (ldm-type type)
+           :iferr (msg$ "Unsupported proof generation for ~x0." sdeclon))
+          (memtype (c::make-member-type :name cmem :type ctype))
+          ((erp memtypes) (stsp-check-struct-type-declon-loop (cdr members))))
+       (retok (cons memtype memtypes))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -612,8 +631,8 @@
   :guard (and (declon-unambp declon)
               (declon-annop declon))
   :returns (mv (erp maybe-msgp)
-               (tag identp)
-               (name identp))
+               (tag c::identp)
+               (name c::identp))
   :short "Check if a declaration is that of a struct object
           that we currently support for proof generation."
   :long
@@ -622,8 +641,9 @@
     "The declaration must consist of
      a single struct type specifier with a tag and without members
      followed by a single identifier declarator.
-     If that is the case, we return the tag and name."))
-  (b* (((reterr) (irr-ident) (irr-ident))
+     If that is the case, we return the tag and name,
+     as represented in the language formalization."))
+  (b* (((reterr) (c::ident "irrelevant") (c::ident "irrelevant"))
        ((unless (and (declon-case declon :declon)
                      (not (declon-declon->extension declon))))
         (retmsg$ "Unsupported proof generation for ~x0." (declon-fix declon)))
@@ -642,7 +662,9 @@
                      suspec.name?
                      (endp suspec.members)))
         (retmsg$ "Unsupported proof generation for ~x0." (declon-fix declon)))
-       (tag suspec.name?)
+       ((erp tag) (ldm-ident suspec.name?)
+        :iferr (msg$ "Unsupported proof generation for ~x0."
+                     (declon-fix declon)))
        (ideclors (declon-declon->declors declon))
        ((unless (and (consp ideclors)
                      (endp (cdr ideclors))))
@@ -656,101 +678,15 @@
        ((unless (and (endp declor.pointers)
                      (dirdeclor-case declor.direct :ident)))
         (retmsg$ "Unsupported proof generation for ~x0." (declon-fix declon)))
-       (name (dirdeclor-ident->ident declor.direct)))
+       ((erp name) (ldm-ident (dirdeclor-ident->ident declor.direct))
+        :iferr (msg$ "Unsupported proof generation for ~x0."
+                     (declon-fix declon))))
     (retok tag name)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define stsp-member-types ((mems ident-listp)
-                           (types type-listp))
-  :guard (equal (len types) (len mems))
-  :returns (mv (erp maybe-msgp)
-               (cmemtypes c::member-type-listp))
-  :short "Map the names and types of the members of a struct type
-          to member types in the language formalization."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is used for the old, left new, and right new struct types.
-     The generated equivalence predicate on struct values
-     passes the member types returned by this function,
-     along with the tags,
-     to @(tsee c::struct-value-splitp)."))
-  (b* (((reterr) nil)
-       ((when (endp mems)) (retok nil))
-       ((erp cmem) (ldm-ident (car mems)) :iferr "")
-       ((erp ctype) (ldm-type (car types)) :iferr "")
-       (cmemtype (c::make-member-type :name cmem :type ctype))
-       ((erp cmemtypes) (stsp-member-types (cdr mems) (cdr types))))
-    (retok (cons cmemtype cmemtypes)))
-  :hooks
-  ((:fix
-    :hints (("Goal" :induct t
-             :in-theory (enable c$::cdr-of-type-list-fix
-                                ident-list-fix))))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define stsp-struct-value-equiv ((old-ctag c::identp)
-                                 (newl-ctag c::identp)
-                                 (newr-ctag c::identp)
-                                 (old-cmemtypes c::member-type-listp)
-                                 (newl-cmemtypes c::member-type-listp)
-                                 (newr-cmemtypes c::member-type-listp))
-  :returns (event pseudo-event-formp)
-  :short "Generate the equivalence predicate on
-          old, left new, and right new struct values."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is a wrapper of @(tsee c::struct-value-splitp),
-     to which it passes the tags and member types
-     of the old, left new, and right new struct types."))
-  (b* ((old-ctag (c::ident-fix old-ctag))
-       (newl-ctag (c::ident-fix newl-ctag))
-       (newr-ctag (c::ident-fix newr-ctag))
-       (old-cmemtypes (c::member-type-list-fix old-cmemtypes))
-       (newl-cmemtypes (c::member-type-list-fix newl-cmemtypes))
-       (newr-cmemtypes (c::member-type-list-fix newr-cmemtypes)))
-    `(define struct-value-equivp ((old-val c::valuep)
-                                  (newl-val c::valuep)
-                                  (newr-val c::valuep))
-       :returns (yes/no booleanp
-                        :hints
-                        (("Goal"
-                          :in-theory
-                          '(booleanp-compound-recognizer
-                            (:t struct-value-equivp)
-                            struct-value-equivp
-                            c::booleanp-of-struct-value-splitp))))
-       (c::struct-value-splitp old-val
-                               newl-val
-                               newr-val
-                               ',old-ctag
-                               ',newl-ctag
-                               ',newr-ctag
-                               ',old-cmemtypes
-                               ',newl-cmemtypes
-                               ',newr-cmemtypes)
-       :guard-simplify :limited
-       :guard-hints
-       (("Goal"
-         :in-theory '((:e c::identp)
-                      (:e c::member-type-listp))))
-       :hooks
-       ((:fix
-         :hints
-         (("Goal"
-           :in-theory '(struct-value-equivp
-                        c::struct-value-splitp-of-value-fix-old-val
-                        c::struct-value-splitp-of-value-fix-newl-val
-                        c::struct-value-splitp-of-value-fix-newr-val))))))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 (define stsp-static-equiv ((mapping stsp-mappingp))
-  :returns (mv (erp maybe-msgp)
-               (event pseudo-event-formp))
+  :returns (event pseudo-event-formp)
   :short "Generate the equivalence predicate on old and new static store."
   :long
   (xdoc::topstring
@@ -759,12 +695,10 @@
      if the old one has the old struct object,
      then the new one has, instead, the new left and right struct objects,
      and the values of those three objects are related by
-     the equivalence predicate on struct values."))
-  (b* (((reterr) '(_))
-       ((stsp-mapping mapping) mapping)
-       ((erp old-cname) (ldm-ident mapping.old-name) :iferr "")
-       ((erp newl-cname) (ldm-ident mapping.newl-name) :iferr "")
-       ((erp newr-cname) (ldm-ident mapping.newr-name) :iferr "")
+     @(tsee c::struct-value-splitp),
+     to which we pass the tags and member types
+     of the old, left new, and right new struct types."))
+  (b* (((stsp-mapping mapping) mapping)
        (event
         `(define static-equivp ((old-static c::scopep)
                                 (new-static c::scopep))
@@ -778,9 +712,9 @@
            (b* (((when (omap::emptyp (c::scope-fix old-static)))
                  (omap::emptyp (c::scope-fix new-static)))
                 ((mv var old-val) (omap::head old-static)))
-             (if (equal var ',old-cname)
-                 (b* ((newl-var ',newl-cname)
-                      (newr-var ',newr-cname)
+             (if (equal var ',mapping.old-name)
+                 (b* ((newl-var ',mapping.newl-name)
+                      (newr-var ',mapping.newr-name)
                       (newl-var+val
                        (omap::assoc newl-var (c::scope-fix new-static)))
                       (newr-var+val
@@ -788,7 +722,15 @@
                       ((unless (and newl-var+val newr-var+val)) nil)
                       (newl-val (cdr newl-var+val))
                       (newr-val (cdr newr-var+val))
-                      ((unless (struct-value-equivp old-val newl-val newr-val))
+                      ((unless (c::struct-value-splitp old-val
+                                                       newl-val
+                                                       newr-val
+                                                       ',mapping.old-tag
+                                                       ',mapping.newl-tag
+                                                       ',mapping.newr-tag
+                                                       ',mapping.old-memtypes
+                                                       ',mapping.newl-memtypes
+                                                       ',mapping.newr-memtypes))
                        nil)
                       (old-static (omap::tail old-static))
                       (new-static
@@ -822,7 +764,9 @@
                           c::scopep-of-tail
                           c::valuep-of-cdr-of-assoc-scopep
                           c::valuep-of-head-val-when-scopep
-                          (:t omap::assoc))))
+                          (:t omap::assoc)
+                          (:e c::identp)
+                          (:e c::member-type-listp))))
            :hooks
            ((:fix
              :hints
@@ -833,19 +777,25 @@
                             c::scopep-of-scope-fix
                             c::emptyp-of-scope-fix-to-not-scope-or-emptyp)))))
            ///
-           (defruled struct-value-equivp-when-static-equivp
-             (b* ((old-var+val (omap::assoc ',old-cname old-static))
-                  (newl-var+val (omap::assoc ',newl-cname new-static))
-                  (newr-var+val (omap::assoc ',newr-cname new-static)))
+           (defruled struct-value-splitp-when-static-equivp
+             (b* ((old-var+val (omap::assoc ',mapping.old-name old-static))
+                  (newl-var+val (omap::assoc ',mapping.newl-name new-static))
+                  (newr-var+val (omap::assoc ',mapping.newr-name new-static)))
                (implies (and (static-equivp old-static new-static)
                              (c::scopep old-static)
                              (c::scopep new-static)
                              old-var+val)
                         (and newl-var+val
                              newr-var+val
-                             (struct-value-equivp (cdr old-var+val)
-                                                  (cdr newl-var+val)
-                                                  (cdr newr-var+val)))))
+                             (c::struct-value-splitp (cdr old-var+val)
+                                                     (cdr newl-var+val)
+                                                     (cdr newr-var+val)
+                                                     ',mapping.old-tag
+                                                     ',mapping.newl-tag
+                                                     ',mapping.newr-tag
+                                                     ',mapping.old-memtypes
+                                                     ',mapping.newl-memtypes
+                                                     ',mapping.newr-memtypes))))
              :induct (static-equivp old-static new-static)
              :in-theory '(static-equivp
                           c::scope-fix-when-scopep
@@ -855,14 +805,14 @@
                           cdr-cons
                           (:e equal)
                           (:t omap::assoc))
-             :expand (omap::assoc ',old-cname old-static))
+             :expand (omap::assoc ',mapping.old-name old-static))
            (defruled assoc-when-static-equivp
              (implies (and (c::scopep old-static)
                            (c::scopep new-static)
                            (static-equivp old-static new-static)
-                           (not (equal var ',old-cname))
-                           (not (equal var ',newl-cname))
-                           (not (equal var ',newr-cname)))
+                           (not (equal var ',mapping.old-name))
+                           (not (equal var ',mapping.newl-name))
+                           (not (equal var ',mapping.newr-name)))
                       (equal (omap::assoc var old-static)
                              (omap::assoc var new-static)))
              :induct t
@@ -878,7 +828,7 @@
                           (:e equal)
                           (:t omap::assoc))
              :expand (omap::assoc var old-static)))))
-    (retok event)))
+    event))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -893,38 +843,24 @@
    (xdoc::p
     "The exact variables (symbols) to use for the computation states
      are passed as inputs to this function."))
-  (b* (((stsp-mapping mapping) mapping)
-       ((mv erp old-cname) (ldm-ident mapping.old-name))
-       ((when erp) (raise "Internal error: ~@0" erp))
-       ((mv erp newl-cname) (ldm-ident mapping.newl-name))
-       ((when erp) (raise "Internal error: ~@0" erp))
-       ((mv erp newr-cname) (ldm-ident mapping.newr-name))
-       ((when erp) (raise "Internal error: ~@0" erp))
-       ((mv erp old-ctag) (ldm-ident mapping.old-tag))
-       ((when erp) (raise "Internal error: ~@0" erp))
-       ((mv erp newl-ctag) (ldm-ident mapping.newl-tag))
-       ((when erp) (raise "Internal error: ~@0" erp))
-       ((mv erp newr-ctag) (ldm-ident mapping.newr-tag))
-       ((when erp) (raise "Internal error: ~@0" erp)))
+  (b* (((stsp-mapping mapping) mapping))
     `((c::compustate-has-static-var-with-type-p
-       ',old-cname
-       (c::type-struct ',old-ctag)
+       ',mapping.old-name
+       (c::type-struct ',mapping.old-tag)
        ,(symbol-lfix old-compst-var))
       (c::compustate-has-static-var-with-type-p
-       ',newl-cname
-       (c::type-struct ',newl-ctag)
+       ',mapping.newl-name
+       (c::type-struct ',mapping.newl-tag)
        ,(symbol-lfix new-compst-var))
       (c::compustate-has-static-var-with-type-p
-       ',newr-cname
-       (c::type-struct ',newr-ctag)
-       ,(symbol-lfix new-compst-var))))
-  :no-function nil)
+       ',mapping.newr-name
+       (c::type-struct ',mapping.newr-tag)
+       ,(symbol-lfix new-compst-var)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define stsp-compustate-equiv ((mapping stsp-mappingp))
-  :returns (mv (erp maybe-msgp)
-               (event pseudo-event-formp))
+  :returns (event pseudo-event-formp)
   :short "Generate the equivalence predicate on old and new computation state."
   :long
   (xdoc::topstring
@@ -933,14 +869,7 @@
      the static stores are equivalent,
      the frame stacks are the same,
      and the heaps are the same."))
-  (b* (((reterr) '(_))
-       ((stsp-mapping mapping) mapping)
-       ((erp old-cname) (ldm-ident mapping.old-name) :iferr "")
-       ((erp newl-cname) (ldm-ident mapping.newl-name) :iferr "")
-       ((erp newr-cname) (ldm-ident mapping.newr-name) :iferr "")
-       ((erp old-ctag) (ldm-ident mapping.old-tag) :iferr "")
-       ((erp newl-ctag) (ldm-ident mapping.newl-tag) :iferr "")
-       ((erp newr-ctag) (ldm-ident mapping.newr-tag) :iferr "")
+  (b* (((stsp-mapping mapping) mapping)
        (obj-hyps (stsp-object-hyps mapping 'old-compst 'new-compst))
        (event
         `(define compustate-equivp ((old-compst c::compustatep)
@@ -1001,36 +930,47 @@
                c::compustate->heap-of-compustate
                c::compustate->static-of-compustate
                c::scope-fix-under-scope-equiv))
-           (defruled struct-value-equivp-when-compustate-equivp
+           (defruled struct-value-splitp-when-compustate-equivp
              (b* ((old-val
-                   (c::read-object (c::objdesign-of-var ',old-cname old-compst)
-                                   old-compst))
+                   (c::read-object
+                    (c::objdesign-of-var ',mapping.old-name old-compst)
+                    old-compst))
                   (newl-val
-                   (c::read-object (c::objdesign-of-var ',newl-cname new-compst)
-                                   new-compst))
+                   (c::read-object
+                    (c::objdesign-of-var ',mapping.newl-name new-compst)
+                    new-compst))
                   (newr-val
-                   (c::read-object (c::objdesign-of-var ',newr-cname new-compst)
-                                   new-compst)))
+                   (c::read-object
+                    (c::objdesign-of-var ',mapping.newr-name new-compst)
+                    new-compst)))
                (implies (and (compustate-equivp old-compst new-compst)
                              ,@obj-hyps)
-                        (struct-value-equivp old-val newl-val newr-val)))
+                        (c::struct-value-splitp old-val
+                                                newl-val
+                                                newr-val
+                                                ',mapping.old-tag
+                                                ',mapping.newl-tag
+                                                ',mapping.newr-tag
+                                                ',mapping.old-memtypes
+                                                ',mapping.newl-memtypes
+                                                ',mapping.newr-memtypes)))
              :use ((:instance
                     c::read-object-when-compustate-has-static-var-with-type-p
-                    (var ',old-cname)
-                    (type (c::type-struct ',old-ctag))
+                    (var ',mapping.old-name)
+                    (type (c::type-struct ',mapping.old-tag))
                     (compst old-compst))
                    (:instance
                     c::read-object-when-compustate-has-static-var-with-type-p
-                    (var ',newl-cname)
-                    (type (c::type-struct ',newl-ctag))
+                    (var ',mapping.newl-name)
+                    (type (c::type-struct ',mapping.newl-tag))
                     (compst new-compst))
                    (:instance
                     c::read-object-when-compustate-has-static-var-with-type-p
-                    (var ',newr-cname)
-                    (type (c::type-struct ',newr-ctag))
+                    (var ',mapping.newr-name)
+                    (type (c::type-struct ',mapping.newr-tag))
                     (compst new-compst))
                    (:instance
-                    struct-value-equivp-when-static-equivp
+                    struct-value-splitp-when-static-equivp
                     (old-static (c::compustate->static old-compst))
                     (new-static (c::compustate->static new-compst))))
              :in-theory
@@ -1041,9 +981,9 @@
                (:e c::identp)))
            (defruled objdesign-of-var-when-compustate-equivp
              (implies (and (compustate-equivp old-compst new-compst)
-                           (not (equal (c::ident-fix var) ',old-cname))
-                           (not (equal (c::ident-fix var) ',newl-cname))
-                           (not (equal (c::ident-fix var) ',newr-cname)))
+                           (not (equal (c::ident-fix var) ',mapping.old-name))
+                           (not (equal (c::ident-fix var) ',mapping.newl-name))
+                           (not (equal (c::ident-fix var) ',mapping.newr-name)))
                       (equal (c::objdesign-of-var var old-compst)
                              (c::objdesign-of-var var new-compst)))
              :use (:instance assoc-when-static-equivp
@@ -1057,9 +997,9 @@
                           c::scopep-of-compustate->static))
            (defruled read-object-when-compustate-equivp
              (implies (and (compustate-equivp old-compst new-compst)
-                           (not (equal (c::ident-fix var) ',old-cname))
-                           (not (equal (c::ident-fix var) ',newl-cname))
-                           (not (equal (c::ident-fix var) ',newr-cname))
+                           (not (equal (c::ident-fix var) ',mapping.old-name))
+                           (not (equal (c::ident-fix var) ',mapping.newl-name))
+                           (not (equal (c::ident-fix var) ',mapping.newr-name))
                            (c::compustate-has-var-with-type-p var
                                                               type
                                                               old-compst))
@@ -1086,9 +1026,9 @@
                           (:e equal)))
            (defruled compustate-has-var-with-type-p-when-compustate-equivp
              (implies (and (compustate-equivp old-compst new-compst)
-                           (not (equal (c::ident-fix var) ',old-cname))
-                           (not (equal (c::ident-fix var) ',newl-cname))
-                           (not (equal (c::ident-fix var) ',newr-cname)))
+                           (not (equal (c::ident-fix var) ',mapping.old-name))
+                           (not (equal (c::ident-fix var) ',mapping.newl-name))
+                           (not (equal (c::ident-fix var) ',mapping.newr-name)))
                       (equal (c::compustate-has-var-with-type-p var
                                                                 type
                                                                 new-compst)
@@ -1104,13 +1044,12 @@
              :in-theory '(c::compustate-has-var-with-type-p
                           c::type-fix-when-typep
                           c::typep-of-type-of-value)))))
-    (retok event)))
+    event))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define stsp-exec-expr-congruences ((mapping stsp-mappingp))
-  :returns (mv (erp maybe-msgp)
-               (events pseudo-event-form-listp))
+  :returns (events pseudo-event-form-listp)
   :short "Generate congruence theorems for expression execution."
   :long
   (xdoc::topstring
@@ -1125,11 +1064,7 @@
      along with the computation state equivalence predicates,
      and along with several other artifacts we generate here.
      The current version is preliminary, as we are exploring approaches."))
-  (b* (((reterr) nil)
-       ((stsp-mapping mapping) mapping)
-       ((erp old-cname) (ldm-ident mapping.old-name) :iferr "")
-       ((erp newl-cname) (ldm-ident mapping.newl-name) :iferr "")
-       ((erp newr-cname) (ldm-ident mapping.newr-name) :iferr "")
+  (b* (((stsp-mapping mapping) mapping)
        (obj-hyps (stsp-object-hyps mapping 'old-compst 'new-compst))
        (obj-hyps1 (stsp-object-hyps mapping 'old-compst1 'new-compst1))
        (events
@@ -1141,9 +1076,9 @@
                   (c::exec-expr expr new-compst new-fenv limit))
                  (old-val (c::expr-value->value old-eval))
                  (new-val (c::expr-value->value new-eval)))
-              (implies (and (not (equal (c::ident-fix var) ',old-cname))
-                            (not (equal (c::ident-fix var) ',newl-cname))
-                            (not (equal (c::ident-fix var) ',newr-cname))
+              (implies (and (not (equal (c::ident-fix var) ',mapping.old-name))
+                            (not (equal (c::ident-fix var) ',mapping.newl-name))
+                            (not (equal (c::ident-fix var) ',mapping.newr-name))
                             (not (c::errorp old-eval))
                             (compustate-equivp old-compst new-compst)
                             ,@obj-hyps
@@ -1580,77 +1515,68 @@
                          mv-nth
                          not
                          (:e equal))))))
-    (retok events)))
+    events))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define stsp-exec-struct-thm ((onlr (member-eq onlr '(old newl newr)))
-                              (name identp)
-                              (tag identp))
-  :returns (mv (erp maybe-msgp)
-               (event pseudo-event-formp))
+                              (name c::identp)
+                              (tag c::identp))
+  :returns (event pseudo-event-formp)
   :short "Generate the theorem saying
           what the execution of a struct object results in."
-  (b* (((reterr) '(_))
-       (thm-name (packn-pos (list 'exec- onlr '-struct) 'struct-value-))
-       ((erp cname) (ldm-ident name) :iferr "")
-       ((erp ctag) (ldm-ident tag) :iferr "")
+  (b* ((thm-name (packn-pos (list 'exec- onlr '-struct) 'struct-value-))
+       (name (c::ident-fix name))
+       (tag (c::ident-fix tag))
        (compst (if (eq onlr 'old) 'old-compst 'new-compst)))
-    (retok
-     `(defruled ,thm-name
-        (implies (and (c::compustate-has-static-var-with-type-p
-                       ',cname (c::type-struct ',ctag) ,compst)
-                      (equal expr (c::expr-ident ',cname))
-                      (not (zp limit)))
-                 (equal (c::exec-expr expr ,compst fenv limit)
-                        (mv (c::expr-value
-                             (c::read-object
-                              (c::objdesign-of-var ',cname ,compst)
-                              ,compst)
-                             (c::objdesign-of-var ',cname ,compst))
-                            (c::compustate-fix ,compst))))
-        :in-theory
-        '(c::exec-expr
-          c::exec-ident
-          c::objdesign-of-var-when-compustate-has-static-var-with-type-p
-          (:e c::expr-ident)
-          (:e c::expr-kind)
-          (:e c::expr-ident->get)
-          (:e c::objdesign-static)
-          (:e equal))))))
+    `(defruled ,thm-name
+       (implies (and (c::compustate-has-static-var-with-type-p
+                      ',name (c::type-struct ',tag) ,compst)
+                     (equal expr (c::expr-ident ',name))
+                     (not (zp limit)))
+                (equal (c::exec-expr expr ,compst fenv limit)
+                       (mv (c::expr-value
+                            (c::read-object
+                             (c::objdesign-of-var ',name ,compst)
+                             ,compst)
+                            (c::objdesign-of-var ',name ,compst))
+                           (c::compustate-fix ,compst))))
+       :in-theory
+       '(c::exec-expr
+         c::exec-ident
+         c::objdesign-of-var-when-compustate-has-static-var-with-type-p
+         (:e c::expr-ident)
+         (:e c::expr-kind)
+         (:e c::expr-ident->get)
+         (:e c::objdesign-static)
+         (:e equal)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define stsp-exec-mem-eq ((mems ident-listp)
-                          (types type-listp)
-                          (lmems ident-listp)
+(define stsp-exec-mem-eq ((memtypes c::member-type-listp)
                           (mapping stsp-mappingp))
-  :guard (equal (len types) (len mems))
-  :returns (mv (erp maybe-msgp)
-               (events pseudo-event-form-listp))
+  :returns (events pseudo-event-form-listp)
   :short "Generate the theorems saying that
           the execution of each member in the old code
           returns the same as the corresponding member in the new code,
           with the declared member type."
-  (b* (((reterr) nil)
-       ((when (endp mems)) (retok nil))
+  (b* (((when (endp memtypes)) nil)
        ((stsp-mapping mapping) mapping)
-       (mem (car mems))
-       ((erp cmem) (ldm-ident mem) :iferr "")
-       ((erp ctype) (ldm-type (car types)) :iferr "")
+       (cmem (c::member-type->name (car memtypes)))
+       (ctype (c::member-type->type (car memtypes)))
        (thm-name (packn-pos (list 'exec-member- (c::ident->name cmem))
                             'struct-value-))
        ((mv new new-name)
-        (if (member-equal (ident-fix mem) (ident-list-fix lmems))
+        (if (c::member-type-lookup cmem mapping.newl-memtypes)
             (mv 'newl mapping.newl-name)
           (mv 'newr mapping.newr-name)))
-       ((erp old-cname) (ldm-ident mapping.old-name) :iferr "")
-       ((erp new-cname) (ldm-ident new-name) :iferr "")
        (exec-new-struct (packn-pos (list 'exec- new '-struct) 'struct-value-))
        (event
         `(defruled ,thm-name
-           (b* ((old-expr ',(c::expr-member (c::expr-ident old-cname) cmem))
-                (new-expr ',(c::expr-member (c::expr-ident new-cname) cmem))
+           (b* ((old-expr
+                 ',(c::expr-member (c::expr-ident mapping.old-name) cmem))
+                (new-expr
+                 ',(c::expr-member (c::expr-ident new-name) cmem))
                 ((mv old-eval old-compst1)
                  (c::exec-expr old-expr old-compst old-fenv limit))
                 ((mv new-eval new-compst1)
@@ -1668,14 +1594,14 @@
                            ,@(stsp-object-hyps mapping
                                                'old-compst1 'new-compst1)
                            (equal (c::type-of-value old-val) ',ctype))))
-           :use (struct-value-equivp-when-compustate-equivp
+           :use (struct-value-splitp-when-compustate-equivp
                  lemma)
-           :expand ((c::exec-expr ',(c::expr-member (c::expr-ident old-cname)
-                                                    cmem)
-                                  old-compst old-fenv limit)
-                    (c::exec-expr ',(c::expr-member (c::expr-ident new-cname)
-                                                    cmem)
-                                  new-compst new-fenv limit))
+           :expand ((c::exec-expr
+                     ',(c::expr-member (c::expr-ident mapping.old-name) cmem)
+                     old-compst old-fenv limit)
+                    (c::exec-expr
+                     ',(c::expr-member (c::expr-ident new-name) cmem)
+                     new-compst new-fenv limit))
            :in-theory
            '(exec-old-struct
              ,exec-new-struct
@@ -1683,7 +1609,6 @@
              c::not-errorp-when-valuep
              c::exec-member
              c::apconvert-expr-value-when-not-array
-             struct-value-equivp
              c::struct-valuep-when-struct-value-splitp
              c::value-struct-read-when-struct-value-splitp
              c::value-kind-when-struct-valuep
@@ -1719,14 +1644,14 @@
            :prep-lemmas
            ((defruled lemma
               (b* ((old-expr
-                    (c::expr-member (c::expr-ident ',old-cname) ',cmem))
+                    (c::expr-member (c::expr-ident ',mapping.old-name) ',cmem))
                    ((mv old-eval &)
                     (c::exec-expr old-expr old-compst old-fenv limit)))
                 (implies (not (c::errorp old-eval))
                          (>= limit 2)))
-              :expand (c::exec-expr ',(c::expr-member (c::expr-ident old-cname)
-                                                      cmem)
-                                    old-compst old-fenv limit)
+              :expand (c::exec-expr
+                       ',(c::expr-member (c::expr-ident mapping.old-name) cmem)
+                       old-compst old-fenv limit)
               :in-theory '(c::exec-expr
                            c::errorp-of-error
                            mv-nth
@@ -1740,22 +1665,17 @@
                            (:e equal)
                            (:e binary-+)
                            (:e <))))))
-       ((erp events)
-        (stsp-exec-mem-eq (cdr mems) (cdr types) lmems mapping)))
-    (retok (cons event events)))
-  :hooks ((:fix :hints (("Goal"
-                         :induct t
-                         :in-theory (enable c$::cdr-of-type-list-fix
-                                            ident-list-fix))))))
+       (events (stsp-exec-mem-eq (cdr memtypes) mapping)))
+    (cons event events)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define stsp-struct-type-declon ((old-declon declonp)
                                  (new-declon declonp)
                                  (new-declon2 declonp)
-                                 (tag identp)
-                                 (tag2 identp)
-                                 (rmems ident-listp))
+                                 (tag c::identp)
+                                 (tag2 c::identp)
+                                 (rmems c::ident-listp))
   :guard (and (declon-unambp old-declon)
               (declon-unambp new-declon)
               (declon-unambp new-declon2)
@@ -1763,12 +1683,11 @@
               (declon-annop new-declon)
               (declon-annop new-declon2))
   :returns (mv (erp maybe-msgp)
-               (events pseudo-event-form-listp)
-               (mems ident-listp)
-               (types type-listp)
-               (lmems ident-listp))
-  :short "Check, and generate events for,
-          the declarations of the old and new left and right struct types."
+               (old-memtypes c::member-type-listp)
+               (newl-memtypes c::member-type-listp)
+               (newr-memtypes c::member-type-listp))
+  :short "Check the declarations of
+          the old and new left and right struct types."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -1781,79 +1700,58 @@
      We only check the names of the members,
      but we should also check their types.")
    (xdoc::p
-    "If everything checks out, we generate
-     the equivalence predicate over struct values.
-     We also return the old member names and types,
-     and the left member names."))
-  (b* (((reterr) nil nil nil nil)
-       ((erp old-tag old-mems old-types)
+    "If everything checks out,
+     we return the members, with their types,
+     of the old, left new, and right new struct types,
+     as represented in the language formalization."))
+  (b* (((reterr) nil nil nil)
+       ((erp old-tag old-memtypes)
         (stsp-check-struct-type-declon old-declon))
-       ((erp newl-tag newl-mems newl-types)
+       ((erp newl-tag newl-memtypes)
         (stsp-check-struct-type-declon new-declon))
-       ((erp newr-tag newr-mems newr-types)
+       ((erp newr-tag newr-memtypes)
         (stsp-check-struct-type-declon new-declon2))
-       ((unless (equal old-tag (ident-fix tag)))
+       ((unless (equal old-tag (c::ident-fix tag)))
         (retmsg$ "Unsupported proof generation for ~x0."
                  (declon-fix old-declon)))
-       ((unless (equal newl-tag (ident-fix tag)))
+       ((unless (equal newl-tag (c::ident-fix tag)))
         (retmsg$ "Unsupported proof generation for ~x0."
                  (declon-fix new-declon)))
-       ((unless (equal newr-tag (ident-fix tag2)))
+       ((unless (equal newr-tag (c::ident-fix tag2)))
         (retmsg$ "Unsupported proof generation for ~x0."
                  (declon-fix new-declon2)))
+       (old-mems (c::member-type-list->name-list old-memtypes))
+       (newl-mems (c::member-type-list->name-list newl-memtypes))
+       (newr-mems (c::member-type-list->name-list newr-memtypes))
        ((unless (and (consp old-mems)
                      (consp newl-mems)
                      (consp newr-mems)
                      (no-duplicatesp-equal old-mems)
                      (not (intersectp-equal newl-mems newr-mems))
                      (set-equiv old-mems (append newl-mems newr-mems))
-                     (set-equiv (ident-list-fix rmems) newr-mems)))
+                     (set-equiv (c::ident-list-fix rmems) newr-mems)))
         (retmsg$ "Unsupported proof generation for ~&0."
                  (list (declon-fix old-declon)
                        (declon-fix new-declon)
-                       (declon-fix new-declon2))))
-       ((erp old-ctag) (ldm-ident old-tag) :iferr "")
-       ((erp newl-ctag) (ldm-ident newl-tag) :iferr "")
-       ((erp newr-ctag) (ldm-ident newr-tag) :iferr "")
-       ((erp old-cmemtypes) (stsp-member-types old-mems old-types))
-       ((erp newl-cmemtypes) (stsp-member-types newl-mems newl-types))
-       ((erp newr-cmemtypes) (stsp-member-types newr-mems newr-types))
-       (equiv-pred
-        (stsp-struct-value-equiv old-ctag
-                                 newl-ctag
-                                 newr-ctag
-                                 old-cmemtypes
-                                 newl-cmemtypes
-                                 newr-cmemtypes)))
-    (retok (list equiv-pred)
-           old-mems
-           old-types
-           newl-mems))
-  :guard-hints (("Goal" :in-theory (enable c$::true-listp-when-ident-listp)))
-
-  ///
-
-  (defret len-of-stsp-struct-type-declon
-    (implies (not erp)
-             (equal (len types) (len mems)))))
+                       (declon-fix new-declon2)))))
+    (retok old-memtypes newl-memtypes newr-memtypes)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define stsp-struct-object-declon ((old-declon declonp)
                                    (new-declon declonp)
                                    (new-declon2 declonp)
-                                   (tag identp)
-                                   (tag2 identp)
-                                   (mems ident-listp)
-                                   (types type-listp)
-                                   (lmems ident-listp))
+                                   (tag c::identp)
+                                   (tag2 c::identp)
+                                   (old-memtypes c::member-type-listp)
+                                   (newl-memtypes c::member-type-listp)
+                                   (newr-memtypes c::member-type-listp))
   :guard (and (declon-unambp old-declon)
               (declon-unambp new-declon)
               (declon-unambp new-declon2)
               (declon-annop old-declon)
               (declon-annop new-declon)
-              (declon-annop new-declon2)
-              (equal (len types) (len mems)))
+              (declon-annop new-declon2))
   :returns (mv (erp maybe-msgp)
                (mapping stsp-mappingp)
                (events pseudo-event-form-listp))
@@ -1872,33 +1770,38 @@
      the equivalence predicate on old and new static stores
      and the equivalence predicate on the old and new computation states.")
    (xdoc::p
-    "We also return the mapping of the old and new struct tags and objects."))
+    "We also return the mapping of the old and new struct tags and objects,
+     in which we put the members of the struct types,
+     passed as inputs to this function."))
   (b* (((reterr) (irr-stsp-mapping) nil)
        ((erp old-tag old-name) (stsp-check-struct-object-declon old-declon))
        ((erp newl-tag newl-name) (stsp-check-struct-object-declon new-declon))
        ((erp newr-tag newr-name) (stsp-check-struct-object-declon new-declon2))
-       ((unless (equal old-tag (ident-fix tag)))
+       ((unless (equal old-tag (c::ident-fix tag)))
         (retmsg$ "Unsupported proof generation for ~x0."
                  (declon-fix old-declon)))
-       ((unless (equal newl-tag (ident-fix tag)))
+       ((unless (equal newl-tag (c::ident-fix tag)))
         (retmsg$ "Unsupported proof generation for ~x0."
                  (declon-fix new-declon)))
-       ((unless (equal newr-tag (ident-fix tag2)))
+       ((unless (equal newr-tag (c::ident-fix tag2)))
         (retmsg$ "Unsupported proof generation for ~x0."
                  (declon-fix new-declon2)))
        (mapping (make-stsp-mapping :old-tag old-tag
                                    :newl-tag newl-tag
                                    :newr-tag newr-tag
+                                   :old-memtypes old-memtypes
+                                   :newl-memtypes newl-memtypes
+                                   :newr-memtypes newr-memtypes
                                    :old-name old-name
                                    :newl-name newl-name
                                    :newr-name newr-name))
-       ((erp static-equiv-pred) (stsp-static-equiv mapping))
-       ((erp compustate-equiv-pred) (stsp-compustate-equiv mapping))
-       ((erp exec-congs) (stsp-exec-expr-congruences mapping))
-       ((erp exec-old-struct) (stsp-exec-struct-thm 'old old-name old-tag))
-       ((erp exec-newl-struct) (stsp-exec-struct-thm 'newl newl-name newl-tag))
-       ((erp exec-newr-struct) (stsp-exec-struct-thm 'newr newr-name newr-tag))
-       ((erp exec-members) (stsp-exec-mem-eq mems types lmems mapping)))
+       (static-equiv-pred (stsp-static-equiv mapping))
+       (compustate-equiv-pred (stsp-compustate-equiv mapping))
+       (exec-congs (stsp-exec-expr-congruences mapping))
+       (exec-old-struct (stsp-exec-struct-thm 'old old-name old-tag))
+       (exec-newl-struct (stsp-exec-struct-thm 'newl newl-name newl-tag))
+       (exec-newr-struct (stsp-exec-struct-thm 'newr newr-name newr-tag))
+       (exec-members (stsp-exec-mem-eq old-memtypes mapping)))
     (retok mapping
            (append (list static-equiv-pred
                          compustate-equiv-pred)
@@ -1915,9 +1818,9 @@
 
 (define stsp-declon ((old-declon declonp)
                      (new-items trans-item-listp)
-                     (tag identp)
-                     (tag2 identp)
-                     (rmems ident-listp)
+                     (tag c::identp)
+                     (tag2 c::identp)
+                     (rmems c::ident-listp)
                      (stage stsp-stagep))
   :guard (and (declon-unambp old-declon)
               (declon-annop old-declon)
@@ -1942,7 +1845,8 @@
      the declaration in the old code must be that of the struct type.
      We must find, in the new code, two declarations,
      for the two struct types into which the original one is split.
-     We use a separate function to handle those three declarations.
+     We use a separate function to check those three declarations,
+     for which we generate no events.
      Then we advance the stage.")
    (xdoc::p
     "If we are in the @(':types') stage,
@@ -1981,16 +1885,16 @@
                     (trans-item-declon (ext-declon-declon old-declon))
                     (trans-item-fix new-item)
                     (trans-item-fix new-item2)))
-          ((erp events mems types lmems)
+          ((erp old-memtypes newl-memtypes newr-memtypes)
            (stsp-struct-type-declon old-declon
                                    new-declon
                                    new-declon2
                                    tag
                                    tag2
                                    rmems)))
-       (retok (stsp-stage-types mems types lmems)
+       (retok (stsp-stage-types old-memtypes newl-memtypes newr-memtypes)
               (trans-item-list-fix (cdr new-items))
-              events))
+              nil))
      :types
      (b* ((new-item (car new-items))
           (new-declon (c$::check-trans-item-declon new-item))
@@ -2021,9 +1925,9 @@
                                       new-declon2
                                       tag
                                       tag2
-                                      stage.mems
-                                      stage.types
-                                      stage.lmems)))
+                                      stage.old-memtypes
+                                      stage.newl-memtypes
+                                      stage.newr-memtypes)))
        (retok (stsp-stage-objects mapping)
               (trans-item-list-fix (cdr new-items))
               events))
@@ -2352,6 +2256,22 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define stsp-same-identp ((ident identp) (cident c::identp))
+  :returns (yes/no booleanp)
+  :short "Check if an identifier in the code is the same as
+          an identifier in the language formalization."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is used to recognize, in the code,
+     the struct objects in a @(tsee stsp-mapping),
+     whose names are identifiers in the language formalization."))
+  (b* (((mv erp cident1) (ldm-ident ident)))
+    (and (not erp)
+         (equal cident1 (c::ident-fix cident)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define stsp-expr-ident ((old-ident identp)
                          (new-ident identp)
                          (info var-vinfop)
@@ -2387,10 +2307,9 @@
        ((gin gin) gin)
        ((stsp-mapping mapping) mapping)
        (gout-no-thm (gout-no-thm gin))
-       ((when (equal (ident-fix old-ident) mapping.old-name))
-        (b* (((unless (member-equal (ident-fix new-ident)
-                                    (list mapping.newl-name
-                                          mapping.newr-name)))
+       ((when (stsp-same-identp old-ident mapping.old-name))
+        (b* (((unless (or (stsp-same-identp new-ident mapping.newl-name)
+                          (stsp-same-identp new-ident mapping.newr-name)))
               (retmsg$ "The identifiers ~x0 and ~x1 do not match. ~
                         This suggests that STRUCT-TYPE-SPLIT-PROOFS ~
                         was not called on ~
@@ -2466,11 +2385,13 @@
        ((stsp-mapping mapping) mapping)
        (gout-no-thm (gout-no-thm gin))
        ((when (and (expr-case arg :ident)
-                   (equal (expr-ident->ident arg) mapping.old-name)))
+                   (stsp-same-identp (expr-ident->ident arg)
+                                     mapping.old-name)))
         (b* (((unless (and (expr-case arg-new :ident)
-                           (member-equal (expr-ident->ident arg-new)
-                                         (list mapping.newl-name
-                                               mapping.newr-name))))
+                           (or (stsp-same-identp (expr-ident->ident arg-new)
+                                                 mapping.newl-name)
+                               (stsp-same-identp (expr-ident->ident arg-new)
+                                                 mapping.newr-name))))
               (retmsg$ "The expressions ~x0 and ~x1 do not match. ~
                         This suggests that STRUCT-TYPE-SPLIT-PROOFS ~
                         was not called on ~
@@ -3161,18 +3082,6 @@
     "The @('parargs') and @('arg-types') of this function are
      the homonymous outputs of @(tsee gen-from-params)."))
   (b* (((stsp-mapping mapping) mapping)
-       ((mv erp old-cname) (ldm-ident mapping.old-name))
-       ((when erp) (raise "Internal error: ~@0" erp) (mv nil nil nil nil 1))
-       ((mv erp newl-cname) (ldm-ident mapping.newl-name))
-       ((when erp) (raise "Internal error: ~@0" erp) (mv nil nil nil nil 1))
-       ((mv erp newr-cname) (ldm-ident mapping.newr-name))
-       ((when erp) (raise "Internal error: ~@0" erp) (mv nil nil nil nil 1))
-       ((mv erp old-ctag) (ldm-ident mapping.old-tag))
-       ((when erp) (raise "Internal error: ~@0" erp) (mv nil nil nil nil 1))
-       ((mv erp newl-ctag) (ldm-ident mapping.newl-tag))
-       ((when erp) (raise "Internal error: ~@0" erp) (mv nil nil nil nil 1))
-       ((mv erp newr-ctag) (ldm-ident mapping.newr-tag))
-       ((when erp) (raise "Internal error: ~@0" erp) (mv nil nil nil nil 1))
        ((mv old-thm-name thm-index) (gen-thm-name const-new thm-index))
        ((mv newl-thm-name thm-index) (gen-thm-name const-new thm-index))
        ((mv newr-thm-name thm-index) (gen-thm-name const-new thm-index))
@@ -3205,12 +3114,12 @@
                                            old-compst0)))
              (implies (and ,@arg-types
                            (c::compustate-has-static-var-with-type-p
-                            ',old-cname
-                            (c::type-struct ',old-ctag)
+                            ',mapping.old-name
+                            (c::type-struct ',mapping.old-tag)
                             old-compst0))
                       (c::compustate-has-static-var-with-type-p
-                       ',old-cname
-                       (c::type-struct ',old-ctag)
+                       ',mapping.old-name
+                       (c::type-struct ',mapping.old-tag)
                        old-compst)))
            :in-theory ',theory))
        (newl-thm-event
@@ -3219,12 +3128,12 @@
                                            new-compst0)))
              (implies (and ,@arg-types
                            (c::compustate-has-static-var-with-type-p
-                            ',newl-cname
-                            (c::type-struct ',newl-ctag)
+                            ',mapping.newl-name
+                            (c::type-struct ',mapping.newl-tag)
                             new-compst0))
                       (c::compustate-has-static-var-with-type-p
-                       ',newl-cname
-                       (c::type-struct ',newl-ctag)
+                       ',mapping.newl-name
+                       (c::type-struct ',mapping.newl-tag)
                        new-compst)))
            :in-theory ',theory))
        (newr-thm-event
@@ -3233,20 +3142,19 @@
                                            new-compst0)))
              (implies (and ,@arg-types
                            (c::compustate-has-static-var-with-type-p
-                            ',newr-cname
-                            (c::type-struct ',newr-ctag)
+                            ',mapping.newr-name
+                            (c::type-struct ',mapping.newr-tag)
                             new-compst0))
                       (c::compustate-has-static-var-with-type-p
-                       ',newr-cname
-                       (c::type-struct ',newr-ctag)
+                       ',mapping.newr-name
+                       (c::type-struct ',mapping.newr-tag)
                        new-compst)))
            :in-theory ',theory)))
     (mv (list old-thm-event newl-thm-event newr-thm-event)
         old-thm-name
         newl-thm-name
         newr-thm-name
-        thm-index))
-  :no-function nil)
+        thm-index)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -3479,9 +3387,9 @@
 
 (define stsp-ext-declon ((old-edeclon ext-declonp)
                          (new-items trans-item-listp)
-                         (tag identp)
-                         (tag2 identp)
-                         (rmems ident-listp)
+                         (tag c::identp)
+                         (tag2 c::identp)
+                         (rmems c::ident-listp)
                          (stage stsp-stagep)
                          (gin ginp))
   :guard (and (ext-declon-unambp old-edeclon)
@@ -3578,9 +3486,9 @@
 
 (define stsp-trans-item ((old-item trans-itemp)
                          (new-items trans-item-listp)
-                         (tag identp)
-                         (tag2 identp)
-                         (rmems ident-listp)
+                         (tag c::identp)
+                         (tag2 c::identp)
+                         (rmems c::ident-listp)
                          (stage stsp-stagep)
                          (gin ginp))
   :guard (and (trans-item-unambp old-item)
@@ -3646,9 +3554,9 @@
 
 (define stsp-trans-item-list ((old-items trans-item-listp)
                               (new-items trans-item-listp)
-                              (tag identp)
-                              (tag2 identp)
-                              (rmems ident-listp)
+                              (tag c::identp)
+                              (tag2 c::identp)
+                              (rmems c::ident-listp)
                               (stage stsp-stagep)
                               (gin ginp))
   :guard (and (trans-item-list-unambp old-items)
@@ -3715,9 +3623,9 @@
 
 (define stsp-trans-unit ((old-tunit trans-unitp)
                          (new-tunit trans-unitp)
-                         (tag identp)
-                         (tag2 identp)
-                         (rmems ident-listp)
+                         (tag c::identp)
+                         (tag2 c::identp)
+                         (rmems c::ident-listp)
                          (gin ginp))
   :guard (and (trans-unit-unambp old-tunit)
               (trans-unit-unambp new-tunit)
@@ -3744,9 +3652,9 @@
 (define stsp-gen-everything ((old-code code-ensemblep)
                              (new-code code-ensemblep)
                              (const-new symbolp)
-                             (tag identp)
-                             (tag2 identp)
-                             (rmems ident-listp))
+                             (tag c::identp)
+                             (tag2 c::identp)
+                             (rmems c::ident-listp))
   :guard (and (code-ensemble-unambp old-code)
               (code-ensemble-unambp new-code)
               (code-ensemble-annop old-code)

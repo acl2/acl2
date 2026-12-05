@@ -672,9 +672,8 @@
    (xdoc::p
     "See @(tsee atc-add-generated-comment-to-trans-unit) for rationale."))
   (c$::make-trans-ensemble
-   :units
-   (atc-add-generated-comment-to-filepath-trans-unit-map
-    (c$::trans-ensemble->units tunits))
+   :units (atc-add-generated-comment-to-filepath-trans-unit-map
+           (c$::trans-ensemble->units tunits))
    :resolved-includes (c$::trans-ensemble->resolved-includes tunits)
    :info (c$::trans-ensemble->info tunits))
   :hooks nil)
