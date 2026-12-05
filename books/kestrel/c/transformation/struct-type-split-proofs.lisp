@@ -631,8 +631,8 @@
   :guard (and (declon-unambp declon)
               (declon-annop declon))
   :returns (mv (erp maybe-msgp)
-               (tag identp)
-               (name identp))
+               (tag c::identp)
+               (name c::identp))
   :short "Check if a declaration is that of a struct object
           that we currently support for proof generation."
   :long
@@ -641,8 +641,9 @@
     "The declaration must consist of
      a single struct type specifier with a tag and without members
      followed by a single identifier declarator.
-     If that is the case, we return the tag and name."))
-  (b* (((reterr) (irr-ident) (irr-ident))
+     If that is the case, we return the tag and name,
+     as represented in the language formalization."))
+  (b* (((reterr) (c::ident "irrelevant") (c::ident "irrelevant"))
        ((unless (and (declon-case declon :declon)
                      (not (declon-declon->extension declon))))
         (retmsg$ "Unsupported proof generation for ~x0." (declon-fix declon)))
@@ -661,7 +662,9 @@
                      suspec.name?
                      (endp suspec.members)))
         (retmsg$ "Unsupported proof generation for ~x0." (declon-fix declon)))
-       (tag suspec.name?)
+       ((erp tag) (ldm-ident suspec.name?)
+        :iferr (msg$ "Unsupported proof generation for ~x0."
+                     (declon-fix declon)))
        (ideclors (declon-declon->declors declon))
        ((unless (and (consp ideclors)
                      (endp (cdr ideclors))))
@@ -675,7 +678,9 @@
        ((unless (and (endp declor.pointers)
                      (dirdeclor-case declor.direct :ident)))
         (retmsg$ "Unsupported proof generation for ~x0." (declon-fix declon)))
-       (name (dirdeclor-ident->ident declor.direct)))
+       ((erp name) (ldm-ident (dirdeclor-ident->ident declor.direct))
+        :iferr (msg$ "Unsupported proof generation for ~x0."
+                     (declon-fix declon))))
     (retok tag name)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1816,36 +1821,30 @@
        ((erp old-tag old-name) (stsp-check-struct-object-declon old-declon))
        ((erp newl-tag newl-name) (stsp-check-struct-object-declon new-declon))
        ((erp newr-tag newr-name) (stsp-check-struct-object-declon new-declon2))
-       ((erp old-ctag) (ldm-ident old-tag) :iferr "")
-       ((erp newl-ctag) (ldm-ident newl-tag) :iferr "")
-       ((erp newr-ctag) (ldm-ident newr-tag) :iferr "")
-       ((erp old-cname) (ldm-ident old-name) :iferr "")
-       ((erp newl-cname) (ldm-ident newl-name) :iferr "")
-       ((erp newr-cname) (ldm-ident newr-name) :iferr "")
-       ((unless (equal old-ctag (c::ident-fix tag)))
+       ((unless (equal old-tag (c::ident-fix tag)))
         (retmsg$ "Unsupported proof generation for ~x0."
                  (declon-fix old-declon)))
-       ((unless (equal newl-ctag (c::ident-fix tag)))
+       ((unless (equal newl-tag (c::ident-fix tag)))
         (retmsg$ "Unsupported proof generation for ~x0."
                  (declon-fix new-declon)))
-       ((unless (equal newr-ctag (c::ident-fix tag2)))
+       ((unless (equal newr-tag (c::ident-fix tag2)))
         (retmsg$ "Unsupported proof generation for ~x0."
                  (declon-fix new-declon2)))
-       (mapping (make-stsp-mapping :old-tag old-ctag
-                                   :newl-tag newl-ctag
-                                   :newr-tag newr-ctag
+       (mapping (make-stsp-mapping :old-tag old-tag
+                                   :newl-tag newl-tag
+                                   :newr-tag newr-tag
                                    :old-memtypes old-memtypes
                                    :newl-memtypes newl-memtypes
                                    :newr-memtypes newr-memtypes
-                                   :old-name old-cname
-                                   :newl-name newl-cname
-                                   :newr-name newr-cname))
+                                   :old-name old-name
+                                   :newl-name newl-name
+                                   :newr-name newr-name))
        (static-equiv-pred (stsp-static-equiv mapping))
        (compustate-equiv-pred (stsp-compustate-equiv mapping))
        (exec-congs (stsp-exec-expr-congruences mapping))
-       (exec-old-struct (stsp-exec-struct-thm 'old old-cname old-ctag))
-       (exec-newl-struct (stsp-exec-struct-thm 'newl newl-cname newl-ctag))
-       (exec-newr-struct (stsp-exec-struct-thm 'newr newr-cname newr-ctag))
+       (exec-old-struct (stsp-exec-struct-thm 'old old-name old-tag))
+       (exec-newl-struct (stsp-exec-struct-thm 'newl newl-name newl-tag))
+       (exec-newr-struct (stsp-exec-struct-thm 'newr newr-name newr-tag))
        (exec-members (stsp-exec-mem-eq old-memtypes mapping)))
     (retok mapping
            (append (list static-equiv-pred
