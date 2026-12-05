@@ -716,11 +716,11 @@
        ((when badlength?)
         (!!fault-fresh :gp 0 :instruction-length badlength?)) ;; #GP(0)
 
-       ;; Index of source register.
-       ((the (unsigned-byte 4) xmm/ymm-index) (reg-index reg rex-byte #.*r*))
+       ;; Index of source register, which is in R/M.
+       ((the (unsigned-byte 4) xmm/ymm-index) (reg-index r/m rex-byte #.*b*))
 
-       ;; Index of destination register.
-       ((the (unsigned-byte 4) reg-index) (reg-index r/m rex-byte #.*b*))
+       ;; Index of destination register, which is in Reg.
+       ((the (unsigned-byte 4) reg-index) (reg-index reg rex-byte #.*r*))
 
        ;; The operand size is determined by VEX.L, regardless of processor mode.
        ((the (integer 16 32) operand-size)
@@ -820,11 +820,11 @@
        ((when badlength?)
         (!!fault-fresh :gp 0 :instruction-length badlength?)) ;; #GP(0)
 
-       ;; Index of source register.
-       ((the (unsigned-byte 4) xmm/ymm-index) (reg-index reg rex-byte #.*r*))
+       ;; Index of source register, which is in R/M.
+       ((the (unsigned-byte 4) xmm/ymm-index) (reg-index r/m rex-byte #.*b*))
 
-       ;; Index of destination register.
-       ((the (unsigned-byte 4) reg-index) (reg-index r/m rex-byte #.*b*))
+       ;; Index of destination register, which is in Reg.
+       ((the (unsigned-byte 4) reg-index) (reg-index reg rex-byte #.*r*))
 
        ;; The operand size is determined by VEX.L, regardless of processor mode.
        ((the (integer 16 32) operand-size)
