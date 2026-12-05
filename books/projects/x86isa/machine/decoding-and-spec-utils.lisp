@@ -2598,14 +2598,16 @@ reference made from privilege level 3.</blockquote>"
 
 ;; ======================================================================
 
-(define rex-byte-from-vex-prefixes ((vex-prefixes vex-prefixes-p))
+(define rex-byte-from-vex-prefixes
+  ((proc-mode :type (integer 0 #.*num-proc-modes-1*))
+   (vex-prefixes vex-prefixes-p))
   :guard (vex-prefixes-byte0-p vex-prefixes)
   :returns (rex-byte (unsigned-byte-p 8 rex-byte))
   :parents (decoding-and-spec-utils)
   :short "Calculate a REX byte from a VEX prefix."
   :long
   "<p>
-   The VEX prefix (see Intel manual Volume 2 Section 2.3.5 of Dec 2023)
+   The VEX prefix (see Intel manual, Sep 2026, Volume 2, Section 2.3.5)
    provides an encoding of the REX byte.
    Since some of the functions in our model depend on the REX byte
    (e.g. @(tsee x86-operand-from-modr/m-and-sib-bytes)),
@@ -2613,11 +2615,29 @@ reference made from privilege level 3.</blockquote>"
    from its encoding in the VEX prefix.
    We do that for both the 2-byte form and the 3-byte form of the VEX prefix;
    see @(tsee vex->r), @(tsee vex->x), @(tsee vex->b), and @(tsee vex->w).
-   See Figure 2-9 in Intel manual Volume 2 of Dec 2023.
+   See Intel manual, Sep 2026, Volume 2, Figure 2-9.
    Note that the R, X, B bits are encoded negated,
    while the W is encoded directly (not negated).
+   </p>
+   <p>
+   The above applies to 64-bit mode.
+   Outside 64-bit mode, there is no REX byte, and this function returns 0.
+   The decoder requires VEX.R = 1, and VEX.X = 1 in the 3-byte form,
+   to distinguish the VEX prefix from LES and LDS,
+   so REX.R and REX.X are already 0;
+   see Intel manual, Sep 2026, Volume 2, Sections 2.3.5.2 and 2.3.5.3.
+   VEX.B is ignored;
+   see Intel manual, Sep 2026, Volume 2, Section 2.3.5.4.
+   VEX.W is also ignored,
+   in the instructions where it has the same meaning as REX.W;
+   see Intel manual, Sep 2026, Volume 2, Section 2.3.5.5.
+   </p>
+   <p>
+   Also see @(tsee vex-vvvv-reg-index),
+   which similarly depends on the mode.
    </p>"
-  (b* ((vex.w (vex->w vex-prefixes))
+  (b* (((unless (equal proc-mode #.*64-bit-mode*)) 0)
+       (vex.w (vex->w vex-prefixes))
        (vex.r (vex->r vex-prefixes))
        (vex.x (vex->x vex-prefixes))
        (vex.b (vex->b vex-prefixes))
@@ -2631,6 +2651,10 @@ reference made from privilege level 3.</blockquote>"
 
   (defthm-unsigned-byte-p unsigned-byte-p-of-rex-byte-from-vex-prefixes
     :bound 8
-    :concl (rex-byte-from-vex-prefixes vex-prefixes)
+    :concl (rex-byte-from-vex-prefixes proc-mode vex-prefixes)
     :gen-type t
-    :gen-linear t))
+    :gen-linear t)
+
+  (defrule equal-of-rex-byte-from-vex-prefixes-and-0
+    (equal (equal (rex-byte-from-vex-prefixes proc-mode vex-prefixes) 0)
+           (not (equal proc-mode #.*64-bit-mode*)))))
