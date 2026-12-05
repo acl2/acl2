@@ -447,18 +447,24 @@
      a struct tag to two struct tags,
      and a struct object to two struct objects.
      This data structure captures this mapping,
-     as a tuple of the involved identifiers.
+     as a tuple of the involved identifiers,
+     along with the members, with their types,
+     of the struct types with those tags.
      This will be generalized to richer mappings,
      involving multiple objects,
      but this is what we support for now.")
    (xdoc::p
-    "The identifiers are the ones of the language formalization,
+    "The identifiers and the members
+     are the ones of the language formalization,
      not the ones of the syntax for tools,
      because this mapping is used for proof generation,
      not for code transformation."))
   ((old-tag c::ident)
    (newl-tag c::ident)
    (newr-tag c::ident)
+   (old-memtypes c::member-type-list)
+   (newl-memtypes c::member-type-list)
+   (newr-memtypes c::member-type-list)
    (old-name c::ident)
    (newl-name c::ident)
    (newr-name c::ident))
@@ -472,6 +478,9 @@
   :body (make-stsp-mapping :old-tag (c::ident "irrelevant")
                            :newl-tag (c::ident "irrelevant")
                            :newr-tag (c::ident "irrelevant")
+                           :old-memtypes nil
+                           :newl-memtypes nil
+                           :newr-memtypes nil
                            :old-name (c::ident "irrelevant")
                            :newl-name (c::ident "irrelevant")
                            :newr-name (c::ident "irrelevant")))
@@ -493,8 +502,8 @@
     "This fixtype captures the possible stages of that scan.
      Starting with @(':init'),
      we switch to @(':types') when we have found the struct types
-     (where we store all the members with their types, and the left members,
-     while the right members are available from the user inputs),
+     (where we store the members, with their types,
+     of the old, left new, and right new struct types),
      then to @(':objects') when we have found the struct objects
      (where we store the mapping of the old and new struct tags and objects).
      See the scanning code for details.
@@ -503,8 +512,9 @@
      because they are used for proof generation,
      not for code transformation."))
   (:init ())
-  (:types ((memtypes c::member-type-list)
-           (lmems c::ident-list)))
+  (:types ((old-memtypes c::member-type-list)
+           (newl-memtypes c::member-type-list)
+           (newr-memtypes c::member-type-list)))
   (:objects ((mapping stsp-mapping)))
   :pred stsp-stagep)
 
@@ -1595,7 +1605,6 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define stsp-exec-mem-eq ((memtypes c::member-type-listp)
-                          (lmems c::ident-listp)
                           (mapping stsp-mappingp))
   :returns (events pseudo-event-form-listp)
   :short "Generate the theorems saying that
@@ -1609,7 +1618,7 @@
        (thm-name (packn-pos (list 'exec-member- (c::ident->name cmem))
                             'struct-value-))
        ((mv new new-name)
-        (if (member-equal cmem (c::ident-list-fix lmems))
+        (if (c::member-type-lookup cmem mapping.newl-memtypes)
             (mv 'newl mapping.newl-name)
           (mv 'newr mapping.newr-name)))
        (exec-new-struct (packn-pos (list 'exec- new '-struct) 'struct-value-))
@@ -1708,7 +1717,7 @@
                            (:e equal)
                            (:e binary-+)
                            (:e <))))))
-       (events (stsp-exec-mem-eq (cdr memtypes) lmems mapping)))
+       (events (stsp-exec-mem-eq (cdr memtypes) mapping)))
     (cons event events)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1727,8 +1736,9 @@
               (declon-annop new-declon2))
   :returns (mv (erp maybe-msgp)
                (events pseudo-event-form-listp)
-               (memtypes c::member-type-listp)
-               (lmems c::ident-listp))
+               (old-memtypes c::member-type-listp)
+               (newl-memtypes c::member-type-listp)
+               (newr-memtypes c::member-type-listp))
   :short "Check, and generate events for,
           the declarations of the old and new left and right struct types."
   :long
@@ -1745,10 +1755,10 @@
    (xdoc::p
     "If everything checks out, we generate
      the equivalence predicate over struct values.
-     We also return the old member names with their types,
-     and the left member names,
+     We also return the members, with their types,
+     of the old, left new, and right new struct types,
      as represented in the language formalization."))
-  (b* (((reterr) nil nil nil)
+  (b* (((reterr) nil nil nil nil)
        ((erp old-tag old-mems old-types)
         (stsp-check-struct-type-declon old-declon))
        ((erp newl-tag newl-mems newl-types)
@@ -1790,7 +1800,8 @@
                                  newr-cmemtypes)))
     (retok (list equiv-pred)
            old-cmemtypes
-           (c::member-type-list->name-list newl-cmemtypes)))
+           newl-cmemtypes
+           newr-cmemtypes))
   :guard-hints (("Goal" :in-theory (enable c$::true-listp-when-ident-listp))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1800,8 +1811,9 @@
                                    (new-declon2 declonp)
                                    (tag identp)
                                    (tag2 identp)
-                                   (memtypes c::member-type-listp)
-                                   (lmems c::ident-listp))
+                                   (old-memtypes c::member-type-listp)
+                                   (newl-memtypes c::member-type-listp)
+                                   (newr-memtypes c::member-type-listp))
   :guard (and (declon-unambp old-declon)
               (declon-unambp new-declon)
               (declon-unambp new-declon2)
@@ -1826,7 +1838,9 @@
      the equivalence predicate on old and new static stores
      and the equivalence predicate on the old and new computation states.")
    (xdoc::p
-    "We also return the mapping of the old and new struct tags and objects."))
+    "We also return the mapping of the old and new struct tags and objects,
+     in which we put the members of the struct types,
+     passed as inputs to this function."))
   (b* (((reterr) (irr-stsp-mapping) nil)
        ((erp old-tag old-name) (stsp-check-struct-object-declon old-declon))
        ((erp newl-tag newl-name) (stsp-check-struct-object-declon new-declon))
@@ -1849,6 +1863,9 @@
        (mapping (make-stsp-mapping :old-tag old-ctag
                                    :newl-tag newl-ctag
                                    :newr-tag newr-ctag
+                                   :old-memtypes old-memtypes
+                                   :newl-memtypes newl-memtypes
+                                   :newr-memtypes newr-memtypes
                                    :old-name old-cname
                                    :newl-name newl-cname
                                    :newr-name newr-cname))
@@ -1858,7 +1875,7 @@
        (exec-old-struct (stsp-exec-struct-thm 'old old-cname old-ctag))
        (exec-newl-struct (stsp-exec-struct-thm 'newl newl-cname newl-ctag))
        (exec-newr-struct (stsp-exec-struct-thm 'newr newr-cname newr-ctag))
-       (exec-members (stsp-exec-mem-eq memtypes lmems mapping)))
+       (exec-members (stsp-exec-mem-eq old-memtypes mapping)))
     (retok mapping
            (append (list static-equiv-pred
                          compustate-equiv-pred)
@@ -1941,14 +1958,14 @@
                     (trans-item-declon (ext-declon-declon old-declon))
                     (trans-item-fix new-item)
                     (trans-item-fix new-item2)))
-          ((erp events memtypes lmems)
+          ((erp events old-memtypes newl-memtypes newr-memtypes)
            (stsp-struct-type-declon old-declon
                                    new-declon
                                    new-declon2
                                    tag
                                    tag2
                                    rmems)))
-       (retok (stsp-stage-types memtypes lmems)
+       (retok (stsp-stage-types old-memtypes newl-memtypes newr-memtypes)
               (trans-item-list-fix (cdr new-items))
               events))
      :types
@@ -1981,8 +1998,9 @@
                                       new-declon2
                                       tag
                                       tag2
-                                      stage.memtypes
-                                      stage.lmems)))
+                                      stage.old-memtypes
+                                      stage.newl-memtypes
+                                      stage.newr-memtypes)))
        (retok (stsp-stage-objects mapping)
               (trans-item-list-fix (cdr new-items))
               events))
