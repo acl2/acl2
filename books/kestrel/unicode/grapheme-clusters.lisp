@@ -60,10 +60,11 @@
      into which the boundaries cut the text:
      see @(tsee grapheme-clusters).")
    (xdoc::p
-    "[UAX #29] defines two kinds of grapheme clusters:
+    "[UAX #29] defines two variants of grapheme clusters:
      the extended ones, which it recommends,
      and the legacy ones, which leave out the rules GB9a, GB9b and GB9c.
-     Only the extended grapheme clusters are here.")
+     The legacy grapheme clusters are in
+     @(see legacy-grapheme-cluster-boundaries).")
    (xdoc::p
     "The rules are the same in the three supported versions of Unicode,
      except rule GB9c, which Unicode 18.0.0 changes:
@@ -599,3 +600,276 @@
            (grapheme-pieces cps (grapheme-boundary-rules cps ver)))
     :enable (grapheme-clusters
              grapheme-boundary-rules)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defxdoc+ legacy-grapheme-cluster-boundaries
+  :parents (grapheme-cluster-boundaries)
+  :short "The legacy grapheme clusters of a list of code points."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "[UAX #29, Section 3.1.1] uses the same rules
+     for the two variants of grapheme clusters,
+     except the rules GB9a, GB9b and GB9c,
+     which only apply to the extended grapheme clusters.
+     So the legacy grapheme clusters are the pieces
+     into which the rules GB3 to GB999 without those three
+     cut a text:
+     a @('SpacingMark') starts a cluster of its own,
+     a @('Prepend') does not join the code point after it,
+     and the consonants of a conjunct are not kept together.
+     [UAX #29, Section 3] recommends the extended grapheme clusters,
+     and keeps the legacy ones for backwards compatibility.")
+   (xdoc::p
+    "The theorem @('legacy-grapheme-boundary-rule-at-alt-def')
+     says that at each position inside a text,
+     the rule for the legacy clusters is
+     the rule for the extended clusters,
+     except where that rule is GB9a, GB9b or GB9c:
+     the rule for the legacy clusters is then GB999,
+     which makes a boundary.
+     So every boundary of the extended clusters
+     is a boundary of the legacy clusters,
+     and the legacy clusters cut the extended clusters further."))
+  :order-subtopics t
+  :default-parent t)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define legacy-grapheme-boundary-rule-at ((before code-point-listp)
+                                          (after code-point-listp)
+                                          (ver versionp))
+  :guard (and (consp before) (consp after))
+  :returns (rule grapheme-boundary-rule-p)
+  :short "The rule that decides a position inside a list of code points,
+          for the boundaries of legacy grapheme clusters,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is as @(tsee grapheme-boundary-rule-at),
+     without the rules GB9a, GB9b and GB9c."))
+  (b* ((a (car before))
+       (b (car after))
+       (gcb-a (grapheme-cluster-break-kind
+               (code-point-grapheme-cluster-break a ver)))
+       (gcb-b (grapheme-cluster-break-kind
+               (code-point-grapheme-cluster-break b ver)))
+       ((when (and (eq gcb-a :cr) (eq gcb-b :lf)))
+        (grapheme-boundary-rule-gb3))
+       ((when (member-eq gcb-a '(:control :cr :lf)))
+        (grapheme-boundary-rule-gb4))
+       ((when (member-eq gcb-b '(:control :cr :lf)))
+        (grapheme-boundary-rule-gb5))
+       ((when (and (eq gcb-a :l) (member-eq gcb-b '(:l :v :lv :lvt))))
+        (grapheme-boundary-rule-gb6))
+       ((when (and (member-eq gcb-a '(:lv :v)) (member-eq gcb-b '(:v :t))))
+        (grapheme-boundary-rule-gb7))
+       ((when (and (member-eq gcb-a '(:lvt :t)) (eq gcb-b :t)))
+        (grapheme-boundary-rule-gb8))
+       ((when (member-eq gcb-b '(:extend :zwj)))
+        (grapheme-boundary-rule-gb9))
+       ((when (and (eq gcb-a :zwj)
+                   (extended-pictographic-p b ver)
+                   (gb11-pictographic-before-p (cdr before) ver)))
+        (grapheme-boundary-rule-gb11))
+       (ris (regional-indicators-before before ver))
+       ((when (and (eq gcb-b :regional-indicator)
+                   (oddp ris)))
+        (if (consp (nthcdr ris before))
+            (grapheme-boundary-rule-gb13)
+          (grapheme-boundary-rule-gb12))))
+    (grapheme-boundary-rule-gb999))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define legacy-grapheme-boundary-p ((before code-point-listp)
+                                    (after code-point-listp)
+                                    (ver versionp))
+  :returns (yes/no booleanp)
+  :short "Check if there is a boundary of legacy grapheme clusters
+          at a position in a list of code points,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is as @(tsee grapheme-boundary-p),
+     with @(tsee legacy-grapheme-boundary-rule-at)."))
+  (cond ((endp before) (consp after))
+        ((endp after) t)
+        (t (grapheme-boundary-rule-breaks-p
+            (legacy-grapheme-boundary-rule-at before after ver))))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define legacy-grapheme-clusters-from ((before code-point-listp)
+                                       (after code-point-listp)
+                                       (ver versionp))
+  :returns (clusters code-point-list-listp)
+  :short "The legacy grapheme clusters of the part of a list of code points
+          that is after a position,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is as @(tsee grapheme-clusters-from),
+     with @(tsee legacy-grapheme-boundary-p)."))
+  (b* (((when (endp after)) nil)
+       (cp (code-point-fix (car after)))
+       (before (cons cp (code-point-list-fix before)))
+       (clusters (legacy-grapheme-clusters-from before (cdr after) ver))
+       ((when (or (endp clusters)
+                  (legacy-grapheme-boundary-p before (cdr after) ver)))
+        (cons (list cp) clusters)))
+    (cons (cons cp (car clusters))
+          (cdr clusters)))
+  :verify-guards :after-returns
+  :hooks (:fix)
+
+  ///
+
+  (defrule consp-of-legacy-grapheme-clusters-from
+    (equal (consp (legacy-grapheme-clusters-from before after ver))
+           (consp after))
+    :induct t)
+
+  (defrule flatten-of-legacy-grapheme-clusters-from
+    (equal (acl2::flatten (legacy-grapheme-clusters-from before after ver))
+           (code-point-list-fix after))
+    :induct t
+    :enable acl2::flatten)
+
+  (defrule not-member-equal-of-nil-and-legacy-grapheme-clusters-from
+    (not (member-equal nil (legacy-grapheme-clusters-from before after ver)))
+    :induct t))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define legacy-grapheme-clusters ((cps code-point-listp) (ver versionp))
+  :returns (clusters code-point-list-listp)
+  :short "The legacy grapheme clusters of a list of code points,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These are the pieces into which the boundaries
+     of @(tsee legacy-grapheme-boundary-p) cut the list.
+     No cluster is empty,
+     and the clusters put together are the list."))
+  (legacy-grapheme-clusters-from nil cps ver)
+  :hooks (:fix)
+
+  ///
+
+  (defrule consp-of-legacy-grapheme-clusters
+    (equal (consp (legacy-grapheme-clusters cps ver))
+           (consp cps)))
+
+  (defrule flatten-of-legacy-grapheme-clusters
+    (equal (acl2::flatten (legacy-grapheme-clusters cps ver))
+           (code-point-list-fix cps)))
+
+  (defrule not-member-equal-of-nil-and-legacy-grapheme-clusters
+    (not (member-equal nil (legacy-grapheme-clusters cps ver)))))
+
+
+;;;;;;;;;;;;;;;;;;;;
+
+; The facts about the data that relate the two variants,
+; checked on every code point:
+; a SpacingMark is not Extended_Pictographic,
+; and a consonant of Indic_Conjunct_Break
+; is neither Extended_Pictographic nor Regional_Indicator.
+
+(local
+ (define legacy-ok ((cp code-point-p) (ver versionp))
+   :returns (yes/no booleanp)
+   (b* ((gcb (grapheme-cluster-break-kind
+              (code-point-grapheme-cluster-break cp ver))))
+     (and (implies (eq gcb :spacing-mark)
+                   (not (extended-pictographic-p cp ver)))
+          (implies (equal (code-point-indic-conjunct-break cp ver)
+                          (indic-conjunct-break-consonant))
+                   (and (not (extended-pictographic-p cp ver))
+                        (not (eq gcb :regional-indicator))))))
+   :hooks nil))
+
+(local
+ (std::deflist legacy-ok-listp (x ver)
+   :guard (and (code-point-listp x)
+               (versionp ver))
+   (legacy-ok x ver)))
+
+(local (comp t)) ; GCL needs compiled recursion for the full code-point list.
+
+(defrulel legacy-ok-listp-of-all-code-points
+  (legacy-ok-listp (all-code-points) (version-fix ver))
+  :enable (version-fix-in-terms-of-version-case
+           (:e all-code-points))
+  :disable legacy-ok-listp-of-cons)
+
+(defrulel legacy-facts
+  (b* ((gcb (grapheme-cluster-break-kind
+             (code-point-grapheme-cluster-break cp ver))))
+    (and (implies (eq gcb :spacing-mark)
+                  (not (extended-pictographic-p cp ver)))
+         (implies (equal (code-point-indic-conjunct-break cp ver)
+                         (indic-conjunct-break-consonant))
+                  (and (not (extended-pictographic-p cp ver))
+                       (not (eq gcb :regional-indicator))))))
+  :enable legacy-ok
+  :use (:instance legacy-ok-when-member-equal-of-legacy-ok-listp
+                  (acl2::a (code-point-fix cp))
+                  (acl2::x (all-code-points))
+                  (ver (version-fix ver))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defsection legacy-grapheme-cluster-theorems
+  :short "How the legacy grapheme clusters relate to the extended ones."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Where the rule for the extended clusters is GB9a, GB9b or GB9c,
+     none of the rules GB11, GB12 and GB13 applies,
+     so the rule for the legacy clusters is GB999:
+     a @('SpacingMark') is not @('Extended_Pictographic'),
+     a consonant of @('Indic_Conjunct_Break') is neither
+     @('Extended_Pictographic') nor @('Regional_Indicator'),
+     in each supported version (checked on every code point),
+     and a @('Prepend') is neither @('ZWJ') nor @('Regional_Indicator').
+     Everywhere else the rules are the same."))
+
+  (defruled legacy-grapheme-boundary-rule-at-alt-def
+    (equal (legacy-grapheme-boundary-rule-at before after ver)
+           (b* ((rule (grapheme-boundary-rule-at before after ver)))
+             (if (member-eq (grapheme-boundary-rule-kind rule)
+                            '(:gb9a :gb9b :gb9c))
+                 (grapheme-boundary-rule-gb999)
+               rule)))
+    :enable (legacy-grapheme-boundary-rule-at
+             grapheme-boundary-rule-at
+             regional-indicators-before)
+    :use ((:instance legacy-facts (cp (car after)))))
+
+  (defruled legacy-grapheme-boundary-p-alt-def
+    (equal (legacy-grapheme-boundary-p before after ver)
+           (or (grapheme-boundary-p before after ver)
+               (and (consp before)
+                    (consp after)
+                    (member-eq (grapheme-boundary-rule-kind
+                                (grapheme-boundary-rule-at before after ver))
+                               '(:gb9a :gb9b :gb9c))
+                    t)))
+    :enable (legacy-grapheme-boundary-p
+             grapheme-boundary-p
+             legacy-grapheme-boundary-rule-at-alt-def
+             grapheme-boundary-rule-breaks-p))
+
+  (defrule legacy-grapheme-boundary-p-when-grapheme-boundary-p
+    (implies (grapheme-boundary-p before after ver)
+             (legacy-grapheme-boundary-p before after ver))
+    :enable legacy-grapheme-boundary-p-alt-def))

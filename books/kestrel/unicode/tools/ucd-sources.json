@@ -32,6 +32,14 @@
       "sha256": "4d4c03892dea9146d674b686e495df2d55a28d071ac474041d73518f887abddc",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/DerivedNormalizationProps.txt"
     },
+    "HangulSyllableType.txt": {
+      "sha256": "329612f2aea8672379d93202ca6fcd948b4f08062d4fc43ee31c7061c66ed279",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/HangulSyllableType.txt"
+    },
+    "IndicSyllabicCategory.txt": {
+      "sha256": "615f1b92ba7ec76e18c5b5c05d2e1836e4b98bc791eb9e27946c7621fc047ae7",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/IndicSyllabicCategory.txt"
+    },
     "Jamo.txt": {
       "sha256": "e0f42a73ec3bf9fa4bc404ea0a2921675c73742905dacbe439675fe8c9b2359f",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/Jamo.txt"
@@ -158,6 +166,14 @@
       "sha256": "71fd6a206a2c0cdd41feb6b7f656aa31091db45e9cedc926985d718397f9e488",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/DerivedNormalizationProps.txt"
     },
+    "HangulSyllableType.txt": {
+      "sha256": "5a57450afde0d082bc5026f7458649eac3b615490cc7e3d916b0367f1593c0e3",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/HangulSyllableType.txt"
+    },
+    "IndicSyllabicCategory.txt": {
+      "sha256": "3fc122f4cf58b0c19268d5f810263b04ab4e1e67743386ec0e0ada9c76aec5be",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/IndicSyllabicCategory.txt"
+    },
     "Jamo.txt": {
       "sha256": "17bb07f5e37f995351ddcef393c04464a9e3891ed0c0bd56a03a5c5e400a6326",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/Jamo.txt"
@@ -283,6 +299,14 @@
     "DerivedNormalizationProps.txt": {
       "sha256": "98ac7f67d985fe781e317f6182e885e94cabb0c314769e6dd73e48b226931ccd",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/DerivedNormalizationProps.txt"
+    },
+    "HangulSyllableType.txt": {
+      "sha256": "0468ce5e735a6e3f0e9d12ec006410e86cedc515c34706704c756808a6cf740e",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/HangulSyllableType.txt"
+    },
+    "IndicSyllabicCategory.txt": {
+      "sha256": "a2b3aacf6b3e7bad4ca351ef985d9543825e20280ff280c25f646d9bc4ce304c",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/IndicSyllabicCategory.txt"
     },
     "Jamo.txt": {
       "sha256": "2216bd39fbfeb8fc44825909e61bed4d866c5e155ed359fbf8d308e307b15c57",

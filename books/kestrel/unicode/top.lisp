@@ -85,6 +85,13 @@
 (include-book "grapheme-cluster-break")
 (include-book "grapheme-clusters")
 (include-book "grapheme-clusters-normalization")
+(include-book "grapheme-cluster-regexes")
+(include-book "hangul-syllable-type-tables")
+(include-book "hangul-syllable-type")
+(include-book "indic-syllabic-category-tables")
+(include-book "indic-syllabic-category")
+(include-book "indic-conjunct-break-derivation")
+(include-book "hangul-syllable-boundaries")
 (include-book "variation-sequences")
 (include-book "emoji-sequences")
 (include-book "coverage")
@@ -287,19 +294,34 @@
       such as graphic, control and reserved:
       see @(see code-point-types).")
     (xdoc::li
-     "The extended grapheme clusters of a text,
+     "The extended and the legacy grapheme clusters of a text,
       which are what a reader takes as single characters,
       with the rules of Unicode Text Segmentation that define them,
       the @('Grapheme_Cluster_Break') property,
       and the @('Grapheme_Extend') and @('Indic_Conjunct_Break')
       properties that the rules also use:
       see @(see grapheme-cluster-boundaries),
+      @(see legacy-grapheme-cluster-boundaries),
       @(see grapheme-cluster-break-property),
       @(see grapheme-extend)
-      and @(see indic-conjunct-break-property).
+      and @(see indic-conjunct-break-property),
+      with the derivation of @('Indic_Conjunct_Break')
+      from the @('Indic_Syllabic_Category') property:
+      see @(see indic-conjunct-break-derivation)
+      and @(see indic-syllabic-category-property).
       The clusters of canonically equivalent texts
       are canonically equivalent, except with one character:
-      see @(see grapheme-clusters-of-canonical-equivalents).")
+      see @(see grapheme-clusters-of-canonical-equivalents).
+      The regular expressions of the grapheme clusters:
+      see @(see grapheme-cluster-regular-expressions).")
+    (xdoc::li
+     "The @('Hangul_Syllable_Type') property,
+      and the syllable blocks of the Hangul script:
+      their boundaries, the standard Korean syllable blocks,
+      and the fillers that make a sequence of jamo
+      into standard syllable blocks:
+      see @(see hangul-syllable-type-property)
+      and @(see hangul-syllable-boundaries).")
     (xdoc::li
      "The emoji sequences, such as flags, keycaps, skin tones and families,
       with the sets of them that are recommended for general interchange,

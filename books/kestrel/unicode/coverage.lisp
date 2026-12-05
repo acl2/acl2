@@ -209,8 +209,12 @@
    (xdoc::ul
     (xdoc::li
      "The @('Grapheme_Cluster_Break') property [UAX #29, Table 2],
-      checked against the descriptions of that table:
-      see @(see grapheme-cluster-break-property).")
+      checked against the descriptions of that table,
+      including those that use @('Hangul_Syllable_Type')
+      and @('Indic_Syllabic_Category'):
+      see @(see grapheme-cluster-break-property),
+      @(see hangul-syllable-type-theorems)
+      and @(see indic-syllabic-category-theorems).")
     (xdoc::li
      "The rules for the boundaries of grapheme clusters
       [UAX #29, Section 3.1.1],
@@ -220,15 +224,44 @@
       that the clusters put together are the text,
       and that the clusters are the pieces
       between the positions whose rules make a boundary:
-      see @(see grapheme-cluster-boundaries).")
+      see @(see grapheme-cluster-boundaries).
+      The legacy grapheme clusters,
+      whose rules leave out GB9a, GB9b and GB9c,
+      with the proof that every boundary of the extended clusters
+      is one of the legacy clusters:
+      see @(see legacy-grapheme-cluster-boundaries).
+      The sample grapheme clusters of [UAX #29, Table 1a]
+      are tests of both variants.")
     (xdoc::li
      "The statement of [UAX #29, Section 3]
       that grapheme clusters remain unchanged
       across all canonically equivalent forms of a text,
-      proved for the extended grapheme clusters
+      proved for the extended and the legacy grapheme clusters
       of every text without U+21AE,
-      the one character for which it does not hold:
-      see @(see grapheme-clusters-of-canonical-equivalents)."))
+      the one character for which it does not hold;
+      and the features of [UAX #29, Section 6.1]:
+      no boundary within a sequence of nonspacing marks,
+      nor between a base character and a nonspacing mark after it:
+      see @(see grapheme-clusters-of-canonical-equivalents).")
+    (xdoc::li
+     "The regular expressions of the grapheme clusters
+      [UAX #29, Tables 1b and 1c],
+      with the semantics in which the first match is taken:
+      see @(see grapheme-cluster-regular-expressions).
+      That they determine the same boundaries as the rules
+      [UAX #29, Section 6.3] is checked,
+      on the test file of the boundaries and on many lists,
+      but not proved.")
+    (xdoc::li
+     "The boundaries of the Hangul syllable blocks
+      [UAX #29, Section 8, Table 6],
+      which are those of the grapheme clusters between two jamo;
+      the standard Korean syllable blocks [UAX #29, Section 8.1],
+      with the proof of the form that Section 8.1 gives for them;
+      and the fillers that make the syllables of a sequence of jamo
+      into standard Korean syllable blocks [UAX #29, Section 8.2],
+      with the examples of [UAX #29, Table 7]:
+      see @(see hangul-syllable-boundaries)."))
    (xdoc::p
     "From [UAX #44], the Unicode Character Database,
      the following properties, each for every supported version:")
@@ -309,8 +342,15 @@
      "@('Grapheme_Extend'), with @('Other_Grapheme_Extend')
       and the proof that it is what @('DerivedCoreProperties.txt')
       derives it from: see @(see grapheme-extend).
-      @('Indic_Conjunct_Break'):
-      see @(see indic-conjunct-break-property)."))
+      @('Indic_Conjunct_Break'),
+      with the proof that it is what [UAX #44] derives it from
+      in each supported version:
+      see @(see indic-conjunct-break-property)
+      and @(see indic-conjunct-break-derivation).")
+    (xdoc::li
+     "@('Hangul_Syllable_Type') and @('Indic_Syllabic_Category'):
+      see @(see hangul-syllable-type-property)
+      and @(see indic-syllabic-category-property)."))
    (xdoc::p
     "From [UTS #39], Unicode Security Mechanisms:")
    (xdoc::ul
@@ -532,8 +572,11 @@
       other than giving the direction of a paragraph.")
     (xdoc::li
      "From [UAX #29]:
-      the legacy grapheme clusters,
-      and the boundaries of words and of sentences.
+      the boundaries of words and of sentences,
+      with what [UAX #29, Section 6.1] says of them;
+      and the proof that the regular expressions of the grapheme clusters
+      determine the same boundaries as the rules,
+      which is checked but not proved.
       Also [UAX #14], line breaking.")
     (xdoc::li
      "From [UTS #39]:

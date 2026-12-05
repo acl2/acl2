@@ -73,8 +73,12 @@ What is read, and how:
 
   * The properties with many values (General_Category, Bidi_Class,
     Script, Script_Extensions, Block, Identifier_Type,
-    Grapheme_Cluster_Break) are written as lists of runs that cover every
-    code point, the defaults included.  Indic_Conjunct_Break is written
+    Grapheme_Cluster_Break, Hangul_Syllable_Type,
+    Indic_Syllabic_Category) are written as lists of runs that cover
+    every code point, the defaults included.  The data lines of
+    HangulSyllableType.txt give the short names of the values, and its
+    @missing line the long name Not_Applicable of the default, which is
+    written NA like the others.  Indic_Conjunct_Break is written
     as the lists of ranges of its three values other than None.
     The default of Script_Extensions is written "<script>" in its file:
     it is the set of the one script that the Script property gives.
@@ -164,6 +168,8 @@ UCD_FILES = {
     "NameAliases.txt": True,
     "auxiliary/GraphemeBreakProperty.txt": True,
     "auxiliary/GraphemeBreakTest.txt": True,
+    "HangulSyllableType.txt": True,
+    "IndicSyllabicCategory.txt": True,
     "StandardizedVariants.txt": True,
     "emoji/emoji-variation-sequences.txt": True,
     "uts51/emoji-sequences.txt": True,
@@ -206,6 +212,25 @@ BIDI_EXPLICIT_FORMATTING = ["LRE", "RLE", "LRO", "RLO", "PDF",
 GRAPHEME_CLUSTER_BREAKS = ["CR", "LF", "Control", "Extend", "ZWJ",
                            "Regional_Indicator", "Prepend", "SpacingMark",
                            "L", "V", "T", "LV", "LVT", "Other"]
+
+# The values of Hangul_Syllable_Type, with the short names that the data
+# lines of HangulSyllableType.txt use; NA (Not_Applicable) is the default.
+HANGUL_SYLLABLE_TYPES = ["L", "V", "T", "LV", "LVT", "NA"]
+
+# The values of Indic_Syllabic_Category, in the order of
+# IndicSyllabicCategory.txt; Other is the default.
+INDIC_SYLLABIC_CATEGORIES = [
+    "Bindu", "Visarga", "Avagraha", "Nukta", "Virama", "Pure_Killer",
+    "Reordering_Killer", "Invisible_Stacker", "Vowel_Independent",
+    "Vowel_Dependent", "Vowel", "Consonant_Placeholder", "Consonant",
+    "Consonant_Dead", "Consonant_With_Stacker", "Consonant_Prefixed",
+    "Consonant_Preceding_Repha", "Consonant_Initial_Postfixed",
+    "Consonant_Succeeding_Repha", "Consonant_Subjoined", "Consonant_Medial",
+    "Consonant_Final", "Consonant_Head_Letter", "Modifying_Letter",
+    "Tone_Letter", "Tone_Mark", "Gemination_Mark", "Cantillation_Mark",
+    "Register_Shifter", "Syllable_Modifier", "Consonant_Killer",
+    "Non_Joiner", "Joiner", "Number_Joiner", "Number",
+    "Brahmi_Joining_Number", "Other"]
 
 # The rules of UAX #29, Section 3.1.1, as numbered in the comments of
 # GraphemeBreakTest.txt, for the positions inside a string.
@@ -1603,6 +1628,98 @@ def book_grapheme_break_property(version, sources):
     return book
 
 
+def book_hangul_syllable_type(version, sources):
+    source = sources["HangulSyllableType.txt"]
+    book = Book(version, "hangul-syllable-type",
+                "Hangul_Syllable_Type, from HangulSyllableType.txt.",
+                [source], ["hangul-syllable-type-tables"],
+                ["std/util/defconsts"])
+    value = enumerated_property(source, parse_property_file(source))
+    # The @missing line gives the long name of the default value,
+    # and the data lines give short names.
+    value = ["NA" if v == "Not_Applicable" else v for v in value]
+    if not set(value) <= set(HANGUL_SYLLABLE_TYPES):
+        die("%s: a value is not one of the six of Hangul_Syllable_Type"
+            % source.relpath)
+    runs = to_runs(value)
+    count = {v: 0 for v in HANGUL_SYLLABLE_TYPES}
+    for lo, hi, v in runs:
+        count[v] += hi - lo + 1
+    book.comment(
+        "The Hangul_Syllable_Type of every code point, as a list of runs:\n"
+        "each run is a first code point, a last code point,\n"
+        "and the value that all the code points from the first to the last"
+        " have.\n"
+        "A run is written as a triple, with the short name of the value;\n"
+        "the macro hangul-syllable-type-run-table makes the list of runs"
+        " from\nthe triples.\n"
+        "The runs are maximal and in order, and cover every code point.\n"
+        "The code points that the file does not list have the value"
+        " NA\n(Not_Applicable), as its @missing line says.\n"
+        "%d runs.  Code points per value:" % len(runs))
+    for v in HANGUL_SYLLABLE_TYPES:
+        book.comment("  %-4s %7d" % (v, count[v]))
+    book.blank()
+    const = book.run_table("hangul-syllable-type",
+                           "hangul-syllable-type-run-table",
+                           "hangul-syllable-type-run-list-covers-p", runs,
+                           lambda v: [v])
+    book.comment("The number of code points that have each value.")
+    book.blank()
+    for v in HANGUL_SYLLABLE_TYPES:
+        book.assert_range_list_size(
+            ["(hangul-syllable-type-run-list-ranges",
+             " (hangul-syllable-type-%s)" % v.lower(),
+             " %s)" % const],
+            count[v])
+    return book
+
+
+def book_indic_syllabic_category(version, sources):
+    source = sources["IndicSyllabicCategory.txt"]
+    book = Book(version, "indic-syllabic-category",
+                "Indic_Syllabic_Category, from IndicSyllabicCategory.txt.",
+                [source], ["indic-syllabic-category-tables"],
+                ["std/util/defconsts"])
+    value = enumerated_property(source, parse_property_file(source))
+    if not set(value) <= set(INDIC_SYLLABIC_CATEGORIES):
+        die("%s: a value is not one of Indic_Syllabic_Category"
+            % source.relpath)
+    runs = to_runs(value)
+    count = {v: 0 for v in INDIC_SYLLABIC_CATEGORIES}
+    for lo, hi, v in runs:
+        count[v] += hi - lo + 1
+    book.comment(
+        "The Indic_Syllabic_Category of every code point, as a list of"
+        " runs:\n"
+        "each run is a first code point, a last code point,\n"
+        "and the value that all the code points from the first to the last"
+        " have.\n"
+        "A run is written as a triple, with the name of the value;\n"
+        "the macro indic-syllabic-category-run-table makes the list of runs"
+        " from\nthe triples.\n"
+        "The runs are maximal and in order, and cover every code point.\n"
+        "The code points that the file does not list have the value"
+        " Other,\nas its @missing line says.\n"
+        "%d runs.  Code points per value:" % len(runs))
+    for v in INDIC_SYLLABIC_CATEGORIES:
+        book.comment("  %-27s %7d" % (v, count[v]))
+    book.blank()
+    const = book.run_table("indic-syllabic-category",
+                           "indic-syllabic-category-run-table",
+                           "indic-syllabic-category-run-list-covers-p", runs,
+                           lambda v: [v])
+    book.comment("The number of code points that have each value.")
+    book.blank()
+    for v in INDIC_SYLLABIC_CATEGORIES:
+        book.assert_range_list_size(
+            ["(indic-syllabic-category-run-list-ranges",
+             " (indic-syllabic-category-%s)" % v.lower().replace("_", "-"),
+             " %s)" % const],
+            count[v])
+    return book
+
+
 def book_grapheme_break_test(version, sources):
     source = sources["auxiliary/GraphemeBreakTest.txt"]
     book = Book(version, "grapheme-break-test",
@@ -2714,6 +2831,8 @@ BOOKS = [book_derived_core_properties,
          book_normalization_test,
          book_grapheme_break_property,
          book_grapheme_break_test,
+         book_hangul_syllable_type,
+         book_indic_syllabic_category,
          book_emoji_sequences,
          book_variation_sequences]
 
