@@ -138,7 +138,8 @@ prefix.</p>"
 
 ;; ----------------------------------------------------------------------
 
-(define vex-vvvv-reg-index ((vvvv :type (unsigned-byte 4)))
+(define vex-vvvv-reg-index ((proc-mode :type (integer 0 #.*num-proc-modes-1*))
+                            (vvvv :type (unsigned-byte 4)))
   :returns (index natp)
   :parents (register-readers-and-writers)
   :short "Register index specified by the VEX.vvvv bits."
@@ -147,18 +148,33 @@ prefix.</p>"
    (xdoc::p
     "The VEX.vvvv bits specify a register index
      in inverted (i.e. ones' complement) form:
-     see Intel Manual Volume 2 Section 2.3.6 (Dec 2023).
+     see Intel manual, Sep 2026, Volume 2, Section 2.3.6.
      We introduce this function to perform the ones' complement,
-     for greater abstraction."))
-  (loghead 4 (lognot vvvv))
+     for greater abstraction.")
+   (xdoc::p
+    "All four bits are used only in 64-bit mode.
+     Outside 64-bit mode, the high bit of VEX.vvvv is ignored,
+     so that only the first eight registers can be specified:
+     see Intel manual, Sep 2026, Volume 2, Section 2.3.5.6.
+     This is the case for the 3-byte VEX prefix;
+     with the 2-byte VEX prefix, that bit must be 1 outside 64-bit mode,
+     otherwise the instruction is LDS."))
+  (if (equal proc-mode #.*64-bit-mode*)
+      (loghead 4 (lognot vvvv))
+    (loghead 3 (lognot vvvv)))
   ///
 
   (defthm-unsigned-byte-p n04p-of-vex-vvvv-reg-index
     :hyp t
     :bound 4
-    :concl (vex-vvvv-reg-index vvvv)
+    :concl (vex-vvvv-reg-index proc-mode vvvv)
     :gen-linear t
-    :gen-type t))
+    :gen-type t)
+
+  (defthm-unsigned-byte-p n03p-of-vex-vvvv-reg-index-when-not-64-bit-mode
+    :hyp (not (equal proc-mode #.*64-bit-mode*))
+    :bound 3
+    :concl (vex-vvvv-reg-index proc-mode vvvv)))
 
 ;; ----------------------------------------------------------------------
 

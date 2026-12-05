@@ -568,7 +568,7 @@
        (p4? (eql #.*addr-size-override* (prefixes->adr prefixes)))
        (seg-reg (select-segment-register proc-mode p2 p4? mod r/m sib x86))
 
-       (rex-byte (rex-byte-from-vex-prefixes vex-prefixes))
+       (rex-byte (rex-byte-from-vex-prefixes proc-mode vex-prefixes))
 
        ;; The operand size is determined by VEX.L,
        ;; based on the VEX.128 and VEX.256 notation
@@ -581,7 +581,7 @@
        ;; The first source operand (Operand 2 in the Intel Manual)
        ;; is the XMM or YMM register specified in VEX.vvvv.
        ((the (unsigned-byte 4) src1-index)
-        (vex-vvvv-reg-index (vex->vvvv vex-prefixes)))
+        (vex-vvvv-reg-index proc-mode (vex->vvvv vex-prefixes)))
        ((the (unsigned-byte 256) src1) (zmmi-size operand-size src1-index x86))
 
        ;; The second source operand (Operand 3 in the Intel Manual)

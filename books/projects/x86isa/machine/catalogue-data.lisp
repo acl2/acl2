@@ -65,8 +65,10 @@
 <li>BOUND -- not valid in 64 bit mode</li>
 <li>RET -- only far return with immediate (0xCA)</li>
 <li>INT -- software interrupt</li>
+<li>INT1 -- debug trap</li>
 <li>INTO -- overflow trap</li>
-<li>JMP (0xEA) -- Jump far, absolute indirect (invalid in 64 bit mode)</li>
+<li>CALL (0x9A) -- Call far, absolute, address given in operand (invalid in 64 bit mode)</li>
+<li>JMP (0xEA) -- Jump far, absolute, address given in operand (invalid in 64 bit mode)</li>
 </ul>")
 
 (def-sdm-instruction-section "5.1.8 String Instructions"
@@ -82,10 +84,9 @@
                       ;; REPE/REPZ
                       ;; REPNE/REPNZ
                       )
-  :doc "<p>Unimplemented instructions: SCAS and LODS variations. Note: the
-  SDM includes the REP(E/NE/Z/ZE) prefixes in this section, but since these
-  are prefixes rather than standalone instructions I can't automatically check
-  whether they're supported. It looks like they are for MOVS/CMPS/STOS.</p>")
+  :doc "<p>Note: the SDM includes the REP(E/NE/Z/ZE) prefixes in this section,
+  but since these are prefixes rather than standalone instructions I can't
+  automatically check whether they're supported. It looks like they are.</p>")
 
 (def-sdm-instruction-section "5.1.9 I/O Instructions"
   :mnemonics '(IN
@@ -274,8 +275,8 @@ what the instruction. Not sure why they are listed that way.</p>")
 (def-sdm-instruction-section "5.5.4 Intel(R) SSE Cacheability Control, Prefetch, and Instruction Ordering Instructions"
   :mnemonics '(;; PREFETCHIT0 PREFETCHIT1
                MASKMOVQ MOVNTQ MOVNTPS PREFETCHT0 PREFETCHT1 PREFETCHT2 PREFETCHNTA SFENCE)
-  :doc "<p>Unimplemented: MOVNTPS, SFENCE, MOVNTQ, MASKMOVQ.</p>
-<p>Implemented instructions (PREFETCHNTA, PREFETCHT0, PREFETCHT1, PREFETCHT2) are no-ops.</p>
+  :doc "<p>Unimplemented: MOVNTPS, MOVNTQ, MASKMOVQ.</p>
+<p>Implemented instructions (PREFETCHNTA, PREFETCHT0, PREFETCHT1, PREFETCHT2, SFENCE) are no-ops.</p>
 <p>Possible bugs:</p>
 <ul>
 <li>SFENCE lists SSE feature which (perhaps oddly) isn't present in SDM</li>
@@ -287,8 +288,7 @@ what the instruction. Not sure why they are listed that way.</p>")
 
 (def-sdm-instruction-section "5.6.1.1 Intel(R) SSE2 Data Movement Instructions"
   :mnemonics '(MOVAPD MOVUPD MOVHPD MOVLPD MOVMSKPD MOVSD)
-  :features :sse2
-  :doc "<p>Unimplemented: MOVMSKPD</p>")
+  :features :sse2)
 
 (def-sdm-instruction-section "5.6.1.2 Intel(R) SSE2 Packed Arithmetic Instructions"
   :mnemonics '(ADDPD ADDSD SUBPD SUBSD MULPD MULSD DIVPD DIVSD SQRTPD SQRTSD MAXPD MAXSD MINPD MINSD)
@@ -325,8 +325,8 @@ float-integer are implemented as are scalar and packed float-float.</p>")
   :features '(or :sse2 "PSUBQ" "PMULUDQ" "PADDQ")
   :doc "<p>Unimplemented:</p>
 <ul>
-<li>MOVDQ2DQ, MOVDQ2Q</li>
-<li>PADDQ, PSUBQ (MM register versions)</li>
+<li>MOVQ2DQ, MOVDQ2Q</li>
+<li>PSUBQ (MM register version)</li>
 <li>PMULUDQ</li>
 </ul>")
 
@@ -382,7 +382,7 @@ float-integer are implemented as are scalar and packed float-float.</p>")
 (def-sdm-instruction-section "5.7.5 Intel(R) SSE3 SIMD Floating-Point LOAD/MOVE/DUPLICATE Instructions"
   :mnemonics '(MOVSHDUP MOVSLDUP MOVDDUP)
   :features :sse3
-  :doc "<p>Unimplemented: MOVSHDUP</p>")
+  :doc "<p>Unimplemented: MOVSHDUP, MOVSLDUP</p>")
 
 (def-sdm-instruction-section "5.7.6 Intel(R) SSE3 Agent Synchronization Instructions"
   :mnemonics '(MONITOR MWAIT))

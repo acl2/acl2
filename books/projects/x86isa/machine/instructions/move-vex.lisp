@@ -107,7 +107,7 @@
   (b* ((p2 (prefixes->seg prefixes))
        (p4? (eql #.*addr-size-override* (prefixes->adr prefixes)))
        (seg-reg (select-segment-register proc-mode p2 p4? mod r/m sib x86))
-       (rex-byte (rex-byte-from-vex-prefixes vex-prefixes))
+       (rex-byte (rex-byte-from-vex-prefixes proc-mode vex-prefixes))
 
        ;; The operand size is determined by VEX.L, regardless of processor mode.
        ((the (integer 16 32) operand-size)
@@ -225,7 +225,7 @@
   (b* ((p2 (prefixes->seg prefixes))
        (p4? (eql #.*addr-size-override* (prefixes->adr prefixes)))
        (seg-reg (select-segment-register proc-mode p2 p4? mod r/m sib x86))
-       (rex-byte (rex-byte-from-vex-prefixes vex-prefixes))
+       (rex-byte (rex-byte-from-vex-prefixes proc-mode vex-prefixes))
 
        ;; The operand size is determined by VEX.L, regardless of processor mode.
        ((the (integer 16 32) operand-size)
@@ -362,7 +362,7 @@
   (b* ((p2 (prefixes->seg prefixes))
        (p4? (eql #.*addr-size-override* (prefixes->adr prefixes)))
        (seg-reg (select-segment-register proc-mode p2 p4? mod r/m sib x86))
-       (rex-byte (rex-byte-from-vex-prefixes vex-prefixes))
+       (rex-byte (rex-byte-from-vex-prefixes proc-mode vex-prefixes))
 
        ;; The operand size is determined by VEX.L, regardless of processor mode.
        ((the (integer 16 32) operand-size)
@@ -480,7 +480,7 @@
   (b* ((p2 (prefixes->seg prefixes))
        (p4? (eql #.*addr-size-override* (prefixes->adr prefixes)))
        (seg-reg (select-segment-register proc-mode p2 p4? mod r/m sib x86))
-       (rex-byte (rex-byte-from-vex-prefixes vex-prefixes))
+       (rex-byte (rex-byte-from-vex-prefixes proc-mode vex-prefixes))
 
        ;; The operand size is determined by VEX.L, regardless of processor mode.
        ((the (integer 16 32) operand-size)
@@ -611,7 +611,7 @@
   (b* ((p2 (prefixes->seg prefixes))
        (p4? (eql #.*addr-size-override* (prefixes->adr prefixes)))
        (seg-reg (select-segment-register proc-mode p2 p4? mod r/m sib x86))
-       (rex-byte (rex-byte-from-vex-prefixes vex-prefixes))
+       (rex-byte (rex-byte-from-vex-prefixes proc-mode vex-prefixes))
 
        ;; index of xmm1 or ymm1:
        ((the (unsigned-byte 4) xmm/ymm-index)
@@ -716,11 +716,13 @@
        ((when badlength?)
         (!!fault-fresh :gp 0 :instruction-length badlength?)) ;; #GP(0)
 
-       ;; Index of source register.
-       ((the (unsigned-byte 4) xmm/ymm-index) (reg-index reg rex-byte #.*r*))
+       (rex-byte (rex-byte-from-vex-prefixes proc-mode vex-prefixes))
 
-       ;; Index of destination register.
-       ((the (unsigned-byte 4) reg-index) (reg-index r/m rex-byte #.*b*))
+       ;; Index of source register, which is in R/M.
+       ((the (unsigned-byte 4) xmm/ymm-index) (reg-index r/m rex-byte #.*b*))
+
+       ;; Index of destination register, which is in Reg.
+       ((the (unsigned-byte 4) reg-index) (reg-index reg rex-byte #.*r*))
 
        ;; The operand size is determined by VEX.L, regardless of processor mode.
        ((the (integer 16 32) operand-size)
@@ -820,11 +822,13 @@
        ((when badlength?)
         (!!fault-fresh :gp 0 :instruction-length badlength?)) ;; #GP(0)
 
-       ;; Index of source register.
-       ((the (unsigned-byte 4) xmm/ymm-index) (reg-index reg rex-byte #.*r*))
+       (rex-byte (rex-byte-from-vex-prefixes proc-mode vex-prefixes))
 
-       ;; Index of destination register.
-       ((the (unsigned-byte 4) reg-index) (reg-index r/m rex-byte #.*b*))
+       ;; Index of source register, which is in R/M.
+       ((the (unsigned-byte 4) xmm/ymm-index) (reg-index r/m rex-byte #.*b*))
+
+       ;; Index of destination register, which is in Reg.
+       ((the (unsigned-byte 4) reg-index) (reg-index reg rex-byte #.*r*))
 
        ;; The operand size is determined by VEX.L, regardless of processor mode.
        ((the (integer 16 32) operand-size)

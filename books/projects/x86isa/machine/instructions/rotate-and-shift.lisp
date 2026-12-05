@@ -452,22 +452,13 @@
 
        ;; VEX.W selects a 64-bit operand only in 64-bit mode.
        ;; In other modes the operand is always 32 bits.
-       ;; The decoder requires VEX.R = VEX.X = 1 to distinguish
-       ;; the 3-byte VEX prefix from LES, so REX.R and REX.X are already 0.
-       ;; The zero REX byte below also ignores VEX.B
-       ;; (see Intel manual Volume 2 Sections 2.3.5.2 to 2.3.5.4).
-       ;; The high bit of VEX.vvvv is ignored
-       ;; via the masking of the register index further below
-       ;; (see Section 2.3.5.6).
        (64-bit-mode? (equal proc-mode #.*64-bit-mode*))
        ((the (integer 4 8) operand-size)
         (if (and 64-bit-mode?
                  (equal (vex->w vex-prefixes) 1))
             8
           4))
-       (rex-byte (if 64-bit-mode?
-                     (rex-byte-from-vex-prefixes vex-prefixes)
-                   0))
+       (rex-byte (rex-byte-from-vex-prefixes proc-mode vex-prefixes))
 
        ;; Since the Intel manual does not say anything specific about registers,
        ;; the registers for the operands must be the general-purpose ones.
@@ -508,16 +499,13 @@
        ;; is specified in the vvvv bits of the VEX prefix,
        ;; in negated (one's complement) form;
        ;; see Figure 2-9 of the Intel manual Volume 2 of Dec 2023.
-       ;; Outside 64-bit mode, the high bit of vvvv is ignored (see above),
-       ;; so the register index is masked to its low 3 bits.
        ;; This operand is the count by which
        ;; the other source operand must be shifted.
        ;; Based on the operand size,
        ;; the count is masked to keep the low 5 or 6 bits,
        ;; as specified in the pseudocode of the Intel manual
        ;; for these instructions.
-       (cnt-reg (vex-vvvv-reg-index (vex->vvvv vex-prefixes)))
-       (cnt-reg (if 64-bit-mode? cnt-reg (loghead 3 cnt-reg)))
+       (cnt-reg (vex-vvvv-reg-index proc-mode (vex->vvvv vex-prefixes)))
        (cnt-to-shift (rgfi-size operand-size
                                 cnt-reg
                                 rex-byte
@@ -580,18 +568,12 @@
 
        ;; VEX.W selects a 64-bit operand only in 64-bit mode.
        ;; In other modes the operand is always 32 bits.
-       ;; The decoder requires VEX.R = VEX.X = 1 to distinguish
-       ;; the 3-byte VEX prefix from LES, so REX.R and REX.X are already 0.
-       ;; The zero REX byte below also ignores VEX.B
-       ;; (see Intel manual Volume 2 Sections 2.3.5.2 to 2.3.5.4).
        (64-bit-mode? (equal proc-mode #.*64-bit-mode*))
        (operand-size (if (and 64-bit-mode?
                               (equal (vex->w vex-prefixes) 1))
                          8
                        4))
-       (rex-byte (if 64-bit-mode?
-                     (rex-byte-from-vex-prefixes vex-prefixes)
-                   0))
+       (rex-byte (rex-byte-from-vex-prefixes proc-mode vex-prefixes))
 
        ;; Read the source specified by ModR/M.r/m.
        ;; Include the immediate byte in RIP-relative address calculation.
