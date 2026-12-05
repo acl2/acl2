@@ -92,6 +92,17 @@
       whose name ends with @('-same-in-all-versions'),
       in the topic of the property.")
     (xdoc::li
+     "A code point that has @('Alphabetic'), @('Uppercase')
+      or @('Case_Ignorable') keeps it,
+      and one that has @('Lowercase') or @('Cased') keeps it
+      as long as its @('General_Category') stays the same,
+      though the standard does not promise it:
+      see @(see alphabetic-across-versions),
+      @(see uppercase-across-versions),
+      @(see case-ignorable-across-versions),
+      @(see lowercase-across-versions)
+      and @(see cased-across-versions).")
+    (xdoc::li
      "The @('General_Category') of an assigned character can change.
       The changes between two versions are computed by
       @(tsee general-category-changes-of-assigned);

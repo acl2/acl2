@@ -23,6 +23,12 @@ ACL2 column `property`, for every code point, except that:
     rustc_id_continue with XID_Continue, and rustc_whitespace with
     Pattern_White_Space: that is how rustc's lexer defines them;
 
+  * rust_alphanumeric is compared with "Alphabetic, or a General_Category
+    of Nd, Nl or No", rust_numeric with "a General_Category of Nd, Nl or
+    No", and rust_control with "a General_Category of Cc": that is how
+    the standard library of Rust defines char::is_alphanumeric,
+    char::is_numeric and char::is_control;
+
   * a field `!` means that the oracle cannot say (the Rust oracle writes it
     for the surrogates, which are not Rust chars, and the Python oracle
     for a name that Python does not have); such fields are counted
@@ -125,7 +131,8 @@ def main():
                  "bc", "blk", "dd", "emoji", "epres", "emod", "ebase",
                  "ecomp", "extpict", "ri", "idst", "idty", "skel", "skelk",
                  "skelm", "ass", "wspace", "name", "aliases", "label",
-                 "gcb", "incb", "gext"]:
+                 "gcb", "incb", "gext", "alpha", "lower", "upper", "cased",
+                 "ci", "wb"]:
         if name not in index:
             die("%s: no column %s" % (sys.argv[1], name))
 
@@ -135,6 +142,15 @@ def main():
             i = index["xids"]
             return ["1" if (row[i] == "1" or cp == 0x5F) else "0"
                     for cp, row in enumerate(acl2)]
+        if prop in ("rust_alphanumeric", "rust_numeric", "rust_control"):
+            gc, alpha = index["gc"], index["alpha"]
+            numbers = ("Nd", "Nl", "No")
+            if prop == "rust_alphanumeric":
+                return ["1" if (row[alpha] == "1" or row[gc] in numbers)
+                        else "0" for row in acl2]
+            if prop == "rust_numeric":
+                return ["1" if row[gc] in numbers else "0" for row in acl2]
+            return ["1" if row[gc] == "Cc" else "0" for row in acl2]
         if prop == "rustc_id_continue":
             prop = "xidc"
         if prop == "rustc_whitespace":

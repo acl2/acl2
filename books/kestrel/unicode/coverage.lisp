@@ -90,7 +90,15 @@
      "The connection of the code points of this library
       to a verified decoder and encoder of UTF-8
       [Unicode, Section 3.9], which is in another library:
-      see the book @('utf-8')."))
+      see the book @('utf-8').")
+    (xdoc::li
+     "The cased characters [Unicode, D135]
+      and the case-ignorable characters [Unicode, D136],
+      with the proofs that the properties @('Cased') and @('Case_Ignorable')
+      are what these definitions say,
+      and that some characters, such as U+0345,
+      are both, as the note on [Unicode, Table 3-17] says:
+      see @(see cased) and @(see case-ignorable)."))
    (xdoc::p
     "From [UAX #15], Unicode Normalization Forms:")
    (xdoc::ul
@@ -207,6 +215,14 @@
    (xdoc::p
     "From [UAX #29], Unicode Text Segmentation:")
    (xdoc::ul
+    (xdoc::li
+     "The @('Word_Break') property [UAX #29, Table 3],
+      with the proof that its values
+      @('Single_Quote'), @('MidLetter') and @('MidNumLet'),
+      which the definition of the case-ignorable characters uses,
+      have the code points that the table lists for them:
+      see @(see word-break-property).
+      The word boundaries are not modeled.")
     (xdoc::li
      "The @('Grapheme_Cluster_Break') property [UAX #29, Table 2],
       checked against the descriptions of that table,
@@ -350,7 +366,17 @@
     (xdoc::li
      "@('Hangul_Syllable_Type') and @('Indic_Syllabic_Category'):
       see @(see hangul-syllable-type-property)
-      and @(see indic-syllabic-category-property)."))
+      and @(see indic-syllabic-category-property).")
+    (xdoc::li
+     "@('Alphabetic'), @('Lowercase') and @('Uppercase'),
+      with @('Other_Alphabetic'), @('Other_Lowercase')
+      and @('Other_Uppercase'),
+      and the proofs that they are what @('DerivedCoreProperties.txt')
+      derives them from,
+      that no code point is both lowercase and uppercase,
+      and that every cased character is alphabetic:
+      see @(see alphabetic), @(see lowercase) and @(see uppercase).
+      @('Cased') and @('Case_Ignorable'), as said above."))
    (xdoc::p
     "From [UTS #39], Unicode Security Mechanisms:")
    (xdoc::ul
@@ -513,7 +539,16 @@
      see @(see general-category-across-versions).
      Scripts, bidirectional classes, the emoji properties,
      and the identifier status and type are not stable either,
-     and the library has no theorems about them across versions.")
+     and the library has no theorems about them across versions.
+     Nor are @('Alphabetic'), @('Lowercase'), @('Uppercase'),
+     @('Cased') and @('Case_Ignorable'); in the supported versions,
+     a code point that has @('Alphabetic'), @('Uppercase')
+     or @('Case_Ignorable') keeps it,
+     and one that has @('Lowercase') or @('Cased') keeps it
+     unless its @('General_Category') changes,
+     as that of U+0295 does from 16.0.0 to 17.0.0:
+     see @(see alphabetic-across-versions)
+     and the similar topics of the other four properties.")
 
    (xdoc::h3 "What is not modeled")
    (xdoc::p
@@ -523,9 +558,8 @@
     (xdoc::li
      "From [Unicode] and [UAX #44]:
       the named sequences [Unicode, Section 4.8];
-      case mappings, case folding,
-      and the properties @('Alphabetic'), @('Lowercase'), @('Uppercase'),
-      @('Cased') and @('Case_Ignorable');
+      case mappings, case folding and the conversions of case
+      [Unicode, Section 3.13];
       numeric values other than those of the decimal digits;
       the property @('Bidi_Mirrored');
       @('Joining_Type') and the other properties
@@ -573,7 +607,8 @@
     (xdoc::li
      "From [UAX #29]:
       the boundaries of words and of sentences,
-      with what [UAX #29, Section 6.1] says of them;
+      with what [UAX #29, Section 6.1] says of them,
+      apart from the property @('Word_Break');
       and the proof that the regular expressions of the grapheme clusters
       determine the same boundaries as the rules,
       which is checked but not proved.
@@ -709,18 +744,28 @@
       See @(tsee xid-start-p), @(tsee xid-continue-p),
       @(tsee join-control-p), @(tsee nfc)
       and @(tsee pattern-white-space-p).
-      The standard library of Rust is another matter:
-      its test for white space in a character
+      The standard library of Rust is another matter.
+      Its test for white space in a character
       is the property @('White_Space')
       [The Rust Standard Library, `char::is_whitespace'],
-      which is here (see @(tsee white-space-p));
-      its tests for letters and for letter case
+      which is here (see @(tsee white-space-p)).
+      Its tests for letters and for letter case
       are the properties @('Alphabetic'), @('Lowercase')
-      and @('Uppercase'),
-      and its conversions of case are the case mappings,
-      none of which is here.
-      So this library is not sufficient for a model
-      of those functions of the standard library.
+      and @('Uppercase')
+      [The Rust Standard Library, `char::is_alphabetic',
+      `char::is_lowercase' and `char::is_uppercase'],
+      which are here (see @(tsee alphabetic-p), @(tsee lowercase-p)
+      and @(tsee uppercase-p)),
+      and so are the general categories of numbers and of controls
+      that its tests @('char::is_numeric') and @('char::is_control') use.
+      Its conversions of case are the case mappings,
+      which are not here;
+      the conversion of a string to lowercase
+      also uses the cased and case-ignorable characters,
+      which are here (see @(tsee cased-p) and @(tsee case-ignorable-p)).
+      So this library is sufficient for a model
+      of the tests of the standard library,
+      and not of its conversions of case.
       The warnings of the Rust compiler
       about identifiers that can be confused with each other
       and about identifiers that mix scripts

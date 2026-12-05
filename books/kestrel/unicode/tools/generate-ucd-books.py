@@ -73,7 +73,7 @@ What is read, and how:
 
   * The properties with many values (General_Category, Bidi_Class,
     Script, Script_Extensions, Block, Identifier_Type,
-    Grapheme_Cluster_Break, Hangul_Syllable_Type,
+    Grapheme_Cluster_Break, Word_Break, Hangul_Syllable_Type,
     Indic_Syllabic_Category) are written as lists of runs that cover
     every code point, the defaults included.  The data lines of
     HangulSyllableType.txt give the short names of the values, and its
@@ -168,6 +168,7 @@ UCD_FILES = {
     "NameAliases.txt": True,
     "auxiliary/GraphemeBreakProperty.txt": True,
     "auxiliary/GraphemeBreakTest.txt": True,
+    "auxiliary/WordBreakProperty.txt": True,
     "HangulSyllableType.txt": True,
     "IndicSyllabicCategory.txt": True,
     "StandardizedVariants.txt": True,
@@ -212,6 +213,13 @@ BIDI_EXPLICIT_FORMATTING = ["LRE", "RLE", "LRO", "RLO", "PDF",
 GRAPHEME_CLUSTER_BREAKS = ["CR", "LF", "Control", "Extend", "ZWJ",
                            "Regional_Indicator", "Prepend", "SpacingMark",
                            "L", "V", "T", "LV", "LVT", "Other"]
+
+# The values of Word_Break in the order of UAX #29, Table 3, without the
+# four obsolete ones, which no code point has; Other is the default.
+WORD_BREAKS = ["CR", "LF", "Newline", "Extend", "ZWJ", "Regional_Indicator",
+               "Format", "Katakana", "Hebrew_Letter", "ALetter",
+               "Single_Quote", "Double_Quote", "MidNumLet", "MidLetter",
+               "MidNum", "Numeric", "ExtendNumLet", "WSegSpace", "Other"]
 
 # The values of Hangul_Syllable_Type, with the short names that the data
 # lines of HangulSyllableType.txt use; NA (Not_Applicable) is the default.
@@ -826,7 +834,9 @@ def book_derived_core_properties(version, sources):
                     binary_property(source, parsed,
                                     "Default_Ignorable_Code_Point"),
                     "Default_Ignorable_Code_Point")
-    for name in ["ID_Start", "ID_Continue", "Grapheme_Extend"]:
+    for name in ["ID_Start", "ID_Continue", "Grapheme_Extend",
+                 "Alphabetic", "Lowercase", "Uppercase", "Cased",
+                 "Case_Ignorable"]:
         book.rule()
         book.range_list(name.lower().replace("_", "-"),
                         binary_property(source, parsed, name), name)
@@ -861,7 +871,8 @@ def book_prop_list(version, sources):
                  "Other_ID_Start", "Other_ID_Continue",
                  "ID_Compat_Math_Start", "ID_Compat_Math_Continue",
                  "Regional_Indicator", "White_Space",
-                 "Other_Grapheme_Extend"]:
+                 "Other_Grapheme_Extend", "Other_Alphabetic",
+                 "Other_Lowercase", "Other_Uppercase"]:
         book.rule()
         book.range_list(name.lower().replace("_", "-"),
                         binary_property(source, parsed, name), name)
@@ -1623,6 +1634,51 @@ def book_grapheme_break_property(version, sources):
         book.assert_range_list_size(
             ["(grapheme-cluster-break-run-list-ranges",
              " (grapheme-cluster-break-%s)" % name.replace("_", "-"),
+             " %s)" % const],
+            count[v])
+    return book
+
+
+def book_word_break_property(version, sources):
+    source = sources["auxiliary/WordBreakProperty.txt"]
+    book = Book(version, "word-break-property",
+                "Word_Break, from auxiliary/WordBreakProperty.txt.",
+                [source], ["word-break-tables"],
+                ["std/util/defconsts"])
+    value = enumerated_property(source, parse_property_file(source))
+    if set(value) != set(WORD_BREAKS):
+        die("%s: the values are not the nineteen of UAX #29, Table 3"
+            % source.relpath)
+    runs = to_runs(value)
+    count = {v: 0 for v in WORD_BREAKS}
+    for lo, hi, v in runs:
+        count[v] += hi - lo + 1
+    book.comment(
+        "The Word_Break of every code point, as a list of runs:\n"
+        "each run is a first code point, a last code point,\n"
+        "and the value that all the code points from the first to the last"
+        " have.\n"
+        "A run is written as a triple, with the name of the value;\n"
+        "the macro word-break-run-table makes the list of runs from\n"
+        "the triples.\n"
+        "The runs are maximal and in order, and cover every code point.\n"
+        "The code points that the file does not list have the value"
+        " Other,\nas its @missing line says.\n"
+        "%d runs.  Code points per value:" % len(runs))
+    for v in WORD_BREAKS:
+        book.comment("  %-18s %7d" % (v, count[v]))
+    book.blank()
+    const = book.run_table("word-break",
+                           "word-break-run-table",
+                           "word-break-run-list-covers-p", runs,
+                           lambda v: [v])
+    book.comment("The number of code points that have each value.")
+    book.blank()
+    for v in WORD_BREAKS:
+        name = re.sub(r"(?<=[a-z])(?=[A-Z])", "-", v).lower()
+        book.assert_range_list_size(
+            ["(word-break-run-list-ranges",
+             " (word-break-%s)" % name.replace("_", "-"),
              " %s)" % const],
             count[v])
     return book
@@ -2831,6 +2887,7 @@ BOOKS = [book_derived_core_properties,
          book_normalization_test,
          book_grapheme_break_property,
          book_grapheme_break_test,
+         book_word_break_property,
          book_hangul_syllable_type,
          book_indic_syllabic_category,
          book_emoji_sequences,
