@@ -94,6 +94,15 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(defrule token-tree-listp-of-append
+  (implies (and (token-tree-listp x)
+                (token-tree-listp y))
+           (token-tree-listp (append x y)))
+  :induct t
+  :enable binary-append)
+
+;;;;;;;;;;;;;;;;;;;;
+
 (defirrelevant irr-token-tree
   :short "An irrelevant token tree."
   :type token-treep
