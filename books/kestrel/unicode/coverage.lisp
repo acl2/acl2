@@ -639,6 +639,12 @@
       and those with the prefix @('U') of code units of type @('char32_t'),
       encoded in UTF-32
       [ISO/IEC 9899:2024, Sections 6.4.5.5 and 6.4.6].
+      The macros @('__STDC_UTF_16__') and @('__STDC_UTF_32__')
+      are always defined, as 1, to indicate
+      that values of type @('char16_t') are encoded in UTF-16
+      and values of type @('char32_t') in UTF-32
+      [ISO/IEC 9899:2024, Section 6.10.10.2].
+      These requirements are the ones proposed in WG14 N2728.
       See @(see utf-16) and @(see utf-32).")
     (xdoc::li
      (xdoc::b "Java: sufficient.")

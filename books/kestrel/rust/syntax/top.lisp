@@ -34,6 +34,8 @@
 (include-book "differential-testing")
 (include-book "abstract-syntax-trees")
 (include-book "abstract-syntax-operations")
+(include-book "abstract-syntax-tokens")
+(include-book "parser")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -121,5 +123,13 @@
      (see @(see abstract-syntax-trees)),
      and every node carries its node information
      (see @(see node-information)).
-     Parsing and printing are future work."))
+     The function from an abstract syntax tree to its token trees
+     (see @(see abstract-syntax-tokens))
+     is part of the specification of parsing.
+     The parser (see @(see parser)) covers, at this time,
+     paths, generic arguments and parameters, types, trait bounds,
+     where clauses, and attributes,
+     with the few expressions that these need;
+     it is proved to terminate, and its guards are verified.
+     Printing is future work."))
   :order-subtopics t)
