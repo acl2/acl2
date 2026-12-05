@@ -374,12 +374,24 @@
   :returns (mv (erp maybe-msgp)
                (old-code code-ensemblep)
                (new-code code-ensemblep)
-               (tag identp)
-               (tag2 identp)
-               (rmems ident-listp))
+               (tag c::identp)
+               (tag2 c::identp)
+               (rmems c::ident-listp))
   :short "Process all the inputs."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "We turn the tags and the member names
+     into identifiers of the language formalization,
+     not of the syntax for tools,
+     because we use them for proof generation,
+     not for code transformation."))
   (b* (((reterr)
-        (irr-code-ensemble) (irr-code-ensemble) (irr-ident) (irr-ident) nil)
+        (irr-code-ensemble)
+        (irr-code-ensemble)
+        (c::ident "irrelevant")
+        (c::ident "irrelevant")
+        nil)
        ((erp old-code) (stsp-process-const-old/new const-old 'const-old wrld))
        ((erp new-code) (stsp-process-const-old/new const-new 'const-new wrld))
        ((unless (stringp struct-tag))
@@ -398,9 +410,9 @@
                  right-members)))
     (retok old-code
            new-code
-           (ident struct-tag)
-           (ident new-tag)
-           (ident-list-of right-members)))
+           (c::ident struct-tag)
+           (c::ident new-tag)
+           (c::ident-list-of right-members)))
 
   ///
 
@@ -1725,9 +1737,9 @@
 (define stsp-struct-type-declon ((old-declon declonp)
                                  (new-declon declonp)
                                  (new-declon2 declonp)
-                                 (tag identp)
-                                 (tag2 identp)
-                                 (rmems ident-listp))
+                                 (tag c::identp)
+                                 (tag2 c::identp)
+                                 (rmems c::ident-listp))
   :guard (and (declon-unambp old-declon)
               (declon-unambp new-declon)
               (declon-unambp new-declon2)
@@ -1765,13 +1777,19 @@
         (stsp-check-struct-type-declon new-declon))
        ((erp newr-tag newr-mems newr-types)
         (stsp-check-struct-type-declon new-declon2))
-       ((unless (equal old-tag (ident-fix tag)))
+       ((erp old-ctag) (ldm-ident old-tag) :iferr "")
+       ((erp newl-ctag) (ldm-ident newl-tag) :iferr "")
+       ((erp newr-ctag) (ldm-ident newr-tag) :iferr "")
+       ((erp old-cmemtypes) (stsp-member-types old-mems old-types))
+       ((erp newl-cmemtypes) (stsp-member-types newl-mems newl-types))
+       ((erp newr-cmemtypes) (stsp-member-types newr-mems newr-types))
+       ((unless (equal old-ctag (c::ident-fix tag)))
         (retmsg$ "Unsupported proof generation for ~x0."
                  (declon-fix old-declon)))
-       ((unless (equal newl-tag (ident-fix tag)))
+       ((unless (equal newl-ctag (c::ident-fix tag)))
         (retmsg$ "Unsupported proof generation for ~x0."
                  (declon-fix new-declon)))
-       ((unless (equal newr-tag (ident-fix tag2)))
+       ((unless (equal newr-ctag (c::ident-fix tag2)))
         (retmsg$ "Unsupported proof generation for ~x0."
                  (declon-fix new-declon2)))
        ((unless (and (consp old-mems)
@@ -1780,17 +1798,13 @@
                      (no-duplicatesp-equal old-mems)
                      (not (intersectp-equal newl-mems newr-mems))
                      (set-equiv old-mems (append newl-mems newr-mems))
-                     (set-equiv (ident-list-fix rmems) newr-mems)))
+                     (set-equiv (c::ident-list-fix rmems)
+                                (c::member-type-list->name-list
+                                 newr-cmemtypes))))
         (retmsg$ "Unsupported proof generation for ~&0."
                  (list (declon-fix old-declon)
                        (declon-fix new-declon)
                        (declon-fix new-declon2))))
-       ((erp old-ctag) (ldm-ident old-tag) :iferr "")
-       ((erp newl-ctag) (ldm-ident newl-tag) :iferr "")
-       ((erp newr-ctag) (ldm-ident newr-tag) :iferr "")
-       ((erp old-cmemtypes) (stsp-member-types old-mems old-types))
-       ((erp newl-cmemtypes) (stsp-member-types newl-mems newl-types))
-       ((erp newr-cmemtypes) (stsp-member-types newr-mems newr-types))
        (equiv-pred
         (stsp-struct-value-equiv old-ctag
                                  newl-ctag
@@ -1809,8 +1823,8 @@
 (define stsp-struct-object-declon ((old-declon declonp)
                                    (new-declon declonp)
                                    (new-declon2 declonp)
-                                   (tag identp)
-                                   (tag2 identp)
+                                   (tag c::identp)
+                                   (tag2 c::identp)
                                    (old-memtypes c::member-type-listp)
                                    (newl-memtypes c::member-type-listp)
                                    (newr-memtypes c::member-type-listp))
@@ -1845,21 +1859,21 @@
        ((erp old-tag old-name) (stsp-check-struct-object-declon old-declon))
        ((erp newl-tag newl-name) (stsp-check-struct-object-declon new-declon))
        ((erp newr-tag newr-name) (stsp-check-struct-object-declon new-declon2))
-       ((unless (equal old-tag (ident-fix tag)))
-        (retmsg$ "Unsupported proof generation for ~x0."
-                 (declon-fix old-declon)))
-       ((unless (equal newl-tag (ident-fix tag)))
-        (retmsg$ "Unsupported proof generation for ~x0."
-                 (declon-fix new-declon)))
-       ((unless (equal newr-tag (ident-fix tag2)))
-        (retmsg$ "Unsupported proof generation for ~x0."
-                 (declon-fix new-declon2)))
        ((erp old-ctag) (ldm-ident old-tag) :iferr "")
        ((erp newl-ctag) (ldm-ident newl-tag) :iferr "")
        ((erp newr-ctag) (ldm-ident newr-tag) :iferr "")
        ((erp old-cname) (ldm-ident old-name) :iferr "")
        ((erp newl-cname) (ldm-ident newl-name) :iferr "")
        ((erp newr-cname) (ldm-ident newr-name) :iferr "")
+       ((unless (equal old-ctag (c::ident-fix tag)))
+        (retmsg$ "Unsupported proof generation for ~x0."
+                 (declon-fix old-declon)))
+       ((unless (equal newl-ctag (c::ident-fix tag)))
+        (retmsg$ "Unsupported proof generation for ~x0."
+                 (declon-fix new-declon)))
+       ((unless (equal newr-ctag (c::ident-fix tag2)))
+        (retmsg$ "Unsupported proof generation for ~x0."
+                 (declon-fix new-declon2)))
        (mapping (make-stsp-mapping :old-tag old-ctag
                                    :newl-tag newl-ctag
                                    :newr-tag newr-ctag
@@ -1892,9 +1906,9 @@
 
 (define stsp-declon ((old-declon declonp)
                      (new-items trans-item-listp)
-                     (tag identp)
-                     (tag2 identp)
-                     (rmems ident-listp)
+                     (tag c::identp)
+                     (tag2 c::identp)
+                     (rmems c::ident-listp)
                      (stage stsp-stagep))
   :guard (and (declon-unambp old-declon)
               (declon-annop old-declon)
@@ -3460,9 +3474,9 @@
 
 (define stsp-ext-declon ((old-edeclon ext-declonp)
                          (new-items trans-item-listp)
-                         (tag identp)
-                         (tag2 identp)
-                         (rmems ident-listp)
+                         (tag c::identp)
+                         (tag2 c::identp)
+                         (rmems c::ident-listp)
                          (stage stsp-stagep)
                          (gin ginp))
   :guard (and (ext-declon-unambp old-edeclon)
@@ -3559,9 +3573,9 @@
 
 (define stsp-trans-item ((old-item trans-itemp)
                          (new-items trans-item-listp)
-                         (tag identp)
-                         (tag2 identp)
-                         (rmems ident-listp)
+                         (tag c::identp)
+                         (tag2 c::identp)
+                         (rmems c::ident-listp)
                          (stage stsp-stagep)
                          (gin ginp))
   :guard (and (trans-item-unambp old-item)
@@ -3627,9 +3641,9 @@
 
 (define stsp-trans-item-list ((old-items trans-item-listp)
                               (new-items trans-item-listp)
-                              (tag identp)
-                              (tag2 identp)
-                              (rmems ident-listp)
+                              (tag c::identp)
+                              (tag2 c::identp)
+                              (rmems c::ident-listp)
                               (stage stsp-stagep)
                               (gin ginp))
   :guard (and (trans-item-list-unambp old-items)
@@ -3696,9 +3710,9 @@
 
 (define stsp-trans-unit ((old-tunit trans-unitp)
                          (new-tunit trans-unitp)
-                         (tag identp)
-                         (tag2 identp)
-                         (rmems ident-listp)
+                         (tag c::identp)
+                         (tag2 c::identp)
+                         (rmems c::ident-listp)
                          (gin ginp))
   :guard (and (trans-unit-unambp old-tunit)
               (trans-unit-unambp new-tunit)
@@ -3725,9 +3739,9 @@
 (define stsp-gen-everything ((old-code code-ensemblep)
                              (new-code code-ensemblep)
                              (const-new symbolp)
-                             (tag identp)
-                             (tag2 identp)
-                             (rmems ident-listp))
+                             (tag c::identp)
+                             (tag2 c::identp)
+                             (rmems c::ident-listp))
   :guard (and (code-ensemble-unambp old-code)
               (code-ensemble-unambp new-code)
               (code-ensemble-annop old-code)
