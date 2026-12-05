@@ -10553,13 +10553,14 @@ and @(tsee include-book)"
  for a given book (@('.lisp') file), its file size (in bytes) and its
  write-date.</p>
 
- <p>You can arrange for a book-hash to be a checksum instead of an alist, which
- gives a bit greater security, as illustrated in an example provided below.
- See @(see checksum).  Nevertheless, the (default) use of book-hash alists may
- be worthwhile, in spite of the decreased security, because of faster times for
- @(tsee certify-book) and @(tsee include-book) when using book-hash alists
- instead of checksums.  If you want to use checksums, however, there are these
- two ways to do so.</p>
+ <p>You can arrange for a book-hash to be a @(see checksum) instead of an
+ alist, which gives a bit greater security, as illustrated in an example
+ provided below.  (This happens automatically during @(see
+ provisional-certification).)  Nevertheless, the (default) use of book-hash
+ alists may be worthwhile, in spite of the decreased security, because of
+ faster times for @(tsee certify-book) and @(tsee include-book) when using
+ book-hash alists instead of checksums.  If you want to use checksums, however,
+ there are these two ways to do so.</p>
 
  <ul>
 
@@ -10569,10 +10570,9 @@ and @(tsee include-book)"
  effect is to supply the argument @('ACL2_BOOK_HASH_ALISTP=NIL') with your
  @('\"make\"') command.</li>
 
- <li>After starting ACL2, set @(see state) global variable
- @('book-hash-alistp') to @('nil'), e.g.: @('(assign book-hash-alistp
- nil)').  (Set this variable to @('t') to revert to the default behavior:
- @('(assign book-hash-alistp t)').)</li>
+ <li>After starting ACL2, evaluate @('(set-book-hash-alistp nil
+ state)').  (Replace @('nil') by @('t') to revert to the default behavior:
+ @('(set-book-hash-alistp t state)').)</li>
 
  </ul>
 
@@ -10591,7 +10591,7 @@ and @(tsee include-book)"
  <p>Now start ACL2 and run these commands.</p>
 
  @({
- (assign book-hash-alistp t) ; a no-op, by default
+ (set-book-hash-alistp t state) ; a no-op, by default
  (certify-book \"foo\")
  (read-file \"foo.cert\" state)
  (quit)
@@ -10681,7 +10681,7 @@ and @(tsee include-book)"
  @({
  (certify-book \"sub\")
  (u)
- (assign book-hash-alistp t)
+ (set-book-hash-alistp t state)
  (certify-book \"top\") ; contains the event (include-book \"sub\")
  (u)
  (include-book \"top\") ; no problem!
@@ -10697,7 +10697,7 @@ and @(tsee include-book)"
  :u
  (certify-book \"top\") ; contains the event (include-book \"sub\")
  :u
- (assign book-hash-alistp t)
+ (set-book-hash-alistp t state)
  (certify-book \"sub\") ; now the book-hash for sub is an alist
  :u
  ; Error: mismatch for book-hash values for \"sub\" in
@@ -10705,16 +10705,17 @@ and @(tsee include-book)"
  (include-book \"top\")
  })
 
- <p>That said, ACL2 does not care about the current value of state global
- @('book-hash-alistp') at @('include-book') time.  For example, the following
- works without error: ACL2 sees the checksum stored in @('sub.cert'), so at
- @('include-book') time it computes a checksum for the book @('\"sub\"'), not
- an alist, even though @(''book-hash-alistp') has value @('t').</p>
+ <p>That said, ACL2 does not care about prior evaluations of
+ @('set-book-hash-alistp') at @('include-book') time.  For example, the
+ following works without error: ACL2 sees the checksum stored in @('sub.cert'),
+ so at @('include-book') time it computes a checksum for the book @('\"sub\"'),
+ not an alist, even if we previously evaluated @('(set-book-hash-alistp t
+ state)').</p>
 
  @({
- (assign book-hash-alistp nil)
+ (set-book-hash-alistp nil state)
  (certify-book \"foo\")
- (assign book-hash-alistp t)
+ (set-book-hash-alistp t state)
  (include-book \"foo\")
  })
 
@@ -110341,7 +110342,12 @@ it."
  proof attempt.  See @(see get-event-data) and @(see show-induction-records).
  Thanks to Grant Jurgensen for requesting such an enhancement.</p>
 
- <h3>Heuristic and Efficiency Improvements</h3>
+ <h3>Heuristic and Efficiency Changes</h3>
+
+ <p>@(csee Certificate) files produced using @(see provisional-certification)
+ now store checksums, to avoid a soundness issue (discussed further below).
+ This may slow down provisional certification for large collections of large
+ books.</p>
 
  <h3>Bug Fixes From AI via Eric Smith</h3>
 
@@ -111054,10 +111060,13 @@ it."
  during a proof about a @(see stobj-table).  See @(see community-book)
  @('system/tests/star1-stobj-let-creator-non-live.lisp').</p>
 
- <p>Fixed a soundness bug in @(see provisional-certification) that could occur
- when changing and recertifying a sub-book before the final certification takes
- place.  For details see a comment in ACL2 source function
- @('include-book-alist-uncertified-books').</p>
+ <p>Applied fixes for unsoundness in @(see provisional-certification), produced
+ with some help from AI, that could occur when changing and recertifying a
+ sub-book before the final certification takes place.  For some details see a
+ comment in ACL2 source function @('include-book-alist-uncertified-books'), and
+ for some examples, see @(see community-books)
+ @('system/tests/pcert-complete-recertified-sub-book.lisp') and
+ @('system/tests/pcert-complete-recertified-sub-book-2.lisp').</p>
 
  <p>Fixed a soundness bug in @(see tau) related to properly encoding the
  assumption that something is non-@('NIL') when it is also assumed to be not
@@ -122417,11 +122426,12 @@ arithmetic) for libraries of @(see books) for arithmetic reasoning.</p>")
  the end of @(tsee certify-book) is omitted for the Convert procedure, since it
  was performed towards the end of the Create procedure.</li>
 
- <li>The ``Complete'' procedure is invoked by calling @(tsee certify-book)
- with keyword argument @(':pcert :complete').  It checks that every included
+ <li>The ``Complete'' procedure is invoked by calling @(tsee certify-book) with
+ keyword argument @(':pcert :complete').  It checks that every included
  book (including every one that is @(tsee local)ly included) has a @('.cert')
- file that is at least as recent as the corresponding book.  The effect is to
- move @('bk.pcert1') to @('bk.cert').  Note that all arguments of
+ file that is at least as recent as the corresponding book, and that is
+ consistent with the information recorded for that book in @('bk.pcert1').  The
+ effect is to move @('bk.pcert1') to @('bk.cert').  Note that all arguments of
  @('certify-book') other than the @(':pcert') argument are ignored for this
  procedure, other than for some trivial argument checking.</li>
 
@@ -122510,12 +122520,12 @@ arithmetic) for libraries of @(see books) for arithmetic reasoning.</p>")
  command)s of the book or any sub-book, have been modified.</p>
 
  <p>Provisional certification makes it a bit easier for a determined user to
- subvert correctness.  For example, the Complete procedure only checks write
- dates to ensure that each sub-book's @('.cert') file is no older than the
- corresponding @('.lisp') file, but it does not look inside @('.cert') files of
- sub-books; in particular it does not look at their @(see book-hash)
- information.  Of course, the automatic dependency analysis provided by classic
- ACL2 `make'-based certification avoids accidental problems of this sort.  And,
+ subvert correctness.  For example, the Complete procedure checks write dates
+ to ensure that each sub-book's @('.cert') file is no older than the
+ corresponding @('.lisp') file, and it checks that the @(see book-hash)
+ information in that @('.cert') file has not changed since the proofs were
+ done.  Of course, the automatic dependency analysis provided by classic ACL2
+ `make'-based certification can avoid accidental problems of this sort.  And,
  book-hash information will indeed be applied at @(tsee include-book) time, at
  least for sub-books included non-@(see local)ly.</p>
 

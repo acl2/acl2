@@ -23174,6 +23174,7 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
     warnings-as-errors
     pc-output pc-ss-alist
     boot-strap-flg
+    book-hash-alistp
     ))
 
 ; There is a variety of state global variables, 'ld-skip-proofsp among them,

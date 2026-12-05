@@ -104,7 +104,7 @@ ACL2_COMPILE_FLG ?= :default
 # certification towards the certification of books.
 # export ACL2_PCERT
 
-export ACL2_PCERT_ARG ?=
+export ACL2_PCERT ?=
 export ACL2_OUTFILE_SUFFIX  ?=
 
 # Define the following variable as shown in the following example, in
@@ -193,16 +193,16 @@ all_pcert:
 %.pcert1: ACL2_OUTFILE_SUFFIX = .pcert1
 %.acl2x:  ACL2_OUTFILE_SUFFIX = .acl2x
 
-%.pcert0: ACL2_PCERT_ARG = CREATE
+%.pcert0: ACL2_PCERT = CREATE
 # Override:
-$(patsubst %, %.pcert0, $(ACL2_BOOKS_PCERT_ARG_T)): ACL2_PCERT_ARG = T
-%.pcert1: ACL2_PCERT_ARG = CONVERT
+$(patsubst %, %.pcert0, $(ACL2_BOOKS_PCERT_ARG_T)): ACL2_PCERT = T
+%.pcert1: ACL2_PCERT = CONVERT
 ifneq ($(ACL2_PCERT),)
-%.cert:   ACL2_PCERT_ARG = COMPLETE
+%.cert:   ACL2_PCERT = COMPLETE
 else
-%.cert:   ACL2_PCERT_ARG =
+%.cert:   ACL2_PCERT =
 endif
-%.acl2x:  ACL2_PCERT_ARG =
+%.acl2x:  ACL2_PCERT =
 
 define cert_cmd
 	echo "Making `pwd`/$@ on `date`"
