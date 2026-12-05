@@ -10,8 +10,8 @@
 
 ; See [books]/kestrel/c/syntax/grammar.lisp for background.
 
-; This file contains a grammar rule for character constants in the C17 dialects
-; [C17:6.4.4.4/1].
+; This file contains a grammar rule used to define character constants
+; in the C17 dialects [C17:6.4.4.4/1].
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

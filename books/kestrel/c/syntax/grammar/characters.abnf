@@ -10,7 +10,8 @@
 
 ; See [books]/kestrel/c/syntax/grammar.lisp for background.
 
-; This file contains grammar rules for source characters in all the C dialects.
+; This file contains grammar rules used to define source characters
+; in all the C dialects.
 ; These rules have no counterparts in the grammars in [C17] and [C23],
 ; except for the rule 'digit' [C17:6.4.2.1/1] [C23:6.4.3.1]
 ; and for the rule 'new-line' [C17:6.10/1] [C23:6.10.1].

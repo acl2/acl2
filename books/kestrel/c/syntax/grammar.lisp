@@ -238,13 +238,25 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defmacro defgrammar (name description)
-  (declare (xargs :guard (and (symbolp name) (stringp description))))
+; The optional scope designates the C dialects
+; whose grammars include the grammar rules (see GRAMMAR-FOR below).
+; It is omitted when the syntactic category has just one component file.
+
+(defmacro defgrammar (name category &optional scope)
+  (declare (xargs :guard (and (symbolp name)
+                              (stringp category)
+                              (or (null scope) (stringp scope)))))
   (b* ((const (packn-pos (list '*grammar- name '*) 'grammar))
        (file (str::cat "grammar/"
                        (str::downcase-string (symbol-name name))
                        ".abnf"))
-       (short (str::cat "Grammar rules for " description ".")))
+       (short (if scope
+                  (str::cat "Grammar rules used to define "
+                            category
+                            " in "
+                            scope
+                            ".")
+                (str::cat "Grammar rules for " category "."))))
     `(abnf::defgrammar ,const
        :short ,short
        :file ,file
@@ -253,11 +265,11 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defgrammar characters "source characters in all the C dialects")
+(defgrammar characters "source characters" "all the C dialects")
 
-(defgrammar characters-c17 "source characters in the C17 dialects")
+(defgrammar characters-c17 "source characters" "the C17 dialects")
 
-(defgrammar characters-c23 "source characters in the C23 dialects")
+(defgrammar characters-c23 "source characters" "the C23 dialects")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -265,50 +277,51 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defgrammar keywords-c17 "keywords in the C17 standard")
+(defgrammar keywords-c17 "keywords" "the C17 dialects")
 
-(defgrammar keywords-c23 "keywords in the C23 standard")
+(defgrammar keywords-c23 "keywords" "the C23 dialects")
 
 (defgrammar keywords-gcc-clang
-  "keywords in both the GCC and the Clang extensions")
+  "keywords"
+  "the dialects with GCC or Clang extensions")
 
-(defgrammar keywords-gcc
-  "keywords in the GCC extensions but not in the Clang extensions")
+(defgrammar keywords-gcc "keywords" "the dialects with GCC extensions")
 
-(defgrammar keywords-clang
-  "keywords in the Clang extensions but not in the GCC or CHERI extensions")
+(defgrammar keywords-clang "keywords" "the dialects with Clang extensions")
 
-(defgrammar keywords-cheri "keywords in the CHERI extensions")
+(defgrammar keywords-cheri "keywords" "the dialects with CHERI extensions")
 
-(defgrammar keywords-c17-noext "keywords in the C17 dialect without extensions")
+(defgrammar keywords-c17-noext "keywords" "the C17 dialect without extensions")
 
-(defgrammar keywords-c23-noext "keywords in the C23 dialect without extensions")
+(defgrammar keywords-c23-noext "keywords" "the C23 dialect without extensions")
 
-(defgrammar keywords-c17-gcc "keywords in the C17 dialect with GCC extensions")
+(defgrammar keywords-c17-gcc "keywords" "the C17 dialect with GCC extensions")
 
-(defgrammar keywords-c23-gcc "keywords in the C23 dialect with GCC extensions")
+(defgrammar keywords-c23-gcc "keywords" "the C23 dialect with GCC extensions")
 
 (defgrammar keywords-c17-clang-nocheri
-  "keywords in the C17 dialect
-   with Clang extensions and without CHERI extensions")
+  "keywords"
+  "the C17 dialect with Clang extensions and without CHERI extensions")
 
 (defgrammar keywords-c23-clang-nocheri
-  "keywords in the C23 dialect
-   with Clang extensions and without CHERI extensions")
+  "keywords"
+  "the C23 dialect with Clang extensions and without CHERI extensions")
 
 (defgrammar keywords-c17-clang-cheri
-  "keywords in the C17 dialect with Clang and CHERI extensions")
+  "keywords"
+  "the C17 dialect with Clang and CHERI extensions")
 
 (defgrammar keywords-c23-clang-cheri
-  "keywords in the C23 dialect with Clang and CHERI extensions")
+  "keywords"
+  "the C23 dialect with Clang and CHERI extensions")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defgrammar identifiers "identifiers in all the C dialects")
+(defgrammar identifiers "identifiers" "all the C dialects")
 
-(defgrammar identifiers-c17 "identifiers in the C17 dialects")
+(defgrammar identifiers-c17 "identifiers" "the C17 dialects")
 
-(defgrammar identifiers-c23 "identifiers in the C23 dialects")
+(defgrammar identifiers-c23 "identifiers" "the C23 dialects")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -320,34 +333,35 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defgrammar integer-constants "integer constants in all the C dialects")
+(defgrammar integer-constants "integer constants" "all the C dialects")
 
-(defgrammar integer-constants-c17 "integer constants in the C17 dialects")
+(defgrammar integer-constants-c17 "integer constants" "the C17 dialects")
 
-(defgrammar integer-constants-c23 "integer constants in the C23 dialects")
+(defgrammar integer-constants-c23 "integer constants" "the C23 dialects")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defgrammar floating-constants
-  "floating constants in all the C dialects")
+(defgrammar floating-constants "floating constants" "all the C dialects")
 
-(defgrammar floating-constants-c17
-  "floating constants in C17 dialects")
+(defgrammar floating-constants-c17 "floating constants" "the C17 dialects")
 
-(defgrammar floating-constants-c23
-  "floating constants in C23 dialects")
+(defgrammar floating-constants-c23 "floating constants" "the C23 dialects")
 
 (defgrammar floating-constants-c17-nogcc
-  "floating constants in C17 dialects without GCC extensions")
+  "floating constants"
+  "the C17 dialects without GCC extensions")
 
 (defgrammar floating-constants-c23-nogcc
-  "floating constants in C23 dialects without GCC extensions")
+  "floating constants"
+  "the C23 dialects without GCC extensions")
 
 (defgrammar floating-constants-c17-gcc
-  "floating constants in C17 dialect with GCC extensions")
+  "floating constants"
+  "the C17 dialect with GCC extensions")
 
 (defgrammar floating-constants-c23-gcc
-  "floating constants in C23 dialect with GCC extensions")
+  "floating constants"
+  "the C23 dialect with GCC extensions")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -359,37 +373,39 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defgrammar character-constants "character constants in all the C dialects")
+(defgrammar character-constants "character constants" "all the C dialects")
 
-(defgrammar character-constants-c17 "character constants in the C17 dialects")
+(defgrammar character-constants-c17 "character constants" "the C17 dialects")
 
-(defgrammar character-constants-c23 "character constants in the C23 dialects")
+(defgrammar character-constants-c23 "character constants" "the C23 dialects")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defgrammar simple-escapes-std
-  "simple escapes in the standard C dialects (i.e. without extensions)")
+  "simple escapes"
+  "the dialects without extensions")
 
 (defgrammar simple-escapes-ext
-  "simple escapes in the non-standard C dialects (i.e. with extensions)")
+  "simple escapes"
+  "the dialects with GCC or Clang extensions")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defgrammar constants-c17 "constants in the C17 dialects")
+(defgrammar constants-c17 "constants" "the C17 dialects")
 
-(defgrammar constants-c23 "constants in the C23 dialects")
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(defgrammar string-literals-c17 "string literals in the C17 dialects")
-
-(defgrammar string-literals-c23 "string literals in the C23 dialects")
+(defgrammar constants-c23 "constants" "the C23 dialects")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defgrammar punctuators-c17 "punctuators in the C17 dialects")
+(defgrammar string-literals-c17 "string literals" "the C17 dialects")
 
-(defgrammar punctuators-c23 "punctuators in the C23 dialects")
+(defgrammar string-literals-c23 "string literals" "the C23 dialects")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defgrammar punctuators-c17 "punctuators" "the C17 dialects")
+
+(defgrammar punctuators-c23 "punctuators" "the C23 dialects")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -398,18 +414,18 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defgrammar preprocessing-numbers-c17
-  "preprocessing numbers in the C17 dialects")
+  "preprocessing numbers"
+  "the C17 dialects")
 
 (defgrammar preprocessing-numbers-c23
-  "preprocessing numbers in the C23 dialects")
+  "preprocessing numbers"
+  "the C23 dialects")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defgrammar preprocessing-tokens-c17
-  "preprocessing tokens in the C17 dialects")
+(defgrammar preprocessing-tokens-c17 "preprocessing tokens" "the C17 dialects")
 
-(defgrammar preprocessing-tokens-c23
-  "preprocessing tokens in the C23 dialects")
+(defgrammar preprocessing-tokens-c23 "preprocessing tokens" "the C23 dialects")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -418,32 +434,38 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defgrammar preprocessing-expressions
-  "preprocessing expressions in all the C dialects")
+  "preprocessing expressions"
+  "all the C dialects")
 
 (defgrammar preprocessing-expressions-c17
-  "preprocessing expressions in the C17 dialects")
+  "preprocessing expressions"
+  "the C17 dialects")
 
 (defgrammar preprocessing-expressions-c23
-  "preprocessing expressions in the C23 dialects")
+  "preprocessing expressions"
+  "the C23 dialects")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defgrammar preprocessing-directives
-  "preprocessing directives in all the C dialects")
+  "preprocessing directives"
+  "all the C dialects")
 
 (defgrammar preprocessing-directives-c17
-  "preprocessing directives in the C17 dialects")
+  "preprocessing directives"
+  "the C17 dialects")
 
 (defgrammar preprocessing-directives-c23
-  "preprocessing directives in the C23 dialects")
+  "preprocessing directives"
+  "the C23 dialects")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defgrammar standard-pragmas "standard pragmas in all the C dialects")
+(defgrammar standard-pragmas "standard pragmas" "all the C dialects")
 
-(defgrammar standard-pragmas-c17 "standard pragmas in the C17 dialects")
+(defgrammar standard-pragmas-c17 "standard pragmas" "the C17 dialects")
 
-(defgrammar standard-pragmas-c23 "standard pragmas in the C23 dialects")
+(defgrammar standard-pragmas-c23 "standard pragmas" "the C23 dialects")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -455,40 +477,43 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defgrammar expressions
-  "expressions in all the C dialects")
+(defgrammar expressions "expressions" "all the C dialects")
 
-(defgrammar expressions-c17
-  "expressions in the C17 dialects")
+(defgrammar expressions-c17 "expressions" "the C17 dialects")
 
-(defgrammar expressions-c23
-  "expressions in the C23 dialects")
+(defgrammar expressions-c23 "expressions" "the C23 dialects")
 
 (defgrammar expressions-gcc-clang
-  "expressions in the GCC and Clang dialects")
+  "expressions"
+  "the dialects with GCC or Clang extensions")
 
 (defgrammar expressions-clang
-  "expressions in the Clang dialects")
+  "expressions"
+  "the dialects with Clang extensions")
 
 (defgrammar expressions-c17-noext
-  "expressions in the C17 dialect without extensions")
+  "expressions"
+  "the C17 dialect without extensions")
 
 (defgrammar expressions-c23-noext
-  "expressions in the C23 dialect without extensions")
+  "expressions"
+  "the C23 dialect without extensions")
 
 (defgrammar expressions-c17-gcc
-  "expressions in the C17 dialect with GCC extensions")
+  "expressions"
+  "the C17 dialect with GCC extensions")
 
 (defgrammar expressions-c17-clang
-  "expressions in the C17 dialects with Clang extensions
-   (with and without CHERI extensions)")
+  "expressions"
+  "the C17 dialects with Clang extensions")
 
 (defgrammar expressions-c23-gcc
-  "expressions in the C23 dialect with GCC extensions")
+  "expressions"
+  "the C23 dialect with GCC extensions")
 
 (defgrammar expressions-c23-clang
-  "expressions in the C23 dialects with Clang extensions
-   (with and without CHERI extensions)")
+  "expressions"
+  "the C23 dialects with Clang extensions")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
