@@ -98,7 +98,7 @@ carriage-return = %x0d ; CR
 ; which is based on Unicode bidirectional format characters,
 ; described above.
 ; [C17] and [C23] are silent on the matter.
-; For now we exclude all those characters in our extended characters.
+; For now we exclude all those characters from our extended characters.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
