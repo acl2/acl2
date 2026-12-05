@@ -12,7 +12,8 @@
 
 ; This file contains grammar rules for source characters in all the C dialects.
 ; These rules have no counterparts in the grammars in [C17] and [C23],
-; except for the rule 'digit' [C17:6.4.2.1/1] [C23:6.4.3.1].
+; except for the rule 'digit' [C17:6.4.2.1/1] [C23:6.4.3.1]
+; and for the rule 'new-line' [C17:6.10/1] [C23:6.10.1].
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -60,7 +61,7 @@ basic-character = letter
 ; These are the format characters in the ranges %x202A-202E and %x2066-2069.
 ; We also exclude high and low surrogates, which are in the range %xD800-DFFF:
 ; these never result from UTF-8 decoding,
-; but are only used in UFT-16 encoding;
+; but are only used in UTF-16 encoding;
 ; they are Unicode code points, but not Unicode scalar values.
 ; So the following are the "safe" non-ASCII characters that we support.
 
@@ -102,8 +103,6 @@ carriage-return = %x0d ; CR
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; The following is our (source) character set.
-; This rule name is not used in the rest of our ABNF grammar,
-; but it serves to clarify the character set.
 
 character = basic-character
           / extended-character
@@ -112,7 +111,7 @@ character = basic-character
 
 ; [C17] and [C23] do not prescribe how lines should be terminated,
 ; but assume a new-line character
-; [C17:5.1.1.2/1] [C17:5.2.1] [C23:5.2.1.2] [C23:5.3.1].
+; [C17:5.1.1.2/1] [C17:5.2.1/3] [C23:5.2.1.2] [C23:5.3.1].
 ; Given that we commit to ASCII/Unicode,
 ; it seems reasonable to define a new-line character as
 ; line feed, or carriage return, or carriage return and line feed;

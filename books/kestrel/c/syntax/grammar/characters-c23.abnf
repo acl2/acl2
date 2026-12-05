@@ -46,7 +46,7 @@ graphic-character-not-greater-than = %x21-2f ; ! " # $ % & ' ( ) * + , - . /
                                    / %x5b-60 ; [ \ ] ^ _ `
                                    / %x7b-7e ; { | } ~
 
-graphic-character-not-double-quote = %x21 ; !
+graphic-character-not-double-quote = %x21    ; !
                                    / %x23-2f ; # $ % & ' ( ) * + , - . /
                                    / %x3a-40 ; : ; < = > ? @
                                    / %x5b-60 ; [ \ ] ^ _ `

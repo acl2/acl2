@@ -211,7 +211,7 @@
      along with UTF-8 decoding of bytes into Unicode scalar values.
      Our ABNF grammar rules do not capture the requirement that
      a non-empty file ends with a new-line character
-     (see phase 3 in [C17:5.1.1.2] [C23:5.2.1.2]);
+     (see phase 2 in [C17:5.1.1.2] [C23:5.2.1.2]);
      this can be easily enforced outside the grammar as well;
      furthermore, GCC relaxes that requirement "
     (xdoc::ahref "https://gcc.gnu.org/onlinedocs/cpp/Initial-processing.html"
