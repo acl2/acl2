@@ -340,14 +340,6 @@
                                              :mut nil
                                              :name (irr-identifier)))
 
-(defirrelevant irr-maybe-named-param
-  :short "A witness of the parameters of function pointer types."
-  :type maybe-named-paramp
-  :body (make-maybe-named-param :info (irr-node-info)
-                                :attrs nil
-                                :name nil
-                                :type (irr-type)))
-
 (defirrelevant irr-path-in-expression
   :short "A witness of paths in expressions."
   :type path-in-expressionp
@@ -360,7 +352,8 @@
   :type path-expr-segmentp
   :body (make-path-expr-segment :info (irr-node-info)
                                 :ident (irr-path-ident-segment)
-                                :generic-args nil))
+                                :generic-args nil
+                                :type-path-fn nil))
 
 (defirrelevant irr-path-expression
   :short "A path-expression witness."
