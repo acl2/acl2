@@ -142,6 +142,21 @@
      This parameterization is work in progress:
      currently we have only some of the needed component files.")
    (xdoc::p
+    "The @('grammar/*.abnf') files are organized into groups,
+     where each group consists of one or more files
+     called @('grammar/<something>*.abnf'),
+     where @('<something>') describes a syntactic category
+     (e.g. @('keywords') or @('expressions')).
+     A file @('<something>.abnf') contains grammar rules
+     used to define the syntactic category in every C dialect.
+     The fact that a grammar rule applies to multiple dialects
+     does not mean that the syntax is the same in those dialects:
+     the grammar rule may reference nonterminals,
+     whose grammar rules are in other files and are dialect-dependent.
+     A file @('<something>-*.abnf') contains grammar rules
+     used to define the syntactic category in only some C dialects,
+     as described by the actual content of @('*') in the file name pattern.")
+   (xdoc::p
     "[C17:5.2.1] [C23:5.3.1] provide requirements on the source character set,
      i.e. the character set used to write the C code,
      but the details of this character set are implementation-dependent.
