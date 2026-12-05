@@ -10,8 +10,7 @@
 
 ; See [books]/kestrel/c/syntax/grammar.lisp for background.
 
-; This file contains grammar rules for the source character set
-; in the C23 dialects.
+; This file contains grammar rules for source characters in the C23 dialects.
 ; These rules have no counterparts in the grammar in [C23].
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

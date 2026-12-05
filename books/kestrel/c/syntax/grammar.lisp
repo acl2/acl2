@@ -254,11 +254,11 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defgrammar characters "the source character set in all the C dialects")
+(defgrammar characters "source characters in all the C dialects")
 
-(defgrammar characters-c17 "the source character set in the C17 dialects")
+(defgrammar characters-c17 "source characters in the C17 dialects")
 
-(defgrammar characters-c23 "the source character set in the C23 dialects")
+(defgrammar characters-c23 "source characters in the C23 dialects")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
