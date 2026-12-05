@@ -79,7 +79,10 @@
    (xdoc::p
     "The descriptions of @('Prepend'), @('L'), @('V') and @('T')
      use @('Indic_Syllabic_Category') and @('Hangul_Syllable_Type'),
-     which are not in this library, so they are not checked."))
+     whose books include this one;
+     they are checked in @(see indic-syllabic-category-theorems)
+     and @(see hangul-syllable-type-theorems),
+     with @('LV') and @('LVT') again."))
   :order-subtopics t
   :default-parent t)
 

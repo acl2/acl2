@@ -5,7 +5,8 @@ programming languages need: code points, the identifier and white space
 properties, normalization, scripts, the bidirectional classes and controls,
 the bidirectional algorithm, the properties that say which characters are
 safe in identifiers, the detection of strings that look alike or that
-mix scripts, and the names of the characters with their aliases.  It is a
+mix scripts, the names of the characters with their aliases, the
+encoding forms UTF-16 and UTF-32, and the grapheme clusters.  It is a
 shared library: nothing in it is specific to one language.
 
 The documentation is in XDOC (topic `unicode::unicode`); this file covers
@@ -106,9 +107,16 @@ validated.
 - A grapheme cluster is what a reader takes as one character, such as a
   letter with its accents or a flag made of two regional indicators.
   UAX #29 defines two kinds, the extended grapheme clusters, which it
-  recommends, and the legacy ones; this library has the extended ones.
+  recommends, and the legacy ones; this library has both.
   Its rules for the boundaries between clusters are numbered GB1 to
-  GB999.  `InCB` is short for the property `Indic_Conjunct_Break`.
+  GB999.  `InCB` is short for the property `Indic_Conjunct_Break`, and
+  `InSC` for `Indic_Syllabic_Category`.
+- The Hangul script writes a syllable as a block of jamo: a leading
+  consonant, a vowel and possibly a trailing consonant, whose values of
+  `Hangul_Syllable_Type` are `L`, `V` and `T`.  A precomposed Hangul
+  syllable is one character for a block, `LV` without a trailing
+  consonant and `LVT` with one.  The choseong and jungseong fillers stand
+  for a missing leading consonant and a missing vowel.
 - An emoji sequence is an emoji made of several code points (UTS #51,
   Section 1.4.5), such as a flag, a keycap, an emoji with a skin tone or a
   family.  UTS #51 numbers its definitions ED-1 to ED-28.  RGI stands for
@@ -147,11 +155,16 @@ validated.
 | `mixed-scripts` | Mixed-script detection: the augmented script set of a code point, the resolved script set of a list (`resolved-script-set`), and whether a list is single-script (`single-script-p`). |
 | `mixed-numbers` | Mixed-number detection: whether a list has decimal digits of more than one system (`mixed-number-systems-p`). |
 | `identifier-chunks` | The identifier word boundaries of UTS #55 (`identifier-word-boundary-p`) and the chunks of an identifier (`identifier-chunks`), with the proofs that the chunks put together are the identifier and that no chunk is empty. |
-| `grapheme-clusters` | The rules of UAX #29, Section 3.1.1, for the boundaries of grapheme clusters (`grapheme-boundary-rule-at`, `grapheme-boundary-p`), with the form of rule GB9c of each version, and the extended grapheme clusters of a list of code points (`grapheme-clusters`), with the proofs that no cluster is empty, that the clusters put together are the list, and that the clusters are the pieces between the positions whose rules make a boundary (`grapheme-pieces`). |
-| `grapheme-clusters-normalization` | The extended grapheme clusters of canonically equivalent lists (UAX #29, Section 3): the proof that for a list without U+21AE the clusters of its NFD form are the NFD forms of its clusters (`grapheme-clusters-of-nfd`), so that canonical equivalents without U+21AE have clusters that are canonical equivalents one by one, and a list with U+21AE for which that fails. |
+| `grapheme-clusters` | The rules of UAX #29, Section 3.1.1, for the boundaries of grapheme clusters (`grapheme-boundary-rule-at`, `grapheme-boundary-p`), with the form of rule GB9c of each version, and the extended grapheme clusters of a list of code points (`grapheme-clusters`), with the proofs that no cluster is empty, that the clusters put together are the list, and that the clusters are the pieces between the positions whose rules make a boundary (`grapheme-pieces`).  The legacy grapheme clusters (`legacy-grapheme-boundary-p`, `legacy-grapheme-clusters`), whose rules leave out GB9a, GB9b and GB9c, with the proof that every boundary of the extended clusters is a boundary of the legacy ones. |
+| `grapheme-clusters-normalization` | The grapheme clusters of canonically equivalent lists (UAX #29, Section 3): the proof that for a list without U+21AE the clusters of its NFD form are the NFD forms of its clusters, for the extended clusters (`grapheme-clusters-of-nfd`) and the legacy ones (`legacy-grapheme-clusters-of-nfd`), so that canonical equivalents without U+21AE have clusters that are canonical equivalents one by one, and a list with U+21AE for which that fails.  The features of UAX #29, Section 6.1: no boundary between two nonspacing marks, nor between a base character and a nonspacing mark after it, in both variants. |
+| `grapheme-cluster-regexes` | The regular expressions of the grapheme clusters of UAX #29, Tables 1b and 1c, for each version (`legacy-grapheme-cluster-regex`, `extended-grapheme-cluster-regex`), as values of a type of regular expressions over sets of code points (`regex`, `regex-set`), with their matches in the order in which a backtracking matcher tries them (`regex-match-lengths`), so that the first match is the first, and the clusters that a regular expression determines (`regex-clusters`).  That these are the clusters of the rules is checked by a test, not proved. |
+| `hangul-syllable-type` | `Hangul_Syllable_Type` (`code-point-hangul-syllable-type`), with the proofs that the values `L`, `V`, `T`, `LV` and `LVT` of `Grapheme_Cluster_Break` are what UAX #29, Table 2, describes with it. |
+| `indic-syllabic-category` | `Indic_Syllabic_Category` (`code-point-indic-syllabic-category`), with the proof that the value `Prepend` of `Grapheme_Cluster_Break` is what UAX #29, Table 2, describes with it. |
+| `indic-conjunct-break-derivation` | The derivation of `Indic_Conjunct_Break` of UAX #44 for each version, from `Indic_Syllabic_Category`, `Grapheme_Cluster_Break` and the scripts (`derived-linker-ranges`, `derived-consonant-ranges`, `derived-extend-ranges`), with the proof that the property is what it derives. |
+| `hangul-syllable-boundaries` | The boundaries of the Hangul syllable blocks of UAX #29, Section 8 (`hangul-syllable-break-p`, `hangul-syllables`), with the proof that between two jamo or precomposed syllables they are the boundaries of the grapheme clusters; the standard Korean syllable blocks (`standard-korean-syllable-block-p`), with the proof that they are the lists of the form `(L+ V+ T*) \| (L* LV V* T*) \| (L* LVT T*)`, that the precomposed syllables are blocks, and that the modern blocks have one-character precomposed forms; and the fillers that make the syllables of a sequence of jamo into standard blocks (`hangul-standard-syllables`), with the proof that they do and the examples of UAX #29, Table 7. |
 | `grapheme-cluster-break` | `Grapheme_Cluster_Break` (`code-point-grapheme-cluster-break`), with the proofs that its values are what UAX #29, Table 2, describes: `Extend` is `Grapheme_Extend` or `Emoji_Modifier`, `SpacingMark` and `Control` are as described (except that the tag characters are `Extend`, not `Control`), and `LV` and `LVT` are the Hangul syllables without and with a trailing consonant. |
 | `grapheme-extend` | `Grapheme_Extend` and `Other_Grapheme_Extend`, with the proof that `Grapheme_Extend` is `Me`, `Mn` and `Other_Grapheme_Extend`. |
-| `indic-conjunct-break` | `Indic_Conjunct_Break` (`code-point-indic-conjunct-break`), with the proof that its three lists of ranges have no code point in common. |
+| `indic-conjunct-break` | `Indic_Conjunct_Break` (`code-point-indic-conjunct-break`), with the proof that its three lists of ranges have no code point in common.  Its derivation is in `indic-conjunct-break-derivation`. |
 | `variation-sequences` | The variation sequences (`variation-sequence-p`), with their first code points (`variation-base-p`), and the standardized and emoji variation sequences that the UCD lists (`standardized-variation-sequence-p`, `emoji-variation-sequence-p`).  The proofs that each listed sequence is a variation sequence, that a standardized one uses a Mongolian free variation selector exactly when its first code point is Mongolian, that an emoji one is an emoji character with U+FE0E or U+FE0F and that the other of the two is listed with it, that no sequence is listed as both, and that every variation sequence is one extended grapheme cluster. |
 | `emoji-sequences` | The emoji sequences of UTS #51 (`emoji-sequence-p`), with a predicate for each kind (presentation, modifier, flag, tag, keycap, core and ZWJ sequences), and the RGI emoji sets (`basic-emoji-p`, the lists of the keycap sequences, `rgi-emoji-modifier-sequence-p`, `rgi-emoji-flag-sequence-p`, `rgi-emoji-tag-sequence-p`, `rgi-emoji-zwj-sequence-p`, and their union `rgi-emoji-p`).  The proofs that the sets are what UTS #51 describes, that each RGI sequence is of its kind, that every RGI emoji, every emoji core sequence and every emoji tag sequence is one extended grapheme cluster, and that some emoji ZWJ sequences are two. |
 | `pattern-white-space` | `Pattern_White_Space`. |
@@ -229,13 +242,15 @@ validated.
 | `block-tables` | The runs of `Block`, whose values are the names of the blocks, as strings. |
 | `identifier-type-tables` | The fixtype of the twelve values of `Identifier_Type`, and the runs of that property, whose values are lists of types. |
 | `grapheme-cluster-break-tables` | The fixtype of the fourteen values of `Grapheme_Cluster_Break`, and the runs of that property. |
+| `hangul-syllable-type-tables` | The fixtype of the six values of `Hangul_Syllable_Type`, and the runs of that property. |
+| `indic-syllabic-category-tables` | The fixtype of the thirty-seven values of `Indic_Syllabic_Category`, and the runs of that property. |
 | `name-tables` | The fixtypes of the tables of the names: the tree maps from code points to names, the patterns of the names that end in the code point, and the tree maps from the keys of loose matching to code points.  The fixtypes of the aliases of the names, of their types, and of the tree maps from code points to lists of aliases. |
 | `coverage` | Documentation only: what the library models of each Unicode specification, what it does not, and for which programming languages that is enough. |
 | `top` | All of the above, and the overview topics of the documentation. |
 | `data/v<version>/` | **Generated** tables, from files of the Unicode Character Database, three data files of UTS #39 and two of UTS #51 (see "The data"). |
 | `data/bidi/` | **Generated**: the two conformance files of the bidirectional algorithm, which are the same for all the supported versions. |
 | `data/names/` | **Generated**: the names of the Hangul syllables as `DerivedName.txt` lists them, which are the same for all the supported versions.  Only a test loads it. |
-| `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt` and `GraphemeBreakTest.txt`, examples of emoji sequences and variation sequences, and the examples of the encoding forms and schemes in Chapter 3 of the Standard. |
+| `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt` and `GraphemeBreakTest.txt`, the sample grapheme clusters of UAX #29, Table 1a, the regular expressions of the grapheme clusters against the rules, examples of emoji sequences and variation sequences, and the examples of the encoding forms and schemes in Chapter 3 of the Standard. |
 | `tools/` | The generator of the data books, and the pinned SHA-256 of its inputs. |
 | `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, to compare the grapheme clusters of random strings with the Rust crate `unicode-segmentation` and with ICU, to compare the RGI emoji sets with ICU, and to compare the encoders and decoders of UTF-16 and UTF-32 with the codecs of Python. |
 
@@ -761,6 +776,36 @@ about the clusters and the properties:
   `Extend`, the `Indic_Conjunct_Break` `Extend` or `Linker`, and not
   `Extended_Pictographic`; and the rules see the canonical decomposition
   of every code point but U+21AE as they see the code point.
+- `legacy-grapheme-boundary-p-when-grapheme-boundary-p`: every boundary
+  of the extended grapheme clusters is a boundary of the legacy ones.
+  `legacy-grapheme-clusters-of-nfd` and
+  `legacy-grapheme-clusters-when-canonical-equivalent-p`: the same as
+  for the extended clusters, for the legacy ones.
+- `grapheme-boundary-p-between-nonspacing-marks` and
+  `grapheme-boundary-p-between-base-character-and-nonspacing-mark`: in
+  both variants, no boundary within a sequence of nonspacing marks, nor
+  between a base character and a nonspacing mark after it (UAX #29,
+  Section 6.1).
+- `grapheme-cluster-break-ranges-of-prepend`, and
+  `grapheme-cluster-break-ranges-of-l` and four more: the values
+  `Prepend`, `L`, `V`, `T`, `LV` and `LVT` of `Grapheme_Cluster_Break` are
+  what UAX #29, Table 2, describes with `Indic_Syllabic_Category` and
+  `Hangul_Syllable_Type`, with the Kirat Rai vowel signs that it adds to
+  `V`.  `indic-conjunct-break-linker-ranges-derivation` and two more:
+  `Indic_Conjunct_Break` is what UAX #44 derives it from, in each version.
+- `grapheme-boundary-p-between-hangul-characters`: between two jamo or
+  precomposed Hangul syllables, there is a boundary of the grapheme
+  clusters, in both variants, exactly where there is a syllable break
+  (UAX #29, Section 8, Table 6).
+  `standard-korean-syllable-block-p-in-terms-of-form`: the standard
+  Korean syllable blocks are the lists of the form `(L+ V+ T*) | (L* LV
+  V* T*) | (L* LVT T*)` (UAX #29, Section 8.1).
+  `nfc-of-modern-standard-korean-syllable-blocks`: a modern leading
+  consonant and vowel, with or without a trailing consonant, have an NFC
+  of one precomposed syllable.
+  `standard-korean-jamo-sequence-listp-of-hangul-standard-syllables`:
+  with the fillers of UAX #29, Section 8.2, the syllables of a sequence
+  of jamo are standard Korean syllable blocks.
 
 About emoji sequences (UTS #51) and variation sequences.  What says that
 the sets are right is the comparison with ICU (see "Validation"); these
@@ -1163,8 +1208,13 @@ supported version, and nothing else of this library.
 | `grapheme-extend-p`, `other-grapheme-extend-p` | `grapheme-extend` | `general-category`, `range-operations`, `range-trees`, and the books that those load | `derived-core-properties`, `prop-list`, `derived-general-category` |
 | `code-point-indic-conjunct-break`; the type `indic-conjunct-break` | `indic-conjunct-break` | `code-points`, `versions`, `ranges`, `range-trees`, `range-operations` | `derived-core-properties` |
 | `code-point-grapheme-cluster-break`, `grapheme-cluster-break-ranges`; the type `grapheme-cluster-break` | `grapheme-cluster-break` | `grapheme-cluster-break-tables`, `grapheme-extend`, `emoji`, `default-ignorable`, `prepended-concatenation-marks`, `hangul`, and the books that those load | `grapheme-break-property`, and the tables of those books |
-| `grapheme-clusters`, `grapheme-boundary-p`, `grapheme-boundary-rule-at`, `grapheme-boundary-rules`, `grapheme-pieces`; the type `grapheme-boundary-rule` | `grapheme-clusters` | `grapheme-cluster-break`, `indic-conjunct-break`, and the books that those load | the tables of those books |
-| `nfd-of-each`, and the theorem `grapheme-clusters-of-nfd` | `grapheme-clusters-normalization` | `grapheme-clusters`, `normalization`, and the books that those load | the tables of those books |
+| `grapheme-clusters`, `grapheme-boundary-p`, `grapheme-boundary-rule-at`, `grapheme-boundary-rules`, `grapheme-pieces`, `legacy-grapheme-clusters`, `legacy-grapheme-boundary-p`; the type `grapheme-boundary-rule` | `grapheme-clusters` | `grapheme-cluster-break`, `indic-conjunct-break`, and the books that those load | the tables of those books |
+| `nfd-of-each`, and the theorems `grapheme-clusters-of-nfd` and `legacy-grapheme-clusters-of-nfd` | `grapheme-clusters-normalization` | `grapheme-clusters`, `normalization`, `code-point-types`, and the books that those load | the tables of those books |
+| `legacy-grapheme-cluster-regex`, `extended-grapheme-cluster-regex`, `regex-clusters`, `regex-match-lengths`; the types `regex` and `regex-set` | `grapheme-cluster-regexes` | `grapheme-clusters`, and the books that it loads | the tables of those books |
+| `code-point-hangul-syllable-type`, `hangul-syllable-type-ranges`; the type `hangul-syllable-type` | `hangul-syllable-type` | `hangul-syllable-type-tables`, `grapheme-cluster-break`, and the books that those load | `hangul-syllable-type`, and the tables of those books |
+| `code-point-indic-syllabic-category`, `indic-syllabic-category-ranges`; the type `indic-syllabic-category` | `indic-syllabic-category` | `indic-syllabic-category-tables`, `grapheme-cluster-break`, and the books that those load | `indic-syllabic-category`, and the tables of those books |
+| `derived-linker-ranges`, `derived-consonant-ranges`, `derived-extend-ranges` | `indic-conjunct-break-derivation` | `indic-syllabic-category`, `indic-conjunct-break`, `scripts`, and the books that those load | the tables of those books |
+| `hangul-syllable-break-p`, `hangul-syllables`, `standard-korean-syllable-block-p`, `standard-korean-syllable-form-p`, `hangul-standard-syllables` | `hangul-syllable-boundaries` | `hangul-syllable-type`, `grapheme-clusters`, `normalization`, and the books that those load | the tables of those books |
 | `variation-base-p`, `variation-sequence-p`, `standardized-variation-sequence-p`, `emoji-variation-sequence-p`, `mongolian-free-variation-selector-p` | `variation-sequences` | `grapheme-clusters`, `variation-selectors`, `code-point-types`, `combining-classes`, `quick-check`, `scripts`, and the books that those load | `variation-sequences`, and the tables of those books |
 | `emoji-sequence-p` and the predicates of its kinds, `zwj-split`, `basic-emoji-p`, `rgi-emoji-p` and the predicates and lists of the RGI sets | `emoji-sequences` | `emoji`, `variation-sequences`, and the books that those load | `emoji-sequences`, and the tables of those books |
 | `code-point-general-category`, `general-category-ranges`, `assigned-p`; the type `general-category` and its predicates such as `general-category-letter-p` | `general-category` | `code-points`, `versions`, `ranges`, `range-trees`, `general-category-tables` | `derived-general-category` |
@@ -1326,6 +1376,8 @@ of UTS #39, and from two data files of UTS #51:
 | `NormalizationTest.txt` | `normalization-test` | The conformance test vectors |
 | `auxiliary/GraphemeBreakProperty.txt` | `grapheme-break-property` | `Grapheme_Cluster_Break` |
 | `auxiliary/GraphemeBreakTest.txt` | `grapheme-break-test` | The test of the grapheme clusters: for each line, the code points and the rules of its positions |
+| `HangulSyllableType.txt` | `hangul-syllable-type` | `Hangul_Syllable_Type` |
+| `IndicSyllabicCategory.txt` | `indic-syllabic-category` | `Indic_Syllabic_Category` |
 
 Three more files are read only to interpret or cross-check those:
 `PropertyValueAliases.txt`, `CompositionExclusions.txt`, and
@@ -1697,6 +1749,21 @@ there is no formal specification to prove that against.  The evidence is:
   breaks.  Then examples, among them the change of rule GB9c in 18.0.0: a
   Devanagari virama with no consonant before it keeps the consonant after
   it in its cluster in 18.0.0 and not in 17.0.0.
+- `grapheme-clusters`: the sample grapheme clusters of UAX #29, Table 1a,
+  in both variants and the three versions: those that are one cluster in
+  both, those that are one extended cluster and several legacy ones, and
+  the two samples of tailored clusters, which are two default clusters.
+- `grapheme-cluster-regexes`: the regular expressions of UAX #29, Table
+  1b, against the rules, in both variants and the three versions: on
+  every line of `GraphemeBreakTest.txt`, on every list of up to four code
+  points taken from one code point for each combination of the values of
+  `Grapheme_Cluster_Break`, `Indic_Conjunct_Break` and
+  `Extended_Pictographic` (18 combinations in 16.0.0 and 17.0.0, 19 in
+  18.0.0), and on 1,000 longer lists of such code points for each
+  version.  The same comparison on every list of up to five such code
+  points was run once, on 2026-12-03, outside the certified books, with
+  the regular expression engine of Python, which also takes the first
+  match.
 - `emoji-sequences`: examples of each kind of emoji sequence, in and out
   of the RGI sets (a flag of two regional indicators that is no region, a
   keycap without U+FE0F, an emoji that is new in 17.0.0), of their
@@ -2557,20 +2624,21 @@ current ones when the items were last checked, between 2026-11-30 and
 - UAX #29, Section 3, says that grapheme clusters, legacy and extended,
   remain unchanged across all canonically equivalent forms of a text, so
   that the boundaries are the same whether the text is in NFC or in NFD.
-  For the extended grapheme clusters, that fails in 16.0.0, 17.0.0 and
-  18.0.0 because of one character, U+21AE LEFT RIGHT ARROW WITH STROKE.
+  For both variants, that fails in 16.0.0, 17.0.0 and 18.0.0 because of
+  one character, U+21AE LEFT RIGHT ARROW WITH STROKE.
   Its canonical decomposition is U+2194 LEFT RIGHT ARROW followed by
   U+0338 COMBINING LONG SOLIDUS OVERLAY, and U+2194 has
   `Extended_Pictographic`, which U+21AE does not have.  Rule GB11 keeps a
   zero width joiner with a pictograph after it, so U+1F468 MAN, U+200D
-  ZERO WIDTH JOINER, U+21AE is two extended grapheme clusters, and its
-  NFD form, U+1F468, U+200D, U+2194, U+0338, is one
+  ZERO WIDTH JOINER, U+21AE is two grapheme clusters, extended or
+  legacy, and its NFD form, U+1F468, U+200D, U+2194, U+0338, is one
   (`grapheme-clusters-of-nfd-counterexample`).  U+21AE, U+200D, U+1F468
   is two clusters too, and its NFD form one.  ICU 76.1, 77.1, 78.3 and
   79.1 give the same clusters as the library for these four strings.
   U+21AE is the only exception: the library proves that for a text
-  without U+21AE, the extended grapheme clusters of its NFD form are the
-  NFD forms of its clusters (`grapheme-clusters-of-nfd`), so that two
+  without U+21AE, the grapheme clusters of its NFD form are the NFD forms
+  of its clusters, for the extended clusters (`grapheme-clusters-of-nfd`)
+  and the legacy ones (`legacy-grapheme-clusters-of-nfd`), so that two
   canonically equivalent texts without U+21AE have clusters that are
   canonically equivalent one by one.  The fix could be to give U+21AE
   `Extended_Pictographic`, or to state the exception.
@@ -2598,6 +2666,17 @@ current ones when the items were last checked, between 2026-11-30 and
   emoji ZWJ sequences of two grapheme clusters each, in 16.0.0, 17.0.0
   and 18.0.0 (`emoji-zwj-sequences-of-two-grapheme-clusters`).  The note
   is the same in the revisions of UTS #51 for the three versions.
+- UAX #29, Section 8.2, Figure 6, gives the rules that insert the
+  fillers into a syllable of jamo, such as the one by which `L [^V]`
+  becomes `L Vf [^V]`, where `[^V]` is a character that is not `V`, or
+  no character.  Read as
+  applying wherever the pattern matches, the rules would insert a filler
+  after each `L` of the syllable `LL`, giving `LVfLVf`; Table 7 shows
+  `LLVf`, and `LfVV` and `LfVfTT` for `VV` and `TT`.  So the rules apply
+  at the syllable breaks only, which the figure does not say.  The
+  library inserts the fillers that way (`hangul-syllable-with-fillers`),
+  checks the examples of Table 7, and proves that every syllable then
+  has the form `L+ V+ T*`.  This is a gap, not an error.
 - UAX #31 and UAX #44 do not say what the X of `XID_Start` and
   `XID_Continue` stands for (see "Abbreviations", above).  This is a gap,
   not an error.
@@ -2698,11 +2777,12 @@ three for each value, which have only the name of the value in them.
 The rule of this library: when one form generates more than 50
 documentation topics, and they say nothing that one written topic could
 not say, the form goes inside `xdoc::without-xdoc` (book `xdoc/alter`),
-and one topic is written for it.  Three types are over the line:
+and one topic is written for it.  Four types are over the line:
 
 | Type | Values | Generated topics, turned off |
 |---|---|---|
 | `script` | 179 | 543 |
+| `indic-syllabic-category` | 37 | 117 |
 | `general-category` | 30 | 96 |
 | `bidi-class` | 23 | 75 |
 
@@ -2719,7 +2799,7 @@ For `script`, the list of the values in the topic is generated from
 
 The rule is about topics without content.  It does not turn off topics
 that show a definition: the functions that `defruns` introduces for each
-table of runs (17 topics for each of six properties) keep theirs, because
+table of runs (19 topics for each of nine properties) keep theirs, because
 the macro writes their definitions, and their topics are where those and
 their theorems can be read.  The smaller types of the same kind
 (`identifier-type`, with 12 values and 42 topics; `grapheme-cluster-break`
@@ -2727,14 +2807,16 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 1,810 topics.  The books of the
+With this, the library has about 2,020 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
-books of the display of names 39, the books of the grapheme clusters
-and their three properties 178, the books of the emoji sequences and
-of the variation sequences 39, and the books of UTF-16, UTF-32 and their
-encoding schemes 65.
+books of the display of names 39, the books of the grapheme clusters,
+of their regular expressions, of the Hangul syllables and of the five
+properties that they use 391 (94 of them for the regular expressions,
+whose two types have constructors with fields), the books of the emoji
+sequences and of the variation sequences 39, and the books of UTF-16,
+UTF-32 and their encoding schemes 65.
 
 ## Performance
 
@@ -2797,7 +2879,7 @@ UTF-32, and the checks of well-formedness, go through their input once
 and are tail recursive in execution: decoding three million UTF-16 code
 units takes about a fifth of a second.
 
-Certifying all the 211 books from scratch, the tests and the generated
+Certifying all the 226 books from scratch, the tests and the generated
 tables included, takes about seven minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about twenty to forty-five seconds each:

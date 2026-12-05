@@ -1577,7 +1577,13 @@
        among which it chooses.
        In a @('TypeBoundWhereClauseItem'),
        @('for-lifetimes') holds the parameters of @('ForLifetimes'),
-       and the bounds have no element when none is written."))
+       and the bounds have no element when none is written.")
+     (xdoc::p
+      "The constructor @('type-equality-where-clause-item')
+       is for two types with @('=') or @('==') between them,
+       which is not in the Reference:
+       rustc's parser accepts it, and a later check rejects it.
+       @('eq-eq') says whether @('==') is written."))
     (:lifetime-where-clause-item ((info node-info)
                                   (lifetime lifetime)
                                   (bounds lifetime-bounds))
@@ -1587,6 +1593,12 @@
                                     (type type)
                                     (bounds type-param-bounds))
      :base-name type-bound-where-clause-item)
+    (:type-equality-where-clause-item ((info node-info)
+                                       (for-lifetimes generic-params-option)
+                                       (left type)
+                                       (eq-eq bool)
+                                       (right type))
+     :base-name type-equality-where-clause-item)
     :pred where-clause-itemp
     :measure (two-nats-measure (acl2-count x) 0))
 
@@ -1639,7 +1651,12 @@
        and @('for-lifetimes') holds the parameters of @('ForLifetimes');
        at most one of the last two is there.
        A use bound has the arguments between @('<') and @('>'),
-       and whether a comma follows the last one."))
+       and whether a comma follows the last one;
+       @('paren') says whether it is in parentheses,
+       which the Reference does not allow
+       and rustc's parser accepts for the first bound
+       of a trait object without @('dyn'), as in @('(use<'a>) + Send'),
+       which a later check rejects."))
     (:lifetime ((lifetime lifetime)))
     (:trait-bound ((info node-info)
                    (paren bool)
@@ -1648,6 +1665,7 @@
                    (path type-path))
      :base-name trait-bound)
     (:use-bound ((info node-info)
+                 (paren bool)
                  (args use-bound-generic-arg-list)
                  (final-comma bool))
      :base-name use-bound)
@@ -1868,7 +1886,12 @@
        held by the constructor @('type-macro-invocation').
        @('ImplTraitTypeOneBound') and @('TraitObjectTypeOneBound')
        are restrictions of @('ImplTraitType') and @('TraitObjectType')
-       to one trait bound.")
+       to one trait bound.
+       The constructor @('typeof-type') is for @('typeof') and
+       an expression in parentheses,
+       which is not in the Reference:
+       rustc's parser accepts it, and a later check rejects it,
+       since @('typeof') is a reserved keyword.")
      (xdoc::p
       "Some components record how the type is written.
        In a trait object type, @('dyn') says whether @('dyn') is written.
@@ -1878,11 +1901,21 @@
        which stands for two references,
        although the Reference's rule has only @('&').
        In a bare function type,
-       @('for-lifetimes') holds the parameters of @('ForLifetimes'),
-       and @('variadic') says whether
-       @('MaybeNamedFunctionParametersVariadic') is the form
-       of the parameters, which then end with a comma,
-       the outer attributes @('variadic-attrs'), and @('...')."))
+       @('for-lifetimes') holds the parameters of @('ForLifetimes').")
+     (xdoc::p
+      "The parameters of a bare function type are
+       an optional self parameter, function parameters,
+       and whether a comma follows the last one,
+       as for a function (see @('function') in @(tsee item)).
+       This follows rustc's parser,
+       which parses them as it parses the parameters of a function,
+       without requiring names.
+       So it accepts @('...') with a name, or with no parameter before it,
+       or with a comma after it, all of which rustc compiles,
+       and patterns and self parameters, which a later check rejects.
+       The Reference's @('MaybeNamedParam') and
+       @('MaybeNamedFunctionParametersVariadic') are restrictions
+       of these parameters."))
     (:parenthesized-type ((info node-info)
                           (type type))
      :base-name parenthesized-type)
@@ -1926,13 +1959,15 @@
     (:bare-function-type ((info node-info)
                           (for-lifetimes generic-params-option)
                           (qualifiers function-type-qualifiers)
-                          (parameters maybe-named-param-list)
+                          (self-param self-param-option)
+                          (parameters function-param-list)
                           (final-comma bool)
-                          (variadic bool)
-                          (variadic-attrs attribute-list)
                           (return-type type-option))
      :base-name bare-function-type)
     (:macro-invocation ((invocation macro-invocation)))
+    (:typeof-type ((info node-info)
+                   (expression expression))
+     :base-name typeof-type)
     :pred typep
     :measure (two-nats-measure (acl2-count x) 0))
 
@@ -1950,29 +1985,6 @@
     :pred type-optionp
     :measure (two-nats-measure (acl2-count x) 1))
 
-  ;;;;;;;;;;;;;;;;;;;;
-
-  (fty::defprod maybe-named-param
-    :short "Fixtype of the parameters of function pointer types."
-    :long
-    (xdoc::topstring
-     (xdoc::p
-      "This is @('MaybeNamedParam'):
-       outer attributes, an optional name, and a type."))
-    ((info node-info)
-     (attrs attribute-list)
-     (name identifier-or-underscore-option)
-     (type type))
-    :pred maybe-named-paramp
-    :measure (two-nats-measure (acl2-count x) 1))
-
-  (fty::deflist maybe-named-param-list
-    :short "Fixtype of lists of parameters of function pointer types."
-    :elt-type maybe-named-param
-    :true-listp t
-    :elementp-of-nil nil
-    :pred maybe-named-param-listp
-    :measure (two-nats-measure (acl2-count x) 0))
 
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
   ;; Paths.
@@ -1999,12 +2011,19 @@
      (xdoc::p
       "This is @('PathExprSegment'):
        a path identifier segment, and optional generic arguments,
-       which follow @('::')."))
+       which follow @('::').")
+     (xdoc::p
+      "The segment can have instead the arguments of a function trait,
+       after @('::'), as in @('a::(u8)'),
+       which is not in the Reference:
+       rustc's parser accepts it, and a later check rejects it.
+       At most one of @('generic-args') and @('type-path-fn') is there."))
     ((info node-info)
      (ident path-ident-segment)
-     (generic-args generic-args-option))
+     (generic-args generic-args-option)
+     (type-path-fn type-path-fn-option))
     :pred path-expr-segmentp
-    :measure (two-nats-measure (acl2-count x) 3))
+    :measure (two-nats-measure (acl2-count x) 4))
 
   (fty::deflist path-expr-segment-list
     :short "Fixtype of lists of segments of paths in expressions."
@@ -2163,19 +2182,31 @@
        as a predicate says.
        Its alternative @('SimplePathSegment') has no constructor:
        a segment is a type path of one segment,
-       which is a type argument."))
+       which is a type argument.")
+     (xdoc::p
+      "A @('GenericArgsBinding') or a @('GenericArgsBounds')
+       has a segment of a type path
+       where the Reference's rules have an identifier
+       and optional generic arguments.
+       This follows rustc's parser,
+       which reads them as a type path of one segment:
+       so @('::') can come before the generic arguments,
+       as in @('Tr<A::<u8>: Send>'), which rustc compiles,
+       and the segment can be a keyword such as @('Self'),
+       or have the arguments of a function trait,
+       which a later check rejects.
+       The bounds of a @('GenericArgsBounds') can have no element,
+       as in @('Iterator<Item:>'), which rustc compiles."))
     (:lifetime ((lifetime lifetime)))
     (:type ((type type)))
     (:generic-args-const ((expression expression))
      :base-name generic-args-const)
     (:generic-args-binding ((info node-info)
-                            (name identifier)
-                            (generic-args generic-args-option)
+                            (segment type-path-segment)
                             (type type))
      :base-name generic-args-binding)
     (:generic-args-bounds ((info node-info)
-                           (name identifier)
-                           (generic-args generic-args-option)
+                           (segment type-path-segment)
                            (bounds type-param-bounds))
      :base-name generic-args-bounds)
     :pred generic-argp
