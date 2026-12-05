@@ -6,8 +6,9 @@ properties, normalization, scripts, the bidirectional classes and controls,
 the bidirectional algorithm, the properties that say which characters are
 safe in identifiers, the detection of strings that look alike or that
 mix scripts, the names of the characters with their aliases, the
-encoding forms UTF-16 and UTF-32, and the grapheme clusters.  It is a
-shared library: nothing in it is specific to one language.
+encoding forms UTF-16 and UTF-32, the grapheme clusters, and the
+properties of letters and of case.  It is a shared library: nothing in it
+is specific to one language.
 
 The documentation is in XDOC (topic `unicode::unicode`); this file covers
 what a maintainer needs: where things are, where the data comes from, how to
@@ -170,6 +171,12 @@ validated.
 | `pattern-white-space` | `Pattern_White_Space`. |
 | `white-space` | `White_Space` (`white-space-p`): the spaces and line separators of ordinary text, which is another set than `Pattern_White_Space`. |
 | `pattern-syntax` | `Pattern_Syntax`. |
+| `lowercase` | `Lowercase` (`lowercase-p`) and `Other_Lowercase`, with the proofs that `Lowercase` is `Ll` and `Other_Lowercase`, as `DerivedCoreProperties.txt` derives it, and that a code point that has it keeps it in a later version in which its `General_Category` is the same. |
+| `uppercase` | `Uppercase` (`uppercase-p`) and `Other_Uppercase`, with the proofs that `Uppercase` is `Lu` and `Other_Uppercase`, that no code point is both uppercase and lowercase, and that a code point that has it keeps it in later versions. |
+| `alphabetic` | `Alphabetic` (`alphabetic-p`) and `Other_Alphabetic`, with the proofs that `Alphabetic` is what `DerivedCoreProperties.txt` derives it from (`Uppercase`, `Lowercase`, `Lt`, `Lm`, `Lo`, `Nl` and `Other_Alphabetic`), that it is also `Lu`, `Ll`, `Lt`, `Lm`, `Lo`, `Nl` and `Other_Alphabetic`, and that a code point that has it keeps it in later versions. |
+| `cased` | `Cased` (`cased-p`), with the proofs that it is the cased characters of the Standard, Section 3.13, D135 (`Lowercase`, `Uppercase` and `Lt`), that every cased character is alphabetic, and that a code point that has it keeps it in a later version in which its `General_Category` is the same. |
+| `case-ignorable` | `Case_Ignorable` (`case-ignorable-p`), with the proofs that it is the case-ignorable characters of the Standard, Section 3.13, D136 (the values `MidLetter`, `MidNumLet` and `Single_Quote` of `Word_Break`, and `Mn`, `Me`, `Cf`, `Lm` and `Sk`), that U+0345 is both cased and case-ignorable, and that a code point that has it keeps it in later versions. |
+| `word-break` | `Word_Break` (`code-point-word-break`), with the proof that its values `Single_Quote`, `MidLetter` and `MidNumLet` have the code points that UAX #29, Table 3, lists for them.  The word boundaries are not modeled. |
 | `bidi-controls` | `Bidi_Control`, and the explicit directional formatting characters with their `Bidi_Class`. |
 | `bidi-class` | `Bidi_Class` in full (`code-point-bidi-class`), and the proof that it agrees with the table of the explicit formatting classes of `bidi-controls`. |
 | `bidi-brackets` | `Bidi_Paired_Bracket_Type` and `Bidi_Paired_Bracket` (`code-point-bidi-bracket`), with the proof that each paired bracket is the partner of its partner. |
@@ -244,6 +251,7 @@ validated.
 | `grapheme-cluster-break-tables` | The fixtype of the fourteen values of `Grapheme_Cluster_Break`, and the runs of that property. |
 | `hangul-syllable-type-tables` | The fixtype of the six values of `Hangul_Syllable_Type`, and the runs of that property. |
 | `indic-syllabic-category-tables` | The fixtype of the thirty-seven values of `Indic_Syllabic_Category`, and the runs of that property. |
+| `word-break-tables` | The fixtype of the nineteen values of `Word_Break`, and the runs of that property. |
 | `name-tables` | The fixtypes of the tables of the names: the tree maps from code points to names, the patterns of the names that end in the code point, and the tree maps from the keys of loose matching to code points.  The fixtypes of the aliases of the names, of their types, and of the tree maps from code points to lists of aliases. |
 | `coverage` | Documentation only: what the library models of each Unicode specification, what it does not, and for which programming languages that is enough. |
 | `top` | All of the above, and the overview topics of the documentation. |
@@ -256,7 +264,8 @@ validated.
 
 What is not modeled is listed, specification by specification, in the
 documentation topic `unicode-coverage` (book `coverage`).  Among other
-things: case mappings, the boundaries of words, sentences and lines,
+things: case mappings and case folding, the boundaries of words,
+sentences and lines,
 the names of sequences of characters, and collation.  That topic is also the
 only place where the library names programming languages: it says, for C,
 Java, Python, Rust, Scheme and Remora, whether the library has all that
@@ -562,6 +571,15 @@ version is in their hypotheses only.
   The code points of `Control`, `Private_Use` and `Surrogate` are the same
   in every version, as the standard promises
   (`general-category-control-ranges-same-in-all-versions` and two more).
+- `alphabetic-p-of-later-version`, `uppercase-p-of-later-version`,
+  `case-ignorable-p-of-later-version`: a code point that has `Alphabetic`,
+  `Uppercase` or `Case_Ignorable` keeps it.
+  `lowercase-p-of-later-version`, `cased-p-of-later-version`: a code point
+  that has `Lowercase` or `Cased` keeps it in a later version in which its
+  `General_Category` is the same; with
+  `code-point-general-category-of-later-version`, the one exception in the
+  supported versions is U+0295, which has both in 16.0.0 only.  The
+  standard promises none of these.
 
 Operations on lists of ranges, for a model that defines its own sets of
 code points from the properties, or that compares a property between two
@@ -806,6 +824,27 @@ about the clusters and the properties:
   `standard-korean-jamo-sequence-listp-of-hangul-standard-syllables`:
   with the fillers of UAX #29, Section 8.2, the syllables of a sequence
   of jamo are standard Korean syllable blocks.
+
+About letters and case:
+
+- `lowercase-p-in-terms-of-other-properties`,
+  `uppercase-p-in-terms-of-other-properties` and
+  `alphabetic-p-in-terms-of-other-properties`: these properties are what
+  `DerivedCoreProperties.txt` derives them from.
+  `alphabetic-p-in-terms-of-letters`: `Alphabetic` is also the letters,
+  `Nl` and `Other_Alphabetic`, without `Other_Lowercase` and
+  `Other_Uppercase`.
+- `cased-p-in-terms-of-other-properties` and
+  `case-ignorable-p-in-terms-of-other-properties`: `Cased` and
+  `Case_Ignorable` are the cased and the case-ignorable characters of the
+  Standard, Section 3.13, D135 and D136.  `word-break-ranges-of-mid-letter`
+  and two more: the three values of `Word_Break` that D136 uses are the
+  seventeen code points that UAX #29, Table 3, lists.
+- `not-lowercase-p-when-uppercase-p`: no code point is both uppercase and
+  lowercase.  `alphabetic-p-when-cased-p`: every cased character is
+  alphabetic.  `cased-p-and-case-ignorable-p-of-u+0345`: U+0345 COMBINING
+  GREEK YPOGEGRAMMENI is both cased and case-ignorable, as the note on
+  Table 3-17 of the Standard says.
 
 About emoji sequences (UTS #51) and variation sequences.  What says that
 the sets are right is the comparison with ICU (see "Validation"); these
@@ -1223,6 +1262,12 @@ supported version, and nothing else of this library.
 | `range-tree-from-entries`, `range-tree-find`, `range-entries-find`, `range-entries-ordered-p`, `def-range-tree` | `range-trees` | `code-points`, `versions`, `ranges` | none |
 | `pattern-white-space-p` | `pattern-white-space` | `code-points`, `versions`, `ranges` | `prop-list` |
 | `white-space-p` | `white-space` | `code-points`, `versions`, `ranges` | `prop-list` |
+| `lowercase-p`, `lowercase-ranges`, `other-lowercase-p` | `lowercase` | `general-category`, `range-operations`, `range-trees`, and the books that those load | `derived-core-properties`, `prop-list`, `derived-general-category` |
+| `uppercase-p`, `uppercase-ranges`, `other-uppercase-p` | `uppercase` | `lowercase`, and the books that it loads | the same |
+| `alphabetic-p`, `alphabetic-ranges`, `other-alphabetic-p` | `alphabetic` | `uppercase`, and the books that it loads | the same |
+| `cased-p`, `cased-ranges` | `cased` | `alphabetic`, and the books that it loads | the same |
+| `code-point-word-break`, `word-break-ranges`; the type `word-break` | `word-break` | `code-points`, `versions`, `ranges`, `range-trees`, `runs`, `word-break-tables` | `word-break-property` |
+| `case-ignorable-p`, `case-ignorable-ranges` | `case-ignorable` | `cased`, `word-break`, and the books that those load | the tables of `cased` and of `word-break` |
 | `pattern-syntax-p` | `pattern-syntax` | `code-points`, `versions`, `ranges` | `prop-list` |
 | `default-ignorable-p` | `default-ignorable` | `code-points`, `versions`, `ranges` | `derived-core-properties` |
 | `variation-selector-p`, `join-control-p`, `noncharacter-p`, `deprecated-p`, `prepended-concatenation-mark-p` | `variation-selectors`, `join-controls`, `noncharacters`, `deprecated`, `prepended-concatenation-marks` (one book each) | `code-points`, `versions`, `ranges` | `prop-list` |
@@ -1349,8 +1394,8 @@ of UTS #39, and from two data files of UTS #51:
 
 | UCD file | Generated book | Tables |
 |----------|----------------|--------|
-| `DerivedCoreProperties.txt` | `derived-core-properties` | `XID_Start`, `XID_Continue`, `Default_Ignorable_Code_Point`, `ID_Start`, `ID_Continue`, `Grapheme_Extend`; the ranges of the three values of `Indic_Conjunct_Break` other than `None` |
-| `PropList.txt` | `prop-list` | `Pattern_White_Space`, `Bidi_Control`, `Join_Control`, `Variation_Selector`, `Noncharacter_Code_Point`, `Deprecated`, `Prepended_Concatenation_Mark`, `Pattern_Syntax`, `Other_ID_Start`, `Other_ID_Continue`, `ID_Compat_Math_Start`, `ID_Compat_Math_Continue`, `Regional_Indicator`, `White_Space`, `Other_Grapheme_Extend` |
+| `DerivedCoreProperties.txt` | `derived-core-properties` | `XID_Start`, `XID_Continue`, `Default_Ignorable_Code_Point`, `ID_Start`, `ID_Continue`, `Grapheme_Extend`, `Alphabetic`, `Lowercase`, `Uppercase`, `Cased`, `Case_Ignorable`; the ranges of the three values of `Indic_Conjunct_Break` other than `None` |
+| `PropList.txt` | `prop-list` | `Pattern_White_Space`, `Bidi_Control`, `Join_Control`, `Variation_Selector`, `Noncharacter_Code_Point`, `Deprecated`, `Prepended_Concatenation_Mark`, `Pattern_Syntax`, `Other_ID_Start`, `Other_ID_Continue`, `ID_Compat_Math_Start`, `ID_Compat_Math_Continue`, `Regional_Indicator`, `White_Space`, `Other_Grapheme_Extend`, `Other_Alphabetic`, `Other_Lowercase`, `Other_Uppercase` |
 | `extracted/DerivedGeneralCategory.txt` | `derived-general-category` | `General_Category` |
 | `extracted/DerivedCombiningClass.txt` | `derived-combining-class` | `Canonical_Combining_Class` |
 | `UnicodeData.txt` | `unicode-data` | `Decomposition_Mapping` (canonical and compatibility); the values of the decimal digits |
@@ -1375,6 +1420,7 @@ of UTS #39, and from two data files of UTS #51:
 | `BidiCharacterTest.txt` | `bidi-character-test`, in `data/bidi/` | The conformance test vectors on code points, once for all versions |
 | `NormalizationTest.txt` | `normalization-test` | The conformance test vectors |
 | `auxiliary/GraphemeBreakProperty.txt` | `grapheme-break-property` | `Grapheme_Cluster_Break` |
+| `auxiliary/WordBreakProperty.txt` | `word-break-property` | `Word_Break` |
 | `auxiliary/GraphemeBreakTest.txt` | `grapheme-break-test` | The test of the grapheme clusters: for each line, the code points and the rules of its positions |
 | `HangulSyllableType.txt` | `hangul-syllable-type` | `Hangul_Syllable_Type` |
 | `IndicSyllabicCategory.txt` | `indic-syllabic-category` | `Indic_Syllabic_Category` |
@@ -2083,6 +2129,21 @@ library has its own tables, for the version of Unicode of the toolchain
 that builds the oracle (rustc 1.97.0); the property is the same in
 the three supported versions.
 
+The properties of letters and of case were compared on 2026-12-04, for
+every code point (`validation/dump.lisp` writes six more columns:
+`Alphabetic`, `Lowercase`, `Uppercase`, `Cased`, `Case_Ignorable` and
+`Word_Break`), with ICU for the three versions (below), and for 17.0.0
+also with the standard library of Rust 1.97.0, whose version of Unicode
+is 17.0.0: `char::is_alphabetic`, `char::is_lowercase` and
+`char::is_uppercase` with the three properties, and
+`char::is_alphanumeric`, `char::is_numeric` and `char::is_control` with
+what the documentation of the standard library says that they test
+(`Alphabetic` or one of the values `Nd`, `Nl` and `No` of
+`General_Category`; one of those three values; the value `Cc`).  The Rust
+oracle writes these six columns only when `char::UNICODE_VERSION` is the
+version compared.  The comparisons above of every code point were run
+again.  No differences.
+
 The skeletons and the script sets of UTS #39 were compared on 2026-11-20,
 for every code point (`validation/dump.lisp` writes four more columns for
 them), and the comparisons above of every code point were run again.  No
@@ -2291,12 +2352,15 @@ by `validation/icu-oracle.py`, which calls the C functions of ICU4C: with
 ICU 76.1 for 16.0.0, ICU 78.3 for 17.0.0 and ICU 79.1 for 18.0.0, each
 built from the source of its release by `validation/icu/build-icu.sh`.
 ICU has its own tables and its own code for normalization, names and
-skeletons.  The oracle writes 44 columns: all the columns of the dump but
+skeletons.  The oracle writes 50 columns: all the columns of the dump but
 the earlier definition of the skeleton, the augmented script set, the
 labels, and the aliases that are not corrections.  Three of them,
 `Grapheme_Cluster_Break`, `Indic_Conjunct_Break` and `Grapheme_Extend`,
 were added on 2026-12-01, and compared then with the same versions of
-ICU; no other oracle has them.  No differences, on each of the 1,114,112
+ICU; no other oracle has them.  Six more, `Alphabetic`, `Lowercase`,
+`Uppercase`, `Cased`, `Case_Ignorable` and `Word_Break`, were added on
+2026-12-04; only the oracle of the standard library of Rust, for 17.0.0,
+also has three of them.  No differences, on each of the 1,114,112
 code points, the surrogates and the unassigned code points included:
 
 - What this adds to the comparisons above.  In the three versions:
@@ -2777,7 +2841,7 @@ three for each value, which have only the name of the value in them.
 The rule of this library: when one form generates more than 50
 documentation topics, and they say nothing that one written topic could
 not say, the form goes inside `xdoc::without-xdoc` (book `xdoc/alter`),
-and one topic is written for it.  Four types are over the line:
+and one topic is written for it.  Five types are over the line:
 
 | Type | Values | Generated topics, turned off |
 |---|---|---|
@@ -2785,6 +2849,7 @@ and one topic is written for it.  Four types are over the line:
 | `indic-syllabic-category` | 37 | 117 |
 | `general-category` | 30 | 96 |
 | `bidi-class` | 23 | 75 |
+| `word-break` | 19 | 63 |
 
 The written topic of each of these types lists the values, says how the
 constructors are named, and names the recognizer, the fixer, the
@@ -2799,7 +2864,7 @@ For `script`, the list of the values in the topic is generated from
 
 The rule is about topics without content.  It does not turn off topics
 that show a definition: the functions that `defruns` introduces for each
-table of runs (19 topics for each of nine properties) keep theirs, because
+table of runs (19 topics for each of ten properties) keep theirs, because
 the macro writes their definitions, and their topics are where those and
 their theorems can be read.  The smaller types of the same kind
 (`identifier-type`, with 12 values and 42 topics; `grapheme-cluster-break`
@@ -2807,7 +2872,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 2,020 topics.  The books of the
+With this, the library has about 2,090 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -2815,8 +2880,9 @@ books of the display of names 39, the books of the grapheme clusters,
 of their regular expressions, of the Hangul syllables and of the five
 properties that they use 391 (94 of them for the regular expressions,
 whose two types have constructors with fields), the books of the emoji
-sequences and of the variation sequences 39, and the books of UTF-16,
-UTF-32 and their encoding schemes 65.
+sequences and of the variation sequences 39, the books of UTF-16,
+UTF-32 and their encoding schemes 65, and the books of `Alphabetic`,
+`Lowercase`, `Uppercase`, `Cased`, `Case_Ignorable` and `Word_Break` 69.
 
 ## Performance
 
@@ -2825,22 +2891,26 @@ time logarithmic in the size of the map, and so do membership tests in the
 sets of code points (the code points that compose with others).
 The functions of the properties with long tables look up search trees of
 the tables in execution, in time logarithmic in the length of the table
-(`range-trees`).  These are the binary properties whose lists have more
-than forty ranges (`XID_Start`, `XID_Continue`, `ID_Start`, `ID_Continue`,
-the `NF*_Quick_Check` properties, `Full_Composition_Exclusion`, `Emoji`,
-`Emoji_Presentation`, `Extended_Pictographic`, `Identifier_Status` and
-`Grapheme_Extend`, with up to 1,600 ranges), the values `Consonant` and
-`Extend` of `Indic_Conjunct_Break`, and the properties with many values:
+(`range-trees`).  These are the binary properties `XID_Start`,
+`XID_Continue`, `ID_Start`, `ID_Continue`, `Alphabetic`, `Lowercase`,
+`Uppercase`, `Cased`, `Case_Ignorable`, the `NF*_Quick_Check` properties,
+`Full_Composition_Exclusion`, `Emoji`, `Emoji_Presentation`,
+`Extended_Pictographic`, `Identifier_Status` and `Grapheme_Extend`, whose
+lists have from 49 to about 1,600 ranges; the values `Consonant` and
+`Extend` of `Indic_Conjunct_Break`; and the properties with many values:
 `General_Category` (about 4,200 runs), `Script` (1,700),
 `Script_Extensions` (1,900), `Grapheme_Cluster_Break` (1,700),
-`Bidi_Class` (1,300), `Block` (400) and `Identifier_Type` (2,400 in
-16.0.0, and 5,200 in the later versions).  For example, going through
-every code point in 18.0.0 takes about a tenth of a second for
-`General_Category`, and about 28 seconds with the lookup in the list of
-runs that defines it; 0.06 seconds for `XID_Continue`, and 6 with the
-list; 0.09 seconds for `NFKC_Quick_Check`, and 2.3 with the lists.
-Membership in the lists of the other binary properties, which have at most
-forty ranges, takes time linear in the number of ranges.  The functions
+`Word_Break` (1,900), `Indic_Syllabic_Category` (1,200),
+`Hangul_Syllable_Type` (800), `Bidi_Class` (1,300), `Block` (400) and
+`Identifier_Type` (2,400 in 16.0.0, and 5,200 in the later versions).
+For example, going through every code point in 18.0.0 takes about a
+tenth of a second for `General_Category`, and about 28 seconds with the
+lookup in the list of runs that defines it; 0.06 seconds for
+`XID_Continue`, and 6 with the list; 0.09 seconds for `NFKC_Quick_Check`,
+and 2.3 with the lists.
+Membership in the lists of the other binary properties takes time linear
+in the number of ranges; they have at most 52 ranges, apart from
+`Other_Alphabetic`, which has up to 260.  The functions
 that give the ranges of a value of a property with many values, such as
 `general-category-ranges`, go through the whole list of runs.
 The value of a decimal digit is a lookup in a tree map, and so is the
@@ -2879,14 +2949,13 @@ UTF-32, and the checks of well-formedness, go through their input once
 and are tail recursive in execution: decoding three million UTF-16 code
 units takes about a fifth of a second.
 
-Certifying all the 226 books from scratch, the tests and the generated
-tables included, takes about seven minutes with two jobs
+Certifying all the 236 books from scratch, the tests and the generated
+tables included, takes about nine minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
-about twenty to forty-five seconds each:
-`quick-check-algorithm-theorems`, `quick-check-theorems`,
+about twenty to thirty-five seconds each:
 `script-tables` (the type of the scripts is a tagged sum with 179 cases),
-`normalization-across-versions`, `names`, `normalization-substrings`,
-`code-point-labels` and `bidi-rule-display-levels`.
+`names`, `code-point-labels`, `bidi-rule-display-levels`,
+`quick-check-theorems` and `grapheme-clusters-normalization`.
 
 ## License
 

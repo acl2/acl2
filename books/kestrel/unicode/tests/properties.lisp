@@ -190,6 +190,90 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; Alphabetic, Lowercase, Uppercase, Cased and Case_Ignorable.
+
+; Letters are alphabetic; lowercase and uppercase letters are cased.
+(test (alphabetic-p (char-code #\a) *v16*))
+(test (lowercase-p (char-code #\a) *v16*))
+(test (not (uppercase-p (char-code #\a) *v16*)))
+(test (uppercase-p (char-code #\A) *v17*))
+(test (cased-p (char-code #\A) *v17*))
+(test (not (case-ignorable-p (char-code #\A) *v17*)))
+(test (alphabetic-p #x05D0 *v18*)) ; HEBREW LETTER ALEF has no case
+(test (not (cased-p #x05D0 *v18*)))
+
+; Digits and punctuation are not alphabetic.
+(test (not (alphabetic-p (char-code #\0) *v17*)))
+(test (not (alphabetic-p (char-code #\') *v17*)))
+
+; U+01C5 LATIN CAPITAL LETTER D WITH SMALL LETTER Z WITH CARON
+; is a titlecase letter: cased, and neither lowercase nor uppercase.
+(test (cased-p #x01C5 *v17*))
+(test (not (lowercase-p #x01C5 *v17*)))
+(test (not (uppercase-p #x01C5 *v17*)))
+
+; The Roman numerals are uppercase or lowercase, and alphabetic.
+(test (uppercase-p #x2160 *v16*)) ; ROMAN NUMERAL ONE
+(test (lowercase-p #x2170 *v16*)) ; SMALL ROMAN NUMERAL ONE
+(test (alphabetic-p #x2160 *v16*))
+
+; A vowel sign is alphabetic, through Other_Alphabetic.
+(test (alphabetic-p #x093E *v17*)) ; DEVANAGARI VOWEL SIGN AA
+(test (other-alphabetic-p #x093E *v17*))
+
+; U+0345 COMBINING GREEK YPOGEGRAMMENI is lowercase, and so cased,
+; and, as a nonspacing mark, case-ignorable.
+(test (lowercase-p #x0345 *v18*))
+(test (cased-p #x0345 *v18*))
+(test (case-ignorable-p #x0345 *v18*))
+
+; The apostrophe, the full stop and the colon are case-ignorable
+; through Word_Break; the modifier letters through General_Category.
+(test (case-ignorable-p (char-code #\') *v16*))
+(test (case-ignorable-p (char-code #\.) *v16*))
+(test (case-ignorable-p (char-code #\:) *v16*))
+(test (not (case-ignorable-p (char-code #\,) *v16*)))
+(test (case-ignorable-p #x02B0 *v16*)) ; MODIFIER LETTER SMALL H
+(test (cased-p #x02B0 *v16*))
+
+; U+0295 LATIN LETTER PHARYNGEAL VOICED FRICATIVE is lowercase
+; in 16.0.0 only.
+(test (lowercase-p #x0295 *v16*))
+(test (not (lowercase-p #x0295 *v17*)))
+(test (alphabetic-p #x0295 *v17*))
+
+; The numbers of code points.
+(test (equal (range-list-size (alphabetic-ranges *v17*)) 147421))
+(test (equal (range-list-size (lowercase-ranges *v17*)) 2595))
+(test (equal (range-list-size (uppercase-ranges *v17*)) 2006))
+(test (equal (range-list-size (cased-ranges *v17*)) 4632))
+(test (equal (range-list-size (case-ignorable-ranges *v17*)) 2794))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Word_Break.
+
+(test (equal (code-point-word-break (char-code #\a) *v16*)
+             (word-break-aletter)))
+(test (equal (code-point-word-break (char-code #\') *v16*)
+             (word-break-single-quote)))
+(test (equal (code-point-word-break (char-code #\.) *v17*)
+             (word-break-mid-num-let)))
+(test (equal (code-point-word-break (char-code #\:) *v17*)
+             (word-break-mid-letter)))
+(test (equal (code-point-word-break (char-code #\0) *v18*)
+             (word-break-numeric)))
+(test (equal (code-point-word-break (char-code #\Space) *v18*)
+             (word-break-wseg-space)))
+(test (equal (code-point-word-break #x30A2 *v18*) ; KATAKANA LETTER A
+             (word-break-katakana)))
+(test (equal (word-break-name (code-point-word-break #x05D0 *v18*))
+             "Hebrew_Letter"))
+(test (equal (code-point-word-break #x0021 *v18*) ; EXCLAMATION MARK
+             (word-break-other)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; Bidirectional controls.
 
 (test (bidi-control-p #x202E *v16*)) ; RIGHT-TO-LEFT OVERRIDE
