@@ -38,6 +38,7 @@
 (include-book "../code-point-labels")
 (include-book "../grapheme-cluster-break")
 (include-book "../indic-conjunct-break")
+(include-book "../case-ignorable")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -114,6 +115,13 @@
 ;           GraphemeBreakProperty.txt, such as SpacingMark, or Other
 ;   incb    its Indic_Conjunct_Break: None, Linker, Consonant or Extend
 ;   gext    1 if it has Grapheme_Extend, 0 otherwise
+;   alpha   1 if it has Alphabetic, 0 otherwise
+;   lower   1 if it has Lowercase, 0 otherwise
+;   upper   1 if it has Uppercase, 0 otherwise
+;   cased   1 if it has Cased, 0 otherwise
+;   ci      1 if it has Case_Ignorable, 0 otherwise
+;   wb      its Word_Break, by its name in the file
+;           WordBreakProperty.txt, such as MidNumLet, or Other
 ;
 ; Numbers are in decimal; the code points of a sequence, and the items
 ; of a set, are separated by spaces.
@@ -312,7 +320,15 @@
        (state (princ$ (indic-conjunct-break-name
                        (code-point-indic-conjunct-break cp ver))
                       channel state))
-       (state (dump-flag (grapheme-extend-p cp ver) channel state)))
+       (state (dump-flag (grapheme-extend-p cp ver) channel state))
+       (state (dump-flag (alphabetic-p cp ver) channel state))
+       (state (dump-flag (lowercase-p cp ver) channel state))
+       (state (dump-flag (uppercase-p cp ver) channel state))
+       (state (dump-flag (cased-p cp ver) channel state))
+       (state (dump-flag (case-ignorable-p cp ver) channel state))
+       (state (princ$ ";" channel state))
+       (state (princ$ (word-break-name (code-point-word-break cp ver))
+                      channel state)))
     (newline channel state)))
 
 (defun dump-code-points (cp ver channel state)
@@ -339,7 +355,8 @@
                       channel state))
        (state (princ$ "skel;skelk;skelm;ass;wspace;name;aliases;label;"
                       channel state))
-       (state (princ$ "gcb;incb;gext" channel state))
+       (state (princ$ "gcb;incb;gext;alpha;lower;upper;cased;ci;wb"
+                      channel state))
        (state (newline channel state))
        (state (dump-code-points 0 ver channel state)))
     (close-output-channel channel state)))

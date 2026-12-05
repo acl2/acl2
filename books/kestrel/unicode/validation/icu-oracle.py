@@ -41,10 +41,11 @@ compare.py compares these three columns accordingly.
 Where the columns come from:
 
     xids, xidc, pws, bidic, fce, di, vs, jc, nchar, dep, pcm, psyn, ids,
-    idc, emoji, epres, emod, ebase, ecomp, extpict, ri, wspace, gext
+    idc, emoji, epres, emod, ebase, ecomp, extpict, ri, wspace, gext,
+    alpha, lower, upper, cased, ci
             the set of the code points that have the binary property
             (u_getBinaryPropertySet)
-    ccc, gc, sc, bc, bidif, blk, idst, gcb, incb
+    ccc, gc, sc, bc, bidif, blk, idst, gcb, incb, wb
             the value of the property (u_getIntPropertyValue), and for
             all but ccc and idst its name (u_getPropertyValueName)
     scx     uscript_getScriptExtensions
@@ -92,6 +93,8 @@ BINARY = [
     ("ecomp", "Emoji_Component"), ("extpict", "Extended_Pictographic"),
     ("ri", "Regional_Indicator"), ("wspace", "White_Space"),
     ("gext", "Grapheme_Extend"),
+    ("alpha", "Alphabetic"), ("lower", "Lowercase"), ("upper", "Uppercase"),
+    ("cased", "Cased"), ("ci", "Case_Ignorable"),
 ]
 
 COLUMNS = ["xids", "xidc", "pws", "bidic", "bidif", "ccc", "fce", "dm",
@@ -99,7 +102,8 @@ COLUMNS = ["xids", "xidc", "pws", "bidic", "bidif", "ccc", "fce", "dm",
            "dep", "pcm", "psyn", "ids", "idc", "sc", "scx", "bc", "blk",
            "dd", "emoji", "epres", "emod", "ebase", "ecomp", "extpict",
            "ri", "idst", "idty", "skel", "skelm", "wspace", "name",
-           "correction", "gcb", "incb", "gext"]
+           "correction", "gcb", "incb", "gext", "alpha", "lower", "upper",
+           "cased", "ci", "wb"]
 
 EXPLICIT_FORMATTING = {"LRE", "RLE", "LRO", "RLO", "PDF",
                        "LRI", "RLI", "FSI", "PDI"}
@@ -264,6 +268,7 @@ def main():
     idty_prop = property_enum("Identifier_Type")
     gcb_prop = property_enum("Grapheme_Cluster_Break")
     incb_prop = property_enum("Indic_Conjunct_Break")
+    wb_prop = property_enum("Word_Break")
     digit_value = function("u_charDigitValue", c_int32, [c_int32])
 
     codes = (c_int * 64)()
@@ -342,6 +347,8 @@ def main():
                                 U_LONG_PROPERTY_NAME)
         row["incb"] = value_name(incb_prop, get_int(cp, incb_prop),
                                  U_LONG_PROPERTY_NAME)
+        row["wb"] = value_name(wb_prop, get_int(cp, wb_prop),
+                               U_LONG_PROPERTY_NAME)
 
         count = get_scx(cp, codes, 64, ctypes.byref(error))
         check("uscript_getScriptExtensions")

@@ -92,6 +92,13 @@
 (include-book "indic-syllabic-category")
 (include-book "indic-conjunct-break-derivation")
 (include-book "hangul-syllable-boundaries")
+(include-book "word-break-tables")
+(include-book "word-break")
+(include-book "lowercase")
+(include-book "uppercase")
+(include-book "alphabetic")
+(include-book "cased")
+(include-book "case-ignorable")
 (include-book "variation-sequences")
 (include-book "emoji-sequences")
 (include-book "coverage")
@@ -244,6 +251,19 @@
       which defines the characters of syntax:
       see @(see pattern-syntax).")
     (xdoc::li
+     "The @('Alphabetic'), @('Lowercase') and @('Uppercase') properties,
+      which say whether a character is a letter
+      and whether it is lowercase or uppercase in form,
+      and the @('Cased') and @('Case_Ignorable') properties
+      of the definitions of the Standard
+      that the operations on case use,
+      with the proofs that they are what they are derived from:
+      see @(see alphabetic), @(see lowercase), @(see uppercase),
+      @(see cased) and @(see case-ignorable).
+      The @('Word_Break') property,
+      which the definition of the case-ignorable characters uses:
+      see @(see word-break-property).")
+    (xdoc::li
      "The bidirectional control characters,
       which a lexer may have to reject or report:
       see @(see bidi-controls).")
@@ -344,7 +364,8 @@
      "Theorems about what stays the same
       from a version of Unicode to a later one:
       assigned code points, identifiers,
-      and the normalization forms of text whose characters are assigned;
+      the normalization forms of text whose characters are assigned,
+      and the properties of letters and of case;
       and the list of what does change in the @('General_Category').
       See @(see versions).")
     (xdoc::li
@@ -473,6 +494,16 @@
       for @(tsee rgi-emoji-p), @(tsee emoji-sequence-p)
       and the predicates of the kinds of emoji sequences,
       which loads @('variation-sequences').")
+    (xdoc::li
+     "@('kestrel/unicode/lowercase'), @('kestrel/unicode/uppercase'),
+      @('kestrel/unicode/alphabetic'), @('kestrel/unicode/cased')
+      and @('kestrel/unicode/case-ignorable')
+      for @(tsee lowercase-p), @(tsee uppercase-p), @(tsee alphabetic-p),
+      @(tsee cased-p) and @(tsee case-ignorable-p).
+      Each loads @('general-category') and the ones before it in this list,
+      and @('case-ignorable') also loads
+      @('kestrel/unicode/word-break'),
+      which is the part for @(tsee code-point-word-break).")
     (xdoc::li
      "@('kestrel/unicode/pattern-white-space')
       for @(tsee pattern-white-space-p),
@@ -693,7 +724,8 @@
      on every code point have been compared with those of
      independent implementations of the same versions of Unicode:
      the Rust crates that the Rust compiler uses,
-     the Python standard library, and the ICU library.
+     the standard library of Rust,
+     the standard library of Python, and the ICU library.
      The tools for that are in the @('validation') directory,
      and the file @('README.md') says how to run them
      and what was compared.
@@ -748,6 +780,11 @@
                     scripts
                     pattern-white-space
                     white-space
+                    alphabetic
+                    lowercase
+                    uppercase
+                    cased
+                    case-ignorable
                     bidi-controls
                     bidi-class-property
                     bidi-paired-brackets
@@ -761,6 +798,7 @@
                     grapheme-cluster-break-property
                     grapheme-extend
                     indic-conjunct-break-property
+                    word-break-property
                     emoji-sequences
                     variation-sequences
                     tables))
@@ -795,8 +833,10 @@
       for the type of its values and for its runs:
       @(see general-category-tables), @(see script-tables),
       @(see bidi-class-tables), @(see block-tables),
-      @(see identifier-type-tables)
-      and @(see grapheme-cluster-break-tables)."))
+      @(see identifier-type-tables),
+      @(see grapheme-cluster-break-tables), @(see word-break-tables),
+      @(see hangul-syllable-type-tables)
+      and @(see indic-syllabic-category-tables)."))
    (xdoc::p
     "The emoji sequences and the variation sequences
      are lists of lists of code points:
@@ -842,4 +882,7 @@
                     block-tables
                     identifier-type-tables
                     grapheme-cluster-break-tables
+                    word-break-tables
+                    hangul-syllable-type-tables
+                    indic-syllabic-category-tables
                     name-tables))

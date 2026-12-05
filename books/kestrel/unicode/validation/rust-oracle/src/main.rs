@@ -28,8 +28,13 @@
 //! Besides the crates that rustc uses, the columns come from
 //! unicode-script (Script and Script_Extensions), unicode-bidi (Bidi_Class)
 //! and unicode-security (Identifier_Status), for the versions of Unicode
-//! for which those crates have a release, and from the emoji status of
-//! unicode-properties.
+//! for which those crates have a release, from the emoji status of
+//! unicode-properties, and from the standard library: White_Space
+//! (char::is_whitespace) for every version, and, when the standard library
+//! of the toolchain implements VERSION (char::UNICODE_VERSION), Alphabetic,
+//! Lowercase and Uppercase (char::is_alphabetic, char::is_lowercase and
+//! char::is_uppercase) and char::is_alphanumeric, char::is_numeric and
+//! char::is_control.
 //!
 //! The second form reads a file written by DUMP-PAIRS of ../../dump.lisp,
 //! with lines `first second composite nfc...` (composite is `-` if the two
@@ -273,7 +278,14 @@ fn bidi_class_abbreviation(c: char) -> String {
     format!("{:?}", unicode_bidi::bidi_class(c))
 }
 
-fn code_points(out: &mut impl Write) -> io::Result<()> {
+fn code_points(
+    out: &mut impl Write,
+    version: (u64, u64, u64),
+) -> io::Result<()> {
+    // The methods of char in the standard library implement the version of
+    // Unicode of the toolchain, so they are compared only for that version.
+    let (a, b, c) = char::UNICODE_VERSION;
+    let have_std_version = (a as u64, b as u64, c as u64) == version;
     let mut columns = vec![
         "xids@unicode-ident",
         "xidc@unicode-ident",
@@ -331,6 +343,16 @@ fn code_points(out: &mut impl Write) -> io::Result<()> {
             "extpict@regex-syntax",
             "ri@regex-syntax",
             "wspace@regex-syntax",
+        ]);
+    }
+    if have_std_version {
+        columns.extend([
+            "alpha@std",
+            "lower@std",
+            "upper@std",
+            "rust_alphanumeric@std",
+            "rust_numeric@std",
+            "rust_control@std",
         ]);
     }
     #[cfg(feature = "have-regex-syntax")]
@@ -413,6 +435,18 @@ fn code_points(out: &mut impl Write) -> io::Result<()> {
         #[cfg(feature = "have-regex-syntax")]
         for set in &sets {
             write!(out, ";{}", flag(set[cp as usize]))?;
+        }
+        if have_std_version {
+            write!(
+                out,
+                ";{};{};{};{};{};{}",
+                flag(c.is_alphabetic()),
+                flag(c.is_lowercase()),
+                flag(c.is_uppercase()),
+                flag(c.is_alphanumeric()),
+                flag(c.is_numeric()),
+                flag(c.is_control()),
+            )?;
         }
         writeln!(out)?;
     }
@@ -725,7 +759,7 @@ fn main() -> io::Result<()> {
         ("code-points", 3) => {
             let stdout = io::stdout();
             let mut out = BufWriter::new(stdout.lock());
-            code_points(&mut out)?;
+            code_points(&mut out, version)?;
             out.flush()
         }
         ("pairs", 4) => {
