@@ -59,7 +59,7 @@ basic-character = letter
 ; we support almost all non-ASCII Unicode characters,
 ; except for the bidirectional formatting characters,
 ; which may lead to the Trojan Source vulnerability.
-; These are the format characters in the ranges %x202A-202E and %x2066-2069.
+; These are the formatting characters in the ranges %x202A-202E and %x2066-2069.
 ; We also exclude high and low surrogates, which are in the range %xD800-DFFF:
 ; these never result from UTF-8 decoding,
 ; but are only used in UTF-16 encoding;
@@ -69,9 +69,9 @@ basic-character = letter
 ; which we may exclude in the future.
 
 safe-nonascii = %x80-2029
-              ; omit format characters %x202A-202E
+              ; omit formatting characters %x202A-202E
               / %x202F-2065
-              ; omit format characters %x2066-2069
+              ; omit formatting characters %x2066-2069
               / %x206A-D7FF
               ; omit high and low surrogates
               / %xE000-10FFFF
@@ -98,7 +98,7 @@ carriage-return = %x0d ; CR
 ; because they may make code appear different from what it is,
 ; depending on where it is displayed (editor, shell, etc.).
 ; These dangers are similar to Trojan Source,
-; which is based on Unicode bidirectional format characters,
+; which is based on Unicode bidirectional formatting characters,
 ; described above.
 ; [C17] and [C23] are silent on the matter.
 ; For now we exclude all those characters from our extended characters.
