@@ -156,7 +156,7 @@
      UTF-8-encoded Unicode strings with some non-ASCII characters.
      In the event that we extend our syntax for tools to
      some different character set than Unicode,
-     we should be able to map that characte set to Unicode.")
+     we should be able to map that character set to Unicode.")
    (xdoc::p
     "A preprocessing lexeme for an identifier also includes
      a list of identifiers that describe the ``provenance'' of the identifier,
@@ -186,7 +186,7 @@
    (xdoc::p
     "We keep the information about the three possible kinds of new-line,
      and of all other white space characters,
-     according to the ABNF grammar rule for @('white-space').
+     according to the ABNF grammar rule for @('white-space-character').
      Since spaces (code 32) often occur in consecutive chunks,
      we represent them more efficiently as chunks, via positive counts."))
   (:header ((name header-name)))

@@ -2521,7 +2521,7 @@
      until the end of the comment is reached,
      or until the end of file is reached
      (in which case it is an error).
-     In case of success, we retutn a comment lexeme,
+     In case of success, we return a comment lexeme,
      which currently contains no information
      (but that may change in the future).
      The span of the comment is calculated from
@@ -2594,7 +2594,7 @@
              (parsize parstate))
          :rule-classes :linear
          :fn lex-rest-of-block-comment)
-       (defret parsize-of-lex-resto-of-block-comment-after-star-uncond
+       (defret parsize-of-lex-rest-of-block-comment-after-star-uncond
          (<= (parsize new-parstate)
              (parsize parstate))
          :rule-classes :linear
@@ -2607,7 +2607,7 @@
                       (1- (parsize parstate))))
          :rule-classes :linear
          :fn lex-rest-of-block-comment)
-       (defret parsize-of-lex-resto-of-block-comment-after-star-cond
+       (defret parsize-of-lex-rest-of-block-comment-after-star-cond
          (implies (not erp)
                   (<= (parsize new-parstate)
                       (1- (parsize parstate))))
@@ -2658,7 +2658,7 @@
      even though [C17] [C23] prohibit a non-empty file
      to end without a new line.
      However, this condition can be enforced elsewhere,
-     and GCC and Clang actually relaxes this condition.
+     and GCC and Clang actually relax this condition.
      So it is more flexible for this lexing function
      to handle end of file as successfully ending the line comment."))
   (b* (((reterr) (irr-lexeme) (irr-span) parstate)

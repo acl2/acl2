@@ -118,12 +118,14 @@
      Since we support Unicode, we perform UTF-8 decoding,
      which may involve reading additional bytes.")
    (xdoc::p
-    "Looking at the rules in the ABNF grammar for basic and extended characters,
-     we see that the codes of the three ASCII non-new-line extended characters
-     (namely dollar, at sign, and backquote)
-     fill gaps in the ASCII codes of the basic characters,
-     so that the codes 9, 11, 12, and 32-126 are all valid ASCII characters,
-     which are thus returned, incrementing the position by one column.
+    "Our ABNF grammar rules for basic and extended characters vary slightly,
+     based on the fact that C17 lacks three basic characters from C23,
+     namely the $ and @ and ` characters.
+     However, our grammar rules for C17 make them extended characters,
+     so either way they are among the allowed characters, as in C23.
+     In summary, the valid ASCII codes, other than 10 and 13 for new lines,
+     are 9, 11, 12, and 32-126;
+     these characters are returned, incrementing the position by one column.
      If instead the byte is the ASCII code 10 for line feed,
      we increment the position by one line.
      If instead the byte is the ASCII code 13 for carriage return,

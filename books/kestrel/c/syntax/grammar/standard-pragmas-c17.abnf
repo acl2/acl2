@@ -10,8 +10,8 @@
 
 ; See [books]/kestrel/c/syntax/grammar.lisp for background.
 
-; This file contains a grammar rule for standard pragmas in the C17 dialects
-; [C17:6.10.6/2].
+; This file contains a grammar rule used to define standard pragmas
+; in the C17 dialects [C17:6.10.6/2].
 ; Although [C17] does not have an explicit grammar rule for standard pragmas,
 ; but instead just lists the alternatives,
 ; [C23] has an explicit rule, so we do the same for C17.

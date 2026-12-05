@@ -10,8 +10,8 @@
 
 ; See [books]/kestrel/c/syntax/grammar.lisp for background.
 
-; This file contains grammar rules for preprocessing expressions
-; inall the C dialects.
+; This file contains grammar rules used to define preprocessing expressions
+; in all the C dialects.
 
 ; The notion of preprocessing expression is not explicitly in [C17] and [C23],
 ; but it is a useful one that we introduce:

@@ -10,7 +10,7 @@
 
 ; See [books]/kestrel/c/syntax/grammar.lisp for background.
 
-; This file contains a grammar rule for preprocessing expressions
+; This file contains a grammar rule used to define preprocessing expressions
 ; in the C17 dialects.
 ; See preprocessing-expressions.abnf for
 ; the rationale of preprocessing expressions.

@@ -10,8 +10,8 @@
 
 ; See [books]/kestrel/c/syntax/grammar.lisp for background.
 
-; This file contains grammar rules for floating constants in all the C dialects
-; [C17:6.4.4.2/1] [C23:6.4.5.3].
+; This file contains grammar rules used to define floating constants
+; in all the C dialects [C17:6.4.4.2/1] [C23:6.4.5.3].
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

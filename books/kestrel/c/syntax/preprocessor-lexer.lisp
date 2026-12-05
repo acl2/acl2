@@ -1403,7 +1403,7 @@
           ((utf8-= char (char-code #\/)) ; /
            ;; We have reached the end of the comment,
            ;; and the * read just before this call must be
-           ;; part of  closing */ of the comment.
+           ;; part of the closing */ of the comment.
            ;; So we just return the empty content here;
            ;; recall that the content of a comment lexeme
            ;; does not include the opening /* and closing */.
@@ -1445,7 +1445,7 @@
              (ppstate->size ppstate))
          :rule-classes :linear
          :fn plex-rest-of-block-comment)
-       (defret ppstate->size-of-plex-resto-of-block-comment-after-star-uncond
+       (defret ppstate->size-of-plex-rest-of-block-comment-after-star-uncond
          (<= (ppstate->size new-ppstate)
              (ppstate->size ppstate))
          :rule-classes :linear
@@ -1458,7 +1458,7 @@
                       (1- (ppstate->size ppstate))))
          :rule-classes :linear
          :fn plex-rest-of-block-comment)
-       (defret ppstate->size-of-plex-resto-of-block-comment-after-star-cond
+       (defret ppstate->size-of-plex-rest-of-block-comment-after-star-cond
          (implies (not erp)
                   (<= (ppstate->size new-ppstate)
                       (1- (ppstate->size ppstate))))
@@ -1506,7 +1506,8 @@
     "The span is calculated from
      the position of the first @('/') in the opening @('//'),
      which is passed to this function,
-     and the position of the closing new-line or end of file,
+     and the position of the last character of the comment
+     (i.e. the one just before the closing new-line or end of file),
      which is returned by the loop function.")
    (xdoc::p
     "When encountering the end of file,
@@ -1514,7 +1515,7 @@
      even though [C17] [C23] prohibit a non-empty file
      to end without a new line.
      However, this condition can be enforced elsewhere,
-     and GCC and Clang actually relaxes this condition.
+     and GCC and Clang actually relax this condition.
      So it is more flexible for this lexing function
      to handle end of file as successfully ending the line comment."))
   (b* ((ppstate (ppstate-fix ppstate))

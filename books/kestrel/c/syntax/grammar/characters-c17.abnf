@@ -10,7 +10,7 @@
 
 ; See [books]/kestrel/c/syntax/grammar.lisp for background.
 
-; This file contains grammar rules for the source character set
+; This file contains grammar rules used to define source characters
 ; in the C17 dialects.
 ; These rules have no counterparts in the grammar in [C17].
 
@@ -52,12 +52,12 @@ graphic-character-not-star = %x21-23 ; ! " #
 graphic-character-not-greater-than = %x21-23 ; ! " #
                                    / %x25-2f ; % & ' ( ) * + , - . /
                                    / %x3a-3d ; : ; < =
-                                   / %x3f ; ?
+                                   / %x3f    ; ?
                                    / %x5b-5f ; [ \ ] ^ _
                                    / %x7b-7e ; { | } ~
 
-graphic-character-not-double-quote = %x21 ; !
-                                   / %x23 ; #
+graphic-character-not-double-quote = %x21    ; !
+                                   / %x23    ; #
                                    / %x25-2f ; % & ' ( ) * + , - . /
                                    / %x3a-3f ; : ; < = > ?
                                    / %x5b-5f ; [ \ ] ^ _

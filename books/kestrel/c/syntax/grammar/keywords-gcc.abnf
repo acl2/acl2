@@ -10,9 +10,12 @@
 
 ; See [books]/kestrel/c/syntax/grammar.lisp for background.
 
-; This file contains a grammar rule for keywords in the GCC dialects.
+; This file contains a grammar rule used to define keywords
+; in the dialects with GCC extensions.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Keywords in the GCC extensions but not in the Clang extensions.
 
 ; The GCC documentation does not seem to have
 ; a clear list of all their additional keywords in the style of [C17] and [C23].

@@ -10,8 +10,8 @@
 
 ; See [books]/kestrel/c/syntax/grammar.lisp for background.
 
-; This file contains grammar rules for expressions
-; in the GCC and Clang dialects.
+; This file contains grammar rules used to define expressions
+; in the dialects with GCC or Clang extensions.
 ; Although [GCCM] and [CLE] do not provide explicit grammar rules,
 ; we classify the extensions into different kinds of expressions
 ; based on judgement and experimentation.
