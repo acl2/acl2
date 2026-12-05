@@ -685,63 +685,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define stsp-struct-value-equiv ((old-ctag c::identp)
-                                 (newl-ctag c::identp)
-                                 (newr-ctag c::identp)
-                                 (old-cmemtypes c::member-type-listp)
-                                 (newl-cmemtypes c::member-type-listp)
-                                 (newr-cmemtypes c::member-type-listp))
-  :returns (event pseudo-event-formp)
-  :short "Generate the equivalence predicate on
-          old, left new, and right new struct values."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is a wrapper of @(tsee c::struct-value-splitp),
-     to which it passes the tags and member types
-     of the old, left new, and right new struct types."))
-  (b* ((old-ctag (c::ident-fix old-ctag))
-       (newl-ctag (c::ident-fix newl-ctag))
-       (newr-ctag (c::ident-fix newr-ctag))
-       (old-cmemtypes (c::member-type-list-fix old-cmemtypes))
-       (newl-cmemtypes (c::member-type-list-fix newl-cmemtypes))
-       (newr-cmemtypes (c::member-type-list-fix newr-cmemtypes)))
-    `(define struct-value-equivp ((old-val c::valuep)
-                                  (newl-val c::valuep)
-                                  (newr-val c::valuep))
-       :returns (yes/no booleanp
-                        :hints
-                        (("Goal"
-                          :in-theory
-                          '(booleanp-compound-recognizer
-                            (:t struct-value-equivp)
-                            struct-value-equivp
-                            c::booleanp-of-struct-value-splitp))))
-       (c::struct-value-splitp old-val
-                               newl-val
-                               newr-val
-                               ',old-ctag
-                               ',newl-ctag
-                               ',newr-ctag
-                               ',old-cmemtypes
-                               ',newl-cmemtypes
-                               ',newr-cmemtypes)
-       :guard-simplify :limited
-       :guard-hints
-       (("Goal"
-         :in-theory '((:e c::identp)
-                      (:e c::member-type-listp))))
-       :hooks
-       ((:fix
-         :hints
-         (("Goal"
-           :in-theory '(struct-value-equivp
-                        c::struct-value-splitp-of-value-fix-old-val
-                        c::struct-value-splitp-of-value-fix-newl-val
-                        c::struct-value-splitp-of-value-fix-newr-val))))))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 (define stsp-static-equiv ((mapping stsp-mappingp))
   :returns (event pseudo-event-formp)
   :short "Generate the equivalence predicate on old and new static store."
@@ -752,7 +695,9 @@
      if the old one has the old struct object,
      then the new one has, instead, the new left and right struct objects,
      and the values of those three objects are related by
-     the equivalence predicate on struct values."))
+     @(tsee c::struct-value-splitp),
+     to which we pass the tags and member types
+     of the old, left new, and right new struct types."))
   (b* (((stsp-mapping mapping) mapping)
        (event
         `(define static-equivp ((old-static c::scopep)
@@ -777,7 +722,15 @@
                       ((unless (and newl-var+val newr-var+val)) nil)
                       (newl-val (cdr newl-var+val))
                       (newr-val (cdr newr-var+val))
-                      ((unless (struct-value-equivp old-val newl-val newr-val))
+                      ((unless (c::struct-value-splitp old-val
+                                                       newl-val
+                                                       newr-val
+                                                       ',mapping.old-tag
+                                                       ',mapping.newl-tag
+                                                       ',mapping.newr-tag
+                                                       ',mapping.old-memtypes
+                                                       ',mapping.newl-memtypes
+                                                       ',mapping.newr-memtypes))
                        nil)
                       (old-static (omap::tail old-static))
                       (new-static
@@ -811,7 +764,9 @@
                           c::scopep-of-tail
                           c::valuep-of-cdr-of-assoc-scopep
                           c::valuep-of-head-val-when-scopep
-                          (:t omap::assoc))))
+                          (:t omap::assoc)
+                          (:e c::identp)
+                          (:e c::member-type-listp))))
            :hooks
            ((:fix
              :hints
@@ -822,7 +777,7 @@
                             c::scopep-of-scope-fix
                             c::emptyp-of-scope-fix-to-not-scope-or-emptyp)))))
            ///
-           (defruled struct-value-equivp-when-static-equivp
+           (defruled struct-value-splitp-when-static-equivp
              (b* ((old-var+val (omap::assoc ',mapping.old-name old-static))
                   (newl-var+val (omap::assoc ',mapping.newl-name new-static))
                   (newr-var+val (omap::assoc ',mapping.newr-name new-static)))
@@ -832,9 +787,15 @@
                              old-var+val)
                         (and newl-var+val
                              newr-var+val
-                             (struct-value-equivp (cdr old-var+val)
-                                                  (cdr newl-var+val)
-                                                  (cdr newr-var+val)))))
+                             (c::struct-value-splitp (cdr old-var+val)
+                                                     (cdr newl-var+val)
+                                                     (cdr newr-var+val)
+                                                     ',mapping.old-tag
+                                                     ',mapping.newl-tag
+                                                     ',mapping.newr-tag
+                                                     ',mapping.old-memtypes
+                                                     ',mapping.newl-memtypes
+                                                     ',mapping.newr-memtypes))))
              :induct (static-equivp old-static new-static)
              :in-theory '(static-equivp
                           c::scope-fix-when-scopep
@@ -969,7 +930,7 @@
                c::compustate->heap-of-compustate
                c::compustate->static-of-compustate
                c::scope-fix-under-scope-equiv))
-           (defruled struct-value-equivp-when-compustate-equivp
+           (defruled struct-value-splitp-when-compustate-equivp
              (b* ((old-val
                    (c::read-object
                     (c::objdesign-of-var ',mapping.old-name old-compst)
@@ -984,7 +945,15 @@
                     new-compst)))
                (implies (and (compustate-equivp old-compst new-compst)
                              ,@obj-hyps)
-                        (struct-value-equivp old-val newl-val newr-val)))
+                        (c::struct-value-splitp old-val
+                                                newl-val
+                                                newr-val
+                                                ',mapping.old-tag
+                                                ',mapping.newl-tag
+                                                ',mapping.newr-tag
+                                                ',mapping.old-memtypes
+                                                ',mapping.newl-memtypes
+                                                ',mapping.newr-memtypes)))
              :use ((:instance
                     c::read-object-when-compustate-has-static-var-with-type-p
                     (var ',mapping.old-name)
@@ -1001,7 +970,7 @@
                     (type (c::type-struct ',mapping.newr-tag))
                     (compst new-compst))
                    (:instance
-                    struct-value-equivp-when-static-equivp
+                    struct-value-splitp-when-static-equivp
                     (old-static (c::compustate->static old-compst))
                     (new-static (c::compustate->static new-compst))))
              :in-theory
@@ -1625,7 +1594,7 @@
                            ,@(stsp-object-hyps mapping
                                                'old-compst1 'new-compst1)
                            (equal (c::type-of-value old-val) ',ctype))))
-           :use (struct-value-equivp-when-compustate-equivp
+           :use (struct-value-splitp-when-compustate-equivp
                  lemma)
            :expand ((c::exec-expr
                      ',(c::expr-member (c::expr-ident mapping.old-name) cmem)
@@ -1640,7 +1609,6 @@
              c::not-errorp-when-valuep
              c::exec-member
              c::apconvert-expr-value-when-not-array
-             struct-value-equivp
              c::struct-valuep-when-struct-value-splitp
              c::value-struct-read-when-struct-value-splitp
              c::value-kind-when-struct-valuep
@@ -1715,12 +1683,11 @@
               (declon-annop new-declon)
               (declon-annop new-declon2))
   :returns (mv (erp maybe-msgp)
-               (events pseudo-event-form-listp)
                (old-memtypes c::member-type-listp)
                (newl-memtypes c::member-type-listp)
                (newr-memtypes c::member-type-listp))
-  :short "Check, and generate events for,
-          the declarations of the old and new left and right struct types."
+  :short "Check the declarations of
+          the old and new left and right struct types."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -1733,12 +1700,11 @@
      We only check the names of the members,
      but we should also check their types.")
    (xdoc::p
-    "If everything checks out, we generate
-     the equivalence predicate over struct values.
-     We also return the members, with their types,
+    "If everything checks out,
+     we return the members, with their types,
      of the old, left new, and right new struct types,
      as represented in the language formalization."))
-  (b* (((reterr) nil nil nil nil)
+  (b* (((reterr) nil nil nil)
        ((erp old-tag old-memtypes)
         (stsp-check-struct-type-declon old-declon))
        ((erp newl-tag newl-memtypes)
@@ -1767,18 +1733,8 @@
         (retmsg$ "Unsupported proof generation for ~&0."
                  (list (declon-fix old-declon)
                        (declon-fix new-declon)
-                       (declon-fix new-declon2))))
-       (equiv-pred
-        (stsp-struct-value-equiv old-tag
-                                 newl-tag
-                                 newr-tag
-                                 old-memtypes
-                                 newl-memtypes
-                                 newr-memtypes)))
-    (retok (list equiv-pred)
-           old-memtypes
-           newl-memtypes
-           newr-memtypes)))
+                       (declon-fix new-declon2)))))
+    (retok old-memtypes newl-memtypes newr-memtypes)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1889,7 +1845,8 @@
      the declaration in the old code must be that of the struct type.
      We must find, in the new code, two declarations,
      for the two struct types into which the original one is split.
-     We use a separate function to handle those three declarations.
+     We use a separate function to check those three declarations,
+     for which we generate no events.
      Then we advance the stage.")
    (xdoc::p
     "If we are in the @(':types') stage,
@@ -1928,7 +1885,7 @@
                     (trans-item-declon (ext-declon-declon old-declon))
                     (trans-item-fix new-item)
                     (trans-item-fix new-item2)))
-          ((erp events old-memtypes newl-memtypes newr-memtypes)
+          ((erp old-memtypes newl-memtypes newr-memtypes)
            (stsp-struct-type-declon old-declon
                                    new-declon
                                    new-declon2
@@ -1937,7 +1894,7 @@
                                    rmems)))
        (retok (stsp-stage-types old-memtypes newl-memtypes newr-memtypes)
               (trans-item-list-fix (cdr new-items))
-              events))
+              nil))
      :types
      (b* ((new-item (car new-items))
           (new-declon (c$::check-trans-item-declon new-item))
