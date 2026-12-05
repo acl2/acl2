@@ -64,6 +64,8 @@ basic-character = letter
 ; but are only used in UTF-16 encoding;
 ; they are Unicode code points, but not Unicode scalar values.
 ; So the following are the "safe" non-ASCII characters that we support.
+; There may be additional unsafe Unicode code points besides these,
+; which we may exclude in the future.
 
 safe-nonascii = %x80-2029
               ; omit format characters %x202A-202E
