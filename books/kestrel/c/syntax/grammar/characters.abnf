@@ -128,7 +128,7 @@ new-line = line-feed
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; White-space characters [C17:6.4/3] and [C23:6.4.1].
+; White-space characters [C17:6.4/3] [C23:6.4.1].
 
 white-space-character = space
                       / horizontal-tab
