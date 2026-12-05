@@ -266,17 +266,20 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defgrammar keywords-c17 "keywords in the C17 dialects")
+(defgrammar keywords-c17 "keywords in the C17 standard")
 
-(defgrammar keywords-c23 "keywords in the C23 dialects")
+(defgrammar keywords-c23 "keywords in the C23 standard")
 
-(defgrammar keywords-gcc-clang "keywords in the GCC and Clang dialects")
+(defgrammar keywords-gcc-clang
+  "keywords in both the GCC and the Clang extensions")
 
-(defgrammar keywords-gcc "keywords in the GCC dialects")
+(defgrammar keywords-gcc
+  "keywords in the GCC extensions but not in the Clang extensions")
 
-(defgrammar keywords-clang "keywords in the Clang dialects")
+(defgrammar keywords-clang
+  "keywords in the Clang extensions but not in the GCC or CHERI extensions")
 
-(defgrammar keywords-cheri "keywords in the CHERI dialects")
+(defgrammar keywords-cheri "keywords in the CHERI extensions")
 
 (defgrammar keywords-c17-noext "keywords in the C17 dialect without extensions")
 
@@ -287,10 +290,12 @@
 (defgrammar keywords-c23-gcc "keywords in the C23 dialect with GCC extensions")
 
 (defgrammar keywords-c17-clang-nocheri
-  "keywords in the C17 dialect with Clang and without CHERI extensions")
+  "keywords in the C17 dialect
+   with Clang extensions and without CHERI extensions")
 
 (defgrammar keywords-c23-clang-nocheri
-  "keywords in the C23 dialect with Clang and without CHERI extensions")
+  "keywords in the C23 dialect
+   with Clang extensions and without CHERI extensions")
 
 (defgrammar keywords-c17-clang-cheri
   "keywords in the C17 dialect with Clang and CHERI extensions")
