@@ -78,7 +78,7 @@ safe-nonascii = %x80-2029
 
 ; As part of the extended characters,
 ; we also support line feed and carriage return,
-; to express new-line characters [C17:5.1.1.2] [C23:5.2.1.2].
+; to express new-line characters [C17:5.1.1.2/1] [C23:5.2.1.2].
 
 line-feed = %x0a ; LF
 
