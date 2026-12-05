@@ -382,11 +382,11 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defgrammar simple-escapes-std
-  "simple escapes"
+  "simple escape sequences"
   "the dialects without extensions")
 
 (defgrammar simple-escapes-ext
-  "simple escapes"
+  "simple escape sequences"
   "the dialects with GCC or Clang extensions")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
