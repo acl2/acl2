@@ -764,9 +764,6 @@
      and the values of those three objects are related by
      the equivalence predicate on struct values."))
   (b* (((stsp-mapping mapping) mapping)
-       (old-cname mapping.old-name)
-       (newl-cname mapping.newl-name)
-       (newr-cname mapping.newr-name)
        (event
         `(define static-equivp ((old-static c::scopep)
                                 (new-static c::scopep))
@@ -780,9 +777,9 @@
            (b* (((when (omap::emptyp (c::scope-fix old-static)))
                  (omap::emptyp (c::scope-fix new-static)))
                 ((mv var old-val) (omap::head old-static)))
-             (if (equal var ',old-cname)
-                 (b* ((newl-var ',newl-cname)
-                      (newr-var ',newr-cname)
+             (if (equal var ',mapping.old-name)
+                 (b* ((newl-var ',mapping.newl-name)
+                      (newr-var ',mapping.newr-name)
                       (newl-var+val
                        (omap::assoc newl-var (c::scope-fix new-static)))
                       (newr-var+val
@@ -836,9 +833,9 @@
                             c::emptyp-of-scope-fix-to-not-scope-or-emptyp)))))
            ///
            (defruled struct-value-equivp-when-static-equivp
-             (b* ((old-var+val (omap::assoc ',old-cname old-static))
-                  (newl-var+val (omap::assoc ',newl-cname new-static))
-                  (newr-var+val (omap::assoc ',newr-cname new-static)))
+             (b* ((old-var+val (omap::assoc ',mapping.old-name old-static))
+                  (newl-var+val (omap::assoc ',mapping.newl-name new-static))
+                  (newr-var+val (omap::assoc ',mapping.newr-name new-static)))
                (implies (and (static-equivp old-static new-static)
                              (c::scopep old-static)
                              (c::scopep new-static)
@@ -857,14 +854,14 @@
                           cdr-cons
                           (:e equal)
                           (:t omap::assoc))
-             :expand (omap::assoc ',old-cname old-static))
+             :expand (omap::assoc ',mapping.old-name old-static))
            (defruled assoc-when-static-equivp
              (implies (and (c::scopep old-static)
                            (c::scopep new-static)
                            (static-equivp old-static new-static)
-                           (not (equal var ',old-cname))
-                           (not (equal var ',newl-cname))
-                           (not (equal var ',newr-cname)))
+                           (not (equal var ',mapping.old-name))
+                           (not (equal var ',mapping.newl-name))
+                           (not (equal var ',mapping.newr-name)))
                       (equal (omap::assoc var old-static)
                              (omap::assoc var new-static)))
              :induct t
@@ -895,24 +892,18 @@
    (xdoc::p
     "The exact variables (symbols) to use for the computation states
      are passed as inputs to this function."))
-  (b* (((stsp-mapping mapping) mapping)
-       (old-cname mapping.old-name)
-       (newl-cname mapping.newl-name)
-       (newr-cname mapping.newr-name)
-       (old-ctag mapping.old-tag)
-       (newl-ctag mapping.newl-tag)
-       (newr-ctag mapping.newr-tag))
+  (b* (((stsp-mapping mapping) mapping))
     `((c::compustate-has-static-var-with-type-p
-       ',old-cname
-       (c::type-struct ',old-ctag)
+       ',mapping.old-name
+       (c::type-struct ',mapping.old-tag)
        ,(symbol-lfix old-compst-var))
       (c::compustate-has-static-var-with-type-p
-       ',newl-cname
-       (c::type-struct ',newl-ctag)
+       ',mapping.newl-name
+       (c::type-struct ',mapping.newl-tag)
        ,(symbol-lfix new-compst-var))
       (c::compustate-has-static-var-with-type-p
-       ',newr-cname
-       (c::type-struct ',newr-ctag)
+       ',mapping.newr-name
+       (c::type-struct ',mapping.newr-tag)
        ,(symbol-lfix new-compst-var)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -928,12 +919,6 @@
      the frame stacks are the same,
      and the heaps are the same."))
   (b* (((stsp-mapping mapping) mapping)
-       (old-cname mapping.old-name)
-       (newl-cname mapping.newl-name)
-       (newr-cname mapping.newr-name)
-       (old-ctag mapping.old-tag)
-       (newl-ctag mapping.newl-tag)
-       (newr-ctag mapping.newr-tag)
        (obj-hyps (stsp-object-hyps mapping 'old-compst 'new-compst))
        (event
         `(define compustate-equivp ((old-compst c::compustatep)
@@ -996,31 +981,34 @@
                c::scope-fix-under-scope-equiv))
            (defruled struct-value-equivp-when-compustate-equivp
              (b* ((old-val
-                   (c::read-object (c::objdesign-of-var ',old-cname old-compst)
-                                   old-compst))
+                   (c::read-object
+                    (c::objdesign-of-var ',mapping.old-name old-compst)
+                    old-compst))
                   (newl-val
-                   (c::read-object (c::objdesign-of-var ',newl-cname new-compst)
-                                   new-compst))
+                   (c::read-object
+                    (c::objdesign-of-var ',mapping.newl-name new-compst)
+                    new-compst))
                   (newr-val
-                   (c::read-object (c::objdesign-of-var ',newr-cname new-compst)
-                                   new-compst)))
+                   (c::read-object
+                    (c::objdesign-of-var ',mapping.newr-name new-compst)
+                    new-compst)))
                (implies (and (compustate-equivp old-compst new-compst)
                              ,@obj-hyps)
                         (struct-value-equivp old-val newl-val newr-val)))
              :use ((:instance
                     c::read-object-when-compustate-has-static-var-with-type-p
-                    (var ',old-cname)
-                    (type (c::type-struct ',old-ctag))
+                    (var ',mapping.old-name)
+                    (type (c::type-struct ',mapping.old-tag))
                     (compst old-compst))
                    (:instance
                     c::read-object-when-compustate-has-static-var-with-type-p
-                    (var ',newl-cname)
-                    (type (c::type-struct ',newl-ctag))
+                    (var ',mapping.newl-name)
+                    (type (c::type-struct ',mapping.newl-tag))
                     (compst new-compst))
                    (:instance
                     c::read-object-when-compustate-has-static-var-with-type-p
-                    (var ',newr-cname)
-                    (type (c::type-struct ',newr-ctag))
+                    (var ',mapping.newr-name)
+                    (type (c::type-struct ',mapping.newr-tag))
                     (compst new-compst))
                    (:instance
                     struct-value-equivp-when-static-equivp
@@ -1034,9 +1022,9 @@
                (:e c::identp)))
            (defruled objdesign-of-var-when-compustate-equivp
              (implies (and (compustate-equivp old-compst new-compst)
-                           (not (equal (c::ident-fix var) ',old-cname))
-                           (not (equal (c::ident-fix var) ',newl-cname))
-                           (not (equal (c::ident-fix var) ',newr-cname)))
+                           (not (equal (c::ident-fix var) ',mapping.old-name))
+                           (not (equal (c::ident-fix var) ',mapping.newl-name))
+                           (not (equal (c::ident-fix var) ',mapping.newr-name)))
                       (equal (c::objdesign-of-var var old-compst)
                              (c::objdesign-of-var var new-compst)))
              :use (:instance assoc-when-static-equivp
@@ -1050,9 +1038,9 @@
                           c::scopep-of-compustate->static))
            (defruled read-object-when-compustate-equivp
              (implies (and (compustate-equivp old-compst new-compst)
-                           (not (equal (c::ident-fix var) ',old-cname))
-                           (not (equal (c::ident-fix var) ',newl-cname))
-                           (not (equal (c::ident-fix var) ',newr-cname))
+                           (not (equal (c::ident-fix var) ',mapping.old-name))
+                           (not (equal (c::ident-fix var) ',mapping.newl-name))
+                           (not (equal (c::ident-fix var) ',mapping.newr-name))
                            (c::compustate-has-var-with-type-p var
                                                               type
                                                               old-compst))
@@ -1079,9 +1067,9 @@
                           (:e equal)))
            (defruled compustate-has-var-with-type-p-when-compustate-equivp
              (implies (and (compustate-equivp old-compst new-compst)
-                           (not (equal (c::ident-fix var) ',old-cname))
-                           (not (equal (c::ident-fix var) ',newl-cname))
-                           (not (equal (c::ident-fix var) ',newr-cname)))
+                           (not (equal (c::ident-fix var) ',mapping.old-name))
+                           (not (equal (c::ident-fix var) ',mapping.newl-name))
+                           (not (equal (c::ident-fix var) ',mapping.newr-name)))
                       (equal (c::compustate-has-var-with-type-p var
                                                                 type
                                                                 new-compst)
@@ -1118,9 +1106,6 @@
      and along with several other artifacts we generate here.
      The current version is preliminary, as we are exploring approaches."))
   (b* (((stsp-mapping mapping) mapping)
-       (old-cname mapping.old-name)
-       (newl-cname mapping.newl-name)
-       (newr-cname mapping.newr-name)
        (obj-hyps (stsp-object-hyps mapping 'old-compst 'new-compst))
        (obj-hyps1 (stsp-object-hyps mapping 'old-compst1 'new-compst1))
        (events
@@ -1132,9 +1117,9 @@
                   (c::exec-expr expr new-compst new-fenv limit))
                  (old-val (c::expr-value->value old-eval))
                  (new-val (c::expr-value->value new-eval)))
-              (implies (and (not (equal (c::ident-fix var) ',old-cname))
-                            (not (equal (c::ident-fix var) ',newl-cname))
-                            (not (equal (c::ident-fix var) ',newr-cname))
+              (implies (and (not (equal (c::ident-fix var) ',mapping.old-name))
+                            (not (equal (c::ident-fix var) ',mapping.newl-name))
+                            (not (equal (c::ident-fix var) ',mapping.newr-name))
                             (not (c::errorp old-eval))
                             (compustate-equivp old-compst new-compst)
                             ,@obj-hyps
@@ -1576,26 +1561,26 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define stsp-exec-struct-thm ((onlr (member-eq onlr '(old newl newr)))
-                              (cname c::identp)
-                              (ctag c::identp))
+                              (name c::identp)
+                              (tag c::identp))
   :returns (event pseudo-event-formp)
   :short "Generate the theorem saying
           what the execution of a struct object results in."
   (b* ((thm-name (packn-pos (list 'exec- onlr '-struct) 'struct-value-))
-       (cname (c::ident-fix cname))
-       (ctag (c::ident-fix ctag))
+       (name (c::ident-fix name))
+       (tag (c::ident-fix tag))
        (compst (if (eq onlr 'old) 'old-compst 'new-compst)))
     `(defruled ,thm-name
        (implies (and (c::compustate-has-static-var-with-type-p
-                      ',cname (c::type-struct ',ctag) ,compst)
-                     (equal expr (c::expr-ident ',cname))
+                      ',name (c::type-struct ',tag) ,compst)
+                     (equal expr (c::expr-ident ',name))
                      (not (zp limit)))
                 (equal (c::exec-expr expr ,compst fenv limit)
                        (mv (c::expr-value
                             (c::read-object
-                             (c::objdesign-of-var ',cname ,compst)
+                             (c::objdesign-of-var ',name ,compst)
                              ,compst)
-                            (c::objdesign-of-var ',cname ,compst))
+                            (c::objdesign-of-var ',name ,compst))
                            (c::compustate-fix ,compst))))
        :in-theory
        '(c::exec-expr
@@ -1623,16 +1608,17 @@
        (ctype (c::member-type->type (car memtypes)))
        (thm-name (packn-pos (list 'exec-member- (c::ident->name cmem))
                             'struct-value-))
-       ((mv new new-cname)
+       ((mv new new-name)
         (if (member-equal cmem (c::ident-list-fix lmems))
             (mv 'newl mapping.newl-name)
           (mv 'newr mapping.newr-name)))
-       (old-cname mapping.old-name)
        (exec-new-struct (packn-pos (list 'exec- new '-struct) 'struct-value-))
        (event
         `(defruled ,thm-name
-           (b* ((old-expr ',(c::expr-member (c::expr-ident old-cname) cmem))
-                (new-expr ',(c::expr-member (c::expr-ident new-cname) cmem))
+           (b* ((old-expr
+                 ',(c::expr-member (c::expr-ident mapping.old-name) cmem))
+                (new-expr
+                 ',(c::expr-member (c::expr-ident new-name) cmem))
                 ((mv old-eval old-compst1)
                  (c::exec-expr old-expr old-compst old-fenv limit))
                 ((mv new-eval new-compst1)
@@ -1652,12 +1638,12 @@
                            (equal (c::type-of-value old-val) ',ctype))))
            :use (struct-value-equivp-when-compustate-equivp
                  lemma)
-           :expand ((c::exec-expr ',(c::expr-member (c::expr-ident old-cname)
-                                                    cmem)
-                                  old-compst old-fenv limit)
-                    (c::exec-expr ',(c::expr-member (c::expr-ident new-cname)
-                                                    cmem)
-                                  new-compst new-fenv limit))
+           :expand ((c::exec-expr
+                     ',(c::expr-member (c::expr-ident mapping.old-name) cmem)
+                     old-compst old-fenv limit)
+                    (c::exec-expr
+                     ',(c::expr-member (c::expr-ident new-name) cmem)
+                     new-compst new-fenv limit))
            :in-theory
            '(exec-old-struct
              ,exec-new-struct
@@ -1701,14 +1687,14 @@
            :prep-lemmas
            ((defruled lemma
               (b* ((old-expr
-                    (c::expr-member (c::expr-ident ',old-cname) ',cmem))
+                    (c::expr-member (c::expr-ident ',mapping.old-name) ',cmem))
                    ((mv old-eval &)
                     (c::exec-expr old-expr old-compst old-fenv limit)))
                 (implies (not (c::errorp old-eval))
                          (>= limit 2)))
-              :expand (c::exec-expr ',(c::expr-member (c::expr-ident old-cname)
-                                                      cmem)
-                                    old-compst old-fenv limit)
+              :expand (c::exec-expr
+                       ',(c::expr-member (c::expr-ident mapping.old-name) cmem)
+                       old-compst old-fenv limit)
               :in-theory '(c::exec-expr
                            c::errorp-of-error
                            mv-nth
@@ -3151,12 +3137,6 @@
     "The @('parargs') and @('arg-types') of this function are
      the homonymous outputs of @(tsee gen-from-params)."))
   (b* (((stsp-mapping mapping) mapping)
-       (old-cname mapping.old-name)
-       (newl-cname mapping.newl-name)
-       (newr-cname mapping.newr-name)
-       (old-ctag mapping.old-tag)
-       (newl-ctag mapping.newl-tag)
-       (newr-ctag mapping.newr-tag)
        ((mv old-thm-name thm-index) (gen-thm-name const-new thm-index))
        ((mv newl-thm-name thm-index) (gen-thm-name const-new thm-index))
        ((mv newr-thm-name thm-index) (gen-thm-name const-new thm-index))
@@ -3189,12 +3169,12 @@
                                            old-compst0)))
              (implies (and ,@arg-types
                            (c::compustate-has-static-var-with-type-p
-                            ',old-cname
-                            (c::type-struct ',old-ctag)
+                            ',mapping.old-name
+                            (c::type-struct ',mapping.old-tag)
                             old-compst0))
                       (c::compustate-has-static-var-with-type-p
-                       ',old-cname
-                       (c::type-struct ',old-ctag)
+                       ',mapping.old-name
+                       (c::type-struct ',mapping.old-tag)
                        old-compst)))
            :in-theory ',theory))
        (newl-thm-event
@@ -3203,12 +3183,12 @@
                                            new-compst0)))
              (implies (and ,@arg-types
                            (c::compustate-has-static-var-with-type-p
-                            ',newl-cname
-                            (c::type-struct ',newl-ctag)
+                            ',mapping.newl-name
+                            (c::type-struct ',mapping.newl-tag)
                             new-compst0))
                       (c::compustate-has-static-var-with-type-p
-                       ',newl-cname
-                       (c::type-struct ',newl-ctag)
+                       ',mapping.newl-name
+                       (c::type-struct ',mapping.newl-tag)
                        new-compst)))
            :in-theory ',theory))
        (newr-thm-event
@@ -3217,12 +3197,12 @@
                                            new-compst0)))
              (implies (and ,@arg-types
                            (c::compustate-has-static-var-with-type-p
-                            ',newr-cname
-                            (c::type-struct ',newr-ctag)
+                            ',mapping.newr-name
+                            (c::type-struct ',mapping.newr-tag)
                             new-compst0))
                       (c::compustate-has-static-var-with-type-p
-                       ',newr-cname
-                       (c::type-struct ',newr-ctag)
+                       ',mapping.newr-name
+                       (c::type-struct ',mapping.newr-tag)
                        new-compst)))
            :in-theory ',theory)))
     (mv (list old-thm-event newl-thm-event newr-thm-event)
