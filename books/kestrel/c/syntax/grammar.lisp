@@ -142,10 +142,10 @@
      This parameterization is work in progress:
      currently we have only some of the needed component files.")
    (xdoc::p
-    "[C17:5.2.1] provides requirements on the source character set,
+    "[C17:5.2.1] [C23:5.3.1] provide requirements on the source character set,
      i.e. the character set used to write the C code,
      but the details of this character set are implementation-dependent.
-     In particular, [C17:5.2.1] does not prescribe ASCII or Unicode.
+     In particular, [C17:5.2.1] [C23:5.3.1] do not prescribe ASCII or Unicode.
      Our grammar assumes Unicode, which is a very general assumption these days;
      other (uncommon) character sets should be also easily encodable in Unicode,
      should our tools ever need to handle such character sets.")
