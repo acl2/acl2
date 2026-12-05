@@ -34,9 +34,9 @@ space = %x20 ; SP
 
 horizontal-tab = %x09 ; HT
 
-vertical-tab = %x0B ; VT
+vertical-tab = %x0b ; VT
 
-form-feed = %x0C ; FF
+form-feed = %x0c ; FF
 
 control-character = horizontal-tab
                   / vertical-tab
@@ -59,8 +59,8 @@ basic-character = letter
 ; we support almost all non-ASCII Unicode characters,
 ; except for the bidirectional formatting characters,
 ; which may lead to the Trojan Source vulnerability.
-; These are the formatting characters in the ranges %x202A-202E and %x2066-2069.
-; We also exclude high and low surrogates, which are in the range %xD800-DFFF:
+; These are the formatting characters in the ranges %x202a-202e and %x2066-2069.
+; We also exclude high and low surrogates, which are in the range %xd800-dfff:
 ; these never result from UTF-8 decoding,
 ; but are only used in UTF-16 encoding;
 ; they are Unicode code points, but not Unicode scalar values.
@@ -69,12 +69,12 @@ basic-character = letter
 ; which we may exclude in the future.
 
 safe-nonascii = %x80-2029
-              ; omit formatting characters %x202A-202E
-              / %x202F-2065
+              ; omit formatting characters %x202a-202e
+              / %x202f-2065
               ; omit formatting characters %x2066-2069
-              / %x206A-D7FF
+              / %x206a-d7ff
               ; omit high and low surrogates
-              / %xE000-10FFFF
+              / %xe000-10ffff
 
 ; As part of the extended characters,
 ; we also support line feed and carriage return,
