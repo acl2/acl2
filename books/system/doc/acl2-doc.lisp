@@ -59763,7 +59763,7 @@ tables in the current Hons Space."
 
  <p>The @('defattach') example above illustrates the case that the proposed
  attachment @('g') has @(see invariant-risk), for example because it updates a
- @(see stobj) field that has a non-trival type; see @(see invariant-risk).  The
+ @(see stobj) field that has a non-trivial type; see @(see invariant-risk).  The
  concern is that a @(see program)-mode function call will lead to an ill-@(see
  guard)ed call of @('f') that leads to an ill-guarded call of @('g') that
  violates an invariant.  When the signature of a function symbol @('f')
