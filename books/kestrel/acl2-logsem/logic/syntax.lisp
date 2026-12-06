@@ -11,6 +11,7 @@
 (in-package "ACL2LOGSEM")
 
 (include-book "centaur/fty/top" :dir :system)
+(include-book "std/util/defprojection" :dir :system)
 
 (include-book "std/basic/controlled-configuration" :dir :system)
 (acl2::controlled-configuration)
@@ -137,6 +138,13 @@
     :true-listp t
     :elementp-of-nil nil
     :pred lterm-listp))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(std::defprojection lterm-var-list ((x lsym-listp))
+  :returns (terms lterm-listp)
+  :short "Lift @(tsee lterm-var) to lists."
+  (lterm-var x))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
