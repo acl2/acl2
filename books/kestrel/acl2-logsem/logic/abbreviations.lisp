@@ -632,6 +632,22 @@
   :short "The implication abbreviation for formulas."
   (form-or (form-not form1) form2))
 
+;;;;;;;;;;
+
+(define form-imp-list ((antecedents form-listp) (consequent formp))
+  :returns (form formp)
+  :short "The chained implication abbreviation for formulas."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is a right-associated nest of implications
+     from the antecedents to the consequent.
+     If there are no antecedents, it is just the consequent."))
+  (cond ((endp antecedents) (form-fix consequent))
+        (t (form-imp (car antecedents)
+                     (form-imp-list (cdr antecedents) consequent))))
+  :verify-guards :after-returns)
+
 ;;;;;;;;;;;;;;;;;;;;
 
 (define form-iff ((form1 formp) (form2 formp))
