@@ -43,6 +43,24 @@
   :val-type lterm
   :pred lsubstp)
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(fty::deflist lsubst-list
+  :short "Fixtype of lists of substitutions."
+  :elt-type lsubst
+  :true-listp t
+  :elementp-of-nil t
+  :pred lsubst-listp)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(fty::deflist lsubst-list-list
+  :short "Fixtype of lists of lists of substitutions."
+  :elt-type lsubst-list
+  :true-listp t
+  :elementp-of-nil t
+  :pred lsubst-list-listp)
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defines lterms-subst
@@ -78,6 +96,13 @@
   ///
 
   (fty::deffixequiv-mutual lterms-subst))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(std::defprojection lterm-subst-list ((x lsubst-listp) (term ltermp))
+  :returns (terms lterm-listp)
+  :short "Lift @(tsee lterm-subst) to lists of substitutions."
+  (lterm-subst x term))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
