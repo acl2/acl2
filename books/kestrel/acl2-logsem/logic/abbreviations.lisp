@@ -350,14 +350,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define .pkg-witness ((term ltermp))
-  :returns (call ltermp)
-  :short "The logical term that is
-          a call of @(tsee pkg-witness) on a given term."
-  (make-lterm-call :func (acl2-lsym "PKG-WITNESS") :args (list term)))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 (define .o< ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
@@ -371,6 +363,14 @@
   :short "The logical term that is
           a call of @(tsee o-p) on a given term."
   (make-lterm-call :func (acl2-lsym "O-P") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .pkg-witness ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee pkg-witness) on a given term."
+  (make-lterm-call :func (acl2-lsym "PKG-WITNESS") :args (list term)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
