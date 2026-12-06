@@ -21,4 +21,5 @@
                       '(definductive
                         defmacro+
                         defxdoc+
-                        enable*)))
+                        enable*
+                        impossible)))
