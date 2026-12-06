@@ -15,6 +15,8 @@
 
 (include-book "std/util/definductive" :dir :system)
 
+(local (include-book "std/lists/len" :dir :system))
+
 (acl2::controlled-configuration)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -72,6 +74,119 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define induction-base ((p ltermp) (qs lterm-listp))
+  :returns (form formp)
+  :short "Formula for the base case of
+          the induction rule of inference [PDL:11]."
+  (form-term (.implies (.and (.not-list qs)) p)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define induction-step ((p ltermp) (q ltermp) (substs lsubst-listp))
+  :returns (form formp)
+  :short "Formula for an induction step of
+          the induction rule of inference [PDL:11]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Here @('substs') is the list of substitutions
+     @($\\sigma_{i,1},\\ldots,\\sigma_{i,h_i}$) in [PDL:11]."))
+  (form-term (.implies (.and (cons q (lterm-subst-list substs p))) p)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define induction-steps ((p ltermp)
+                         (qs lterm-listp)
+                         (substss lsubst-list-listp))
+  :guard (equal (len qs) (len substss))
+  :returns (forms form-listp)
+  :short "Formulas for the induction steps of
+          the induction rule of inference [PDL:11]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Here @('substss') is the list of lists of substitutions
+     @($
+     \\sigma_{1,1},\\ldots,\\sigma_{1,h_1},
+     \\ldots,
+     \\sigma_{k,1},\\ldots,\\sigma_{k,h_k}
+     $)
+     in [PDL:11]."))
+  (cond ((endp qs) nil)
+        ((endp substss) (impossible))
+        (t (cons (induction-step p (car qs) (car substss))
+                 (induction-steps p (cdr qs) (cdr substss))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define induction-ordinal ((m ltermp))
+  :returns (form formp)
+  :short "Formula for the ordinal condition of
+          the induction rule of inference [PDL:11]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "[PDL:11] uses @('e0-ordinalp'),
+     but it is @(tsee o-p) in [impl],
+     which has evolved since [PDL]."))
+  (form-term (.o-p m)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define induction-measure ((m ltermp) (q ltermp) (subst lsubstp))
+  :returns (form formp)
+  :short "Formula for a measure condition of
+          the induction rule of inference [PDL:11]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Here @('subst') is @($\\sigma_{i,j}$) in [PDL:11].")
+   (xdoc::p
+    "[PDL:11] uses @('e0-ord-<'),
+     but it is @(tsee o<) in [impl],
+     which has evolved since [PDL]."))
+  (form-term (.implies q (.o< (lterm-subst subst m) m))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(std::defprojection induction-measure-list ((m ltermp)
+                                            (q ltermp)
+                                            (x lsubst-listp))
+  :returns (forms form-listp)
+  :short "Lift @(tsee induction-measure) to lists of substitutions."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Here @('x') is the list of substitutions
+     @($\\sigma_{i,1},\\ldots,\\sigma_{i,h_i}$) in [PDL:11]."))
+  (induction-measure m q x))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define induction-measures ((m ltermp)
+                            (qs lterm-listp)
+                            (substss lsubst-list-listp))
+  :guard (equal (len qs) (len substss))
+  :returns (forms form-listp)
+  :short "Formulas for the measure conditions of
+          the induction rule of inference [PDL:11]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Here @('substss') is the list of lists of substitutions
+     @($
+     \\sigma_{1,1},\\ldots,\\sigma_{1,h_1},
+     \\ldots,
+     \\sigma_{k,1},\\ldots,\\sigma_{k,h_k}
+     $)
+     in [PDL:11]."))
+  (cond ((endp qs) nil)
+        ((endp substss) (impossible))
+        (t (append (induction-measure-list m (car qs) (car substss))
+                   (induction-measures m (cdr qs) (cdr substss))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (definductive provability-definition
 
   :short "Definition of provability."
@@ -103,10 +218,21 @@
    (xdoc::p
     "The @('axiom-formula') and @('axiom-term') inference rules
      say that the built-in axioms are always provable.
-     See @(see provability) for a discussion on this."))
+     See @(see provability) for a discussion on this.")
+   (xdoc::p
+    "The @('induction') inference rule
+     captures the homonymous rule of inference in [PDL:11].
+     The quantification over the induction steps and measure conditions
+     is realized via a companion provability predicate on lists,
+     namely @('provablesp').")
+   (xdoc::p
+    "The @('nil') and @('cons') inference rules are structural:
+     they lift provability to lists of formulas."))
 
   :preds ((provablep phiset phi
-                     :guard (and (form-setp phiset) (formp phi))))
+                     :guard (and (form-setp phiset) (formp phi)))
+          (provablesp phiset phis
+                      :guard (and (form-setp phiset) (form-listp phis))))
 
   :irules
 
@@ -162,11 +288,29 @@
 
    (axiom-term ((form-setp phiset)
                 (member-equal term (term-axioms)))
-               (provablep phiset (form-neq term (.nil))))
+               (provablep phiset (form-term term)))
 
-   ;; TODO: induction
+   (induction ((form-setp phiset)
+               (ltermp p)
+               (lterm-listp qs)
+               (lsubst-list-listp substss)
+               (ltermp m)
+               (equal (len qs) (len substss))
+               (provablep phiset (induction-base p qs))
+               (provablesp phiset (induction-steps p qs substss))
+               (provablep phiset (induction-ordinal m))
+               (provablesp phiset (induction-measures m qs substss)))
+              (provablep phiset (form-term p)))
 
-  )
+   (nil ((form-setp phiset))
+        (provablesp phiset nil))
+
+   (cons ((form-setp phiset)
+          (formp phi)
+          (form-listp phis)
+          (provablep phiset phi)
+          (provablesp phiset phis))
+         (provablesp phiset (cons phi phis))))
 
   :guard-hints
   (("Goal" :in-theory (enable* provability-definition-validp-defs))))
