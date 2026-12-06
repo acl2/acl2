@@ -13,7 +13,6 @@
 (include-book "syntax")
 
 (include-book "std/strings/decimal" :dir :system)
-(include-book "std/util/defprojection" :dir :system)
 
 (local (include-book "kestrel/lists-light/len" :dir :system))
 (local (include-book "kestrel/utilities/ordinals" :dir :system))
@@ -657,11 +656,11 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define form-eqs ((lhsides lterm-listp) (rhsides lterm-listp))
+(define form-eq-list ((lhsides lterm-listp) (rhsides lterm-listp))
   :guard (equal (len lhsides) (len rhsides))
   :returns (forms form-listp)
   :short "List of equality formulas from two lists of terms of the same length."
   (cond ((endp lhsides) nil)
         ((endp rhsides) (impossible))
         (t (cons (form-eq (car lhsides) (car rhsides))
-                 (form-eqs (cdr lhsides) (cdr rhsides))))))
+                 (form-eq-list (cdr lhsides) (cdr rhsides))))))
