@@ -14,8 +14,8 @@
 
 (include-book "std/strings/decimal" :dir :system)
 
-(local (include-book "kestrel/lists-light/len" :dir :system))
 (local (include-book "kestrel/utilities/ordinals" :dir :system))
+(local (include-book "std/lists/len" :dir :system))
 (local (include-book "std/typed-lists/character-listp" :dir :system))
 
 (acl2::controlled-configuration)
@@ -103,7 +103,14 @@
         (t (cons (lvar-name-num name first)
                  (lvar-name-nums-from-to name (1+ (nfix first)) last))))
   :measure (nfix (- (1+ (nfix last)) (nfix first)))
-  :hints (("Goal" :in-theory (enable nfix fix))))
+  :hints (("Goal" :in-theory (enable nfix fix)))
+
+  ///
+
+  (defret len-of-lvar-name-nums-from-to
+    (equal (len terms)
+           (nfix (- (1+ (nfix last)) (nfix first))))
+    :hints (("Goal" :induct t :in-theory (enable nfix fix)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
