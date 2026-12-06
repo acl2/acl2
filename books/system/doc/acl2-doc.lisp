@@ -110610,6 +110610,15 @@ it."
  specifically with respect to their @(tsee type) @(see declaration)s.  See
  @('system/tests/exploit-lambda-guard-typedecl.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug caused
+ that allowed @(tsee apply$) to evaluate the guard of a @(see lambda) object
+ even when that guard calls @(tsee sys-call) or another function that requires
+ an active trust tag (see @(see defttag)) while no trust tag is active, or
+ calls an untouchable function.  Such a guard is now also disallowed in quoted
+ @(see lambda) objects in terms, as it already was for @(tsee lambda$)
+ expressions.  For an example, see @(see community-book)
+ @('system/tests/lambda-guard-sys-call.lisp').</p>
+
  <p>Fixed three soundness bugs in @(see non-linear-arithmetic), both in
  function @('inverse-polys').  See @('system/tests/linear-inverse-polys.lisp'),
  @('system/tests/nonlinear-relation-variable.lisp'), and
