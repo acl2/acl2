@@ -31,10 +31,9 @@
      with the following modifications:")
    (xdoc::ul
     (xdoc::li
-     "We only consider the first four primitive formal constants
-      in [PDL:T2],
+     "We only consider the first four primitive formal constants in [PDL:T2],
       because [impl] now has a @(tsee pkg-witness) function
-      that plays the role of those witness constants.")
+      that plays the role of the other constants in [PDL:T2].")
     (xdoc::li
      "Those four constants are represented directly,
       without preceding @(tsee quote)s.
