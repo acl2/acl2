@@ -138,7 +138,7 @@
 (defirrelevant irr-function-type-qualifiers
   :short "A witness of the qualifiers of function pointer types."
   :type function-type-qualifiersp
-  :body (make-function-type-qualifiers :unsafe nil :extern nil :abi nil))
+  :body (make-function-type-qualifiers :safety nil :extern nil :abi nil))
 
 (defirrelevant irr-arithmetic-or-logical-operator
   :short "An arithmetic-or-logical-operator witness."

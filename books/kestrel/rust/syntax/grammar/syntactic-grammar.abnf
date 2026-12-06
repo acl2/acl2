@@ -88,6 +88,27 @@
 ;       before "self", where "self" is not followed by "::"; nor with
 ;       "*self", "*const self", or "*mut self", which rustc's parser
 ;       reads as self parameters and rejects.
+; [SC23] Recovery: at some tokens where a construct of the rules can
+;       end, rustc's parser reads on, in order to report an error, so
+;       it rejects some texts that the rules derive.  Optional type
+;       parameter bounds that are absent, and type parameter bounds
+;       that end with a final "+", are not followed by a token that can
+;       start a bound or a type, nor by a keyword other than "where":
+;       rustc's parser reads a bound there.  An impl trait type whose
+;       only bound is a lifetime, without a final "+", is not followed
+;       by an identifier, a keyword, or "_": rustc's parser reports a
+;       missing "+" there.  The output of the arguments of a function
+;       trait in a path, if it is a raw pointer type, a reference type,
+;       or a bare function type with a return type, is not followed by
+;       "::": rustc's parser reports the type at the end of that output
+;       as one that needs angle brackets before "::", as in <T>::A.
+; [SC24] Types that start as types do: a generic argument that is a
+;       type, the type after "=" in a generic-args-binding, and the
+;       first type of an item of a where clause without for-lifetimes
+;       start with a token that can start a type (rustc's
+;       can_begin_type), which rustc's parser checks before it reads a
+;       type there.  Only a trait object type without "dyn" whose first
+;       bound is a use bound, as in use<'a> + Send, starts otherwise.
 
 ;-------------------------------------------------------------------------------
 ; Tokens
@@ -145,7 +166,8 @@ generic-args = "<" ">"
 
 ; A generic argument that is a type path of one segment followed by
 ; "=" or ":" starts a generic-args-binding or a generic-args-bounds
-; [SC17].
+; [SC17].  A type that is a generic argument starts with a token that
+; can start a type [SC24].
 
 generic-arg = lifetime
             / type
@@ -170,7 +192,7 @@ generic-args-const = block-expression
 ; some of these.  The bounds of a GenericArgsBounds may be none, as in
 ; Iterator<Item:>.  We follow rustc's parser.
 
-generic-args-binding = type-path-segment "=" type
+generic-args-binding = type-path-segment "=" type ; [SC24]
 
 generic-args-bounds = type-path-segment ":" [ type-param-bounds ]
 
@@ -184,7 +206,7 @@ type-path = [ "::" ] type-path-segment *( "::" type-path-segment )
 
 type-path-segment = path-ident-segment [ [ "::" ] ( generic-args / type-path-fn ) ]
 
-type-path-fn = "(" [ type-path-fn-inputs ] ")" [ "->" type-no-bounds ]
+type-path-fn = "(" [ type-path-fn-inputs ] ")" [ "->" type-no-bounds ] ; [SC23]
 
 type-path-fn-inputs = type *( "," type ) [ "," ]
 
@@ -221,13 +243,13 @@ parenthesized-type = "(" type ")" ; [SC17] [SC18]
 ; rustc's parser accepts "impl" with no bounds, and a later check
 ; rejects it.
 
-impl-trait-type = %s"impl" [ type-param-bounds ]
+impl-trait-type = %s"impl" [ type-param-bounds ] ; [SC23]
 
 ; Where a type may not have bounds, rustc's parser takes after "impl"
 ; one bound of any kind, or none, and a later check rejects some of
 ; these.
 
-impl-trait-type-one-bound = %s"impl" [ type-param-bound ]
+impl-trait-type-one-bound = %s"impl" [ type-param-bound ] ; [SC23]
 
 ; rustc's parser accepts "dyn" with no bounds, and a later check
 ; rejects it.  Without "dyn", see [SC18] and [SC19].  rustc's parser
@@ -280,7 +302,14 @@ bare-function-type = [ for-lifetimes ] function-type-qualifiers %s"fn"
                      "(" [ function-parameters ] ")"
                      [ bare-function-return-type ] ; [SC17]
 
-function-type-qualifiers = [ %s"unsafe" ] [ %s"extern" [ abi ] ]
+; The Reference's FunctionTypeQualifiers has "unsafe" where we have
+; item-safety: rustc's parser also accepts "safe" there, before "fn" or
+; "extern", which a later check rejects.  We follow rustc's parser.
+; ItemSafety is the Reference's rule for the qualifiers of functions.
+
+function-type-qualifiers = [ item-safety ] [ %s"extern" [ abi ] ]
+
+item-safety = %s"safe" / %s"unsafe"
 
 bare-function-return-type = "->" type-no-bounds
 
@@ -311,7 +340,7 @@ abi = string-literal
 ; Trait bounds
 ;-------------------------------------------------------------------------------
 
-type-param-bounds = type-param-bound *( "+" type-param-bound ) [ "+" ] ; [SC17]
+type-param-bounds = type-param-bound *( "+" type-param-bound ) [ "+" ] ; [SC17] [SC23]
 
 type-param-bound = lifetime
                  / trait-bound
@@ -366,9 +395,11 @@ where-clause-item = lifetime-where-clause-item
 
 lifetime-where-clause-item = lifetime ":" lifetime-bounds
 
-type-bound-where-clause-item = [ for-lifetimes ] type ":" [ type-param-bounds ] ; [SC17]
+type-bound-where-clause-item = [ for-lifetimes ] type ":" [ type-param-bounds ]
+                             ; [SC17] [SC24]
 
-type-equality-where-clause-item = [ for-lifetimes ] type ( "=" / "==" ) type ; [SC17]
+type-equality-where-clause-item = [ for-lifetimes ] type ( "=" / "==" ) type
+                                ; [SC17] [SC24]
 
 for-lifetimes = %s"for" generic-params
 

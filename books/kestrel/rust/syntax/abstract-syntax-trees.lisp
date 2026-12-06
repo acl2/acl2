@@ -500,11 +500,15 @@
   (xdoc::topstring
    (xdoc::p
     "This is @('FunctionTypeQualifiers'):
-     @('unsafe') or not, and @('extern') with an optional ABI, or not.
+     an optional @('ItemSafety'),
+     and @('extern') with an optional ABI, or not.
+     The Reference has @('unsafe') where we have @('ItemSafety'):
+     rustc's parser also accepts @('safe') there,
+     which a later check rejects.
      The ABI is there only with @('extern').
      It can have no tokens,
      so it has no node information of its own."))
-  ((unsafe bool)
+  ((safety item-safety-option)
    (extern bool)
    (abi abi-option))
   :pred function-type-qualifiersp)

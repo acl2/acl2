@@ -402,7 +402,7 @@
   :returns (trees token-tree-listp)
   :short "Token trees of the qualifiers of a function pointer type."
   (b* (((function-type-qualifiers x) x))
-    (append (if x.unsafe (kw "unsafe") nil)
+    (append (item-safety-option-token-trees x.safety)
             (if x.extern
                 (append (kw "extern") (abi-option-token-trees x.abi))
               nil))))

@@ -361,6 +361,14 @@
              (single (token-lexical-tree
                       (token-lit (lit-str (abi->literal x)))))))
 
+(define item-safety-derivation ((x item-safetyp))
+  :returns (tree abnf::treep)
+  :short "Derivation of an item safety qualifier, from @('item-safety')."
+  (rule-node "item-safety"
+             (single (string-leaf (item-safety-case x
+                                                    :safe "safe"
+                                                    :unsafe "unsafe")))))
+
 (define function-type-qualifiers-derivation
   ((x function-type-qualifiersp))
   :returns (tree abnf::treep)
@@ -368,7 +376,13 @@
           from @('function-type-qualifiers')."
   (b* (((function-type-qualifiers x) x))
     (rule-node "function-type-qualifiers"
-               (list (list (optional-sep x.unsafe "unsafe"))
+               (list (list (option-node
+                            (and x.safety t)
+                            (single
+                             (item-safety-option-case
+                              x.safety
+                              :some (item-safety-derivation x.safety.val)
+                              :none (no-tree)))))
                      (list (option-node
                             x.extern
                             (list (list (string-leaf "extern"))
