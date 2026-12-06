@@ -36,10 +36,11 @@
    (xdoc::p
     "where @($\\Phi$) is the set of formulas and @($\\phi$) is the formula.
      We formalize sequents via a binary predicate,
-     inductively defined via inference rules.
-     Our inference rules capture
+     inductively defined via inference rules.")
+   (xdoc::p
+    "Our inference rules capture
      what [PDL:5] and [PDL:11] call `rules of inference',
-     as well as what [PDL:5] calls `axiom schema';
+     as well as what [PDL:5] calls `axiom schemas';
      the latter are inference rules without provability premises
      (with the exception of reflexivity, which we capture as an axiom;
      see @(tsee axiom-reflexivity)).
