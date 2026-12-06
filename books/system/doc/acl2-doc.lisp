@@ -111174,7 +111174,7 @@ it."
 
  <p>Fixed a bug in the maintenance of the compiled lambda cache related to
  undoing.  By using a quoted lambda containing an undefined function it was
- possible to produce a cache line with @(':status :GOOD) even if the lambda
+ possible to produce a cache line with @(':status :GOOD') even if the lambda
  mentioned an undefined function.  This was caused the lambda is applied (and
  guard verified) while the undefined function is being defined.  In that case,
  the lambda was assigned an @(':abs-event-no') that was lower than that of the
