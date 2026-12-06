@@ -24,7 +24,9 @@
 (include-book "normalize-xors")
 (local (include-book "rational-lists"))
 (local (include-book "kestrel/lists-light/true-list-fix" :dir :system))
+(local (include-book "kestrel/lists-light/len" :dir :system))
 (local (include-book "kestrel/arithmetic-light/types" :dir :system))
+(local (include-book "kestrel/acl2-arrays/acl2-arrays" :dir :system))
 (local (include-book "merge-sort-less-than-rules"))
 
 (local (in-theory (e/d (rationalp-when-natp all-rationalp-when-nat-listp) (natp))))
@@ -396,17 +398,25 @@
                               (all-< candidates dag-len))))
   (if (endp candidates)
       nil
-    (let ((candidate (first candidates)))
-      (if (equal target-bitxor-leaves
-                 (mv-let (nodenum-leaves accumulated-constant)
-                   ;; if the node is a bvxor rather than a bitxor it will have only itself as a bitxor leaf
-                   (bitxor-nest-leaves-aux (list candidate) 'dag-array dag-array dag-len nil 0)
-                   ;; todo: try not to sort here:
-                   ;; todo: avoid consing
-                   (cons (enquote accumulated-constant) (merge-sort-< nodenum-leaves))))
-          (prog2$ (cw "XOR hit!~%")
+    (let* ((candidate (first candidates))
+           (hitp (let ((expr (aref1 'dag-array dag-array candidate)))
+                   (and (consp expr)
+                        ;; this may not be needed (if the node is a bvxor rather
+                        ;; than a bitxor it will have only itself as a bitxor
+                        ;; leaf), but we'd have to think through the cases of 0
+                        ;; leaves, 1 leaf (which may not satisfy bitp), etc.:
+                        (eq 'bitxor (ffn-symb expr))
+                        (equal target-bitxor-leaves
+                               (mv-let (nodenum-leaves accumulated-constant)
+                                 ;; todo: avoid redoing the aref1 from above here:
+                                 (bitxor-nest-leaves-aux (list candidate) 'dag-array dag-array dag-len nil 0)
+                                 ;; todo: try not to sort here:
+                                 ;; todo: avoid consing
+                                 (cons (enquote accumulated-constant) (merge-sort-< nodenum-leaves))))))))
+      (if hitp
+          (progn$ ; (cw "XOR hit!~%")
                   candidate)
-        (prog2$ (cw "XOR miss.~%")
+        (progn$ ; (cw "XOR miss.~%")
                 (find-bitxor-node-with-same-leaves (rest candidates) target-bitxor-leaves dag-array dag-len))))))
 
 (local
@@ -438,16 +448,29 @@
                               (all-< candidates dag-len))))
   (if (endp candidates)
       nil
-    (let ((candidate (first candidates)))
-      (if (equal target-bvxor-leaves
-                 (mv-let (nodenum-leaves accumulated-constant)
-                   ;; if the node is not a bvxor of the right size, it will have only itself as a bvxor leaf
-                   (bvxor-nest-leaves-aux (list candidate) size 'dag-array dag-array dag-len nil 0)
-                   ;; todo: try not to sort here:
-                   (cons (enquote accumulated-constant) (merge-sort-< nodenum-leaves))))
-          (prog2$ (cw "XOR hit!~%")
+    (let* ((candidate (first candidates))
+           (hitp (let ((expr (aref1 'dag-array dag-array candidate)))
+                   (and (consp expr)
+                        ;; these 2 checks may not be needed (if the node is not
+                        ;; a bvxor of the right size, it will have only itself
+                        ;; as a bvxor leaf), but we'd have to think through the
+                        ;; cases of 0 leaves, 1 leaf (which may not satisfy
+                        ;; unsigned-byte-p), etc.:
+                        (eq 'bvxor (ffn-symb expr))
+                        (consp (dargs expr)) ; for guard proof
+                        (consp (darg1 expr)) ; checks for quotep
+                        (equal (unquote (darg1 expr)) size)
+                        (equal target-bvxor-leaves
+                               ;; todo: avoid redoing the aref1 from above here:
+                               (mv-let (nodenum-leaves accumulated-constant)
+                                 ;; todo: avoid consing
+                                 (bvxor-nest-leaves-aux (list candidate) size 'dag-array dag-array dag-len nil 0)
+                                 ;; todo: try not to sort here:
+                                 (cons (enquote accumulated-constant) (merge-sort-< nodenum-leaves))))))))
+      (if hitp
+          (progn$ ; (cw "XOR hit!~%")
                   candidate)
-        (prog2$ (cw "XOR miss.~%")
+        (progn$ ; (cw "XOR miss.~%")
                 (find-bvxor-node-with-same-leaves (rest candidates) size target-bvxor-leaves dag-array dag-len))))))
 
 (local
