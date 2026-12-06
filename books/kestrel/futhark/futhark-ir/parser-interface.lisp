@@ -50,12 +50,14 @@
     tree))
 
 (define parse-ir-from-codepoints ((input nat-listp))
+  :parents (parser-interface)
   :returns (program fut-program-resultp)
   (b* ((tree (parse-ir-cst-from-codepoints input))
        ((when (reserrp tree)) (reserrf-push tree)))
     (abs-program tree)))
 
 (define parse-ir-from-string ((input stringp))
+  :parents (parser-interface)
   :returns (program fut-program-resultp)
   (b* ((codepoints (decode-utf8-string input))
        ((when (reserrp codepoints)) codepoints))

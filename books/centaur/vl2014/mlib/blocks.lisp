@@ -307,6 +307,7 @@ etc., are overwritten with whatever is in the genblob.</p>"
      (orig-elements vl-genelementlist-p
                     "the original elements, used to determine the ordering of the
                      current elements will be sorted"))
+    :parents (genblob)
     :returns (new-elements vl-genelementlist-p "flattened list of elements from genblob")
     (b* (((vl-genblob x)))
       (vl-genblob->elems-aux

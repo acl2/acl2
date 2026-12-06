@@ -421,6 +421,7 @@
     (env x86))
 
   (define env-read (x86)
+    :parents (components-of-the-environment-field)
     :inline nil
     :enabled t
     ;; Important for this function to not be inline because it's
@@ -440,6 +441,7 @@
     (!env env x86))
 
   (define env-write (env x86)
+    :parents (components-of-the-environment-field)
     :enabled t
     :inline nil
     :guard (env-alistp env)
@@ -479,6 +481,7 @@
         name-field))
 
   (define read-x86-file-des (id x86)
+    :parents (components-of-the-environment-field)
     :inline nil
     :guard (integerp id)
     (read-x86-file-des-logic id x86))
@@ -515,6 +518,7 @@
         x86))
 
   (define write-x86-file-des (fd fd-field x86)
+    :parents (components-of-the-environment-field)
     :inline nil
     :guard (integerp fd)
     (write-x86-file-des-logic fd fd-field x86)
@@ -572,6 +576,7 @@
         x86))
 
   (define delete-x86-file-des (fd x86)
+    :parents (components-of-the-environment-field)
     :inline nil
     :guard (integerp fd)
     (delete-x86-file-des-logic fd x86)
@@ -616,6 +621,7 @@
         file-contents-field))
 
   (define read-x86-file-contents (name x86)
+    :parents (components-of-the-environment-field)
     :inline nil
     :guard (stringp name)
     (read-x86-file-contents-logic name x86))
@@ -648,6 +654,7 @@
         x86))
 
   (define write-x86-file-contents (name contents x86)
+    :parents (components-of-the-environment-field)
     :inline nil
     :guard (stringp name)
     (write-x86-file-contents-logic name contents x86)
@@ -692,6 +699,7 @@
         x86))
 
   (define delete-x86-file-contents (name x86)
+    :parents (components-of-the-environment-field)
     :inline nil
     :guard (stringp name)
     (delete-x86-file-contents-logic name x86)
@@ -775,6 +783,7 @@
          (mv val x86)))
 
    (define pop-x86-oracle (x86)
+     :parents (components-of-the-environment-field)
      :inline nil
      :prepwork ((local (in-theory (e/d (xr) ()))))
      (pop-x86-oracle-logic x86)

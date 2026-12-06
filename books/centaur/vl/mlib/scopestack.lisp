@@ -958,6 +958,7 @@ be very cheap in the single-threaded case.</p>"
   (memoize 'vl-design-scope-package-alist-aux))
 
 (define vl-design-scope-package-alist-top ((x vl-design-p))
+  :parents (scopestack)
   :enabled t
   (mbe :logic (vl-design-scope-package-alist x nil)
        :exec (make-fast-alist (vl-design-scope-package-alist-aux x))))
@@ -1359,6 +1360,7 @@ be very cheap in the single-threaded case.</p>"
     :otherwise (vl-scopestack-fix x)))
 
 (define vl-scopestack-push ((scope vl-scope-p) (x vl-scopestack-p))
+  :parents (scopestack)
   ;; The One True Way to process a Module.
   ;;
   ;;   1. Push the module onto the scopestack.

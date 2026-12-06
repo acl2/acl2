@@ -63,6 +63,7 @@ HW_RND_GEN)\).</p>"
 (define HW_RND_GEN-logic
   ((size :type (integer 2 8))
    x86)
+  :parents (other-non-deterministic-computations)
   :guard (or (equal size 2)
              (equal size 4)
              (equal size 8))
@@ -82,6 +83,7 @@ HW_RND_GEN)\).</p>"
 (define HW_RND_GEN
   ((size :type (integer 2 8))
    x86)
+  :parents (other-non-deterministic-computations)
   :inline nil
   :guard (or (equal size 2)
              (equal size 4)

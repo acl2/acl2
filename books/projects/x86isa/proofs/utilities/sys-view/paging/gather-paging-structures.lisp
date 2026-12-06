@@ -1809,6 +1809,7 @@
 
 (define all-mem-except-paging-structures-equal
   (x86-1 x86-2)
+  :parents (gather-paging-structures)
   :guard (and (x86p x86-1)
               (x86p x86-2))
   :non-executable t

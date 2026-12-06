@@ -561,6 +561,7 @@ printing.</p>"
                 (consp echars)
                 (equal (vl-echar->char (car echars)) #\")))
    (st     vl-lexstate-p))
+  :parents (lex-strings)
   :returns
   (mv (str? "NIL on failure.  A stringp with the interpreted characters from
              the string literal otherwise. That is, we'll have already expanded

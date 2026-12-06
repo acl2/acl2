@@ -67,6 +67,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define irr-tree-element ()
+  :parents (tree)
   :returns (elem tree-element-p)
   (list* (hash nil) nil nil))
 

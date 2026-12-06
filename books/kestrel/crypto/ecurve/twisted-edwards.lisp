@@ -1805,6 +1805,7 @@
   ((define twisted-edwards-mul-nonneg ((scalar natp)
                                        (point pointp)
                                        (curve twisted-edwards-curvep))
+     :parents (twisted-edwards)
      :guard (and (twisted-edwards-curve-completep curve)
                  (point-on-twisted-edwards-p point curve))
      :returns (point1 pointp)

@@ -325,6 +325,7 @@ either upper or lower case, treating - and _ as equivalent, and with or without
 (def-vl-suppress-lint-warnings config)
 
 (define vl-design-suppress-lint-warnings ((x vl-design-p))
+  :parents (lint-warning-suppression)
   :returns (new-x vl-design-p)
   (b* (((vl-design x) x))
     (change-vl-design x
@@ -390,6 +391,7 @@ either upper or lower case, treating - and _ as equivalent, and with or without
                       first.  That is, the user can say all kinds of things,
                       like \"oddexpr\" or \"vl_oddexpr\" or \"warn_oddexpr\"
                       or \"warn-oddexpr\" etc., to suppress oddexpr warnings."))
+  :parents (lint-warning-suppression)
   :returns (new-x vl-design-p)
   (b* (((vl-design x) x)
        (mashed-ignore-list (vl-mash-warning-strings user-ignore-list)))

@@ -771,5 +771,6 @@
 
 (define print-fut-program ((program fut-programp)
                            &key ((width natp) '*default-print-width*))
+  :parents (printer)
   :returns (text stringp)
   (pdoc-render-string (fut-program-to-pdoc program) width))

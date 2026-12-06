@@ -1744,6 +1744,7 @@ update the defines table appropriately.</p>"
 
 (define vl-read-timescale
   ((echars vl-echarlist-p))
+  :parents (preprocessor)
   :returns (mv prefix remainder)
 
 ; timescale_compiler_directive ::= `timescale time_unit / time_precision

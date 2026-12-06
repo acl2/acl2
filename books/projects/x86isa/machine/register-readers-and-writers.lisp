@@ -841,6 +841,7 @@ pointer, or opcode registers\).</em></p>"
   (define rz32
     ((reg :type (unsigned-byte 5))
      (x86))
+    :parents (zmms-reads-and-writes)
     :inline t
     :no-function t
 
@@ -858,6 +859,7 @@ pointer, or opcode registers\).</em></p>"
   (define rz64
     ((reg :type (unsigned-byte 5))
      (x86))
+    :parents (zmms-reads-and-writes)
     :inline t
     :no-function t
 
@@ -875,6 +877,7 @@ pointer, or opcode registers\).</em></p>"
   (define rz128
     ((reg :type (unsigned-byte 5))
      (x86))
+    :parents (zmms-reads-and-writes)
     :inline t
     :no-function t
 
@@ -892,6 +895,7 @@ pointer, or opcode registers\).</em></p>"
   (define rz256
     ((reg :type (unsigned-byte 5))
      (x86))
+    :parents (zmms-reads-and-writes)
     :inline t
     :no-function t
 
@@ -909,6 +913,7 @@ pointer, or opcode registers\).</em></p>"
   (define rz512
     ((reg :type (unsigned-byte 5))
      (x86))
+    :parents (zmms-reads-and-writes)
     :inline t
     :no-function t
 
@@ -1359,6 +1364,7 @@ pointer, or opcode registers\).</em></p>"
   (define rx32
     ((reg :type (unsigned-byte 4))
      (x86))
+    :parents (xmms-reads-and-writes)
     :inline t
     :no-function t
     :enabled t
@@ -1367,6 +1373,7 @@ pointer, or opcode registers\).</em></p>"
   (define rx64
     ((reg :type (unsigned-byte 4))
      (x86))
+    :parents (xmms-reads-and-writes)
     :inline t
     :no-function t
     :enabled t
@@ -1375,6 +1382,7 @@ pointer, or opcode registers\).</em></p>"
   (define rx128
     ((reg :type (unsigned-byte 4))
      (x86))
+    :parents (xmms-reads-and-writes)
     :inline t
     :no-function t
     :enabled t

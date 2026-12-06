@@ -534,6 +534,19 @@
      so that a constant body no longer defeats
      the intended opacity of the function.")
 
+   (xdoc::p
+    "The @(tsee define) macro no longer generates an XDOC topic
+     just because there are "
+    (xdoc::seetopic "xdoc::set-default-parents" "default parents")
+    ": a topic is now generated exactly when
+     at least one of @(':parents'), @(':short'), and @(':long')
+     is supplied and is not @('nil'), as in @(tsee defsection).
+     The default parents are only used as the parents
+     of a generated topic that has no @(':parents').
+     Thus, @(':parents nil') is no longer needed to avoid the topic,
+     while @(':short'), @(':long'), or @(':parents')
+     must be supplied to obtain it.")
+
    ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
   (xdoc::h4 "Strings-light")

@@ -420,6 +420,7 @@ with X86ISA_EXEC set to nil? See :doc x86isa-build-instructions."
         (mv n x86)))
 
   (define syscall-read (fd *buf count x86)
+    :parents (syscalls-logic)
     :inline nil
     :guard (and (integerp fd)
                 (integerp *buf)
@@ -562,6 +563,7 @@ not built with X86ISA_EXEC set to t? See :doc x86isa-build-instructions."
         (mv count x86)))
 
   (define syscall-write (fd *buf count x86)
+    :parents (syscalls-logic)
     :inline nil
     :guard (and (integerp fd)
                 (integerp *buf)
@@ -697,6 +699,7 @@ not built with X86ISA_EXEC set to t? See :doc x86sa-build-instructions."
         (mv new-fd x86)))
 
   (define syscall-open (pathname oflags mode x86)
+    :parents (syscalls-logic)
     :inline nil
     :guard (and (stringp pathname)
                 (natp oflags)
@@ -747,6 +750,7 @@ not built with X86ISA_EXEC set to t? See :doc x86isa-build-instructions."
         (mv 0 x86)))
 
   (define syscall-close (fd x86)
+    :parents (syscalls-logic)
     :inline nil
     :guard (integerp fd)
     (declare (ignorable fd x86))
@@ -881,6 +885,7 @@ not built with X86ISA_EXEC set to t? See :doc x86isa-build-instructions."
         (mv new-offset x86)))
 
   (define syscall-lseek (fd offset whence x86)
+    :parents (syscalls-logic)
     :inline nil
     :guard (and (natp fd)
                 (integerp offset)
@@ -906,6 +911,7 @@ not built with X86ISA_EXEC set to t? See :doc x86isa-build-instructions."
     (pop-x86-oracle x86))
 
   (define syscall-fadvise64 (fd offset len advice x86)
+    :parents (syscalls-logic)
     :inline nil
     (declare (ignorable fd offset len advice x86))
     (syscall-fadvise64-logic fd offset len advice x86))
@@ -915,6 +921,7 @@ not built with X86ISA_EXEC set to t? See :doc x86isa-build-instructions."
     (pop-x86-oracle x86))
 
   (define syscall-link (oldpath newpath x86)
+    :parents (syscalls-logic)
     :inline nil
     (declare (ignorable oldpath newpath x86))
     (syscall-link-logic oldpath newpath x86))
@@ -924,6 +931,7 @@ not built with X86ISA_EXEC set to t? See :doc x86isa-build-instructions."
     (pop-x86-oracle x86))
 
   (define syscall-unlink (path x86)
+    :parents (syscalls-logic)
     :inline nil
     (declare (ignorable path x86))
     (syscall-unlink-logic path x86))
@@ -965,6 +973,7 @@ not built with X86ISA_EXEC set to t? See :doc x86isa-build-instructions."
         (mv newfd x86)))
 
   (define syscall-dup (oldfd x86)
+    :parents (syscalls-logic)
     :inline nil
     :guard (integerp oldfd)
     (declare (ignorable oldfd x86))
@@ -1019,6 +1028,7 @@ not built with X86ISA_EXEC set to t? See :doc x86isa-build-instructions."
     (pop-x86-oracle x86))
 
   (define syscall-dup2 (oldfd newfd x86)
+    :parents (syscalls-logic)
     :inline nil
     :guard (and (integerp oldfd)
                 (integerp newfd))
@@ -1041,6 +1051,7 @@ not built with X86ISA_EXEC set to t? See :doc x86isa-build-instructions."
     (pop-x86-oracle x86))
 
   (define syscall-stat (path buf x86)
+    :parents (syscalls-logic)
     :inline nil
     (declare (ignorable path buf x86))
     (syscall-stat-logic path buf x86))
@@ -1050,6 +1061,7 @@ not built with X86ISA_EXEC set to t? See :doc x86isa-build-instructions."
     (pop-x86-oracle x86))
 
   (define syscall-lstat (path buf x86)
+    :parents (syscalls-logic)
     :inline nil
     (declare (ignorable path buf x86))
     (syscall-lstat-logic path buf x86))
@@ -1059,6 +1071,7 @@ not built with X86ISA_EXEC set to t? See :doc x86isa-build-instructions."
     (pop-x86-oracle x86))
 
   (define syscall-fstat (fd buf x86)
+    :parents (syscalls-logic)
     :inline nil
     (declare (ignorable fd buf x86))
     (syscall-fstat-logic fd buf x86))
@@ -1068,6 +1081,7 @@ not built with X86ISA_EXEC set to t? See :doc x86isa-build-instructions."
     (pop-x86-oracle x86))
 
   (define syscall-fcntl (fd cmd arg x86)
+    :parents (syscalls-logic)
     :inline nil
     (declare (ignorable fd cmd arg x86))
     (syscall-fcntl-logic fd cmd arg x86))
@@ -1077,6 +1091,7 @@ not built with X86ISA_EXEC set to t? See :doc x86isa-build-instructions."
     (pop-x86-oracle x86))
 
   (define syscall-truncate (path length x86)
+    :parents (syscalls-logic)
     :inline nil
     (declare (ignorable path length x86))
     (syscall-truncate-logic path length x86))
@@ -1086,6 +1101,7 @@ not built with X86ISA_EXEC set to t? See :doc x86isa-build-instructions."
     (pop-x86-oracle x86))
 
   (define syscall-ftruncate (fd length x86)
+    :parents (syscalls-logic)
     :inline nil
     (declare (ignorable fd length x86))
     (syscall-ftruncate-logic fd length x86))

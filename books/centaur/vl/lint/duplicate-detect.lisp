@@ -49,7 +49,7 @@ things might well be copy/paste errors.</p>")
 (define vl-duplicate-detect-strip-gateinst ((x vl-gateinst-p))
   :returns (stripped-x vl-gateinst-p)
   :short "Strip more from a @(see vl-gateinst) for @(see duplicate-detect)."
-  :long "<p>We could just use @(see vl-gateinst-strip) to eliminate attributes
+  :long "<p>We could just use @('vl-gateinst-strip') to eliminate attributes
          and location info, but then gates could still differ by names and
          delays.  It seems like we probably still want to warn about things
          like</p>

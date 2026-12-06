@@ -118,6 +118,7 @@ out some duplication and indirection:</p>
                                 (type     vl-datatype-p)
                                 (atts     vl-atts-p)
                                 (loc      vl-location-p))
+  :parents (parse-blockitems)
   :returns (vardecls vl-vardecllist-p)
   (b* (((when (atom temps))
         nil)

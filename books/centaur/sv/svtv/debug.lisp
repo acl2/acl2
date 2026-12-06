@@ -469,6 +469,7 @@ nextstate and update functions given a timing diagram.</p>
                              (aliases 'aliases)
                              (debugdata 'debugdata)
                              (rewrite 't))
+  :parents (debug.lisp)
   :guard (and (moddb-ok moddb)
               (< (debugdata->modidx debugdata) (moddb->nmods moddb))
               (<= (moddb-mod-totalwires (debugdata->modidx debugdata) moddb)

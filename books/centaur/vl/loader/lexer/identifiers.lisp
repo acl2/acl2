@@ -159,6 +159,7 @@ on.</p>")
 
 (define vl-read-escaped-identifier
   ((echars vl-echarlist-p))
+  :parents (lex-identifiers)
   :returns (mv (name/nil "On success, a string with the interpreted name
                           (similar to prefix, but without the leading
                           backslash or trailing whitespace character.)"

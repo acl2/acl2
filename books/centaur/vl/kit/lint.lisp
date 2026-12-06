@@ -973,6 +973,7 @@ shown.</p>"
      :debugp        config.debug)))
 
 (define run-vl-lint ((config vl-lintconfig-p) &key (state 'state))
+  :parents (vl-lint)
   :returns (mv (res vl-lintresult-p)
                (loadres vl-loadresult-p)
                (loadconfig vl-loadconfig-p)

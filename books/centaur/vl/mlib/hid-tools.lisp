@@ -1972,6 +1972,7 @@ considered signed; in VCS, btest has the value @('0f'), indicating that
          :otherwise 2))))
 
 (define vl-operandinfo->indices ((x vl-operandinfo-p))
+  :parents (hid-tools)
   :returns (indices vl-exprlist-p)
   (b* (((vl-operandinfo x)))
     (append (vl-partselect-case x.part

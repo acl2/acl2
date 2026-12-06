@@ -215,6 +215,7 @@ and max, gathering their comments.</p>"
             :in-theory (enable vl-commentmap-fal-aux)))))
 
 (define vl-commentmap-fal ((x vl-commentmap-p))
+  :parents (vl-commentmap-p)
   :returns (commentmap-fal vl-commentmap-falp)
   :hooks (:fix)
   (b* ((x      (vl-commentmap-fix x))

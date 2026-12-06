@@ -160,6 +160,7 @@
                                             (equal reg #.*edx*)))
                                  (bit   :type (integer 0 63))
                                  (width :type (integer 1 32)))
+    :parents (cpuid)
     :ignore-ok t
 
     ;; Let's have everything enabled by default, just to see what breaks and when.

@@ -243,7 +243,12 @@ appropriate macro aliases.</dd>
 <dt>@(':parents'), @(':short'), @(':long')</dt>
 
 <dd>These are @(see defxdoc)-style options for documenting the function.  They
-are passed to a @('defsection') for this definition.</dd>
+are passed to a @(see defsection) for this definition.  Thus, an @(see xdoc)
+topic is generated for the function exactly when at least one of these options
+is supplied and is not @('nil').  The default parents (see @(see
+xdoc::set-default-parents)), if any, do not cause a topic to be generated: they
+are only used as the parents of a generated topic that has no
+@(':parents').</dd>
 
 <dt>@(':prepwork events')</dt>
 
@@ -1388,9 +1393,6 @@ examples.</p>")
        (short      (getarg :short          nil guts.kwd-alist))
        (long       (getarg :long           nil guts.kwd-alist))
        (parents    (getarg :parents        nil guts.kwd-alist))
-       (parents    (if (assoc :parents guts.kwd-alist)
-                       parents
-                     (xdoc::get-default-parents world)))
 
        (hooks-alist (get-post-define-hooks-alist world))
        (hook-specs  (getarg :hooks

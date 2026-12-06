@@ -107,6 +107,7 @@
 
 (define s4vec ((upper sparseint-p)
                (lower sparseint-p))
+  :parents (s4vecs)
   :returns (result s4vec-p :hints(("Goal" :in-theory (enable s4vec-p))))
   :guard-hints ((and stable-under-simplificationp
                      '(:in-theory (enable sparseint-p))))

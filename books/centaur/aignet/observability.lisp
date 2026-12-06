@@ -1530,6 +1530,7 @@ only changed in cases where @('A') does not hold:</p>
                                         aignet2
                                         (config m-assum-n-output-observability-config-p)
                                         state)
+  :parents (observability-fix)
   :guard (<= (+ m n) (num-outs aignet))
   :returns (mv new-aignet2 new-state)
   (declare (ignorable n))

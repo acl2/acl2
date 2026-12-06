@@ -663,6 +663,7 @@ instance:</p>
              (vl-hidexpr-p x))))
 
 (define vl-hidexpr->endp ((x vl-expr-p))
+  :parents (abstract-hids)
   :guard (vl-hidexpr-p x)
   :returns (endp booleanp :rule-classes :type-prescription)
   :inline t
@@ -699,6 +700,7 @@ instance:</p>
     (vl-expr-fix x)))
 
 (define vl-hidexpr->rest ((x vl-expr-p))
+  :parents (abstract-hids)
   :guard (and (vl-hidexpr-p x)
               (not (vl-hidexpr->endp x)))
   :returns (rest (and (vl-expr-p rest)
@@ -857,6 +859,7 @@ type for @(see vl-scopeexpr->scopes).</p>"
     (vl-hidexpr-p x)))
 
 (define vl-scopeexpr->scopes ((x vl-expr-p))
+  :parents (abstract-hids)
   :guard (vl-scopeexpr-p x)
   :returns (names vl-scopenamelist-p)
   :measure (vl-expr-count x)
@@ -870,6 +873,7 @@ type for @(see vl-scopeexpr->scopes).</p>"
     nil))
 
 (define vl-scopeexpr->hid ((x vl-expr-p))
+  :parents (abstract-hids)
   :guard (vl-scopeexpr-p x)
   :returns (hid vl-expr-p)
   :measure (vl-expr-count x)
@@ -888,6 +892,7 @@ type for @(see vl-scopeexpr->scopes).</p>"
 
 
 (define vl-indexexpr-p ((x vl-expr-p))
+  :parents (abstract-hids)
   :returns (bool)
   :measure (vl-expr-count x)
   :prepwork ((local (in-theory (enable vl-scopeexpr-p
@@ -902,6 +907,7 @@ type for @(see vl-scopeexpr->scopes).</p>"
     (vl-scopeexpr-p x)))
 
 (define vl-indexexpr->scopeexpr ((x vl-expr-p))
+  :parents (abstract-hids)
   :guard (vl-indexexpr-p x)
   :returns (scopeexpr vl-expr-p)
   :measure (vl-expr-count x)
@@ -938,6 +944,7 @@ type for @(see vl-scopeexpr->scopes).</p>"
     acc))
 
 (define vl-indexexpr->indices ((x vl-expr-p))
+  :parents (abstract-hids)
   :guard (vl-indexexpr-p x)
   :returns (indices vl-exprlist-p)
   :measure (vl-expr-count x)
@@ -1889,6 +1896,7 @@ type @('logic[3:0]').</li> </ul>"
 
 (define vl-ss-find-hidexpr-range ((x vl-expr-p)
                                   (ss vl-scopestack-p))
+  :parents (following-hids)
   :guard (vl-hidexpr-p x)
   :prepwork ((local (in-theory (enable vl-hidexpr-p))))
   :returns (mv (warning (iff (vl-warning-p warning) warning))

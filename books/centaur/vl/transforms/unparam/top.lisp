@@ -612,6 +612,7 @@ interfaces on one of its ports.</p>")
                                   (mod-ss  vl-scopestack-p
                                            "scopestack from the instantiated module
                                             context (just paramdecls)"))
+  :parents (unparameterization)
   :returns (instkey vl-unparam-instkey-p
                     :hints(("Goal" :in-theory (enable vl-unparam-instkey-p))))
   (make-vl-unparam-instkey

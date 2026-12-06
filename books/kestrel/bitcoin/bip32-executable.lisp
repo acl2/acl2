@@ -74,6 +74,7 @@
 
   ((define bip32-path-set-closedp-exec-inner ((cur-path ubyte32-listp)
                                               (all-paths bip32-path-setp))
+     :parents (bip32-path-set-closedp-executable-attachment)
      :returns (yes/no booleanp)
      (and (in (ubyte32-list-fix cur-path)
               (bip32-path-sfix all-paths))
@@ -86,6 +87,7 @@
 
    (define bip32-path-set-closedp-exec-outer ((cur-paths bip32-path-setp)
                                               (all-paths bip32-path-setp))
+     :parents (bip32-path-set-closedp-executable-attachment)
      :returns (yes/no booleanp)
      (or (not (mbt (bip32-path-setp cur-paths)))
          (emptyp cur-paths)

@@ -162,13 +162,13 @@
 
 (xdoc::set-default-parents foo bar)
 
+;; The default parents do not cause a topic to be generated.
+
 (define m1 (x)
   (consp x))
 
 (assert! (let ((topic (xdoc::find-topic 'm1 (xdoc::get-xdoc-table (w state)))))
-           (and topic
-                (equal (cdr (assoc :parents topic))
-                       '(foo bar)))))
+           (not topic)))
 
 (define m2 (x)
   (consp x)
@@ -185,6 +185,26 @@
 
 (assert! (let ((topic (xdoc::find-topic 'm3 (xdoc::get-xdoc-table (w state)))))
            (not topic)))
+
+;; The default parents are used for a generated topic without :parents.
+
+(define m4 (x)
+  (consp x)
+  :short "A short string.")
+
+(assert! (let ((topic (xdoc::find-topic 'm4 (xdoc::get-xdoc-table (w state)))))
+           (and topic
+                (equal (cdr (assoc :parents topic))
+                       '(foo bar)))))
+
+(define m5 (x)
+  (consp x)
+  :long "<p>A long string.</p>")
+
+(assert! (let ((topic (xdoc::find-topic 'm5 (xdoc::get-xdoc-table (w state)))))
+           (and topic
+                (equal (cdr (assoc :parents topic))
+                       '(foo bar)))))
 
 
 

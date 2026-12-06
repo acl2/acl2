@@ -251,6 +251,7 @@ slash, e.g., <tt>/n/fv2/translations</tt>.</p>"
 
 (define vl-scan-for-tnames-in-base ((base stringp)
                                     (state))
+  :parents (file-layout)
   :returns (mv (tnames vl-tnamelist-p)
                (state state-p1 :hyp (force (state-p1 state))))
   (b* ((dir (str::cat *vls-root* "/" base))
