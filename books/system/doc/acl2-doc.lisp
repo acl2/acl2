@@ -110301,7 +110301,7 @@ it."
  @('\"ACL2\"') package.</p>
 
  <p>The default test for @(tsee search) is now @(tsee eql) instead of @(tsee
- equal).  ALthough @(':test equal') is supported, a @(see guard) requires that
+ equal).  Although @(':test equal') is supported, a @(see guard) requires that
  if so and if two lists are supplied, then at least one of those lists must
  satisfy @(tsee eqlable-listp).  See the release note item below about a fix
  for a soundness bug in @(tsee search).</p>
