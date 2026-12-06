@@ -209,7 +209,7 @@
                  (mv-let (new-lambda-body lambda-body-vars)
                    (reconstruct-lets-in-term-aux (lambda-body fn))
                    (let* ((lambda-formals (lambda-formals fn))
-                          ;; Only need to ignore non-trival formals, as trivial ones won't even show up in the LET:
+                          ;; Only need to ignore non-trivial formals, as trivial ones won't even show up in the LET:
                           (ignored-vars (set-difference-eq (non-trivial-formals lambda-formals new-args) lambda-body-vars)))
                      (mv `(let ,(alist-to-doublets (strip-hides-from-vals-for-keys ignored-vars (non-trivial-bindings lambda-formals new-args))) ; HIDE is introduced when a let with ignored vars is translated
                             ;; maybe put in an ignore declare:

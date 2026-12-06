@@ -27790,7 +27790,7 @@ of @('term'). This can be retrieved with @(tsee getpropc).</p>
   of @(tsee apply$), @(tsee ev$), and @(tsee apply$-userfn).  That is, the
   functions involved in the justification of @('fn') must be introduceable in a
   world in which @('apply$') has not been admitted.  We discuss this notion
-  futher below in the section titled <b>Paths to Apply$</b>.  Similarly, no
+  further below in the section titled <b>Paths to Apply$</b>.  Similarly, no
   sibling of @('fn'), i.e., no function introduced in the same event as
   @('fn'), as by, say, @(tsee mutual-recursion), may depend on @('apply$') nor
   may any constraint on functions used by @('fn').  Thus, @('fn') may call
@@ -59763,7 +59763,7 @@ tables in the current Hons Space."
 
  <p>The @('defattach') example above illustrates the case that the proposed
  attachment @('g') has @(see invariant-risk), for example because it updates a
- @(see stobj) field that has a non-trival type; see @(see invariant-risk).  The
+ @(see stobj) field that has a non-trivial type; see @(see invariant-risk).  The
  concern is that a @(see program)-mode function call will lead to an ill-@(see
  guard)ed call of @('f') that leads to an ill-guarded call of @('g') that
  violates an invariant.  When the signature of a function symbol @('f')
@@ -110301,7 +110301,7 @@ it."
  @('\"ACL2\"') package.</p>
 
  <p>The default test for @(tsee search) is now @(tsee eql) instead of @(tsee
- equal).  ALthough @(':test equal') is supported, a @(see guard) requires that
+ equal).  Although @(':test equal') is supported, a @(see guard) requires that
  if so and if two lists are supplied, then at least one of those lists must
  satisfy @(tsee eqlable-listp).  See the release note item below about a fix
  for a soundness bug in @(tsee search).</p>
@@ -111174,7 +111174,7 @@ it."
 
  <p>Fixed a bug in the maintenance of the compiled lambda cache related to
  undoing.  By using a quoted lambda containing an undefined function it was
- possible to produce a cache line with @(':status :GOOD) even if the lambda
+ possible to produce a cache line with @(':status :GOOD') even if the lambda
  mentioned an undefined function.  This was caused the lambda is applied (and
  guard verified) while the undefined function is being defined.  In that case,
  the lambda was assigned an @(':abs-event-no') that was lower than that of the
