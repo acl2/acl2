@@ -18,6 +18,7 @@
 (include-book "token-trees")
 (include-book "token-tree-operations")
 (include-book "grammar")
+(include-book "syntactic-grammar")
 (include-book "extra-grammatical-restrictions")
 (include-book "lexing-uniqueness")
 (include-book "lexer")
@@ -35,6 +36,8 @@
 (include-book "abstract-syntax-trees")
 (include-book "abstract-syntax-operations")
 (include-book "abstract-syntax-tokens")
+(include-book "grammaticality")
+(include-book "abstract-syntax-derivations")
 (include-book "parser")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -125,11 +128,26 @@
      (see @(see node-information)).
      The function from an abstract syntax tree to its token trees
      (see @(see abstract-syntax-tokens))
-     is part of the specification of parsing.
+     and the predicates that say which trees are grammatical
+     (see @(see grammaticality))
+     specify parsing.
      The parser (see @(see parser)) covers, at this time,
      paths, generic arguments and parameters, types, trait bounds,
      where clauses, and attributes,
-     with the few expressions that these need;
+     with the few expressions and patterns that these need;
      it is proved to terminate, and its guards are verified.
+     It is tested against the specification:
+     on each test, the tree that it returns is grammatical,
+     its token trees glue to the input,
+     and the parser returns the tree from its own token trees;
+     and on thousands of generated types,
+     the predicates hold exactly where the parser returns the type
+     from its token trees.
+     The syntactic grammar (see @(tsee *syntactic-grammar*))
+     transcribes the Reference's syntax rules for those constructs;
+     the derivation of an abstract syntax tree in it
+     (see @(see abstract-syntax-derivations))
+     is checked to match the grammar on each test,
+     and on each generated type that is grammatical.
      Printing is future work."))
   :order-subtopics t)

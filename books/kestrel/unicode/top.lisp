@@ -860,6 +860,30 @@
      there is a function that selects the table of a version of Unicode
      and that returns a value of the type.")
    (xdoc::p
+    "The tables of the lowest supported version are written in full.
+     A table of a later version is written
+     as the table of the version before it, if the two are the same,
+     or as the changes to that table,
+     if fewer than half of its items change,
+     and otherwise in full.
+     The changes to a list of ranges are
+     the code points that lose the property and those that gain it,
+     which @(tsee ranges-change) applies;
+     the changes to a list of runs are its runs
+     that are not runs of the table of the version before,
+     which the functions @('...-run-list-change') of @(see runs) apply;
+     and the changes to a map are its entries
+     that are not entries of the map of the version before,
+     which @(tsee tmap::update-from-alist) puts in.
+     The changes are built with the constructors of their types
+     and recorded when the book is certified,
+     and the table is computed from them when the book is included,
+     so the certificates do not record the tables of the later versions.
+     The names of the characters and the normalization conformance test
+     are written in the same way:
+     as the names that each version adds,
+     and as edits of the lines of the test.")
+   (xdoc::p
     "Membership in a list of ranges takes time linear in the number of ranges,
      and so does a lookup in a list of runs.
      The functions of the properties whose tables are long

@@ -1,0 +1,526 @@
+;===============================================================================
+; ABNF Syntactic Grammar of Rust
+;
+; Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+;
+; License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+;
+; Author: Eric McCarthy (bendyarm on GitHub)
+;===============================================================================
+
+; This grammar transcribes the syntax rules of the Rust Reference at
+; version 1.87.0 [Reference], for the constructs that the parser
+; covers at this time: paths, generic arguments and parameters, types,
+; trait bounds, where clauses, and attributes.  Its rules have the
+; Reference's names, in lower case and with hyphens between the words
+; (TypePathSegment is type-path-segment), the Reference's alternatives,
+; and the Reference's order within each right-hand side.  The rules
+; for expressions, blocks, statements, and patterns have, at this
+; time, only the alternatives that the constructs above use; each of
+; them says so.
+
+; The grammar goes with the lexical grammar (lexical-grammar.abnf),
+; whose rules it uses: the two together are one grammar, whose
+; terminals are characters.  A keyword or a punctuation token is
+; written here as its characters, as in %s"dyn" and "::"; an
+; identifier, a lifetime, and a literal are the lexical rules for
+; them.  This grammar derives the tokens of a construct one after the
+; other, without the whitespace and comments between them: which
+; characters separate tokens is said by the lexical grammar, and
+; which tokens a text has is said by lexing.  A tree of this grammar
+; has the tokens as its leaves; for an identifier, a lifetime, or a
+; literal, the leaf is the tree of its text in the lexical grammar.
+
+; Where the Reference and rustc's parser differ, this grammar follows
+; rustc 1.87.0's parser in the editions 2021 and 2024, and the rule
+; says so in a comment.  rustc accepts some of these constructs in its
+; parser and rejects them in a later check; we follow its parser, and
+; the later check is for a predicate of its own.
+
+; The syntactic grammar of Rust is ambiguous, as the Reference's rules
+; are.  Extra-grammatical side conditions say which reading is the one
+; that rustc's parser makes, and record where rustc's parser accepts
+; less than the rules.  They are numbered after those of the lexical
+; grammar, and each is stated by predicates on abstract syntax trees
+; (see grammaticality.lisp), which depend on the place of a construct:
+; on whether a type may have bounds there, and on the tokens that
+; follow the construct.
+;
+; [SC17] Constructs take all they can: an optional part or a repetition
+;       of a rule is not left out where the tokens that follow can
+;       start it, and a construct is not followed by tokens that would
+;       make it part of a longer construct of the same kind.  For
+;       instance, a path is not followed by "::" and a path segment,
+;       nor, after a last segment without arguments, by "<" or "(";
+;       type parameter bounds are not followed by "+", nor, after a
+;       final "+", by the start of a bound; a type path is not followed
+;       by "!", which would make it the path of a macro invocation, nor,
+;       where the type may have bounds, by "+", which would make it the
+;       first bound of a trait object type; the lifetime after the "&"
+;       of a reference type is the reference's; and the "for" before
+;       the type of an item of a where clause is the item's.  This
+;       applies to every optional part and repetition of the rules;
+;       the comments below point out some of them.
+; [SC18] Type paths and parenthesized types: a trait object type
+;       without "dyn" that has one bound and no final "+" does not have
+;       a trait bound that is a type path alone, or that is in
+;       parentheses: those tokens are a type path, or a parenthesized
+;       type, as rustc's parser reads them.
+; [SC19] A lifetime that starts a type: a trait object type without
+;       "dyn" whose first bound is a lifetime has a "+" after the
+;       lifetime.  Where the type may have bounds, it has another bound
+;       or a final "+"; where it may not, it has that one bound, and the
+;       tokens that follow it start with "+".  rustc's parser takes a
+;       lifetime where a type starts only before "+".
+; [SC20] No generic parameters after "where": the tokens after "where"
+;       do not start as generic parameters do: "<" followed by "#",
+;       ">", or "const", or by a lifetime, an identifier, a keyword, or
+;       "_" that is followed by ">", ",", ":", "=", or "?".  rustc's
+;       parser reserves that form there, and rejects it.
+; [SC21] Patterns in the parameters of function pointer types: such a
+;       parameter has a pattern exactly when its tokens, after its
+;       outer attributes, start with an optional "&", "&&", or "mut",
+;       then an identifier, a keyword, or "_", and then ":"
+;       (rustc's is_named_param).
+; [SC22] Self parameters: a function parameter does not start, after
+;       its outer attributes, as a self parameter does: with "self",
+;       "mut self", or "&", an optional lifetime, and an optional "mut"
+;       before "self", where "self" is not followed by "::"; nor with
+;       "*self", "*const self", or "*mut self", which rustc's parser
+;       reads as self parameters and rejects.
+
+;-------------------------------------------------------------------------------
+; Tokens
+;-------------------------------------------------------------------------------
+
+; An identifier is an identifier-or-keyword that is not a keyword of
+; the edition [SC6], or a raw identifier.  The weak keywords, such as
+; macro_rules and union, are identifiers.
+
+identifier = identifier-or-keyword ; [SC6]
+           / raw-identifier
+
+; The Reference's Lifetime is LIFETIME_OR_LABEL, 'static, or '_, and
+; its LIFETIME_OR_LABEL leaves out the names that are keywords.
+; rustc's parser takes any lifetime token, such as 'fn, and a later
+; check rejects the names that are keywords; we follow rustc's parser.
+
+lifetime = lifetime-token
+
+;-------------------------------------------------------------------------------
+; Paths
+;-------------------------------------------------------------------------------
+
+simple-path = [ "::" ] simple-path-segment *( "::" simple-path-segment )
+
+; The Reference's SimplePathSegment does not have Self, which rustc's
+; parser accepts in a simple path, and which name resolution rejects
+; there; we follow rustc's parser.  The segment $crate is in the paths
+; that macro expansion produces, not in source text, where rustc's
+; parser rejects it; so it is not in this rule, nor in
+; path-ident-segment.
+
+simple-path-segment = identifier
+                    / %s"super"
+                    / %s"self"
+                    / %s"Self"
+                    / %s"crate"
+
+path-in-expression = [ "::" ] path-expr-segment *( "::" path-expr-segment )
+
+; rustc's parser also accepts the arguments of a function trait in a
+; segment of a path in an expression, after "::", as in a::(u8), and a
+; later check rejects them.
+
+path-expr-segment = path-ident-segment [ "::" ( generic-args / type-path-fn ) ]
+
+path-ident-segment = identifier
+                   / %s"super"
+                   / %s"self"
+                   / %s"Self"
+                   / %s"crate"
+
+generic-args = "<" ">"
+             / "<" *( generic-arg "," ) generic-arg [ "," ] ">"
+
+; A generic argument that is a type path of one segment followed by
+; "=" or ":" starts a generic-args-binding or a generic-args-bounds
+; [SC17].
+
+generic-arg = lifetime
+            / type
+            / generic-args-const
+            / generic-args-binding
+            / generic-args-bounds
+
+; The last alternative, simple-path-segment, derives what a type path
+; of one segment derives, which is a type argument; so it is never the
+; reading of a generic argument.
+
+generic-args-const = block-expression
+                   / literal-expression
+                   / "-" literal-expression
+                   / simple-path-segment
+
+; In the Reference, a GenericArgsBinding and a GenericArgsBounds start
+; with an identifier and optional generic arguments.  rustc's parser
+; reads that part as a type path of one segment, so "::" may come
+; before the arguments, the arguments may be those of a function trait,
+; and the segment may be a keyword such as Self; a later check rejects
+; some of these.  The bounds of a GenericArgsBounds may be none, as in
+; Iterator<Item:>.  We follow rustc's parser.
+
+generic-args-binding = type-path-segment "=" type
+
+generic-args-bounds = type-path-segment ":" [ type-param-bounds ]
+
+qualified-path-in-expression = qualified-path-type 1*( "::" path-expr-segment )
+
+qualified-path-type = "<" type [ %s"as" type-path ] ">"
+
+qualified-path-in-type = qualified-path-type 1*( "::" type-path-segment )
+
+type-path = [ "::" ] type-path-segment *( "::" type-path-segment )
+
+type-path-segment = path-ident-segment [ [ "::" ] ( generic-args / type-path-fn ) ]
+
+type-path-fn = "(" [ type-path-fn-inputs ] ")" [ "->" type-no-bounds ]
+
+type-path-fn-inputs = type *( "," type ) [ "," ]
+
+;-------------------------------------------------------------------------------
+; Types
+;-------------------------------------------------------------------------------
+
+type = type-no-bounds
+     / impl-trait-type
+     / trait-object-type
+
+; rustc's parser also accepts typeof and an expression in parentheses
+; as a type, and a later check rejects it, typeof being a reserved
+; keyword.
+
+type-no-bounds = parenthesized-type
+               / impl-trait-type-one-bound
+               / trait-object-type-one-bound
+               / type-path ; [SC17] [SC18]
+               / tuple-type
+               / never-type
+               / raw-pointer-type
+               / reference-type
+               / array-type
+               / slice-type
+               / inferred-type
+               / qualified-path-in-type
+               / bare-function-type
+               / macro-invocation
+               / typeof-type
+
+parenthesized-type = "(" type ")" ; [SC17] [SC18]
+
+; rustc's parser accepts "impl" with no bounds, and a later check
+; rejects it.
+
+impl-trait-type = %s"impl" [ type-param-bounds ]
+
+; Where a type may not have bounds, rustc's parser takes after "impl"
+; one bound of any kind, or none, and a later check rejects some of
+; these.
+
+impl-trait-type-one-bound = %s"impl" [ type-param-bound ]
+
+; rustc's parser accepts "dyn" with no bounds, and a later check
+; rejects it.  Without "dyn", see [SC18] and [SC19].  rustc's parser
+; also accepts a use bound in parentheses as the first bound of a trait
+; object type without "dyn", before "+", as in (use<'a>) + Send, and a
+; later check rejects it; the Reference's rules have no use bound in
+; parentheses.
+
+trait-object-type = %s"dyn" [ type-param-bounds ]
+                  / type-param-bounds ; [SC18] [SC19]
+                  / "(" use-bound ")" "+" [ type-param-bounds ]
+
+; Where a type may not have bounds, rustc's parser takes after "dyn"
+; one bound of any kind, or none; without "dyn", it takes a trait bound
+; with "?" or "for" [SC18], a use bound, or a lifetime before "+"
+; [SC19].  A later check rejects some of these.
+
+trait-object-type-one-bound = %s"dyn" [ type-param-bound ]
+                            / trait-bound ; [SC18]
+                            / use-bound
+                            / lifetime ; [SC19]
+
+tuple-type = "(" ")"
+           / "(" 1*( type "," ) [ type ] ")"
+
+never-type = "!"
+
+raw-pointer-type = "*" ( %s"mut" / %s"const" ) type-no-bounds
+
+; The Reference's ReferenceType starts with "&"; rustc's parser also
+; takes "&&", for two references, as for borrow expressions and
+; reference patterns.
+
+reference-type = ( "&" / "&&" ) [ lifetime ] [ %s"mut" ] type-no-bounds ; [SC17]
+
+array-type = "[" type ";" expression "]"
+
+slice-type = "[" type "]"
+
+inferred-type = "_"
+
+; The Reference's BareFunctionType has FunctionParametersMaybeNamedVariadic
+; between the parentheses.  rustc's parser reads there the parameters
+; of a function, without requiring names: so "..." may be the only
+; parameter, may have a name, and may be followed by a comma, and the
+; first parameter may be a self parameter, which a later check rejects.
+; We follow rustc's parser [SC21] [SC22].
+
+bare-function-type = [ for-lifetimes ] function-type-qualifiers %s"fn"
+                     "(" [ function-parameters ] ")"
+                     [ bare-function-return-type ] ; [SC17]
+
+function-type-qualifiers = [ %s"unsafe" ] [ %s"extern" [ abi ] ]
+
+bare-function-return-type = "->" type-no-bounds
+
+; The Reference's rules for the parameters of function pointer types,
+; which bare-function-type does not use (see above); the parameters
+; that they derive are some of those of function-parameters.
+
+function-parameters-maybe-named-variadic = maybe-named-function-parameters
+                                         / maybe-named-function-parameters-variadic
+
+maybe-named-function-parameters = maybe-named-param *( "," maybe-named-param ) [ "," ]
+
+maybe-named-param = *outer-attribute [ ( identifier / "_" ) ":" ] type
+
+maybe-named-function-parameters-variadic = *( maybe-named-param "," )
+                                           maybe-named-param ","
+                                           *outer-attribute "..."
+
+; rustc's parser also accepts typeof and an expression in parentheses
+; as a type (see type-no-bounds).
+
+typeof-type = %s"typeof" "(" expression ")"
+
+abi = string-literal
+    / raw-string-literal
+
+;-------------------------------------------------------------------------------
+; Trait bounds
+;-------------------------------------------------------------------------------
+
+type-param-bounds = type-param-bound *( "+" type-param-bound ) [ "+" ] ; [SC17]
+
+type-param-bound = lifetime
+                 / trait-bound
+                 / use-bound
+
+trait-bound = [ "?" / for-lifetimes ] type-path
+            / "(" [ "?" / for-lifetimes ] type-path ")"
+
+lifetime-bounds = *( lifetime "+" ) [ lifetime ] ; [SC17]
+
+use-bound = %s"use" use-bound-generic-args
+
+use-bound-generic-args = "<" ">"
+                       / "<" *( use-bound-generic-arg "," ) use-bound-generic-arg
+                         [ "," ] ">"
+
+use-bound-generic-arg = lifetime
+                      / identifier
+                      / %s"Self"
+
+;-------------------------------------------------------------------------------
+; Generic parameters and where clauses
+;-------------------------------------------------------------------------------
+
+generic-params = "<" ">"
+               / "<" *( generic-param "," ) generic-param [ "," ] ">"
+
+generic-param = *outer-attribute ( lifetime-param / type-param / const-param )
+
+lifetime-param = lifetime [ ":" lifetime-bounds ] ; [SC17]
+
+type-param = identifier [ ":" [ type-param-bounds ] ] [ "=" type ] ; [SC17]
+
+; The Reference's ConstParam allows as the default a block, an
+; identifier, or an optionally negated literal.  rustc's parser takes
+; there a path of one segment without arguments, which may be self,
+; Self, crate, or super besides an identifier, and a later check
+; rejects these.
+
+const-param = %s"const" identifier ":" type
+              [ "=" ( block-expression / path-ident-segment
+                    / [ "-" ] literal-expression ) ] ; [SC17]
+
+where-clause = %s"where" *( where-clause-item "," ) [ where-clause-item ] ; [SC17] [SC20]
+
+; rustc's parser also accepts two types with "=" or "==" between them,
+; and a later check rejects them.
+
+where-clause-item = lifetime-where-clause-item
+                  / type-bound-where-clause-item
+                  / type-equality-where-clause-item
+
+lifetime-where-clause-item = lifetime ":" lifetime-bounds
+
+type-bound-where-clause-item = [ for-lifetimes ] type ":" [ type-param-bounds ] ; [SC17]
+
+type-equality-where-clause-item = [ for-lifetimes ] type ( "=" / "==" ) type ; [SC17]
+
+for-lifetimes = %s"for" generic-params
+
+;-------------------------------------------------------------------------------
+; Function parameters
+;-------------------------------------------------------------------------------
+
+function-parameters = self-param [ "," ]
+                    / [ self-param "," ] function-param *( "," function-param ) [ "," ]
+
+self-param = *outer-attribute ( shorthand-self / typed-self )
+
+shorthand-self = [ "&" / "&" lifetime ] [ %s"mut" ] %s"self" ; [SC17]
+
+typed-self = [ %s"mut" ] %s"self" ":" type
+
+function-param = *outer-attribute ( function-param-pattern / "..." / type ) ; [SC21] [SC22]
+
+function-param-pattern = pattern-no-top-alt ":" ( type / "..." )
+
+;-------------------------------------------------------------------------------
+; Attributes
+;-------------------------------------------------------------------------------
+
+; The Reference's rules for attributes do not have doc comments; its
+; chapter on comments says that a doc comment stands for a doc
+; attribute of the same style, which rustc's parser reads where an
+; attribute can be.
+
+inner-attribute = "#" "!" "[" attr "]"
+                / inner-line-doc
+                / inner-block-doc
+
+outer-attribute = "#" "[" attr "]"
+                / outer-line-doc
+                / outer-block-doc
+
+attr = simple-path [ attr-input ]
+     / %s"unsafe" "(" simple-path [ attr-input ] ")"
+
+attr-input = delim-token-tree
+           / "=" expression
+
+;-------------------------------------------------------------------------------
+; Macro invocations
+;-------------------------------------------------------------------------------
+
+macro-invocation = simple-path "!" delim-token-tree
+
+delim-token-tree = "(" *token-tree ")"
+                 / "[" *token-tree "]"
+                 / "{" *token-tree "}"
+
+; A token tree is a token other than a delimiter, or a delimited group.
+; Doc comments are tokens within token trees.
+
+token-tree = identifier-or-keyword
+           / raw-identifier
+           / lifetime-token
+           / char-literal
+           / byte-literal
+           / string-literal
+           / byte-string-literal
+           / c-string-literal
+           / raw-string-literal
+           / raw-byte-string-literal
+           / raw-c-string-literal
+           / integer-literal
+           / float-literal
+           / punctuation
+           / outer-line-doc
+           / inner-line-doc
+           / outer-block-doc
+           / inner-block-doc
+           / delim-token-tree
+
+;-------------------------------------------------------------------------------
+; Expressions, blocks, and statements
+;-------------------------------------------------------------------------------
+
+; At this time, these rules have only the alternatives that the rules
+; above use; the others come with the expressions and the statements.
+
+expression = expression-without-block
+           / expression-with-block
+
+expression-without-block = *outer-attribute
+                           ( literal-expression
+                           / path-expression
+                           / operator-expression
+                           / macro-invocation )
+
+expression-with-block = *outer-attribute block-expression
+
+literal-expression = char-literal
+                   / string-literal
+                   / raw-string-literal
+                   / byte-literal
+                   / byte-string-literal
+                   / raw-byte-string-literal
+                   / c-string-literal
+                   / raw-c-string-literal
+                   / integer-literal
+                   / float-literal
+                   / %s"true"
+                   / %s"false"
+
+path-expression = path-in-expression
+                / qualified-path-in-expression
+
+operator-expression = negation-expression
+
+negation-expression = "-" expression
+                    / "!" expression
+
+block-expression = "{" *inner-attribute [ statements ] "}"
+
+statements = expression-without-block
+
+;-------------------------------------------------------------------------------
+; Patterns
+;-------------------------------------------------------------------------------
+
+; At this time, these rules have only the alternatives that the
+; parameters of function pointer types use [SC21]; the others come with
+; the patterns.
+
+pattern-no-top-alt = pattern-without-range
+
+pattern-without-range = literal-pattern
+                      / identifier-pattern
+                      / wildcard-pattern
+                      / reference-pattern
+                      / path-pattern
+
+literal-pattern = %s"true"
+                / %s"false"
+                / char-literal
+                / byte-literal
+                / string-literal
+                / raw-string-literal
+                / byte-string-literal
+                / raw-byte-string-literal
+                / c-string-literal
+                / raw-c-string-literal
+                / [ "-" ] integer-literal
+                / [ "-" ] float-literal
+
+identifier-pattern = [ %s"ref" ] [ %s"mut" ] identifier [ "@" pattern-no-top-alt ]
+
+wildcard-pattern = "_"
+
+reference-pattern = ( "&" / "&&" ) [ %s"mut" ] pattern-without-range ; [SC17]
+
+path-pattern = path-expression

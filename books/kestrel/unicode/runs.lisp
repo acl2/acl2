@@ -111,6 +111,22 @@
       if the entries of a list of runs are in increasing order,
       the lookup in their tree gives the value that the list gives.")
     (xdoc::li
+     "@('code-point-in-general-category-run-list-p'),
+      which checks if a code point is in one of the runs of a list,
+      @('general-category-run-list-set'),
+      which gives the code points of a run its value in a list of runs,
+      and @('general-category-run-list-change'),
+      which does that for each run of a second list,
+      with the theorems
+      @('general-category-run-list-lookup-of-general-category-run-list-set')
+      and
+      @('general-category-run-list-lookup-of-general-category-run-list-change'),
+      which give the value of a code point in the result.
+      A table of a later version of Unicode
+      is computed with @('general-category-run-list-change')
+      from the table of the version before it
+      when fewer than half of its runs differ.")
+    (xdoc::li
      "@('general-category-run-list-covers-p'),
       which checks that the runs of a list cover,
       in order and exactly once,
@@ -181,6 +197,26 @@
          (member-ranges
           (acl2::packn-pos (list name '-run-list-member-ranges) pkg))
          (covers-p (acl2::packn-pos (list name '-run-list-covers-p) pkg))
+         (run-fix (acl2::packn-pos (list name '-run-fix) pkg))
+         (run-list-fix (acl2::packn-pos (list name '-run-list-fix) pkg))
+         (run->min (acl2::packn-pos (list name '-run->min) pkg))
+         (run->max (acl2::packn-pos (list name '-run->max) pkg))
+         (run->value (acl2::packn-pos (list name '-run->value) pkg))
+         (run->max-upper-bound
+          (acl2::packn-pos (list name '-run->max-upper-bound) pkg))
+         (in-runs
+          (acl2::packn-pos (list 'code-point-in- name '-run-list-p) pkg))
+         (run-list-set (acl2::packn-pos (list name '-run-list-set) pkg))
+         (run-list-change
+          (acl2::packn-pos (list name '-run-list-change) pkg))
+         (lookup-of-set
+          (acl2::packn-pos (list name '-run-list-lookup-of- name
+                                 '-run-list-set)
+                           pkg))
+         (lookup-of-change
+          (acl2::packn-pos (list name '-run-list-lookup-of- name
+                                 '-run-list-change)
+                           pkg))
          (lookup-when-in-ranges
           (acl2::packn-pos (list name '-run-list-lookup-when-in-ranges)
                            pkg))
@@ -331,6 +367,115 @@
                               (range-tree-from-entries (,entries runs)))
                              (,lookup cp runs)))
              :enable ,lookup-in-terms-of-entries))
+
+         (define ,in-runs ((cp code-point-p) (runs ,run-listp))
+           :returns (yes/no booleanp)
+           :short ,(concatenate
+                    'string
+                    "Check if a code point is in one of the runs of a list
+                     of runs " of-the-property ".")
+           (b* (((when (endp runs)) nil)
+                ((,run run) (car runs))
+                (fixed-cp (code-point-fix cp)))
+             (or (and (<= run.min fixed-cp)
+                      (<= fixed-cp run.max))
+                 (,in-runs cp (cdr runs))))
+           :hooks (:fix))
+
+         (defrulel ,run->max-upper-bound
+           (<= (,run->max x) #x10FFFF)
+           :rule-classes :linear
+           :enable (,run->max
+                    code-point-fix
+                    code-point-p))
+
+         (define ,run-list-set ((runs ,run-listp) (update ,run-p))
+           :returns (new-runs ,run-listp)
+           :short ,(concatenate
+                    'string
+                    "Give the code points of a run its value "
+                    of-the-property ", in a list of runs.")
+           :long
+           (xdoc::topstring
+            (xdoc::p
+             "The runs of the list that end before the run starts
+              are kept as they are.
+              The parts of the runs of the list
+              that are outside the run are kept, with their values,
+              and the parts that are inside it are removed.
+              The run is put before the first run of the list
+              that starts after it ends,
+              and the runs from that one on are not copied.
+              So the value that the result gives to a code point
+              is the value of the run, if the run contains it,
+              and otherwise the value that the list gives to it."))
+           (b* (((,run u) update)
+                ((when (< u.max u.min)) (,run-list-fix runs))
+                ((when (endp runs)) (list (,run-fix update)))
+                ((,run r) (car runs))
+                ((when (< r.max u.min))
+                 (cons (,run-fix r) (,run-list-set (cdr runs) update)))
+                ((when (< u.max r.min))
+                 (cons (,run-fix update) (,run-list-fix runs)))
+                (rest (if (< u.max r.max)
+                          (list* (,run-fix update)
+                                 (,run (+ 1 u.max) r.max r.value)
+                                 (,run-list-fix (cdr runs)))
+                        (,run-list-set (cdr runs) update))))
+             (if (< r.min u.min)
+                 (cons (,run r.min (- u.min 1) r.value) rest)
+               rest))
+           :guard-hints (("Goal" :in-theory (enable code-point-p)))
+           :hooks (:fix)
+           ///
+           (defrule ,lookup-of-set
+             (equal (,lookup cp (,run-list-set runs update))
+                    (if (and (<= (,run->min update) (code-point-fix cp))
+                             (<= (code-point-fix cp) (,run->max update)))
+                        (,run->value update)
+                      (,lookup cp runs)))
+             :induct (,run-list-set runs update)
+             :expand ((,lookup cp runs))
+             :enable (,lookup
+                      code-point-p)))
+
+         (define ,run-list-change ((runs ,run-listp) (updates ,run-listp))
+           :returns (new-runs ,run-listp)
+           :short ,(concatenate
+                    'string
+                    "Give the code points of the runs of a list
+                     their values " of-the-property ",
+                     in another list of runs.")
+           :long
+           (xdoc::topstring
+            (xdoc::p
+             "This is how the tables of a version of Unicode
+              can be written as changes to those of an earlier version:
+              the runs of the later version
+              that are not runs of the earlier one
+              give their values to their code points.")
+            (xdoc::p
+             "The runs of the second list are applied one at a time,
+              from the last one to the first one,
+              so that a code point gets the value of
+              the first run of the second list that contains it.
+              The time that this takes is proportional to
+              the number of runs of the first list
+              times the number of runs of the second list,
+              which is small when only a few runs change."))
+           (cond ((endp updates) (,run-list-fix runs))
+                 (t (,run-list-set (,run-list-change runs (cdr updates))
+                                   (car updates))))
+           :verify-guards :after-returns
+           :hooks (:fix)
+           ///
+           (defrule ,lookup-of-change
+             (equal (,lookup cp (,run-list-change runs updates))
+                    (if (,in-runs cp updates)
+                        (,lookup cp updates)
+                      (,lookup cp runs)))
+             :induct (,run-list-change runs updates)
+             :enable (,in-runs ,lookup)))
 
          ,@(if elements
 

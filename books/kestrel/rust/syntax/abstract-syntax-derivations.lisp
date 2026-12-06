@@ -1,0 +1,1624 @@
+; Rust Library
+;
+; Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+;
+; License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+;
+; Author: Eric McCarthy (bendyarm on GitHub)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(in-package "RUST$")
+
+(include-book "abstract-syntax-tokens")
+(include-book "syntactic-grammar")
+(include-book "lexer")
+(include-book "input-format")
+
+(include-book "std/basic/two-nats-measure" :dir :system)
+
+(local (include-book "kestrel/arithmetic-light/fix" :dir :system))
+(local (include-book "kestrel/arithmetic-light/plus" :dir :system))
+(local (include-book "kestrel/lists-light/len" :dir :system))
+(local (include-book "kestrel/utilities/nfix" :dir :system))
+(local (include-book "kestrel/utilities/ordinals" :dir :system))
+
+(acl2::controlled-configuration)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defxdoc+ abstract-syntax-derivations
+  :parents (syntax-for-tools)
+  :short "Derivations of abstract syntax trees in the grammar of Rust."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The derivation of an abstract syntax tree
+     is a tree of the ABNF library (see @(see abnf::trees))
+     whose nodes are named by the rules of the syntactic grammar
+     (see @(tsee *syntactic-grammar*)),
+     those that choose included, on the way down to a constructor,
+     and whose leaves are the tokens of the abstract syntax tree.
+     A keyword or a punctuation token is a leaf of its characters,
+     as the grammar writes it.
+     An identifier, a lifetime, a literal, and a doc comment
+     are the tree of their text in the lexical grammar,
+     which is the tree of the lexeme that the lexer makes of that text
+     (see @(tsee token-lexical-tree)).")
+   (xdoc::p
+    "The derivation has a clause for each constructor,
+     like the function from abstract syntax trees to their token trees
+     (see @(see abstract-syntax-tokens)),
+     and it follows the rule of the constructor in the grammar,
+     part for part.
+     Where a fixtype stands for more than one rule,
+     the place of the construct says which:
+     a type is derived from @('type') where it may have bounds
+     and from @('type-no-bounds') where it may not,
+     and an expression from the rule of its place.")
+   (xdoc::p
+    "That the derivation of a tree matches the grammar
+     (see @(tsee *grammar*) and @(tsee derivation-matches-p))
+     checks the tree against the grammar,
+     with the reading that the abstract syntax gives it.
+     The tests check it on every tree that the parser returns.
+     That the derivation of every grammatical tree matches the grammar
+     (see @(see grammaticality)) is a theorem to prove.")
+   (xdoc::p
+    "At this time, the derivation covers the constructs
+     that the predicates of grammaticality cover;
+     on the other constructs, its trees do not match the grammar."))
+  :order-subtopics t
+  :default-parent t)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The notation of the clauses.
+
+(define no-tree ()
+  :returns (tree abnf::treep)
+  :short "A tree that stands for a part that a derivation cannot give."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "It is an empty leaf of terminals,
+     which matches no rule of the grammar."))
+  (abnf::tree-leafterm nil))
+
+(define string-leaf ((text stringp))
+  :returns (tree abnf::treep)
+  :short "The leaf of the characters of a string,
+          as the grammar writes a keyword or a punctuation token."
+  (abnf::tree-leafterm (string=>nats (str-fix text))))
+
+(define rule-node ((name stringp) (branches abnf::tree-list-listp))
+  :returns (tree abnf::treep)
+  :short "The tree of a rule, with its branches."
+  (abnf::make-tree-nonleaf :rulename? (abnf::rulename name)
+                           :branches branches))
+
+(define group-node ((branches abnf::tree-list-listp))
+  :returns (tree abnf::treep)
+  :short "The tree of a group, with its branches."
+  (abnf::make-tree-nonleaf :rulename? nil :branches branches))
+
+(define option-node ((present booleanp) (branches abnf::tree-list-listp))
+  :returns (tree abnf::treep)
+  :short "The tree of an option:
+          with its branches if the part is there, without branches if not."
+  (abnf::make-tree-nonleaf :rulename? nil
+                           :branches (if present
+                                         (abnf::tree-list-list-fix branches)
+                                       nil)))
+
+(define first-tree ((trees abnf::tree-listp))
+  :returns (tree abnf::treep)
+  :short "The first of some trees, if there is one."
+  (if (consp trees)
+      (abnf::tree-fix (car trees))
+    (no-tree)))
+
+(define rest-trees ((trees abnf::tree-listp))
+  :returns (rest abnf::tree-listp)
+  :short "The trees after the first."
+  (abnf::tree-list-fix (cdr trees)))
+
+(define last-tree ((trees abnf::tree-listp))
+  :returns (tree abnf::treep)
+  :short "The last of some trees, if there is one."
+  (cond ((atom trees) (no-tree))
+        ((atom (cdr trees)) (abnf::tree-fix (car trees)))
+        (t (last-tree (cdr trees)))))
+
+(define but-last-trees ((trees abnf::tree-listp))
+  :returns (but-last abnf::tree-listp)
+  :short "The trees before the last."
+  (cond ((atom trees) nil)
+        ((atom (cdr trees)) nil)
+        (t (cons (abnf::tree-fix (car trees))
+                 (but-last-trees (cdr trees))))))
+
+(define tree-first-branch ((tree abnf::treep))
+  :returns (first abnf::treep)
+  :short "The tree of the first branch of a tree with one branch,
+          such as the alternative under the tree of a rule that chooses."
+  (if (equal (abnf::tree-kind tree) :nonleaf)
+      (b* ((branches (abnf::tree-nonleaf->branches tree)))
+        (if (and (consp branches)
+                 (consp (car branches)))
+            (abnf::tree-fix (car (car branches)))
+          (no-tree)))
+    (no-tree)))
+
+(define sep-groups ((sep stringp) (trees abnf::tree-listp))
+  :returns (groups abnf::tree-listp)
+  :short "The trees of a repetition @('*( sep element )'),
+          for elements with the given trees."
+  (if (endp trees)
+      nil
+    (cons (group-node (list (list (string-leaf sep))
+                            (list (abnf::tree-fix (car trees)))))
+          (sep-groups sep (cdr trees)))))
+
+(define groups-with-sep ((trees abnf::tree-listp) (sep stringp))
+  :returns (groups abnf::tree-listp)
+  :short "The trees of a repetition @('*( element sep )'),
+          for elements with the given trees."
+  (if (endp trees)
+      nil
+    (cons (group-node (list (list (abnf::tree-fix (car trees)))
+                            (list (string-leaf sep))))
+          (groups-with-sep (cdr trees) sep))))
+
+(define optional-sep ((present booleanp) (sep stringp))
+  :returns (tree abnf::treep)
+  :short "The tree of an optional separator @('[ sep ]')."
+  (option-node present (list (list (string-leaf sep)))))
+
+(define sep-list-branches ((trees abnf::tree-listp)
+                           (final-sep booleanp)
+                           (sep stringp))
+  :returns (branches abnf::tree-list-listp)
+  :short "The branches of @('element *( sep element ) [ sep ]'),
+          for elements with the given trees, one or more."
+  (list (list (first-tree trees))
+        (sep-groups sep (rest-trees trees))
+        (list (optional-sep final-sep sep))))
+
+(define optional-last-branches ((trees abnf::tree-listp)
+                                (final-sep booleanp)
+                                (sep stringp))
+  :returns (branches abnf::tree-list-listp)
+  :short "The branches of @('*( element sep ) [ element ]'),
+          for elements with the given trees."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "With a separator after the last element, or without elements,
+     every element is in a group;
+     otherwise, the last one is in the option."))
+  (if (or final-sep (atom trees))
+      (list (groups-with-sep trees sep)
+            (list (option-node nil nil)))
+    (list (groups-with-sep (but-last-trees trees) sep)
+          (list (option-node t (list (list (last-tree trees))))))))
+
+(define angle-list-branches ((trees abnf::tree-listp) (final-comma booleanp))
+  :returns (branches abnf::tree-list-listp)
+  :short "The branches of
+          @('\"<\" \">\" / \"<\" *( element \",\" ) element [ \",\" ] \">\"'),
+          for elements with the given trees."
+  (if (atom trees)
+      (list (list (string-leaf "<"))
+            (list (string-leaf ">")))
+    (list (list (string-leaf "<"))
+          (groups-with-sep (but-last-trees trees) ",")
+          (list (last-tree trees))
+          (list (optional-sep final-comma ","))
+          (list (string-leaf ">")))))
+
+(define single ((tree abnf::treep))
+  :returns (branches abnf::tree-list-listp)
+  :short "The branches of a rule or group with one part, which is a tree."
+  (list (list (abnf::tree-fix tree))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The leaves for tokens with text of their own.
+
+(define token-lexical-tree ((token tokenp))
+  :returns (tree abnf::treep)
+  :short "The tree of the text of a token in the lexical grammar."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The text of the token (see @(tsee token-text)),
+     decoded from UTF-8, lexes as one lexeme,
+     whose tree is a tree of @('lexeme'),
+     with a tree of @('token') or of @('comment') under it,
+     with the tree of the rule for the kind of token under that:
+     @('identifier-or-keyword'), @('char-literal'), @('outer-line-doc'),
+     and so on.
+     That last tree is the result.
+     If the text does not lex as one lexeme,
+     the result does not match the grammar."))
+  (b* ((codes (utf-8-string-to-code-points (token-text token)))
+       ((when (reserrp codes)) (no-tree))
+       (lexemes (lexemize-rust codes))
+       ((when (reserrp lexemes)) (no-tree))
+       ((unless (and (consp lexemes)
+                     (atom (cdr lexemes))))
+        (no-tree)))
+    (tree-first-branch (tree-first-branch (car lexemes))))
+  :guard-hints (("Goal" :in-theory (enable abnf::tree-listp-when-result-not-error
+                                           acl2::nat-listp-when-result-not-error))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The fixtypes outside the clique.
+
+(define identifier-derivation ((x identifierp))
+  :returns (tree abnf::treep)
+  :short "Derivation of an identifier, from @('identifier')."
+  (b* (((identifier x) x))
+    (rule-node "identifier"
+               (single (token-lexical-tree
+                        (token-ident x.name x.raw x.spelling))))))
+
+(define lifetime-derivation ((x lifetimep))
+  :returns (tree abnf::treep)
+  :short "Derivation of a lifetime, from @('lifetime')."
+  (b* (((lifetime x) x))
+    (rule-node "lifetime"
+               (single (token-lexical-tree (token-lifetime x.name x.raw))))))
+
+(define lifetime-list-derivations ((x lifetime-listp))
+  :returns (trees abnf::tree-listp)
+  :short "Derivations of lifetimes."
+  (if (endp x)
+      nil
+    (cons (lifetime-derivation (car x))
+          (lifetime-list-derivations (cdr x)))))
+
+(define path-ident-segment-alternative ((x path-ident-segmentp))
+  :returns (tree abnf::treep)
+  :short "The tree of the alternative of a path identifier segment."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "@('$crate') is not in the grammar of source text."))
+  (path-ident-segment-case x
+                           :identifier (identifier-derivation x.identifier)
+                           :super (string-leaf "super")
+                           :self-lower (string-leaf "self")
+                           :self-upper (string-leaf "Self")
+                           :crate (string-leaf "crate")
+                           :dollar-crate (no-tree)))
+
+(define path-ident-segment-derivation ((x path-ident-segmentp))
+  :returns (tree abnf::treep)
+  :short "Derivation of a path identifier segment,
+          from @('path-ident-segment')."
+  (rule-node "path-ident-segment" (single (path-ident-segment-alternative x))))
+
+(define simple-path-segment-derivation ((x path-ident-segmentp))
+  :returns (tree abnf::treep)
+  :short "Derivation of a segment of a simple path,
+          from @('simple-path-segment')."
+  (rule-node "simple-path-segment" (single (path-ident-segment-alternative x))))
+
+(define simple-path-segment-list-derivations ((x path-ident-segment-listp))
+  :returns (trees abnf::tree-listp)
+  :short "Derivations of segments of a simple path."
+  (if (endp x)
+      nil
+    (cons (simple-path-segment-derivation (car x))
+          (simple-path-segment-list-derivations (cdr x)))))
+
+(define simple-path-derivation ((x simple-pathp))
+  :returns (tree abnf::treep)
+  :short "Derivation of a simple path, from @('simple-path')."
+  (b* (((simple-path x) x)
+       (segments (simple-path-segment-list-derivations x.segments)))
+    (rule-node "simple-path"
+               (list (list (optional-sep x.leading-colons "::"))
+                     (list (first-tree segments))
+                     (sep-groups "::" (rest-trees segments))))))
+
+(define lifetime-bounds-derivation ((x lifetime-boundsp))
+  :returns (tree abnf::treep)
+  :short "Derivation of lifetime bounds, from @('lifetime-bounds')."
+  (b* (((lifetime-bounds x) x))
+    (rule-node "lifetime-bounds"
+               (optional-last-branches (lifetime-list-derivations x.lifetimes)
+                                       x.final-plus
+                                       "+"))))
+
+(define use-bound-generic-arg-derivation ((x use-bound-generic-argp))
+  :returns (tree abnf::treep)
+  :short "Derivation of an argument of a use bound,
+          from @('use-bound-generic-arg')."
+  (rule-node "use-bound-generic-arg"
+             (single (use-bound-generic-arg-case
+                      x
+                      :lifetime (lifetime-derivation x.lifetime)
+                      :identifier (identifier-derivation x.identifier)
+                      :self-upper (string-leaf "Self")))))
+
+(define use-bound-generic-arg-list-derivations
+  ((x use-bound-generic-arg-listp))
+  :returns (trees abnf::tree-listp)
+  :short "Derivations of arguments of a use bound."
+  (if (endp x)
+      nil
+    (cons (use-bound-generic-arg-derivation (car x))
+          (use-bound-generic-arg-list-derivations (cdr x)))))
+
+(define abi-derivation ((x abip))
+  :returns (tree abnf::treep)
+  :short "Derivation of an ABI, from @('abi')."
+  (rule-node "abi"
+             (single (token-lexical-tree
+                      (token-lit (lit-str (abi->literal x)))))))
+
+(define function-type-qualifiers-derivation
+  ((x function-type-qualifiersp))
+  :returns (tree abnf::treep)
+  :short "Derivation of the qualifiers of a function pointer type,
+          from @('function-type-qualifiers')."
+  (b* (((function-type-qualifiers x) x))
+    (rule-node "function-type-qualifiers"
+               (list (list (optional-sep x.unsafe "unsafe"))
+                     (list (option-node
+                            x.extern
+                            (list (list (string-leaf "extern"))
+                                  (list (option-node
+                                         (and x.abi t)
+                                         (single
+                                          (abi-option-case
+                                           x.abi
+                                           :some (abi-derivation x.abi.val)
+                                           :none (no-tree))))))))))))
+
+(defines token-tree-derivations
+  :short "Derivations of token trees."
+
+  (define delim-token-tree-derivation ((x token-treep))
+    :returns (tree abnf::treep)
+    :short "Derivation of a delimited token tree,
+            from @('delim-token-tree')."
+    (token-tree-case
+     x
+     :leaf (no-tree)
+     :delimited (rule-node
+                 "delim-token-tree"
+                 (list (list (string-leaf
+                              (token-text (token-open-delim x.delim))))
+                       (token-tree-list-derivations x.trees)
+                       (list (string-leaf
+                              (token-text (token-close-delim x.delim)))))))
+    :measure (two-nats-measure (token-tree-count x) 0))
+
+  (define token-tree-derivation ((x token-treep))
+    :returns (tree abnf::treep)
+    :short "Derivation of a token tree, from @('token-tree')."
+    (token-tree-case
+     x
+     :leaf (rule-node "token-tree"
+                      (single (token-lexical-tree
+                               (token+span->token x.token))))
+     :delimited (rule-node "token-tree"
+                           (single (delim-token-tree-derivation x))))
+    :measure (two-nats-measure (token-tree-count x) 1))
+
+  (define token-tree-list-derivations ((x token-tree-listp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of token trees."
+    (if (endp x)
+        nil
+      (cons (token-tree-derivation (car x))
+            (token-tree-list-derivations (cdr x))))
+    :measure (two-nats-measure (token-tree-list-count x) 0))
+
+  :verify-guards :after-returns
+
+  ///
+
+  (fty::deffixequiv-mutual token-tree-derivations))
+
+(define macro-invocation-derivation ((x macro-invocationp))
+  :returns (tree abnf::treep)
+  :short "Derivation of a macro invocation, from @('macro-invocation')."
+  (b* (((macro-invocation x) x))
+    (rule-node "macro-invocation"
+               (list (list (simple-path-derivation x.path))
+                     (list (string-leaf "!"))
+                     (list (delim-token-tree-derivation x.tree))))))
+
+(define literal-expression-derivation ((x literalp))
+  :returns (tree abnf::treep)
+  :short "Derivation of the literal of a literal expression,
+          from @('literal-expression')."
+  (rule-node "literal-expression"
+             (single (literal-case
+                      x
+                      :lit (token-lexical-tree (token-lit x.lit))
+                      :bool (string-leaf (if x.value "true" "false"))))))
+
+(define literal-pattern-derivation ((negative booleanp) (literal literalp))
+  :returns (tree abnf::treep)
+  :short "Derivation of a literal pattern, from @('literal-pattern')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A @('-') goes only before an integer or a float literal."))
+  (literal-case
+   literal
+   :lit (b* ((tree (token-lexical-tree (token-lit literal.lit))))
+          (if (member-eq (lit-kind literal.lit) '(:int :float))
+              (rule-node "literal-pattern"
+                         (list (list (optional-sep negative "-"))
+                               (list tree)))
+            (rule-node "literal-pattern" (single tree))))
+   :bool (rule-node "literal-pattern"
+                    (single (string-leaf (if literal.value "true" "false"))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Trees built from the trees of the parts.
+; They have their tests here, not in the clique below,
+; so that the tests do not rule its recursive calls.
+
+(define type-place ((tree abnf::treep) (allow-plus booleanp))
+  :returns (tree1 abnf::treep)
+  :short "The tree of an alternative of @('type-no-bounds'),
+          from @('type') where a type may have bounds,
+          and from @('type-no-bounds') where it may not."
+  (b* ((no-bounds (rule-node "type-no-bounds" (single tree))))
+    (if allow-plus
+        (rule-node "type" (single no-bounds))
+      no-bounds)))
+
+(define bounds-tree ((bounds abnf::tree-listp) (final-plus booleanp))
+  :returns (tree abnf::treep)
+  :short "The tree of @('type-param-bounds'),
+          from the trees of the bounds, one or more."
+  (rule-node "type-param-bounds" (sep-list-branches bounds final-plus "+")))
+
+(define optional-bounds ((bounds abnf::tree-listp) (final-plus booleanp))
+  :returns (tree abnf::treep)
+  :short "The tree of @('[ type-param-bounds ]'),
+          from the trees of the bounds, which may be none."
+  (option-node (consp bounds) (single (bounds-tree bounds final-plus))))
+
+(define trait-object-type-tree ((dyn booleanp)
+                                (paren-use booleanp)
+                                (bounds abnf::tree-listp)
+                                (final-plus booleanp))
+  :returns (tree abnf::treep)
+  :short "The tree of @('trait-object-type'),
+          from the trees of the bounds."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "@('paren-use') says that the first bound is a use bound
+     in parentheses.
+     Its tree is the tree of @('type-param-bound'),
+     with the tree of @('use-bound') under it."))
+  (cond (dyn (rule-node "trait-object-type"
+                        (list (list (string-leaf "dyn"))
+                              (list (optional-bounds bounds final-plus)))))
+        (paren-use (rule-node
+                    "trait-object-type"
+                    (list (list (string-leaf "("))
+                          (list (tree-first-branch (first-tree bounds)))
+                          (list (string-leaf ")"))
+                          (list (string-leaf "+"))
+                          (list (optional-bounds (rest-trees bounds)
+                                                 final-plus)))))
+        (t (rule-node "trait-object-type"
+                      (single (bounds-tree bounds final-plus))))))
+
+(define one-bound-tree ((keyword stringp)
+                        (keyword-present booleanp)
+                        (rule stringp)
+                        (bounds abnf::tree-listp))
+  :returns (tree abnf::treep)
+  :short "The tree of @('impl-trait-type-one-bound')
+          or @('trait-object-type-one-bound'),
+          from the trees of the bounds, one or none."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "With its keyword, @('impl') or @('dyn'),
+     the tree has the keyword and an optional bound;
+     without it, which is only for a trait object type,
+     the tree has the alternative under the tree of the bound."))
+  (if keyword-present
+      (rule-node rule
+                 (list (list (string-leaf keyword))
+                       (list (option-node (consp bounds)
+                                          (single (first-tree bounds))))))
+    (rule-node rule (single (tree-first-branch (first-tree bounds))))))
+
+(define tuple-type-tree ((elements abnf::tree-listp) (final-comma booleanp))
+  :returns (tree abnf::treep)
+  :short "The tree of @('tuple-type'), from the trees of the elements."
+  (if (atom elements)
+      (rule-node "tuple-type"
+                 (list (list (string-leaf "("))
+                       (list (string-leaf ")"))))
+    (rule-node "tuple-type"
+               (append (list (list (string-leaf "(")))
+                       (optional-last-branches elements final-comma ",")
+                       (list (list (string-leaf ")")))))))
+
+(define function-parameters-tree ((self abnf::treep)
+                                  (self-present booleanp)
+                                  (params abnf::tree-listp)
+                                  (final-comma booleanp))
+  :returns (tree abnf::treep)
+  :short "The tree of @('function-parameters'),
+          from the trees of the self parameter and the other parameters."
+  (if (atom params)
+      (rule-node "function-parameters"
+                 (list (list (abnf::tree-fix self))
+                       (list (optional-sep final-comma ","))))
+    (rule-node "function-parameters"
+               (list (list (option-node self-present
+                                        (list (list (abnf::tree-fix self))
+                                              (list (string-leaf ",")))))
+                     (list (first-tree params))
+                     (sep-groups "," (rest-trees params))
+                     (list (optional-sep final-comma ","))))))
+
+(define optional-function-parameters ((self abnf::treep)
+                                      (self-present booleanp)
+                                      (params abnf::tree-listp)
+                                      (final-comma booleanp))
+  :returns (tree abnf::treep)
+  :short "The tree of @('[ function-parameters ]')."
+  (option-node (or self-present (consp params))
+               (single (function-parameters-tree self
+                                                 self-present
+                                                 params
+                                                 final-comma))))
+
+(define where-clause-tree ((items abnf::tree-listp) (final-comma booleanp))
+  :returns (tree abnf::treep)
+  :short "The tree of @('where-clause'), from the trees of the items."
+  (rule-node "where-clause"
+             (cons (list (string-leaf "where"))
+                   (optional-last-branches items final-comma ","))))
+
+(define attributes-trees ((attrs abnf::tree-listp))
+  :returns (trees abnf::tree-listp)
+  :short "The trees of @('*outer-attribute') or @('*inner-attribute'),
+          which are the trees of the attributes."
+  (abnf::tree-list-fix attrs))
+
+(define first-bound-paren-use-p ((bounds type-param-bound-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the first of some bounds is a use bound in parentheses."
+  (and (consp bounds)
+       (b* ((bound (car bounds)))
+         (type-param-bound-case bound
+                                :use-bound bound.paren
+                                :otherwise nil))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defines abstract-syntax-derivation-functions
+  :short "Derivations of the fixtypes of the clique."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The choices among the constructors are in the arguments
+     of the functions that build the trees,
+     so their tests rule the recursive calls
+     only with @(':ruler-extenders :all')."))
+  :ruler-extenders :all
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Expressions.
+
+  (define expression-derivation ((x expressionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of an expression, from @('expression')."
+    (rule-node "expression"
+               (single (expression-case
+                        x
+                        :block-expression (expression-with-block-derivation x)
+                        :otherwise (expression-without-block-derivation x))))
+    :measure (two-nats-measure (expression-count x) 1))
+
+  (define expression-with-block-derivation ((x expressionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of an expression with a block,
+            from @('expression-with-block')."
+    (expression-case
+     x
+     :block-expression
+     (rule-node "expression-with-block"
+                (list (attributes-trees (attribute-list-derivations x.attrs))
+                      (list (block-expression-derivation x.block))))
+     :otherwise (no-tree))
+    :measure (two-nats-measure (expression-count x) 0))
+
+  (define expression-without-block-derivation ((x expressionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of an expression without a block,
+            from @('expression-without-block')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "At this time, for literals, path expressions,
+       negations, and macro invocations."))
+    (expression-case
+     x
+     :literal-expression
+     (rule-node "expression-without-block"
+                (list (attributes-trees (attribute-list-derivations x.attrs))
+                      (list (group-node
+                             (single (literal-expression-derivation
+                                      x.literal))))))
+     :path-expression
+     (rule-node "expression-without-block"
+                (list (attributes-trees (attribute-list-derivations x.attrs))
+                      (list (group-node
+                             (single (path-expression-derivation x.path))))))
+     :negation-expression
+     (rule-node
+      "expression-without-block"
+      (list (attributes-trees (attribute-list-derivations x.attrs))
+            (list (group-node
+                   (single
+                    (rule-node
+                     "operator-expression"
+                     (single
+                      (rule-node
+                       "negation-expression"
+                       (list (list (string-leaf
+                                    (negation-operator-case x.operator
+                                                            :neg "-"
+                                                            :not "!")))
+                             (list (expression-derivation
+                                    x.expression)))))))))))
+     :macro-invocation
+     (rule-node "expression-without-block"
+                (list (attributes-trees (attribute-list-derivations x.attrs))
+                      (list (group-node
+                             (single (macro-invocation-derivation
+                                      x.invocation))))))
+     :otherwise (no-tree))
+    :measure (two-nats-measure (expression-count x) 0))
+
+  (define expression-option-derivation ((x expression-optionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of an optional expression, if there is one,
+            from @('expression')."
+    (expression-option-case x
+                            :some (expression-derivation x.val)
+                            :none (no-tree))
+    :measure (two-nats-measure (expression-option-count x) 0))
+
+  (define generic-args-const-derivation ((x expressionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of the expression of a const generic argument,
+            from @('generic-args-const')."
+    (expression-case
+     x
+     :block-expression (rule-node "generic-args-const"
+                                  (single (block-expression-derivation
+                                           x.block)))
+     :literal-expression (rule-node "generic-args-const"
+                                    (single (literal-expression-derivation
+                                             x.literal)))
+     :negation-expression
+     (b* ((inner x.expression))
+       (expression-case
+        inner
+        :literal-expression (rule-node
+                             "generic-args-const"
+                             (list (list (string-leaf "-"))
+                                   (list (literal-expression-derivation
+                                          inner.literal))))
+        :otherwise (no-tree)))
+     :otherwise (no-tree))
+    :measure (two-nats-measure (expression-count x) 0))
+
+  (define const-param-default-derivation ((x expressionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of the default of a const parameter:
+            the group @('( block-expression / path-ident-segment
+            / [ \"-\" ] literal-expression )') of @('const-param')."
+    (expression-case
+     x
+     :block-expression (group-node (single (block-expression-derivation
+                                            x.block)))
+     :literal-expression (group-node
+                          (list (list (option-node nil nil))
+                                (list (literal-expression-derivation
+                                       x.literal))))
+     :negation-expression
+     (b* ((inner x.expression))
+       (expression-case
+        inner
+        :literal-expression (group-node
+                             (list (list (optional-sep t "-"))
+                                   (list (literal-expression-derivation
+                                          inner.literal))))
+        :otherwise (no-tree)))
+     :path-expression
+     (b* ((path x.path))
+       (path-expression-case
+        path
+        :path-in-expression
+        (b* ((segments (path-in-expression->segments path.path)))
+          (if (consp segments)
+              (group-node (single (path-ident-segment-derivation
+                                   (path-expr-segment->ident
+                                    (car segments)))))
+            (no-tree)))
+        :otherwise (no-tree)))
+     :otherwise (no-tree))
+    :measure (two-nats-measure (expression-count x) 0))
+
+  (define const-param-default-option-derivation ((x expression-optionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of the optional default of a const parameter:
+            the option @('[ \"=\" ( ... ) ]') of @('const-param')."
+    (expression-option-case
+     x
+     :some (option-node t (list (list (string-leaf "="))
+                                (list (const-param-default-derivation
+                                       x.val))))
+     :none (option-node nil nil))
+    :measure (two-nats-measure (expression-option-count x) 0))
+
+  (define block-expression-derivation ((x block-expressionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a block expression, from @('block-expression')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "At this time, for a block without statements,
+       whose final operand is @('statements')."))
+    (b* (((block-expression x) x))
+      (rule-node
+       "block-expression"
+       (list (list (string-leaf "{"))
+             (attributes-trees (attribute-list-derivations x.inner-attrs))
+             (list (option-node
+                    (and x.final-operand t)
+                    (single (rule-node
+                             "statements"
+                             (single
+                              (expression-option-case
+                               x.final-operand
+                               :some (expression-without-block-derivation
+                                      x.final-operand.val)
+                               :none (no-tree)))))))
+             (list (string-leaf "}")))))
+    :measure (two-nats-measure (block-expression-count x) 0))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Parameters.
+
+  (define function-param-derivation ((x function-paramp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a function parameter, from @('function-param')."
+    (function-param-case
+     x
+     :function-param-pattern
+     (rule-node
+      "function-param"
+      (list (attributes-trees (attribute-list-derivations x.attrs))
+            (list (group-node
+                   (single
+                    (rule-node
+                     "function-param-pattern"
+                     (list (list (pattern-no-top-alt-derivation x.pattern))
+                           (list (string-leaf ":"))
+                           (list (group-node
+                                  (single (param-type-derivation
+                                           x.type)))))))))))
+     :variadic
+     (rule-node "function-param"
+                (list (attributes-trees (attribute-list-derivations x.attrs))
+                      (list (group-node (single (string-leaf "..."))))))
+     :type
+     (rule-node "function-param"
+                (list (attributes-trees (attribute-list-derivations x.attrs))
+                      (list (group-node
+                             (single (type-derivation x.type t)))))))
+    :measure (two-nats-measure (function-param-count x) 0))
+
+  (define param-type-derivation ((x type-optionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of the part after the colon of a parameter
+            with a pattern: a type, or @('...')."
+    (type-option-case x
+                      :some (type-derivation x.val t)
+                      :none (string-leaf "..."))
+    :measure (two-nats-measure (type-option-count x) 0))
+
+  (define function-param-list-derivations ((x function-param-listp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of function parameters."
+    (if (endp x)
+        nil
+      (cons (function-param-derivation (car x))
+            (function-param-list-derivations (cdr x))))
+    :measure (two-nats-measure (function-param-list-count x) 0))
+
+  (define self-param-derivation ((x self-paramp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a self parameter, from @('self-param')."
+    (self-param-case
+     x
+     :shorthand-self
+     (rule-node
+      "self-param"
+      (list (attributes-trees (attribute-list-derivations x.attrs))
+            (list (group-node
+                   (single
+                    (rule-node
+                     "shorthand-self"
+                     (list (list (option-node
+                                  x.reference
+                                  (cons (list (string-leaf "&"))
+                                        (lifetime-option-case
+                                         x.lifetime
+                                         :some (list (list
+                                                      (lifetime-derivation
+                                                       x.lifetime.val)))
+                                         :none nil))))
+                           (list (optional-sep x.mut "mut"))
+                           (list (string-leaf "self")))))))))
+     :typed-self
+     (rule-node
+      "self-param"
+      (list (attributes-trees (attribute-list-derivations x.attrs))
+            (list (group-node
+                   (single
+                    (rule-node "typed-self"
+                               (list (list (optional-sep x.mut "mut"))
+                                     (list (string-leaf "self"))
+                                     (list (string-leaf ":"))
+                                     (list (type-derivation x.type t))))))))))
+    :measure (two-nats-measure (self-param-count x) 0))
+
+  (define self-param-option-derivation ((x self-param-optionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of an optional self parameter, if there is one."
+    (self-param-option-case x
+                            :some (self-param-derivation x.val)
+                            :none (no-tree))
+    :measure (two-nats-measure (self-param-option-count x) 0))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Generic parameters, where clauses, and trait bounds.
+
+  (define generic-params-derivation ((x generic-paramsp))
+    :returns (tree abnf::treep)
+    :short "Derivation of generic parameters, from @('generic-params')."
+    (b* (((generic-params x) x))
+      (rule-node "generic-params"
+                 (angle-list-branches (generic-param-list-derivations x.params)
+                                      x.final-comma)))
+    :measure (two-nats-measure (generic-params-count x) 0))
+
+  (define for-lifetimes-derivation ((x generic-params-optionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of the optional @('ForLifetimes'):
+            the option @('[ for-lifetimes ]')."
+    (generic-params-option-case
+     x
+     :some (option-node t (single (rule-node
+                                   "for-lifetimes"
+                                   (list (list (string-leaf "for"))
+                                         (list (generic-params-derivation
+                                                x.val))))))
+     :none (option-node nil nil))
+    :measure (two-nats-measure (generic-params-option-count x) 0))
+
+  (define generic-param-derivation ((x generic-paramp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a generic parameter, from @('generic-param')."
+    (generic-param-case
+     x
+     :lifetime-param
+     (rule-node
+      "generic-param"
+      (list (attributes-trees (attribute-list-derivations x.attrs))
+            (list (group-node
+                   (single
+                    (rule-node
+                     "lifetime-param"
+                     (list (list (lifetime-derivation x.lifetime))
+                           (list (option-node
+                                  (and x.bounds t)
+                                  (list (list (string-leaf ":"))
+                                        (list (lifetime-bounds-option-case
+                                               x.bounds
+                                               :some (lifetime-bounds-derivation
+                                                      x.bounds.val)
+                                               :none (no-tree)))))))))))))
+     :type-param
+     (rule-node
+      "generic-param"
+      (list (attributes-trees (attribute-list-derivations x.attrs))
+            (list (group-node
+                   (single
+                    (rule-node
+                     "type-param"
+                     (list (list (identifier-derivation x.name))
+                           (list (option-node
+                                  (and x.bounds t)
+                                  (list (list (string-leaf ":"))
+                                        (list (type-param-bounds-option-derivation
+                                               x.bounds)))))
+                           (list (option-node
+                                  (and x.default t)
+                                  (list (list (string-leaf "="))
+                                        (list (type-option-derivation
+                                               x.default))))))))))))
+     :const-param
+     (rule-node
+      "generic-param"
+      (list (attributes-trees (attribute-list-derivations x.attrs))
+            (list (group-node
+                   (single
+                    (rule-node
+                     "const-param"
+                     (list (list (string-leaf "const"))
+                           (list (identifier-derivation x.name))
+                           (list (string-leaf ":"))
+                           (list (type-derivation x.type t))
+                           (list (const-param-default-option-derivation
+                                  x.default))))))))))
+    :measure (two-nats-measure (generic-param-count x) 0))
+
+  (define generic-param-list-derivations ((x generic-param-listp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of generic parameters."
+    (if (endp x)
+        nil
+      (cons (generic-param-derivation (car x))
+            (generic-param-list-derivations (cdr x))))
+    :measure (two-nats-measure (generic-param-list-count x) 0))
+
+  (define where-clause-derivation ((x where-clausep))
+    :returns (tree abnf::treep)
+    :short "Derivation of a where clause, from @('where-clause')."
+    (b* (((where-clause x) x))
+      (where-clause-tree (where-clause-item-list-derivations x.items)
+                         x.final-comma))
+    :measure (two-nats-measure (where-clause-count x) 0))
+
+  (define where-clause-item-derivation ((x where-clause-itemp))
+    :returns (tree abnf::treep)
+    :short "Derivation of an item of a where clause,
+            from @('where-clause-item')."
+    (rule-node
+     "where-clause-item"
+     (single
+      (where-clause-item-case
+       x
+       :lifetime-where-clause-item
+       (rule-node "lifetime-where-clause-item"
+                  (list (list (lifetime-derivation x.lifetime))
+                        (list (string-leaf ":"))
+                        (list (lifetime-bounds-derivation x.bounds))))
+       :type-bound-where-clause-item
+       (rule-node "type-bound-where-clause-item"
+                  (list (list (for-lifetimes-derivation x.for-lifetimes))
+                        (list (type-derivation x.type t))
+                        (list (string-leaf ":"))
+                        (list (optional-bounds
+                               (type-param-bound-list-derivations
+                                (type-param-bounds->bounds x.bounds))
+                               (type-param-bounds->final-plus x.bounds)))))
+       :type-equality-where-clause-item
+       (rule-node "type-equality-where-clause-item"
+                  (list (list (for-lifetimes-derivation x.for-lifetimes))
+                        (list (type-derivation x.left t))
+                        (list (group-node
+                               (single (string-leaf
+                                        (if x.eq-eq "==" "=")))))
+                        (list (type-derivation x.right t)))))))
+    :measure (two-nats-measure (where-clause-item-count x) 0))
+
+  (define where-clause-item-list-derivations ((x where-clause-item-listp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of items of a where clause."
+    (if (endp x)
+        nil
+      (cons (where-clause-item-derivation (car x))
+            (where-clause-item-list-derivations (cdr x))))
+    :measure (two-nats-measure (where-clause-item-list-count x) 0))
+
+  (define type-param-bounds-option-derivation
+    ((x type-param-bounds-optionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of the optional bounds of a type parameter:
+            the option @('[ type-param-bounds ]')."
+    (type-param-bounds-option-case
+     x
+     :some (optional-bounds (type-param-bound-list-derivations
+                             (type-param-bounds->bounds x.val))
+                            (type-param-bounds->final-plus x.val))
+     :none (option-node nil nil))
+    :measure (two-nats-measure (type-param-bounds-option-count x) 0))
+
+  (define type-param-bound-derivation ((x type-param-boundp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a type parameter bound,
+            from @('type-param-bound')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "A use bound in parentheses has the tree of the use bound
+       under the tree of the bound;
+       its parentheses are in the tree of the trait object type
+       of which it is the first bound
+       (see @(tsee trait-object-type-tree))."))
+    (rule-node
+     "type-param-bound"
+     (single
+      (type-param-bound-case
+       x
+       :lifetime (lifetime-derivation x.lifetime)
+       :trait-bound
+       (b* ((qualifier
+             (cond (x.maybe (option-node t (single (string-leaf "?"))))
+                   (x.for-lifetimes (for-lifetimes-derivation
+                                     x.for-lifetimes))
+                   (t (option-node nil nil))))
+            (path (type-path-derivation x.path)))
+         (if x.paren
+             (rule-node "trait-bound"
+                        (list (list (string-leaf "("))
+                              (list qualifier)
+                              (list path)
+                              (list (string-leaf ")"))))
+           (rule-node "trait-bound"
+                      (list (list qualifier)
+                            (list path)))))
+       :use-bound
+       (rule-node "use-bound"
+                  (list (list (string-leaf "use"))
+                        (list (rule-node
+                               "use-bound-generic-args"
+                               (angle-list-branches
+                                (use-bound-generic-arg-list-derivations
+                                 x.args)
+                                x.final-comma))))))))
+    :measure (two-nats-measure (type-param-bound-count x) 0))
+
+  (define type-param-bound-list-derivations ((x type-param-bound-listp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of type parameter bounds."
+    (if (endp x)
+        nil
+      (cons (type-param-bound-derivation (car x))
+            (type-param-bound-list-derivations (cdr x))))
+    :measure (two-nats-measure (type-param-bound-list-count x) 0))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Patterns.
+
+  (define pattern-no-top-alt-derivation ((x pattern-no-top-altp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a pattern without alternatives at the top,
+            from @('pattern-no-top-alt')."
+    (rule-node "pattern-no-top-alt"
+               (single (pattern-without-range-derivation x)))
+    :measure (two-nats-measure (pattern-no-top-alt-count x) 1))
+
+  (define pattern-without-range-derivation ((x pattern-no-top-altp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a pattern without a range,
+            from @('pattern-without-range')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "At this time, for literal, identifier, wildcard,
+       reference, and path patterns."))
+    (rule-node
+     "pattern-without-range"
+     (single
+      (pattern-no-top-alt-case
+       x
+       :literal-pattern (literal-pattern-derivation x.negative x.literal)
+       :identifier-pattern
+       (rule-node "identifier-pattern"
+                  (list (list (optional-sep x.ref "ref"))
+                        (list (optional-sep x.mut "mut"))
+                        (list (identifier-derivation x.name))
+                        (list (option-node
+                               (and x.subpattern t)
+                               (list (list (string-leaf "@"))
+                                     (list (pattern-no-top-alt-option-derivation
+                                            x.subpattern)))))))
+       :wildcard-pattern (rule-node "wildcard-pattern"
+                                    (single (string-leaf "_")))
+       :reference-pattern
+       (rule-node "reference-pattern"
+                  (list (list (group-node
+                               (single (string-leaf
+                                        (if x.and-and "&&" "&")))))
+                        (list (optional-sep x.mut "mut"))
+                        (list (pattern-without-range-derivation x.pattern))))
+       :path-pattern (rule-node "path-pattern"
+                                (single (path-expression-derivation x.path)))
+       :otherwise (no-tree))))
+    :measure (two-nats-measure (pattern-no-top-alt-count x) 0))
+
+  (define pattern-no-top-alt-option-derivation
+    ((x pattern-no-top-alt-optionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of an optional pattern, if there is one."
+    (pattern-no-top-alt-option-case
+     x
+     :some (pattern-no-top-alt-derivation x.val)
+     :none (no-tree))
+    :measure (two-nats-measure (pattern-no-top-alt-option-count x) 0))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Types.
+
+  (define type-derivation ((x typep) (allow-plus booleanp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a type,
+            from @('type') where it may have bounds,
+            and from @('type-no-bounds') where it may not."
+    (type-case
+     x
+     :parenthesized-type
+     (type-place (rule-node "parenthesized-type"
+                            (list (list (string-leaf "("))
+                                  (list (type-derivation x.type t))
+                                  (list (string-leaf ")"))))
+                 allow-plus)
+     :impl-trait-type
+     (b* (((type-param-bounds b) x.bounds)
+          (bounds (type-param-bound-list-derivations b.bounds)))
+       (if allow-plus
+           (rule-node "type"
+                      (single (rule-node
+                               "impl-trait-type"
+                               (list (list (string-leaf "impl"))
+                                     (list (optional-bounds bounds
+                                                            b.final-plus))))))
+         (type-place (one-bound-tree "impl" t "impl-trait-type-one-bound"
+                                     bounds)
+                     nil)))
+     :trait-object-type
+     (b* (((type-param-bounds b) x.bounds)
+          (bounds (type-param-bound-list-derivations b.bounds)))
+       (if allow-plus
+           (rule-node "type"
+                      (single (trait-object-type-tree
+                               x.dyn
+                               (first-bound-paren-use-p b.bounds)
+                               bounds
+                               b.final-plus)))
+         (type-place (one-bound-tree "dyn" x.dyn
+                                     "trait-object-type-one-bound"
+                                     bounds)
+                     nil)))
+     :type-path (type-place (type-path-derivation x.path) allow-plus)
+     :tuple-type (type-place (tuple-type-tree (type-list-derivations
+                                               x.elements)
+                                              x.final-comma)
+                             allow-plus)
+     :never-type (type-place (rule-node "never-type"
+                                        (single (string-leaf "!")))
+                             allow-plus)
+     :raw-pointer-type
+     (type-place (rule-node "raw-pointer-type"
+                            (list (list (string-leaf "*"))
+                                  (list (group-node
+                                         (single (string-leaf
+                                                  (if x.mut "mut" "const")))))
+                                  (list (type-derivation x.type nil))))
+                 allow-plus)
+     :reference-type
+     (type-place (rule-node "reference-type"
+                            (list (list (group-node
+                                         (single (string-leaf
+                                                  (if x.and-and "&&" "&")))))
+                                  (list (option-node
+                                         (and x.lifetime t)
+                                         (single (lifetime-option-case
+                                                  x.lifetime
+                                                  :some (lifetime-derivation
+                                                         x.lifetime.val)
+                                                  :none (no-tree)))))
+                                  (list (optional-sep x.mut "mut"))
+                                  (list (type-derivation x.type nil))))
+                 allow-plus)
+     :array-type
+     (type-place (rule-node "array-type"
+                            (list (list (string-leaf "["))
+                                  (list (type-derivation x.type t))
+                                  (list (string-leaf ";"))
+                                  (list (expression-derivation x.length))
+                                  (list (string-leaf "]"))))
+                 allow-plus)
+     :slice-type
+     (type-place (rule-node "slice-type"
+                            (list (list (string-leaf "["))
+                                  (list (type-derivation x.type t))
+                                  (list (string-leaf "]"))))
+                 allow-plus)
+     :inferred-type (type-place (rule-node "inferred-type"
+                                           (single (string-leaf "_")))
+                                allow-plus)
+     :qualified-path-in-type
+     (b* ((segments (type-path-segment-list-derivations x.segments)))
+       (type-place (rule-node "qualified-path-in-type"
+                              (list (list (qualified-path-type-derivation
+                                           x.qualified-path-type))
+                                    (sep-groups "::" segments)))
+                   allow-plus))
+     :bare-function-type
+     (type-place
+      (rule-node
+       "bare-function-type"
+       (list (list (for-lifetimes-derivation x.for-lifetimes))
+             (list (function-type-qualifiers-derivation x.qualifiers))
+             (list (string-leaf "fn"))
+             (list (string-leaf "("))
+             (list (optional-function-parameters
+                    (self-param-option-derivation x.self-param)
+                    (and x.self-param t)
+                    (function-param-list-derivations x.parameters)
+                    x.final-comma))
+             (list (string-leaf ")"))
+             (list (option-node
+                    (and x.return-type t)
+                    (single (rule-node
+                             "bare-function-return-type"
+                             (list (list (string-leaf "->"))
+                                   (list (type-option-derivation-no-bounds
+                                          x.return-type)))))))))
+      allow-plus)
+     :macro-invocation (type-place (macro-invocation-derivation x.invocation)
+                                   allow-plus)
+     :typeof-type
+     (type-place (rule-node "typeof-type"
+                            (list (list (string-leaf "typeof"))
+                                  (list (string-leaf "("))
+                                  (list (expression-derivation x.expression))
+                                  (list (string-leaf ")"))))
+                 allow-plus))
+    :measure (two-nats-measure (type-count x) 0))
+
+  (define type-list-derivations ((x type-listp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of types, each from @('type')."
+    (if (endp x)
+        nil
+      (cons (type-derivation (car x) t)
+            (type-list-derivations (cdr x))))
+    :measure (two-nats-measure (type-list-count x) 0))
+
+  (define type-option-derivation ((x type-optionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of an optional type, if there is one,
+            from @('type')."
+    (type-option-case x
+                      :some (type-derivation x.val t)
+                      :none (no-tree))
+    :measure (two-nats-measure (type-option-count x) 0))
+
+  (define type-option-derivation-no-bounds ((x type-optionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of an optional type, if there is one,
+            from @('type-no-bounds')."
+    (type-option-case x
+                      :some (type-derivation x.val nil)
+                      :none (no-tree))
+    :measure (two-nats-measure (type-option-count x) 0))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Paths.
+
+  (define path-in-expression-derivation ((x path-in-expressionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a path in an expression,
+            from @('path-in-expression')."
+    (b* (((path-in-expression x) x)
+         (segments (path-expr-segment-list-derivations x.segments)))
+      (rule-node "path-in-expression"
+                 (list (list (optional-sep x.leading-colons "::"))
+                       (list (first-tree segments))
+                       (sep-groups "::" (rest-trees segments)))))
+    :measure (two-nats-measure (path-in-expression-count x) 0))
+
+  (define path-expr-segment-derivation ((x path-expr-segmentp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a segment of a path in an expression,
+            from @('path-expr-segment')."
+    (b* (((path-expr-segment x) x))
+      (rule-node
+       "path-expr-segment"
+       (list (list (path-ident-segment-derivation x.ident))
+             (list (option-node
+                    (or (and x.generic-args t) (and x.type-path-fn t))
+                    (list (list (string-leaf "::"))
+                          (list (group-node
+                                 (single
+                                  (generic-args-option-case
+                                   x.generic-args
+                                   :some (generic-args-derivation
+                                          x.generic-args.val)
+                                   :none (type-path-fn-option-derivation
+                                          x.type-path-fn)))))))))))
+    :measure (two-nats-measure (path-expr-segment-count x) 0))
+
+  (define path-expr-segment-list-derivations ((x path-expr-segment-listp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of segments of a path in an expression."
+    (if (endp x)
+        nil
+      (cons (path-expr-segment-derivation (car x))
+            (path-expr-segment-list-derivations (cdr x))))
+    :measure (two-nats-measure (path-expr-segment-list-count x) 0))
+
+  (define path-expression-derivation ((x path-expressionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a path expression, from @('path-expression')."
+    (rule-node
+     "path-expression"
+     (single
+      (path-expression-case
+       x
+       :path-in-expression (path-in-expression-derivation x.path)
+       :qualified-path-in-expression
+       (rule-node "qualified-path-in-expression"
+                  (list (list (qualified-path-type-derivation
+                               x.qualified-path-type))
+                        (sep-groups "::" (path-expr-segment-list-derivations
+                                          x.segments)))))))
+    :measure (two-nats-measure (path-expression-count x) 0))
+
+  (define qualified-path-type-derivation ((x qualified-path-typep))
+    :returns (tree abnf::treep)
+    :short "Derivation of a qualified path type,
+            from @('qualified-path-type')."
+    (b* (((qualified-path-type x) x))
+      (rule-node "qualified-path-type"
+                 (list (list (string-leaf "<"))
+                       (list (type-derivation x.type t))
+                       (list (option-node
+                              (and x.trait t)
+                              (list (list (string-leaf "as"))
+                                    (list (type-path-option-derivation
+                                           x.trait)))))
+                       (list (string-leaf ">")))))
+    :measure (two-nats-measure (qualified-path-type-count x) 0))
+
+  (define type-path-derivation ((x type-pathp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a type path, from @('type-path')."
+    (b* (((type-path x) x)
+         (segments (type-path-segment-list-derivations x.segments)))
+      (rule-node "type-path"
+                 (list (list (optional-sep x.leading-colons "::"))
+                       (list (first-tree segments))
+                       (sep-groups "::" (rest-trees segments)))))
+    :measure (two-nats-measure (type-path-count x) 0))
+
+  (define type-path-option-derivation ((x type-path-optionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of an optional type path, if there is one."
+    (type-path-option-case x
+                           :some (type-path-derivation x.val)
+                           :none (no-tree))
+    :measure (two-nats-measure (type-path-option-count x) 0))
+
+  (define type-path-segment-derivation ((x type-path-segmentp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a segment of a type path,
+            from @('type-path-segment')."
+    (b* (((type-path-segment x) x))
+      (rule-node
+       "type-path-segment"
+       (list (list (path-ident-segment-derivation x.ident))
+             (list (option-node
+                    (or (and x.generic-args t) (and x.type-path-fn t))
+                    (list (list (optional-sep x.colons "::"))
+                          (list (group-node
+                                 (single
+                                  (generic-args-option-case
+                                   x.generic-args
+                                   :some (generic-args-derivation
+                                          x.generic-args.val)
+                                   :none (type-path-fn-option-derivation
+                                          x.type-path-fn)))))))))))
+    :measure (two-nats-measure (type-path-segment-count x) 0))
+
+  (define type-path-segment-list-derivations ((x type-path-segment-listp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of segments of a type path."
+    (if (endp x)
+        nil
+      (cons (type-path-segment-derivation (car x))
+            (type-path-segment-list-derivations (cdr x))))
+    :measure (two-nats-measure (type-path-segment-list-count x) 0))
+
+  (define type-path-fn-derivation ((x type-path-fnp))
+    :returns (tree abnf::treep)
+    :short "Derivation of the function arguments of a segment of a path,
+            from @('type-path-fn')."
+    (b* (((type-path-fn x) x)
+         (inputs (type-list-derivations x.inputs)))
+      (rule-node
+       "type-path-fn"
+       (list (list (string-leaf "("))
+             (list (option-node
+                    (consp x.inputs)
+                    (single (rule-node "type-path-fn-inputs"
+                                       (sep-list-branches inputs
+                                                          x.final-comma
+                                                          ",")))))
+             (list (string-leaf ")"))
+             (list (option-node
+                    (and x.output t)
+                    (list (list (string-leaf "->"))
+                          (list (type-option-derivation-no-bounds
+                                 x.output))))))))
+    :measure (two-nats-measure (type-path-fn-count x) 0))
+
+  (define type-path-fn-option-derivation ((x type-path-fn-optionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of optional function arguments, if there are some."
+    (type-path-fn-option-case x
+                              :some (type-path-fn-derivation x.val)
+                              :none (no-tree))
+    :measure (two-nats-measure (type-path-fn-option-count x) 0))
+
+  (define generic-args-derivation ((x generic-argsp))
+    :returns (tree abnf::treep)
+    :short "Derivation of generic arguments, from @('generic-args')."
+    (b* (((generic-args x) x))
+      (rule-node "generic-args"
+                 (angle-list-branches (generic-arg-list-derivations x.args)
+                                      x.final-comma)))
+    :measure (two-nats-measure (generic-args-count x) 0))
+
+  (define generic-arg-derivation ((x generic-argp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a generic argument, from @('generic-arg')."
+    (rule-node
+     "generic-arg"
+     (single
+      (generic-arg-case
+       x
+       :lifetime (lifetime-derivation x.lifetime)
+       :type (type-derivation x.type t)
+       :generic-args-const (generic-args-const-derivation x.expression)
+       :generic-args-binding
+       (rule-node "generic-args-binding"
+                  (list (list (type-path-segment-derivation x.segment))
+                        (list (string-leaf "="))
+                        (list (type-derivation x.type t))))
+       :generic-args-bounds
+       (rule-node "generic-args-bounds"
+                  (list (list (type-path-segment-derivation x.segment))
+                        (list (string-leaf ":"))
+                        (list (optional-bounds
+                               (type-param-bound-list-derivations
+                                (type-param-bounds->bounds x.bounds))
+                               (type-param-bounds->final-plus
+                                x.bounds))))))))
+    :measure (two-nats-measure (generic-arg-count x) 0))
+
+  (define generic-arg-list-derivations ((x generic-arg-listp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of generic arguments."
+    (if (endp x)
+        nil
+      (cons (generic-arg-derivation (car x))
+            (generic-arg-list-derivations (cdr x))))
+    :measure (two-nats-measure (generic-arg-list-count x) 0))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Attributes.
+
+  (define attribute-derivation ((x attributep))
+    :returns (tree abnf::treep)
+    :short "Derivation of an attribute,
+            from @('inner-attribute') or @('outer-attribute')."
+    (attribute-case
+     x
+     :inner-attribute (rule-node "inner-attribute"
+                                 (list (list (string-leaf "#"))
+                                       (list (string-leaf "!"))
+                                       (list (string-leaf "["))
+                                       (list (attr-derivation x.attr))
+                                       (list (string-leaf "]"))))
+     :outer-attribute (rule-node "outer-attribute"
+                                 (list (list (string-leaf "#"))
+                                       (list (string-leaf "["))
+                                       (list (attr-derivation x.attr))
+                                       (list (string-leaf "]"))))
+     :doc-comment (rule-node (doc-style-case x.style
+                                             :inner "inner-attribute"
+                                             :outer "outer-attribute")
+                             (single (token-lexical-tree
+                                      (token-doc-comment x.style
+                                                         x.block
+                                                         x.content)))))
+    :measure (two-nats-measure (attribute-count x) 0))
+
+  (define attribute-list-derivations ((x attribute-listp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of attributes."
+    (if (endp x)
+        nil
+      (cons (attribute-derivation (car x))
+            (attribute-list-derivations (cdr x))))
+    :measure (two-nats-measure (attribute-list-count x) 0))
+
+  (define attr-derivation ((x attrp))
+    :returns (tree abnf::treep)
+    :short "Derivation of the contents of an attribute, from @('attr')."
+    (b* (((attr x) x)
+         (path (simple-path-derivation x.path))
+         (input (option-node (and x.input t)
+                             (single (attr-input-option-derivation
+                                      x.input)))))
+      (if x.unsafe
+          (rule-node "attr"
+                     (list (list (string-leaf "unsafe"))
+                           (list (string-leaf "("))
+                           (list path)
+                           (list input)
+                           (list (string-leaf ")"))))
+        (rule-node "attr"
+                   (list (list path)
+                         (list input)))))
+    :measure (two-nats-measure (attr-count x) 0))
+
+  (define attr-input-derivation ((x attr-inputp))
+    :returns (tree abnf::treep)
+    :short "Derivation of the input of an attribute, from @('attr-input')."
+    (attr-input-case
+     x
+     :delim-token-tree (rule-node "attr-input"
+                                  (single (delim-token-tree-derivation
+                                           x.tree)))
+     :expression (rule-node "attr-input"
+                            (list (list (string-leaf "="))
+                                  (list (expression-derivation
+                                         x.expression)))))
+    :measure (two-nats-measure (attr-input-count x) 0))
+
+  (define attr-input-option-derivation ((x attr-input-optionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of the optional input of an attribute,
+            if there is one."
+    (attr-input-option-case x
+                            :some (attr-input-derivation x.val)
+                            :none (no-tree))
+    :measure (two-nats-measure (attr-input-option-count x) 0))
+
+  :verify-guards :after-returns
+
+  ///
+
+  (fty::deffixequiv-mutual abstract-syntax-derivation-functions))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define derivation-matches-p ((tree abnf::treep) (rule stringp))
+  :returns (yes/no booleanp)
+  :short "Check if a derivation matches a rule of the grammar of Rust."
+  (abnf::tree-match-element-p tree
+                              (abnf::element-rulename (abnf::rulename rule))
+                              *grammar*))

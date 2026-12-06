@@ -22,7 +22,8 @@
   :parents (tables)
   :short "Operations on sets of code points
           that are represented as lists of ranges:
-          complement, union, intersection, difference, and size."
+          complement, union, intersection, difference, size,
+          and the changes from one version of a table to the next."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -56,14 +57,25 @@
      see @(see code-points-of-ranges).
      And the set is empty exactly when the list is empty.")
    (xdoc::p
-    "All the operations are defined from one of them, the complement,
+    "The operations above are defined from one of them, the complement,
      which is computed by removing the ranges of a list, one at a time,
      from the range of all the code points.
      The time that this takes is proportional to
      the number of ranges of the argument
      times the number of ranges of the result.
      That is enough for the tables of this library,
-     which have at most a few thousand ranges."))
+     which have at most a few thousand ranges.")
+   (xdoc::p
+    "The tables of a later version of Unicode
+     are computed from those of the version before it
+     when this library is loaded,
+     so that operation is faster:
+     @(tsee ranges-change) removes some ranges from a list
+     and adds other ranges to it, one at a time,
+     in time proportional to the length of the list
+     for each range removed or added,
+     and its result is in normal form
+     if the list is."))
   :order-subtopics t
   :default-parent t)
 
@@ -387,6 +399,156 @@
 
   (defrule ranges-normalized-p-of-ranges-intersection
     (ranges-normalized-p (ranges-intersection ranges1 ranges2))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define ranges-plus-range ((ranges range-listp) (plus range-p))
+  :returns (new-ranges range-listp)
+  :short "The code points of the ranges of a list and of a range,
+          as a list of ranges."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The ranges of the list that end
+     at least one code point before the range starts
+     are kept as they are.
+     Each range of the list that meets the range or is next to it
+     is merged with it.
+     The merged range is put before the first range of the list
+     that starts at least one code point after it ends,
+     and the ranges from that one on are not copied.
+     If the list is in normal form, so is the result."))
+  (b* (((range p) plus)
+       ((when (< p.max p.min)) (range-list-fix ranges))
+       ((when (endp ranges)) (list (range-fix plus)))
+       ((range r) (car ranges))
+       ((when (< (+ 1 p.max) r.min))
+        (cons (range-fix plus) (range-list-fix ranges)))
+       ((when (< (+ 1 r.max) p.min))
+        (cons (range-fix r) (ranges-plus-range (cdr ranges) plus))))
+    (ranges-plus-range (cdr ranges)
+                       (range (min r.min p.min) (max r.max p.max))))
+  :guard-hints (("Goal" :in-theory (enable code-point-p min max)))
+  :hooks (:fix)
+
+  ///
+
+  (defrule code-point-in-ranges-p-of-ranges-plus-range
+    (equal (code-point-in-ranges-p cp (ranges-plus-range ranges plus))
+           (or (code-point-in-ranges-p cp ranges)
+               (code-point-in-range-p cp plus)))
+    :induct (ranges-plus-range ranges plus)
+    :expand ((code-point-in-ranges-p cp ranges))
+    :enable (code-point-in-range-p
+             min
+             max))
+
+  (local
+   (defun ranges-plus-range-induct (ranges plus bound)
+     (declare (irrelevant bound))
+     (b* (((range p) plus)
+          ((when (< p.max p.min)) nil)
+          ((when (endp ranges)) nil)
+          ((range r) (car ranges))
+          ((when (< (+ 1 p.max) r.min)) nil)
+          ((when (< (+ 1 r.max) p.min))
+           (ranges-plus-range-induct (cdr ranges) plus (+ 1 r.max))))
+       (ranges-plus-range-induct (cdr ranges)
+                                 (range (min r.min p.min) (max r.max p.max))
+                                 bound))))
+
+  (defrule ranges-above-p-of-ranges-plus-range
+    (implies (and (ranges-above-p bound ranges)
+                  (< (ifix bound) (range->min plus)))
+             (ranges-above-p bound (ranges-plus-range ranges plus)))
+    :induct (ranges-plus-range-induct ranges plus bound)
+    :enable (ranges-above-p
+             ranges-above-p-when-above-greater
+             code-point-p
+             natp
+             ifix
+             min
+             max))
+
+  (defrule ranges-normalized-p-of-ranges-plus-range
+    (implies (ranges-normalized-p ranges)
+             (ranges-normalized-p (ranges-plus-range ranges plus)))
+    :enable ranges-normalized-p))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define ranges-plus-ranges ((ranges range-listp) (plus range-listp))
+  :returns (new-ranges range-listp)
+  :short "The code points of the ranges of two lists, as a list of ranges,
+          computed by adding the ranges of the second list
+          to the first list one at a time."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "If the first list is in normal form, so is the result.
+     See @(tsee ranges-union) for a function
+     whose result is always in normal form."))
+  (cond ((endp plus) (range-list-fix ranges))
+        (t (ranges-plus-ranges (ranges-plus-range ranges (car plus))
+                               (cdr plus))))
+  :hooks (:fix)
+
+  ///
+
+  (defrule code-point-in-ranges-p-of-ranges-plus-ranges
+    (equal (code-point-in-ranges-p cp (ranges-plus-ranges ranges plus))
+           (or (code-point-in-ranges-p cp ranges)
+               (code-point-in-ranges-p cp plus)))
+    :induct (ranges-plus-ranges ranges plus)
+    :enable code-point-in-ranges-p)
+
+  (defrule ranges-normalized-p-of-ranges-plus-ranges
+    (implies (ranges-normalized-p ranges)
+             (ranges-normalized-p (ranges-plus-ranges ranges plus)))
+    :induct (ranges-plus-ranges ranges plus)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define ranges-change ((ranges range-listp)
+                       (lost range-listp)
+                       (gained range-listp))
+  :returns (new-ranges range-listp)
+  :short "The code points of the ranges of a list,
+          without those of a second list
+          and with those of a third list,
+          as a list of ranges."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is how the tables of a version of Unicode
+     can be written as changes to those of an earlier version:
+     the code points that have a property in the later version
+     are those that have it in the earlier version,
+     without those that lost it
+     and with those that gained it.")
+   (xdoc::p
+    "The ranges of the second list are removed,
+     and then the ranges of the third list are added,
+     one at a time.
+     If the first list is in normal form, so is the result.
+     The time that this takes is proportional to
+     the number of ranges of the first list
+     times the number of ranges of the other two lists,
+     which is small when only a few ranges change."))
+  (ranges-plus-ranges (ranges-minus-ranges ranges lost) gained)
+  :hooks (:fix)
+
+  ///
+
+  (defrule code-point-in-ranges-p-of-ranges-change
+    (equal (code-point-in-ranges-p cp (ranges-change ranges lost gained))
+           (or (code-point-in-ranges-p cp gained)
+               (and (code-point-in-ranges-p cp ranges)
+                    (not (code-point-in-ranges-p cp lost))))))
+
+  (defrule ranges-normalized-p-of-ranges-change
+    (implies (ranges-normalized-p ranges)
+             (ranges-normalized-p (ranges-change ranges lost gained)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
