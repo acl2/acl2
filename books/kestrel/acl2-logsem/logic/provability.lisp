@@ -61,6 +61,17 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define axiom-schema-equality-for-functions ((f lsymp) (n natp))
+  :returns (form formp)
+  :short "Equality axiom schema for functions [PDL:5]."
+  (b* ((x1...xn (lvar-name-nums-from-to "X" 1 n))
+       (y1...yn (lvar-name-nums-from-to "Y" 1 n))
+       (antecedents (form-eq-list x1...xn y1...yn))
+       (consequent (form-eq (lterm-call f x1...xn) (lterm-call f y1...yn))))
+    (form-imp-list antecedents consequent)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (definductive provability-definition
 
   :short "Definition of provability."
@@ -86,6 +97,9 @@
      @('cut'), and
      @('instantiation')
      inference rules capture the homonymous rules of inference in [PDL:5].")
+   (xdoc::p
+    "The @('equality-func') inference rule captures
+     the equality axiom schema for functions in [PDL:5].")
    (xdoc::p
     "The @('axiom-formula') and @('axiom-term') inference rules
      say that the built-in axioms are always provable.
@@ -137,7 +151,10 @@
                    (provablep phiset phi))
                   (provablep phiset (form-subst subst phi)))
 
-   ;; TODO: equality-func
+   (equality-func ((form-setp phiset)
+                   (lsymp f)
+                   (natp n))
+                  (provablep phiset (axiom-schema-equality-for-functions f n)))
 
    (axiom-formula ((form-setp phiset)
                    (member-equal phi (formula-axioms)))
