@@ -111065,6 +111065,12 @@ it."
  in source function @('termination-machine-rec') with comments explaining the
  mistake.</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug in
+ evaluation of @(tsee sync-ephemeral-whs-with-persistent-whs) (and hence of
+ @(tsee set-persistent-whs-and-ephemeral-whs)) during proofs, on @(see state)s
+ other than the live state.  For an example, see @(see community-book)
+ @('system/tests/sync-ephemeral-whs-non-live-state.lisp').</p>
+
  <p>Fixed a soundness bug caused by execution of the raw-Lisp stobj creator
  during a proof about a @(see stobj-table).  See @(see community-book)
  @('system/tests/star1-stobj-let-creator-non-live.lisp').</p>
