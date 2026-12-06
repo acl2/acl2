@@ -205,3 +205,48 @@
                 (normalization-test-edit-drop 7))
           *example-lines*)
          (take 4 *example-lines*))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(fty::deflist normalization-test-edit-list-list
+  :short "Fixtype of lists of lists of edits of the parts of the
+          normalization conformance test."
+  :elt-type normalization-test-edit-list
+  :true-listp t
+  :elementp-of-nil t
+  :pred normalization-test-edit-list-listp)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define normalization-test-apply-part-edits
+  ((number natp)
+   (edit-lists normalization-test-edit-list-listp)
+   (parts normalization-test-part-listp))
+  :returns (new-parts normalization-test-part-listp)
+  :short "Apply lists of edits to the parts of the normalization
+          conformance test of an earlier version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The parts of the test are numbered from 0, in order.
+     The result has one part for each list of edits:
+     the part with the number @('number') plus the position of the list
+     has the lines that the list of edits makes
+     (see @(tsee normalization-test-apply-edits))
+     from the lines of the part at the same position of @('parts'),
+     or from no lines if @('parts') has no part there.")
+   (xdoc::p
+    "The data book of the normalization conformance test of a version of
+     Unicode that is not the earliest one
+     applies this function, with @('number') 0,
+     to its edits and to the parts of the version before it."))
+  (b* (((when (endp edit-lists)) nil)
+       (parts (normalization-test-part-list-fix parts))
+       (lines (and (consp parts)
+                   (normalization-test-part->lines (car parts)))))
+    (cons (normalization-test-part
+           number
+           (normalization-test-apply-edits (car edit-lists) lines))
+          (normalization-test-apply-part-edits (+ 1 (lnfix number))
+                                               (cdr edit-lists)
+                                               (cdr parts)))))

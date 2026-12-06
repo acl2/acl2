@@ -26,17 +26,16 @@
 (in-package "UNICODE")
 
 (include-book "../../ranges")
+(include-book "../../data/v16.0.0/prop-list")
+(include-book "../../range-operations")
 
 (include-book "std/util/defconsts" :dir :system)
 
 ; Pattern_White_Space: 5 ranges, 11 code points.
+; They are the ranges of Unicode 16.0.0.
 
-(defconsts *pattern-white-space-v17.0.0*
-  (list (range #x0009 #x000D)
-        (range #x0020 #x0020)
-        (range #x0085 #x0085)
-        (range #x200E #x200F)
-        (range #x2028 #x2029)))
+(defconst *pattern-white-space-v17.0.0*
+  *pattern-white-space-v16.0.0*)
 
 (assert-event (equal (len *pattern-white-space-v17.0.0*) 5))
 (assert-event (equal (range-list-size *pattern-white-space-v17.0.0*) 11))
@@ -44,12 +43,10 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Bidi_Control: 4 ranges, 12 code points.
+; They are the ranges of Unicode 16.0.0.
 
-(defconsts *bidi-control-v17.0.0*
-  (list (range #x061C #x061C)
-        (range #x200E #x200F)
-        (range #x202A #x202E)
-        (range #x2066 #x2069)))
+(defconst *bidi-control-v17.0.0*
+  *bidi-control-v16.0.0*)
 
 (assert-event (equal (len *bidi-control-v17.0.0*) 4))
 (assert-event (equal (range-list-size *bidi-control-v17.0.0*) 12))
@@ -57,9 +54,10 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Join_Control: 1 ranges, 2 code points.
+; They are the ranges of Unicode 16.0.0.
 
-(defconsts *join-control-v17.0.0*
-  (list (range #x200C #x200D)))
+(defconst *join-control-v17.0.0*
+  *join-control-v16.0.0*)
 
 (assert-event (equal (len *join-control-v17.0.0*) 1))
 (assert-event (equal (range-list-size *join-control-v17.0.0*) 2))
@@ -67,12 +65,10 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Variation_Selector: 4 ranges, 260 code points.
+; They are the ranges of Unicode 16.0.0.
 
-(defconsts *variation-selector-v17.0.0*
-  (list (range #x180B #x180D)
-        (range #x180F #x180F)
-        (range #xFE00 #xFE0F)
-        (range #xE0100 #xE01EF)))
+(defconst *variation-selector-v17.0.0*
+  *variation-selector-v16.0.0*)
 
 (assert-event (equal (len *variation-selector-v17.0.0*) 4))
 (assert-event (equal (range-list-size *variation-selector-v17.0.0*) 260))
@@ -80,26 +76,10 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Noncharacter_Code_Point: 18 ranges, 66 code points.
+; They are the ranges of Unicode 16.0.0.
 
-(defconsts *noncharacter-code-point-v17.0.0*
-  (list (range #xFDD0 #xFDEF)
-        (range #xFFFE #xFFFF)
-        (range #x1FFFE #x1FFFF)
-        (range #x2FFFE #x2FFFF)
-        (range #x3FFFE #x3FFFF)
-        (range #x4FFFE #x4FFFF)
-        (range #x5FFFE #x5FFFF)
-        (range #x6FFFE #x6FFFF)
-        (range #x7FFFE #x7FFFF)
-        (range #x8FFFE #x8FFFF)
-        (range #x9FFFE #x9FFFF)
-        (range #xAFFFE #xAFFFF)
-        (range #xBFFFE #xBFFFF)
-        (range #xCFFFE #xCFFFF)
-        (range #xDFFFE #xDFFFF)
-        (range #xEFFFE #xEFFFF)
-        (range #xFFFFE #xFFFFF)
-        (range #x10FFFE #x10FFFF)))
+(defconst *noncharacter-code-point-v17.0.0*
+  *noncharacter-code-point-v16.0.0*)
 
 (assert-event (equal (len *noncharacter-code-point-v17.0.0*) 18))
 (assert-event (equal (range-list-size *noncharacter-code-point-v17.0.0*) 66))
@@ -107,16 +87,10 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Deprecated: 8 ranges, 15 code points.
+; They are the ranges of Unicode 16.0.0.
 
-(defconsts *deprecated-v17.0.0*
-  (list (range #x0149 #x0149)
-        (range #x0673 #x0673)
-        (range #x0F77 #x0F77)
-        (range #x0F79 #x0F79)
-        (range #x17A3 #x17A4)
-        (range #x206A #x206F)
-        (range #x2329 #x232A)
-        (range #xE0001 #xE0001)))
+(defconst *deprecated-v17.0.0*
+  *deprecated-v16.0.0*)
 
 (assert-event (equal (len *deprecated-v17.0.0*) 8))
 (assert-event (equal (range-list-size *deprecated-v17.0.0*) 15))
@@ -124,15 +98,10 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Prepended_Concatenation_Mark: 7 ranges, 13 code points.
+; They are the ranges of Unicode 16.0.0.
 
-(defconsts *prepended-concatenation-mark-v17.0.0*
-  (list (range #x0600 #x0605)
-        (range #x06DD #x06DD)
-        (range #x070F #x070F)
-        (range #x0890 #x0891)
-        (range #x08E2 #x08E2)
-        (range #x110BD #x110BD)
-        (range #x110CD #x110CD)))
+(defconst *prepended-concatenation-mark-v17.0.0*
+  *prepended-concatenation-mark-v16.0.0*)
 
 (assert-event (equal (len *prepended-concatenation-mark-v17.0.0*) 7))
 (assert-event
@@ -142,36 +111,10 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Pattern_Syntax: 28 ranges, 2760 code points.
+; They are the ranges of Unicode 16.0.0.
 
-(defconsts *pattern-syntax-v17.0.0*
-  (list (range #x0021 #x002F)
-        (range #x003A #x0040)
-        (range #x005B #x005E)
-        (range #x0060 #x0060)
-        (range #x007B #x007E)
-        (range #x00A1 #x00A7)
-        (range #x00A9 #x00A9)
-        (range #x00AB #x00AC)
-        (range #x00AE #x00AE)
-        (range #x00B0 #x00B1)
-        (range #x00B6 #x00B6)
-        (range #x00BB #x00BB)
-        (range #x00BF #x00BF)
-        (range #x00D7 #x00D7)
-        (range #x00F7 #x00F7)
-        (range #x2010 #x2027)
-        (range #x2030 #x203E)
-        (range #x2041 #x2053)
-        (range #x2055 #x205E)
-        (range #x2190 #x245F)
-        (range #x2500 #x2775)
-        (range #x2794 #x2BFF)
-        (range #x2E00 #x2E7F)
-        (range #x3001 #x3003)
-        (range #x3008 #x3020)
-        (range #x3030 #x3030)
-        (range #xFD3E #xFD3F)
-        (range #xFE45 #xFE46)))
+(defconst *pattern-syntax-v17.0.0*
+  *pattern-syntax-v16.0.0*)
 
 (assert-event (equal (len *pattern-syntax-v17.0.0*) 28))
 (assert-event (equal (range-list-size *pattern-syntax-v17.0.0*) 2760))
@@ -179,12 +122,10 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Other_ID_Start: 4 ranges, 6 code points.
+; They are the ranges of Unicode 16.0.0.
 
-(defconsts *other-id-start-v17.0.0*
-  (list (range #x1885 #x1886)
-        (range #x2118 #x2118)
-        (range #x212E #x212E)
-        (range #x309B #x309C)))
+(defconst *other-id-start-v17.0.0*
+  *other-id-start-v16.0.0*)
 
 (assert-event (equal (len *other-id-start-v17.0.0*) 4))
 (assert-event (equal (range-list-size *other-id-start-v17.0.0*) 6))
@@ -192,15 +133,10 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Other_ID_Continue: 7 ranges, 16 code points.
+; They are the ranges of Unicode 16.0.0.
 
-(defconsts *other-id-continue-v17.0.0*
-  (list (range #x00B7 #x00B7)
-        (range #x0387 #x0387)
-        (range #x1369 #x1371)
-        (range #x19DA #x19DA)
-        (range #x200C #x200D)
-        (range #x30FB #x30FB)
-        (range #xFF65 #xFF65)))
+(defconst *other-id-continue-v17.0.0*
+  *other-id-continue-v16.0.0*)
 
 (assert-event (equal (len *other-id-continue-v17.0.0*) 7))
 (assert-event (equal (range-list-size *other-id-continue-v17.0.0*) 16))
@@ -208,21 +144,10 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; ID_Compat_Math_Start: 13 ranges, 13 code points.
+; They are the ranges of Unicode 16.0.0.
 
-(defconsts *id-compat-math-start-v17.0.0*
-  (list (range #x2202 #x2202)
-        (range #x2207 #x2207)
-        (range #x221E #x221E)
-        (range #x1D6C1 #x1D6C1)
-        (range #x1D6DB #x1D6DB)
-        (range #x1D6FB #x1D6FB)
-        (range #x1D715 #x1D715)
-        (range #x1D735 #x1D735)
-        (range #x1D74F #x1D74F)
-        (range #x1D76F #x1D76F)
-        (range #x1D789 #x1D789)
-        (range #x1D7A9 #x1D7A9)
-        (range #x1D7C3 #x1D7C3)))
+(defconst *id-compat-math-start-v17.0.0*
+  *id-compat-math-start-v16.0.0*)
 
 (assert-event (equal (len *id-compat-math-start-v17.0.0*) 13))
 (assert-event (equal (range-list-size *id-compat-math-start-v17.0.0*) 13))
@@ -230,26 +155,10 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; ID_Compat_Math_Continue: 18 ranges, 43 code points.
+; They are the ranges of Unicode 16.0.0.
 
-(defconsts *id-compat-math-continue-v17.0.0*
-  (list (range #x00B2 #x00B3)
-        (range #x00B9 #x00B9)
-        (range #x2070 #x2070)
-        (range #x2074 #x207E)
-        (range #x2080 #x208E)
-        (range #x2202 #x2202)
-        (range #x2207 #x2207)
-        (range #x221E #x221E)
-        (range #x1D6C1 #x1D6C1)
-        (range #x1D6DB #x1D6DB)
-        (range #x1D6FB #x1D6FB)
-        (range #x1D715 #x1D715)
-        (range #x1D735 #x1D735)
-        (range #x1D74F #x1D74F)
-        (range #x1D76F #x1D76F)
-        (range #x1D789 #x1D789)
-        (range #x1D7A9 #x1D7A9)
-        (range #x1D7C3 #x1D7C3)))
+(defconst *id-compat-math-continue-v17.0.0*
+  *id-compat-math-continue-v16.0.0*)
 
 (assert-event (equal (len *id-compat-math-continue-v17.0.0*) 18))
 (assert-event (equal (range-list-size *id-compat-math-continue-v17.0.0*) 43))
@@ -257,9 +166,10 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Regional_Indicator: 1 ranges, 26 code points.
+; They are the ranges of Unicode 16.0.0.
 
-(defconsts *regional-indicator-v17.0.0*
-  (list (range #x1F1E6 #x1F1FF)))
+(defconst *regional-indicator-v17.0.0*
+  *regional-indicator-v16.0.0*)
 
 (assert-event (equal (len *regional-indicator-v17.0.0*) 1))
 (assert-event (equal (range-list-size *regional-indicator-v17.0.0*) 26))
@@ -267,18 +177,10 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; White_Space: 10 ranges, 25 code points.
+; They are the ranges of Unicode 16.0.0.
 
-(defconsts *white-space-v17.0.0*
-  (list (range #x0009 #x000D)
-        (range #x0020 #x0020)
-        (range #x0085 #x0085)
-        (range #x00A0 #x00A0)
-        (range #x1680 #x1680)
-        (range #x2000 #x200A)
-        (range #x2028 #x2029)
-        (range #x202F #x202F)
-        (range #x205F #x205F)
-        (range #x3000 #x3000)))
+(defconst *white-space-v17.0.0*
+  *white-space-v16.0.0*)
 
 (assert-event (equal (len *white-space-v17.0.0*) 10))
 (assert-event (equal (range-list-size *white-space-v17.0.0*) 25))
@@ -286,57 +188,10 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Other_Grapheme_Extend: 49 ranges, 160 code points.
+; They are the ranges of Unicode 16.0.0.
 
-(defconsts *other-grapheme-extend-v17.0.0*
-  (list (range #x09BE #x09BE)
-        (range #x09D7 #x09D7)
-        (range #x0B3E #x0B3E)
-        (range #x0B57 #x0B57)
-        (range #x0BBE #x0BBE)
-        (range #x0BD7 #x0BD7)
-        (range #x0CC0 #x0CC0)
-        (range #x0CC2 #x0CC2)
-        (range #x0CC7 #x0CC8)
-        (range #x0CCA #x0CCB)
-        (range #x0CD5 #x0CD6)
-        (range #x0D3E #x0D3E)
-        (range #x0D57 #x0D57)
-        (range #x0DCF #x0DCF)
-        (range #x0DDF #x0DDF)
-        (range #x1715 #x1715)
-        (range #x1734 #x1734)
-        (range #x1B35 #x1B35)
-        (range #x1B3B #x1B3B)
-        (range #x1B3D #x1B3D)
-        (range #x1B43 #x1B44)
-        (range #x1BAA #x1BAA)
-        (range #x1BF2 #x1BF3)
-        (range #x200C #x200C)
-        (range #x302E #x302F)
-        (range #xA953 #xA953)
-        (range #xA9C0 #xA9C0)
-        (range #xFF9E #xFF9F)
-        (range #x111C0 #x111C0)
-        (range #x11235 #x11235)
-        (range #x1133E #x1133E)
-        (range #x1134D #x1134D)
-        (range #x11357 #x11357)
-        (range #x113B8 #x113B8)
-        (range #x113C2 #x113C2)
-        (range #x113C5 #x113C5)
-        (range #x113C7 #x113C9)
-        (range #x113CF #x113CF)
-        (range #x114B0 #x114B0)
-        (range #x114BD #x114BD)
-        (range #x115AF #x115AF)
-        (range #x116B6 #x116B6)
-        (range #x11930 #x11930)
-        (range #x1193D #x1193D)
-        (range #x11F41 #x11F41)
-        (range #x16FF0 #x16FF1)
-        (range #x1D165 #x1D166)
-        (range #x1D16D #x1D172)
-        (range #xE0020 #xE007F)))
+(defconst *other-grapheme-extend-v17.0.0*
+  *other-grapheme-extend-v16.0.0*)
 
 (assert-event (equal (len *other-grapheme-extend-v17.0.0*) 49))
 (assert-event (equal (range-list-size *other-grapheme-extend-v17.0.0*) 160))
@@ -344,314 +199,53 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Other_Alphabetic: 255 ranges, 1510 code points.
+; They are the code points that have it in Unicode 16.0.0,
+; without those that lose it (0 ranges) and with those that gain it
+; (6 ranges).
 
-(defconsts *other-alphabetic-v17.0.0*
-  (list (range #x0345 #x0345)
-        (range #x0363 #x036F)
-        (range #x05B0 #x05BD)
-        (range #x05BF #x05BF)
-        (range #x05C1 #x05C2)
-        (range #x05C4 #x05C5)
-        (range #x05C7 #x05C7)
-        (range #x0610 #x061A)
-        (range #x064B #x0657)
-        (range #x0659 #x065F)
-        (range #x0670 #x0670)
-        (range #x06D6 #x06DC)
-        (range #x06E1 #x06E4)
-        (range #x06E7 #x06E8)
-        (range #x06ED #x06ED)
-        (range #x0711 #x0711)
-        (range #x0730 #x073F)
-        (range #x07A6 #x07B0)
-        (range #x0816 #x0817)
-        (range #x081B #x0823)
-        (range #x0825 #x0827)
-        (range #x0829 #x082C)
-        (range #x0897 #x0897)
-        (range #x08D4 #x08DF)
-        (range #x08E3 #x08E9)
-        (range #x08F0 #x0903)
-        (range #x093A #x093B)
-        (range #x093E #x094C)
-        (range #x094E #x094F)
-        (range #x0955 #x0957)
-        (range #x0962 #x0963)
-        (range #x0981 #x0983)
-        (range #x09BE #x09C4)
-        (range #x09C7 #x09C8)
-        (range #x09CB #x09CC)
-        (range #x09D7 #x09D7)
-        (range #x09E2 #x09E3)
-        (range #x0A01 #x0A03)
-        (range #x0A3E #x0A42)
-        (range #x0A47 #x0A48)
-        (range #x0A4B #x0A4C)
-        (range #x0A51 #x0A51)
-        (range #x0A70 #x0A71)
-        (range #x0A75 #x0A75)
-        (range #x0A81 #x0A83)
-        (range #x0ABE #x0AC5)
-        (range #x0AC7 #x0AC9)
-        (range #x0ACB #x0ACC)
-        (range #x0AE2 #x0AE3)
-        (range #x0AFA #x0AFC)
-        (range #x0B01 #x0B03)
-        (range #x0B3E #x0B44)
-        (range #x0B47 #x0B48)
-        (range #x0B4B #x0B4C)
-        (range #x0B56 #x0B57)
-        (range #x0B62 #x0B63)
-        (range #x0B82 #x0B82)
-        (range #x0BBE #x0BC2)
-        (range #x0BC6 #x0BC8)
-        (range #x0BCA #x0BCC)
-        (range #x0BD7 #x0BD7)
-        (range #x0C00 #x0C04)
-        (range #x0C3E #x0C44)
-        (range #x0C46 #x0C48)
-        (range #x0C4A #x0C4C)
-        (range #x0C55 #x0C56)
-        (range #x0C62 #x0C63)
-        (range #x0C81 #x0C83)
-        (range #x0CBE #x0CC4)
-        (range #x0CC6 #x0CC8)
-        (range #x0CCA #x0CCC)
-        (range #x0CD5 #x0CD6)
-        (range #x0CE2 #x0CE3)
-        (range #x0CF3 #x0CF3)
-        (range #x0D00 #x0D03)
-        (range #x0D3E #x0D44)
-        (range #x0D46 #x0D48)
-        (range #x0D4A #x0D4C)
-        (range #x0D57 #x0D57)
-        (range #x0D62 #x0D63)
-        (range #x0D81 #x0D83)
-        (range #x0DCF #x0DD4)
-        (range #x0DD6 #x0DD6)
-        (range #x0DD8 #x0DDF)
-        (range #x0DF2 #x0DF3)
-        (range #x0E31 #x0E31)
-        (range #x0E34 #x0E3A)
-        (range #x0E4D #x0E4D)
-        (range #x0EB1 #x0EB1)
-        (range #x0EB4 #x0EB9)
-        (range #x0EBB #x0EBC)
-        (range #x0ECD #x0ECD)
-        (range #x0F71 #x0F83)
-        (range #x0F8D #x0F97)
-        (range #x0F99 #x0FBC)
-        (range #x102B #x1036)
-        (range #x1038 #x1038)
-        (range #x103B #x103E)
-        (range #x1056 #x1059)
-        (range #x105E #x1060)
-        (range #x1062 #x1064)
-        (range #x1067 #x106D)
-        (range #x1071 #x1074)
-        (range #x1082 #x108D)
-        (range #x108F #x108F)
-        (range #x109A #x109D)
-        (range #x1712 #x1713)
-        (range #x1732 #x1733)
-        (range #x1752 #x1753)
-        (range #x1772 #x1773)
-        (range #x17B6 #x17C8)
-        (range #x1885 #x1886)
-        (range #x18A9 #x18A9)
-        (range #x1920 #x192B)
-        (range #x1930 #x1938)
-        (range #x1A17 #x1A1B)
-        (range #x1A55 #x1A5E)
-        (range #x1A61 #x1A74)
-        (range #x1ABF #x1AC0)
-        (range #x1ACC #x1ACE)
-        (range #x1B00 #x1B04)
-        (range #x1B35 #x1B43)
-        (range #x1B80 #x1B82)
-        (range #x1BA1 #x1BA9)
-        (range #x1BAC #x1BAD)
-        (range #x1BE7 #x1BF1)
-        (range #x1C24 #x1C36)
-        (range #x1DD3 #x1DF4)
-        (range #x24B6 #x24E9)
-        (range #x2DE0 #x2DFF)
-        (range #xA674 #xA67B)
-        (range #xA69E #xA69F)
-        (range #xA802 #xA802)
-        (range #xA80B #xA80B)
-        (range #xA823 #xA827)
-        (range #xA880 #xA881)
-        (range #xA8B4 #xA8C3)
-        (range #xA8C5 #xA8C5)
-        (range #xA8FF #xA8FF)
-        (range #xA926 #xA92A)
-        (range #xA947 #xA952)
-        (range #xA980 #xA983)
-        (range #xA9B4 #xA9BF)
-        (range #xA9E5 #xA9E5)
-        (range #xAA29 #xAA36)
-        (range #xAA43 #xAA43)
-        (range #xAA4C #xAA4D)
-        (range #xAA7B #xAA7D)
-        (range #xAAB0 #xAAB0)
-        (range #xAAB2 #xAAB4)
-        (range #xAAB7 #xAAB8)
-        (range #xAABE #xAABE)
-        (range #xAAEB #xAAEF)
-        (range #xAAF5 #xAAF5)
-        (range #xABE3 #xABEA)
-        (range #xFB1E #xFB1E)
-        (range #x10376 #x1037A)
-        (range #x10A01 #x10A03)
-        (range #x10A05 #x10A06)
-        (range #x10A0C #x10A0F)
-        (range #x10D24 #x10D27)
-        (range #x10D69 #x10D69)
-        (range #x10EAB #x10EAC)
-        (range #x10EFA #x10EFC)
-        (range #x11000 #x11002)
-        (range #x11038 #x11045)
-        (range #x11073 #x11074)
-        (range #x11080 #x11082)
-        (range #x110B0 #x110B8)
-        (range #x110C2 #x110C2)
-        (range #x11100 #x11102)
-        (range #x11127 #x11132)
-        (range #x11145 #x11146)
-        (range #x11180 #x11182)
-        (range #x111B3 #x111BF)
-        (range #x111CE #x111CF)
-        (range #x1122C #x11234)
-        (range #x11237 #x11237)
-        (range #x1123E #x1123E)
-        (range #x11241 #x11241)
-        (range #x112DF #x112E8)
-        (range #x11300 #x11303)
-        (range #x1133E #x11344)
-        (range #x11347 #x11348)
-        (range #x1134B #x1134C)
-        (range #x11357 #x11357)
-        (range #x11362 #x11363)
-        (range #x113B8 #x113C0)
-        (range #x113C2 #x113C2)
-        (range #x113C5 #x113C5)
-        (range #x113C7 #x113CA)
-        (range #x113CC #x113CD)
-        (range #x11435 #x11441)
-        (range #x11443 #x11445)
-        (range #x114B0 #x114C1)
-        (range #x115AF #x115B5)
-        (range #x115B8 #x115BE)
-        (range #x115DC #x115DD)
-        (range #x11630 #x1163E)
-        (range #x11640 #x11640)
-        (range #x116AB #x116B5)
-        (range #x1171D #x1172A)
-        (range #x1182C #x11838)
-        (range #x11930 #x11935)
-        (range #x11937 #x11938)
-        (range #x1193B #x1193C)
-        (range #x11940 #x11940)
-        (range #x11942 #x11942)
-        (range #x119D1 #x119D7)
-        (range #x119DA #x119DF)
-        (range #x119E4 #x119E4)
-        (range #x11A01 #x11A0A)
-        (range #x11A35 #x11A39)
-        (range #x11A3B #x11A3E)
-        (range #x11A51 #x11A5B)
-        (range #x11A8A #x11A97)
+(defconsts *other-alphabetic-gained-v17.0.0*
+  (list (range #x10EFA #x10EFB)
         (range #x11B60 #x11B67)
-        (range #x11C2F #x11C36)
-        (range #x11C38 #x11C3E)
-        (range #x11C92 #x11CA7)
-        (range #x11CA9 #x11CB6)
-        (range #x11D31 #x11D36)
-        (range #x11D3A #x11D3A)
-        (range #x11D3C #x11D3D)
-        (range #x11D3F #x11D41)
-        (range #x11D43 #x11D43)
-        (range #x11D47 #x11D47)
-        (range #x11D8A #x11D8E)
-        (range #x11D90 #x11D91)
-        (range #x11D93 #x11D96)
-        (range #x11EF3 #x11EF6)
-        (range #x11F00 #x11F01)
-        (range #x11F03 #x11F03)
-        (range #x11F34 #x11F3A)
-        (range #x11F3E #x11F40)
-        (range #x1611E #x1612E)
-        (range #x16F4F #x16F4F)
-        (range #x16F51 #x16F87)
-        (range #x16F8F #x16F92)
-        (range #x16FF0 #x16FF1)
-        (range #x1BC9E #x1BC9E)
-        (range #x1E000 #x1E006)
-        (range #x1E008 #x1E018)
-        (range #x1E01B #x1E021)
-        (range #x1E023 #x1E024)
-        (range #x1E026 #x1E02A)
-        (range #x1E08F #x1E08F)
         (range #x1E6E3 #x1E6E3)
         (range #x1E6E6 #x1E6E6)
         (range #x1E6EE #x1E6EF)
-        (range #x1E6F5 #x1E6F5)
-        (range #x1E947 #x1E947)
-        (range #x1F130 #x1F149)
-        (range #x1F150 #x1F169)
-        (range #x1F170 #x1F189)))
+        (range #x1E6F5 #x1E6F5)))
+
+(defconst *other-alphabetic-v17.0.0*
+  (ranges-change *other-alphabetic-v16.0.0*
+                 nil
+                 *other-alphabetic-gained-v17.0.0*))
 
 (assert-event (equal (len *other-alphabetic-v17.0.0*) 255))
 (assert-event (equal (range-list-size *other-alphabetic-v17.0.0*) 1510))
+(assert-event (ranges-normalized-p *other-alphabetic-v17.0.0*))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Other_Lowercase: 28 ranges, 312 code points.
+; They are the code points that have it in Unicode 16.0.0,
+; without those that lose it (0 ranges) and with those that gain it
+; (1 range).
 
-(defconsts *other-lowercase-v17.0.0*
-  (list (range #x00AA #x00AA)
-        (range #x00BA #x00BA)
-        (range #x02B0 #x02B8)
-        (range #x02C0 #x02C1)
-        (range #x02E0 #x02E4)
-        (range #x0345 #x0345)
-        (range #x037A #x037A)
-        (range #x10FC #x10FC)
-        (range #x1D2C #x1D6A)
-        (range #x1D78 #x1D78)
-        (range #x1D9B #x1DBF)
-        (range #x2071 #x2071)
-        (range #x207F #x207F)
-        (range #x2090 #x209C)
-        (range #x2170 #x217F)
-        (range #x24D0 #x24E9)
-        (range #x2C7C #x2C7D)
-        (range #xA69C #xA69D)
-        (range #xA770 #xA770)
-        (range #xA7F1 #xA7F4)
-        (range #xA7F8 #xA7F9)
-        (range #xAB5C #xAB5F)
-        (range #xAB69 #xAB69)
-        (range #x10780 #x10780)
-        (range #x10783 #x10785)
-        (range #x10787 #x107B0)
-        (range #x107B2 #x107BA)
-        (range #x1E030 #x1E06D)))
+(defconsts *other-lowercase-gained-v17.0.0*
+  (list (range #xA7F1 #xA7F1)))
+
+(defconst *other-lowercase-v17.0.0*
+  (ranges-change *other-lowercase-v16.0.0*
+                 nil
+                 *other-lowercase-gained-v17.0.0*))
 
 (assert-event (equal (len *other-lowercase-v17.0.0*) 28))
 (assert-event (equal (range-list-size *other-lowercase-v17.0.0*) 312))
+(assert-event (ranges-normalized-p *other-lowercase-v17.0.0*))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Other_Uppercase: 5 ranges, 120 code points.
+; They are the ranges of Unicode 16.0.0.
 
-(defconsts *other-uppercase-v17.0.0*
-  (list (range #x2160 #x216F)
-        (range #x24B6 #x24CF)
-        (range #x1F130 #x1F149)
-        (range #x1F150 #x1F169)
-        (range #x1F170 #x1F189)))
+(defconst *other-uppercase-v17.0.0*
+  *other-uppercase-v16.0.0*)
 
 (assert-event (equal (len *other-uppercase-v17.0.0*) 5))
 (assert-event (equal (range-list-size *other-uppercase-v17.0.0*) 120))

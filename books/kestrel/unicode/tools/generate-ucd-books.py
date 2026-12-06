@@ -83,6 +83,24 @@ What is read, and how:
     The default of Script_Extensions is written "<script>" in its file:
     it is the set of the one script that the Script property gives.
 
+  * The tables of the lowest version in ucd-sources.json are written
+    in full.  A table of a later version is written as the table of
+    the version before it if the two are the same, as the changes to
+    that table if fewer than half of its items change, and in full
+    otherwise.  The changes to a list of ranges are the maximal ranges
+    of the code points that lose the property and of those that gain
+    it, which the ACL2 function ranges-change applies; those to a list
+    of runs are its runs that are not runs of the table before, which
+    the function ...-run-list-change of the property applies; and
+    those to a tree map are its entries that are not entries of the
+    map before, if no entry of that map is removed.  The changes are
+    written with DEFCONSTS and the table with DEFCONST, so that the
+    certificate of the book records the changes and not the table.
+    This script reads the tables of the version before back from the
+    generated books, and checks that the changes give the table; so
+    the books of the versions are generated from the lowest version
+    up.
+
   * IdentifierStatus.txt, IdentifierType.txt and confusables.txt are
     data files of UTS #39, not of the UCD.  They have a version of
     Unicode in their headers, which is checked like those of the UCD
@@ -616,6 +634,263 @@ def check_ranges(ranges):
         previous_hi = hi
 
 
+def ranges_minus(ranges, minus):
+    """The maximal ranges of the code points that are in the ranges
+    RANGES and not in the ranges MINUS; both lists are the maximal
+    ranges of their code points, in order."""
+    result = []
+    at = 0
+    for lo, hi in ranges:
+        while at < len(minus) and minus[at][1] < lo:
+            at += 1
+        cp = lo
+        next_minus = at
+        while (next_minus < len(minus) and minus[next_minus][0] <= hi
+               and cp <= hi):
+            minus_lo, minus_hi = minus[next_minus]
+            if cp < minus_lo:
+                result.append((cp, minus_lo - 1))
+            cp = max(cp, minus_hi + 1)
+            next_minus += 1
+        if cp <= hi:
+            result.append((cp, hi))
+    return result
+
+
+###############################################################################
+# The tables of a later version, as changes to those of the version before.
+#
+# A table of a version that is not the lowest one is written in one of
+# three ways: as the table of the version before it, if it is the same;
+# as changes to that table, if fewer than half of its items change; or
+# in full.  The functions below read the tables of the version before
+# back from its generated books, and do what the ACL2 functions that
+# apply the changes do, to check that the changes give the table.
+
+def few_changes(changes, items):
+    """Whether CHANGES items of a table of ITEMS items are few enough
+    for the table to be written as changes."""
+    return 2 * changes < items
+
+
+def count_of(count, noun):
+    """COUNT and NOUN, in the plural unless COUNT is 1."""
+    return "%d %s%s" % (count, noun, "" if count == 1 else "s")
+
+
+def sexp_end(text, start):
+    """The index just after the balanced s-expression of TEXT that starts
+    with the open parenthesis at START; strings are skipped."""
+    depth = 0
+    at = start
+    in_string = False
+    while at < len(text):
+        char = text[at]
+        if in_string:
+            if char == "\\":
+                at += 1
+            elif char == '"':
+                in_string = False
+        elif char == '"':
+            in_string = True
+        elif char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return at + 1
+        at += 1
+    die("unbalanced parentheses in a generated book")
+
+
+def constant_form(text, const):
+    """The text of the DEFCONST or DEFCONSTS form of CONST in TEXT,
+    or None if there is none."""
+    match = re.search(r"^\(defconsts? %s(?=\s)" % re.escape(const), text,
+                      re.M)
+    if not match:
+        return None
+    return text[match.start():sexp_end(text, match.start())]
+
+
+TABLE_ITEM_RE = re.compile(r"\(range #x|\(cons #x|\(#x")
+
+
+def table_items(form):
+    """The items of a table as this script writes it: the s-expressions
+    of FORM that start with "(range #x", "(cons #x" or "(#x", and that
+    are not inside each other."""
+    items = []
+    at = 0
+    while True:
+        match = TABLE_ITEM_RE.search(form, at)
+        if not match:
+            return items
+        end = sexp_end(form, match.start())
+        items.append(form[match.start():end])
+        at = end
+
+
+def entry_key(entry):
+    """The code point that an entry of a tree map is for: the first
+    one in its text."""
+    return int(re.search(r"#x([0-9A-F]+)", entry).group(1), 16)
+
+
+def normalized(text):
+    return " ".join(text.split())
+
+
+def parse_table(form, kind):
+    """The items of the table that FORM writes in full: ranges (lo, hi)
+    if KIND is "ranges", runs (lo, hi, strings) if it is "runs", and a
+    dict from the key of each entry to its text if it is "map"."""
+    items = table_items(form)
+    if kind == "ranges":
+        return [tuple(int(cp[2:], 16) for cp in item[7:-1].split())
+                for item in items]
+    if kind == "runs":
+        runs = []
+        for item in items:
+            lo, hi = re.match(r"\(#x([0-9A-F]+) #x([0-9A-F]+)",
+                              item).groups()
+            runs.append((int(lo, 16), int(hi, 16),
+                         tuple(re.findall(r'"([^"]*)"', item))))
+        return runs
+    return {entry_key(item): normalized(item) for item in items}
+
+
+def ranges_minus_range(ranges, minus):
+    """What the ACL2 function ranges-minus-range does."""
+    minus_lo, minus_hi = minus
+    result = []
+    for lo, hi in ranges:
+        if hi < lo:
+            continue
+        if minus_hi < minus_lo or minus_hi < lo or hi < minus_lo:
+            result.append((lo, hi))
+            continue
+        if lo < minus_lo:
+            result.append((lo, minus_lo - 1))
+        if minus_hi < hi:
+            result.append((minus_hi + 1, hi))
+    return result
+
+
+def ranges_plus_range(ranges, plus):
+    """What the ACL2 function ranges-plus-range does."""
+    plus_lo, plus_hi = plus
+    if plus_hi < plus_lo:
+        return list(ranges)
+    result = []
+    for at, (lo, hi) in enumerate(ranges):
+        if plus_hi + 1 < lo:
+            return result + [(plus_lo, plus_hi)] + list(ranges[at:])
+        if hi + 1 < plus_lo:
+            result.append((lo, hi))
+        else:
+            plus_lo, plus_hi = min(lo, plus_lo), max(hi, plus_hi)
+    return result + [(plus_lo, plus_hi)]
+
+
+def ranges_change(ranges, lost, gained):
+    """What the ACL2 function ranges-change does."""
+    for minus in lost:
+        ranges = ranges_minus_range(ranges, minus)
+    for plus in gained:
+        ranges = ranges_plus_range(ranges, plus)
+    return ranges
+
+
+def run_list_set(runs, update):
+    """What the ACL2 functions ...-run-list-set do."""
+    update_lo, update_hi, _ = update
+    if update_hi < update_lo:
+        return list(runs)
+    result = []
+    for at, (lo, hi, value) in enumerate(runs):
+        if hi < update_lo:
+            result.append((lo, hi, value))
+            continue
+        if update_hi < lo:
+            return result + [update] + list(runs[at:])
+        if lo < update_lo:
+            result.append((lo, update_lo - 1, value))
+        if update_hi < hi:
+            return (result + [update, (update_hi + 1, hi, value)]
+                    + list(runs[at + 1:]))
+    return result + [update]
+
+
+def run_list_change(runs, updates):
+    """What the ACL2 functions ...-run-list-change do: the updates are
+    applied from the last one to the first one."""
+    for update in reversed(updates):
+        runs = run_list_set(runs, update)
+    return runs
+
+
+GENERATED_BOOK_TEXTS = {}
+
+
+def generated_book_text(version, name):
+    """The text of the generated book NAME of VERSION, or None."""
+    key = (version, name)
+    if key not in GENERATED_BOOK_TEXTS:
+        path = LIBRARY / "data" / ("v" + version) / (name + ".lisp")
+        GENERATED_BOOK_TEXTS[key] = (path.read_text() if path.exists()
+                                     else None)
+    return GENERATED_BOOK_TEXTS[key]
+
+
+def read_table(version, name, base, kind):
+    """The table BASE of VERSION, in the form that parse_table gives,
+    read back from the generated book NAME of VERSION and, if it is not
+    written in full, from those of the versions before it.  None if
+    the book or the table is not there."""
+    text = generated_book_text(version, name)
+    const = "*%s-v%s*" % (base, version)
+    form = constant_form(text, const) if text is not None else None
+    if form is None:
+        return None
+    if form.startswith("(defconsts "):
+        return parse_table(form, kind)
+
+    def earlier(word):
+        match = re.fullmatch(r"\*%s-v([0-9.]+)\*" % re.escape(base), word)
+        if not match:
+            die("%s of Unicode %s is not as this script writes it"
+                % (const, version))
+        return read_table(match.group(1), name, base, kind)
+
+    def changes(word):
+        if word == "nil":
+            return [] if kind != "map" else {}
+        changes_form = constant_form(text, word)
+        if changes_form is None or not changes_form.startswith(
+                "(defconsts "):
+            die("%s of Unicode %s is not as this script writes it"
+                % (const, version))
+        return parse_table(changes_form, kind)
+
+    words = normalized(form[len("(defconst " + const):-1]).split()
+    if len(words) == 1:
+        return earlier(words[0])
+    if kind == "ranges" and len(words) == 4 and words[0] == "(ranges-change":
+        return ranges_change(earlier(words[1]), changes(words[2]),
+                             changes(words[3][:-1]))
+    if (kind == "runs" and len(words) == 3
+            and words[0].endswith("-run-list-change")):
+        return run_list_change(earlier(words[1]), changes(words[2][:-1]))
+    if (kind == "map" and len(words) == 3
+            and words[0] == "(tmap::update-from-alist"):
+        table = dict(earlier(words[2][:-1]))
+        table.update(changes(words[1]))
+        return table
+    die("%s of Unicode %s is not as this script writes it"
+        % (const, version))
+
+
 ###############################################################################
 # Writing ACL2.
 
@@ -695,6 +970,46 @@ class Book:
     def constant(self, name):
         return "*%s-v%s*" % (name, self.version)
 
+    def add_include(self, include):
+        """Include the library book INCLUDE, after the books of the
+        library that are included already, if it is not one of them."""
+        line = '(include-book "../../%s")' % include
+        if line in self.lines:
+            return
+        last = max(at for at, text in enumerate(self.lines)
+                   if text.startswith('(include-book "../../'))
+        self.lines.insert(last + 1, line)
+
+    def previous_table(self, base, kind):
+        """The version before this one and its table BASE, as read_table
+        gives it; or (None, None) for the lowest version."""
+        before = previous_version(self.version)
+        if before is None:
+            return None, None
+        return before, read_table(before, self.name, base, kind)
+
+    def same_as(self, const, base, before):
+        """Emit CONST as the table BASE of the version BEFORE."""
+        self.add_include("data/v%s/%s" % (before, self.name))
+        self.lines.append("(defconst %s" % const)
+        self.lines.append("  *%s-v%s*)" % (base, before))
+
+    def write_ranges(self, const, ranges):
+        """Emit CONST as the list of the ranges RANGES."""
+        # With defconsts the list is built when the book is certified and
+        # its value is stored in the certificate, so loading the compiled
+        # book never calls LIST with a separate argument for each range.
+        self.lines.append("(defconsts %s" % const)
+        if not ranges:
+            self.lines.append("  nil)")
+            return
+        items = ["(range %s %s)" % (hexcp(lo), hexcp(hi))
+                 for lo, hi in ranges]
+        self.lines.append("  (list %s" % items[0])
+        for item in items[1:]:
+            self.lines.append("        %s" % item)
+        self.lines[-1] += "))"
+
     def range_list(self, name, has, what):
         """Emit a constant whose value is the list of the maximal ranges
         of the code points cp with has[cp] true."""
@@ -702,35 +1017,57 @@ class Book:
         check_ranges(ranges)
         self.comment("%s: %d ranges, %d code points."
                      % (what, len(ranges), sum(has)))
-        self.blank()
         const = self.constant(name)
-        # Save the value so loading the compiled book never calls LIST
-        # with a separate argument for each range.
-        self.lines.append("(defconsts %s" % const)
-        if not ranges:
-            self.lines.append("  nil)")
+        before, old = self.previous_table(name, "ranges")
+        lost = gained = None
+        if old is not None and old != ranges:
+            lost = ranges_minus(old, ranges)
+            gained = ranges_minus(ranges, old)
+            if not few_changes(len(lost) + len(gained), len(ranges)):
+                lost = gained = None
+            elif ranges_change(old, lost, gained) != ranges:
+                die("the changes of %s do not give its table" % const)
+        if old is not None and old == ranges:
+            self.comment("They are the ranges of Unicode %s." % before)
+            self.blank()
+            self.same_as(const, name, before)
+        elif lost is not None:
+            self.comment(
+                "They are the code points that have it in Unicode %s,\n"
+                "without those that lose it (%s) and with those that"
+                " gain it\n(%s)."
+                % (before, count_of(len(lost), "range"),
+                   count_of(len(gained), "range")))
+            self.blank()
+            words = []
+            for word, changes in (("lost", lost), ("gained", gained)):
+                if not changes:
+                    words.append("nil")
+                    continue
+                changes_const = self.constant("%s-%s" % (name, word))
+                self.write_ranges(changes_const, changes)
+                self.blank()
+                words.append(changes_const)
+            self.add_include("range-operations")
+            self.add_include("data/v%s/%s" % (before, self.name))
+            self.lines.append("(defconst %s" % const)
+            self.lines.append("  (ranges-change *%s-v%s*" % (name, before))
+            self.lines.append("                 %s" % words[0])
+            self.lines.append("                 %s))" % words[1])
         else:
-            items = ["(range %s %s)" % (hexcp(lo), hexcp(hi))
-                     for lo, hi in ranges]
-            self.lines.append("  (list %s" % items[0])
-            for item in items[1:]:
-                self.lines.append("        %s" % item)
-            self.lines[-1] += "))"
+            self.blank()
+            self.write_ranges(const, ranges)
         self.blank()
         self.assert_equal("(len %s)" % const, len(ranges))
         self.assert_equal("(range-list-size %s)" % const, sum(has))
+        if lost is not None:
+            self.assert_holds("(ranges-normalized-p %s)" % const)
         self.blank()
 
-    def run_table(self, name, macro, covers, runs, strings):
-        """Emit a constant whose value is a list of runs, written with
-        the macro MACRO; STRINGS gives, for the value of a run, the list
-        of the strings to write after its two code points.  The runs
-        must cover every code point, which the predicate COVERS checks
-        when the book is certified."""
-        assert runs and runs[0][0] == 0 and runs[-1][1] == MAX_CP
-        assert all(runs[i][1] + 1 == runs[i + 1][0]
-                   for i in range(len(runs) - 1))
-        const = self.constant(name)
+    def write_runs(self, const, macro, runs, strings):
+        """Emit CONST as the list of the runs RUNS, written with the
+        macro MACRO; STRINGS gives, for the value of a run, the list of
+        the strings to write after its two code points."""
         # With defconsts the list is built when the book is certified and
         # its value is stored in the certificate; a defconst of this size
         # takes the Lisp compiler much longer.
@@ -748,6 +1085,51 @@ class Book:
                     line += word
             self.lines.append(line + ")")
         self.lines[-1] += "))"
+
+    def run_table(self, name, macro, covers, runs, strings):
+        """Emit a constant whose value is a list of runs, written with
+        the macro MACRO; STRINGS gives, for the value of a run, the list
+        of the strings to write after its two code points.  The runs
+        must cover every code point, which the predicate COVERS checks
+        when the book is certified."""
+        assert runs and runs[0][0] == 0 and runs[-1][1] == MAX_CP
+        assert all(runs[i][1] + 1 == runs[i + 1][0]
+                   for i in range(len(runs) - 1))
+        const = self.constant(name)
+        rows = [(lo, hi, tuple(strings(value))) for lo, hi, value in runs]
+        before, old = self.previous_table(name, "runs")
+        changes = None
+        if old is not None and old != rows:
+            old_rows = set(old)
+            changes = [at for at, row in enumerate(rows)
+                       if row not in old_rows]
+            if not few_changes(len(changes), len(rows)):
+                changes = None
+            elif run_list_change(old, [rows[at] for at in changes]) != rows:
+                die("the changes of %s do not give its table" % const)
+        if old is not None and old == rows:
+            self.comment("The runs are those of Unicode %s." % before)
+            self.blank()
+            self.same_as(const, name, before)
+        elif changes is not None:
+            self.comment(
+                "The runs of this version that are not runs of Unicode %s:"
+                "\n%d of the %d runs.  The table is the table of %s,"
+                " where\nthese runs give their values to their code points."
+                % (before, len(changes), len(rows), before))
+            self.blank()
+            changes_const = self.constant(name + "-changes")
+            self.write_runs(changes_const, macro,
+                            [runs[at] for at in changes], strings)
+            self.blank()
+            prefix = covers[:-len("-run-list-covers-p")]
+            self.add_include("data/v%s/%s" % (before, self.name))
+            self.lines.append("(defconst %s" % const)
+            self.lines.append("  (%s-run-list-change" % prefix)
+            self.lines.append("   *%s-v%s*" % (name, before))
+            self.lines.append("   %s))" % changes_const)
+        else:
+            self.write_runs(const, macro, runs, strings)
         self.blank()
         self.assert_equal("(len %s)" % const, len(runs))
         form = "(%s 0 #x10FFFF %s)" % (covers, const)
@@ -770,26 +1152,79 @@ class Book:
         self.lines.append("         %s)" % ranges_form[-1])
         self.lines.append("        %d))" % size)
 
+    def map_changes(self, name, entries):
+        """For the table NAME of a tree map whose entries have the texts
+        ENTRIES: the version before this one, its table as read_table
+        gives it, and the indexes of the entries that are not entries
+        of that table if they are few enough and no entry of it is
+        removed, or else None."""
+        new = {entry_key(entry): normalized(entry) for entry in entries}
+        before, old = self.previous_table(name, "map")
+        changes = None
+        if old is not None and old != new and not set(old) - set(new):
+            changes = [at for at, entry in enumerate(entries)
+                       if old.get(entry_key(entry)) != normalized(entry)]
+            if not few_changes(len(changes), len(entries)):
+                changes = None
+        same = old is not None and old == new
+        return before, same, changes
+
+    def map_from_changes(self, const, name, before, changes_const):
+        """Emit CONST as the tree map NAME of the version BEFORE updated
+        with the entries of the alist CHANGES_CONST."""
+        self.add_include("data/v%s/%s" % (before, self.name))
+        self.lines.append("(defconst %s" % const)
+        self.lines.append("  (tmap::update-from-alist")
+        self.lines.append("   %s" % changes_const)
+        self.lines.append("   *%s-v%s*))" % (name, before))
+
     def tree_map(self, name, entries, quoted, recognizer):
         """Emit a constant whose value is the tree map with the given
         entries, which are the texts of the pairs of an alist: either
         the elements of a quoted list, or forms to evaluate."""
         const = self.constant(name)
-        self.lines.append("(defconsts %s" % const)
-        self.lines.append("  (tmap::update-from-alist")
-        if not entries:
-            self.lines.append("   nil")
-        elif quoted:
-            self.lines.append("   '(%s" % entries[0])
-            for entry in entries[1:]:
-                self.lines.append("     %s" % entry)
-            self.lines[-1] += ")"
+        before, same, changes = self.map_changes(name, entries)
+        if same:
+            self.comment("The entries are those of Unicode %s." % before)
+            self.blank()
+            self.same_as(const, name, before)
+        elif changes is not None:
+            self.comment(
+                "The entries of this version that are not entries of"
+                " Unicode %s:\n%d of the %d entries; no entry of %s"
+                " is removed."
+                % (before, len(changes), len(entries), before))
+            self.blank()
+            changes_const = self.constant(name + "-changes")
+            items = [entries[at] for at in changes]
+            self.lines.append("(defconsts %s" % changes_const)
+            if quoted:
+                self.lines.append("  '(%s" % items[0])
+                for item in items[1:]:
+                    self.lines.append("    %s" % item)
+            else:
+                self.lines.append("  (list %s" % items[0])
+                for item in items[1:]:
+                    self.lines.append("        %s" % item)
+            self.lines[-1] += "))"
+            self.blank()
+            self.map_from_changes(const, name, before, changes_const)
         else:
-            self.lines.append("   (list %s" % entries[0])
-            for entry in entries[1:]:
-                self.lines.append("         %s" % entry)
-            self.lines[-1] += ")"
-        self.lines.append("   (tmap::empty)))")
+            self.lines.append("(defconsts %s" % const)
+            self.lines.append("  (tmap::update-from-alist")
+            if not entries:
+                self.lines.append("   nil")
+            elif quoted:
+                self.lines.append("   '(%s" % entries[0])
+                for entry in entries[1:]:
+                    self.lines.append("     %s" % entry)
+                self.lines[-1] += ")"
+            else:
+                self.lines.append("   (list %s" % entries[0])
+                for entry in entries[1:]:
+                    self.lines.append("         %s" % entry)
+                self.lines[-1] += ")"
+            self.lines.append("   (tmap::empty)))")
         self.blank()
         self.assert_holds("(%s %s)" % (recognizer, const))
         self.assert_equal("(tmap::size %s)" % const, len(entries))
@@ -1924,6 +2359,43 @@ NORMALIZATION_TEST_LINE_RE = re.compile(
     r"^ +\(normalization-test-line((?: '\((?:#x[0-9A-F]+ ?)+\)){5})\)+$")
 
 
+def normalization_test_columns(test):
+    """The columns of a line of the test, from a match of
+    NORMALIZATION_TEST_LINE_RE."""
+    return tuple(tuple(int(x[2:], 16) for x in column.split())
+                 for column in re.findall(r"'\(([^()]*)\)", test.group(1)))
+
+
+def normalization_test_edit_lists(form):
+    """The lists of edits of the parts of the test, from the DEFCONSTS
+    form of the edits of a version."""
+    at = form.index("(list") + len("(list")
+    edit_lists = []
+    while True:
+        while form[at].isspace():
+            at += 1
+        if form[at] == ")":
+            return edit_lists
+        if form.startswith("nil", at):
+            edit_lists.append([])
+            at += len("nil")
+            continue
+        end = sexp_end(form, at)
+        edits = []
+        for line in form[at:end].split("\n"):
+            edit = re.match(
+                r"^ +\(normalization-test-edit-(keep|drop) (\d+)\)+$", line)
+            test = NORMALIZATION_TEST_LINE_RE.match(line)
+            if re.match(r"^ +\(normalization-test-edit-add$", line):
+                edits.append(("add", []))
+            elif edit:
+                edits.append((edit.group(1), int(edit.group(2))))
+            elif test:
+                edits[-1][1].append(normalization_test_columns(test))
+        edit_lists.append(edits)
+        at = end
+
+
 def read_normalization_test(version):
     """The parts of the normalization test of an earlier version, as
     parse_normalization_test gives them but with each line a tuple of
@@ -1937,38 +2409,25 @@ def read_normalization_test(version):
     before = re.search(
         r'^\(include-book "\.\./\.\./data/v([0-9.]+)/normalization-test"\)$',
         text, re.M)
-    old = dict(read_normalization_test(before.group(1))) if before else {}
-    # Each part of the book is a list [number, lines, edits]: its lines
-    # if they are written in full, or else None and its edits.
-    parts = []
-    lines = text.split("\n")
-    for at, line in enumerate(lines):
-        edit = re.match(
-            r"^ +\(normalization-test-edit-(keep|drop) (\d+)\)+$", line)
-        test = NORMALIZATION_TEST_LINE_RE.match(line)
-        if re.match(r"^ +\(normalization-test-part$", line):
-            parts.append([int(lines[at + 1]), [], None])
-        elif not parts:
-            continue
-        elif re.match(r"^ +\(normalization-test-apply-edits$", line):
-            parts[-1][1:] = [None, []]
-        elif re.match(r"^ +\(normalization-test-edit-add$", line):
-            parts[-1][2].append(("add", []))
-        elif edit:
-            parts[-1][2].append((edit.group(1), int(edit.group(2))))
-        elif test:
-            columns = tuple(
-                tuple(int(x[2:], 16) for x in column.split())
-                for column in re.findall(r"'\(([^()]*)\)", test.group(1)))
-            if parts[-1][1] is None:
-                parts[-1][2][-1][1].append(columns)
-            else:
-                parts[-1][1].append(columns)
+    edits_form = constant_form(
+        text, "*normalization-test-edits-v%s*" % version)
     result = []
-    for number, tests, edits in parts:
-        if tests is None:
-            tests = apply_normalization_test_edits(edits, old.get(number, []))
-        result.append((number, tests))
+    if edits_form is None:
+        # the parts are written in full
+        lines = text.split("\n")
+        for at, line in enumerate(lines):
+            test = NORMALIZATION_TEST_LINE_RE.match(line)
+            if re.match(r"^ +\(normalization-test-part$", line):
+                result.append((int(lines[at + 1]), []))
+            elif test and result:
+                result[-1][1].append(normalization_test_columns(test))
+    elif before:
+        old = [tests for number, tests
+               in read_normalization_test(before.group(1))]
+        for number, edits in enumerate(
+                normalization_test_edit_lists(edits_form)):
+            result.append((number, apply_normalization_test_edits(
+                edits, old[number] if number < len(old) else [])))
     # the book asserts the number of lines of each part
     counts = re.findall(
         r"\(nth (\d+) %s\)\)\)\n +(\d+)\)\)"
@@ -2194,7 +2653,13 @@ def book_normalization_test(version, sources):
     includes = ["tests/normalization-test-types"]
     if before is not None:
         includes.append("data/v%s/normalization-test" % before)
-        old = dict(read_normalization_test(before))
+        old_parts = read_normalization_test(before)
+        if ([number for number, tests in parts] != list(range(len(parts)))
+                or [number for number, tests in old_parts]
+                != list(range(len(old_parts)))):
+            die("the parts of NormalizationTest.txt are not numbered"
+                " 0, 1, 2 and so on")
+        old = dict(old_parts)
         edits = {number: normalization_test_edits(old.get(number, []), tests)
                  for number, tests in parts}
         for number, tests in parts:
@@ -2215,6 +2680,11 @@ def book_normalization_test(version, sources):
     if before is None:
         book.comment("\n".join("Part %d: %d lines." % (n, len(tests))
                                for n, tests in parts))
+        book.comment()
+        book.comment(
+            "The constant is introduced with DEFCONSTS, which evaluates the\n"
+            "form when this book is certified and records the value, so"
+            " that\nthe thousands of calls below are not compiled.")
     else:
         book.comment()
         book.comment(
@@ -2223,10 +2693,13 @@ def book_normalization_test(version, sources):
             "../v%s/normalization-test: edits that keep the next lines,\n"
             "that drop the next lines, and that add lines, applied in\n"
             "order by the function normalization-test-apply-edits.\n"
-            "The lines after the last edit are kept.\n"
+            "The lines after the last edit are kept.  The parts are\n"
+            "numbered 0, 1, 2 and so on, in order, and the function\n"
+            "normalization-test-apply-part-edits applies the edits of each\n"
+            "part to the part of Unicode %s with the same number.\n"
             "For each part, the number of its lines, and how many lines\n"
             "of Unicode %s the edits drop and how many lines they add:"
-            % (before, before, before))
+            % (before, before, before, before))
         for number, tests in parts:
             dropped = sum(value for kind, value in edits[number]
                           if kind == "drop")
@@ -2234,11 +2707,12 @@ def book_normalization_test(version, sources):
                         if kind == "add")
             book.comment("Part %d: %d lines (%d dropped, %d added)."
                          % (number, len(tests), dropped, added))
-    book.comment()
-    book.comment(
-        "The constant is introduced with DEFCONSTS, which evaluates the\n"
-        "form when this book is certified and records the value, so that\n"
-        "the thousands of calls below are not compiled.")
+        book.comment()
+        book.comment(
+            "The edits are introduced with DEFCONSTS, which evaluates the\n"
+            "form when this book is certified and records the value; the\n"
+            "test is computed from them and from the test of Unicode %s\n"
+            "when this book is included." % before)
     book.blank()
     const = book.constant("normalization-test")
 
@@ -2248,40 +2722,45 @@ def book_normalization_test(version, sources):
             for column in columns)
 
     lines = book.lines
-    lines.append("(defconsts %s" % const)
-    lines.append("  (list")
-    for number, tests in parts:
-        lines.append("   (normalization-test-part")
-        lines.append("    %d" % number)
-        if before is None:
+    if before is None:
+        lines.append("(defconsts %s" % const)
+        lines.append("  (list")
+        for number, tests in parts:
+            lines.append("   (normalization-test-part")
+            lines.append("    %d" % number)
             lines.append("    (normalization-test-lines")
             for columns in tests:
                 lines.append("     " + line_form(columns))
             lines[-1] += "))"
-            continue
-        lines.append("    (normalization-test-apply-edits")
-        if edits[number]:
-            lines.append("     (list")
+        lines[-1] += "))"
+    else:
+        edits_const = book.constant("normalization-test-edits")
+        lines.append("(defconsts %s" % edits_const)
+        lines.append("  (list")
+        for number, tests in parts:
+            if not edits[number]:
+                lines.append("   nil")
+                continue
+            lines.append("   (list")
             for kind, value in edits[number]:
                 if kind == "add":
-                    lines.append("      (normalization-test-edit-add")
-                    lines.append("       (normalization-test-lines")
+                    lines.append("    (normalization-test-edit-add")
+                    lines.append("     (normalization-test-lines")
                     for columns in value:
-                        lines.append("        " + line_form(columns))
+                        lines.append("      " + line_form(columns))
                     lines[-1] += "))"
                 else:
-                    lines.append("      (normalization-test-edit-%s %d)"
+                    lines.append("    (normalization-test-edit-%s %d)"
                                  % (kind, value))
             lines[-1] += ")"
-        else:
-            lines.append("     nil")
-        if number in old:
-            lines.append("     (normalization-test-part->lines")
-            lines.append("      (nth %d *normalization-test-v%s*))))"
-                         % (number, before))
-        else:
-            lines.append("     nil))")
-    lines[-1] += "))"
+        lines[-1] += "))"
+        lines.append("")
+        lines.append("(defconst %s" % const)
+        lines.append("  (normalization-test-apply-part-edits 0")
+        lines.append("                                       %s"
+                     % edits_const)
+        lines.append("                                       "
+                     "*normalization-test-v%s*))" % before)
     lines.append("")
     book.assert_equal("(len %s)" % const, len(parts))
     for number, tests in parts:
@@ -2740,7 +3219,6 @@ def book_derived_name(version, sources):
     book.blank()
     if before is None:
         added = table
-        base = "(tmap::empty)"
         book.comment(
             "The names that no rule gives: a map from the code point\n"
             "to the name.  %d entries." % len(table))
@@ -2757,7 +3235,6 @@ def book_derived_name(version, sources):
                     " is not in %s" % (prefix, lo, hi, before, version))
         added = {cp: name for cp, name in table.items()
                  if cp not in old_table}
-        base = "*names-v%s*" % before
         book.comment(
             "The names that no rule gives: a map from the code point\n"
             "to the name.  It is the map of Unicode %s with the %d names\n"
@@ -2766,18 +3243,30 @@ def book_derived_name(version, sources):
             % (before, len(added), len(table)))
     book.blank()
     const = book.constant("names")
-    book.lines.append("(defconsts %s" % const)
-    book.lines.append("  (tmap::update-from-alist")
     entries = ['(%s . "%s")' % (hexcp(cp), name)
                for cp, name in sorted(added.items())]
-    if entries:
-        book.lines.append("   '(%s" % entries[0])
-        for entry in entries[1:]:
-            book.lines.append("     %s" % entry)
-        book.lines[-1] += ")"
+    if before is None:
+        book.lines.append("(defconsts %s" % const)
+        book.lines.append("  (tmap::update-from-alist")
+        if entries:
+            book.lines.append("   '(%s" % entries[0])
+            for entry in entries[1:]:
+                book.lines.append("     %s" % entry)
+            book.lines[-1] += ")"
+        else:
+            book.lines.append("   nil")
+        book.lines.append("   (tmap::empty)))")
+    elif not entries:
+        book.same_as(const, "names", before)
     else:
-        book.lines.append("   nil")
-    book.lines.append("   %s))" % base)
+        added_const = book.constant("names-added")
+        book.lines.append("(defconsts %s" % added_const)
+        book.lines.append("  '(%s" % entries[0])
+        for entry in entries[1:]:
+            book.lines.append("    %s" % entry)
+        book.lines[-1] += "))"
+        book.blank()
+        book.map_from_changes(const, "names", before, added_const)
     book.blank()
     book.assert_holds("(name-mapp %s)" % const)
     book.assert_equal("(tmap::size %s)" % const, len(table))
@@ -2842,23 +3331,47 @@ def book_name_aliases(version, sources):
     book.blank()
     const = book.constant("name-aliases")
     out = book.lines.append
-    out("(defconsts %s" % const)
-    out("  (tmap::update-from-alist")
-    out("   (list")
+    texts = []
     for cp, entries in sorted(by_cp.items()):
-        out("    (cons %s" % hexcp(cp))
+        lines = ["    (cons %s" % hexcp(cp)]
         for i, (alias, kind) in enumerate(entries):
             head = "          (list " if i == 0 else "                "
             first = '%s(name-alias "%s"' % (head, alias)
             second = "(name-alias-type-%s))" % kind
             if len(first) + 1 + len(second) <= 77:
-                out("%s %s" % (first, second))
+                lines.append("%s %s" % (first, second))
             else:
-                out(first)
-                out("%s%s" % (" " * 28, second))
+                lines.append(first)
+                lines.append("%s%s" % (" " * 28, second))
+        lines[-1] += "))"
+        texts.append("\n".join(lines))
+    before, same, changes = book.map_changes("name-aliases", texts)
+    if same:
+        book.comment("The entries are those of Unicode %s." % before)
+        book.blank()
+        book.same_as(const, "name-aliases", before)
+    elif changes is not None:
+        book.comment(
+            "The entries of this version that are not entries of"
+            " Unicode %s:\n%d of the %d entries; no entry of %s"
+            " is removed." % (before, len(changes), len(texts), before))
+        book.blank()
+        changes_const = book.constant("name-aliases-changes")
+        out("(defconsts %s" % changes_const)
+        out("  (list")
+        for at in changes:
+            book.lines.extend(texts[at].split("\n"))
         book.lines[-1] += "))"
-    book.lines[-1] += ")"
-    out("   (tmap::empty)))")
+        book.blank()
+        book.map_from_changes(const, "name-aliases", before, changes_const)
+    else:
+        out("(defconsts %s" % const)
+        out("  (tmap::update-from-alist")
+        out("   (list")
+        for text in texts:
+            book.lines.extend(text.split("\n"))
+        book.lines[-1] += ")"
+        out("   (tmap::empty)))")
     book.blank()
     book.assert_holds("(name-alias-mapp %s)" % const)
     book.assert_equal("(tmap::size %s)" % const, len(by_cp))

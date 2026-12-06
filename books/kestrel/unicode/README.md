@@ -239,9 +239,9 @@ validated.
 | `utf-32` | The encoding form UTF-32, with the same functions and theorems as `utf-16`; a code unit that is not a scalar value is ill-formed, and the decoder puts U+FFFD for it. |
 | `encoding-schemes` | The encoding schemes UTF-16BE, UTF-16LE, UTF-32BE and UTF-32LE (`utf-16-serialize`, `utf-16-deserialize`, `utf-32-serialize`, `utf-32-deserialize`, with the type `byte-order`), and the UTF-16 and UTF-32 encoding schemes, which read a byte order mark (`utf-16-scheme-deserialize`, `utf-32-scheme-deserialize`).  The proofs that deserializing undoes serializing, also after a byte order mark of either order, and, without a byte order mark, exactly when the first code unit does not look like one. |
 | `ranges` | The fixtypes of ranges of code points and of lists of ranges, which represent the binary properties. |
-| `range-operations` | Union, intersection, difference and complement of sets of code points given as lists of ranges, each with the theorem that says which code points are in the result; the normal form of a list of ranges; the list of the code points of a list of ranges. |
+| `range-operations` | Union, intersection, difference and complement of sets of code points given as lists of ranges, each with the theorem that says which code points are in the result; the normal form of a list of ranges; the list of the code points of a list of ranges; the change of a list of ranges by the code points that lose and gain a property (`ranges-change`), with which the tables of later versions are computed. |
 | `maps` | The fixtypes of the tree maps from code points to values, which represent the properties with a default value: combining classes, decompositions, the classes of the explicit formatting characters, the values of the decimal digits, and the prototypes of confusable characters. |
-| `runs` | The macro `defruns`, which introduces, for a property with many values, the fixtype of runs of code points with the same value, the lookup, the ranges of a value (or, when the values are sets, of the code points whose set has an element), the lookup in a search tree of the runs, and the theorems that relate them. |
+| `runs` | The macro `defruns`, which introduces, for a property with many values, the fixtype of runs of code points with the same value, the lookup, the ranges of a value (or, when the values are sets, of the code points whose set has an element), the lookup in a search tree of the runs, the change of a list of runs by other runs (`...-run-list-change`), with which the tables of later versions are computed, and the theorems that relate them. |
 | `range-trees` | Search trees of ranges of code points, each with a value, and their lookup, which takes time logarithmic in the number of ranges.  The proof that the lookup in the tree of an ordered list finds the entry that the lookup in the list finds.  The macro `def-range-tree`, which introduces the trees of a table for the supported versions; the functions of the properties with long tables use them in execution. |
 | `general-category-tables` | The fixtype of the thirty values of `General_Category`, the list of the thirty values (`general-category-values`), and the runs of that property. |
 | `script-tables` | The fixtype of the scripts, defined from one table of their codes and names (`*script-table*`); the runs of `Script` and of `Script_Extensions`. |
@@ -599,6 +599,12 @@ versions:
 - `range-list-code-points` is the list of the code points of a list of
   ranges, in order; its length is `range-list-size`, and it has no
   duplicates when the list is in normal form.
+- `ranges-change`, with `code-point-in-ranges-p-of-ranges-change`: a code
+  point is in the result exactly when it is in the third list, or in the
+  first one and not in the second one.  It adds and removes ranges one at
+  a time, and keeps the normal form (`ranges-normalized-p-of-ranges-change`).
+  The tables of a later version are computed with it from those of the
+  version before (see "The data").
 - For example, `(ranges-difference (xid-start-ranges (version-v17.0.0))
   (xid-start-ranges (version-v16.0.0)))` is the list of the 4,647 code
   points that got `XID_Start` in 17.0.0.
@@ -613,7 +619,14 @@ sets, `code-point-in-script-extensions-ranges` and
 `code-point-in-identifier-type-ranges`: a code point is in the ranges of
 an element exactly when the element is in its set.  So a fact about every
 code point is proved by evaluation on a few thousand ranges; most of the
-theorems below are proved that way.
+theorems below are proved that way.  For each, `...-run-list-change`
+gives the code points of the runs of a second list their values, with a
+theorem such as
+`general-category-run-list-lookup-of-general-category-run-list-change`:
+the value of a code point in the result is its value in the first run of
+the second list that contains it, if there is one, and otherwise its
+value in the first list.  The tables of a later version are computed
+with it from those of the version before (see "The data").
 
 The functions of the properties with long tables look up search trees of
 the tables in execution (`range-trees`, `def-range-tree`).  They keep their
@@ -1258,7 +1271,7 @@ supported version, and nothing else of this library.
 | `emoji-sequence-p` and the predicates of its kinds, `zwj-split`, `basic-emoji-p`, `rgi-emoji-p` and the predicates and lists of the RGI sets | `emoji-sequences` | `emoji`, `variation-sequences`, and the books that those load | `emoji-sequences`, and the tables of those books |
 | `code-point-general-category`, `general-category-ranges`, `assigned-p`; the type `general-category` and its predicates such as `general-category-letter-p` | `general-category` | `code-points`, `versions`, `ranges`, `range-trees`, `general-category-tables` | `derived-general-category` |
 | `general-category-changes`, `general-category-changes-of-assigned`, and the theorem that the `General_Category` of an assigned code point stays the same, with one exception | `general-category-changes` | `general-category`, `range-operations`, and the books that those load | `derived-general-category` |
-| `ranges-union`, `ranges-intersection`, `ranges-difference`, `ranges-complement`, `ranges-normalize`, `range-list-code-points` | `range-operations` | `code-points`, `ranges` | none |
+| `ranges-union`, `ranges-intersection`, `ranges-difference`, `ranges-complement`, `ranges-normalize`, `range-list-code-points`, `ranges-change` | `range-operations` | `code-points`, `ranges` | none |
 | `range-tree-from-entries`, `range-tree-find`, `range-entries-find`, `range-entries-ordered-p`, `def-range-tree` | `range-trees` | `code-points`, `versions`, `ranges` | none |
 | `pattern-white-space-p` | `pattern-white-space` | `code-points`, `versions`, `ranges` | `prop-list` |
 | `white-space-p` | `white-space` | `code-points`, `versions`, `ranges` | `prop-list` |
@@ -1494,6 +1507,34 @@ How the generator reads the UCD:
   standard makes from `Jamo.txt`, and leaves them out of the tables of the
   versions: the library computes them by that rule.  They are written
   once, in `data/names/`, for the test that the rule in ACL2 gives them.
+- **A table of a later version is written as the table of the version
+  before it, or as the changes to that table.**  The tables of 16.0.0 are
+  written in full.  A table of a later version that is the same as the
+  table of the version before it is written as that table, with
+  `defconst`.  A table of which fewer than half of the items change is
+  written as the changes, with `defconsts`, and as a `defconst` that
+  computes the table from them: for a list of ranges, the ranges of the
+  code points that lose the property and of those that gain it, which
+  `ranges-change` (book `range-operations`) applies; for a list of runs,
+  its runs that are not runs of the table before, which the function
+  `...-run-list-change` of the property applies; for a tree map, its
+  entries that are not entries of the map before, which
+  `tmap::update-from-alist` puts in, if no entry of that map is removed.
+  The other tables are written in full.  A book with such tables includes
+  the book of the version before it; the generator reads the tables of
+  that version back from the generated books, and checks that the
+  changes give the table.  In 17.0.0, 31 tables are the same as in
+  16.0.0, 32 are written as changes and 5 in full (the values `Linker`
+  and `Consonant` of `Indic_Conjunct_Break`, `Extended_Pictographic`,
+  `Identifier_Status` and `Identifier_Type`); in 18.0.0, 29 are the same,
+  38 are written as changes and 1 in full (the prototypes of confusable
+  characters).  The certificate of a book records the changes, which
+  `defconsts` evaluates when the book is certified, and not the tables,
+  which are computed when the book is included.  A table that is
+  computed has the value that it had when it was written in full; the
+  generated assertions on its length, its number of code points and the
+  cover of its runs still hold, and so does the normal form of a list of
+  ranges.
 - **The names of a version are written as what it adds to the version
   before it.**  The book `derived-name` of 16.0.0 has the whole table; the
   book of a later version includes the book of the version before it and
@@ -1508,14 +1549,17 @@ How the generator reads the UCD:
   includes the book of the version before it, and writes each part of the
   file as a list of edits of the lines of the same part of that version:
   edits that keep the next lines, that drop the next lines, and that add
-  lines.  Its constant has the same value as if the lines were all written
-  out.  The books of 17.0.0 and 18.0.0 add 69 and 137 lines and drop none,
-  and take 22 KB and 29 KB.  The generator reads the earlier lines back
-  from the generated books, and checks that the edits it writes give the
-  lines of the file.
+  lines.  The edits are written with `defconsts`, and the constant of the
+  test is computed from them by `normalization-test-apply-part-edits`; it
+  has the same value as if the lines were all written out.  The books of
+  17.0.0 and 18.0.0 add 69 and 137 lines and drop none, and take 22 KB and
+  29 KB.  The generator reads the earlier lines back from the generated
+  books, and checks that the edits it writes give the lines of the file.
 - **The aliases of the names are read from `NameAliases.txt`**, and
-  written in full for each version.  A code point can have several; they
-  are kept in the order of the file.  The generator checks that each is
+  written like the other tables: in full for 16.0.0, as the 4 code points
+  with aliases that 17.0.0 adds, and as the table of 17.0.0 for 18.0.0.
+  A code point can have several aliases; they are kept in the order of
+  the file.  The generator checks that each is
   written like a name, has one of the five types, is listed once, and is
   not a listed name.
 - **Surrogates are code points** and get property values like any others.
@@ -1566,8 +1610,10 @@ The conformance test vectors are typed too: a line of
 field per column (`tests/normalization-test-types`), and the generated
 books build the lines with its constructor.  An edit of a list of lines
 is a `normalization-test-edit` (`fty::deftagsum`, with the kinds `:keep`,
-`:drop` and `:add`), and the function `normalization-test-apply-edits`
-applies a list of edits to a list of lines.
+`:drop` and `:add`), the function `normalization-test-apply-edits`
+applies a list of edits to a list of lines, and the function
+`normalization-test-apply-part-edits` applies a list of lists of edits to
+the parts of the test of the version before.
 
 ### Where the bytes came from
 
@@ -1602,9 +1648,8 @@ with the three files of UTS #39 in its subdirectory `security/`
 (`--fetch` downloads into it the files that are missing).  The version must
 be written in full.  The script needs only the Python standard library.
 To regenerate the books of several versions, run it for the earliest
-version first: the book of the names of a version, and the book of its
-conformance test of normalization, are written from the books of the
-versions before it.
+version first: the books of a later version are written from the books of
+the version before it.
 
 ### Adding a version
 
@@ -2864,7 +2909,7 @@ For `script`, the list of the values in the topic is generated from
 
 The rule is about topics without content.  It does not turn off topics
 that show a definition: the functions that `defruns` introduces for each
-table of runs (19 topics for each of ten properties) keep theirs, because
+table of runs (22 topics for each of ten properties) keep theirs, because
 the macro writes their definitions, and their topics are where those and
 their theorems can be read.  The smaller types of the same kind
 (`identifier-type`, with 12 values and 42 topics; `grapheme-cluster-break`
@@ -2872,17 +2917,17 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 2,090 topics.  The books of the
+With this, the library has about 2,120 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
 books of the display of names 39, the books of the grapheme clusters,
 of their regular expressions, of the Hangul syllables and of the five
-properties that they use 391 (94 of them for the regular expressions,
+properties that they use 400 (94 of them for the regular expressions,
 whose two types have constructors with fields), the books of the emoji
 sequences and of the variation sequences 39, the books of UTF-16,
 UTF-32 and their encoding schemes 65, and the books of `Alphabetic`,
-`Lowercase`, `Uppercase`, `Cased`, `Case_Ignorable` and `Word_Break` 69.
+`Lowercase`, `Uppercase`, `Cased`, `Case_Ignorable` and `Word_Break` 72.
 
 ## Performance
 
@@ -2949,8 +2994,15 @@ UTF-32, and the checks of well-formedness, go through their input once
 and are tail recursive in execution: decoding three million UTF-16 code
 units takes about a fifth of a second.
 
+The tables of the later versions that are written as changes (see "The
+data") are computed when their books are included: computing the 72
+constants of 17.0.0 and 18.0.0 that are written that way takes 0.06
+seconds and allocates 40 MB.  Including `top` takes about 6.5 seconds, of
+which about 4 go to the data books, and the certificates of the library
+take about 49 MB.
+
 Certifying all the 236 books from scratch, the tests and the generated
-tables included, takes about nine minutes with two jobs
+tables included, takes about eight minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about twenty to thirty-five seconds each:
 `script-tables` (the type of the scripts is a tagged sum with 179 cases),
