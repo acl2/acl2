@@ -30,11 +30,13 @@
 (local (include-book "kestrel/acl2-arrays/acl2-arrays" :dir :system))
 (local (include-book "kestrel/lists-light/len" :dir :system))
 (local (include-book "kestrel/lists-light/cdr" :dir :system))
+(local (include-book "kestrel/lists-light/true-list-fix" :dir :system))
+(local (include-book "kestrel/typed-lists-light/nat-listp" :dir :system))
 
 (local (in-theory (e/d (integerp-when-natp
                         rationalp-when-natp
                         consp-of-cdr)
-                       (natp nth min max))))
+                       (natp nth min max update-nth))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -213,10 +215,16 @@
 (in-theory (disable nodenum-to-xor-signature-map-get
                     nodenum-to-xor-signature-map-put
                     xor-signature-to-nodenums-map-get
-                    xor-signature-to-nodenums-map-put))
+                    xor-signature-to-nodenums-map-put
+                    nodenum-to-xor-signature-map-keys))
 
 (defthm get-negated-smt-assumptions-of-create-rewrite-stobj2
   (equal (get-negated-smt-assumptions (create-rewrite-stobj2))
+         nil)
+  :hints (("Goal" :in-theory (enable create-rewrite-stobj2))))
+
+(defthm nodenum-to-xor-signature-map-keys-of-create-rewrite-stobj2
+  (equal (nodenum-to-xor-signature-map-keys (create-rewrite-stobj2))
          nil)
   :hints (("Goal" :in-theory (enable create-rewrite-stobj2))))
 
@@ -228,7 +236,9 @@
 (defund wf-rewrite-stobj2p (rewrite-stobj2)
   (declare (xargs :stobjs rewrite-stobj2))
   (and (wf-dagp 'dag-array (get-dag-array rewrite-stobj2) (get-dag-len rewrite-stobj2) 'dag-parent-array (get-dag-parent-array rewrite-stobj2) (get-dag-constant-alist rewrite-stobj2) (get-dag-variable-alist rewrite-stobj2))
-       (bounded-possibly-negated-nodenumsp (get-negated-smt-assumptions rewrite-stobj2) (get-dag-len rewrite-stobj2))))
+       (bounded-possibly-negated-nodenumsp (get-negated-smt-assumptions rewrite-stobj2) (get-dag-len rewrite-stobj2))
+       (nat-listp (nodenum-to-xor-signature-map-keys rewrite-stobj2))
+       ))
 
 (defthm wf-rewrite-stobj2p-of-if
   (equal (wf-rewrite-stobj2p (if test tp ep))
@@ -271,14 +281,71 @@
            :rule-classes :linear
   :hints (("Goal" :in-theory (enable wf-rewrite-stobj2p))))
 
+(local
+  (defthm nat-listp-of-remove-adjacent-duplicates
+    (equal (nat-listp (remove-adjacent-duplicates x))
+           (nat-listp (true-list-fix x)))
+    :hints (("Goal" :in-theory (enable true-list-fix)))))
+
+;; read over write: todo: auotmate
+(defthm nodenum-to-xor-signature-map-keys-of-xor-signature-to-nodenums-map-put
+  (equal (nodenum-to-xor-signature-map-keys (xor-signature-to-nodenums-map-put k v rewrite-stobj2))
+         (nodenum-to-xor-signature-map-keys rewrite-stobj2))
+  :hints (("Goal" :in-theory (enable nodenum-to-xor-signature-map-keys xor-signature-to-nodenums-map-put))))
+
 (defthm wf-rewrite-stobj2p-of-xor-signature-to-nodenums-map-put
   (implies (and (wf-rewrite-stobj2p rewrite-stobj2)
                 (nat-listp v))
            (wf-rewrite-stobj2p (xor-signature-to-nodenums-map-put k v rewrite-stobj2)))
   :hints (("Goal" :in-theory (enable wf-rewrite-stobj2p))))
 
+;automate
+;is there a nice form for this?  somthing like "add in order if not already present"
+;; (defthm nodenum-to-xor-signature-map-keys-of-xor-signature-to-nodenums-map-put
+;;   (equal (nodenum-to-xor-signature-map-keys (nodenum-to-xor-signature-map-put k v rewrite-stobj2))
+;;          ..)
+;;   :hints (("Goal" :in-theory (enable nodenum-to-xor-signature-map-keys xor-signature-to-nodenums-map-put))))
+
+(encapsulate ()
+  (local
+    (defthm nat-listp-of-merge-lexorder
+      (implies (and (true-listp l1)
+                    (true-listp l2)
+                    (true-listp acc))
+               (equal (nat-listp (merge-lexorder l1 l2 acc))
+                      (and (nat-listp l1)
+                           (nat-listp l2)
+                           (nat-listp acc))))
+      :hints (("Goal" :induct (merge-lexorder l1 l2 acc)
+               :in-theory (enable merge-lexorder nat-listp)))))
+
+  (local
+    (defthm nat-listp-of-evens-and-odds
+      (implies (true-listp l)
+               (equal (and (nat-listp (evens l))
+                           (nat-listp (odds l)))
+                      (nat-listp l)))
+      :rule-classes nil
+      :hints (("Goal" :in-theory (enable evens nat-listp)))))
+
+  ;; Sorting doesn't change whether we have a list of nats.
+  (defthm nat-listp-of-merge-sort-lexorder
+    (implies (true-listp l)
+             (equal (nat-listp (merge-sort-lexorder l))
+                    (nat-listp l)))
+    :hints (("Goal" :induct (merge-sort-lexorder l)
+             :in-theory (enable merge-sort-lexorder))
+            '(:use nat-listp-of-evens-and-odds))))
+
+(defthm nat-listp-of-nodenum-to-xor-signature-map-keys-of-nodenum-to-xor-signature-map-put
+  (implies (and (nat-listp (nodenum-to-xor-signature-map-keys rewrite-stobj2))
+                (natp k))
+           (nat-listp (nodenum-to-xor-signature-map-keys (nodenum-to-xor-signature-map-put k v rewrite-stobj2))))
+  :hints (("Goal" :in-theory (enable nodenum-to-xor-signature-map-keys nodenum-to-xor-signature-map-put))))
+
 (defthm wf-rewrite-stobj2p-of-nodenum-to-xor-signature-map-put
   (implies (and (wf-rewrite-stobj2p rewrite-stobj2)
+                (natp k)
                 (xor-signature-p v))
            (wf-rewrite-stobj2p (nodenum-to-xor-signature-map-put k v rewrite-stobj2)))
   :hints (("Goal" :in-theory (enable wf-rewrite-stobj2p))))
@@ -627,7 +694,8 @@
   (implies (and (rewrite-stobj2p rewrite-stobj2)
                 (wf-dagp 'dag-array dag-array dag-len 'dag-parent-array dag-parent-array dag-constant-alist dag-variable-alist))
            (equal (wf-rewrite-stobj2p (load-dag dag-array dag-len dag-parent-array dag-constant-alist dag-variable-alist rewrite-stobj2))
-                  (bounded-possibly-negated-nodenumsp (get-negated-smt-assumptions rewrite-stobj2) dag-len)))
+                  (and (bounded-possibly-negated-nodenumsp (get-negated-smt-assumptions rewrite-stobj2) dag-len)
+                       (nat-listp (nodenum-to-xor-signature-map-keys rewrite-stobj2)))))
   :hints (("Goal" :in-theory (e/d (load-dag wf-rewrite-stobj2p) (wf-rewrite-stobj2p-conjuncts)))))
 
 (defthm get-xxx-of-load-dag
