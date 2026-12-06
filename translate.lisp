@@ -19005,11 +19005,29 @@
           (t (cons (car args) (remove-do-loop$-guards (cdr args))))))
         (t (cons (car args) (remove-do-loop$-guards (cdr args))))))
 
+(defun protect-for-loop$-body (args)
+
+; Args is the result of applying remove-for-loop$-guards to the arguments of a
+; FOR loop$, so the last element of args is the loop$ body.  Common Lisp LOOP
+; gives special meaning to a symbol whose name is "IT" in that position: after
+; a WHEN clause it denotes the value of the WHEN test.  But in the logic, IT is
+; an ordinary variable and :IT is a constant.  So we replace such a body by an
+; equivalent form that LOOP does not treat specially.  Without that
+; replacement we could prove nil; see community book
+; books/system/tests/loop-when-collect-it.lisp.
+
+  (let ((lobody (car (last args))))
+    (cond ((and (symbolp lobody)
+                (symbol-name-equal lobody "IT"))
+           (append (butlast args 1)
+                   (list (list 'progn lobody))))
+          (t args))))
+
 (defun remove-loop$-guards (args)
   (cond
    ((and (symbolp (car args))
          (symbol-name-equal (car args) "FOR"))
-    (remove-for-loop$-guards args))
+    (protect-for-loop$-body (remove-for-loop$-guards args)))
    (t ; (or (symbol-name-equal (car args) "WITH")
       ;     (symbol-name-equal (car args) "DO"))
       (remove-do-loop$-guards args))))

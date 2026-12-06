@@ -31157,7 +31157,7 @@ Requirements of [30m[47mDefwarrant[0m[0m
   [30m[47m[apply$][0m[0m, [30m[47m[ev$][0m[0m, and [30m[47m[apply$-userfn][0m[0m.  That is, the functions
   involved in the justification of [30m[47mfn[0m[0m must be introduceable in a
   world in which [30m[47mapply$[0m[0m has not been admitted.  We discuss this
-  notion futher below in the section titled [31;1mPaths to Apply$[0m.
+  notion further below in the section titled [31;1mPaths to Apply$[0m.
   Similarly, no sibling of [30m[47mfn[0m[0m, i.e., no function introduced in the
   same event as [30m[47mfn[0m[0m, as by, say, [30m[47m[mutual-recursion][0m[0m, may depend on
   [30m[47mapply$[0m[0m nor may any constraint on functions used by [30m[47mfn[0m[0m.  Thus, [30m[47mfn[0m[0m
@@ -63367,7 +63367,7 @@ Interaction with Attachments
 
   The [30m[47mdefattach[0m[0m example above illustrates the case that the proposed
   attachment [30m[47mg[0m[0m has [invariant-risk], for example because it updates a
-  [stobj] field that has a non-trival type; see [invariant-risk].
+  [stobj] field that has a non-trivial type; see [invariant-risk].
   The concern is that a [program]-mode function call will lead to an
   ill-[guard]ed call of [30m[47mf[0m[0m that leads to an ill-guarded call of [30m[47mg[0m[0m that
   violates an invariant.  When the signature of a function symbol [30m[47mf[0m[0m
@@ -69640,9 +69640,18 @@ Introduction to [30m[47mloop$[0m[0m
 
   ACL2's [30m[47mloop$[0m[0m is considerably more restrictive than Common Lisp's
   [30m[47mloop[0m[0m, but when an ACL2 [30m[47mloop$[0m[0m expression is translated without error
-  it has the same meaning as the corresponding Common Lisp [30m[47mloop[0m[0m.
-  [30m[47mLoop$[0m[0m supports [30m[47m:[0m[0m[30m[47m[guard][0m[0m expressions (discussed below) in certain
-  places and these are ignored by Common Lisp.
+  it has the same meaning as the corresponding Common Lisp [30m[47mloop[0m[0m ---
+  with one exception.  Unlike Common Lisp, ACL2 never treats the
+  variable symbol [30m[47mit[0m[0m specially.  For example, in Common Lisp, [30m[47m(loop
+  for it from 1 to 10 when (evenp it) collect it)[0m[0m returns [30m[47m(T T T T T)[0m[0m
+  because in Common Lisp the [30m[47mit[0m[0m after [30m[47mcollect[0m[0m means ``the value of
+  the condition tested by the [30m[47mwhen[0m[0m clause.'' ACL2 just treats that [30m[47mit[0m[0m
+  as a variable, so the corresponding ACL2 [30m[47mloop$[0m[0m returns [30m[47m(2 4 6 8
+  10)[0m[0m.
+
+  In additiion, [30m[47mloop$[0m[0m supports [30m[47m:guard[0m[0m, [30m[47m:measure[0m[0m, and [30m[47m:values[0m[0m keys and
+  values in certain places and these are ignored by Common Lisp.
+  These keywords are discussed below.
 
   Next we present some [30m[47mFOR[0m[0m [30m[47mloop$[0m[0m examples.  They illustrate the three
   supported forms of [30m[47mFOR[0m[0m [30m[47mloop$[0m[0m iteration: the use of [30m[47mIN[0m[0m, to iterate
@@ -107181,7 +107190,7 @@ Changes to Existing Features
   symbols in the [30m[47m\"ACL2\"[0m[0m package.
 
   The default test for [30m[47m[search][0m[0m is now [30m[47m[eql][0m[0m instead of [30m[47m[equal][0m[0m.
-  ALthough [30m[47m:test equal[0m[0m is supported, a [guard] requires that if so
+  Although [30m[47m:test equal[0m[0m is supported, a [guard] requires that if so
   and if two lists are supplied, then at least one of those lists
   must satisfy [30m[47m[eqlable-listp][0m[0m.  See the release note item below
   about a fix for a soundness bug in [30m[47m[search][0m[0m.
@@ -107491,6 +107500,15 @@ Bug Fixes From AI via Eric Smith
   specifically with respect to their [30m[47m[type][0m[0m [declaration]s.  See
   [30m[47msystem/tests/exploit-lambda-guard-typedecl.lisp[0m[0m.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  caused that allowed [30m[47m[apply$][0m[0m to evaluate the guard of a [lambda]
+  object even when that guard calls [30m[47m[sys-call][0m[0m or another function
+  that requires an active trust tag (see [defttag]) while no trust
+  tag is active, or calls an untouchable function.  Such a guard is
+  now also disallowed in quoted [lambda] objects in terms, as it
+  already was for [30m[47m[lambda$][0m[0m expressions.  For an example, see
+  [community-book] [30m[47msystem/tests/lambda-guard-sys-call.lisp[0m[0m.
+
   Fixed three soundness bugs in [non-linear-arithmetic], both in
   function [30m[47minverse-polys[0m[0m.  See
   [30m[47msystem/tests/linear-inverse-polys.lisp[0m[0m,
@@ -107604,6 +107622,13 @@ Bug Fixes From AI via Eric Smith
   than the compiled raw lisp code due to this variable capture..  AI
   then exploited this bug to prove [30m[47mnil[0m[0m using a metafunction.  See
   [community-book] [30m[47msystem/tests/do-mv-capture.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  for [30m[47m[loop$][0m[0m expressions of the form [30m[47m(loop$ ... when test collect
+  it)[0m[0m (or similarly with [30m[47msum[0m[0m or [30m[47mappend[0m[0m).  Logically [30m[47mit[0m[0m is an ordinary
+  variable there, but evaluation used the value of [30m[47mtest[0m[0m for [30m[47mit[0m[0m, as in
+  Common Lisp [30m[47mloop[0m[0m.  For an example, see [community-book]
+  [30m[47msystem/tests/loop-when-collect-it.lisp[0m[0m.
 
   Fixed a bug in the generation of termination conditions for functions
   defined with [loop$-recursion].  The bug, which was caused by the
@@ -107951,6 +107976,13 @@ Bug Fixes From AI via Eric Smith
   fixed: corrected code is in source function [30m[47mtermination-machine-rec[0m[0m
   with comments explaining the mistake.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  in evaluation of [30m[47m[sync-ephemeral-whs-with-persistent-whs][0m[0m (and
+  hence of [30m[47m[set-persistent-whs-and-ephemeral-whs][0m[0m) during proofs, on
+  [state]s other than the live state.  For an example, see
+  [community-book]
+  [30m[47msystem/tests/sync-ephemeral-whs-non-live-state.lisp[0m[0m.
+
   Fixed a soundness bug caused by execution of the raw-Lisp stobj
   creator during a proof about a [stobj-table].  See [community-book]
   [30m[47msystem/tests/star1-stobj-let-creator-non-live.lisp[0m[0m.
@@ -108069,11 +108101,11 @@ Bug Fixes From AI via Eric Smith
 
   Fixed a bug in the maintenance of the compiled lambda cache related
   to undoing.  By using a quoted lambda containing an undefined
-  function it was possible to produce a cache line with [30m[47m:status
-  :GOOD) even if the lambda mentioned an undefined function.  This
-  was caused the lambda is applied (and guard verified) while the
+  function it was possible to produce a cache line with [30m[47m:status :GOOD[0m[0m
+  even if the lambda mentioned an undefined function.  This was
+  caused the lambda is applied (and guard verified) while the
   undefined function is being defined.  In that case, the lambda was
-  assigned an @(':abs-event-no[0m[0m that was lower than that of the newly
+  assigned an [30m[47m:abs-event-no[0m[0m that was lower than that of the newly
   defined function, so that when the function is undone, the cache
   line remained marked [30m[47m:status :GOOD[0m[0m.  Now, retraction of the world
   marks every cache line as [30m[47m:status :UNKNOWN[0m[0m and lines will be

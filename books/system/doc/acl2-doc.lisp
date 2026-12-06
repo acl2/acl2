@@ -65562,9 +65562,17 @@ forms allowed for a @('let') form are  @('ignore'), @('ignorable'), and
 
  <p>ACL2's @('loop$') is considerably more restrictive than Common Lisp's
  @('loop'), but when an ACL2 @('loop$') expression is translated without error
- it has the same meaning as the corresponding Common Lisp @('loop').
- @('Loop$') supports @(':')@(tsee GUARD) expressions (discussed below) in
- certain places and these are ignored by Common Lisp.</p>
+ it has the same meaning as the corresponding Common Lisp @('loop') &mdash;
+ with one exception.  Unlike Common Lisp, ACL2 never treats the variable symbol
+ @('it') specially.  For example, in Common Lisp, @('(loop for it from
+ 1 to 10 when (evenp it) collect it)') returns @('(T T T T T)') because in
+ Common Lisp the @('it') after @('collect') means &ldquo;the value of the condition
+ tested by the @('when') clause.&rdquo;  ACL2 just treats that @('it') as a
+ variable, so the corresponding ACL2 @('loop$') returns @('(2 4 6 8 10)').</p>
+
+ <p>In additiion, @('loop$') supports @(':guard'), @(':measure'), and @(':values')
+ keys and values in certain places and these are ignored by Common Lisp.  These
+ keywords are discussed below.</p>
 
  <p>Next we present some @('FOR') @('loop$') examples.  They illustrate the
  three supported forms of @('FOR') @('loop$') iteration: the use of @('IN'), to
@@ -110730,6 +110738,13 @@ it."
  due to this variable capture..  AI then exploited this bug to prove @('nil')
  using a metafunction.  See @(see community-book)
  @('system/tests/do-mv-capture.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug for
+ @(tsee loop$) expressions of the form @('(loop$ ... when test collect
+ it)') (or similarly with @('sum') or @('append')).  Logically @('it') is an
+ ordinary variable there, but evaluation used the value of @('test') for
+ @('it'), as in Common Lisp @('loop').  For an example, see @(see
+ community-book) @('system/tests/loop-when-collect-it.lisp').</p>
 
  <p>Fixed a bug in the generation of termination conditions for functions
  defined with @(see loop$-recursion).  The bug, which was caused by the
