@@ -27,7 +27,8 @@
      @($t \\neq \\mathtt{NIL}$), where @($t$) is a term [PDL:9.1].
      Thus, we define two collections of axioms:
      one consisting of formulas, and one consisting of terms;
-     the latter are meant to abbreviate the formula mentioned above.")
+     the latter are meant to abbreviate the formula mentioned above
+     (see @(tsee form-term)).")
    (xdoc::p
     "The axioms that we formalize here are taken from [PDL] and [impl].
      The two are largely, but not completely, aligned:
