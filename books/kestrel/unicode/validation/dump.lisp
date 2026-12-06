@@ -39,6 +39,7 @@
 (include-book "../grapheme-cluster-break")
 (include-book "../indic-conjunct-break")
 (include-book "../case-ignorable")
+(include-book "../case-detection")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -122,6 +123,16 @@
 ;   ci      1 if it has Case_Ignorable, 0 otherwise
 ;   wb      its Word_Break, by its name in the file
 ;           WordBreakProperty.txt, such as MidNumLet, or Other
+;   suc     its Simple_Uppercase_Mapping
+;   slc     its Simple_Lowercase_Mapping
+;   stc     its Simple_Titlecase_Mapping
+;   uc      its Uppercase_Mapping
+;   lc      its Lowercase_Mapping
+;   tc      its Titlecase_Mapping
+;   cwl     1 if it has Changes_When_Lowercased, 0 otherwise
+;   cwu     1 if it has Changes_When_Uppercased, 0 otherwise
+;   cwt     1 if it has Changes_When_Titlecased, 0 otherwise
+;   cwcm    1 if it has Changes_When_Casemapped, 0 otherwise
 ;
 ; Numbers are in decimal; the code points of a sequence, and the items
 ; of a set, are separated by spaces.
@@ -328,7 +339,23 @@
        (state (dump-flag (case-ignorable-p cp ver) channel state))
        (state (princ$ ";" channel state))
        (state (princ$ (word-break-name (code-point-word-break cp ver))
-                      channel state)))
+                      channel state))
+       (state (princ$ ";" channel state))
+       (state (princ$ (simple-uppercase-mapping cp ver) channel state))
+       (state (princ$ ";" channel state))
+       (state (princ$ (simple-lowercase-mapping cp ver) channel state))
+       (state (princ$ ";" channel state))
+       (state (princ$ (simple-titlecase-mapping cp ver) channel state))
+       (state (princ$ ";" channel state))
+       (state (dump-nats (uppercase-mapping cp ver) channel state))
+       (state (princ$ ";" channel state))
+       (state (dump-nats (lowercase-mapping cp ver) channel state))
+       (state (princ$ ";" channel state))
+       (state (dump-nats (titlecase-mapping cp ver) channel state))
+       (state (dump-flag (changes-when-lowercased-p cp ver) channel state))
+       (state (dump-flag (changes-when-uppercased-p cp ver) channel state))
+       (state (dump-flag (changes-when-titlecased-p cp ver) channel state))
+       (state (dump-flag (changes-when-casemapped-p cp ver) channel state)))
     (newline channel state)))
 
 (defun dump-code-points (cp ver channel state)
@@ -355,8 +382,9 @@
                       channel state))
        (state (princ$ "skel;skelk;skelm;ass;wspace;name;aliases;label;"
                       channel state))
-       (state (princ$ "gcb;incb;gext;alpha;lower;upper;cased;ci;wb"
+       (state (princ$ "gcb;incb;gext;alpha;lower;upper;cased;ci;wb;"
                       channel state))
+       (state (princ$ "suc;slc;stc;uc;lc;tc;cwl;cwu;cwt;cwcm" channel state))
        (state (newline channel state))
        (state (dump-code-points 0 ver channel state)))
     (close-output-channel channel state)))

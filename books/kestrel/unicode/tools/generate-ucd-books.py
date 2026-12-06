@@ -96,6 +96,9 @@ What is read, and how:
     map before, if no entry of that map is removed.  The changes are
     written with DEFCONSTS and the table with DEFCONST, so that the
     certificate of the book records the changes and not the table.
+    A list of sequences of a later version is written as the list of
+    the version before it if the two are the same, and in full
+    otherwise.
     This script reads the tables of the version before back from the
     generated books, and checks that the changes give the table; so
     the books of the versions are generated from the lowest version
@@ -132,6 +135,16 @@ What is read, and how:
 
   * The aliases of the names are read from NameAliases.txt.  A code
     point can have several; they are kept in the order of the file.
+
+  * The simple case mappings are fields 12, 13 and 14 of
+    UnicodeData.txt, written as maps of the code points whose field is
+    not empty.  Of SpecialCasing.txt, the lines without a condition
+    list are written as one map, and the lines whose condition list is
+    Final_Sigma alone as another.  A condition is a casing context of
+    the Unicode Standard, possibly preceded by Not_, or a language ID;
+    the lines with a language ID are counted and not written, and the
+    script stops on a line whose conditions are casing contexts other
+    than Final_Sigma alone.
 
   * GraphemeBreakTest.txt is written with, for each line, the rules
     that its comment gives for the positions inside its string; the
@@ -187,6 +200,7 @@ UCD_FILES = {
     "auxiliary/GraphemeBreakProperty.txt": True,
     "auxiliary/GraphemeBreakTest.txt": True,
     "auxiliary/WordBreakProperty.txt": True,
+    "SpecialCasing.txt": True,
     "HangulSyllableType.txt": True,
     "IndicSyllabicCategory.txt": True,
     "StandardizedVariants.txt": True,
@@ -678,6 +692,11 @@ def count_of(count, noun):
     return "%d %s%s" % (count, noun, "" if count == 1 else "s")
 
 
+def entries_of(count):
+    """COUNT entries, in the singular if COUNT is 1."""
+    return "%d %s" % (count, "entry" if count == 1 else "entries")
+
+
 def sexp_end(text, start):
     """The index just after the balanced s-expression of TEXT that starts
     with the open parenthesis at START; strings are skipped."""
@@ -748,6 +767,9 @@ def parse_table(form, kind):
     items = table_items(form)
     if kind == "ranges":
         return [tuple(int(cp[2:], 16) for cp in item[7:-1].split())
+                for item in items]
+    if kind == "sequences":
+        return [tuple(int(cp, 16) for cp in re.findall(r"#x([0-9A-F]+)", item))
                 for item in items]
     if kind == "runs":
         runs = []
@@ -874,8 +896,12 @@ def read_table(version, name, base, kind):
         return parse_table(changes_form, kind)
 
     words = normalized(form[len("(defconst " + const):-1]).split()
+    if kind == "sequences" and words == ["nil"]:
+        return []
     if len(words) == 1:
         return earlier(words[0])
+    if kind == "sequences":
+        return parse_table(form, kind)
     if kind == "ranges" and len(words) == 4 and words[0] == "(ranges-change":
         return ranges_change(earlier(words[1]), changes(words[2]),
                              changes(words[3][:-1]))
@@ -1271,7 +1297,9 @@ def book_derived_core_properties(version, sources):
                     "Default_Ignorable_Code_Point")
     for name in ["ID_Start", "ID_Continue", "Grapheme_Extend",
                  "Alphabetic", "Lowercase", "Uppercase", "Cased",
-                 "Case_Ignorable"]:
+                 "Case_Ignorable", "Changes_When_Lowercased",
+                 "Changes_When_Uppercased", "Changes_When_Titlecased",
+                 "Changes_When_Casemapped"]:
         book.rule()
         book.range_list(name.lower().replace("_", "-"),
                         binary_property(source, parsed, name), name)
@@ -1511,6 +1539,148 @@ def book_unicode_data(version, sources):
                   ["(%s . %d)" % (hexcp(cp), v)
                    for cp, v in sorted(digits.items())],
                   True, "decimal-digit-mapp")
+    return book
+
+
+def parse_simple_case_mappings(source):
+    """The simple case mappings of UnicodeData.txt: three dicts from the
+    code points that have a mapping to the code point of the mapping,
+    for fields 12, 13 and 14 (Simple_Uppercase_Mapping,
+    Simple_Lowercase_Mapping and Simple_Titlecase_Mapping).  A code point
+    whose field is empty is not in the dict."""
+    upper, lower, title = {}, {}, {}
+    for number, line in enumerate(source.lines, start=1):
+        where = "%s:%d" % (source.relpath, number)
+        if not line:
+            continue
+        fields = line.split(";")
+        cp = int(fields[0], 16)
+        for table, field in ((upper, 12), (lower, 13), (title, 14)):
+            if not fields[field]:
+                continue
+            if not re.match(r"^[0-9A-F]{4,6}$", fields[field]):
+                die("%s: bad case mapping in field %d" % (where, field))
+            if fields[1].endswith((", First>", ", Last>")):
+                die("%s: case mapping in a First/Last range" % where)
+            table[cp] = int(fields[field], 16)
+    return upper, lower, title
+
+
+def parse_special_casing(source):
+    """SpecialCasing.txt: (unconditional, final_sigma, others), where
+    unconditional is a dict from the code points of the lines without a
+    condition list to their (lower, title, upper) mappings, each a list
+    of code points; final_sigma is the same for the lines whose condition
+    list is Final_Sigma alone; and others is the number of the other
+    lines, whose condition lists have a language ID.  A condition is a
+    casing context of the Unicode Standard (Section 3.13, Table 3-17),
+    possibly preceded by Not_, or else a language ID; case distinctions
+    in the condition list are not significant (as the file says)."""
+    contexts = {"final_sigma", "after_soft_dotted", "more_above",
+                "before_dot", "after_i"}
+    unconditional, final_sigma, others = {}, {}, 0
+    for number, line in enumerate(source.lines, start=1):
+        where = "%s:%d" % (source.relpath, number)
+        line = line.split("#")[0].strip()
+        if not line:
+            continue
+        fields = [" ".join(field.split()) for field in line.split(";")]
+        if fields[-1] != "" or len(fields) not in (5, 6):
+            die("%s: expected 4 or 5 fields, each followed by ';'" % where)
+        fields = fields[:-1]
+        if not re.match(r"^[0-9A-F]{4,6}$", fields[0]):
+            die("%s: bad code point" % where)
+        if not all(re.match(r"^([0-9A-F]{4,6}( [0-9A-F]{4,6})*)?$", field)
+                   for field in fields[1:4]):
+            die("%s: bad mapping" % where)
+        cp = int(fields[0], 16)
+        mapping = tuple([int(word, 16) for word in field.split()]
+                        for field in fields[1:4])
+        if len(fields) == 4:
+            if cp in unconditional:
+                die("%s: second unconditional mapping of U+%04X"
+                    % (where, cp))
+            unconditional[cp] = mapping
+            continue
+        conditions = fields[4].lower().split()
+        language = False
+        for condition in conditions:
+            context = condition[4:] if condition.startswith("not_") \
+                else condition
+            if context in contexts:
+                continue
+            if not re.match(r"^[a-z]{2,3}([-_][a-z0-9]+)*$", condition):
+                die("%s: %s is neither a casing context nor a language ID"
+                    % (where, condition))
+            language = True
+        if language:
+            others += 1
+        elif conditions == ["final_sigma"]:
+            if cp in final_sigma:
+                die("%s: second Final_Sigma mapping of U+%04X" % (where, cp))
+            final_sigma[cp] = mapping
+        else:
+            die("%s: a condition list without a language ID that is not"
+                " Final_Sigma alone" % where)
+    return unconditional, final_sigma, others
+
+
+def book_case_mappings(version, sources):
+    unicode_data = sources["UnicodeData.txt"]
+    special = sources["SpecialCasing.txt"]
+    book = Book(version, "case-mappings",
+                "Case mappings, from UnicodeData.txt and SpecialCasing.txt.",
+                [unicode_data, special], ["maps"],
+                ["std/util/defconsts"])
+    upper, lower, title = parse_simple_case_mappings(unicode_data)
+    unconditional, final_sigma, others = parse_special_casing(special)
+    book.comment(
+        "The simple case mappings are fields 12, 13 and 14 of\n"
+        "UnicodeData.txt: each table maps the code points whose field is\n"
+        "not empty to the code point in the field.  The special casings\n"
+        "are the lines of SpecialCasing.txt: each table maps a code point\n"
+        "to its lowercase, titlecase and uppercase mappings, each a list\n"
+        "of code points.  One table has the lines without a condition\n"
+        "list, and the other the lines whose condition list is\n"
+        "Final_Sigma.  The other %d lines have a condition list with a\n"
+        "language ID; they are not recorded here." % others)
+    for name, table, field, what in (
+            ("simple-uppercase-mapping", upper, 12,
+             "Simple_Uppercase_Mapping"),
+            ("simple-lowercase-mapping", lower, 13,
+             "Simple_Lowercase_Mapping"),
+            ("simple-titlecase-mapping", title, 14,
+             "Simple_Titlecase_Mapping")):
+        book.blank()
+        book.rule()
+        book.comment("%s (field %d of UnicodeData.txt): %s."
+                     % (what, field, entries_of(len(table))))
+        book.blank()
+        book.tree_map(name,
+                      ["(%s . %s)" % (hexcp(cp), hexcp(mapping))
+                       for cp, mapping in sorted(table.items())],
+                      True, "simple-case-mapping-mapp")
+
+    def entries(table):
+        return ["(cons %s (special-casing %s))"
+                % (hexcp(cp), " ".join("'(%s)" % " ".join(map(hexcp, cps))
+                                        for cps in mapping))
+                for cp, mapping in sorted(table.items())]
+
+    book.blank()
+    book.rule()
+    book.comment("The lines of SpecialCasing.txt without a condition list:"
+                 " %s." % entries_of(len(unconditional)))
+    book.blank()
+    book.tree_map("special-casing", entries(unconditional), False,
+                  "special-casing-mapp")
+    book.blank()
+    book.rule()
+    book.comment("The lines of SpecialCasing.txt whose condition list is"
+                 " Final_Sigma:\n%s." % entries_of(len(final_sigma)))
+    book.blank()
+    book.tree_map("final-sigma-special-casing", entries(final_sigma), False,
+                  "special-casing-mapp")
     return book
 
 
@@ -2442,9 +2612,19 @@ def write_sequence_list(book, name, sequences, what):
     """Emit a constant whose value is a list of lists of code points, one
     list on each line, in the given order, and check its length when the
     book is certified."""
+    const = book.constant(name)
+    before, old = book.previous_table(name, "sequences")
     book.comment("%s: %d sequences." % (what, len(sequences)))
     book.blank()
-    const = book.constant(name)
+    if old is not None and old == [tuple(cps) for cps in sequences]:
+        book.comment("The sequences are those of Unicode %s." % before)
+        book.blank()
+        book.same_as(const, name, before)
+        book.blank()
+        book.assert_holds("(code-point-list-listp %s)" % const)
+        book.assert_equal("(len %s)" % const, len(sequences))
+        book.blank()
+        return
     book.lines.append("(defconst %s" % const)
     if not sequences:
         book.lines.append("  nil)")
@@ -3382,6 +3562,7 @@ BOOKS = [book_derived_core_properties,
          book_prop_list,
          book_derived_combining_class,
          book_unicode_data,
+         book_case_mappings,
          book_derived_normalization_props,
          book_derived_bidi_class,
          book_derived_general_category,

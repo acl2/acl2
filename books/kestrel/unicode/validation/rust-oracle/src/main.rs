@@ -34,7 +34,8 @@
 //! of the toolchain implements VERSION (char::UNICODE_VERSION), Alphabetic,
 //! Lowercase and Uppercase (char::is_alphabetic, char::is_lowercase and
 //! char::is_uppercase) and char::is_alphanumeric, char::is_numeric and
-//! char::is_control.
+//! char::is_control, and the full case mappings Uppercase_Mapping and
+//! Lowercase_Mapping (char::to_uppercase and char::to_lowercase).
 //!
 //! The second form reads a file written by DUMP-PAIRS of ../../dump.lisp,
 //! with lines `first second composite nfc...` (composite is `-` if the two
@@ -343,6 +344,10 @@ fn code_points(
             "extpict@regex-syntax",
             "ri@regex-syntax",
             "wspace@regex-syntax",
+            "cwl@regex-syntax",
+            "cwu@regex-syntax",
+            "cwt@regex-syntax",
+            "cwcm@regex-syntax",
         ]);
     }
     if have_std_version {
@@ -353,6 +358,8 @@ fn code_points(
             "rust_alphanumeric@std",
             "rust_numeric@std",
             "rust_control@std",
+            "uc@std",
+            "lc@std",
         ]);
     }
     #[cfg(feature = "have-regex-syntax")]
@@ -378,6 +385,10 @@ fn code_points(
         regex_syntax_set("Extended_Pictographic"),
         regex_syntax_set("Regional_Indicator"),
         regex_syntax_set("White_Space"),
+        regex_syntax_set("Changes_When_Lowercased"),
+        regex_syntax_set("Changes_When_Uppercased"),
+        regex_syntax_set("Changes_When_Titlecased"),
+        regex_syntax_set("Changes_When_Casemapped"),
     ];
 
     writeln!(out, "#cp;{}", columns.join(";"))?;
@@ -439,13 +450,15 @@ fn code_points(
         if have_std_version {
             write!(
                 out,
-                ";{};{};{};{};{};{}",
+                ";{};{};{};{};{};{};{};{}",
                 flag(c.is_alphabetic()),
                 flag(c.is_lowercase()),
                 flag(c.is_uppercase()),
                 flag(c.is_alphanumeric()),
                 flag(c.is_numeric()),
                 flag(c.is_control()),
+                join(c.to_uppercase()),
+                join(c.to_lowercase()),
             )?;
         }
         writeln!(out)?;

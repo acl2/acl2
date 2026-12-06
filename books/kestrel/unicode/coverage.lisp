@@ -98,7 +98,23 @@
       are what these definitions say,
       and that some characters, such as U+0345,
       are both, as the note on [Unicode, Table 3-17] says:
-      see @(see cased) and @(see case-ignorable)."))
+      see @(see cased) and @(see case-ignorable).")
+    (xdoc::li
+     "The simple and full case mappings
+      [Unicode, Section 3.13.1, and UAX #44, Section 5.3],
+      with the proof that they agree:
+      see @(see case-mappings).
+      The default case conversions toUppercase and toLowercase
+      of a string, with the casing context @('Final_Sigma'),
+      and toTitlecase of a string that is one word
+      [Unicode, Section 3.13.2, R1 to R3, and Table 3-17]:
+      see @(see case-conversions).
+      The properties @('Changes_When_Lowercased'),
+      @('Changes_When_Uppercased'), @('Changes_When_Titlecased')
+      and @('Changes_When_Casemapped'),
+      with the proofs that they are what
+      [Unicode, Section 3.13.4, D139 to D141 and D143] defines:
+      see @(see case-detection)."))
    (xdoc::p
     "From [UAX #15], Unicode Normalization Forms:")
    (xdoc::ul
@@ -548,7 +564,10 @@
      unless its @('General_Category') changes,
      as that of U+0295 does from 16.0.0 to 17.0.0:
      see @(see alphabetic-across-versions)
-     and the similar topics of the other four properties.")
+     and the similar topics of the other four properties.
+     Nor are the case mappings:
+     the uppercase mapping of U+A7D3 changes from 16.0.0 to 17.0.0
+     (see @(see case-mappings-examples)).")
 
    (xdoc::h3 "What is not modeled")
    (xdoc::p
@@ -558,8 +577,15 @@
     (xdoc::li
      "From [Unicode] and [UAX #44]:
       the named sequences [Unicode, Section 4.8];
-      case mappings, case folding and the conversions of case
-      [Unicode, Section 3.13];
+      case folding and caseless matching
+      [Unicode, Sections 3.13.3 and 3.13.5],
+      with the property @('Changes_When_Casefolded');
+      the conversion toTitlecase of a string of several words,
+      which needs the word boundaries;
+      the predicates on strings of [Unicode, Section 3.13.4],
+      of which the library has the properties of code points;
+      the case mappings tailored for a language,
+      which are the lines of @('SpecialCasing.txt') with a language;
       numeric values other than those of the decimal digits;
       the property @('Bidi_Mirrored');
       @('Joining_Type') and the other properties
@@ -758,14 +784,28 @@
       and @(tsee uppercase-p)),
       and so are the general categories of numbers and of controls
       that its tests @('char::is_numeric') and @('char::is_control') use.
-      Its conversions of case are the case mappings,
-      which are not here;
-      the conversion of a string to lowercase
-      also uses the cased and case-ignorable characters,
-      which are here (see @(tsee cased-p) and @(tsee case-ignorable-p)).
+      Its conversions of the case of a character
+      are the full case mappings, without tailoring
+      [The Rust Standard Library, `char::to_lowercase'
+      and `char::to_uppercase'],
+      which are here (see @(tsee lowercase-mapping)
+      and @(tsee uppercase-mapping)),
+      and its conversions of the case of a string
+      are toLowercase, with the casing context @('Final_Sigma'),
+      and toUppercase
+      [The Rust Standard Library, `str::to_lowercase'
+      and `str::to_uppercase'],
+      which are here (see @(tsee to-lowercase) and @(tsee to-uppercase)).
       So this library is sufficient for a model
-      of the tests of the standard library,
-      and not of its conversions of case.
+      of these tests and conversions of the standard library.
+      Its titlecase mapping of a character,
+      which is only in the nightly builds
+      [The Rust Standard Library, `char::to_titlecase'],
+      is here too (see @(tsee titlecase-mapping));
+      its case folding of a character,
+      which is also only in the nightly builds
+      [The Rust Standard Library, `char::to_casefold_unnormalized'],
+      is not.
       The warnings of the Rust compiler
       about identifiers that can be confused with each other
       and about identifiers that mix scripts

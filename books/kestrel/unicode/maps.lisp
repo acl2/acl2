@@ -390,3 +390,101 @@
                                           (mirroring-map-fix map))))
     (if in? mirror nil))
   :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(fty::deftmap simple-case-mapping-map
+  :short "Fixtype of maps from code points to code points,
+          for the simple case mappings."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the type of the tables of the properties
+     @('Simple_Uppercase_Mapping'), @('Simple_Lowercase_Mapping')
+     and @('Simple_Titlecase_Mapping') (see @(see case-mappings)).
+     For example, the @('Simple_Uppercase_Mapping') of
+     U+0061 LATIN SMALL LETTER A is
+     U+0041 LATIN CAPITAL LETTER A."))
+  :key-type code-point
+  :val-type code-point
+  :pred simple-case-mapping-mapp)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define simple-case-mapping-map-lookup ((cp code-point-p)
+                                        (map simple-case-mapping-mapp))
+  :returns (mapping? code-point-option-p)
+  :short "Look up a code point in a map of simple case mappings."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The result is @('nil') if the code point is not in the map."))
+  (b* (((mv in? mapping) (tmap::lookup? (code-point-fix cp)
+                                           (simple-case-mapping-map-fix map))))
+    (if in? mapping nil))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(fty::defprod special-casing
+  :short "Fixtype of the case mappings of a line of @('SpecialCasing.txt')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A line of the file @('SpecialCasing.txt')
+     of the Unicode Character Database
+     gives the lowercase, titlecase and uppercase mappings of a code point,
+     each a sequence of code points,
+     and possibly the conditions under which they apply
+     (see @(see case-mappings)).
+     A value of this type has the three mappings,
+     in the order of the file."))
+  ((lower code-point-list)
+   (title code-point-list)
+   (upper code-point-list))
+  :pred special-casing-p)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(fty::defoption special-casing-option
+  special-casing
+  :short "Fixtype of optional case mappings of a line of
+          @('SpecialCasing.txt')."
+  :pred special-casing-option-p)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(fty::deftmap special-casing-map
+  :short "Fixtype of maps from code points
+          to the case mappings of lines of @('SpecialCasing.txt')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the type of the tables of the lines
+     of the file @('SpecialCasing.txt')
+     (see @(see case-mappings)).
+     For example, the lowercase, titlecase and uppercase mappings of
+     U+00DF LATIN SMALL LETTER SHARP S are
+     U+00DF itself,
+     U+0053 LATIN CAPITAL LETTER S followed by
+     U+0073 LATIN SMALL LETTER S,
+     and two U+0053."))
+  :key-type code-point
+  :val-type special-casing
+  :pred special-casing-mapp)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define special-casing-map-lookup ((cp code-point-p)
+                                   (map special-casing-mapp))
+  :returns (casing? special-casing-option-p)
+  :short "Look up a code point in a map of
+          case mappings of lines of @('SpecialCasing.txt')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The result is @('nil') if the code point is not in the map."))
+  (b* (((mv in? casing) (tmap::lookup? (code-point-fix cp)
+                                          (special-casing-map-fix map))))
+    (if in? casing nil))
+  :hooks (:fix))

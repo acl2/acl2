@@ -132,7 +132,8 @@ def main():
                  "ecomp", "extpict", "ri", "idst", "idty", "skel", "skelk",
                  "skelm", "ass", "wspace", "name", "aliases", "label",
                  "gcb", "incb", "gext", "alpha", "lower", "upper", "cased",
-                 "ci", "wb"]:
+                 "ci", "wb", "suc", "slc", "stc", "uc", "lc", "tc", "cwl",
+                 "cwu", "cwt", "cwcm"]:
         if name not in index:
             die("%s: no column %s" % (sys.argv[1], name))
 
