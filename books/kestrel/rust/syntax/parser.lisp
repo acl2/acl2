@@ -10,7 +10,7 @@
 
 (in-package "RUST$")
 
-(include-book "abstract-syntax-trees")
+(include-book "grammaticality")
 (include-book "abstract-syntax-operations")
 
 (include-book "kestrel/fty/defresult" :dir :system)
@@ -328,6 +328,11 @@
      as rustc's parser does.
      The rest of the token stays, with the span of its characters.")
    (xdoc::p
+    "The functions that tell which tokens start a construct,
+     on which the parser decides,
+     are those of the specification of parsing
+     (see @(see grammaticality)).")
+   (xdoc::p
     "An error ends the parse;
      it says what was expected, and where."))
   :order-subtopics t
@@ -417,148 +422,6 @@
   (if (consp trees)
       (token-tree-span (car trees))
     (irr-span)))
-
-(define next-token ((trees token-tree-listp))
-  :returns (token tokenp)
-  :short "The first token tree, if it is a leaf;
-          a token that no rule writes otherwise."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "The token returned when the first tree is not a leaf
-     is the punctuation token @('~'),
-     which no rule of the syntax writes,
-     so that tests on it fail."))
-  (if (and (consp trees)
-           (token-tree-case (car trees) :leaf))
-      (token+span->token (token-tree-leaf->token (car trees)))
-    (token-punct "~")))
-
-(define next-keyword-p ((name stringp) (trees token-tree-listp))
-  :returns (yes/no booleanp)
-  :short "Check if the next token is a keyword."
-  (equal (next-token trees) (token-keyword name))
-  ///
-  (defrule leaf-when-next-keyword-p
-    (implies (next-keyword-p name trees)
-             (and (consp trees)
-                  (equal (token-tree-kind (car trees)) :leaf)))
-    :rule-classes :forward-chaining
-    :enable next-token))
-
-(define next-punct-p ((value stringp) (trees token-tree-listp))
-  :returns (yes/no booleanp)
-  :short "Check if the next token is a punctuation token."
-  (and (equal (next-token trees) (token-punct value))
-       (not (equal (str-fix value) "~")))
-  ///
-  (defrule leaf-when-next-punct-p
-    (implies (next-punct-p value trees)
-             (and (consp trees)
-                  (equal (token-tree-kind (car trees)) :leaf)))
-    :rule-classes :forward-chaining
-    :enable next-token))
-
-(define next-ident-p ((trees token-tree-listp))
-  :returns (yes/no booleanp)
-  :short "Check if the next token is an identifier."
-  (token-case (next-token trees) :ident)
-  ///
-  (defrule leaf-when-next-ident-p
-    (implies (next-ident-p trees)
-             (and (consp trees)
-                  (equal (token-tree-kind (car trees)) :leaf)
-                  (equal (token-kind (next-token trees)) :ident)))
-    :rule-classes :forward-chaining
-    :enable next-token))
-
-(define next-ident-named-p ((name stringp) (trees token-tree-listp))
-  :returns (yes/no booleanp)
-  :short "Check if the next token is a non-raw identifier
-          with a given name, such as a weak keyword."
-  (b* ((token (next-token trees)))
-    (and (token-case token :ident)
-         (not (token-ident->raw token))
-         (equal (token-ident->name token) (str-fix name))))
-  ///
-  (defrule leaf-when-next-ident-named-p
-    (implies (next-ident-named-p name trees)
-             (and (consp trees)
-                  (equal (token-tree-kind (car trees)) :leaf)))
-    :rule-classes :forward-chaining
-    :enable next-token))
-
-(define next-lifetime-p ((trees token-tree-listp))
-  :returns (yes/no booleanp)
-  :short "Check if the next token is a lifetime."
-  (token-case (next-token trees) :lifetime)
-  ///
-  (defrule leaf-when-next-lifetime-p
-    (implies (next-lifetime-p trees)
-             (and (consp trees)
-                  (equal (token-tree-kind (car trees)) :leaf)
-                  (equal (token-kind (next-token trees)) :lifetime)))
-    :rule-classes :forward-chaining
-    :enable next-token))
-
-(define next-lit-p ((trees token-tree-listp))
-  :returns (yes/no booleanp)
-  :short "Check if the next token is a literal."
-  (token-case (next-token trees) :lit)
-  ///
-  (defrule leaf-when-next-lit-p
-    (implies (next-lit-p trees)
-             (and (consp trees)
-                  (equal (token-tree-kind (car trees)) :leaf)
-                  (equal (token-kind (next-token trees)) :lit)))
-    :rule-classes :forward-chaining
-    :enable next-token))
-
-(define next-doc-comment-p ((style doc-stylep) (trees token-tree-listp))
-  :returns (yes/no booleanp)
-  :short "Check if the next token is a doc comment of a given style."
-  (b* ((token (next-token trees)))
-    (and (token-case token :doc-comment)
-         (equal (token-doc-comment->style token) (doc-style-fix style))))
-  ///
-  (defrule leaf-when-next-doc-comment-p
-    (implies (next-doc-comment-p style trees)
-             (and (consp trees)
-                  (equal (token-tree-kind (car trees)) :leaf)
-                  (equal (token-kind (next-token trees)) :doc-comment)))
-    :rule-classes :forward-chaining
-    :enable next-token))
-
-(define next-group-p ((delim delimp) (trees token-tree-listp))
-  :returns (yes/no booleanp)
-  :short "Check if the next token tree is a delimited group
-          with a given delimiter."
-  (and (consp trees)
-       (token-tree-case (car trees) :delimited)
-       (equal (token-tree-delimited->delim (car trees))
-              (delim-fix delim)))
-  ///
-  (defrule delimited-when-next-group-p
-    (implies (next-group-p delim trees)
-             (and (consp trees)
-                  (equal (token-tree-kind (car trees)) :delimited)))
-    :rule-classes :forward-chaining))
-
-(define next-path-start-p ((trees token-tree-listp))
-  :returns (yes/no booleanp)
-  :short "Check if the next token can start a path
-          that is not qualified."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is @('::'), an identifier, or one of
-     @('super'), @('self'), @('Self'), and @('crate')."))
-  (or (next-punct-p "::" trees)
-      (next-ident-p trees)
-      (next-keyword-p "super" trees)
-      (next-keyword-p "self" trees)
-      (next-keyword-p "Self" trees)
-      (next-keyword-p "crate" trees)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -736,22 +599,6 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Constructs that contain no expressions, types, or patterns.
-
-(define next-path-ident-segment-p ((trees token-tree-listp))
-  :returns (yes/no booleanp)
-  :short "Check if the next token is a path identifier segment."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is an identifier, or one of
-     @('super'), @('self'), @('Self'), and @('crate').
-     The segment @('$crate') is not in source text,
-     where rustc's parser rejects it (see @(tsee path-ident-segment))."))
-  (or (next-ident-p trees)
-      (next-keyword-p "super" trees)
-      (next-keyword-p "self" trees)
-      (next-keyword-p "Self" trees)
-      (next-keyword-p "crate" trees)))
 
 (define parse-path-ident-segment ((trees token-tree-listp))
   :returns (mv (segment path-ident-segment-resultp)
@@ -1016,23 +863,6 @@
          (token-tree-span (car trees)))
         (t (last-consumed-span (cdr trees) rest default))))
 
-(define outer-attribute-start-p ((trees token-tree-listp))
-  :returns (yes/no booleanp)
-  :short "Check if an outer attribute starts the token trees:
-          @('#') and a bracketed group, or an outer doc comment."
-  (or (next-doc-comment-p (doc-style-outer) trees)
-      (and (next-punct-p "#" trees)
-           (next-group-p (delim-bracket) (cdr trees)))))
-
-(define inner-attribute-start-p ((trees token-tree-listp))
-  :returns (yes/no booleanp)
-  :short "Check if an inner attribute starts the token trees:
-          @('#'), @('!'), and a bracketed group, or an inner doc comment."
-  (or (next-doc-comment-p (doc-style-inner) trees)
-      (and (next-punct-p "#" trees)
-           (next-punct-p "!" (cdr trees))
-           (next-group-p (delim-bracket) (cddr trees)))))
-
 (define next-gt-like-p ((trees token-tree-listp))
   :returns (yes/no booleanp)
   :short "Check if the next token is @('>') or one that starts with it
@@ -1041,58 +871,6 @@
       (next-punct-p ">>" trees)
       (next-punct-p ">=" trees)
       (next-punct-p ">>=" trees)))
-
-(define next-qpath-start-p ((trees token-tree-listp))
-  :returns (yes/no booleanp)
-  :short "Check if the next token can start a qualified path:
-          @('<') or @('<<')."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is rustc's @('is_qpath_start').
-     A type that starts with another token beginning with @('<')
-     cannot be parsed, since the rest of the token cannot start a type."))
-  (or (next-punct-p "<" trees)
-      (next-punct-p "<<" trees)))
-
-(define next-angle-args-start-p ((trees token-tree-listp))
-  :returns (yes/no booleanp)
-  :short "Check if the next token can start generic arguments
-          after a path segment: @('<'), @('<<'), or @('<-')."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "These are the tokens that start arguments in rustc's parser,
-     besides @('('), which starts the arguments of a function trait.
-     A @('<-') gives its @('<') to the arguments
-     and leaves @('-'), which starts a negative literal.
-     Neither @('<=') nor @('<<=') starts arguments,
-     so that @('x as u8 <= y') is a comparison."))
-  (or (next-punct-p "<" trees)
-      (next-punct-p "<<" trees)
-      (next-punct-p "<-" trees)))
-
-(define next-plus-like-p ((trees token-tree-listp))
-  :returns (yes/no booleanp)
-  :short "Check if the next token is @('+') or @('+=')."
-  (or (next-punct-p "+" trees)
-      (next-punct-p "+=" trees)))
-
-(define next-bound-start-p ((trees token-tree-listp))
-  :returns (yes/no booleanp)
-  :short "Check if the next token can start a type parameter bound."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is rustc's @('can_begin_bound') without the tokens
-     of unstable features (@('!'), @('~'), @('const'), @('async')):
-     a path, a lifetime, @('?'), @('for'), @('('), or @('use')."))
-  (or (next-path-start-p trees)
-      (next-lifetime-p trees)
-      (next-punct-p "?" trees)
-      (next-keyword-p "for" trees)
-      (next-group-p (delim-paren) trees)
-      (next-keyword-p "use" trees)))
 
 (define next-fn-front-matter-p ((trees token-tree-listp))
   :returns (yes/no booleanp)
@@ -1121,81 +899,6 @@
       (next-literal-start-p trees)
       (next-punct-p "-" trees)))
 
-(define next-type-start-p ((trees token-tree-listp))
-  :returns (yes/no booleanp)
-  :short "Check if the next token can start a type."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is rustc's @('can_begin_type'):
-     a path, a qualified path, a parenthesized or bracketed group,
-     @('!'), @('*'), @('&'), @('&&'), @('?'), @('_'), a lifetime,
-     or one of the keywords
-     @('for'), @('impl'), @('fn'), @('unsafe'), @('extern'), @('typeof'),
-     and @('dyn')."))
-  (or (next-path-start-p trees)
-      (next-qpath-start-p trees)
-      (next-group-p (delim-paren) trees)
-      (next-group-p (delim-bracket) trees)
-      (next-punct-p "!" trees)
-      (next-punct-p "*" trees)
-      (next-punct-p "&" trees)
-      (next-punct-p "&&" trees)
-      (next-punct-p "?" trees)
-      (next-punct-p "_" trees)
-      (next-lifetime-p trees)
-      (next-keyword-p "for" trees)
-      (next-keyword-p "impl" trees)
-      (next-keyword-p "fn" trees)
-      (next-keyword-p "unsafe" trees)
-      (next-keyword-p "extern" trees)
-      (next-keyword-p "typeof" trees)
-      (next-keyword-p "dyn" trees)))
-
-(define isolated-self-p ((trees token-tree-listp))
-  :returns (yes/no booleanp)
-  :short "Check if the next token is @('self'),
-          not followed by @('::')."
-  (and (next-keyword-p "self" trees)
-       (not (next-punct-p "::" (cdr trees))))
-  ///
-  (defrule leaf-when-isolated-self-p
-    (implies (isolated-self-p trees)
-             (and (consp trees)
-                  (equal (token-tree-kind (car trees)) :leaf)))
-    :rule-classes :forward-chaining))
-
-(define self-param-start-p ((trees token-tree-listp))
-  :returns (yes/no booleanp)
-  :short "Check if a self parameter starts the token trees,
-          after its outer attributes."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "These are the forms of rustc's @('parse_self_param'):
-     @('self'), @('mut self'),
-     and @('&') with an optional lifetime and an optional @('mut')
-     before @('self'),
-     where @('self') is not followed by @('::').
-     rustc's parser also takes @('*self'), @('*mut self'),
-     and @('*const self') for self parameters, which are errors,
-     so they are here too."))
-  (b* ((after-and (if (next-lifetime-p (cdr trees))
-                      (cddr trees)
-                    (cdr trees))))
-    (or (isolated-self-p trees)
-        (and (next-keyword-p "mut" trees)
-             (isolated-self-p (cdr trees)))
-        (and (next-punct-p "&" trees)
-             (or (isolated-self-p after-and)
-                 (and (next-keyword-p "mut" after-and)
-                      (isolated-self-p (cdr after-and)))))
-        (and (next-punct-p "*" trees)
-             (or (isolated-self-p (cdr trees))
-                 (and (or (next-keyword-p "mut" (cdr trees))
-                          (next-keyword-p "const" (cdr trees)))
-                      (isolated-self-p (cddr trees))))))))
-
 (define skip-outer-attributes ((trees token-tree-listp))
   :returns (rest token-tree-listp)
   :short "The token trees after the outer attributes at their start."
@@ -1206,65 +909,6 @@
          (skip-outer-attributes (cddr trees)))
         (t (token-tree-list-fix trees)))
   :measure (len trees))
-
-(define next-ident-like-p ((trees token-tree-listp))
-  :returns (yes/no booleanp)
-  :short "Check if the next token is an identifier, a keyword, or @('_'),
-          which are all identifier tokens in rustc's parser."
-  (or (next-ident-p trees)
-      (token-case (next-token trees) :keyword)
-      (next-punct-p "_" trees)))
-
-(define named-param-start-p ((trees token-tree-listp))
-  :returns (yes/no booleanp)
-  :short "Check if a parameter of a function pointer type
-          starts with a pattern and a colon."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is rustc's @('is_named_param'):
-     an optional @('&'), @('&&'), or @('mut'),
-     then an identifier token (see @(tsee next-ident-like-p)),
-     then @(':')."))
-  (b* ((trees1 (if (or (next-punct-p "&" trees)
-                       (next-punct-p "&&" trees)
-                       (next-keyword-p "mut" trees))
-                   (cdr trees)
-                 trees)))
-    (and (next-ident-like-p trees1)
-         (next-punct-p ":" (cdr trees1)))))
-
-(define generics-over-qpath-p ((trees token-tree-listp))
-  :returns (yes/no booleanp)
-  :short "Check if a @('<') at the start of the token trees
-          starts generic parameters, not a qualified path,
-          as rustc's parser decides."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is rustc's @('choose_generics_over_qpath'):
-     @('<') followed by @('#') or @('>'),
-     or by a lifetime, an identifier, a keyword, or @('_')
-     that is followed by @('>'), @(','), @(':'), @('='), or @('?'),
-     or by @('const').
-     After @('where'), generic parameters are an error,
-     so @('where <T>::A: Copy') is rejected."))
-  (b* (((unless (next-punct-p "<" trees)) nil)
-       (trees1 (cdr trees))
-       (token1 (next-token trees1))
-       (trees2 (cdr trees1)))
-    (or (next-punct-p "#" trees1)
-        (next-punct-p ">" trees1)
-        (next-keyword-p "const" trees1)
-        (and (or (next-lifetime-p trees1)
-                 (next-ident-p trees1)
-                 (token-case token1 :keyword)
-                 (next-punct-p "_" trees1))
-             (or (next-punct-p ">" trees2)
-                 (next-punct-p "," trees2)
-                 (next-punct-p ":" trees2)
-                 (next-punct-p "=" trees2)
-                 (next-punct-p "?" trees2))))))
 
 (define type-path-single-segment ((ty typep))
   :returns (mv (yes/no booleanp)
@@ -1291,7 +935,7 @@
   :returns (mv (yes/no booleanp)
                (simple simple-pathp))
   :short "The simple path that a path in an expression is,
-          if it has no generic arguments."
+          if it has no generic or function arguments."
   (b* (((path-in-expression path) path)
        ((unless (path-expr-segments-without-args-p path.segments))
         (mv nil (irr-simple-path))))
@@ -1304,6 +948,7 @@
      :returns (yes/no booleanp)
      (or (endp segs)
          (and (not (path-expr-segment->generic-args (car segs)))
+              (not (path-expr-segment->type-path-fn (car segs)))
               (path-expr-segments-without-args-p (cdr segs)))))
    (define path-expr-segment-list->idents ((segs path-expr-segment-listp))
      :returns (idents path-ident-segment-listp)
@@ -1684,7 +1329,7 @@
     (xdoc::topstring
      (xdoc::p
       "This is a block, a literal, @('-') and a literal,
-       or a path of one segment without generic arguments:
+       or a path of one segment without arguments:
        the expressions that rustc's parser takes there without braces
        (its @('expr_is_valid_const_arg')),
        where @('true') and @('false') are literals.
@@ -1735,6 +1380,8 @@
                        (consp path.segments)
                        (atom (cdr path.segments))
                        (not (path-expr-segment->generic-args
+                             (car path.segments)))
+                       (not (path-expr-segment->type-path-fn
                              (car path.segments)))))
           (mv (parser-error "const argument in braces" trees)
               (irr-span)

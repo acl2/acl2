@@ -1,0 +1,2122 @@
+; Rust Library
+;
+; Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+;
+; License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+;
+; Author: Eric McCarthy (bendyarm on GitHub)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(in-package "RUST$")
+
+(include-book "abstract-syntax-tokens")
+(include-book "token-tree-operations")
+
+(local (include-book "kestrel/lists-light/len" :dir :system))
+(local (include-book "kestrel/utilities/ordinals" :dir :system))
+
+(acl2::controlled-configuration)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defxdoc+ grammaticality
+  :parents (syntax-for-tools)
+  :short "Which abstract syntax trees are grammatical."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Together with the token trees of abstract syntax trees
+     (see @(see abstract-syntax-tokens)),
+     the predicates here specify parsing:
+     a parser is to return a grammatical tree
+     whose token trees, glued as the lexer would glue them,
+     are its input,
+     and to return every grammatical tree from its token trees.
+     The fixtypes of the abstract syntax allow more than the syntax of Rust;
+     a tree is grammatical when the syntax allows it,
+     with the shape that rustc's parser gives it.
+     The grammar that these predicates go with is
+     the syntactic grammar in @('grammar/syntactic-grammar.abnf').")
+   (xdoc::p
+    "A predicate checks conditions of three kinds:")
+   (xdoc::ul
+    (xdoc::li
+     "What the rule of a constructor requires of its parts,
+      where the fixtype allows more:
+      for instance, a tuple type of one element has a comma after it,
+      a trait bound does not have both @('?') and @('for'),
+      and a list has a separator after its last element
+      only if it has an element.")
+    (xdoc::li
+     "The rules that choose among the constructors of a fixtype,
+      such as @('TypeNoBounds') among types,
+      and the restrictions of a fixtype to some of its values,
+      such as the expressions that a const generic argument can be.")
+    (xdoc::li
+     "The side conditions of the syntactic grammar,
+      @('[SC17]') onward
+      (@('[SC1]') to @('[SC16]') are those of the lexical grammar):
+      where the rules are ambiguous,
+      they say which reading is the tree, as rustc's parser decides,
+      and they record where rustc's parser accepts less than the rules."))
+   (xdoc::p
+    "Some conditions depend on the place of a construct:
+     on whether a type may have bounds there,
+     and on the token trees that follow it.
+     The predicates take the place as arguments.
+     The token trees that follow a construct
+     are those after it within the innermost delimited group
+     that contains it, or within the whole input:
+     the predicate of a construct computes them for its parts,
+     from the token trees of the parts that come after
+     (see @(see abstract-syntax-tokens))
+     and from those that follow the construct.
+     So the side condition @('[SC17]'),
+     which says that a construct takes all that it can,
+     is checked on what follows each construct:
+     for instance, where a type may have bounds,
+     a type path is not followed by @('+'),
+     since the type would then be a trait object type
+     whose first bound is the path.")
+   (xdoc::p
+    "The parser decides on the same tokens,
+     so the functions that tell which tokens
+     start the constructs of the grammar
+     are here, and the parser uses them.")
+   (xdoc::p
+    "At this time,
+     the predicates cover the constructs that the parser parses
+     (see @(see parser)):
+     paths, generic arguments and parameters, types, trait bounds,
+     where clauses, and attributes,
+     with the expressions and patterns that these use.
+     They are false on the other expressions and patterns."))
+  :order-subtopics t
+  :default-parent t)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The tokens at the start of token trees.
+
+(define next-token ((trees token-tree-listp))
+  :returns (token tokenp)
+  :short "The first token tree, if it is a leaf;
+          a token that no rule writes otherwise."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The token returned when the first tree is not a leaf
+     is the punctuation token @('~'),
+     which no rule of the syntax writes,
+     so that tests on it fail."))
+  (if (and (consp trees)
+           (token-tree-case (car trees) :leaf))
+      (token+span->token (token-tree-leaf->token (car trees)))
+    (token-punct "~")))
+
+(define next-keyword-p ((name stringp) (trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token is a keyword."
+  (equal (next-token trees) (token-keyword name))
+  ///
+  (defrule leaf-when-next-keyword-p
+    (implies (next-keyword-p name trees)
+             (and (consp trees)
+                  (equal (token-tree-kind (car trees)) :leaf)))
+    :rule-classes :forward-chaining
+    :enable next-token))
+
+(define next-punct-p ((value stringp) (trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token is a punctuation token."
+  (and (equal (next-token trees) (token-punct value))
+       (not (equal (str-fix value) "~")))
+  ///
+  (defrule leaf-when-next-punct-p
+    (implies (next-punct-p value trees)
+             (and (consp trees)
+                  (equal (token-tree-kind (car trees)) :leaf)))
+    :rule-classes :forward-chaining
+    :enable next-token))
+
+(define next-ident-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token is an identifier."
+  (token-case (next-token trees) :ident)
+  ///
+  (defrule leaf-when-next-ident-p
+    (implies (next-ident-p trees)
+             (and (consp trees)
+                  (equal (token-tree-kind (car trees)) :leaf)
+                  (equal (token-kind (next-token trees)) :ident)))
+    :rule-classes :forward-chaining
+    :enable next-token))
+
+(define next-ident-named-p ((name stringp) (trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token is a non-raw identifier
+          with a given name, such as a weak keyword."
+  (b* ((token (next-token trees)))
+    (and (token-case token :ident)
+         (not (token-ident->raw token))
+         (equal (token-ident->name token) (str-fix name))))
+  ///
+  (defrule leaf-when-next-ident-named-p
+    (implies (next-ident-named-p name trees)
+             (and (consp trees)
+                  (equal (token-tree-kind (car trees)) :leaf)))
+    :rule-classes :forward-chaining
+    :enable next-token))
+
+(define next-lifetime-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token is a lifetime."
+  (token-case (next-token trees) :lifetime)
+  ///
+  (defrule leaf-when-next-lifetime-p
+    (implies (next-lifetime-p trees)
+             (and (consp trees)
+                  (equal (token-tree-kind (car trees)) :leaf)
+                  (equal (token-kind (next-token trees)) :lifetime)))
+    :rule-classes :forward-chaining
+    :enable next-token))
+
+(define next-lit-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token is a literal."
+  (token-case (next-token trees) :lit)
+  ///
+  (defrule leaf-when-next-lit-p
+    (implies (next-lit-p trees)
+             (and (consp trees)
+                  (equal (token-tree-kind (car trees)) :leaf)
+                  (equal (token-kind (next-token trees)) :lit)))
+    :rule-classes :forward-chaining
+    :enable next-token))
+
+(define next-doc-comment-p ((style doc-stylep) (trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token is a doc comment of a given style."
+  (b* ((token (next-token trees)))
+    (and (token-case token :doc-comment)
+         (equal (token-doc-comment->style token) (doc-style-fix style))))
+  ///
+  (defrule leaf-when-next-doc-comment-p
+    (implies (next-doc-comment-p style trees)
+             (and (consp trees)
+                  (equal (token-tree-kind (car trees)) :leaf)
+                  (equal (token-kind (next-token trees)) :doc-comment)))
+    :rule-classes :forward-chaining
+    :enable next-token))
+
+(define next-group-p ((delim delimp) (trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token tree is a delimited group
+          with a given delimiter."
+  (and (consp trees)
+       (token-tree-case (car trees) :delimited)
+       (equal (token-tree-delimited->delim (car trees))
+              (delim-fix delim)))
+  ///
+  (defrule delimited-when-next-group-p
+    (implies (next-group-p delim trees)
+             (and (consp trees)
+                  (equal (token-tree-kind (car trees)) :delimited)))
+    :rule-classes :forward-chaining))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The tokens that start constructs.
+
+(define next-path-start-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token can start a path
+          that is not qualified."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is @('::'), an identifier, or one of
+     @('super'), @('self'), @('Self'), and @('crate')."))
+  (or (next-punct-p "::" trees)
+      (next-ident-p trees)
+      (next-keyword-p "super" trees)
+      (next-keyword-p "self" trees)
+      (next-keyword-p "Self" trees)
+      (next-keyword-p "crate" trees)))
+
+(define next-path-ident-segment-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token is a path identifier segment."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is an identifier, or one of
+     @('super'), @('self'), @('Self'), and @('crate').
+     The segment @('$crate') is not in source text,
+     where rustc's parser rejects it (see @(tsee path-ident-segment))."))
+  (or (next-ident-p trees)
+      (next-keyword-p "super" trees)
+      (next-keyword-p "self" trees)
+      (next-keyword-p "Self" trees)
+      (next-keyword-p "crate" trees)))
+
+(define outer-attribute-start-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if an outer attribute starts the token trees:
+          @('#') and a bracketed group, or an outer doc comment."
+  (or (next-doc-comment-p (doc-style-outer) trees)
+      (and (next-punct-p "#" trees)
+           (next-group-p (delim-bracket) (cdr trees)))))
+
+(define inner-attribute-start-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if an inner attribute starts the token trees:
+          @('#'), @('!'), and a bracketed group, or an inner doc comment."
+  (or (next-doc-comment-p (doc-style-inner) trees)
+      (and (next-punct-p "#" trees)
+           (next-punct-p "!" (cdr trees))
+           (next-group-p (delim-bracket) (cddr trees)))))
+
+(define attribute-start-p ((style doc-stylep) (trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if an attribute of a given style starts the token trees."
+  (doc-style-case style
+                  :outer (outer-attribute-start-p trees)
+                  :inner (inner-attribute-start-p trees)))
+
+(define next-qpath-start-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token can start a qualified path:
+          @('<') or @('<<')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is rustc's @('is_qpath_start').
+     A type that starts with another token beginning with @('<')
+     cannot be parsed, since the rest of the token cannot start a type."))
+  (or (next-punct-p "<" trees)
+      (next-punct-p "<<" trees)))
+
+(define next-angle-args-start-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token can start generic arguments
+          after a path segment: @('<'), @('<<'), or @('<-')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These are the tokens that start arguments in rustc's parser,
+     besides @('('), which starts the arguments of a function trait.
+     A @('<-') gives its @('<') to the arguments
+     and leaves @('-'), which starts a negative literal.
+     Neither @('<=') nor @('<<=') starts arguments,
+     so that @('x as u8 <= y') is a comparison."))
+  (or (next-punct-p "<" trees)
+      (next-punct-p "<<" trees)
+      (next-punct-p "<-" trees)))
+
+(define next-plus-like-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token is @('+') or @('+=')."
+  (or (next-punct-p "+" trees)
+      (next-punct-p "+=" trees)))
+
+(define next-bound-start-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token can start a type parameter bound."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is rustc's @('can_begin_bound') without the tokens
+     of unstable features (@('!'), @('~'), @('const'), @('async')):
+     a path, a lifetime, @('?'), @('for'), @('('), or @('use')."))
+  (or (next-path-start-p trees)
+      (next-lifetime-p trees)
+      (next-punct-p "?" trees)
+      (next-keyword-p "for" trees)
+      (next-group-p (delim-paren) trees)
+      (next-keyword-p "use" trees)))
+
+(define next-type-start-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token can start a type."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is rustc's @('can_begin_type'):
+     a path, a qualified path, a parenthesized or bracketed group,
+     @('!'), @('*'), @('&'), @('&&'), @('?'), @('_'), a lifetime,
+     or one of the keywords
+     @('for'), @('impl'), @('fn'), @('unsafe'), @('extern'), @('typeof'),
+     and @('dyn')."))
+  (or (next-path-start-p trees)
+      (next-qpath-start-p trees)
+      (next-group-p (delim-paren) trees)
+      (next-group-p (delim-bracket) trees)
+      (next-punct-p "!" trees)
+      (next-punct-p "*" trees)
+      (next-punct-p "&" trees)
+      (next-punct-p "&&" trees)
+      (next-punct-p "?" trees)
+      (next-punct-p "_" trees)
+      (next-lifetime-p trees)
+      (next-keyword-p "for" trees)
+      (next-keyword-p "impl" trees)
+      (next-keyword-p "fn" trees)
+      (next-keyword-p "unsafe" trees)
+      (next-keyword-p "extern" trees)
+      (next-keyword-p "typeof" trees)
+      (next-keyword-p "dyn" trees)))
+
+(define isolated-self-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token is @('self'),
+          not followed by @('::')."
+  (and (next-keyword-p "self" trees)
+       (not (next-punct-p "::" (cdr trees))))
+  ///
+  (defrule leaf-when-isolated-self-p
+    (implies (isolated-self-p trees)
+             (and (consp trees)
+                  (equal (token-tree-kind (car trees)) :leaf)))
+    :rule-classes :forward-chaining))
+
+(define self-param-start-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if a self parameter starts the token trees,
+          after its outer attributes."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These are the forms of rustc's @('parse_self_param'):
+     @('self'), @('mut self'),
+     and @('&') with an optional lifetime and an optional @('mut')
+     before @('self'),
+     where @('self') is not followed by @('::').
+     rustc's parser also takes @('*self'), @('*mut self'),
+     and @('*const self') for self parameters, which are errors,
+     so they are here too."))
+  (b* ((after-and (if (next-lifetime-p (cdr trees))
+                      (cddr trees)
+                    (cdr trees))))
+    (or (isolated-self-p trees)
+        (and (next-keyword-p "mut" trees)
+             (isolated-self-p (cdr trees)))
+        (and (next-punct-p "&" trees)
+             (or (isolated-self-p after-and)
+                 (and (next-keyword-p "mut" after-and)
+                      (isolated-self-p (cdr after-and)))))
+        (and (next-punct-p "*" trees)
+             (or (isolated-self-p (cdr trees))
+                 (and (or (next-keyword-p "mut" (cdr trees))
+                          (next-keyword-p "const" (cdr trees)))
+                      (isolated-self-p (cddr trees))))))))
+
+(define next-ident-like-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token is an identifier, a keyword, or @('_'),
+          which are all identifier tokens in rustc's parser."
+  (or (next-ident-p trees)
+      (token-case (next-token trees) :keyword)
+      (next-punct-p "_" trees)))
+
+(define named-param-start-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if a parameter of a function pointer type
+          starts with a pattern and a colon."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is rustc's @('is_named_param'):
+     an optional @('&'), @('&&'), or @('mut'),
+     then an identifier token (see @(tsee next-ident-like-p)),
+     then @(':')."))
+  (b* ((trees1 (if (or (next-punct-p "&" trees)
+                       (next-punct-p "&&" trees)
+                       (next-keyword-p "mut" trees))
+                   (cdr trees)
+                 trees)))
+    (and (next-ident-like-p trees1)
+         (next-punct-p ":" (cdr trees1)))))
+
+(define generics-over-qpath-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if a @('<') at the start of the token trees
+          starts generic parameters, not a qualified path,
+          as rustc's parser decides."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is rustc's @('choose_generics_over_qpath'):
+     @('<') followed by @('#') or @('>'),
+     or by a lifetime, an identifier, a keyword, or @('_')
+     that is followed by @('>'), @(','), @(':'), @('='), or @('?'),
+     or by @('const').
+     After @('where'), generic parameters are an error,
+     so @('where <T>::A: Copy') is rejected."))
+  (b* (((unless (next-punct-p "<" trees)) nil)
+       (trees1 (cdr trees))
+       (token1 (next-token trees1))
+       (trees2 (cdr trees1)))
+    (or (next-punct-p "#" trees1)
+        (next-punct-p ">" trees1)
+        (next-keyword-p "const" trees1)
+        (and (or (next-lifetime-p trees1)
+                 (next-ident-p trees1)
+                 (token-case token1 :keyword)
+                 (next-punct-p "_" trees1))
+             (or (next-punct-p ">" trees2)
+                 (next-punct-p "," trees2)
+                 (next-punct-p ":" trees2)
+                 (next-punct-p "=" trees2)
+                 (next-punct-p "?" trees2))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The tokens that continue constructs.
+
+(define path-continues-p ((follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the token trees that follow a path
+          continue it with another segment:
+          @('::') and the start of a path identifier segment."
+  (and (next-punct-p "::" follow)
+       (next-path-ident-segment-p (cdr follow))))
+
+(define type-path-args-start-p ((follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the token trees that follow a segment of a type path
+          start its generic arguments or its function arguments,
+          possibly after @('::')."
+  (or (next-angle-args-start-p follow)
+      (next-group-p (delim-paren) follow)
+      (and (next-punct-p "::" follow)
+           (or (next-angle-args-start-p (cdr follow))
+               (next-group-p (delim-paren) (cdr follow))))))
+
+(define expr-path-args-start-p ((follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the token trees that follow a segment
+          of a path in an expression
+          start its generic arguments or its function arguments,
+          after @('::')."
+  (and (next-punct-p "::" follow)
+       (or (next-angle-args-start-p (cdr follow))
+           (next-group-p (delim-paren) (cdr follow)))))
+
+(define macro-args-start-p ((follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the token trees that follow a path
+          are @('!') and a delimited group,
+          which make the path the path of a macro invocation."
+  (and (next-punct-p "!" follow)
+       (consp (cdr follow))
+       (token-tree-case (cadr follow) :delimited)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The token trees that follow the parts of a construct.
+
+; These functions compute, from the token trees of the parts of a construct,
+; the token trees that follow one of its parts.
+; Their tests are here, and not in the predicates of grammaticality below,
+; so that they do not rule the recursive calls of those predicates.
+
+(define follow-in-list ((sep token-tree-listp)
+                        (rest token-tree-listp)
+                        (follow token-tree-listp))
+  :returns (follow1 token-tree-listp)
+  :short "The token trees that follow an element of a list:
+          the separator and the token trees of the elements after it,
+          if there are any, and then what follows the list."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The token trees of the elements after it, @('rest'),
+     are empty exactly when there are no elements after it,
+     since every element of the lists that this is used for
+     has tokens."))
+  (b* ((rest (token-tree-list-fix rest)))
+    (if (consp rest)
+        (append (token-tree-list-fix sep)
+                rest
+                (token-tree-list-fix follow))
+      (token-tree-list-fix follow))))
+
+(define final-plus ((flag booleanp))
+  :returns (trees token-tree-listp)
+  :short "The token trees of an optional @('+') after the last bound."
+  (if flag (punct "+") nil))
+
+(define bounds-tail-token-trees ((more type-param-bound-listp)
+                                 (flag booleanp))
+  :returns (trees token-tree-listp)
+  :short "The token trees after the first of some bounds:
+          @('+') and the other bounds, if there are any,
+          and the final @('+'), if there is one."
+  (append (if (consp more)
+              (append (punct "+") (type-param-bound-list-token-trees more))
+            nil)
+          (final-plus flag)))
+
+(define as-trait-token-trees ((trait type-path-optionp))
+  :returns (trees token-tree-listp)
+  :short "The token trees of the optional @('as') and trait
+          of a qualified path type."
+  (type-path-option-case trait
+                         :some (append (kw "as")
+                                       (type-path-token-trees trait.val))
+                         :none nil))
+
+(define default-type-token-trees ((default type-optionp))
+  :returns (trees token-tree-listp)
+  :short "The token trees of the optional @('=') and default type
+          of a type parameter."
+  (type-option-case default
+                    :some (append (punct "=") (type-token-trees default.val))
+                    :none nil))
+
+(define default-expression-token-trees ((default expression-optionp))
+  :returns (trees token-tree-listp)
+  :short "The token trees of the optional @('=') and default
+          of a const parameter."
+  (expression-option-case default
+                          :some (append (punct "=")
+                                        (expression-token-trees default.val))
+                          :none nil))
+
+(define eq-token-trees ((eq-eq booleanp))
+  :returns (trees token-tree-listp)
+  :short "The token trees of the @('=') or @('==') of a type equality."
+  (punct (if eq-eq "==" "=")))
+
+(define param-type-token-trees ((type type-optionp))
+  :returns (trees token-tree-listp)
+  :short "The token trees after the colon of a parameter with a pattern:
+          its type, or @('...')."
+  (type-option-case type
+                    :some (type-token-trees type.val)
+                    :none (punct "...")))
+
+(define trait-bound-path-follow ((paren booleanp) (follow token-tree-listp))
+  :returns (follow1 token-tree-listp)
+  :short "The token trees that follow the path of a trait bound."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "When the bound is in parentheses, the path ends the group;
+     otherwise what follows the path is what follows the bound."))
+  (if paren nil (token-tree-list-fix follow)))
+
+(define generic-param-after-attrs-token-trees ((x generic-paramp))
+  :returns (trees token-tree-listp)
+  :short "The token trees of a generic parameter after its outer attributes."
+  (generic-param-token-trees
+   (generic-param-case x
+                       :lifetime-param (change-lifetime-param x :attrs nil)
+                       :type-param (change-type-param x :attrs nil)
+                       :const-param (change-const-param x :attrs nil))))
+
+(define function-param-after-attrs-token-trees ((x function-paramp))
+  :returns (trees token-tree-listp)
+  :short "The token trees of a function parameter after its outer attributes."
+  (function-param-token-trees
+   (function-param-case
+    x
+    :function-param-pattern (change-function-param-pattern x :attrs nil)
+    :variadic (change-function-param-variadic x :attrs nil)
+    :type (change-function-param-type x :attrs nil))))
+
+(define self-param-after-attrs-token-trees ((x self-paramp))
+  :returns (trees token-tree-listp)
+  :short "The token trees of a self parameter after its outer attributes."
+  (self-param-token-trees
+   (self-param-case x
+                    :shorthand-self (change-shorthand-self x :attrs nil)
+                    :typed-self (change-typed-self x :attrs nil))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The conditions that the predicates of grammaticality check
+; on the parts of a construct, other than the grammaticality of the parts.
+; They are functions of their own, for the same reason as above.
+
+(define sep-after-element-okp ((nonempty booleanp) (flag booleanp))
+  :returns (yes/no booleanp)
+  :short "Check that a separator after the last element of a list
+          is there only if the list has an element."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is what the rules of lists with an optional last separator
+     require, such as @('GenericArgs ::= < > | < (GenericArg ,)* GenericArg ,? >'),
+     where the fixtype has a list and a flag for the separator."))
+  (or (and nonempty t) (not flag)))
+
+(define tuple-type-elements-okp ((elements type-listp) (final-comma booleanp))
+  :returns (yes/no booleanp)
+  :short "Check the comma after the last element of a tuple type."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The rule @('TupleType ::= ( ) | ( (Type ,)+ Type? )')
+     has a comma after the last element only if there is an element,
+     and after a single element always:
+     a single type in parentheses without a comma
+     is a parenthesized type."))
+  (b* ((elements (type-list-fix elements)))
+    (and (or (consp elements) (not final-comma))
+         (or (not (and (consp elements) (endp (cdr elements))))
+             (and final-comma t)))))
+
+(define type-path-segment-okp ((colons booleanp)
+                               (generic-args generic-args-optionp)
+                               (type-path-fn type-path-fn-optionp))
+  :returns (yes/no booleanp)
+  :short "Check the parts of a segment of a type path."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The rule
+     @('TypePathSegment ::= PathIdentSegment (::? (GenericArgs | TypePathFn))?')
+     has at most one of the generic arguments and the function arguments,
+     and the @('::') only before one of them."))
+  (and (not (and generic-args type-path-fn))
+       (or (not colons) (and generic-args t) (and type-path-fn t))))
+
+(define path-expr-segment-okp ((generic-args generic-args-optionp)
+                               (type-path-fn type-path-fn-optionp))
+  :returns (yes/no booleanp)
+  :short "Check the parts of a segment of a path in an expression."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "It has at most one of the generic arguments
+     and the function arguments."))
+  (not (and generic-args type-path-fn)))
+
+(define trait-bound-okp ((maybe booleanp)
+                         (for-lifetimes generic-params-optionp))
+  :returns (yes/no booleanp)
+  :short "Check that a trait bound does not have both @('?') and @('for')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The rule @('TraitBound ::= (? | ForLifetimes)? TypePath | ...')
+     has one of the two at most."))
+  (not (and maybe for-lifetimes)))
+
+(define bare-function-parameters-okp ((self-param self-param-optionp)
+                                      (parameters function-param-listp)
+                                      (final-comma booleanp))
+  :returns (yes/no booleanp)
+  :short "Check the comma after the last parameter of a bare function type."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A comma after the last parameter is there
+     only if there is a parameter, a self parameter or another."))
+  (or (and self-param t)
+      (consp parameters)
+      (not final-comma)))
+
+(define function-type-qualifiers-okp ((x function-type-qualifiersp))
+  :returns (yes/no booleanp)
+  :short "Check the qualifiers of a function pointer type."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "In @('FunctionTypeQualifiers ::= unsafe? (extern Abi?)?'),
+     the ABI comes only after @('extern');
+     and the ABI is a string literal, raw or not,
+     not a byte string or a C string."))
+  (b* (((function-type-qualifiers x) x))
+    (abi-option-case
+     x.abi
+     :some (b* ((kind (str-lit->kind (abi->literal x.abi.val))))
+             (and x.extern
+                  (str-kind-case kind :plain)))
+     :none t)))
+
+(define shorthand-self-okp ((reference booleanp)
+                            (lifetime lifetime-optionp)
+                            (follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check a shorthand self parameter."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "In @('ShorthandSelf ::= (& | & Lifetime)? mut? self'),
+     the lifetime comes only after @('&').
+     Without @('&'), @('self') is not followed by @(':') [SC17],
+     which would make the parameter a typed one."))
+  (and (or (and reference t) (not lifetime))
+       (or (and reference t) (not (next-punct-p ":" follow)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Side condition [SC17], for the parts of rules that are optional or repeated.
+
+(define absent-or-not-followed-by-p (present
+                                     (value stringp)
+                                     (follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check that an optional part that starts with a punctuation token
+          is there, or that the token trees that follow
+          do not start with that token [SC17]."
+  (or (and present t)
+      (not (next-punct-p value follow))))
+
+(define segment-args-absent-okp ((generic-args generic-args-optionp)
+                                 (type-path-fn type-path-fn-optionp)
+                                 (follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check that a segment of a type path without arguments
+          is not followed by the start of arguments [SC17]."
+  (or (and generic-args t)
+      (and type-path-fn t)
+      (not (type-path-args-start-p follow))))
+
+(define expr-segment-args-absent-okp ((generic-args generic-args-optionp)
+                                      (type-path-fn type-path-fn-optionp)
+                                      (follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check that a segment of a path in an expression without arguments
+          is not followed by the start of arguments [SC17]."
+  (or (and generic-args t)
+      (and type-path-fn t)
+      (not (expr-path-args-start-p follow))))
+
+(define bounds-end-okp ((bounds type-param-bound-listp)
+                        (flag booleanp)
+                        (follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check that type parameter bounds end where they cannot continue
+          [SC17]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Bounds without a final @('+') are not followed by @('+'),
+     nor by @('+='), whose @('+') rustc's parser takes;
+     bounds that are none, or that have a final @('+'),
+     are not followed by the start of a bound."))
+  (if (or (atom bounds) flag)
+      (not (next-bound-start-p follow))
+    (not (next-plus-like-p follow))))
+
+(define where-clause-end-okp ((items where-clause-item-listp)
+                              (final-comma booleanp)
+                              (follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check that the items of a where clause end
+          where they cannot continue [SC17]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Items without a final comma are not followed by a comma;
+     items that are none, or that have a final comma,
+     are not followed by the start of a type,
+     which would start an item."))
+  (if (or (atom items) final-comma)
+      (not (next-type-start-p follow))
+    (not (next-punct-p "," follow))))
+
+(define reference-type-lifetime-okp ((lifetime lifetime-optionp)
+                                     (mut booleanp)
+                                     (type typep))
+  :returns (yes/no booleanp)
+  :short "Check that the lifetime after the @('&') of a reference type
+          is the lifetime of the reference [SC17]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "With neither a lifetime nor @('mut'),
+     the type after @('&') does not start with a lifetime."))
+  (or (and lifetime t)
+      (and mut t)
+      (not (next-lifetime-p (type-token-trees type)))))
+
+(define reference-pattern-mut-okp ((mut booleanp)
+                                   (pattern pattern-no-top-altp))
+  :returns (yes/no booleanp)
+  :short "Check that the @('mut') after the @('&') of a reference pattern
+          is the pattern's [SC17]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Without @('mut'), the pattern after @('&') does not start with it."))
+  (or (and mut t)
+      (not (next-keyword-p "mut" (pattern-no-top-alt-token-trees pattern)))))
+
+(define for-lifetimes-okp ((for-lifetimes generic-params-optionp)
+                           (type typep))
+  :returns (yes/no booleanp)
+  :short "Check that the @('for') before the type of an item of a where clause
+          is the item's [SC17]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Without @('ForLifetimes'), the type does not start with @('for')."))
+  (or (and for-lifetimes t)
+      (not (next-keyword-p "for" (type-token-trees type)))))
+
+(define type-path-single-segment-p ((x typep))
+  :returns (yes/no booleanp)
+  :short "Check if a type is a type path of one segment,
+          without a leading @('::')."
+  (and (type-case x :type-path)
+       (b* (((type-path path) (type-type-path->path x)))
+         (and (not path.leading-colons)
+              (consp path.segments)
+              (endp (cdr path.segments))))))
+
+(define generic-arg-type-okp ((type typep) (follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check that a type that is a generic argument
+          is not the start of an associated item constraint [SC17]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A type path of one segment that is followed by @('=') or @(':')
+     is the name of a @('GenericArgsBinding') or a @('GenericArgsBounds')."))
+  (not (and (type-path-single-segment-p type)
+            (or (next-punct-p "=" follow)
+                (next-punct-p ":" follow)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The rule TypeNoBounds, and trait objects without dyn.
+
+(define type-param-bounds-at-most-one-p ((x type-param-boundsp))
+  :returns (yes/no booleanp)
+  :short "Check if type parameter bounds have at most one bound,
+          and no final @('+')."
+  (b* (((type-param-bounds x) x))
+    (and (atom (cdr x.bounds))
+         (not x.final-plus))))
+
+(define type-no-bounds-p ((x typep))
+  :returns (yes/no booleanp)
+  :short "The rule @('TypeNoBounds'), which chooses among types."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the place of a type where it cannot have bounds
+     separated by @('+'),
+     and where rustc's parser does not continue a type at @('+').
+     The rule admits every constructor of types,
+     but for impl trait types and trait object types,
+     @('ImplTraitTypeOneBound') and @('TraitObjectTypeOneBound'),
+     which have one trait bound.
+     rustc's parser accepts there one bound of any kind,
+     or none after @('impl') and @('dyn') (see @(tsee type)),
+     and a later check rejects some of these;
+     we follow rustc's parser.
+     Which bounds a trait object type without @('dyn') can have
+     is said by @(tsee bare-trait-object-okp)."))
+  (type-case x
+             :impl-trait-type (type-param-bounds-at-most-one-p x.bounds)
+             :trait-object-type (type-param-bounds-at-most-one-p x.bounds)
+             :otherwise t))
+
+(define paren-first-bound-type-p ((x typep))
+  :returns (yes/no booleanp)
+  :short "Check if a type in parentheses can be the first bound
+          of a trait object type without @('dyn'),
+          as rustc's parser allows."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "It can be a type path,
+     or a trait object type without @('dyn')
+     that has one bound, a trait bound or a use bound,
+     itself not in parentheses, and no final @('+')."))
+  (type-case
+   x
+   :type-path t
+   :trait-object-type
+   (b* (((type-param-bounds b) x.bounds))
+     (and (not x.dyn)
+          (consp b.bounds)
+          (atom (cdr b.bounds))
+          (not b.final-plus)
+          (b* ((bound (car b.bounds)))
+            (type-param-bound-case bound
+                                   :trait-bound (not bound.paren)
+                                   :use-bound (not bound.paren)
+                                   :lifetime nil))))
+   :otherwise nil))
+
+(define bare-trait-object-okp ((first type-param-boundp)
+                               (more type-param-bound-listp)
+                               (flag booleanp)
+                               (allow-plus booleanp)
+                               (follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check the bounds of a trait object type without @('dyn'),
+          other than the grammaticality of each bound."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The bounds are the first one, @('first'), and the others, @('more'),
+     and @('flag') says whether a @('+') follows the last one;
+     @('allow-plus') says whether the type is in a place
+     where it may have bounds separated by @('+') (a @('Type'))
+     or not (a @('TypeNoBounds')).
+     What rustc's parser makes of the tokens depends on the first bound.")
+   (xdoc::ul
+    (xdoc::li
+     "A trait bound that is only a type path, or that is in parentheses,
+      is the first bound of a trait object type only before @('+'),
+      where @('+') is allowed:
+      without @('+'), its tokens are a type path, or a parenthesized type
+      [SC18].
+      A use bound in parentheses, which rustc's parser accepts,
+      is likewise the first bound only before @('+'),
+      where @('+') is allowed,
+      as the rule @('trait-object-type') of the grammar says.")
+    (xdoc::li
+     "A lifetime is followed by @('+') [SC19]:
+      where @('+') is allowed, the type has more bounds or a final @('+');
+      where it is not, the type has the one bound,
+      and the token trees that follow it start with @('+').")
+    (xdoc::li
+     "A trait bound with @('?') or @('for'), or a use bound,
+      may be the only bound;
+      where @('+') is allowed, the type is then not followed by @('+')
+      [SC17], which would continue its bounds.
+      Where @('+') is not allowed, it is the only bound."))
+   (xdoc::p
+    "When there are bounds after the first,
+     or a final @('+'),
+     they end where they cannot continue [SC17]
+     (see @(tsee bounds-end-okp))."))
+  (b* ((first (type-param-bound-fix first))
+       (single (and (atom more) (not flag))))
+    (and (or single (bounds-end-okp more flag follow))
+         (type-param-bound-case
+          first
+          :lifetime (if single
+                        (and (not allow-plus)
+                             (next-plus-like-p follow))
+                      (and allow-plus t))
+          :trait-bound (cond (first.paren (and allow-plus (not single)))
+                             ((or first.maybe first.for-lifetimes)
+                              (if single
+                                  (not (and allow-plus
+                                            (next-plus-like-p follow)))
+                                (and allow-plus t)))
+                             (t (and allow-plus (not single))))
+          :use-bound (cond (first.paren (and allow-plus (not single)))
+                           (single (not (and allow-plus
+                                             (next-plus-like-p follow))))
+                           (t (and allow-plus t)))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Restrictions of expressions and patterns.
+
+(define literal-expression-without-attributes-p ((x expressionp))
+  :returns (yes/no booleanp)
+  :short "Check if an expression is a literal expression
+          without outer attributes."
+  (and (expression-case x :literal-expression)
+       (endp (literal-expression->attrs x))))
+
+(define generic-args-const-expression-p ((x expressionp))
+  :returns (yes/no booleanp)
+  :short "The restriction of expressions to those
+          that a @('GenericArgsConst') holds."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These are a block, a literal, and a negated literal.
+     The rule's last alternative, @('SimplePathSegment'),
+     has no constructor:
+     a segment is a type path of one segment, which is a type argument."))
+  (and (member-eq (expression-kind x)
+                  '(:block-expression :literal-expression :negation-expression))
+       t))
+
+(define const-param-default-okp ((default expression-optionp))
+  :returns (yes/no booleanp)
+  :short "The restriction of expressions to those
+          that can be the default of a const parameter."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The rule @('ConstParam') allows
+     a block, an identifier, and an optionally negated literal.
+     rustc's parser accepts there a path of one segment
+     without arguments and without a leading @('::'),
+     which can be @('self'), @('Self'), @('crate'), or @('super')
+     besides an identifier (its @('expr_is_valid_const_arg')),
+     and a later check rejects these;
+     we follow rustc's parser."))
+  (expression-option-case
+   default
+   :some (b* ((x default.val))
+           (or (generic-args-const-expression-p x)
+               (and (expression-case x :path-expression)
+                    (b* ((path (expression-path-expression->path x)))
+                      (and (path-expression-case path :path-in-expression)
+                           (b* (((path-in-expression p)
+                                 (path-expression-path-in-expression->path
+                                  path)))
+                             (and (not p.leading-colons)
+                                  (consp p.segments)
+                                  (endp (cdr p.segments))
+                                  (b* (((path-expr-segment seg)
+                                        (car p.segments)))
+                                    (and (not seg.generic-args)
+                                         (not seg.type-path-fn))))))))))
+   :none t))
+
+(define keyword-path-pattern-p ((path path-expressionp))
+  :returns (yes/no booleanp)
+  :short "Check if the path of a path pattern is
+          one of @('self'), @('Self'), @('crate'), and @('super')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "At this time, these are the path patterns that the parser parses:
+     the ones that the parameters of function pointer types can have
+     (see @(tsee named-param-start-p))."))
+  (and (path-expression-case path :path-in-expression)
+       (b* (((path-in-expression p)
+             (path-expression-path-in-expression->path path)))
+         (and (not p.leading-colons)
+              (consp p.segments)
+              (endp (cdr p.segments))
+              (b* (((path-expr-segment seg) (car p.segments)))
+                (and (member-eq (path-ident-segment-kind seg.ident)
+                                '(:super :self-lower :self-upper :crate))
+                     (not seg.generic-args)
+                     (not seg.type-path-fn)))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The fixtypes outside the clique.
+
+(define path-ident-segment-grammaticalp ((x path-ident-segmentp))
+  :returns (yes/no booleanp)
+  :short "Check if a path identifier segment is grammatical."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "It is not @('$crate'),
+     which is in the paths that macro expansion produces,
+     not in source text."))
+  (not (path-ident-segment-case x :dollar-crate)))
+
+(define path-ident-segment-list-grammaticalp ((x path-ident-segment-listp)
+                                              (follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the segments of a simple path are grammatical,
+          where they are followed by @('follow')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Each is a @('SimplePathSegment'),
+     which we let be @('Self') as rustc's parser does
+     (see @(tsee path-ident-segment));
+     and the path is not followed by @('::') and another segment
+     [SC17]."))
+  (if (endp x)
+      (not (path-continues-p follow))
+    (and (path-ident-segment-grammaticalp (car x))
+         (path-ident-segment-list-grammaticalp (cdr x) follow)))
+  :hooks nil
+  ///
+  (fty::deffixequiv path-ident-segment-list-grammaticalp
+    :hints (("Goal"
+             :induct (path-ident-segment-list-grammaticalp x follow)
+             :in-theory (enable path-ident-segment-list-grammaticalp)))))
+
+(define simple-path-grammaticalp ((x simple-pathp) (follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if a simple path is grammatical,
+          where it is followed by @('follow')."
+  (b* (((simple-path x) x))
+    (and (consp x.segments)
+         (path-ident-segment-list-grammaticalp x.segments follow))))
+
+(define lifetime-bounds-grammaticalp ((x lifetime-boundsp)
+                                      (follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if lifetime bounds are grammatical,
+          where they are followed by @('follow')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A final @('+') is there only after a lifetime.
+     The lifetimes end where they cannot continue [SC17]:
+     without a final @('+'), they are not followed by @('+');
+     when they are none, or have a final @('+'),
+     they are not followed by a lifetime."))
+  (b* (((lifetime-bounds x) x))
+    (and (sep-after-element-okp (consp x.lifetimes) x.final-plus)
+         (if (or (atom x.lifetimes) x.final-plus)
+             (not (next-lifetime-p follow))
+           (not (next-punct-p "+" follow))))))
+
+(define lifetime-bounds-option-grammaticalp ((x lifetime-bounds-optionp)
+                                             (follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the optional bounds of a lifetime parameter
+          are grammatical, where they are followed by @('follow')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Bounds that are there come after @(':');
+     when they are not, @(':') does not follow [SC17]."))
+  (lifetime-bounds-option-case
+   x
+   :some (lifetime-bounds-grammaticalp x.val follow)
+   :none (not (next-punct-p ":" follow))))
+
+(define macro-invocation-grammaticalp ((x macro-invocationp))
+  :returns (yes/no booleanp)
+  :short "Check if a macro invocation is grammatical."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Its token tree is a delimited group, and is well-formed."))
+  (b* (((macro-invocation x) x))
+    (and (simple-path-grammaticalp x.path (append (punct "!") (list x.tree)))
+         (token-tree-case x.tree :delimited)
+         (token-tree-wfp x.tree))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defines abstract-syntax-grammaticality
+  :short "Grammaticality of the fixtypes of the clique."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Where a predicate takes @('follow'),
+     it is the list of token trees that follow the construct
+     (see @(see grammaticality)).
+     Where a predicate on types takes @('allow-plus'),
+     it says whether the type is in a place where it may have bounds
+     separated by @('+'), a @('Type'), or not, a @('TypeNoBounds').")
+   (xdoc::p
+    "Each predicate checks the grammaticality of the parts first,
+     so that its other tests do not rule the recursive calls."))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Expressions.
+
+  (define expression-grammaticalp ((x expressionp) (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if an expression is grammatical,
+            where it is followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "At this time: a literal, a negated literal, a block,
+       a path expression, and a macro invocation, without outer attributes.
+       A path expression is not followed by @('!') and a delimited group
+       [SC17], which would make its path the path of a macro invocation."))
+    (b* ((follow (token-tree-list-fix follow)))
+      (expression-case
+       x
+       :literal-expression (endp x.attrs)
+       :negation-expression
+       (and (endp x.attrs)
+            (negation-operator-case x.operator :neg)
+            (literal-expression-without-attributes-p x.expression))
+       :block-expression (and (block-expression-grammaticalp x.block)
+                              (endp x.attrs))
+       :path-expression (and (path-expression-grammaticalp x.path follow)
+                             (endp x.attrs)
+                             (not (macro-args-start-p follow)))
+       :macro-invocation (and (macro-invocation-grammaticalp x.invocation)
+                              (endp x.attrs))
+       :otherwise nil))
+    :measure (expression-count x))
+
+  (define expression-option-grammaticalp ((x expression-optionp)
+                                          (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if an optional expression is grammatical,
+            where it is followed by @('follow')."
+    (expression-option-case x
+                            :some (expression-grammaticalp x.val follow)
+                            :none t)
+    :measure (expression-option-count x))
+
+  (define block-expression-grammaticalp ((x block-expressionp))
+    :returns (yes/no booleanp)
+    :short "Check if a block expression is grammatical."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "At this time: inner attributes and an optional final operand,
+       without statements.
+       The inner attributes are not followed
+       by the start of another inner attribute [SC17]."))
+    (b* (((block-expression x) x))
+      (and (attribute-list-grammaticalp
+            x.inner-attrs
+            (doc-style-inner)
+            (expression-option-token-trees x.final-operand))
+           (expression-option-grammaticalp x.final-operand nil)
+           (endp x.statements)))
+    :measure (block-expression-count x))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Parameters.
+
+  (define function-param-grammaticalp ((x function-paramp)
+                                       (fn-pointer booleanp)
+                                       (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if a function parameter is grammatical,
+            where it is followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "@('fn-pointer') says that it is a parameter of a function pointer type,
+       which is the only place of function parameters at this time.
+       rustc's parser reads these parameters
+       as the parameters of a function, without requiring names.
+       A parameter has a pattern exactly when its tokens,
+       after its outer attributes,
+       start with an optional @('&'), @('&&'), or @('mut'),
+       an identifier, a keyword, or @('_'), and @(':') [SC21]
+       (see @(tsee named-param-start-p)).
+       Its tokens after its outer attributes
+       do not start as a self parameter does [SC22]
+       (see @(tsee self-param-start-p)).
+       Its outer attributes are not followed
+       by the start of another one [SC17]."))
+    (b* ((follow (token-tree-list-fix follow))
+         (after-attrs (append (function-param-after-attrs-token-trees x)
+                              follow)))
+      (and (function-param-case
+            x
+            :function-param-pattern
+            (and (attribute-list-grammaticalp x.attrs
+                                              (doc-style-outer)
+                                              after-attrs)
+                 (pattern-no-top-alt-grammaticalp
+                  x.pattern
+                  (append (punct ":") (param-type-token-trees x.type) follow))
+                 (type-option-grammaticalp x.type t follow)
+                 (named-param-start-p after-attrs))
+            :variadic (attribute-list-grammaticalp x.attrs
+                                                   (doc-style-outer)
+                                                   after-attrs)
+            :type (and (attribute-list-grammaticalp x.attrs
+                                                    (doc-style-outer)
+                                                    after-attrs)
+                       (type-grammaticalp x.type t follow)
+                       (not (named-param-start-p after-attrs))))
+           (not (self-param-start-p after-attrs))
+           (and fn-pointer t)))
+    :measure (function-param-count x))
+
+  (define function-param-list-grammaticalp ((x function-param-listp)
+                                            (fn-pointer booleanp)
+                                            (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if function parameters separated by commas
+            are grammatical, where they are followed by @('follow')."
+    (b* ((follow (token-tree-list-fix follow)))
+      (or (endp x)
+          (and (function-param-grammaticalp
+                (car x)
+                fn-pointer
+                (follow-in-list (punct ",")
+                                (function-param-list-token-trees (cdr x))
+                                follow))
+               (function-param-list-grammaticalp (cdr x) fn-pointer follow))))
+    :measure (function-param-list-count x))
+
+  (define self-param-grammaticalp ((x self-paramp) (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if a self parameter is grammatical,
+            where it is followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "See @(tsee shorthand-self-okp).
+       Its outer attributes are not followed
+       by the start of another one [SC17]."))
+    (b* ((follow (token-tree-list-fix follow))
+         (after-attrs (append (self-param-after-attrs-token-trees x) follow)))
+      (self-param-case
+       x
+       :shorthand-self (and (attribute-list-grammaticalp x.attrs
+                                                         (doc-style-outer)
+                                                         after-attrs)
+                            (shorthand-self-okp x.reference x.lifetime follow))
+       :typed-self (and (attribute-list-grammaticalp x.attrs
+                                                     (doc-style-outer)
+                                                     after-attrs)
+                        (type-grammaticalp x.type t follow))))
+    :measure (self-param-count x))
+
+  (define self-param-option-grammaticalp ((x self-param-optionp)
+                                          (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if an optional self parameter is grammatical,
+            where it is followed by @('follow')."
+    (self-param-option-case x
+                            :some (self-param-grammaticalp x.val follow)
+                            :none t)
+    :measure (self-param-option-count x))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Generic parameters, where clauses, and trait bounds.
+
+  (define generic-params-grammaticalp ((x generic-paramsp))
+    :returns (yes/no booleanp)
+    :short "Check if generic parameters are grammatical."
+    (b* (((generic-params x) x))
+      (and (generic-param-list-grammaticalp
+            x.params
+            (append (final-comma x.final-comma) (punct ">")))
+           (sep-after-element-okp (consp x.params) x.final-comma)))
+    :measure (generic-params-count x))
+
+  (define generic-params-option-grammaticalp ((x generic-params-optionp))
+    :returns (yes/no booleanp)
+    :short "Check if optional generic parameters are grammatical."
+    (generic-params-option-case x
+                                :some (generic-params-grammaticalp x.val)
+                                :none t)
+    :measure (generic-params-option-count x))
+
+  (define generic-param-grammaticalp ((x generic-paramp)
+                                      (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if a generic parameter is grammatical,
+            where it is followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "Its outer attributes are not followed
+       by the start of another one [SC17].
+       A part that is absent is not the start of what follows [SC17]:
+       without bounds, a parameter is not followed by @(':'),
+       and without a default, by @('=').
+       The default of a const parameter is restricted
+       (see @(tsee const-param-default-okp))."))
+    (b* ((follow (token-tree-list-fix follow))
+         (after-attrs (append (generic-param-after-attrs-token-trees x)
+                              follow)))
+      (generic-param-case
+       x
+       :lifetime-param
+       (and (attribute-list-grammaticalp x.attrs (doc-style-outer) after-attrs)
+            (lifetime-bounds-option-grammaticalp x.bounds follow))
+       :type-param
+       (b* ((after-bounds (append (default-type-token-trees x.default)
+                                  follow)))
+         (and (attribute-list-grammaticalp x.attrs
+                                           (doc-style-outer)
+                                           after-attrs)
+              (type-param-bounds-option-grammaticalp x.bounds after-bounds)
+              (type-option-grammaticalp x.default t follow)
+              (absent-or-not-followed-by-p x.bounds ":" after-bounds)
+              (absent-or-not-followed-by-p x.default "=" follow)))
+       :const-param
+       (b* ((after-type (append (default-expression-token-trees x.default)
+                                follow)))
+         (and (attribute-list-grammaticalp x.attrs
+                                           (doc-style-outer)
+                                           after-attrs)
+              (type-grammaticalp x.type t after-type)
+              (expression-option-grammaticalp x.default follow)
+              (const-param-default-okp x.default)
+              (absent-or-not-followed-by-p x.default "=" follow)))))
+    :measure (generic-param-count x))
+
+  (define generic-param-list-grammaticalp ((x generic-param-listp)
+                                           (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if generic parameters separated by commas
+            are grammatical, where they are followed by @('follow')."
+    (b* ((follow (token-tree-list-fix follow)))
+      (or (endp x)
+          (and (generic-param-grammaticalp
+                (car x)
+                (follow-in-list (punct ",")
+                                (generic-param-list-token-trees (cdr x))
+                                follow))
+               (generic-param-list-grammaticalp (cdr x) follow))))
+    :measure (generic-param-list-count x))
+
+  (define where-clause-grammaticalp ((x where-clausep)
+                                     (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if a where clause is grammatical,
+            where it is followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "The token trees after @('where') do not start
+       as generic parameters do [SC20]
+       (see @(tsee generics-over-qpath-p)).
+       The items end where they cannot continue [SC17]
+       (see @(tsee where-clause-end-okp))."))
+    (b* ((follow (token-tree-list-fix follow))
+         ((where-clause x) x)
+         (after-items (append (final-comma x.final-comma) follow)))
+      (and (where-clause-item-list-grammaticalp x.items after-items)
+           (sep-after-element-okp (consp x.items) x.final-comma)
+           (not (generics-over-qpath-p
+                 (append (where-clause-item-list-token-trees x.items)
+                         after-items)))
+           (where-clause-end-okp x.items x.final-comma follow)))
+    :measure (where-clause-count x))
+
+  (define where-clause-item-grammaticalp ((x where-clause-itemp)
+                                          (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if an item of a where clause is grammatical,
+            where it is followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "Without @('ForLifetimes'), the type does not start with @('for')
+       [SC17] (see @(tsee for-lifetimes-okp))."))
+    (b* ((follow (token-tree-list-fix follow)))
+      (where-clause-item-case
+       x
+       :lifetime-where-clause-item (lifetime-bounds-grammaticalp x.bounds
+                                                                 follow)
+       :type-bound-where-clause-item
+       (and (generic-params-option-grammaticalp x.for-lifetimes)
+            (type-grammaticalp x.type
+                               t
+                               (append (punct ":")
+                                       (type-param-bounds-token-trees x.bounds)
+                                       follow))
+            (type-param-bounds-grammaticalp x.bounds follow)
+            (for-lifetimes-okp x.for-lifetimes x.type))
+       :type-equality-where-clause-item
+       (and (generic-params-option-grammaticalp x.for-lifetimes)
+            (type-grammaticalp x.left
+                               t
+                               (append (eq-token-trees x.eq-eq)
+                                       (type-token-trees x.right)
+                                       follow))
+            (type-grammaticalp x.right t follow)
+            (for-lifetimes-okp x.for-lifetimes x.left))))
+    :measure (where-clause-item-count x))
+
+  (define where-clause-item-list-grammaticalp ((x where-clause-item-listp)
+                                               (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if items of a where clause separated by commas
+            are grammatical, where they are followed by @('follow')."
+    (b* ((follow (token-tree-list-fix follow)))
+      (or (endp x)
+          (and (where-clause-item-grammaticalp
+                (car x)
+                (follow-in-list (punct ",")
+                                (where-clause-item-list-token-trees (cdr x))
+                                follow))
+               (where-clause-item-list-grammaticalp (cdr x) follow))))
+    :measure (where-clause-item-list-count x))
+
+  (define type-param-bounds-grammaticalp ((x type-param-boundsp)
+                                          (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if type parameter bounds are grammatical,
+            where they are followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "A final @('+') is there only after a bound.
+       The bounds end where they cannot continue [SC17]
+       (see @(tsee bounds-end-okp))."))
+    (b* ((follow (token-tree-list-fix follow))
+         ((type-param-bounds x) x))
+      (and (type-param-bound-list-grammaticalp
+            x.bounds
+            (append (final-plus x.final-plus) follow))
+           (sep-after-element-okp (consp x.bounds) x.final-plus)
+           (bounds-end-okp x.bounds x.final-plus follow)))
+    :measure (type-param-bounds-count x))
+
+  (define type-param-bounds-option-grammaticalp
+    ((x type-param-bounds-optionp) (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if optional type parameter bounds are grammatical,
+            where they are followed by @('follow')."
+    (type-param-bounds-option-case
+     x
+     :some (type-param-bounds-grammaticalp x.val follow)
+     :none t)
+    :measure (type-param-bounds-option-count x))
+
+  (define type-param-bound-grammaticalp ((x type-param-boundp)
+                                         (paren-use-ok booleanp)
+                                         (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if a type parameter bound is grammatical,
+            where it is followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "A trait bound does not have both @('?') and @('for')
+       (see @(tsee trait-bound-okp)).
+       A use bound has a final comma only after an argument.
+       A use bound in parentheses,
+       which the rules of the Reference do not have,
+       is accepted by rustc's parser
+       only as the first bound of a trait object type without @('dyn')
+       (see @(tsee bare-trait-object-okp));
+       @('paren-use-ok') says that the bound is in that place."))
+    (b* ((follow (token-tree-list-fix follow)))
+      (type-param-bound-case
+       x
+       :lifetime t
+       :trait-bound (and (generic-params-option-grammaticalp x.for-lifetimes)
+                         (type-path-grammaticalp
+                          x.path
+                          (trait-bound-path-follow x.paren follow))
+                         (trait-bound-okp x.maybe x.for-lifetimes))
+       :use-bound (and (sep-after-element-okp (consp x.args) x.final-comma)
+                       (or (and paren-use-ok t)
+                           (not x.paren)))))
+    :measure (type-param-bound-count x))
+
+  (define type-param-bound-list-grammaticalp ((x type-param-bound-listp)
+                                              (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if type parameter bounds separated by @('+')
+            are grammatical, where they are followed by @('follow')."
+    (b* ((follow (token-tree-list-fix follow)))
+      (or (endp x)
+          (and (type-param-bound-grammaticalp
+                (car x)
+                nil
+                (follow-in-list (punct "+")
+                                (type-param-bound-list-token-trees (cdr x))
+                                follow))
+               (type-param-bound-list-grammaticalp (cdr x) follow))))
+    :measure (type-param-bound-list-count x))
+
+  (define bare-trait-object-grammaticalp ((x type-param-boundsp)
+                                          (allow-plus booleanp)
+                                          (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if the bounds of a trait object type without @('dyn')
+            are grammatical, where the type is followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "There is a bound.
+       Besides the grammaticality of the bounds,
+       see @(tsee bare-trait-object-okp)."))
+    (b* ((follow (token-tree-list-fix follow))
+         ((type-param-bounds x) x)
+         ((unless (consp x.bounds)) nil)
+         (first (car x.bounds))
+         (more (cdr x.bounds)))
+      (and (type-param-bound-grammaticalp
+            first
+            t
+            (append (bounds-tail-token-trees more x.final-plus) follow))
+           (type-param-bound-list-grammaticalp
+            more
+            (append (final-plus x.final-plus) follow))
+           (bare-trait-object-okp first more x.final-plus allow-plus follow)))
+    :measure (type-param-bounds-count x))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Patterns.
+
+  (define pattern-no-top-alt-grammaticalp ((x pattern-no-top-altp)
+                                           (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if a pattern without alternatives at the top
+            is grammatical, where it is followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "At this time: a reference pattern, a wildcard, a literal pattern,
+       an identifier pattern without a subpattern,
+       and one of @('self'), @('Self'), @('crate'), and @('super')
+       as a path pattern;
+       these are the patterns that the parser parses.
+       The pattern after the @('&') of a reference pattern without @('mut')
+       does not start with @('mut') [SC17]."))
+    (b* ((follow (token-tree-list-fix follow)))
+      (pattern-no-top-alt-case
+       x
+       :reference-pattern (and (pattern-no-top-alt-grammaticalp x.pattern
+                                                                follow)
+                               (reference-pattern-mut-okp x.mut x.pattern))
+       :wildcard-pattern t
+       :literal-pattern t
+       :path-pattern (keyword-path-pattern-p x.path)
+       :identifier-pattern (not x.subpattern)
+       :otherwise nil))
+    :measure (pattern-no-top-alt-count x))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Types.
+
+  (define type-grammaticalp ((x typep)
+                             (allow-plus booleanp)
+                             (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if a type is grammatical,
+            in a place where it may have bounds or not,
+            where it is followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "Where @('allow-plus') is @('nil'),
+       the type is a @('TypeNoBounds') (see @(tsee type-no-bounds-p)).")
+     (xdoc::p
+      "The side condition @('[SC17]') is checked on these types:
+       where @('+') is allowed,
+       a parenthesized type that could be the first bound
+       of a trait object type without @('dyn')
+       (see @(tsee paren-first-bound-type-p))
+       is not followed by @('+');
+       a type path is not followed by @('!'),
+       which would make it the path of a macro invocation,
+       nor, where @('+') is allowed, by @('+');
+       a bare function type or the function arguments of a path
+       without a return type are not followed by @('->');
+       and the lifetime after the @('&') of a reference type
+       is the reference's (see @(tsee reference-type-lifetime-okp)).
+       The bounds of a trait object type without @('dyn')
+       are checked by @(tsee bare-trait-object-grammaticalp)."))
+    (b* ((follow (token-tree-list-fix follow)))
+      (and
+       (type-case
+        x
+        :parenthesized-type
+        (and (type-grammaticalp x.type t nil)
+             (not (and allow-plus
+                       (next-plus-like-p follow)
+                       (paren-first-bound-type-p x.type))))
+        :impl-trait-type (type-param-bounds-grammaticalp x.bounds follow)
+        :trait-object-type
+        (if x.dyn
+            (type-param-bounds-grammaticalp x.bounds follow)
+          (bare-trait-object-grammaticalp x.bounds allow-plus follow))
+        :type-path (and (type-path-grammaticalp x.path follow)
+                        (not (next-punct-p "!" follow))
+                        (not (and allow-plus (next-plus-like-p follow))))
+        :tuple-type
+        (and (type-list-grammaticalp x.elements (final-comma x.final-comma))
+             (tuple-type-elements-okp x.elements x.final-comma))
+        :never-type t
+        :raw-pointer-type (type-grammaticalp x.type nil follow)
+        :reference-type
+        (and (type-grammaticalp x.type nil follow)
+             (reference-type-lifetime-okp x.lifetime x.mut x.type))
+        :array-type
+        (and (type-grammaticalp x.type
+                                t
+                                (append (punct ";")
+                                        (expression-token-trees x.length)))
+             (expression-grammaticalp x.length nil))
+        :slice-type (type-grammaticalp x.type t nil)
+        :inferred-type t
+        :qualified-path-in-type
+        (and (qualified-path-type-grammaticalp
+              x.qualified-path-type
+              (append (punct "::")
+                      (type-path-segment-list-token-trees x.segments)
+                      follow))
+             (type-path-segment-list-grammaticalp x.segments follow)
+             (consp x.segments))
+        :bare-function-type
+        (b* ((self (self-param-option-token-trees x.self-param))
+             (params (function-param-list-token-trees x.parameters))
+             (end (final-comma x.final-comma)))
+          (and (generic-params-option-grammaticalp x.for-lifetimes)
+               (self-param-option-grammaticalp
+                x.self-param
+                (append (comma-between self params) params end))
+               (function-param-list-grammaticalp x.parameters t end)
+               (type-option-grammaticalp x.return-type nil follow)
+               (function-type-qualifiers-okp x.qualifiers)
+               (bare-function-parameters-okp x.self-param
+                                             x.parameters
+                                             x.final-comma)
+               (absent-or-not-followed-by-p x.return-type "->" follow)))
+        :macro-invocation (macro-invocation-grammaticalp x.invocation)
+        :typeof-type (expression-grammaticalp x.expression nil))
+       (or (and allow-plus t)
+           (type-no-bounds-p x))))
+    :measure (type-count x))
+
+  (define type-list-grammaticalp ((x type-listp) (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if types separated by commas are grammatical,
+            where they are followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "Each type may have bounds."))
+    (b* ((follow (token-tree-list-fix follow)))
+      (or (endp x)
+          (and (type-grammaticalp (car x)
+                                  t
+                                  (follow-in-list (punct ",")
+                                                  (type-list-token-trees
+                                                   (cdr x))
+                                                  follow))
+               (type-list-grammaticalp (cdr x) follow))))
+    :measure (type-list-count x))
+
+  (define type-option-grammaticalp ((x type-optionp)
+                                    (allow-plus booleanp)
+                                    (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if an optional type is grammatical,
+            in a place where it may have bounds or not,
+            where it is followed by @('follow')."
+    (type-option-case x
+                      :some (type-grammaticalp x.val allow-plus follow)
+                      :none t)
+    :measure (type-option-count x))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Paths.
+
+  (define path-in-expression-grammaticalp ((x path-in-expressionp)
+                                           (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if a path in an expression is grammatical,
+            where it is followed by @('follow')."
+    (b* ((follow (token-tree-list-fix follow))
+         ((path-in-expression x) x))
+      (and (path-expr-segment-list-grammaticalp x.segments follow)
+           (consp x.segments)))
+    :measure (path-in-expression-count x))
+
+  (define path-expr-segment-grammaticalp ((x path-expr-segmentp)
+                                          (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if a segment of a path in an expression is grammatical,
+            where it is followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "Without arguments, it is not followed by @('::')
+       and the start of arguments [SC17]."))
+    (b* ((follow (token-tree-list-fix follow))
+         ((path-expr-segment x) x))
+      (and (generic-args-option-grammaticalp x.generic-args)
+           (type-path-fn-option-grammaticalp x.type-path-fn follow)
+           (path-ident-segment-grammaticalp x.ident)
+           (path-expr-segment-okp x.generic-args x.type-path-fn)
+           (expr-segment-args-absent-okp x.generic-args
+                                         x.type-path-fn
+                                         follow)))
+    :measure (path-expr-segment-count x))
+
+  (define path-expr-segment-list-grammaticalp ((x path-expr-segment-listp)
+                                               (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if segments of a path in an expression
+            separated by @('::') are grammatical,
+            where they are followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "The path is not followed by @('::') and another segment [SC17]."))
+    (b* ((follow (token-tree-list-fix follow)))
+      (if (endp x)
+          (not (path-continues-p follow))
+        (and (path-expr-segment-grammaticalp
+              (car x)
+              (follow-in-list (punct "::")
+                              (path-expr-segment-list-token-trees (cdr x))
+                              follow))
+             (path-expr-segment-list-grammaticalp (cdr x) follow))))
+    :measure (path-expr-segment-list-count x))
+
+  (define path-expression-grammaticalp ((x path-expressionp)
+                                        (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if a path expression is grammatical,
+            where it is followed by @('follow')."
+    (b* ((follow (token-tree-list-fix follow)))
+      (path-expression-case
+       x
+       :path-in-expression (path-in-expression-grammaticalp x.path follow)
+       :qualified-path-in-expression
+       (and (qualified-path-type-grammaticalp
+             x.qualified-path-type
+             (append (punct "::")
+                     (path-expr-segment-list-token-trees x.segments)
+                     follow))
+            (path-expr-segment-list-grammaticalp x.segments follow)
+            (consp x.segments))))
+    :measure (path-expression-count x))
+
+  (define qualified-path-type-grammaticalp ((x qualified-path-typep)
+                                            (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if a qualified path type is grammatical,
+            where it is followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "Its type may have bounds."))
+    (b* ((follow (token-tree-list-fix follow))
+         ((qualified-path-type x) x)
+         (close (append (punct ">") follow)))
+      (and (type-grammaticalp x.type
+                              t
+                              (append (as-trait-token-trees x.trait) close))
+           (type-path-option-grammaticalp x.trait close)))
+    :measure (qualified-path-type-count x))
+
+  (define type-path-grammaticalp ((x type-pathp) (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if a type path is grammatical,
+            where it is followed by @('follow')."
+    (b* ((follow (token-tree-list-fix follow))
+         ((type-path x) x))
+      (and (type-path-segment-list-grammaticalp x.segments follow)
+           (consp x.segments)))
+    :measure (type-path-count x))
+
+  (define type-path-option-grammaticalp ((x type-path-optionp)
+                                         (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if an optional type path is grammatical,
+            where it is followed by @('follow')."
+    (type-path-option-case x
+                           :some (type-path-grammaticalp x.val follow)
+                           :none t)
+    :measure (type-path-option-count x))
+
+  (define type-path-segment-grammaticalp ((x type-path-segmentp)
+                                          (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if a segment of a type path is grammatical,
+            where it is followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "See @(tsee type-path-segment-okp).
+       Without arguments, it is not followed
+       by the start of arguments [SC17]
+       (see @(tsee type-path-args-start-p))."))
+    (b* ((follow (token-tree-list-fix follow))
+         ((type-path-segment x) x))
+      (and (generic-args-option-grammaticalp x.generic-args)
+           (type-path-fn-option-grammaticalp x.type-path-fn follow)
+           (path-ident-segment-grammaticalp x.ident)
+           (type-path-segment-okp x.colons x.generic-args x.type-path-fn)
+           (segment-args-absent-okp x.generic-args x.type-path-fn follow)))
+    :measure (type-path-segment-count x))
+
+  (define type-path-segment-list-grammaticalp ((x type-path-segment-listp)
+                                               (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if segments of a type path separated by @('::')
+            are grammatical, where they are followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "The path is not followed by @('::') and another segment [SC17]."))
+    (b* ((follow (token-tree-list-fix follow)))
+      (if (endp x)
+          (not (path-continues-p follow))
+        (and (type-path-segment-grammaticalp
+              (car x)
+              (follow-in-list (punct "::")
+                              (type-path-segment-list-token-trees (cdr x))
+                              follow))
+             (type-path-segment-list-grammaticalp (cdr x) follow))))
+    :measure (type-path-segment-list-count x))
+
+  (define type-path-fn-grammaticalp ((x type-path-fnp)
+                                     (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if the function arguments of a segment of a path
+            are grammatical, where they are followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "The inputs may have bounds; the output is a @('TypeNoBounds').
+       A final comma is there only after an input.
+       Without an output, they are not followed by @('->') [SC17]."))
+    (b* ((follow (token-tree-list-fix follow))
+         ((type-path-fn x) x))
+      (and (type-list-grammaticalp x.inputs (final-comma x.final-comma))
+           (type-option-grammaticalp x.output nil follow)
+           (sep-after-element-okp (consp x.inputs) x.final-comma)
+           (absent-or-not-followed-by-p x.output "->" follow)))
+    :measure (type-path-fn-count x))
+
+  (define type-path-fn-option-grammaticalp ((x type-path-fn-optionp)
+                                            (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if optional function arguments of a segment of a path
+            are grammatical, where they are followed by @('follow')."
+    (type-path-fn-option-case x
+                              :some (type-path-fn-grammaticalp x.val follow)
+                              :none t)
+    :measure (type-path-fn-option-count x))
+
+  (define generic-args-grammaticalp ((x generic-argsp))
+    :returns (yes/no booleanp)
+    :short "Check if generic arguments are grammatical."
+    (b* (((generic-args x) x))
+      (and (generic-arg-list-grammaticalp
+            x.args
+            (append (final-comma x.final-comma) (punct ">")))
+           (sep-after-element-okp (consp x.args) x.final-comma)))
+    :measure (generic-args-count x))
+
+  (define generic-args-option-grammaticalp ((x generic-args-optionp))
+    :returns (yes/no booleanp)
+    :short "Check if optional generic arguments are grammatical."
+    (generic-args-option-case x
+                              :some (generic-args-grammaticalp x.val)
+                              :none t)
+    :measure (generic-args-option-count x))
+
+  (define generic-arg-grammaticalp ((x generic-argp) (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if a generic argument is grammatical,
+            where it is followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "A lifetime is not followed by @('+') [SC17],
+       which would make it the first bound of a trait object type.
+       A type is not the start of an associated item constraint [SC17]
+       (see @(tsee generic-arg-type-okp)).
+       A @('GenericArgsConst') holds a restricted expression
+       (see @(tsee generic-args-const-expression-p))."))
+    (b* ((follow (token-tree-list-fix follow)))
+      (generic-arg-case
+       x
+       :lifetime (not (next-plus-like-p follow))
+       :type (and (type-grammaticalp x.type t follow)
+                  (generic-arg-type-okp x.type follow))
+       :generic-args-const
+       (and (expression-grammaticalp x.expression follow)
+            (generic-args-const-expression-p x.expression))
+       :generic-args-binding
+       (and (type-path-segment-grammaticalp
+             x.segment
+             (append (punct "=") (type-token-trees x.type) follow))
+            (type-grammaticalp x.type t follow))
+       :generic-args-bounds
+       (and (type-path-segment-grammaticalp
+             x.segment
+             (append (punct ":")
+                     (type-param-bounds-token-trees x.bounds)
+                     follow))
+            (type-param-bounds-grammaticalp x.bounds follow))))
+    :measure (generic-arg-count x))
+
+  (define generic-arg-list-grammaticalp ((x generic-arg-listp)
+                                         (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if generic arguments separated by commas
+            are grammatical, where they are followed by @('follow')."
+    (b* ((follow (token-tree-list-fix follow)))
+      (or (endp x)
+          (and (generic-arg-grammaticalp
+                (car x)
+                (follow-in-list (punct ",")
+                                (generic-arg-list-token-trees (cdr x))
+                                follow))
+               (generic-arg-list-grammaticalp (cdr x) follow))))
+    :measure (generic-arg-list-count x))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Attributes.
+
+  (define attribute-grammaticalp ((x attributep) (style doc-stylep))
+    :returns (yes/no booleanp)
+    :short "Check if an attribute is grammatical,
+            where an attribute of a given style is written."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "An inner attribute is where inner attributes are written,
+       an outer one where outer ones are,
+       and a doc comment has the style of the place."))
+    (attribute-case
+     x
+     :inner-attribute (and (attr-grammaticalp x.attr)
+                           (doc-style-case style :inner))
+     :outer-attribute (and (attr-grammaticalp x.attr)
+                           (doc-style-case style :outer))
+     :doc-comment (equal x.style (doc-style-fix style)))
+    :measure (attribute-count x))
+
+  (define attribute-list-grammaticalp ((x attribute-listp)
+                                       (style doc-stylep)
+                                       (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if attributes are grammatical,
+            where attributes of a given style are written
+            and they are followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "They are not followed by the start of another attribute
+       of that style [SC17]."))
+    (b* ((follow (token-tree-list-fix follow)))
+      (if (endp x)
+          (not (attribute-start-p style follow))
+        (and (attribute-grammaticalp (car x) style)
+             (attribute-list-grammaticalp (cdr x) style follow))))
+    :measure (attribute-list-count x))
+
+  (define attr-grammaticalp ((x attrp))
+    :returns (yes/no booleanp)
+    :short "Check if the contents of an attribute are grammatical."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "The contents end the group of the attribute,
+       and, with @('unsafe'), the group after @('unsafe').
+       The path is followed by the input."))
+    (b* (((attr x) x))
+      (and (attr-input-option-grammaticalp x.input)
+           (simple-path-grammaticalp x.path
+                                     (attr-input-option-token-trees x.input))))
+    :measure (attr-count x))
+
+  (define attr-input-grammaticalp ((x attr-inputp))
+    :returns (yes/no booleanp)
+    :short "Check if the input of an attribute is grammatical."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "A token tree is a delimited group, and is well-formed.
+       An expression ends the group of the attribute."))
+    (attr-input-case
+     x
+     :delim-token-tree (and (token-tree-case x.tree :delimited)
+                            (token-tree-wfp x.tree))
+     :expression (expression-grammaticalp x.expression nil))
+    :measure (attr-input-count x))
+
+  (define attr-input-option-grammaticalp ((x attr-input-optionp))
+    :returns (yes/no booleanp)
+    :short "Check if the optional input of an attribute is grammatical."
+    (attr-input-option-case x
+                            :some (attr-input-grammaticalp x.val)
+                            :none t)
+    :measure (attr-input-option-count x))
+
+  :verify-guards :after-returns
+
+  ///
+
+  (fty::deffixequiv-mutual abstract-syntax-grammaticality))
