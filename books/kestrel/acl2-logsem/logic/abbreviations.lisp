@@ -15,6 +15,7 @@
 (include-book "std/strings/decimal" :dir :system)
 (include-book "std/util/defprojection" :dir :system)
 
+(local (include-book "kestrel/lists-light/len" :dir :system))
 (local (include-book "kestrel/utilities/ordinals" :dir :system))
 (local (include-book "std/typed-lists/character-listp" :dir :system))
 
@@ -617,23 +618,34 @@
   :short "The non-equality abbreviation for formulas."
   (form-not (form-eq lhs rhs)))
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;
 
 (define form-and ((form1 formp) (form2 formp))
   :returns (form formp)
   :short "The conjunction abbreviation for formulas."
   (form-not (form-or (form-not form1) (form-not form2))))
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;
 
 (define form-imp ((form1 formp) (form2 formp))
   :returns (form formp)
   :short "The implication abbreviation for formulas."
   (form-or (form-not form1) form2))
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;
 
 (define form-iff ((form1 formp) (form2 formp))
   :returns (form formp)
   :short "The equivalence abbreviation for formulas."
   (form-and (form-imp form1 form2) (form-imp form2 form1)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define form-eqs ((lhsides lterm-listp) (rhsides lterm-listp))
+  :guard (equal (len lhsides) (len rhsides))
+  :returns (forms form-listp)
+  :short "List of equality formulas from two lists of terms of the same length."
+  (cond ((endp lhsides) nil)
+        ((endp rhsides) (impossible))
+        (t (cons (form-eq (car lhsides) (car rhsides))
+                 (form-eqs (cdr lhsides) (cdr rhsides))))))
