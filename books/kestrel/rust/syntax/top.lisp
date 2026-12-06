@@ -143,6 +143,8 @@
      and on thousands of generated types,
      the predicates hold exactly where the parser returns the type
      from its token trees.
+     It is also compared with rustc's parser,
+     on generated inputs (see @(see differential-testing)).
      The syntactic grammar (see @(tsee *syntactic-grammar*))
      transcribes the Reference's syntax rules for those constructs;
      the derivation of an abstract syntax tree in it
