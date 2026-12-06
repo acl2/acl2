@@ -30,7 +30,7 @@
    (xdoc::p
     "We capture
      the abbreviations for terms in [PDL:6] and [PDL:7],
-     the abbreviations for formulas in [PDL:5], and
+     the abbreviations for formulas in [PDL:5] and [PDL:9.1], and
      some additional abbreviations for conciseness and readability,
      via functions at the meta level
      that expand to values of the syntax fixtypes.
@@ -340,6 +340,13 @@
   :short "The logical term that is
           a call of @(tsee not) on a given term."
   (make-lterm-call :func (lisp-lsym "NOT") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(std::defprojection .not-list ((x lterm-listp))
+  :returns (calls lterm-listp)
+  :short "Lift @(tsee .not) to lists."
+  (.not x))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -660,6 +667,26 @@
   :returns (form formp)
   :short "The equivalence abbreviation for formulas."
   (form-and (form-imp form1 form2) (form-imp form2 form1)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define form-term ((term ltermp))
+  :returns (form formp)
+  :short "Lift a term to a formula."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This captures the abbreviation that a term @($t$)
+     stands for the formula @($t \\neq \\mathtt{NIL}$)
+     [PDL:9.1]."))
+  (form-neq term (.nil)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(std::defprojection form-term-list ((x lterm-listp))
+  :returns (forms form-listp)
+  :short "Lift @(tsee form-term) to lists."
+  (form-term x))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
