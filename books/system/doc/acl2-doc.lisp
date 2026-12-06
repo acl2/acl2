@@ -27790,7 +27790,7 @@ of @('term'). This can be retrieved with @(tsee getpropc).</p>
   of @(tsee apply$), @(tsee ev$), and @(tsee apply$-userfn).  That is, the
   functions involved in the justification of @('fn') must be introduceable in a
   world in which @('apply$') has not been admitted.  We discuss this notion
-  futher below in the section titled <b>Paths to Apply$</b>.  Similarly, no
+  further below in the section titled <b>Paths to Apply$</b>.  Similarly, no
   sibling of @('fn'), i.e., no function introduced in the same event as
   @('fn'), as by, say, @(tsee mutual-recursion), may depend on @('apply$') nor
   may any constraint on functions used by @('fn').  Thus, @('fn') may call
