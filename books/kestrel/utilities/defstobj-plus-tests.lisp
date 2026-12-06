@@ -944,12 +944,31 @@
   my-scalar5
   )
 
-;; A test with a hash-table field (note that defstobj+ doesn't generate theorems about the operations on it yet):
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; A test with a hash-table field (note that defstobj+ doesn't generate full theorems for hash-table fields yet):
 (defstobj+ my-stobj3
   (an-array-field :type (array integer (10000)) :initially 0 :resizable t)
   (a-scalar-field :type integer :initially 0)
   (a-hash-table-field :type (hash-table equal 200))
   )
+
+;; We test these here because this is the first test with a hash-table field:
+(must-be-redundant
+  (defthm a-hash-table-field-keys-of-update-an-array-fieldi
+    (equal (a-hash-table-field-keys (update-an-array-fieldi i v my-stobj3))
+           (a-hash-table-field-keys my-stobj3))
+    :hints (("Goal" :in-theory '(a-hash-table-field-keys update-an-array-fieldi
+                                 nth-update-nth (:e nfix)
+                                 update-nth-array))))
+
+  (defthm a-hash-table-field-keys-of-update-a-scalar-field
+    (equal (a-hash-table-field-keys (update-a-scalar-field v my-stobj3))
+           (a-hash-table-field-keys my-stobj3))
+    :hints (("Goal" :in-theory '(a-hash-table-field-keys update-a-scalar-field
+                                 nth-update-nth (:e nfix))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; A test where the field name is in the common-lisp package
 (defstobj+ foo (print :type atom)
