@@ -30959,16 +30959,22 @@
 ; Translate11 restricts calls of certain functions.  For example, the first
 ; argument of a call of put-global or makunbound-global must be a quoted symbol
 ; that is not an untouchable state global (taking into account
-; temp-touchable-vars).  But if g is attached to f, then a call of f with
-; arbitrary arguments may invoke g on those arguments, bypassing such
-; restrictions.  So if g is such a function, we return a message explaining why
-; g may not be an attachment; otherwise we return nil.
+; temp-touchable-vars), and a function in *ttag-fns*, such as sys-call, may be
+; called only when there is an active trust tag.  But if g is attached to f,
+; then a call of f with arbitrary arguments may invoke g on those arguments,
+; bypassing such restrictions.  So if g is such a function, we return a message
+; explaining why g may not be an attachment; otherwise we return nil.
 
   (cond ((and (member-eq g '(makunbound-global put-global))
               (not (eq (f-get-global 'temp-touchable-vars state) t)))
          (msg "ACL2 restricts the first argument of each call of ~x0, for ~
                example to protect untouchable state global variables (see ~
                :DOC remove-untouchable)"
+              g))
+        ((and (assoc-eq g *ttag-fns*)
+              (not (ttag (w state))))
+         (msg "~x0 cannot be called unless a trust tag is in effect (see :DOC ~
+               defttag)"
               g))
         (t nil)))
 

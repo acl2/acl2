@@ -110979,6 +110979,12 @@ it."
  @(see community-book) @('system/tests/defattach-put-global.lisp').</p>
 
  <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed @(tsee defattach) to attach @(tsee sys-call), or another function that
+ requires an active trust tag (see @(see defttag)), to a function when no trust
+ tag was active.  For an example, see @(see community-book)
+ @('system/tests/defattach-sys-call.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
  allowed a @(tsee table) event to specify a custom guard violation message (see
  @(tsee set-guard-msg)) by a term that calls an untouchable function, or calls
  @(tsee sys-call) or another function that requires an active trust tag (see
