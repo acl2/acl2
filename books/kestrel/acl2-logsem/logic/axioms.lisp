@@ -753,6 +753,124 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define axiom-associativity-of-+ ()
+  :returns (term ltermp)
+  :short "Associativity of addition."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 16 in [PDL:9.4],
+     and axiom @('associativity-of-+') in [impl]."))
+  (.equal (.add$ (.add$ (?x) (?y)) (?z))
+          (.add$ (?x) (.add$ (?y) (?z)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-commutativity-of-+ ()
+  :returns (term ltermp)
+  :short "Commutativity of addition."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 17 in [PDL:9.4],
+     and axiom @('commutativity-of-+') in [impl]."))
+  (.equal (.add$ (?x) (?y))
+          (.add$ (?y) (?x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-unicity-of-0 ()
+  :returns (term ltermp)
+  :short "Additive identity."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 19 in [PDL:9.4],
+     and axiom @('unicity-of-0') in [impl]."))
+  (.equal (.add$ (.zero) (?x))
+          (.fix (?x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-inverse-of-+ ()
+  :returns (term ltermp)
+  :short "Additive inverse."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 20 in [PDL:9.4],
+     and axiom @('inverse-of-+') in [impl]."))
+  (.equal (.add$ (?x) (.neg (?x)))
+          (.zero)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-associativity-of-* ()
+  :returns (term ltermp)
+  :short "Associativity of multiplication."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 21 in [PDL:9.4],
+     and axiom @('associativity-of-*') in [impl]."))
+  (.equal (.mul$ (.mul$ (?x) (?y)) (?z))
+          (.mul$ (?x) (.mul$ (?y) (?z)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-commutativity-of-* ()
+  :returns (term ltermp)
+  :short "Commutativity of multiplication."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 22 in [PDL:9.4],
+     and axiom @('commutativity-of-*') in [impl]."))
+  (.equal (.mul$ (?x) (?y))
+          (.mul$ (?y) (?x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-unicity-of-1 ()
+  :returns (term ltermp)
+  :short "Multiplicative identity."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 23 in [PDL:9.4],
+     and axiom @('unicity-of-1') in [impl]."))
+  (.equal (.mul$ (.one) (?x))
+          (.fix (?x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-inverse-of-* ()
+  :returns (term ltermp)
+  :short "Multiplicative inverse."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 24 in [PDL:9.4],
+     and axiom @('inverse-of-*') in [impl]."))
+  (.implies (.and$ (.acl2-numberp (?x))
+                   (.not (.equal (?x) (.zero))))
+            (.equal (.mul$ (?x) (.inv (?x))) (.one))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-distributivity ()
+  :returns (term ltermp)
+  :short "Distributivity of multiplication over addition."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 25 in [PDL:9.4],
+     and axiom @('distributivity') in [impl]."))
+  (.equal (.mul$ (?x) (.add$ (?y) (?z)))
+          (.add$ (.mul$ (?x) (?y)) (.mul$ (?x) (?z)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; TODO: add more term axioms
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -765,5 +883,14 @@
         (axiom-integer-implies-rational)
         (axiom-disjointness)
         (axiom-closure)
+        (axiom-associativity-of-+)
+        (axiom-commutativity-of-+)
+        (axiom-unicity-of-0)
+        (axiom-inverse-of-+)
+        (axiom-associativity-of-*)
+        (axiom-commutativity-of-*)
+        (axiom-unicity-of-1)
+        (axiom-inverse-of-*)
+        (axiom-distributivity)
         ;; TODO: add more
   ))
