@@ -207,6 +207,138 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define axiom-acl2-numberp-def ()
+  :returns (form formp)
+  :short "Definition of @(tsee acl2-numberp)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 11 in [PDL:9.3].
+     It has no corresponding definition in [impl],
+     where @(tsee acl2-numberp) is a "
+    (xdoc::seetopic "acl2::primitive" "primitive")
+    "."))
+  (form-eq (.acl2-numberp (?x))
+           (.or$ (.complex-rationalp (?x)) (.rationalp (?x)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-fix-def ()
+  :returns (form formp)
+  :short "Definition of @(tsee fix)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 18 in [PDL:9.4],
+     and is isomorphic to the definition of @(tsee fix) in [impl]."))
+  (form-eq (.fix (?x))
+           (.if (.acl2-numberp (?x)) (?x) (.zero))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-character-listp-def ()
+  :returns (form formp)
+  :short "Definition of @(tsee character-listp)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 53 in [PDL:9.6],
+     and is equivalent, but not isomorphic,
+     to the definition of @(tsee character-listp) in [impl]
+     (which tests @('(atom l)') instead of @('(consp l)'),
+     with the two branches swapped,
+     and it uses @(tsee cond) instead of @(tsee if))."))
+  (form-eq (.character-listp (?l))
+           (.if (.consp (?l))
+                (.and$ (.characterp (.car (?l)))
+                       (.character-listp (.cdr (?l))))
+                (.equal (?l) (.nil)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-member-symbol-name-def ()
+  :returns (form formp)
+  :short "Definition of @('member-symbol-name')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 66 in [PDL:9.7],
+     and is essentially isomorphic to
+     the definition of @('member-symbol-name') in [impl]
+     (except that the latter tests @('(endp l)')
+     instead of @('(not (consp l))'),
+     and it uses @(tsee cond) instead of @(tsee if))."))
+  (form-eq (.member-symbol-name (?str) (?l))
+           (.if (.not (.consp (?l)))
+                (.nil)
+                (.if (.equal (?str) (.symbol-name (.car (?l))))
+                     (?l)
+                     (.member-symbol-name (?str) (.cdr (?l)))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-atom-def ()
+  :returns (form formp)
+  :short "Definition of @(tsee atom)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 80.1 in [PDL:9.8],
+     and is isomorphic to the definition of @(tsee atom) in [impl]."))
+  (form-eq (.atom (?x))
+           (.not (.consp (?x)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-make-character-list-def ()
+  :returns (form formp)
+  :short "Definition of @(tsee make-character-list)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 80.2 in [PDL:9.8],
+     and is essentially isomorphic to
+     the definition of @(tsee make-character-list) in [impl]
+     (except that the latter uses the named constant @('*null-char*'),
+     whose value is @('(code-char 0)'),
+     and it uses @(tsee cond) instead of @(tsee if))."))
+  (form-eq (.make-character-list (?x))
+           (.if (.atom (?x))
+                (.nil)
+                (.if (.characterp (.car (?x)))
+                     (.cons (.car (?x))
+                            (.make-character-list (.cdr (?x))))
+                     (.cons (.code-char (.zero))
+                            (.make-character-list (.cdr (?x))))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-natp-def ()
+  :returns (form formp)
+  :short "Definition of @(tsee natp)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL];
+     it is isomorphic to the definition of @(tsee natp) in [impl]."))
+  (form-eq (.natp (?x))
+           (.and$ (.integerp (?x)) (.<= (.zero) (?x)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-posp-def ()
+  :returns (form formp)
+  :short "Definition of @(tsee posp)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL];
+     it is isomorphic to the definition of @(tsee posp) in [impl]."))
+  (form-eq (.posp (?x))
+           (.and$ (.integerp (?x)) (.< (.zero) (?x)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; TODO: add more formula axioms
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -225,6 +357,14 @@
         (axiom-implies-def)
         (axiom-iff-def)
         (axiom-booleanp-def)
+        (axiom-acl2-numberp-def)
+        (axiom-fix-def)
+        (axiom-character-listp-def)
+        (axiom-member-symbol-name-def)
+        (axiom-atom-def)
+        (axiom-make-character-list-def)
+        (axiom-natp-def)
+        (axiom-posp-def)
         ;; TODO: add more
   ))
 
