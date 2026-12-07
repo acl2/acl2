@@ -7,17 +7,18 @@
 #
 # Author: Eric McCarthy (bendyarm on GitHub)
 
-"""Compare the UTF-16 and UTF-32 encoders and decoders of the ACL2 library
-with the codecs of Python, together with compare-encodings.lisp.
+"""Compare the UTF-16 and UTF-32 encoders and decoders of the ACL2 library,
+and its UTF-8 decoder, with the codecs of Python, together with
+compare-encodings.lisp.
 
 Usage:
 
     python-encodings.py cases COUNT SEED > FILE
     python-encodings.py check DIR
 
-The first form writes one ACL2 object: a list of 4 * COUNT cases, each of
+The first form writes one ACL2 object: a list of 5 * COUNT cases, each of
 the form (kind input scalar-values), where kind is one of the symbols
-UTF-16, UTF-32, UTF-16-SCHEME and UTF-32-SCHEME, input is a list of
+UTF-16, UTF-32, UTF-16-SCHEME, UTF-32-SCHEME and UTF-8, input is a list of
 numbers, and scalar-values is the list of the code points that Python
 decodes from the input with the error handler 'replace', which puts one
 U+FFFD for each ill-formed part:
@@ -32,6 +33,14 @@ U+FFFD for each ill-formed part:
     after a byte order mark, in either byte order; Python decodes them
     with the codec 'utf-16', which reads the byte order mark.
   - UTF-32-SCHEME: the same with 32-bit code units and the codec 'utf-32'.
+  - UTF-8: input is a list of bytes, one to eight pieces of one to four
+    bytes each: an ASCII byte, a trailing byte (80..BF), a byte that is
+    never in UTF-8 (C0, C1, F5..FF), the first byte of a row of Table 3-7
+    of the Unicode Standard, a byte at an end of the range of the second
+    byte of a row, or the encoding of a scalar value, whole or without
+    its last bytes; Python decodes them with the codec 'utf-8'.
+
+The cases of the first four kinds come first, then those of UTF-8.
 
 The schemes are given a byte order mark because Python reads bytes
 without one in the byte order of the machine, where the Unicode Standard
@@ -86,6 +95,38 @@ def draw_unit32(rng):
     return rng.choice([0x110000, 0xFFFFFFFF, 0xD800, 0xDFFF])
 
 
+# The ranges of the scalar values of the rows of Table 3-7.
+UTF8_ROWS = [(0x0000, 0x007F), (0x0080, 0x07FF), (0x0800, 0x0FFF),
+             (0x1000, 0xCFFF), (0xD000, 0xD7FF), (0xE000, 0xFFFF),
+             (0x10000, 0x3FFFF), (0x40000, 0xFFFFF), (0x100000, 0x10FFFF)]
+
+
+def draw_utf8_piece(rng):
+    kind = rng.randrange(8)
+    if kind == 0:
+        return bytes([rng.randrange(0x80)])
+    if kind == 1:
+        return bytes([rng.randrange(0x80, 0xC0)])  # trailing byte
+    if kind == 2:
+        return bytes([rng.choice([0xC0, 0xC1, rng.randrange(0xF5, 0x100)])])
+    if kind == 3:
+        return bytes([rng.choice([0xC2, 0xDF, 0xE0, 0xE1, 0xEC, 0xED, 0xEE,
+                                  0xEF, 0xF0, 0xF1, 0xF3, 0xF4])])
+    if kind == 4:
+        return bytes([rng.choice([0x7F, 0x80, 0x8F, 0x90, 0x9F, 0xA0, 0xBF,
+                                  0xC0])])
+    low, high = rng.choice(UTF8_ROWS)
+    sv = rng.choice([low, high, rng.randrange(low, high + 1)])
+    encoding = chr(sv).encode('utf-8')
+    if kind == 7 and len(encoding) > 1:
+        return encoding[:rng.randrange(1, len(encoding))]
+    return encoding
+
+
+def draw_utf8(rng):
+    return b''.join(draw_utf8_piece(rng) for _ in range(rng.randrange(1, 9)))
+
+
 def be16(units):
     return b''.join(u.to_bytes(2, 'big') for u in units)
 
@@ -137,6 +178,10 @@ def cases(count, seed):
             data = b'\xff\xfe\x00\x00' + le32(units)
         out.write('(UTF-32-SCHEME %s %s)\n'
                   % (lisp_list(data), lisp_list(decoded(data, 'utf-32'))))
+    for _ in range(count):
+        data = draw_utf8(rng)
+        out.write('(UTF-8 %s %s)\n'
+                  % (lisp_list(data), lisp_list(decoded(data, 'utf-8'))))
     out.write(')\n')
 
 
