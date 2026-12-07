@@ -194,6 +194,14 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(define ?lst ()
+  :returns (term ltermp)
+  :short "The logical term that is the variable @('LST'),
+          in the @('ACL2') package."
+  (lvar-name "LST"))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define ?str ()
   :returns (term ltermp)
   :short "The logical term that is the variable @('STR'),
@@ -230,6 +238,14 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define .acl2-count ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee acl2-count) on a given term."
+  (make-lterm-call :func (acl2-lsym "ACL2-COUNT") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define .acl2-numberp ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
@@ -243,6 +259,14 @@
   :short "The logical term that is
           a call of @(tsee atom) on a given term."
   (make-lterm-call :func (lisp-lsym "ATOM") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .bad-atom ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @('bad-atom') on a given term."
+  (make-lterm-call :func (acl2-lsym "BAD-ATOM") :args (list term)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -350,6 +374,14 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define .denominator ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee denominator) on a given term."
+  (make-lterm-call :func (lisp-lsym "DENOMINATOR") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define .equal ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
@@ -382,11 +414,27 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define .imagpart ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee imagpart) on a given term."
+  (make-lterm-call :func (lisp-lsym "IMAGPART") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define .implies ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee implies) on two given terms."
   (make-lterm-call :func (acl2-lsym "IMPLIES") :args (list term1 term2)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .integer-abs ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @('integer-abs') on a given term."
+  (make-lterm-call :func (acl2-lsym "INTEGER-ABS") :args (list term)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -407,6 +455,22 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define .len ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee len) on a given term."
+  (make-lterm-call :func (acl2-lsym "LEN") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .length ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee length) on a given term."
+  (make-lterm-call :func (lisp-lsym "LENGTH") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define .< ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
@@ -420,6 +484,14 @@
   :short "The logical term that is
           a call of @(tsee make-character-list) on a given term."
   (make-lterm-call :func (acl2-lsym "MAKE-CHARACTER-LIST") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .member-equal ((term1 ltermp) (term2 ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee member-equal) on two given terms."
+  (make-lterm-call :func (acl2-lsym "MEMBER-EQUAL") :args (list term1 term2)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -440,6 +512,14 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define .no-duplicatesp-equal ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee no-duplicatesp-equal) on a given term."
+  (make-lterm-call :func (acl2-lsym "NO-DUPLICATESP-EQUAL") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define .not ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
@@ -452,6 +532,38 @@
   :returns (calls lterm-listp)
   :short "Lift @(tsee .not) to lists."
   (.not x))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .numerator ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee numerator) on a given term."
+  (make-lterm-call :func (lisp-lsym "NUMERATOR") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .o-finp ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee o-finp) on a given term."
+  (make-lterm-call :func (acl2-lsym "O-FINP") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .o-first-coeff ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee o-first-coeff) on a given term."
+  (make-lterm-call :func (acl2-lsym "O-FIRST-COEFF") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .o-first-expt ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee o-first-expt) on a given term."
+  (make-lterm-call :func (acl2-lsym "O-FIRST-EXPT") :args (list term)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -468,6 +580,14 @@
   :short "The logical term that is
           a call of @(tsee o-p) on a given term."
   (make-lterm-call :func (acl2-lsym "O-P") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .o-rst ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee o-rst) on a given term."
+  (make-lterm-call :func (acl2-lsym "O-RST") :args (list term)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -495,11 +615,27 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define .realpart ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee realpart) on a given term."
+  (make-lterm-call :func (lisp-lsym "REALPART") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define .stringp ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
           a call of @(tsee stringp) on a given term."
   (make-lterm-call :func (lisp-lsym "STRINGP") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .symbol-listp ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee symbol-listp) on a given term."
+  (make-lterm-call :func (acl2-lsym "SYMBOL-LISTP") :args (list term)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -751,6 +887,20 @@
   :returns (term ltermp)
   :short "The @(tsee <=) abbreviation."
   (.not (.< arg2 arg1)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .caar ((arg ltermp))
+  :returns (term ltermp)
+  :short "The @(tsee caar) abbreviation."
+  (.car (.car arg)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .cdar ((arg ltermp))
+  :returns (term ltermp)
+  :short "The @(tsee cdar) abbreviation."
+  (.cdr (.car arg)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
