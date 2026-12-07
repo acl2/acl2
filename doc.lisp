@@ -107861,6 +107861,14 @@ Bug Fixes From AI via Eric Smith
   [30m[47msystem/tests/corollary-instructions-untranslate-hook.lisp[0m[0m and
   [30m[47msystem/tests/defattach-instructions-untranslate-hook.lisp[0m[0m.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed a [30m[47m[table][0m[0m event to specify a custom guard violation
+  message (see [30m[47m[set-guard-msg][0m[0m) by a term that calls an untouchable
+  function, or calls [30m[47m[sys-call][0m[0m or another function that requires an
+  active trust tag (see [defttag]) when no trust tag is active.  For
+  an example, see [community-book]
+  [30m[47msystem/tests/guard-msg-table-sys-call.lisp[0m[0m.
+
   Fixed a bug in [30m[47m[remove-guard-holders][0m[0m (actually, source function
   [30m[47mremove-guard-holders1[0m[0m.  Example: the application of
   [30m[47mremove-guard-holders[0m[0m to [30m[47m(f (return-last 'progn '7 (to-df x)))[0m[0m
@@ -108070,6 +108078,12 @@ Bug Fixes From AI via Eric Smith
   (not x))[0m[0m is proved as rule, tricking tau into classifying [30m[47mnot[0m[0m as a
   tau predicate instead of only treating it as negation. See
   [community-book] [30m[47msystem/tests/tau-not-recognizer-conjunctive.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a [tau] soundness
+  bug that allowed a rule [30m[47m(booleanp 't)[0m[0m to make [30m[47mquote[0m[0m a tau
+  predicate, after which quoted constants in hypotheses could lead
+  tau to store invalid rules.  For an example, see [community-book]
+  [30m[47msystem/tests/tau-quote-recognizer.lisp[0m[0m.
 
   Applied (and checked) AI-suggested fix to eliminate a soundness bug
   in the evaluation of calls of [30m[47m[apply$][0m[0m on [30m[47m[lambda$][0m[0m expressions

@@ -7300,7 +7300,14 @@
 ; We return t or nil to indicate whether (IMPLIES (AND . hyps) concl) is of the
 ; form (booleanp (f v)), where f is a function symbol and v is a variable
 ; symbol.  Hyps is a list of translated terms and concl is a translated term
-; (so it suffices to check merely that f and v are symbols).
+; (so it suffices to check merely that f and v are symbols and that f is not
+; QUOTE).
+
+; QUOTE must not become a tau recognizer, as it would from a rule (booleanp
+; 't): tau-like-term would then treat 'c as a recognizer call whose subject, c,
+; need not be a term; for example, a keyword subject could be taken as a
+; criterion by tau-like-subject-criterion.  See community book
+; books/system/tests/tau-quote-recognizer.lisp.
 
   (declare (ignore wrld))
   (and (null hyps)
@@ -7308,6 +7315,7 @@
          (('BOOLEANP (f v))
           (and (symbolp f)
                (not (eq f 'NOT))
+               (not (eq f 'QUOTE))
                (symbolp v)))
          (& nil))))
 

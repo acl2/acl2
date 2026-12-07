@@ -111183,6 +111183,12 @@ it."
  @('not') as a tau predicate instead of only treating it as negation. See @(see
  community-book) @('system/tests/tau-not-recognizer-conjunctive.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a @(see tau) soundness
+ bug that allowed a rule @('(booleanp 't)') to make @('quote') a tau predicate,
+ after which quoted constants in hypotheses could lead tau to store invalid
+ rules.  For an example, see @(see community-book)
+ @('system/tests/tau-quote-recognizer.lisp').</p>
+
  <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug in the
  evaluation of calls of @(tsee apply$) on @(tsee lambda$) expressions that
  specify @(':split-types t'): their @(tsee type) @(see declaration)s were
