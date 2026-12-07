@@ -104,13 +104,6 @@
   :type visibilityp
   :body (visibility-pub (irr-node-info)))
 
-(defirrelevant irr-macro-invocation
-  :short "A macro-invocation witness."
-  :type macro-invocationp
-  :body (make-macro-invocation :info (irr-node-info)
-                               :path (irr-simple-path)
-                               :tree (irr-token-tree)))
-
 (defirrelevant irr-use-tree
   :short "A use-tree witness."
   :type use-treep
@@ -374,6 +367,13 @@
                         :leading-colons nil
                         :segments nil))
 
+(defirrelevant irr-macro-invocation
+  :short "A macro-invocation witness."
+  :type macro-invocationp
+  :body (make-macro-invocation :info (irr-node-info)
+                               :path (irr-type-path)
+                               :tree (irr-token-tree)))
+
 (defirrelevant irr-type-path-segment
   :short "A witness of the segments of type paths."
   :type type-path-segmentp
@@ -451,7 +451,6 @@
           simple-path-option
           visibility
           visibility-option
-          macro-invocation
           use-trees
           lifetime-bounds
           lifetime-bounds-option

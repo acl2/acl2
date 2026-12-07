@@ -291,14 +291,6 @@
                           :some (visibility-token-trees x.val)
                           :none nil))
 
-(define macro-invocation-token-trees ((x macro-invocationp))
-  :returns (trees token-tree-listp)
-  :short "Token trees of a macro invocation."
-  (b* (((macro-invocation x) x))
-    (append (simple-path-token-trees x.path)
-            (punct "!")
-            (list x.tree))))
-
 (define macro-tree-semicolon-p ((tree token-treep))
   :returns (yes/no booleanp)
   :short "Whether a semicolon follows the token tree
@@ -1739,6 +1731,15 @@
                               :some (type-path-fn-token-trees x.val)
                               :none nil)
     :measure (type-path-fn-option-count x))
+
+  (define macro-invocation-token-trees ((x macro-invocationp))
+    :returns (trees token-tree-listp)
+    :short "Token trees of a macro invocation."
+    (b* (((macro-invocation x) x))
+      (append (type-path-token-trees x.path)
+              (punct "!")
+              (list x.tree)))
+    :measure (macro-invocation-count x))
 
   (define generic-args-token-trees ((x generic-argsp))
     :returns (trees token-tree-listp)

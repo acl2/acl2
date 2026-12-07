@@ -373,26 +373,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(fty::defprod macro-invocation
-  :short "Fixtype of macro invocations."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is @('MacroInvocation'):
-     a simple path, @('!'), and a delimited token tree,
-     which holds the delimiters and the argument of the invocation.
-     It is an expression, a pattern, or a type,
-     each of which has a constructor that holds it.
-     The tree is a delimited one (see @(tsee token-tree)).")
-   (xdoc::p
-    "The expansion of the invocation is not part of this fixtype yet."))
-  ((info node-info)
-   (path simple-path)
-   (tree token-tree))
-  :pred macro-invocationp)
-
-;;;;;;;;;;;;;;;;;;;;
-
 (fty::deftypes use-trees
   :short "Fixtypes of use trees and lists of them."
 
@@ -2301,7 +2281,39 @@
     attr-input
     :short "Fixtype of optional inputs of attributes."
     :pred attr-input-optionp
-    :measure (two-nats-measure (acl2-count x) 1)))
+    :measure (two-nats-measure (acl2-count x) 1))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Macro invocations.
+
+  (fty::defprod macro-invocation
+    :short "Fixtype of macro invocations."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "This is @('MacroInvocation'):
+       a path, @('!'), and a delimited token tree,
+       which holds the delimiters and the argument of the invocation.
+       It is an expression, a pattern, or a type,
+       each of which has a constructor that holds it.
+       The tree is a delimited one (see @(tsee token-tree)).")
+     (xdoc::p
+      "The path is a type path, where the Reference has a simple path:
+       rustc's parser reads the path as it reads the paths of the place
+       of the invocation, a type path in a type,
+       and a path in an expression in an expression or a pattern,
+       so that its segments can have generic arguments
+       and the arguments of a function trait,
+       which name resolution rejects.
+       A type path holds both kinds of path,
+       with @('::') written before the arguments of a segment or not.")
+     (xdoc::p
+      "The expansion of the invocation is not part of this fixtype yet."))
+    ((info node-info)
+     (path type-path)
+     (tree token-tree))
+    :pred macro-invocationp
+    :measure (two-nats-measure (acl2-count x) 2)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

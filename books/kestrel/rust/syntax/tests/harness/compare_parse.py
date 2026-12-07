@@ -31,41 +31,46 @@ examples of a tagged group before trusting it.
 import argparse, collections, json, os, re
 
 
-def array_lengths(text):
-    """The texts of the lengths of the array types in text:
-    what follows a `;` that is right inside brackets, up to the bracket."""
-    lengths, stack = [], []
+def expression_texts(text):
+    """The texts of the expressions that the inputs of types have:
+    the length of each array type (what follows a `;` that is right
+    inside brackets, up to the bracket), and what each block has
+    between its braces (a group in braces is a block unless it follows
+    `!`, which makes it the argument of a macro invocation)."""
+    texts, stack = [], []
     for i, ch in enumerate(text):
         if ch in '([{':
-            stack.append([ch, None])
+            block = ch == '{' and not text[:i].rstrip().endswith('!')
+            stack.append([ch, None, block, i])
         elif ch in ')]}':
             if stack:
-                open_ch, semi = stack.pop()
+                open_ch, semi, block, start = stack.pop()
                 if open_ch == '[' and semi is not None:
-                    lengths.append(text[semi + 1:i])
+                    texts.append(text[semi + 1:i])
+                elif block:
+                    texts.append(text[start + 1:i])
         elif ch == ';' and stack and stack[-1][0] == '[' and stack[-1][1] is None:
             stack[-1][1] = i
-    return lengths
+    return texts
 
 
 # The expressions that the parser covers before those of P4:
-# a literal, a negated literal, a block, a path, and a macro invocation.
-P2_EXPRESSION = re.compile(r'^(-\s*)?(\d+|true|false)$'
+# a literal, a negated literal, a block (also empty), a path
+# (with arguments after `::`, or qualified), and a macro invocation.
+P2_EXPRESSION = re.compile(r'^$'
+                           r'|^(-\s*)?(\d+|true|false)$'
                            r'|^\{.*\}$'
-                           r'|^(::\s*)?\w+(\s*::\s*\w+)*(\s*!\s*(\(.*\)|\[.*\]|\{.*\}))?$')
+                           r'|^(::\s*|<.*>\s*::\s*)?\w+'
+                           r'(\s*::\s*(\w+|<.*>|\(.*\)(\s*->\s*\w+)?))*'
+                           r'(\s*!\s*(\(.*\)|\[.*\]|\{.*\}))?$')
 
 
 def known_gaps(text):
     tags = []
-    # An array type whose length is an expression
+    # An array length or a block that is an expression
     # that the parser does not cover yet (P4).
-    if any(not P2_EXPRESSION.match(n.strip()) for n in array_lengths(text)):
+    if any(not P2_EXPRESSION.match(e.strip()) for e in expression_texts(text)):
         tags.append('expression')
-    # A macro invocation whose path has arguments, which rustc's parser
-    # accepts and name resolution rejects: a `!` and a delimiter
-    # right after the `>` or the `)` that ends the arguments.
-    if re.search(r'[>)]\s*!\s*[(\[{]', text):
-        tags.append('macro-path')
     return tags
 
 

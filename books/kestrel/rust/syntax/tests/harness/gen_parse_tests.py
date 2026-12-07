@@ -249,6 +249,17 @@ wheres('wc-struct', [', '.join(its) + c
                      [[i, j] for i in ITEMS for j in ITEMS]
                      for c in ['', ',']])
 
+# Macro invocations with paths of each kind, with arguments or not:
+# in a type, where rustc's parser reads a type path, and in the length
+# of an array type and in a block that is a const argument, which are
+# expressions, where it reads a path in an expression.
+MAC_PATHS = ['a', 'a::b', '::a', 'Self', 'self::a', 'a<u8>', 'a::<u8>', 'a<u8>::b',
+             'a::<u8>::b', "a<'x>", 'a<A = u8>', 'a()', 'a::()', 'a(u8) -> u8', 'a::(u8)',
+             '<T>::a', '<T as Tr>::a', 'a::b<u8>']
+types('mac-path', [t for p in MAC_PATHS for d in ['()', '[]', '{}']
+                   for t in [p + '!' + d, '[u8; ' + p + '!' + d + ']',
+                             'Foo<{' + p + '!' + d + '}>']])
+
 # Hand-picked cases: those of tests/parser.lisp, those where rustc's
 # parser accepts more than the Reference (S16 and R7), and forms of
 # unstable features, which rustc rejects before expansion.

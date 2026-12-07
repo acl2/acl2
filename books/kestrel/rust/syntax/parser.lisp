@@ -952,31 +952,38 @@
         (mv nil (irr-type-path-segment))))
     (mv t (car path.segments))))
 
-(define path-in-expression-to-simple-path ((path path-in-expressionp))
-  :returns (mv (yes/no booleanp)
-               (simple simple-pathp))
-  :short "The simple path that a path in an expression is,
-          if it has no generic or function arguments."
-  (b* (((path-in-expression path) path)
-       ((unless (path-expr-segments-without-args-p path.segments))
-        (mv nil (irr-simple-path))))
-    (mv t (make-simple-path
-           :info path.info
-           :leading-colons path.leading-colons
-           :segments (path-expr-segment-list->idents path.segments))))
+(define path-in-expression-to-type-path ((path path-in-expressionp))
+  :returns (type-path type-pathp)
+  :short "The type path with the tokens of a path in an expression."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Each segment that has generic arguments
+     or the arguments of a function trait,
+     which follow @('::') in a path in an expression,
+     becomes a segment of a type path that has @('::') before them.
+     This is the path of a macro invocation in an expression
+     (see @(tsee macro-invocation))."))
+  (b* (((path-in-expression path) path))
+    (make-type-path :info path.info
+                    :leading-colons path.leading-colons
+                    :segments (path-expr-segments-to-type-path-segments
+                               path.segments)))
   :prepwork
-  ((define path-expr-segments-without-args-p ((segs path-expr-segment-listp))
-     :returns (yes/no booleanp)
-     (or (endp segs)
-         (and (not (path-expr-segment->generic-args (car segs)))
-              (not (path-expr-segment->type-path-fn (car segs)))
-              (path-expr-segments-without-args-p (cdr segs)))))
-   (define path-expr-segment-list->idents ((segs path-expr-segment-listp))
-     :returns (idents path-ident-segment-listp)
+  ((define path-expr-segments-to-type-path-segments
+     ((segs path-expr-segment-listp))
+     :returns (new-segs type-path-segment-listp)
      (if (endp segs)
          nil
-       (cons (path-expr-segment->ident (car segs))
-             (path-expr-segment-list->idents (cdr segs)))))))
+       (b* (((path-expr-segment seg) (car segs)))
+         (cons (make-type-path-segment
+                :info seg.info
+                :ident seg.ident
+                :colons (or (and seg.generic-args t)
+                            (and seg.type-path-fn t))
+                :generic-args seg.generic-args
+                :type-path-fn seg.type-path-fn)
+               (path-expr-segments-to-type-path-segments (cdr segs))))))))
 
 (define paren-first-bound ((inner typep) (span spanp))
   :returns (mv (yes/no booleanp)
@@ -1020,33 +1027,6 @@
                      (mv t (change-use-bound bound :info info :paren t)))
         :lifetime (mv nil (irr-type-param-bound))))
      :otherwise (mv nil (irr-type-param-bound)))))
-
-(define type-path-to-simple-path ((path type-pathp))
-  :returns (mv (yes/no booleanp)
-               (simple simple-pathp))
-  :short "The simple path that a type path is,
-          if it has no generic or function arguments."
-  (b* (((type-path path) path)
-       ((unless (type-path-segments-without-args-p path.segments))
-        (mv nil (irr-simple-path))))
-    (mv t (make-simple-path
-           :info path.info
-           :leading-colons path.leading-colons
-           :segments (type-path-segment-list->idents path.segments))))
-  :prepwork
-  ((define type-path-segments-without-args-p ((segs type-path-segment-listp))
-     :returns (yes/no booleanp)
-     (or (endp segs)
-         (and (not (type-path-segment->colons (car segs)))
-              (not (type-path-segment->generic-args (car segs)))
-              (not (type-path-segment->type-path-fn (car segs)))
-              (type-path-segments-without-args-p (cdr segs)))))
-   (define type-path-segment-list->idents ((segs type-path-segment-listp))
-     :returns (idents path-ident-segment-listp)
-     (if (endp segs)
-         nil
-       (cons (type-path-segment->ident (car segs))
-             (type-path-segment-list->idents (cdr segs)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1325,9 +1305,6 @@
                :path (path-expression-path-in-expression path))
               path-span
               rest))
-         ((mv simplep simple) (path-in-expression-to-simple-path path))
-         ((unless simplep)
-          (mv (parser-error "simple path before !" trees) (irr-span) trees))
          (tree (cadr rest))
          (span (span-join start (token-tree-span tree))))
       (mv (make-expression-macro-invocation
@@ -1335,7 +1312,7 @@
            :attrs nil
            :invocation (make-macro-invocation
                         :info (make-node-info :span span)
-                        :path simple
+                        :path (path-in-expression-to-type-path path)
                         :tree tree))
           span
           (cddr rest))))
@@ -2159,23 +2136,18 @@
                ((when (reserrp path)) (mv path (irr-span) trees))
                ((unless (mbt (< (parser-size rest) (parser-size trees))))
                 (mv (reserrf :impossible) (irr-span) trees))
-               ;; A macro invocation: a simple path, ! and a group.
+               ;; A macro invocation: the path, ! and a group.
                ((when (next-punct-p "!" rest))
                 (b* (((unless (and (consp (cdr rest))
                                    (token-tree-case (cadr rest) :delimited)))
                       (mv (parser-error "delimited token trees" (cdr rest))
                           (irr-span)
                           trees))
-                     ((mv simplep simple) (type-path-to-simple-path path))
-                     ((unless simplep)
-                      (mv (parser-error "simple path before !" trees)
-                          (irr-span)
-                          trees))
                      (tree (cadr rest))
                      (span (span-join start (token-tree-span tree))))
                   (mv (type-macro-invocation
                        (make-macro-invocation :info (make-node-info :span span)
-                                              :path simple
+                                              :path path
                                               :tree tree))
                       span
                       (cddr rest))))

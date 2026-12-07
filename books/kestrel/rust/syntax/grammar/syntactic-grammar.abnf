@@ -220,7 +220,8 @@ type = type-no-bounds
 
 ; rustc's parser also accepts typeof and an expression in parentheses
 ; as a type, and a later check rejects it, typeof being a reserved
-; keyword.
+; keyword.  The Reference's TypeNoBounds has MacroInvocation; a macro
+; invocation in a type has a type path (see type-macro-invocation).
 
 type-no-bounds = parenthesized-type
                / impl-trait-type-one-bound
@@ -235,7 +236,7 @@ type-no-bounds = parenthesized-type
                / inferred-type
                / qualified-path-in-type
                / bare-function-type
-               / macro-invocation
+               / type-macro-invocation
                / typeof-type
 
 parenthesized-type = "(" type ")" ; [SC17] [SC18]
@@ -447,7 +448,20 @@ attr-input = delim-token-tree
 ; Macro invocations
 ;-------------------------------------------------------------------------------
 
-macro-invocation = simple-path "!" delim-token-tree
+; The Reference's MacroInvocation has a simple path.  rustc's parser
+; reads the path as it reads the paths of the place of the invocation:
+; in an expression or a pattern, as a path in an expression, so that
+; generic arguments, or the arguments of a function trait, may follow
+; "::" in a segment; in a type, as a type path (see
+; type-macro-invocation).  Name resolution rejects those arguments.
+; We follow rustc's parser.
+
+macro-invocation = path-in-expression "!" delim-token-tree
+
+; In a type, rustc's parser reads the path of a macro invocation as a
+; type path, where the arguments of a segment may follow "::" or not.
+
+type-macro-invocation = type-path "!" delim-token-tree
 
 delim-token-tree = "(" *token-tree ")"
                  / "[" *token-tree "]"

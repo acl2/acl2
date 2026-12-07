@@ -336,6 +336,9 @@
       Other categories are the types made from a few atoms and bounds
       with the type constructors, to two levels;
       lists of chosen generic parameters and items of where clauses;
+      macro invocations with paths of each kind,
+      in a type and in two places of expressions in a type
+      (the length of an array type, and a block in generic arguments);
       and the cases of the test book of the parser.
       The categories of types whose pieces can make a type with bounds
       are given in both places of types.
@@ -561,20 +564,20 @@
      In the second case both versions reject the file,
      with different errors.")
    (xdoc::p
-    "On the 232,980 short inputs of the parser,
+    "On the 233,142 short inputs of the parser,
      in each of the two editions:")
    (xdoc::ul
     (xdoc::li
-     "Our parser and rustc 1.87.0 agree on all the inputs but 20,
+     "Our parser and rustc 1.87.0 agree on all the inputs but 18,
       which rustc accepts and our parser rejects.
-      Twelve are array types whose length is an expression
-      that our parser does not cover yet, such as @('[a; - a]');
-      eight are macro invocations whose path has arguments,
-      such as @('a () !()'),
-      which rustc's parser accepts and name resolution rejects.")
+      Each has, as the length of an array type or in a block,
+      an expression that our parser does not cover yet:
+      @('[a; - a]'), for instance,
+      or @('a<A = u8>!()') in a block,
+      which is the assignment @('(a < A) = (u8 > !())').")
     (xdoc::li
-     "Both accept 17,694 of the inputs:
-      8,296 types where bounds are allowed,
+     "Both accept 17,804 of the inputs:
+      8,406 types where bounds are allowed,
       6,429 types where they are not,
       1,093 lists of generic parameters,
       and 1,876 where clauses.

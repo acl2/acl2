@@ -1298,17 +1298,35 @@
    :some (lifetime-bounds-grammaticalp x.val follow)
    :none (not (next-punct-p ":" follow))))
 
-(define macro-invocation-grammaticalp ((x macro-invocationp))
+(define type-path-segments-expression-style-p ((segs type-path-segment-listp))
   :returns (yes/no booleanp)
-  :short "Check if a macro invocation is grammatical."
+  :short "Check if every segment of a type path that has arguments
+          has @('::') before them."
+  (or (endp segs)
+      (b* (((type-path-segment seg) (car segs)))
+        (and (or seg.colons
+                 (and (not seg.generic-args)
+                      (not seg.type-path-fn)))
+             (type-path-segments-expression-style-p (cdr segs)))))
+  :hooks nil
+  ///
+  (fty::deffixequiv type-path-segments-expression-style-p
+    :hints (("Goal"
+             :induct (type-path-segments-expression-style-p segs)
+             :in-theory (enable type-path-segments-expression-style-p)))))
+
+(define type-path-expression-style-p ((path type-pathp))
+  :returns (yes/no booleanp)
+  :short "Check if a type path has the form of a path in an expression."
   :long
   (xdoc::topstring
    (xdoc::p
-    "Its token tree is a delimited group, and is well-formed."))
-  (b* (((macro-invocation x) x))
-    (and (simple-path-grammaticalp x.path (append (punct "!") (list x.tree)))
-         (token-tree-case x.tree :delimited)
-         (token-tree-wfp x.tree))))
+    "Every segment that has generic arguments
+     or the arguments of a function trait has @('::') before them,
+     as the segments of a path in an expression have.
+     The path of a macro invocation in an expression or a pattern
+     has this form (see @(tsee macro-invocation))."))
+  (type-path-segments-expression-style-p (type-path->segments path)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1354,7 +1372,7 @@
        :path-expression (and (path-expression-grammaticalp x.path follow)
                              (endp x.attrs)
                              (not (macro-args-start-p follow)))
-       :macro-invocation (and (macro-invocation-grammaticalp x.invocation)
+       :macro-invocation (and (macro-invocation-grammaticalp x.invocation t)
                               (endp x.attrs))
        :otherwise nil))
     :measure (expression-count x))
@@ -1878,7 +1896,7 @@
                                              x.parameters
                                              x.final-comma)
                (absent-or-not-followed-by-p x.return-type "->" follow)))
-        :macro-invocation (macro-invocation-grammaticalp x.invocation)
+        :macro-invocation (macro-invocation-grammaticalp x.invocation nil)
         :typeof-type (expression-grammaticalp x.expression nil))
        (or (and allow-plus t)
            (type-no-bounds-p x))))
@@ -2101,6 +2119,29 @@
                               :some (type-path-fn-grammaticalp x.val follow)
                               :none t)
     :measure (type-path-fn-option-count x))
+
+  (define macro-invocation-grammaticalp ((x macro-invocationp)
+                                         (expression-style booleanp))
+    :returns (yes/no booleanp)
+    :short "Check if a macro invocation is grammatical,
+            in a type or, if @('expression-style') holds,
+            in an expression or a pattern."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "Its path is a type path,
+       which in an expression or a pattern
+       has the form of a path in an expression
+       (see @(tsee type-path-expression-style-p)),
+       as rustc's parser reads it there.
+       Its token tree is a delimited group, and is well-formed."))
+    (b* (((macro-invocation x) x))
+      (and (type-path-grammaticalp x.path (append (punct "!") (list x.tree)))
+           (or (not expression-style)
+               (type-path-expression-style-p x.path))
+           (token-tree-case x.tree :delimited)
+           (token-tree-wfp x.tree)))
+    :measure (macro-invocation-count x))
 
   (define generic-args-grammaticalp ((x generic-argsp))
     :returns (yes/no booleanp)

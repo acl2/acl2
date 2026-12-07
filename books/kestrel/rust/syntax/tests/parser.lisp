@@ -482,6 +482,27 @@
 
 (assert-event (type-case (parse-ok :type "m!()") :macro-invocation))
 
+; The path of a macro invocation in a type is a type path,
+; whose segments can have arguments, as in rustc's parser.
+
+(test-parse :type "a<u8>!()")
+(test-parse :type "a::<u8>!()")
+(test-parse :type "a<u8>::b!()")
+(test-parse :type "a()!()")
+(test-parse :type "a(u8) -> u8 !()")
+(test-parse :type "Self!()")
+(test-parse :type "::a!()")
+(test-parse-fail :type "<T>::m!()")
+(test-parse-fail :type "a<u8>!")
+
+(assert-event
+ (b* ((ty (parse-ok :type "a<u8>!()"))
+      ((unless (type-case ty :macro-invocation)) nil)
+      (path (macro-invocation->path (type-macro-invocation->invocation ty)))
+      (seg (car (type-path->segments path))))
+   (and (type-path-segment->generic-args seg)
+        (not (type-path-segment->colons seg)))))
+
 ; A <= after a type path does not start generic arguments.
 
 (test-parse-fail :type "T<=")
@@ -658,11 +679,26 @@
 (test-parse :expression "a::b::(u8)")
 (test-parse-fail :expression "a::<u8>::(u8)")
 
-; The path of a macro invocation has no arguments of either kind,
-; and neither has a path that is the default of a const parameter.
+; The path of a macro invocation in an expression
+; is read as a path in an expression, as in rustc's parser:
+; its segments can have arguments of either kind, after ::.
+; A path that is the default of a const parameter has neither.
 
-(test-parse-fail :expression "a::(u8)!()")
+(test-parse :expression "a::(u8)!()")
+(test-parse :expression "a::<u8>!()")
+(test-parse :expression "a::<u8>::b!{x}")
+(test-parse-fail :expression "a<u8>!()")
+(test-parse-fail :expression "<a>::b!()")
 (test-parse-fail :generic-params "<const N: usize = M::()>")
+
+(assert-event
+ (b* ((expr (parse-ok :expression "a::<u8>!()"))
+      ((unless (expression-case expr :macro-invocation)) nil)
+      (path (macro-invocation->path
+             (expression-macro-invocation->invocation expr)))
+      (seg (car (type-path->segments path))))
+   (and (type-path-segment->generic-args seg)
+        (type-path-segment->colons seg))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -822,6 +858,23 @@
                   clause
                   :items (list (change-type-bound-where-clause-item
                                 item :for-lifetimes nil)))))
+
+; A macro invocation in an expression
+; whose path has arguments without :: before them.
+
+(test-ungrammatical
+ :expression (b* ((expr (parse-ok :expression "a::<u8>!()"))
+                  (inv (expression-macro-invocation->invocation expr))
+                  (path (macro-invocation->path inv))
+                  (seg (car (type-path->segments path))))
+               (change-expression-macro-invocation
+                expr
+                :invocation (change-macro-invocation
+                             inv
+                             :path (change-type-path
+                                    path
+                                    :segments (list (change-type-path-segment
+                                                     seg :colons nil)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

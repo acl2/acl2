@@ -523,14 +523,13 @@ accept the characters that later versions of Unicode added
 (the categories `unicode17` and `xid-sample` have some).
 The tags are heuristics on the input text, in `known_gaps`,
 so read the examples of a tagged group before trusting it.
-`compare_parse.py` has two tags:
-`expression`, for an array type whose length is an expression
-that the parser does not cover yet
+`compare_parse.py` has one tag, `expression`,
+for an input with an array length or a block
+that is an expression that the parser does not cover yet
 (it covers literals, negated literals, blocks, paths,
-and macro invocations, which the other constructs need);
-and `macro-path`, for a macro invocation whose path has arguments,
-such as `a<u8>!()`, which rustc's parser accepts
-and name resolution rejects.
+and macro invocations, which the other constructs need).
+Such an expression can look like something else:
+in a block, `a<A = u8>!()` is the assignment `(a < A) = (u8 > !())`.
 
 ## Files
 
