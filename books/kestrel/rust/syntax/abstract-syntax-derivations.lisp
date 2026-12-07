@@ -936,6 +936,41 @@
                           (list (abnf::tree-fix body)))
                   (single body)))))))
 
+(define with-block-p ((x expressionp))
+  :returns (yes/no booleanp)
+  :short "Check if an expression is one of @('expression-with-block')."
+  (and (member-eq (expression-kind x)
+                  '(:block-expression
+                    :const-block-expression
+                    :unsafe-block-expression
+                    :infinite-loop-expression
+                    :predicate-loop-expression
+                    :predicate-pattern-loop-expression
+                    :iterator-loop-expression
+                    :label-block-expression
+                    :if-expression
+                    :if-let-expression
+                    :match-expression))
+       t))
+
+(define loop-label-tree ((label lifetimep))
+  :returns (tree abnf::treep)
+  :short "The tree of @('loop-label'), from a label."
+  (rule-node "loop-label" (list (list (lifetime-derivation label))
+                                (list (string-leaf ":")))))
+
+(define loop-expression-tree ((label lifetime-optionp) (tree abnf::treep))
+  :returns (tree1 abnf::treep)
+  :short "The tree of @('loop-expression') for a loop,
+          from its optional label and the tree of the rule of the loop."
+  (rule-node "loop-expression"
+             (list (list (lifetime-option-case
+                          label
+                          :some (option-node t (single (loop-label-tree
+                                                        label.val)))
+                          :none (option-node nil nil)))
+                   (list (group-node (single tree))))))
+
 (define first-bound-paren-use-p ((bounds type-param-bound-listp))
   :returns (yes/no booleanp)
   :short "Check if the first of some bounds is a use bound in parentheses."
@@ -965,23 +1000,15 @@
     :returns (tree abnf::treep)
     :short "Derivation of an expression, from @('expression')."
     (rule-node "expression"
-               (single (if (member-eq (expression-kind x)
-                                      '(:block-expression
-                                        :const-block-expression
-                                        :unsafe-block-expression))
+               (single (if (with-block-p x)
                            (expression-with-block-derivation x)
                          (expression-without-block-derivation x))))
-    :measure (two-nats-measure (expression-count x) 1))
+    :measure (two-nats-measure (expression-count x) 2))
 
   (define expression-with-block-derivation ((x expressionp))
     :returns (tree abnf::treep)
     :short "Derivation of an expression with a block,
             from @('expression-with-block')."
-    :long
-    (xdoc::topstring
-     (xdoc::p
-      "At this time, for block expressions, const blocks,
-       and unsafe blocks."))
     (expression-case
      x
      :block-expression
@@ -999,8 +1026,133 @@
       (rule-node "unsafe-block-expression"
                  (list (list (string-leaf "unsafe"))
                        (list (block-expression-derivation x.block)))))
+     :infinite-loop-expression
+     (expression-with-block-tree
+      (attribute-list-derivations x.attrs)
+      (loop-expression-tree
+       x.label
+       (rule-node "infinite-loop-expression"
+                  (list (list (string-leaf "loop"))
+                        (list (block-expression-derivation x.block))))))
+     :predicate-loop-expression
+     (expression-with-block-tree
+      (attribute-list-derivations x.attrs)
+      (loop-expression-tree
+       x.label
+       (rule-node "predicate-loop-expression"
+                  (list (list (string-leaf "while"))
+                        (list (expression-derivation x.condition))
+                        (list (block-expression-derivation x.block))))))
+     :predicate-pattern-loop-expression
+     (expression-with-block-tree
+      (attribute-list-derivations x.attrs)
+      (loop-expression-tree
+       x.label
+       (rule-node "predicate-pattern-loop-expression"
+                  (list (list (string-leaf "while"))
+                        (attributes-trees
+                         (attribute-list-derivations x.let-attrs))
+                        (list (string-leaf "let"))
+                        (list (pattern-derivation x.pattern))
+                        (list (string-leaf "="))
+                        (list (rule-node "scrutinee"
+                                         (single (expression-derivation
+                                                  x.scrutinee))))
+                        (list (block-expression-derivation x.block))))))
+     :iterator-loop-expression
+     (expression-with-block-tree
+      (attribute-list-derivations x.attrs)
+      (loop-expression-tree
+       x.label
+       (rule-node "iterator-loop-expression"
+                  (list (list (string-leaf "for"))
+                        (list (pattern-derivation x.pattern))
+                        (list (string-leaf "in"))
+                        (list (expression-derivation x.iterator))
+                        (list (block-expression-derivation x.block))))))
+     :label-block-expression
+     (expression-with-block-tree
+      (attribute-list-derivations x.attrs)
+      (rule-node "loop-expression"
+                 (list (list (loop-label-tree x.label))
+                       (list (rule-node "label-block-expression"
+                                        (single (block-expression-derivation
+                                                 x.block)))))))
+     :if-expression
+     (expression-with-block-tree (attribute-list-derivations x.attrs)
+                                 (if-derivation x))
+     :if-let-expression
+     (expression-with-block-tree (attribute-list-derivations x.attrs)
+                                 (if-derivation x))
+     :match-expression
+     (expression-with-block-tree
+      (attribute-list-derivations x.attrs)
+      (rule-node "match-expression"
+                 (list (list (string-leaf "match"))
+                       (list (rule-node "scrutinee"
+                                        (single (expression-derivation
+                                                 x.scrutinee))))
+                       (list (string-leaf "{"))
+                       (attributes-trees
+                        (attribute-list-derivations x.inner-attrs))
+                       (list (option-node
+                              (consp x.arms)
+                              (single
+                               (rule-node
+                                "match-arms"
+                                (cons (match-arm-group-derivations x.arms)
+                                      (match-arm-last-branches x.arms))))))
+                       (list (string-leaf "}")))))
+     :otherwise (no-tree))
+    :measure (two-nats-measure (expression-count x) 1))
+
+  (define if-derivation ((x expressionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of an if or if let expression,
+            from @('if-expression') or @('if-let-expression')."
+    (expression-case
+     x
+     :if-expression
+     (rule-node "if-expression"
+                (list (list (string-leaf "if"))
+                      (list (expression-derivation x.condition))
+                      (list (block-expression-derivation x.block))
+                      (list (else-derivation x.else))))
+     :if-let-expression
+     (rule-node "if-let-expression"
+                (list (list (string-leaf "if"))
+                      (attributes-trees (attribute-list-derivations x.let-attrs))
+                      (list (string-leaf "let"))
+                      (list (pattern-derivation x.pattern))
+                      (list (string-leaf "="))
+                      (list (rule-node "scrutinee"
+                                       (single (expression-derivation
+                                                x.scrutinee))))
+                      (list (block-expression-derivation x.block))
+                      (list (else-derivation x.else))))
      :otherwise (no-tree))
     :measure (two-nats-measure (expression-count x) 0))
+
+  (define else-derivation ((x expression-optionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of the optional @('else') and branch
+            of an if or if let expression:
+            the option after the block of @('if-expression')."
+    (expression-option-case
+     x
+     :some (option-node
+            t
+            (list (list (string-leaf "else"))
+                  (list (group-node
+                         (single
+                          (expression-case
+                           x.val
+                           :block-expression (block-expression-derivation
+                                              (expression-block-expression->block
+                                               x.val))
+                           :otherwise (if-derivation x.val)))))))
+     :none (option-node nil nil))
+    :measure (two-nats-measure (expression-option-count x) 0))
 
   (define expression-without-block-derivation ((x expressionp))
     :returns (tree abnf::treep)
@@ -1481,31 +1633,162 @@
      :none (option-node nil nil))
     :measure (two-nats-measure (expression-option-count x) 0))
 
-  (define block-expression-derivation ((x block-expressionp))
+  (define match-arm-derivation ((x match-armp))
     :returns (tree abnf::treep)
-    :short "Derivation of a block expression, from @('block-expression')."
+    :short "Derivation of the pattern and the guard of a match arm,
+            from @('match-arm')."
+    (b* (((match-arm x) x))
+      (rule-node "match-arm"
+                 (list (attributes-trees (attribute-list-derivations x.attrs))
+                       (list (pattern-derivation x.pattern))
+                       (list (option-node
+                              (and x.guard t)
+                              (single
+                               (rule-node "match-arm-guard"
+                                          (list (list (string-leaf "if"))
+                                                (list (expression-option-derivation
+                                                       x.guard))))))))))
+    :measure (two-nats-measure (match-arm-count x) 0))
+
+  (define match-arm-group-derivation ((x match-armp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a match arm other than the last one:
+            the group in the repetition of @('match-arms')."
     :long
     (xdoc::topstring
      (xdoc::p
-      "At this time, for a block without statements,
-       whose final operand is @('statements')."))
-    (b* (((block-expression x) x))
+      "An expression without a block is followed by a comma,
+       and one with a block by an optional comma."))
+    (b* (((match-arm x) x))
+      (group-node
+       (list (list (match-arm-derivation x))
+             (list (string-leaf "=>"))
+             (list (group-node
+                    (if (with-block-p x.body)
+                        (list (list (expression-with-block-derivation x.body))
+                              (list (optional-sep x.comma ",")))
+                      (list (list (expression-without-block-derivation x.body))
+                            (list (string-leaf ",")))))))))
+    :measure (two-nats-measure (match-arm-count x) 1))
+
+  (define match-arm-group-derivations ((x match-arm-listp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of the match arms other than the last one."
+    (if (or (endp x) (endp (cdr x)))
+        nil
+      (cons (match-arm-group-derivation (car x))
+            (match-arm-group-derivations (cdr x))))
+    :measure (two-nats-measure (match-arm-list-count x) 0))
+
+  (define match-arm-last-branches ((x match-arm-listp))
+    :returns (branches abnf::tree-list-listp)
+    :short "The branches of @('match-arms') for the last match arm:
+            the arm, @('=>'), the expression, and the optional comma."
+    (cond ((endp x) nil)
+          ((endp (cdr x))
+           (b* (((match-arm arm) (car x)))
+             (list (list (match-arm-derivation (car x)))
+                   (list (string-leaf "=>"))
+                   (list (expression-derivation arm.body))
+                   (list (optional-sep arm.comma ",")))))
+          (t (match-arm-last-branches (cdr x))))
+    :measure (two-nats-measure (match-arm-list-count x) 0))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Blocks and statements.
+
+  (define block-expression-derivation ((x block-expressionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a block expression, from @('block-expression')."
+    (b* (((block-expression x) x)
+         (final (expression-option-case
+                 x.final-operand
+                 :some (single (expression-without-block-derivation
+                                x.final-operand.val))
+                 :none nil)))
       (rule-node
        "block-expression"
        (list (list (string-leaf "{"))
              (attributes-trees (attribute-list-derivations x.inner-attrs))
              (list (option-node
-                    (and x.final-operand t)
+                    (or (consp x.statements)
+                        (and x.final-operand t))
                     (single (rule-node
                              "statements"
-                             (single
-                              (expression-option-case
-                               x.final-operand
-                               :some (expression-without-block-derivation
-                                      x.final-operand.val)
-                               :none (no-tree)))))))
+                             (if (consp x.statements)
+                                 (cons (statement-list-derivations
+                                        x.statements)
+                                       final)
+                               final)))))
              (list (string-leaf "}")))))
     :measure (two-nats-measure (block-expression-count x) 0))
+
+  (define block-expression-option-derivation ((x block-expression-optionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of an optional block expression, if there is one,
+            from @('block-expression')."
+    (block-expression-option-case x
+                                  :some (block-expression-derivation x.val)
+                                  :none (no-tree))
+    :measure (two-nats-measure (block-expression-option-count x) 0))
+
+  (define statement-derivation ((x statementp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a statement, from @('statement')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "At this time, for statements other than items.
+       The expression of an expression statement without a block
+       is followed by a semicolon,
+       and one with a block by an optional semicolon."))
+    (statement-case
+     x
+     :empty (rule-node "statement" (single (string-leaf ";")))
+     :item (no-tree)
+     :let-statement
+     (rule-node
+      "statement"
+      (single
+       (rule-node
+        "let-statement"
+        (list (attributes-trees (attribute-list-derivations x.attrs))
+              (list (string-leaf "let"))
+              (list (pattern-no-top-alt-derivation x.pattern))
+              (list (option-node (and x.type t)
+                                 (list (list (string-leaf ":"))
+                                       (list (type-option-derivation x.type)))))
+              (list (option-node
+                     (and x.expression t)
+                     (list (list (string-leaf "="))
+                           (list (expression-option-derivation x.expression))
+                           (list (option-node
+                                  (and x.else t)
+                                  (list (list (string-leaf "else"))
+                                        (list (block-expression-option-derivation
+                                               x.else))))))))
+              (list (string-leaf ";"))))))
+     :expression-statement
+     (rule-node
+      "statement"
+      (single
+       (rule-node
+        "expression-statement"
+        (if (with-block-p x.expression)
+            (list (list (expression-with-block-derivation x.expression))
+                  (list (optional-sep x.semicolon ";")))
+          (list (list (expression-without-block-derivation x.expression))
+                (list (string-leaf ";"))))))))
+    :measure (two-nats-measure (statement-count x) 0))
+
+  (define statement-list-derivations ((x statement-listp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of statements."
+    (if (endp x)
+        nil
+      (cons (statement-derivation (car x))
+            (statement-list-derivations (cdr x))))
+    :measure (two-nats-measure (statement-list-count x) 0))
 
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
   ;; Parameters.
