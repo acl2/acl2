@@ -152,6 +152,38 @@
           in the @('ACL2') package."
   (lvar-name "Z"))
 
+;;;;;;;;;;;;;;;;;;;;
+
+(define ?x1 ()
+  :returns (term ltermp)
+  :short "The logical term that is the variable @('X1'),
+          in the @('ACL2') package."
+  (lvar-name "X1"))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define ?x2 ()
+  :returns (term ltermp)
+  :short "The logical term that is the variable @('X2'),
+          in the @('ACL2') package."
+  (lvar-name "X2"))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define ?y1 ()
+  :returns (term ltermp)
+  :short "The logical term that is the variable @('Y1'),
+          in the @('ACL2') package."
+  (lvar-name "Y1"))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define ?y2 ()
+  :returns (term ltermp)
+  :short "The logical term that is the variable @('Y2'),
+          in the @('ACL2') package."
+  (lvar-name "Y2"))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define .zero ()
