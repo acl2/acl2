@@ -688,6 +688,71 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define axiom-integer-implies-rational ()
+  :returns (term ltermp)
+  :short "Inclusion of @(tsee integerp) in @(tsee rationalp)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 13 in [PDL:9.3],
+     and is isomorphic to
+     the axiom @('integer-implies-rational') in [impl]."))
+  (.implies (.integerp (?x)) (.rationalp (?x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-disjointness ()
+  :returns (term ltermp)
+  :short "Pairwise disjointness of
+          @(tsee acl2-numberp),
+          @(tsee characterp),
+          @(tsee consp),
+          @(tsee stringp), and
+          @(tsee symbolp)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 14 in [PDL:9.3].
+     It has no corresponding axiom in [impl],
+     where this disjointness is built into type sets."))
+  (.and$ (.implies (.acl2-numberp (?x)) (.not (.characterp (?x))))
+         (.implies (.acl2-numberp (?x)) (.not (.consp (?x))))
+         (.implies (.acl2-numberp (?x)) (.not (.stringp (?x))))
+         (.implies (.acl2-numberp (?x)) (.not (.symbolp (?x))))
+         (.implies (.characterp (?x)) (.not (.acl2-numberp (?x))))
+         (.implies (.characterp (?x)) (.not (.consp (?x))))
+         (.implies (.characterp (?x)) (.not (.stringp (?x))))
+         (.implies (.characterp (?x)) (.not (.symbolp (?x))))
+         (.implies (.consp (?x)) (.not (.acl2-numberp (?x))))
+         (.implies (.consp (?x)) (.not (.characterp (?x))))
+         (.implies (.consp (?x)) (.not (.stringp (?x))))
+         (.implies (.consp (?x)) (.not (.symbolp (?x))))
+         (.implies (.stringp (?x)) (.not (.acl2-numberp (?x))))
+         (.implies (.stringp (?x)) (.not (.characterp (?x))))
+         (.implies (.stringp (?x)) (.not (.consp (?x))))
+         (.implies (.stringp (?x)) (.not (.symbolp (?x))))
+         (.implies (.symbolp (?x)) (.not (.acl2-numberp (?x))))
+         (.implies (.symbolp (?x)) (.not (.characterp (?x))))
+         (.implies (.symbolp (?x)) (.not (.consp (?x))))
+         (.implies (.symbolp (?x)) (.not (.stringp (?x))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-closure ()
+  :returns (term ltermp)
+  :short "Closure of numbers under the arithmetic operations."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 15 in [PDL:9.4],
+     and is isomorphic to the axiom @('closure') in [impl]."))
+  (.and$ (.acl2-numberp (.add$ (?x) (?y)))
+         (.acl2-numberp (.mul$ (?x) (?y)))
+         (.acl2-numberp (.neg (?x)))
+         (.acl2-numberp (.inv (?x)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; TODO: add more term axioms
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -697,5 +762,8 @@
   :short "List of all the axioms expressed as terms."
   (list (axiom-boolean-valued-functions)
         (axiom-disjoint-complex-rationalp-and-rationalp)
+        (axiom-integer-implies-rational)
+        (axiom-disjointness)
+        (axiom-closure)
         ;; TODO: add more
   ))
