@@ -650,13 +650,18 @@
 
 (define axiom-boolean-valued-functions ()
   :returns (term ltermp)
-  :short "Axiom saying that some functions return booleans."
+  :short "Boolean-valuedness of some functions."
   :long
   (xdoc::topstring
    (xdoc::p
     "The axiom has this form in [PDL:9.2],
      while [impl] only has @('booleanp-characterp'),
-     which corresponds to one conjunct."))
+     which corresponds to one conjunct.")
+   (xdoc::p
+    "The conjunct for @(tsee equal) may be redundant,
+     given @(tsee axiom-equal-def-t) and @(tsee axiom-equal-def-nil).
+     We may also need to add conjuncts for more functions
+     that do not have defining axioms."))
   (.and$ (.booleanp (.complex-rationalp (?x)))
          (.booleanp (.rationalp (?x)))
          (.booleanp (.integerp (?x)))
