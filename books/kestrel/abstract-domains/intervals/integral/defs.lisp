@@ -11,3 +11,4 @@
 (include-book "type-defs")
 (include-book "iarbitrary-defs")
 (include-book "add-defs")
+(include-book "multiply-defs")

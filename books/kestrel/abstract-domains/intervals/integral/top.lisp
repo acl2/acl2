@@ -15,4 +15,5 @@
 (include-book "hull")
 (include-book "add")
 (include-book "negate")
+(include-book "multiply")
 (include-book "extensionality")

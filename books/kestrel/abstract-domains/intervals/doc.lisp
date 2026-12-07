@@ -115,10 +115,21 @@
    (xdoc::p
     "The integral intervals are closed under
      @(tsee intersect), @(tsee hull),
-     and the addition, negation and subtraction of @(see arithmetic).
+     and the addition, negation, subtraction and multiplication
+     of @(see arithmetic).
      Addition remains precise:
      every integer in a sum of integral intervals
-     is the sum of an integer from each (see @(tsee i+-witness)).")))
+     is the sum of an integer from each (see @(tsee i+-witness)).")
+   (xdoc::p
+    "Multiplication does not:
+     the product of @($[2, 3]$) with itself is @($[4, 9]$),
+     which contains @('5'),
+     and @('5') is not the product of two integers between 2 and 3.
+     Every rational in a product of integral intervals
+     does lie between two products of an integer from each
+     (see @(tsee i*-below-witness-left)
+     and @(tsee i*-above-witness-left)),
+     so no smaller interval contains all such products.")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

@@ -17,6 +17,7 @@
 (include-book "inp-defs")
 (include-book "add-defs")
 (include-book "negate-defs")
+(include-book "multiply-defs")
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
 (local (acl2::controlled-configuration :hooks nil :type-prescription :none))
@@ -31,6 +32,7 @@
 (local (include-book "inp"))
 (local (include-book "add"))
 (local (include-book "negate"))
+(local (include-book "multiply"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -112,6 +114,13 @@
   (equal (bound-integralp (bound-- x))
          (bound-integralp x))
   :enable bound-integralp)
+
+(defrule bound-integralp-of-bound-*
+  (implies (and (bound-integralp x)
+                (bound-integralp y))
+           (bound-integralp (bound-* x y)))
+  :enable (bound-integralp
+           bound-*))
 
 (defrule bound-integralp-of-lower-min
   (implies (and (bound-integralp x)
