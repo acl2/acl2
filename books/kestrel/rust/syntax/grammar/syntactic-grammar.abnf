@@ -11,11 +11,11 @@
 ; This grammar transcribes the syntax rules of the Rust Reference at
 ; version 1.87.0 [Reference], for the constructs that the parser
 ; covers at this time: paths, generic arguments and parameters, types,
-; trait bounds, where clauses, and attributes.  Its rules have the
-; Reference's names, in lower case and with hyphens between the words
-; (TypePathSegment is type-path-segment), the Reference's alternatives,
-; and the Reference's order within each right-hand side.  The rules
-; for expressions, blocks, statements, and patterns have, at this
+; trait bounds, where clauses, attributes, and patterns.  Its rules
+; have the Reference's names, in lower case and with hyphens between
+; the words (TypePathSegment is type-path-segment), the Reference's
+; alternatives, and the Reference's order within each right-hand side.
+; The rules for expressions, blocks, and statements have, at this
 ; time, only the alternatives that the constructs above use; each of
 ; them says so.
 
@@ -57,10 +57,15 @@
 ;       by "!", which would make it the path of a macro invocation, nor,
 ;       where the type may have bounds, by "+", which would make it the
 ;       first bound of a trait object type; the lifetime after the "&"
-;       of a reference type is the reference's; and the "for" before
-;       the type of an item of a where clause is the item's.  This
-;       applies to every optional part and repetition of the rules;
-;       the comments below point out some of them.
+;       of a reference type is the reference's; the "for" before the
+;       type of an item of a where clause is the item's; a pattern is
+;       not followed by "|", which would start another alternative;
+;       and an identifier pattern is not followed by a token that
+;       makes rustc's parser read the identifier as the start of a
+;       path: a group in parentheses or braces, "..", "..=", "...",
+;       "::", or "!" (rustc's can_be_ident_pat).  This applies to
+;       every optional part and repetition of the rules; the comments
+;       below point out some of them.
 ; [SC18] Type paths and parenthesized types: a trait object type
 ;       without "dyn" that has one bound and no final "+" does not have
 ;       a trait bound that is a type path alone, or that is in
@@ -101,7 +106,15 @@
 ;       trait in a path, if it is a raw pointer type, a reference type,
 ;       or a bare function type with a return type, is not followed by
 ;       "::": rustc's parser reports the type at the end of that output
-;       as one that needs angle brackets before "::", as in <T>::A.
+;       as one that needs angle brackets before "::", as in <T>::A.  An
+;       identifier pattern is not followed by a group in parentheses:
+;       rustc's parser reports there a tuple struct pattern with "ref"
+;       or "mut" before its path, as in ref x(y).  A rest pattern, and
+;       a range pattern without an upper bound, are not followed by
+;       ".", a lifetime, "const" before a block, or a group in
+;       parentheses that starts with one of these tokens or with a
+;       token that can start a range pattern bound: rustc's parser
+;       reads a bound there (rustc's is_pat_range_end_start).
 ; [SC24] Types that start as types do: a generic argument that is a
 ;       type, the type after "=" in a generic-args-binding, and the
 ;       first type of an item of a where clause without for-lifetimes
@@ -109,6 +122,24 @@
 ;       can_begin_type), which rustc's parser checks before it reads a
 ;       type there.  Only a trait object type without "dyn" whose first
 ;       bound is a use bound, as in use<'a> + Send, starts otherwise.
+; [SC25] Readings of patterns: one identifier, without "::" before it
+;       and without generic arguments, is an identifier pattern, not a
+;       path pattern; and ".." in parentheses, (..), is a tuple
+;       pattern, not a grouped pattern.  rustc's parser reads them so.
+; [SC26] Numbers at the start of a pattern: a literal pattern without
+;       "-", and a literal without "-" that is the lower bound of a
+;       range pattern, is not an integer or a float literal with a
+;       suffix with which it is not a valid literal.  An integer
+;       literal is valid with a suffix that names an integer type, if
+;       its value fits in 128 bits, and, if it is decimal, with a
+;       suffix that names a float type; a float literal is valid with
+;       a suffix that names a float type.  rustc's parser reads any
+;       other such number at the start of a pattern as an identifier
+;       that starts with digits, and rejects it (rustc's
+;       is_lit_bad_ident), as in 1foo or 0b1f32.
+; [SC27] Tuple indices: a tuple index has no suffix, or one of the
+;       suffixes i32, u32, isize, and usize, which rustc's parser
+;       accepts with a warning; it rejects the others.
 
 ;-------------------------------------------------------------------------------
 ; Tokens
@@ -127,6 +158,12 @@ identifier = identifier-or-keyword ; [SC6]
 ; check rejects the names that are keywords; we follow rustc's parser.
 
 lifetime = lifetime-token
+
+; The Reference's TUPLE_INDEX is an integer literal, and says which of
+; them name which fields.  rustc's parser takes any integer literal
+; there, with no suffix or with one of a few suffixes [SC27].
+
+tuple-index = integer-literal ; [SC27]
 
 ;-------------------------------------------------------------------------------
 ; Paths
@@ -537,35 +574,117 @@ statements = expression-without-block
 ; Patterns
 ;-------------------------------------------------------------------------------
 
-; At this time, these rules have only the alternatives that the
-; parameters of function pointer types use [SC21]; the others come with
-; the patterns.
+pattern = [ "|" ] pattern-no-top-alt *( "|" pattern-no-top-alt ) ; [SC17]
 
 pattern-no-top-alt = pattern-without-range
+                   / range-pattern
 
 pattern-without-range = literal-pattern
                       / identifier-pattern
                       / wildcard-pattern
+                      / rest-pattern
                       / reference-pattern
+                      / struct-pattern
+                      / tuple-struct-pattern
+                      / tuple-pattern
+                      / grouped-pattern
+                      / slice-pattern
                       / path-pattern
+                      / macro-invocation
 
-literal-pattern = %s"true"
-                / %s"false"
-                / char-literal
-                / byte-literal
-                / string-literal
-                / raw-string-literal
-                / byte-string-literal
-                / raw-byte-string-literal
-                / c-string-literal
-                / raw-c-string-literal
-                / [ "-" ] integer-literal
-                / [ "-" ] float-literal
+; The Reference's LiteralPattern has "-" only before an integer or a
+; float literal.  rustc's parser reads there a literal expression, with
+; or without "-", so "-" may come before any literal, as in -true, and a
+; later check rejects these.  We follow rustc's parser.  A literal
+; pattern is not followed by "..", "..=", or "..." [SC17].
+
+literal-pattern = [ "-" ] literal-expression ; [SC17] [SC26]
 
 identifier-pattern = [ %s"ref" ] [ %s"mut" ] identifier [ "@" pattern-no-top-alt ]
+                     ; [SC17] [SC23] [SC25]
 
 wildcard-pattern = "_"
 
-reference-pattern = ( "&" / "&&" ) [ %s"mut" ] pattern-without-range ; [SC17]
+rest-pattern = ".." ; [SC17] [SC23]
 
-path-pattern = path-expression
+range-pattern = range-exclusive-pattern
+              / range-inclusive-pattern
+              / range-from-pattern
+              / range-to-exclusive-pattern
+              / range-to-inclusive-pattern
+              / obsolete-range-pattern
+
+range-exclusive-pattern = range-pattern-bound ".." range-pattern-bound ; [SC26]
+
+range-inclusive-pattern = range-pattern-bound "..=" range-pattern-bound ; [SC26]
+
+range-from-pattern = range-pattern-bound ".." ; [SC17] [SC23] [SC26]
+
+range-to-exclusive-pattern = ".." range-pattern-bound
+
+range-to-inclusive-pattern = "..=" range-pattern-bound
+
+; The Reference says that the obsolete range pattern was removed in the
+; 2021 edition.  rustc's parser accepts it in the editions 2021 and
+; 2024, and a later check rejects it.  We follow rustc's parser.
+
+obsolete-range-pattern = range-pattern-bound "..." range-pattern-bound ; [SC26]
+
+; The Reference's RangePatternBound has a character, byte, integer, or
+; float literal, with "-" only before the last two.  rustc's parser
+; reads there a literal expression, with or without "-", as in "a".."b"
+; and true..=false, and a later check rejects these.  We follow rustc's
+; parser.
+
+range-pattern-bound = [ "-" ] literal-expression
+                    / path-expression
+
+; The Reference's ReferencePattern has a pattern-without-range after
+; "&" or "&&".  rustc's parser also accepts an obsolete range pattern
+; there, as in &0...5, and a later check rejects it.  We follow rustc's
+; parser.
+
+reference-pattern = ( "&" / "&&" ) [ %s"mut" ]
+                    ( pattern-without-range / obsolete-range-pattern ) ; [SC17]
+
+struct-pattern = path-in-expression "{" [ struct-pattern-elements ] "}"
+
+struct-pattern-elements = struct-pattern-fields [ "," / "," struct-pattern-et-cetera ]
+                        / struct-pattern-et-cetera
+
+struct-pattern-fields = struct-pattern-field *( "," struct-pattern-field )
+
+; rustc's parser also accepts a tuple index alone as a field, with an
+; optional "ref" and an optional "mut" before it, as in S { 0 }, and a
+; later check rejects it.  We follow rustc's parser.  A field alone,
+; without "ref" and "mut", is not followed by ":" [SC17].
+
+struct-pattern-field = *outer-attribute
+                       ( tuple-index ":" pattern
+                       / identifier ":" pattern
+                       / [ %s"ref" ] [ %s"mut" ] identifier
+                       / [ %s"ref" ] [ %s"mut" ] tuple-index ) ; [SC17]
+
+struct-pattern-et-cetera = ".."
+
+tuple-struct-pattern = path-in-expression "(" [ tuple-struct-items ] ")"
+
+tuple-struct-items = pattern *( "," pattern ) [ "," ]
+
+tuple-pattern = "(" [ tuple-pattern-items ] ")"
+
+tuple-pattern-items = pattern ","
+                    / rest-pattern
+                    / pattern 1*( "," pattern ) [ "," ]
+
+grouped-pattern = "(" pattern ")" ; [SC25]
+
+slice-pattern = "[" [ slice-pattern-items ] "]"
+
+slice-pattern-items = pattern *( "," pattern ) [ "," ]
+
+; A path pattern is not followed by "..", "..=", "...", a group in
+; braces or in parentheses, nor, if it is not qualified, by "!"
+; [SC17].
+
+path-pattern = path-expression ; [SC17] [SC25]

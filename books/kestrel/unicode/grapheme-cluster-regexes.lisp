@@ -87,19 +87,14 @@
      and @(tsee extended-grapheme-cluster-regex)
      for the two regular expressions of Table 1b.")
    (xdoc::p
-    "In each supported version,
+    "In each supported version, for every list of code points,
      the clusters that the two regular expressions determine
-     are the legacy and the extended grapheme clusters
-     of every line of the file @('GraphemeBreakTest.txt')
-     and of every list of up to four code points
-     taken from a set that has one code point
-     for each combination of the values of the three properties
-     that the rules and the regular expressions use,
-     and of a few thousand longer lists of such code points:
-     this is checked in the file
-     @('tests/grapheme-cluster-regexes.lisp').
-     That they are the grapheme clusters of every list
-     is not proved."))
+     are the legacy and the extended grapheme clusters of the rules
+     (see @(tsee legacy-grapheme-clusters) and @(tsee grapheme-clusters)):
+     this is proved in @(see grapheme-cluster-regex-equivalence).
+     The file @('tests/grapheme-cluster-regexes.lisp')
+     runs the two regular expressions
+     on every line of the file @('GraphemeBreakTest.txt')."))
   :order-subtopics t
   :default-parent t)
 
@@ -245,7 +240,7 @@
       nil
     (cons (+ (lnfix n) (lnfix (car ns)))
           (add-to-each n (cdr ns))))
-  :hooks nil)
+  :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -274,6 +269,12 @@
            (< (len (nthcdr n x)) (len x)))
   :rule-classes :linear
   :enable (nfix fix))
+
+(defrulel nthcdr-of-code-point-list-fix
+  (equal (nthcdr n (code-point-list-fix x))
+         (code-point-list-fix (nthcdr n x)))
+  :induct (nthcdr n x)
+  :enable (nthcdr code-point-list-fix))
 
 (defines regex-match-lengths
   :short "The lengths of the matches of a regular expression
@@ -360,11 +361,14 @@
 
   :hints (("Goal" :in-theory (enable nfix fix)))
   :verify-guards nil
+  :flag-local nil
 
   ///
 
   (verify-guards regex-match-lengths
-    :hints (("Goal" :in-theory (enable natp)))))
+    :hints (("Goal" :in-theory (enable natp))))
+
+  (fty::deffixequiv-mutual regex-match-lengths))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -388,7 +392,7 @@
              (<= n (len cps)))
         n
       1))
-  :hooks nil
+  :hooks (:fix)
   ///
   (defret regex-first-match-length-upper-bound
     (implies (consp cps)
@@ -425,7 +429,7 @@
   :hints (("Goal" :in-theory (e/d (o-p o-finp o< posp)
                                   (acl2::len-of-nthcdr))))
   :verify-guards nil
-  :hooks nil
+  :hooks (:fix)
   ///
   (verify-guards regex-clusters
     :hints (("Goal" :in-theory (enable natp posp nfix)))))

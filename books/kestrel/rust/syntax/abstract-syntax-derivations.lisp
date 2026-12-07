@@ -453,20 +453,16 @@
 (define literal-pattern-derivation ((negative booleanp) (literal literalp))
   :returns (tree abnf::treep)
   :short "Derivation of a literal pattern, from @('literal-pattern')."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "A @('-') goes only before an integer or a float literal."))
-  (literal-case
-   literal
-   :lit (b* ((tree (token-lexical-tree (token-lit literal.lit))))
-          (if (member-eq (lit-kind literal.lit) '(:int :float))
-              (rule-node "literal-pattern"
-                         (list (list (optional-sep negative "-"))
-                               (list tree)))
-            (rule-node "literal-pattern" (single tree))))
-   :bool (rule-node "literal-pattern"
-                    (single (string-leaf (if literal.value "true" "false"))))))
+  (rule-node "literal-pattern"
+             (list (list (optional-sep negative "-"))
+                   (list (literal-expression-derivation literal)))))
+
+(define tuple-index-derivation ((x tuple-indexp))
+  :returns (tree abnf::treep)
+  :short "Derivation of a tuple index, from @('tuple-index')."
+  (rule-node "tuple-index"
+             (single (token-lexical-tree
+                      (token-lit (lit-int (tuple-index->literal x)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -601,6 +597,149 @@
   :short "The trees of @('*outer-attribute') or @('*inner-attribute'),
           which are the trees of the attributes."
   (abnf::tree-list-fix attrs))
+
+(define range-pattern-p ((x pattern-no-top-altp))
+  :returns (yes/no booleanp)
+  :short "Check if a pattern without alternatives at the top
+          is a range pattern."
+  (and (member-eq (pattern-no-top-alt-kind x)
+                  '(:range-exclusive-pattern
+                    :range-inclusive-pattern
+                    :range-from-pattern
+                    :range-to-exclusive-pattern
+                    :range-to-inclusive-pattern
+                    :obsolete-range-pattern))
+       t))
+
+(define pattern-no-top-alt-tree ((tree abnf::treep) (range booleanp))
+  :returns (tree1 abnf::treep)
+  :short "The tree of @('pattern-no-top-alt'),
+          from the tree of the rule of a constructor."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The rule of the constructor is an alternative of @('range-pattern')
+     if @('range') holds, and of @('pattern-without-range') otherwise."))
+  (rule-node "pattern-no-top-alt"
+             (single (rule-node (if range
+                                    "range-pattern"
+                                  "pattern-without-range")
+                                (single tree)))))
+
+(define reference-operand-tree ((tree abnf::treep) (obsolete booleanp))
+  :returns (tree1 abnf::treep)
+  :short "The tree of @('( pattern-without-range / obsolete-range-pattern )')
+          in @('reference-pattern'),
+          from the tree of the rule of the constructor of the pattern."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The rule is @('obsolete-range-pattern') if @('obsolete') holds,
+     and an alternative of @('pattern-without-range') otherwise."))
+  (group-node (single (if obsolete
+                          (abnf::tree-fix tree)
+                        (rule-node "pattern-without-range" (single tree))))))
+
+(define rest-pattern-tree ()
+  :returns (tree abnf::treep)
+  :short "The tree of @('rest-pattern')."
+  (rule-node "rest-pattern" (single (string-leaf ".."))))
+
+(define range-pattern-tree ((rule stringp)
+                            (lower abnf::treep)
+                            (op stringp)
+                            (upper abnf::treep))
+  :returns (tree abnf::treep)
+  :short "The tree of a range pattern with two bounds,
+          from the trees of the bounds."
+  (rule-node rule (list (list (abnf::tree-fix lower))
+                        (list (string-leaf op))
+                        (list (abnf::tree-fix upper)))))
+
+(define struct-pattern-tree ((path abnf::treep)
+                             (fields abnf::tree-listp)
+                             (final-comma booleanp)
+                             (et-cetera booleanp))
+  :returns (tree abnf::treep)
+  :short "The tree of @('struct-pattern'),
+          from the trees of the path and of the fields."
+  (b* ((et-cetera-tree (rule-node "struct-pattern-et-cetera"
+                                  (single (string-leaf ".."))))
+       (elements
+        (if (consp fields)
+            (rule-node
+             "struct-pattern-elements"
+             (list (list (rule-node "struct-pattern-fields"
+                                    (list (list (first-tree fields))
+                                          (sep-groups "," (rest-trees fields)))))
+                   (list (option-node (or final-comma et-cetera)
+                                      (if et-cetera
+                                          (list (list (string-leaf ","))
+                                                (list et-cetera-tree))
+                                        (single (string-leaf ",")))))))
+          (rule-node "struct-pattern-elements" (single et-cetera-tree)))))
+    (rule-node "struct-pattern"
+               (list (list (abnf::tree-fix path))
+                     (list (string-leaf "{"))
+                     (list (option-node (or (consp fields) et-cetera)
+                                        (single elements)))
+                     (list (string-leaf "}"))))))
+
+(define tuple-struct-pattern-tree ((path abnf::treep)
+                                   (items abnf::tree-listp)
+                                   (final-comma booleanp))
+  :returns (tree abnf::treep)
+  :short "The tree of @('tuple-struct-pattern'),
+          from the trees of the path and of the items."
+  (rule-node "tuple-struct-pattern"
+             (list (list (abnf::tree-fix path))
+                   (list (string-leaf "("))
+                   (list (option-node
+                          (consp items)
+                          (single (rule-node "tuple-struct-items"
+                                             (sep-list-branches items
+                                                                final-comma
+                                                                ",")))))
+                   (list (string-leaf ")")))))
+
+(define tuple-pattern-tree ((items abnf::tree-listp) (final-comma booleanp))
+  :returns (tree abnf::treep)
+  :short "The tree of @('tuple-pattern'), from the trees of the items."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "One item without a comma after it is a rest pattern alone
+     (see @(tsee tuple-pattern-items-okp)),
+     whose tree in @('tuple-pattern-items') is that of @('rest-pattern')."))
+  (rule-node
+   "tuple-pattern"
+   (list (list (string-leaf "("))
+         (list (option-node
+                (consp items)
+                (single
+                 (rule-node "tuple-pattern-items"
+                            (cond ((consp (rest-trees items))
+                                   (list (list (first-tree items))
+                                         (sep-groups "," (rest-trees items))
+                                         (list (optional-sep final-comma ","))))
+                                  (final-comma
+                                   (list (list (first-tree items))
+                                         (list (string-leaf ","))))
+                                  (t (single (rest-pattern-tree))))))))
+         (list (string-leaf ")")))))
+
+(define slice-pattern-tree ((items abnf::tree-listp) (final-comma booleanp))
+  :returns (tree abnf::treep)
+  :short "The tree of @('slice-pattern'), from the trees of the items."
+  (rule-node "slice-pattern"
+             (list (list (string-leaf "["))
+                   (list (option-node
+                          (consp items)
+                          (single (rule-node "slice-pattern-items"
+                                             (sep-list-branches items
+                                                                final-comma
+                                                                ",")))))
+                   (list (string-leaf "]")))))
 
 (define first-bound-paren-use-p ((bounds type-param-bound-listp))
   :returns (yes/no booleanp)
@@ -1114,52 +1253,129 @@
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
   ;; Patterns.
 
+  (define pattern-derivation ((x patternp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a pattern, from @('pattern')."
+    (b* (((pattern x) x)
+         (alternatives (pattern-no-top-alt-list-derivations x.alternatives)))
+      (rule-node "pattern"
+                 (list (list (optional-sep x.leading-bar "|"))
+                       (list (first-tree alternatives))
+                       (sep-groups "|" (rest-trees alternatives)))))
+    :measure (two-nats-measure (pattern-count x) 0))
+
+  (define pattern-list-derivations ((x pattern-listp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of patterns."
+    (if (endp x)
+        nil
+      (cons (pattern-derivation (car x))
+            (pattern-list-derivations (cdr x))))
+    :measure (two-nats-measure (pattern-list-count x) 0))
+
   (define pattern-no-top-alt-derivation ((x pattern-no-top-altp))
     :returns (tree abnf::treep)
     :short "Derivation of a pattern without alternatives at the top,
             from @('pattern-no-top-alt')."
-    (rule-node "pattern-no-top-alt"
-               (single (pattern-without-range-derivation x)))
+    (pattern-no-top-alt-tree (pattern-constructor-derivation x)
+                             (range-pattern-p x))
     :measure (two-nats-measure (pattern-no-top-alt-count x) 1))
 
-  (define pattern-without-range-derivation ((x pattern-no-top-altp))
+  (define pattern-constructor-derivation ((x pattern-no-top-altp))
     :returns (tree abnf::treep)
-    :short "Derivation of a pattern without a range,
-            from @('pattern-without-range')."
+    :short "Derivation of a pattern without alternatives at the top,
+            from the rule of its constructor."
     :long
     (xdoc::topstring
      (xdoc::p
-      "At this time, for literal, identifier, wildcard,
-       reference, and path patterns."))
-    (rule-node
-     "pattern-without-range"
-     (single
-      (pattern-no-top-alt-case
-       x
-       :literal-pattern (literal-pattern-derivation x.negative x.literal)
-       :identifier-pattern
-       (rule-node "identifier-pattern"
-                  (list (list (optional-sep x.ref "ref"))
-                        (list (optional-sep x.mut "mut"))
-                        (list (identifier-derivation x.name))
-                        (list (option-node
-                               (and x.subpattern t)
-                               (list (list (string-leaf "@"))
-                                     (list (pattern-no-top-alt-option-derivation
-                                            x.subpattern)))))))
-       :wildcard-pattern (rule-node "wildcard-pattern"
-                                    (single (string-leaf "_")))
-       :reference-pattern
-       (rule-node "reference-pattern"
-                  (list (list (group-node
-                               (single (string-leaf
-                                        (if x.and-and "&&" "&")))))
-                        (list (optional-sep x.mut "mut"))
-                        (list (pattern-without-range-derivation x.pattern))))
-       :path-pattern (rule-node "path-pattern"
-                                (single (path-expression-derivation x.path)))
-       :otherwise (no-tree))))
+      "This is an alternative of @('pattern-without-range')
+       or of @('range-pattern'):
+       @('literal-pattern'), @('identifier-pattern'), and so on,
+       and, for a macro invocation, @('macro-invocation')."))
+    (pattern-no-top-alt-case
+     x
+     :literal-pattern (literal-pattern-derivation x.negative x.literal)
+     :identifier-pattern
+     (rule-node "identifier-pattern"
+                (list (list (optional-sep x.ref "ref"))
+                      (list (optional-sep x.mut "mut"))
+                      (list (identifier-derivation x.name))
+                      (list (option-node
+                             (and x.subpattern t)
+                             (list (list (string-leaf "@"))
+                                   (list (pattern-no-top-alt-option-derivation
+                                          x.subpattern)))))))
+     :wildcard-pattern (rule-node "wildcard-pattern"
+                                  (single (string-leaf "_")))
+     :rest-pattern (rest-pattern-tree)
+     :reference-pattern
+     (rule-node "reference-pattern"
+                (list (list (group-node
+                             (single (string-leaf
+                                      (if x.and-and "&&" "&")))))
+                      (list (optional-sep x.mut "mut"))
+                      (list (reference-operand-tree
+                             (pattern-constructor-derivation x.pattern)
+                             (pattern-no-top-alt-case
+                              x.pattern
+                              :obsolete-range-pattern)))))
+     :struct-pattern
+     (struct-pattern-tree (path-in-expression-derivation x.path)
+                          (struct-pattern-field-list-derivations x.fields)
+                          x.final-comma
+                          x.et-cetera)
+     :tuple-struct-pattern
+     (tuple-struct-pattern-tree (path-in-expression-derivation x.path)
+                                (pattern-list-derivations x.items)
+                                x.final-comma)
+     :tuple-pattern (tuple-pattern-tree (pattern-list-derivations x.items)
+                                        x.final-comma)
+     :grouped-pattern (rule-node "grouped-pattern"
+                                 (list (list (string-leaf "("))
+                                       (list (pattern-derivation x.pattern))
+                                       (list (string-leaf ")"))))
+     :slice-pattern (slice-pattern-tree (pattern-list-derivations x.items)
+                                        x.final-comma)
+     :path-pattern (rule-node "path-pattern"
+                              (single (path-expression-derivation x.path)))
+     :macro-invocation (macro-invocation-derivation x.invocation t)
+     :range-exclusive-pattern
+     (range-pattern-tree "range-exclusive-pattern"
+                         (range-pattern-bound-derivation x.lower)
+                         ".."
+                         (range-pattern-bound-derivation x.upper))
+     :range-inclusive-pattern
+     (range-pattern-tree "range-inclusive-pattern"
+                         (range-pattern-bound-derivation x.lower)
+                         "..="
+                         (range-pattern-bound-derivation x.upper))
+     :range-from-pattern
+     (rule-node "range-from-pattern"
+                (list (list (range-pattern-bound-derivation x.lower))
+                      (list (string-leaf ".."))))
+     :range-to-exclusive-pattern
+     (rule-node "range-to-exclusive-pattern"
+                (list (list (string-leaf ".."))
+                      (list (range-pattern-bound-derivation x.upper))))
+     :range-to-inclusive-pattern
+     (rule-node "range-to-inclusive-pattern"
+                (list (list (string-leaf "..="))
+                      (list (range-pattern-bound-derivation x.upper))))
+     :obsolete-range-pattern
+     (range-pattern-tree "obsolete-range-pattern"
+                         (range-pattern-bound-derivation x.lower)
+                         "..."
+                         (range-pattern-bound-derivation x.upper)))
     :measure (two-nats-measure (pattern-no-top-alt-count x) 0))
+
+  (define pattern-no-top-alt-list-derivations ((x pattern-no-top-alt-listp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of patterns without alternatives at the top."
+    (if (endp x)
+        nil
+      (cons (pattern-no-top-alt-derivation (car x))
+            (pattern-no-top-alt-list-derivations (cdr x))))
+    :measure (two-nats-measure (pattern-no-top-alt-list-count x) 0))
 
   (define pattern-no-top-alt-option-derivation
     ((x pattern-no-top-alt-optionp))
@@ -1170,6 +1386,67 @@
      :some (pattern-no-top-alt-derivation x.val)
      :none (no-tree))
     :measure (two-nats-measure (pattern-no-top-alt-option-count x) 0))
+
+  (define range-pattern-bound-derivation ((x range-pattern-boundp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a bound of a range pattern,
+            from @('range-pattern-bound')."
+    (range-pattern-bound-case
+     x
+     :literal (rule-node "range-pattern-bound"
+                         (list (list (optional-sep x.negative "-"))
+                               (list (literal-expression-derivation
+                                      x.literal))))
+     :path-expression (rule-node "range-pattern-bound"
+                                 (single (path-expression-derivation x.path))))
+    :measure (two-nats-measure (range-pattern-bound-count x) 0))
+
+  (define struct-pattern-field-derivation ((x struct-pattern-fieldp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a field of a struct pattern,
+            from @('struct-pattern-field')."
+    (struct-pattern-field-case
+     x
+     :tuple-index
+     (rule-node "struct-pattern-field"
+                (list (attributes-trees (attribute-list-derivations x.attrs))
+                      (list (group-node
+                             (list (list (tuple-index-derivation x.index))
+                                   (list (string-leaf ":"))
+                                   (list (pattern-derivation x.pattern)))))))
+     :identifier
+     (rule-node "struct-pattern-field"
+                (list (attributes-trees (attribute-list-derivations x.attrs))
+                      (list (group-node
+                             (list (list (identifier-derivation x.name))
+                                   (list (string-leaf ":"))
+                                   (list (pattern-derivation x.pattern)))))))
+     :shorthand
+     (rule-node "struct-pattern-field"
+                (list (attributes-trees (attribute-list-derivations x.attrs))
+                      (list (group-node
+                             (list (list (optional-sep x.ref "ref"))
+                                   (list (optional-sep x.mut "mut"))
+                                   (list (identifier-derivation x.name)))))))
+     :tuple-index-shorthand
+     (rule-node "struct-pattern-field"
+                (list (attributes-trees (attribute-list-derivations x.attrs))
+                      (list (group-node
+                             (list (list (optional-sep x.ref "ref"))
+                                   (list (optional-sep x.mut "mut"))
+                                   (list (tuple-index-derivation
+                                          x.index))))))))
+    :measure (two-nats-measure (struct-pattern-field-count x) 0))
+
+  (define struct-pattern-field-list-derivations
+    ((x struct-pattern-field-listp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of fields of struct patterns."
+    (if (endp x)
+        nil
+      (cons (struct-pattern-field-derivation (car x))
+            (struct-pattern-field-list-derivations (cdr x))))
+    :measure (two-nats-measure (struct-pattern-field-list-count x) 0))
 
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
   ;; Types.

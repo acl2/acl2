@@ -722,7 +722,10 @@
 ; for :type, a type, followed by ;
 ; for :type-no-bounds, a type where bounds are not allowed, followed by ;
 ; for :generic-params, generic parameters;
-; for :where-clause, a where clause, followed by {}.
+; for :where-clause, a where clause, followed by {};
+; for :pattern, a pattern, followed by => {};
+; for :pattern-no-top-alt, a pattern without alternatives at the top,
+; followed by ;
 ; It returns the number of tests.
 
 (define rv-parse-testp (x)
@@ -774,6 +777,13 @@
                                    :open-span (irr-span)
                                    :trees nil
                                    :close-span (irr-span))))
+
+(define rv-fat-arrow-braces ()
+  :returns (trees token-tree-listp)
+  :parents nil
+  (cons (token-tree-leaf (make-token+span :token (token-punct "=>")
+                                          :span (irr-span)))
+        (rv-braces)))
 
 ; The code points of the texts of tokens, put together.
 
@@ -859,6 +869,46 @@
         :derivation))
     :ok))
 
+(define rv-parse-pattern ((trees token-tree-listp)
+                          (follow token-tree-listp))
+  :parents nil
+  (b* (((mv pattern & rest) (parse-pattern trees))
+       ((when (or (reserrp pattern) (consp rest))) :parse)
+       (pattern-trees (pattern-token-trees pattern))
+       ((unless (token-tree-list-glues-p pattern-trees trees)) :glue)
+       ((unless (pattern-grammaticalp pattern follow)) :grammatical)
+       ((mv pattern2 & rest2) (parse-pattern pattern-trees))
+       ((unless (and (not (reserrp pattern2))
+                     (atom rest2)
+                     (equal (pattern-erase-info pattern2)
+                            (pattern-erase-info pattern))))
+        :reparse)
+       ((unless (rv-derivation-okp (pattern-derivation pattern)
+                                   "pattern"
+                                   pattern-trees))
+        :derivation))
+    :ok))
+
+(define rv-parse-pattern-no-top-alt ((trees token-tree-listp)
+                                     (follow token-tree-listp))
+  :parents nil
+  (b* (((mv pattern & rest) (parse-pattern-no-top-alt trees))
+       ((when (or (reserrp pattern) (consp rest))) :parse)
+       (pattern-trees (pattern-no-top-alt-token-trees pattern))
+       ((unless (token-tree-list-glues-p pattern-trees trees)) :glue)
+       ((unless (pattern-no-top-alt-grammaticalp pattern follow)) :grammatical)
+       ((mv pattern2 & rest2) (parse-pattern-no-top-alt pattern-trees))
+       ((unless (and (not (reserrp pattern2))
+                     (atom rest2)
+                     (equal (pattern-no-top-alt-erase-info pattern2)
+                            (pattern-no-top-alt-erase-info pattern))))
+        :reparse)
+       ((unless (rv-derivation-okp (pattern-no-top-alt-derivation pattern)
+                                   "pattern-no-top-alt"
+                                   pattern-trees))
+        :derivation))
+    :ok))
+
 (define rv-parse1 ((place symbolp) (nats nat-listp) (edition rust::editionp))
   :parents nil
   (b* ((nats (rv-normalize nats))
@@ -871,6 +921,8 @@
       (:type-no-bounds (rv-parse-type trees nil (rv-semicolon)))
       (:generic-params (rv-parse-generic-params trees))
       (:where-clause (rv-parse-where-clause trees (rv-braces)))
+      (:pattern (rv-parse-pattern trees (rv-fat-arrow-braces)))
+      (:pattern-no-top-alt (rv-parse-pattern-no-top-alt trees (rv-semicolon)))
       (otherwise :place))))
 
 (define rv-parse ((tests rv-parse-test-listp)

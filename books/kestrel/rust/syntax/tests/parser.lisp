@@ -71,6 +71,10 @@
      (b* (((mv ast & rest) (parse-inner-attribute trees))) (mv ast rest)))
     (:expression
      (b* (((mv ast & rest) (parse-expression trees))) (mv ast rest)))
+    (:pattern
+     (b* (((mv ast & rest) (parse-pattern trees))) (mv ast rest)))
+    (:pattern-no-top-alt
+     (b* (((mv ast & rest) (parse-pattern-no-top-alt trees))) (mv ast rest)))
     (otherwise (mv :fail nil))))
 
 (defun kind-token-trees (kind ast)
@@ -80,6 +84,8 @@
     (:where-clause (where-clause-token-trees ast))
     ((:outer-attribute :inner-attribute) (attribute-token-trees ast))
     (:expression (expression-token-trees ast))
+    (:pattern (pattern-token-trees ast))
+    (:pattern-no-top-alt (pattern-no-top-alt-token-trees ast))
     (otherwise nil)))
 
 (defun kind-grammaticalp (kind ast)
@@ -91,6 +97,8 @@
     (:outer-attribute (attribute-grammaticalp ast (doc-style-outer)))
     (:inner-attribute (attribute-grammaticalp ast (doc-style-inner)))
     (:expression (expression-grammaticalp ast nil))
+    (:pattern (pattern-grammaticalp ast nil))
+    (:pattern-no-top-alt (pattern-no-top-alt-grammaticalp ast nil))
     (otherwise nil)))
 
 (defun kind-erase-info (kind ast)
@@ -100,6 +108,8 @@
     (:where-clause (where-clause-erase-info ast))
     ((:outer-attribute :inner-attribute) (attribute-erase-info ast))
     (:expression (expression-erase-info ast))
+    (:pattern (pattern-erase-info ast))
+    (:pattern-no-top-alt (pattern-no-top-alt-erase-info ast))
     (otherwise nil)))
 
 (defun kind-derivation (kind ast)
@@ -110,6 +120,8 @@
     (:where-clause (where-clause-derivation ast))
     ((:outer-attribute :inner-attribute) (attribute-derivation ast))
     (:expression (expression-derivation ast))
+    (:pattern (pattern-derivation ast))
+    (:pattern-no-top-alt (pattern-no-top-alt-derivation ast))
     (otherwise (no-tree))))
 
 (defun kind-rule (kind)
@@ -121,6 +133,8 @@
     (:outer-attribute "outer-attribute")
     (:inner-attribute "inner-attribute")
     (:expression "expression")
+    (:pattern "pattern")
+    (:pattern-no-top-alt "pattern-no-top-alt")
     (otherwise "")))
 
 ; The code points of the texts of tokens with spans, put together.
@@ -702,6 +716,233 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; Patterns.
+
+; Literal, identifier, and wildcard patterns, and rest patterns.
+
+(test-parse :pattern "1")
+(test-parse :pattern "-1")
+(test-parse :pattern "- 1.5")
+(test-parse :pattern "'a'")
+(test-parse :pattern "b'a'")
+(test-parse :pattern "\"s\"")
+(test-parse :pattern "r#\"s\"#")
+(test-parse :pattern "true")
+(test-parse :pattern "x")
+(test-parse :pattern "r#match")
+(test-parse :pattern "ref x")
+(test-parse :pattern "mut x")
+(test-parse :pattern "ref mut x")
+(test-parse :pattern "x @ 1..=5")
+(test-parse :pattern "x @ Some(y)")
+(test-parse :pattern "mut x @ y @ z")
+(test-parse :pattern "_")
+(test-parse :pattern "..")
+(test-parse-fail :pattern "match")
+(test-parse-fail :pattern "mut mut x")
+(test-parse-fail :pattern "mut (a, b)")
+(test-parse-fail :pattern "mut _")
+(test-parse-fail :pattern "mut self")
+(test-parse-fail :pattern "ref self")
+(test-parse-fail :pattern "ref x(y)")
+(test-parse-fail :pattern "x @ 1 @ y")
+(test-parse-fail :pattern "-x")
+(test-parse-fail :pattern "--1")
+(test-parse-fail :pattern "'a")
+(test-parse-fail :pattern "let x")
+
+; Patterns of unstable features, which rustc's parser reads:
+; mut ref, box, never patterns, and inline const.
+
+(test-parse-fail :pattern "mut ref x")
+(test-parse-fail :pattern "box x")
+(test-parse-fail :pattern "!")
+(test-parse-fail :pattern "const { 1 }")
+
+; rustc's parser reads - before any literal.
+
+(test-parse :pattern "-true")
+(test-parse :pattern "-\"a\"")
+(test-parse :pattern "-'a'")
+
+; A number with a suffix with which it is not a valid literal
+; does not start a pattern [SC26].
+
+(test-parse :pattern "1u8")
+(test-parse :pattern "1f32")
+(test-parse :pattern "1.0f64")
+(test-parse :pattern "-1foo")
+(test-parse :pattern "0..1foo")
+(test-parse :pattern "..1foo")
+(test-parse :pattern "340282366920938463463374607431768211456")
+(test-parse :pattern "340282366920938463463374607431768211455u128")
+(test-parse :pattern "\"a\"foo")
+(test-parse-fail :pattern "1foo")
+(test-parse-fail :pattern "1.0foo")
+(test-parse-fail :pattern "0b1f32")
+(test-parse-fail :pattern "1foo..2")
+(test-parse-fail :pattern "340282366920938463463374607431768211456u128")
+
+; Range patterns.
+
+(test-parse :pattern "0..5")
+(test-parse :pattern "0..=5")
+(test-parse :pattern "0..")
+(test-parse :pattern "..5")
+(test-parse :pattern "..=5")
+(test-parse :pattern "0...5")
+(test-parse :pattern "'a'..='z'")
+(test-parse :pattern "-5..=-1")
+(test-parse :pattern "A..=B")
+(test-parse :pattern "x..")
+(test-parse :pattern "a::B..")
+(test-parse :pattern "<T>::A..=<T as Tr>::B")
+(test-parse-fail :pattern "0..=")
+(test-parse-fail :pattern "0...")
+(test-parse-fail :pattern "...5")
+(test-parse-fail :pattern "(1)..2")
+(test-parse-fail :pattern "0..'a")
+
+; rustc's parser reads any literal as a bound.
+
+(test-parse :pattern "true..=false")
+(test-parse :pattern "\"a\"..\"b\"")
+(test-parse :pattern "b\"a\"..")
+
+; Reference patterns.
+; rustc's parser accepts an obsolete range pattern after &.
+
+(test-parse :pattern "&x")
+(test-parse :pattern "&&x")
+(test-parse :pattern "& &x")
+(test-parse :pattern "&mut x")
+(test-parse :pattern "&mut mut x")
+(test-parse :pattern "&&mut x")
+(test-parse :pattern "&(0..=5)")
+(test-parse :pattern "&..")
+(test-parse :pattern "&0...5")
+(test-parse-fail :pattern "&0..=5")
+(test-parse-fail :pattern "&0..")
+(test-parse-fail :pattern "&..5")
+(test-parse-fail :pattern "&'a x")
+
+; Tuple, grouped, and slice patterns.
+; (..) is a tuple pattern, and (|..) a grouped pattern.
+
+(test-parse :pattern "()")
+(test-parse :pattern "(x,)")
+(test-parse :pattern "(x, y)")
+(test-parse :pattern "(x, y,)")
+(test-parse :pattern "(..)")
+(test-parse :pattern "(..,)")
+(test-parse :pattern "(x, ..)")
+(test-parse :pattern "(x)")
+(test-parse :pattern "(|x)")
+(test-parse :pattern "(|..)")
+(test-parse :pattern "(a | b)")
+(test-parse :pattern "[]")
+(test-parse :pattern "[x, .., y]")
+(test-parse :pattern "[x @ .., y,]")
+(test-parse :pattern "[a.., b]")
+(test-parse-fail :pattern "(,)")
+(test-parse-fail :pattern "[,]")
+
+(assert-event
+ (pattern-no-top-alt-case (parse-ok :pattern-no-top-alt "(..)") :tuple-pattern))
+
+(assert-event
+ (pattern-no-top-alt-case (parse-ok :pattern-no-top-alt "(|..)")
+                          :grouped-pattern))
+
+; Struct and tuple struct patterns.
+
+(test-parse :pattern "S {}")
+(test-parse :pattern "S { .. }")
+(test-parse :pattern "S { x }")
+(test-parse :pattern "S { x, }")
+(test-parse :pattern "S { x, .. }")
+(test-parse :pattern "S { ref mut x, y: Some(z), 0: w }")
+(test-parse :pattern "S { #[a] x, #[b] y: A | B }")
+(test-parse :pattern "a::S::<u8> { x }")
+(test-parse :pattern "Self { .. }")
+(test-parse :pattern "S()")
+(test-parse :pattern "S(x, ..)")
+(test-parse :pattern "S(x,)")
+(test-parse :pattern "a::b::<u8>(x)")
+(test-parse :pattern "self::A(x)")
+(test-parse-fail :pattern "S { .., }")
+(test-parse-fail :pattern "S { .., x }")
+(test-parse-fail :pattern "S { #[a] .. }")
+(test-parse-fail :pattern "S { , }")
+(test-parse-fail :pattern "S { _ }")
+(test-parse-fail :pattern "S { ... }")
+(test-parse-fail :pattern "S { ref x: y }")
+(test-parse-fail :pattern "<T>::A { }")
+(test-parse-fail :pattern "<T>::A(x)")
+
+; Fields of unstable features, which rustc's parser reads.
+
+(test-parse-fail :pattern "S { mut ref x }")
+(test-parse-fail :pattern "S { box x }")
+
+; rustc's parser accepts a tuple index alone as a field,
+; and a tuple index with no suffix or one of a few [SC27].
+
+(test-parse :pattern "S { 0 }")
+(test-parse :pattern "S { ref 0 }")
+(test-parse :pattern "S { 0u32: x }")
+(test-parse :pattern "S { 0x1: x }")
+(test-parse :pattern "S { 00: x }")
+(test-parse-fail :pattern "S { 0u8: x }")
+(test-parse-fail :pattern "S { 0u8 }")
+
+; Path patterns.
+; One identifier is an identifier pattern [SC25].
+; rustc's parser accepts the arguments of a function trait after ::.
+
+(test-parse :pattern "::x")
+(test-parse :pattern "a::b")
+(test-parse :pattern "x::<u8>")
+(test-parse :pattern "<T>::A")
+(test-parse :pattern "<T as Tr>::A::B")
+(test-parse :pattern "Self")
+(test-parse :pattern "self")
+(test-parse :pattern "crate")
+(test-parse :pattern "super::A")
+(test-parse :pattern "a::(b)")
+(test-parse :pattern "a::(b)(c)")
+(test-parse-fail :pattern "x<u8>")
+(test-parse-fail :pattern "x::")
+(test-parse-fail :pattern "x::*")
+
+(assert-event
+ (pattern-no-top-alt-case (parse-ok :pattern-no-top-alt "x")
+                          :identifier-pattern))
+
+; Macro invocations, whose path is read as a path in an expression.
+
+(test-parse :pattern "m!()")
+(test-parse :pattern "a::b!{x}")
+(test-parse :pattern "a::<u8>!()")
+(test-parse :pattern "deref!(x)")
+(test-parse-fail :pattern "a<u8>!()")
+(test-parse-fail :pattern "<T>::m!()")
+(test-parse-fail :pattern "m!")
+
+; Alternatives.
+
+(test-parse :pattern "a | b")
+(test-parse :pattern "|a | b")
+(test-parse :pattern "| a")
+(test-parse :pattern "0..=1 | 5..")
+(test-parse :pattern-no-top-alt "(a | b)")
+(test-parse-fail :pattern "a |")
+(test-parse-fail :pattern "a || b")
+(test-parse-fail :pattern "|| a")
+(test-parse-fail :pattern-no-top-alt "a | b")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; Trees that are not grammatical.
 ; Each is made from a tree that parses, by a change
 ; that the predicates of grammaticality reject;
@@ -875,6 +1116,77 @@
                                     path
                                     :segments (list (change-type-path-segment
                                                      seg :colons nil)))))))
+
+; Patterns: a path pattern that is one identifier,
+; which is an identifier pattern,
+; and a grouped pattern that is a rest pattern alone,
+; which is a tuple pattern [SC25].
+
+(test-ungrammatical
+ :pattern-no-top-alt
+ (b* ((pat (parse-ok :pattern-no-top-alt "a::b"))
+      (path (path-expression-path-in-expression->path
+             (path-pattern->path pat))))
+   (path-pattern
+    (path-expression-path-in-expression
+     (change-path-in-expression
+      path
+      :segments (list (car (path-in-expression->segments path))))))))
+
+(test-ungrammatical
+ :pattern-no-top-alt
+ (b* ((pat (parse-ok :pattern-no-top-alt "(..)")))
+   (make-grouped-pattern :info (tuple-pattern->info pat)
+                         :pattern (car (tuple-pattern->items pat)))))
+
+; A tuple pattern of one item without a comma, which is a grouped pattern.
+
+(test-ungrammatical
+ :pattern-no-top-alt
+ (change-tuple-pattern (parse-ok :pattern-no-top-alt "(x,)")
+                       :final-comma nil))
+
+; A reference pattern whose pattern is a range pattern,
+; other than an obsolete one.
+
+(test-ungrammatical
+ :pattern-no-top-alt
+ (change-reference-pattern (parse-ok :pattern-no-top-alt "&0...5")
+                           :pattern (parse-ok :pattern-no-top-alt "0..=5")))
+
+; A struct pattern with a comma after its last field and ..
+
+(test-ungrammatical
+ :pattern-no-top-alt
+ (change-struct-pattern (parse-ok :pattern-no-top-alt "S { x, .. }")
+                        :final-comma t))
+
+; A tuple index with a suffix that rustc's parser rejects [SC27],
+; and a literal pattern that is a number with an invalid suffix [SC26].
+
+(test-ungrammatical
+ :pattern-no-top-alt
+ (b* ((pat (parse-ok :pattern-no-top-alt "S { 0: x }"))
+      (field (car (struct-pattern->fields pat)))
+      (index (struct-pattern-field-tuple-index->index field)))
+   (change-struct-pattern
+    pat
+    :fields (list (change-struct-pattern-field-tuple-index
+                   field
+                   :index (change-tuple-index
+                           index
+                           :literal (change-int-lit
+                                     (tuple-index->literal index)
+                                     :suffix "u8")))))))
+
+(test-ungrammatical
+ :pattern-no-top-alt
+ (b* ((pat (parse-ok :pattern-no-top-alt "1"))
+      (lit (literal-lit->lit (literal-pattern->literal pat))))
+   (change-literal-pattern
+    pat
+    :literal (literal-lit
+              (lit-int (change-int-lit (lit-int->int lit) :suffix "foo"))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

@@ -86,6 +86,8 @@
 (include-book "grapheme-clusters")
 (include-book "grapheme-clusters-normalization")
 (include-book "grapheme-cluster-regexes")
+(include-book "grapheme-cluster-states")
+(include-book "grapheme-cluster-regex-equivalence")
 (include-book "hangul-syllable-type-tables")
 (include-book "hangul-syllable-type")
 (include-book "indic-syllabic-category-tables")
@@ -347,8 +349,13 @@
       The clusters of canonically equivalent texts
       are canonically equivalent, except with one character:
       see @(see grapheme-clusters-of-canonical-equivalents).
-      The regular expressions of the grapheme clusters:
-      see @(see grapheme-cluster-regular-expressions).")
+      The rules as a state machine,
+      which finds the boundaries in one pass:
+      see @(see grapheme-cluster-states).
+      The regular expressions of the grapheme clusters,
+      with the proof that they determine the clusters of the rules:
+      see @(see grapheme-cluster-regular-expressions)
+      and @(see grapheme-cluster-regex-equivalence).")
     (xdoc::li
      "The @('Hangul_Syllable_Type') property,
       and the syllable blocks of the Hangul script:
@@ -496,7 +503,19 @@
       @('kestrel/unicode/grapheme-clusters-normalization')
       for the theorems about the grapheme clusters
       of canonically equivalent texts,
-      which loads @('grapheme-clusters') and @('normalization').")
+      which loads @('grapheme-clusters') and @('normalization');
+      @('kestrel/unicode/grapheme-cluster-states')
+      for @(tsee grapheme-clusters-from-state),
+      which loads @('grapheme-clusters');
+      @('kestrel/unicode/grapheme-cluster-regexes')
+      for @(tsee extended-grapheme-cluster-regex),
+      @(tsee legacy-grapheme-cluster-regex) and @(tsee regex-clusters),
+      which loads @('grapheme-clusters');
+      @('kestrel/unicode/grapheme-cluster-regex-equivalence')
+      for the theorems that the regular expressions
+      determine the clusters of the rules,
+      which loads @('grapheme-cluster-regexes')
+      and @('grapheme-cluster-states').")
     (xdoc::li
      "@('kestrel/unicode/variation-sequences')
       for @(tsee variation-sequence-p),
