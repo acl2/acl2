@@ -19,4 +19,5 @@
 (include-book "floor")
 (include-book "ceiling")
 (include-book "truncate")
+(include-book "divide")
 (include-book "extensionality")

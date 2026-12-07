@@ -17,6 +17,7 @@
 (include-book "bounds/consistent-defs")
 (include-book "type-defs")
 (include-book "interval-defs")
+(include-book "exact-defs")
 (include-book "inp-defs")
 (include-book "subintervalp-defs")
 
@@ -30,6 +31,7 @@
 (local (include-book "bounds/consistent"))
 (local (include-book "type"))
 (local (include-book "interval"))
+(local (include-book "exact"))
 (local (include-book "inp"))
 (local (include-book "subintervalp"))
 (local (include-book "extensionality"))
@@ -244,3 +246,25 @@
 (defrule intersect-of-arg1-and-interval-nil-nil
   (equal (intersect x (interval nil nil))
          (fix x)))
+
+(defrule intersect-of-exact
+  (equal (intersect (exact value) y)
+         (if (inp value y)
+             (exact value)
+           (empty)))
+  :cases ((inp value y))
+  :enable (intersect-when-subintervalp-arg2-arg1
+           equal-of-intersect-and-empty
+           inp
+           consistentp-of-closed
+           consistentp-of-arg1-and-closed))
+
+(defrule intersect-of-arg1-and-exact
+  (equal (intersect x (exact value))
+         (if (inp value x)
+             (exact value)
+           (empty)))
+  :disable commutativity-of-intersect
+  :use (:instance commutativity-of-intersect
+                  (x (exact value))
+                  (y x)))

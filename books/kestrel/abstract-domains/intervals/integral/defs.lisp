@@ -15,3 +15,4 @@
 (include-book "floor-defs")
 (include-book "ceiling-defs")
 (include-book "truncate-defs")
+(include-book "divide-defs")

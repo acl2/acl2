@@ -148,7 +148,16 @@
      is the floor of some rational in the interval
      (see @(tsee floor-witness)),
      and likewise for the ceiling (see @(tsee ceiling-witness))
-     and the truncation (see @(tsee truncate-witness)).")))
+     and the truncation (see @(tsee truncate-witness)).")
+   (xdoc::p
+    "Division of integers has its own operations,
+     @(tsee ifloor) and @(tsee itruncate),
+     since the quotient of two integers need not be an integer.
+     They contain the quotient, rounded down or toward @('0'),
+     of every integer in the first interval
+     by every nonzero integer in the second.
+     For instance, @('ifloor') of @($[1, 10]$) by @($[-1, 2]$)
+     is @($[-10, 10]$).")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
