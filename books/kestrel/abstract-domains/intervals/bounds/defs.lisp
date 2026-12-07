@@ -20,6 +20,7 @@
 (include-book "reciprocal-defs")
 (include-book "integral-defs")
 (include-book "tighten-defs")
+(include-book "round-defs")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

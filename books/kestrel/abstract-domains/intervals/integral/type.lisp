@@ -137,14 +137,14 @@
   (implies (and (integralp interval)
                 (rationalp r)
                 (inp (double-rewrite r) interval))
-           (inp (floor r 1) interval))
+           (inp (acl2::floor r 1) interval))
   :enable inp)
 
 (defrule inp-of-ceiling-when-integralp
   (implies (and (integralp interval)
                 (rationalp r)
                 (inp (double-rewrite r) interval))
-           (inp (ceiling r 1) interval))
+           (inp (acl2::ceiling r 1) interval))
   :enable inp)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

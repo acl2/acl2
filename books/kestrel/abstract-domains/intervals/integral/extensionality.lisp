@@ -71,10 +71,11 @@
                       (r (rfix (subintervalp-sk-witness (tighten x) y)))
                       (interval (tighten x)))
            (:instance isubintervalp-sk-necc
-                      (i (floor (rfix (subintervalp-sk-witness (tighten x) y))
-                                1)))
+                      (i (acl2::floor
+                           (rfix (subintervalp-sk-witness (tighten x) y))
+                           1)))
            (:instance isubintervalp-sk-necc
-                      (i (ceiling
+                      (i (acl2::ceiling
                            (rfix (subintervalp-sk-witness (tighten x) y))
                            1)))))))
 

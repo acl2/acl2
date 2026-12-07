@@ -31,13 +31,16 @@
                    binary-*
                    binary-+
                    boundp
+                   ceiling
                    commutativity-of-*
                    commutativity-of-+
                    emptyp
                    fix
+                   floor
                    get
                    intersect
                    open
+                   truncate
                    unary--
                    unary-/
                    ))))

@@ -16,4 +16,6 @@
 (include-book "add")
 (include-book "negate")
 (include-book "multiply")
+(include-book "floor")
+(include-book "ceiling")
 (include-book "extensionality")

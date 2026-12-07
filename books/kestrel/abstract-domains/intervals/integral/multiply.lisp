@@ -76,30 +76,30 @@
 (defrulel <=-of-*-of-floor-or-ceiling-and-*
   (implies (and (rationalp a)
                 (rationalp b))
-           (<= (acl2::* (if (<= 0 b) (floor a 1) (ceiling a 1))
-                        (if (<= 0 a) (floor b 1) (ceiling b 1)))
+           (<= (acl2::* (if (<= 0 b) (acl2::floor a 1) (acl2::ceiling a 1))
+                        (if (<= 0 a) (acl2::floor b 1) (acl2::ceiling b 1)))
                (acl2::* a b)))
   :rule-classes nil
   :use ((:instance <=-of-*-and-*-when-toward-0
-                   (a0 (if (<= 0 a) (floor a 1) (ceiling a 1)))
-                   (b0 (if (<= 0 b) (floor b 1) (ceiling b 1))))
+                   (a0 (if (<= 0 a) (acl2::floor a 1) (acl2::ceiling a 1)))
+                   (b0 (if (<= 0 b) (acl2::floor b 1) (acl2::ceiling b 1))))
         (:instance <=-of-*-and-*-when-away-from-0
-                   (a0 (if (<= 0 a) (ceiling a 1) (floor a 1)))
-                   (b0 (if (<= 0 b) (ceiling b 1) (floor b 1))))))
+                   (a0 (if (<= 0 a) (acl2::ceiling a 1) (acl2::floor a 1)))
+                   (b0 (if (<= 0 b) (acl2::ceiling b 1) (acl2::floor b 1))))))
 
 (defrulel <=-of-*-and-*-of-ceiling-or-floor
   (implies (and (rationalp a)
                 (rationalp b))
            (<= (acl2::* a b)
-               (acl2::* (if (<= 0 b) (ceiling a 1) (floor a 1))
-                        (if (<= 0 a) (ceiling b 1) (floor b 1)))))
+               (acl2::* (if (<= 0 b) (acl2::ceiling a 1) (acl2::floor a 1))
+                        (if (<= 0 a) (acl2::ceiling b 1) (acl2::floor b 1)))))
   :rule-classes nil
   :use ((:instance <=-of-*-and-*-when-toward-0
-                   (a0 (if (<= 0 a) (floor a 1) (ceiling a 1)))
-                   (b0 (if (<= 0 b) (floor b 1) (ceiling b 1))))
+                   (a0 (if (<= 0 a) (acl2::floor a 1) (acl2::ceiling a 1)))
+                   (b0 (if (<= 0 b) (acl2::floor b 1) (acl2::ceiling b 1))))
         (:instance <=-of-*-and-*-when-away-from-0
-                   (a0 (if (<= 0 a) (ceiling a 1) (floor a 1)))
-                   (b0 (if (<= 0 b) (ceiling b 1) (floor b 1))))))
+                   (a0 (if (<= 0 a) (acl2::ceiling a 1) (acl2::floor a 1)))
+                   (b0 (if (<= 0 b) (acl2::ceiling b 1) (acl2::floor b 1))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -152,8 +152,8 @@
          (left (*-witness-left product x y))
          (right (*-witness-right product x y)))
     (if (<= 0 right)
-        (floor left 1)
-      (ceiling left 1))))
+        (acl2::floor left 1)
+      (acl2::ceiling left 1))))
 
 (define i*-below-witness-right
   ((product rationalp)
@@ -181,8 +181,8 @@
          (left (*-witness-left product x y))
          (right (*-witness-right product x y)))
     (if (<= 0 left)
-        (floor right 1)
-      (ceiling right 1))))
+        (acl2::floor right 1)
+      (acl2::ceiling right 1))))
 
 (define i*-above-witness-left
   ((product rationalp)
@@ -210,8 +210,8 @@
          (left (*-witness-left product x y))
          (right (*-witness-right product x y)))
     (if (<= 0 right)
-        (ceiling left 1)
-      (floor left 1))))
+        (acl2::ceiling left 1)
+      (acl2::floor left 1))))
 
 (define i*-above-witness-right
   ((product rationalp)
@@ -239,8 +239,8 @@
          (left (*-witness-left product x y))
          (right (*-witness-right product x y)))
     (if (<= 0 left)
-        (ceiling right 1)
-      (floor right 1))))
+        (acl2::ceiling right 1)
+      (acl2::floor right 1))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -333,7 +333,7 @@
 (defrulel inp-of-floor-when-inp-of-arg1-and-tighten
   (implies (and (rationalp r)
                 (inp (double-rewrite r) (tighten (double-rewrite x))))
-           (inp (floor r 1) x))
+           (inp (acl2::floor r 1) x))
   :disable inp-of-floor-when-integralp
   :use (:instance inp-of-floor-when-integralp
                   (interval (tighten x))))
@@ -341,7 +341,7 @@
 (defrulel inp-of-ceiling-when-inp-of-arg1-and-tighten
   (implies (and (rationalp r)
                 (inp (double-rewrite r) (tighten (double-rewrite x))))
-           (inp (ceiling r 1) x))
+           (inp (acl2::ceiling r 1) x))
   :disable inp-of-ceiling-when-integralp
   :use (:instance inp-of-ceiling-when-integralp
                   (interval (tighten x))))

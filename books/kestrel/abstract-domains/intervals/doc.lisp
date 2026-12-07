@@ -83,7 +83,11 @@
      (see @(tsee *-witness-left) and @(tsee *-witness-right)).
      The reciprocal and division are precise
      when the interval of divisors
-     contains no two rationals of opposite signs.")))
+     contains no two rationals of opposite signs.")
+   (xdoc::p
+    "The rounding operations @(tsee floor) and @(tsee ceiling)
+     are sound in the same way.
+     Their results are integral (see @(see integral-intervals)).")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -133,7 +137,16 @@
      does lie between two products of an integer from each
      (see @(tsee i*-below-witness-left)
      and @(tsee i*-above-witness-left)),
-     so no smaller interval contains all such products.")))
+     so no smaller interval contains all such products.")
+   (xdoc::p
+    "The rounding operations @(tsee floor) and @(tsee ceiling)
+     take any interval to an integral one.
+     For instance, the floor of @($(1/2, 3)$) is @($[0, 2]$).
+     They are precise over the integers:
+     every integer in the floor of an interval
+     is the floor of some rational in the interval
+     (see @(tsee floor-witness)),
+     and likewise for the ceiling (see @(tsee ceiling-witness)).")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

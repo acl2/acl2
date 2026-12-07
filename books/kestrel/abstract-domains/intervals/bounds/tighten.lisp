@@ -43,14 +43,14 @@
 (defrulel <-of-arg1-and-+-of-1-and-floor-of-arg1-and-1
   (implies (and (integerp i)
                 (rationalp r))
-           (equal (< i (acl2::+ 1 (floor r 1)))
+           (equal (< i (acl2::+ 1 (acl2::floor r 1)))
                   (<= i r)))
   :cases ((< r i)))
 
 (defrulel <-of-+-of--1-and-ceiling-of-arg1-and-1
   (implies (and (integerp i)
                 (rationalp r))
-           (equal (< (acl2::+ -1 (ceiling r 1)) i)
+           (equal (< (acl2::+ -1 (acl2::ceiling r 1)) i)
                   (<= r i)))
   :cases ((< i r))
   :disable acl2::<-of-ceiling-arg1
@@ -61,14 +61,14 @@
 
 (defrulel ceiling-of---and-1
   (implies (rationalp r)
-           (equal (ceiling (acl2::- r) 1)
-                  (acl2::- (floor r 1))))
+           (equal (acl2::ceiling (acl2::- r) 1)
+                  (acl2::- (acl2::floor r 1))))
   :enable acl2::ceiling-in-terms-of-floor)
 
 (defrulel floor-of---and-1
   (implies (rationalp r)
-           (equal (floor (acl2::- r) 1)
-                  (acl2::- (ceiling r 1))))
+           (equal (acl2::floor (acl2::- r) 1)
+                  (acl2::- (acl2::ceiling r 1))))
   :enable acl2::ceiling-in-terms-of-floor)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -88,8 +88,8 @@
   (cond ((not (bound-finitep bound))
          nil)
         ((bound-closedp bound)
-         (closed (ceiling (bound-value bound) 1)))
-        (t (closed (acl2::+ 1 (floor (bound-value bound) 1))))))
+         (closed (acl2::ceiling (bound-value bound) 1)))
+        (t (closed (acl2::+ 1 (acl2::floor (bound-value bound) 1))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -110,12 +110,12 @@
 
 (defrule lower-tighten-of-closed
   (equal (lower-tighten (closed value))
-         (closed (ceiling (rfix value) 1)))
+         (closed (acl2::ceiling (rfix value) 1)))
   :enable lower-tighten)
 
 (defrule lower-tighten-of-open
   (equal (lower-tighten (open value))
-         (closed (acl2::+ 1 (floor (rfix value) 1))))
+         (closed (acl2::+ 1 (acl2::floor (rfix value) 1))))
   :enable lower-tighten)
 
 (defruled lower-tighten-when-not-bound-finitep
@@ -144,9 +144,9 @@
 (defruled bound-value-of-lower-tighten
   (equal (bound-value (lower-tighten bound))
          (cond ((bound-closedp bound)
-                (ceiling (bound-value bound) 1))
+                (acl2::ceiling (bound-value bound) 1))
                ((bound-finitep bound)
-                (acl2::+ 1 (floor (bound-value bound) 1)))
+                (acl2::+ 1 (acl2::floor (bound-value bound) 1)))
                (t 0)))
   :enable lower-tighten)
 
@@ -246,8 +246,8 @@
   (cond ((not (bound-finitep bound))
          nil)
         ((bound-closedp bound)
-         (closed (floor (bound-value bound) 1)))
-        (t (closed (acl2::- (ceiling (bound-value bound) 1) 1)))))
+         (closed (acl2::floor (bound-value bound) 1)))
+        (t (closed (acl2::- (acl2::ceiling (bound-value bound) 1) 1)))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -268,12 +268,12 @@
 
 (defrule upper-tighten-of-closed
   (equal (upper-tighten (closed value))
-         (closed (floor (rfix value) 1)))
+         (closed (acl2::floor (rfix value) 1)))
   :enable upper-tighten)
 
 (defrule upper-tighten-of-open
   (equal (upper-tighten (open value))
-         (closed (acl2::+ -1 (ceiling (rfix value) 1))))
+         (closed (acl2::+ -1 (acl2::ceiling (rfix value) 1))))
   :enable upper-tighten)
 
 (defruled upper-tighten-when-not-bound-finitep
@@ -302,9 +302,9 @@
 (defruled bound-value-of-upper-tighten
   (equal (bound-value (upper-tighten bound))
          (cond ((bound-closedp bound)
-                (floor (bound-value bound) 1))
+                (acl2::floor (bound-value bound) 1))
                ((bound-finitep bound)
-                (acl2::+ -1 (ceiling (bound-value bound) 1)))
+                (acl2::+ -1 (acl2::ceiling (bound-value bound) 1)))
                (t 0)))
   :enable upper-tighten)
 

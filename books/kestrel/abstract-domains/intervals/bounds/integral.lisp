@@ -152,7 +152,7 @@
   (implies (and (bound-integralp bound)
                 (rationalp r)
                 (lower-inp (double-rewrite r) bound))
-           (lower-inp (floor r 1) bound))
+           (lower-inp (acl2::floor r 1) bound))
   :enable (bound-integralp
            lower-inp
            acl2::<-of-floor-arg1))
@@ -160,18 +160,18 @@
 (defrule lower-inp-of-ceiling
   (implies (and (rationalp r)
                 (lower-inp (double-rewrite r) bound))
-           (lower-inp (ceiling r 1) bound))
+           (lower-inp (acl2::ceiling r 1) bound))
   :enable lower-inp)
 
 (defrule upper-inp-of-floor
   (implies (and (rationalp r)
                 (upper-inp (double-rewrite r) bound))
-           (upper-inp (floor r 1) bound))
+           (upper-inp (acl2::floor r 1) bound))
   :enable upper-inp)
 
 (defrule upper-inp-of-ceiling-when-bound-integralp
   (implies (and (bound-integralp bound)
                 (rationalp r)
                 (upper-inp (double-rewrite r) bound))
-           (upper-inp (ceiling r 1) bound))
+           (upper-inp (acl2::ceiling r 1) bound))
   :enable upper-inp)
