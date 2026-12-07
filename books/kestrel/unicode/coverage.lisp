@@ -281,9 +281,14 @@
       with the semantics in which the first match is taken:
       see @(see grapheme-cluster-regular-expressions).
       That they determine the same boundaries as the rules
-      [UAX #29, Section 6.3] is checked,
-      on the test file of the boundaries and on many lists,
-      but not proved.")
+      [UAX #29, Section 6.3] is proved,
+      for the extended and the legacy grapheme clusters
+      of every text:
+      see @(see grapheme-cluster-regex-equivalence).
+      The rules as a state machine,
+      which finds the boundaries in one pass over a text
+      [UAX #29, Section 6.3]:
+      see @(see grapheme-cluster-states).")
     (xdoc::li
      "The boundaries of the Hangul syllable blocks
       [UAX #29, Section 8, Table 6],
@@ -634,10 +639,7 @@
      "From [UAX #29]:
       the boundaries of words and of sentences,
       with what [UAX #29, Section 6.1] says of them,
-      apart from the property @('Word_Break');
-      and the proof that the regular expressions of the grapheme clusters
-      determine the same boundaries as the rules,
-      which is checked but not proved.
+      apart from the property @('Word_Break').
       Also [UAX #14], line breaking.")
     (xdoc::li
      "From [UTS #39]:
