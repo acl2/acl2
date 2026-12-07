@@ -111178,6 +111178,14 @@ it."
  (or with the @(':total') argument of @(tsee memoize)).  For an example, see
  @(see community-book) @('system/tests/memoize-partial-table-def.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed a @(tsee table) event to store a theory invariant (see @(see
+ theory-invariant)) that modifies @(see state) when it is evaluated, for
+ example by an @(tsee in-theory) event.  The same was possible by calling the
+ source function @('chk-theory-invariant1'), which is now untouchable.  For an
+ example, see @(see community-book)
+ @('system/tests/theory-invariant-table-tterm.lisp').</p>
+
  <p>Fixed a soundness bug in the check on whether a symbol @('warrant-fn') is
  the warrant function of some function, @('fn') (as performed by ACL2 system
  function @('warrant-function-namep')).  See @(see community-books)

@@ -3061,8 +3061,24 @@
          (and (termp tterm world)
               (subsetp-eq (all-vars tterm) '(ens state))))))
 
+(defun theory-invariant-table-guard-tterm (val world state)
+
+; Chk-theory-invariant1 evaluates the :tterm of each theory invariant on the
+; live state.  So we insist that the :tterm is the translation of the
+; :untrans-term, as computed by theory-invariant-fn; in particular, it calls no
+; untouchable function and does not modify state.  See community book
+; books/system/tests/theory-invariant-table-tterm.lisp.
+
+  (mv-let (erp tterm)
+    (translate-cmp (access theory-invariant-record val :untrans-term)
+                   '(nil) nil '(state) 'theory-invariant world
+                   (default-state-vars t))
+    (and (null erp)
+         (equal tterm (access theory-invariant-record val :tterm)))))
+
 (set-table-guard theory-invariant-table
-                 (theory-invariant-table-guard val world)
+                 (and (theory-invariant-table-guard val world)
+                      (theory-invariant-table-guard-tterm val world state))
                  :topic theory-invariant)
 
 (defun theory-invariant-fn (term state key error event-form)
