@@ -59,7 +59,7 @@
 
 (define axiom-reflexivity ()
   :returns (form formp)
-  :short "Reflexivity axiom."
+  :short "Reflexivity."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -70,6 +70,69 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define axiom-t-is-not-nil ()
+  :returns (form formp)
+  :short "Non-equality of @('t') and @('nil')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 1 in [PDL:9.1]."))
+  (form-neq (.t) (.nil)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-equal-def-t ()
+  :returns (form formp)
+  :short "Definition of @(tsee equal) when it returns @('t')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 2 in [PDL:9.1]."))
+  (form-imp (form-eq (?x) (?y))
+            (form-eq (.equal (?x) (?y))
+                     (.t))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-equal-def-nil ()
+  :returns (form formp)
+  :short "Definition of @(tsee equal) when it returns @('nil')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 3 in [PDL:9.1]."))
+  (form-imp (form-neq (?x) (?y))
+            (form-eq (.equal (?x) (?y))
+                     (.nil))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-if-def-nil ()
+  :returns (form formp)
+  :short "Definition of @(tsee if) when the test is @('nil')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 4 in [PDL:9.1]."))
+  (form-imp (form-eq (?x) (.nil))
+            (form-eq (.if (?x) (?y) (?z))
+                     (?z))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-if-def-not-nil ()
+  :returns (form formp)
+  :short "Definition of @(tsee if) when the test is not @('nil')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 5 in [PDL:9.1]."))
+  (form-imp (form-neq (?x) (.nil))
+            (form-eq (.if (?x) (?y) (?z))
+                     (?y))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; TODO: add more formula axioms
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -77,7 +140,14 @@
 (define formula-axioms ()
   :returns (forms form-listp)
   :short "List of all the axioms expressed as formulas."
-  (list (axiom-reflexivity))) ; TODO: add more
+  (list (axiom-reflexivity)
+        (axiom-t-is-not-nil)
+        (axiom-equal-def-t)
+        (axiom-equal-def-nil)
+        (axiom-if-def-nil)
+        (axiom-if-def-not-nil)
+        ;; TODO: add more
+  ))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
