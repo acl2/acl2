@@ -25,7 +25,7 @@
     "This is work in progress towards
      a formalization, written in ACL2,
      of a logical semantics of the ACL2 language.
-     We will start by defining the ACL2 logic,
+     We start by defining the ACL2 logic,
      then work our way up eventually to the concrete syntax.")
    (xdoc::p
     "This formalization is based on:")
