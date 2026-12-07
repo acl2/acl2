@@ -57,6 +57,24 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define axiom-equality-for-equal ()
+  :returns (form formp)
+  :short "Equality axiom for equality."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is in [PDL:5]; it is not a numbered axiom.
+     It is related to the equality axiom schema for functions
+     (see @(tsee axiom-schema-equality-for-functions)):
+     equality is for the (only) built-in predicate of the logic."))
+  (b* ((x1y1 (form-eq (?x1) (?y1)))
+       (x2y2 (form-eq (?x2) (?y2)))
+       (x1x2 (form-eq (?x1) (?x2)))
+       (y1y2 (form-eq (?y1) (?y2))))
+    (form-imp-list (list x1y1 x2y2 x1x2) y1y2)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define axiom-reflexivity ()
   :returns (form formp)
   :short "Reflexivity."
@@ -140,7 +158,8 @@
 (define formula-axioms ()
   :returns (forms form-listp)
   :short "List of all the axioms expressed as formulas."
-  (list (axiom-reflexivity)
+  (list (axiom-equality-for-equal)
+        (axiom-reflexivity)
         (axiom-t-is-not-nil)
         (axiom-equal-def-t)
         (axiom-equal-def-nil)
