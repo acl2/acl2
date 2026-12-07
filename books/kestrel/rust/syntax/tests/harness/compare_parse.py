@@ -65,12 +65,23 @@ P2_EXPRESSION = re.compile(r'^$'
                            r'(\s*!\s*(\(.*\)|\[.*\]|\{.*\}))?$')
 
 
-def known_gaps(text):
+# Patterns of unstable features that rustc's parser accepts,
+# leaving them to a later check: box patterns, and `mut ref`
+# in the shorthand of a field of a struct pattern.
+UNSTABLE_PATTERN = re.compile(r'\bbox\b|\bmut\s+ref\b')
+
+
+def known_gaps(place, text):
     tags = []
     # An array length or a block that is an expression
     # that the parser does not cover yet (P4).
-    if any(not P2_EXPRESSION.match(e.strip()) for e in expression_texts(text)):
+    # In a pattern, a group in braces holds the fields of a struct pattern.
+    if (not place.startswith('pattern')
+            and any(not P2_EXPRESSION.match(e.strip()) for e in expression_texts(text))):
         tags.append('expression')
+    # Syntax of unstable features, which the parser does not cover.
+    if place.startswith('pattern') and UNSTABLE_PATTERN.search(text):
+        tags.append('unstable')
     return tags
 
 
@@ -124,7 +135,8 @@ def main():
             if kind == 'agree' and r['ok']:
                 accepted[t['place']] += 1
             if kind != 'agree':
-                rows.append({'cat': cat, 'kind': kind, 'known': known_gaps(t['text']),
+                rows.append({'cat': cat, 'kind': kind,
+                             'known': known_gaps(t['place'], t['text']),
                              'id': tid, 'place': t['place'], 'text': t['text'],
                              'rustc': r, 'acl2': ours})
 
