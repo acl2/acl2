@@ -17,10 +17,12 @@
 (include-book "inp-defs")
 (include-book "consistent-defs")
 (include-book "negate-defs")
+(include-book "reciprocal-defs")
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
 (local (acl2::controlled-configuration :hooks nil :type-prescription :none))
 
+(local (include-book "kestrel/arithmetic-light/divide" :dir :system))
 (local (include-book "kestrel/arithmetic-light/times" :dir :system))
 (local (include-book "kestrel/utilities/arith-fix-and-equiv" :dir :system))
 
@@ -29,6 +31,7 @@
 (local (include-book "inp"))
 (local (include-book "consistent"))
 (local (include-book "negate"))
+(local (include-book "reciprocal"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -279,6 +282,13 @@
 
 ;; The sign of a product, from the sides and signs of the two bounds.
 
+(defrule lower<=-of-closed-0-and-bound-*
+  (implies (and (lower<= (closed 0) x)
+                (lower<= (closed 0) y))
+           (lower<= (closed 0) (bound-* x y)))
+  :enable (lower<=
+           bound-*))
+
 (defrule upper<=-of-closed-0-and-bound-*-when-upper<=
   (implies (and (upper<= (closed 0) x)
                 (upper<= (closed 0) y))
@@ -309,3 +319,68 @@
   :enable (upper<=
            lower<=
            bound-*))
+
+(defrule lower-inp-of-0-and-bound-*
+  (implies (and (lower<= (closed 0) x)
+                (lower<= (closed 0) y))
+           (equal (lower-inp 0 (bound-* x y))
+                  (or (lower-inp 0 x)
+                      (lower-inp 0 y))))
+  :enable (lower-inp
+           lower<=
+           bound-*))
+
+;;;;;;;;;;;;;;;;;;;;
+
+;; The product with a positive closed bound.
+
+(defrule lower-inp-of-arg1-and-bound-*-of-closed
+  (implies (< 0 (rfix c))
+           (equal (lower-inp r (bound-* (closed c) y))
+                  (lower-inp (acl2::/ (rfix r) (rfix c)) y)))
+  :enable (lower-inp
+           bound-*))
+
+(defrule upper-inp-of-arg1-and-bound-*-of-closed
+  (implies (< 0 (rfix c))
+           (equal (upper-inp r (bound-* (closed c) y))
+                  (upper-inp (acl2::/ (rfix r) (rfix c)) y)))
+  :enable (upper-inp
+           bound-*))
+
+(defrule consistentp-of-bound-*-of-closed-and-bound-*-of-closed
+  (implies (< 0 (rfix c))
+           (equal (consistentp (bound-* (closed c) lower)
+                               (bound-* (closed c) upper))
+                  (consistentp lower upper)))
+  :enable (consistentp
+           bound-*))
+
+;;;;;;;;;;;;;;;;;;;;
+
+;; A positive rational that a product of two bounds admits lies between one
+;; bound and the rational divided by the other.
+
+(defruled consistentp-of-arg1-and-bound-*-of-closed-and-bound-/
+  (implies (and (< 0 (rfix r))
+                (lower<= (closed 0) x)
+                (lower<= (closed 0) y)
+                (lower-inp r (bound-* x y)))
+           (consistentp x (bound-* (closed r) (bound-/ y))))
+  :enable (consistentp
+           lower-inp
+           lower<=
+           bound-*
+           bound-/))
+
+(defruled consistentp-of-bound-*-of-closed-and-bound-/
+  (implies (and (< 0 (rfix r))
+                (upper<= (closed 0) x)
+                (upper<= (closed 0) y)
+                (upper-inp r (bound-* x y)))
+           (consistentp (bound-* (closed r) (bound-/ y)) x))
+  :enable (consistentp
+           upper-inp
+           upper<=
+           bound-*
+           bound-/))

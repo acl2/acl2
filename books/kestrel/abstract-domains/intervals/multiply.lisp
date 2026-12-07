@@ -17,17 +17,22 @@
 (include-book "bounds/min-max-defs")
 (include-book "bounds/consistent-defs")
 (include-book "bounds/multiply-defs")
+(include-book "bounds/reciprocal-defs")
 (include-book "type-defs")
 (include-book "interval-defs")
 (include-book "exact-defs")
 (include-book "inp-defs")
+(include-book "subintervalp-defs")
 (include-book "intersect-defs")
 (include-book "hull-defs")
+(include-book "add-defs")
 (include-book "negate-defs")
+(include-book "reciprocal-defs")
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
 (local (acl2::controlled-configuration :hooks nil :type-prescription :none))
 
+(local (include-book "kestrel/arithmetic-light/divide" :dir :system))
 (local (include-book "kestrel/arithmetic-light/minus" :dir :system))
 (local (include-book "kestrel/arithmetic-light/times" :dir :system))
 (local (include-book "kestrel/utilities/arith-fix-and-equiv" :dir :system))
@@ -39,6 +44,7 @@
 (local (include-book "bounds/consistent"))
 (local (include-book "bounds/negate"))
 (local (include-book "bounds/multiply"))
+(local (include-book "bounds/reciprocal"))
 (local (include-book "type"))
 (local (include-book "interval"))
 (local (include-book "exact"))
@@ -47,7 +53,30 @@
 (local (include-book "extensionality"))
 (local (include-book "intersect"))
 (local (include-book "hull"))
+(local (include-book "add"))
 (local (include-book "negate"))
+(local (include-book "add-precise"))
+(local (include-book "reciprocal"))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; Library extensions
+
+(defrulel <-of-*-and-*-cancel-arg1-and-arg1-gen
+  (implies (and (rationalp x1)
+                (rationalp x2)
+                (rationalp y))
+           (equal (< (acl2::* y x1) (acl2::* y x2))
+                  (if (< 0 y)
+                      (< x1 x2)
+                    (if (equal 0 y)
+                        nil
+                      (< x2 x1)))))
+  :disable acl2::<-of-*-and-*-cancel-gen
+  :use (:instance acl2::<-of-*-and-*-cancel-gen
+                  (acl2::x1 x1)
+                  (acl2::x2 x2)
+                  (acl2::y y)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -57,7 +86,11 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "The product contains every product of a rational from each argument.
+    "The product contains every product of a rational from each argument,
+     and nothing else:
+     every rational in @('(* x y)') is the product
+     of a rational in @('x') and a rational in @('y')
+     (see @(tsee *-witness-left) and @(tsee *-witness-right)).
      It is empty when any argument is empty.")
    (xdoc::p
     "Which bounds of the arguments give each bound of the product
@@ -68,6 +101,15 @@
      is @($[-10, 15]$).
      Negation moves out of a product:
      @('(* (- x) y)') is @('(- (* x y))').")
+   (xdoc::p
+    "Multiplication does not distribute over addition.
+     The product @('(* x (+ y z))') is contained in
+     the sum @('(+ (* x y) (* x z))'),
+     and the two are equal when @('x') is an @(tsee exact) interval,
+     but the sum may be larger.
+     For instance, when @('x') is @($[-1, 1]$),
+     @('y') is @($[1, 1]$) and @('z') is @($[-1, -1]$),
+     the product is @($[0, 0]$) and the sum is @($[-2, 2]$).")
    (xdoc::p
     "@('*') is a macro taking any number of arguments,
      which it nests to the right using @(tsee binary-*).
@@ -652,3 +694,740 @@
   (implies (not (equal x (empty)))
            (equal (* x (exact 0))
                   (exact 0))))
+
+(defruled *-of-interval-nil-nil
+  (equal (* (interval nil nil) y)
+         (cond ((equal y (empty)) (empty))
+               ((equal y (exact 0)) (exact 0))
+               (t (interval nil nil))))
+  :enable (*-becomes-sign-cases
+           bound-*-of-nil
+           equal-of-intervals
+           equal-of-bounds
+           consistentp
+           lower<=
+           upper<=)
+  :disable consistentp-of-lower-and-upper
+  :use (:instance consistentp-of-lower-and-upper
+                  (interval y)))
+
+(defruled *-of-arg1-and-interval-nil-nil
+  (equal (* x (interval nil nil))
+         (cond ((equal x (empty)) (empty))
+               ((equal x (exact 0)) (exact 0))
+               (t (interval nil nil))))
+  :enable *-of-interval-nil-nil)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defruledl *-of-exact-when-<-of-0
+  (implies (< 0 (rfix c))
+           (equal (* (exact c) y)
+                  (if (equal y (empty))
+                      (empty)
+                    (interval (bound-* (closed c) (lower y))
+                              (bound-* (closed c) (upper y))))))
+  :enable *-becomes-sign-cases)
+
+(defrulel *-of-exact-of--
+  (implies (rationalp c)
+           (equal (* (exact (acl2::- c)) y)
+                  (- (* (exact (double-rewrite c)) y))))
+  :disable *-of--
+  :use (:instance *-of--
+                  (x (exact c))))
+
+(defrule inp-of-arg1-and-*-of-exact
+  (implies (not (equal (rfix c) 0))
+           (equal (inp r (* (exact c) y))
+                  (inp (acl2::/ (rfix r) (rfix c)) y)))
+  :use ((:instance lemma
+                   (r (rfix r))
+                   (c (rfix c)))
+        (:instance lemma
+                   (r (acl2::- (rfix r)))
+                   (c (acl2::- (rfix c)))))
+  :prep-lemmas
+  ((defrule lemma
+     (implies (and (rationalp r)
+                   (rationalp c)
+                   (< 0 c))
+              (equal (inp r (* (exact c) y))
+                     (inp (acl2::/ r c) y)))
+     :rule-classes nil
+     :enable (*-of-exact-when-<-of-0
+              inp))))
+
+(defrule inp-of-arg1-and-*-of-arg1-and-exact
+  (implies (not (equal (rfix c) 0))
+           (equal (inp r (* x (exact c)))
+                  (inp (acl2::/ (rfix r) (rfix c)) x)))
+  :disable commutativity-of-*
+  :use (:instance commutativity-of-*
+                  (y (exact c))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+;; The product as the hull of two products, one for each side of 0 in the
+;; first argument.
+
+(defruledl *-of-nonnegative-part
+  (equal (* (nonnegative-part x) y)
+         (hull (nonnegative-* (nonnegative-part x)
+                              (nonnegative-part y))
+               (- (nonnegative-* (nonnegative-part x)
+                                 (nonnegative-part (- y))))))
+  :cases ((equal (nonnegative-part x) (empty)))
+  :enable *-when-lower<=)
+
+(defrulel hull-of-*-of-nonnegative-part-and---of-*-of-nonnegative-part
+  (equal (hull (* (nonnegative-part x) y)
+               (- (* (nonnegative-part (- x)) y)))
+         (* x y))
+  :enable (*
+           *-of-nonnegative-part))
+
+(defrulel inp-of-0-when-not-emptyp-of-nonnegative-parts
+  (implies (and (not (equal (nonnegative-part x) (empty)))
+                (not (equal (nonnegative-part (- x)) (empty))))
+           (inp 0 x))
+  :disable inp-of-arbitrary
+  :use ((:instance inp-of-arbitrary
+                   (interval (nonnegative-part x)))
+        (:instance inp-of-arbitrary
+                   (interval (nonnegative-part (- x))))
+        (:instance inp-when-inp-and-inp-and-<=
+                   (r0 (acl2::- (arbitrary (nonnegative-part (- x)))))
+                   (r1 (arbitrary (nonnegative-part x)))
+                   (r 0)
+                   (interval x))))
+
+(defrulel inp-of-0-and-*-when-inp-left
+  (implies (and (inp 0 x)
+                (not (equal y (empty))))
+           (inp 0 (* x y)))
+  :disable inp-of-*-and-*
+  :use (:instance inp-of-*-and-*
+                  (a 0)
+                  (b (arbitrary y))))
+
+(defrulel inp-of-0-and-*-when-inp-right
+  (implies (and (inp 0 y)
+                (not (equal x (empty))))
+           (inp 0 (* x y)))
+  :disable inp-of-0-and-*-when-inp-left
+  :use (:instance inp-of-0-and-*-when-inp-left
+                  (x y)
+                  (y x)))
+
+(defrulel inp-of-arg1-and-*-becomes-nonnegative-part-cases
+  (equal (inp r (* x y))
+         (or (inp r (* (nonnegative-part x) y))
+             (inp (acl2::- r) (* (nonnegative-part (- x)) y))))
+  :rule-classes nil
+  :use (:instance lemma
+                  (x (* (nonnegative-part x) y))
+                  (y (- (* (nonnegative-part (- x)) y))))
+  :prep-lemmas
+  ((defrule lemma
+     (implies (or (equal x (empty))
+                  (equal y (empty))
+                  (and (inp 0 x)
+                       (inp 0 y)))
+              (equal (inp r (hull x y))
+                     (or (inp r x)
+                         (inp r y))))
+     :rule-classes nil
+     :enable inp-of-arg1-and-hull-when-inp-and-inp)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+;; For a nonzero rational in a product whose second interval is at or above
+;; 0, the rationals of the first interval that some rational of the second
+;; multiplies to it are those of this intersection.
+
+(defrulel not-emptyp-of-intersect-when-inp-of-*
+  (implies (and (rationalp r)
+                (not (equal r 0))
+                (lower<= (closed 0) (lower y))
+                (inp r (* x y)))
+           (not (equal (intersect x (* (exact r) (/ y)))
+                       (empty))))
+  :rule-classes nil
+  :disable inp-of-arbitrary
+  :use (inp-of-arg1-and-*-becomes-nonnegative-part-cases
+        (:instance lemma0
+                   (x (nonnegative-part x)))
+        (:instance lemma0
+                   (r (acl2::- r))
+                   (x (nonnegative-part (- x))))
+        (:instance lemma1
+                   (x (nonnegative-part x)))
+        (:instance lemma1
+                   (r (acl2::- r))
+                   (x (nonnegative-part (- x))))
+        (:instance inp-of-arbitrary
+                   (interval (intersect (nonnegative-part x)
+                                        (* (exact r) (/ y)))))
+        (:instance inp-of-arbitrary
+                   (interval (intersect (nonnegative-part (- x))
+                                        (* (exact (acl2::- r)) (/ y)))))
+        (:instance lemma2
+                   (r (arbitrary (intersect (nonnegative-part x)
+                                            (* (exact r) (/ y)))))
+                   (y (* (exact r) (/ y))))
+        (:instance lemma2
+                   (r (acl2::- (arbitrary
+                                 (intersect (nonnegative-part (- x))
+                                            (* (exact (acl2::- r)) (/ y))))))
+                   (y (* (exact r) (/ y)))))
+  :prep-lemmas
+  ((defrule lemma0
+     (implies (and (lower<= (closed 0) (lower x))
+                   (lower<= (closed 0) (lower y))
+                   (inp r (* x y)))
+              (<= 0 (rfix r)))
+     :rule-classes nil
+     :enable *-when-lower<=-and-lower<=
+     :disable lower-inp-when-lower<=
+     :use (:instance lower-inp-when-lower<=
+                     (x (closed 0))
+                     (y (bound-* (lower x) (lower y)))))
+   (defrule lemma1
+     (implies (and (rationalp r)
+                   (< 0 r)
+                   (lower<= (closed 0) (lower x))
+                   (lower<= (closed 0) (lower y))
+                   (inp r (* x y)))
+              (not (equal (intersect x (* (exact r) (/ y)))
+                          (empty))))
+     :rule-classes nil
+     :enable (*-when-lower<=-and-lower<=
+              *-of-exact-when-<-of-0
+              /-when-lower<=
+              equal-of-intersect-and-empty
+              consistentp-of-arg1-and-bound-*-of-closed-and-bound-/
+              consistentp-of-bound-*-of-closed-and-bound-/))
+   (defrule lemma2
+     (implies (and (inp r x)
+                   (inp r y))
+              (not (equal (intersect x y) (empty))))
+     :rule-classes nil
+     :disable inp-of-arg1-and-intersect
+     :use inp-of-arg1-and-intersect)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defrule inp-of-0-and-*
+  (equal (inp 0 (* x y))
+         (and (not (equal x (empty)))
+              (not (equal y (empty)))
+              (or (inp 0 x)
+                  (inp 0 y))))
+  :cases ((equal x (empty))
+          (equal y (empty)))
+  :use lemma2
+  :prep-lemmas
+  ((defrule lemma0
+     (implies (and (lower<= (closed 0) (lower x))
+                   (lower<= (closed 0) (lower y))
+                   (inp 0 (* x y)))
+              (or (inp 0 x)
+                  (inp 0 y)))
+     :rule-classes nil
+     :enable (*-when-lower<=-and-lower<=
+              inp
+              upper-inp-becomes-upper<=))
+   (defrule lemma1
+     (implies (and (lower<= (closed 0) (lower y))
+                   (inp 0 (* x y)))
+              (or (inp 0 x)
+                  (inp 0 y)))
+     :rule-classes nil
+     :use ((:instance inp-of-arg1-and-*-becomes-nonnegative-part-cases
+                      (r 0))
+           (:instance lemma0
+                      (x (nonnegative-part x)))
+           (:instance lemma0
+                      (x (nonnegative-part (- x))))))
+   (defrule lemma2
+     (implies (inp 0 (* x y))
+              (or (inp 0 x)
+                  (inp 0 y)))
+     :rule-classes nil
+     :use ((:instance inp-of-arg1-and-*-becomes-nonnegative-part-cases
+                      (r 0)
+                      (x y)
+                      (y x))
+           (:instance lemma1
+                      (y (nonnegative-part y)))
+           (:instance lemma1
+                      (y (nonnegative-part (- y))))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define *-witness-left
+  ((product rationalp)
+   (x intervalp)
+   (y intervalp))
+  :guard (inp product (* x y))
+  :returns (factor rationalp :rule-classes :type-prescription)
+  :parents (*)
+  :short "A rational in the first of two intervals
+          that some rational in the second multiplies to a given product."
+  :long
+  (xdoc::topstring-p
+   "If @('product') is in @('(* x y)'),
+    then the result is in @('x'),
+    @(tsee *-witness-right) is in @('y'),
+    and the product of the two is @('product').
+    So every rational in a product of intervals
+    is the product of a rational from each.")
+  (let ((product (mbe :logic (rfix product) :exec product)))
+    (if (= product 0)
+        (if (inp 0 x)
+            0
+          (arbitrary x))
+      (let ((candidates (intersect x (* (exact product)
+                                        (/ (nonnegative-part y))))))
+        (if (emptyp candidates)
+            (arbitrary (intersect x (* (exact (acl2::- product))
+                                       (/ (nonnegative-part (- y))))))
+          (arbitrary candidates)))))
+  ;; Verified below
+  :verify-guards nil)
+
+(define *-witness-right
+  ((product rationalp)
+   (x intervalp)
+   (y intervalp))
+  :guard (inp product (* x y))
+  :returns (factor rationalp :rule-classes :type-prescription)
+  :parents (*)
+  :short "A rational in the second of two intervals
+          that some rational in the first multiplies to a given product."
+  :long
+  (xdoc::topstring-p
+   "This is the rational that @(tsee *-witness-left) multiplies
+    to @('product').")
+  (let ((product (mbe :logic (rfix product) :exec product)))
+    (if (= product 0)
+        (if (inp 0 y)
+            0
+          (arbitrary y))
+      (acl2::/ product (*-witness-left product x y))))
+  ;; Verified below
+  :verify-guards nil)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defrule *-witness-left-when-rational-equiv-congruence
+  (implies (rational-equiv product0 product1)
+           (equal (*-witness-left product0 x y)
+                  (*-witness-left product1 x y)))
+  :rule-classes :congruence
+  :enable *-witness-left)
+
+(defrule *-witness-left-when-equiv-of-arg2-congruence
+  (implies (equiv x0 x1)
+           (equal (*-witness-left product x0 y)
+                  (*-witness-left product x1 y)))
+  :rule-classes :congruence
+  :enable *-witness-left)
+
+(defrule *-witness-left-when-equiv-of-arg3-congruence
+  (implies (equiv y0 y1)
+           (equal (*-witness-left product x y0)
+                  (*-witness-left product x y1)))
+  :rule-classes :congruence
+  :enable *-witness-left)
+
+(defrule *-witness-right-when-rational-equiv-congruence
+  (implies (rational-equiv product0 product1)
+           (equal (*-witness-right product0 x y)
+                  (*-witness-right product1 x y)))
+  :rule-classes :congruence
+  :enable *-witness-right)
+
+(defrule *-witness-right-when-equiv-of-arg2-congruence
+  (implies (equiv x0 x1)
+           (equal (*-witness-right product x0 y)
+                  (*-witness-right product x1 y)))
+  :rule-classes :congruence
+  :enable *-witness-right)
+
+(defrule *-witness-right-when-equiv-of-arg3-congruence
+  (implies (equiv y0 y1)
+           (equal (*-witness-right product x y0)
+                  (*-witness-right product x y1)))
+  :rule-classes :congruence
+  :enable *-witness-right)
+
+;; For a nonzero product, one of the two intersections that *-witness-left
+;; chooses from is not empty.
+
+(defrulel *-witness-left-candidates
+  (implies (and (rationalp r)
+                (not (equal r 0))
+                (inp r (* x y))
+                (equal (intersect x (* (exact r)
+                                       (/ (nonnegative-part y))))
+                       (empty)))
+           (not (equal (intersect x (* (exact (acl2::- r))
+                                       (/ (nonnegative-part (- y)))))
+                       (empty))))
+  :rule-classes nil
+  :use ((:instance inp-of-arg1-and-*-becomes-nonnegative-part-cases
+                   (x y)
+                   (y x))
+        (:instance not-emptyp-of-intersect-when-inp-of-*
+                   (y (nonnegative-part y)))
+        (:instance not-emptyp-of-intersect-when-inp-of-*
+                   (r (acl2::- r))
+                   (y (nonnegative-part (- y))))))
+
+(defrulel *-witness-left-when-not-equal-0
+  (implies (and (rationalp r)
+                (not (equal r 0))
+                (inp r (* x y)))
+           (let ((a (*-witness-left r x y)))
+             (and (inp a x)
+                  (not (equal a 0))
+                  (inp (acl2::/ r a) y))))
+  :rule-classes nil
+  :enable (*-witness-left
+           inp-of-arg1-and-/)
+  :disable inp-of-arbitrary
+  :use (*-witness-left-candidates
+        (:instance inp-of-arbitrary
+                   (interval (intersect x (* (exact r)
+                                             (/ (nonnegative-part y))))))
+        (:instance inp-of-arbitrary
+                   (interval (intersect x (* (exact (acl2::- r))
+                                             (/ (nonnegative-part (- y)))))))))
+
+(defrulel *-witness-left-and-*-witness-right-when-rationalp
+  (implies (and (rationalp r)
+                (inp r (* x y)))
+           (and (inp (*-witness-left r x y) x)
+                (inp (*-witness-right r x y) y)
+                (equal (acl2::* (*-witness-left r x y)
+                                (*-witness-right r x y))
+                       r)))
+  :rule-classes nil
+  :enable *-witness-right
+  :use (*-witness-left-when-not-equal-0
+        lemma)
+  :prep-lemmas
+  ((defrule lemma
+     (implies (inp 0 (* x y))
+              (and (inp (*-witness-left 0 x y) x)
+                   (inp (*-witness-right 0 x y) y)
+                   (equal (acl2::* (*-witness-left 0 x y)
+                                   (*-witness-right 0 x y))
+                          0)))
+     :rule-classes nil
+     :enable (*-witness-left
+              *-witness-right))))
+
+(defrule inp-of-*-witness-left
+  (implies (inp product (* x y))
+           (inp (*-witness-left product x y) x))
+  :use (:instance *-witness-left-and-*-witness-right-when-rationalp
+                  (r (rfix product))))
+
+(defrule inp-of-*-witness-right
+  (implies (inp product (* x y))
+           (inp (*-witness-right product x y) y))
+  :use (:instance *-witness-left-and-*-witness-right-when-rationalp
+                  (r (rfix product))))
+
+(defrule *-of-*-witness-left-and-*-witness-right
+  (implies (inp product (* x y))
+           (equal (acl2::* (*-witness-left product x y)
+                           (*-witness-right product x y))
+                  (rfix product)))
+  :use (:instance *-witness-left-and-*-witness-right-when-rationalp
+                  (r (rfix product))))
+
+(verify-guards *-witness-left
+  :hints (("Goal" :use (:instance *-witness-left-candidates
+                                  (r product)))))
+
+(verify-guards *-witness-right
+  :hints (("Goal" :use (:instance *-witness-left-when-not-equal-0
+                                  (r product)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defrule monotonicity-of-*
+  (implies (and (subintervalp x0 x1)
+                (subintervalp y0 y1))
+           (subintervalp (* x0 y0)
+                         (* x1 y1)))
+  :enable pick-a-point-polar
+  :use (:instance lemma
+                  (r (subintervalp-sk-witness (* x0 y0) (* x1 y1))))
+  :prep-lemmas
+  ((defrule lemma
+     (implies (and (subintervalp x0 x1)
+                   (subintervalp y0 y1)
+                   (inp r (* x0 y0)))
+              (inp r (* x1 y1)))
+     :rule-classes nil
+     :disable inp-of-*-and-*
+     :use (:instance inp-of-*-and-*
+                     (a (*-witness-left r x0 y0))
+                     (b (*-witness-right r x0 y0))
+                     (x x1)
+                     (y y1)))))
+
+(defruled monotonicity-of-*-left
+  (implies (subintervalp x0 x1)
+           (subintervalp (* x0 y)
+                         (* x1 y))))
+
+(defruled monotonicity-of-*-right
+  (implies (subintervalp y0 y1)
+           (subintervalp (* x y0)
+                         (* x y1))))
+
+(defrule monotonicity-of-*-crossed
+  (implies (and (subintervalp x0 y1)
+                (subintervalp y0 x1))
+           (subintervalp (* x0 y0)
+                         (* x1 y1)))
+  :disable monotonicity-of-*
+  :use (:instance monotonicity-of-*
+                  (x1 y1)
+                  (y1 x1)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defrule associativity-of-*
+  (equal (* (* x y) z)
+         (* x y z))
+  :enable extensionality
+  :use ((:instance lemma1
+                   (r (ext-equal-witness (* (* x y) z) (* x y z))))
+        (:instance lemma1
+                   (r (ext-equal-witness (* (* x y) z) (* x y z)))
+                   (x z)
+                   (z x)))
+  :prep-lemmas
+  ((defrule lemma0
+     (implies (and (rationalp a)
+                   (rationalp b)
+                   (rationalp c)
+                   (inp a x)
+                   (inp b y)
+                   (inp c z)
+                   (equal ab (acl2::* a b))
+                   (equal r (acl2::* ab c)))
+              (inp r (* x y z)))
+     :rule-classes nil
+     :disable inp-of-*-and-*
+     :use ((:instance inp-of-*-and-*
+                      (a b)
+                      (b c)
+                      (x y)
+                      (y z))
+           (:instance inp-of-*-and-*
+                      (b (acl2::* b c))
+                      (y (* y z)))))
+   (defrule lemma1
+     (implies (inp r (* (* x y) z))
+              (inp r (* x y z)))
+     :rule-classes nil
+     :use (:instance lemma0
+                     (a (*-witness-left (*-witness-left r (* x y) z) x y))
+                     (b (*-witness-right (*-witness-left r (* x y) z) x y))
+                     (c (*-witness-right r (* x y) z))
+                     (ab (*-witness-left r (* x y) z))
+                     (r (rfix r))))))
+
+(defrule commutativity-2-of-*
+  (equal (* y x z)
+         (* x y z))
+  :disable associativity-of-*
+  :use (associativity-of-*
+        (:instance associativity-of-*
+                   (x y)
+                   (y x))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defrule subintervalp-of-*-of-arg1-and-+
+  (subintervalp (* x (+ y z))
+                (+ (* x y) (* x z)))
+  :enable pick-a-point-polar
+  :use (:instance lemma1
+                  (r (subintervalp-sk-witness (* x (+ y z))
+                                              (+ (* x y) (* x z)))))
+  :prep-lemmas
+  ((defrule lemma0
+     (implies (and (rationalp a)
+                   (rationalp b)
+                   (rationalp c)
+                   (inp a x)
+                   (inp b y)
+                   (inp c z)
+                   (equal b+c (acl2::+ b c))
+                   (equal r (acl2::* a b+c)))
+              (inp r (+ (* x y) (* x z))))
+     :rule-classes nil
+     :disable inp-of-+-and-+
+     :use (:instance inp-of-+-and-+
+                     (a (acl2::* a b))
+                     (b (acl2::* a c))
+                     (x (* x y))
+                     (y (* x z))))
+   (defrule lemma1
+     (implies (inp r (* x (+ y z)))
+              (inp r (+ (* x y) (* x z))))
+     :rule-classes nil
+     :use (:instance lemma0
+                     (a (*-witness-left r x (+ y z)))
+                     (b (+-witness (*-witness-right r x (+ y z)) y z))
+                     (c (acl2::- (*-witness-right r x (+ y z))
+                                 (+-witness (*-witness-right r x (+ y z))
+                                            y z)))
+                     (b+c (*-witness-right r x (+ y z)))
+                     (r (rfix r))))))
+
+(defrule subintervalp-of-*-of-+
+  (subintervalp (* (+ x y) z)
+                (+ (* x z) (* y z)))
+  :disable subintervalp-of-*-of-arg1-and-+
+  :use (:instance subintervalp-of-*-of-arg1-and-+
+                  (x z)
+                  (y x)
+                  (z y)))
+
+(defruled *-of-exact-and-+
+  (equal (* (exact c) (+ y z))
+         (+ (* (exact c) y)
+            (* (exact c) z)))
+  :use (:instance lemma1
+                  (c (rfix c)))
+  :prep-lemmas
+  ((defrule lemma0
+     (implies (and (rationalp c)
+                   (not (equal c 0))
+                   (inp r (+ (* (exact c) y)
+                             (* (exact c) z))))
+              (inp r (* (exact c) (+ y z))))
+     :rule-classes nil
+     :disable (inp-of-+-and-+
+               inp-of-+-witness
+               inp-of---of-+-witness)
+     :use ((:instance inp-of-+-witness
+                      (sum r)
+                      (x (* (exact c) y))
+                      (y (* (exact c) z)))
+           (:instance inp-of---of-+-witness
+                      (sum (rfix r))
+                      (x (* (exact c) y))
+                      (y (* (exact c) z)))
+           (:instance inp-of-+-and-+
+                      (a (acl2::/ (+-witness r
+                                             (* (exact c) y)
+                                             (* (exact c) z))
+                                  c))
+                      (b (acl2::/ (acl2::- (rfix r)
+                                           (+-witness r
+                                                      (* (exact c) y)
+                                                      (* (exact c) z)))
+                                  c))
+                      (x y)
+                      (y z))))
+   (defrule lemma1
+     (implies (rationalp c)
+              (equal (* (exact c) (+ y z))
+                     (+ (* (exact c) y)
+                        (* (exact c) z))))
+     :rule-classes nil
+     :cases ((equal c 0))
+     :enable (antisymmetry-of-subintervalp
+              pick-a-point-polar
+              *-of-exact-0)
+     :disable subintervalp-of-*-of-arg1-and-+
+     :use ((:instance subintervalp-of-*-of-arg1-and-+
+                      (x (exact c)))
+           (:instance lemma0
+                      (r (subintervalp-sk-witness
+                           (+ (* (exact c) y)
+                              (* (exact c) z))
+                           (* (exact c) (+ y z)))))))))
+
+(defruled *-of-+-and-exact
+  (equal (* (+ x y) (exact c))
+         (+ (* x (exact c))
+            (* y (exact c))))
+  :use (:instance *-of-exact-and-+
+                  (y x)
+                  (z y)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defruled *-of-arg1-and-hull
+  (equal (* x (hull y z))
+         (hull (* x y) (* x z)))
+  :enable (antisymmetry-of-subintervalp
+           pick-a-point-polar)
+  :use (:instance lemma1
+                  (r (subintervalp-sk-witness (* x (hull y z))
+                                              (hull (* x y) (* x z)))))
+  :prep-lemmas
+  ((defrule lemma0
+     (implies (and (rationalp a)
+                   (rationalp b)
+                   (rationalp c)
+                   (rationalp s)
+                   (inp a x)
+                   (inp b y)
+                   (inp c z)
+                   (or (and (<= b s)
+                            (<= s c))
+                       (and (<= c s)
+                            (<= s b)))
+                   (equal r (acl2::* a s)))
+              (inp r (hull (* x y) (* x z))))
+     :rule-classes nil
+     :use ((:instance inp-when-inp-and-inp-and-<=
+                      (r0 (acl2::* a b))
+                      (r1 (acl2::* a c))
+                      (interval (hull (* x y) (* x z))))
+           (:instance inp-when-inp-and-inp-and-<=
+                      (r0 (acl2::* a c))
+                      (r1 (acl2::* a b))
+                      (interval (hull (* x y) (* x z))))))
+   (defrule lemma1
+     (implies (inp r (* x (hull y z)))
+              (inp r (hull (* x y) (* x z))))
+     :rule-classes nil
+     :disable inp-of-*-and-*
+     :use ((:instance inp-of-*-and-*
+                      (a (*-witness-left r x (hull y z)))
+                      (b (*-witness-right r x (hull y z))))
+           (:instance inp-of-*-and-*
+                      (a (*-witness-left r x (hull y z)))
+                      (b (*-witness-right r x (hull y z)))
+                      (y z))
+           (:instance inp-of-arg1-and-hull-when-inp-left-and-inp-right
+                      (r (*-witness-right r x (hull y z)))
+                      (a (arbitrary y))
+                      (b (arbitrary z))
+                      (x y)
+                      (y z))
+           (:instance lemma0
+                      (a (*-witness-left r x (hull y z)))
+                      (b (arbitrary y))
+                      (c (arbitrary z))
+                      (s (*-witness-right r x (hull y z)))
+                      (r (rfix r)))))))
+
+(defruled *-of-hull
+  (equal (* (hull x y) z)
+         (hull (* x z) (* y z)))
+  :enable *-of-arg1-and-hull)

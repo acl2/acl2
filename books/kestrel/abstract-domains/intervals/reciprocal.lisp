@@ -235,6 +235,24 @@
               (not (upper<= (upper x) (closed 0)))))
   :enable inp-of-arg1-and-/)
 
+(defruled /-when-lower<=
+  (implies (lower<= (closed 0) (lower x))
+           (equal (/ x)
+                  (if (equal x (exact 0))
+                      (empty)
+                    (interval (bound-/ (upper x))
+                              (bound-/ (lower x))))))
+  :enable /)
+
+(defruled /-when-upper<=
+  (implies (upper<= (upper x) (closed 0))
+           (equal (/ x)
+                  (if (equal x (exact 0))
+                      (empty)
+                    (interval (bound-/ (upper x))
+                              (bound-/ (lower x))))))
+  :enable /)
+
 (defruled /-when-not-lower<=-and-not-upper<=
   (implies (and (not (equal x (empty)))
                 (not (lower<= (closed 0) (lower x)))

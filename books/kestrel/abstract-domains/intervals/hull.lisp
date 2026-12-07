@@ -169,6 +169,35 @@
                   (x y)
                   (y (hull x y))))
 
+(defruled inp-of-arg1-and-hull-when-inp-and-inp
+  (implies (and (inp c x)
+                (inp c y))
+           (equal (inp r (hull x y))
+                  (or (inp r x)
+                      (inp r y))))
+  :cases ((<= (rfix r) (rfix c)))
+  :enable (inp
+           lower-inp-of-arg1-and-lower-min
+           upper-inp-of-arg1-and-upper-max
+           lower-inp-when-lower-inp-and-<=
+           upper-inp-when-upper-inp-and-<=))
+
+(defruled inp-of-arg1-and-hull-when-inp-left-and-inp-right
+  (implies (and (inp a x)
+                (inp b y))
+           (equal (inp r (hull x y))
+                  (or (inp r x)
+                      (inp r y)
+                      (and (<= (rfix a) (rfix r))
+                           (<= (rfix r) (rfix b)))
+                      (and (<= (rfix b) (rfix r))
+                           (<= (rfix r) (rfix a))))))
+  :enable (inp
+           lower-inp-of-arg1-and-lower-min
+           upper-inp-of-arg1-and-upper-max
+           lower-inp-when-lower-inp-and-<=
+           upper-inp-when-upper-inp-and-<=))
+
 (defrule associativity-of-hull
   (equal (hull (hull x y) z)
          (hull x y z))

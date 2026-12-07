@@ -71,13 +71,15 @@
      then the sum of @('a') and @('b') is in @('(+ x y)').
      The reciprocal is sound for nonzero rationals only (see @(tsee /)).")
    (xdoc::p
-    "Addition, negation and subtraction are also precise:
+    "Addition, negation, subtraction and multiplication are also precise:
      every rational in the resulting interval
      is the result of the rational operation
      on some rationals in the interval arguments.
      For instance, every rational in @('(+ x y)')
      is the sum of a rational in @('x') and a rational in @('y')
-     (see @(tsee +-witness)).")))
+     (see @(tsee +-witness)),
+     and likewise for @('(* x y)')
+     (see @(tsee *-witness-left) and @(tsee *-witness-right)).")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

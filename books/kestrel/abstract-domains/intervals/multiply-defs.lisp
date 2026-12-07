@@ -16,9 +16,11 @@
 (include-book "type-defs")
 (include-book "interval-defs")
 (include-book "exact-defs")
+(include-book "inp-defs")
 (include-book "intersect-defs")
 (include-book "hull-defs")
 (include-book "negate-defs")
+(include-book "reciprocal-defs")
 
 (local (include-book "std/util/defredundant" :dir :system))
 (local (include-book "multiply"))
@@ -30,6 +32,8 @@
           nonnegative-*
           binary-*
           *
+          *-witness-left
+          *-witness-right
           ))
 
 (add-macro-fn * binary-* t)
