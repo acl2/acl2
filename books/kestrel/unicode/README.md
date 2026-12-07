@@ -746,6 +746,10 @@ About confusable strings and mixed scripts (UTS #39):
   `skeleton-idempotence` has an example.
 - `confusable-p-reflexive`, `confusable-p-symmetric`,
   `confusable-p-transitive`: being confusable is an equivalence relation.
+  `confusable-p-in-context-counterexample`: two confusable lists with the
+  same code points put before them need not be confusable, although
+  UTS #39, Section 6.1, says that they are (see "Issues found in the
+  specifications and in other software").
 
 About the chunks of an identifier (UTS #55):
 
@@ -2824,7 +2828,7 @@ software.  They are gathered here.  Each item that the library has
 evidence for says where that evidence is.
 The Unicode documents are the revisions for Unicode 18.0.0, which were the
 current ones when the items were last checked, between 2026-11-30 and
-2026-12-03: UAX #15 revision 58, UAX #29 revision 49, UAX #31 revision
+2026-12-06: UAX #15 revision 58, UAX #29 revision 49, UAX #31 revision
 45, UAX #44 revision 38, UTS #39 revision 34 and UTS #51 revision 31.
 
 ### In the documents and the data of Unicode
@@ -2866,6 +2870,18 @@ current ones when the items were last checked, between 2026-11-30 and
   skeleton is then the internal skeleton
   (`bidi-skeleton-when-right-to-left-free-p`): see the documentation
   topic `right-to-left-free`.
+- UTS #39, Section 6.1, says that the data of the confusables was closed
+  under substrings, so that if X and Y are confusable, so are AXB and
+  AYB.  That fails in 16.0.0, 17.0.0 and 18.0.0.  U+05C2 HEBREW POINT SIN
+  DOT and U+0307 COMBINING DOT ABOVE are confusable: the skeleton of each
+  is U+0307.  After U+00E1 LATIN SMALL LETTER A WITH ACUTE they are not:
+  the skeletons are U+0061, U+0307, U+0301 and U+0061, U+0301, U+0307.
+  The first step of the skeleton, NFD, puts the sin dot (canonical
+  combining class 25) before the acute accent (class 230); its prototype
+  U+0307 has class 230 too, so the last step leaves it there, while
+  U+0307 itself stays after the accent.  This is a theorem
+  (`confusable-p-in-context-counterexample`), and the documentation topic
+  `confusable-p-in-context` explains it.
 - UTS #39, Section 7, describes the file `confusablesSummary.txt` as
   grouping each set of confusables together, and Section 4 defines two
   strings as confusable when they have the same skeleton.  But some
