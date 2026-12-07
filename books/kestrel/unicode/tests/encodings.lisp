@@ -9,7 +9,9 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Tests of the encoding forms UTF-16 and UTF-32 and of their encoding schemes
-; (books utf-16.lisp, utf-32.lisp and encoding-schemes.lisp).
+; (books utf-16.lisp, utf-32.lisp and encoding-schemes.lisp),
+; and of the UTF-8 decoder with U+FFFD Substitution of Maximal Subparts
+; (book utf-8-substitution.lisp).
 ;
 ; The first part has the code units of the scalar values at the ends
 ; of the ranges of Table 3-5 of the Unicode Standard,
@@ -21,12 +23,19 @@
 ; becomes one U+FFFD.
 ; The third part has the byte sequences of Tables 3-12 and 3-13,
 ; and the byte order marks of the UTF-16 and UTF-32 encoding schemes.
+; The fourth part has UTF-8 byte sequences and what the decoder gives:
+; the ends of the ranges of the rows of Table 3-7,
+; the examples of the text of Section 3.9
+; (Definitions D86 and D92, the text of Table 3-7, and Section 3.9.5),
+; and the examples of U+FFFD Substitution of Maximal Subparts,
+; Tables 3-8 to 3-11.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (in-package "UNICODE")
 
 (include-book "../encoding-schemes")
+(include-book "../utf-8-substitution")
 
 (acl2::controlled-configuration)
 
@@ -159,3 +168,75 @@
 (test (equal (utf-16-scheme-deserialize
               (utf-16-serialize '(#xFFFE #x004D) *be*))
              '(#x4D00)))
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The ends of the ranges of the rows of Table 3-7.
+
+(test (equal (utf-8-decode '(#x00 #x7F)) '(#x0000 #x007F)))
+(test (equal (utf-8-decode '(#xC2 #x80 #xDF #xBF)) '(#x0080 #x07FF)))
+(test (equal (utf-8-decode '(#xE0 #xA0 #x80 #xE0 #xBF #xBF))
+             '(#x0800 #x0FFF)))
+(test (equal (utf-8-decode '(#xE1 #x80 #x80 #xEC #xBF #xBF))
+             '(#x1000 #xCFFF)))
+(test (equal (utf-8-decode '(#xED #x80 #x80 #xED #x9F #xBF))
+             '(#xD000 #xD7FF)))
+(test (equal (utf-8-decode '(#xEE #x80 #x80 #xEF #xBF #xBF))
+             '(#xE000 #xFFFF)))
+(test (equal (utf-8-decode '(#xF0 #x90 #x80 #x80 #xF0 #xBF #xBF #xBF))
+             '(#x10000 #x3FFFF)))
+(test (equal (utf-8-decode '(#xF1 #x80 #x80 #x80 #xF3 #xBF #xBF #xBF))
+             '(#x40000 #xFFFFF)))
+(test (equal (utf-8-decode '(#xF4 #x80 #x80 #x80 #xF4 #x8F #xBF #xBF))
+             '(#x100000 #x10FFFF)))
+
+; The example of Definition D92,
+; which is also the one of the UTF-8 encoding scheme, Definition D95.
+
+(test (utf-8-well-formed-p
+       '(#x4D #xD0 #xB0 #xE4 #xBA #x8C #xF0 #x90 #x8C #x82)))
+(test (equal (utf-8-decode
+              '(#x4D #xD0 #xB0 #xE4 #xBA #x8C #xF0 #x90 #x8C #x82))
+             '(#x004D #x0430 #x4E8C #x10302)))
+
+; The examples of the text of Table 3-7.
+
+(test (not (utf-8-well-formed-p '(#xC0 #xAF))))
+(test (not (utf-8-well-formed-p '(#xE0 #x9F #x80))))
+(test (utf-8-well-formed-p '(#xF4 #x80 #x83 #x92)))
+
+; The examples of Definition D86.
+
+(test (utf-8-well-formed-p '(#x41 #xC3 #xB1 #x42)))
+(test (equal (utf-8-decode '(#x41 #xC3 #xB1 #x42))
+             '(#x0041 #x00F1 #x0042)))
+(test (not (utf-8-well-formed-p '(#x41 #xC2 #xC3 #xB1 #x42))))
+(test (equal (utf-8-decode '(#x41 #xC2 #xC3 #xB1 #x42))
+             '(#x0041 #xFFFD #x00F1 #x0042)))
+
+; The examples of Section 3.9.5:
+; the bytes <41 42> after <C2> are not consumed,
+; and <F0 80 80> becomes three U+FFFD,
+; one of the results that the section allows.
+
+(test (equal (utf-8-decode '(#xC2 #x41 #x42))
+             '(#xFFFD #x0041 #x0042)))
+(test (equal (utf-8-decode '(#xF0 #x80 #x80 #x41))
+             '(#xFFFD #xFFFD #xFFFD #x0041)))
+
+; Tables 3-8, 3-9, 3-10 and 3-11.
+
+(test (equal (utf-8-decode
+              '(#xC0 #xAF #xE0 #x80 #xBF #xF0 #x81 #x82 #x41))
+             '(#xFFFD #xFFFD #xFFFD #xFFFD #xFFFD #xFFFD #xFFFD #xFFFD
+               #x0041)))
+(test (equal (utf-8-decode
+              '(#xED #xA0 #x80 #xED #xBF #xBF #xED #xAF #x41))
+             '(#xFFFD #xFFFD #xFFFD #xFFFD #xFFFD #xFFFD #xFFFD #xFFFD
+               #x0041)))
+(test (equal (utf-8-decode
+              '(#xF4 #x91 #x92 #x93 #xFF #x41 #x80 #xBF #x42))
+             '(#xFFFD #xFFFD #xFFFD #xFFFD #xFFFD #x0041 #xFFFD #xFFFD
+               #x0042)))
+(test (equal (utf-8-decode
+              '(#xE1 #x80 #xE2 #xF0 #x91 #x92 #xF1 #xBF #x41))
+             '(#xFFFD #xFFFD #xFFFD #xFFFD #x0041)))

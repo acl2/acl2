@@ -17,9 +17,11 @@
 #
 # There is no release of unicode-xid or of regex-syntax for Unicode 17.0.0.
 #
-# And, for Script and Script_Extensions:
+# And, for Script and Script_Extensions, and the width of a character in
+# columns:
 #
 #   unicode-script 0.5.8         Unicode 17.0.0 (says so itself)
+#   unicode-width 0.2.2          Unicode 17.0.0 (says so itself)
 #
 # There is no release of unicode-bidi or of unicode-security
 # for Unicode 17.0.0.
@@ -35,13 +37,18 @@ name = "oracle"
 path = "../src/main.rs"
 
 [features]
-default = ["have-unicode-ident-version", "have-unicode-script"]
+default = [
+    "have-unicode-ident-version",
+    "have-unicode-script",
+    "have-unicode-width",
+]
 have-unicode-xid = []
 have-regex-syntax = []
 have-unicode-ident-version = []
 have-unicode-script = []
 have-unicode-bidi = []
 have-unicode-security = []
+have-unicode-width = []
 unicode-security-removes-default-ignorables = []
 
 [dependencies]
@@ -52,6 +59,7 @@ ra-ap-rustc_lexer = "=0.146.0"
 # for emoji) and unicode-ident implement the same version of Unicode.
 unicode-properties = "=0.1.4"
 unicode-script = "=0.5.8"
+unicode-width = "=0.2.2"
 
 [profile.release]
 debug-assertions = true

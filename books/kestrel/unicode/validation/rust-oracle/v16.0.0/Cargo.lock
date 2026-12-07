@@ -64,6 +64,7 @@ dependencies = [
  "unicode-properties",
  "unicode-script",
  "unicode-security",
+ "unicode-width",
  "unicode-xid",
 ]
 
@@ -88,6 +89,12 @@ dependencies = [
  "unicode-normalization",
  "unicode-script",
 ]
+
+[[package]]
+name = "unicode-width"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a1a07cc7db3810833284e8d372ccdc6da29741639ecc70c9ec107df0fa6154c"
 
 [[package]]
 name = "unicode-xid"

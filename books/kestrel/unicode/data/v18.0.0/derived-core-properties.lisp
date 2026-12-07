@@ -613,6 +613,44 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; Changes_When_Casefolded: 649 ranges, 1582 code points.
+; They are the code points that have it in Unicode 17.0.0,
+; without those that lose it (0 ranges) and with those that gain it
+; (20 ranges).
+
+(defconsts *changes-when-casefolded-gained-v18.0.0*
+  (list (range #xA7DD #xA7DD)
+        (range #xA7E2 #xA7E2)
+        (range #xAB6C #xAB6D)
+        (range #x1DF40 #x1DF40)
+        (range #x1DF48 #x1DF48)
+        (range #x1DF4A #x1DF4A)
+        (range #x1DF4D #x1DF4D)
+        (range #x1DF51 #x1DF51)
+        (range #x1DF68 #x1DF68)
+        (range #x1DF6A #x1DF6A)
+        (range #x1DF6C #x1DF6C)
+        (range #x1DF6E #x1DF6E)
+        (range #x1DF72 #x1DF72)
+        (range #x1DF74 #x1DF74)
+        (range #x1DF76 #x1DF76)
+        (range #x1DF78 #x1DF78)
+        (range #x1DF7A #x1DF7A)
+        (range #x1DF7C #x1DF7C)
+        (range #x1DF7E #x1DF7E)
+        (range #x1DF95 #x1DF95)))
+
+(defconst *changes-when-casefolded-v18.0.0*
+  (ranges-change *changes-when-casefolded-v17.0.0*
+                 nil
+                 *changes-when-casefolded-gained-v18.0.0*))
+
+(assert-event (equal (len *changes-when-casefolded-v18.0.0*) 649))
+(assert-event (equal (range-list-size *changes-when-casefolded-v18.0.0*) 1582))
+(assert-event (ranges-normalized-p *changes-when-casefolded-v18.0.0*))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; Indic_Conjunct_Break=Linker: 22 ranges, 23 code points.
 ; They are the code points that have it in Unicode 17.0.0,
 ; without those that lose it (0 ranges) and with those that gain it

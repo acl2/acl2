@@ -17,6 +17,7 @@
 (include-book "normalization")
 (include-book "word-break")
 (include-book "case-conversions")
+(include-book "case-folding")
 
 (include-book "data/v16.0.0/derived-core-properties")
 (include-book "data/v17.0.0/derived-core-properties")
@@ -31,8 +32,8 @@
 (defxdoc+ case-detection
   :parents (unicode)
   :short "The properties @('Changes_When_Lowercased'),
-          @('Changes_When_Uppercased'), @('Changes_When_Titlecased')
-          and @('Changes_When_Casemapped')."
+          @('Changes_When_Uppercased'), @('Changes_When_Titlecased'),
+          @('Changes_When_Casemapped') and @('Changes_When_Casefolded')."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -45,7 +46,10 @@
      uppercase when toUppercase(Y) is Y,
      and titlecase when toTitlecase(Y) is Y.
      X is cased when it is not lowercase, not uppercase or not titlecase
-     [Unicode, Section 3.13.4, D139, D140, D141 and D143].
+     [Unicode, Section 3.13.4, D139, D140, D141 and D143],
+     and it is case-folded when toCasefold(Y) is Y
+     (see @(see case-folding))
+     [Unicode, Section 3.13.4, D142].
      The definitions use the NFD
      because converting the case of a string in NFD
      character by character gives a string in NFD.")
@@ -56,7 +60,9 @@
      @('Changes_When_Uppercased') when toUppercase does,
      and @('Changes_When_Titlecased') when toTitlecase does.
      @('Changes_When_Casemapped') holds
-     when one of the other three holds.
+     when one of the other three holds,
+     and @('Changes_When_Casefolded') holds
+     when toCasefold changes the NFD of C.
      For example, U+01C5 LATIN CAPITAL LETTER D WITH SMALL LETTER Z WITH CARON
      changes when it is lowercased or uppercased,
      and does not change when it is titlecased.")
@@ -65,8 +71,9 @@
      We take them from the file @('DerivedCoreProperties.txt')
      of the Unicode Character Database, for each supported version.
      Theorems here check that they are what the definitions say:
-     see @(see case-change-derivation)
-     and @(see changes-when-casemapped-derivation)."))
+     see @(see case-change-derivation),
+     @(see changes-when-casemapped-derivation)
+     and @(see changes-when-casefolded-derivation)."))
   :order-subtopics t
   :default-parent t)
 
@@ -200,6 +207,39 @@
   (mbe :logic (code-point-in-ranges-p cp (changes-when-casemapped-ranges ver))
        :exec (code-point-in-range-tree-p cp
                                          (changes-when-casemapped-tree ver)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define changes-when-casefolded-ranges ((ver versionp))
+  :returns (ranges range-listp)
+  :short "The ranges of the code points
+          that have the @('Changes_When_Casefolded') property,
+          in a version of Unicode."
+  (version-case ver
+                :v16.0.0 *changes-when-casefolded-v16.0.0*
+                :v17.0.0 *changes-when-casefolded-v17.0.0*
+                :v18.0.0 *changes-when-casefolded-v18.0.0*)
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(def-range-tree changes-when-casefolded-tree
+  :ranges (changes-when-casefolded-ranges ver)
+  :enable (changes-when-casefolded-ranges)
+  :short "The search tree of the ranges of the code points
+          that have the @('Changes_When_Casefolded') property,
+          in a version of Unicode.")
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define changes-when-casefolded-p ((cp code-point-p) (ver versionp))
+  :returns (yes/no booleanp)
+  :short "Check if a code point has the @('Changes_When_Casefolded') property,
+          in a version of Unicode."
+  (mbe :logic (code-point-in-ranges-p cp (changes-when-casefolded-ranges ver))
+       :exec (code-point-in-range-tree-p cp
+                                         (changes-when-casefolded-tree ver)))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -370,6 +410,61 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(defsection changes-when-casefolded-derivation
+  :short "@('Changes_When_Casefolded') is
+          what [Unicode, Section 3.13.4, D142] defines."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The file @('DerivedCoreProperties.txt') defines
+     @('Changes_When_Casefolded') for X as
+     toCasefold(toNFD(X)) not being toNFD(X).
+     We prove it by checking it on every code point, for each version;
+     so adding a version checks it for that version.
+     The theorem is disabled by default:
+     it rewrites the property to a computation."))
+
+  (local
+   (define casefold-change-ok ((cp code-point-p) (ver versionp))
+     :returns (yes/no booleanp)
+     (b* ((nfd (nfd (list cp) ver)))
+       (equal (changes-when-casefolded-p cp ver)
+              (not (equal (to-casefold nfd ver) nfd))))
+     :hooks nil))
+
+  (local
+   (std::deflist casefold-change-ok-listp (x ver)
+     :guard (and (code-point-listp x)
+                 (versionp ver))
+     (casefold-change-ok x ver)))
+
+  (local (comp t)) ; GCL needs compiled recursion for the full code-point list.
+
+  (defrulel casefold-change-ok-listp-of-all-code-points
+    (casefold-change-ok-listp (all-code-points) (version-fix ver))
+    :enable (version-fix-in-terms-of-version-case
+             (:e all-code-points))
+    :disable casefold-change-ok-listp-of-cons)
+
+  (defrulel casefold-change-ok-holds
+    (casefold-change-ok cp ver)
+    :rule-classes nil
+    :use (:instance
+          casefold-change-ok-when-member-equal-of-casefold-change-ok-listp
+          (acl2::a (code-point-fix cp))
+          (x (all-code-points))
+          (ver (version-fix ver)))
+    :enable casefold-change-ok)
+
+  (defruled changes-when-casefolded-p-in-terms-of-to-casefold
+    (equal (changes-when-casefolded-p cp ver)
+           (not (equal (to-casefold (nfd (list cp) ver) ver)
+                       (nfd (list cp) ver))))
+    :enable casefold-change-ok
+    :use casefold-change-ok-holds))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defsection case-detection-examples
   :short "Examples of the properties of case detection."
   :long
@@ -377,20 +472,23 @@
    (xdoc::p
     "The examples hold in every supported version.
      U+00DF LATIN SMALL LETTER SHARP S
-     changes when it is uppercased or titlecased,
+     changes when it is uppercased, titlecased or case-folded,
      to two code points,
      and does not change when it is lowercased.
      U+01C5 LATIN CAPITAL LETTER D WITH SMALL LETTER Z WITH CARON
-     changes when it is lowercased or uppercased,
+     changes when it is lowercased, uppercased or case-folded,
      and does not change when it is titlecased."))
 
   (defrule case-detection-of-u+00df-example
     (and (not (changes-when-lowercased-p #x00DF ver))
          (changes-when-uppercased-p #x00DF ver)
          (changes-when-titlecased-p #x00DF ver)
-         (changes-when-casemapped-p #x00DF ver))
+         (changes-when-casemapped-p #x00DF ver)
+         (changes-when-casefolded-p #x00DF ver))
     :rule-classes nil
-    :enable (changes-when-lowercased-p
+    :enable (changes-when-casefolded-p
+             changes-when-casefolded-ranges
+             changes-when-lowercased-p
              changes-when-lowercased-ranges
              changes-when-uppercased-p
              changes-when-uppercased-ranges
@@ -403,9 +501,12 @@
     (and (changes-when-lowercased-p #x01C5 ver)
          (changes-when-uppercased-p #x01C5 ver)
          (not (changes-when-titlecased-p #x01C5 ver))
-         (changes-when-casemapped-p #x01C5 ver))
+         (changes-when-casemapped-p #x01C5 ver)
+         (changes-when-casefolded-p #x01C5 ver))
     :rule-classes nil
-    :enable (changes-when-lowercased-p
+    :enable (changes-when-casefolded-p
+             changes-when-casefolded-ranges
+             changes-when-lowercased-p
              changes-when-lowercased-ranges
              changes-when-uppercased-p
              changes-when-uppercased-ranges

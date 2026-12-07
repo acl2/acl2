@@ -1,0 +1,24 @@
+# Unicode Library
+#
+# Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+#
+# License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+#
+# Author: Eric McCarthy (bendyarm on GitHub)
+
+# The decoding of UTF-8 with U+FFFD of the standard library of Rust
+# (String::from_utf8_lossy).  There are no dependencies.
+
+[package]
+name = "utf8"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "utf8"
+path = "src/main.rs"
+
+[profile.release]
+debug-assertions = true
+overflow-checks = true

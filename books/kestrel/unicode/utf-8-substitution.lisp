@@ -1,0 +1,1135 @@
+; Unicode Library
+;
+; Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+;
+; License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+;
+; Author: Eric McCarthy (bendyarm on GitHub)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(in-package "UNICODE")
+
+(include-book "utf-8")
+
+(include-book "kestrel/fty/ubyte8-list" :dir :system)
+(include-book "std/lists/prefixp" :dir :system)
+(include-book "std/util/define-sk" :dir :system)
+
+(local (include-book "std/lists/top" :dir :system))
+
+(acl2::controlled-configuration)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defxdoc+ utf-8-substitution
+  :parents (utf-8)
+  :short "Decoding UTF-8 with U+FFFD Substitution of Maximal Subparts."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A process that interprets a code unit sequence
+     must not interpret its ill-formed subsequences as characters
+     [Unicode, D89, C10].
+     The UTF-8 decoder of @('[books]/unicode')
+     (see @(see utf-8)) fails on an ill-formed byte sequence.
+     [Unicode, Section 3.9.6] describes how many implementations
+     go on instead:
+     whenever the conversion of a code unit sequence
+     reaches an unconvertible offset,
+     it replaces the maximal subpart at that offset
+     by one U+FFFD REPLACEMENT CHARACTER,
+     and proceeds at the offset just after the maximal subpart.
+     The Standard says that this practice
+     is primarily of interest for UTF-8.")
+   (xdoc::p
+    "A byte is a value of the fixtype @(tsee acl2::ubyte8),
+     and a byte sequence one of the fixtype @(tsee acl2::ubyte8-list).
+     A byte sequence is well-formed in UTF-8 [Unicode, D86]
+     if it is the UTF-8 encoding of a list of scalar values;
+     the encoding of one scalar value is a row of Table 3-7 of [Unicode],
+     of one to four bytes.
+     The encoder of @('[books]/unicode') gives the encodings:
+     see @(tsee utf-8-encoded-p).")
+   (xdoc::p
+    "We formalize the definitions of that section,
+     D93a and D93b,
+     with quantifiers over the well-formed byte sequences,
+     and the conversion, @(tsee utf-8-substitute-maximal-subparts),
+     in terms of them.
+     An offset in a byte sequence is represented by
+     the bytes from that offset to the end.
+     None of these functions is executable.")
+   (xdoc::p
+    "@(tsee utf-8-decode) is the executable conversion.
+     At each offset, it compares the bytes there with the rows of Table 3-7:
+     if the bytes match a whole row,
+     they are the encoding of a scalar value, which it gives;
+     otherwise it replaces by U+FFFD the bytes that match the start of a row,
+     or the first byte if none does.
+     The theorem
+     @('utf-8-substitute-maximal-subparts-is-utf-8-decode')
+     says that it does what the definitions say
+     (see @(see utf-8-substitution-theorems)).
+     On a well-formed byte sequence,
+     it gives what the decoder of @('[books]/unicode') gives
+     (see @(see utf-8-round-trips)).
+     @(tsee utf-8-well-formed-p) checks
+     that a byte sequence is well-formed."))
+  :order-subtopics t
+  :default-parent t)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Facts about bytes.
+
+(defrulel ubyte8p-upper-bound
+  (implies (acl2::ubyte8p x)
+           (< x 256))
+  :rule-classes :forward-chaining
+  :enable (acl2::ubyte8p unsigned-byte-p integer-range-p))
+
+(defrulel ubyte8p-when-natp-and-below
+  (implies (and (natp x)
+                (< x 256))
+           (acl2::ubyte8p x))
+  :enable (acl2::ubyte8p unsigned-byte-p integer-range-p))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define utf-8-row-length ((byte acl2::ubyte8p))
+  :returns (length natp :rule-classes (:rewrite :type-prescription))
+  :short "The length of the rows of Table 3-7 of [Unicode]
+          whose first byte can be a byte, or 0 if there is none."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The first byte of a well-formed UTF-8 sequence [Unicode, Table 3-7]
+     is from @('00') to @('7F') for a sequence of one byte,
+     from @('C2') to @('DF') for two bytes,
+     from @('E0') to @('EF') for three bytes,
+     and from @('F0') to @('F4') for four bytes.
+     No row starts with
+     @('80') to @('C1') or @('F5') to @('FF')."))
+  (b* ((byte (acl2::ubyte8-fix byte)))
+    (cond ((<= byte #x7F) 1)
+          ((and (<= #xC2 byte) (<= byte #xDF)) 2)
+          ((and (<= #xE0 byte) (<= byte #xEF)) 3)
+          ((and (<= #xF0 byte) (<= byte #xF4)) 4)
+          (t 0)))
+  :hooks (:fix)
+
+  ///
+
+  (defrule utf-8-row-length-upper-bound
+    (<= (utf-8-row-length byte) 4)
+    :rule-classes :linear))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define utf-8-second-byte-p ((first acl2::ubyte8p) (byte acl2::ubyte8p))
+  :returns (yes/no booleanp)
+  :short "Check if a byte can be the second byte
+          of a row of Table 3-7 of [Unicode] that starts with a byte."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The second byte is from @('80') to @('BF'),
+     except after @('E0'), where it is from @('A0') to @('BF'),
+     after @('ED'), where it is from @('80') to @('9F'),
+     after @('F0'), where it is from @('90') to @('BF'),
+     and after @('F4'), where it is from @('80') to @('8F')
+     [Unicode, Table 3-7].
+     These exceptions leave out
+     the encodings that are not the shortest,
+     those of the surrogate code points,
+     and those of numbers above @('#x10FFFF').
+     The first byte here is one of a row of two bytes or more."))
+  (b* ((first (acl2::ubyte8-fix first))
+       (byte (acl2::ubyte8-fix byte)))
+    (cond ((eql first #xE0) (and (<= #xA0 byte) (<= byte #xBF)))
+          ((eql first #xED) (and (<= #x80 byte) (<= byte #x9F)))
+          ((eql first #xF0) (and (<= #x90 byte) (<= byte #xBF)))
+          ((eql first #xF4) (and (<= #x80 byte) (<= byte #x8F)))
+          (t (and (<= #x80 byte) (<= byte #xBF)))))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define utf-8-trailing-byte-p ((byte acl2::ubyte8p))
+  :returns (yes/no booleanp)
+  :short "Check if a byte can be the third or the fourth byte
+          of a row of Table 3-7 of [Unicode]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "That is, from @('80') to @('BF')."))
+  (b* ((byte (acl2::ubyte8-fix byte)))
+    (and (<= #x80 byte) (<= byte #xBF)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define utf-8-matched-length ((bytes acl2::ubyte8-listp))
+  :returns (length posp :rule-classes (:rewrite :type-prescription))
+  :short "The number of bytes at the start of a byte sequence
+          that match the start of a row of Table 3-7 of [Unicode],
+          or 1 if there are none."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The first byte decides the row
+     (see @(tsee utf-8-row-length) and @(tsee utf-8-second-byte-p)).
+     The bytes match the row up to the first one that does not,
+     or up to the end of the row or of the bytes.
+     When the bytes match the whole row,
+     this is the length of the row:
+     see @(tsee utf-8-complete-p)."))
+  (b* ((bytes (acl2::ubyte8-list-fix bytes))
+       ((unless (consp bytes)) 1)
+       (first (car bytes))
+       (n (utf-8-row-length first))
+       ((when (<= n 1)) 1)
+       ((unless (and (consp (cdr bytes))
+                     (utf-8-second-byte-p first (cadr bytes))))
+        1)
+       ((when (eql n 2)) 2)
+       ((unless (and (consp (cddr bytes))
+                     (utf-8-trailing-byte-p (caddr bytes))))
+        2)
+       ((when (eql n 3)) 3)
+       ((unless (and (consp (cdddr bytes))
+                     (utf-8-trailing-byte-p (cadddr bytes))))
+        3))
+    4)
+  :hooks (:fix)
+
+  ///
+
+  (defrule utf-8-matched-length-upper-bound
+    (<= (utf-8-matched-length bytes) 4)
+    :rule-classes :linear)
+
+  (defrule utf-8-matched-length-upper-bound-len
+    (implies (consp bytes)
+             (<= (utf-8-matched-length bytes) (len bytes)))
+    :rule-classes ((:linear :trigger-terms ((utf-8-matched-length bytes))))
+    :enable len))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define utf-8-complete-p ((bytes acl2::ubyte8-listp))
+  :returns (yes/no booleanp)
+  :short "Check if a byte sequence starts with
+          a whole row of Table 3-7 of [Unicode]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "That is, if it starts with the encoding of a scalar value,
+     which is then the first @(tsee utf-8-matched-length) bytes."))
+  (b* ((bytes (acl2::ubyte8-list-fix bytes)))
+    (and (consp bytes)
+         (equal (utf-8-matched-length bytes)
+                (utf-8-row-length (car bytes)))))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Facts about byte sequences.
+
+(defrulel natp-of-car-when-ubyte8-listp
+  (implies (and (acl2::ubyte8-listp bytes)
+                (consp bytes))
+           (natp (car bytes)))
+  :rule-classes :type-prescription
+  :enable (acl2::ubyte8-listp acl2::ubyte8p unsigned-byte-p integer-range-p))
+
+(defrulel car-upper-bound-when-ubyte8-listp
+  (implies (and (acl2::ubyte8-listp bytes)
+                (consp bytes))
+           (< (car bytes) 256))
+  :rule-classes :linear
+  :enable (acl2::ubyte8-listp acl2::ubyte8p unsigned-byte-p integer-range-p))
+
+(defrulel unsigned-byte-listp-of-take-when-ubyte8-listp
+  (implies (and (acl2::ubyte8-listp bytes)
+                (<= (nfix k) (len bytes)))
+           (acl2::unsigned-byte-listp 8 (take k bytes)))
+  :induct (take k bytes)
+  :enable (take acl2::ubyte8-listp acl2::ubyte8p acl2::unsigned-byte-listp
+                len nfix zp))
+
+; The decoder of [books]/unicode decodes one scalar value
+; from a list of one to four bytes, or gives nil.
+
+(local
+ (acl2::def-ruleset utf8-char-theory
+   '(acl2::utf8-char=>uchar
+     acl2::utf8-combine2-guard
+     acl2::utf8-combine3-guard
+     acl2::utf8-combine4-guard
+     acl2::utf8-table36-byte-1/1?
+     acl2::utf8-table36-byte-1/2?
+     acl2::utf8-table36-byte-1/3?
+     acl2::utf8-table36-byte-1/4?
+     acl2::utf8-table36-trailing-byte?
+     acl2::utf8-table37-bytes-2?
+     acl2::utf8-table37-bytes-3?
+     acl2::utf8-table37-bytes-4?
+     acl2::utf8-table37-bytes-5?
+     acl2::utf8-table37-bytes-6?
+     acl2::utf8-table37-bytes-7?
+     acl2::utf8-table37-bytes-8?
+     acl2::utf8-table37-bytes-9?)))
+
+(local
+ (acl2::def-ruleset utf-8-row-theory
+   '(utf-8-complete-p
+     utf-8-matched-length
+     utf-8-row-length
+     utf-8-second-byte-p
+     utf-8-trailing-byte-p)))
+
+(defrulel consp-when-utf-8-complete-p
+  (implies (utf-8-complete-p bytes)
+           (consp bytes))
+  :rule-classes :forward-chaining
+  :enable utf-8-complete-p)
+
+; A whole row decodes to a scalar value.
+
+(defrulel utf8-char=>uchar-of-take-when-utf-8-complete-p
+  (implies (and (acl2::ubyte8-listp bytes)
+                (utf-8-complete-p bytes))
+           (acl2::utf8-char=>uchar (take (utf-8-matched-length bytes) bytes)))
+  :enable (utf8-char-theory utf-8-row-theory take len
+                            acl2::unsigned-byte-listp unsigned-byte-p
+                            integer-range-p))
+
+; The first one to four bytes that decode to a scalar value
+; are a whole row.
+
+(defrulel utf-8-complete-p-when-utf8-char=>uchar-of-take
+  (implies (and (acl2::ubyte8-listp bytes)
+                (member-equal k '(1 2 3 4))
+                (<= k (len bytes))
+                (acl2::utf8-char=>uchar (take k bytes)))
+           (and (utf-8-complete-p bytes)
+                (equal (utf-8-matched-length bytes) k)))
+  :enable (utf8-char-theory utf-8-row-theory take len member-equal))
+
+; A row that the bytes match only in part can be completed.
+
+(local
+ (define utf-8-completion ((bytes acl2::ubyte8-listp))
+   :guard (consp bytes)
+   :returns (row true-listp)
+   (append (take (utf-8-matched-length bytes)
+                 (acl2::ubyte8-list-fix bytes))
+           (repeat (- (utf-8-row-length (car (acl2::ubyte8-list-fix bytes)))
+                      (utf-8-matched-length bytes))
+                   #x80))
+   :verify-guards nil
+   :hooks nil))
+
+(defrulel utf-8-complete-p-of-utf-8-completion
+  (implies (and (acl2::ubyte8-listp bytes)
+                (consp bytes)
+                (not (utf-8-complete-p bytes))
+                (<= 2 (utf-8-matched-length bytes)))
+           (and (acl2::ubyte8-listp (utf-8-completion bytes))
+                (utf-8-complete-p (utf-8-completion bytes))
+                (equal (utf-8-matched-length (utf-8-completion bytes))
+                       (len (utf-8-completion bytes)))))
+  :enable (utf-8-completion utf-8-row-theory take len repeat))
+
+(defrulel utf8-char=>uchar-of-utf-8-completion
+  (implies (and (acl2::ubyte8-listp bytes)
+                (consp bytes)
+                (not (utf-8-complete-p bytes))
+                (<= 2 (utf-8-matched-length bytes)))
+           (acl2::utf8-char=>uchar (utf-8-completion bytes)))
+  :use (:instance utf8-char=>uchar-of-take-when-utf-8-complete-p
+                  (bytes (utf-8-completion bytes)))
+  :disable utf8-char=>uchar-of-take-when-utf-8-complete-p)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defrulel scalar-value-p-of-utf8-char=>uchar
+  (implies (acl2::utf8-char=>uchar bytes)
+           (scalar-value-p (acl2::utf8-char=>uchar bytes)))
+  :enable uchar?-is-scalar-value-p
+  :disable acl2::uchar?-of-utf8-char=>uchar
+  :use (:instance acl2::uchar?-of-utf8-char=>uchar (acl2::x bytes)))
+
+(defrulel scalar-value-p-of-utf8-char=>uchar-when-utf-8-complete-p
+  (implies (utf-8-complete-p bytes)
+           (scalar-value-p
+            (acl2::utf8-char=>uchar
+             (take (utf-8-matched-length bytes)
+                   (acl2::ubyte8-list-fix bytes)))))
+  :use (:instance utf8-char=>uchar-of-take-when-utf-8-complete-p
+                  (bytes (acl2::ubyte8-list-fix bytes)))
+  :disable utf8-char=>uchar-of-take-when-utf-8-complete-p)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define utf-8-decode-loop ((bytes acl2::ubyte8-listp)
+                           (acc scalar-value-listp))
+  :returns (svs scalar-value-listp)
+  :parents (utf-8-decode)
+  :short "Tail-recursive code of @(tsee utf-8-decode)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This puts the scalar values in front of @('acc'),
+     in the reverse order."))
+  (b* ((bytes (acl2::ubyte8-list-fix bytes))
+       ((when (endp bytes)) (scalar-value-list-fix acc))
+       (n (utf-8-matched-length bytes))
+       ((when (utf-8-complete-p bytes))
+        (utf-8-decode-loop (nthcdr n bytes)
+                           (cons (acl2::utf8-char=>uchar (take n bytes))
+                                 acc))))
+    (utf-8-decode-loop (nthcdr n bytes) (cons #xFFFD acc)))
+  :measure (len bytes)
+  :hints (("Goal" :in-theory (enable len nfix o-p o-finp o<)))
+  :guard-hints (("Goal" :in-theory (enable nfix)))
+  :hooks nil)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define utf-8-decode ((bytes acl2::ubyte8-listp))
+  :returns (svs scalar-value-listp)
+  :short "Decode a UTF-8 byte sequence into scalar values,
+          with U+FFFD Substitution of Maximal Subparts."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "At each offset, the bytes there are compared
+     with the rows of Table 3-7 of [Unicode]
+     (see @(tsee utf-8-matched-length)).
+     If they match a whole row
+     (see @(tsee utf-8-complete-p)),
+     they are the encoding of a scalar value,
+     which the decoder of @('[books]/unicode') gives
+     (@('acl2::utf8-char=>uchar')).
+     Otherwise the bytes that match the start of a row,
+     or the first byte if none does,
+     are replaced by U+FFFD REPLACEMENT CHARACTER.
+     Either way, decoding goes on after those bytes.")
+   (xdoc::p
+    "This is the practice of U+FFFD Substitution of Maximal Subparts:
+     see @(see utf-8-substitution)
+     and @(see utf-8-substitution-theorems).
+     On a well-formed byte sequence,
+     this is the decoder of @('[books]/unicode'),
+     which fails on the others:
+     see @(see utf-8-round-trips).")
+   (xdoc::p
+    "The executable code is tail-recursive:
+     see @(tsee utf-8-decode-loop)."))
+  (mbe :logic
+       (b* ((bytes (acl2::ubyte8-list-fix bytes))
+            ((when (endp bytes)) nil)
+            (n (utf-8-matched-length bytes))
+            ((when (utf-8-complete-p bytes))
+             (cons (acl2::utf8-char=>uchar (take n bytes))
+                   (utf-8-decode (nthcdr n bytes)))))
+         (cons #xFFFD (utf-8-decode (nthcdr n bytes))))
+       :exec (rev (utf-8-decode-loop bytes nil)))
+  :measure (len bytes)
+  :hints (("Goal" :in-theory (enable len nfix o-p o-finp o<)))
+  :verify-guards nil
+  :hooks (:fix)
+
+  ///
+
+  (defrule utf-8-decode-of-nil
+    (equal (utf-8-decode nil) nil))
+
+  (defrule consp-of-utf-8-decode
+    (equal (consp (utf-8-decode bytes))
+           (consp bytes))
+    :expand ((utf-8-decode bytes)))
+
+  (defrule utf-8-decode-loop-is-revappend-of-utf-8-decode
+    (equal (utf-8-decode-loop bytes acc)
+           (revappend (utf-8-decode bytes)
+                      (scalar-value-list-fix acc)))
+    :induct (utf-8-decode-loop bytes acc)
+    :enable (utf-8-decode-loop utf-8-decode))
+
+  (verify-guards utf-8-decode
+    :hints (("Goal" :expand ((utf-8-decode bytes))
+             :in-theory (enable nfix)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define utf-8-well-formed-p ((bytes acl2::ubyte8-listp))
+  :returns (yes/no booleanp)
+  :short "Check if a UTF-8 byte sequence is well-formed [Unicode, D86]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "That is, check that the bytes are one row of Table 3-7 of [Unicode]
+     after another (see @(tsee utf-8-complete-p)).
+     The theorem @('utf-8-encoded-p-is-utf-8-well-formed-p')
+     in @(see utf-8-round-trips) says that
+     this is the same as being the encoding of a list of scalar values."))
+  (b* ((bytes (acl2::ubyte8-list-fix bytes))
+       ((when (endp bytes)) t)
+       ((unless (utf-8-complete-p bytes)) nil))
+    (utf-8-well-formed-p (nthcdr (utf-8-matched-length bytes) bytes)))
+  :measure (len bytes)
+  :hints (("Goal" :in-theory (enable len nfix o-p o-finp o<)))
+  :guard-hints (("Goal" :in-theory (enable nfix)))
+  :hooks (:fix)
+
+  ///
+
+  (defrule utf-8-well-formed-p-of-nil
+    (utf-8-well-formed-p nil)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The definitions of [Unicode, Section 3.9.6].
+
+(std::define-sk utf-8-encoded-p ((bytes acl2::ubyte8-listp))
+  :returns (yes/no booleanp)
+  :short "Check if a byte sequence is well-formed in UTF-8
+          [Unicode, D85, D86]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A byte sequence is well-formed if it follows the specification of UTF-8
+     [Unicode, D92, Table 3-7],
+     that is, if it is the encoding of a list of scalar values.
+     The encoding is that of @('[books]/unicode')
+     (@('acl2::ustring=>utf8')).")
+   (xdoc::p
+    "This predicate is not executable, because of the quantifier.
+     The theorem @('utf-8-encoded-p-is-utf-8-well-formed-p')
+     says that @(tsee utf-8-well-formed-p) checks the same,
+     and the theorem @('utf-8-encoded-p-witness-is-utf-8-decode')
+     says that the scalar values that the quantifier finds
+     are those that @(tsee utf-8-decode) gives:
+     see @(see utf-8-round-trips)."))
+  (exists (svs)
+          (and (scalar-value-listp svs)
+               (equal (acl2::ustring=>utf8 svs)
+                      (acl2::ubyte8-list-fix bytes))))
+  :guard-hints (("Goal" :in-theory (enable ustring?-is-scalar-value-listp))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(std::define-sk utf-8-starts-with-scalar-value-p ((bytes acl2::ubyte8-listp))
+  :returns (yes/no booleanp)
+  :short "Check if a UTF-8 byte sequence starts with
+          a minimal well-formed code unit subsequence [Unicode, D85a]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A minimal well-formed code unit subsequence
+     is a well-formed code unit sequence
+     that maps to a single scalar value [Unicode, D85a],
+     that is, the encoding of a scalar value.
+     The function @('utf-8-first-scalar-value')
+     gives the scalar value, when there is one."))
+  (exists (sv)
+          (and (scalar-value-p sv)
+               (acl2::prefixp (acl2::uchar=>utf8 sv)
+                              (acl2::ubyte8-list-fix bytes))))
+  :skolem-name utf-8-first-scalar-value
+  :guard-hints (("Goal" :in-theory (enable uchar?-is-scalar-value-p))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(std::define-sk utf-8-unconvertible-p ((bytes acl2::ubyte8-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the offset where some UTF-8 bytes start
+          is unconvertible [Unicode, D93a]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "An offset is unconvertible if
+     no code unit subsequence starting at that offset is well-formed.
+     The bytes from the offset to the end are @('bytes').
+     A code unit subsequence starting at the offset
+     is @('(take k bytes)')
+     for some @('k') from 1 to the length of @('bytes'):
+     a code unit sequence has at least one code unit [Unicode, D78]."))
+  (forall (k)
+          (implies (and (posp k)
+                        (<= k (len bytes)))
+                   (not (utf-8-encoded-p (take k bytes)))))
+  :guard-hints (("Goal" :in-theory (enable nfix posp))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(std::define-sk utf-8-well-formed-prefix-p ((bytes acl2::ubyte8-listp))
+  :returns (yes/no booleanp)
+  :short "Check if a UTF-8 byte sequence is
+          the initial subsequence of a well-formed code unit sequence
+          [Unicode, D93b]."
+  (exists (svs)
+          (and (scalar-value-listp svs)
+               (acl2::prefixp (acl2::ubyte8-list-fix bytes)
+                              (acl2::ustring=>utf8 svs))))
+  :guard-hints (("Goal" :in-theory (enable ustring?-is-scalar-value-listp))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define utf-8-maximal-subpart-length-loop ((bytes acl2::ubyte8-listp)
+                                           (k natp))
+  :guard (<= k (len bytes))
+  :returns (length posp :rule-classes :type-prescription)
+  :short "The largest @('n') from 1 to @('k')
+          such that @('n') is 1
+          or the first @('n') bytes
+          are the initial subsequence of a well-formed sequence."
+  (b* ((k (nfix k)))
+    (cond ((<= k 1) 1)
+          ((utf-8-well-formed-prefix-p (take k bytes)) k)
+          (t (utf-8-maximal-subpart-length-loop bytes (1- k)))))
+  :measure (nfix k)
+  :hints (("Goal" :in-theory (enable nfix o-p o-finp o<)))
+  :guard-hints (("Goal" :in-theory (enable nfix)))
+  :hooks nil)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define utf-8-maximal-subpart-length ((bytes acl2::ubyte8-listp))
+  :returns (length posp :rule-classes :type-prescription)
+  :short "The length of the maximal subpart of an ill-formed subsequence
+          at an offset [Unicode, D93b]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The maximal subpart is the longest code unit subsequence
+     starting at an unconvertible offset that is either
+     the initial subsequence of a well-formed code unit sequence
+     or a subsequence of length one [Unicode, D93b].
+     The bytes from the offset to the end are @('bytes')."))
+  (utf-8-maximal-subpart-length-loop bytes (len bytes))
+  :hooks nil)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define utf-8-substitute-maximal-subparts ((bytes acl2::ubyte8-listp))
+  :returns (svs scalar-value-listp)
+  :short "Convert UTF-8 bytes to scalar values
+          with U+FFFD Substitution of Maximal Subparts
+          [Unicode, Section 3.9.6]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "At an unconvertible offset,
+     the maximal subpart is replaced by one U+FFFD.
+     At any other offset,
+     a minimal well-formed code unit subsequence starts
+     (as a theorem in @(see utf-8-substitution-theorems) says),
+     and it is converted to its scalar value.
+     In both cases the conversion proceeds
+     just after what it has converted or replaced."))
+  (b* ((bytes (acl2::ubyte8-list-fix bytes))
+       ((when (endp bytes)) nil)
+       ((when (utf-8-unconvertible-p bytes))
+        (cons #xFFFD
+              (utf-8-substitute-maximal-subparts
+               (nthcdr (utf-8-maximal-subpart-length bytes) bytes))))
+       (sv (scalar-value-fix (utf-8-first-scalar-value bytes))))
+    (cons sv
+          (utf-8-substitute-maximal-subparts
+           (nthcdr (len (acl2::uchar=>utf8 sv)) bytes))))
+  :measure (len bytes)
+  :hints (("Goal" :in-theory (enable len nfix o-p o-finp o<
+                                     uchar?-is-scalar-value-p)))
+  :verify-guards nil)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Facts about lists.
+
+(defrulel nthcdr-of-len-of-append
+  (equal (nthcdr (len x) (append x y))
+         y)
+  :induct (len x)
+  :enable (len nthcdr fix)
+  :expand ((append x y)))
+
+(defrulel nthcdr-of-take-same
+  (equal (nthcdr n (take n x))
+         nil)
+  :induct (take n x)
+  :enable (take nthcdr))
+
+(defruledl car-when-prefixp
+  (implies (and (acl2::prefixp x y)
+                (consp x))
+           (equal (car y)
+                  (car x)))
+  :enable acl2::prefixp)
+
+(defrulel prefixp-of-take-and-take
+  (implies (and (<= (nfix n) (nfix m))
+                (<= (nfix m) (len x)))
+           (acl2::prefixp (take n x) (take m x)))
+  :use (:instance acl2::prefixp-of-take
+                  (acl2::n n)
+                  (acl2::x (take m x)))
+  :disable acl2::prefixp-of-take)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Facts about the encoding of one scalar value by [books]/unicode.
+
+(defrulel utf8-char=>uchar-of-uchar=>utf8
+  (implies (scalar-value-p sv)
+           (equal (acl2::utf8-char=>uchar (acl2::uchar=>utf8 sv))
+                  sv))
+  :enable uchar?-is-scalar-value-p)
+
+(defrulel consp-of-uchar=>utf8
+  (consp (acl2::uchar=>utf8 sv))
+  :rule-classes :type-prescription
+  :enable acl2::uchar=>utf8)
+
+(defrulel true-listp-of-uchar=>utf8
+  (true-listp (acl2::uchar=>utf8 sv))
+  :rule-classes :type-prescription
+  :enable acl2::uchar=>utf8)
+
+(defrulel len-of-uchar=>utf8-upper-bound
+  (implies (scalar-value-p sv)
+           (<= (len (acl2::uchar=>utf8 sv)) 4))
+  :rule-classes :linear
+  :enable uchar?-is-scalar-value-p)
+
+(defrulel ubyte8-listp-of-uchar=>utf8
+  (implies (scalar-value-p sv)
+           (acl2::ubyte8-listp (acl2::uchar=>utf8 sv)))
+  :enable (uchar?-is-scalar-value-p
+           acl2::ubyte8-listp-rewrite-unsigned-byte-listp))
+
+(defrulel ubyte8-listp-of-ustring=>utf8
+  (implies (scalar-value-listp svs)
+           (acl2::ubyte8-listp (acl2::ustring=>utf8 svs)))
+  :induct (len svs)
+  :enable len)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Facts about the rows of Table 3-7 that bytes start with.
+
+(defrulel utf-8-matched-length-upper-bound-row-length
+  (implies (and (acl2::ubyte8-listp bytes)
+                (< 1 (utf-8-matched-length bytes)))
+           (<= (utf-8-matched-length bytes)
+               (utf-8-row-length (car bytes))))
+  :rule-classes :linear
+  :enable utf-8-matched-length)
+
+; The first bytes decide the match.
+
+(defrulel utf-8-matched-length-of-take
+  (implies (and (acl2::ubyte8-listp bytes)
+                (posp n)
+                (<= n (len bytes)))
+           (equal (utf-8-matched-length (take n bytes))
+                  (min n (utf-8-matched-length bytes))))
+  :enable (utf-8-matched-length posp nfix min)
+  :expand ((take n bytes)
+           (take (+ -1 n) (cdr bytes))
+           (take (+ -2 n) (cddr bytes))
+           (take (+ -3 n) (cdddr bytes))))
+
+(defrulel utf-8-complete-p-of-take
+  (implies (and (acl2::ubyte8-listp bytes)
+                (posp n)
+                (<= n (len bytes)))
+           (equal (utf-8-complete-p (take n bytes))
+                  (and (utf-8-complete-p bytes)
+                       (<= (utf-8-matched-length bytes) n))))
+  :enable (utf-8-complete-p posp nfix min)
+  :cases ((< 1 (utf-8-matched-length bytes))))
+
+(defrulel utf-8-matched-length-when-prefixp
+  (implies (and (acl2::prefixp x y)
+                (consp x)
+                (acl2::ubyte8-listp x)
+                (acl2::ubyte8-listp y))
+           (equal (utf-8-matched-length x)
+                  (min (len x) (utf-8-matched-length y))))
+  :use (:instance utf-8-matched-length-of-take (n (len x)) (bytes y))
+  :disable utf-8-matched-length-of-take
+  :enable posp)
+
+(defrulel utf-8-complete-p-when-prefixp
+  (implies (and (acl2::prefixp x y)
+                (utf-8-complete-p y)
+                (consp x)
+                (acl2::ubyte8-listp x)
+                (acl2::ubyte8-listp y))
+           (equal (utf-8-complete-p x)
+                  (<= (utf-8-matched-length y) (len x))))
+  :enable (utf-8-complete-p car-when-prefixp min))
+
+;;;;;;;;;;;;;;;;;;;;
+
+; Bytes that start with the encoding of a scalar value
+; start with a whole row, which is that encoding.
+
+(defrulel utf-8-complete-p-when-prefixp-of-uchar=>utf8
+  (implies (and (acl2::prefixp (acl2::uchar=>utf8 sv) bytes)
+                (scalar-value-p sv)
+                (acl2::ubyte8-listp bytes))
+           (and (utf-8-complete-p bytes)
+                (equal (utf-8-matched-length bytes)
+                       (len (acl2::uchar=>utf8 sv)))))
+  :use (:instance utf-8-complete-p-when-utf8-char=>uchar-of-take
+                  (k (len (acl2::uchar=>utf8 sv))))
+  :disable utf-8-complete-p-when-utf8-char=>uchar-of-take
+  :enable member-equal)
+
+(defrulel utf-8-complete-p-of-append-uchar=>utf8
+  (implies (and (scalar-value-p sv)
+                (acl2::ubyte8-listp rest))
+           (and (utf-8-complete-p (append (acl2::uchar=>utf8 sv) rest))
+                (equal (utf-8-matched-length
+                        (append (acl2::uchar=>utf8 sv) rest))
+                       (len (acl2::uchar=>utf8 sv)))))
+  :use (:instance utf-8-complete-p-when-prefixp-of-uchar=>utf8
+                  (bytes (append (acl2::uchar=>utf8 sv) rest)))
+  :disable utf-8-complete-p-when-prefixp-of-uchar=>utf8)
+
+; A whole row is the encoding of the scalar value that it decodes to.
+
+(defrulel uchar=>utf8-of-utf8-char=>uchar-of-take
+  (implies (and (acl2::ubyte8-listp bytes)
+                (utf-8-complete-p bytes))
+           (equal (acl2::uchar=>utf8
+                   (acl2::utf8-char=>uchar
+                    (take (utf-8-matched-length bytes) bytes)))
+                  (take (utf-8-matched-length bytes) bytes))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+; Decoding and well-formedness of an encoding.
+
+(defrulel utf-8-decode-of-append-uchar=>utf8
+  (implies (and (scalar-value-p sv)
+                (acl2::ubyte8-listp rest))
+           (equal (utf-8-decode (append (acl2::uchar=>utf8 sv) rest))
+                  (cons sv (utf-8-decode rest))))
+  :expand ((utf-8-decode (append (acl2::uchar=>utf8 sv) rest)))
+  :enable nfix)
+
+(defrulel utf-8-well-formed-p-of-append-uchar=>utf8
+  (implies (and (scalar-value-p sv)
+                (acl2::ubyte8-listp rest))
+           (equal (utf-8-well-formed-p (append (acl2::uchar=>utf8 sv) rest))
+                  (utf-8-well-formed-p rest)))
+  :expand ((utf-8-well-formed-p (append (acl2::uchar=>utf8 sv) rest))))
+
+; The decoder of [books]/unicode fails where the bytes cannot be split
+; into encodings of scalar values.
+
+(defrulel utf8=>ustring-when-not-utf8-partition
+  (implies (not (mv-nth 0 (acl2::utf8-partition bytes)))
+           (equal (acl2::utf8=>ustring bytes)
+                  'acl2::fail))
+  :enable acl2::utf8=>ustring)
+
+(defrulel ustring=>utf8-of-utf-8-decode-when-ubyte8-listp
+  (implies (and (acl2::ubyte8-listp bytes)
+                (utf-8-well-formed-p bytes))
+           (equal (acl2::ustring=>utf8 (utf-8-decode bytes))
+                  bytes))
+  :induct (utf-8-well-formed-p bytes)
+  :enable (utf-8-well-formed-p utf-8-decode nfix))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection utf-8-round-trips
+  :parents (utf-8-substitution)
+  :short "Theorems relating @(tsee utf-8-decode)
+          to the UTF-8 encoder and decoder of @('[books]/unicode')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The encoder of @('[books]/unicode') is @('acl2::ustring=>utf8').
+     The first three theorems say that
+     @(tsee utf-8-decode) gives back the scalar values that were encoded,
+     that encodings are well-formed,
+     and that encoding the decoding of well-formed bytes
+     gives back the bytes.
+     The next two say that being well-formed
+     is the same as being the encoding of a list of scalar values,
+     and that @(tsee utf-8-decode) gives the scalar values
+     that the quantifier of @(tsee utf-8-encoded-p) finds.")
+   (xdoc::p
+    "The decoder of @('[books]/unicode') is @('acl2::utf8=>ustring'),
+     which gives @('acl2::fail') on ill-formed bytes.
+     The last theorem says that it gives the same as @(tsee utf-8-decode)
+     on well-formed bytes.
+     It is disabled:
+     enable it to rewrite that decoder to the one here."))
+
+  (defrule utf-8-decode-of-ustring=>utf8
+    (implies (scalar-value-listp svs)
+             (equal (utf-8-decode (acl2::ustring=>utf8 svs))
+                    svs))
+    :induct (len svs)
+    :enable len
+    :expand ((acl2::ustring=>utf8 svs)))
+
+  (defrule utf-8-well-formed-p-of-ustring=>utf8
+    (implies (scalar-value-listp svs)
+             (utf-8-well-formed-p (acl2::ustring=>utf8 svs)))
+    :induct (len svs)
+    :enable len
+    :expand ((acl2::ustring=>utf8 svs)))
+
+  (defrule ustring=>utf8-of-utf-8-decode
+    (implies (utf-8-well-formed-p bytes)
+             (equal (acl2::ustring=>utf8 (utf-8-decode bytes))
+                    (acl2::ubyte8-list-fix bytes)))
+    :use (:instance ustring=>utf8-of-utf-8-decode-when-ubyte8-listp
+                    (bytes (acl2::ubyte8-list-fix bytes))))
+
+  (defrule utf-8-encoded-p-is-utf-8-well-formed-p
+    (equal (utf-8-encoded-p bytes)
+           (utf-8-well-formed-p bytes))
+    :use ((:instance utf-8-encoded-p-suff
+                     (svs (utf-8-decode bytes)))
+          (:instance utf-8-well-formed-p-of-ustring=>utf8
+                     (svs (utf-8-encoded-p-witness bytes))))
+    :enable utf-8-encoded-p
+    :disable (utf-8-encoded-p-suff
+              utf-8-well-formed-p-of-ustring=>utf8))
+
+  (defrule utf-8-encoded-p-witness-is-utf-8-decode
+    (implies (utf-8-encoded-p bytes)
+             (equal (utf-8-encoded-p-witness bytes)
+                    (utf-8-decode bytes)))
+    :enable utf-8-encoded-p
+    :use (:instance utf-8-decode-of-ustring=>utf8
+                    (svs (utf-8-encoded-p-witness bytes)))
+    :disable (utf-8-decode-of-ustring=>utf8
+              utf-8-encoded-p-is-utf-8-well-formed-p))
+
+  (defruled utf8=>ustring-in-terms-of-utf-8-decode
+    (implies (acl2::ubyte8-listp bytes)
+             (equal (acl2::utf8=>ustring bytes)
+                    (if (utf-8-well-formed-p bytes)
+                        (utf-8-decode bytes)
+                      'acl2::fail)))
+    :use ((:instance acl2::utf8=>ustring-of-ustring=>utf8
+                     (acl2::x (utf-8-decode bytes)))
+          (:instance utf-8-encoded-p-suff
+                     (svs (acl2::utf8=>ustring bytes))))
+    :disable (acl2::utf8=>ustring-of-ustring=>utf8
+              utf-8-encoded-p-suff)
+    :enable ustring?-is-scalar-value-listp
+    :cases ((mv-nth 0 (acl2::utf8-partition bytes)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; An offset is convertible exactly where a whole row starts.
+
+(defrulel utf-8-unconvertible-p-when-not-utf-8-complete-p
+  (implies (and (acl2::ubyte8-listp bytes)
+                (not (utf-8-complete-p bytes)))
+           (utf-8-unconvertible-p bytes))
+  :enable (utf-8-unconvertible-p posp nfix)
+  :expand ((utf-8-well-formed-p
+            (take (utf-8-unconvertible-p-witness bytes) bytes))))
+
+(defrulel not-utf-8-unconvertible-p-when-utf-8-complete-p
+  (implies (and (acl2::ubyte8-listp bytes)
+                (utf-8-complete-p bytes))
+           (not (utf-8-unconvertible-p bytes)))
+  :use (:instance utf-8-unconvertible-p-necc
+                  (k (utf-8-matched-length bytes)))
+  :disable utf-8-unconvertible-p-necc
+  :enable (posp nfix min)
+  :expand ((utf-8-well-formed-p (take (utf-8-matched-length bytes) bytes))))
+
+(defrulel utf-8-starts-with-scalar-value-p-when-utf-8-complete-p
+  (implies (and (acl2::ubyte8-listp bytes)
+                (utf-8-complete-p bytes))
+           (utf-8-starts-with-scalar-value-p bytes))
+  :use (:instance utf-8-starts-with-scalar-value-p-suff
+                  (sv (acl2::utf8-char=>uchar
+                       (take (utf-8-matched-length bytes) bytes))))
+  :disable utf-8-starts-with-scalar-value-p-suff
+  :enable nfix)
+
+(defrulel utf-8-complete-p-when-utf-8-starts-with-scalar-value-p
+  (implies (and (acl2::ubyte8-listp bytes)
+                (utf-8-starts-with-scalar-value-p bytes))
+           (utf-8-complete-p bytes))
+  :enable utf-8-starts-with-scalar-value-p)
+
+(defrulel utf-8-first-scalar-value-when-utf-8-complete-p
+  (implies (and (acl2::ubyte8-listp bytes)
+                (utf-8-complete-p bytes))
+           (equal (utf-8-first-scalar-value bytes)
+                  (acl2::utf8-char=>uchar
+                   (take (utf-8-matched-length bytes) bytes))))
+  :use (utf-8-starts-with-scalar-value-p-when-utf-8-complete-p
+        (:instance utf-8-complete-p-when-prefixp-of-uchar=>utf8
+                   (sv (utf-8-first-scalar-value bytes))))
+  :disable (utf-8-starts-with-scalar-value-p-when-utf-8-complete-p
+            utf-8-complete-p-when-prefixp-of-uchar=>utf8)
+  :enable utf-8-starts-with-scalar-value-p)
+
+;;;;;;;;;;;;;;;;;;;;
+
+; The start of an encoding is a whole row,
+; or the start of a row up to the end of the bytes.
+
+(defrulel not-prefixp-of-ustring=>utf8
+  (implies (and (consp x)
+                (acl2::ubyte8-listp x)
+                (not (utf-8-complete-p x))
+                (not (equal (utf-8-matched-length x) (len x)))
+                (scalar-value-listp svs))
+           (not (acl2::prefixp x (acl2::ustring=>utf8 svs))))
+  :expand ((acl2::ustring=>utf8 svs))
+  :disable acl2::prefixp-of-append-arg2
+  :enable min)
+
+(defrulel not-utf-8-well-formed-prefix-p-of-take
+  (implies (and (acl2::ubyte8-listp bytes)
+                (not (utf-8-complete-p bytes))
+                (natp n)
+                (< (utf-8-matched-length bytes) n)
+                (<= n (len bytes)))
+           (not (utf-8-well-formed-prefix-p (take n bytes))))
+  :use (:instance not-prefixp-of-ustring=>utf8
+                  (x (take n bytes))
+                  (svs (utf-8-well-formed-prefix-p-witness (take n bytes))))
+  :disable not-prefixp-of-ustring=>utf8
+  :enable (utf-8-well-formed-prefix-p posp nfix zp min))
+
+; Bytes that match the start of a row in two or more bytes
+; are the start of an encoding.
+
+(defrulel prefixp-of-take-and-utf-8-completion
+  (implies (and (acl2::ubyte8-listp bytes)
+                (consp bytes)
+                (<= (nfix n) (utf-8-matched-length bytes)))
+           (acl2::prefixp (take n bytes) (utf-8-completion bytes)))
+  :enable (utf-8-completion nfix))
+
+(defrulel utf-8-well-formed-prefix-p-of-take
+  (implies (and (acl2::ubyte8-listp bytes)
+                (consp bytes)
+                (not (utf-8-complete-p bytes))
+                (natp n)
+                (<= 2 n)
+                (<= n (utf-8-matched-length bytes)))
+           (utf-8-well-formed-prefix-p (take n bytes)))
+  :use (:instance utf-8-well-formed-prefix-p-suff
+                  (bytes (take n bytes))
+                  (svs (list (acl2::utf8-char=>uchar
+                              (utf-8-completion bytes)))))
+  :disable utf-8-well-formed-prefix-p-suff
+  :enable nfix)
+
+(defrulel utf-8-maximal-subpart-length-loop-when-not-utf-8-complete-p
+  (implies (and (acl2::ubyte8-listp bytes)
+                (consp bytes)
+                (not (utf-8-complete-p bytes))
+                (natp k)
+                (<= (utf-8-matched-length bytes) k)
+                (<= k (len bytes)))
+           (equal (utf-8-maximal-subpart-length-loop bytes k)
+                  (utf-8-matched-length bytes)))
+  :induct (utf-8-maximal-subpart-length-loop bytes k)
+  :enable (utf-8-maximal-subpart-length-loop nfix))
+
+(defrulel utf-8-maximal-subpart-length-when-not-utf-8-complete-p
+  (implies (and (acl2::ubyte8-listp bytes)
+                (consp bytes)
+                (not (utf-8-complete-p bytes)))
+           (equal (utf-8-maximal-subpart-length bytes)
+                  (utf-8-matched-length bytes)))
+  :enable utf-8-maximal-subpart-length)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defrulel utf-8-substitute-maximal-subparts-when-ubyte8-listp
+  (implies (acl2::ubyte8-listp bytes)
+           (equal (utf-8-substitute-maximal-subparts bytes)
+                  (utf-8-decode bytes)))
+  :induct (utf-8-decode bytes)
+  :enable (utf-8-decode nfix)
+  :expand ((utf-8-substitute-maximal-subparts bytes)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection utf-8-substitution-theorems
+  :parents (utf-8-substitution)
+  :short "Theorems about U+FFFD Substitution of Maximal Subparts in UTF-8."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The first theorem says that @(tsee utf-8-decode)
+     does the U+FFFD Substitution of Maximal Subparts.
+     The others say what the definitions mean for UTF-8,
+     for a list of bytes:
+     an offset is unconvertible
+     exactly where the bytes do not start with a whole row of Table 3-7
+     (see @(tsee utf-8-complete-p)),
+     which includes where the bytes end;
+     an offset is unconvertible
+     exactly where no minimal well-formed subsequence starts;
+     the maximal subpart at an unconvertible offset
+     consists of the bytes that match the start of a row,
+     or of the first byte if none does
+     (see @(tsee utf-8-matched-length));
+     and the minimal well-formed subsequence at a convertible offset
+     is that of the scalar value that @(tsee utf-8-decode) gives first."))
+
+  (defrule utf-8-substitute-maximal-subparts-is-utf-8-decode
+    (equal (utf-8-substitute-maximal-subparts bytes)
+           (utf-8-decode bytes))
+    :enable utf-8-substitute-maximal-subparts
+    :disable utf-8-substitute-maximal-subparts-when-ubyte8-listp
+    :use (:instance utf-8-substitute-maximal-subparts-when-ubyte8-listp
+                    (bytes (acl2::ubyte8-list-fix bytes))))
+
+  (defruled utf-8-unconvertible-p-alt-def
+    (implies (acl2::ubyte8-listp bytes)
+             (equal (utf-8-unconvertible-p bytes)
+                    (not (utf-8-complete-p bytes))))
+    :cases ((utf-8-complete-p bytes)))
+
+  (defrule utf-8-starts-with-scalar-value-p-is-not-unconvertible
+    (implies (acl2::ubyte8-listp bytes)
+             (equal (utf-8-starts-with-scalar-value-p bytes)
+                    (not (utf-8-unconvertible-p bytes))))
+    :cases ((utf-8-complete-p bytes)))
+
+  (defrule utf-8-maximal-subpart-length-when-unconvertible-p
+    (implies (and (acl2::ubyte8-listp bytes)
+                  (consp bytes)
+                  (utf-8-unconvertible-p bytes))
+             (equal (utf-8-maximal-subpart-length bytes)
+                    (utf-8-matched-length bytes)))
+    :cases ((utf-8-complete-p bytes)))
+
+  (defrule utf-8-first-scalar-value-when-starts-with-scalar-value-p
+    (implies (and (acl2::ubyte8-listp bytes)
+                  (utf-8-starts-with-scalar-value-p bytes))
+             (equal (utf-8-first-scalar-value bytes)
+                    (car (utf-8-decode bytes))))
+    :expand ((utf-8-decode bytes))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(verify-guards utf-8-substitute-maximal-subparts
+  :hints (("Goal" :in-theory (enable nfix uchar?-is-scalar-value-p))))

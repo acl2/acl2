@@ -30,11 +30,14 @@
      [Unicode, Section 3.9];
      UTF is short for Unicode Transformation Format.")
    (xdoc::p
-    "This library does not have its own UTF-8 decoder and encoder,
-     as it has for UTF-16 and UTF-32
-     (see @(see utf-16) and @(see utf-32)):
-     the library @(see acl2::unicode) has verified ones.
-     That library calls `Unicode characters'
+    "This library uses the verified UTF-8 encoder and decoder
+     of the library @(see acl2::unicode).
+     That decoder fails on an ill-formed byte sequence;
+     the decoder of @(see utf-8-substitution) replaces
+     the ill-formed parts by U+FFFD,
+     as the decoders of UTF-16 and UTF-32 of this library do
+     (see @(see utf-16) and @(see utf-32)).
+     The library @(see acl2::unicode) calls `Unicode characters'
      what the Unicode Standard, and this library, call scalar values;
      its recognizers are @(tsee acl2::uchar?) and @(tsee acl2::ustring?).
      The theorems here say that they are the same

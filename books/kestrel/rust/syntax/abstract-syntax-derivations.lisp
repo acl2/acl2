@@ -462,7 +462,7 @@
   :short "Derivation of a tuple index, from @('tuple-index')."
   (rule-node "tuple-index"
              (single (token-lexical-tree
-                      (token-lit (lit-int (tuple-index->literal x)))))))
+                      (token-lit (tuple-index->literal x))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -741,6 +741,201 @@
                                                                 ",")))))
                    (list (string-leaf "]")))))
 
+(define expression-without-block-tree ((attrs abnf::tree-listp)
+                                      (tree abnf::treep))
+  :returns (tree1 abnf::treep)
+  :short "The tree of @('expression-without-block'),
+          from the trees of the outer attributes
+          and of the rule of the constructor."
+  (rule-node "expression-without-block"
+             (list (attributes-trees attrs)
+                   (list (group-node (single tree))))))
+
+(define expression-with-block-tree ((attrs abnf::tree-listp)
+                                   (tree abnf::treep))
+  :returns (tree1 abnf::treep)
+  :short "The tree of @('expression-with-block'),
+          from the trees of the outer attributes
+          and of the rule of the constructor."
+  (rule-node "expression-with-block"
+             (list (attributes-trees attrs)
+                   (list (group-node (single tree))))))
+
+(define operator-expression-tree ((tree abnf::treep))
+  :returns (tree1 abnf::treep)
+  :short "The tree of @('operator-expression'),
+          from the tree of the rule of the constructor."
+  (rule-node "operator-expression" (single tree)))
+
+(define range-expression-tree ((tree abnf::treep))
+  :returns (tree1 abnf::treep)
+  :short "The tree of @('range-expression'),
+          from the tree of the rule of the constructor."
+  (rule-node "range-expression" (single tree)))
+
+(define binary-tree ((rule stringp)
+                     (left abnf::treep)
+                     (op stringp)
+                     (right abnf::treep))
+  :returns (tree abnf::treep)
+  :short "The tree of a rule of a binary operator,
+          from the trees of the operands."
+  (rule-node rule (list (list (abnf::tree-fix left))
+                        (list (string-leaf op))
+                        (list (abnf::tree-fix right)))))
+
+(define arithmetic-operator-text ((op arithmetic-or-logical-operatorp))
+  :returns (text stringp)
+  :short "The text of an arithmetic or logical operator."
+  (arithmetic-or-logical-operator-case op
+                                       :add "+"
+                                       :sub "-"
+                                       :mul "*"
+                                       :div "/"
+                                       :rem "%"
+                                       :bit-and "&"
+                                       :bit-or "|"
+                                       :bit-xor "^"
+                                       :shl "<<"
+                                       :shr ">>"))
+
+(define comparison-operator-text ((op comparison-operatorp))
+  :returns (text stringp)
+  :short "The text of a comparison operator."
+  (comparison-operator-case op
+                            :eq "=="
+                            :ne "!="
+                            :gt ">"
+                            :lt "<"
+                            :ge ">="
+                            :le "<="))
+
+(define borrow-expression-tree ((and-and booleanp)
+                                (raw booleanp)
+                                (mut booleanp)
+                                (operand abnf::treep))
+  :returns (tree abnf::treep)
+  :short "The tree of @('borrow-expression'), from the tree of the operand."
+  (rule-node "borrow-expression"
+             (append (single (group-node (single (string-leaf (if and-and
+                                                                   "&&"
+                                                                 "&")))))
+                     (cond (raw (list (list (string-leaf "raw"))
+                                      (list (string-leaf (if mut
+                                                             "mut"
+                                                           "const")))))
+                           (mut (single (string-leaf "mut")))
+                           (t nil))
+                     (single operand))))
+
+(define call-params-option ((args abnf::tree-listp) (final-comma booleanp))
+  :returns (tree abnf::treep)
+  :short "The tree of @('[ call-params ]'), from the trees of the arguments."
+  (option-node (consp args)
+               (single (rule-node "call-params"
+                                  (sep-list-branches args final-comma ",")))))
+
+(define tuple-expression-tree ((elements abnf::tree-listp)
+                               (final-comma booleanp))
+  :returns (tree abnf::treep)
+  :short "The tree of @('tuple-expression'), from the trees of the elements."
+  (rule-node "tuple-expression"
+             (list (list (string-leaf "("))
+                   (list (option-node
+                          (consp elements)
+                          (single (rule-node "tuple-elements"
+                                             (optional-last-branches
+                                              elements
+                                              final-comma
+                                              ",")))))
+                   (list (string-leaf ")")))))
+
+(define array-elements-list-tree ((elements abnf::tree-listp)
+                                  (final-comma booleanp))
+  :returns (tree abnf::treep)
+  :short "The tree of @('array-elements') with elements separated by commas,
+          from the trees of the elements."
+  (rule-node "array-elements" (sep-list-branches elements final-comma ",")))
+
+(define tuple-index-after-dot-tree ((x tuple-indexp))
+  :returns (tree abnf::treep)
+  :short "The tree of @('( tuple-index / float-literal )')
+          in @('tuple-indexing-expression')."
+  (b* ((lit (tuple-index->literal x)))
+    (group-node (single (if (lit-case lit :int)
+                            (tuple-index-derivation x)
+                          (token-lexical-tree (token-lit lit)))))))
+
+(define struct-expr-struct-tree ((path abnf::treep)
+                                 (fields abnf::tree-listp)
+                                 (base abnf::tree-listp)
+                                 (rest booleanp)
+                                 (final-comma booleanp))
+  :returns (tree abnf::treep)
+  :short "The tree of @('struct-expression') with a @('struct-expr-struct'),
+          from the trees of the path, of the fields,
+          and of the base, if there is one (@('rest') is @('..'))."
+  (b* ((base-tree (rule-node "struct-base"
+                             (list (list (string-leaf ".."))
+                                   (list (option-node (consp base)
+                                                      (single (first-tree
+                                                               base)))))))
+       (contents
+        (if (consp fields)
+            (rule-node
+             "struct-expr-fields"
+             (list (list (first-tree fields))
+                   (sep-groups "," (rest-trees fields))
+                   (list (group-node
+                          (if rest
+                              (list (list (string-leaf ","))
+                                    (list base-tree))
+                            (single (optional-sep final-comma ",")))))))
+          base-tree)))
+    (rule-node "struct-expression"
+               (single
+                (rule-node "struct-expr-struct"
+                           (list (list (abnf::tree-fix path))
+                                 (list (string-leaf "{"))
+                                 (list (option-node (or (consp fields) rest)
+                                                    (single contents)))
+                                 (list (string-leaf "}"))))))))
+
+(define closure-expression-tree ((async booleanp)
+                                 (move booleanp)
+                                 (or-or booleanp)
+                                 (params abnf::tree-listp)
+                                 (final-comma booleanp)
+                                 (return-type abnf::tree-listp)
+                                 (body abnf::treep))
+  :returns (tree abnf::treep)
+  :short "The tree of @('closure-expression'),
+          from the trees of the parameters, of the return type,
+          if there is one, and of the body,
+          which is that of a block expression if there is a return type."
+  (rule-node
+   "closure-expression"
+   (list (list (optional-sep async "async"))
+         (list (optional-sep move "move"))
+         (list (group-node
+                (if or-or
+                    (single (string-leaf "||"))
+                  (list (list (string-leaf "|"))
+                        (list (option-node
+                               (consp params)
+                               (single (rule-node "closure-parameters"
+                                                  (sep-list-branches
+                                                   params
+                                                   final-comma
+                                                   ",")))))
+                        (list (string-leaf "|"))))))
+         (list (group-node
+                (if (consp return-type)
+                    (list (list (string-leaf "->"))
+                          (list (first-tree return-type))
+                          (list (abnf::tree-fix body)))
+                  (single body)))))))
+
 (define first-bound-paren-use-p ((bounds type-param-bound-listp))
   :returns (yes/no booleanp)
   :short "Check if the first of some bounds is a use bound in parentheses."
@@ -770,22 +965,40 @@
     :returns (tree abnf::treep)
     :short "Derivation of an expression, from @('expression')."
     (rule-node "expression"
-               (single (expression-case
-                        x
-                        :block-expression (expression-with-block-derivation x)
-                        :otherwise (expression-without-block-derivation x))))
+               (single (if (member-eq (expression-kind x)
+                                      '(:block-expression
+                                        :const-block-expression
+                                        :unsafe-block-expression))
+                           (expression-with-block-derivation x)
+                         (expression-without-block-derivation x))))
     :measure (two-nats-measure (expression-count x) 1))
 
   (define expression-with-block-derivation ((x expressionp))
     :returns (tree abnf::treep)
     :short "Derivation of an expression with a block,
             from @('expression-with-block')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "At this time, for block expressions, const blocks,
+       and unsafe blocks."))
     (expression-case
      x
      :block-expression
-     (rule-node "expression-with-block"
-                (list (attributes-trees (attribute-list-derivations x.attrs))
-                      (list (block-expression-derivation x.block))))
+     (expression-with-block-tree (attribute-list-derivations x.attrs)
+                                 (block-expression-derivation x.block))
+     :const-block-expression
+     (expression-with-block-tree
+      (attribute-list-derivations x.attrs)
+      (rule-node "const-block-expression"
+                 (list (list (string-leaf "const"))
+                       (list (block-expression-derivation x.block)))))
+     :unsafe-block-expression
+     (expression-with-block-tree
+      (attribute-list-derivations x.attrs)
+      (rule-node "unsafe-block-expression"
+                 (list (list (string-leaf "unsafe"))
+                       (list (block-expression-derivation x.block)))))
      :otherwise (no-tree))
     :measure (two-nats-measure (expression-count x) 0))
 
@@ -796,46 +1009,394 @@
     :long
     (xdoc::topstring
      (xdoc::p
-      "At this time, for literals, path expressions,
-       negations, and macro invocations."))
+      "A call of a path, @('S(1)'), is a call expression,
+       and a path alone is a path expression:
+       the abstract syntax has no constructor
+       for @('struct-expr-tuple') and @('struct-expr-unit')."))
     (expression-case
      x
      :literal-expression
-     (rule-node "expression-without-block"
-                (list (attributes-trees (attribute-list-derivations x.attrs))
-                      (list (group-node
-                             (single (literal-expression-derivation
-                                      x.literal))))))
+     (expression-without-block-tree (attribute-list-derivations x.attrs)
+                                    (literal-expression-derivation x.literal))
      :path-expression
-     (rule-node "expression-without-block"
-                (list (attributes-trees (attribute-list-derivations x.attrs))
-                      (list (group-node
-                             (single (path-expression-derivation x.path))))))
+     (expression-without-block-tree (attribute-list-derivations x.attrs)
+                                    (path-expression-derivation x.path))
+     :borrow-expression
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (operator-expression-tree
+       (borrow-expression-tree x.and-and
+                               x.raw
+                               x.mut
+                               (expression-derivation x.expression))))
+     :dereference-expression
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (operator-expression-tree
+       (rule-node "dereference-expression"
+                  (list (list (string-leaf "*"))
+                        (list (expression-derivation x.expression))))))
+     :error-propagation-expression
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (operator-expression-tree
+       (rule-node "error-propagation-expression"
+                  (list (list (expression-derivation x.expression))
+                        (list (string-leaf "?"))))))
      :negation-expression
-     (rule-node
-      "expression-without-block"
-      (list (attributes-trees (attribute-list-derivations x.attrs))
-            (list (group-node
-                   (single
-                    (rule-node
-                     "operator-expression"
-                     (single
-                      (rule-node
-                       "negation-expression"
-                       (list (list (string-leaf
-                                    (negation-operator-case x.operator
-                                                            :neg "-"
-                                                            :not "!")))
-                             (list (expression-derivation
-                                    x.expression)))))))))))
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (operator-expression-tree
+       (rule-node "negation-expression"
+                  (list (list (string-leaf
+                               (negation-operator-case x.operator
+                                                       :neg "-"
+                                                       :not "!")))
+                        (list (expression-derivation x.expression))))))
+     :arithmetic-or-logical-expression
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (operator-expression-tree
+       (binary-tree "arithmetic-or-logical-expression"
+                    (expression-derivation x.left)
+                    (arithmetic-operator-text x.operator)
+                    (expression-derivation x.right))))
+     :comparison-expression
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (operator-expression-tree
+       (binary-tree "comparison-expression"
+                    (expression-derivation x.left)
+                    (comparison-operator-text x.operator)
+                    (expression-derivation x.right))))
+     :lazy-boolean-expression
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (operator-expression-tree
+       (binary-tree "lazy-boolean-expression"
+                    (expression-derivation x.left)
+                    (lazy-boolean-operator-case x.operator
+                                                :or "||"
+                                                :and "&&")
+                    (expression-derivation x.right))))
+     :type-cast-expression
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (operator-expression-tree
+       (rule-node "type-cast-expression"
+                  (list (list (expression-derivation x.expression))
+                        (list (string-leaf "as"))
+                        (list (type-derivation x.type nil))))))
+     :assignment-expression
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (operator-expression-tree
+       (binary-tree "assignment-expression"
+                    (expression-derivation x.left)
+                    "="
+                    (expression-derivation x.right))))
+     :compound-assignment-expression
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (operator-expression-tree
+       (binary-tree "compound-assignment-expression"
+                    (expression-derivation x.left)
+                    (str::cat (arithmetic-operator-text x.operator) "=")
+                    (expression-derivation x.right))))
+     :grouped-expression
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (rule-node "grouped-expression"
+                 (list (list (string-leaf "("))
+                       (list (expression-derivation x.expression))
+                       (list (string-leaf ")")))))
+     :array-expression
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (rule-node "array-expression"
+                 (list (list (string-leaf "["))
+                       (list (option-node
+                              (and x.elements t)
+                              (single (array-elements-option-derivation
+                                       x.elements))))
+                       (list (string-leaf "]")))))
+     :await-expression
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (rule-node "await-expression"
+                 (list (list (expression-derivation x.expression))
+                       (list (string-leaf "."))
+                       (list (string-leaf "await")))))
+     :index-expression
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (rule-node "index-expression"
+                 (list (list (expression-derivation x.expression))
+                       (list (string-leaf "["))
+                       (list (expression-derivation x.index))
+                       (list (string-leaf "]")))))
+     :tuple-expression
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (tuple-expression-tree (expression-list-derivations x.elements)
+                             x.final-comma))
+     :tuple-indexing-expression
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (rule-node "tuple-indexing-expression"
+                 (list (list (expression-derivation x.expression))
+                       (list (string-leaf "."))
+                       (list (tuple-index-after-dot-tree x.index)))))
+     :struct-expr-struct
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (struct-expr-struct-tree
+       (path-in-expression-derivation x.path)
+       (struct-expr-field-list-derivations x.fields)
+       (if x.base
+           (list (expression-option-derivation x.base))
+         nil)
+       (or (and x.base t) x.et-cetera)
+       x.final-comma))
+     :call-expression
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (rule-node "call-expression"
+                 (list (list (expression-derivation x.function))
+                       (list (string-leaf "("))
+                       (list (call-params-option
+                              (expression-list-derivations x.arguments)
+                              x.final-comma))
+                       (list (string-leaf ")")))))
+     :method-call-expression
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (rule-node "method-call-expression"
+                 (list (list (expression-derivation x.receiver))
+                       (list (string-leaf "."))
+                       (list (path-expr-segment-derivation x.segment))
+                       (list (string-leaf "("))
+                       (list (call-params-option
+                              (expression-list-derivations x.arguments)
+                              x.final-comma))
+                       (list (string-leaf ")")))))
+     :field-expression
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (rule-node "field-expression"
+                 (list (list (expression-derivation x.expression))
+                       (list (string-leaf "."))
+                       (list (path-ident-segment-derivation x.name)))))
+     :closure-expression
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (closure-expression-tree
+       x.async
+       x.move
+       x.or-or
+       (closure-param-list-derivations x.parameters)
+       x.final-comma
+       (if x.return-type
+           (list (type-option-derivation x.return-type))
+         nil)
+       (if x.return-type
+           (expression-case x.body
+                            :block-expression (block-expression-derivation
+                                               x.body.block)
+                            :otherwise (no-tree))
+         (expression-derivation x.body))))
+     :async-block-expression
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (rule-node "async-block-expression"
+                 (list (list (string-leaf "async"))
+                       (list (optional-sep x.move "move"))
+                       (list (block-expression-derivation x.block)))))
+     :continue-expression
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (rule-node "continue-expression"
+                 (list (list (string-leaf "continue"))
+                       (list (option-node
+                              (and x.label t)
+                              (single (lifetime-option-case
+                                       x.label
+                                       :some (lifetime-derivation x.label.val)
+                                       :none (no-tree))))))))
+     :break-expression
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (rule-node "break-expression"
+                 (list (list (string-leaf "break"))
+                       (list (option-node
+                              (and x.label t)
+                              (single (lifetime-option-case
+                                       x.label
+                                       :some (lifetime-derivation x.label.val)
+                                       :none (no-tree)))))
+                       (list (option-node
+                              (and x.expression t)
+                              (single (expression-option-derivation
+                                       x.expression)))))))
+     :range-expr
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (range-expression-tree
+       (binary-tree "range-expr"
+                    (expression-derivation x.lower)
+                    ".."
+                    (expression-derivation x.upper))))
+     :range-from-expr
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (range-expression-tree
+       (rule-node "range-from-expr"
+                  (list (list (expression-derivation x.lower))
+                        (list (string-leaf ".."))))))
+     :range-to-expr
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (range-expression-tree
+       (rule-node "range-to-expr"
+                  (list (list (string-leaf ".."))
+                        (list (expression-derivation x.upper))))))
+     :range-full-expr
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (range-expression-tree
+       (rule-node "range-full-expr" (single (string-leaf "..")))))
+     :range-inclusive-expr
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (range-expression-tree
+       (binary-tree "range-inclusive-expr"
+                    (expression-derivation x.lower)
+                    "..="
+                    (expression-derivation x.upper))))
+     :range-to-inclusive-expr
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (range-expression-tree
+       (rule-node "range-to-inclusive-expr"
+                  (list (list (string-leaf "..="))
+                        (list (expression-derivation x.upper))))))
+     :return-expression
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (rule-node "return-expression"
+                 (list (list (string-leaf "return"))
+                       (list (option-node
+                              (and x.expression t)
+                              (single (expression-option-derivation
+                                       x.expression)))))))
+     :underscore-expression
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (rule-node "underscore-expression" (single (string-leaf "_"))))
      :macro-invocation
-     (rule-node "expression-without-block"
-                (list (attributes-trees (attribute-list-derivations x.attrs))
-                      (list (group-node
-                             (single (macro-invocation-derivation
-                                      x.invocation t))))))
+     (expression-without-block-tree
+      (attribute-list-derivations x.attrs)
+      (macro-invocation-derivation x.invocation t))
      :otherwise (no-tree))
     :measure (two-nats-measure (expression-count x) 0))
+
+  (define expression-list-derivations ((x expression-listp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of expressions."
+    (if (endp x)
+        nil
+      (cons (expression-derivation (car x))
+            (expression-list-derivations (cdr x))))
+    :measure (two-nats-measure (expression-list-count x) 0))
+
+  (define array-elements-derivation ((x array-elementsp))
+    :returns (tree abnf::treep)
+    :short "Derivation of the elements of an array expression,
+            from @('array-elements')."
+    (array-elements-case
+     x
+     :list (array-elements-list-tree (expression-list-derivations x.elements)
+                                     x.final-comma)
+     :repeat (rule-node "array-elements"
+                        (list (list (expression-derivation x.repeat-operand))
+                              (list (string-leaf ";"))
+                              (list (expression-derivation
+                                     x.length-operand)))))
+    :measure (two-nats-measure (array-elements-count x) 0))
+
+  (define array-elements-option-derivation ((x array-elements-optionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of the optional elements of an array expression,
+            if there are some, from @('array-elements')."
+    (array-elements-option-case x
+                                :some (array-elements-derivation x.val)
+                                :none (no-tree))
+    :measure (two-nats-measure (array-elements-option-count x) 0))
+
+  (define struct-expr-field-derivation ((x struct-expr-fieldp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a field of a struct expression,
+            from @('struct-expr-field')."
+    (struct-expr-field-case
+     x
+     :shorthand
+     (rule-node "struct-expr-field"
+                (list (attributes-trees (attribute-list-derivations x.attrs))
+                      (list (group-node
+                             (single (identifier-derivation x.name))))))
+     :identifier
+     (rule-node "struct-expr-field"
+                (list (attributes-trees (attribute-list-derivations x.attrs))
+                      (list (group-node
+                             (list (list (group-node
+                                          (single (identifier-derivation
+                                                   x.name))))
+                                   (list (string-leaf ":"))
+                                   (list (expression-derivation
+                                          x.expression)))))))
+     :tuple-index
+     (rule-node "struct-expr-field"
+                (list (attributes-trees (attribute-list-derivations x.attrs))
+                      (list (group-node
+                             (list (list (group-node
+                                          (single (tuple-index-derivation
+                                                   x.index))))
+                                   (list (string-leaf ":"))
+                                   (list (expression-derivation
+                                          x.expression))))))))
+    :measure (two-nats-measure (struct-expr-field-count x) 0))
+
+  (define struct-expr-field-list-derivations ((x struct-expr-field-listp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of fields of a struct expression."
+    (if (endp x)
+        nil
+      (cons (struct-expr-field-derivation (car x))
+            (struct-expr-field-list-derivations (cdr x))))
+    :measure (two-nats-measure (struct-expr-field-list-count x) 0))
+
+  (define closure-param-derivation ((x closure-paramp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a parameter of a closure, from @('closure-param')."
+    (b* (((closure-param x) x))
+      (rule-node "closure-param"
+                 (list (attributes-trees (attribute-list-derivations x.attrs))
+                       (list (pattern-no-top-alt-derivation x.pattern))
+                       (list (option-node
+                              (and x.type t)
+                              (list (list (string-leaf ":"))
+                                    (list (type-option-derivation
+                                           x.type))))))))
+    :measure (two-nats-measure (closure-param-count x) 0))
+
+  (define closure-param-list-derivations ((x closure-param-listp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of parameters of a closure."
+    (if (endp x)
+        nil
+      (cons (closure-param-derivation (car x))
+            (closure-param-list-derivations (cdr x))))
+    :measure (two-nats-measure (closure-param-list-count x) 0))
 
   (define expression-option-derivation ((x expression-optionp))
     :returns (tree abnf::treep)
