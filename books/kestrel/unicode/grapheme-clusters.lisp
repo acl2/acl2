@@ -66,6 +66,14 @@
      The legacy grapheme clusters are in
      @(see legacy-grapheme-cluster-boundaries).")
    (xdoc::p
+    "The same clusters are given in two other ways,
+     each for the extended and for the legacy grapheme clusters.
+     @(see grapheme-cluster-states) turns the rules into a state machine,
+     which finds the boundaries in one pass over a text,
+     and @(see grapheme-cluster-regular-expressions) has
+     the regular expressions of [UAX #29, Table 1b].
+     Both are proved to give the clusters of the rules.")
+   (xdoc::p
     "The rules are the same in the three supported versions of Unicode,
      except rule GB9c, which Unicode 18.0.0 changes:
      see @(tsee gb9c-left-context-p).

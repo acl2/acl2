@@ -1,0 +1,467 @@
+#!/usr/bin/env python3
+# Rust Library
+#
+# Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+#
+# License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+#
+# Author: Eric McCarthy (bendyarm on GitHub)
+
+"""Generate the short inputs of the parser differential tests.
+
+usage: gen_parse_tests.py OUTDIR
+
+Writes OUTDIR/<category>.json, each a list of {"id": "<category>:<i>",
+"place": str, "text": str}.  The place says what the input is parsed
+as, and where run_rustc_parse.py puts it:
+
+  type                a type: the type of a type alias
+  type-no-bounds      a type where bounds are not allowed:
+                      the type after `*const` in a type alias
+  generic-params      generic parameters, from `<`: those of a function
+  where-clause        a where clause, from `where`: that of a function
+  pattern             a pattern: the pattern of a match arm
+  pattern-no-top-alt  a pattern without alternatives at the top:
+                      the pattern of a let statement
+
+Most categories enumerate all the sequences up to some length over a
+small alphabet of tokens, or of pieces of a few tokens, chosen to
+exercise one area of the syntactic grammar, with a space between two
+pieces.  The others combine hand-picked pieces.  Sequences whose
+delimiters do not match are left out (the tests of the lexer cover
+those), and so are those that the probe would read as more than the
+construct of their place: a `;` outside delimiters, which would end
+the probe's item; in a type, `where`, which a type alias may have after
+its type; in a match arm, `=>` or `if` outside delimiters, and `#` at
+the start, which starts an attribute of the arm; and in a let
+statement, `=`, `:`, or `else` outside delimiters.  The categories of
+types whose pieces can make a type with bounds, or a type followed by
+`+`, come in two: <name> in the place type, and <name>-nb in the place
+type-no-bounds; those of patterns come in two too: <name> in the place
+pattern, and <name>-nta in the place pattern-no-top-alt.
+
+The ids index the cached rustc results, so changing a category
+invalidates its results: prefer adding a new category.
+"""
+import itertools, json, os, re, sys
+
+
+def seqs(alphabet, lo, hi):
+    for n in range(lo, hi + 1):
+        for t in itertools.product(alphabet, repeat=n):
+            yield ' '.join(t)
+
+
+OPEN, CLOSE = '([{', ')]}'
+
+# The tokens of a text, roughly: enough to find the tokens outside
+# delimiters that would make a probe read more than its construct.
+TOKEN = re.compile(r"\.\.\.|\.\.=|\.\.|::|=>|==|!=|<=|>=|->|<<=|>>=|&&|\|\||<<|>>"
+                   r"|'(?:[^'\\]|\\.)'|'\w+|\"(?:[^\"\\]|\\.)*\"|\w+|[^\s\w]")
+
+
+def outer_tokens(text):
+    """The tokens of text outside delimiters."""
+    depth, out = 0, []
+    for tok in TOKEN.findall(text):
+        if tok in OPEN:
+            depth += 1
+        elif tok in CLOSE:
+            depth -= 1
+        elif depth == 0:
+            out.append(tok)
+    return out
+
+
+def keep(place, text):
+    """Whether the delimiters of text match, with no `;` outside them,
+    and whether the probe of the place reads text as its construct
+    alone (see the docstring of the module)."""
+    if place.startswith('type') and 'where' in text.split():
+        return False
+    if place == 'pattern':
+        outer = outer_tokens(text)
+        if text.lstrip().startswith('#') or '=>' in outer or 'if' in outer:
+            return False
+    if place == 'pattern-no-top-alt':
+        if set(outer_tokens(text)) & {'=', ':', 'else'}:
+            return False
+    stack, in_string = [], False
+    for ch in text:
+        if in_string:
+            in_string = ch != '"'
+        elif ch == '"':
+            in_string = True
+        elif ch in OPEN:
+            stack.append(CLOSE[OPEN.index(ch)])
+        elif ch in CLOSE:
+            if not stack or stack.pop() != ch:
+                return False
+        elif ch == ';' and not stack:
+            return False
+    return not stack
+
+
+cats = {}
+
+
+def category(name, place, texts):
+    cats[name] = (place, list(texts))
+
+
+def types(name, texts):
+    """A category of types in the place type."""
+    category(name, 'type', texts)
+
+
+def types2(name, texts):
+    """A category of types in the places type and type-no-bounds."""
+    texts = list(texts)
+    category(name, 'type', texts)
+    category(name + '-nb', 'type-no-bounds', texts)
+
+
+def params(name, texts):
+    """A category of generic parameters, after `<`."""
+    category(name, 'generic-params', ['<' + (' ' + t if t else '') for t in texts])
+
+
+def wheres(name, texts):
+    """A category of where clauses, after `where`."""
+    category(name, 'where-clause', ['where' + (' ' + t if t else '') for t in texts])
+
+
+def pats2(name, texts):
+    """A category of patterns in the places pattern and pattern-no-top-alt."""
+    texts = list(texts)
+    category(name, 'pattern', texts)
+    category(name + '-nta', 'pattern-no-top-alt', texts)
+
+
+# Paths, and generic arguments closed by `>` and by `>>`.
+types('path5', seqs(['a', '::', '<', '>', '>>', ','], 1, 5))
+
+# Generic arguments of each kind: lifetimes, types, constants
+# (literals, negated literals, blocks), bindings, and bounds.
+types('arg4', seqs(['a<', '>', "'a", 'a', '1', '-', '{1}', ',', '=', ':'], 1, 4))
+
+# Associated item constraints, whose name is a type path segment
+# in rustc's parser (S16).
+types2('assoc4', seqs(['a<A', '=', ':', '>', '+', 'u8', ',', '::<', '()'], 1, 4))
+
+# Qualified paths.
+types('qpath5', seqs(['<a', 'as', 'a>', '>', '::a', '::'], 1, 5))
+
+# The arguments of function traits, in paths.
+types2('fn-trait5', seqs(['a', '(', ')', '->', ',', '::'], 1, 5))
+
+# Reference types, and what follows them.
+types2('ref5', seqs(['&', '&&', "'a", 'mut', 'a', '+'], 1, 5))
+
+# Raw pointer types.
+types2('ptr5', seqs(['*', 'const', 'mut', 'a', '+', '&'], 1, 5))
+
+# Trait objects and impl trait types, with and without `dyn`.
+types2('bounds5', seqs(['dyn', 'impl', 'a', '+', "'a", '?'], 1, 5))
+
+# Bounds and types in parentheses.
+types2('paren5', seqs(['dyn', 'a', '+', '(', ')', '?'], 1, 5))
+
+# Higher-ranked types and bounds.
+types2('for4', seqs(['for', '<', '>', "'a", 'a', 'dyn', '+', 'fn()'], 1, 4))
+
+# Use bounds.
+types2('use4', seqs(['use', '<', '>', "'a", 'a', 'impl', '+', '(', ')'], 1, 4))
+
+# Bare function types.
+types2('fn5', seqs(['fn', '(', ')', '->', 'a', ','], 1, 5))
+
+# The parameters of bare function types, with names, patterns,
+# self parameters, and `...` (S16).
+types('fn-param4', seqs(['fn(', ')', 'a', ':', '_', '...', ',', 'mut', '&', 'self'], 1, 4))
+
+# The qualifiers of bare function types.
+types('fn-qual4', seqs(['unsafe', 'extern', '"C"', 'fn()', "for<'a>", 'const', 'async',
+                        'safe'], 1, 4))
+
+# Tuple, parenthesized, array, and slice types.
+types('tuple5', seqs(['(', ')', '[', ']', ';', 'a', ','], 1, 5))
+
+# The lengths of array types.
+types('array4', seqs(['[a;', ']', '1', '-', '{1}', 'a', '!', '()', '::'], 1, 4))
+
+# The never type, the inferred type, and the keywords of paths.
+types('atom4', seqs(['!', '_', 'Self', 'self', 'crate', 'super', '::', 'a'], 1, 4))
+
+# typeof, and $crate, which is not a path segment in source text.
+types('typeof3', seqs(['typeof', '(1)', '(', ')', '1', 'a', '$crate', '::'], 1, 3))
+
+# Macro invocations.
+types('mac4', seqs(['a', '!', '()', '[]', '{}', '::', '!()'], 1, 4))
+
+# Types made from a few atoms and bounds with the type constructors,
+# to two levels, as in the generated types of tests/parser.lisp:
+# the constructors whose last part is a type where `+` is not allowed
+# (the output of a function trait, the type after `&` and after `*`,
+# the return type of a bare function type), also as the first bound
+# of a trait object with a bound after it, and the generic arguments,
+# paths, and parameters that hold a type.
+
+ATOMS = ['u8', '!', '_', '()', 'T::A', 'Self', 'self::A']
+BOUNDS = ['Tr', '?Sized', "for<'a> Tr", '(Tr)', "use<'a>", "'a", "(use<'a>)"]
+
+
+def bound_lists():
+    # Lists of zero, one, and two bounds, each without and with a final +.
+    for bs in [[]] + [[b] for b in BOUNDS] + [[b, c] for b in BOUNDS for c in BOUNDS]:
+        text = ' + '.join(bs)
+        yield text
+        yield (text + ' +') if text else '+'
+
+
+def trait_objects(bound_texts):
+    for b in bound_texts:
+        yield ('impl ' + b).rstrip()
+        yield ('dyn ' + b).rstrip()
+        if b:
+            yield b
+
+
+def wrap(x):
+    return ['(%s)' % x, '(%s,)' % x, '*const %s' % x, '*mut %s' % x, '[%s]' % x,
+            'fn() -> %s' % x, 'fn(%s)' % x, '<%s>::A' % x,
+            '&%s' % x, '&mut %s' % x, "&'a %s" % x, "&'a mut %s" % x,
+            '&&%s' % x, '&&mut %s' % x, "&&'a %s" % x, "&&'a mut %s" % x]
+
+
+def holders(x):
+    fb = 'Fn() -> %s' % x
+    return (list(trait_objects([fb + ' + Send', fb + ' +', fb])) +
+            ['Foo<%s>' % x, 'Foo<%s,>' % x, 'Foo<A = %s>' % x, 'Fn() -> %s::b' % x,
+             '<%s as Tr>::A' % x, 'fn(p: %s)' % x, 'fn(self: %s)' % x])
+
+
+LEVEL1 = [w for a in ATOMS for w in wrap(a)] + list(trait_objects(bound_lists()))
+types2('struct', LEVEL1 + [w for x in LEVEL1 for w in wrap(x)] +
+       [h for x in LEVEL1 for h in holders(x)])
+
+# Generic parameters: lifetimes, types, bounds, and defaults.
+params('gp5', seqs(['T', "'a", ':', ',', '>', '+'], 0, 5))
+
+# Const parameters and their defaults.
+params('gp-const4', seqs(['const', 'N', ':', 'u8', '=', '1', '{1}', '-', '>', ','], 0, 4))
+
+# Defaults of type parameters, and relaxed bounds.
+params('gp-default4', seqs(['T', '=', 'u8', ':', 'Tr', '>', ',', "'a", '?'], 0, 4))
+
+# Attributes on generic parameters.
+params('gp-attr4', seqs(['#[a]', 'T', "'a", 'const N: u8', ',', '>'], 0, 4))
+
+# Lists of up to two parameters from a set, with and without a final comma.
+PARAMS = ["'a", "'a: 'b", "'a: 'b + 'c", "'a:", "'a: 'b +", 'T', 'T: Tr', "T: Tr + 'a",
+          'T: ?Sized', 'T = u8', 'T: Tr = u8', 'T:', 'T: Tr +', 'const N: u8',
+          'const N: u8 = 1', 'const N: u8 = {1}', 'const N: u8 = -1', 'const N: u8 = a',
+          'const N: u8 = a::b', 'const N: u8 = a::<u8>', '#[a] T', "#[a] 'a",
+          '#[a] const N: u8']
+params('gp-struct', [(', '.join(ps) + c + ' >').strip()
+                     for ps in [[]] + [[p] for p in PARAMS] +
+                     [[p, q] for p in PARAMS for q in PARAMS]
+                     for c in ['', ',']])
+
+# Where clauses: bounds of types and of lifetimes.
+wheres('wc5', seqs(['T', ':', 'Tr', '+', ',', "'a"], 0, 5))
+
+# Higher-ranked items, and equality of types (S16).
+wheres('wc-for4', seqs(["for<'a>", 'T', ':', 'Tr', "&'a T", ',', '=', '==', '+'], 0, 4))
+
+# Qualified paths in where clauses, and generic parameters after `where`.
+wheres('wc-path4', seqs(['<', '>', 'T', 'as', '::', ':', 'Tr', 'A'], 0, 4))
+
+# Lists of up to two items from a set, with and without a final comma.
+ITEMS = ['T: Tr', 'T:', "'a: 'b", "'a:", "T: Tr + 'a", 'T: Tr +', "for<'a> T: Tr",
+         "T: for<'a> Tr<'a>", "for<'a> &'a T: Tr", "&'a T: Tr", '<T as Tr>::A: Tr',
+         'T::A: Tr', 'T = u8', 'T == u8', 'T: ?Sized', "T: use<'a>", '[T; 1]: Tr',
+         'T: Fn() -> u8', 'T: Fn() -> u8 + Send', '(T): Tr', "'a: 'b + 'c", "T: 'a",
+         'Vec<T>: Tr', 'dyn Tr: Tr', 'fn(): Tr', 'T: (Tr)', 'T: (Tr) + Send',
+         "T: ?for<'a> Tr", '#[a] T: Tr']
+wheres('wc-struct', [', '.join(its) + c
+                     for its in [[]] + [[i] for i in ITEMS] +
+                     [[i, j] for i in ITEMS for j in ITEMS]
+                     for c in ['', ',']])
+
+# Macro invocations with paths of each kind, with arguments or not:
+# in a type, where rustc's parser reads a type path, and in the length
+# of an array type and in a block that is a const argument, which are
+# expressions, where it reads a path in an expression.
+MAC_PATHS = ['a', 'a::b', '::a', 'Self', 'self::a', 'a<u8>', 'a::<u8>', 'a<u8>::b',
+             'a::<u8>::b', "a<'x>", 'a<A = u8>', 'a()', 'a::()', 'a(u8) -> u8', 'a::(u8)',
+             '<T>::a', '<T as Tr>::a', 'a::b<u8>']
+types('mac-path', [t for p in MAC_PATHS for d in ['()', '[]', '{}']
+                   for t in [p + '!' + d, '[u8; ' + p + '!' + d + ']',
+                             'Foo<{' + p + '!' + d + '}>']])
+
+# Hand-picked cases: those of tests/parser.lisp, those where rustc's
+# parser accepts more than the Reference (S16 and R7), and forms of
+# unstable features, which rustc rejects before expansion.
+HAND_TYPES = [
+    'u8', 'std::vec::Vec<T>', '::std::Vec<T>', 'Self', 'self::T', 'crate::m::T', 'super::T',
+    'T::A<u8>', 'Foo::<u8>', 'Foo<a::b>', 'Vec<u8>', 'Vec<Vec<u8>>', 'Vec<Vec<Vec<u8>>>',
+    'Vec<u8>>', "Foo<'a>", "Foo<'a, T, 3, {N}, -1, true>", 'Foo<-1>', 'Foo<>', 'Foo<u8,>',
+    'Iterator<Item = u8>', 'Iterator<Item: Clone + Send>', 'Iterator<Item:>',
+    "Tr<A<'a> = u8>", "Foo<'a, T, 3, Item = u8, Item: Clone>", "Box<'a + Send>",
+    'Fn(u8, u16) -> bool', 'FnOnce()', 'Foo::(u8)', 'Tr<A::<u8>: Send>',
+    "Tr<A::<'static> = u8>", 'Tr<Self = u8>', 'Tr<self = u8>', 'Tr<A(u8) = u8>',
+    'Tr<::A = u8>', '<T as Trait>::Assoc', '<T>::Assoc', '<Vec<T> as IntoIterator>::Item',
+    '<<A as B>::C as D>::E', '<T as Tr>', "&'a mut T", "&&'a mut T", '*const T',
+    '*mut [u8; 4]', "&mut 'a T", '*T', '&&T', '[u8]', '[u8; N]', '[u8; {N}]', '()',
+    '(u8,)', '(u8, u16)', '(u8)', '!', '_', 'fn()', 'fn(u8) -> u8',
+    'unsafe extern "C" fn(i32, ...)', "for<'a> fn(&'a u8) -> &'a u8",
+    'extern fn(x: u8, _: u16,)', "fn<'a>()", 'unsafe extern "C" fn(...)',
+    'unsafe extern "C" fn(_: u8, x: ...)', 'unsafe extern "C" fn(u8, ...,)', 'fn(_: ...)',
+    'fn(mut x: u8)', 'fn(&x: u8)', 'fn(&&x: u8)', 'fn(r#fn: u8)', 'fn(crate: u8)',
+    'fn(Self: u8)', 'fn(true: u8)', 'fn(&&self: u8)', 'fn(&&self)', 'fn(self)',
+    'fn(&self)', "fn(&'a mut self, u8)", 'fn(self: u8)', 'fn(mut self: Box<Self>)',
+    'fn(#[a] self)', 'fn(self,)', 'fn(self, u8,)', 'fn(u8, self)', 'fn(*mut self)',
+    'fn(&self: u8)', 'fn(mut true: u8)', 'fn(ref x: u8)', 'fn(&mut x: u8)',
+    'fn((a, b): u8)', 'fn(self self)', "fn(&'a mut self, x: ...)", 'typeof(x)',
+    'typeof(1)', 'typeof x', 'impl Trait', "impl Trait + 'a", "impl Sized + use<'a, T>",
+    "dyn Trait + Send + 'static", "dyn for<'a> Fn(&'a u8) -> u8 + Send",
+    'Box<dyn Fn() + Send>', 'Box<dyn Send +>', 'dyn (Send) + Sync', 'Trait + Send',
+    '?Sized + Send', "'a + Send", "for<'a> Trait<'a> + Send", "use<'a>", 'impl', "'a",
+    "for<'a> 'a", "for<'a> ?Sized", "?for<'a> T", 'dyn (A + B)', '(Send) + Sync',
+    '(?Sized) + Sync', "(for<'a> Fn(&'a u8)) + Sync", '((T)) + U', '(T +) + U',
+    "(use<'a>) + Send", "Box<(use<'a>) + Send>", '&T + Send', 'impl A', "&dyn 'a",
+    'impl A + B', 'dyn A + B', 'dyn A +', 'T + U', 'm!()', 'a::b![x]', 'a::b!{x}', 'T<=',
+    "dyn Fn() -> &mut 'a + Send", "Box<dyn Fn() -> *const 'a + Send>",
+    "dyn Fn() -> fn() -> *const 'b + Send", "dyn Fn() -> &mut 'a",
+    'dyn Fn() -> dyn A + Send', "dyn Fn() -> fn() -> &'a dyn 'b + Send", 'Fn() -> T::b',
+    "for<'a> T + U", 'a::b', 'fn(self::A)', 'fn(x: u8)',
+    "dyn 'static", "&dyn 'static", 'dyn', 'impl +', 'dyn +', 'Iterator<Item: Send +>',
+    "dyn ~const Tr", 'impl const Tr', 'impl async Fn()', 'Tr<N = 3>', 'dyn* Tr',
+    'Tr<f(..): Send>', "unsafe<'a> &'a u8", '&pin mut u8', '&pin const u8', 'for<T> fn()',
+    'impl !Tr', 'dyn !Tr', "impl ?Sized", "dyn for<'a> ?Tr", 'impl use<>', "use<'a> + Tr",
+]
+types2('hand', HAND_TYPES)
+
+params('hand-gp', [t[1:].strip() for t in [
+    '<>', '<T,>', "<'a,>", '<#[attr] T>', "<'a: 'b + 'c>", "<'a:>", '<T:>', '<T: ?Sized>',
+    "<T: for<'a> Fn(&'a u8)>", '<T: (Send) + (?Sized)>', '<const N: usize = { 1 }>',
+    '<const N: usize = -1>', '<const N: usize = N>', '<const N: usize = crate>',
+    '<const N: usize = a::b>', '<Self>', "<'a = 'b>", '<T: A += B>', '<T: A + B += C>',
+    '<const N: usize = M::()>', "<'a, T>", "<T, 'a>", '<const N: u8, T>',
+    '<T: ~const Tr>', '<const N: u8 = true>', "<const N: u8 = 'a'>", '<const N: u8 = "a">',
+    '<const N: u8 = -a>', '<const N: u8 = {}>', '<const N: u8 = 1 + 1>',
+    '<const N: u8 = a!()>', '<const N: u8 = r#a>', '<const N: u8 = self>',
+    '<const N: u8 = Self>', '<const N: u8 = super>', '<const N: u8 = ::a>',
+    '<const N: u8 = <a>::b>', '<const N>', '<const N: u8 =>', '<T: async Fn()>',
+    "<'a: 'b +>", "<'static>", "<'_>", "<r#T>", '<_>', '<T: Tr<A = u8>>',
+    '<T: Tr<A = u8>>>', "<T: 'a + Tr>",
+]])
+
+wheres('hand-wc', [t[5:].strip() for t in [
+    'where', 'where T:', 'where T: Send +', "where for<'a> for<'b> T: Copy",
+    'where ?Sized: Copy', "where 'a + Send: Copy", 'where T', 'where <T>::A: Copy',
+    "where <'a>", 'where T = U', 'where T == U', "where for<'a> T = U,",
+    'where T = U, V: Copy', 'where <T as Tr>::A: Copy', 'where T: ~const Tr',
+    'where T: async Fn()', "where 'a: 'b +", "where 'a: Tr", "where 'a", 'where ,',
+    'where T: Tr,,', "where for<'a> 'a: 'b", "where T: for<'a> 'a", 'where #[a] T: Tr',
+    'where T: Tr<A = u8>', "where <T as Tr<'a>>::A: Copy", 'where T: Iterator<Item:>',
+    'where dyn Tr + Send: Copy', 'where impl Tr: Copy', 'where T: !Tr', 'where T: ?Tr',
+]])
+
+# Patterns, in a match arm, where they can have alternatives,
+# and in a let statement, where they cannot.
+
+# Literals, with and without `-`, and range operators; `-` before any
+# literal and any literal as a bound (S16); a number with an invalid
+# suffix (SC26).
+pats2('pat-lit4', seqs(['1', '-', "'a'", 'true', '..', '..=', '...', 'x', '1x'], 1, 4))
+
+# Identifier patterns: `ref`, `mut`, `@`, and rest patterns after `@`.
+pats2('pat-ident5', seqs(['x', 'ref', 'mut', '@', '_', '..'], 1, 5))
+
+# Tuple and grouped patterns, and rest patterns in them (SC25).
+pats2('pat-tuple5', seqs(['(', ')', ',', 'x', '..', '|'], 1, 5))
+
+# Slice patterns.
+pats2('pat-slice5', seqs(['[', ']', ',', 'x', '..', '@'], 1, 5))
+
+# Reference patterns, and range patterns after `&` (S16).
+pats2('pat-ref4', seqs(['&', '&&', 'mut', 'x', '0', '..=', '...', '(', ')'], 1, 4))
+
+# Paths, struct and tuple struct patterns, and macro invocations.
+pats2('pat-path4', seqs(['a', '::', '::<u8>', '{', '}', '(', ')', '!', 'x', ','], 1, 4))
+
+# Qualified paths, as path patterns and as bounds of range patterns.
+pats2('pat-qpath4', seqs(['<T>', '<T as Tr>', '::', 'A', '..', '..=', '{}', '()'], 1, 4))
+
+# Alternatives, and `||`, which does not separate them.
+pats2('pat-alt4', seqs(['|', '||', 'a', '(', ')', ',', '1', '..'], 1, 4))
+
+# Bounds of range patterns, and the tokens after `..` at which rustc's
+# parser reads a bound in order to report an error (SC23).
+pats2('pat-range4', seqs(['a', '..', '..=', '...', '-', '1', "'a", '.', '(1)'], 1, 4))
+
+# Numbers with suffixes, at the start of a pattern and elsewhere (SC26).
+NUMBERS = ['1', '1u8', '1i128', '1usize', '1f32', '1f16', '1x', '1e5', '1e5x', '1.0',
+           '1.0f64', '1.0x', '0b1', '0b1u8', '0b1f32', '0x1f32', '0xfu8', '0o7f32',
+           '1_000u8', '340282366920938463463374607431768211455u128',
+           '340282366920938463463374607431768211456u128',
+           '340282366920938463463374607431768211456', '"s"x', "'a'x"]
+pats2('pat-num', [c.replace('N', n) for n in NUMBERS
+                  for c in ['N', '-N', 'N..', 'N..=9', '0..N', '..N', 'N...9', '&N', '(N)',
+                            'x @ N', 'S { N: x }', 'S { N }']])
+
+# Fields of struct patterns: a tuple index alone (S16), the suffixes of
+# tuple indices (SC27), `..`, and forms of unstable features.
+FIELDS = ['x', 'ref x', 'mut x', 'ref mut x', 'mut ref x', 'box x', 'x: y', 'x: A | B',
+          '0: y', '0', 'ref 0', '0u32: y', '0u8: y', '0x1: y', '00: y', '#[a] x',
+          '#[a] x: y', '..', '#[a] ..', '_', '...', 'ref x: y', 'r#fn: y', 'fn: y', 'x: ..']
+pats2('pat-struct', ['S { %s%s }' % (', '.join(fs), c) if fs else 'S {}'
+                     for fs in [[]] + [[f] for f in FIELDS] +
+                     [[f, g] for f in FIELDS for g in FIELDS]
+                     for c in ['', ',']])
+
+# Macro invocations with paths of each kind, with arguments or not:
+# rustc's parser reads them as paths in an expression (S16).
+pats2('pat-mac', [p + '!' + d for p in MAC_PATHS for d in ['()', '[]', '{}']])
+
+# Hand-picked cases: those of tests/parser.lisp, and forms of
+# unstable features, some of which rustc rejects before expansion.
+HAND_PATTERNS = [
+    '1', '-1', '- 1.5', "'a'", "b'a'", '"s"', 'r#"s"#', 'true', 'x', 'r#match', 'ref x',
+    'mut x', 'ref mut x', 'x @ 1..=5', 'x @ Some(y)', 'mut x @ y @ z', '_', '..', 'match',
+    'mut mut x', 'mut (a, b)', 'mut _', 'mut self', 'ref self', 'ref x(y)', 'x @ 1 @ y',
+    '-x', '--1', "'a", 'let x', '-true', '-"a"', "-'a'", '0..5', '0..=5', '0..', '..5',
+    '..=5', '0...5', "'a'..='z'", '-5..=-1', 'A..=B', 'a::B..', '<T>::A..=<T as Tr>::B',
+    '...5', '(1)..2', "0..'a", 'true..=false', '"a".."b"', 'b"a"..', '&x', '&&x', '& &x',
+    '&mut x', '&mut mut x', '&&mut x', '&(0..=5)', '&..', '&0...5', '&0..=5', '&0..',
+    '&..5', "&'a x", '()', '(x,)', '(x, y)', '(x, y,)', '(..)', '(..,)', '(x, ..)', '(x)',
+    '(|x)', '(|..)', '(a | b)', '[]', '[x, .., y]', '[x @ .., y,]', '[a.., b]', '(,)',
+    '[,]', 'S {}', 'S { .. }', 'S { x, .. }', 'S { ref mut x, y: Some(z), 0: w }',
+    'S { #[a] x, #[b] y: A | B }', 'a::S::<u8> { x }', 'Self { .. }', 'S()', 'S(x, ..)',
+    'S(x,)', 'a::b::<u8>(x)', 'self::A(x)', 'S { .., }', 'S { .., x }', '<T>::A { }',
+    '<T>::A(x)', '::x', 'a::b', 'x::<u8>', '<T>::A', '<T as Tr>::A::B', 'Self', 'self',
+    'crate', 'super::A', 'a::(b)', 'a::(b)(c)', 'x<u8>', 'x::', 'x::*', 'm!()',
+    'a::b!{x}', 'a::<u8>!()', 'deref!(x)', 'a<u8>!()', '<T>::m!()', 'm!', 'a | b',
+    '|a | b', '| a', '0..=1 | 5..', 'a |', 'a || b', '|| a', 'mut ref x', 'box x',
+    'box (a, b)', '!', 'Some(!)', '(x if true)', 'Some(x if true)', 'const { 1 }',
+    'const { 1 }..=2', 'builtin # deref(x)', 'yield', 'gen', 'async', 'dyn', 'union',
+    'safe', 'raw', 'default', 'macro_rules', 'x y', 'x, y', 'S { x } { y }',
+]
+pats2('pat-hand', HAND_PATTERNS)
+
+out = sys.argv[1]
+os.makedirs(out, exist_ok=True)
+total = 0
+for name, (place, texts) in cats.items():
+    seen, uniq = set(), []
+    for t in texts:
+        if keep(place, t) and t not in seen:
+            seen.add(t)
+            uniq.append(t)
+    json.dump([{'id': f'{name}:{i}', 'place': place, 'text': t} for i, t in enumerate(uniq)],
+              open(os.path.join(out, name + '.json'), 'w', encoding='utf-8'), ensure_ascii=True)
+    print(f'{name:16s} {place:16s} {len(uniq):6d}')
+    total += len(uniq)
+print(f'{"total":33s} {total:6d}')

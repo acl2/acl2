@@ -98,7 +98,23 @@
       are what these definitions say,
       and that some characters, such as U+0345,
       are both, as the note on [Unicode, Table 3-17] says:
-      see @(see cased) and @(see case-ignorable)."))
+      see @(see cased) and @(see case-ignorable).")
+    (xdoc::li
+     "The simple and full case mappings
+      [Unicode, Section 3.13.1, and UAX #44, Section 5.3],
+      with the proof that they agree:
+      see @(see case-mappings).
+      The default case conversions toUppercase and toLowercase
+      of a string, with the casing context @('Final_Sigma'),
+      and toTitlecase of a string that is one word
+      [Unicode, Section 3.13.2, R1 to R3, and Table 3-17]:
+      see @(see case-conversions).
+      The properties @('Changes_When_Lowercased'),
+      @('Changes_When_Uppercased'), @('Changes_When_Titlecased')
+      and @('Changes_When_Casemapped'),
+      with the proofs that they are what
+      [Unicode, Section 3.13.4, D139 to D141 and D143] defines:
+      see @(see case-detection)."))
    (xdoc::p
     "From [UAX #15], Unicode Normalization Forms:")
    (xdoc::ul
@@ -265,9 +281,14 @@
       with the semantics in which the first match is taken:
       see @(see grapheme-cluster-regular-expressions).
       That they determine the same boundaries as the rules
-      [UAX #29, Section 6.3] is checked,
-      on the test file of the boundaries and on many lists,
-      but not proved.")
+      [UAX #29, Section 6.3] is proved,
+      for the extended and the legacy grapheme clusters
+      of every text:
+      see @(see grapheme-cluster-regex-equivalence).
+      The rules as a state machine,
+      which finds the boundaries in one pass over a text
+      [UAX #29, Section 6.3]:
+      see @(see grapheme-cluster-states).")
     (xdoc::li
      "The boundaries of the Hangul syllable blocks
       [UAX #29, Section 8, Table 6],
@@ -548,7 +569,10 @@
      unless its @('General_Category') changes,
      as that of U+0295 does from 16.0.0 to 17.0.0:
      see @(see alphabetic-across-versions)
-     and the similar topics of the other four properties.")
+     and the similar topics of the other four properties.
+     Nor are the case mappings:
+     the uppercase mapping of U+A7D3 changes from 16.0.0 to 17.0.0
+     (see @(see case-mappings-examples)).")
 
    (xdoc::h3 "What is not modeled")
    (xdoc::p
@@ -558,8 +582,15 @@
     (xdoc::li
      "From [Unicode] and [UAX #44]:
       the named sequences [Unicode, Section 4.8];
-      case mappings, case folding and the conversions of case
-      [Unicode, Section 3.13];
+      case folding and caseless matching
+      [Unicode, Sections 3.13.3 and 3.13.5],
+      with the property @('Changes_When_Casefolded');
+      the conversion toTitlecase of a string of several words,
+      which needs the word boundaries;
+      the predicates on strings of [Unicode, Section 3.13.4],
+      of which the library has the properties of code points;
+      the case mappings tailored for a language,
+      which are the lines of @('SpecialCasing.txt') with a language;
       numeric values other than those of the decimal digits;
       the property @('Bidi_Mirrored');
       @('Joining_Type') and the other properties
@@ -608,16 +639,27 @@
      "From [UAX #29]:
       the boundaries of words and of sentences,
       with what [UAX #29, Section 6.1] says of them,
-      apart from the property @('Word_Break');
-      and the proof that the regular expressions of the grapheme clusters
-      determine the same boundaries as the rules,
-      which is checked but not proved.
+      apart from the property @('Word_Break').
       Also [UAX #14], line breaking.")
     (xdoc::li
      "From [UTS #39]:
-      whether a string has a whole-script confusable at all
-      [UTS #39, Section 4.1];
-      and the restriction levels [UTS #39, Section 5.2].")
+      the check of a string against
+      the General Security Profile for Identifiers,
+      in which canonical equivalence applies [UTS #39, Section 3.1],
+      of which the library has the properties of the code points;
+      the rules for joiners inside identifiers
+      [UTS #39, Section 3.1.1.1];
+      the security profile for email addresses [UTS #39, Section 3.3],
+      whose part for the domain needs [UTS #46];
+      whether a string has a whole-script confusable,
+      which scripts its whole-script confusables are in,
+      and whether it has a mixed-script confusable
+      [UTS #39, Sections 4.1 and 4.2];
+      the sets of scripts that cover a string [UTS #39, Section 5.1];
+      the restriction levels [UTS #39, Section 5.2];
+      the optional checks [UTS #39, Section 5.4];
+      and the intentional confusables of the file @('intentional.txt')
+      [UTS #39, Section 7].")
     (xdoc::li
      "From [UTS #55]:
       whether a chunk of an identifier is confusing
@@ -758,20 +800,44 @@
       and @(tsee uppercase-p)),
       and so are the general categories of numbers and of controls
       that its tests @('char::is_numeric') and @('char::is_control') use.
-      Its conversions of case are the case mappings,
-      which are not here;
-      the conversion of a string to lowercase
-      also uses the cased and case-ignorable characters,
-      which are here (see @(tsee cased-p) and @(tsee case-ignorable-p)).
+      Its conversions of the case of a character
+      are the full case mappings, without tailoring
+      [The Rust Standard Library, `char::to_lowercase'
+      and `char::to_uppercase'],
+      which are here (see @(tsee lowercase-mapping)
+      and @(tsee uppercase-mapping)),
+      and its conversions of the case of a string
+      are toLowercase, with the casing context @('Final_Sigma'),
+      and toUppercase
+      [The Rust Standard Library, `str::to_lowercase'
+      and `str::to_uppercase'],
+      which are here (see @(tsee to-lowercase) and @(tsee to-uppercase)).
       So this library is sufficient for a model
-      of the tests of the standard library,
-      and not of its conversions of case.
+      of these tests and conversions of the standard library.
+      Its titlecase mapping of a character,
+      which is only in the nightly builds
+      [The Rust Standard Library, `char::to_titlecase'],
+      is here too (see @(tsee titlecase-mapping));
+      its case folding of a character,
+      which is also only in the nightly builds
+      [The Rust Standard Library, `char::to_casefold_unnormalized'],
+      is not.
+      Its lossy decoding of UTF-8
+      [The Rust Standard Library, `String::from_utf8_lossy']
+      replaces each maximal subpart of an ill-formed sequence by U+FFFD
+      [Unicode, Section 3.9.6], which is not here.
       The warnings of the Rust compiler
-      about identifiers that can be confused with each other
-      and about identifiers that mix scripts
-      rely on the skeleton and on the script sets of [UTS #39]:
-      see @(see confusable-detection)
-      and @(see mixed-script-detection).")
+      about uncommon characters in identifiers
+      and about identifiers that can be confused with each other
+      rely on the identifier status and type and on the skeleton
+      of [UTS #39]:
+      see @(see identifier-status) and @(see confusable-detection).
+      Its warning about identifiers that mix scripts
+      relies on the script sets of [UTS #39]
+      (see @(see mixed-script-detection))
+      and on a set of characters that the crate @('unicode-security')
+      derives from the confusables, the identifier status and the scripts
+      by rules of its own, which is not here.")
     (xdoc::li
      (xdoc::b "Scheme: sufficient.")
      " In Scheme as its sixth revised report defines it

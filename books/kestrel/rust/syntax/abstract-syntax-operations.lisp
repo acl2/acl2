@@ -104,13 +104,6 @@
   :type visibilityp
   :body (visibility-pub (irr-node-info)))
 
-(defirrelevant irr-macro-invocation
-  :short "A macro-invocation witness."
-  :type macro-invocationp
-  :body (make-macro-invocation :info (irr-node-info)
-                               :path (irr-simple-path)
-                               :tree (irr-token-tree)))
-
 (defirrelevant irr-use-tree
   :short "A use-tree witness."
   :type use-treep
@@ -138,7 +131,7 @@
 (defirrelevant irr-function-type-qualifiers
   :short "A witness of the qualifiers of function pointer types."
   :type function-type-qualifiersp
-  :body (make-function-type-qualifiers :unsafe nil :extern nil :abi nil))
+  :body (make-function-type-qualifiers :safety nil :extern nil :abi nil))
 
 (defirrelevant irr-arithmetic-or-logical-operator
   :short "An arithmetic-or-logical-operator witness."
@@ -329,7 +322,7 @@
   :type range-pattern-boundp
   :body (make-range-pattern-bound-literal :info (irr-node-info)
                                           :negative nil
-                                          :literal (irr-lit)))
+                                          :literal (irr-literal)))
 
 (defirrelevant irr-struct-pattern-field
   :short "A witness of the fields of struct patterns."
@@ -373,6 +366,13 @@
   :body (make-type-path :info (irr-node-info)
                         :leading-colons nil
                         :segments nil))
+
+(defirrelevant irr-macro-invocation
+  :short "A macro-invocation witness."
+  :type macro-invocationp
+  :body (make-macro-invocation :info (irr-node-info)
+                               :path (irr-type-path)
+                               :tree (irr-token-tree)))
 
 (defirrelevant irr-type-path-segment
   :short "A witness of the segments of type paths."
@@ -451,7 +451,6 @@
           simple-path-option
           visibility
           visibility-option
-          macro-invocation
           use-trees
           lifetime-bounds
           lifetime-bounds-option

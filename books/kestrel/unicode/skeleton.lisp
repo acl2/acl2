@@ -614,7 +614,10 @@
      Lists that are canonical equivalents are confusable;
      in particular, each list is confusable with itself,
      so the lists of interest
-     are the confusable ones that are not the same."))
+     are the confusable ones that are not the same.
+     Two confusable lists need not stay confusable
+     with the same code points put before them:
+     see @(see confusable-p-in-context)."))
   (equal (skeleton cps1 ver)
          (skeleton cps2 ver))
   :hooks (:fix)
@@ -667,3 +670,55 @@
              (equal (confusable-p cps1 (skeleton cps2 ver) ver)
                     (confusable-p cps1 cps2 ver)))
     :enable skeleton))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defsection confusable-p-in-context
+  :short "Confusable strings need not stay confusable
+          with the same characters around them."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "[UTS #39, Section 6.1] says that the data of the confusables
+     is closed under substrings:
+     if two strings @('X') and @('Y') are confusable,
+     so are @('AXB') and @('AYB'),
+     for any strings @('A') and @('B').
+     That does not hold in any supported version.
+     U+05C2 HEBREW POINT SIN DOT and U+0307 COMBINING DOT ABOVE
+     are confusable: the skeleton of each is U+0307.
+     After U+00E1 LATIN SMALL LETTER A WITH ACUTE they are not:
+     the two skeletons are U+0061, U+0307, U+0301
+     and U+0061, U+0301, U+0307.
+     The theorem @('confusable-p-in-context-counterexample')
+     says this for each supported version.")
+   (xdoc::p
+    "The reason is the canonical order of the combining marks.
+     The first step of the skeleton, which is NFD,
+     decomposes U+00E1 into U+0061 and the acute accent U+0301,
+     and puts U+05C2, whose canonical combining class is 25,
+     before the accent, whose class is 230.
+     The third step replaces U+05C2 by its prototype U+0307,
+     whose class is 230 too,
+     so the last step, which is NFD again,
+     leaves it before the accent.
+     In the other string, U+0307 is after the accent,
+     and it stays there, since the two have the same class.")
+   (xdoc::p
+    "None of these strings has a code point
+     that can make text be displayed from right to left,
+     so their skeletons here are those of the specification
+     (see @(tsee skeleton))."))
+
+  (defruled confusable-p-in-context-counterexample
+    (and (confusable-p '(#x05C2) '(#x0307) ver)
+         (not (confusable-p '(#x00E1 #x05C2) '(#x00E1 #x0307) ver)))
+    :use lemma
+    :prep-lemmas
+    ((defrule lemma
+       (and (confusable-p '(#x05C2) '(#x0307) (version-fix ver))
+            (not (confusable-p '(#x00E1 #x05C2)
+                               '(#x00E1 #x0307)
+                               (version-fix ver))))
+       :rule-classes nil
+       :enable version-fix-in-terms-of-version-case))))

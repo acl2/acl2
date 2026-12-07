@@ -291,14 +291,6 @@
                           :some (visibility-token-trees x.val)
                           :none nil))
 
-(define macro-invocation-token-trees ((x macro-invocationp))
-  :returns (trees token-tree-listp)
-  :short "Token trees of a macro invocation."
-  (b* (((macro-invocation x) x))
-    (append (simple-path-token-trees x.path)
-            (punct "!")
-            (list x.tree))))
-
 (define macro-tree-semicolon-p ((tree token-treep))
   :returns (yes/no booleanp)
   :short "Whether a semicolon follows the token tree
@@ -402,7 +394,7 @@
   :returns (trees token-tree-listp)
   :short "Token trees of the qualifiers of a function pointer type."
   (b* (((function-type-qualifiers x) x))
-    (append (if x.unsafe (kw "unsafe") nil)
+    (append (item-safety-option-token-trees x.safety)
             (if x.extern
                 (append (kw "extern") (abi-option-token-trees x.abi))
               nil))))
@@ -1517,7 +1509,7 @@
     (range-pattern-bound-case
      x
      :literal (append (if x.negative (punct "-") nil)
-                      (token-trees-of-token (token-lit x.literal)))
+                      (literal-token-trees x.literal))
      :path-expression (path-expression-token-trees x.path))
     :measure (range-pattern-bound-count x))
 
@@ -1537,7 +1529,11 @@
      :shorthand (append (attribute-list-token-trees x.attrs)
                         (if x.ref (kw "ref") nil)
                         (if x.mut (kw "mut") nil)
-                        (identifier-token-trees x.name)))
+                        (identifier-token-trees x.name))
+     :tuple-index-shorthand (append (attribute-list-token-trees x.attrs)
+                                    (if x.ref (kw "ref") nil)
+                                    (if x.mut (kw "mut") nil)
+                                    (tuple-index-token-trees x.index)))
     :measure (struct-pattern-field-count x))
 
   (define struct-pattern-field-list-token-trees
@@ -1739,6 +1735,15 @@
                               :some (type-path-fn-token-trees x.val)
                               :none nil)
     :measure (type-path-fn-option-count x))
+
+  (define macro-invocation-token-trees ((x macro-invocationp))
+    :returns (trees token-tree-listp)
+    :short "Token trees of a macro invocation."
+    (b* (((macro-invocation x) x))
+      (append (type-path-token-trees x.path)
+              (punct "!")
+              (list x.tree)))
+    :measure (macro-invocation-count x))
 
   (define generic-args-token-trees ((x generic-argsp))
     :returns (trees token-tree-listp)

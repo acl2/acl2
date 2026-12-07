@@ -251,6 +251,58 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; The case mappings, the case conversions and the properties of case
+; detection.
+
+; The simple and the full case mappings of the ASCII letters.
+(test (equal (simple-uppercase-mapping (char-code #\a) *v16*)
+             (char-code #\A)))
+(test (equal (simple-lowercase-mapping (char-code #\A) *v16*)
+             (char-code #\a)))
+(test (equal (simple-titlecase-mapping (char-code #\a) *v16*)
+             (char-code #\A)))
+(test (equal (uppercase-mapping (char-code #\z) *v17*)
+             (list (char-code #\Z))))
+(test (equal (lowercase-mapping (char-code #\0) *v18*)
+             (list (char-code #\0)))) ; a digit maps to itself
+
+; U+0149 LATIN SMALL LETTER N PRECEDED BY APOSTROPHE is uppercased to
+; U+02BC MODIFIER LETTER APOSTROPHE and N.
+(test (equal (to-uppercase '(#x0149) *v18*) '(#x02BC #x004E)))
+
+; U+1FB3 GREEK SMALL LETTER ALPHA WITH YPOGEGRAMMENI is uppercased to
+; two letters, and titlecased to one.
+(test (equal (to-uppercase '(#x1FB3) *v18*) '(#x0391 #x0399)))
+(test (equal (titlecase-mapping #x1FB3 *v18*) '(#x1FBC)))
+
+; A capital sigma alone is lowercased to U+03C3; at the end of a word,
+; also before an apostrophe or a digit, to the final sigma U+03C2.
+(test (equal (to-lowercase '(#x03A3) *v18*) '(#x03C3)))
+(test (equal (to-lowercase '(#x0027 #x039F #x03A3 #x0027) *v17*)
+             '(#x0027 #x03BF #x03C2 #x0027)))
+(test (equal (to-lowercase '(#x039F #x03A3 #x0027 #x0391) *v17*)
+             '(#x03BF #x03C3 #x0027 #x03B1)))
+(test (equal (to-lowercase '(#x0041 #x03A3 #x0031) *v18*)
+             '(#x0061 #x03C2 #x0031)))
+
+; Unicode 18.0.0 adds the cased letter U+1DF95, after which a capital
+; sigma does not end a word.
+(test (equal (to-lowercase '(#x0041 #x03A3 #x1DF95) *v17*)
+             '(#x0061 #x03C2 #x1DF95)))
+(test (equal (to-lowercase '(#x0041 #x03A3 #x1DF95) *v18*)
+             '(#x0061 #x03C3 #x1DF95)))
+
+; The titlecase conversion of a word with a digraph.
+(test (equal (to-titlecase-word '(#x01C6 #x0041) *v16*) '(#x01C5 #x0061)))
+
+; The numbers of code points of the properties of case detection.
+(test (equal (range-list-size (changes-when-lowercased-ranges *v17*)) 1488))
+(test (equal (range-list-size (changes-when-uppercased-ranges *v17*)) 1580))
+(test (equal (range-list-size (changes-when-titlecased-ranges *v17*)) 1507))
+(test (equal (range-list-size (changes-when-casemapped-ranges *v17*)) 3037))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; Word_Break.
 
 (test (equal (code-point-word-break (char-code #\a) *v16*)

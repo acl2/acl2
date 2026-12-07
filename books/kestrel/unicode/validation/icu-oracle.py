@@ -42,7 +42,7 @@ Where the columns come from:
 
     xids, xidc, pws, bidic, fce, di, vs, jc, nchar, dep, pcm, psyn, ids,
     idc, emoji, epres, emod, ebase, ecomp, extpict, ri, wspace, gext,
-    alpha, lower, upper, cased, ci
+    alpha, lower, upper, cased, ci, cwl, cwu, cwt, cwcm
             the set of the code points that have the binary property
             (u_getBinaryPropertySet)
     ccc, gc, sc, bc, bidif, blk, idst, gcb, incb, wb
@@ -67,6 +67,14 @@ Where the columns come from:
             is.  The script reports how many there are.  ICU 79.1 gives
             no name for the Jurchen characters and the small seal
             characters of Unicode 18.0.0.
+    suc, slc, stc
+            u_toupper, u_tolower and u_totitle
+    uc, lc  u_strToUpper and u_strToLower, for the root locale, on the
+            code point alone
+    tc      ucasemap_toTitle, for the root locale, on the code point
+            alone, with the options U_TITLECASE_NO_BREAK_ADJUSTMENT and
+            U_TITLECASE_NO_LOWERCASE, so that the code point is mapped by
+            its Titlecase_Mapping whether it is cased or not
 
 A string is given to ICU in UTF-16.  A surrogate code point is given as
 the one code unit that it is.
@@ -95,6 +103,8 @@ BINARY = [
     ("gext", "Grapheme_Extend"),
     ("alpha", "Alphabetic"), ("lower", "Lowercase"), ("upper", "Uppercase"),
     ("cased", "Cased"), ("ci", "Case_Ignorable"),
+    ("cwl", "Changes_When_Lowercased"), ("cwu", "Changes_When_Uppercased"),
+    ("cwt", "Changes_When_Titlecased"), ("cwcm", "Changes_When_Casemapped"),
 ]
 
 COLUMNS = ["xids", "xidc", "pws", "bidic", "bidif", "ccc", "fce", "dm",
@@ -103,7 +113,8 @@ COLUMNS = ["xids", "xidc", "pws", "bidic", "bidif", "ccc", "fce", "dm",
            "dd", "emoji", "epres", "emod", "ebase", "ecomp", "extpict",
            "ri", "idst", "idty", "skel", "skelm", "wspace", "name",
            "correction", "gcb", "incb", "gext", "alpha", "lower", "upper",
-           "cased", "ci", "wb"]
+           "cased", "ci", "wb", "suc", "slc", "stc", "uc", "lc", "tc", "cwl",
+           "cwu", "cwt", "cwcm"]
 
 EXPLICIT_FORMATTING = {"LRE", "RLE", "LRO", "RLO", "PDF",
                        "LRI", "RLI", "FSI", "PDI"}
@@ -113,6 +124,7 @@ U_SHORT_PROPERTY_NAME, U_LONG_PROPERTY_NAME = 0, 1
 U_UNICODE_CHAR_NAME, U_CHAR_NAME_ALIAS = 0, 3
 U_DT_NONE, U_DT_CANONICAL = 0, 1
 U_BUFFER_OVERFLOW_ERROR = 15
+U_TITLECASE_NO_LOWERCASE, U_TITLECASE_NO_BREAK_ADJUSTMENT = 0x100, 0x200
 
 
 def die(message):
@@ -323,6 +335,26 @@ def main():
         check("u_charName")
         return name_buffer.value.decode()
 
+    # The case mappings.  The empty locale is the root locale.
+    simple_mappings = [
+        (column, function(name, c_int32, [c_int32]))
+        for column, name in (("suc", "u_toupper"), ("slc", "u_tolower"),
+                             ("stc", "u_totitle"))]
+    string_arguments = [c_void_p, c_int32, c_void_p, c_int32,
+                        ctypes.c_char_p, error_p]
+    full_mappings = [
+        (column, function(name, c_int32, string_arguments))
+        for column, name in (("uc", "u_strToUpper"),
+                             ("lc", "u_strToLower"))]
+    title_map = function("ucasemap_open", c_void_p,
+                         [ctypes.c_char_p, ctypes.c_uint32, error_p])(
+        b"", U_TITLECASE_NO_BREAK_ADJUSTMENT | U_TITLECASE_NO_LOWERCASE,
+        ctypes.byref(error))
+    check("ucasemap_open")
+    to_title = function("ucasemap_toTitle", c_int32,
+                        [c_void_p, c_void_p, c_int32, c_void_p, c_int32,
+                         error_p])
+
     out = sys.stdout
     out.write("#cp;" + ";".join(c + "@icu" for c in COLUMNS) + "\n")
     nameless = []
@@ -391,6 +423,18 @@ def main():
             row["name"] = "!"
             nameless.append(cp)
         row["correction"] = name_of(cp, U_CHAR_NAME_ALIAS)
+        for column, mapping in simple_mappings:
+            row[column] = str(mapping(cp))
+        length = put([cp])
+        for column, mapping in full_mappings:
+            result = mapping(dest, capacity, source, length, b"",
+                             ctypes.byref(error))
+            check(column)
+            row[column] = seq(from_utf16(dest, result))
+        result = to_title(title_map, dest, capacity, source, length,
+                          ctypes.byref(error))
+        check("ucasemap_toTitle")
+        row["tc"] = seq(from_utf16(dest, result))
         out.write("%d;%s\n" % (cp, ";".join(row[c] for c in COLUMNS)))
     if nameless:
         print("icu-oracle.py: u_charName gives no name for %d code points"

@@ -1,7 +1,7 @@
-# Differential tests of the input layer, lexer, tokenizer, and token-tree builder
+# Differential tests of the input layer, lexer, tokenizer, token-tree builder, and parser
 
 These scripts compare the ACL2 Rust input layer, lexer, tokenizer,
-and token-tree builder
+token-tree builder, and parser
 (the books in `kestrel/rust/syntax`) with rustc,
 and with the interpreter of the Rust Reference's lexical grammar,
 on generated short inputs, on generated whole files,
@@ -21,6 +21,9 @@ with rustc's table of symbols and with rustc.
 For the input layer, the inputs are the bytes of whole files,
 and the comparison is on the kind of error, if any,
 and on whether the file starts with a shebang.
+For the parser, the comparison is on whether both sides accept
+each input as a construct of its kind,
+and the ACL2 side also checks the parser against its specification.
 
 ## Requirements
 
@@ -85,6 +88,49 @@ Run the shell commands from this directory.
 
 After a change to the lexer, recertify and repeat steps 4 and 5;
 the rustc results stay valid.
+
+## Parsing
+
+The inputs of the parser are short too,
+each in a place where rustc reads one kind of construct:
+a type, where bounds are allowed and where they are not,
+generic parameters, a where clause,
+and a pattern, where alternatives are allowed at the top and where they are not
+(see "How the comparison works" below).
+The steps are those of the short inputs of the lexer,
+with other scripts and other names in `$DATA`.
+
+1. Generate the inputs (only after adding a category to `gen_parse_tests.py`):
+
+       python3 gen_parse_tests.py $DATA/parse-tests
+
+2. Run them through rustc.
+   Categories that already have a result file are skipped;
+   all of them take about 30 minutes per edition, with 4 jobs.
+
+       python3 run_rustc_parse.py $DATA/parse-tests $DATA/parse-rustc-1.87.0-2021 --edition 2021
+       python3 run_rustc_parse.py $DATA/parse-tests $DATA/parse-rustc-1.87.0-2024 --edition 2024
+
+3. Convert the inputs for ACL2:
+
+       python3 to_acl2.py $DATA/parse-tests.lsp $DATA/parse-tests
+
+4. Run them through the ACL2 lexer, tokenizer, token-tree builder, and parser
+   (a few seconds each):
+
+       (rust$::rv-go-parse "/data/parse-tests.lsp" "/data/parse-acl2-2021.lsp" (rust::edition-2021) state)
+       (rust$::rv-go-parse "/data/parse-tests.lsp" "/data/parse-acl2-2024.lsp" (rust::edition-2024) state)
+
+5. Compare:
+
+       python3 compare_parse.py $DATA/parse-tests $DATA/parse-rustc-1.87.0-2021 $DATA/parse-acl2-2021.lsp
+       python3 compare_parse.py $DATA/parse-tests $DATA/parse-rustc-1.87.0-2024 $DATA/parse-acl2-2024.lsp
+
+   The output gives the totals, then the disagreements in groups,
+   with a few examples each,
+   as for the lexer, with the same options.
+
+After a change to the parser, recertify and repeat steps 4 and 5.
 
 ## Whole files
 
@@ -426,6 +472,51 @@ Any other outcome says nothing, and is not compared.
 The texts under test are sequences of up to three pieces:
 whitespace characters, comments of each kind, and other characters.
 
+**The parser.**
+`run_rustc_parse.py` puts each input in an item
+that has the attribute `#[cfg(any())]`, at the place of the test:
+
+| Place | Probe |
+|---|---|
+| `type` | `type T = ` input `;` |
+| `type-no-bounds` | `type T = *const ` input `;` |
+| `generic-params` | `fn f ` input `() {}` |
+| `where-clause` | `fn f() ` input `{}` |
+| `pattern` | `fn f() { match x { ` input ` => {} } }` |
+| `pattern-no-top-alt` | `fn f() { let ` input `; }` |
+
+with a line feed after the input.
+rustc parses the item and removes it
+before the phases after its parser see it,
+so the only errors are those of its parser,
+and those of the check of unstable features
+that rustc makes on all the code that it parsed
+(`dyn* Tr` and `impl const Tr` are rejected there).
+The places are chosen so that what comes after the input
+cannot continue the construct, and nothing else in the item
+can take what the input has after the construct;
+for this, the inputs have no `;` outside delimiters,
+the inputs of types have no `where`,
+which a type alias may have after its type,
+the inputs of the match arm have no `=>` or `if` outside delimiters
+and do not start with `#`, which would start an attribute of the arm,
+and those of the `let` statement have no `=`, `:`, or `else`
+outside delimiters.
+The driver parses the input as the construct of its place,
+from the token trees of the input alone,
+and accepts it when the parser uses all the trees.
+On a tree that the parser returns, it also runs the checks
+of the tests in `tests/parser.lisp`:
+the tokens of the tree glue to the input;
+the tree is grammatical, followed by what follows the input in the probe;
+the parser returns the same tree from the tree's own token trees;
+and the derivation of the tree matches the grammar.
+It writes `:lex`, `:unbal`, or `:parse` when the lexer and the tokenizer,
+the token-tree builder, or the parser rejects the input;
+`:ok` when the parser accepts it and the checks hold;
+and otherwise the name of the check that fails,
+which should not happen.
+
 **Known gaps.**
 `compare.py` and `compare_bounds.py` tag a disagreement as a known gap
 when the input contains something on which the two sides are known
@@ -439,6 +530,18 @@ accept the characters that later versions of Unicode added
 (the categories `unicode17` and `xid-sample` have some).
 The tags are heuristics on the input text, in `known_gaps`,
 so read the examples of a tagged group before trusting it.
+`compare_parse.py` has two tags.
+`expression` is for an input of a type, generic parameters, or a where clause
+with an array length or a block
+that is an expression that the parser does not cover yet
+(it covers literals, negated literals, blocks, paths,
+and macro invocations, which the other constructs need).
+Such an expression can look like something else:
+in a block, `a<A = u8>!()` is the assignment `(a < A) = (u8 > !())`.
+`unstable` is for a pattern with syntax of an unstable feature
+that rustc's parser accepts, leaving it to a later check:
+a `box` pattern, and `mut ref` before the name of a field
+in a struct pattern, as in `S { mut ref x }`.
 
 ## Files
 
@@ -449,8 +552,11 @@ so read the examples of a tagged group before trusting it.
 | `run_rustc.py` | Runs inputs through rustc |
 | `to_acl2.py` | Converts inputs to code-point lists for ACL2 |
 | `input_format.py` | Whole files for the input layer: generates them, runs them through rustc, and compares |
-| `driver.lisp` | Runs inputs through the ACL2 input layer, lexer, tokenizer, and token-tree builder |
+| `driver.lisp` | Runs inputs through the ACL2 input layer, lexer, tokenizer, token-tree builder, and parser |
 | `compare.py` | Compares the results on short inputs |
+| `gen_parse_tests.py` | Generates the inputs of the parser, by category |
+| `run_rustc_parse.py` | Runs the inputs of the parser through rustc |
+| `compare_parse.py` | Compares the results of the parser |
 | `compare_files.py` | Compares the results on whole files |
 | `compare_results.py` | Compares two directories of results (two versions of rustc, or the Reference's interpreter and rustc) |
 | `compare_bounds.py` | Compares the token boundaries of the ACL2 lexer with those of the Reference's interpreter |

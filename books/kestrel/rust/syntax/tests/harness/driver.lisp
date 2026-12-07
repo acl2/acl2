@@ -14,12 +14,14 @@
 (include-book "../../token-tree-builder")
 (include-book "../../extra-grammatical-restrictions")
 (include-book "../../source-units")
+(include-book "../../parser")
+(include-book "../../abstract-syntax-derivations")
 
 (include-book "kestrel/file-io-light/read-objects-from-file" :dir :system)
 (include-book "kestrel/file-io-light/write-objects-to-file" :dir :system)
 
 ; The ACL2 side of the differential tests of the input layer, the lexer,
-; the tokenizer, and the token-tree builder
+; the tokenizer, the token-tree builder, and the parser
 ; (see the xdoc topic differential-testing, and README.md in this directory).
 ; Each entry point reads a file of test inputs
 ; written by to_acl2.py or by input_format.py,
@@ -30,12 +32,16 @@
 ; they are tools for testing, not part of the library.
 
 (local (in-theory (enable abnf::tree-listp-when-result-not-error
+                          acl2::nat-listp-when-result-not-error
                           lexemep-when-result-not-error
                           token+span-listp-when-result-not-error
                           lexeme+span-listp-when-result-not-error
                           token-tree-listp-when-result-not-error
                           source-textp-when-result-not-error
-                          source-unitp-when-result-not-error)))
+                          source-unitp-when-result-not-error
+                          typep-when-result-not-error
+                          generic-paramsp-when-result-not-error
+                          where-clausep-when-result-not-error)))
 
 (defrulel nat-listp-of-nthcdr
   (implies (nat-listp x)
@@ -688,4 +694,257 @@
   :parents nil
   (b* (((mv tests state) (rv-read-tests in state))
        (state (rv-write (rv-input tests edition nil) out state)))
+    (mv (len tests) state)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Parsing: (rv-go-parse in out edition state) reads the tests
+; that to_acl2.py makes of the inputs of gen_parse_tests.py,
+; in which each test is ("id" place cp1 cp2 ...),
+; and writes, for each test, ("id" x), where x is one of the following.
+; - :lex if the lexer or the tokenizer rejects the input.
+; - :unbal if the token-tree builder rejects its tokens.
+; - :parse if the parser returns an error, or does not use all the trees.
+; - :glue, :grammatical, :reparse, or :derivation
+;   if the parser returns a tree on which that check fails.
+;   The checks are those of the tests in tests/parser.lisp:
+;   the tokens of the tree glue to the input;
+;   the tree is grammatical, followed by what follows it in the probe;
+;   the parser returns the same tree, modulo node information,
+;   from the tree's own token trees;
+;   and the derivation of the tree matches the grammar,
+;   with the tokens of the tree as its leaves.
+;   This should not happen.
+; - :ok otherwise.
+; - :place if the place is not one of those below.
+; The place is where the probe of run_rustc_parse.py puts the input,
+; so it says what the input is parsed as, and what follows it:
+; for :type, a type, followed by ;
+; for :type-no-bounds, a type where bounds are not allowed, followed by ;
+; for :generic-params, generic parameters;
+; for :where-clause, a where clause, followed by {};
+; for :pattern, a pattern, followed by => {};
+; for :pattern-no-top-alt, a pattern without alternatives at the top,
+; followed by ;
+; It returns the number of tests.
+
+(define rv-parse-testp (x)
+  :returns (yes/no booleanp)
+  :parents nil
+  (and (consp x)
+       (stringp (car x))
+       (consp (cdr x))
+       (symbolp (cadr x))
+       (nat-listp (cddr x))))
+
+(std::deflist rv-parse-test-listp (x)
+  (rv-parse-testp x)
+  :parents nil
+  :true-listp t
+  :elementp-of-nil nil)
+
+(define rv-read-parse-tests ((fname stringp) state)
+  :returns (mv (tests rv-parse-test-listp) state)
+  :parents nil
+  (b* (((mv erp objects state) (acl2::read-objects-from-file fname state))
+       ((when erp)
+        (prog2$ (cw "Cannot open ~x0.~%" fname)
+                (mv nil state)))
+       (tests (and (consp objects) (car objects)))
+       ((unless (rv-parse-test-listp tests))
+        (prog2$ (cw "~x0 does not hold a list of tests of the parser.~%" fname)
+                (mv nil state))))
+    (mv tests state))
+  ///
+
+  (defrule state-p-of-rv-read-parse-tests
+    (implies (and (stringp fname)
+                  (state-p state))
+             (state-p (mv-nth 1 (rv-read-parse-tests fname state))))))
+
+; The token trees that follow the input in the probes.
+
+(define rv-semicolon ()
+  :returns (trees token-tree-listp)
+  :parents nil
+  (list (token-tree-leaf (make-token+span :token (token-punct ";")
+                                          :span (irr-span)))))
+
+(define rv-braces ()
+  :returns (trees token-tree-listp)
+  :parents nil
+  (list (make-token-tree-delimited :delim (delim-brace)
+                                   :open-span (irr-span)
+                                   :trees nil
+                                   :close-span (irr-span))))
+
+(define rv-fat-arrow-braces ()
+  :returns (trees token-tree-listp)
+  :parents nil
+  (cons (token-tree-leaf (make-token+span :token (token-punct "=>")
+                                          :span (irr-span)))
+        (rv-braces)))
+
+; The code points of the texts of tokens, put together.
+
+(define rv-token-codes ((tokens token+span-listp))
+  :returns (codes nat-listp)
+  :parents nil
+  (if (endp tokens)
+      nil
+    (append (lexeme-code-points
+             (lexeme-token (token+span->token (car tokens))))
+            (rv-token-codes (cdr tokens)))))
+
+; Whether a derivation matches a rule of the grammar,
+; and its string is the code points of the tokens of the token trees.
+
+(define rv-derivation-okp ((tree abnf::treep)
+                           (rule stringp)
+                           (trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :parents nil
+  (and (derivation-matches-p tree rule)
+       (equal (abnf::tree->string tree)
+              (rv-token-codes (token-tree-list->tokens trees)))))
+
+; The checks of the parsing of each kind of construct.
+
+(define rv-parse-type ((trees token-tree-listp)
+                       (allow-plus booleanp)
+                       (follow token-tree-listp))
+  :parents nil
+  (b* (((mv ty & rest) (parse-type allow-plus trees))
+       ((when (or (reserrp ty) (consp rest))) :parse)
+       (ty-trees (type-token-trees ty))
+       ((unless (token-tree-list-glues-p ty-trees trees)) :glue)
+       ((unless (type-grammaticalp ty allow-plus follow)) :grammatical)
+       ((mv ty2 & rest2) (parse-type allow-plus ty-trees))
+       ((unless (and (not (reserrp ty2))
+                     (atom rest2)
+                     (equal (type-erase-info ty2) (type-erase-info ty))))
+        :reparse)
+       ((unless (rv-derivation-okp (type-derivation ty allow-plus)
+                                   (if allow-plus "type" "type-no-bounds")
+                                   ty-trees))
+        :derivation))
+    :ok))
+
+(define rv-parse-generic-params ((trees token-tree-listp))
+  :parents nil
+  (b* (((mv params & rest) (parse-generic-params trees))
+       ((when (or (reserrp params) (consp rest))) :parse)
+       (params-trees (generic-params-token-trees params))
+       ((unless (token-tree-list-glues-p params-trees trees)) :glue)
+       ((unless (generic-params-grammaticalp params)) :grammatical)
+       ((mv params2 & rest2) (parse-generic-params params-trees))
+       ((unless (and (not (reserrp params2))
+                     (atom rest2)
+                     (equal (generic-params-erase-info params2)
+                            (generic-params-erase-info params))))
+        :reparse)
+       ((unless (rv-derivation-okp (generic-params-derivation params)
+                                   "generic-params"
+                                   params-trees))
+        :derivation))
+    :ok))
+
+(define rv-parse-where-clause ((trees token-tree-listp)
+                               (follow token-tree-listp))
+  :parents nil
+  (b* (((mv clause & rest) (parse-where-clause trees))
+       ((when (or (reserrp clause) (consp rest))) :parse)
+       (clause-trees (where-clause-token-trees clause))
+       ((unless (token-tree-list-glues-p clause-trees trees)) :glue)
+       ((unless (where-clause-grammaticalp clause follow)) :grammatical)
+       ((mv clause2 & rest2) (parse-where-clause clause-trees))
+       ((unless (and (not (reserrp clause2))
+                     (atom rest2)
+                     (equal (where-clause-erase-info clause2)
+                            (where-clause-erase-info clause))))
+        :reparse)
+       ((unless (rv-derivation-okp (where-clause-derivation clause)
+                                   "where-clause"
+                                   clause-trees))
+        :derivation))
+    :ok))
+
+(define rv-parse-pattern ((trees token-tree-listp)
+                          (follow token-tree-listp))
+  :parents nil
+  (b* (((mv pattern & rest) (parse-pattern trees))
+       ((when (or (reserrp pattern) (consp rest))) :parse)
+       (pattern-trees (pattern-token-trees pattern))
+       ((unless (token-tree-list-glues-p pattern-trees trees)) :glue)
+       ((unless (pattern-grammaticalp pattern follow)) :grammatical)
+       ((mv pattern2 & rest2) (parse-pattern pattern-trees))
+       ((unless (and (not (reserrp pattern2))
+                     (atom rest2)
+                     (equal (pattern-erase-info pattern2)
+                            (pattern-erase-info pattern))))
+        :reparse)
+       ((unless (rv-derivation-okp (pattern-derivation pattern)
+                                   "pattern"
+                                   pattern-trees))
+        :derivation))
+    :ok))
+
+(define rv-parse-pattern-no-top-alt ((trees token-tree-listp)
+                                     (follow token-tree-listp))
+  :parents nil
+  (b* (((mv pattern & rest) (parse-pattern-no-top-alt trees))
+       ((when (or (reserrp pattern) (consp rest))) :parse)
+       (pattern-trees (pattern-no-top-alt-token-trees pattern))
+       ((unless (token-tree-list-glues-p pattern-trees trees)) :glue)
+       ((unless (pattern-no-top-alt-grammaticalp pattern follow)) :grammatical)
+       ((mv pattern2 & rest2) (parse-pattern-no-top-alt pattern-trees))
+       ((unless (and (not (reserrp pattern2))
+                     (atom rest2)
+                     (equal (pattern-no-top-alt-erase-info pattern2)
+                            (pattern-no-top-alt-erase-info pattern))))
+        :reparse)
+       ((unless (rv-derivation-okp (pattern-no-top-alt-derivation pattern)
+                                   "pattern-no-top-alt"
+                                   pattern-trees))
+        :derivation))
+    :ok))
+
+(define rv-parse1 ((place symbolp) (nats nat-listp) (edition rust::editionp))
+  :parents nil
+  (b* ((nats (rv-normalize nats))
+       (toks (tokenize-rust nats edition))
+       ((when (reserrp toks)) :lex)
+       (trees (build-token-trees toks))
+       ((when (reserrp trees)) :unbal))
+    (case place
+      (:type (rv-parse-type trees t (rv-semicolon)))
+      (:type-no-bounds (rv-parse-type trees nil (rv-semicolon)))
+      (:generic-params (rv-parse-generic-params trees))
+      (:where-clause (rv-parse-where-clause trees (rv-braces)))
+      (:pattern (rv-parse-pattern trees (rv-fat-arrow-braces)))
+      (:pattern-no-top-alt (rv-parse-pattern-no-top-alt trees (rv-semicolon)))
+      (otherwise :place))))
+
+(define rv-parse ((tests rv-parse-test-listp)
+                  (edition rust::editionp)
+                  (acc true-listp))
+  :returns (results true-listp :hyp (true-listp acc))
+  :parents nil
+  (if (endp tests)
+      (revappend acc nil)
+    (rv-parse (cdr tests)
+              edition
+              (cons (list (caar tests)
+                          (rv-parse1 (cadar tests) (cddar tests) edition))
+                    acc)))
+  :guard-hints (("Goal" :in-theory (enable rv-parse-testp))))
+
+(define rv-go-parse ((in stringp)
+                     (out stringp)
+                     (edition rust::editionp)
+                     state)
+  :returns (mv (n natp) state)
+  :parents nil
+  (b* (((mv tests state) (rv-read-parse-tests in state))
+       (state (rv-write (rv-parse tests edition nil) out state)))
     (mv (len tests) state)))

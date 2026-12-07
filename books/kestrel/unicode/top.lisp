@@ -86,6 +86,8 @@
 (include-book "grapheme-clusters")
 (include-book "grapheme-clusters-normalization")
 (include-book "grapheme-cluster-regexes")
+(include-book "grapheme-cluster-states")
+(include-book "grapheme-cluster-regex-equivalence")
 (include-book "hangul-syllable-type-tables")
 (include-book "hangul-syllable-type")
 (include-book "indic-syllabic-category-tables")
@@ -99,6 +101,9 @@
 (include-book "alphabetic")
 (include-book "cased")
 (include-book "case-ignorable")
+(include-book "case-mappings")
+(include-book "case-conversions")
+(include-book "case-detection")
 (include-book "variation-sequences")
 (include-book "emoji-sequences")
 (include-book "coverage")
@@ -264,6 +269,18 @@
       which the definition of the case-ignorable characters uses:
       see @(see word-break-property).")
     (xdoc::li
+     "The simple and full case mappings of the characters,
+      the conversions of a string to uppercase and to lowercase,
+      in which the capital sigma at the end of a word
+      becomes the final small sigma,
+      the conversion of a word to titlecase,
+      and the properties that say whether these conversions
+      change a character,
+      with the proofs that the two kinds of mappings agree
+      and that the properties are what the Standard defines:
+      see @(see case-mappings), @(see case-conversions)
+      and @(see case-detection).")
+    (xdoc::li
      "The bidirectional control characters,
       which a lexer may have to reject or report:
       see @(see bidi-controls).")
@@ -332,8 +349,13 @@
       The clusters of canonically equivalent texts
       are canonically equivalent, except with one character:
       see @(see grapheme-clusters-of-canonical-equivalents).
-      The regular expressions of the grapheme clusters:
-      see @(see grapheme-cluster-regular-expressions).")
+      The rules as a state machine,
+      which finds the boundaries in one pass:
+      see @(see grapheme-cluster-states).
+      The regular expressions of the grapheme clusters,
+      with the proof that they determine the clusters of the rules:
+      see @(see grapheme-cluster-regular-expressions)
+      and @(see grapheme-cluster-regex-equivalence).")
     (xdoc::li
      "The @('Hangul_Syllable_Type') property,
       and the syllable blocks of the Hangul script:
@@ -481,7 +503,19 @@
       @('kestrel/unicode/grapheme-clusters-normalization')
       for the theorems about the grapheme clusters
       of canonically equivalent texts,
-      which loads @('grapheme-clusters') and @('normalization').")
+      which loads @('grapheme-clusters') and @('normalization');
+      @('kestrel/unicode/grapheme-cluster-states')
+      for @(tsee grapheme-clusters-from-state),
+      which loads @('grapheme-clusters');
+      @('kestrel/unicode/grapheme-cluster-regexes')
+      for @(tsee extended-grapheme-cluster-regex),
+      @(tsee legacy-grapheme-cluster-regex) and @(tsee regex-clusters),
+      which loads @('grapheme-clusters');
+      @('kestrel/unicode/grapheme-cluster-regex-equivalence')
+      for the theorems that the regular expressions
+      determine the clusters of the rules,
+      which loads @('grapheme-cluster-regexes')
+      and @('grapheme-cluster-states').")
     (xdoc::li
      "@('kestrel/unicode/variation-sequences')
       for @(tsee variation-sequence-p),
@@ -504,6 +538,18 @@
       and @('case-ignorable') also loads
       @('kestrel/unicode/word-break'),
       which is the part for @(tsee code-point-word-break).")
+    (xdoc::li
+     "@('kestrel/unicode/case-mappings')
+      for @(tsee uppercase-mapping), @(tsee lowercase-mapping),
+      @(tsee titlecase-mapping) and the simple case mappings,
+      which loads only the tables of the case mappings;
+      @('kestrel/unicode/case-conversions')
+      for @(tsee to-uppercase), @(tsee to-lowercase)
+      and @(tsee to-titlecase-word),
+      which loads @('case-mappings'), @('cased') and @('case-ignorable');
+      @('kestrel/unicode/case-detection')
+      for @(tsee changes-when-lowercased-p) and the other three properties,
+      which loads @('case-conversions') and @('normalization').")
     (xdoc::li
      "@('kestrel/unicode/pattern-white-space')
       for @(tsee pattern-white-space-p),
@@ -785,6 +831,9 @@
                     uppercase
                     cased
                     case-ignorable
+                    case-mappings
+                    case-conversions
+                    case-detection
                     bidi-controls
                     bidi-class-property
                     bidi-paired-brackets
@@ -859,6 +908,34 @@
      For each table
      there is a function that selects the table of a version of Unicode
      and that returns a value of the type.")
+   (xdoc::p
+    "The tables of the lowest supported version are written in full.
+     A table of a later version is written
+     as the table of the version before it, if the two are the same,
+     or as the changes to that table,
+     if fewer than half of its items change,
+     and otherwise in full.
+     The changes to a list of ranges are
+     the code points that lose the property and those that gain it,
+     which @(tsee ranges-change) applies;
+     the changes to a list of runs are its runs
+     that are not runs of the table of the version before,
+     which the functions @('...-run-list-change') of @(see runs) apply;
+     and the changes to a map are its entries
+     that are not entries of the map of the version before,
+     which @(tsee tmap::update-from-alist) puts in.
+     The changes are built with the constructors of their types
+     and recorded when the book is certified,
+     and the table is computed from them when the book is included,
+     so the certificates do not record the tables of the later versions.
+     The names of the characters and the normalization conformance test
+     are written in the same way:
+     as the names that each version adds,
+     and as edits of the lines of the test.
+     A list of emoji sequences or of variation sequences
+     is written as the list of the version before it,
+     if the two are the same,
+     and otherwise in full.")
    (xdoc::p
     "Membership in a list of ranges takes time linear in the number of ranges,
      and so does a lookup in a list of runs.

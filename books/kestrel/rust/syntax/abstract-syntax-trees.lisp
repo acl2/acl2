@@ -234,8 +234,9 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is @('TUPLE_INDEX'), an integer literal token
-     (whether it is decimal, without suffix, is checked separately).
+    "This is @('TUPLE_INDEX'), an integer literal token.
+     As in rustc's parser, it can have any radix and leading zeros;
+     its suffix is checked separately (see @(see grammaticality)).
      A tuple index can also be half of a float literal token
      that the parser splits, as in @('t.0.1');
      its literal then has the digits of that half."))
@@ -373,26 +374,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(fty::defprod macro-invocation
-  :short "Fixtype of macro invocations."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is @('MacroInvocation'):
-     a simple path, @('!'), and a delimited token tree,
-     which holds the delimiters and the argument of the invocation.
-     It is an expression, a pattern, or a type,
-     each of which has a constructor that holds it.
-     The tree is a delimited one (see @(tsee token-tree)).")
-   (xdoc::p
-    "The expansion of the invocation is not part of this fixtype yet."))
-  ((info node-info)
-   (path simple-path)
-   (tree token-tree))
-  :pred macro-invocationp)
-
-;;;;;;;;;;;;;;;;;;;;
-
 (fty::deftypes use-trees
   :short "Fixtypes of use trees and lists of them."
 
@@ -500,11 +481,15 @@
   (xdoc::topstring
    (xdoc::p
     "This is @('FunctionTypeQualifiers'):
-     @('unsafe') or not, and @('extern') with an optional ABI, or not.
+     an optional @('ItemSafety'),
+     and @('extern') with an optional ABI, or not.
+     The Reference has @('unsafe') where we have @('ItemSafety'):
+     rustc's parser also accepts @('safe') there,
+     which a later check rejects.
      The ABI is there only with @('extern').
      It can have no tokens,
      so it has no node information of its own."))
-  ((unsafe bool)
+  ((safety item-safety-option)
    (extern bool)
    (abi abi-option))
   :pred function-type-qualifiersp)
@@ -1819,11 +1804,16 @@
      (xdoc::p
       "This is @('RangePatternBound'):
        a literal, with @('-') or not, or a path expression.
-       The literal is a character, byte, integer, or float literal,
-       which a predicate says."))
+       The Reference's rule has character, byte, integer, and float literals,
+       and @('-') only before the last two.
+       rustc's parser reads any literal there, with @('-') or not,
+       as in @('true..=false') and @('\"a\"..\"b\"'),
+       and a later check rejects the others;
+       we follow rustc's parser,
+       so the literal can be @('true') or @('false')."))
     (:literal ((info node-info)
                (negative bool)
-               (literal lit)))
+               (literal literal)))
     (:path-expression ((path path-expression)))
     :pred range-pattern-boundp
     :measure (two-nats-measure (acl2-count x) 0))
@@ -1841,6 +1831,10 @@
        an identifier and a pattern,
        and an identifier alone (the shorthand),
        with @('ref') or not and with @('mut') or not.
+       rustc's parser also reads a tuple index alone in the last form,
+       as in @('S { 0 }') and @('S { ref 0 }'),
+       and a later check rejects it;
+       we follow rustc's parser, with a fourth constructor.
        Each has the outer attributes of the field."))
     (:tuple-index ((info node-info)
                    (attrs attribute-list)
@@ -1855,6 +1849,11 @@
                  (ref bool)
                  (mut bool)
                  (name identifier)))
+    (:tuple-index-shorthand ((info node-info)
+                             (attrs attribute-list)
+                             (ref bool)
+                             (mut bool)
+                             (index tuple-index)))
     :pred struct-pattern-fieldp
     :base-case-override :shorthand
     :measure (two-nats-measure (acl2-count x) 1))
@@ -2297,7 +2296,39 @@
     attr-input
     :short "Fixtype of optional inputs of attributes."
     :pred attr-input-optionp
-    :measure (two-nats-measure (acl2-count x) 1)))
+    :measure (two-nats-measure (acl2-count x) 1))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Macro invocations.
+
+  (fty::defprod macro-invocation
+    :short "Fixtype of macro invocations."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "This is @('MacroInvocation'):
+       a path, @('!'), and a delimited token tree,
+       which holds the delimiters and the argument of the invocation.
+       It is an expression, a pattern, or a type,
+       each of which has a constructor that holds it.
+       The tree is a delimited one (see @(tsee token-tree)).")
+     (xdoc::p
+      "The path is a type path, where the Reference has a simple path:
+       rustc's parser reads the path as it reads the paths of the place
+       of the invocation, a type path in a type,
+       and a path in an expression in an expression or a pattern,
+       so that its segments can have generic arguments
+       and the arguments of a function trait,
+       which name resolution rejects.
+       A type path holds both kinds of path,
+       with @('::') written before the arguments of a segment or not.")
+     (xdoc::p
+      "The expansion of the invocation is not part of this fixtype yet."))
+    ((info node-info)
+     (path type-path)
+     (tree token-tree))
+    :pred macro-invocationp
+    :measure (two-nats-measure (acl2-count x) 2)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
