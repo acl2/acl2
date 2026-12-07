@@ -609,10 +609,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; TODO: add more formula axioms
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 (define formula-axioms ()
   :returns (forms form-listp)
   :short "List of all the axioms expressed as formulas."
@@ -648,9 +644,7 @@
         (axiom-symbol-listp-def)
         (axiom-member-equal-def)
         (axiom-no-duplicatesp-equal-def)
-        (axiom-bad-atom-def)
-        ;; TODO: add more
-  ))
+        (axiom-bad-atom-def)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
