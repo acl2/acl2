@@ -157,7 +157,8 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is axiom 6 in [PDL:9.1]."))
+    "This is axiom 6 in [PDL:9.1],
+     and is isomorphic to the definition of @(tsee not) in [impl]."))
   (form-eq (.not (?p))
            (.if (?p) (.nil) (.t))))
 
@@ -169,7 +170,8 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is axiom 7 in [PDL:9.1]."))
+    "This is axiom 7 in [PDL:9.1],
+     and is isomorphic to the definition of @(tsee implies) in [impl]."))
   (form-eq (.implies (?p) (?q))
            (.if (?p) (.if (?q) (.t) (.nil)) (.t))))
 
@@ -181,7 +183,10 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is axiom 8 in [PDL:9.1]."))
+    "This is axiom 8 in [PDL:9.1],
+     and is equivalent, but not isomorphic,
+     to the definition of @(tsee iff) in [impl]
+     (which uses a nest of @(tsee if)s)."))
   (form-eq (.iff (?p) (?q))
            (.and$ (.implies (?p) (?q)) (.implies (?q) (?p)))))
 
@@ -193,7 +198,10 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is axiom 9 in [PDL:9.2]."))
+    "This is axiom 9 in [PDL:9.2],
+     and is essentially isomorphic to
+     the definition of @(tsee booleanp) in [impl]
+     (except that the latter uses @(tsee eq))."))
   (form-eq (.booleanp (?x))
            (.if (.equal (?x) (.t)) (.t) (.equal (?x) (.nil)))))
 
