@@ -215,9 +215,7 @@
    (xdoc::p
     "This is axiom 11 in [PDL:9.3].
      It has no corresponding definition in [impl],
-     where @(tsee acl2-numberp) is a "
-    (xdoc::seetopic "acl2::primitive" "primitive")
-    "."))
+     where @(tsee acl2-numberp) is a @(see primitive)."))
   (form-eq (.acl2-numberp (?x))
            (.or$ (.complex-rationalp (?x)) (.rationalp (?x)))))
 
