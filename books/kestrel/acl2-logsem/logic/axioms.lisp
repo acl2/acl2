@@ -66,7 +66,7 @@
     "This is in [PDL:5]; it is not a numbered axiom.
      It is related to the equality axiom schema for functions
      (see @(tsee axiom-schema-equality-for-functions)):
-     equality is for the (only) built-in predicate of the logic."))
+     equality is the (only) built-in predicate of the logic."))
   (b* ((x1y1 (form-eq (?x1) (?y1)))
        (x2y2 (form-eq (?x2) (?y2)))
        (x1x2 (form-eq (?x1) (?x2)))
