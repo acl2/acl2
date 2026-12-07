@@ -158,7 +158,9 @@ validated.
 | `identifier-chunks` | The identifier word boundaries of UTS #55 (`identifier-word-boundary-p`) and the chunks of an identifier (`identifier-chunks`), with the proofs that the chunks put together are the identifier and that no chunk is empty. |
 | `grapheme-clusters` | The rules of UAX #29, Section 3.1.1, for the boundaries of grapheme clusters (`grapheme-boundary-rule-at`, `grapheme-boundary-p`), with the form of rule GB9c of each version, and the extended grapheme clusters of a list of code points (`grapheme-clusters`), with the proofs that no cluster is empty, that the clusters put together are the list, and that the clusters are the pieces between the positions whose rules make a boundary (`grapheme-pieces`).  The legacy grapheme clusters (`legacy-grapheme-boundary-p`, `legacy-grapheme-clusters`), whose rules leave out GB9a, GB9b and GB9c, with the proof that every boundary of the extended clusters is a boundary of the legacy ones. |
 | `grapheme-clusters-normalization` | The grapheme clusters of canonically equivalent lists (UAX #29, Section 3): the proof that for a list without U+21AE the clusters of its NFD form are the NFD forms of its clusters, for the extended clusters (`grapheme-clusters-of-nfd`) and the legacy ones (`legacy-grapheme-clusters-of-nfd`), so that canonical equivalents without U+21AE have clusters that are canonical equivalents one by one, and a list with U+21AE for which that fails.  The features of UAX #29, Section 6.1: no boundary between two nonspacing marks, nor between a base character and a nonspacing mark after it, in both variants. |
-| `grapheme-cluster-regexes` | The regular expressions of the grapheme clusters of UAX #29, Tables 1b and 1c, for each version (`legacy-grapheme-cluster-regex`, `extended-grapheme-cluster-regex`), as values of a type of regular expressions over sets of code points (`regex`, `regex-set`), with their matches in the order in which a backtracking matcher tries them (`regex-match-lengths`), so that the first match is the first, and the clusters that a regular expression determines (`regex-clusters`).  That these are the clusters of the rules is checked by a test, not proved. |
+| `grapheme-cluster-regexes` | The regular expressions of the grapheme clusters of UAX #29, Tables 1b and 1c, for each version (`legacy-grapheme-cluster-regex`, `extended-grapheme-cluster-regex`), as values of a type of regular expressions over sets of code points (`regex`, `regex-set`), with their matches in the order in which a backtracking matcher tries them (`regex-match-lengths`), so that the first match is the first, and the clusters that a regular expression determines (`regex-clusters`).  That these are the clusters of the rules is proved in `grapheme-cluster-regex-equivalence`. |
+| `grapheme-cluster-states` | The rules for the boundaries of grapheme clusters as a state machine: the class of a code point, which is its `Grapheme_Cluster_Break`, its `Indic_Conjunct_Break` and whether it has `Extended_Pictographic` (`code-point-grapheme-break-class`), with the list of the classes of each version (`grapheme-break-classes`) and the proof that every code point has one of them; the state at a position (`grapheme-break-state`, `grapheme-break-state-next`, `grapheme-break-state-at`), the boundaries from the state (`grapheme-break-state-breaks-p`), and the clusters in one pass (`grapheme-clusters-from-state`), with the proofs that these are the boundaries and the clusters of the rules, in both variants. |
+| `grapheme-cluster-regex-equivalence` | The proof that the regular expressions of UAX #29, Table 1b, determine the grapheme clusters of the rules, for every list of code points, in both variants and each version (`regex-clusters-of-extended-grapheme-cluster-regex`, `regex-clusters-of-legacy-grapheme-cluster-regex`); the derivatives of a regular expression by a code point (`regex-derivatives`), with the proof that they give its matches (`regex-match-lengths-of-cons`). |
 | `hangul-syllable-type` | `Hangul_Syllable_Type` (`code-point-hangul-syllable-type`), with the proofs that the values `L`, `V`, `T`, `LV` and `LVT` of `Grapheme_Cluster_Break` are what UAX #29, Table 2, describes with it. |
 | `indic-syllabic-category` | `Indic_Syllabic_Category` (`code-point-indic-syllabic-category`), with the proof that the value `Prepend` of `Grapheme_Cluster_Break` is what UAX #29, Table 2, describes with it. |
 | `indic-conjunct-break-derivation` | The derivation of `Indic_Conjunct_Break` of UAX #44 for each version, from `Indic_Syllabic_Category`, `Grapheme_Cluster_Break` and the scripts (`derived-linker-ranges`, `derived-consonant-ranges`, `derived-extend-ranges`), with the proof that the property is what it derives. |
@@ -744,6 +746,10 @@ About confusable strings and mixed scripts (UTS #39):
   `skeleton-idempotence` has an example.
 - `confusable-p-reflexive`, `confusable-p-symmetric`,
   `confusable-p-transitive`: being confusable is an equivalence relation.
+  `confusable-p-in-context-counterexample`: two confusable lists with the
+  same code points put before them need not be confusable, although
+  UTS #39, Section 6.1, says that they are (see "Issues found in the
+  specifications and in other software").
 
 About the chunks of an identifier (UTS #55):
 
@@ -820,6 +826,26 @@ about the clusters and the properties:
   both variants, no boundary within a sequence of nonspacing marks, nor
   between a base character and a nonspacing mark after it (UAX #29,
   Section 6.1).
+- `grapheme-break-class-is-one-of-grapheme-break-classes`: the
+  `Grapheme_Cluster_Break`, the `Indic_Conjunct_Break` and the
+  `Extended_Pictographic` of every code point are one of 18 combinations
+  in 16.0.0 and 17.0.0, and one of 19 in 18.0.0.
+  `grapheme-boundary-p-in-terms-of-grapheme-break-state` and
+  `grapheme-clusters-in-terms-of-grapheme-break-state`, with the same two
+  for the legacy clusters: a state of six components, updated at each
+  code point, decides the boundaries as the rules do, so that one pass
+  over a list gives its clusters (UAX #29, Section 6.3).
+- `regex-clusters-of-extended-grapheme-cluster-regex` and
+  `regex-clusters-of-legacy-grapheme-cluster-regex`: for every list of
+  code points, the clusters that the regular expressions of UAX #29,
+  Table 1b, determine, with the first match taken, are the extended and
+  the legacy grapheme clusters of the rules (UAX #29, Section 6.3).  The
+  proof follows the list with the state of the rules and with what is
+  left to match of the regular expression, and evaluates a check of the
+  pairs of these that are reached, for each version.
+  `regex-match-lengths-of-cons`: the matches of a regular expression at
+  the start of a list are given by its derivatives by the first code
+  point.
 - `grapheme-cluster-break-ranges-of-prepend`, and
   `grapheme-cluster-break-ranges-of-l` and four more: the values
   `Prepend`, `L`, `V`, `T`, `LV` and `LVT` of `Grapheme_Cluster_Break` are
@@ -1289,6 +1315,8 @@ supported version, and nothing else of this library.
 | `grapheme-clusters`, `grapheme-boundary-p`, `grapheme-boundary-rule-at`, `grapheme-boundary-rules`, `grapheme-pieces`, `legacy-grapheme-clusters`, `legacy-grapheme-boundary-p`; the type `grapheme-boundary-rule` | `grapheme-clusters` | `grapheme-cluster-break`, `indic-conjunct-break`, and the books that those load | the tables of those books |
 | `nfd-of-each`, and the theorems `grapheme-clusters-of-nfd` and `legacy-grapheme-clusters-of-nfd` | `grapheme-clusters-normalization` | `grapheme-clusters`, `normalization`, `code-point-types`, and the books that those load | the tables of those books |
 | `legacy-grapheme-cluster-regex`, `extended-grapheme-cluster-regex`, `regex-clusters`, `regex-match-lengths`; the types `regex` and `regex-set` | `grapheme-cluster-regexes` | `grapheme-clusters`, and the books that it loads | the tables of those books |
+| `grapheme-clusters-from-state`, `grapheme-break-state-next`, `grapheme-break-state-breaks-p`, `code-point-grapheme-break-class`, `grapheme-break-classes`; the types `grapheme-break-state` and `grapheme-break-class` | `grapheme-cluster-states` | `grapheme-clusters`, and the books that it loads | the tables of those books |
+| `regex-derivatives`, `regex-nullable-p`, and the theorems `regex-clusters-of-extended-grapheme-cluster-regex` and `regex-clusters-of-legacy-grapheme-cluster-regex` | `grapheme-cluster-regex-equivalence` | `grapheme-cluster-regexes`, `grapheme-cluster-states`, and the books that those load | the tables of those books |
 | `code-point-hangul-syllable-type`, `hangul-syllable-type-ranges`; the type `hangul-syllable-type` | `hangul-syllable-type` | `hangul-syllable-type-tables`, `grapheme-cluster-break`, and the books that those load | `hangul-syllable-type`, and the tables of those books |
 | `code-point-indic-syllabic-category`, `indic-syllabic-category-ranges`; the type `indic-syllabic-category` | `indic-syllabic-category` | `indic-syllabic-category-tables`, `grapheme-cluster-break`, and the books that those load | `indic-syllabic-category`, and the tables of those books |
 | `derived-linker-ranges`, `derived-consonant-ranges`, `derived-extend-ranges` | `indic-conjunct-break-derivation` | `indic-syllabic-category`, `indic-conjunct-break`, `scripts`, and the books that those load | the tables of those books |
@@ -1726,7 +1754,15 @@ For example 19.0.0:
    `grapheme-cluster-regexes` and `indic-conjunct-break-derivation`, which
    have regular expressions and derivations that change from a version to
    the next, add a `:v19.0.0` line to each `version-case`, after reading
-   the specifications for the new version (step 5).  In `range-trees`,
+   the specifications for the new version (step 5).  In
+   `grapheme-cluster-states`, add a `:v19.0.0` line to
+   `grapheme-break-classes` and to `grapheme-break-state-next`: the
+   theorem `grapheme-break-class-is-one-of-grapheme-break-classes` fails
+   if a code point of the new version has a class that is not in the
+   list.  `grapheme-cluster-regex-equivalence` needs no change: it
+   evaluates its check for the new version, and fails if the regular
+   expressions of the new version do not pass it with the rules of that
+   version.  In `range-trees`,
    add the new version to `*def-range-tree-versions*`, from which
    `def-range-tree` makes the search trees of each version.  In
    `decompositions`, `compositions` and `composing-pairs`, also copy the
@@ -1749,7 +1785,9 @@ For example 19.0.0:
    modifications: in `grapheme-clusters`, `gb9c-left-context-p` selects
    the form of rule GB9c by version, and needs a line for the new
    version; a rule that changes otherwise needs the same kind of
-   condition.  Read the definitions ED-8a to ED-27 of the revision of
+   condition, and `grapheme-break-state` in `grapheme-cluster-states`
+   needs what the changed rule uses of the code points before a
+   position.  Read the definitions ED-8a to ED-27 of the revision of
    UTS #51 for the new version, which `emoji-sequences` models, and
    Section 3.6.2 of the core specification, for the variation sequences.
    Read Section 3.13 of the core specification, for the case
@@ -1760,7 +1798,8 @@ For example 19.0.0:
    code point than U+03A3 or changes an uppercase or titlecase mapping.
 6. In `tests/`, copy `normalization-test-v18.0.0.lisp` and
    `quick-check-v18.0.0.lisp`, changing the version, and add to
-   `bidi-character-test.lisp` and `grapheme-break-test.lisp` the
+   `bidi-character-test.lisp`, `grapheme-break-test.lisp`,
+   `grapheme-cluster-regexes.lisp` and `grapheme-cluster-states.lisp` the
    assertions for the new version, and to `names.lisp`,
    `name-aliases.lisp` and `code-point-types.lisp` the tests of the new
    version that count code points or aliases.  In `emoji-sequences.lisp`,
@@ -1899,16 +1938,22 @@ there is no formal specification to prove that against.  The evidence is:
   both, those that are one extended cluster and several legacy ones, and
   the two samples of tailored clusters, which are two default clusters.
 - `grapheme-cluster-regexes`: the regular expressions of UAX #29, Table
-  1b, against the rules, in both variants and the three versions: on
-  every line of `GraphemeBreakTest.txt`, on every list of up to four code
-  points taken from one code point for each combination of the values of
-  `Grapheme_Cluster_Break`, `Indic_Conjunct_Break` and
-  `Extended_Pictographic` (18 combinations in 16.0.0 and 17.0.0, 19 in
-  18.0.0), and on 1,000 longer lists of such code points for each
-  version.  The same comparison on every list of up to five such code
-  points was run once, on 2026-12-03, outside the certified books, with
-  the regular expression engine of Python, which also takes the first
-  match.
+  1b, run on every line of `GraphemeBreakTest.txt`, in both variants and
+  the three versions: the clusters that they determine are the clusters
+  of the rules.  That this holds for every list of code points is a
+  theorem (see "Theorems").  The regular expressions, as patterns of the
+  regular expression engine of Python, which also takes the first match,
+  were compared with the rules once, on 2026-12-03, outside the certified
+  books: on every list of up to five code points taken from one code
+  point for each combination of the values of `Grapheme_Cluster_Break`,
+  `Indic_Conjunct_Break` and `Extended_Pictographic` (18 combinations in
+  16.0.0 and 17.0.0, 19 in 18.0.0).
+- `grapheme-cluster-states`: the list of the classes of each version has
+  no class twice, and some code point has each class of the list; the
+  states at some positions; and the extended and the legacy clusters of
+  seven texts, found in one pass, in the three versions, among them a
+  text whose clusters differ in 18.0.0 because of the change of rule
+  GB9c, and one because U+1CF5 is a linker in 18.0.0.
 - `emoji-sequences`: examples of each kind of emoji sequence, in and out
   of the RGI sets (a flag of two regional indicators that is no region, a
   keycap without U+FE0F, an emoji that is new in 17.0.0), of their
@@ -2783,7 +2828,7 @@ software.  They are gathered here.  Each item that the library has
 evidence for says where that evidence is.
 The Unicode documents are the revisions for Unicode 18.0.0, which were the
 current ones when the items were last checked, between 2026-11-30 and
-2026-12-03: UAX #15 revision 58, UAX #29 revision 49, UAX #31 revision
+2026-12-06: UAX #15 revision 58, UAX #29 revision 49, UAX #31 revision
 45, UAX #44 revision 38, UTS #39 revision 34 and UTS #51 revision 31.
 
 ### In the documents and the data of Unicode
@@ -2825,6 +2870,18 @@ current ones when the items were last checked, between 2026-11-30 and
   skeleton is then the internal skeleton
   (`bidi-skeleton-when-right-to-left-free-p`): see the documentation
   topic `right-to-left-free`.
+- UTS #39, Section 6.1, says that the data of the confusables was closed
+  under substrings, so that if X and Y are confusable, so are AXB and
+  AYB.  That fails in 16.0.0, 17.0.0 and 18.0.0.  U+05C2 HEBREW POINT SIN
+  DOT and U+0307 COMBINING DOT ABOVE are confusable: the skeleton of each
+  is U+0307.  After U+00E1 LATIN SMALL LETTER A WITH ACUTE they are not:
+  the skeletons are U+0061, U+0307, U+0301 and U+0061, U+0301, U+0307.
+  The first step of the skeleton, NFD, puts the sin dot (canonical
+  combining class 25) before the acute accent (class 230); its prototype
+  U+0307 has class 230 too, so the last step leaves it there, while
+  U+0307 itself stays after the accent.  This is a theorem
+  (`confusable-p-in-context-counterexample`), and the documentation topic
+  `confusable-p-in-context` explains it.
 - UTS #39, Section 7, describes the file `confusablesSummary.txt` as
   grouping each set of confusables together, and Section 4 defines two
   strings as confusable when they have the same skeleton.  But some
@@ -3035,14 +3092,16 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 2,200 topics.  The books of the
+With this, the library has about 2,260 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
 books of the display of names 39, the books of the grapheme clusters,
-of their regular expressions, of the Hangul syllables and of the five
-properties that they use 400 (94 of them for the regular expressions,
-whose two types have constructors with fields), the books of the emoji
+of their regular expressions, of the state machine of their rules, of
+the Hangul syllables and of the five properties that they use 461 (94 of
+them for the regular expressions, whose two types have constructors with
+fields, and 61 for the state machine and for the proof about the regular
+expressions), the books of the emoji
 sequences and of the variation sequences 39, the books of UTF-16,
 UTF-32 and their encoding schemes 65, the books of `Alphabetic`,
 `Lowercase`, `Uppercase`, `Cased`, `Case_Ignorable` and `Word_Break` 72,
@@ -3111,7 +3170,15 @@ The rule for a position between two grapheme clusters looks back over
 the code points before it only as far as rules GB9c, GB11, GB12 and GB13
 need, which is to the first code point that does not fit their patterns,
 so the clusters of a list of *n* code points take time linear in *n* for
-ordinary text; but `grapheme-clusters` is not tail recursive.
+ordinary text; but `grapheme-clusters` is not tail recursive.  In a run
+of *m* regional indicators, rules GB12 and GB13 look back to the start
+of the run at each position, which takes time quadratic in *m*: the
+clusters of 20,000 regional indicators take 19 seconds.
+`grapheme-clusters-from-state`, which is proved to give the same
+clusters, keeps a state and does not look back: it takes 0.02 seconds
+for those regional indicators, and 0.06 seconds for 90,000 code points
+of ordinary text, for which `grapheme-clusters` takes 0.04 seconds.  It
+is not tail recursive either.
 Whether a list of code points is an RGI emoji, or an assigned variation
 sequence, is a search in lists of up to 1,614 sequences (the RGI emoji
 ZWJ sequences), in time linear in their length.  The predicates of the
@@ -3126,9 +3193,9 @@ data") are computed when their books are included: computing the 87
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.07
 seconds and allocates 40 MB.  Including `top` takes about 7 seconds, of
 which about 4 go to the data books, and the certificates of the library
-take about 50 MB.
+take about 51 MB.
 
-Certifying all the 243 books from scratch, the tests and the generated
+Certifying all the 246 books from scratch, the tests and the generated
 tables included, takes about nine minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about twenty to thirty-five seconds each:

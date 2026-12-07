@@ -322,7 +322,7 @@
   :type range-pattern-boundp
   :body (make-range-pattern-bound-literal :info (irr-node-info)
                                           :negative nil
-                                          :literal (irr-lit)))
+                                          :literal (irr-literal)))
 
 (defirrelevant irr-struct-pattern-field
   :short "A witness of the fields of struct patterns."

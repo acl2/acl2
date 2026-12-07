@@ -94,7 +94,8 @@ the rustc results stay valid.
 The inputs of the parser are short too,
 each in a place where rustc reads one kind of construct:
 a type, where bounds are allowed and where they are not,
-generic parameters, and a where clause
+generic parameters, a where clause,
+and a pattern, where alternatives are allowed at the top and where they are not
 (see "How the comparison works" below).
 The steps are those of the short inputs of the lexer,
 with other scripts and other names in `$DATA`.
@@ -481,6 +482,8 @@ that has the attribute `#[cfg(any())]`, at the place of the test:
 | `type-no-bounds` | `type T = *const ` input `;` |
 | `generic-params` | `fn f ` input `() {}` |
 | `where-clause` | `fn f() ` input `{}` |
+| `pattern` | `fn f() { match x { ` input ` => {} } }` |
+| `pattern-no-top-alt` | `fn f() { let ` input `; }` |
 
 with a line feed after the input.
 rustc parses the item and removes it
@@ -493,8 +496,12 @@ The places are chosen so that what comes after the input
 cannot continue the construct, and nothing else in the item
 can take what the input has after the construct;
 for this, the inputs have no `;` outside delimiters,
-and the inputs of types have no `where`,
-which a type alias may have after its type.
+the inputs of types have no `where`,
+which a type alias may have after its type,
+the inputs of the match arm have no `=>` or `if` outside delimiters
+and do not start with `#`, which would start an attribute of the arm,
+and those of the `let` statement have no `=`, `:`, or `else`
+outside delimiters.
 The driver parses the input as the construct of its place,
 from the token trees of the input alone,
 and accepts it when the parser uses all the trees.
@@ -523,13 +530,18 @@ accept the characters that later versions of Unicode added
 (the categories `unicode17` and `xid-sample` have some).
 The tags are heuristics on the input text, in `known_gaps`,
 so read the examples of a tagged group before trusting it.
-`compare_parse.py` has one tag, `expression`,
-for an input with an array length or a block
+`compare_parse.py` has two tags.
+`expression` is for an input of a type, generic parameters, or a where clause
+with an array length or a block
 that is an expression that the parser does not cover yet
 (it covers literals, negated literals, blocks, paths,
 and macro invocations, which the other constructs need).
 Such an expression can look like something else:
 in a block, `a<A = u8>!()` is the assignment `(a < A) = (u8 > !())`.
+`unstable` is for a pattern with syntax of an unstable feature
+that rustc's parser accepts, leaving it to a later check:
+a `box` pattern, and `mut ref` before the name of a field
+in a struct pattern, as in `S { mut ref x }`.
 
 ## Files
 

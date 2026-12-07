@@ -281,9 +281,14 @@
       with the semantics in which the first match is taken:
       see @(see grapheme-cluster-regular-expressions).
       That they determine the same boundaries as the rules
-      [UAX #29, Section 6.3] is checked,
-      on the test file of the boundaries and on many lists,
-      but not proved.")
+      [UAX #29, Section 6.3] is proved,
+      for the extended and the legacy grapheme clusters
+      of every text:
+      see @(see grapheme-cluster-regex-equivalence).
+      The rules as a state machine,
+      which finds the boundaries in one pass over a text
+      [UAX #29, Section 6.3]:
+      see @(see grapheme-cluster-states).")
     (xdoc::li
      "The boundaries of the Hangul syllable blocks
       [UAX #29, Section 8, Table 6],
@@ -634,16 +639,27 @@
      "From [UAX #29]:
       the boundaries of words and of sentences,
       with what [UAX #29, Section 6.1] says of them,
-      apart from the property @('Word_Break');
-      and the proof that the regular expressions of the grapheme clusters
-      determine the same boundaries as the rules,
-      which is checked but not proved.
+      apart from the property @('Word_Break').
       Also [UAX #14], line breaking.")
     (xdoc::li
      "From [UTS #39]:
-      whether a string has a whole-script confusable at all
-      [UTS #39, Section 4.1];
-      and the restriction levels [UTS #39, Section 5.2].")
+      the check of a string against
+      the General Security Profile for Identifiers,
+      in which canonical equivalence applies [UTS #39, Section 3.1],
+      of which the library has the properties of the code points;
+      the rules for joiners inside identifiers
+      [UTS #39, Section 3.1.1.1];
+      the security profile for email addresses [UTS #39, Section 3.3],
+      whose part for the domain needs [UTS #46];
+      whether a string has a whole-script confusable,
+      which scripts its whole-script confusables are in,
+      and whether it has a mixed-script confusable
+      [UTS #39, Sections 4.1 and 4.2];
+      the sets of scripts that cover a string [UTS #39, Section 5.1];
+      the restriction levels [UTS #39, Section 5.2];
+      the optional checks [UTS #39, Section 5.4];
+      and the intentional confusables of the file @('intentional.txt')
+      [UTS #39, Section 7].")
     (xdoc::li
      "From [UTS #55]:
       whether a chunk of an identifier is confusing
@@ -806,12 +822,22 @@
       which is also only in the nightly builds
       [The Rust Standard Library, `char::to_casefold_unnormalized'],
       is not.
+      Its lossy decoding of UTF-8
+      [The Rust Standard Library, `String::from_utf8_lossy']
+      replaces each maximal subpart of an ill-formed sequence by U+FFFD
+      [Unicode, Section 3.9.6], which is not here.
       The warnings of the Rust compiler
-      about identifiers that can be confused with each other
-      and about identifiers that mix scripts
-      rely on the skeleton and on the script sets of [UTS #39]:
-      see @(see confusable-detection)
-      and @(see mixed-script-detection).")
+      about uncommon characters in identifiers
+      and about identifiers that can be confused with each other
+      rely on the identifier status and type and on the skeleton
+      of [UTS #39]:
+      see @(see identifier-status) and @(see confusable-detection).
+      Its warning about identifiers that mix scripts
+      relies on the script sets of [UTS #39]
+      (see @(see mixed-script-detection))
+      and on a set of characters that the crate @('unicode-security')
+      derives from the confusables, the identifier status and the scripts
+      by rules of its own, which is not here.")
     (xdoc::li
      (xdoc::b "Scheme: sufficient.")
      " In Scheme as its sixth revised report defines it

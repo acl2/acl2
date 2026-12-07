@@ -89,9 +89,9 @@
      the predicates cover the constructs that the parser parses
      (see @(see parser)):
      paths, generic arguments and parameters, types, trait bounds,
-     where clauses, and attributes,
-     with the expressions and patterns that these use.
-     They are false on the other expressions and patterns."))
+     where clauses, attributes, and patterns,
+     with the expressions that these use.
+     They are false on the other expressions."))
   :order-subtopics t
   :default-parent t)
 
@@ -314,6 +314,85 @@
   (or (next-punct-p "<" trees)
       (next-punct-p "<<" trees)
       (next-punct-p "<-" trees)))
+
+(define next-literal-start-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token is a literal, @('true'), or @('false')."
+  (or (next-lit-p trees)
+      (next-keyword-p "true" trees)
+      (next-keyword-p "false" trees)))
+
+(define next-range-op-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token is @('..'), @('..='), or @('...'),
+          which come after the lower bound of a range pattern."
+  (or (next-punct-p ".." trees)
+      (next-punct-p "..=" trees)
+      (next-punct-p "..." trees)))
+
+(define range-end-token-start-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token starts the upper bound of a range pattern,
+          as rustc's parser decides, other than at a group in parentheses."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See @(tsee range-end-start-p)."))
+  (or (next-path-start-p trees)
+      (next-qpath-start-p trees)
+      (next-literal-start-p trees)
+      (next-punct-p "-" trees)
+      (next-punct-p "." trees)
+      (next-lifetime-p trees)
+      (and (next-keyword-p "const" trees)
+           (next-group-p (delim-brace) (cdr trees)))))
+
+(define range-end-start-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token trees start the upper bound
+          of a range pattern, as rustc's parser decides."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is rustc's @('is_pat_range_end_start'),
+     on which rustc's parser decides
+     whether @('..') is a rest pattern
+     or starts a range pattern without a lower bound,
+     and whether a range pattern has an upper bound.
+     It holds at a token that can start a bound:
+     a token that can start a path, a literal,
+     @('true'), @('false'), or @('-').
+     It also holds at tokens where rustc's parser reads a bound
+     in order to report an error [SC23]:
+     @('.'), a lifetime,
+     @('const') before a block (an unstable feature),
+     and a group in parentheses that starts with one of these tokens."))
+  (or (range-end-token-start-p trees)
+      (and (next-group-p (delim-paren) trees)
+           (range-end-token-start-p
+            (token-tree-delimited->trees (car trees))))))
+
+(define identifier-pattern-end-p ((follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the token trees that follow an identifier
+          at the start of a pattern leave it an identifier pattern,
+          as rustc's parser decides."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the test after the identifier in rustc's @('can_be_ident_pat').
+     A group in parentheses or in braces,
+     @('..'), @('..='), @('...'), @('::'), and @('!')
+     make the identifier the start of a path:
+     the path of a tuple struct pattern, of a struct pattern,
+     the lower bound of a range pattern, a longer path,
+     and the path of a macro invocation.
+     Other tokens leave it an identifier pattern."))
+  (not (or (next-group-p (delim-paren) follow)
+           (next-group-p (delim-brace) follow)
+           (next-range-op-p follow)
+           (next-punct-p "::" follow)
+           (next-punct-p "!" follow))))
 
 (define next-plus-like-p ((trees token-tree-listp))
   :returns (yes/no booleanp)
@@ -539,6 +618,82 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; Numbers with suffixes.
+
+(define radix-base ((radix radixp))
+  :returns (base posp :rule-classes :type-prescription)
+  :short "The base of a radix of integer literals."
+  (radix-case radix :dec 10 :bin 2 :oct 8 :hex 16)
+  ///
+  (defret radix-base-bounds
+    (and (<= 2 base) (<= base 36))
+    :rule-classes :linear))
+
+(define digits-value (chars (radix radixp) (acc natp))
+  :guard (character-listp chars)
+  :returns (value natp :rule-classes :type-prescription)
+  :short "Value of the digits in a list of characters, in a radix,
+          after the value @('acc') of the digits before them,
+          ignoring the characters that are not digits."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Applied to the digits of an integer literal,
+     which can contain @('_'), this yields its value."))
+  (b* ((radix (radix-fix radix))
+       (acc (lnfix acc))
+       ((when (endp chars)) acc)
+       (base (radix-base radix))
+       (digit (digit-char-p (car chars) base))
+       (acc (if digit
+                (+ (* base acc) (nfix digit))
+              acc)))
+    (digits-value (cdr chars) radix acc))
+  :guard-hints (("Goal" :in-theory (enable character-listp))))
+
+(define int-lit-value ((lit int-litp))
+  :returns (value natp :rule-classes :type-prescription)
+  :short "Value of an integer literal."
+  (b* (((int-lit lit) lit))
+    (digits-value (coerce lit.digits 'list) lit.radix 0)))
+
+(define lit-bad-ident-p ((lit litp))
+  :returns (yes/no booleanp)
+  :short "Check if a literal is a number with a suffix
+          with which it is not a valid literal."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is rustc's @('is_lit_bad_ident'):
+     an integer or float literal with a suffix,
+     which rustc's conversion of literal tokens to literals rejects.
+     An integer literal is valid with a suffix that names an integer type,
+     if its value fits in 128 bits,
+     and, if it is decimal, with a suffix that names a float type;
+     a float literal is valid with a suffix that names a float type.
+     At the start of a pattern,
+     rustc's parser reads a number with any other suffix
+     as an identifier that starts with digits,
+     and rejects it [SC26]."))
+  (lit-case
+   lit
+   :int (b* (((int-lit i) lit.int))
+          (and (not (equal i.suffix ""))
+               (not (or (and (member-equal i.suffix
+                                           '("i8" "i16" "i32" "i64" "i128"
+                                             "isize" "u8" "u16" "u32" "u64"
+                                             "u128" "usize"))
+                             (< (int-lit-value lit.int) (expt 2 128)))
+                        (and (radix-case i.radix :dec)
+                             (member-equal i.suffix
+                                           '("f16" "f32" "f64" "f128")))))))
+   :float (b* (((float-lit f) lit.float))
+            (and (not (equal f.suffix ""))
+                 (not (member-equal f.suffix '("f16" "f32" "f64" "f128")))))
+   :otherwise nil))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; The token trees that follow the parts of a construct.
 
 ; These functions compute, from the token trees of the parts of a construct,
@@ -658,6 +813,36 @@
    (self-param-case x
                     :shorthand-self (change-shorthand-self x :attrs nil)
                     :typed-self (change-typed-self x :attrs nil))))
+
+(define struct-pattern-end-token-trees ((nonempty booleanp)
+                                        (final-comma booleanp)
+                                        (et-cetera booleanp))
+  :returns (trees token-tree-listp)
+  :short "The token trees after the fields of a struct pattern,
+          within its braces."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "With @('..'): a comma, if there are fields, and @('..').
+     Otherwise: the comma after the last field, or nothing.
+     @('nonempty') says that there are fields."))
+  (if et-cetera
+      (append (comma-if nonempty) (punct ".."))
+    (final-comma final-comma)))
+
+(define struct-pattern-field-after-attrs-token-trees
+  ((x struct-pattern-fieldp))
+  :returns (trees token-tree-listp)
+  :short "The token trees of a field of a struct pattern
+          after its outer attributes."
+  (struct-pattern-field-token-trees
+   (struct-pattern-field-case
+    x
+    :tuple-index (change-struct-pattern-field-tuple-index x :attrs nil)
+    :identifier (change-struct-pattern-field-identifier x :attrs nil)
+    :shorthand (change-struct-pattern-field-shorthand x :attrs nil)
+    :tuple-index-shorthand
+    (change-struct-pattern-field-tuple-index-shorthand x :attrs nil))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -873,6 +1058,132 @@
     "Without @('mut'), the pattern after @('&') does not start with it."))
   (or (and mut t)
       (not (next-keyword-p "mut" (pattern-no-top-alt-token-trees pattern)))))
+
+(define reference-pattern-operand-okp ((pattern pattern-no-top-altp))
+  :returns (yes/no booleanp)
+  :short "Check that the pattern after the @('&') of a reference pattern
+          is a pattern without range, or an obsolete range pattern."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The Reference's @('ReferencePattern') has a @('PatternWithoutRange')
+     after @('&') or @('&&').
+     rustc's parser also accepts an obsolete range pattern there,
+     as in @('&0...5'), and a later check rejects it;
+     we follow rustc's parser."))
+  (not (member-eq (pattern-no-top-alt-kind pattern)
+                  '(:range-exclusive-pattern
+                    :range-inclusive-pattern
+                    :range-from-pattern
+                    :range-to-exclusive-pattern
+                    :range-to-inclusive-pattern))))
+
+(define identifier-pattern-follow-okp
+  ((ref booleanp)
+   (subpattern pattern-no-top-alt-optionp)
+   (follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check the token trees that follow an identifier pattern."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Without a subpattern, it is not followed by @('@') [SC17].
+     Without @('ref') and without a subpattern,
+     the token trees that follow leave it an identifier pattern,
+     as rustc's parser decides [SC17]
+     (see @(tsee identifier-pattern-end-p)):
+     an identifier followed by a group in parentheses, for instance,
+     is the path of a tuple struct pattern.
+     It is not followed by a group in parentheses at all:
+     rustc's parser reports an error there [SC23],
+     as in @('ref x(y)')."))
+  (and (or (and subpattern t)
+           (not (next-punct-p "@" follow)))
+       (or (and ref t)
+           (and subpattern t)
+           (identifier-pattern-end-p follow))
+       (not (next-group-p (delim-paren) follow))))
+
+(define shorthand-field-follow-okp ((ref booleanp)
+                                    (mut booleanp)
+                                    (follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check that a shorthand field of a struct pattern
+          without @('ref') and @('mut') is not followed by @(':') [SC17]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Its name followed by @(':') would be the name of a field
+     with a pattern, as rustc's parser decides,
+     on the token after the first token of the field."))
+  (or (and ref t)
+      (and mut t)
+      (not (next-punct-p ":" follow))))
+
+(define literal-start-okp ((negative booleanp) (literal literalp))
+  :returns (yes/no booleanp)
+  :short "Check that a literal at the start of a pattern
+          is not a number with an invalid suffix [SC26]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the literal of a literal pattern,
+     or the lower bound of a range pattern, when it is a literal.
+     Without @('-'), it is not a number with a suffix
+     with which it is not a valid literal
+     (see @(tsee lit-bad-ident-p)).
+     After @('-'), rustc's parser reads any literal."))
+  (or (and negative t)
+      (literal-case literal
+                    :lit (not (lit-bad-ident-p literal.lit))
+                    :bool t)))
+
+(define range-lower-bound-okp ((bound range-pattern-boundp))
+  :returns (yes/no booleanp)
+  :short "Check that the lower bound of a range pattern, if it is a literal,
+          is one with which a pattern can start [SC26]."
+  (range-pattern-bound-case bound
+                            :literal (literal-start-okp bound.negative
+                                                        bound.literal)
+                            :path-expression t))
+
+(define tuple-index-okp ((x tuple-indexp))
+  :returns (yes/no booleanp)
+  :short "Check that a tuple index has a suffix
+          that rustc's parser accepts [SC27]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The Reference's @('TUPLE_INDEX') is an integer literal,
+     which can have any suffix.
+     rustc's parser accepts no suffix,
+     or one of @('i32'), @('u32'), @('isize'), and @('usize'),
+     with a warning; it rejects the others."))
+  (and (member-equal (int-lit->suffix (tuple-index->literal x))
+                     '("" "i32" "u32" "isize" "usize"))
+       t))
+
+(define path-pattern-end-okp ((path path-expressionp)
+                              (follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check that the token trees that follow a path pattern
+          do not make its path the start of a longer pattern [SC17]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "@('..'), @('..='), or @('...') would make the path
+     the lower bound of a range pattern;
+     a group in braces or in parentheses,
+     the path of a struct pattern or of a tuple struct pattern
+     (for a qualified path, rustc's parser also reads one of these,
+     and rejects it, qualified paths there being an unstable feature);
+     and @('!'), for a path that is not qualified,
+     the path of a macro invocation."))
+  (and (not (next-range-op-p follow))
+       (not (next-group-p (delim-brace) follow))
+       (not (next-group-p (delim-paren) follow))
+       (or (path-expression-case path :qualified-path-in-expression)
+           (not (next-punct-p "!" follow)))))
 
 (define for-lifetimes-okp ((for-lifetimes generic-params-optionp)
                            (type typep))
@@ -1195,16 +1506,16 @@
                                          (not seg.type-path-fn))))))))))
    :none t))
 
-(define keyword-path-pattern-p ((path path-expressionp))
+(define single-identifier-path-expression-p ((path path-expressionp))
   :returns (yes/no booleanp)
-  :short "Check if the path of a path pattern is
-          one of @('self'), @('Self'), @('crate'), and @('super')."
+  :short "Check if a path expression is one identifier,
+          without @('::') before it and without arguments."
   :long
   (xdoc::topstring
    (xdoc::p
-    "At this time, these are the path patterns that the parser parses:
-     the ones that the parameters of function pointer types can have
-     (see @(tsee named-param-start-p))."))
+    "As a pattern, such a path is an identifier pattern [SC25]
+     (see @(tsee identifier-pattern-end-p)):
+     a path pattern is not one."))
   (and (path-expression-case path :path-in-expression)
        (b* (((path-in-expression p)
              (path-expression-path-in-expression->path path)))
@@ -1212,10 +1523,58 @@
               (consp p.segments)
               (endp (cdr p.segments))
               (b* (((path-expr-segment seg) (car p.segments)))
-                (and (member-eq (path-ident-segment-kind seg.ident)
-                                '(:super :self-lower :self-upper :crate))
+                (and (path-ident-segment-case seg.ident :identifier)
                      (not seg.generic-args)
                      (not seg.type-path-fn)))))))
+
+(define rest-pattern-alone-p ((x patternp))
+  :returns (yes/no booleanp)
+  :short "Check if a pattern is a rest pattern alone:
+          one alternative, @('..'), without @('|') before it."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "In parentheses, such a pattern is a tuple pattern,
+     not a grouped pattern [SC25], as rustc's parser reads it."))
+  (b* (((pattern x) x))
+    (and (not x.leading-bar)
+         (consp x.alternatives)
+         (endp (cdr x.alternatives))
+         (pattern-no-top-alt-case (car x.alternatives) :rest-pattern))))
+
+(define tuple-pattern-items-okp ((items pattern-listp) (final-comma booleanp))
+  :returns (yes/no booleanp)
+  :short "Check the comma after the last item of a tuple pattern."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The rule @('TuplePatternItems ::= Pattern , | RestPattern
+     | Pattern (, Pattern)+ ,?')
+     has a comma after the last item only if there is an item,
+     and after a single item always,
+     unless the item is a rest pattern alone:
+     another single pattern in parentheses without a comma
+     is a grouped pattern."))
+  (b* ((items (pattern-list-fix items)))
+    (and (or (consp items) (not final-comma))
+         (or (not (and (consp items) (endp (cdr items))))
+             (and final-comma t)
+             (rest-pattern-alone-p (car items))))))
+
+(define struct-pattern-elements-okp ((fields struct-pattern-field-listp)
+                                     (final-comma booleanp)
+                                     (et-cetera booleanp))
+  :returns (yes/no booleanp)
+  :short "Check the comma after the last field of a struct pattern."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A comma comes after the last field only if there is a field
+     and no @('..') follows it;
+     the comma before @('..') goes with @('..')
+     (see @(tsee struct-pattern-end-token-trees))."))
+  (and (not (and et-cetera final-comma))
+       (or (consp fields) (not final-comma))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1777,6 +2136,38 @@
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
   ;; Patterns.
 
+  (define pattern-grammaticalp ((x patternp) (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if a pattern is grammatical,
+            where it is followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "It has one alternative or more, separated by @('|').
+       It is not followed by @('|') [SC17],
+       which would start another alternative."))
+    (b* ((follow (token-tree-list-fix follow))
+         ((pattern x) x))
+      (and (pattern-no-top-alt-list-grammaticalp x.alternatives follow)
+           (consp x.alternatives)
+           (not (next-punct-p "|" follow))))
+    :measure (pattern-count x))
+
+  (define pattern-list-grammaticalp ((x pattern-listp)
+                                     (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if patterns separated by commas are grammatical,
+            where they are followed by @('follow')."
+    (b* ((follow (token-tree-list-fix follow)))
+      (or (endp x)
+          (and (pattern-grammaticalp
+                (car x)
+                (follow-in-list (punct ",")
+                                (pattern-list-token-trees (cdr x))
+                                follow))
+               (pattern-list-grammaticalp (cdr x) follow))))
+    :measure (pattern-list-count x))
+
   (define pattern-no-top-alt-grammaticalp ((x pattern-no-top-altp)
                                            (follow token-tree-listp))
     :returns (yes/no booleanp)
@@ -1785,25 +2176,216 @@
     :long
     (xdoc::topstring
      (xdoc::p
-      "At this time: a reference pattern, a wildcard, a literal pattern,
-       an identifier pattern without a subpattern,
-       and one of @('self'), @('Self'), @('crate'), and @('super')
-       as a path pattern;
-       these are the patterns that the parser parses.
-       The pattern after the @('&') of a reference pattern without @('mut')
-       does not start with @('mut') [SC17]."))
+      "The side conditions are these.
+       Patterns end where they cannot continue [SC17].
+       A literal pattern and a path pattern
+       are not followed by @('..'), @('..='), or @('...'),
+       nor, for a path pattern, by what would make its path
+       the path of a longer pattern
+       (see @(tsee path-pattern-end-okp)).
+       A range pattern without an upper bound
+       is not followed by the start of one,
+       and neither is a rest pattern
+       (see @(tsee range-end-start-p)).
+       An identifier pattern ends where rustc's parser decides
+       (see @(tsee identifier-pattern-follow-okp)).
+       A literal at the start of a pattern is not a number
+       with an invalid suffix [SC26] (see @(tsee literal-start-okp)).
+       A path pattern is not one identifier, which is an identifier pattern,
+       and a grouped pattern is not a rest pattern alone,
+       which in parentheses is a tuple pattern [SC25].")
+     (xdoc::p
+      "Where the Reference and rustc's parser differ, we follow rustc's parser:
+       the pattern after the @('&') of a reference pattern
+       can be an obsolete range pattern
+       (see @(tsee reference-pattern-operand-okp)),
+       a literal pattern can have @('-') before any literal,
+       and the bound of a range pattern can be any literal
+       (see @(tsee range-pattern-bound))."))
     (b* ((follow (token-tree-list-fix follow)))
       (pattern-no-top-alt-case
        x
-       :reference-pattern (and (pattern-no-top-alt-grammaticalp x.pattern
-                                                                follow)
-                               (reference-pattern-mut-okp x.mut x.pattern))
+       :literal-pattern (and (literal-start-okp x.negative x.literal)
+                             (not (next-range-op-p follow)))
+       :identifier-pattern
+       (and (pattern-no-top-alt-option-grammaticalp x.subpattern follow)
+            (identifier-pattern-follow-okp x.ref x.subpattern follow))
        :wildcard-pattern t
-       :literal-pattern t
-       :path-pattern (keyword-path-pattern-p x.path)
-       :identifier-pattern (not x.subpattern)
-       :otherwise nil))
+       :rest-pattern (not (range-end-start-p follow))
+       :reference-pattern
+       (and (pattern-no-top-alt-grammaticalp x.pattern follow)
+            (reference-pattern-mut-okp x.mut x.pattern)
+            (reference-pattern-operand-okp x.pattern))
+       :struct-pattern
+       (b* ((end (struct-pattern-end-token-trees (consp x.fields)
+                                                 x.final-comma
+                                                 x.et-cetera)))
+         (and (path-in-expression-grammaticalp
+               x.path
+               (append (braces (append (struct-pattern-field-list-token-trees
+                                        x.fields)
+                                       end))
+                       follow))
+              (struct-pattern-field-list-grammaticalp x.fields end)
+              (struct-pattern-elements-okp x.fields
+                                           x.final-comma
+                                           x.et-cetera)))
+       :tuple-struct-pattern
+       (b* ((end (final-comma x.final-comma)))
+         (and (path-in-expression-grammaticalp
+               x.path
+               (append (parens (append (pattern-list-token-trees x.items)
+                                       end))
+                       follow))
+              (pattern-list-grammaticalp x.items end)
+              (sep-after-element-okp (consp x.items) x.final-comma)))
+       :tuple-pattern
+       (and (pattern-list-grammaticalp x.items (final-comma x.final-comma))
+            (tuple-pattern-items-okp x.items x.final-comma))
+       :grouped-pattern
+       (and (pattern-grammaticalp x.pattern nil)
+            (not (rest-pattern-alone-p x.pattern)))
+       :slice-pattern
+       (and (pattern-list-grammaticalp x.items (final-comma x.final-comma))
+            (sep-after-element-okp (consp x.items) x.final-comma))
+       :path-pattern
+       (and (path-expression-grammaticalp x.path follow)
+            (not (single-identifier-path-expression-p x.path))
+            (path-pattern-end-okp x.path follow))
+       :macro-invocation (macro-invocation-grammaticalp x.invocation t)
+       :range-exclusive-pattern
+       (and (range-pattern-bound-grammaticalp
+             x.lower
+             (append (punct "..")
+                     (range-pattern-bound-token-trees x.upper)
+                     follow))
+            (range-pattern-bound-grammaticalp x.upper follow)
+            (range-lower-bound-okp x.lower))
+       :range-inclusive-pattern
+       (and (range-pattern-bound-grammaticalp
+             x.lower
+             (append (punct "..=")
+                     (range-pattern-bound-token-trees x.upper)
+                     follow))
+            (range-pattern-bound-grammaticalp x.upper follow)
+            (range-lower-bound-okp x.lower))
+       :range-from-pattern
+       (and (range-pattern-bound-grammaticalp x.lower
+                                              (append (punct "..") follow))
+            (range-lower-bound-okp x.lower)
+            (not (range-end-start-p follow)))
+       :range-to-exclusive-pattern
+       (range-pattern-bound-grammaticalp x.upper follow)
+       :range-to-inclusive-pattern
+       (range-pattern-bound-grammaticalp x.upper follow)
+       :obsolete-range-pattern
+       (and (range-pattern-bound-grammaticalp
+             x.lower
+             (append (punct "...")
+                     (range-pattern-bound-token-trees x.upper)
+                     follow))
+            (range-pattern-bound-grammaticalp x.upper follow)
+            (range-lower-bound-okp x.lower))))
     :measure (pattern-no-top-alt-count x))
+
+  (define pattern-no-top-alt-list-grammaticalp
+    ((x pattern-no-top-alt-listp) (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if patterns without alternatives at the top
+            separated by @('|') are grammatical,
+            where they are followed by @('follow')."
+    (b* ((follow (token-tree-list-fix follow)))
+      (or (endp x)
+          (and (pattern-no-top-alt-grammaticalp
+                (car x)
+                (follow-in-list (punct "|")
+                                (pattern-no-top-alt-list-token-trees (cdr x))
+                                follow))
+               (pattern-no-top-alt-list-grammaticalp (cdr x) follow))))
+    :measure (pattern-no-top-alt-list-count x))
+
+  (define pattern-no-top-alt-option-grammaticalp
+    ((x pattern-no-top-alt-optionp) (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if an optional pattern without alternatives at the top
+            is grammatical, where it is followed by @('follow')."
+    (pattern-no-top-alt-option-case
+     x
+     :some (pattern-no-top-alt-grammaticalp x.val follow)
+     :none t)
+    :measure (pattern-no-top-alt-option-count x))
+
+  (define range-pattern-bound-grammaticalp ((x range-pattern-boundp)
+                                            (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if a bound of a range pattern is grammatical,
+            where it is followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "A literal can be any literal, with @('-') or not,
+       as rustc's parser reads it (see @(tsee range-pattern-bound))."))
+    (b* ((follow (token-tree-list-fix follow)))
+      (range-pattern-bound-case
+       x
+       :literal t
+       :path-expression (path-expression-grammaticalp x.path follow)))
+    :measure (range-pattern-bound-count x))
+
+  (define struct-pattern-field-grammaticalp ((x struct-pattern-fieldp)
+                                             (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if a field of a struct pattern is grammatical,
+            where it is followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "A tuple index has a suffix that rustc's parser accepts [SC27]
+       (see @(tsee tuple-index-okp)).
+       A shorthand without @('ref') and @('mut') is not followed by @(':')
+       [SC17] (see @(tsee shorthand-field-follow-okp)).
+       The outer attributes are not followed
+       by the start of another one [SC17]."))
+    (b* ((follow (token-tree-list-fix follow))
+         (after-attrs (append (struct-pattern-field-after-attrs-token-trees x)
+                              follow)))
+      (struct-pattern-field-case
+       x
+       :tuple-index (and (attribute-list-grammaticalp x.attrs
+                                                      (doc-style-outer)
+                                                      after-attrs)
+                         (pattern-grammaticalp x.pattern follow)
+                         (tuple-index-okp x.index))
+       :identifier (and (attribute-list-grammaticalp x.attrs
+                                                     (doc-style-outer)
+                                                     after-attrs)
+                        (pattern-grammaticalp x.pattern follow))
+       :shorthand (and (attribute-list-grammaticalp x.attrs
+                                                    (doc-style-outer)
+                                                    after-attrs)
+                       (shorthand-field-follow-okp x.ref x.mut follow))
+       :tuple-index-shorthand
+       (and (attribute-list-grammaticalp x.attrs
+                                         (doc-style-outer)
+                                         after-attrs)
+            (tuple-index-okp x.index)
+            (shorthand-field-follow-okp x.ref x.mut follow))))
+    :measure (struct-pattern-field-count x))
+
+  (define struct-pattern-field-list-grammaticalp
+    ((x struct-pattern-field-listp) (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if fields of a struct pattern separated by commas
+            are grammatical, where they are followed by @('follow')."
+    (b* ((follow (token-tree-list-fix follow)))
+      (or (endp x)
+          (and (struct-pattern-field-grammaticalp
+                (car x)
+                (follow-in-list (punct ",")
+                                (struct-pattern-field-list-token-trees (cdr x))
+                                follow))
+               (struct-pattern-field-list-grammaticalp (cdr x) follow))))
+    :measure (struct-pattern-field-list-count x))
 
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
   ;; Types.

@@ -244,22 +244,33 @@
      and those of the check of unstable features
      that rustc makes on all the code that it parsed:
      @('dyn* Tr') and @('impl const Tr') are rejected there,
-     while @('impl') without bounds and @('safe fn()'),
-     which the later check rejects, are accepted.")
+     while @('impl') without bounds, @('safe fn()'),
+     and the pattern @('box x'), which later checks reject,
+     are accepted.")
    (xdoc::p
     "Each input goes in a place where rustc reads one kind of construct:
      as the type of a type alias (@('type T = ...;')),
      after @('*const') in a type alias,
      where a type cannot have bounds (@('type T = *const ...;')),
      as the generic parameters of a function (@('fn f ... () {}')),
-     and as the where clause of a function (@('fn f() ... {}')).
+     as the where clause of a function (@('fn f() ... {}')),
+     as the pattern of a match arm,
+     where a pattern can have alternatives at the top
+     (@('fn f() { match x { ... => {} } }')),
+     and as the pattern of a let statement, where it cannot
+     (@('fn f() { let ...; }')).
      The places are chosen so that the text after the input
      cannot continue the construct,
      and the inputs so that nothing else in the item
      can take what the input has after the construct:
      they have no @(';') outside delimiters,
-     and the inputs of types have no @('where'),
-     which a type alias may have after its type.
+     the inputs of types have no @('where'),
+     which a type alias may have after its type,
+     the inputs of the match arm have no @('=>') or @('if')
+     outside delimiters, and do not start with @('#'),
+     which would start an attribute of the arm,
+     and those of the let statement have no @('='), @(':'), or @('else')
+     outside delimiters.
      Our parser parses the input as the construct of its place,
      from the token trees of the input alone,
      and accepts it when it uses all the trees.")
@@ -338,11 +349,15 @@
       lists of chosen generic parameters and items of where clauses;
       macro invocations with paths of each kind,
       in a type and in two places of expressions in a type
-      (the length of an array type, and a block in generic arguments);
+      (the length of an array type, and a block in generic arguments),
+      and in a pattern;
+      the fields of struct patterns, alone and in pairs;
+      numbers with suffixes, in the places of literals in patterns;
       and the cases of the test book of the parser.
       The categories of types whose pieces can make a type with bounds
-      are given in both places of types.
-      There are about 233,000 such inputs.")
+      are given in both places of types,
+      and the categories of patterns in both places of patterns.
+      There are about 317,000 such inputs.")
     (xdoc::li
      "Whole files, generated, for the input format: about 31,000.
       The probes for the shebang have, as the text under test,
@@ -564,27 +579,37 @@
      In the second case both versions reject the file,
      with different errors.")
    (xdoc::p
-    "On the 233,142 short inputs of the parser,
+    "On the 316,759 short inputs of the parser,
      in each of the two editions:")
    (xdoc::ul
     (xdoc::li
-     "Our parser and rustc 1.87.0 agree on all the inputs but 18,
+     "Our parser and rustc 1.87.0 agree on all the inputs but 306,
       which rustc accepts and our parser rejects.
-      Each has, as the length of an array type or in a block,
+      18 have, as the length of an array type or in a block,
       an expression that our parser does not cover yet:
       @('[a; - a]'), for instance,
       or @('a<A = u8>!()') in a block,
-      which is the assignment @('(a < A) = (u8 > !())').")
+      which is the assignment @('(a < A) = (u8 > !())').
+      The other 288 are patterns with the syntax of unstable features,
+      which rustc's parser accepts and a later check rejects:
+      @('box') patterns, as in @('box x'),
+      and @('mut ref') before the name of a field of a struct pattern,
+      as in @('S { mut ref x }').")
     (xdoc::li
-     "Both accept 17,804 of the inputs:
+     "Both accept 20,929 of the inputs in the edition 2021:
       8,406 types where bounds are allowed,
       6,429 types where they are not,
       1,093 lists of generic parameters,
-      and 1,876 where clauses.
+      1,876 where clauses,
+      1,638 patterns of match arms,
+      and 1,487 patterns of let statements.
       On each of them, the checks of the specification hold.")
     (xdoc::li
      "rustc accepts the same inputs in the two editions,
-      and so does our parser."))
+      and so does our parser,
+      but for the pattern @('gen'), in both places,
+      which both accept in the edition 2021 and reject in the edition 2024,
+      where @('gen') is a keyword."))
    (xdoc::h3 "Limits")
    (xdoc::p
     "These tests are evidence, not proof:
