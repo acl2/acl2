@@ -68,6 +68,10 @@
       "sha256": "9e88f0a677df47311106340be8ede2ecdacd9c1c931831218d2be6d5508e0039",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/Scripts.txt"
     },
+    "SpecialCasing.txt": {
+      "sha256": "8d5de354eef79f2395a54c9c7dcebbaf3d30fc962d0f85611ea97aa973a0c451",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/SpecialCasing.txt"
+    },
     "StandardizedVariants.txt": {
       "sha256": "36e799b2c5d902af094b4dd2cb60622bffc079824bfd0bf62e3a636d698b3fb5",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/StandardizedVariants.txt"
@@ -206,6 +210,10 @@
       "sha256": "9f5e50d3abaee7d6ce09480f325c706f485ae3240912527e651954d2d6b035bf",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/Scripts.txt"
     },
+    "SpecialCasing.txt": {
+      "sha256": "efc25faf19de21b92c1194c111c932e03d2a5eaf18194e33f1156e96de4c9588",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/SpecialCasing.txt"
+    },
     "StandardizedVariants.txt": {
       "sha256": "f55100b2fb11d3d75a37b8c1ab752192dbd1c4b12328c5ec6b38e3807c0ca597",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/StandardizedVariants.txt"
@@ -343,6 +351,10 @@
     "Scripts.txt": {
       "sha256": "0071fd81b6aeae25f6e8bce8efec3066a6476a91b49bdb2f52dc76e817862a6a",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/Scripts.txt"
+    },
+    "SpecialCasing.txt": {
+      "sha256": "8538dea57c184f1ef3783885ea79677b10f6efa06423717157e63712f14d1ad2",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/SpecialCasing.txt"
     },
     "StandardizedVariants.txt": {
       "sha256": "c7ae634a7e2bb0932258548a1e81df984fbb38e30cecf4269391d6a4f94581ac",

@@ -336,6 +336,21 @@
 (test-parse :type "extern fn(x: u8, _: u16,)")
 (test-parse-fail :type "fn<'a>()")
 
+; The qualifier safe, which rustc's parser accepts before fn or extern;
+; otherwise safe is a path.
+
+(test-parse :type "safe fn()")
+(test-parse :type "safe extern \"C\" fn()")
+(test-parse :type "for<'a> safe fn(&'a u8)")
+(test-parse-fail :type "unsafe safe fn()")
+(test-parse-fail :type "safe unsafe fn()")
+(test-parse-fail :type "extern safe fn()")
+(test-parse-fail :type "r#safe fn()")
+
+(assert-event (type-case (parse-ok :type "safe") :type-path))
+(assert-event (type-case (parse-ok :type "safe::A") :type-path))
+(assert-event (type-case (parse-ok :type "Foo<safe>") :type-path))
+
 ; The parameters are parsed as those of a function,
 ; without required names, as in rustc's parser:
 ; ... alone, with a name, or with a comma after it;
@@ -467,6 +482,27 @@
 
 (assert-event (type-case (parse-ok :type "m!()") :macro-invocation))
 
+; The path of a macro invocation in a type is a type path,
+; whose segments can have arguments, as in rustc's parser.
+
+(test-parse :type "a<u8>!()")
+(test-parse :type "a::<u8>!()")
+(test-parse :type "a<u8>::b!()")
+(test-parse :type "a()!()")
+(test-parse :type "a(u8) -> u8 !()")
+(test-parse :type "Self!()")
+(test-parse :type "::a!()")
+(test-parse-fail :type "<T>::m!()")
+(test-parse-fail :type "a<u8>!")
+
+(assert-event
+ (b* ((ty (parse-ok :type "a<u8>!()"))
+      ((unless (type-case ty :macro-invocation)) nil)
+      (path (macro-invocation->path (type-macro-invocation->invocation ty)))
+      (seg (car (type-path->segments path))))
+   (and (type-path-segment->generic-args seg)
+        (not (type-path-segment->colons seg)))))
+
 ; A <= after a type path does not start generic arguments.
 
 (test-parse-fail :type "T<=")
@@ -488,6 +524,46 @@
  (b* ((ty (parse-ok :type "Fn() -> T::b"))
       (segs (type-path->segments (type-type-path->path ty))))
    (equal (len segs) 1)))
+
+; Where rustc's parser reads on to report an error [SC23]:
+; a bound, at a keyword other than where or at the start of a type,
+; after impl, dyn, or a final +;
+; a + between a lifetime after impl and an identifier token;
+; and a qualified path, at :: after the output of a function trait
+; that ends with the type after *, &, or the -> of a function pointer.
+
+(test-parse-fail :type "<impl as Tr>::A")
+(test-parse-fail :type "<dyn as Tr>::A")
+(test-parse-fail :type "<Tr + as Tr>::A")
+(test-parse-fail :type "impl Tr + dyn Tr")
+(test-parse :type "Foo<impl, u8>")
+(test-parse :type "Foo<impl>")
+(test-parse-fail :type "<impl 'a as Tr>::A")
+(test-parse-fail :type "impl 'a Send")
+(test-parse-fail :type "impl 'a _")
+(test-parse :type "impl 'a + Send")
+(test-parse :type "Foo<impl 'a, u8>")
+(test-parse :type "<dyn 'a as Tr>::A")
+(test-parse-fail :type "Fn() -> *const !::b")
+(test-parse-fail :type "Fn() -> fn() -> !::b")
+(test-parse-fail :type "Fn() -> &[u8]::b")
+(test-parse-fail :type "Fn() -> &dyn 'a::b")
+(test-parse :type "Fn() -> !::b")
+(test-parse :type "Fn() -> fn()::b")
+(test-parse :type "Fn() -> [u8]::b")
+(test-parse :type "Fn() -> dyn 'a::b")
+
+(assert-event
+ (b* ((ty (parse-ok :type "Fn() -> !::b"))
+      (segs (type-path->segments (type-type-path->path ty))))
+   (equal (len segs) 2)))
+
+; A generic argument and the type after = in a binding
+; start with a token that can start a type [SC24].
+
+(test-parse-fail :type "Foo<use<'a>>")
+(test-parse-fail :type "Foo<A = use<'a>>")
+(test-parse :type "Foo<(use<'a>) + Send>")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -518,6 +594,11 @@
 (test-parse :generic-params "<T: A += B>")
 (test-parse :generic-params "<T: A + B += C>")
 
+; rustc's parser reads a bound at a keyword after the colon [SC23].
+
+(test-parse-fail :generic-params "<T: as>")
+(test-parse :generic-params "<T: , U>")
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Where clauses.
@@ -543,6 +624,14 @@
 (test-parse :where-clause "where T == U")
 (test-parse :where-clause "where for<'a> T = U,")
 (test-parse :where-clause "where T = U, V: Copy")
+
+; rustc's parser reads a bound at a keyword after the colon [SC23],
+; and reads an item only at a token that can start a type,
+; but after for and generic parameters [SC24].
+
+(test-parse-fail :where-clause "where T: as")
+(test-parse-fail :where-clause "where use<'a>: Tr")
+(test-parse :where-clause "where for<'b> use<'a>: Tr")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -590,11 +679,26 @@
 (test-parse :expression "a::b::(u8)")
 (test-parse-fail :expression "a::<u8>::(u8)")
 
-; The path of a macro invocation has no arguments of either kind,
-; and neither has a path that is the default of a const parameter.
+; The path of a macro invocation in an expression
+; is read as a path in an expression, as in rustc's parser:
+; its segments can have arguments of either kind, after ::.
+; A path that is the default of a const parameter has neither.
 
-(test-parse-fail :expression "a::(u8)!()")
+(test-parse :expression "a::(u8)!()")
+(test-parse :expression "a::<u8>!()")
+(test-parse :expression "a::<u8>::b!{x}")
+(test-parse-fail :expression "a<u8>!()")
+(test-parse-fail :expression "<a>::b!()")
 (test-parse-fail :generic-params "<const N: usize = M::()>")
+
+(assert-event
+ (b* ((expr (parse-ok :expression "a::<u8>!()"))
+      ((unless (expression-case expr :macro-invocation)) nil)
+      (path (macro-invocation->path
+             (expression-macro-invocation->invocation expr)))
+      (seg (car (type-path->segments path))))
+   (and (type-path-segment->generic-args seg)
+        (type-path-segment->colons seg))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -725,7 +829,8 @@
                            :ref t))))))
 
 ; Where clauses: a comma without items,
-; and generic parameters after where.
+; generic parameters after where,
+; and a type that does not start as types do, without for [SC24].
 
 (test-ungrammatical
  :where-clause (change-where-clause (parse-ok :where-clause "where")
@@ -745,6 +850,31 @@
                                        :qualified-path-type
                                        (change-qualified-path-type
                                         qself :trait nil)))))))
+
+(test-ungrammatical
+ :where-clause (b* ((clause (parse-ok :where-clause "where for<'b> use<'a>: Tr"))
+                    (item (car (where-clause->items clause))))
+                 (change-where-clause
+                  clause
+                  :items (list (change-type-bound-where-clause-item
+                                item :for-lifetimes nil)))))
+
+; A macro invocation in an expression
+; whose path has arguments without :: before them.
+
+(test-ungrammatical
+ :expression (b* ((expr (parse-ok :expression "a::<u8>!()"))
+                  (inv (expression-macro-invocation->invocation expr))
+                  (path (macro-invocation->path inv))
+                  (seg (car (type-path->segments path))))
+               (change-expression-macro-invocation
+                expr
+                :invocation (change-macro-invocation
+                             inv
+                             :path (change-type-path
+                                    path
+                                    :segments (list (change-type-path-segment
+                                                     seg :colons nil)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -827,7 +957,7 @@
            (gen-trait-objects (cdr bs)))))
 
 (defun gen-no-qualifiers ()
-  (make-function-type-qualifiers :unsafe nil :extern nil :abi nil))
+  (make-function-type-qualifiers :safety nil :extern nil :abi nil))
 
 (defun gen-references (x)
   (b* ((a (make-lifetime :info (gen-info) :name "a" :raw nil)))

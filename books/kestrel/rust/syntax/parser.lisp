@@ -828,18 +828,37 @@
     (<= (parser-size rest) (parser-size trees))
     :rule-classes :linear))
 
+(define next-safe-qualifier-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next tokens are the qualifier @('safe')
+          of a function pointer type."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The weak keyword @('safe') is an identifier,
+     and is a qualifier when @('fn') or @('extern') follows it,
+     as in rustc's @('check_fn_front_matter').
+     Otherwise it starts a path."))
+  (and (next-ident-named-p "safe" trees)
+       (or (next-keyword-p "fn" (cdr trees))
+           (next-keyword-p "extern" (cdr trees)))))
+
 (define parse-function-type-qualifiers ((trees token-tree-listp))
   :returns (mv (qualifiers function-type-qualifiersp)
                (rest token-tree-listp))
   :short "Parse the qualifiers of a function pointer type,
           which can be none."
   (b* ((trees (token-tree-list-fix trees))
-       (unsafe (next-keyword-p "unsafe" trees))
-       (trees (if unsafe (cdr trees) trees))
+       ((mv safety trees)
+        (cond ((next-keyword-p "unsafe" trees)
+               (mv (item-safety-unsafe) (cdr trees)))
+              ((next-safe-qualifier-p trees)
+               (mv (item-safety-safe) (cdr trees)))
+              (t (mv nil trees))))
        (extern (next-keyword-p "extern" trees))
        (trees (if extern (cdr trees) trees))
        ((mv abi trees) (if extern (parse-abi-option trees) (mv nil trees))))
-    (mv (make-function-type-qualifiers :unsafe unsafe
+    (mv (make-function-type-qualifiers :safety safety
                                        :extern extern
                                        :abi abi)
         trees))
@@ -875,10 +894,12 @@
 (define next-fn-front-matter-p ((trees token-tree-listp))
   :returns (yes/no booleanp)
   :short "Check if the next tokens start a function pointer type:
-          @('fn'), @('unsafe'), or @('extern')."
+          @('fn'), @('unsafe'), @('extern'),
+          or the qualifier @('safe') (see @(tsee next-safe-qualifier-p))."
   (or (next-keyword-p "fn" trees)
       (next-keyword-p "unsafe" trees)
-      (next-keyword-p "extern" trees)))
+      (next-keyword-p "extern" trees)
+      (next-safe-qualifier-p trees)))
 
 (define next-literal-start-p ((trees token-tree-listp))
   :returns (yes/no booleanp)
@@ -931,31 +952,38 @@
         (mv nil (irr-type-path-segment))))
     (mv t (car path.segments))))
 
-(define path-in-expression-to-simple-path ((path path-in-expressionp))
-  :returns (mv (yes/no booleanp)
-               (simple simple-pathp))
-  :short "The simple path that a path in an expression is,
-          if it has no generic or function arguments."
-  (b* (((path-in-expression path) path)
-       ((unless (path-expr-segments-without-args-p path.segments))
-        (mv nil (irr-simple-path))))
-    (mv t (make-simple-path
-           :info path.info
-           :leading-colons path.leading-colons
-           :segments (path-expr-segment-list->idents path.segments))))
+(define path-in-expression-to-type-path ((path path-in-expressionp))
+  :returns (type-path type-pathp)
+  :short "The type path with the tokens of a path in an expression."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Each segment that has generic arguments
+     or the arguments of a function trait,
+     which follow @('::') in a path in an expression,
+     becomes a segment of a type path that has @('::') before them.
+     This is the path of a macro invocation in an expression
+     (see @(tsee macro-invocation))."))
+  (b* (((path-in-expression path) path))
+    (make-type-path :info path.info
+                    :leading-colons path.leading-colons
+                    :segments (path-expr-segments-to-type-path-segments
+                               path.segments)))
   :prepwork
-  ((define path-expr-segments-without-args-p ((segs path-expr-segment-listp))
-     :returns (yes/no booleanp)
-     (or (endp segs)
-         (and (not (path-expr-segment->generic-args (car segs)))
-              (not (path-expr-segment->type-path-fn (car segs)))
-              (path-expr-segments-without-args-p (cdr segs)))))
-   (define path-expr-segment-list->idents ((segs path-expr-segment-listp))
-     :returns (idents path-ident-segment-listp)
+  ((define path-expr-segments-to-type-path-segments
+     ((segs path-expr-segment-listp))
+     :returns (new-segs type-path-segment-listp)
      (if (endp segs)
          nil
-       (cons (path-expr-segment->ident (car segs))
-             (path-expr-segment-list->idents (cdr segs)))))))
+       (b* (((path-expr-segment seg) (car segs)))
+         (cons (make-type-path-segment
+                :info seg.info
+                :ident seg.ident
+                :colons (or (and seg.generic-args t)
+                            (and seg.type-path-fn t))
+                :generic-args seg.generic-args
+                :type-path-fn seg.type-path-fn)
+               (path-expr-segments-to-type-path-segments (cdr segs))))))))
 
 (define paren-first-bound ((inner typep) (span spanp))
   :returns (mv (yes/no booleanp)
@@ -999,33 +1027,6 @@
                      (mv t (change-use-bound bound :info info :paren t)))
         :lifetime (mv nil (irr-type-param-bound))))
      :otherwise (mv nil (irr-type-param-bound)))))
-
-(define type-path-to-simple-path ((path type-pathp))
-  :returns (mv (yes/no booleanp)
-               (simple simple-pathp))
-  :short "The simple path that a type path is,
-          if it has no generic or function arguments."
-  (b* (((type-path path) path)
-       ((unless (type-path-segments-without-args-p path.segments))
-        (mv nil (irr-simple-path))))
-    (mv t (make-simple-path
-           :info path.info
-           :leading-colons path.leading-colons
-           :segments (type-path-segment-list->idents path.segments))))
-  :prepwork
-  ((define type-path-segments-without-args-p ((segs type-path-segment-listp))
-     :returns (yes/no booleanp)
-     (or (endp segs)
-         (and (not (type-path-segment->colons (car segs)))
-              (not (type-path-segment->generic-args (car segs)))
-              (not (type-path-segment->type-path-fn (car segs)))
-              (type-path-segments-without-args-p (cdr segs)))))
-   (define type-path-segment-list->idents ((segs type-path-segment-listp))
-     :returns (idents path-ident-segment-listp)
-     (if (endp segs)
-         nil
-       (cons (type-path-segment->ident (car segs))
-             (type-path-segment-list->idents (cdr segs)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1304,9 +1305,6 @@
                :path (path-expression-path-in-expression path))
               path-span
               rest))
-         ((mv simplep simple) (path-in-expression-to-simple-path path))
-         ((unless simplep)
-          (mv (parser-error "simple path before !" trees) (irr-span) trees))
          (tree (cadr rest))
          (span (span-join start (token-tree-span tree))))
       (mv (make-expression-macro-invocation
@@ -1314,7 +1312,7 @@
            :attrs nil
            :invocation (make-macro-invocation
                         :info (make-node-info :span span)
-                        :path simple
+                        :path (path-in-expression-to-type-path path)
                         :tree tree))
           span
           (cddr rest))))
@@ -1525,6 +1523,13 @@
                  (rest token-tree-listp))
     :short "Parse the arguments of a function trait:
             types in parentheses, and an optional @('->') and type."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "An output that ends with a type
+       at the end of which rustc's parser recovers a qualified path
+       (see @(tsee type-qpath-recovery-end-p))
+       is not followed by @('::'), as in rustc's parser."))
     :measure (two-nats-measure (parser-size trees) 0)
     (b* ((trees (token-tree-list-fix trees))
          ((unless (next-group-p (delim-paren) trees))
@@ -1543,6 +1548,13 @@
                 (mv output output-span rest1))
             (mv nil group-span rest)))
          ((when (reserrp output)) (mv output (irr-span) trees))
+         ((when (and output
+                     (type-qpath-recovery-end-p output)
+                     (next-punct-p "::" rest)))
+          (mv (parser-error "no :: after the type (angle brackets around it)"
+                            rest)
+              (irr-span)
+              trees))
          (span (span-join group-span end)))
       (mv (make-type-path-fn :info (make-node-info :span span)
                              :inputs inputs
@@ -1724,11 +1736,13 @@
        a lifetime that is not followed by @('+') is a lifetime argument;
        what starts a const argument (see @(tsee next-const-arg-start-p))
        is a const argument;
-       anything else is a type,
+       what can start a type (see @(tsee next-type-start-p)) is a type,
        which, if it is a type path of one segment without leading @('::')
        (see @(tsee type-path-single-segment))
        and it is followed by @('=') or @(':'),
-       starts a binding or bounds.
+       starts a binding or bounds;
+       and anything else is an error.
+       The type after @('=') also starts with a token that can start a type.
        The bounds can be none, as rustc accepts (@('Iterator<Item:>'))."))
     :measure (two-nats-measure (parser-size trees) 6)
     (b* ((trees (token-tree-list-fix trees))
@@ -1742,13 +1756,17 @@
           (b* (((mv expr span rest) (parse-const-arg trees))
                ((when (reserrp expr)) (mv expr (irr-span) trees)))
             (mv (generic-args-const expr) span rest)))
+         ((unless (next-type-start-p trees))
+          (mv (parser-error "generic argument" trees) (irr-span) trees))
          ((mv ty ty-span rest) (parse-type t trees))
          ((when (reserrp ty)) (mv ty (irr-span) trees))
          ((unless (mbt (< (parser-size rest) (parser-size trees))))
           (mv (reserrf :impossible) (irr-span) trees))
          ((mv single segment) (type-path-single-segment ty))
          ((when (and single (next-punct-p "=" rest)))
-          (b* (((mv ty2 ty2-span rest1) (parse-type t (cdr rest)))
+          (b* (((unless (next-type-start-p (cdr rest)))
+                (mv (parser-error "type" (cdr rest)) (irr-span) trees))
+               ((mv ty2 ty2-span rest1) (parse-type t (cdr rest)))
                ((when (reserrp ty2)) (mv ty2 (irr-span) trees))
                (span (span-join start ty2-span)))
             (mv (make-generic-args-binding :info (make-node-info :span span)
@@ -1906,7 +1924,10 @@
        more than one bound, or a @('+') after the bound, is an error,
        since rustc's parser finds the @('+') ambiguous.
        There can be no bounds,
-       as rustc's parser accepts and a later check rejects.")
+       as rustc's parser accepts and a later check rejects.
+       After @('impl'), a lifetime followed by an identifier token
+       (see @(tsee next-ident-like-p)) is an error,
+       which rustc's parser reports as a missing @('+').")
      (xdoc::p
       "A trait object without @('dyn') can also start
        with @('?'), with @('use'), or with a lifetime,
@@ -2064,6 +2085,13 @@
          ((when (or (next-keyword-p "impl" trees)
                     (next-keyword-p "dyn" trees)))
           (b* ((impl (next-keyword-p "impl" trees))
+               ((when (and impl
+                           (next-lifetime-p (cdr trees))
+                           (next-ident-like-p (cddr trees))))
+                (mv (parser-error "+ between a lifetime and an identifier"
+                                  (cddr trees))
+                    (irr-span)
+                    trees))
                ((mv bounds bounds-span rest)
                 (parse-type-param-bounds (cdr trees)))
                ((when (reserrp bounds)) (mv bounds (irr-span) trees))
@@ -2108,23 +2136,18 @@
                ((when (reserrp path)) (mv path (irr-span) trees))
                ((unless (mbt (< (parser-size rest) (parser-size trees))))
                 (mv (reserrf :impossible) (irr-span) trees))
-               ;; A macro invocation: a simple path, ! and a group.
+               ;; A macro invocation: the path, ! and a group.
                ((when (next-punct-p "!" rest))
                 (b* (((unless (and (consp (cdr rest))
                                    (token-tree-case (cadr rest) :delimited)))
                       (mv (parser-error "delimited token trees" (cdr rest))
                           (irr-span)
                           trees))
-                     ((mv simplep simple) (type-path-to-simple-path path))
-                     ((unless simplep)
-                      (mv (parser-error "simple path before !" trees)
-                          (irr-span)
-                          trees))
                      (tree (cadr rest))
                      (span (span-join start (token-tree-span tree))))
                   (mv (type-macro-invocation
                        (make-macro-invocation :info (make-node-info :span span)
-                                              :path simple
+                                              :path path
                                               :tree tree))
                       span
                       (cddr rest))))
@@ -2444,11 +2467,15 @@
     :long
     (xdoc::topstring
      (xdoc::p
-      "A @('+=') after a bound gives up its @('+').
+      "Where bounds start, and after a @('+'),
+       a bound is read at every token at which rustc's parser reads one
+       (see @(tsee next-bounds-continue-p)),
+       which fails at a token that cannot start a bound.
+       A @('+=') after a bound gives up its @('+').
        The span is irrelevant when there are no bounds."))
     :measure (two-nats-measure (parser-size trees) 4)
     (b* ((trees (token-tree-list-fix trees))
-         ((unless (next-bound-start-p trees))
+         ((unless (next-bounds-continue-p trees))
           (mv (make-type-param-bounds :bounds nil :final-plus nil)
               (irr-span)
               trees))

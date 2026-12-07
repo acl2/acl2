@@ -361,6 +361,14 @@
              (single (token-lexical-tree
                       (token-lit (lit-str (abi->literal x)))))))
 
+(define item-safety-derivation ((x item-safetyp))
+  :returns (tree abnf::treep)
+  :short "Derivation of an item safety qualifier, from @('item-safety')."
+  (rule-node "item-safety"
+             (single (string-leaf (item-safety-case x
+                                                    :safe "safe"
+                                                    :unsafe "unsafe")))))
+
 (define function-type-qualifiers-derivation
   ((x function-type-qualifiersp))
   :returns (tree abnf::treep)
@@ -368,7 +376,13 @@
           from @('function-type-qualifiers')."
   (b* (((function-type-qualifiers x) x))
     (rule-node "function-type-qualifiers"
-               (list (list (optional-sep x.unsafe "unsafe"))
+               (list (list (option-node
+                            (and x.safety t)
+                            (single
+                             (item-safety-option-case
+                              x.safety
+                              :some (item-safety-derivation x.safety.val)
+                              :none (no-tree)))))
                      (list (option-node
                             x.extern
                             (list (list (string-leaf "extern"))
@@ -425,15 +439,6 @@
   ///
 
   (fty::deffixequiv-mutual token-tree-derivations))
-
-(define macro-invocation-derivation ((x macro-invocationp))
-  :returns (tree abnf::treep)
-  :short "Derivation of a macro invocation, from @('macro-invocation')."
-  (b* (((macro-invocation x) x))
-    (rule-node "macro-invocation"
-               (list (list (simple-path-derivation x.path))
-                     (list (string-leaf "!"))
-                     (list (delim-token-tree-derivation x.tree))))))
 
 (define literal-expression-derivation ((x literalp))
   :returns (tree abnf::treep)
@@ -689,7 +694,7 @@
                 (list (attributes-trees (attribute-list-derivations x.attrs))
                       (list (group-node
                              (single (macro-invocation-derivation
-                                      x.invocation))))))
+                                      x.invocation t))))))
      :otherwise (no-tree))
     :measure (two-nats-measure (expression-count x) 0))
 
@@ -1286,7 +1291,8 @@
                                    (list (type-option-derivation-no-bounds
                                           x.return-type)))))))))
       allow-plus)
-     :macro-invocation (type-place (macro-invocation-derivation x.invocation)
+     :macro-invocation (type-place (macro-invocation-derivation x.invocation
+                                                                nil)
                                    allow-plus)
      :typeof-type
      (type-place (rule-node "typeof-type"
@@ -1481,6 +1487,76 @@
                               :some (type-path-fn-derivation x.val)
                               :none (no-tree))
     :measure (two-nats-measure (type-path-fn-option-count x) 0))
+
+  (define macro-invocation-derivation ((x macro-invocationp)
+                                       (expression-style booleanp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a macro invocation,
+            from @('macro-invocation') if @('expression-style') holds,
+            and from @('type-macro-invocation') otherwise."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "In an expression or a pattern,
+       the path is derived from @('path-in-expression');
+       in a type, from @('type-path')."))
+    (b* (((macro-invocation x) x))
+      (rule-node (if expression-style
+                     "macro-invocation"
+                   "type-macro-invocation")
+                 (list (list (if expression-style
+                                 (type-path-expression-derivation x.path)
+                               (type-path-derivation x.path)))
+                       (list (string-leaf "!"))
+                       (list (delim-token-tree-derivation x.tree)))))
+    :measure (two-nats-measure (macro-invocation-count x) 0))
+
+  (define type-path-expression-derivation ((x type-pathp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a type path that has the form of a path
+            in an expression (see @(tsee type-path-expression-style-p)),
+            from @('path-in-expression')."
+    (b* (((type-path x) x)
+         (segments (type-path-segment-list-expression-derivations
+                    x.segments)))
+      (rule-node "path-in-expression"
+                 (list (list (optional-sep x.leading-colons "::"))
+                       (list (first-tree segments))
+                       (sep-groups "::" (rest-trees segments)))))
+    :measure (two-nats-measure (type-path-count x) 0))
+
+  (define type-path-segment-expression-derivation ((x type-path-segmentp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a segment of a type path
+            that has the form of a segment of a path in an expression,
+            from @('path-expr-segment')."
+    (b* (((type-path-segment x) x))
+      (rule-node
+       "path-expr-segment"
+       (list (list (path-ident-segment-derivation x.ident))
+             (list (option-node
+                    (or (and x.generic-args t) (and x.type-path-fn t))
+                    (list (list (string-leaf "::"))
+                          (list (group-node
+                                 (single
+                                  (generic-args-option-case
+                                   x.generic-args
+                                   :some (generic-args-derivation
+                                          x.generic-args.val)
+                                   :none (type-path-fn-option-derivation
+                                          x.type-path-fn)))))))))))
+    :measure (two-nats-measure (type-path-segment-count x) 0))
+
+  (define type-path-segment-list-expression-derivations
+    ((x type-path-segment-listp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of segments of a type path
+            that have the form of segments of a path in an expression."
+    (if (endp x)
+        nil
+      (cons (type-path-segment-expression-derivation (car x))
+            (type-path-segment-list-expression-derivations (cdr x))))
+    :measure (two-nats-measure (type-path-segment-list-count x) 0))
 
   (define generic-args-derivation ((x generic-argsp))
     :returns (tree abnf::treep)

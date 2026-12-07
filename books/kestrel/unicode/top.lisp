@@ -99,6 +99,9 @@
 (include-book "alphabetic")
 (include-book "cased")
 (include-book "case-ignorable")
+(include-book "case-mappings")
+(include-book "case-conversions")
+(include-book "case-detection")
 (include-book "variation-sequences")
 (include-book "emoji-sequences")
 (include-book "coverage")
@@ -263,6 +266,18 @@
       The @('Word_Break') property,
       which the definition of the case-ignorable characters uses:
       see @(see word-break-property).")
+    (xdoc::li
+     "The simple and full case mappings of the characters,
+      the conversions of a string to uppercase and to lowercase,
+      in which the capital sigma at the end of a word
+      becomes the final small sigma,
+      the conversion of a word to titlecase,
+      and the properties that say whether these conversions
+      change a character,
+      with the proofs that the two kinds of mappings agree
+      and that the properties are what the Standard defines:
+      see @(see case-mappings), @(see case-conversions)
+      and @(see case-detection).")
     (xdoc::li
      "The bidirectional control characters,
       which a lexer may have to reject or report:
@@ -504,6 +519,18 @@
       and @('case-ignorable') also loads
       @('kestrel/unicode/word-break'),
       which is the part for @(tsee code-point-word-break).")
+    (xdoc::li
+     "@('kestrel/unicode/case-mappings')
+      for @(tsee uppercase-mapping), @(tsee lowercase-mapping),
+      @(tsee titlecase-mapping) and the simple case mappings,
+      which loads only the tables of the case mappings;
+      @('kestrel/unicode/case-conversions')
+      for @(tsee to-uppercase), @(tsee to-lowercase)
+      and @(tsee to-titlecase-word),
+      which loads @('case-mappings'), @('cased') and @('case-ignorable');
+      @('kestrel/unicode/case-detection')
+      for @(tsee changes-when-lowercased-p) and the other three properties,
+      which loads @('case-conversions') and @('normalization').")
     (xdoc::li
      "@('kestrel/unicode/pattern-white-space')
       for @(tsee pattern-white-space-p),
@@ -785,6 +812,9 @@
                     uppercase
                     cased
                     case-ignorable
+                    case-mappings
+                    case-conversions
+                    case-detection
                     bidi-controls
                     bidi-class-property
                     bidi-paired-brackets
@@ -882,7 +912,11 @@
      The names of the characters and the normalization conformance test
      are written in the same way:
      as the names that each version adds,
-     and as edits of the lines of the test.")
+     and as edits of the lines of the test.
+     A list of emoji sequences or of variation sequences
+     is written as the list of the version before it,
+     if the two are the same,
+     and otherwise in full.")
    (xdoc::p
     "Membership in a list of ranges takes time linear in the number of ranges,
      and so does a lookup in a list of runs.

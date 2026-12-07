@@ -368,6 +368,30 @@
       (next-keyword-p "typeof" trees)
       (next-keyword-p "dyn" trees)))
 
+(define next-bounds-continue-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token makes rustc's parser read a bound,
+          where bounds start or after a @('+')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the test of the loop of rustc's
+     @('parse_generic_bounds_common'),
+     with the recovery that rustc's parser makes outside macro patterns
+     [SC23]:
+     a token that can start a bound (see @(tsee next-bound-start-p)),
+     a token that can start a type (see @(tsee next-type-start-p)),
+     or a keyword other than @('where').
+     rustc's parser then reads a bound, and fails if there is none,
+     so that, for instance, @('impl') is not followed by @('as').
+     Of the tokens that start only the bounds of unstable features,
+     the keywords @('const') and @('async') are keywords,
+     and @('~') is left out, since no rule writes it."))
+  (or (next-bound-start-p trees)
+      (next-type-start-p trees)
+      (and (token-case (next-token trees) :keyword)
+           (not (next-keyword-p "where" trees)))))
+
 (define isolated-self-p ((trees token-tree-listp))
   :returns (yes/no booleanp)
   :short "Check if the next token is @('self'),
@@ -726,7 +750,8 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "In @('FunctionTypeQualifiers ::= unsafe? (extern Abi?)?'),
+    "In @('FunctionTypeQualifiers ::= ItemSafety? (extern Abi?)?')
+     (see @(tsee function-type-qualifiers)),
      the ABI comes only after @('extern');
      and the ABI is a string literal, raw or not,
      not a byte string or a C string."))
@@ -792,16 +817,17 @@
                         (follow token-tree-listp))
   :returns (yes/no booleanp)
   :short "Check that type parameter bounds end where they cannot continue
-          [SC17]."
+          [SC17] [SC23]."
   :long
   (xdoc::topstring
    (xdoc::p
     "Bounds without a final @('+') are not followed by @('+'),
      nor by @('+='), whose @('+') rustc's parser takes;
      bounds that are none, or that have a final @('+'),
-     are not followed by the start of a bound."))
+     are not followed by a token at which rustc's parser reads a bound
+     (see @(tsee next-bounds-continue-p))."))
   (if (or (atom bounds) flag)
-      (not (next-bound-start-p follow))
+      (not (next-bounds-continue-p follow))
     (not (next-plus-like-p follow))))
 
 (define where-clause-end-okp ((items where-clause-item-listp)
@@ -870,18 +896,115 @@
               (consp path.segments)
               (endp (cdr path.segments))))))
 
+(define type-starts-as-types-do-p ((type typep))
+  :returns (yes/no booleanp)
+  :short "Check that the first token of a type can start a type [SC24]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is rustc's @('can_begin_type') on the first token of the type
+     (see @(tsee next-type-start-p)),
+     which rustc's parser checks before it reads a type
+     as a generic argument, after @('=') in an associated item constraint,
+     and as the first type of an item of a where clause.
+     Only a trait object type without @('dyn')
+     whose first bound is a use bound, as in @('use<'a> + Send'),
+     starts otherwise."))
+  (next-type-start-p (type-token-trees type)))
+
 (define generic-arg-type-okp ((type typep) (follow token-tree-listp))
   :returns (yes/no booleanp)
   :short "Check that a type that is a generic argument
-          is not the start of an associated item constraint [SC17]."
+          is not the start of an associated item constraint [SC17],
+          and that it starts as types do [SC24]."
   :long
   (xdoc::topstring
    (xdoc::p
     "A type path of one segment that is followed by @('=') or @(':')
-     is the name of a @('GenericArgsBinding') or a @('GenericArgsBounds')."))
-  (not (and (type-path-single-segment-p type)
-            (or (next-punct-p "=" follow)
-                (next-punct-p ":" follow)))))
+     is the name of a @('GenericArgsBinding') or a @('GenericArgsBounds').
+     rustc's parser reads a type as a generic argument
+     only if its first token can start a type
+     (see @(tsee type-starts-as-types-do-p))."))
+  (and (type-starts-as-types-do-p type)
+       (not (and (type-path-single-segment-p type)
+                 (or (next-punct-p "=" follow)
+                     (next-punct-p ":" follow))))))
+
+(define where-clause-item-type-okp ((for-lifetimes generic-params-optionp)
+                                    (type typep))
+  :returns (yes/no booleanp)
+  :short "Check that the first type of an item of a where clause
+          without @('ForLifetimes') starts as types do [SC24]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "rustc's parser reads an item of a where clause
+     that is not a lifetime item
+     only if its first token can start a type
+     (see @(tsee type-starts-as-types-do-p));
+     after @('for') and generic parameters,
+     it reads the type without that check."))
+  (or (and for-lifetimes t)
+      (type-starts-as-types-do-p type)))
+
+(define type-qpath-recovery-end-p ((x typep))
+  :returns (yes/no booleanp)
+  :short "Check if a type ends with a type
+          at the end of which rustc's parser recovers a qualified path
+          [SC23]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Right after a type, rustc's parser reports @('::') as an error,
+     and suggests a qualified path such as @('<T>::A'),
+     except where it reads the type without that recovery:
+     the output of the arguments of a function trait in a path.
+     A raw pointer type and a reference type end with a type
+     that rustc's parser reads with that recovery,
+     and so does a bare function type with a return type."))
+  (or (type-case x :raw-pointer-type)
+      (type-case x :reference-type)
+      (and (type-case x :bare-function-type)
+           (and (bare-function-type->return-type x) t))))
+
+(define fn-output-okp ((output type-optionp) (follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check that the output of the arguments of a function trait
+          is not followed by @('::')
+          where rustc's parser recovers a qualified path [SC23]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See @(tsee type-qpath-recovery-end-p).
+     The output is the end of the path that holds it."))
+  (type-option-case output
+                    :some (not (and (type-qpath-recovery-end-p output.val)
+                                    (next-punct-p "::" follow)))
+                    :none t))
+
+(define impl-lifetime-bound-okp ((bounds type-param-boundsp)
+                                 (follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check that an impl trait type whose only bound is a lifetime
+          is not followed by an identifier, a keyword, or @('_') [SC23]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "When @('impl') is followed by a lifetime and an identifier token,
+     rustc's parser reports a missing @('+') between them
+     (in @('parse_impl_ty')).
+     The token after the lifetime is the next part of the bounds,
+     a @('+'), unless the lifetime is the only bound,
+     without a final @('+'):
+     then it is the first token of what follows the impl trait type.
+     Identifiers, keywords, and @('_') are identifier tokens in rustc
+     (see @(tsee next-ident-like-p))."))
+  (b* (((type-param-bounds bounds) bounds))
+    (not (and (consp bounds.bounds)
+              (atom (cdr bounds.bounds))
+              (not bounds.final-plus)
+              (type-param-bound-case (car bounds.bounds) :lifetime)
+              (next-ident-like-p follow)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1175,17 +1298,35 @@
    :some (lifetime-bounds-grammaticalp x.val follow)
    :none (not (next-punct-p ":" follow))))
 
-(define macro-invocation-grammaticalp ((x macro-invocationp))
+(define type-path-segments-expression-style-p ((segs type-path-segment-listp))
   :returns (yes/no booleanp)
-  :short "Check if a macro invocation is grammatical."
+  :short "Check if every segment of a type path that has arguments
+          has @('::') before them."
+  (or (endp segs)
+      (b* (((type-path-segment seg) (car segs)))
+        (and (or seg.colons
+                 (and (not seg.generic-args)
+                      (not seg.type-path-fn)))
+             (type-path-segments-expression-style-p (cdr segs)))))
+  :hooks nil
+  ///
+  (fty::deffixequiv type-path-segments-expression-style-p
+    :hints (("Goal"
+             :induct (type-path-segments-expression-style-p segs)
+             :in-theory (enable type-path-segments-expression-style-p)))))
+
+(define type-path-expression-style-p ((path type-pathp))
+  :returns (yes/no booleanp)
+  :short "Check if a type path has the form of a path in an expression."
   :long
   (xdoc::topstring
    (xdoc::p
-    "Its token tree is a delimited group, and is well-formed."))
-  (b* (((macro-invocation x) x))
-    (and (simple-path-grammaticalp x.path (append (punct "!") (list x.tree)))
-         (token-tree-case x.tree :delimited)
-         (token-tree-wfp x.tree))))
+    "Every segment that has generic arguments
+     or the arguments of a function trait has @('::') before them,
+     as the segments of a path in an expression have.
+     The path of a macro invocation in an expression or a pattern
+     has this form (see @(tsee macro-invocation))."))
+  (type-path-segments-expression-style-p (type-path->segments path)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1231,7 +1372,7 @@
        :path-expression (and (path-expression-grammaticalp x.path follow)
                              (endp x.attrs)
                              (not (macro-args-start-p follow)))
-       :macro-invocation (and (macro-invocation-grammaticalp x.invocation)
+       :macro-invocation (and (macro-invocation-grammaticalp x.invocation t)
                               (endp x.attrs))
        :otherwise nil))
     :measure (expression-count x))
@@ -1482,7 +1623,9 @@
     (xdoc::topstring
      (xdoc::p
       "Without @('ForLifetimes'), the type does not start with @('for')
-       [SC17] (see @(tsee for-lifetimes-okp))."))
+       [SC17] (see @(tsee for-lifetimes-okp)),
+       and it starts as types do [SC24]
+       (see @(tsee where-clause-item-type-okp))."))
     (b* ((follow (token-tree-list-fix follow)))
       (where-clause-item-case
        x
@@ -1496,7 +1639,8 @@
                                        (type-param-bounds-token-trees x.bounds)
                                        follow))
             (type-param-bounds-grammaticalp x.bounds follow)
-            (for-lifetimes-okp x.for-lifetimes x.type))
+            (for-lifetimes-okp x.for-lifetimes x.type)
+            (where-clause-item-type-okp x.for-lifetimes x.type))
        :type-equality-where-clause-item
        (and (generic-params-option-grammaticalp x.for-lifetimes)
             (type-grammaticalp x.left
@@ -1505,7 +1649,8 @@
                                        (type-token-trees x.right)
                                        follow))
             (type-grammaticalp x.right t follow)
-            (for-lifetimes-okp x.for-lifetimes x.left))))
+            (for-lifetimes-okp x.for-lifetimes x.left)
+            (where-clause-item-type-okp x.for-lifetimes x.left))))
     :measure (where-clause-item-count x))
 
   (define where-clause-item-list-grammaticalp ((x where-clause-item-listp)
@@ -1689,6 +1834,9 @@
        without a return type are not followed by @('->');
        and the lifetime after the @('&') of a reference type
        is the reference's (see @(tsee reference-type-lifetime-okp)).
+       An impl trait type whose only bound is a lifetime
+       is not followed by an identifier token [SC23]
+       (see @(tsee impl-lifetime-bound-okp)).
        The bounds of a trait object type without @('dyn')
        are checked by @(tsee bare-trait-object-grammaticalp)."))
     (b* ((follow (token-tree-list-fix follow)))
@@ -1700,7 +1848,8 @@
              (not (and allow-plus
                        (next-plus-like-p follow)
                        (paren-first-bound-type-p x.type))))
-        :impl-trait-type (type-param-bounds-grammaticalp x.bounds follow)
+        :impl-trait-type (and (type-param-bounds-grammaticalp x.bounds follow)
+                              (impl-lifetime-bound-okp x.bounds follow))
         :trait-object-type
         (if x.dyn
             (type-param-bounds-grammaticalp x.bounds follow)
@@ -1747,7 +1896,7 @@
                                              x.parameters
                                              x.final-comma)
                (absent-or-not-followed-by-p x.return-type "->" follow)))
-        :macro-invocation (macro-invocation-grammaticalp x.invocation)
+        :macro-invocation (macro-invocation-grammaticalp x.invocation nil)
         :typeof-type (expression-grammaticalp x.expression nil))
        (or (and allow-plus t)
            (type-no-bounds-p x))))
@@ -1948,13 +2097,17 @@
      (xdoc::p
       "The inputs may have bounds; the output is a @('TypeNoBounds').
        A final comma is there only after an input.
-       Without an output, they are not followed by @('->') [SC17]."))
+       Without an output, they are not followed by @('->') [SC17].
+       An output that ends with a type
+       at the end of which rustc's parser recovers a qualified path
+       is not followed by @('::') [SC23] (see @(tsee fn-output-okp))."))
     (b* ((follow (token-tree-list-fix follow))
          ((type-path-fn x) x))
       (and (type-list-grammaticalp x.inputs (final-comma x.final-comma))
            (type-option-grammaticalp x.output nil follow)
            (sep-after-element-okp (consp x.inputs) x.final-comma)
-           (absent-or-not-followed-by-p x.output "->" follow)))
+           (absent-or-not-followed-by-p x.output "->" follow)
+           (fn-output-okp x.output follow)))
     :measure (type-path-fn-count x))
 
   (define type-path-fn-option-grammaticalp ((x type-path-fn-optionp)
@@ -1966,6 +2119,29 @@
                               :some (type-path-fn-grammaticalp x.val follow)
                               :none t)
     :measure (type-path-fn-option-count x))
+
+  (define macro-invocation-grammaticalp ((x macro-invocationp)
+                                         (expression-style booleanp))
+    :returns (yes/no booleanp)
+    :short "Check if a macro invocation is grammatical,
+            in a type or, if @('expression-style') holds,
+            in an expression or a pattern."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "Its path is a type path,
+       which in an expression or a pattern
+       has the form of a path in an expression
+       (see @(tsee type-path-expression-style-p)),
+       as rustc's parser reads it there.
+       Its token tree is a delimited group, and is well-formed."))
+    (b* (((macro-invocation x) x))
+      (and (type-path-grammaticalp x.path (append (punct "!") (list x.tree)))
+           (or (not expression-style)
+               (type-path-expression-style-p x.path))
+           (token-tree-case x.tree :delimited)
+           (token-tree-wfp x.tree)))
+    :measure (macro-invocation-count x))
 
   (define generic-args-grammaticalp ((x generic-argsp))
     :returns (yes/no booleanp)
@@ -1994,8 +2170,10 @@
      (xdoc::p
       "A lifetime is not followed by @('+') [SC17],
        which would make it the first bound of a trait object type.
-       A type is not the start of an associated item constraint [SC17]
-       (see @(tsee generic-arg-type-okp)).
+       A type is not the start of an associated item constraint [SC17],
+       and starts as types do [SC24]
+       (see @(tsee generic-arg-type-okp)),
+       and so does the type after @('=') in a binding.
        A @('GenericArgsConst') holds a restricted expression
        (see @(tsee generic-args-const-expression-p))."))
     (b* ((follow (token-tree-list-fix follow)))
@@ -2011,7 +2189,8 @@
        (and (type-path-segment-grammaticalp
              x.segment
              (append (punct "=") (type-token-trees x.type) follow))
-            (type-grammaticalp x.type t follow))
+            (type-grammaticalp x.type t follow)
+            (type-starts-as-types-do-p x.type))
        :generic-args-bounds
        (and (type-path-segment-grammaticalp
              x.segment

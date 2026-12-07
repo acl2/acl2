@@ -469,6 +469,150 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; Changes_When_Lowercased: 636 ranges, 1508 code points.
+; They are the code points that have it in Unicode 17.0.0,
+; without those that lose it (0 ranges) and with those that gain it
+; (19 ranges).
+
+(defconsts *changes-when-lowercased-gained-v18.0.0*
+  (list (range #xA7DD #xA7DD)
+        (range #xA7E2 #xA7E2)
+        (range #xAB6C #xAB6D)
+        (range #x1DF40 #x1DF40)
+        (range #x1DF48 #x1DF48)
+        (range #x1DF4A #x1DF4A)
+        (range #x1DF4D #x1DF4D)
+        (range #x1DF51 #x1DF51)
+        (range #x1DF68 #x1DF68)
+        (range #x1DF6A #x1DF6A)
+        (range #x1DF6C #x1DF6C)
+        (range #x1DF6E #x1DF6E)
+        (range #x1DF72 #x1DF72)
+        (range #x1DF74 #x1DF74)
+        (range #x1DF76 #x1DF76)
+        (range #x1DF78 #x1DF78)
+        (range #x1DF7A #x1DF7A)
+        (range #x1DF7C #x1DF7C)
+        (range #x1DF7E #x1DF7E)))
+
+(defconst *changes-when-lowercased-v18.0.0*
+  (ranges-change *changes-when-lowercased-v17.0.0*
+                 nil
+                 *changes-when-lowercased-gained-v18.0.0*))
+
+(assert-event (equal (len *changes-when-lowercased-v18.0.0*) 636))
+(assert-event (equal (range-list-size *changes-when-lowercased-v18.0.0*) 1508))
+(assert-event (ranges-normalized-p *changes-when-lowercased-v18.0.0*))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Changes_When_Uppercased: 653 ranges, 1601 code points.
+; They are the code points that have it in Unicode 17.0.0,
+; without those that lose it (0 ranges) and with those that gain it
+; (20 ranges).
+
+(defconsts *changes-when-uppercased-gained-v18.0.0*
+  (list (range #x0277 #x0277)
+        (range #x027C #x027C)
+        (range #xAB4B #xAB4C)
+        (range #x1DF41 #x1DF41)
+        (range #x1DF49 #x1DF49)
+        (range #x1DF4B #x1DF4B)
+        (range #x1DF4E #x1DF4E)
+        (range #x1DF52 #x1DF52)
+        (range #x1DF69 #x1DF69)
+        (range #x1DF6B #x1DF6B)
+        (range #x1DF6D #x1DF6D)
+        (range #x1DF6F #x1DF6F)
+        (range #x1DF73 #x1DF73)
+        (range #x1DF75 #x1DF75)
+        (range #x1DF77 #x1DF77)
+        (range #x1DF79 #x1DF79)
+        (range #x1DF7B #x1DF7B)
+        (range #x1DF7D #x1DF7D)
+        (range #x1DF7F #x1DF7F)
+        (range #x1DF95 #x1DF95)))
+
+(defconst *changes-when-uppercased-v18.0.0*
+  (ranges-change *changes-when-uppercased-v17.0.0*
+                 nil
+                 *changes-when-uppercased-gained-v18.0.0*))
+
+(assert-event (equal (len *changes-when-uppercased-v18.0.0*) 653))
+(assert-event (equal (range-list-size *changes-when-uppercased-v18.0.0*) 1601))
+(assert-event (ranges-normalized-p *changes-when-uppercased-v18.0.0*))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Changes_When_Titlecased: 652 ranges, 1528 code points.
+; They are the code points that have it in Unicode 17.0.0,
+; without those that lose it (0 ranges) and with those that gain it
+; (20 ranges).
+
+(defconsts *changes-when-titlecased-gained-v18.0.0*
+  (list (range #x0277 #x0277)
+        (range #x027C #x027C)
+        (range #xAB4B #xAB4C)
+        (range #x1DF41 #x1DF41)
+        (range #x1DF49 #x1DF49)
+        (range #x1DF4B #x1DF4B)
+        (range #x1DF4E #x1DF4E)
+        (range #x1DF52 #x1DF52)
+        (range #x1DF69 #x1DF69)
+        (range #x1DF6B #x1DF6B)
+        (range #x1DF6D #x1DF6D)
+        (range #x1DF6F #x1DF6F)
+        (range #x1DF73 #x1DF73)
+        (range #x1DF75 #x1DF75)
+        (range #x1DF77 #x1DF77)
+        (range #x1DF79 #x1DF79)
+        (range #x1DF7B #x1DF7B)
+        (range #x1DF7D #x1DF7D)
+        (range #x1DF7F #x1DF7F)
+        (range #x1DF95 #x1DF95)))
+
+(defconst *changes-when-titlecased-v18.0.0*
+  (ranges-change *changes-when-titlecased-v17.0.0*
+                 nil
+                 *changes-when-titlecased-gained-v18.0.0*))
+
+(assert-event (equal (len *changes-when-titlecased-v18.0.0*) 652))
+(assert-event (equal (range-list-size *changes-when-titlecased-v18.0.0*) 1528))
+(assert-event (ranges-normalized-p *changes-when-titlecased-v18.0.0*))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Changes_When_Casemapped: 142 ranges, 3078 code points.
+; They are the code points that have it in Unicode 17.0.0,
+; without those that lose it (0 ranges) and with those that gain it
+; (13 ranges).
+
+(defconsts *changes-when-casemapped-gained-v18.0.0*
+  (list (range #x0277 #x0277)
+        (range #x027C #x027C)
+        (range #xA7DD #xA7DD)
+        (range #xA7E2 #xA7E2)
+        (range #xAB4B #xAB4C)
+        (range #xAB6C #xAB6D)
+        (range #x1DF40 #x1DF41)
+        (range #x1DF48 #x1DF4B)
+        (range #x1DF4D #x1DF4E)
+        (range #x1DF51 #x1DF52)
+        (range #x1DF68 #x1DF6F)
+        (range #x1DF72 #x1DF7F)
+        (range #x1DF95 #x1DF95)))
+
+(defconst *changes-when-casemapped-v18.0.0*
+  (ranges-change *changes-when-casemapped-v17.0.0*
+                 nil
+                 *changes-when-casemapped-gained-v18.0.0*))
+
+(assert-event (equal (len *changes-when-casemapped-v18.0.0*) 142))
+(assert-event (equal (range-list-size *changes-when-casemapped-v18.0.0*) 3078))
+(assert-event (ranges-normalized-p *changes-when-casemapped-v18.0.0*))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; Indic_Conjunct_Break=Linker: 22 ranges, 23 code points.
 ; They are the code points that have it in Unicode 17.0.0,
 ; without those that lose it (0 ranges) and with those that gain it
