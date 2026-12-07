@@ -262,7 +262,8 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is axiom 66 in [PDL:9.7],
+    "This is essentially axiom 66 in [PDL:9.7]
+     (except that the latter uses @(tsee cond) instead of @(tsee if)),
      and is essentially isomorphic to
      the definition of @('member-symbol-name') in [impl]
      (except that the latter tests @('(endp l)')
@@ -296,7 +297,8 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is axiom 80.2 in [PDL:9.8],
+    "This is essentially axiom 80.2 in [PDL:9.8]
+     (except that the latter uses @(tsee cond) instead of @(tsee if)),
      and is essentially isomorphic to
      the definition of @(tsee make-character-list) in [impl]
      (except that the latter uses the named constant @('*null-char*'),
