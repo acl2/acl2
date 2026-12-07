@@ -110973,6 +110973,12 @@ it."
  @('system/tests/defattach-instructions-untranslate-hook.lisp').</p>
 
  <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed @(tsee defattach) to attach @('put-global') or @(tsee
+ makunbound-global) to a function, whose calls could then set or unbind
+ arbitrary state globals, including untouchable ones.  For an example, see
+ @(see community-book) @('system/tests/defattach-put-global.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
  allowed a @(tsee table) event to specify a custom guard violation message (see
  @(tsee set-guard-msg)) by a term that calls an untouchable function, or calls
  @(tsee sys-call) or another function that requires an active trust tag (see
@@ -131954,7 +131960,7 @@ work on <tt>(q x)</tt>.</p>
 (defxdoc remove-untouchable
   :parents (defttag)
   :short "Remove names from lists of untouchable symbols"
-  :long "<p>Untouchables are functions that cannot be called or as @(see state)
+  :long "<p>Untouchables are functions that cannot be called or @(see state)
  global variables (see @(see programming-with-state)) that cannot be modified
  or unbound.</p>
 

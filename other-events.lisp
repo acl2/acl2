@@ -30954,6 +30954,24 @@
         (intersection-domains (cdr a1) a2))
     nil))
 
+(defun defattach-restricted-attachment-msg (g state)
+
+; Translate11 restricts calls of certain functions.  For example, the first
+; argument of a call of put-global or makunbound-global must be a quoted symbol
+; that is not an untouchable state global (taking into account
+; temp-touchable-vars).  But if g is attached to f, then a call of f with
+; arbitrary arguments may invoke g on those arguments, bypassing such
+; restrictions.  So if g is such a function, we return a message explaining why
+; g may not be an attachment; otherwise we return nil.
+
+  (cond ((and (member-eq g '(makunbound-global put-global))
+              (not (eq (f-get-global 'temp-touchable-vars state) t)))
+         (msg "ACL2 restricts the first argument of each call of ~x0, for ~
+               example to protect untouchable state global variables (see ~
+               :DOC remove-untouchable)"
+              g))
+        (t nil)))
+
 (defun process-defattach-args1 (args ctx wrld state erasures explicit-erasures
                                      attachment-alist helper-alist-lst
                                      skip-checks system-ok)
@@ -31061,6 +31079,12 @@
                                              (f-get-global 'temp-touchable-fns
                                                            state))
                            (list g)))))
+                ((defattach-restricted-attachment-msg g state)
+                 (er soft ctx
+                     "It is illegal to attach ~x0 to ~x1, because ~@2.~@3"
+                     g f
+                     (defattach-restricted-attachment-msg g state)
+                     see-doc))
                 ((and (not skip-checks-t)
                       (not (logicp f wrld)))
                  (cond ((null g)
