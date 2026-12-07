@@ -13,6 +13,7 @@
 (include-book "xdoc/constructors" :dir :system)
 
 (include-book "bounds/type-defs")
+(include-book "bounds/order-defs")
 (include-book "type-defs")
 (include-book "interval-defs")
 
@@ -195,6 +196,21 @@
            (equal (exact (bound-value (lower interval)))
                   interval))
   :enable equal-of-intervals)
+
+(defruled equal-of-exact-0-when-lower<=-and-upper<=
+  (implies (and (equiv x$ (double-rewrite x))
+                (lower<= (closed 0) (lower x$))
+                (upper<= (upper x$) (closed 0)))
+           (equal (equal x (exact 0))
+                  t))
+  :enable (equal-of-intervals
+           equal-of-bounds
+           consistentp
+           lower<=
+           upper<=)
+  :disable consistentp-of-lower-and-upper
+  :use (:instance consistentp-of-lower-and-upper
+                  (interval x)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

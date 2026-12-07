@@ -21,6 +21,7 @@
 (include-book "add-precise-defs")
 (include-book "multiply-defs")
 (include-book "reciprocal-defs")
+(include-book "divide-defs")
 (include-book "integral/defs")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

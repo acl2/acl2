@@ -23,6 +23,7 @@
 (include-book "add-precise")
 (include-book "multiply")
 (include-book "reciprocal")
+(include-book "divide")
 (include-book "integral/top")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

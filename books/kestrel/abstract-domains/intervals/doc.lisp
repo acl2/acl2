@@ -69,7 +69,8 @@
      the resulting interval contains the rational result.
      For instance, if @('a') is in @('x') and @('b') is in @('y'),
      then the sum of @('a') and @('b') is in @('(+ x y)').
-     The reciprocal is sound for nonzero rationals only (see @(tsee /)).")
+     The reciprocal and division are sound
+     for nonzero divisors only (see @(tsee /)).")
    (xdoc::p
     "Addition, negation, subtraction and multiplication are also precise:
      every rational in the resulting interval
@@ -79,7 +80,10 @@
      is the sum of a rational in @('x') and a rational in @('y')
      (see @(tsee +-witness)),
      and likewise for @('(* x y)')
-     (see @(tsee *-witness-left) and @(tsee *-witness-right)).")))
+     (see @(tsee *-witness-left) and @(tsee *-witness-right)).
+     The reciprocal and division are precise
+     when the interval of divisors
+     contains no two rationals of opposite signs.")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

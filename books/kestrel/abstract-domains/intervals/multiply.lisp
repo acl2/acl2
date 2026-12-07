@@ -606,7 +606,7 @@
     (incompatible! (:rewrite *-of-arg1-and--)
                    (:rewrite *-becomes---of-*-of-arg1-and--))))
 
-(defruledl *-becomes-sign-cases
+(defruled *-becomes-sign-cases
   (equal (* x y)
          (if (or (equal x (empty))
                  (equal y (empty)))
@@ -1149,6 +1149,20 @@
                   (rfix product)))
   :use (:instance *-witness-left-and-*-witness-right-when-rationalp
                   (r (rfix product))))
+
+(defrule not-equal-of-*-witness-left-and-0-when-not-inp-of-0
+  (implies (and (inp product (* x y))
+                (not (inp 0 x)))
+           (not (equal (*-witness-left product x y) 0)))
+  :disable inp-of-*-witness-left
+  :use inp-of-*-witness-left)
+
+(defrule not-equal-of-*-witness-right-and-0-when-not-inp-of-0
+  (implies (and (inp product (* x y))
+                (not (inp 0 y)))
+           (not (equal (*-witness-right product x y) 0)))
+  :disable inp-of-*-witness-right
+  :use inp-of-*-witness-right)
 
 (verify-guards *-witness-left
   :hints (("Goal" :use (:instance *-witness-left-candidates

@@ -67,11 +67,14 @@
 
 (defxdoc /
   :parents (arithmetic)
-  :short "Take the reciprocal of an interval."
+  :short "Take the reciprocal of an interval,
+          or divide one interval by another."
   :long
   (xdoc::topstring
    (xdoc::p
-    "The reciprocal contains the reciprocal
+    "With one argument, @('/') takes the reciprocal of an interval
+     (see @(tsee unary-/)).
+     The reciprocal contains the reciprocal
      of every nonzero rational that the interval contains.
      A @('0') in the interval contributes nothing,
      so the reciprocal of @($[0, 3]$) is @($[1/3, \\infty)$),
@@ -90,7 +93,19 @@
      @('acl2::/'), for which the reciprocal of @('0') is @('0').
      To account for that value,
      take the @(tsee hull) of the reciprocal with @('(exact 0)')
-     when the interval contains @('0').")))
+     when the interval contains @('0').")
+   (xdoc::p
+    "With two arguments, @('/') divides the first by the second
+     (see @(tsee binary-/)).
+     This is the product of the first and the reciprocal of the second,
+     so the quotient contains every quotient
+     of a rational from the first by a nonzero rational from the second.
+     For instance, the quotient of @($[1, 2]$) by @($[0, 4]$)
+     is @($[1/4, \\infty)$).
+     When the second contains no two rationals of opposite signs,
+     the quotient contains nothing else.
+     Otherwise it is the interval of all rationals,
+     unless the first is empty or @('(exact 0)').")))
 
 (define unary-/ ((x intervalp))
   :returns (reciprocal intervalp)
@@ -117,8 +132,10 @@
                        (bound-/ lower)))
             (t (full))))))
 
-(defmacro / (x)
-  (list 'unary-/ x))
+(defmacro / (x &optional (y 'nil binaryp))
+  (if binaryp
+      (list 'binary-/ x y)
+    (list 'unary-/ x)))
 
 (add-macro-fn / unary-/)
 
@@ -185,26 +202,12 @@
                 (/ x)))
   :enable inp-of-arg1-and-/)
 
-(defrulel equal-of-exact-0-when-lower<=-and-upper<=
-  (implies (and (equiv x$ (double-rewrite x))
-                (lower<= (closed 0) (lower x$))
-                (upper<= (upper x$) (closed 0)))
-           (equal (equal x (exact 0))
-                  t))
-  :enable (equal-of-intervals
-           equal-of-bounds
-           consistentp
-           lower<=
-           upper<=)
-  :disable consistentp-of-lower-and-upper
-  :use (:instance consistentp-of-lower-and-upper
-                  (interval x)))
-
 (defrule equal-of-/-and-empty
   (equal (equal (/ x) (empty))
          (or (equal x (empty))
              (equal x (exact 0))))
-  :enable /)
+  :enable (/
+           equal-of-exact-0-when-lower<=-and-upper<=))
 
 (defrule /-of-empty
   (equal (/ (empty))
@@ -242,7 +245,8 @@
                       (empty)
                     (interval (bound-/ (upper x))
                               (bound-/ (lower x))))))
-  :enable /)
+  :enable (/
+           equal-of-exact-0-when-lower<=-and-upper<=))
 
 (defruled /-when-upper<=
   (implies (upper<= (upper x) (closed 0))
@@ -251,7 +255,8 @@
                       (empty)
                     (interval (bound-/ (upper x))
                               (bound-/ (lower x))))))
-  :enable /)
+  :enable (/
+           equal-of-exact-0-when-lower<=-and-upper<=))
 
 (defruled /-when-not-lower<=-and-not-upper<=
   (implies (and (not (equal x (empty)))
@@ -289,6 +294,7 @@
          (and (exactp x)
               (not (equal x (exact 0)))))
   :enable (/
+           equal-of-exact-0-when-lower<=-and-upper<=
            equal-of-bounds
            bound-finitep-of-bound-/
            bound-closedp-of-bound-/
