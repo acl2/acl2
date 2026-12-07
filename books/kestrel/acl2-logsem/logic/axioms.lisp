@@ -654,7 +654,7 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "The axiom has this form in [PDL:9.2],
+    "This is axiom 10 in [PDL:9.2],
      while [impl] only has @('booleanp-characterp'),
      which corresponds to one conjunct.")
    (xdoc::p
