@@ -36,6 +36,8 @@
      and the predicate for a list, @(tsee right-to-left-free-p).
      They look only at the @('Bidi_Class') property,
      so that they can be used without the algorithm.
+     The two predicates are this library's, not those of [UAX #9],
+     which defines the classes that they look at.
      The theorems that such a text is displayed in the stored order
      are in @(see bidi-left-to-right)."))
   :order-subtopics t

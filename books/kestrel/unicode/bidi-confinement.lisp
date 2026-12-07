@@ -54,7 +54,9 @@
      (see @(tsee bidi-confined-p)).
      Then the display is, from left to right,
      the characters of the first segment in some order,
-     then the characters of the second segment in some order, and so on.")
+     then the characters of the second segment in some order, and so on.
+     Segments, clean cuts and confinement are notions of this library,
+     not of [UAX #9].")
    (xdoc::p
     "The levels are those of every character:
      a character that rule X9 removes has the level
@@ -1853,6 +1855,7 @@
       (see @(tsee bidi-bracket-pairs-closed-p))."))
    (xdoc::p
     "The predicate is @(tsee bidi-guarded-segments-p).
+     Its conditions are this library's, not those of [UAX #9].
      A plain text whose segments satisfy it is confined:
      that is the theorem of the book @('bidi-guarded-theorem')
      (see @(see bidi-guarded-segments-theorem)).

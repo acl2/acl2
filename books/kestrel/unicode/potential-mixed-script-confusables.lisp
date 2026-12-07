@@ -27,7 +27,7 @@
 
 (defxdoc+ potential-mixed-script-confusables
   :parents (unicode)
-  :short "The characters that the library @('unicode-security')
+  :short "The characters that [unicode-security]
           calls potential mixed-script confusables."
   :long
   (xdoc::topstring
@@ -35,7 +35,7 @@
     "The library "
     (xdoc::ahref "https://github.com/unicode-rs/unicode-security"
                  "@('unicode-security')")
-    " tests whether a character is
+    " [unicode-security] tests whether a character is
      a potential mixed-script confusable.
      Unicode does not define these characters:
      the library computes the set of them,
@@ -45,7 +45,16 @@
      the @('Identifier_Status') (see @(see identifier-status))
      and the @('Script') (see @(see scripts)).
      Here the set is defined from the same properties by the same rules,
-     for each supported version of Unicode.")
+     for each supported version of Unicode.
+     For the programs that use the set, see @(see unicode-coverage).")
+   (xdoc::p
+    "These characters are not the mixed-script confusables
+     of [UTS #39, Section 4] (see @(see confusable-kinds)).
+     Those are pairs of strings:
+     two strings that are confusable
+     and whose resolved script sets have no element in common.
+     A potential mixed-script confusable is one character,
+     of a set that the rules below give.")
    (xdoc::p
     "The rules consider only the allowed characters,
      that is, those whose @('Identifier_Status') is @('Allowed').
@@ -151,7 +160,7 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is the first case of the rules:
+    "This is the first case of the rules of [unicode-security]:
      see @(see potential-mixed-script-confusables).
      The other code point is allowed, that is,
      its @('Identifier_Status') is @('Allowed'),
@@ -210,8 +219,8 @@
 (define prototype-in-other-scripts-p ((cp code-point-p) (ver versionp))
   :returns (yes/no booleanp)
   :short "Check if a code point is in the second case
-          of the rules of the potential mixed-script confusables,
-          in a version of Unicode."
+          of the rules of the potential mixed-script confusables
+          [unicode-security], in a version of Unicode."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -373,8 +382,8 @@
 
 (define potential-mixed-script-confusable-ranges ((ver versionp))
   :returns (ranges range-listp)
-  :short "The ranges of the potential mixed-script confusables,
-          in a version of Unicode."
+  :short "The ranges of the potential mixed-script confusables
+          [unicode-security], in a version of Unicode."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -403,7 +412,7 @@
   :ranges (potential-mixed-script-confusable-ranges ver)
   :enable (potential-mixed-script-confusable-ranges)
   :short "The search tree of the ranges
-          of the potential mixed-script confusables,
+          of the potential mixed-script confusables [unicode-security],
           in a version of Unicode.")
 
 ;;;;;;;;;;;;;;;;;;;;
@@ -411,8 +420,8 @@
 (define potential-mixed-script-confusable-p ((cp code-point-p)
                                              (ver versionp))
   :returns (yes/no booleanp)
-  :short "Check if a code point is a potential mixed-script confusable,
-          in a version of Unicode."
+  :short "Check if a code point is a potential mixed-script confusable
+          [unicode-security], in a version of Unicode."
   :long
   (xdoc::topstring
    (xdoc::p
