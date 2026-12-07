@@ -18,7 +18,7 @@
 (include-book "iarbitrary-defs")
 
 (local (include-book "std/util/defredundant" :dir :system))
-(local (include-book "add-precise"))
+(local (include-book "add"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

@@ -15,5 +15,4 @@
 (include-book "hull")
 (include-book "add")
 (include-book "negate")
-(include-book "add-precise")
 (include-book "extensionality")
