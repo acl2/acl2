@@ -14,3 +14,4 @@
 (include-book "multiply-defs")
 (include-book "floor-defs")
 (include-book "ceiling-defs")
+(include-book "truncate-defs")

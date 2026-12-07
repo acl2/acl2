@@ -403,7 +403,7 @@
 
 ;; The product by the signs of the arguments, to verify the guards of binary-*.
 
-(defruledl nonnegative-part-when-lower<=
+(defruled nonnegative-part-when-lower<=
   (implies (lower<= (closed 0) (lower x))
            (equal (nonnegative-part x)
                   (fix x)))
@@ -411,7 +411,7 @@
            intersect-when-subintervalp-arg1-arg2
            subintervalp))
 
-(defruledl nonnegative-part-of---when-lower<=
+(defruled nonnegative-part-of---when-lower<=
   (implies (lower<= (closed 0) (lower x))
            (equal (nonnegative-part (- x))
                   (if (inp 0 x)
@@ -437,7 +437,7 @@
                      (y (lower x))
                      (r (acl2::- r))))))
 
-(defruledl nonnegative-part-when-inp-of-0
+(defruled nonnegative-part-when-inp-of-0
   (implies (inp 0 x)
            (equal (nonnegative-part x)
                   (interval (closed 0) (upper x))))

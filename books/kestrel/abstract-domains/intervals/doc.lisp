@@ -85,8 +85,8 @@
      when the interval of divisors
      contains no two rationals of opposite signs.")
    (xdoc::p
-    "The rounding operations @(tsee floor) and @(tsee ceiling)
-     are sound in the same way.
+    "The rounding operations @(tsee floor), @(tsee ceiling)
+     and @(tsee truncate) are sound in the same way.
      Their results are integral (see @(see integral-intervals)).")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -139,14 +139,16 @@
      and @(tsee i*-above-witness-left)),
      so no smaller interval contains all such products.")
    (xdoc::p
-    "The rounding operations @(tsee floor) and @(tsee ceiling)
+    "The rounding operations @(tsee floor), @(tsee ceiling)
+     and @(tsee truncate)
      take any interval to an integral one.
      For instance, the floor of @($(1/2, 3)$) is @($[0, 2]$).
      They are precise over the integers:
      every integer in the floor of an interval
      is the floor of some rational in the interval
      (see @(tsee floor-witness)),
-     and likewise for the ceiling (see @(tsee ceiling-witness)).")))
+     and likewise for the ceiling (see @(tsee ceiling-witness))
+     and the truncation (see @(tsee truncate-witness)).")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
