@@ -22,4 +22,5 @@
                         defmacro+
                         defxdoc+
                         enable*
-                        impossible)))
+                        impossible
+                        primitive)))
