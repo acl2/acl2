@@ -170,10 +170,14 @@
          (exact (acl2::- (rfix value))))
   :enable equal-of-intervals)
 
+(defrule --of-interval
+  (equal (- (interval lower upper))
+         (interval (bound-- upper) (bound-- lower)))
+  :enable -)
+
 (defrule --of-interval-nil-nil
   (equal (- (interval nil nil))
-         (interval nil nil))
-  :enable equal-of-intervals)
+         (interval nil nil)))
 
 ;;;;;;;;;;;;;;;;;;;;
 

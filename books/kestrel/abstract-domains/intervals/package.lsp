@@ -25,10 +25,12 @@
             #!STD'(*
                    +
                    -
+                   associativity-of-*
                    associativity-of-+
                    binary-*
                    binary-+
                    boundp
+                   commutativity-of-*
                    commutativity-of-+
                    emptyp
                    fix

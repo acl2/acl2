@@ -19,6 +19,7 @@
 (include-book "add-defs")
 (include-book "negate-defs")
 (include-book "add-precise-defs")
+(include-book "multiply-defs")
 (include-book "integral/defs")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

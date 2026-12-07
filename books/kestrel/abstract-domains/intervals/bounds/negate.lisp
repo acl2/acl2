@@ -210,6 +210,54 @@
   :enable (lower<=
            upper<=))
 
+(defrule upper<=-of-closed-and-bound--
+  (equal (upper<= (closed value) (bound-- y))
+         (lower<= y (closed (acl2::- (rfix value)))))
+  :enable (upper<=
+           lower<=))
+
+(defrule upper<=-of-open-and-bound--
+  (equal (upper<= (open value) (bound-- y))
+         (lower<= y (open (acl2::- (rfix value)))))
+  :enable (upper<=
+           lower<=))
+
+(defrule upper<=-of-bound---and-closed
+  (equal (upper<= (bound-- x) (closed value))
+         (lower<= (closed (acl2::- (rfix value))) x))
+  :enable (upper<=
+           lower<=))
+
+(defrule upper<=-of-bound---and-open
+  (equal (upper<= (bound-- x) (open value))
+         (lower<= (open (acl2::- (rfix value))) x))
+  :enable (upper<=
+           lower<=))
+
+(defrule lower<=-of-closed-and-bound--
+  (equal (lower<= (closed value) (bound-- y))
+         (upper<= y (closed (acl2::- (rfix value)))))
+  :enable (lower<=
+           upper<=))
+
+(defrule lower<=-of-open-and-bound--
+  (equal (lower<= (open value) (bound-- y))
+         (upper<= y (open (acl2::- (rfix value)))))
+  :enable (lower<=
+           upper<=))
+
+(defrule lower<=-of-bound---and-closed
+  (equal (lower<= (bound-- x) (closed value))
+         (upper<= (closed (acl2::- (rfix value))) x))
+  :enable (lower<=
+           upper<=))
+
+(defrule lower<=-of-bound---and-open
+  (equal (lower<= (bound-- x) (open value))
+         (upper<= (open (acl2::- (rfix value))) x))
+  :enable (lower<=
+           upper<=))
+
 (defrule upper-inp-of-arg1-and-bound--
   (equal (upper-inp r (bound-- x))
          (lower-inp (acl2::- r) x))

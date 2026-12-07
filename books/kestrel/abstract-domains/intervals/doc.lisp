@@ -70,7 +70,7 @@
      For instance, if @('a') is in @('x') and @('b') is in @('y'),
      then the sum of @('a') and @('b') is in @('(+ x y)').")
    (xdoc::p
-    "The operations here are also precise:
+    "Addition, negation and subtraction are also precise:
      every rational in the resulting interval
      is the result of the rational operation
      on some rationals in the interval arguments.

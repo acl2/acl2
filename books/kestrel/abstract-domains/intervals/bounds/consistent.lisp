@@ -96,6 +96,18 @@
          (< (rfix lower) (rfix upper)))
   :enable consistentp)
 
+(defruled consistentp-of-closed
+  (equal (consistentp (closed lower) upper)
+         (upper-inp lower upper))
+  :enable (consistentp
+           upper-inp))
+
+(defruled consistentp-of-arg1-and-closed
+  (equal (consistentp lower (closed upper))
+         (lower-inp upper lower))
+  :enable (consistentp
+           lower-inp))
+
 (defrule consistentp-of-same
   (equal (consistentp bound bound)
          (or (not (bound-finitep bound))

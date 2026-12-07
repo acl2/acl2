@@ -17,6 +17,7 @@
 (include-book "complement")
 (include-book "add")
 (include-book "negate")
+(include-book "multiply")
 (include-book "integral")
 (include-book "tighten")
 
