@@ -674,6 +674,20 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define axiom-disjoint-complex-rationalp-and-rationalp ()
+  :returns (term ltermp)
+  :short "Disjointness of @(tsee complex-rationalp) and @(tsee rationalp)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 12 in [PDL:9.3].
+     It has no corresponding axiom in [impl],
+     where this disjointness is built into type sets."))
+  (.and$ (.implies (.complex-rationalp (?x)) (.not (.rationalp (?x))))
+         (.implies (.rationalp (?x)) (.not (.complex-rationalp (?x))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; TODO: add more term axioms
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -681,4 +695,7 @@
 (define term-axioms ()
   :returns (terms lterm-listp)
   :short "List of all the axioms expressed as terms."
-  (list (axiom-boolean-valued-functions))) ; TODO: add more
+  (list (axiom-boolean-valued-functions)
+        (axiom-disjoint-complex-rationalp-and-rationalp)
+        ;; TODO: add more
+  ))
