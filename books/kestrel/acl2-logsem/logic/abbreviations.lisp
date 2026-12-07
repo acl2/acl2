@@ -114,6 +114,14 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define ?l ()
+  :returns (term ltermp)
+  :short "The logical term that is the variable @('L'),
+          in the @('ACL2') package."
+  (lvar-name "L"))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define ?p ()
   :returns (term ltermp)
   :short "The logical term that is the variable @('P'),
@@ -184,6 +192,14 @@
           in the @('ACL2') package."
   (lvar-name "Y2"))
 
+;;;;;;;;;;;;;;;;;;;;
+
+(define ?str ()
+  :returns (term ltermp)
+  :short "The logical term that is the variable @('STR'),
+          in the @('ACL2') package."
+  (lvar-name "STR"))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define .zero ()
@@ -222,6 +238,14 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define .atom ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee atom) on a given term."
+  (make-lterm-call :func (lisp-lsym "ATOM") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define .binary-+ ((term1 ltermp) (term2 ltermp))
   :returns (call ltermp)
   :short "The logical term that is
@@ -243,6 +267,30 @@
   :short "The logical term that is
           a call of @(tsee booleanp) on a given term."
   (make-lterm-call :func (acl2-lsym "BOOLEANP") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .car ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee car) on a given term."
+  (make-lterm-call :func (lisp-lsym "CAR") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .cdr ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee cdr) on a given term."
+  (make-lterm-call :func (lisp-lsym "CDR") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .character-listp ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee character-listp) on a given term."
+  (make-lterm-call :func (acl2-lsym "CHARACTER-LISTP") :args (list term)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -367,6 +415,31 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define .make-character-list ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee make-character-list) on a given term."
+  (make-lterm-call :func (acl2-lsym "MAKE-CHARACTER-LIST") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .member-symbol-name ((term1 ltermp) (term2 ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @('member-symbol-name') on two given terms."
+  (make-lterm-call :func (acl2-lsym "MEMBER-SYMBOL-NAME")
+                   :args (list term1 term2)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .natp ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee natp) on a given term."
+  (make-lterm-call :func (acl2-lsym "NATP") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define .not ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
@@ -406,6 +479,14 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define .posp ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee posp) on a given term."
+  (make-lterm-call :func (acl2-lsym "POSP") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define .rationalp ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
@@ -419,6 +500,14 @@
   :short "The logical term that is
           a call of @(tsee stringp) on a given term."
   (make-lterm-call :func (lisp-lsym "STRINGP") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .symbol-name ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee symbol-name) on a given term."
+  (make-lterm-call :func (lisp-lsym "SYMBOL-NAME") :args (list term)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -655,6 +744,13 @@
    (xdoc::p
     "This is a macro wrapper of @(tsee .or)."))
   `(.or (list ,@args)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .<= ((arg1 ltermp) (arg2 ltermp))
+  :returns (term ltermp)
+  :short "The @(tsee <=) abbreviation."
+  (.not (.< arg2 arg1)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
