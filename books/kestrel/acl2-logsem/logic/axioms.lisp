@@ -339,6 +339,276 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define axiom-o-finp-def ()
+  :returns (form formp)
+  :short "Definition of @(tsee o-finp)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL];
+     it is isomorphic to the definition of @(tsee o-finp) in [impl]."))
+  (form-eq (.o-finp (?x))
+           (.atom (?x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-o-first-expt-def ()
+  :returns (form formp)
+  :short "Definition of @(tsee o-first-expt)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL];
+     it is isomorphic to the definition of @(tsee o-first-expt) in [impl]."))
+  (form-eq (.o-first-expt (?x))
+           (.if (.o-finp (?x)) (.zero) (.caar (?x)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-o-first-coeff-def ()
+  :returns (form formp)
+  :short "Definition of @(tsee o-first-coeff)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL];
+     it is isomorphic to the definition of @(tsee o-first-coeff) in [impl]."))
+  (form-eq (.o-first-coeff (?x))
+           (.if (.o-finp (?x)) (?x) (.cdar (?x)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-o-rst-def ()
+  :returns (form formp)
+  :short "Definition of @(tsee o-rst)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL];
+     it is isomorphic to the definition of @(tsee o-rst) in [impl]."))
+  (form-eq (.o-rst (?x))
+           (.cdr (?x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-o<-def ()
+  :returns (form formp)
+  :short "Definition of @(tsee o<)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This corresponds to axiom 89 in [PDL:10],
+     which defines @('e0-ord-<'):
+     [impl] now has @(tsee o<);
+     it has evolved since [PDL] was written.
+     This axiom is essentially isomorphic to
+     the definition of @(tsee o<) in [impl]
+     (except that the latter uses @(tsee =) instead of @(tsee equal)
+     on the first coefficients,
+     it uses @('(o-infp y)') instead of @('(not (o-finp y))'),
+     and it uses @(tsee cond) instead of @(tsee if))."))
+  (form-eq (.o< (?x) (?y))
+           (.if (.o-finp (?x))
+                (.or$ (.not (.o-finp (?y)))
+                      (.< (?x) (?y)))
+                (.if (.o-finp (?y))
+                     (.nil)
+                     (.if (.not (.equal (.o-first-expt (?x))
+                                        (.o-first-expt (?y))))
+                          (.o< (.o-first-expt (?x))
+                               (.o-first-expt (?y)))
+                          (.if (.not (.equal (.o-first-coeff (?x))
+                                             (.o-first-coeff (?y))))
+                               (.< (.o-first-coeff (?x))
+                                   (.o-first-coeff (?y)))
+                               (.o< (.o-rst (?x))
+                                    (.o-rst (?y)))))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-o-p-def ()
+  :returns (form formp)
+  :short "Definition of @(tsee o-p)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This corresponds to axiom 90 in [PDL:10],
+     which defines @('e0-ordinalp'):
+     [impl] now has @(tsee o-p);
+     it has evolved since [PDL] was written.
+     This axiom is essentially isomorphic to
+     the definition of @(tsee o-p) in [impl]
+     (except that the latter uses @(tsee eql))."))
+  (form-eq (.o-p (?x))
+           (.if (.o-finp (?x))
+                (.natp (?x))
+                (.and$ (.consp (.car (?x)))
+                       (.o-p (.o-first-expt (?x)))
+                       (.not (.equal (.zero) (.o-first-expt (?x))))
+                       (.posp (.o-first-coeff (?x)))
+                       (.o-p (.o-rst (?x)))
+                       (.o< (.o-first-expt (.o-rst (?x)))
+                            (.o-first-expt (?x)))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-len-def ()
+  :returns (form formp)
+  :short "Definition of @(tsee len)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 91 in [PDL:10.1],
+     and is isomorphic to the definition of @(tsee len) in [impl]."))
+  (form-eq (.len (?x))
+           (.if (.consp (?x))
+                (.add$ (.one) (.len (.cdr (?x))))
+                (.zero))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-length-def ()
+  :returns (form formp)
+  :short "Definition of @(tsee length)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 92 in [PDL:10.1],
+     and is isomorphic to the definition of @(tsee length) in [impl]."))
+  (form-eq (.length (?x))
+           (.if (.stringp (?x))
+                (.len (.coerce (?x) (quote-symbol (lisp-lsym "LIST"))))
+                (.len (?x)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-integer-abs-def ()
+  :returns (form formp)
+  :short "Definition of @('integer-abs')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 93 in [PDL:10.1],
+     and is isomorphic to the definition of @('integer-abs') in [impl]."))
+  (form-eq (.integer-abs (?x))
+           (.if (.integerp (?x))
+                (.if (.< (?x) (.zero))
+                     (.neg (?x))
+                     (?x))
+                (.zero))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-acl2-count-def ()
+  :returns (form formp)
+  :short "Definition of @(tsee acl2-count)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 94 in [PDL:10.1],
+     and is essentially isomorphic to
+     the definition of @(tsee acl2-count) in [impl]
+     (except that the latter uses
+     the macro @(tsee complex/complex-rationalp),
+     which abbreviates @(tsee complex-rationalp) outside ACL2(r))."))
+  (form-eq (.acl2-count (?x))
+           (.if (.consp (?x))
+                (.add$ (.one)
+                       (.acl2-count (.car (?x)))
+                       (.acl2-count (.cdr (?x))))
+                (.if (.rationalp (?x))
+                     (.if (.integerp (?x))
+                          (.integer-abs (?x))
+                          (.add$ (.integer-abs (.numerator (?x)))
+                                 (.denominator (?x))))
+                     (.if (.complex-rationalp (?x))
+                          (.add$ (.one)
+                                 (.acl2-count (.realpart (?x)))
+                                 (.acl2-count (.imagpart (?x))))
+                          (.if (.stringp (?x))
+                               (.length (?x))
+                               (.zero)))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-symbol-listp-def ()
+  :returns (form formp)
+  :short "Definition of @(tsee symbol-listp)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL];
+     it is essentially isomorphic to
+     the definition of @(tsee symbol-listp) in [impl]
+     (except that the latter uses @(tsee eq),
+     and it uses @(tsee cond) instead of @(tsee if))."))
+  (form-eq (.symbol-listp (?lst))
+           (.if (.atom (?lst))
+                (.equal (?lst) (.nil))
+                (.and$ (.symbolp (.car (?lst)))
+                       (.symbol-listp (.cdr (?lst)))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-member-equal-def ()
+  :returns (form formp)
+  :short "Definition of @(tsee member-equal)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL];
+     it is essentially isomorphic to
+     the definition of @(tsee member-equal) in [impl]
+     (except that the latter tests @('(endp lst)')
+     instead of @('(atom lst)'),
+     and it uses @(tsee cond) instead of @(tsee if))."))
+  (form-eq (.member-equal (?x) (?lst))
+           (.if (.atom (?lst))
+                (.nil)
+                (.if (.equal (?x) (.car (?lst)))
+                     (?lst)
+                     (.member-equal (?x) (.cdr (?lst)))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-no-duplicatesp-equal-def ()
+  :returns (form formp)
+  :short "Definition of @(tsee no-duplicatesp-equal)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL];
+     it is essentially isomorphic to
+     the definition of @(tsee no-duplicatesp-equal) in [impl]
+     (except that the latter tests @('(endp l)')
+     instead of @('(atom l)'),
+     and it uses @(tsee cond) instead of @(tsee if))."))
+  (form-eq (.no-duplicatesp-equal (?l))
+           (.if (.atom (?l))
+                (.t)
+                (.if (.member-equal (.car (?l)) (.cdr (?l)))
+                     (.nil)
+                     (.no-duplicatesp-equal (.cdr (?l)))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-bad-atom-def ()
+  :returns (form formp)
+  :short "Definition of @('bad-atom')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL];
+     it is isomorphic to the definition of @('bad-atom') in [impl]."))
+  (form-eq (.bad-atom (?x))
+           (.not (.or$ (.consp (?x))
+                       (.acl2-numberp (?x))
+                       (.symbolp (?x))
+                       (.characterp (?x))
+                       (.stringp (?x))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; TODO: add more formula axioms
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -365,6 +635,20 @@
         (axiom-make-character-list-def)
         (axiom-natp-def)
         (axiom-posp-def)
+        (axiom-o-finp-def)
+        (axiom-o-first-expt-def)
+        (axiom-o-first-coeff-def)
+        (axiom-o-rst-def)
+        (axiom-o<-def)
+        (axiom-o-p-def)
+        (axiom-len-def)
+        (axiom-length-def)
+        (axiom-integer-abs-def)
+        (axiom-acl2-count-def)
+        (axiom-symbol-listp-def)
+        (axiom-member-equal-def)
+        (axiom-no-duplicatesp-equal-def)
+        (axiom-bad-atom-def)
         ;; TODO: add more
   ))
 
