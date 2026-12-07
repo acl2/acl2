@@ -1509,7 +1509,7 @@
     (range-pattern-bound-case
      x
      :literal (append (if x.negative (punct "-") nil)
-                      (token-trees-of-token (token-lit x.literal)))
+                      (literal-token-trees x.literal))
      :path-expression (path-expression-token-trees x.path))
     :measure (range-pattern-bound-count x))
 
@@ -1529,7 +1529,11 @@
      :shorthand (append (attribute-list-token-trees x.attrs)
                         (if x.ref (kw "ref") nil)
                         (if x.mut (kw "mut") nil)
-                        (identifier-token-trees x.name)))
+                        (identifier-token-trees x.name))
+     :tuple-index-shorthand (append (attribute-list-token-trees x.attrs)
+                                    (if x.ref (kw "ref") nil)
+                                    (if x.mut (kw "mut") nil)
+                                    (tuple-index-token-trees x.index)))
     :measure (struct-pattern-field-count x))
 
   (define struct-pattern-field-list-token-trees
