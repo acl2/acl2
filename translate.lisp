@@ -4927,6 +4927,31 @@
     (and extracts
          (well-formed-lambda-objectp1 extracts wrld))))
 
+(defun collect-forbidden-fns-1 (fns untouchable-fns ttag-fns)
+  (cond ((endp fns) nil)
+        ((or (member-eq (car fns) untouchable-fns)
+             (assoc-eq (car fns) ttag-fns))
+         (cons (car fns)
+               (collect-forbidden-fns-1 (cdr fns) untouchable-fns ttag-fns)))
+        (t (collect-forbidden-fns-1 (cdr fns) untouchable-fns ttag-fns))))
+
+(defun collect-forbidden-fns (fns wrld)
+
+; This is roughly (intersection-eq fns (forbidden-fns wrld state), but the
+; present function acts as follows.
+
+; - We do not pass in state, so we ignore state global 'temp-touchable-fns,
+;   as though its value is nil (rather than using it to restrict what is
+;   collected here).
+; - We account fot the boot-strap.
+; - We avoid consing up all forbidden-fns.
+
+  (let ((untouchable-fns (getpropc 'untouchable-fns 'global-value nil wrld))
+        (ttag-fns (and (not (ttag wrld))
+                       (not (global-val 'boot-strap-flg wrld))
+                       *ttag-fns*)))
+    (collect-forbidden-fns-1 fns untouchable-fns ttag-fns)))
+
 (defun lambda-object-guard-bad-fns (fns wrld)
 
 ; Fns is a list of the function symbols called in the :guard of one or more
@@ -4940,15 +4965,12 @@
 ; a guard.  We do not put this test in well-formed-lambda-objectp1, which is
 ; in :logic mode (see *system-verify-guards-alist*).
 
-  (cond ((endp fns) nil)
-        ((or (member-eq (car fns)
-                        (getpropc 'untouchable-fns 'global-value nil wrld))
-             (and (assoc-eq (car fns) *ttag-fns*)
-                  (not (ttag wrld))
-                  (not (global-val 'boot-strap-flg wrld))))
-         (cons (car fns)
-               (lambda-object-guard-bad-fns (cdr fns) wrld)))
-        (t (lambda-object-guard-bad-fns (cdr fns) wrld))))
+; We are not accounting for state global temp-touchable-fns, since state is not
+; available when we call this function in apply$-lambda.  This is clearly sound
+; since consideration of that state global would never expand the set of
+; function symbols collected here.
+
+  (collect-forbidden-fns fns wrld))
 
 (defun all-fnnames! (lst-flg where-flg collect-flg
                              term ilk wrld acc)
@@ -28788,11 +28810,42 @@
 ; Now that ev-w, translate, untranslate, and so on are all defined, let us
 ; populate guard-msg-table.
 
+(defun guard-msg-table-bad-fns (fns wrld)
+
+; Fns is the list of function symbols called in a proposed value of
+; guard-msg-table.  That value is a term, which is evaluated (by
+; ev-fncall-guard-er-msg or macro-guard-er-msg) when a guard violation is
+; reported.  Set-guard-msg obtains the term with translate, but a table event
+; can supply any term.  So we return the members of fns that translate would
+; not allow to be called: untouchable functions and, unless a trust tag is
+; active, functions that require one.  See community book
+; books/system/tests/guard-msg-table-sys-call.lisp.
+
+; We are not accounting for state global temp-touchable-fns, since state is not
+; available when we call this function.  This is clearly sound since
+; consideration of that state global would never expand the set of function
+; symbols collected here.
+
+  (collect-forbidden-fns fns wrld))
+
 (set-table-guard guard-msg-table
                  (and (symbolp key)
                       (or (null val)
-                          (termp val world)))
-                 :topic set-guard-msg)
+                          (and (termp val world)
+                               (null (guard-msg-table-bad-fns
+                                      (all-fnnames val)
+                                      world)))))
+                 :topic set-guard-msg
+                 :coda (let ((bad-fns (and (termp val world)
+                                           (guard-msg-table-bad-fns
+                                            (all-fnnames val)
+                                            world))))
+                         (and bad-fns
+                              (msg "The value calls ~&0, but guard messages ~
+                                    may not call untouchable functions or, ~
+                                    unless a trust tag is active, functions ~
+                                    that require one (see :DOC defttag)."
+                                   bad-fns))))
 
 (defmacro set-guard-msg (fn form)
   (declare (xargs :guard (symbolp fn)))

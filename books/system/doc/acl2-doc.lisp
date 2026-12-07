@@ -110972,6 +110972,13 @@ it."
  @('system/tests/corollary-instructions-untranslate-hook.lisp') and
  @('system/tests/defattach-instructions-untranslate-hook.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed a @(tsee table) event to specify a custom guard violation message (see
+ @(tsee set-guard-msg)) by a term that calls an untouchable function, or calls
+ @(tsee sys-call) or another function that requires an active trust tag (see
+ @(see defttag)) when no trust tag is active.  For an example, see @(see
+ community-book) @('system/tests/guard-msg-table-sys-call.lisp').</p>
+
  <p>Fixed a bug in @(tsee remove-guard-holders) (actually, source function
  @('remove-guard-holders1').  Example: the application of
  @('remove-guard-holders') to @('(f (return-last 'progn '7 (to-df x)))')
