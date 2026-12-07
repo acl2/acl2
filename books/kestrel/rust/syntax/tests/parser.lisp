@@ -96,7 +96,8 @@
     (:where-clause (where-clause-grammaticalp ast nil))
     (:outer-attribute (attribute-grammaticalp ast (doc-style-outer)))
     (:inner-attribute (attribute-grammaticalp ast (doc-style-inner)))
-    (:expression (expression-grammaticalp ast nil))
+    (:expression
+     (expression-grammaticalp ast (top-position) (no-restrictions) nil))
     (:pattern (pattern-grammaticalp ast nil))
     (:pattern-no-top-alt (pattern-no-top-alt-grammaticalp ast nil))
     (otherwise nil)))
@@ -669,7 +670,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Expressions, as far as they are written:
-; literals, paths, macro invocations, and blocks without statements.
+; expressions without blocks, and blocks without statements.
 
 (test-parse :expression "1")
 (test-parse :expression "-1")
@@ -713,6 +714,294 @@
       (seg (car (type-path->segments path))))
    (and (type-path-segment->generic-args seg)
         (type-path-segment->colons seg))))
+
+; Operators, grouped as rustc's parser groups them [SC28].
+
+(test-parse :expression "a + b * c")
+(test-parse :expression "a * b + c")
+(test-parse :expression "a - b - c")
+(test-parse :expression "a = b = c")
+(test-parse :expression "a += b -= c")
+(test-parse :expression "a || b && c")
+(test-parse :expression "a && b || c")
+(test-parse :expression "a | b ^ c & d")
+(test-parse :expression "a << b >> c")
+(test-parse :expression "a == b && c != d")
+(test-parse :expression "a < b || c >= d")
+(test-parse :expression "x as u8 as u16")
+(test-parse :expression "x as u8 + y as u16")
+(test-parse :expression "x as u8 <= 1")
+(test-parse :expression "!x as u8")
+(test-parse :expression "-x.y")
+(test-parse :expression "*x = 1")
+(test-parse :expression "&mut x.y")
+(test-parse :expression "&&x")
+(test-parse :expression "&&mut x")
+(test-parse :expression "& &x")
+(test-parse :expression "&raw const x")
+(test-parse :expression "&raw mut x")
+(test-parse :expression "--x")
+(test-parse :expression "!-*x")
+(test-parse :expression "(a < b) < c")
+
+(assert-event
+ (b* ((expr (parse-ok :expression "a + b * c")))
+   (and (expression-case expr :arithmetic-or-logical-expression)
+        (arithmetic-or-logical-operator-case
+         (arithmetic-or-logical-expression->operator expr)
+         :add)
+        (expression-case (arithmetic-or-logical-expression->right expr)
+                         :arithmetic-or-logical-expression))))
+
+(assert-event
+ (b* ((expr (parse-ok :expression "a = b = c")))
+   (and (expression-case expr :assignment-expression)
+        (expression-case (assignment-expression->right expr)
+                         :assignment-expression))))
+
+; Comparisons do not chain,
+; and rustc's parser rejects these operators and prefix tokens [SC23].
+
+(test-parse-fail :expression "a < b < c")
+(test-parse-fail :expression "a == b == c")
+(test-parse-fail :expression "a < b > c")
+(test-parse-fail :expression "a <- 1")
+(test-parse-fail :expression "+1")
+(test-parse-fail :expression "~x")
+(test-parse-fail :expression "&'a x")
+(test-parse-fail :expression "box x")
+(test-parse-fail :expression "not x")
+(test-parse-fail :expression "r#not x")
+(test-parse :expression "not + 1")
+
+; Ranges.  A range without a lower bound takes all that follows it
+; of higher precedence, and the loop ends after a range [SC28].
+
+(test-parse :expression "..")
+(test-parse :expression "x..")
+(test-parse :expression "..y")
+(test-parse :expression "x..y")
+(test-parse :expression "x..=y")
+(test-parse :expression "..=y")
+(test-parse :expression "a + ..b + c")
+(test-parse :expression "-..1")
+(test-parse :expression "&..")
+(test-parse :expression "x = a..b = c")
+(test-parse :expression "x = ..b = c")
+(test-parse :expression "-x..y")
+(test-parse :expression "x..y.z")
+(test-parse :expression "x..{}")
+(test-parse :expression ".. ..x")
+(test-parse-fail :expression "a..b..c")
+(test-parse-fail :expression "a..b = c")
+(test-parse-fail :expression ".. + 1")
+(test-parse-fail :expression "..=")
+(test-parse-fail :expression "5..=")
+(test-parse-fail :expression "a...b")
+(test-parse-fail :expression "x.. _")
+
+(assert-event
+ (b* ((expr (parse-ok :expression "a + ..b + c")))
+   (and (expression-case expr :arithmetic-or-logical-expression)
+        (b* ((right (arithmetic-or-logical-expression->right expr)))
+          (and (expression-case right :range-to-expr)
+               (expression-case (range-to-expr->upper right)
+                                :arithmetic-or-logical-expression))))))
+
+(assert-event
+ (b* ((expr (parse-ok :expression "x = a..b = c")))
+   (and (expression-case expr :assignment-expression)
+        (expression-case (assignment-expression->left expr)
+                         :assignment-expression))))
+
+; Postfix operators.
+
+(test-parse :expression "x?")
+(test-parse :expression "x.await")
+(test-parse :expression "x.await?")
+(test-parse :expression "x.f")
+(test-parse :expression "x.f()")
+(test-parse :expression "x.f::<u8>()")
+(test-parse :expression "x.f::(u8)()")
+(test-parse :expression "x.self")
+(test-parse :expression "a.self()")
+(test-parse :expression "x.r#match")
+(test-parse :expression "x.0")
+(test-parse :expression "x.0.1")
+(test-parse :expression "x.1e2")
+(test-parse :expression "x.1.2e3")
+(test-parse :expression "x.1. y")
+(test-parse :expression "x.0x1")
+(test-parse :expression "x.0u32")
+(test-parse :expression "x.0()")
+(test-parse :expression "f(1, 2)")
+(test-parse :expression "f(1, 2,)")
+(test-parse :expression "f()")
+(test-parse :expression "a[0](1)[2]")
+(test-parse :expression "(x.f)()")
+(test-parse-fail :expression "x.0u8")
+(test-parse-fail :expression "x.1e+2")
+(test-parse-fail :expression "x.f::<u8>")
+(test-parse-fail :expression "x.match")
+(test-parse-fail :expression "x.fn()")
+(test-parse-fail :expression "f(,)")
+(test-parse-fail :expression "x as u8.f")
+(test-parse-fail :expression "x as u8?")
+(test-parse-fail :expression "x as u8 << 1")
+
+; The float literal 0.1 of x.0.1 is two tuple indices.
+
+(assert-event
+ (b* ((expr (parse-ok :expression "x.0.1")))
+   (and (expression-case expr :tuple-indexing-expression)
+        (expression-case (tuple-indexing-expression->expression expr)
+                         :tuple-indexing-expression))))
+
+; Grouped, tuple, and array expressions.
+
+(test-parse :expression "(x)")
+(test-parse :expression "()")
+(test-parse :expression "(1,)")
+(test-parse :expression "(1, 2)")
+(test-parse :expression "(1, 2,)")
+(test-parse :expression "[]")
+(test-parse :expression "[1]")
+(test-parse :expression "[1, 2,]")
+(test-parse :expression "[0; 3]")
+(test-parse :expression "[_; 3]")
+(test-parse-fail :expression "[;]")
+(test-parse-fail :expression "(,)")
+
+; Struct expressions.
+
+(test-parse :expression "S {}")
+(test-parse :expression "S { a }")
+(test-parse :expression "S { a, b: 1, }")
+(test-parse :expression "S { 0: x, 1: y }")
+(test-parse :expression "S { a, ..b }")
+(test-parse :expression "S { ..b }")
+(test-parse :expression "S { .. }")
+(test-parse :expression "S { a, .. }")
+(test-parse :expression "S::<u8> { a }")
+(test-parse :expression "S { #[a] x: 1 }")
+(test-parse :expression "Self { x }")
+(test-parse-fail :expression "S { ..c, }")
+(test-parse-fail :expression "S { a = 1 }")
+(test-parse-fail :expression "S { 0 }")
+(test-parse-fail :expression "S { 0u8: x }")
+(test-parse-fail :expression "<S>::A { }")
+(test-parse-fail :expression "<S>::a!()")
+(test-parse-fail :expression "x! + 1")
+
+; Closures.
+
+(test-parse :expression "|| 1")
+(test-parse :expression "| | 1")
+(test-parse :expression "|x| x + 1")
+(test-parse :expression "|x: u8, y| x")
+(test-parse :expression "|x,| x")
+(test-parse :expression "|&x| x")
+(test-parse :expression "|(a, b)| a")
+(test-parse :expression "|#[a] x| x")
+(test-parse :expression "move |x| x")
+(test-parse :expression "async |x| x")
+(test-parse :expression "async move |x| x")
+(test-parse :expression "|| -> u8 { 1 }")
+(test-parse :expression "|| -> impl A + B { x }")
+(test-parse :expression "|| -> u8 { 1 }.f()")
+(test-parse :expression "|x|| y| z")
+(test-parse :expression "x = |y| y = z")
+(test-parse-fail :expression "move async |x| x")
+(test-parse-fail :expression "|x|= y")
+(test-parse-fail :expression "|,| 1")
+(test-parse-fail :expression "|| -> u8 1")
+
+(assert-event
+ (b* ((expr (parse-ok :expression "|x|| y| z")))
+   (and (expression-case expr :closure-expression)
+        (expression-case (closure-expression->body expr)
+                         :closure-expression))))
+
+; Blocks.
+
+(test-parse :expression "async {}")
+(test-parse :expression "async move {}")
+(test-parse :expression "unsafe {}")
+(test-parse :expression "const {}")
+(test-parse :expression "{} + 1")
+
+; Return, break, and continue expressions, and _.
+; return and break end at their keyword when what follows
+; cannot start an expression [SC28].
+
+(test-parse :expression "return")
+(test-parse :expression "return 1")
+(test-parse :expression "return + 1")
+(test-parse :expression "return?")
+(test-parse :expression "return.x")
+(test-parse :expression "return return")
+(test-parse :expression "a + return b + c")
+(test-parse :expression "x = return = y")
+(test-parse :expression "return {}")
+(test-parse :expression "break")
+(test-parse :expression "break 1")
+(test-parse :expression "break 'a")
+(test-parse :expression "break 'a 1")
+(test-parse :expression "break {}")
+(test-parse :expression "x = break = y")
+(test-parse :expression "continue")
+(test-parse :expression "continue 'a")
+(test-parse :expression "_")
+(test-parse-fail :expression "return _")
+(test-parse-fail :expression "break a b")
+(test-parse-fail :expression "break 'a: loop {}")
+(test-parse-fail :expression "continue as u8")
+(test-parse-fail :expression "continue x")
+
+(assert-event
+ (b* ((expr (parse-ok :expression "return + 1")))
+   (and (expression-case expr :arithmetic-or-logical-expression)
+        (expression-case (arithmetic-or-logical-expression->left expr)
+                         :return-expression))))
+
+; Outer attributes, which go on the leftmost operand
+; and on an expression of postfix operators as a whole.
+
+(test-parse :expression "#[a] x")
+(test-parse :expression "#[a] x + y")
+(test-parse :expression "x + #[a] y")
+(test-parse :expression "- #[a] x")
+(test-parse :expression "#[a] -x")
+(test-parse :expression "#[a] x.f()")
+(test-parse :expression "f(#[a] x)")
+(test-parse :expression "[#[a] 1]")
+(test-parse :expression "(#[a] x)")
+(test-parse-fail :expression "#[a] ..x")
+(test-parse-fail :expression "!#[a] ..x")
+
+; Expressions of unstable features, which rustc's parser reads:
+; static, const, use, and for<...> closures, .match, .use, yield,
+; gen blocks, try blocks, do yeet, become, and builtin #.
+
+(test-parse-fail :expression "static || 1")
+(test-parse-fail :expression "const || 1")
+(test-parse-fail :expression "use || x")
+(test-parse-fail :expression "for<'a> |x: &'a u8| x")
+(test-parse-fail :expression "x.match {}")
+(test-parse-fail :expression "x.use")
+(test-parse-fail :expression "yield 1")
+(test-parse-fail :expression "gen {}")
+(test-parse-fail :expression "try {}")
+(test-parse-fail :expression "do yeet 1")
+(test-parse-fail :expression "become f()")
+(test-parse-fail :expression "builtin # offset_of(S, a)")
+
+(assert-event
+ (b* ((expr (parse-ok :expression "#[a] x + y")))
+   (and (expression-case expr :arithmetic-or-logical-expression)
+        (endp (arithmetic-or-logical-expression->attrs expr))
+        (consp (expression-path-expression->attrs
+                (arithmetic-or-logical-expression->left expr))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1117,6 +1406,95 @@
                                     :segments (list (change-type-path-segment
                                                      seg :colons nil)))))))
 
+; Expressions without the parentheses that rustc's parser needs
+; to read them so [SC28]:
+; an operand of lower precedence on the left or on the right,
+; an assignment as the left operand of an assignment,
+; a range or a comparison as a left operand,
+; a unary operator or a cast as the operand of a postfix operator,
+; a field expression as the function of a call,
+; and return and a closure, which take the operator after them,
+; as left operands.
+
+(defun ungroup (expr)
+  (if (expression-case expr :grouped-expression)
+      (grouped-expression->expression expr)
+    expr))
+
+(defun ungroup-left (expr)
+  (expression-case
+   expr
+   :arithmetic-or-logical-expression
+   (change-arithmetic-or-logical-expression expr :left (ungroup expr.left))
+   :comparison-expression
+   (change-comparison-expression expr :left (ungroup expr.left))
+   :assignment-expression
+   (change-assignment-expression expr :left (ungroup expr.left))
+   :range-expr (change-range-expr expr :lower (ungroup expr.lower))
+   :field-expression
+   (change-field-expression expr :expression (ungroup expr.expression))
+   :call-expression
+   (change-call-expression expr :function (ungroup expr.function))
+   :otherwise expr))
+
+(test-ungrammatical :expression
+                    (ungroup-left (parse-ok :expression "(a + b) * c")))
+(test-ungrammatical :expression
+                    (ungroup-left (parse-ok :expression "(x = y) = z")))
+(test-ungrammatical :expression
+                    (ungroup-left (parse-ok :expression "(a..b) = c")))
+(test-ungrammatical :expression
+                    (ungroup-left (parse-ok :expression "(a < b) < c")))
+(test-ungrammatical :expression
+                    (ungroup-left (parse-ok :expression "(x..)..y")))
+(test-ungrammatical :expression
+                    (ungroup-left (parse-ok :expression "(-x).f")))
+(test-ungrammatical :expression
+                    (ungroup-left (parse-ok :expression "(x as u8).f")))
+(test-ungrammatical :expression
+                    (ungroup-left (parse-ok :expression "(x.f)()")))
+(test-ungrammatical :expression
+                    (ungroup-left (parse-ok :expression "(return 1) + 2")))
+(test-ungrammatical :expression
+                    (ungroup-left (parse-ok :expression "(return) - 1")))
+(test-ungrammatical :expression
+                    (ungroup-left (parse-ok :expression "(|x| x) + 1")))
+(test-ungrammatical :expression
+                    (ungroup-left (parse-ok :expression "(..) - 1")))
+
+(test-ungrammatical
+ :expression
+ (b* ((expr (parse-ok :expression "a * (b + c)")))
+   (change-arithmetic-or-logical-expression
+    expr
+    :right (ungroup (arithmetic-or-logical-expression->right expr)))))
+
+(test-ungrammatical
+ :expression
+ (b* ((expr (parse-ok :expression "a - (b - c)")))
+   (change-arithmetic-or-logical-expression
+    expr
+    :right (ungroup (arithmetic-or-logical-expression->right expr)))))
+
+; A tuple expression of one element without a comma,
+; which is a grouped expression.
+
+(test-ungrammatical
+ :expression
+ (change-tuple-expression (parse-ok :expression "(1,)") :final-comma nil))
+
+; Outer attributes on an operator expression,
+; which go on its leftmost operand.
+
+(test-ungrammatical
+ :expression
+ (b* ((expr (parse-ok :expression "#[a] x + y"))
+      (left (arithmetic-or-logical-expression->left expr)))
+   (change-arithmetic-or-logical-expression
+    expr
+    :attrs (expression-path-expression->attrs left)
+    :left (change-expression-path-expression left :attrs nil))))
+
 ; Patterns: a path pattern that is one identifier,
 ; which is an identifier pattern,
 ; and a grouped pattern that is a rest pattern alone,
@@ -1175,9 +1553,11 @@
                    field
                    :index (change-tuple-index
                            index
-                           :literal (change-int-lit
-                                     (tuple-index->literal index)
-                                     :suffix "u8")))))))
+                           :literal (lit-int
+                                     (change-int-lit
+                                      (lit-int->int
+                                       (tuple-index->literal index))
+                                      :suffix "u8"))))))))
 
 (test-ungrammatical
  :pattern-no-top-alt
