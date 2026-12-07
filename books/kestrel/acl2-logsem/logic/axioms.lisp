@@ -151,6 +151,54 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define axiom-not-def ()
+  :returns (form formp)
+  :short "Definition of @(tsee not)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 6 in [PDL:9.1]."))
+  (form-eq (.not (?p))
+           (.if (?p) (.nil) (.t))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-implies-def ()
+  :returns (form formp)
+  :short "Definition of @(tsee implies)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 7 in [PDL:9.1]."))
+  (form-eq (.implies (?p) (?q))
+           (.if (?p) (.if (?q) (.t) (.nil)) (.t))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-iff-def ()
+  :returns (form formp)
+  :short "Definition of @(tsee iff)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 8 in [PDL:9.1]."))
+  (form-eq (.iff (?p) (?q))
+           (.and$ (.implies (?p) (?q)) (.implies (?q) (?p)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-booleanp-def ()
+  :returns (form formp)
+  :short "Definition of @(tsee booleanp)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 9 in [PDL:9.2]."))
+  (form-eq (.booleanp (?x))
+           (.if (.equal (?x) (.t)) (.t) (.equal (?x) (.nil)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; TODO: add more formula axioms
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -165,6 +213,10 @@
         (axiom-equal-def-nil)
         (axiom-if-def-nil)
         (axiom-if-def-not-nil)
+        (axiom-not-def)
+        (axiom-implies-def)
+        (axiom-iff-def)
+        (axiom-booleanp-def)
         ;; TODO: add more
   ))
 
