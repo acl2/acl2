@@ -4927,6 +4927,29 @@
     (and extracts
          (well-formed-lambda-objectp1 extracts wrld))))
 
+(defun lambda-object-guard-bad-fns (fns wrld)
+
+; Fns is a list of the function symbols called in the :guard of one or more
+; lambda objects.  Apply$-lambda may evaluate such a guard, but
+; well-formed-lambda-objectp only checks that it is a term; and while the
+; guard of a lambda$ is translated, a quoted LAMBDA object may come from
+; anywhere.  So we return the members of fns that translate would not allow
+; to be called: untouchable functions and, unless a trust tag is active,
+; functions that require one.  Translate11-lambda-object and the compiled
+; lambda cache (see apply-raw.lisp) use this function to avoid evaluating such
+; a guard.  We do not put this test in well-formed-lambda-objectp1, which is
+; in :logic mode (see *system-verify-guards-alist*).
+
+  (cond ((endp fns) nil)
+        ((or (member-eq (car fns)
+                        (getpropc 'untouchable-fns 'global-value nil wrld))
+             (and (assoc-eq (car fns) *ttag-fns*)
+                  (not (ttag wrld))
+                  (not (global-val 'boot-strap-flg wrld))))
+         (cons (car fns)
+               (lambda-object-guard-bad-fns (cdr fns) wrld)))
+        (t (lambda-object-guard-bad-fns (cdr fns) wrld))))
+
 (defun all-fnnames! (lst-flg where-flg collect-flg
                              term ilk wrld acc)
 
@@ -8851,8 +8874,10 @@
 ; Guard is printed directly, so should generally be in untranslated form.  In
 ; the case where fn is a lambda object it is possible for guard to be
 ; (:not-a-term . g), where g is the guard ``term'' of the lambda object in the
-; cache but g is no longer a term and so couldn't be evaluated.  In this case,
-; the message is slightly different from the standard guard error message.
+; cache but g is no longer a term, or calls a function that it may not call
+; (see lambda-object-guard-bad-fns), and so couldn't be evaluated.  In this
+; case, the message is slightly different from the standard guard error
+; message.
 
 ; Note that user-stobj-alist is only used for error messages, so this function
 ; may be called in the presence of local stobjs.
@@ -8890,10 +8915,11 @@
                     (eq (car guard) :not-a-term))
                (msg
                 "The guard for the function call ~X01, which is ~X21, is not a ~
-                term and so cannot be evaluated!  (This can happen when ~
-                lambda objects in the compiled lambda cache have had ~
-                supporters undone but then the now-invalid quoted constant is ~
-                applied with apply$.)~@3"
+                term, or calls an untouchable function or (when no trust tag ~
+                is active) a function that requires one, and so cannot be ~
+                evaluated!  (The former can happen when lambda objects in the ~
+                compiled lambda cache have had supporters undone but then the ~
+                now-invalid quoted constant is applied with apply$.)~@3"
                 (cons fn (lambda-object-formals fn))
                 nil
                 (cdr guard)
@@ -18979,11 +19005,29 @@
           (t (cons (car args) (remove-do-loop$-guards (cdr args))))))
         (t (cons (car args) (remove-do-loop$-guards (cdr args))))))
 
+(defun protect-for-loop$-body (args)
+
+; Args is the result of applying remove-for-loop$-guards to the arguments of a
+; FOR loop$, so the last element of args is the loop$ body.  Common Lisp LOOP
+; gives special meaning to a symbol whose name is "IT" in that position: after
+; a WHEN clause it denotes the value of the WHEN test.  But in the logic, IT is
+; an ordinary variable and :IT is a constant.  So we replace such a body by an
+; equivalent form that LOOP does not treat specially.  Without that
+; replacement we could prove nil; see community book
+; books/system/tests/loop-when-collect-it.lisp.
+
+  (let ((lobody (car (last args))))
+    (cond ((and (symbolp lobody)
+                (symbol-name-equal lobody "IT"))
+           (append (butlast args 1)
+                   (list (list 'progn lobody))))
+          (t args))))
+
 (defun remove-loop$-guards (args)
   (cond
    ((and (symbolp (car args))
          (symbol-name-equal (car args) "FOR"))
-    (remove-for-loop$-guards args))
+    (protect-for-loop$-body (remove-for-loop$-guards args)))
    (t ; (or (symbol-name-equal (car args) "WITH")
       ;     (symbol-name-equal (car args) "DO"))
       (remove-do-loop$-guards args))))
@@ -24085,7 +24129,22 @@
            (trans-er-let*
             ((tguard (if lambda-casep
                          (if (termp guard wrld)
-                             (trans-value guard)
+                             (let ((bad-fns (lambda-object-guard-bad-fns
+                                             (all-fnnames guard)
+                                             wrld)))
+                               (if bad-fns
+                                   (trans-er+?
+                                    cform x
+                                    ctx
+                                    "The guard ~x0 of a LAMBDA object calls ~
+                                     ~&1, but such a guard may not call ~
+                                     untouchable functions or, unless a ~
+                                     trust tag is active, functions that ~
+                                     require one (see :DOC defttag).  ~@2"
+                                    guard
+                                    bad-fns
+                                    *gratuitous-lambda-object-restriction-msg*)
+                                 (trans-value guard)))
                            (trans-er+?
                             cform x
                             ctx

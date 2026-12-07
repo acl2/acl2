@@ -1373,7 +1373,15 @@
     (assert (eq (access-cl-cache-line line :status) :UNKNOWN))
     (setf (access-cl-cache-line line :problem) 're-validation-interrupted)
     (cond
-     ((well-formed-lambda-objectp1 extracts w)
+     ((and (well-formed-lambda-objectp1 extracts w)
+
+; We refuse to compile and run a guard that translate would not allow, e.g.,
+; one that calls sys-call when no trust tag is active.  See
+; lambda-object-guard-bad-fns.
+
+           (null (lambda-object-guard-bad-fns
+                  (all-fnnames-lst (collect-from-extracts :guard extracts nil))
+                  w)))
       (let* ((non-compliant-fns1
               (collect-non-common-lisp-compliants
                (all-fnnames1-exec
@@ -1701,7 +1709,17 @@
                      :hits 1
                      :guard-code nil
                      :lambda-code nil))))
-       ((eq status :GOOD)
+       ((and (eq status :GOOD)
+
+; Even if the guards of fn have been verified, we refuse to compile and run a
+; guard that translate would not allow (see lambda-object-guard-bad-fns).  In
+; that case we fall through to the :UNKNOWN case below, which makes the line
+; :BAD (see maybe-re-validate-cl-cache-line).
+
+             (null (lambda-object-guard-bad-fns
+                    (all-fnnames-lst
+                     (collect-from-extracts :guard extracts nil))
+                    w)))
 
 ; For status = :GOOD, the fn should be well-formed in w and w must be able to
 ; prove the guard conjectures, and for status = :BAD, there should (probably)
@@ -4268,10 +4286,15 @@
 ; value of guard-checking-on.  But what if the guard is not even a term?  We
 ; act exactly like it was a term and failed (i.e., throwing an error or
 ; defaulting to the logical meaning depending on guard-checking-on) EXCEPT the
-; error we cause is different.
+; error we cause is different.  We treat a guard that translate would not
+; allow, e.g., one that calls sys-call when no trust tag is active, as though
+; it were not a term, since we must not evaluate it.  See
+; lambda-object-guard-bad-fns.
 
           (cond
-           ((termp guard wrld)
+           ((and (termp guard wrld)
+                 (null (lambda-object-guard-bad-fns (all-fnnames guard)
+                                                    wrld)))
             (mv-let (erp val)
               (ev-w guard
                     (pairlis$ (lambda-formals fn) args)

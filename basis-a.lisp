@@ -625,20 +625,22 @@
 ; coherent since there is no ephemeral-whs.
 
   (declare (xargs :stobjs state))
+  #-acl2-loop-only
+  (when (live-state-p state)
+    (return-from sync-ephemeral-whs-with-persistent-whs
+      (if (and name
+               (equal (f-get-global 'wormhole-name state) name)
+               *wormholep*)
+          (f-put-global 'wormhole-status
+                        (cdr (assoc-equal name *wormhole-status-alist*))
+                        state)
+          state)))
   (if (and name
            (equal (f-get-global 'wormhole-name state) name))
-      #+acl2-loop-only
       (mv-let (erp val state)
         (read-acl2-oracle state)
         (declare (ignore erp))
         (f-put-global 'wormhole-status val state))
-      #-acl2-loop-only
-      (if (and *wormholep*
-               (live-state-p state))
-          (f-put-global 'wormhole-status
-                        (cdr (assoc-equal name *wormhole-status-alist*))
-                        state)
-          state)
       state))
 
 (defun set-persistent-whs-and-ephemeral-whs (name new-status state)

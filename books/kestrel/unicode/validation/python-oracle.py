@@ -25,14 +25,17 @@ and is for VERSION (the release 18.0.0 of unicodedata2 has Unicode
 18.0.0); otherwise it stops.  unicodedata2 has the functions of
 unicodedata, with the tables of another version of Unicode.  With it,
 the source of the columns is named `unicodedata2` and not `python`, and
-there are no columns for XID_Start and XID_Continue, which come from the
-interpreter itself.
+there are no columns for XID_Start, XID_Continue and the case mappings,
+which come from the interpreter itself.
 
 The first form writes a header line and one line for each code point.
 Each column is named `property@source`, where the source is
 
-    python   the interpreter itself: the unicodedata module, and
-             str.isidentifier for XID_Start and XID_Continue.
+    python   the interpreter itself: the unicodedata module,
+             str.isidentifier for XID_Start and XID_Continue, and
+             str.upper, str.lower and str.title of the code point alone
+             for Uppercase_Mapping, Lowercase_Mapping and
+             Titlecase_Mapping.
              unicodedata.bidirectional gives the Bidi_Class of the
              assigned characters only; for the others the field is `!`,
              which means "cannot say".
@@ -233,7 +236,8 @@ def code_points(version, ucd_dir):
     skeleton = skeleton_function(version, ucd_dir) if ucd_dir else None
     # str.isidentifier is the interpreter's, whatever SOURCE is.
     own = SOURCE == "python"
-    columns = ["xids@python", "xidc@python"] if own else []
+    columns = (["xids@python", "xidc@python", "uc@python", "lc@python",
+                "tc@python"] if own else [])
     columns += [name + "@" + SOURCE
                 for name in ("bidif", "ccc", "dm", "nfd", "nfc", "nfkd",
                              "nfkc", "gc", "bc", "dd", "name")]
@@ -273,7 +277,10 @@ def code_points(version, ucd_dir):
         fields = [str(cp)]
         if own:
             fields += ["1" if xids else "0",
-                       "1" if xidc else "0"]
+                       "1" if xidc else "0",
+                       seq(c.upper()),
+                       seq(c.lower()),
+                       seq(c.title())]
         fields += [bidi if bidi in BIDI_FORMATTING else "-",
                   str(unicodedata.combining(c)),
                   dm,

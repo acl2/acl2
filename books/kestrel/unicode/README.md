@@ -6,9 +6,9 @@ properties, normalization, scripts, the bidirectional classes and controls,
 the bidirectional algorithm, the properties that say which characters are
 safe in identifiers, the detection of strings that look alike or that
 mix scripts, the names of the characters with their aliases, the
-encoding forms UTF-16 and UTF-32, the grapheme clusters, and the
-properties of letters and of case.  It is a shared library: nothing in it
-is specific to one language.
+encoding forms UTF-16 and UTF-32, the grapheme clusters, the properties
+of letters and of case, and the case mappings and conversions.  It is a
+shared library: nothing in it is specific to one language.
 
 The documentation is in XDOC (topic `unicode::unicode`); this file covers
 what a maintainer needs: where things are, where the data comes from, how to
@@ -176,6 +176,9 @@ validated.
 | `alphabetic` | `Alphabetic` (`alphabetic-p`) and `Other_Alphabetic`, with the proofs that `Alphabetic` is what `DerivedCoreProperties.txt` derives it from (`Uppercase`, `Lowercase`, `Lt`, `Lm`, `Lo`, `Nl` and `Other_Alphabetic`), that it is also `Lu`, `Ll`, `Lt`, `Lm`, `Lo`, `Nl` and `Other_Alphabetic`, and that a code point that has it keeps it in later versions. |
 | `cased` | `Cased` (`cased-p`), with the proofs that it is the cased characters of the Standard, Section 3.13, D135 (`Lowercase`, `Uppercase` and `Lt`), that every cased character is alphabetic, and that a code point that has it keeps it in a later version in which its `General_Category` is the same. |
 | `case-ignorable` | `Case_Ignorable` (`case-ignorable-p`), with the proofs that it is the case-ignorable characters of the Standard, Section 3.13, D136 (the values `MidLetter`, `MidNumLet` and `Single_Quote` of `Word_Break`, and `Mn`, `Me`, `Cf`, `Lm` and `Sk`), that U+0345 is both cased and case-ignorable, and that a code point that has it keeps it in later versions. |
+| `case-mappings` | The simple case mappings, `Simple_Uppercase_Mapping`, `Simple_Lowercase_Mapping` and `Simple_Titlecase_Mapping` (`simple-uppercase-mapping` and the other two), and the full case mappings, `Uppercase_Mapping`, `Lowercase_Mapping` and `Titlecase_Mapping` (`uppercase-mapping` and the other two), which are the lines of `SpecialCasing.txt` without conditions and otherwise the simple ones (the Standard, Section 3.13.1), with the proof that a full mapping that is a single code point is the simple mapping. |
+| `case-conversions` | The default case conversions of the Standard, Section 3.13.2: `to-uppercase` (R1), `to-lowercase` (R2), with the casing context `Final_Sigma` of Table 3-17, and `to-titlecase-word`, which is R3 for a string that is one word; the proofs that only U+03A3 has a line of `SpecialCasing.txt` for `Final_Sigma` and that its uppercase and titlecase mappings there are the full ones, so that the context matters only for lowercasing. |
+| `case-detection` | `Changes_When_Lowercased`, `Changes_When_Uppercased`, `Changes_When_Titlecased` and `Changes_When_Casemapped` (`changes-when-lowercased-p` and the other three), with the proofs that they are what the Standard, Section 3.13.4, defines with the case conversions of the NFD of a code point (D139 to D141 and D143), and that the NFD of a code point is one word. |
 | `word-break` | `Word_Break` (`code-point-word-break`), with the proof that its values `Single_Quote`, `MidLetter` and `MidNumLet` have the code points that UAX #29, Table 3, lists for them.  The word boundaries are not modeled. |
 | `bidi-controls` | `Bidi_Control`, and the explicit directional formatting characters with their `Bidi_Class`. |
 | `bidi-class` | `Bidi_Class` in full (`code-point-bidi-class`), and the proof that it agrees with the table of the explicit formatting classes of `bidi-controls`. |
@@ -239,9 +242,9 @@ validated.
 | `utf-32` | The encoding form UTF-32, with the same functions and theorems as `utf-16`; a code unit that is not a scalar value is ill-formed, and the decoder puts U+FFFD for it. |
 | `encoding-schemes` | The encoding schemes UTF-16BE, UTF-16LE, UTF-32BE and UTF-32LE (`utf-16-serialize`, `utf-16-deserialize`, `utf-32-serialize`, `utf-32-deserialize`, with the type `byte-order`), and the UTF-16 and UTF-32 encoding schemes, which read a byte order mark (`utf-16-scheme-deserialize`, `utf-32-scheme-deserialize`).  The proofs that deserializing undoes serializing, also after a byte order mark of either order, and, without a byte order mark, exactly when the first code unit does not look like one. |
 | `ranges` | The fixtypes of ranges of code points and of lists of ranges, which represent the binary properties. |
-| `range-operations` | Union, intersection, difference and complement of sets of code points given as lists of ranges, each with the theorem that says which code points are in the result; the normal form of a list of ranges; the list of the code points of a list of ranges. |
-| `maps` | The fixtypes of the tree maps from code points to values, which represent the properties with a default value: combining classes, decompositions, the classes of the explicit formatting characters, the values of the decimal digits, and the prototypes of confusable characters. |
-| `runs` | The macro `defruns`, which introduces, for a property with many values, the fixtype of runs of code points with the same value, the lookup, the ranges of a value (or, when the values are sets, of the code points whose set has an element), the lookup in a search tree of the runs, and the theorems that relate them. |
+| `range-operations` | Union, intersection, difference and complement of sets of code points given as lists of ranges, each with the theorem that says which code points are in the result; the normal form of a list of ranges; the list of the code points of a list of ranges; the change of a list of ranges by the code points that lose and gain a property (`ranges-change`), with which the tables of later versions are computed. |
+| `maps` | The fixtypes of the tree maps from code points to values, which represent the properties with a default value: combining classes, decompositions, the classes of the explicit formatting characters, the values of the decimal digits, the prototypes of confusable characters, the simple case mappings, and the mappings of the lines of `SpecialCasing.txt`. |
+| `runs` | The macro `defruns`, which introduces, for a property with many values, the fixtype of runs of code points with the same value, the lookup, the ranges of a value (or, when the values are sets, of the code points whose set has an element), the lookup in a search tree of the runs, the change of a list of runs by other runs (`...-run-list-change`), with which the tables of later versions are computed, and the theorems that relate them. |
 | `range-trees` | Search trees of ranges of code points, each with a value, and their lookup, which takes time logarithmic in the number of ranges.  The proof that the lookup in the tree of an ordered list finds the entry that the lookup in the list finds.  The macro `def-range-tree`, which introduces the trees of a table for the supported versions; the functions of the properties with long tables use them in execution. |
 | `general-category-tables` | The fixtype of the thirty values of `General_Category`, the list of the thirty values (`general-category-values`), and the runs of that property. |
 | `script-tables` | The fixtype of the scripts, defined from one table of their codes and names (`*script-table*`); the runs of `Script` and of `Script_Extensions`. |
@@ -260,12 +263,12 @@ validated.
 | `data/names/` | **Generated**: the names of the Hangul syllables as `DerivedName.txt` lists them, which are the same for all the supported versions.  Only a test loads it. |
 | `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt` and `GraphemeBreakTest.txt`, the sample grapheme clusters of UAX #29, Table 1a, the regular expressions of the grapheme clusters against the rules, examples of emoji sequences and variation sequences, and the examples of the encoding forms and schemes in Chapter 3 of the Standard. |
 | `tools/` | The generator of the data books, and the pinned SHA-256 of its inputs. |
-| `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, to compare the grapheme clusters of random strings with the Rust crate `unicode-segmentation` and with ICU, to compare the RGI emoji sets with ICU, and to compare the encoders and decoders of UTF-16 and UTF-32 with the codecs of Python. |
+| `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, to compare the grapheme clusters of random strings with the Rust crate `unicode-segmentation` and with ICU, to compare the conversions of random strings to lowercase and to uppercase with the standard library of Rust, with Python and with ICU, to compare the RGI emoji sets with ICU, and to compare the encoders and decoders of UTF-16 and UTF-32 with the codecs of Python. |
 
 What is not modeled is listed, specification by specification, in the
 documentation topic `unicode-coverage` (book `coverage`).  Among other
-things: case mappings and case folding, the boundaries of words,
-sentences and lines,
+things: case folding, the case mappings tailored for a language, the
+boundaries of words, sentences and lines,
 the names of sequences of characters, and collation.  That topic is also the
 only place where the library names programming languages: it says, for C,
 Java, Python, Rust, Scheme and Remora, whether the library has all that
@@ -599,6 +602,12 @@ versions:
 - `range-list-code-points` is the list of the code points of a list of
   ranges, in order; its length is `range-list-size`, and it has no
   duplicates when the list is in normal form.
+- `ranges-change`, with `code-point-in-ranges-p-of-ranges-change`: a code
+  point is in the result exactly when it is in the third list, or in the
+  first one and not in the second one.  It adds and removes ranges one at
+  a time, and keeps the normal form (`ranges-normalized-p-of-ranges-change`).
+  The tables of a later version are computed with it from those of the
+  version before (see "The data").
 - For example, `(ranges-difference (xid-start-ranges (version-v17.0.0))
   (xid-start-ranges (version-v16.0.0)))` is the list of the 4,647 code
   points that got `XID_Start` in 17.0.0.
@@ -613,7 +622,14 @@ sets, `code-point-in-script-extensions-ranges` and
 `code-point-in-identifier-type-ranges`: a code point is in the ranges of
 an element exactly when the element is in its set.  So a fact about every
 code point is proved by evaluation on a few thousand ranges; most of the
-theorems below are proved that way.
+theorems below are proved that way.  For each, `...-run-list-change`
+gives the code points of the runs of a second list their values, with a
+theorem such as
+`general-category-run-list-lookup-of-general-category-run-list-change`:
+the value of a code point in the result is its value in the first run of
+the second list that contains it, if there is one, and otherwise its
+value in the first list.  The tables of a later version are computed
+with it from those of the version before (see "The data").
 
 The functions of the properties with long tables look up search trees of
 the tables in execution (`range-trees`, `def-range-tree`).  They keep their
@@ -845,6 +861,29 @@ About letters and case:
   alphabetic.  `cased-p-and-case-ignorable-p-of-u+0345`: U+0345 COMBINING
   GREEK YPOGEGRAMMENI is both cased and case-ignorable, as the note on
   Table 3-17 of the Standard says.
+- `uppercase-mapping-when-single`, `lowercase-mapping-when-single`,
+  `titlecase-mapping-when-single`: a full case mapping that is a single
+  code point is the simple case mapping.
+- `final-sigma-special-casing-when-not-u+03a3` and
+  `final-sigma-special-casing-titlecase-and-uppercase`: only U+03A3 GREEK
+  CAPITAL LETTER SIGMA has a line of `SpecialCasing.txt` for the casing
+  context `Final_Sigma`, and its uppercase and titlecase mappings there
+  are the full ones.  `lowercase-mapping-in-context-of-u+03a3`: U+03A3 is
+  lowercased to the final sigma in that context and to U+03C3 otherwise.
+- `to-uppercase-of-append`, and `to-lowercase-of-append-when-no-u+03a3`:
+  the conversions of a concatenation are the concatenations of the
+  conversions, for lowercasing when the strings have no U+03A3.
+  `to-uppercase-of-list` and `to-lowercase-of-list`: the conversions of
+  one code point are its full mappings.
+- `changes-when-lowercased-p-in-terms-of-to-lowercase`,
+  `changes-when-uppercased-p-in-terms-of-to-uppercase` and
+  `changes-when-titlecased-p-in-terms-of-to-titlecase-word`: the three
+  properties are what `DerivedCoreProperties.txt` and the Standard,
+  Section 3.13.4, define with the case conversions of the NFD of a code
+  point; the check also shows that the NFD of a code point is one word
+  for the word boundaries of UAX #29.
+  `changes-when-casemapped-p-in-terms-of-other-properties`:
+  `Changes_When_Casemapped` is the union of the other three (D143).
 
 About emoji sequences (UTS #51) and variation sequences.  What says that
 the sets are right is the comparison with ICU (see "Validation"); these
@@ -1258,7 +1297,7 @@ supported version, and nothing else of this library.
 | `emoji-sequence-p` and the predicates of its kinds, `zwj-split`, `basic-emoji-p`, `rgi-emoji-p` and the predicates and lists of the RGI sets | `emoji-sequences` | `emoji`, `variation-sequences`, and the books that those load | `emoji-sequences`, and the tables of those books |
 | `code-point-general-category`, `general-category-ranges`, `assigned-p`; the type `general-category` and its predicates such as `general-category-letter-p` | `general-category` | `code-points`, `versions`, `ranges`, `range-trees`, `general-category-tables` | `derived-general-category` |
 | `general-category-changes`, `general-category-changes-of-assigned`, and the theorem that the `General_Category` of an assigned code point stays the same, with one exception | `general-category-changes` | `general-category`, `range-operations`, and the books that those load | `derived-general-category` |
-| `ranges-union`, `ranges-intersection`, `ranges-difference`, `ranges-complement`, `ranges-normalize`, `range-list-code-points` | `range-operations` | `code-points`, `ranges` | none |
+| `ranges-union`, `ranges-intersection`, `ranges-difference`, `ranges-complement`, `ranges-normalize`, `range-list-code-points`, `ranges-change` | `range-operations` | `code-points`, `ranges` | none |
 | `range-tree-from-entries`, `range-tree-find`, `range-entries-find`, `range-entries-ordered-p`, `def-range-tree` | `range-trees` | `code-points`, `versions`, `ranges` | none |
 | `pattern-white-space-p` | `pattern-white-space` | `code-points`, `versions`, `ranges` | `prop-list` |
 | `white-space-p` | `white-space` | `code-points`, `versions`, `ranges` | `prop-list` |
@@ -1268,6 +1307,9 @@ supported version, and nothing else of this library.
 | `cased-p`, `cased-ranges` | `cased` | `alphabetic`, and the books that it loads | the same |
 | `code-point-word-break`, `word-break-ranges`; the type `word-break` | `word-break` | `code-points`, `versions`, `ranges`, `range-trees`, `runs`, `word-break-tables` | `word-break-property` |
 | `case-ignorable-p`, `case-ignorable-ranges` | `case-ignorable` | `cased`, `word-break`, and the books that those load | the tables of `cased` and of `word-break` |
+| `uppercase-mapping`, `lowercase-mapping`, `titlecase-mapping`, and the three simple case mappings | `case-mappings` | `code-points`, `versions`, `maps` | `case-mappings` |
+| `to-uppercase`, `to-lowercase`, `to-titlecase-word`, `final-sigma-p` | `case-conversions` | `case-mappings`, `case-ignorable`, and the books that those load | `case-mappings`, and the tables of `case-ignorable` |
+| `changes-when-lowercased-p`, `changes-when-uppercased-p`, `changes-when-titlecased-p`, `changes-when-casemapped-p`, and their ranges | `case-detection` | `case-conversions`, `normalization`, and the books that those load | the tables of `case-conversions` and of `normalization` |
 | `pattern-syntax-p` | `pattern-syntax` | `code-points`, `versions`, `ranges` | `prop-list` |
 | `default-ignorable-p` | `default-ignorable` | `code-points`, `versions`, `ranges` | `derived-core-properties` |
 | `variation-selector-p`, `join-control-p`, `noncharacter-p`, `deprecated-p`, `prepended-concatenation-mark-p` | `variation-selectors`, `join-controls`, `noncharacters`, `deprecated`, `prepended-concatenation-marks` (one book each) | `code-points`, `versions`, `ranges` | `prop-list` |
@@ -1394,11 +1436,12 @@ of UTS #39, and from two data files of UTS #51:
 
 | UCD file | Generated book | Tables |
 |----------|----------------|--------|
-| `DerivedCoreProperties.txt` | `derived-core-properties` | `XID_Start`, `XID_Continue`, `Default_Ignorable_Code_Point`, `ID_Start`, `ID_Continue`, `Grapheme_Extend`, `Alphabetic`, `Lowercase`, `Uppercase`, `Cased`, `Case_Ignorable`; the ranges of the three values of `Indic_Conjunct_Break` other than `None` |
+| `DerivedCoreProperties.txt` | `derived-core-properties` | `XID_Start`, `XID_Continue`, `Default_Ignorable_Code_Point`, `ID_Start`, `ID_Continue`, `Grapheme_Extend`, `Alphabetic`, `Lowercase`, `Uppercase`, `Cased`, `Case_Ignorable`, `Changes_When_Lowercased`, `Changes_When_Uppercased`, `Changes_When_Titlecased`, `Changes_When_Casemapped`; the ranges of the three values of `Indic_Conjunct_Break` other than `None` |
 | `PropList.txt` | `prop-list` | `Pattern_White_Space`, `Bidi_Control`, `Join_Control`, `Variation_Selector`, `Noncharacter_Code_Point`, `Deprecated`, `Prepended_Concatenation_Mark`, `Pattern_Syntax`, `Other_ID_Start`, `Other_ID_Continue`, `ID_Compat_Math_Start`, `ID_Compat_Math_Continue`, `Regional_Indicator`, `White_Space`, `Other_Grapheme_Extend`, `Other_Alphabetic`, `Other_Lowercase`, `Other_Uppercase` |
 | `extracted/DerivedGeneralCategory.txt` | `derived-general-category` | `General_Category` |
 | `extracted/DerivedCombiningClass.txt` | `derived-combining-class` | `Canonical_Combining_Class` |
 | `UnicodeData.txt` | `unicode-data` | `Decomposition_Mapping` (canonical and compatibility); the values of the decimal digits |
+| `UnicodeData.txt` and `SpecialCasing.txt` | `case-mappings` | `Simple_Uppercase_Mapping`, `Simple_Lowercase_Mapping` and `Simple_Titlecase_Mapping`, each as the map of the code points whose field is not empty; the lines of `SpecialCasing.txt` without conditions, and those whose condition is `Final_Sigma`, each as a map from code points to the three mappings of the line.  The lines with a language are counted in a comment and not written |
 | `DerivedNormalizationProps.txt` | `derived-normalization-props` | `Full_Composition_Exclusion`, `NF*_Quick_Check` |
 | `extracted/DerivedBidiClass.txt` | `derived-bidi-class` | `Bidi_Class`: a map for the nine explicit formatting classes, and the runs of the whole property |
 | `Scripts.txt` | `scripts` | `Script` |
@@ -1494,6 +1537,38 @@ How the generator reads the UCD:
   standard makes from `Jamo.txt`, and leaves them out of the tables of the
   versions: the library computes them by that rule.  They are written
   once, in `data/names/`, for the test that the rule in ACL2 gives them.
+- **A table of a later version is written as the table of the version
+  before it, or as the changes to that table.**  The tables of 16.0.0 are
+  written in full.  A table of a later version that is the same as the
+  table of the version before it is written as that table, with
+  `defconst`.  A table of which fewer than half of the items change is
+  written as the changes, with `defconsts`, and as a `defconst` that
+  computes the table from them: for a list of ranges, the ranges of the
+  code points that lose the property and of those that gain it, which
+  `ranges-change` (book `range-operations`) applies; for a list of runs,
+  its runs that are not runs of the table before, which the function
+  `...-run-list-change` of the property applies; for a tree map, its
+  entries that are not entries of the map before, which
+  `tmap::update-from-alist` puts in, if no entry of that map is removed.
+  The other tables are written in full.  A list of emoji sequences or of
+  variation sequences is written as the list of the version before it,
+  if the two are the same, and otherwise in full.  A book with such
+  tables includes the book of the version before it; the generator reads
+  the tables of that version back from the generated books, and checks
+  that the changes give the table.  In 17.0.0, 33 tables are the same as
+  in 16.0.0, 39 are written as changes and 5 in full (the values `Linker`
+  and `Consonant` of `Indic_Conjunct_Break`, `Extended_Pictographic`,
+  `Identifier_Status` and `Identifier_Type`); in 18.0.0, 30 are the same,
+  46 are written as changes and 1 in full (the prototypes of confusable
+  characters).  Of the eight lists of sequences, five are the same in
+  17.0.0 as in 16.0.0, and six are the same in 18.0.0 as in 17.0.0.
+  The certificate of a book records the changes, which `defconsts`
+  evaluates when the book is certified, and not the tables, which are
+  computed when the book is included.  A table that is
+  computed has the value that it had when it was written in full; the
+  generated assertions on its length, its number of code points and the
+  cover of its runs still hold, and so does the normal form of a list of
+  ranges.
 - **The names of a version are written as what it adds to the version
   before it.**  The book `derived-name` of 16.0.0 has the whole table; the
   book of a later version includes the book of the version before it and
@@ -1508,14 +1583,17 @@ How the generator reads the UCD:
   includes the book of the version before it, and writes each part of the
   file as a list of edits of the lines of the same part of that version:
   edits that keep the next lines, that drop the next lines, and that add
-  lines.  Its constant has the same value as if the lines were all written
-  out.  The books of 17.0.0 and 18.0.0 add 69 and 137 lines and drop none,
-  and take 22 KB and 29 KB.  The generator reads the earlier lines back
-  from the generated books, and checks that the edits it writes give the
-  lines of the file.
+  lines.  The edits are written with `defconsts`, and the constant of the
+  test is computed from them by `normalization-test-apply-part-edits`; it
+  has the same value as if the lines were all written out.  The books of
+  17.0.0 and 18.0.0 add 69 and 137 lines and drop none, and take 22 KB and
+  29 KB.  The generator reads the earlier lines back from the generated
+  books, and checks that the edits it writes give the lines of the file.
 - **The aliases of the names are read from `NameAliases.txt`**, and
-  written in full for each version.  A code point can have several; they
-  are kept in the order of the file.  The generator checks that each is
+  written like the other tables: in full for 16.0.0, as the 4 code points
+  with aliases that 17.0.0 adds, and as the table of 17.0.0 for 18.0.0.
+  A code point can have several aliases; they are kept in the order of
+  the file.  The generator checks that each is
   written like a name, has one of the five types, is listed once, and is
   not a listed name.
 - **Surrogates are code points** and get property values like any others.
@@ -1566,8 +1644,10 @@ The conformance test vectors are typed too: a line of
 field per column (`tests/normalization-test-types`), and the generated
 books build the lines with its constructor.  An edit of a list of lines
 is a `normalization-test-edit` (`fty::deftagsum`, with the kinds `:keep`,
-`:drop` and `:add`), and the function `normalization-test-apply-edits`
-applies a list of edits to a list of lines.
+`:drop` and `:add`), the function `normalization-test-apply-edits`
+applies a list of edits to a list of lines, and the function
+`normalization-test-apply-part-edits` applies a list of lists of edits to
+the parts of the test of the version before.
 
 ### Where the bytes came from
 
@@ -1576,10 +1656,17 @@ from the files of `www.unicode.org`, at the URLs recorded in the books, and
 `tools/ucd-sources.json` has the SHA-256 of each file.  For every
 supported version, `Scripts.txt`, `ScriptExtensions.txt`, `Blocks.txt`,
 `emoji/emoji-data.txt` and two files of UTS #39 were downloaded on
-2026-11-19; `confusables.txt`, `BidiBrackets.txt`, `BidiMirroring.txt`,
+2026-11-19, with `extracted/DerivedGeneralCategory.txt` of 18.0.0;
+`confusables.txt`, `BidiBrackets.txt`, `BidiMirroring.txt`,
 `BidiTest.txt` and `BidiCharacterTest.txt` on 2026-11-20;
 `extracted/DerivedName.txt`, `Jamo.txt` and `NameAliases.txt` on
-2026-11-26; and the other files on 2026-11-14.
+2026-11-26; `auxiliary/GraphemeBreakProperty.txt`,
+`auxiliary/GraphemeBreakTest.txt`, `StandardizedVariants.txt`,
+`emoji/emoji-variation-sequences.txt` and the two files of UTS #51 on
+2026-12-01; `HangulSyllableType.txt` and `IndicSyllabicCategory.txt` on
+2026-12-03; `auxiliary/WordBreakProperty.txt` on 2026-12-04;
+`SpecialCasing.txt` on 2026-12-06; and the other files on 2026-11-13.
+The dates are in Pacific time.
 
 To check the files and the books of a version:
 
@@ -1602,9 +1689,8 @@ with the three files of UTS #39 in its subdirectory `security/`
 (`--fetch` downloads into it the files that are missing).  The version must
 be written in full.  The script needs only the Python standard library.
 To regenerate the books of several versions, run it for the earliest
-version first: the book of the names of a version, and the book of its
-conformance test of normalization, are written from the books of the
-versions before it.
+version first: the books of a later version are written from the books of
+the version before it.
 
 ### Adding a version
 
@@ -1631,9 +1717,16 @@ For example 19.0.0:
    `combining-classes`, `decompositions`, `compositions`, `composing-pairs`,
    `quick-check`, `names`, `name-aliases`, `grapheme-extend`,
    `indic-conjunct-break`, `grapheme-cluster-break`,
-   `variation-sequences`, `emoji-sequences`),
+   `variation-sequences`, `emoji-sequences`, `hangul-syllable-type`,
+   `indic-syllabic-category`, `word-break`, `lowercase`, `uppercase`,
+   `alphabetic`, `cased`, `case-ignorable`, `case-mappings`,
+   `case-conversions`, `case-detection`),
    add the `include-book` of the new data book and a `:v19.0.0` line to each
-   selector; `grep -n v18.0.0 *.lisp` finds every place.  In `range-trees`,
+   selector; `grep -n v18.0.0 *.lisp` finds every place.  In
+   `grapheme-cluster-regexes` and `indic-conjunct-break-derivation`, which
+   have regular expressions and derivations that change from a version to
+   the next, add a `:v19.0.0` line to each `version-case`, after reading
+   the specifications for the new version (step 5).  In `range-trees`,
    add the new version to `*def-range-tree-versions*`, from which
    `def-range-tree` makes the search trees of each version.  In
    `decompositions`, `compositions` and `composing-pairs`, also copy the
@@ -1659,6 +1752,12 @@ For example 19.0.0:
    condition.  Read the definitions ED-8a to ED-27 of the revision of
    UTS #51 for the new version, which `emoji-sequences` models, and
    Section 3.6.2 of the core specification, for the variation sequences.
+   Read Section 3.13 of the core specification, for the case
+   algorithms: the generator stops if `SpecialCasing.txt` has a line
+   whose conditions are casing contexts other than `Final_Sigma` alone,
+   and the theorems of `final-sigma-casing-theorems` in
+   `case-conversions` fail if a line for `Final_Sigma` is for another
+   code point than U+03A3 or changes an uppercase or titlecase mapping.
 6. In `tests/`, copy `normalization-test-v18.0.0.lisp` and
    `quick-check-v18.0.0.lisp`, changing the version, and add to
    `bidi-character-test.lisp` and `grapheme-break-test.lisp` the
@@ -2144,6 +2243,30 @@ oracle writes these six columns only when `char::UNICODE_VERSION` is the
 version compared.  The comparisons above of every code point were run
 again.  No differences.
 
+The case mappings and the properties of case detection were compared on
+2026-12-06, for every code point (`validation/dump.lisp` writes ten more
+columns: the three simple case mappings, the three full case mappings,
+`Changes_When_Lowercased`, `Changes_When_Uppercased`,
+`Changes_When_Titlecased` and `Changes_When_Casemapped`):
+
+- With ICU for the three versions, all ten columns: `u_toupper`,
+  `u_tolower` and `u_totitle` for the simple mappings; `u_strToUpper` and
+  `u_strToLower`, for the root locale, on the code point alone, for the
+  full uppercase and lowercase mappings; and `ucasemap_toTitle` on the
+  code point alone, with the options that map it by its
+  `Titlecase_Mapping` whether it is cased or not
+  (`U_TITLECASE_NO_BREAK_ADJUSTMENT` and `U_TITLECASE_NO_LOWERCASE`), for
+  the full titlecase mapping.
+- For 16.0.0, with `regex-syntax` 0.8.5 for the four properties, and with
+  `str.upper`, `str.lower` and `str.title` of Python 3.14.6 on the code
+  point alone for the three full mappings.
+- For 17.0.0, with the same functions of Python 3.15.0b4, and with
+  `char::to_uppercase` and `char::to_lowercase` of the standard library of
+  Rust 1.97.0 for the full uppercase and lowercase mappings.
+
+The comparisons above of every code point were run again.  No
+differences.
+
 The skeletons and the script sets of UTS #39 were compared on 2026-11-20,
 for every code point (`validation/dump.lisp` writes four more columns for
 them), and the comparisons above of every code point were run again.  No
@@ -2476,6 +2599,46 @@ and then, in ACL2:
 (compare-graphemes (version-v16.0.0) "/tmp/icu-graphemes-16.lsp" state)
 (compare-graphemes (version-v17.0.0) "/tmp/icu-graphemes-17.lsp" state)
 (compare-graphemes (version-v18.0.0) "/tmp/icu-graphemes-18.lsp" state)
+```
+
+The conversions of strings to lowercase and to uppercase were compared
+on 2026-12-06 by the script `validation/casing.py`, the program in
+`validation/rust-casing` and the book `validation/compare-casing`.  The
+script and the program draw the same strings of one to ten code points
+from 38 code points: U+03A3 GREEK CAPITAL LETTER SIGMA, four times, and
+characters that are cased, case-ignorable, both or neither, characters
+whose full case mappings have more than one code point, and characters
+whose case mappings change from a version to the next.  They write each
+string with its two conversions: by `str.lower` and `str.upper` of
+Python, by `u_strToLower` and `u_strToUpper` of ICU for the root locale,
+or by `str::to_lowercase` and `str::to_uppercase` of the standard library
+of Rust.  The book compares them with `to-lowercase` and `to-uppercase`.
+Of 100,000 strings, 43,116 have a capital sigma; it is lowercased to the
+final sigma in about 14,000 of them and to U+03C3 in about 35,000.  With
+Python 3.14.6 and ICU 76.1 for 16.0.0, Python 3.15.0b4, ICU 78.3 and Rust
+1.97.0 for 17.0.0, and ICU 79.1 for 18.0.0, the conversions of the library
+are the same on all 100,000 strings.  As a control, the conversions of
+the library in 17.0.0 differ from those of ICU for 16.0.0 on 24,858
+strings, and from those for 18.0.0 on 34,782.  To repeat this:
+
+```
+cert.pl validation/compare-casing
+python3.14 validation/casing.py 16.0.0 100000 20261206 \
+  > /tmp/casing-python-16.lsp
+python3 validation/casing.py 18.0.0 100000 20261206 ICU_79_LIB_DIR \
+  > /tmp/casing-icu-18.lsp
+(cd validation/rust-casing && cargo run --release -- 17.0.0 100000 20261206) \
+  > /tmp/casing-rust-17.lsp
+```
+
+and then, in ACL2:
+
+```
+(include-book "validation/compare-casing")
+(in-package "UNICODE")
+(compare-casing (version-v16.0.0) "/tmp/casing-python-16.lsp" state)
+(compare-casing (version-v18.0.0) "/tmp/casing-icu-18.lsp" state)
+(compare-casing (version-v17.0.0) "/tmp/casing-rust-17.lsp" state)
 ```
 
 The encoders and decoders of UTF-16 and UTF-32, and the encoding
@@ -2864,7 +3027,7 @@ For `script`, the list of the values in the topic is generated from
 
 The rule is about topics without content.  It does not turn off topics
 that show a definition: the functions that `defruns` introduces for each
-table of runs (19 topics for each of ten properties) keep theirs, because
+table of runs (22 topics for each of ten properties) keep theirs, because
 the macro writes their definitions, and their topics are where those and
 their theorems can be read.  The smaller types of the same kind
 (`identifier-type`, with 12 values and 42 topics; `grapheme-cluster-break`
@@ -2872,17 +3035,19 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 2,090 topics.  The books of the
+With this, the library has about 2,200 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
 books of the display of names 39, the books of the grapheme clusters,
 of their regular expressions, of the Hangul syllables and of the five
-properties that they use 391 (94 of them for the regular expressions,
+properties that they use 400 (94 of them for the regular expressions,
 whose two types have constructors with fields), the books of the emoji
 sequences and of the variation sequences 39, the books of UTF-16,
-UTF-32 and their encoding schemes 65, and the books of `Alphabetic`,
-`Lowercase`, `Uppercase`, `Cased`, `Case_Ignorable` and `Word_Break` 69.
+UTF-32 and their encoding schemes 65, the books of `Alphabetic`,
+`Lowercase`, `Uppercase`, `Cased`, `Case_Ignorable` and `Word_Break` 72,
+and the books of the case mappings, of the case conversions and of case
+detection 43, with 29 more in `maps` for the types of their tables.
 
 ## Performance
 
@@ -2893,7 +3058,9 @@ The functions of the properties with long tables look up search trees of
 the tables in execution, in time logarithmic in the length of the table
 (`range-trees`).  These are the binary properties `XID_Start`,
 `XID_Continue`, `ID_Start`, `ID_Continue`, `Alphabetic`, `Lowercase`,
-`Uppercase`, `Cased`, `Case_Ignorable`, the `NF*_Quick_Check` properties,
+`Uppercase`, `Cased`, `Case_Ignorable`, `Changes_When_Lowercased`,
+`Changes_When_Uppercased`, `Changes_When_Titlecased`,
+`Changes_When_Casemapped`, the `NF*_Quick_Check` properties,
 `Full_Composition_Exclusion`, `Emoji`, `Emoji_Presentation`,
 `Extended_Pictographic`, `Identifier_Status` and `Grapheme_Extend`, whose
 lists have from 49 to about 1,600 ranges; the values `Consonant` and
@@ -2921,6 +3088,11 @@ lookup in a tree map whose keys are strings, and then the name of the
 code point found, to compare.  The aliases of a code point are a lookup
 in a tree map.  The basic type and the label of a code point need its
 `General_Category`.  The skeleton of a list normalizes it twice.
+The simple and the full case mappings of a code point are lookups in
+tree maps.  The conversions of a list of code points to uppercase and to
+lowercase go through the list once, and for a capital sigma the
+conversion to lowercase looks back and forward past the case-ignorable
+characters; they are not tail recursive.
 The operations on lists of ranges take time proportional to the product of
 the lengths of the two lists; `general-category-changes`, which uses them
 on the ranges of each of the thirty values, takes well under a second.
@@ -2949,7 +3121,14 @@ UTF-32, and the checks of well-formedness, go through their input once
 and are tail recursive in execution: decoding three million UTF-16 code
 units takes about a fifth of a second.
 
-Certifying all the 236 books from scratch, the tests and the generated
+The tables of the later versions that are written as changes (see "The
+data") are computed when their books are included: computing the 87
+constants of 17.0.0 and 18.0.0 that are written that way takes 0.07
+seconds and allocates 40 MB.  Including `top` takes about 7 seconds, of
+which about 4 go to the data books, and the certificates of the library
+take about 50 MB.
+
+Certifying all the 243 books from scratch, the tests and the generated
 tables included, takes about nine minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about twenty to thirty-five seconds each:

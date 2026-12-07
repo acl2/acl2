@@ -20,13 +20,14 @@
 ; the test inputs, are in tests/harness; its README.md has the commands.
 ; The numbers in the section on results are from 2026-11-23,
 ; those of the tokenizer against its specification from 2026-11-25,
-; and those of the kinds of tokens and of the keywords from 2026-12-01:
+; those of the kinds of tokens and of the keywords from 2026-12-01,
+; and those of the parser from 2026-12-06:
 ; update them, with the versions, when the comparison is run again.
 
 (defxdoc+ differential-testing
   :parents (syntax-for-tools)
   :short "How the input format, the lexer, the tokenizer,
-          and the token-tree builder are tested
+          the token-tree builder, and the parser are tested
           against rustc and against the Rust Reference's interpreter."
   :long
   (xdoc::topstring
@@ -69,7 +70,9 @@
      or at where each token starts and ends,
      though a wrong boundary usually changes the count;
      on the inputs that both sides accept,
-     the comparison with rustc's lexer, below, does.")
+     the comparison with rustc's lexer, below, does.
+     The parser is compared with rustc's parser,
+     as described in its own section below.")
    (xdoc::p
     "For the two sides to count the same things,
      the following is done.")
@@ -229,6 +232,49 @@
      and after @('r#') exactly when it can be a raw identifier [SC5].
      The script that reads the table first checks
      that the predicates are those of rustc 1.87.0.")
+   (xdoc::h3 "The parser")
+   (xdoc::p
+    "The parser is compared with rustc's parser,
+     on whether each input is accepted as a construct of a given kind.
+     rustc's parser can be observed alone with the released compiler:
+     an item with the attribute @('#[cfg(any())]') is parsed
+     and then removed, before macro expansion, name resolution,
+     and the check of the abstract syntax tree that follows the parser.
+     So the only errors are those of the parser,
+     and those of the check of unstable features
+     that rustc makes on all the code that it parsed:
+     @('dyn* Tr') and @('impl const Tr') are rejected there,
+     while @('impl') without bounds and @('safe fn()'),
+     which the later check rejects, are accepted.")
+   (xdoc::p
+    "Each input goes in a place where rustc reads one kind of construct:
+     as the type of a type alias (@('type T = ...;')),
+     after @('*const') in a type alias,
+     where a type cannot have bounds (@('type T = *const ...;')),
+     as the generic parameters of a function (@('fn f ... () {}')),
+     and as the where clause of a function (@('fn f() ... {}')).
+     The places are chosen so that the text after the input
+     cannot continue the construct,
+     and the inputs so that nothing else in the item
+     can take what the input has after the construct:
+     they have no @(';') outside delimiters,
+     and the inputs of types have no @('where'),
+     which a type alias may have after its type.
+     Our parser parses the input as the construct of its place,
+     from the token trees of the input alone,
+     and accepts it when it uses all the trees.")
+   (xdoc::p
+    "On each tree that our parser returns,
+     the tests also run the checks of the specification of parsing
+     that the test book of the parser runs:
+     the tokens of the tree glue to the input
+     (see @(see abstract-syntax-tokens));
+     the tree is grammatical (see @(see grammaticality)),
+     followed by what follows the input in its place;
+     the parser returns the same tree, modulo node information,
+     from the tree's own token trees;
+     and the derivation of the tree matches the grammar
+     (see @(see abstract-syntax-derivations)).")
    (xdoc::h3 "Oracles")
    (xdoc::p
     "The authority is rustc, at the version that the library follows,
@@ -276,7 +322,27 @@
       For the token-tree builder,
       one category is all the strings of up to five characters
       over the six delimiters and @('a').
-      There are about 212,000 such inputs.")
+      There are about 224,000 such inputs.")
+    (xdoc::li
+     "Short inputs for the parser, generated in categories,
+      each for one of the places above.
+      Most categories are all the sequences, up to some length,
+      over a small alphabet of tokens, or of pieces of a few tokens,
+      chosen for one area of the syntactic grammar:
+      for instance, for reference types,
+      all the sequences of up to five of
+      @('&'), @('&&'), @(''a'), @('mut'), @('a'), and @('+').
+      Sequences whose delimiters do not match are left out.
+      Other categories are the types made from a few atoms and bounds
+      with the type constructors, to two levels;
+      lists of chosen generic parameters and items of where clauses;
+      macro invocations with paths of each kind,
+      in a type and in two places of expressions in a type
+      (the length of an array type, and a block in generic arguments);
+      and the cases of the test book of the parser.
+      The categories of types whose pieces can make a type with bounds
+      are given in both places of types.
+      There are about 233,000 such inputs.")
     (xdoc::li
      "Whole files, generated, for the input format: about 31,000.
       The probes for the shebang have, as the text under test,
@@ -352,7 +418,8 @@
      The ACL2 side is the book @('tests/harness/driver'),
      which reads a file of inputs,
      runs the input layer (for whole files),
-     the lexer, the tokenizer, and the token-tree builder on each,
+     the lexer, the tokenizer, the token-tree builder,
+     and, for the inputs of the parser, the parser on each,
      and writes a file of results.
      The inputs and the results are not in the repository:
      the scripts generate them,
@@ -496,6 +563,28 @@
      a feature that it then rejects as unstable.
      In the second case both versions reject the file,
      with different errors.")
+   (xdoc::p
+    "On the 233,142 short inputs of the parser,
+     in each of the two editions:")
+   (xdoc::ul
+    (xdoc::li
+     "Our parser and rustc 1.87.0 agree on all the inputs but 18,
+      which rustc accepts and our parser rejects.
+      Each has, as the length of an array type or in a block,
+      an expression that our parser does not cover yet:
+      @('[a; - a]'), for instance,
+      or @('a<A = u8>!()') in a block,
+      which is the assignment @('(a < A) = (u8 > !())').")
+    (xdoc::li
+     "Both accept 17,804 of the inputs:
+      8,406 types where bounds are allowed,
+      6,429 types where they are not,
+      1,093 lists of generic parameters,
+      and 1,876 where clauses.
+      On each of them, the checks of the specification hold.")
+    (xdoc::li
+     "rustc accepts the same inputs in the two editions,
+      and so does our parser."))
    (xdoc::h3 "Limits")
    (xdoc::p
     "These tests are evidence, not proof:
@@ -517,4 +606,8 @@
      the proof that the lexer satisfies its specification
      (see @(see lexer-maximal-munch)),
      since the specification includes maximal munch,
-     which they do not check.")))
+     which they do not check.
+     For the parser, the comparison is on whether an input is accepted:
+     whether our tree groups the tokens as rustc's tree does
+     is for a comparison with rustc's abstract syntax trees,
+     which is to come.")))

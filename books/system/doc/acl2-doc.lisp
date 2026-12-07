@@ -65562,9 +65562,17 @@ forms allowed for a @('let') form are  @('ignore'), @('ignorable'), and
 
  <p>ACL2's @('loop$') is considerably more restrictive than Common Lisp's
  @('loop'), but when an ACL2 @('loop$') expression is translated without error
- it has the same meaning as the corresponding Common Lisp @('loop').
- @('Loop$') supports @(':')@(tsee GUARD) expressions (discussed below) in
- certain places and these are ignored by Common Lisp.</p>
+ it has the same meaning as the corresponding Common Lisp @('loop') &mdash;
+ with one exception.  Unlike Common Lisp, ACL2 never treats the variable symbol
+ @('it') specially.  For example, in Common Lisp, @('(loop for it from
+ 1 to 10 when (evenp it) collect it)') returns @('(T T T T T)') because in
+ Common Lisp the @('it') after @('collect') means &ldquo;the value of the condition
+ tested by the @('when') clause.&rdquo;  ACL2 just treats that @('it') as a
+ variable, so the corresponding ACL2 @('loop$') returns @('(2 4 6 8 10)').</p>
+
+ <p>In additiion, @('loop$') supports @(':guard'), @(':measure'), and @(':values')
+ keys and values in certain places and these are ignored by Common Lisp.  These
+ keywords are discussed below.</p>
 
  <p>Next we present some @('FOR') @('loop$') examples.  They illustrate the
  three supported forms of @('FOR') @('loop$') iteration: the use of @('IN'), to
@@ -110610,6 +110618,15 @@ it."
  specifically with respect to their @(tsee type) @(see declaration)s.  See
  @('system/tests/exploit-lambda-guard-typedecl.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug caused
+ that allowed @(tsee apply$) to evaluate the guard of a @(see lambda) object
+ even when that guard calls @(tsee sys-call) or another function that requires
+ an active trust tag (see @(see defttag)) while no trust tag is active, or
+ calls an untouchable function.  Such a guard is now also disallowed in quoted
+ @(see lambda) objects in terms, as it already was for @(tsee lambda$)
+ expressions.  For an example, see @(see community-book)
+ @('system/tests/lambda-guard-sys-call.lisp').</p>
+
  <p>Fixed three soundness bugs in @(see non-linear-arithmetic), both in
  function @('inverse-polys').  See @('system/tests/linear-inverse-polys.lisp'),
  @('system/tests/nonlinear-relation-variable.lisp'), and
@@ -110721,6 +110738,13 @@ it."
  due to this variable capture..  AI then exploited this bug to prove @('nil')
  using a metafunction.  See @(see community-book)
  @('system/tests/do-mv-capture.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug for
+ @(tsee loop$) expressions of the form @('(loop$ ... when test collect
+ it)') (or similarly with @('sum') or @('append')).  Logically @('it') is an
+ ordinary variable there, but evaluation used the value of @('test') for
+ @('it'), as in Common Lisp @('loop').  For an example, see @(see
+ community-book) @('system/tests/loop-when-collect-it.lisp').</p>
 
  <p>Fixed a bug in the generation of termination conditions for functions
  defined with @(see loop$-recursion).  The bug, which was caused by the
@@ -111055,6 +111079,12 @@ it."
  locally bound variables.  This soundness bug has been fixed: corrected code is
  in source function @('termination-machine-rec') with comments explaining the
  mistake.</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug in
+ evaluation of @(tsee sync-ephemeral-whs-with-persistent-whs) (and hence of
+ @(tsee set-persistent-whs-and-ephemeral-whs)) during proofs, on @(see state)s
+ other than the live state.  For an example, see @(see community-book)
+ @('system/tests/sync-ephemeral-whs-non-live-state.lisp').</p>
 
  <p>Fixed a soundness bug caused by execution of the raw-Lisp stobj creator
  during a proof about a @(see stobj-table).  See @(see community-book)

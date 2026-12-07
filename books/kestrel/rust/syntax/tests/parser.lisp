@@ -13,16 +13,29 @@
 (include-book "../tokenizer")
 (include-book "../token-tree-builder")
 (include-book "../abstract-syntax-tokens")
+(include-book "../abstract-syntax-derivations")
 (include-book "../parser")
 
-; Tests of the parser, on the token trees of source text.
+; Tests of the parser and of the specification of parsing,
+; on the token trees of source text.
 ; A test that a construct parses checks that the parser uses all the trees,
-; and that the tokens of the abstract syntax tree glue to the trees
-; (see token-gluing in abstract-syntax-tokens.lisp),
-; which is the soundness that the parser is to be proved to have.
+; that the tokens of the abstract syntax tree glue to the trees
+; (see token-tree-list-glues-p in abstract-syntax-tokens.lisp),
+; and that the tree is grammatical (see grammaticality.lisp),
+; which is the soundness that the parser is to be proved to have;
+; and that the parser returns the same tree, modulo node information,
+; from the tree's own token trees,
+; which is the completeness that the parser is to be proved to have,
+; on that tree;
+; and that the derivation of the tree matches the grammar,
+; with the tokens of the tree as its leaves
+; (see abstract-syntax-derivations.lisp).
 ; A test that a construct does not parse checks that
 ; the parser returns an error or leaves some trees.
 ; Some tests also check the shape of the tree.
+; At the end, tests of trees that are not grammatical check that
+; the predicates of grammaticality reject them,
+; and that the parser does not return them from their token trees.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -35,61 +48,143 @@
   :guard-hints
   (("Goal" :in-theory (enable token+span-listp-when-result-not-error))))
 
+; For each kind of construct that the tests parse:
+; the result of its parsing function on token trees,
+; with the token trees that remain, or :fail for an unknown kind;
+; the token trees of a tree of that kind;
+; whether a tree of that kind, alone in its input, is grammatical;
+; and a tree of that kind without node information.
+
+(defun parse-kind (kind trees)
+  (case kind
+    (:type
+     (b* (((mv ast & rest) (parse-type t trees))) (mv ast rest)))
+    (:type-no-bounds
+     (b* (((mv ast & rest) (parse-type nil trees))) (mv ast rest)))
+    (:generic-params
+     (b* (((mv ast & rest) (parse-generic-params trees))) (mv ast rest)))
+    (:where-clause
+     (b* (((mv ast & rest) (parse-where-clause trees))) (mv ast rest)))
+    (:outer-attribute
+     (b* (((mv ast & rest) (parse-outer-attribute trees))) (mv ast rest)))
+    (:inner-attribute
+     (b* (((mv ast & rest) (parse-inner-attribute trees))) (mv ast rest)))
+    (:expression
+     (b* (((mv ast & rest) (parse-expression trees))) (mv ast rest)))
+    (otherwise (mv :fail nil))))
+
+(defun kind-token-trees (kind ast)
+  (case kind
+    ((:type :type-no-bounds) (type-token-trees ast))
+    (:generic-params (generic-params-token-trees ast))
+    (:where-clause (where-clause-token-trees ast))
+    ((:outer-attribute :inner-attribute) (attribute-token-trees ast))
+    (:expression (expression-token-trees ast))
+    (otherwise nil)))
+
+(defun kind-grammaticalp (kind ast)
+  (case kind
+    (:type (type-grammaticalp ast t nil))
+    (:type-no-bounds (type-grammaticalp ast nil nil))
+    (:generic-params (generic-params-grammaticalp ast))
+    (:where-clause (where-clause-grammaticalp ast nil))
+    (:outer-attribute (attribute-grammaticalp ast (doc-style-outer)))
+    (:inner-attribute (attribute-grammaticalp ast (doc-style-inner)))
+    (:expression (expression-grammaticalp ast nil))
+    (otherwise nil)))
+
+(defun kind-erase-info (kind ast)
+  (case kind
+    ((:type :type-no-bounds) (type-erase-info ast))
+    (:generic-params (generic-params-erase-info ast))
+    (:where-clause (where-clause-erase-info ast))
+    ((:outer-attribute :inner-attribute) (attribute-erase-info ast))
+    (:expression (expression-erase-info ast))
+    (otherwise nil)))
+
+(defun kind-derivation (kind ast)
+  (case kind
+    (:type (type-derivation ast t))
+    (:type-no-bounds (type-derivation ast nil))
+    (:generic-params (generic-params-derivation ast))
+    (:where-clause (where-clause-derivation ast))
+    ((:outer-attribute :inner-attribute) (attribute-derivation ast))
+    (:expression (expression-derivation ast))
+    (otherwise (no-tree))))
+
+(defun kind-rule (kind)
+  (case kind
+    (:type "type")
+    (:type-no-bounds "type-no-bounds")
+    (:generic-params "generic-params")
+    (:where-clause "where-clause")
+    (:outer-attribute "outer-attribute")
+    (:inner-attribute "inner-attribute")
+    (:expression "expression")
+    (otherwise "")))
+
+; The code points of the texts of tokens with spans, put together.
+
+(defun codes-of-tokens (tokens)
+  (if (atom tokens)
+      nil
+    (append (utf-8-string-to-code-points
+             (token-text (token+span->token (car tokens))))
+            (codes-of-tokens (cdr tokens)))))
+
+; Whether the derivation of a tree matches the grammar,
+; and its string is the text of the tokens of the tree.
+
+(defun derivation-ok-p (kind ast)
+  (b* ((tree (kind-derivation kind ast)))
+    (and (derivation-matches-p tree (kind-rule kind))
+         (equal (abnf::tree->string tree)
+                (codes-of-tokens (token-tree-list->tokens
+                                  (kind-token-trees kind ast)))))))
+
+; Whether the parser returns a tree, modulo node information,
+; from the tree's own token trees, using all of them.
+
+(defun reparses-p (kind ast)
+  (b* (((mv ast2 rest2) (parse-kind kind (kind-token-trees kind ast))))
+    (and (not (eq ast2 :fail))
+         (not (reserrp ast2))
+         (atom rest2)
+         (equal (kind-erase-info kind ast2)
+                (kind-erase-info kind ast)))))
+
 ; The result of a parsing function on the token trees of a string,
-; with the token trees of the result,
+; with the token trees of the result and the token trees of the string,
 ; or :fail if the string is not token trees,
 ; the parser returns an error, or it leaves some trees.
 
 (defun parse-string (kind string)
   (b* ((trees (trees string))
        ((when (reserrp trees)) (mv :fail nil nil))
-       ((mv ast ast-trees rest)
-        (case kind
-          (:type
-           (b* (((mv ast & rest) (parse-type t trees)))
-             (mv ast (and (not (reserrp ast)) (type-token-trees ast)) rest)))
-          (:type-no-bounds
-           (b* (((mv ast & rest) (parse-type nil trees)))
-             (mv ast (and (not (reserrp ast)) (type-token-trees ast)) rest)))
-          (:generic-params
-           (b* (((mv ast & rest) (parse-generic-params trees)))
-             (mv ast
-                 (and (not (reserrp ast)) (generic-params-token-trees ast))
-                 rest)))
-          (:where-clause
-           (b* (((mv ast & rest) (parse-where-clause trees)))
-             (mv ast
-                 (and (not (reserrp ast)) (where-clause-token-trees ast))
-                 rest)))
-          (:outer-attribute
-           (b* (((mv ast & rest) (parse-outer-attribute trees)))
-             (mv ast
-                 (and (not (reserrp ast)) (attribute-token-trees ast))
-                 rest)))
-          (:inner-attribute
-           (b* (((mv ast & rest) (parse-inner-attribute trees)))
-             (mv ast
-                 (and (not (reserrp ast)) (attribute-token-trees ast))
-                 rest)))
-          (:expression
-           (b* (((mv ast & rest) (parse-expression trees)))
-             (mv ast
-                 (and (not (reserrp ast)) (expression-token-trees ast))
-                 rest)))
-          (otherwise (mv :fail nil nil))))
+       ((mv ast rest) (parse-kind kind trees))
        ((when (or (eq ast :fail) (reserrp ast) (consp rest)))
         (mv :fail nil nil)))
-    (mv ast ast-trees trees)))
+    (mv ast (kind-token-trees kind ast) trees)))
 
-; The abstract syntax tree of a string,
-; if it parses and its tokens glue to the trees of the string;
+; The checks of a test that a string parses:
+; :ok and the abstract syntax tree,
+; or the name of the check that fails and nil.
+
+(defun parse-check (kind string)
+  (b* (((mv ast ast-trees trees) (parse-string kind string))
+       ((when (eq ast :fail)) (mv :parse nil))
+       ((unless (token-tree-list-glues-p ast-trees trees)) (mv :glue nil))
+       ((unless (kind-grammaticalp kind ast)) (mv :grammatical nil))
+       ((unless (reparses-p kind ast)) (mv :reparse nil))
+       ((unless (derivation-ok-p kind ast)) (mv :derivation nil)))
+    (mv :ok ast)))
+
+; The abstract syntax tree of a string, if all the checks hold;
 ; :fail otherwise.
 
 (defun parse-ok (kind string)
-  (b* (((mv ast ast-trees trees) (parse-string kind string))
-       ((when (eq ast :fail)) :fail)
-       ((unless (token-tree-list-glues-p ast-trees trees)) :fail))
-    ast))
+  (b* (((mv status ast) (parse-check kind string)))
+    (if (eq status :ok) ast :fail)))
 
 (defmacro test-parse (kind string)
   `(assert-event (not (eq (parse-ok ,kind ,string) :fail))))
@@ -97,6 +192,16 @@
 (defmacro test-parse-fail (kind string)
   `(assert-event (b* (((mv ast & &) (parse-string ,kind ,string)))
                    (eq ast :fail))))
+
+; A tree that is not grammatical, alone in its input,
+; and that the parser does not return from its token trees.
+
+(defun ungrammatical-p (kind ast)
+  (and (not (kind-grammaticalp kind ast))
+       (not (reparses-p kind ast))))
+
+(defmacro test-ungrammatical (kind ast)
+  `(assert-event (ungrammatical-p ,kind ,ast)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -231,6 +336,21 @@
 (test-parse :type "extern fn(x: u8, _: u16,)")
 (test-parse-fail :type "fn<'a>()")
 
+; The qualifier safe, which rustc's parser accepts before fn or extern;
+; otherwise safe is a path.
+
+(test-parse :type "safe fn()")
+(test-parse :type "safe extern \"C\" fn()")
+(test-parse :type "for<'a> safe fn(&'a u8)")
+(test-parse-fail :type "unsafe safe fn()")
+(test-parse-fail :type "safe unsafe fn()")
+(test-parse-fail :type "extern safe fn()")
+(test-parse-fail :type "r#safe fn()")
+
+(assert-event (type-case (parse-ok :type "safe") :type-path))
+(assert-event (type-case (parse-ok :type "safe::A") :type-path))
+(assert-event (type-case (parse-ok :type "Foo<safe>") :type-path))
+
 ; The parameters are parsed as those of a function,
 ; without required names, as in rustc's parser:
 ; ... alone, with a name, or with a comma after it;
@@ -362,9 +482,88 @@
 
 (assert-event (type-case (parse-ok :type "m!()") :macro-invocation))
 
+; The path of a macro invocation in a type is a type path,
+; whose segments can have arguments, as in rustc's parser.
+
+(test-parse :type "a<u8>!()")
+(test-parse :type "a::<u8>!()")
+(test-parse :type "a<u8>::b!()")
+(test-parse :type "a()!()")
+(test-parse :type "a(u8) -> u8 !()")
+(test-parse :type "Self!()")
+(test-parse :type "::a!()")
+(test-parse-fail :type "<T>::m!()")
+(test-parse-fail :type "a<u8>!")
+
+(assert-event
+ (b* ((ty (parse-ok :type "a<u8>!()"))
+      ((unless (type-case ty :macro-invocation)) nil)
+      (path (macro-invocation->path (type-macro-invocation->invocation ty)))
+      (seg (car (type-path->segments path))))
+   (and (type-path-segment->generic-args seg)
+        (not (type-path-segment->colons seg)))))
+
 ; A <= after a type path does not start generic arguments.
 
 (test-parse-fail :type "T<=")
+
+; A type where + is not allowed, at the end of a bound that a + follows:
+; a lifetime that starts it is followed by that +,
+; and the bounds after dyn would take that +.
+
+(test-parse :type "dyn Fn() -> &mut 'a + Send")
+(test-parse :type "Box<dyn Fn() -> *const 'a + Send>")
+(test-parse :type "dyn Fn() -> fn() -> *const 'b + Send")
+(test-parse-fail :type "dyn Fn() -> &mut 'a")
+(test-parse-fail :type "dyn Fn() -> dyn A + Send")
+(test-parse-fail :type "dyn Fn() -> fn() -> &'a dyn 'b + Send")
+
+; The output of a function trait takes the path segments that follow it.
+
+(assert-event
+ (b* ((ty (parse-ok :type "Fn() -> T::b"))
+      (segs (type-path->segments (type-type-path->path ty))))
+   (equal (len segs) 1)))
+
+; Where rustc's parser reads on to report an error [SC23]:
+; a bound, at a keyword other than where or at the start of a type,
+; after impl, dyn, or a final +;
+; a + between a lifetime after impl and an identifier token;
+; and a qualified path, at :: after the output of a function trait
+; that ends with the type after *, &, or the -> of a function pointer.
+
+(test-parse-fail :type "<impl as Tr>::A")
+(test-parse-fail :type "<dyn as Tr>::A")
+(test-parse-fail :type "<Tr + as Tr>::A")
+(test-parse-fail :type "impl Tr + dyn Tr")
+(test-parse :type "Foo<impl, u8>")
+(test-parse :type "Foo<impl>")
+(test-parse-fail :type "<impl 'a as Tr>::A")
+(test-parse-fail :type "impl 'a Send")
+(test-parse-fail :type "impl 'a _")
+(test-parse :type "impl 'a + Send")
+(test-parse :type "Foo<impl 'a, u8>")
+(test-parse :type "<dyn 'a as Tr>::A")
+(test-parse-fail :type "Fn() -> *const !::b")
+(test-parse-fail :type "Fn() -> fn() -> !::b")
+(test-parse-fail :type "Fn() -> &[u8]::b")
+(test-parse-fail :type "Fn() -> &dyn 'a::b")
+(test-parse :type "Fn() -> !::b")
+(test-parse :type "Fn() -> fn()::b")
+(test-parse :type "Fn() -> [u8]::b")
+(test-parse :type "Fn() -> dyn 'a::b")
+
+(assert-event
+ (b* ((ty (parse-ok :type "Fn() -> !::b"))
+      (segs (type-path->segments (type-type-path->path ty))))
+   (equal (len segs) 2)))
+
+; A generic argument and the type after = in a binding
+; start with a token that can start a type [SC24].
+
+(test-parse-fail :type "Foo<use<'a>>")
+(test-parse-fail :type "Foo<A = use<'a>>")
+(test-parse :type "Foo<(use<'a>) + Send>")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -389,6 +588,16 @@
 (test-parse-fail :generic-params "<const N: usize = a::b>")
 (test-parse-fail :generic-params "<Self>")
 (test-parse-fail :generic-params "<'a = 'b>")
+
+; A += after a bound gives up its +, and its = starts the default.
+
+(test-parse :generic-params "<T: A += B>")
+(test-parse :generic-params "<T: A + B += C>")
+
+; rustc's parser reads a bound at a keyword after the colon [SC23].
+
+(test-parse-fail :generic-params "<T: as>")
+(test-parse :generic-params "<T: , U>")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -415,6 +624,14 @@
 (test-parse :where-clause "where T == U")
 (test-parse :where-clause "where for<'a> T = U,")
 (test-parse :where-clause "where T = U, V: Copy")
+
+; rustc's parser reads a bound at a keyword after the colon [SC23],
+; and reads an item only at a token that can start a type,
+; but after for and generic parameters [SC24].
+
+(test-parse-fail :where-clause "where T: as")
+(test-parse-fail :where-clause "where use<'a>: Tr")
+(test-parse :where-clause "where for<'b> use<'a>: Tr")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -461,3 +678,461 @@
 (test-parse :expression "a::(u8) -> u8")
 (test-parse :expression "a::b::(u8)")
 (test-parse-fail :expression "a::<u8>::(u8)")
+
+; The path of a macro invocation in an expression
+; is read as a path in an expression, as in rustc's parser:
+; its segments can have arguments of either kind, after ::.
+; A path that is the default of a const parameter has neither.
+
+(test-parse :expression "a::(u8)!()")
+(test-parse :expression "a::<u8>!()")
+(test-parse :expression "a::<u8>::b!{x}")
+(test-parse-fail :expression "a<u8>!()")
+(test-parse-fail :expression "<a>::b!()")
+(test-parse-fail :generic-params "<const N: usize = M::()>")
+
+(assert-event
+ (b* ((expr (parse-ok :expression "a::<u8>!()"))
+      ((unless (expression-case expr :macro-invocation)) nil)
+      (path (macro-invocation->path
+             (expression-macro-invocation->invocation expr)))
+      (seg (car (type-path->segments path))))
+   (and (type-path-segment->generic-args seg)
+        (type-path-segment->colons seg))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Trees that are not grammatical.
+; Each is made from a tree that parses, by a change
+; that the predicates of grammaticality reject;
+; the test also checks that the parser does not return the changed tree
+; from its token trees.
+
+; A tuple type of one element without a comma is a parenthesized type,
+; and a tuple type without elements has no comma.
+
+(test-ungrammatical
+ :type (change-tuple-type (parse-ok :type "(u8,)") :final-comma nil))
+
+(test-ungrammatical
+ :type (change-tuple-type (parse-ok :type "()") :final-comma t))
+
+; A trait object type without dyn, with one bound and no final +,
+; whose bound is a type path, a lifetime, or in parentheses.
+
+(defun first-bound-only (ty)
+  (b* ((bounds (trait-object-type->bounds ty)))
+    (change-trait-object-type
+     ty
+     :bounds (change-type-param-bounds
+              bounds
+              :bounds (list (car (type-param-bounds->bounds bounds)))
+              :final-plus nil))))
+
+(test-ungrammatical :type (first-bound-only (parse-ok :type "Trait + Send")))
+(test-ungrammatical :type (first-bound-only (parse-ok :type "'a + Send")))
+(test-ungrammatical :type (first-bound-only (parse-ok :type "(Send) + Sync")))
+
+; A use bound in parentheses that is not the first bound.
+
+(test-ungrammatical
+ :type (b* ((ty (parse-ok :type "(use<'a>) + Send"))
+            (bounds (trait-object-type->bounds ty))
+            (list (type-param-bounds->bounds bounds)))
+         (change-trait-object-type
+          ty
+          :bounds (change-type-param-bounds
+                   bounds
+                   :bounds (list (cadr list) (car list))))))
+
+; More than one bound after impl or dyn where + is not allowed.
+
+(test-ungrammatical :type-no-bounds (parse-ok :type "impl A + B"))
+(test-ungrammatical :type-no-bounds (parse-ok :type "dyn A + B"))
+
+; A trait bound with both ? and for.
+
+(test-ungrammatical
+ :type (b* ((ty (parse-ok :type "?Sized + Send"))
+            (for-ty (parse-ok :type "for<'a> T + U"))
+            (for-lifetimes (trait-bound->for-lifetimes
+                            (car (type-param-bounds->bounds
+                                  (trait-object-type->bounds for-ty)))))
+            (bounds (trait-object-type->bounds ty))
+            (list (type-param-bounds->bounds bounds)))
+         (change-trait-object-type
+          ty
+          :bounds (change-type-param-bounds
+                   bounds
+                   :bounds (cons (change-trait-bound
+                                  (car list)
+                                  :for-lifetimes for-lifetimes)
+                                 (cdr list))))))
+
+; A segment of a type path with :: and no arguments,
+; and a segment that is $crate, which is not in source text.
+
+(defun change-first-segment (ty segment)
+  (b* ((path (type-type-path->path ty)))
+    (type-type-path
+     (change-type-path path
+                       :segments (cons segment
+                                       (cdr (type-path->segments path)))))))
+
+(test-ungrammatical
+ :type (b* ((ty (parse-ok :type "Foo::<u8>"))
+            (seg (car (type-path->segments (type-type-path->path ty)))))
+         (change-first-segment
+          ty (change-type-path-segment seg :generic-args nil))))
+
+(test-ungrammatical
+ :type (b* ((ty (parse-ok :type "a::b"))
+            (seg (car (type-path->segments (type-type-path->path ty)))))
+         (change-first-segment
+          ty (change-type-path-segment
+              seg :ident (path-ident-segment-dollar-crate
+                          (make-node-info :span (irr-span)))))))
+
+; Bare function types: a comma without parameters,
+; a parameter whose type is self, which is a self parameter,
+; and a parameter whose pattern is not one of rustc's is_named_param.
+
+(test-ungrammatical
+ :type (change-bare-function-type (parse-ok :type "fn()") :final-comma t))
+
+(test-ungrammatical
+ :type (b* ((ty (parse-ok :type "fn(self::A)"))
+            (param (car (bare-function-type->parameters ty)))
+            (path-ty (function-param-type->type param))
+            (path (type-type-path->path path-ty)))
+         (change-bare-function-type
+          ty
+          :parameters
+          (list (change-function-param-type
+                 param
+                 :type (type-type-path
+                        (change-type-path
+                         path
+                         :segments (list (car (type-path->segments
+                                               path))))))))))
+
+(test-ungrammatical
+ :type (b* ((ty (parse-ok :type "fn(x: u8)"))
+            (param (car (bare-function-type->parameters ty))))
+         (change-bare-function-type
+          ty
+          :parameters
+          (list (change-function-param-pattern
+                 param
+                 :pattern (change-identifier-pattern
+                           (function-param-pattern->pattern param)
+                           :ref t))))))
+
+; Where clauses: a comma without items,
+; generic parameters after where,
+; and a type that does not start as types do, without for [SC24].
+
+(test-ungrammatical
+ :where-clause (change-where-clause (parse-ok :where-clause "where")
+                                    :final-comma t))
+
+(test-ungrammatical
+ :where-clause (b* ((clause (parse-ok :where-clause "where <T as Tr>::A: Copy"))
+                    (item (car (where-clause->items clause)))
+                    (ty (type-bound-where-clause-item->type item))
+                    (qself (qualified-path-in-type->qualified-path-type ty)))
+                 (change-where-clause
+                  clause
+                  :items (list (change-type-bound-where-clause-item
+                                item
+                                :type (change-qualified-path-in-type
+                                       ty
+                                       :qualified-path-type
+                                       (change-qualified-path-type
+                                        qself :trait nil)))))))
+
+(test-ungrammatical
+ :where-clause (b* ((clause (parse-ok :where-clause "where for<'b> use<'a>: Tr"))
+                    (item (car (where-clause->items clause))))
+                 (change-where-clause
+                  clause
+                  :items (list (change-type-bound-where-clause-item
+                                item :for-lifetimes nil)))))
+
+; A macro invocation in an expression
+; whose path has arguments without :: before them.
+
+(test-ungrammatical
+ :expression (b* ((expr (parse-ok :expression "a::<u8>!()"))
+                  (inv (expression-macro-invocation->invocation expr))
+                  (path (macro-invocation->path inv))
+                  (seg (car (type-path->segments path))))
+               (change-expression-macro-invocation
+                expr
+                :invocation (change-macro-invocation
+                             inv
+                             :path (change-type-path
+                                    path
+                                    :segments (list (change-type-path-segment
+                                                     seg :colons nil)))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Generated types.
+; Types made from a few atoms, bounds, and constructors, to two levels,
+; are grammatical exactly when the parser returns them from their tokens,
+; in a place where a type may have bounds and in one where it may not.
+; Most of them are not grammatical.
+; The constructors include those whose last part is a type
+; where + is not allowed
+; (the output of a function trait, the type after & and after *,
+; the return type of a bare function type),
+; also as the first bound of a trait object with a bound after it,
+; and the generic arguments, paths, and parameters that hold a type,
+; which exercises the side conditions on what follows a construct.
+
+(defun gen-info () (make-node-info :span (irr-span)))
+
+(defun gen-type (s)
+  (b* ((ty (parse-ok :type s)))
+    (if (eq ty :fail)
+        (er hard 'gen-type "The type ~x0 does not pass the checks." s)
+      ty)))
+
+(defun gen-first-segment (s)
+  (car (type-path->segments (type-type-path->path (gen-type s)))))
+
+(defun gen-bound (s)
+  ;; The first bound of the trait object dyn s + Send.
+  (car (type-param-bounds->bounds
+        (trait-object-type->bounds
+         (gen-type (concatenate 'string "dyn " s " + Send"))))))
+
+(defun gen-atoms ()
+  (list (gen-type "u8") (gen-type "!") (gen-type "_") (gen-type "()")
+        (gen-type "T::A") (gen-type "Self") (gen-type "self::A")))
+
+(defun gen-basic-bounds ()
+  (list (gen-bound "Tr") (gen-bound "?Sized") (gen-bound "for<'a> Tr")
+        (gen-bound "(Tr)") (gen-bound "use<'a>") (gen-bound "'a")
+        (car (type-param-bounds->bounds
+              (trait-object-type->bounds (gen-type "(use<'a>) + Send"))))))
+
+(defun gen-singletons (bounds)
+  (if (endp bounds)
+      nil
+    (cons (list (car bounds)) (gen-singletons (cdr bounds)))))
+
+(defun gen-pairs-with (b bounds)
+  (if (endp bounds)
+      nil
+    (cons (list b (car bounds)) (gen-pairs-with b (cdr bounds)))))
+
+(defun gen-pairs (bs all)
+  (if (endp bs)
+      nil
+    (append (gen-pairs-with (car bs) all) (gen-pairs (cdr bs) all))))
+
+(defun gen-bounds-variants (lists)
+  (if (endp lists)
+      nil
+    (list* (make-type-param-bounds :bounds (car lists) :final-plus nil)
+           (make-type-param-bounds :bounds (car lists) :final-plus t)
+           (gen-bounds-variants (cdr lists)))))
+
+(defun gen-bound-lists (bounds)
+  ;; Lists of zero, one, and two of the bounds,
+  ;; each without and with a final +.
+  (b* ((lists (append (list nil)
+                      (gen-singletons bounds)
+                      (gen-pairs bounds bounds))))
+    (gen-bounds-variants lists)))
+
+(defun gen-trait-objects (bs)
+  (if (endp bs)
+      nil
+    (list* (make-impl-trait-type :info (gen-info) :bounds (car bs))
+           (make-trait-object-type :info (gen-info) :dyn t :bounds (car bs))
+           (make-trait-object-type :info (gen-info) :dyn nil :bounds (car bs))
+           (gen-trait-objects (cdr bs)))))
+
+(defun gen-no-qualifiers ()
+  (make-function-type-qualifiers :safety nil :extern nil :abi nil))
+
+(defun gen-references (x)
+  (b* ((a (make-lifetime :info (gen-info) :name "a" :raw nil)))
+    (list
+     (make-reference-type :info (gen-info) :and-and nil
+                          :lifetime nil :mut nil :type x)
+     (make-reference-type :info (gen-info) :and-and nil
+                          :lifetime nil :mut t :type x)
+     (make-reference-type :info (gen-info) :and-and nil
+                          :lifetime a :mut nil :type x)
+     (make-reference-type :info (gen-info) :and-and nil
+                          :lifetime a :mut t :type x)
+     (make-reference-type :info (gen-info) :and-and t
+                          :lifetime nil :mut nil :type x)
+     (make-reference-type :info (gen-info) :and-and t
+                          :lifetime nil :mut t :type x)
+     (make-reference-type :info (gen-info) :and-and t
+                          :lifetime a :mut nil :type x)
+     (make-reference-type :info (gen-info) :and-and t
+                          :lifetime a :mut t :type x))))
+
+(defun gen-wrap (x)
+  ;; Each type constructor applied to the type x.
+  (append
+   (list
+    (make-parenthesized-type :info (gen-info) :type x)
+    (make-tuple-type :info (gen-info) :elements (list x) :final-comma nil)
+    (make-tuple-type :info (gen-info) :elements (list x) :final-comma t)
+    (make-raw-pointer-type :info (gen-info) :mut nil :type x)
+    (make-raw-pointer-type :info (gen-info) :mut t :type x)
+    (make-slice-type :info (gen-info) :type x)
+    (make-bare-function-type
+     :info (gen-info) :for-lifetimes nil :qualifiers (gen-no-qualifiers)
+     :self-param nil :parameters nil :final-comma nil :return-type x)
+    (make-bare-function-type
+     :info (gen-info) :for-lifetimes nil :qualifiers (gen-no-qualifiers)
+     :self-param nil
+     :parameters (list (make-function-param-type :info (gen-info)
+                                                 :attrs nil
+                                                 :type x))
+     :final-comma nil :return-type nil)
+    (make-qualified-path-in-type
+     :info (gen-info)
+     :qualified-path-type (make-qualified-path-type :info (gen-info)
+                                                    :type x
+                                                    :trait nil)
+     :segments (list (gen-first-segment "A"))))
+   (gen-references x)))
+
+(defun gen-wrap-list (types)
+  (if (endp types)
+      nil
+    (append (gen-wrap (car types)) (gen-wrap-list (cdr types)))))
+
+(defun gen-fn-output-bound (x)
+  ;; The bound Fn() -> x.
+  (b* ((b (gen-bound "Fn() -> u8"))
+       (path (trait-bound->path b))
+       (seg (car (type-path->segments path)))
+       (fn (type-path-segment->type-path-fn seg)))
+    (change-trait-bound
+     b :path (change-type-path
+              path :segments (list (change-type-path-segment
+                                    seg :type-path-fn
+                                    (change-type-path-fn fn :output x)))))))
+
+(defun gen-one-arg-path (arg final-comma)
+  ;; Foo<arg>, with a comma after the argument or not.
+  (b* ((seg (gen-first-segment "Foo<u8>"))
+       (args (type-path-segment->generic-args seg)))
+    (type-type-path
+     (make-type-path :info (gen-info) :leading-colons nil
+                     :segments (list (change-type-path-segment
+                                      seg :generic-args
+                                      (change-generic-args
+                                       args
+                                       :args (list arg)
+                                       :final-comma final-comma)))))))
+
+(defun gen-holders (x)
+  ;; Trait objects whose first bound is Fn() -> x,
+  ;; and the generic arguments, paths, and parameters that hold x.
+  (b* ((fb (gen-fn-output-bound x))
+       (send (gen-bound "Send"))
+       (fn-seg (gen-first-segment "Fn() -> u8"))
+       (fn (type-path-segment->type-path-fn fn-seg)))
+    (append
+     (gen-trait-objects
+      (list (make-type-param-bounds :bounds (list fb send) :final-plus nil)
+            (make-type-param-bounds :bounds (list fb) :final-plus t)
+            (make-type-param-bounds :bounds (list fb) :final-plus nil)))
+     (list
+      (gen-one-arg-path (generic-arg-type x) nil)
+      (gen-one-arg-path (generic-arg-type x) t)
+      (gen-one-arg-path (make-generic-args-binding
+                         :info (gen-info)
+                         :segment (gen-first-segment "A")
+                         :type x)
+                        nil)
+      ;; Fn() -> x::b, a path whose first segment has an output.
+      (type-type-path
+       (make-type-path :info (gen-info) :leading-colons nil
+                       :segments (list (change-type-path-segment
+                                        fn-seg :type-path-fn
+                                        (change-type-path-fn fn :output x))
+                                       (gen-first-segment "b"))))
+      (make-qualified-path-in-type
+       :info (gen-info)
+       :qualified-path-type (make-qualified-path-type
+                             :info (gen-info)
+                             :type x
+                             :trait (type-type-path->path (gen-type "Tr")))
+       :segments (list (gen-first-segment "A")))
+      (make-bare-function-type
+       :info (gen-info) :for-lifetimes nil :qualifiers (gen-no-qualifiers)
+       :self-param nil
+       :parameters (list (change-function-param-pattern
+                          (car (bare-function-type->parameters
+                                (gen-type "fn(p: u8)")))
+                          :type x))
+       :final-comma nil :return-type nil)
+      (make-bare-function-type
+       :info (gen-info) :for-lifetimes nil :qualifiers (gen-no-qualifiers)
+       :self-param (make-typed-self :info (gen-info) :attrs nil :mut nil
+                                    :type x)
+       :parameters nil :final-comma nil :return-type nil)))))
+
+(defun gen-holders-list (types)
+  (if (endp types)
+      nil
+    (append (gen-holders (car types)) (gen-holders-list (cdr types)))))
+
+(defun gen-types ()
+  ;; The types of the first level, made from the atoms and the bounds,
+  ;; and those of the second level, made from those of the first.
+  (b* ((level1 (append (gen-wrap-list (gen-atoms))
+                       (gen-trait-objects (gen-bound-lists
+                                           (gen-basic-bounds))))))
+    (append level1
+            (gen-wrap-list level1)
+            (gen-holders-list level1))))
+
+(defun gen-mismatches (types acc)
+  ;; The types and places where grammaticality and reparsing disagree.
+  (if (endp types)
+      acc
+    (b* ((x (car types))
+         (acc (if (equal (kind-grammaticalp :type x) (reparses-p :type x))
+                  acc
+                (cons (list :type x) acc)))
+         (acc (if (equal (kind-grammaticalp :type-no-bounds x)
+                         (reparses-p :type-no-bounds x))
+                  acc
+                (cons (list :type-no-bounds x) acc))))
+      (gen-mismatches (cdr types) acc))))
+
+(defun gen-derivation-failures (types acc)
+  ;; The grammatical types and places whose derivations are not right.
+  (if (endp types)
+      acc
+    (b* ((x (car types))
+         (acc (if (and (kind-grammaticalp :type x)
+                       (not (derivation-ok-p :type x)))
+                  (cons (list :type x) acc)
+                acc))
+         (acc (if (and (kind-grammaticalp :type-no-bounds x)
+                       (not (derivation-ok-p :type-no-bounds x)))
+                  (cons (list :type-no-bounds x) acc)
+                acc)))
+      (gen-derivation-failures (cdr types) acc))))
+
+(assert-event (> (len (gen-types)) 15000))
+
+(assert-event (null (gen-mismatches (gen-types) nil)))
+
+; The derivation of every grammatical generated type matches the grammar.
+
+(assert-event (null (gen-derivation-failures (gen-types) nil)))
