@@ -220,7 +220,7 @@
     If they are not (contrary to the guard), no rational does.")
   (cond ((and (bound-finitep lower)
               (bound-finitep upper))
-         (/ (acl2::+ (bound-value lower) (bound-value upper)) 2))
+         (acl2::/ (acl2::+ (bound-value lower) (bound-value upper)) 2))
         ((bound-finitep lower)
          (acl2::+ (bound-value lower) 1))
         ((bound-finitep upper)

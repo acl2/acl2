@@ -13,6 +13,7 @@
 (include-book "xdoc/constructors" :dir :system)
 
 (include-book "bounds/type-defs")
+(include-book "bounds/order-defs")
 (include-book "bounds/inp-defs")
 (include-book "bounds/consistent-defs")
 (include-book "type-defs")
@@ -132,6 +133,13 @@
   :enable (inp
            lower-inp-when-lower-inp-and-<=
            upper-inp-when-upper-inp-and-<=))
+
+(defruled inp-when-not-lower<=-and-not-upper<=
+  (implies (and (not (equal interval (empty)))
+                (not (lower<= (closed r) (lower interval)))
+                (not (upper<= (upper interval) (closed r))))
+           (inp r interval))
+  :enable inp)
 
 (defrule inp-of-bound-value-of-lower-when-bound-closedp
   (implies (bound-closedp (lower interval))

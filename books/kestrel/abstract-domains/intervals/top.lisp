@@ -22,6 +22,7 @@
 (include-book "negate")
 (include-book "add-precise")
 (include-book "multiply")
+(include-book "reciprocal")
 (include-book "integral/top")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

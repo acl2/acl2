@@ -403,13 +403,6 @@
            inp
            lower-inp-when-lower-inp-and-<=))
 
-(defruledl inp-of-0-when-not-lower<=-and-not-upper<=
-  (implies (and (not (equal x (empty)))
-                (not (lower<= (closed 0) (lower x)))
-                (not (upper<= (upper x) (closed 0))))
-           (inp 0 x))
-  :enable inp)
-
 (defrulel nonnegative-*-of-exact-0
   (equal (nonnegative-* (exact 0) y)
          (if (equal y (empty))
@@ -607,7 +600,7 @@
            *-when-inp-of-0-and-inp-of-0
            *-becomes---of-*-of--
            *-becomes---of-*-of-arg1-and--
-           inp-of-0-when-not-lower<=-and-not-upper<=)
+           inp-when-not-lower<=-and-not-upper<=)
   :disable (*-of--
             *-of-arg1-and--))
 

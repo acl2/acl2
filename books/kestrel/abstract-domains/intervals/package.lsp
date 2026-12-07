@@ -25,6 +25,7 @@
             #!STD'(*
                    +
                    -
+                   /
                    associativity-of-*
                    associativity-of-+
                    binary-*
@@ -38,4 +39,5 @@
                    intersect
                    open
                    unary--
+                   unary-/
                    ))))

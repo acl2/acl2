@@ -68,7 +68,8 @@
      the corresponding rational argument,
      the resulting interval contains the rational result.
      For instance, if @('a') is in @('x') and @('b') is in @('y'),
-     then the sum of @('a') and @('b') is in @('(+ x y)').")
+     then the sum of @('a') and @('b') is in @('(+ x y)').
+     The reciprocal is sound for nonzero rationals only (see @(tsee /)).")
    (xdoc::p
     "Addition, negation and subtraction are also precise:
      every rational in the resulting interval

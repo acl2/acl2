@@ -17,6 +17,7 @@
 (include-book "add-defs")
 (include-book "negate-defs")
 (include-book "multiply-defs")
+(include-book "reciprocal-defs")
 (include-book "integral-defs")
 (include-book "tighten-defs")
 
