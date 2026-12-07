@@ -206,7 +206,7 @@
       see @(see mixed-script-detection)
       and @(see mixed-number-detection).")
     (xdoc::li
-     "The characters that the library @('unicode-security')
+     "The characters that [unicode-security]
       calls potential mixed-script confusables,
       which it derives by rules of its own
       from the prototypes, the identifier status and the scripts:
@@ -306,7 +306,7 @@
      "The @('East_Asian_Width') property of East Asian Width,
       which says how wide characters are in East Asian legacy sets,
       and the widths of characters in the columns of a display,
-      as the library @('unicode-width') computes them:
+      as [unicode-width] computes them:
       see @(see east-asian-width-property)
       and @(see display-width).")
     (xdoc::li
@@ -876,7 +876,37 @@
     (xdoc::ahref "https://unicode.org/policies/stability_policy.html"
                  "Unicode Character Encoding Stability Policies")
     ", which say what will not change in later versions of the standard;
-     its policies are cited by their names."))
+     its policies are cited by their names.")
+   (xdoc::p
+    "[unicode-width] and [unicode-security] refer to two libraries
+     for the Rust programming language, which the Rust compiler uses.
+     They define things that Unicode does not.
+     The library "
+    (xdoc::ahref "https://github.com/unicode-rs/unicode-width"
+                 "@('unicode-width')")
+    " gives the width of a character on a display
+     (see @(see display-width)),
+     in its versions 0.2.1, 0.2.2 and 0.2.3,
+     which are for Unicode 16.0.0, 17.0.0 and 18.0.0.
+     The library "
+    (xdoc::ahref "https://github.com/unicode-rs/unicode-security"
+                 "@('unicode-security')")
+    " gives the potential mixed-script confusables
+     (see @(see potential-mixed-script-confusables)),
+     in its versions 0.1.2 and 0.1.3,
+     which are for Unicode 16.0.0 and 18.0.0.
+     For the programs that use the two libraries,
+     see @(see unicode-coverage).")
+   (xdoc::p
+    "Each topic of this library says where its definitions come from:
+     a document of Unicode, a Request for Comments,
+     or one of the two libraries above, cited as above;
+     or this library itself, for a notion of its own,
+     and then the topic says so.
+     Where a function, a type, or a section of theorems or examples
+     cites nothing, its source is that of the topic that it is under.
+     The representations of the tables (see @(see tables))
+     are this library's own."))
   :order-subtopics (code-points
                     utf-8
                     utf-16

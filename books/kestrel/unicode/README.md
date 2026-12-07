@@ -192,7 +192,7 @@ validated.
 | `word-break` | `Word_Break` (`code-point-word-break`), with the proof that its values `Single_Quote`, `MidLetter` and `MidNumLet` have the code points that UAX #29, Table 3, lists for them.  The word boundaries are not modeled. |
 | `east-asian-width` | `East_Asian_Width` of UAX #11 (`code-point-east-asian-width`), with the proofs, checked on every code point for each version, that the characters with `Emoji_Presentation` other than the regional indicators are wide (ED4), that the regional indicators are neutral, that the private-use characters and U+FFFD are ambiguous, and that the unassigned code points are wide from U+F900 to U+FAFF, from U+20000 to U+2FFFD and from U+30000 to U+3FFFD, and neutral elsewhere (UAX #11, Sections 4.2 and 6.1). |
 | `line-break-ambiguous` | The code points whose `Line_Break` is `AI` (`line-break-ambiguous-p`).  The other values of `Line_Break`, and line breaking (UAX #14), are not modeled. |
-| `display-width` | The width of a character in the columns of a display (`code-point-display-width`), outside and in an East Asian context, by the rules for one character of the Rust crate `unicode-width`, in its versions 0.2.1, 0.2.2 and 0.2.3 for the three versions of Unicode (`zero-width-p` and `ambiguous-width-p` are two of the rules).  The rules of the crate for strings are not modeled. |
+| `display-width` | The width of a character in the columns of a display (`code-point-display-width`), outside and in an East Asian context, by the rules for one character of the Rust crate `unicode-width`, in its versions 0.2.1, 0.2.2 and 0.2.3 for the three versions of Unicode (`display-width-zero-p` and `display-width-ambiguous-p` are two of the rules).  The rules of the crate for strings are not modeled. |
 | `bidi-controls` | `Bidi_Control`, and the explicit directional formatting characters with their `Bidi_Class`. |
 | `bidi-class` | `Bidi_Class` in full (`code-point-bidi-class`), and the proof that it agrees with the table of the explicit formatting classes of `bidi-controls`. |
 | `bidi-brackets` | `Bidi_Paired_Bracket_Type` and `Bidi_Paired_Bracket` (`code-point-bidi-bracket`), with the proof that each paired bracket is the partner of its partner. |
@@ -974,7 +974,8 @@ display:
   `code-point-display-width-upper-bound`: no character takes more than
   three columns.  `code-point-display-width-in-east-asian-context`:
   a width differs in an East Asian context only for a character of
-  `ambiguous-width-p`, which takes two columns there and one otherwise.
+  `display-width-ambiguous-p`, which takes two columns there and one
+  otherwise.
 
 About emoji sequences (UTS #51) and variation sequences.  What says that
 the sets are right is the comparison with ICU (see "Validation"); these
@@ -1426,7 +1427,7 @@ supported version, and nothing else of this library.
 | `caseless-match-p`, `canonical-caseless-match-p`, `compatibility-caseless-match-p` | `caseless-matching` | `case-folding`, `normalization`, and the books that those load | the tables of `case-folding` and of `normalization` |
 | `code-point-east-asian-width`, `east-asian-width-ranges`; the type `east-asian-width` | `east-asian-width` | `east-asian-width-tables`, `general-category`, `emoji`, and the books that those load | `east-asian-width`, and the tables of those books |
 | `line-break-ambiguous-p` | `line-break-ambiguous` | `code-points`, `versions`, `ranges`, `range-trees` | `line-break` |
-| `code-point-display-width`, `zero-width-p`, `ambiguous-width-p` | `display-width` | `east-asian-width`, `line-break-ambiguous`, `default-ignorable`, `grapheme-extend`, `hangul-syllable-type`, `prepended-concatenation-marks`, `decompositions`, and the books that those load | the tables of those books |
+| `code-point-display-width`, `display-width-zero-p`, `display-width-ambiguous-p` | `display-width` | `east-asian-width`, `line-break-ambiguous`, `default-ignorable`, `grapheme-extend`, `hangul-syllable-type`, `prepended-concatenation-marks`, `decompositions`, and the books that those load | the tables of those books |
 | `pattern-syntax-p` | `pattern-syntax` | `code-points`, `versions`, `ranges` | `prop-list` |
 | `default-ignorable-p` | `default-ignorable` | `code-points`, `versions`, `ranges` | `derived-core-properties` |
 | `variation-selector-p`, `join-control-p`, `noncharacter-p`, `deprecated-p`, `prepended-concatenation-mark-p` | `variation-selectors`, `join-controls`, `noncharacters`, `deprecated`, `prepended-concatenation-marks` (one book each) | `code-points`, `versions`, `ranges` | `prop-list` |
@@ -3251,6 +3252,16 @@ its topics are written next to the definitions that they document.  The
 macros that define types also generate topics, and for a type with many
 values those are many topics that say nothing: `fty::deftagsum` generates
 three for each value, which have only the name of the value in them.
+
+Each topic says where its definitions come from: a document of Unicode or
+a Request for Comments, cited as the references of the topic
+`unicode::unicode` say, such as `[UAX #11]`; one of the Rust crates
+`unicode-width` and `unicode-security`, cited as `[unicode-width]` and
+`[unicode-security]`, for the widths of characters and the potential
+mixed-script confusables, which Unicode does not define; or the library
+itself, for a notion of its own, and then the topic says so.  A function,
+a type, or a section of theorems or examples that cites nothing has the
+source of the topic that it is under.
 
 The rule of this library: when one form generates more than 50
 documentation topics, and they say nothing that one written topic could

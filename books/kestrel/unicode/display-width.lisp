@@ -25,7 +25,7 @@
 (defxdoc+ display-width
   :parents (unicode)
   :short "The width of a character in the columns of a display,
-          as the library @('unicode-width') computes it."
+          as [unicode-width] computes it."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -44,7 +44,8 @@
     "The library "
     (xdoc::ahref "https://github.com/unicode-rs/unicode-width"
                  "@('unicode-width')")
-    " computes the width of a character from @('East_Asian_Width')
+    " [unicode-width]
+     computes the width of a character from @('East_Asian_Width')
      and other properties, by rules that its documentation lists
      (in the section `Rules for determining width')
      in order of decreasing precedence,
@@ -68,12 +69,13 @@
     (xdoc::li
      "Rule 2.3: U+17D8 KHMER SIGN BEYYAL takes three columns.")
     (xdoc::li
-     "Rule 2.4: the characters of @(tsee zero-width-p) take no column.")
+     "Rule 2.4: the characters of @(tsee display-width-zero-p)
+      take no column.")
     (xdoc::li
      "Rule 2.5: the characters whose @('East_Asian_Width')
       is @('F') or @('W') take two columns.")
     (xdoc::li
-     "Rule 2.6: the characters of @(tsee ambiguous-width-p)
+     "Rule 2.6: the characters of @(tsee display-width-ambiguous-p)
       take two columns in an East Asian context and one otherwise.")
     (xdoc::li
      "Rule 2.7: every other character takes one column."))
@@ -96,16 +98,18 @@
      such as emoji sequences, some ligatures,
      and a carriage return followed by a line feed;
      a control character counts there as one column.
-     Those rules are not here."))
+     Those rules are not here.")
+   (xdoc::p
+    "For the programs that use these widths,
+     see @(see unicode-coverage)."))
   :order-subtopics t
   :default-parent t)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define zero-width-p ((cp code-point-p) (ver versionp))
+(define display-width-zero-p ((cp code-point-p) (ver versionp))
   :returns (yes/no booleanp)
-  :short "Check if a code point takes no column
-          by rule 2.4 of the library @('unicode-width'),
+  :short "Check if a code point takes no column [unicode-width, rule 2.4],
           in a version of Unicode."
   :long
   (xdoc::topstring
@@ -150,11 +154,11 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define ambiguous-before-overlay-p ((cp code-point-p) (ver versionp))
+(define display-width-ambiguous-before-overlay-p ((cp code-point-p)
+                                                  (ver versionp))
   :returns (yes/no booleanp)
   :short "Check if a code point is ambiguous by the first conditions
-          of rule 2.6 of the library @('unicode-width'),
-          in a version of Unicode."
+          of [unicode-width, rule 2.6], in a version of Unicode."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -168,7 +172,7 @@
      The last condition of the rule,
      about the canonical decompositions that end with
      U+0338 COMBINING LONG SOLIDUS OVERLAY,
-     is in @(tsee ambiguous-width-p).")
+     is in @(tsee display-width-ambiguous-p).")
    (xdoc::p
     "The canonical decomposition of U+0387 is
      U+00B7 MIDDLE DOT, whose @('East_Asian_Width') is @('A')."))
@@ -184,28 +188,35 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define ambiguous-width-p ((cp code-point-p) (ver versionp))
+(define display-width-ambiguous-p ((cp code-point-p) (ver versionp))
   :returns (yes/no booleanp)
   :short "Check if a code point takes two columns in an East Asian context
-          and one otherwise by rule 2.6 of the library @('unicode-width'),
+          and one otherwise [unicode-width, rule 2.6],
           in a version of Unicode."
   :long
   (xdoc::topstring
    (xdoc::p
     "That is, check that it is ambiguous
      by the first conditions of the rule
-     (see @(tsee ambiguous-before-overlay-p)),
+     (see @(tsee display-width-ambiguous-before-overlay-p)),
      or that its @('Decomposition_Mapping') is canonical
      and is a code point that is ambiguous by those conditions
      followed by U+0338 COMBINING LONG SOLIDUS OVERLAY,
      as is that of U+2262 NOT IDENTICAL TO,
-     which is U+2261 IDENTICAL TO followed by U+0338."))
-  (b* (((when (ambiguous-before-overlay-p cp ver)) t)
+     which is U+2261 IDENTICAL TO followed by U+0338.")
+   (xdoc::p
+    "These are not the code points
+     whose @('East_Asian_Width') is @('A') (@('Ambiguous')):
+     for example, the rule leaves out the letters.
+     U+00E9 LATIN SMALL LETTER E WITH ACUTE has that value,
+     and takes one column in both contexts
+     (see @(see display-width-examples))."))
+  (b* (((when (display-width-ambiguous-before-overlay-p cp ver)) t)
        ((mv canonical mapping) (decomposition-mapping cp ver)))
     (and canonical
          (equal (len mapping) 2)
          (equal (second mapping) #x0338)
-         (ambiguous-before-overlay-p (first mapping) ver)))
+         (display-width-ambiguous-before-overlay-p (first mapping) ver)))
   :guard-hints (("Goal" :in-theory (enable len)))
   :hooks (:fix))
 
@@ -215,8 +226,7 @@
                                   (east-asian booleanp)
                                   (ver versionp))
   :returns (width acl2::maybe-natp)
-  :short "The number of columns that a code point takes,
-          as the library @('unicode-width') computes it,
+  :short "The number of columns that a code point takes [unicode-width],
           in an East Asian context or not,
           in a version of Unicode."
   :long
@@ -238,12 +248,12 @@
            1)
           ((or (equal cp #x115F) (equal cp #x17A4)) 2)
           ((equal cp #x17D8) 3)
-          ((zero-width-p cp ver) 0)
+          ((display-width-zero-p cp ver) 0)
           ((b* ((eaw (code-point-east-asian-width cp ver)))
              (or (equal eaw (east-asian-width-fullwidth))
                  (equal eaw (east-asian-width-wide))))
            2)
-          ((ambiguous-width-p cp ver) (if east-asian 2 1))
+          ((display-width-ambiguous-p cp ver) (if east-asian 2 1))
           (t 1)))
   :hooks (:fix)
 
@@ -264,7 +274,7 @@
                          (code-point-display-width cp nil ver)))
              (and (equal (code-point-display-width cp nil ver) 1)
                   (equal (code-point-display-width cp t ver) 2)
-                  (ambiguous-width-p cp ver)))))
+                  (display-width-ambiguous-p cp ver)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
