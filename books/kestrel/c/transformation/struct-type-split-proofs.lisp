@@ -3718,8 +3718,6 @@
        ((erp gout) (stsp-trans-unit old-tunit new-tunit tag tag2 rmems gin)))
     (retok `(encapsulate
               ()
-              (local (include-book "std/lists/top" :dir :system))
-              (local (include-book "std/omaps/delete" :dir :system))
               ,@(rev (gout->events gout))))) ; events in GOUT are in reverse
   :guard-hints (("Goal"
                  :expand
