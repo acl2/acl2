@@ -13,6 +13,7 @@
 (include-book "syntax")
 (include-book "substitutions")
 (include-book "abbreviations")
+(include-book "common-lisp-symbols")
 (include-book "axioms")
 (include-book "provability")
 
@@ -32,5 +33,6 @@
   :order-subtopics (logic-syntax
                     logic-substitutions
                     logic-abbreviations
+                    common-lisp-symbols
                     axioms
                     provability))
