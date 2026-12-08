@@ -17,6 +17,7 @@
 (local (include-book "kestrel/utilities/ordinals" :dir :system))
 (local (include-book "std/lists/len" :dir :system))
 (local (include-book "std/typed-lists/character-listp" :dir :system))
+(local (include-book "std/typed-lists/string-listp" :dir :system))
 
 (acl2::controlled-configuration)
 
@@ -52,6 +53,13 @@
   :returns (sym lsymp)
   :short "Build a logical symbol in the @('COMMON-LISP') package."
   (make-lsym :pack "COMMON-LISP" :name name))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(std::defprojection lisp-lsym-list ((x string-listp))
+  :returns (syms lsym-listp)
+  :short "Lift @(tsee lisp-lsym) to lists."
+  (lisp-lsym x))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -223,6 +231,14 @@
   :short "The logical term that is the variable @('LST'),
           in the @('ACL2') package."
   (lvar-name "LST"))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define ?pkg-name ()
+  :returns (term ltermp)
+  :short "The logical term that is the variable @('PKG-NAME'),
+          in the @('ACL2') package."
+  (lvar-name "PKG-NAME"))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -623,6 +639,14 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define .pkg-imports ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee pkg-imports) on a given term."
+  (make-lterm-call :func (acl2-lsym "PKG-IMPORTS") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define .pkg-witness ((term ltermp))
   :returns (call ltermp)
   :short "The logical term that is
@@ -684,6 +708,14 @@
   :short "The logical term that is
           a call of @(tsee symbolp) on a given term."
   (make-lterm-call :func (lisp-lsym "SYMBOLP") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .symbol-package-name ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee symbol-package-name) on a given term."
+  (make-lterm-call :func (acl2-lsym "SYMBOL-PACKAGE-NAME") :args (list term)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -865,6 +897,13 @@
   (.intern-in-package-of-symbol
    (quote-string (lsym->name sym))
    (.pkg-witness (quote-string (lsym->pack sym)))))
+
+;;;;;;;;;;
+
+(std::defprojection quote-symbol-list ((x lsym-listp))
+  :returns (terms lterm-listp)
+  :short "Lift @(tsee quote-symbol) to lists."
+  (quote-symbol x))
 
 ;;;;;;;;;;;;;;;;;;;;
 
