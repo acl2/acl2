@@ -953,10 +953,9 @@
              (where-clause-option-token-trees x.where-clause)
              (if x.type
                  (append (punct "=")
-                         (type-option-token-trees x.type)
-                         (where-clause-option-token-trees
-                          x.where-clause-after-type))
+                         (type-option-token-trees x.type))
                nil)
+             (where-clause-option-token-trees x.where-clause-after-type)
              (punct ";"))
      :struct-struct
      (append (attribute-list-token-trees x.attrs)
@@ -1040,8 +1039,10 @@
      :inherent-impl
      (append (attribute-list-token-trees x.attrs)
              (visibility-option-token-trees x.vis)
+             (if x.unsafe (kw "unsafe") nil)
              (kw "impl")
              (generic-params-option-token-trees x.generic-params)
+             (if x.negative (punct "!") nil)
              (type-token-trees x.type)
              (where-clause-option-token-trees x.where-clause)
              (braces (append (attribute-list-token-trees x.inner-attrs)
@@ -1055,7 +1056,9 @@
              (if x.negative (punct "!") nil)
              (type-path-token-trees x.trait)
              (kw "for")
-             (type-token-trees x.type)
+             (if x.type
+                 (type-option-token-trees x.type)
+               (punct ".."))
              (where-clause-option-token-trees x.where-clause)
              (braces (append (attribute-list-token-trees x.inner-attrs)
                              (item-list-token-trees x.items))))
@@ -1069,10 +1072,11 @@
                              (item-list-token-trees x.items))))
      :macro-invocation-semi
      (append (attribute-list-token-trees x.attrs)
-             (simple-path-token-trees x.path)
-             (punct "!")
-             (list x.tree)
-             (if (macro-tree-semicolon-p x.tree) (punct ";") nil))
+             (macro-invocation-token-trees x.invocation)
+             (if (macro-tree-semicolon-p
+                  (macro-invocation->tree x.invocation))
+                 (punct ";")
+               nil))
      :macro-rules-definition
      (append (attribute-list-token-trees x.attrs)
              (weak-kw "macro_rules")

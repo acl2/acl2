@@ -220,10 +220,15 @@
 (defirrelevant irr-item
   :short "An item witness."
   :type itemp
-  :body (make-macro-invocation-semi :info (irr-node-info)
-                                    :attrs nil
-                                    :path (irr-simple-path)
-                                    :tree (irr-token-tree)))
+  :body (make-macro-invocation-semi
+         :info (irr-node-info)
+         :attrs nil
+         :invocation (make-macro-invocation
+                      :info (irr-node-info)
+                      :path (make-type-path :info (irr-node-info)
+                                            :leading-colons nil
+                                            :segments nil)
+                      :tree (irr-token-tree))))
 
 (defirrelevant irr-function-param
   :short "A function-parameter witness."

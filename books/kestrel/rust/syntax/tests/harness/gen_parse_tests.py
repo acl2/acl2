@@ -25,6 +25,10 @@ as, and where run_rustc_parse.py puts it:
                       the pattern of a let statement
   expression          an expression: the expression of a const item
   statements          the statements of a block: the body of a function
+  items               inner attributes and items: those of a module
+  trait-items         associated items: those of a trait
+  impl-items          associated items: those of an implementation
+  extern-items        external items: those of an extern block
 
 Most categories enumerate all the sequences up to some length over a
 small alphabet of tokens, or of pieces of a few tokens, chosen to
@@ -37,9 +41,10 @@ the probe's item; in a type, `where`, which a type alias may have after
 its type; in a match arm, `=>` or `if` outside delimiters, and `#` at
 the start, which starts an attribute of the arm; and in a let
 statement, `=`, `:`, or `else` outside delimiters.  In the statements
-of a block, a `;` outside delimiters ends a statement, and stays.  The
-categories of expressions and statements also take the strings of the
-unit tests of tests/parser.lisp in those places.  The categories of
+of a block and in the places of items, the input is in braces, and a
+`;` outside delimiters stays.  The categories of expressions,
+statements, and items also take the strings of the unit tests of
+tests/parser.lisp in those places.  The categories of
 types whose pieces can make a type with bounds, or a type followed by
 `+`, come in two: <name> in the place type, and <name>-nb in the place
 type-no-bounds; those of patterns come in two too: <name> in the place
@@ -78,10 +83,15 @@ def outer_tokens(text):
     return out
 
 
+# The places where the input is in braces, so that a `;` outside
+# delimiters stays in it.
+BRACED = {'statements', 'items', 'trait-items', 'impl-items', 'extern-items'}
+
+
 def keep(place, text):
     """Whether the delimiters of text match, with no `;` outside them
-    but in the statements of a block, and whether the probe of the
-    place reads text as its construct alone (see the docstring of the
+    but in the places in braces, and whether the probe of the place
+    reads text as its construct alone (see the docstring of the
     module)."""
     if place.startswith('type') and 'where' in text.split():
         return False
@@ -103,7 +113,7 @@ def keep(place, text):
         elif ch in CLOSE:
             if not stack or stack.pop() != ch:
                 return False
-        elif ch == ';' and not stack and place != 'statements':
+        elif ch == ';' and not stack and place not in BRACED:
             return False
     return not stack
 
@@ -542,17 +552,208 @@ stmts('stmt-mac4', seqs(['m!', '()', '{}', '[]', ';', '-', '1', '.f()', '?'], 1,
 # Outer attributes of statements.
 stmts('stmt-attr4', seqs(['#[a]', 'a', ';', 'let x = 1;', '{}', '-', '1'], 1, 4))
 
+# Items in the statements of a block: the items that rustc's parser
+# reads at the start of a path (union, macro_rules), `safe`, and the
+# macro invocation statements before `;` and other statements.
+stmts('stmt-item4', seqs(['fn f() {}', 'struct S;', 'm!{}', 'm!()', ';', 'union U {}', 'union',
+                          'safe fn f() {}', 'pub', 'macro_rules! m {}', 'a'], 1, 4))
+
+# Items, in a module; associated items, in a trait and in an
+# implementation; and external items, in an extern block.
+
+
+def items(name, texts):
+    """A category of items, in a module."""
+    category(name, 'items', texts)
+
+
+def assoc(name, texts):
+    """A category of associated items, in a trait and in an
+    implementation: <name>-trait and <name>-impl."""
+    texts = list(texts)
+    category(name + '-trait', 'trait-items', texts)
+    category(name + '-impl', 'impl-items', texts)
+
+
+def externs(name, texts):
+    """A category of external items."""
+    category(name, 'extern-items', texts)
+
+
+# Visibility, with `pub` before a type in parentheses in a tuple field.
+items('item-vis4', seqs(['pub', '(crate)', '(self)', '(in a)', '(a)', '(u8)', 'fn f() {}',
+                         'struct S(', ')', ';', 'm!{}'], 1, 4))
+
+# Function qualifiers, and the tokens that rustc's parser reads as the
+# start of a function (check_fn_front_matter), with `safe`.
+items('item-fn4', seqs(['const', 'async', 'unsafe', 'safe', 'extern', '"C"', 'fn f() {}',
+                        'pub', 'fn'], 1, 4))
+
+# The signature and body of a function: the self parameter, `...`,
+# the return type, the where clause, and `;`.
+items('item-sig4', ['fn f ' + t
+                    for t in seqs(['()', '(self)', '(&mut self, x: u8)', '(x: u8, ...)',
+                                   '(...)', '<T>', '-> u8', 'where T: A', '{}', ';'], 1, 4)])
+
+# Type aliases: bounds, and where clauses before and after the type.
+items('item-type4', ['type T ' + t + ';'
+                     for t in seqs(['<A>', ':', 'B', '+', 'where', 'A: B', '=', 'u8', ','],
+                                   0, 4)])
+
+# Structs, unions, and enums.
+items('item-adt4', seqs(['struct', 'union', 'enum', 'S', '<T>', '{}', '(u8)', ';',
+                         'where T: A', '{ a: u8 }', '{ A, B = 1 }'], 1, 4))
+
+# Static and constant items, with `unsafe` and `safe`: each part
+# present, absent, or out of place.
+items('item-static', [' '.join(p for p in t if p)
+                      for t in itertools.product(['', 'unsafe', 'safe', 'pub', 'unsafe safe'],
+                                                 ['static', 'const', 'static mut', 'const mut',
+                                                  'mut static'],
+                                                 ['X', '_', 'mut X'], [': u8', '', ':'],
+                                                 ['', '= 1', '='], [';', ''])])
+
+# Traits, with `auto` and trait aliases.
+items('item-trait4', seqs(['unsafe', 'auto', 'trait', 'T', '<A>', ': B', '+', 'where A: B',
+                           '{}', '= B', ';'], 1, 4))
+
+# Implementations: `unsafe`, generic parameters, `!`, the trait,
+# `for`, and `..`.
+items('item-impl4', seqs(['unsafe', 'impl', '<T>', '!', 'Tr', 'for', 'S', '..', '{}',
+                          'where T: A', 'dyn'], 1, 4))
+
+# Modules, extern crates, and extern blocks.
+items('item-mod4', seqs(['unsafe', 'mod', 'm', ';', '{}', 'extern', 'crate', 'as', '_',
+                         '"C"', 'self'], 1, 4))
+
+# Use declarations.
+items('item-use4', ['use ' + t + ';'
+                    for t in seqs(['a', '::', '*', '{', '}', 'as', 'b', '_', ',', 'self'],
+                                  1, 4)])
+
+# Macro invocations and macro_rules definitions.
+items('item-mac4', seqs(['m!', 'macro_rules!', 'macro_rules', 'm', '()', '[]', '{}', ';',
+                         'pub', '::', 'a'], 1, 4))
+
+# Outer and inner attributes and doc comments, with items and modules.
+items('item-attr4', seqs(['#[a]', '#![a]', '/** d */', '/*! d */', 'fn f() {}', ';',
+                          'mod m {', '}', 'm!{}'], 1, 4))
+
+HAND_ITEMS = [
+    # Functions.
+    'fn f() {}', 'fn f();', 'pub fn f() {}', 'const fn f() {}', 'async fn f() {}',
+    'unsafe fn f() {}', 'extern fn f() {}', 'extern "C" fn f() {}',
+    'const async unsafe extern "C" fn f() {}', 'safe fn f() {}', 'async safe fn f() {}',
+    'pub async safe fn f() {}', 'pub(crate) async safe fn f() {}', 'const safe fn f() {}',
+    'unsafe safe fn f() {}', 'extern "C" safe fn f() {}', 'async unsafe fn f() {}',
+    'unsafe async fn f() {}', 'async const fn f() {}', 'extern "C" unsafe fn f() {}',
+    'fn f(self) {}', 'fn f(&self) {}', 'fn f(&mut self) {}', "fn f(&'a self) {}",
+    'fn f(self: Box<Self>) {}', 'fn f(mut self) {}', 'fn f(x: u8, y: u8,) {}',
+    'fn f(x: u8, ...) {}', 'fn f(...) {}', 'fn f(#[a] x: u8) {}', 'fn f(u8) {}',
+    'fn f(_: u8) {}', 'fn f((a, b): (u8, u8)) {}', 'fn f() -> u8 { 1 }',
+    'fn f() -> impl A + B {}', 'fn f<T>() where T: A {}', 'fn f() where {}', 'fn f() = 1;',
+    'fn f() { #![a] }', 'fn f(self, x: u8) {}', 'fn f(x: u8, self) {}', 'fn f(&self,) {}',
+    # Type aliases.
+    'type T = u8;', 'type T;', 'type T: A;', 'type T: A = u8;', 'type T<A> = u8;',
+    'type T where A: B = u8;', 'type T = u8 where A: B;', 'type T where A: B = u8 where C: D;',
+    'type T where where A: B;', 'type T: = u8;', 'type T where = u8;', 'pub type T = u8;',
+    # Structs, unions, and enums.
+    'struct S;', 'struct S {}', 'struct S { a: u8 }', 'struct S { a: u8, }',
+    'struct S { pub a: u8 }', 'struct S { pub(crate) a: u8 }', 'struct S { #[a] a: u8 }',
+    'struct S(u8);', 'struct S(u8,);', 'struct S();', 'struct S(pub u8);', 'struct S(pub (u8));',
+    'struct S(pub(crate) u8);', 'struct S(pub (crate) u8);', 'struct S(pub (crate::a));',
+    'struct S<T>(T) where T: A;', 'struct S<T> where T: A {}', 'struct S<T> where T: A (T);',
+    'struct S<T> where T: A;', 'struct S { a: u8 = 1 }', 'struct S { unsafe a: u8 }',
+    'struct S(u8) where;', 'union U {}', 'union U { a: u8 }', 'union U<T> where T: A { a: T }',
+    'union U;', 'union U(u8);', 'enum E {}', 'enum E { A }', 'enum E { A, }', 'enum E { A, B }',
+    'enum E { A(u8), B { a: u8 } }', 'enum E { A = 1 }', 'enum E { A(u8) = 1 }',
+    'enum E { #[a] A }', 'enum E { pub A }', 'enum E<T> where T: A { A(T) }', 'enum E;',
+    'enum E { A = 1, B = 2, }',
+    # Constant and static items.
+    'const X: u8 = 1;', 'const _: u8 = 1;', 'const X: u8;', 'const X = 1;',
+    'const X: impl A = 1;', 'static X: u8 = 1;', 'static mut X: u8 = 1;', 'static X: u8;',
+    'unsafe static X: u8 = 1;', 'safe static X: u8 = 1;', 'static _: u8 = 1;',
+    'const X<T>: u8 = 1;', 'const fn X() {}',
+    # Traits.
+    'trait T {}', 'unsafe trait T {}', 'pub trait T {}', 'trait T: A + B {}', 'trait T: {}',
+    'trait T<A> where A: B {}', 'trait T { fn f(); }', 'trait T { type A; }',
+    'trait T { const X: u8; }', 'trait T { #![a] }', 'auto trait T {}', 'unsafe auto trait T {}',
+    'trait T = A;', 'trait T: A = B;', 'const trait T {}', 'trait T { m!(); }',
+    # Implementations.
+    'impl S {}', 'impl<T> S<T> {}', 'impl Tr for S {}', 'unsafe impl Tr for S {}',
+    'impl !Tr for S {}', 'impl<T> Tr for S<T> where T: A {}', 'impl Tr for .. {}',
+    'unsafe impl S {}', 'impl !S {}', 'impl dyn Tr {}', 'impl (Tr) for S {}', 'impl &Tr for S {}',
+    'impl Tr for {}', 'impl <T>::A for S {}', 'impl<T> <T>::A {}', 'impl ! for S {}',
+    'impl !! for S {}', 'impl S { #![a] fn f() {} }', 'impl S { pub fn f() {} }',
+    'impl const Tr for S {}', 'impl Tr for S where {}', 'impl Tr + Send for S {}',
+    'impl fn() for S {}', 'impl dyn Tr for S {}',
+    # Modules and extern crates.
+    'mod m;', 'mod m {}', 'unsafe mod m {}', 'mod m { #![a] }', 'pub mod m;', 'extern crate a;',
+    'extern crate a as b;', 'extern crate a as _;', 'extern crate self as a;',
+    'extern crate self;', 'extern crate crate;',
+    # Extern blocks.
+    'extern {}', 'extern "C" {}', 'unsafe extern "C" {}', 'extern "C" { fn f(); }',
+    'extern "C" { static X: u8; }', 'extern "C" { #![a] }', 'extern "C" { type T; }',
+    'safe extern "C" {}', 'extern r"C" {}', 'extern "C" { pub fn f(x: u8, ...); }',
+    # Use declarations.
+    'use a;', 'use a::b;', 'use ::a;', 'use a::*;', 'use a::{b, c};', 'use a::{};', 'use {a, b};',
+    'use *;', 'use ::*;', 'use a as b;', 'use a as _;', 'use a::{self, b::c as d};',
+    'use self::a;', 'use super::a;', 'use crate::a;', 'use crate;', 'use self;', 'use a::{b,};',
+    'use ::{a};', 'use {};', 'pub use a;',
+    # Macro invocations and macro_rules definitions.
+    'm!();', 'm![];', 'm!{}', 'm!{};', 'm!()', 'a::m!();', '::m!();', 'm! ();',
+    'macro_rules! m {}', 'macro_rules! m ();', 'macro_rules! m [];', 'macro_rules! m ()',
+    'pub macro_rules! m {}', 'macro_rules m {}', 'macro m() {}', 'pub m!();', 'm!{} m!{}',
+    'macro_rules! m { () => {} }',
+    # Attributes.
+    '#![a]', '#![a] fn f() {}', 'fn f() {} #![a]', '#[a]', '#[a] fn f() {}',
+    '#[a] #[b] struct S;',
+]
+items('item-hand', HAND_ITEMS)
+
+# Associated items, in a trait and in an implementation.
+assoc('assoc4', seqs(['pub', 'const X: u8', 'fn f()', 'type T', '= u8', ';', '{}', 'm!()',
+                      'static X: u8', 'default'], 1, 4))
+
+HAND_ASSOC = [
+    'fn f();', 'fn f() {}', 'pub fn f() {}', 'const X: u8;', 'const X: u8 = 1;', 'type T;',
+    'type T = u8;', 'type T: A;', 'type T<A> where A: B = u8;', 'type T: A = u8 where A: B;',
+    'm!();', 'm!{}', 'm!()', 'default fn f() {}', 'default type T = u8;', 'static X: u8;',
+    'struct S;', 'mod m {}', 'use a;', 'impl S {}', 'extern crate a;', 'trait T {}', 'enum E {}',
+    'union U {}', 'macro_rules! m {}', 'pub(crate) fn f() {}', 'async fn f() {}',
+    'unsafe fn f() {}', 'safe fn f() {}', 'const fn f() {}', 'extern "C" fn f() {}',
+    'fn f(&self);', 'fn f(self: Box<Self>);', 'fn f(u8);', '#[a] fn f() {}', '#![a]',
+    '#![a] fn f();', 'pub m!();', ';', 'const _: u8 = 1;',
+]
+assoc('assoc-hand', HAND_ASSOC)
+
+# External items, in an extern block.
+externs('extern4', seqs(['pub', 'static', 'safe', 'unsafe', 'fn f()', 'X: u8', 'mut', ';',
+                         '{}', 'type T', 'm!()'], 1, 4))
+
+HAND_EXTERN = [
+    'fn f();', 'fn f() {}', 'pub fn f();', 'static X: u8;', 'static mut X: u8;',
+    'static X: u8 = 1;', 'safe fn f();', 'unsafe fn f();', 'safe static X: u8;',
+    'unsafe static X: u8;', 'type T;', 'const X: u8;', 'm!();', 'm!{}', 'fn f(x: u8, ...);',
+    'fn f(...);', 'fn f(u8);', 'struct S;', 'async fn f();', 'const fn f();',
+    'extern "C" fn f();', '#[a] fn f();', '#![a]', '#![a] fn f();', 'pub(crate) static X: u8;',
+    ';', 'macro_rules! m {}',
+]
+externs('extern-hand', HAND_EXTERN)
+
 # The strings of the unit tests of tests/parser.lisp
-# in the places expression and statements.
+# in the places expression, statements, and items.
 UNIT_TESTS = os.environ.get('UNIT_TESTS') or os.path.join(
     os.path.dirname(os.path.abspath(__file__)), '..', 'parser.lisp')
-TEST_STRING = re.compile(r'\(test-parse(?:-fail)?\s+:(expression|block)\s+"((?:[^"\\]|\\.)*)"\)')
-unit = {'expression': [], 'block': []}
+TEST_STRING = re.compile(
+    r'\(test-parse(?:-fail)?\s+:(expression|block|crate)\s+"((?:[^"\\]|\\.)*)"\)')
+unit = {'expression': [], 'block': [], 'crate': []}
 for kind, s in TEST_STRING.findall(open(UNIT_TESTS, encoding='utf-8').read()):
     unit[kind].append(re.sub(r'\\(.)', r'\1', s))
 exprs('expr-unit', unit['expression'])
 stmts('stmt-unit', [s.strip()[1:-1].strip() for s in unit['block']
                     if s.strip().startswith('{') and s.strip().endswith('}')])
+items('item-unit', unit['crate'])
 
 out = sys.argv[1]
 os.makedirs(out, exist_ok=True)
