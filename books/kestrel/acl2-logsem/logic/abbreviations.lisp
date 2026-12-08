@@ -10,7 +10,7 @@
 
 (in-package "ACL2LOGSEM")
 
-(include-book "syntax")
+(include-book "substitutions")
 
 (include-book "std/strings/decimal" :dir :system)
 
@@ -234,6 +234,14 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(define ?pkg ()
+  :returns (term ltermp)
+  :short "The logical term that is the variable @('PKG'),
+          in the @('ACL2') package."
+  (lvar-name "PKG"))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define ?pkg-name ()
   :returns (term ltermp)
   :short "The logical term that is the variable @('PKG-NAME'),
@@ -307,6 +315,14 @@
   :short "The logical term that is
           a call of @('bad-atom') on a given term."
   (make-lterm-call :func (acl2-lsym "BAD-ATOM") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .bad-atom<= ((term1 ltermp) (term2 ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @('bad-atom<=') on two given terms."
+  (make-lterm-call :func (acl2-lsym "BAD-ATOM<=") :args (list term1 term2)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -961,6 +977,13 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define .>= ((arg1 ltermp) (arg2 ltermp))
+  :returns (term ltermp)
+  :short "The @(tsee >=) abbreviation."
+  (.not (.< arg1 arg2)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define .caar ((arg ltermp))
   :returns (term ltermp)
   :short "The @(tsee caar) abbreviation."
@@ -972,6 +995,18 @@
   :returns (term ltermp)
   :short "The @(tsee cdar) abbreviation."
   (.cdr (.car arg)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .let ((binds lsubstp) (body ltermp))
+  :returns (term ltermp)
+  :short "The @(tsee let) abbreviation."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The bindings are given as a substitution,
+     which is applied to the body [PDL:6]."))
+  (lterm-subst binds body))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
