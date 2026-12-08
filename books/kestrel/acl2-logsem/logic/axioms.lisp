@@ -1590,6 +1590,435 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define axiom-completion-of-+ ()
+  :returns (term ltermp)
+  :short "Completion of addition."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 71 in [PDL:9.8],
+     and axiom @('completion-of-+') in [impl]."))
+  (.equal (.add$ (?x) (?y))
+          (.if (.acl2-numberp (?x))
+               (.if (.acl2-numberp (?y))
+                    (.add$ (?x) (?y))
+                    (?x))
+               (.if (.acl2-numberp (?y))
+                    (?y)
+                    (.zero)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-completion-of-* ()
+  :returns (term ltermp)
+  :short "Completion of multiplication."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 72 in [PDL:9.8],
+     and axiom @('completion-of-*') in [impl]."))
+  (.equal (.mul$ (?x) (?y))
+          (.if (.acl2-numberp (?x))
+               (.if (.acl2-numberp (?y))
+                    (.mul$ (?x) (?y))
+                    (.zero))
+               (.zero))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-completion-of-unary-minus ()
+  :returns (term ltermp)
+  :short "Completion of arithmetic negation."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 73 in [PDL:9.8],
+     and axiom @('completion-of-unary-minus') in [impl]."))
+  (.equal (.neg (?x))
+          (.if (.acl2-numberp (?x))
+               (.neg (?x))
+               (.zero))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-completion-of-unary-/ ()
+  :returns (term ltermp)
+  :short "Completion of reciprocal."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 74 in [PDL:9.8],
+     and axiom @('completion-of-unary-/') in [impl]."))
+  (.equal (.inv (?x))
+          (.if (.and$ (.acl2-numberp (?x))
+                      (.not (.equal (?x) (.zero))))
+               (.inv (?x))
+               (.zero))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-completion-of-< ()
+  :returns (term ltermp)
+  :short "Completion of less-than."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 75 in [PDL:9.8],
+     and essentially axiom @('completion-of-<') in [impl]
+     (except that the latter uses the macro @(tsee real/rationalp),
+     which abbreviates @(tsee rationalp) outside ACL2(r))."))
+  (.equal (.< (?x) (?y))
+          (.if (.and$ (.rationalp (?x))
+                      (.rationalp (?y)))
+               (.< (?x) (?y))
+               (.let (omap::from-alist
+                      (list (cons (acl2-lsym "X1")
+                                  (.if (.acl2-numberp (?x)) (?x) (.zero)))
+                            (cons (acl2-lsym "Y1")
+                                  (.if (.acl2-numberp (?y)) (?y) (.zero)))))
+                     (.or$ (.< (.realpart (?x1)) (.realpart (?y1)))
+                           (.and$ (.equal (.realpart (?x1)) (.realpart (?y1)))
+                                  (.< (.imagpart (?x1))
+                                      (.imagpart (?y1)))))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-completion-of-car ()
+  :returns (term ltermp)
+  :short "Completion of @(tsee car)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 76 in [PDL:9.8],
+     and essentially axiom @('completion-of-car') in [impl]
+     (except that the latter uses @(tsee cond) instead of @(tsee if))."))
+  (.equal (.car (?x))
+          (.if (.consp (?x))
+               (.car (?x))
+               (.nil))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-completion-of-cdr ()
+  :returns (term ltermp)
+  :short "Completion of @(tsee cdr)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 77 in [PDL:9.8],
+     and essentially axiom @('completion-of-cdr') in [impl]
+     (except that the latter uses @(tsee cond) instead of @(tsee if))."))
+  (.equal (.cdr (?x))
+          (.if (.consp (?x))
+               (.cdr (?x))
+               (.nil))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-completion-of-char-code ()
+  :returns (term ltermp)
+  :short "Completion of @(tsee char-code)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 78 in [PDL:9.8],
+     and axiom @('completion-of-char-code') in [impl]."))
+  (.equal (.char-code (?x))
+          (.if (.characterp (?x))
+               (.char-code (?x))
+               (.zero))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-completion-of-code-char ()
+  :returns (term ltermp)
+  :short "Completion of @(tsee code-char)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 79 in [PDL:9.8],
+     and essentially axiom @('completion-of-code-char') in [impl]
+     (except that the latter uses the named constant @('*null-char*'),
+     whose value is @('(code-char 0)'))."))
+  (.equal (.code-char (?x))
+          (.if (.and$ (.integerp (?x))
+                      (.>= (?x) (.zero))
+                      (.< (?x) (quote-nat 256)))
+               (.code-char (?x))
+               (.code-char (.zero)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-completion-of-complex ()
+  :returns (term ltermp)
+  :short "Completion of @(tsee complex)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 80 in [PDL:9.8],
+     and essentially axiom @('completion-of-complex') in [impl]
+     (except that the latter uses the macro @(tsee real/rationalp),
+     which abbreviates @(tsee rationalp) outside ACL2(r))."))
+  (.equal (.complex (?x) (?y))
+          (.complex (.if (.rationalp (?x)) (?x) (.zero))
+                    (.if (.rationalp (?y)) (?y) (.zero)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-completion-of-coerce ()
+  :returns (term ltermp)
+  :short "Completion of @(tsee coerce)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 81 in [PDL:9.8],
+     and essentially axiom @('completion-of-coerce') in [impl]
+     (except that the latter uses @(tsee cond)
+     instead of the outer @(tsee if))."))
+  (.equal (.coerce (?x) (?y))
+          (.if (.equal (?y) (quote-symbol (lisp-lsym "LIST")))
+               (.if (.stringp (?x))
+                    (.coerce (?x) (quote-symbol (lisp-lsym "LIST")))
+                    (.nil))
+               (.coerce (.make-character-list (?x))
+                        (.string)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-completion-of-denominator ()
+  :returns (term ltermp)
+  :short "Completion of @(tsee denominator)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 82 in [PDL:9.8],
+     and axiom @('completion-of-denominator') in [impl]."))
+  (.equal (.denominator (?x))
+          (.if (.rationalp (?x))
+               (.denominator (?x))
+               (.one))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-completion-of-imagpart ()
+  :returns (term ltermp)
+  :short "Completion of @(tsee imagpart)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 83 in [PDL:9.8],
+     and axiom @('completion-of-imagpart') in [impl]."))
+  (.equal (.imagpart (?x))
+          (.if (.acl2-numberp (?x))
+               (.imagpart (?x))
+               (.zero))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-completion-of-intern-in-package-of-symbol ()
+  :returns (term ltermp)
+  :short "Completion of @(tsee intern-in-package-of-symbol)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 84 in [PDL:9.8],
+     and axiom @('completion-of-intern-in-package-of-symbol') in [impl]."))
+  (.equal (.intern-in-package-of-symbol (?x) (?y))
+          (.if (.and$ (.stringp (?x))
+                      (.symbolp (?y)))
+               (.intern-in-package-of-symbol (?x) (?y))
+               (.nil))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-completion-of-numerator ()
+  :returns (term ltermp)
+  :short "Completion of @(tsee numerator)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 85 in [PDL:9.8],
+     and axiom @('completion-of-numerator') in [impl]."))
+  (.equal (.numerator (?x))
+          (.if (.rationalp (?x))
+               (.numerator (?x))
+               (.zero))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-completion-of-realpart ()
+  :returns (term ltermp)
+  :short "Completion of @(tsee realpart)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 86 in [PDL:9.8],
+     and axiom @('completion-of-realpart') in [impl]."))
+  (.equal (.realpart (?x))
+          (.if (.acl2-numberp (?x))
+               (.realpart (?x))
+               (.zero))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-completion-of-symbol-name ()
+  :returns (term ltermp)
+  :short "Completion of @(tsee symbol-name)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 87 in [PDL:9.8],
+     and axiom @('completion-of-symbol-name') in [impl]."))
+  (.equal (.symbol-name (?x))
+          (.if (.symbolp (?x))
+               (.symbol-name (?x))
+               (quote-string ""))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-completion-of-symbol-package-name ()
+  :returns (term ltermp)
+  :short "Completion of @(tsee symbol-package-name)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 88 in [PDL:9.8],
+     and axiom @('completion-of-symbol-package-name') in [impl]."))
+  (.equal (.symbol-package-name (?x))
+          (.if (.symbolp (?x))
+               (.symbol-package-name (?x))
+               (quote-string ""))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-acl2-count-type ()
+  :returns (term ltermp)
+  :short "Type of @(tsee acl2-count)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 95 in [PDL:10.1].
+     It has no corresponding axiom in [impl],
+     where this fact is the type prescription of @(tsee acl2-count)."))
+  (.and$ (.integerp (.acl2-count (?x)))
+         (.<= (.zero) (.acl2-count (?x)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-completion-of-pkg-imports ()
+  :returns (term ltermp)
+  :short "Completion of @(tsee pkg-imports)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL];
+     it is axiom @('completion-of-pkg-imports') in [impl]."))
+  (.equal (.pkg-imports (?x))
+          (.if (.stringp (?x))
+               (.pkg-imports (?x))
+               (.nil))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-symbol-listp-pkg-imports ()
+  :returns (term ltermp)
+  :short "Type of @(tsee pkg-imports)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL];
+     it is axiom @('symbol-listp-pkg-imports') in [impl]."))
+  (.symbol-listp (.pkg-imports (?pkg))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-no-duplicatesp-eq-pkg-imports ()
+  :returns (term ltermp)
+  :short "Absence of duplicates in the imports of packages."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL];
+     it is essentially axiom @('no-duplicatesp-eq-pkg-imports') in [impl]
+     (except that the latter uses the macro @(tsee no-duplicatesp-eq),
+     which is logically @(tsee no-duplicatesp-equal))."))
+  (.no-duplicatesp-equal (.pkg-imports (?pkg))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-symbolp-pkg-witness ()
+  :returns (term ltermp)
+  :short "Type of @(tsee pkg-witness)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL];
+     it is axiom @('symbolp-pkg-witness') in [impl]."))
+  (.symbolp (.pkg-witness (?x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-booleanp-bad-atom<= ()
+  :returns (term ltermp)
+  :short "Boolean-valuedness of @('bad-atom<=')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL];
+     it is axiom @('booleanp-bad-atom<=') in [impl]."))
+  (.or$ (.equal (.bad-atom<= (?x) (?y)) (.t))
+        (.equal (.bad-atom<= (?x) (?y)) (.nil))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-bad-atom<=-antisymmetric ()
+  :returns (term ltermp)
+  :short "Antisymmetry of @('bad-atom<=') on bad atoms."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL];
+     it is axiom @('bad-atom<=-antisymmetric') in [impl]."))
+  (.implies (.and$ (.bad-atom (?x))
+                   (.bad-atom (?y))
+                   (.bad-atom<= (?x) (?y))
+                   (.bad-atom<= (?y) (?x)))
+            (.equal (?x) (?y))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-bad-atom<=-transitive ()
+  :returns (term ltermp)
+  :short "Transitivity of @('bad-atom<=') on bad atoms."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL];
+     it is axiom @('bad-atom<=-transitive') in [impl]."))
+  (.implies (.and$ (.bad-atom<= (?x) (?y))
+                   (.bad-atom<= (?y) (?z))
+                   (.bad-atom (?x))
+                   (.bad-atom (?y))
+                   (.bad-atom (?z)))
+            (.bad-atom<= (?x) (?z))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-bad-atom<=-total ()
+  :returns (term ltermp)
+  :short "Totality of @('bad-atom<=') on bad atoms."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL];
+     it is axiom @('bad-atom<=-total') in [impl]."))
+  (.implies (.and$ (.bad-atom (?x))
+                   (.bad-atom (?y)))
+            (.or$ (.bad-atom<= (?x) (?y))
+                  (.bad-atom<= (?y) (?x)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; TODO: add more term axioms
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1657,6 +2086,33 @@
         (axiom-acl2-output-channel-package)
         (axiom-symbol-package-name-intern-in-package-of-symbol)
         (axiom-intern-in-package-of-symbol-is-identity)
+        (axiom-completion-of-+)
+        (axiom-completion-of-*)
+        (axiom-completion-of-unary-minus)
+        (axiom-completion-of-unary-/)
+        (axiom-completion-of-<)
+        (axiom-completion-of-car)
+        (axiom-completion-of-cdr)
+        (axiom-completion-of-char-code)
+        (axiom-completion-of-code-char)
+        (axiom-completion-of-complex)
+        (axiom-completion-of-coerce)
+        (axiom-completion-of-denominator)
+        (axiom-completion-of-imagpart)
+        (axiom-completion-of-intern-in-package-of-symbol)
+        (axiom-completion-of-numerator)
+        (axiom-completion-of-realpart)
+        (axiom-completion-of-symbol-name)
+        (axiom-completion-of-symbol-package-name)
+        (axiom-acl2-count-type)
+        (axiom-completion-of-pkg-imports)
+        (axiom-symbol-listp-pkg-imports)
+        (axiom-no-duplicatesp-eq-pkg-imports)
+        (axiom-symbolp-pkg-witness)
+        (axiom-booleanp-bad-atom<=)
+        (axiom-bad-atom<=-antisymmetric)
+        (axiom-bad-atom<=-transitive)
+        (axiom-bad-atom<=-total)
         ;; TODO: add more
   )
 
