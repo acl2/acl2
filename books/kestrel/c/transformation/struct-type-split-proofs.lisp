@@ -155,166 +155,6 @@
           c::member-type-list->name-list-of-member-types-of-member-values
           (c::x (c::value-struct->members val)))))
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define stsp-value-splitp ((old-val c::valuep)
-                           (newl-val c::valuep)
-                           (newr-val c::valuep)
-                           (old-tag c::identp)
-                           (newl-tag c::identp)
-                           (newr-tag c::identp)
-                           (old-members c::member-type-listp)
-                           (newl-members c::member-type-listp)
-                           (newr-members c::member-type-listp))
-  :returns (yes/no booleanp)
-  :short "Check if a struct value is split into two."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "We put this in the @('C') package
-     because it pertains to the language formalization
-     and is more general than C-to-C transformations.")
-   (xdoc::p
-    "We check whether the value @('old-val')
-     is split into the new values @('newl-val') and @('newr-val'),
-     where the @('l') and @('r') after @('new') stand for `left' and `right'.
-     By `split' we mean that the members (names and values) of @('old-val')
-     have been divided between @('newl-val') and @('newr-val'),
-     which have no extra members other than the ones from @('old-val').
-     We also check that each value has the given tag
-     and the given members with associated types,
-     and that it has no flexible array member."))
-  (and (c::struct-valuep old-val old-tag old-members nil)
-       (c::struct-valuep newl-val newl-tag newl-members nil)
-       (c::struct-valuep newr-val newr-tag newr-members nil)
-       (stsp-value-splitp-loop (c::value-struct->members old-val)
-                               (c::value-struct->members newl-val)
-                               (c::value-struct->members newr-val)))
-  :guard-hints
-  (("Goal" :in-theory (enable c::value-kind-when-struct-valuep)))
-  :prepwork
-  ((define stsp-value-splitp-loop ((old-memvals c::member-value-listp)
-                                   (newl-memvals c::member-value-listp)
-                                   (newr-memvals c::member-value-listp))
-     :returns (yes/no booleanp)
-     :parents nil
-     (b* (((when (endp old-memvals))
-           (and (endp newl-memvals)
-                (endp newr-memvals)))
-          (old-memval (car old-memvals)))
-       (cond ((member-equal (c::member-value-fix old-memval)
-                            (c::member-value-list-fix newl-memvals))
-              (and (not (member-equal (c::member-value-fix old-memval)
-                                      (c::member-value-list-fix newr-memvals)))
-                   (stsp-value-splitp-loop (cdr old-memvals)
-                                           (cdr newl-memvals)
-                                           newr-memvals)))
-             ((member-equal (c::member-value-fix old-memval)
-                            (c::member-value-list-fix newr-memvals))
-              (and (not (member-equal (c::member-value-fix old-memval)
-                                      (c::member-value-list-fix newl-memvals)))
-                   (stsp-value-splitp-loop (cdr old-memvals)
-                                           newl-memvals
-                                           (cdr newr-memvals))))
-             (t nil)))
-     :hooks
-     ((:fix :hints (("Goal"
-                     :induct t
-                     :in-theory (enable c::member-value-list-fix)))))
-
-     ///
-
-     (defruled value-struct-read-aux-when-stsp-value-splitp-loop
-       (implies (and (stsp-value-splitp-loop old-memvals
-                                             newl-memvals
-                                             newr-memvals)
-                     (no-duplicatesp-equal
-                      (c::member-value-list->name-list old-memvals)))
-                (and (implies (member-equal
-                               (c::ident-fix name)
-                               (c::member-value-list->name-list newl-memvals))
-                              (equal
-                               (c::value-struct-read-aux name newl-memvals)
-                               (c::value-struct-read-aux name old-memvals)))
-                     (implies (member-equal
-                               (c::ident-fix name)
-                               (c::member-value-list->name-list newr-memvals))
-                              (equal
-                               (c::value-struct-read-aux name newr-memvals)
-                               (c::value-struct-read-aux name old-memvals)))))
-       :induct t
-       :enable (c::value-struct-read-aux
-                c::member-value-list->name-list
-                c::member-value-list-fix
-                c::member-value->name-in-name-list-when-member-value-in-list
-                no-duplicatesp-equal
-                member-equal
-                lemma)
-       :prep-lemmas
-       ((defruled lemma
-          (implies (and (stsp-value-splitp-loop old-memvals
-                                                newl-memvals
-                                                newr-memvals)
-                        (no-duplicatesp-equal
-                         (c::member-value-list->name-list old-memvals)))
-                   (and (subsetp-equal
-                         (c::member-value-list->name-list newl-memvals)
-                         (c::member-value-list->name-list old-memvals))
-                        (subsetp-equal
-                         (c::member-value-list->name-list newr-memvals)
-                         (c::member-value-list->name-list old-memvals))))
-          :rule-classes :forward-chaining
-          :induct t
-          :enable (c::member-value-list->name-list
-                   c::member-value-list-fix
-                   c::member-value->name-in-name-list-when-member-value-in-list
-                   no-duplicatesp-equal
-                   subsetp-equal
-                   member-equal))))))
-
-  ///
-
-  (defruled struct-valuep-when-stsp-value-splitp
-    (implies (stsp-value-splitp old-val
-                                newl-val
-                                newr-val
-                                old-tag
-                                newl-tag
-                                newr-tag
-                                old-members
-                                newl-members
-                                newr-members)
-             (and (c::struct-valuep old-val old-tag old-members nil)
-                  (c::struct-valuep newl-val newl-tag newl-members nil)
-                  (c::struct-valuep newr-val newr-tag newr-members nil)))
-    :rule-classes :forward-chaining)
-
-  (defruled value-struct-read-when-stsp-value-splitp
-    (implies (and (stsp-value-splitp old-val
-                                     newl-val
-                                     newr-val
-                                     old-tag
-                                     newl-tag
-                                     newr-tag
-                                     old-members
-                                     newl-members
-                                     newr-members)
-                  (no-duplicatesp-equal
-                   (c::member-type-list->name-list old-members)))
-             (and (implies (c::member-type-lookup name newl-members)
-                           (equal (c::value-struct-read name newl-val)
-                                  (c::value-struct-read name old-val)))
-                  (implies (c::member-type-lookup name newr-members)
-                           (equal (c::value-struct-read name newr-val)
-                                  (c::value-struct-read name old-val)))))
-    :enable (c::value-struct-read
-             c::member-value-list->name-list-when-struct-valuep
-             c::member-type-lookup-iff-name-in-name-list)
-    :use (:instance value-struct-read-aux-when-stsp-value-splitp-loop
-                    (old-memvals (c::value-struct->members old-val))
-                    (newl-memvals (c::value-struct->members newl-val))
-                    (newr-memvals (c::value-struct->members newr-val)))))
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define stsp-process-const-old/new (const (name symbolp) (wrld plist-worldp))
@@ -536,6 +376,162 @@
   :short "An irrelevant scanning stage."
   :type stsp-stagep
   :body (stsp-stage-init))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define stsp-value-splitp ((old-val c::valuep)
+                           (newl-val c::valuep)
+                           (newr-val c::valuep)
+                           (old-tag c::identp)
+                           (newl-tag c::identp)
+                           (newr-tag c::identp)
+                           (old-members c::member-type-listp)
+                           (newl-members c::member-type-listp)
+                           (newr-members c::member-type-listp))
+  :returns (yes/no booleanp)
+  :short "Check if a struct value is split into two."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "We check whether the value @('old-val')
+     is split into the new values @('newl-val') and @('newr-val'),
+     where the @('l') and @('r') after @('new') stand for `left' and `right'.
+     By `split' we mean that the members (names and values) of @('old-val')
+     have been divided between @('newl-val') and @('newr-val'),
+     which have no extra members other than the ones from @('old-val').
+     We also check that each value has the given tag
+     and the given members with associated types,
+     and that it has no flexible array member."))
+  (and (c::struct-valuep old-val old-tag old-members nil)
+       (c::struct-valuep newl-val newl-tag newl-members nil)
+       (c::struct-valuep newr-val newr-tag newr-members nil)
+       (stsp-value-splitp-loop (c::value-struct->members old-val)
+                               (c::value-struct->members newl-val)
+                               (c::value-struct->members newr-val)))
+  :guard-hints
+  (("Goal" :in-theory (enable c::value-kind-when-struct-valuep)))
+  :prepwork
+  ((define stsp-value-splitp-loop ((old-memvals c::member-value-listp)
+                                   (newl-memvals c::member-value-listp)
+                                   (newr-memvals c::member-value-listp))
+     :returns (yes/no booleanp)
+     :parents nil
+     (b* (((when (endp old-memvals))
+           (and (endp newl-memvals)
+                (endp newr-memvals)))
+          (old-memval (car old-memvals)))
+       (cond ((member-equal (c::member-value-fix old-memval)
+                            (c::member-value-list-fix newl-memvals))
+              (and (not (member-equal (c::member-value-fix old-memval)
+                                      (c::member-value-list-fix newr-memvals)))
+                   (stsp-value-splitp-loop (cdr old-memvals)
+                                           (cdr newl-memvals)
+                                           newr-memvals)))
+             ((member-equal (c::member-value-fix old-memval)
+                            (c::member-value-list-fix newr-memvals))
+              (and (not (member-equal (c::member-value-fix old-memval)
+                                      (c::member-value-list-fix newl-memvals)))
+                   (stsp-value-splitp-loop (cdr old-memvals)
+                                           newl-memvals
+                                           (cdr newr-memvals))))
+             (t nil)))
+     :hooks
+     ((:fix :hints (("Goal"
+                     :induct t
+                     :in-theory (enable c::member-value-list-fix)))))
+
+     ///
+
+     (defruled value-struct-read-aux-when-stsp-value-splitp-loop
+       (implies (and (stsp-value-splitp-loop old-memvals
+                                             newl-memvals
+                                             newr-memvals)
+                     (no-duplicatesp-equal
+                      (c::member-value-list->name-list old-memvals)))
+                (and (implies (member-equal
+                               (c::ident-fix name)
+                               (c::member-value-list->name-list newl-memvals))
+                              (equal
+                               (c::value-struct-read-aux name newl-memvals)
+                               (c::value-struct-read-aux name old-memvals)))
+                     (implies (member-equal
+                               (c::ident-fix name)
+                               (c::member-value-list->name-list newr-memvals))
+                              (equal
+                               (c::value-struct-read-aux name newr-memvals)
+                               (c::value-struct-read-aux name old-memvals)))))
+       :induct t
+       :enable (c::value-struct-read-aux
+                c::member-value-list->name-list
+                c::member-value-list-fix
+                c::member-value->name-in-name-list-when-member-value-in-list
+                no-duplicatesp-equal
+                member-equal
+                lemma)
+       :prep-lemmas
+       ((defruled lemma
+          (implies (and (stsp-value-splitp-loop old-memvals
+                                                newl-memvals
+                                                newr-memvals)
+                        (no-duplicatesp-equal
+                         (c::member-value-list->name-list old-memvals)))
+                   (and (subsetp-equal
+                         (c::member-value-list->name-list newl-memvals)
+                         (c::member-value-list->name-list old-memvals))
+                        (subsetp-equal
+                         (c::member-value-list->name-list newr-memvals)
+                         (c::member-value-list->name-list old-memvals))))
+          :rule-classes :forward-chaining
+          :induct t
+          :enable (c::member-value-list->name-list
+                   c::member-value-list-fix
+                   c::member-value->name-in-name-list-when-member-value-in-list
+                   no-duplicatesp-equal
+                   subsetp-equal
+                   member-equal))))))
+
+  ///
+
+  (defruled struct-valuep-when-stsp-value-splitp
+    (implies (stsp-value-splitp old-val
+                                newl-val
+                                newr-val
+                                old-tag
+                                newl-tag
+                                newr-tag
+                                old-members
+                                newl-members
+                                newr-members)
+             (and (c::struct-valuep old-val old-tag old-members nil)
+                  (c::struct-valuep newl-val newl-tag newl-members nil)
+                  (c::struct-valuep newr-val newr-tag newr-members nil)))
+    :rule-classes :forward-chaining)
+
+  (defruled value-struct-read-when-stsp-value-splitp
+    (implies (and (stsp-value-splitp old-val
+                                     newl-val
+                                     newr-val
+                                     old-tag
+                                     newl-tag
+                                     newr-tag
+                                     old-members
+                                     newl-members
+                                     newr-members)
+                  (no-duplicatesp-equal
+                   (c::member-type-list->name-list old-members)))
+             (and (implies (c::member-type-lookup name newl-members)
+                           (equal (c::value-struct-read name newl-val)
+                                  (c::value-struct-read name old-val)))
+                  (implies (c::member-type-lookup name newr-members)
+                           (equal (c::value-struct-read name newr-val)
+                                  (c::value-struct-read name old-val)))))
+    :enable (c::value-struct-read
+             c::member-value-list->name-list-when-struct-valuep
+             c::member-type-lookup-iff-name-in-name-list)
+    :use (:instance value-struct-read-aux-when-stsp-value-splitp-loop
+                    (old-memvals (c::value-struct->members old-val))
+                    (newl-memvals (c::value-struct->members newl-val))
+                    (newr-memvals (c::value-struct->members newr-val)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
