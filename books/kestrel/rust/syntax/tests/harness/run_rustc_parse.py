@@ -45,6 +45,10 @@ PROBES = {
     'pattern-no-top-alt': ('#[cfg(any())] fn f() { let ', '\n; }\n'),
     'expression': ('#[cfg(any())] const C: () = ', '\n;\n'),
     'statements': ('#[cfg(any())] fn f() { ', '\n}\n'),
+    'items': ('#[cfg(any())] mod m { ', '\n}\n'),
+    'trait-items': ('#[cfg(any())] trait T { ', '\n}\n'),
+    'impl-items': ('#[cfg(any())] impl T { ', '\n}\n'),
+    'extern-items': ('#[cfg(any())] extern "C" { ', '\n}\n'),
 }
 
 

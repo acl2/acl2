@@ -31,89 +31,6 @@ examples of a tagged group before trusting it.
 import argparse, collections, json, os, re
 
 
-# The tokens of a text, roughly, as in gen_parse_tests.py.
-TOKEN = re.compile(r"\.\.\.|\.\.=|\.\.|::|=>|==|!=|<=|>=|->|<<=|>>=|&&|\|\||<<|>>"
-                   r"|'(?:[^'\\]|\\.)'|'\w+|\"(?:[^\"\\]|\\.)*\"|\w+|[^\s\w]")
-
-
-def group_end(toks, i):
-    """The index after the group that opens at toks[i]."""
-    depth = 0
-    for j in range(i, len(toks)):
-        if toks[j] in '([{':
-            depth += 1
-        elif toks[j] in ')]}':
-            depth -= 1
-            if depth == 0:
-                return j + 1
-    return len(toks)
-
-
-def angle_end(toks, i):
-    """The index after the generic arguments that open at toks[i],
-    a `<`, counting `>>` as two closing brackets."""
-    depth = 0
-    for j in range(i, len(toks)):
-        depth += {'<': 1, '<<': 2, '>': -1, '>>': -2}.get(toks[j], 0)
-        if depth <= 0:
-            return j + 1
-    return len(toks)
-
-
-def statement_macro(toks):
-    """Whether some statement of the token list starts as one that
-    rustc's parser reads as a macro invocation statement (SC29): a path
-    followed by `!` and a group in braces not followed by `.` or `?`,
-    or a group in parentheses or brackets followed by `;`.  A statement
-    starts at the start of the list, after a `;`, and after a group
-    in braces; outer attributes come first."""
-    starts = {0}
-    i = 0
-    while i < len(toks):
-        if toks[i] in '([{':
-            end = group_end(toks, i)
-            if toks[i] == '{':
-                starts.add(end)
-            i = end
-        else:
-            if toks[i] == ';':
-                starts.add(i + 1)
-            i += 1
-    for s in sorted(starts):
-        i = s
-        while i + 1 < len(toks) and toks[i] == '#' and toks[i + 1] == '[':
-            i = group_end(toks, i + 1)
-        if i < len(toks) and toks[i] == '::':
-            i += 1
-        if not (i < len(toks) and re.match(r'\w+$', toks[i])):
-            continue
-        i += 1
-        while i + 1 < len(toks) and toks[i] == '::':
-            if toks[i + 1] == '<':
-                i = angle_end(toks, i + 1)
-            elif toks[i + 1] == '(':
-                i = group_end(toks, i + 1)
-            else:
-                i += 2
-        if not (i + 1 < len(toks) and toks[i] == '!' and toks[i + 1] in '([{'):
-            continue
-        end = group_end(toks, i + 1)
-        after = toks[end] if end < len(toks) else ''
-        if (after not in ('.', '?')) if toks[i + 1] == '{' else after == ';':
-            return True
-    return False
-
-
-def block_contents(toks):
-    """The token lists of the contents of the groups in braces,
-    at every depth, that are not the argument of a macro invocation."""
-    out = []
-    for i, tok in enumerate(toks):
-        if tok == '{' and not (i > 0 and toks[i - 1] == '!'):
-            out.append(toks[i + 1:group_end(toks, i) - 1])
-    return out
-
-
 # Patterns of unstable features that rustc's parser accepts,
 # leaving them to a later check: box patterns, and `mut ref`
 # in the shorthand of a field of a struct pattern.
@@ -124,23 +41,25 @@ UNSTABLE_PATTERN = re.compile(r'\bbox\b|\bmut\s+ref\b')
 # and try blocks, with a warning.
 UNSTABLE_EXPRESSION = re.compile(r'\bstatic\s+(move\s+)?(\||\|\|)|\btry\s*\{')
 
+# Items of unstable features that rustc's parser accepts, leaving them
+# to a later check: `default` before an item (specialization), auto
+# traits, trait aliases, and `macro` definitions (decl_macro), the last
+# three with a warning; and, in an extern block, types (extern_types),
+# where the place is an extern block or the input has one.
+UNSTABLE_ITEM = re.compile(r'\bdefault\s+[a-z]|\bauto\s+trait\b|\btrait\b[^{;]*=|\bmacro\s+\w')
+UNSTABLE_EXTERN_ITEM = re.compile(r'\btype\b')
+UNSTABLE_EXTERN_BLOCK = re.compile(r'\bextern\b[^{};]*\{[^}]*\btype\b')
+
 
 def known_gaps(place, text):
-    tags = []
-    # A macro invocation statement, which comes with the items (P5):
-    # in the statements of a block, or in a block within the input.
-    # In a pattern, a group in braces holds the fields of a struct pattern.
-    toks = TOKEN.findall(text)
-    if place == 'statements' and statement_macro(toks):
-        tags.append('statement-macro')
-    elif (not place.startswith('pattern')
-          and any(statement_macro(b) for b in block_contents(toks))):
-        tags.append('statement-macro')
     # Syntax of unstable features, which the parser does not cover.
-    if ((place.startswith('pattern') and UNSTABLE_PATTERN.search(text))
-            or (not place.startswith('pattern') and UNSTABLE_EXPRESSION.search(text))):
-        tags.append('unstable')
-    return tags
+    if place.startswith('pattern'):
+        unstable = UNSTABLE_PATTERN.search(text)
+    else:
+        unstable = (UNSTABLE_EXPRESSION.search(text) or UNSTABLE_ITEM.search(text)
+                    or UNSTABLE_EXTERN_BLOCK.search(text)
+                    or (place == 'extern-items' and UNSTABLE_EXTERN_ITEM.search(text)))
+    return ['unstable'] if unstable else []
 
 
 REJECTED = (':LEX', ':UNBAL', ':PARSE')

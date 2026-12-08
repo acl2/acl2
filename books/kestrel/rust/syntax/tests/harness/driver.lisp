@@ -41,7 +41,8 @@
                           source-unitp-when-result-not-error
                           typep-when-result-not-error
                           generic-paramsp-when-result-not-error
-                          where-clausep-when-result-not-error)))
+                          where-clausep-when-result-not-error
+                          cratep-when-result-not-error)))
 
 (defrulel nat-listp-of-nthcdr
   (implies (nat-listp x)
@@ -728,7 +729,12 @@
 ; followed by ;
 ; for :expression, an expression, followed by ;
 ; for :statements, the statements of a block, which are parsed,
-; and checked, as a block in braces.
+; and checked, as a block in braces;
+; for :items, the inner attributes and items of a module,
+; which are parsed, and checked, as a crate;
+; for :trait-items, :impl-items, and :extern-items,
+; the items of a trait, of an implementation, and of an extern block,
+; which are parsed, and checked, as a crate with that item.
 ; It returns the number of tests.
 
 (define rv-parse-testp (x)
@@ -957,6 +963,43 @@
         :derivation))
     :ok))
 
+(define rv-parse-crate ((trees token-tree-listp))
+  :parents nil
+  (b* ((crate (parse-crate trees))
+       ((when (reserrp crate)) :parse)
+       (crate-trees (crate-token-trees crate))
+       ((unless (token-tree-list-glues-p crate-trees trees)) :glue)
+       ((unless (crate-grammaticalp crate)) :grammatical)
+       (crate2 (parse-crate crate-trees))
+       ((unless (and (not (reserrp crate2))
+                     (equal (crate-erase-info crate2)
+                            (crate-erase-info crate))))
+        :reparse)
+       ((unless (rv-derivation-okp (crate-derivation crate)
+                                   "crate"
+                                   crate-trees))
+        :derivation))
+    :ok))
+
+; The items of a trait, of an implementation, and of an extern block
+; are parsed, and checked, as a crate with that item,
+; whose group in braces holds the token trees of the input.
+
+(define rv-parse-braced-items ((before stringp)
+                               (trees token-tree-listp)
+                               (edition rust::editionp))
+  :parents nil
+  (b* ((toks (tokenize-rust-from-string before edition))
+       ((when (reserrp toks)) :lex)
+       (before-trees (build-token-trees toks))
+       ((when (reserrp before-trees)) :unbal))
+    (rv-parse-crate
+     (append before-trees
+             (list (make-token-tree-delimited :delim (delim-brace)
+                                              :open-span (irr-span)
+                                              :trees trees
+                                              :close-span (irr-span)))))))
+
 (define rv-parse1 ((place symbolp) (nats nat-listp) (edition rust::editionp))
   :parents nil
   (b* ((nats (rv-normalize nats))
@@ -973,6 +1016,10 @@
       (:pattern-no-top-alt (rv-parse-pattern-no-top-alt trees (rv-semicolon)))
       (:expression (rv-parse-expression trees (rv-semicolon)))
       (:statements (rv-parse-statements trees))
+      (:items (rv-parse-crate trees))
+      (:trait-items (rv-parse-braced-items "trait T" trees edition))
+      (:impl-items (rv-parse-braced-items "impl T" trees edition))
+      (:extern-items (rv-parse-braced-items "extern \"C\"" trees edition))
       (otherwise :place))))
 
 (define rv-parse ((tests rv-parse-test-listp)
