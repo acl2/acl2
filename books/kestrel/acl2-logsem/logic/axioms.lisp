@@ -934,6 +934,161 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define axiom-rational-implies1 ()
+  :returns (term ltermp)
+  :short "Integer numerators and positive integer denominators of rationals."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 30 in [PDL:9.4],
+     and axiom @('rational-implies1') in [impl]."))
+  (.implies (.rationalp (?x))
+            (.and$ (.integerp (.denominator (?x)))
+                   (.integerp (.numerator (?x)))
+                   (.< (.zero) (.denominator (?x))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-rational-implies2 ()
+  :returns (term ltermp)
+  :short "Rationals as quotients of their numerators and denominators."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 31 in [PDL:9.4],
+     and essentially axiom @('rational-implies2') in [impl]
+     (except that the latter swaps the two factors)."))
+  (.implies (.rationalp (?x))
+            (.equal (.mul$ (.numerator (?x)) (.inv (.denominator (?x))))
+                    (?x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-complex-implies1 ()
+  :returns (term ltermp)
+  :short "Rationality of real and imaginary parts."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 32 in [PDL:9.4],
+     and essentially axiom @('complex-implies1') in [impl]
+     (except that the latter uses the macro @(tsee real/rationalp),
+     which abbreviates @(tsee rationalp) outside ACL2(r))."))
+  (.and$ (.rationalp (.realpart (?x)))
+         (.rationalp (.imagpart (?x)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-complex-definition ()
+  :returns (term ltermp)
+  :short "Definition of @(tsee complex) on rationals."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 33 in [PDL:9.4],
+     and essentially axiom @('complex-definition') in [impl]
+     (except that the latter uses the macro @(tsee real/rationalp),
+     which abbreviates @(tsee rationalp) outside ACL2(r))."))
+  (.implies (.and$ (.rationalp (?x))
+                   (.rationalp (?y)))
+            (.equal (.complex (?x) (?y))
+                    (.add$ (?x) (.mul$ (quote-complex 0 1) (?y))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-square-of-i ()
+  :returns (term ltermp)
+  :short "Square of the imaginary unit."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 34 in [PDL:9.4].
+     It has no corresponding axiom in [impl],
+     where this equality is built into evaluation."))
+  (.equal (.mul$ (quote-complex 0 1) (quote-complex 0 1))
+          (quote-int -1)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-nonzero-imagpart ()
+  :returns (term ltermp)
+  :short "Non-zero imaginary parts of complex rationals."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 35 in [PDL:9.4],
+     and essentially axiom @('nonzero-imagpart') in [impl]
+     (except that the latter uses
+     the macro @(tsee complex/complex-rationalp),
+     which abbreviates @(tsee complex-rationalp) outside ACL2(r))."))
+  (.implies (.complex-rationalp (?x))
+            (.not (.equal (.zero) (.imagpart (?x))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-realpart-imagpart-elim ()
+  :returns (term ltermp)
+  :short "Reconstruction of numbers from their real and imaginary parts."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 36 in [PDL:9.4],
+     and axiom @('realpart-imagpart-elim') in [impl]."))
+  (.implies (.acl2-numberp (?x))
+            (.equal (.complex (.realpart (?x)) (.imagpart (?x))) (?x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-realpart-complex ()
+  :returns (term ltermp)
+  :short "Real part of @(tsee complex) on rationals."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 37 in [PDL:9.4],
+     and essentially axiom @('realpart-complex') in [impl]
+     (except that the latter uses the macro @(tsee real/rationalp),
+     which abbreviates @(tsee rationalp) outside ACL2(r))."))
+  (.implies (.and$ (.rationalp (?x))
+                   (.rationalp (?y)))
+            (.equal (.realpart (.complex (?x) (?y)))
+                    (?x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-imagpart-complex ()
+  :returns (term ltermp)
+  :short "Imaginary part of @(tsee complex) on rationals."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 38 in [PDL:9.4],
+     and essentially axiom @('imagpart-complex') in [impl]
+     (except that the latter uses the macro @(tsee real/rationalp),
+     which abbreviates @(tsee rationalp) outside ACL2(r))."))
+  (.implies (.and$ (.rationalp (?x))
+                   (.rationalp (?y)))
+            (.equal (.imagpart (.complex (?x) (?y)))
+                    (?y))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-nonnegative-product ()
+  :returns (term ltermp)
+  :short "Non-negativity of squares of rationals."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 39 in [PDL:9.4],
+     while axiom @('nonnegative-product') in [impl]
+     also has the conjunct @('(real/rationalp (* x x))') in the conclusion
+     (and uses the macro @(tsee real/rationalp),
+     which abbreviates @(tsee rationalp) outside ACL2(r))."))
+  (.implies (.rationalp (?x))
+            (.<= (.zero) (.mul$ (?x) (?x)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; TODO: add more term axioms
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -959,5 +1114,15 @@
         (axiom-zero)
         (axiom-trichotomy)
         (axiom-positive)
+        (axiom-rational-implies1)
+        (axiom-rational-implies2)
+        (axiom-complex-implies1)
+        (axiom-complex-definition)
+        (axiom-square-of-i)
+        (axiom-nonzero-imagpart)
+        (axiom-realpart-imagpart-elim)
+        (axiom-realpart-complex)
+        (axiom-imagpart-complex)
+        (axiom-nonnegative-product)
         ;; TODO: add more
   ))
