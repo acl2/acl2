@@ -773,85 +773,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define stsp-static-equiv ((mapping stsp-mappingp))
-  :returns (event pseudo-event-formp)
-  :short "Generate the equivalence predicate on old and new static store."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is a wrapper of @(tsee stsp-static-splitp),
-     to which it passes the mapping."))
-  (b* ((mapping (stsp-mapping-fix mapping))
-       ((stsp-mapping mapping) mapping)
-       (event
-        `(define static-equivp ((old-static c::scopep)
-                                (new-static c::scopep))
-           :returns (yes/no booleanp
-                            :hints
-                            (("Goal"
-                              :in-theory '(static-equivp
-                                           booleanp-of-stsp-static-splitp))))
-           (stsp-static-splitp old-static new-static ',mapping)
-           :guard-simplify :limited
-           :guard-hints (("Goal" :in-theory '((:e stsp-mappingp))))
-           :hooks
-           ((:fix
-             :hints
-             (("Goal"
-               :in-theory '(static-equivp
-                            stsp-static-splitp-of-scope-fix-old-static
-                            stsp-static-splitp-of-scope-fix-new-static)))))
-           ///
-           (defruled struct-value-splitp-when-static-equivp
-             (b* ((old-var+val (omap::assoc ',mapping.old-name old-static))
-                  (newl-var+val (omap::assoc ',mapping.newl-name new-static))
-                  (newr-var+val (omap::assoc ',mapping.newr-name new-static)))
-               (implies (and (static-equivp old-static new-static)
-                             (c::scopep old-static)
-                             (c::scopep new-static)
-                             old-var+val)
-                        (and newl-var+val
-                             newr-var+val
-                             (stsp-value-splitp (cdr old-var+val)
-                                                (cdr newl-var+val)
-                                                (cdr newr-var+val)
-                                                ',mapping.old-tag
-                                                ',mapping.newl-tag
-                                                ',mapping.newr-tag
-                                                ',mapping.old-memtypes
-                                                ',mapping.newl-memtypes
-                                                ',mapping.newr-memtypes))))
-             :use (:instance struct-value-splitp-when-stsp-static-splitp
-                             (mapping ',mapping))
-             :in-theory '(static-equivp
-                          (:e stsp-mapping->old-tag)
-                          (:e stsp-mapping->newl-tag)
-                          (:e stsp-mapping->newr-tag)
-                          (:e stsp-mapping->old-memtypes)
-                          (:e stsp-mapping->newl-memtypes)
-                          (:e stsp-mapping->newr-memtypes)
-                          (:e stsp-mapping->old-name)
-                          (:e stsp-mapping->newl-name)
-                          (:e stsp-mapping->newr-name)))
-           (defruled assoc-when-static-equivp
-             (implies (and (c::scopep old-static)
-                           (c::scopep new-static)
-                           (static-equivp old-static new-static)
-                           (not (equal var ',mapping.old-name))
-                           (not (equal var ',mapping.newl-name))
-                           (not (equal var ',mapping.newr-name)))
-                      (equal (omap::assoc var old-static)
-                             (omap::assoc var new-static)))
-             :use (:instance assoc-when-stsp-static-splitp
-                             (mapping ',mapping))
-             :in-theory '(static-equivp
-                          (:e stsp-mapping->old-name)
-                          (:e stsp-mapping->newl-name)
-                          (:e stsp-mapping->newr-name))))))
-    event))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 (define stsp-object-hyps ((mapping stsp-mappingp)
                           (old-compst-var symbolp)
                           (new-compst-var symbolp))
@@ -886,10 +807,12 @@
   (xdoc::topstring
    (xdoc::p
     "This says that
-     the static stores are equivalent,
+     the static stores are related by @(tsee stsp-static-splitp)
+     (to which we pass the mapping),
      the frame stacks are the same,
      and the heaps are the same."))
-  (b* (((stsp-mapping mapping) mapping)
+  (b* ((mapping (stsp-mapping-fix mapping))
+       ((stsp-mapping mapping) mapping)
        (obj-hyps (stsp-object-hyps mapping 'old-compst 'new-compst))
        (event
         `(define compustate-equivp ((old-compst c::compustatep)
@@ -900,14 +823,18 @@
                               :in-theory
                               '(booleanp-compound-recognizer
                                 compustate-equivp))))
-           (and (static-equivp (c::compustate->static old-compst)
-                               (c::compustate->static new-compst))
+           (and (stsp-static-splitp (c::compustate->static old-compst)
+                                    (c::compustate->static new-compst)
+                                    ',mapping)
                 (equal (c::compustate->frames old-compst)
                        (c::compustate->frames new-compst))
                 (equal (c::compustate->heap old-compst)
                        (c::compustate->heap new-compst)))
            :guard-simplify :limited
-           :guard-hints (("Goal" :in-theory '(c::scopep-of-compustate->static)))
+           :guard-hints
+           (("Goal"
+             :in-theory '(c::scopep-of-compustate->static
+                          (:e stsp-mappingp))))
            :hooks
            ((:fix
              :hints
@@ -923,8 +850,8 @@
                                        (c::push-frame frame new-compst))
                     (compustate-equivp old-compst new-compst))
              :in-theory
-             '(static-equivp-scope-equiv-congruence-on-new-static
-               static-equivp-scope-equiv-congruence-on-old-static
+             '(stsp-static-splitp-scope-equiv-congruence-on-new-static
+               stsp-static-splitp-scope-equiv-congruence-on-old-static
                compustate-equivp
                c::push-frame
                c::compustate->frames-of-compustate
@@ -942,8 +869,8 @@
                       (compustate-equivp (c::pop-frame old-compst)
                                          (c::pop-frame new-compst)))
              :in-theory
-             '(static-equivp-scope-equiv-congruence-on-new-static
-               static-equivp-scope-equiv-congruence-on-old-static
+             '(stsp-static-splitp-scope-equiv-congruence-on-new-static
+               stsp-static-splitp-scope-equiv-congruence-on-old-static
                compustate-equivp
                c::pop-frame
                c::compustate->frames-of-compustate
@@ -990,15 +917,25 @@
                     (type (c::type-struct ',mapping.newr-tag))
                     (compst new-compst))
                    (:instance
-                    struct-value-splitp-when-static-equivp
+                    struct-value-splitp-when-stsp-static-splitp
                     (old-static (c::compustate->static old-compst))
-                    (new-static (c::compustate->static new-compst))))
+                    (new-static (c::compustate->static new-compst))
+                    (mapping ',mapping)))
              :in-theory
              '(compustate-equivp
                c::scopep-of-compustate->static
                c::assoc-static-when-compustate-has-static-var-with-type-p
                (:e c::ident-fix)
-               (:e c::identp)))
+               (:e c::identp)
+               (:e stsp-mapping->old-tag)
+               (:e stsp-mapping->newl-tag)
+               (:e stsp-mapping->newr-tag)
+               (:e stsp-mapping->old-memtypes)
+               (:e stsp-mapping->newl-memtypes)
+               (:e stsp-mapping->newr-memtypes)
+               (:e stsp-mapping->old-name)
+               (:e stsp-mapping->newl-name)
+               (:e stsp-mapping->newr-name)))
            (defruled objdesign-of-var-when-compustate-equivp
              (implies (and (compustate-equivp old-compst new-compst)
                            (not (equal (c::ident-fix var) ',mapping.old-name))
@@ -1006,15 +943,19 @@
                            (not (equal (c::ident-fix var) ',mapping.newr-name)))
                       (equal (c::objdesign-of-var var old-compst)
                              (c::objdesign-of-var var new-compst)))
-             :use (:instance assoc-when-static-equivp
+             :use (:instance assoc-when-stsp-static-splitp
                              (var (c::ident-fix var))
                              (old-static (c::compustate->static old-compst))
-                             (new-static (c::compustate->static new-compst)))
+                             (new-static (c::compustate->static new-compst))
+                             (mapping ',mapping))
              :in-theory '(compustate-equivp
                           c::objdesign-of-var
                           c::top-frame
                           c::compustate-frames-number
-                          c::scopep-of-compustate->static))
+                          c::scopep-of-compustate->static
+                          (:e stsp-mapping->old-name)
+                          (:e stsp-mapping->newl-name)
+                          (:e stsp-mapping->newr-name)))
            (defruled read-object-when-compustate-equivp
              (implies (and (compustate-equivp old-compst new-compst)
                            (not (equal (c::ident-fix var) ',mapping.old-name))
@@ -1029,10 +970,11 @@
                              (c::read-object (c::objdesign-of-var var
                                                                   new-compst)
                                              new-compst)))
-             :use ((:instance assoc-when-static-equivp
+             :use ((:instance assoc-when-stsp-static-splitp
                               (var (c::ident-fix var))
                               (old-static (c::compustate->static old-compst))
-                              (new-static (c::compustate->static new-compst)))
+                              (new-static (c::compustate->static new-compst))
+                              (mapping ',mapping))
                    objdesign-of-var-when-compustate-equivp
                    (:instance c::objdesign-kind-of-objdesign-of-var
                               (c::var var)
@@ -1043,7 +985,10 @@
                           c::scopep-of-compustate->static
                           c::objdesign-static->name-of-objdesign-of-var
                           member-equal
-                          (:e equal)))
+                          (:e equal)
+                          (:e stsp-mapping->old-name)
+                          (:e stsp-mapping->newl-name)
+                          (:e stsp-mapping->newr-name)))
            (defruled compustate-has-var-with-type-p-when-compustate-equivp
              (implies (and (compustate-equivp old-compst new-compst)
                            (not (equal (c::ident-fix var) ',mapping.old-name))
@@ -1787,8 +1732,7 @@
      and the tag of the new right structure type.")
    (xdoc::p
     "If everything checks out, we generate
-     the equivalence predicate on old and new static stores
-     and the equivalence predicate on the old and new computation states.")
+     the equivalence predicate on the old and new computation states.")
    (xdoc::p
     "We also return the mapping of the old and new struct tags and objects,
      in which we put the members of the struct types,
@@ -1815,7 +1759,6 @@
                                    :old-name old-name
                                    :newl-name newl-name
                                    :newr-name newr-name))
-       (static-equiv-pred (stsp-static-equiv mapping))
        (compustate-equiv-pred (stsp-compustate-equiv mapping))
        (exec-congs (stsp-exec-expr-congruences mapping))
        (exec-old-struct (stsp-exec-struct-thm 'old old-name old-tag))
@@ -1823,8 +1766,7 @@
        (exec-newr-struct (stsp-exec-struct-thm 'newr newr-name newr-tag))
        (exec-members (stsp-exec-mem-eq old-memtypes mapping)))
     (retok mapping
-           (append (list static-equiv-pred
-                         compustate-equiv-pred)
+           (append (list compustate-equiv-pred)
                    exec-congs
                    (list exec-old-struct
                          exec-newl-struct
