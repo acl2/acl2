@@ -98,6 +98,8 @@
 (include-book "hangul-syllable-boundaries")
 (include-book "word-break-tables")
 (include-book "word-break")
+(include-book "word-boundaries")
+(include-book "word-boundaries-grapheme-clusters")
 (include-book "lowercase")
 (include-book "uppercase")
 (include-book "alphabetic")
@@ -291,14 +293,15 @@
       see @(see alphabetic), @(see lowercase), @(see uppercase),
       @(see cased) and @(see case-ignorable).
       The @('Word_Break') property,
-      which the definition of the case-ignorable characters uses:
+      which the definition of the case-ignorable characters
+      and the word boundaries use:
       see @(see word-break-property).")
     (xdoc::li
      "The simple and full case mappings of the characters,
       the conversions of a string to uppercase and to lowercase,
       in which the capital sigma at the end of a word
       becomes the final small sigma,
-      the conversion of a word to titlecase,
+      the conversion of a string to titlecase, word by word,
       and the properties that say whether these conversions
       change a character,
       with the proofs that the two kinds of mappings agree
@@ -411,6 +414,23 @@
       with the proof that they determine the clusters of the rules:
       see @(see grapheme-cluster-regular-expressions)
       and @(see grapheme-cluster-regex-equivalence).")
+    (xdoc::li
+     "The words of a text,
+      with the rules of Unicode Text Segmentation
+      that define their boundaries:
+      see @(see word-boundaries).
+      The theorem that a word boundary is a boundary
+      of the legacy grapheme clusters,
+      except where they pair regional indicators,
+      and of the extended ones,
+      except where they also keep a spacing mark, a prepended character
+      or a conjunct with what is next to it,
+      and texts with a word boundary inside a grapheme cluster
+      of each variant,
+      although [UAX #29, Section 6.1] says that the word boundaries
+      never fall inside grapheme clusters;
+      and canonically equivalent texts with different words:
+      see @(see word-boundaries-and-grapheme-clusters).")
     (xdoc::li
      "The @('Hangul_Syllable_Type') property,
       and the syllable blocks of the Hangul script:
@@ -579,6 +599,15 @@
       which loads @('grapheme-cluster-regexes')
       and @('grapheme-cluster-states').")
     (xdoc::li
+     "@('kestrel/unicode/word-boundaries')
+      for @(tsee words) and @(tsee word-boundary-p),
+      which loads @('word-break') and @('emoji');
+      @('kestrel/unicode/word-boundaries-grapheme-clusters')
+      for the theorems about the word boundaries
+      and the grapheme clusters,
+      which loads @('word-boundaries'), @('grapheme-clusters')
+      and @('normalization').")
+    (xdoc::li
      "@('kestrel/unicode/variation-sequences')
       for @(tsee variation-sequence-p),
       @(tsee standardized-variation-sequence-p)
@@ -626,9 +655,10 @@
       @(tsee titlecase-mapping) and the simple case mappings,
       which loads only the tables of the case mappings;
       @('kestrel/unicode/case-conversions')
-      for @(tsee to-uppercase), @(tsee to-lowercase)
-      and @(tsee to-titlecase-word),
-      which loads @('case-mappings'), @('cased') and @('case-ignorable');
+      for @(tsee to-uppercase), @(tsee to-lowercase),
+      @(tsee to-titlecase) and @(tsee to-titlecase-word),
+      which loads @('case-mappings'), @('cased'), @('case-ignorable')
+      and @('word-boundaries');
       @('kestrel/unicode/case-folding')
       for @(tsee full-case-folding), @(tsee simple-case-folding)
       and @(tsee to-casefold),
@@ -857,7 +887,7 @@
      the whole normalization conformance test
      of the Unicode Character Database,
      the conformance tests of the bidirectional algorithm,
-     and the test of the grapheme clusters,
+     and the tests of the grapheme clusters and of the word boundaries,
      for each supported version.
      In addition, the results of the functions of this library
      on every code point have been compared with those of
@@ -870,6 +900,10 @@
      and what was compared.
      The sets of emoji that are recommended for general interchange
      have been compared with those of the ICU library too,
+     the grapheme clusters and the words of random strings
+     with those of the ICU library and of a Rust crate,
+     the conversions of random strings to titlecase
+     with those of the ICU library,
      and the encoders and decoders of UTF-16 and UTF-32
      with the codecs of Python.")
    (xdoc::h3 "References")
@@ -977,6 +1011,7 @@
                     grapheme-cluster-break-property
                     grapheme-extend
                     indic-conjunct-break-property
+                    word-boundaries
                     word-break-property
                     east-asian-width-property
                     line-break-ambiguous

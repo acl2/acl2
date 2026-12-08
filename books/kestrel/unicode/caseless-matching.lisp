@@ -108,8 +108,9 @@
      and for its toUppercase and its toTitlecase
      when it does not contain U+0131 LATIN SMALL LETTER DOTLESS I:
      the theorems in @(see case-folding-theorems) say why.
-     The theorem about toTitlecase is about a string that is one word
-     (see @(tsee to-titlecase-word))."))
+     For toTitlecase, there is a theorem
+     about @(tsee to-titlecase) and one
+     about @(tsee to-titlecase-word), its form for one word."))
 
   (defrule caseless-match-p-of-to-lowercase
     (caseless-match-p (to-lowercase cps ver) cps ver)
@@ -123,6 +124,11 @@
   (defrule caseless-match-p-of-to-titlecase-word
     (implies (not (member-equal #x0131 (code-point-list-fix cps)))
              (caseless-match-p (to-titlecase-word cps ver) cps ver))
+    :enable caseless-match-p)
+
+  (defrule caseless-match-p-of-to-titlecase
+    (implies (not (member-equal #x0131 (code-point-list-fix cps)))
+             (caseless-match-p (to-titlecase cps ver) cps ver))
     :enable caseless-match-p))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

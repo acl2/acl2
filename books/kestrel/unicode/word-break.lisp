@@ -34,8 +34,7 @@
      See @(see word-break-tables) for its values.
      We take it from the file @('auxiliary/WordBreakProperty.txt')
      of the Unicode Character Database, for each supported version.
-     The rules of the word boundaries are not modeled
-     (see @(see unicode-coverage)).")
+     The rules of the word boundaries are in @(see word-boundaries).")
    (xdoc::p
     "The definition of the case-ignorable characters
      [Unicode, Section 3.13, D136] uses three values of this property:

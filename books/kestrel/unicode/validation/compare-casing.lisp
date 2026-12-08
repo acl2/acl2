@@ -33,6 +33,13 @@
 ; its two conversions, as the other implementation gives them.
 ; The function counts the cases where both conversions of this library
 ; are the same, and prints the others, up to ten of them.
+;
+; The book also defines a function that compares the conversions of strings
+; to titlecase of this library (the function to-titlecase)
+; with those of ICU, which the script icu-titlecase.py writes,
+; in a file of the same kind, whose cases have the form
+;
+;   (code-points titlecase).
 
 (program)
 
@@ -65,6 +72,39 @@
                 state))
        ((mv same different)
         (compare-casing-cases (car objects) ver 0 0)))
+    (prog2$ (cw "~x0 cases: ~x1 the same, ~x2 different.~%"
+                (+ same different) same different)
+            state)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defun compare-titlecase-cases (cases ver same different)
+  (cond ((endp cases) (mv same different))
+        (t (b* ((case (car cases))
+                (cps (first case))
+                (title (to-titlecase cps ver)))
+             (if (equal title (second case))
+                 (compare-titlecase-cases (cdr cases) ver
+                                          (+ 1 same) different)
+               (prog2$
+                (and (< different 10)
+                     (cw "Different: ~x0~%  here ~x1,~%  there ~x2~%"
+                         cps title (second case)))
+                (compare-titlecase-cases (cdr cases) ver
+                                         same (+ 1 different))))))))
+
+; Compare the cases of a file.  For example:
+;   (compare-titlecase (version-v18.0.0) "/tmp/titlecase-18.lsp" state)
+
+(defun compare-titlecase (ver filename state)
+  (declare (xargs :stobjs state))
+  (b* (((mv objects state) (acl2::read-file-objects filename state))
+       ((unless (and (consp objects)
+                     (true-listp (car objects))))
+        (prog2$ (er hard? 'compare-titlecase "Cannot read ~x0." filename)
+                state))
+       ((mv same different)
+        (compare-titlecase-cases (car objects) ver 0 0)))
     (prog2$ (cw "~x0 cases: ~x1 the same, ~x2 different.~%"
                 (+ same different) same different)
             state)))

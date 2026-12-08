@@ -15,6 +15,7 @@
 (include-book "cased")
 (include-book "case-ignorable")
 (include-book "case-mappings")
+(include-book "word-boundaries")
 
 (include-book "data/v16.0.0/case-mappings")
 (include-book "data/v17.0.0/case-mappings")
@@ -40,11 +41,12 @@
      (see @(see case-mappings)),
      and use the mappings that depend on the context of a character
      [Unicode, Section 3.13.1, D138 and Table 3-17].
-     The third one needs the word boundaries of X
-     [UAX #29, Section 4.1],
-     which this library does not have;
-     here it is defined for a string that is one word:
-     see @(tsee to-titlecase-word).")
+     The third one finds the word boundaries of X
+     [UAX #29, Section 4.1] (see @(see word-boundaries)),
+     and maps the first cased character of each word
+     to its titlecase mapping:
+     see @(tsee to-titlecase),
+     and @(tsee to-titlecase-word) for a string that is one word.")
    (xdoc::p
     "The mappings that depend on the context
      are the lines of @('SpecialCasing.txt')
@@ -341,9 +343,159 @@
      for why its context does not matter),
      and the characters after F are converted
      as by @(tsee to-lowercase), in their context in X.
-     The function does not check that X is one word."))
+     The function does not check that X is one word.
+     On a string that is one word, it is @(tsee to-titlecase):
+     see @(see to-titlecase-of-one-word)."))
   (to-titlecase-word-from nil cps ver)
   :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define to-titlecase-from ((before code-point-listp)
+                           (cps code-point-listp)
+                           (titled booleanp)
+                           (ver versionp))
+  :returns (new-cps code-point-listp)
+  :short "The default case conversion toTitlecase(X)
+          of the rest of a string, in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The list @('cps') has the characters that are left to convert,
+     and the list @('before') the characters of the string before them,
+     the nearest first;
+     these are part of the context of the characters,
+     and are not converted.
+     The flag @('titled') says whether there is a cased character
+     between the last word boundary before @('cps') and @('cps'):
+     the first one, F, has been mapped to its @('Titlecase_Mapping').
+     At a word boundary, the flag is reset.
+     See @(tsee to-titlecase)."))
+  (b* (((when (endp cps)) nil)
+       (cp (code-point-fix (car cps)))
+       (titled (and titled
+                    (not (word-boundary-p before cps ver))))
+       (new-before (cons cp (code-point-list-fix before))))
+    (cond (titled
+           (append (lowercase-mapping-in-context cp before (cdr cps) ver)
+                   (to-titlecase-from new-before (cdr cps) t ver)))
+          ((cased-p cp ver)
+           (append (titlecase-mapping cp ver)
+                   (to-titlecase-from new-before (cdr cps) t ver)))
+          (t (cons cp (to-titlecase-from new-before (cdr cps) nil ver)))))
+  :measure (acl2-count cps)
+  :hooks nil
+
+  ///
+
+  (fty::deffixequiv to-titlecase-from
+    :args (before cps ver)
+    :hints (("Goal"
+             :induct (to-titlecase-from before cps titled ver)
+             :expand ((to-titlecase-from before cps titled ver)
+                      (to-titlecase-from (code-point-list-fix before)
+                                         cps titled ver)
+                      (to-titlecase-from before
+                                         (code-point-list-fix cps)
+                                         titled ver)
+                      (to-titlecase-from before cps titled
+                                         (version-fix ver)))))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define to-titlecase ((cps code-point-listp) (ver versionp))
+  :returns (new-cps code-point-listp)
+  :short "The default case conversion toTitlecase(X) of a string,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The conversion toTitlecase(X) finds the word boundaries of X
+     (see @(see word-boundaries)),
+     and maps the first cased character F after each boundary
+     to its @('Titlecase_Mapping')
+     and the characters after F up to the next boundary
+     to their @('Lowercase_Mapping')
+     [Unicode, Section 3.13.2, R3].
+     The characters between a boundary and F are not changed.
+     A word without a cased character is not changed either:
+     the first cased character after its start
+     is in a later word, which also starts at a boundary.
+     F is mapped to its @('Titlecase_Mapping')
+     (see @(see final-sigma-casing-theorems)
+     for why its context does not matter),
+     and the characters after F are converted
+     as by @(tsee to-lowercase), in their context in X,
+     which can go past the boundaries of their word."))
+  (to-titlecase-from nil cps nil ver)
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defsection to-titlecase-of-one-word
+  :short "On a string that is one word,
+          @(tsee to-titlecase) is @(tsee to-titlecase-word)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A string is one word when it has no word boundary
+     between two of its characters:
+     @(tsee words) gives at most one word.
+     Then the only boundary that @(tsee to-titlecase) finds
+     is at the start of the string."))
+
+  ;; The lemmas write "one word" as (not (cdr (words-from ...))),
+  ;; to which ACL2 rewrites (not (consp (cdr (words-from ...)))).
+
+  (defrulel no-boundary-inside-when-one-word
+    (implies (and (not (cdr (words-from before cps ver)))
+                  (consp (cdr cps)))
+             (not (word-boundary-p (cons (car cps) before)
+                                   (cdr cps)
+                                   ver)))
+    :expand ((words-from before cps ver))
+    :disable words-from-in-terms-of-word-pieces)
+
+  (defrulel one-word-of-cdr-when-one-word
+    (implies (not (cdr (words-from before cps ver)))
+             (not (cdr (words-from (cons (car cps) before)
+                                   (cdr cps)
+                                   ver))))
+    :expand ((words-from before cps ver))
+    :enable default-cdr
+    :disable words-from-in-terms-of-word-pieces)
+
+  (defrulel to-titlecase-from-titled-when-one-word
+    (implies (and (not (cdr (words-from before cps ver)))
+                  (or (endp cps)
+                      (not (word-boundary-p before cps ver))))
+             (equal (to-titlecase-from before cps t ver)
+                    (to-lowercase-from before cps ver)))
+    :induct (to-lowercase-from before cps ver)
+    :expand ((to-titlecase-from before cps t ver))
+    :enable (to-lowercase-from
+             to-titlecase-from)
+    :disable words-from-in-terms-of-word-pieces)
+
+  (defrulel to-titlecase-from-not-titled-when-one-word
+    (implies (not (cdr (words-from before cps ver)))
+             (equal (to-titlecase-from before cps nil ver)
+                    (to-titlecase-word-from before cps ver)))
+    :induct (to-titlecase-word-from before cps ver)
+    :expand ((to-titlecase-from before cps nil ver))
+    :enable (to-titlecase-word-from
+             to-titlecase-from)
+    :disable words-from-in-terms-of-word-pieces)
+
+  (defrule to-titlecase-when-one-word
+    (implies (not (consp (cdr (words cps ver))))
+             (equal (to-titlecase cps ver)
+                    (to-titlecase-word cps ver)))
+    :enable (to-titlecase
+             to-titlecase-word
+             words)
+    :disable (words-in-terms-of-word-pieces
+              words-from-in-terms-of-word-pieces)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -579,7 +731,27 @@
      the other three letters.
      A word that starts with an uncased character,
      such as U+0027 APOSTROPHE,
-     is titlecased at its first cased character."))
+     is titlecased at its first cased character.")
+   (xdoc::p
+    "The sample sentence of [UAX #29, Figure 1] in lower case,")
+   (xdoc::blockquote
+    "the quick (&ldquo;brown&rdquo;) fox can&rsquo;t jump 32.3 feet, right?")
+   (xdoc::p
+    "is titlecased to")
+   (xdoc::blockquote
+    "The Quick (&ldquo;Brown&rdquo;) Fox Can&rsquo;t Jump 32.3 Feet, Right?")
+   (xdoc::p
+    "(see @(see word-boundaries-examples) for its words).
+     In the two Greek words written with
+     U+039F, U+0394, U+039F and U+03A3,
+     separated by a space,
+     each sigma ends its word
+     and is lowercased to the final sigma.
+     In U+0391 U+03A3 U+005E CIRCUMFLEX ACCENT U+0391,
+     the circumflex, which is case-ignorable, is a word of its own,
+     and so is the last alpha;
+     the sigma is lowercased to U+03C3, not to the final sigma,
+     because its context goes past the end of its word."))
 
   (defrule final-sigma-of-u+0345-examples
     (and (not (final-sigma-before-p '(#x0345) ver))
@@ -639,4 +811,59 @@
              simple-titlecase-mapping
              simple-titlecase-mappings
              simple-lowercase-mapping
-             simple-lowercase-mappings)))
+             simple-lowercase-mappings))
+
+  (defrulel to-titlecase-examples-at-version-fix
+    (b* ((ver (version-fix ver)))
+      (and (equal (to-titlecase
+                   (list #x0074 #x0068 #x0065 #x0020 #x0071 #x0075 #x0069 #x0063
+                         #x006B #x0020 #x0028 #x201C #x0062 #x0072 #x006F #x0077
+                         #x006E #x201D #x0029 #x0020 #x0066 #x006F #x0078 #x0020
+                         #x0063 #x0061 #x006E #x2019 #x0074 #x0020 #x006A #x0075
+                         #x006D #x0070 #x0020 #x0033 #x0032 #x002E #x0033 #x0020
+                         #x0066 #x0065 #x0065 #x0074 #x002C #x0020 #x0072 #x0069
+                         #x0067 #x0068 #x0074 #x003F)
+                   ver)
+                  (list #x0054 #x0068 #x0065 #x0020 #x0051 #x0075 #x0069 #x0063
+                        #x006B #x0020 #x0028 #x201C #x0042 #x0072 #x006F #x0077
+                        #x006E #x201D #x0029 #x0020 #x0046 #x006F #x0078 #x0020
+                        #x0043 #x0061 #x006E #x2019 #x0074 #x0020 #x004A #x0075
+                        #x006D #x0070 #x0020 #x0033 #x0032 #x002E #x0033 #x0020
+                        #x0046 #x0065 #x0065 #x0074 #x002C #x0020 #x0052 #x0069
+                        #x0067 #x0068 #x0074 #x003F))
+           (equal (to-titlecase (list #x039F #x0394 #x039F #x03A3 #x0020
+                                      #x039F #x0394 #x039F #x03A3)
+                                ver)
+                  (list #x039F #x03B4 #x03BF #x03C2 #x0020
+                        #x039F #x03B4 #x03BF #x03C2))
+           (equal (to-titlecase (list #x0391 #x03A3 #x005E #x0391) ver)
+                  (list #x0391 #x03C3 #x005E #x0391))))
+    :rule-classes nil
+    :enable version-fix-in-terms-of-version-case)
+
+  (defrule to-titlecase-examples
+    (and (equal (to-titlecase
+                 (list #x0074 #x0068 #x0065 #x0020 #x0071 #x0075 #x0069 #x0063
+                       #x006B #x0020 #x0028 #x201C #x0062 #x0072 #x006F #x0077
+                       #x006E #x201D #x0029 #x0020 #x0066 #x006F #x0078 #x0020
+                       #x0063 #x0061 #x006E #x2019 #x0074 #x0020 #x006A #x0075
+                       #x006D #x0070 #x0020 #x0033 #x0032 #x002E #x0033 #x0020
+                       #x0066 #x0065 #x0065 #x0074 #x002C #x0020 #x0072 #x0069
+                       #x0067 #x0068 #x0074 #x003F)
+                 ver)
+                (list #x0054 #x0068 #x0065 #x0020 #x0051 #x0075 #x0069 #x0063
+                      #x006B #x0020 #x0028 #x201C #x0042 #x0072 #x006F #x0077
+                      #x006E #x201D #x0029 #x0020 #x0046 #x006F #x0078 #x0020
+                      #x0043 #x0061 #x006E #x2019 #x0074 #x0020 #x004A #x0075
+                      #x006D #x0070 #x0020 #x0033 #x0032 #x002E #x0033 #x0020
+                      #x0046 #x0065 #x0065 #x0074 #x002C #x0020 #x0052 #x0069
+                      #x0067 #x0068 #x0074 #x003F))
+         (equal (to-titlecase (list #x039F #x0394 #x039F #x03A3 #x0020
+                                    #x039F #x0394 #x039F #x03A3)
+                              ver)
+                (list #x039F #x03B4 #x03BF #x03C2 #x0020
+                      #x039F #x03B4 #x03BF #x03C2))
+         (equal (to-titlecase (list #x0391 #x03A3 #x005E #x0391) ver)
+                (list #x0391 #x03C3 #x005E #x0391)))
+    :rule-classes nil
+    :use to-titlecase-examples-at-version-fix))
