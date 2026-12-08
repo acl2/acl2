@@ -126,6 +126,7 @@ generate4 -
 generate5 - 
 generate6 - 
 generate7 - 
+genarray_localparam - sibling generate loops declaring a localparam of the same name
 genimplicit - 
 genloop - 
 globalenum - 
