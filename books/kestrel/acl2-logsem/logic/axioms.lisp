@@ -695,8 +695,7 @@
   (xdoc::topstring
    (xdoc::p
     "This is axiom 13 in [PDL:9.3],
-     and is isomorphic to
-     the axiom @('integer-implies-rational') in [impl]."))
+     and axiom @('integer-implies-rational') in [impl]."))
   (.implies (.integerp (?x)) (.rationalp (?x))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -745,7 +744,7 @@
   (xdoc::topstring
    (xdoc::p
     "This is axiom 15 in [PDL:9.4],
-     and is isomorphic to the axiom @('closure') in [impl]."))
+     and axiom @('closure') in [impl]."))
   (.and$ (.acl2-numberp (.add$ (?x) (?y)))
          (.acl2-numberp (.mul$ (?x) (?y)))
          (.acl2-numberp (.neg (?x)))
@@ -871,6 +870,70 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define axiom-<-on-others ()
+  :returns (term ltermp)
+  :short "Less-than as negativity of the difference."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 26 in [PDL:9.4],
+     and axiom @('<-on-others') in [impl]."))
+  (.equal (.< (?x) (?y))
+          (.< (.add$ (?x) (.neg (?y))) (.zero))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-zero ()
+  :returns (term ltermp)
+  :short "Irreflexivity of less-than at zero."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 27 in [PDL:9.4],
+     and axiom @('zero') in [impl]."))
+  (.not (.< (.zero) (.zero))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-trichotomy ()
+  :returns (term ltermp)
+  :short "Trichotomy."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 28 in [PDL:9.4],
+     and axiom @('trichotomy') in [impl]."))
+  (.and$ (.implies (.acl2-numberp (?x))
+                   (.or$ (.< (.zero) (?x))
+                         (.equal (?x) (.zero))
+                         (.< (.zero) (.neg (?x)))))
+         (.or$ (.not (.< (.zero) (?x)))
+               (.not (.< (.zero) (.neg (?x)))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-positive ()
+  :returns (term ltermp)
+  :short "Positivity of sums of positive numbers
+          and of products of positive rationals."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 29 in [PDL:9.4],
+     and essentially axiom @('positive') in [impl]
+     (except that the latter uses the macro @(tsee real/rationalp),
+     which abbreviates @(tsee rationalp) outside ACL2(r))."))
+  (.and$ (.implies (.and$ (.< (.zero) (?x))
+                          (.< (.zero) (?y)))
+                   (.< (.zero) (.add$ (?x) (?y))))
+         (.implies (.and$ (.rationalp (?x))
+                          (.rationalp (?y))
+                          (.< (.zero) (?x))
+                          (.< (.zero) (?y)))
+                   (.< (.zero) (.mul$ (?x) (?y))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; TODO: add more term axioms
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -892,5 +955,9 @@
         (axiom-unicity-of-1)
         (axiom-inverse-of-*)
         (axiom-distributivity)
+        (axiom-<-on-others)
+        (axiom-zero)
+        (axiom-trichotomy)
+        (axiom-positive)
         ;; TODO: add more
   ))
