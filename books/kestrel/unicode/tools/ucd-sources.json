@@ -128,6 +128,10 @@
       "sha256": "7676ab755a41ef82108460238569e60ad65c191ddafe61b36c6765ec1353f293",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/extracted/DerivedGeneralCategory.txt"
     },
+    "extracted/DerivedJoiningType.txt": {
+      "sha256": "6bd08b97da66b70ccfdab105a352de2984e02625239ec5695422c99b33d854f0",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/extracted/DerivedJoiningType.txt"
+    },
     "extracted/DerivedName.txt": {
       "sha256": "0cc1469faa0c5518572ef93f4f457f93aa8a160ce320aad3793d85f4b435fd24",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/extracted/DerivedName.txt"
@@ -282,6 +286,10 @@
       "sha256": "d62e5bab70ca74f099343f71224fa051cb1fdd61a1ab45c0488c44cfc0b6102e",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/extracted/DerivedGeneralCategory.txt"
     },
+    "extracted/DerivedJoiningType.txt": {
+      "sha256": "f39ebe974825d6736aee15582250307aa532b2cfab3caf3f86bd23fddc9c5c4d",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/extracted/DerivedJoiningType.txt"
+    },
     "extracted/DerivedName.txt": {
       "sha256": "019758bbe6c756c40fca6d505187ea660c5e195533e2ff2c841963a212c9d369",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/extracted/DerivedName.txt"
@@ -435,6 +443,10 @@
     "extracted/DerivedGeneralCategory.txt": {
       "sha256": "d6b151d2d40ee9b1876d26f417980f45ffae47b6055ccf7203cb31f07a030f94",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/extracted/DerivedGeneralCategory.txt"
+    },
+    "extracted/DerivedJoiningType.txt": {
+      "sha256": "e2408ff2c92b175b0f7bf62c989bbb54c7b077528fe31f8d69b96fa09e7d61ed",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/extracted/DerivedJoiningType.txt"
     },
     "extracted/DerivedName.txt": {
       "sha256": "ac6cf808ea4ee29323031d5ba9449de13da51398a3f5ce401546d8fceb976df7",

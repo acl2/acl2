@@ -486,7 +486,13 @@
       see @(see mixed-script-detection).")
     (xdoc::li
      "Mixed-number detection [UTS #39, Section 5.3]:
-      see @(see mixed-number-detection)."))
+      see @(see mixed-number-detection).")
+    (xdoc::li
+     "The conditions A1, A2 and B on the joining controls in identifiers
+      [UTS #39, Section 3.1.1.1],
+      with the property @('Joining_Type') that A1 uses,
+      and how they compare with the rules CONTEXTJ of domain names:
+      see @(see joining-control-contexts)."))
    (xdoc::p
     "From [UTS #55], Unicode Source Code Handling:")
    (xdoc::ul
@@ -513,7 +519,7 @@
       see @(see emoji-sequences)."))
    (xdoc::p
     "From [UTS #46], Unicode IDNA Compatibility Processing,
-     and from [RFC 5893], to which it refers:")
+     and from [RFC 5892] and [RFC 5893], to which it refers:")
    (xdoc::ul
     (xdoc::li
      "The Bidi Rule for a label of a domain name
@@ -537,7 +543,11 @@
       and @(see bidi-rule-display-theorem)).
       For the strict one the same is proved
       for paragraphs of any direction
-      (see @(see bidi-rule-display-strict-theorem))."))
+      (see @(see bidi-rule-display-strict-theorem)).")
+    (xdoc::li
+     "The rules CONTEXTJ for the joining controls in a label
+      [RFC 5892, Appendix A.1 and A.2]:
+      see @(see contextj)."))
    (xdoc::p
     "Relations between these properties
      are proved in @(see property-relations).")
@@ -637,8 +647,8 @@
       which are the lines of @('SpecialCasing.txt') with a language;
       numeric values other than those of the decimal digits;
       the property @('Bidi_Mirrored');
-      @('Joining_Type') and the other properties
-      that describe how characters join;
+      the properties other than @('Joining_Type')
+      that describe how characters join, such as @('Joining_Group');
       and every property that is not named
       under `What is modeled' above.")
     (xdoc::li
@@ -690,8 +700,6 @@
       the General Security Profile for Identifiers,
       in which canonical equivalence applies [UTS #39, Section 3.1],
       of which the library has the properties of the code points;
-      the rules for joiners inside identifiers
-      [UTS #39, Section 3.1.1.1];
       the security profile for email addresses [UTS #39, Section 3.3],
       whose part for the domain needs [UTS #46];
       whether a string has a whole-script confusable,
@@ -936,8 +944,10 @@
       the extended grapheme clusters of [UAX #29],
       and the emoji sequences and variation sequences,
       which are modeled.
-      The rules for joiners inside identifiers
+      So are the conditions on the joining controls in identifiers
       of [UTS #39, Section 3.1.1.1],
       which an open question of that document considers,
-      are not.")))
+      and the rules CONTEXTJ of domain names,
+      with which that section compares them:
+      see @(see joining-control-contexts).")))
   :order-subtopics t)

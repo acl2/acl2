@@ -90,9 +90,9 @@
      the predicates cover the constructs that the parser parses
      (see @(see parser)):
      paths, generic arguments and parameters, types, trait bounds,
-     where clauses, attributes, and patterns,
-     with the expressions that these use.
-     They are false on the other expressions."))
+     where clauses, attributes, patterns, expressions, blocks,
+     and statements other than items.
+     They are false on items."))
   :order-subtopics t
   :default-parent t)
 
@@ -524,6 +524,61 @@
       (next-group-p (delim-paren) trees)
       (next-group-p (delim-bracket) trees)))
 
+(define empty-paren-group-next-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token tree is a group in parentheses
+          with nothing in it."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "rustc's @('recover_from_await_method_call') rejects it after @('.await'),
+     as in @('x.await()') [SC23]; with something in it,
+     it is the arguments of a call of the await expression."))
+  (and (next-group-p (delim-paren) trees)
+       (endp (token-tree-delimited->trees (car trees)))))
+
+(define complete-postfix-start-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the token trees start a postfix operator
+          that the loop of rustc's @('parse_expr_dot_or_call_with') takes
+          after an expression with a block that starts a statement:
+          @('?'), @('.'), or @('->')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The loop takes these before it checks
+     whether its operand ends the statement
+     (rustc's @('expr_is_complete'), see @(tsee expression-complete-p)),
+     and a call or an index after,
+     so a group in parentheses or brackets after such an expression
+     starts the next statement, as in @('{} (1)')."))
+  (or (next-punct-p "?" trees)
+      (next-punct-p "." trees)
+      (next-punct-p "->" trees)))
+
+(define unambiguous-continuation-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the token trees start an operator
+          at which rustc's parser reports an error
+          after an expression with a block that starts a statement."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is rustc's @('can_continue_expr_unambiguously'):
+     @('='), @('^'), @('/'), @('%'), @('>>'), @('<='), @('>'), @('>='),
+     the compound assignment operators, and @('as'),
+     as in @('{ 42 } / 2') [SC23].
+     At another operator, rustc's parser ends the statement
+     after the expression with a block,
+     and the operator starts the next one,
+     as in @('{ 42 } - 1'), which is @('{ 42 }') followed by @('-1')."))
+  (or (and (token-case (next-token trees) :punct)
+           (member-equal (token-punct->value (next-token trees))
+                         '("=" "^" "/" "%" ">>" "<=" ">" ">="
+                           "+=" "-=" "*=" "/=" "%=" "^=" "&=" "|=" "<<=" ">>="))
+           t)
+      (next-keyword-p "as" trees)))
+
 (define not-negation-follow-p ((trees token-tree-listp))
   :returns (yes/no booleanp)
   :short "Check if the next token, after the identifier @('not'),
@@ -929,6 +984,52 @@
    :statement nil
    :allow-let (expression-restrictions->allow-let res)))
 
+(define statement-restrictions ()
+  :returns (res expression-restrictionsp)
+  :short "The restrictions of an expression that starts a statement."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These are the restrictions of an expression statement,
+     of the final operand of a block,
+     and of the expression of a match arm,
+     which rustc's parser reads with @('STMT_EXPR') alone."))
+  (make-expression-restrictions :no-struct nil :statement t :allow-let nil))
+
+(define condition-restrictions ()
+  :returns (res expression-restrictionsp)
+  :short "The restrictions of the condition of @('if') and @('while')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "rustc's @('parse_expr_cond') reads the condition
+     with @('NO_STRUCT_LITERAL') and @('ALLOW_LET')."))
+  (make-expression-restrictions :no-struct t :statement nil :allow-let t))
+
+(define no-struct-restrictions ()
+  :returns (res expression-restrictionsp)
+  :short "The restrictions of a place where a struct expression is not allowed,
+          and that has no other restriction."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These are the restrictions of the scrutinee of @('match'),
+     of @('if let'), and of @('while let'),
+     and of the iterator of @('for')."))
+  (make-expression-restrictions :no-struct t :statement nil :allow-let nil))
+
+(define guard-restrictions ()
+  :returns (res expression-restrictionsp)
+  :short "The restrictions of the guard of a match arm."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "rustc's @('parse_match_guard_condition') reads the guard
+     with @('ALLOW_LET') (and @('IN_IF_GUARD'),
+     which bears only on its error messages),
+     so a struct expression is allowed there."))
+  (make-expression-restrictions :no-struct nil :statement nil :allow-let t))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; The token trees that follow the parts of a construct.
@@ -1080,6 +1181,56 @@
     :shorthand (change-struct-pattern-field-shorthand x :attrs nil)
     :tuple-index-shorthand
     (change-struct-pattern-field-tuple-index-shorthand x :attrs nil))))
+
+(define semicolon-if ((flag booleanp))
+  :returns (trees token-tree-listp)
+  :short "The token trees of a semicolon that is written when a condition holds,
+          as after an expression statement."
+  (if flag (punct ";") nil))
+
+(define colon-type-token-trees ((type type-optionp))
+  :returns (trees token-tree-listp)
+  :short "The token trees of the optional @(':') and type of a let statement."
+  (type-option-case type
+                    :some (append (punct ":") (type-token-trees type.val))
+                    :none nil))
+
+(define else-block-token-trees ((else block-expression-optionp))
+  :returns (trees token-tree-listp)
+  :short "The token trees of the optional @('else') and block
+          of a let statement."
+  (block-expression-option-case
+   else
+   :some (append (kw "else") (block-expression-token-trees else.val))
+   :none nil))
+
+(define let-init-token-trees ((expression expression-optionp)
+                              (else block-expression-optionp))
+  :returns (trees token-tree-listp)
+  :short "The token trees of the optional @('=') and expression
+          of a let statement, with the @('else') and block after them."
+  (expression-option-case expression
+                          :some (append (punct "=")
+                                        (expression-token-trees expression.val)
+                                        (else-block-token-trees else))
+                          :none nil))
+
+(define else-token-trees ((else expression-optionp))
+  :returns (trees token-tree-listp)
+  :short "The token trees of the optional @('else') and branch
+          of an if or if let expression."
+  (expression-option-case else
+                          :some (append (kw "else")
+                                        (expression-token-trees else.val))
+                          :none nil))
+
+(define guard-token-trees ((guard expression-optionp))
+  :returns (trees token-tree-listp)
+  :short "The token trees of the optional @('if') and guard of a match arm."
+  (expression-option-case guard
+                          :some (append (kw "if")
+                                        (expression-token-trees guard.val))
+                          :none nil))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -2073,6 +2224,338 @@
                              (path-ident-segment-identifier->identifier ident))
                             "not")))))))
 
+(define expression-complete-p ((x expressionp))
+  :returns (yes/no booleanp)
+  :short "Check if an expression is one with a block."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These are the expressions of @('ExpressionWithBlock'):
+     block expressions, const blocks, unsafe blocks,
+     loops and labeled blocks, if and if let expressions,
+     and match expressions,
+     which rustc's @('classify::expr_is_complete') lists.
+     Where such an expression starts a statement,
+     or is the expression of a match arm,
+     rustc's parser does not continue it with an operator,
+     a call, or an index
+     (see @(tsee expression-position-okp)),
+     and a match arm with such an expression needs no comma after it."))
+  (and (member-eq (expression-kind x)
+                  '(:block-expression
+                    :const-block-expression
+                    :unsafe-block-expression
+                    :infinite-loop-expression
+                    :predicate-loop-expression
+                    :predicate-pattern-loop-expression
+                    :iterator-loop-expression
+                    :label-block-expression
+                    :if-expression
+                    :if-let-expression
+                    :match-expression))
+       t))
+
+(define macro-invocation-braced-p ((x macro-invocationp))
+  :returns (yes/no booleanp)
+  :short "Check if the token tree of a macro invocation is a group in braces."
+  (b* ((tree (macro-invocation->tree x)))
+    (and (token-tree-case tree :delimited)
+         (equal (token-tree-delimited->delim tree) (delim-brace)))))
+
+(define expression-leftmost ((x expressionp))
+  :returns (leftmost expressionp)
+  :short "The expression at the start of an expression."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the expression reached through
+     the left operands of the operators that the loop of
+     precedence climbing takes, of ranges with a lower bound,
+     and the operands of postfix operators:
+     the expression of the bottom whose tokens start those of the expression,
+     after the outer attributes."))
+  (expression-case x
+                   :error-propagation-expression
+                   (expression-leftmost x.expression)
+                   :arithmetic-or-logical-expression (expression-leftmost x.left)
+                   :comparison-expression (expression-leftmost x.left)
+                   :lazy-boolean-expression (expression-leftmost x.left)
+                   :type-cast-expression (expression-leftmost x.expression)
+                   :assignment-expression (expression-leftmost x.left)
+                   :compound-assignment-expression (expression-leftmost x.left)
+                   :await-expression (expression-leftmost x.expression)
+                   :index-expression (expression-leftmost x.expression)
+                   :tuple-indexing-expression (expression-leftmost x.expression)
+                   :call-expression (expression-leftmost x.function)
+                   :method-call-expression (expression-leftmost x.receiver)
+                   :field-expression (expression-leftmost x.expression)
+                   :range-expr (expression-leftmost x.lower)
+                   :range-from-expr (expression-leftmost x.lower)
+                   :range-inclusive-expr (expression-leftmost x.lower)
+                   :otherwise (expression-fix x))
+  :measure (expression-count x))
+
+(define expression-leftmost-follow ((x expressionp) (follow token-tree-listp))
+  :returns (leftmost-follow token-tree-listp)
+  :short "The token trees that follow the expression at the start of
+          an expression (see @(tsee expression-leftmost))
+          where the expression is followed by @('follow')."
+  (b* ((follow (token-tree-list-fix follow)))
+    (expression-case
+     x
+     :error-propagation-expression
+     (expression-leftmost-follow x.expression (append (punct "?") follow))
+     :arithmetic-or-logical-expression
+     (expression-leftmost-follow
+      x.left
+      (append (arithmetic-or-logical-operator-token-trees x.operator)
+              (expression-token-trees x.right)
+              follow))
+     :comparison-expression
+     (expression-leftmost-follow
+      x.left
+      (append (comparison-operator-token-trees x.operator)
+              (expression-token-trees x.right)
+              follow))
+     :lazy-boolean-expression
+     (expression-leftmost-follow
+      x.left
+      (append (lazy-boolean-operator-token-trees x.operator)
+              (expression-token-trees x.right)
+              follow))
+     :type-cast-expression
+     (expression-leftmost-follow
+      x.expression
+      (append (kw "as") (type-token-trees x.type) follow))
+     :assignment-expression
+     (expression-leftmost-follow
+      x.left
+      (append (punct "=") (expression-token-trees x.right) follow))
+     :compound-assignment-expression
+     (expression-leftmost-follow
+      x.left
+      (append (compound-assignment-operator-token-trees x.operator)
+              (expression-token-trees x.right)
+              follow))
+     :await-expression
+     (expression-leftmost-follow
+      x.expression
+      (append (punct ".") (kw "await") follow))
+     :index-expression
+     (expression-leftmost-follow
+      x.expression
+      (append (brackets (expression-token-trees x.index)) follow))
+     :tuple-indexing-expression
+     (expression-leftmost-follow
+      x.expression
+      (append (punct ".") (tuple-index-token-trees x.index) follow))
+     :call-expression
+     (expression-leftmost-follow
+      x.function
+      (append (parens (append (expression-list-token-trees x.arguments)
+                              (final-comma x.final-comma)))
+              follow))
+     :method-call-expression
+     (expression-leftmost-follow
+      x.receiver
+      (append (punct ".")
+              (path-expr-segment-token-trees x.segment)
+              (parens (append (expression-list-token-trees x.arguments)
+                              (final-comma x.final-comma)))
+              follow))
+     :field-expression
+     (expression-leftmost-follow
+      x.expression
+      (append (punct ".") (path-ident-segment-token-trees x.name) follow))
+     :range-expr
+     (expression-leftmost-follow
+      x.lower
+      (append (punct "..") (expression-token-trees x.upper) follow))
+     :range-from-expr
+     (expression-leftmost-follow x.lower (append (punct "..") follow))
+     :range-inclusive-expr
+     (expression-leftmost-follow
+      x.lower
+      (append (punct "..=") (expression-token-trees x.upper) follow))
+     :otherwise follow))
+  :measure (expression-count x))
+
+(define statement-macro-p ((x expressionp) (follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if rustc's parser reads an expression that starts a statement,
+          followed by @('follow'), as a macro invocation statement."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A statement that starts with a path, other than a qualified one,
+     followed by @('!') and a delimited group
+     is a macro invocation statement in rustc's @('parse_stmt_mac'),
+     and not an expression statement,
+     when the group is in braces and not followed by @('.') or @('?'),
+     as in @('m! {} - 1'),
+     or when it is in parentheses or brackets and followed by @(';'),
+     as in @('m!(x);').
+     The path of a macro invocation in a grammatical expression
+     is not a qualified one."))
+  (b* ((leftmost (expression-leftmost x))
+       ((unless (expression-case leftmost :macro-invocation)) nil)
+       (next (expression-leftmost-follow x follow)))
+    (if (macro-invocation-braced-p
+         (expression-macro-invocation->invocation leftmost))
+        (not (or (next-punct-p "." next)
+                 (next-punct-p "?" next)))
+      (next-punct-p ";" next))))
+
+(defines type-trailing-braced-macro
+  :short "Check if a type ends with a macro invocation in braces,
+          as rustc's @('classify::type_trailing_braced_mac_call') decides."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This goes through the type of a raw pointer or a reference,
+     the return type of a bare function type,
+     the output of the arguments of a function trait
+     in the last segment of a path,
+     and the last bound of a trait object or impl trait type,
+     when it is a trait bound;
+     parentheses around that bound do not matter,
+     as rustc's abstract syntax tree does not record them.
+     A parenthesized type ends there."))
+
+  (define type-trailing-braced-macro-p ((x typep))
+    :returns (yes/no booleanp)
+    (type-case
+     x
+     :macro-invocation (macro-invocation-braced-p x.invocation)
+     :raw-pointer-type (type-trailing-braced-macro-p x.type)
+     :reference-type (type-trailing-braced-macro-p x.type)
+     :bare-function-type (type-option-trailing-braced-macro-p x.return-type)
+     :type-path (type-path-segment-list-trailing-braced-macro-p
+                 (type-path->segments x.path))
+     :qualified-path-in-type (type-path-segment-list-trailing-braced-macro-p
+                              x.segments)
+     :trait-object-type (type-param-bound-list-trailing-braced-macro-p
+                         (type-param-bounds->bounds x.bounds))
+     :impl-trait-type (type-param-bound-list-trailing-braced-macro-p
+                       (type-param-bounds->bounds x.bounds))
+     :otherwise nil)
+    :measure (type-count x))
+
+  (define type-option-trailing-braced-macro-p ((x type-optionp))
+    :returns (yes/no booleanp)
+    (type-option-case x
+                      :some (type-trailing-braced-macro-p x.val)
+                      :none nil)
+    :measure (type-option-count x))
+
+  (define type-path-segment-list-trailing-braced-macro-p
+    ((x type-path-segment-listp))
+    :returns (yes/no booleanp)
+    (cond ((endp x) nil)
+          ((endp (cdr x)) (type-path-fn-option-trailing-braced-macro-p
+                           (type-path-segment->type-path-fn (car x))))
+          (t (type-path-segment-list-trailing-braced-macro-p (cdr x))))
+    :measure (type-path-segment-list-count x))
+
+  (define type-path-fn-option-trailing-braced-macro-p
+    ((x type-path-fn-optionp))
+    :returns (yes/no booleanp)
+    (type-path-fn-option-case
+     x
+     :some (type-option-trailing-braced-macro-p (type-path-fn->output x.val))
+     :none nil)
+    :measure (type-path-fn-option-count x))
+
+  (define type-param-bound-list-trailing-braced-macro-p
+    ((x type-param-bound-listp))
+    :returns (yes/no booleanp)
+    (cond ((endp x) nil)
+          ((endp (cdr x)) (type-param-bound-trailing-braced-macro-p (car x)))
+          (t (type-param-bound-list-trailing-braced-macro-p (cdr x))))
+    :measure (type-param-bound-list-count x))
+
+  (define type-param-bound-trailing-braced-macro-p ((x type-param-boundp))
+    :returns (yes/no booleanp)
+    (type-param-bound-case
+     x
+     :trait-bound (type-path-segment-list-trailing-braced-macro-p
+                   (type-path->segments x.path))
+     :otherwise nil)
+    :measure (type-param-bound-count x)))
+
+(define expression-trailing-brace-p ((x expressionp))
+  :returns (yes/no booleanp)
+  :short "Check if an expression ends with a right brace,
+          as rustc's @('classify::expr_trailing_brace') decides."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This goes through the operand of a unary operator,
+     the right operand of a binary operator or an assignment,
+     the operand of @('break') and @('return'),
+     the upper bound of a range, and the body of a closure,
+     to an expression with a block, an async block, a struct expression,
+     or a macro invocation in braces,
+     or to a cast to a type that ends with a macro invocation in braces
+     (see @(tsee type-trailing-braced-macro-p)).
+     A grouped expression ends there."))
+  (expression-case
+   x
+   :borrow-expression (expression-trailing-brace-p x.expression)
+   :dereference-expression (expression-trailing-brace-p x.expression)
+   :negation-expression (expression-trailing-brace-p x.expression)
+   :arithmetic-or-logical-expression (expression-trailing-brace-p x.right)
+   :comparison-expression (expression-trailing-brace-p x.right)
+   :lazy-boolean-expression (expression-trailing-brace-p x.right)
+   :assignment-expression (expression-trailing-brace-p x.right)
+   :compound-assignment-expression (expression-trailing-brace-p x.right)
+   :break-expression (expression-option-case
+                      x.expression
+                      :some (expression-trailing-brace-p x.expression.val)
+                      :none nil)
+   :return-expression (expression-option-case
+                       x.expression
+                       :some (expression-trailing-brace-p x.expression.val)
+                       :none nil)
+   :range-expr (expression-trailing-brace-p x.upper)
+   :range-to-expr (expression-trailing-brace-p x.upper)
+   :range-inclusive-expr (expression-trailing-brace-p x.upper)
+   :range-to-inclusive-expr (expression-trailing-brace-p x.upper)
+   :closure-expression (expression-trailing-brace-p x.body)
+   :type-cast-expression (type-trailing-braced-macro-p x.type)
+   :macro-invocation (macro-invocation-braced-p x.invocation)
+   :async-block-expression t
+   :struct-expr-struct t
+   :otherwise (expression-complete-p x))
+  :measure (expression-count x))
+
+(define let-else-okp ((expression expression-optionp)
+                      (else block-expression-optionp))
+  :returns (yes/no booleanp)
+  :short "Check the expression and the block after @('else')
+          of a let statement."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The block after @('else') is there only with an expression,
+     which is not a lazy boolean expression
+     and does not end with a right brace
+     (see @(tsee expression-trailing-brace-p)),
+     which rustc's parser rejects there [SC23]
+     (the Reference says the same [Reference: 8.1, LetStatement]);
+     and the block has no inner attributes,
+     which rustc's parser rejects there [SC23]."))
+  (block-expression-option-case
+   else
+   :none t
+   :some (expression-option-case
+          expression
+          :some (and (not (expression-case expression.val
+                                            :lazy-boolean-expression))
+                     (not (expression-trailing-brace-p expression.val))
+                     (endp (block-expression->inner-attrs else.val)))
+          :none nil)))
+
 (define expression-attrs ((x expressionp))
   :returns (attrs attribute-listp)
   :short "The outer attributes of an expression."
@@ -2147,9 +2630,12 @@
   (nthcdr (len (attribute-list-token-trees (expression-attrs x)))
           (expression-token-trees x)))
 
-(define prefix-end-okp ((x expressionp) (follow token-tree-listp))
+(define prefix-end-okp ((x expressionp)
+                        (stmt booleanp)
+                        (follow token-tree-listp))
   :returns (yes/no booleanp)
-  :short "Check what follows an expression in a prefix position."
+  :short "Check what follows an expression in a prefix position,
+          where @('stmt') says whether the place starts a statement."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -2157,22 +2643,30 @@
      which the loop of rustc's @('parse_expr_dot_or_call_with') makes,
      is not followed by a postfix operator,
      which the loop would take [SC17] (see @(tsee postfix-start-p)).
+     Where the place starts a statement,
+     the loop takes only @('?'), @('.'), and @('->')
+     after an expression with a block
+     (see @(tsee complete-postfix-start-p)) [SC29].
      The path @('not') is not followed by a token
      that makes rustc's parser read it as a misspelled @('!') [SC23]
      (see @(tsee not-negation-follow-p)).
      An expression of a unary operator ends with its operand,
      whose position says what follows it."))
   (or (unary-expression-p x)
-      (and (not (postfix-start-p follow))
+      (and (if (and stmt (expression-complete-p x))
+               (not (complete-postfix-start-p follow))
+             (not (postfix-start-p follow)))
            (not (and (not-path-expression-p x)
                      (not-negation-follow-p follow))))))
 
 (define expression-position-okp ((x expressionp)
                                  (pos expression-positionp)
+                                 (stmt booleanp)
                                  (follow token-tree-listp))
   :returns (yes/no booleanp)
   :short "Check if an expression can be in a position,
-          where it is followed by @('follow')."
+          where it is followed by @('follow'),
+          and @('stmt') says whether the place starts a statement."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -2206,6 +2700,15 @@
      is the operand of a postfix operator, without outer attributes:
      they go on the result of the loop.")
    (xdoc::p
+    "Where the place starts a statement,
+     rustc's parser does not continue an expression with a block
+     (see @(tsee expression-complete-p)) with an operator [SC29]:
+     such an expression is not a left operand,
+     and in an operand position it may be followed by an operator
+     of any precedence, which starts the next statement or match arm,
+     but for those at which rustc's parser reports an error
+     (see @(tsee unambiguous-continuation-p)) [SC23].")
+   (xdoc::p
     "A const generic argument or the default of a const parameter
      has no outer attributes,
      and a negated one is a literal without outer attributes."))
@@ -2231,22 +2734,26 @@
              (endp attrs)
              (or (not (expression-case x :type-cast-expression))
                  (not (postfix-start-p follow))))))
-     (t (expression-position-case
-         pos
-         :operand (and (prefix-end-okp x follow)
-                       (not (binary-op-within-p pos.bound follow)))
-         :left (prefix-end-okp x follow)
-         :unary-operand (prefix-end-okp x follow)
-         :postfix-operand (and (not (unary-expression-p x))
-                               (endp attrs))
-         :const-arg (and (endp attrs)
-                         (or (not (expression-case x :negation-expression))
-                             (and (negation-operator-case
-                                   (negation-expression->operator x)
-                                   :neg)
-                                  (literal-expression-without-attributes-p
-                                   (negation-expression->expression
-                                    x))))))))))
+     (t (b* ((complete (and stmt (expression-complete-p x))))
+          (expression-position-case
+           pos
+           :operand (and (prefix-end-okp x stmt follow)
+                         (if complete
+                             (not (unambiguous-continuation-p follow))
+                           (not (binary-op-within-p pos.bound follow))))
+           :left (and (prefix-end-okp x stmt follow)
+                      (not complete))
+           :unary-operand (prefix-end-okp x stmt follow)
+           :postfix-operand (and (not (unary-expression-p x))
+                                 (endp attrs))
+           :const-arg (and (endp attrs)
+                           (or (not (expression-case x :negation-expression))
+                               (and (negation-operator-case
+                                     (negation-expression->operator x)
+                                     :neg)
+                                    (literal-expression-without-attributes-p
+                                     (negation-expression->expression
+                                      x)))))))))))
 
 (define tuple-expression-elements-okp ((elements expression-listp)
                                        (final-comma booleanp))
@@ -2380,7 +2887,9 @@
        and the start of arguments [SC17]
        (see @(tsee expr-segment-args-absent-okp)).
        A tuple index after @('.') is one that rustc's parser reads there
-       (see @(tsee tuple-index-after-dot-okp)).")
+       (see @(tsee tuple-index-after-dot-okp)).
+       An await expression is not followed by an empty group in parentheses
+       (see @(tsee empty-paren-group-next-p)) [SC23].")
      (xdoc::p
       "A struct expression is not where one is not allowed [SC23].
        The return type of a closure is followed by
@@ -2412,10 +2921,46 @@
        and the body of a closure,
        have the restrictions of the place
        but for the start of a statement
-       (and for @('allow-let'), in the body of a closure)."))
+       (and for @('allow-let'), in the body of a closure).
+       Where the place starts a statement,
+       an expression with a block (see @(tsee expression-complete-p))
+       is not the function of a call or the operand of an index,
+       which rustc's parser does not read after it [SC29].")
+     (xdoc::p
+      "The condition of @('if') and of @('while')
+       is in an operand position without a bound,
+       with the restrictions of a condition
+       (see @(tsee condition-restrictions)).
+       Our abstract syntax has no let expressions:
+       rustc 1.87.0 rejects a @('let') in a condition
+       that is not the whole condition,
+       either in a place where it is never allowed,
+       or as a chain of @('&&'), which is an unstable feature.
+       A whole condition that is a @('let') is an if let expression,
+       or a predicate pattern loop expression for @('while'):
+       its outer attributes before @('let') are not followed
+       by the start of another one [SC17],
+       and its scrutinee is in an operand position whose bound is 6,
+       one more than the precedence of @('&&'),
+       as rustc's @('parse_expr_let') reads it,
+       where a struct expression is not allowed.
+       The scrutinee of @('match') and the iterator of @('for')
+       are in an operand position without a bound,
+       where a struct expression is not allowed.
+       The pattern of a @('for') without a label
+       does not start as generic parameters do
+       (see @(tsee generics-over-qpath-p)), as in @('for <T>::C in x {}'):
+       rustc's parser reads a closure with a binder there,
+       which is an unstable feature;
+       after a label, it reads a @('for') loop.
+       The block of @('if') and of @('if let') has no inner attributes,
+       which rustc's parser rejects there [SC23],
+       and so has the block after @('else')
+       (see @(tsee else-grammaticalp))."))
     (b* ((follow (token-tree-list-fix follow))
          (res (expression-restrictions-fix res))
          (no-struct (expression-restrictions->no-struct res))
+         (stmt (expression-restrictions->statement res))
          (none (no-restrictions))
          (left-pos (expression-position-left
                     (expression-position-case pos
@@ -2429,7 +2974,7 @@
                                                    :allow-let nil))
          (attrs (expression-attrs x)))
       (and
-       (expression-position-okp x pos follow)
+       (expression-position-okp x pos stmt follow)
        (or (endp attrs)
            (attribute-list-grammaticalp
             attrs
@@ -2535,18 +3080,20 @@
                                                      (group-restrictions res)
                                                      nil)
         :array-expression (array-elements-option-grammaticalp x.elements)
-        :await-expression (expression-grammaticalp
-                           x.expression
-                           (expression-position-postfix-operand)
-                           res
-                           (append (punct ".") (kw "await") follow))
+        :await-expression (and (expression-grammaticalp
+                                x.expression
+                                (expression-position-postfix-operand)
+                                res
+                                (append (punct ".") (kw "await") follow))
+                               (not (empty-paren-group-next-p follow)))
         :index-expression
         (and (expression-grammaticalp
               x.expression
               (expression-position-postfix-operand)
               res
               (append (brackets (expression-token-trees x.index)) follow))
-             (expression-grammaticalp x.index (top-position) none nil))
+             (expression-grammaticalp x.index (top-position) none nil)
+             (not (and stmt (expression-complete-p x.expression))))
         :tuple-expression
         (and (expression-list-grammaticalp x.elements
                                            (group-restrictions res)
@@ -2593,7 +3140,8 @@
                         follow))
                (expression-list-grammaticalp x.arguments none end)
                (sep-after-element-okp (consp x.arguments) x.final-comma)
-               (not (expression-case x.function :field-expression))))
+               (not (expression-case x.function :field-expression))
+               (not (and stmt (expression-complete-p x.function)))))
         :method-call-expression
         (b* ((end (final-comma x.final-comma))
              (args (parens (append (expression-list-token-trees x.arguments)
@@ -2716,7 +3264,95 @@
         :block-expression (block-expression-grammaticalp x.block)
         :const-block-expression (block-expression-grammaticalp x.block)
         :unsafe-block-expression (block-expression-grammaticalp x.block)
-        :otherwise nil)))
+        :infinite-loop-expression (block-expression-grammaticalp x.block)
+        :predicate-loop-expression
+        (and (expression-grammaticalp x.condition
+                                      (top-position)
+                                      (condition-restrictions)
+                                      (append (block-expression-token-trees
+                                               x.block)
+                                              follow))
+             (block-expression-grammaticalp x.block))
+        :predicate-pattern-loop-expression
+        (b* ((block (append (block-expression-token-trees x.block) follow))
+             (scrutinee (expression-token-trees x.scrutinee)))
+          (and (attribute-list-grammaticalp
+                x.let-attrs
+                (doc-style-outer)
+                (append (kw "let")
+                        (pattern-token-trees x.pattern)
+                        (punct "=")
+                        scrutinee
+                        block))
+               (pattern-grammaticalp x.pattern
+                                     (append (punct "=") scrutinee block))
+               (expression-grammaticalp x.scrutinee
+                                        (expression-position-operand 6)
+                                        (no-struct-restrictions)
+                                        block)
+               (block-expression-grammaticalp x.block)))
+        :iterator-loop-expression
+        (b* ((block (append (block-expression-token-trees x.block) follow)))
+          (and (pattern-grammaticalp x.pattern
+                                     (append (kw "in")
+                                             (expression-token-trees x.iterator)
+                                             block))
+               (expression-grammaticalp x.iterator
+                                        (top-position)
+                                        (no-struct-restrictions)
+                                        block)
+               (block-expression-grammaticalp x.block)
+               (or (and x.label t)
+                   (not (generics-over-qpath-p
+                         (pattern-token-trees x.pattern))))))
+        :label-block-expression (block-expression-grammaticalp x.block)
+        :if-expression
+        (and (expression-grammaticalp x.condition
+                                      (top-position)
+                                      (condition-restrictions)
+                                      (append (block-expression-token-trees
+                                               x.block)
+                                              (else-token-trees x.else)
+                                              follow))
+             (block-expression-grammaticalp x.block)
+             (else-grammaticalp x.else follow)
+             (endp (block-expression->inner-attrs x.block)))
+        :if-let-expression
+        (b* ((block (append (block-expression-token-trees x.block)
+                            (else-token-trees x.else)
+                            follow))
+             (scrutinee (expression-token-trees x.scrutinee)))
+          (and (attribute-list-grammaticalp
+                x.let-attrs
+                (doc-style-outer)
+                (append (kw "let")
+                        (pattern-token-trees x.pattern)
+                        (punct "=")
+                        scrutinee
+                        block))
+               (pattern-grammaticalp x.pattern
+                                     (append (punct "=") scrutinee block))
+               (expression-grammaticalp x.scrutinee
+                                        (expression-position-operand 6)
+                                        (no-struct-restrictions)
+                                        block)
+               (block-expression-grammaticalp x.block)
+               (else-grammaticalp x.else follow)
+               (endp (block-expression->inner-attrs x.block))))
+        :match-expression
+        (b* ((arms (match-arm-list-token-trees x.arms)))
+          (and (expression-grammaticalp
+                x.scrutinee
+                (top-position)
+                (no-struct-restrictions)
+                (append (braces (append (attribute-list-token-trees
+                                         x.inner-attrs)
+                                        arms))
+                        follow))
+               (attribute-list-grammaticalp x.inner-attrs
+                                            (doc-style-inner)
+                                            arms)
+               (match-arm-list-grammaticalp x.arms))))))
     :measure (expression-count x))
 
   (define expression-list-grammaticalp ((x expression-listp)
@@ -2751,6 +3387,47 @@
     (expression-option-case x
                             :some (expression-grammaticalp x.val pos res follow)
                             :none t)
+    :measure (expression-option-count x))
+
+  (define else-grammaticalp ((x expression-optionp) (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if the optional branch after @('else')
+            of an if or if let expression is grammatical,
+            where the expression is followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "The branch has no outer attributes,
+       which rustc's parser rejects there [SC23].
+       It is a block expression without inner attributes,
+       which rustc's parser rejects there [SC23],
+       or an if or if let expression,
+       which rustc's @('parse_expr_else') reads by itself,
+       without the loops of a position:
+       it is checked in the position of the operand of a postfix operator,
+       which puts no condition on what follows it."))
+    (expression-option-case
+     x
+     :some (and (expression-case
+                 x.val
+                 :block-expression
+                 (and (block-expression-grammaticalp
+                       (expression-block-expression->block x.val))
+                      (endp (block-expression->inner-attrs
+                             (expression-block-expression->block x.val))))
+                 :if-expression (expression-grammaticalp
+                                 x.val
+                                 (expression-position-postfix-operand)
+                                 (no-restrictions)
+                                 follow)
+                 :if-let-expression (expression-grammaticalp
+                                     x.val
+                                     (expression-position-postfix-operand)
+                                     (no-restrictions)
+                                     follow)
+                 :otherwise nil)
+                (endp (expression-attrs x.val)))
+     :none t)
     :measure (expression-option-count x))
 
   (define array-elements-grammaticalp ((x array-elementsp))
@@ -2894,27 +3571,194 @@
                (closure-param-list-grammaticalp (cdr x) follow))))
     :measure (closure-param-list-count x))
 
+  (define match-arm-grammaticalp ((x match-armp)
+                                  (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if a match arm is grammatical,
+            where it is followed by @('follow'),
+            the token trees of the arms after it."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "Its outer attributes are not followed
+       by the start of another one [SC17].
+       Its guard is in an operand position without a bound,
+       with the restrictions of a guard
+       (see @(tsee guard-restrictions)).
+       Its expression is in an operand position without a bound,
+       with the restrictions of the start of a statement
+       (see @(tsee statement-restrictions)).
+       A comma follows the expression
+       unless the arm is the last one, which nothing follows,
+       or the expression has a block
+       (see @(tsee expression-complete-p)),
+       as rustc's @('parse_arm') requires."))
+    (b* ((follow (token-tree-list-fix follow))
+         ((match-arm x) x)
+         (after-body (append (comma-if x.comma) follow))
+         (after-guard (append (punct "=>")
+                              (expression-token-trees x.body)
+                              after-body))
+         (after-pattern (append (guard-token-trees x.guard) after-guard)))
+      (and (attribute-list-grammaticalp
+            x.attrs
+            (doc-style-outer)
+            (append (pattern-token-trees x.pattern) after-pattern))
+           (pattern-grammaticalp x.pattern after-pattern)
+           (expression-option-grammaticalp x.guard
+                                           (top-position)
+                                           (guard-restrictions)
+                                           after-guard)
+           (expression-grammaticalp x.body
+                                    (top-position)
+                                    (statement-restrictions)
+                                    after-body)
+           (or x.comma
+               (endp follow)
+               (expression-complete-p x.body))))
+    :measure (match-arm-count x))
+
+  (define match-arm-list-grammaticalp ((x match-arm-listp))
+    :returns (yes/no booleanp)
+    :short "Check if the arms of a match expression are grammatical."
+    (or (endp x)
+        (and (match-arm-grammaticalp (car x)
+                                     (match-arm-list-token-trees (cdr x)))
+             (match-arm-list-grammaticalp (cdr x))))
+    :measure (match-arm-list-count x))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Blocks and statements.
+
   (define block-expression-grammaticalp ((x block-expressionp))
     :returns (yes/no booleanp)
     :short "Check if a block expression is grammatical."
     :long
     (xdoc::topstring
      (xdoc::p
-      "At this time: inner attributes and an optional final operand,
-       without statements.
-       The inner attributes are not followed
-       by the start of another inner attribute [SC17]."))
-    (b* (((block-expression x) x))
+      "The inner attributes are not followed
+       by the start of another inner attribute [SC17].
+       The statements are grammatical.
+       The final operand is in an operand position without a bound,
+       with the restrictions of the start of a statement
+       (see @(tsee statement-restrictions)):
+       it is an expression without a block
+       (see @(tsee expression-complete-p)),
+       since an expression with a block there
+       is an expression statement without a semicolon,
+       and rustc's parser does not read it
+       as a macro invocation statement
+       (see @(tsee statement-macro-p))."))
+    (b* (((block-expression x) x)
+         (final (expression-option-token-trees x.final-operand)))
       (and (attribute-list-grammaticalp
             x.inner-attrs
             (doc-style-inner)
-            (expression-option-token-trees x.final-operand))
+            (append (statement-list-token-trees x.statements) final))
+           (statement-list-grammaticalp x.statements final)
            (expression-option-grammaticalp x.final-operand
                                            (top-position)
-                                           (no-restrictions)
+                                           (statement-restrictions)
                                            nil)
-           (endp x.statements)))
+           (expression-option-case
+            x.final-operand
+            :some (and (not (expression-complete-p x.final-operand.val))
+                       (not (statement-macro-p x.final-operand.val nil)))
+            :none t)))
     :measure (block-expression-count x))
+
+  (define block-expression-option-grammaticalp
+    ((x block-expression-optionp))
+    :returns (yes/no booleanp)
+    :short "Check if an optional block expression is grammatical."
+    (block-expression-option-case
+     x
+     :some (block-expression-grammaticalp x.val)
+     :none t)
+    :measure (block-expression-option-count x))
+
+  (define statement-grammaticalp ((x statementp) (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if a statement is grammatical,
+            where it is followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "An empty statement is grammatical.
+       Items come with the items, later; an item is not grammatical yet.")
+     (xdoc::p
+      "The outer attributes of a let statement are not followed
+       by the start of another one [SC17].
+       Its type may have bounds.
+       Its expression is in an operand position without a bound,
+       without restrictions.
+       The block after @('else') is grammatical,
+       and the expression and that block are as @(tsee let-else-okp) says.")
+     (xdoc::p
+      "The expression of an expression statement
+       is in an operand position without a bound,
+       with the restrictions of the start of a statement
+       (see @(tsee statement-restrictions)).
+       An expression without a block (see @(tsee expression-complete-p))
+       is followed by a semicolon.
+       An expression with a block that has no semicolon after it
+       is not followed by one,
+       which rustc's parser would take as its semicolon [SC17].
+       rustc's parser does not read the statement
+       as a macro invocation statement
+       (see @(tsee statement-macro-p))."))
+    (b* ((follow (token-tree-list-fix follow)))
+      (statement-case
+       x
+       :empty t
+       :item nil
+       :let-statement
+       (b* ((type (colon-type-token-trees x.type))
+            (else (else-block-token-trees x.else))
+            (init (let-init-token-trees x.expression x.else))
+            (end (punct ";")))
+         (and (attribute-list-grammaticalp
+               x.attrs
+               (doc-style-outer)
+               (append (kw "let")
+                       (pattern-no-top-alt-token-trees x.pattern)
+                       type
+                       init
+                       end))
+              (pattern-no-top-alt-grammaticalp x.pattern
+                                               (append type init end))
+              (type-option-grammaticalp x.type t (append init end))
+              (expression-option-grammaticalp x.expression
+                                              (top-position)
+                                              (no-restrictions)
+                                              (append else end))
+              (block-expression-option-grammaticalp x.else)
+              (let-else-okp x.expression x.else)))
+       :expression-statement
+       (b* ((after (append (semicolon-if x.semicolon) follow)))
+         (and (expression-grammaticalp x.expression
+                                       (top-position)
+                                       (statement-restrictions)
+                                       after)
+              (if (expression-complete-p x.expression)
+                  (or x.semicolon
+                      (not (next-punct-p ";" follow)))
+                x.semicolon)
+              (not (statement-macro-p x.expression after))))))
+    :measure (statement-count x))
+
+  (define statement-list-grammaticalp ((x statement-listp)
+                                       (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if statements are grammatical,
+            where they are followed by @('follow')."
+    (b* ((follow (token-tree-list-fix follow)))
+      (or (endp x)
+          (and (statement-grammaticalp
+                (car x)
+                (append (statement-list-token-trees (cdr x)) follow))
+               (statement-list-grammaticalp (cdr x) follow))))
+    :measure (statement-list-count x))
 
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
   ;; Parameters.

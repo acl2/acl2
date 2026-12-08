@@ -215,6 +215,7 @@ UCD_FILES = {
     "IndicSyllabicCategory.txt": True,
     "EastAsianWidth.txt": True,
     "LineBreak.txt": True,
+    "extracted/DerivedJoiningType.txt": True,
     "StandardizedVariants.txt": True,
     "emoji/emoji-variation-sequences.txt": True,
     "uts51/emoji-sequences.txt": True,
@@ -278,6 +279,17 @@ EAST_ASIAN_WIDTHS = ["F", "H", "W", "Na", "A", "N"]
 # constructors of the ACL2 type east-asian-width.
 EAST_ASIAN_WIDTH_NAMES = {"F": "fullwidth", "H": "halfwidth", "W": "wide",
                           "Na": "narrow", "A": "ambiguous", "N": "neutral"}
+
+# The values of Joining_Type, with the short names that the data lines of
+# extracted/DerivedJoiningType.txt use, in the order of ArabicShaping.txt;
+# U (Non_Joining) is the default.
+JOINING_TYPES = ["R", "L", "D", "C", "U", "T"]
+
+# The long names of those values, in lower case and with hyphens, which name
+# the constructors of the ACL2 type joining-type.
+JOINING_TYPE_NAMES = {"R": "right-joining", "L": "left-joining",
+                      "D": "dual-joining", "C": "join-causing",
+                      "U": "non-joining", "T": "transparent"}
 
 # The values of Indic_Syllabic_Category, in the order of
 # IndicSyllabicCategory.txt; Other is the default.
@@ -2498,6 +2510,67 @@ def book_east_asian_width(version, sources):
     return book
 
 
+def book_joining_type(version, sources):
+    source = sources["extracted/DerivedJoiningType.txt"]
+    aliases = parse_value_aliases(sources["PropertyValueAliases.txt"])
+    book = Book(version, "joining-type",
+                "Joining_Type, from extracted/DerivedJoiningType.txt.",
+                [source], ["joining-type-tables"],
+                ["std/util/defconsts"])
+    parsed = parse_property_file(source)
+    if [(lo, hi, fields) for lo, hi, fields in parsed[1]] != \
+       [(0, NUM_CP - 1, ["Non_Joining"])]:
+        die("%s: the @missing lines are not the one line that gives"
+            " Non_Joining to every code point" % source.relpath)
+    value = enumerated_property(source, parsed)
+    # The data lines give short names; the @missing line gives a long name.
+    short = {}
+    for v in set(value):
+        if ("jt", v) not in aliases:
+            die("%s: unknown joining type %r" % (source.relpath, v))
+        short[v] = aliases[("jt", v)][0]
+    value = [short[v] for v in value]
+    if not set(value) <= set(JOINING_TYPES):
+        die("%s: a value is not one of the six of Joining_Type"
+            % source.relpath)
+    runs = to_runs(value)
+    count = {v: 0 for v in JOINING_TYPES}
+    for lo, hi, v in runs:
+        count[v] += hi - lo + 1
+    book.comment(
+        "The Joining_Type of every code point, as a list of runs:\n"
+        "each run is a first code point, a last code point,\n"
+        "and the value that all the code points from the first to the last"
+        " have.\n"
+        "A run is written as a triple, with the short name of the value;\n"
+        "the macro joining-type-run-table makes the list of runs from\n"
+        "the triples.\n"
+        "The runs are maximal and in order, and cover every code point.\n"
+        "The code points that the file does not list have the value U\n"
+        "(Non_Joining), as its @missing line says.  Besides the values\n"
+        "of ArabicShaping.txt, the file gives the value T (Transparent)\n"
+        "to the code points that ArabicShaping.txt does not list and\n"
+        "whose General_Category is Mn, Me or Cf, as ArabicShaping.txt\n"
+        "says.\n"
+        "%d runs.  Code points per value:" % len(runs))
+    for v in JOINING_TYPES:
+        book.comment("  %-2s %7d" % (v, count[v]))
+    book.blank()
+    const = book.run_table("joining-type",
+                           "joining-type-run-table",
+                           "joining-type-run-list-covers-p", runs,
+                           lambda v: [v])
+    book.comment("The number of code points that have each value.")
+    book.blank()
+    for v in JOINING_TYPES:
+        book.assert_range_list_size(
+            ["(joining-type-run-list-ranges",
+             " (joining-type-%s)" % JOINING_TYPE_NAMES[v],
+             " %s)" % const],
+            count[v])
+    return book
+
+
 def book_line_break(version, sources):
     source = sources["LineBreak.txt"]
     book = Book(version, "line-break",
@@ -3767,6 +3840,7 @@ BOOKS = [book_derived_core_properties,
          book_indic_syllabic_category,
          book_east_asian_width,
          book_line_break,
+         book_joining_type,
          book_emoji_sequences,
          book_variation_sequences]
 

@@ -31,38 +31,87 @@ examples of a tagged group before trusting it.
 import argparse, collections, json, os, re
 
 
-def expression_texts(text):
-    """The texts of the expressions that the inputs of types have:
-    the length of each array type (what follows a `;` that is right
-    inside brackets, up to the bracket), and what each block has
-    between its braces (a group in braces is a block unless it follows
-    `!`, which makes it the argument of a macro invocation)."""
-    texts, stack = [], []
-    for i, ch in enumerate(text):
-        if ch in '([{':
-            block = ch == '{' and not text[:i].rstrip().endswith('!')
-            stack.append([ch, None, block, i])
-        elif ch in ')]}':
-            if stack:
-                open_ch, semi, block, start = stack.pop()
-                if open_ch == '[' and semi is not None:
-                    texts.append(text[semi + 1:i])
-                elif block:
-                    texts.append(text[start + 1:i])
-        elif ch == ';' and stack and stack[-1][0] == '[' and stack[-1][1] is None:
-            stack[-1][1] = i
-    return texts
+# The tokens of a text, roughly, as in gen_parse_tests.py.
+TOKEN = re.compile(r"\.\.\.|\.\.=|\.\.|::|=>|==|!=|<=|>=|->|<<=|>>=|&&|\|\||<<|>>"
+                   r"|'(?:[^'\\]|\\.)'|'\w+|\"(?:[^\"\\]|\\.)*\"|\w+|[^\s\w]")
 
 
-# The expressions that the parser covers before those of P4:
-# a literal, a negated literal, a block (also empty), a path
-# (with arguments after `::`, or qualified), and a macro invocation.
-P2_EXPRESSION = re.compile(r'^$'
-                           r'|^(-\s*)?(\d+|true|false)$'
-                           r'|^\{.*\}$'
-                           r'|^(::\s*|<.*>\s*::\s*)?\w+'
-                           r'(\s*::\s*(\w+|<.*>|\(.*\)(\s*->\s*\w+)?))*'
-                           r'(\s*!\s*(\(.*\)|\[.*\]|\{.*\}))?$')
+def group_end(toks, i):
+    """The index after the group that opens at toks[i]."""
+    depth = 0
+    for j in range(i, len(toks)):
+        if toks[j] in '([{':
+            depth += 1
+        elif toks[j] in ')]}':
+            depth -= 1
+            if depth == 0:
+                return j + 1
+    return len(toks)
+
+
+def angle_end(toks, i):
+    """The index after the generic arguments that open at toks[i],
+    a `<`, counting `>>` as two closing brackets."""
+    depth = 0
+    for j in range(i, len(toks)):
+        depth += {'<': 1, '<<': 2, '>': -1, '>>': -2}.get(toks[j], 0)
+        if depth <= 0:
+            return j + 1
+    return len(toks)
+
+
+def statement_macro(toks):
+    """Whether some statement of the token list starts as one that
+    rustc's parser reads as a macro invocation statement (SC29): a path
+    followed by `!` and a group in braces not followed by `.` or `?`,
+    or a group in parentheses or brackets followed by `;`.  A statement
+    starts at the start of the list, after a `;`, and after a group
+    in braces; outer attributes come first."""
+    starts = {0}
+    i = 0
+    while i < len(toks):
+        if toks[i] in '([{':
+            end = group_end(toks, i)
+            if toks[i] == '{':
+                starts.add(end)
+            i = end
+        else:
+            if toks[i] == ';':
+                starts.add(i + 1)
+            i += 1
+    for s in sorted(starts):
+        i = s
+        while i + 1 < len(toks) and toks[i] == '#' and toks[i + 1] == '[':
+            i = group_end(toks, i + 1)
+        if i < len(toks) and toks[i] == '::':
+            i += 1
+        if not (i < len(toks) and re.match(r'\w+$', toks[i])):
+            continue
+        i += 1
+        while i + 1 < len(toks) and toks[i] == '::':
+            if toks[i + 1] == '<':
+                i = angle_end(toks, i + 1)
+            elif toks[i + 1] == '(':
+                i = group_end(toks, i + 1)
+            else:
+                i += 2
+        if not (i + 1 < len(toks) and toks[i] == '!' and toks[i + 1] in '([{'):
+            continue
+        end = group_end(toks, i + 1)
+        after = toks[end] if end < len(toks) else ''
+        if (after not in ('.', '?')) if toks[i + 1] == '{' else after == ';':
+            return True
+    return False
+
+
+def block_contents(toks):
+    """The token lists of the contents of the groups in braces,
+    at every depth, that are not the argument of a macro invocation."""
+    out = []
+    for i, tok in enumerate(toks):
+        if tok == '{' and not (i > 0 and toks[i - 1] == '!'):
+            out.append(toks[i + 1:group_end(toks, i) - 1])
+    return out
 
 
 # Patterns of unstable features that rustc's parser accepts,
@@ -70,17 +119,26 @@ P2_EXPRESSION = re.compile(r'^$'
 # in the shorthand of a field of a struct pattern.
 UNSTABLE_PATTERN = re.compile(r'\bbox\b|\bmut\s+ref\b')
 
+# Expressions of unstable features that rustc's parser accepts,
+# leaving them to a later check: static closures (coroutines),
+# and try blocks, with a warning.
+UNSTABLE_EXPRESSION = re.compile(r'\bstatic\s+(move\s+)?(\||\|\|)|\btry\s*\{')
+
 
 def known_gaps(place, text):
     tags = []
-    # An array length or a block that is an expression
-    # that the parser does not cover yet (P4).
+    # A macro invocation statement, which comes with the items (P5):
+    # in the statements of a block, or in a block within the input.
     # In a pattern, a group in braces holds the fields of a struct pattern.
-    if (not place.startswith('pattern')
-            and any(not P2_EXPRESSION.match(e.strip()) for e in expression_texts(text))):
-        tags.append('expression')
+    toks = TOKEN.findall(text)
+    if place == 'statements' and statement_macro(toks):
+        tags.append('statement-macro')
+    elif (not place.startswith('pattern')
+          and any(statement_macro(b) for b in block_contents(toks))):
+        tags.append('statement-macro')
     # Syntax of unstable features, which the parser does not cover.
-    if place.startswith('pattern') and UNSTABLE_PATTERN.search(text):
+    if ((place.startswith('pattern') and UNSTABLE_PATTERN.search(text))
+            or (not place.startswith('pattern') and UNSTABLE_EXPRESSION.search(text))):
         tags.append('unstable')
     return tags
 
