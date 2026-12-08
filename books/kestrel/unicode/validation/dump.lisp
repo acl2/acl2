@@ -36,6 +36,7 @@
 (include-book "../mixed-scripts")
 (include-book "../potential-mixed-script-confusables")
 (include-book "../display-width")
+(include-book "../joining-control-contexts")
 (include-book "../names")
 (include-book "../code-point-labels")
 (include-book "../grapheme-cluster-break")
@@ -146,6 +147,15 @@
 ;           or - for a control character
 ;   dwea    its width in columns in an East Asian context,
 ;           or - for a control character
+;   jt      its Joining_Type, by its short name, such as D
+;   cj1     1 if the label of U+0915 DEVANAGARI LETTER KA, the code
+;           point and U+200D ZERO WIDTH JOINER satisfies the rules
+;           CONTEXTJ (contextj-p), 0 otherwise
+;   cj2     the same for the code point, U+200C ZERO WIDTH NON-JOINER
+;           and U+0628 ARABIC LETTER BEH
+;   cj3     the same for U+0628, U+200C and the code point
+;   cj4     the same for U+0628, the code point, U+200C and U+0628
+;   cj5     the same for U+0628, U+200C, the code point and U+0628
 ;
 ; Numbers are in decimal; the code points of a sequence, and the items
 ; of a set, are separated by spaces.
@@ -386,7 +396,20 @@
                       channel state))
        (state (princ$ ";" channel state))
        (state (princ$ (or (code-point-display-width cp t ver) "-")
-                      channel state)))
+                      channel state))
+       (state (princ$ ";" channel state))
+       (state (princ$ (joining-type-name (code-point-joining-type cp ver))
+                      channel state))
+       (state (dump-flag (contextj-p (list #x0915 cp #x200D) ver)
+                         channel state))
+       (state (dump-flag (contextj-p (list cp #x200C #x0628) ver)
+                         channel state))
+       (state (dump-flag (contextj-p (list #x0628 #x200C cp) ver)
+                         channel state))
+       (state (dump-flag (contextj-p (list #x0628 cp #x200C #x0628) ver)
+                         channel state))
+       (state (dump-flag (contextj-p (list #x0628 #x200C cp #x0628) ver)
+                         channel state)))
     (newline channel state)))
 
 (defun dump-code-points (cp ver channel state)
@@ -417,7 +440,8 @@
                       channel state))
        (state (princ$ "suc;slc;stc;uc;lc;tc;cwl;cwu;cwt;cwcm;scf;cf;cwcf;"
                       channel state))
-       (state (princ$ "pmsc;eaw;lbai;dw;dwea" channel state))
+       (state (princ$ "pmsc;eaw;lbai;dw;dwea;jt;cj1;cj2;cj3;cj4;cj5"
+                      channel state))
        (state (newline channel state))
        (state (dump-code-points 0 ver channel state)))
     (close-output-channel channel state)))

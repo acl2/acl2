@@ -114,6 +114,9 @@
 (include-book "east-asian-width")
 (include-book "line-break-ambiguous")
 (include-book "display-width")
+(include-book "joining-type-tables")
+(include-book "joining-type")
+(include-book "joining-control-contexts")
 (include-book "coverage")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -309,6 +312,21 @@
       as [unicode-width] computes them:
       see @(see east-asian-width-property)
       and @(see display-width).")
+    (xdoc::li
+     "The @('Joining_Type') property,
+      which says how characters join with their neighbors
+      in scripts such as Arabic,
+      and the contexts in which an identifier may have
+      the joining controls ZWNJ and ZWJ
+      [UTS #39, Section 3.1.1],
+      with the rules CONTEXTJ of domain names [RFC 5892, Appendix A],
+      the proof that the condition A1 implies them,
+      and identifiers that satisfy A2 or B and not the rules CONTEXTJ,
+      although the revision of [UTS #39] for Unicode 18.0.0 says
+      that every identifier that satisfies the conditions
+      satisfies them:
+      see @(see joining-type-property)
+      and @(see joining-control-contexts).")
     (xdoc::li
      "The simple and full case foldings of the characters and of strings,
       with the proofs that folding a folded string does not change it,
@@ -584,6 +602,14 @@
       @('default-ignorable'), @('grapheme-extend'),
       @('hangul-syllable-type'), @('prepended-concatenation-marks')
       and @('decompositions').")
+    (xdoc::li
+     "@('kestrel/unicode/joining-type')
+      for @(tsee code-point-joining-type);
+      @('kestrel/unicode/joining-control-contexts')
+      for @(tsee joining-controls-allowed-p) and @(tsee contextj-p),
+      which loads @('joining-type'), @('general-category'),
+      @('combining-classes'), @('indic-syllabic-category'),
+      @('scripts'), @('normalization') and @('identifier-status').")
     (xdoc::li
      "@('kestrel/unicode/lowercase'), @('kestrel/unicode/uppercase'),
       @('kestrel/unicode/alphabetic'), @('kestrel/unicode/cased')
@@ -923,6 +949,7 @@
                     mixed-script-detection
                     mixed-number-detection
                     potential-mixed-script-confusables
+                    joining-control-contexts
                     identifier-word-boundaries
                     scripts
                     pattern-white-space
@@ -954,6 +981,7 @@
                     east-asian-width-property
                     line-break-ambiguous
                     display-width
+                    joining-type-property
                     emoji-sequences
                     variation-sequences
                     tables))
@@ -991,8 +1019,9 @@
       @(see identifier-type-tables),
       @(see grapheme-cluster-break-tables), @(see word-break-tables),
       @(see hangul-syllable-type-tables),
-      @(see indic-syllabic-category-tables)
-      and @(see east-asian-width-tables)."))
+      @(see indic-syllabic-category-tables),
+      @(see east-asian-width-tables)
+      and @(see joining-type-tables)."))
    (xdoc::p
     "The emoji sequences and the variation sequences
      are lists of lists of code points:
@@ -1070,4 +1099,5 @@
                     hangul-syllable-type-tables
                     indic-syllabic-category-tables
                     east-asian-width-tables
+                    joining-type-tables
                     name-tables))
