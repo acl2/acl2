@@ -535,6 +535,98 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define stsp-static-splitp ((old-static c::scopep)
+                            (new-static c::scopep)
+                            (mapping stsp-mappingp))
+  :returns (yes/no booleanp)
+  :short "Check if certain struct values in a static store
+          are split into two in another static store."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This relates the old static store (i.e. before the STS transformation)
+     to the new static store (i.e. after the STS transformation).
+     The mapping given as input specifies the struct type being split
+     as well as the global struct object and its splitting into two.
+     We check that the two static stores are identical,
+     except that, if the old static store includes the old struct object,
+     then the new static store includes the new struct objects instead;
+     and we also check that the values are split."))
+  (b* (((stsp-mapping mapping))
+       ((when (omap::emptyp (c::scope-fix old-static)))
+        (omap::emptyp (c::scope-fix new-static)))
+       ((mv var old-val) (omap::head old-static)))
+    (if (equal var mapping.old-name)
+        (b* ((newl-var+val (omap::assoc mapping.newl-name
+                                        (c::scope-fix new-static)))
+             (newr-var+val (omap::assoc mapping.newr-name
+                                        (c::scope-fix new-static)))
+             ((unless (and newl-var+val newr-var+val)) nil)
+             (newl-val (cdr newl-var+val))
+             (newr-val (cdr newr-var+val))
+             ((unless (stsp-value-splitp old-val
+                                         newl-val
+                                         newr-val
+                                         mapping.old-tag
+                                         mapping.newl-tag
+                                         mapping.newr-tag
+                                         mapping.old-memtypes
+                                         mapping.newl-memtypes
+                                         mapping.newr-memtypes))
+              nil)
+             (old-static (omap::tail old-static))
+             (new-static (omap::delete mapping.newl-name
+                                       (c::scope-fix new-static)))
+             (new-static (omap::delete mapping.newr-name
+                                       (c::scope-fix new-static))))
+          (stsp-static-splitp old-static new-static mapping))
+      (b* ((new-var+val (omap::assoc var (c::scope-fix new-static)))
+           ((unless new-var+val) nil)
+           (new-val (cdr new-var+val))
+           ((unless (equal old-val new-val)) nil)
+           (old-static (omap::tail old-static))
+           (new-static (omap::delete var (c::scope-fix new-static))))
+        (stsp-static-splitp old-static new-static mapping))))
+  :measure (acl2-count old-static)
+
+  ///
+
+  (defruled struct-value-splitp-when-stsp-static-splitp
+    (b* (((stsp-mapping mapping))
+         (old-var+val (omap::assoc mapping.old-name old-static))
+         (newl-var+val (omap::assoc mapping.newl-name new-static))
+         (newr-var+val (omap::assoc mapping.newr-name new-static)))
+      (implies (and (stsp-static-splitp old-static new-static mapping)
+                    (c::scopep old-static)
+                    (c::scopep new-static)
+                    old-var+val)
+               (and newl-var+val
+                    newr-var+val
+                    (stsp-value-splitp (cdr old-var+val)
+                                       (cdr newl-var+val)
+                                       (cdr newr-var+val)
+                                       mapping.old-tag
+                                       mapping.newl-tag
+                                       mapping.newr-tag
+                                       mapping.old-memtypes
+                                       mapping.newl-memtypes
+                                       mapping.newr-memtypes))))
+    :induct (stsp-static-splitp old-static new-static mapping))
+
+  (defruled assoc-when-stsp-static-splitp
+    (b* (((stsp-mapping mapping)))
+      (implies (and (c::scopep old-static)
+                    (c::scopep new-static)
+                    (stsp-static-splitp old-static new-static mapping)
+                    (not (equal var mapping.old-name))
+                    (not (equal var mapping.newl-name))
+                    (not (equal var mapping.newr-name)))
+               (equal (omap::assoc var old-static)
+                      (omap::assoc var new-static))))
+    :induct (stsp-static-splitp old-static new-static mapping)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define stsp-check-struct-type-declon ((declon declonp))
   :guard (and (declon-unambp declon)
               (declon-annop declon))
