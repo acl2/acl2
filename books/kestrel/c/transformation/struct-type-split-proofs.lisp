@@ -985,7 +985,6 @@
                           c::scopep-of-compustate->static
                           c::objdesign-static->name-of-objdesign-of-var
                           member-equal
-                          (:e equal)
                           (:e stsp-mapping->old-name)
                           (:e stsp-mapping->newl-name)
                           (:e stsp-mapping->newr-name)))
