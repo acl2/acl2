@@ -659,7 +659,13 @@
        so it can be @('self'), @('super'), @('crate'), or @('Self'),
        as in @('x.self'), which a later check rejects.
        In a compound assignment expression,
-       the operator is the one before @('=')."))
+       the operator is the one before @('=').
+       In an if let expression and in a predicate pattern loop expression,
+       @('let-attrs') are the outer attributes
+       between @('if') or @('while') and @('let'),
+       which rustc's parser accepts (as in @('if #[a] let x = y {}'))
+       and puts on the @('let'), which it reads as an expression;
+       the Reference has no attributes there."))
     (:literal-expression ((info node-info)
                           (attrs attribute-list)
                           (literal literal))
@@ -860,6 +866,7 @@
     (:predicate-pattern-loop-expression ((info node-info)
                                          (attrs attribute-list)
                                          (label lifetime-option)
+                                         (let-attrs attribute-list)
                                          (pattern pattern)
                                          (scrutinee expression)
                                          (block block-expression))
@@ -884,6 +891,7 @@
      :base-name if-expression)
     (:if-let-expression ((info node-info)
                          (attrs attribute-list)
+                         (let-attrs attribute-list)
                          (pattern pattern)
                          (scrutinee expression)
                          (block block-expression)

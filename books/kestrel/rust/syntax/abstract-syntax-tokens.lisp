@@ -667,6 +667,7 @@
      (append (attribute-list-token-trees x.attrs)
              (loop-label-token-trees x.label)
              (kw "while")
+             (attribute-list-token-trees x.let-attrs)
              (kw "let")
              (pattern-token-trees x.pattern)
              (punct "=")
@@ -696,6 +697,7 @@
      :if-let-expression
      (append (attribute-list-token-trees x.attrs)
              (kw "if")
+             (attribute-list-token-trees x.let-attrs)
              (kw "let")
              (pattern-token-trees x.pattern)
              (punct "=")
