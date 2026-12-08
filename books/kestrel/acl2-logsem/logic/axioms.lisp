@@ -1558,6 +1558,30 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define axiom-intern-in-package-of-symbol-is-identity ()
+  :returns (term ltermp)
+  :short "Interned symbols with names among the imports."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL];
+     it is axiom @('intern-in-package-of-symbol-is-identity') in [impl].
+     Axiom 68 in [PDL:9.7] follows from this axiom and
+     @(tsee axiom-acl2-package)
+     (with the list of imported symbols in [impl]
+     instead of the one in [PDL])."))
+  (.implies (.and$ (.stringp (?x))
+                   (.symbolp (?y))
+                   (.member-symbol-name
+                    (?x)
+                    (.pkg-imports (.symbol-package-name (?y)))))
+            (.equal (.intern-in-package-of-symbol (?x) (?y))
+                    (.car (.member-symbol-name
+                           (?x)
+                           (.pkg-imports (.symbol-package-name (?y))))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; TODO: add more term axioms
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1624,5 +1648,6 @@
         (axiom-acl2-input-channel-package)
         (axiom-acl2-output-channel-package)
         (axiom-symbol-package-name-intern-in-package-of-symbol)
+        (axiom-intern-in-package-of-symbol-is-identity)
         ;; TODO: add more
   ))
