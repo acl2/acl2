@@ -29565,11 +29565,17 @@
                                        conjunct ; tguard
                                        f1 a1 nil substitute ctx state)))
           (mv-let (erp stobjs-out/replaced-val state)
-            (trans-eval-default-warning form ctx state t)
+
+; We translate (list form) instead of form, to guarantee that form returns a
+; single value.  This should always be the case in normal usage, for which form
+; is a guard.
+
+            (trans-eval-default-warning `(list ,form) ctx state t)
             (cond (erp
                    (value (msg "Evaluation causes an error:~|~x0"
                                conjunct)))
-                  ((cdr stobjs-out/replaced-val)
+                  ((car ; car, since we translated `(list ,form)
+                    (cdr stobjs-out/replaced-val))
                    (print-gv-conjunct guard-fn formals (cdr conjuncts) args
                                       (1+ index)
                                       len-all-conjuncts fn substitute ctx
@@ -29596,20 +29602,20 @@
 ; Note: (nth 2 fn-guard-stobjsin-args) is the stobjs-in of fn, but we don't
 ; need it.
 
-      (revert-world
-       (pprogn
-        (set-w! wrld state)
-        (let ((formals (formals fn wrld))
-              (args (apply-user-stobj-alist-or-kwote
-                     (user-stobj-alist state)
-                     (nth 3 info)
-                     nil)))
-          (if conjunct
-              (let ((conjuncts (flatten-ands-in-lit (guard fn nil wrld))))
-                (print-gv-conjunct guard-fn formals conjuncts args 1
-                                   (length conjuncts) fn substitute ctx state))
-            (print-gv-form guard-fn guard nil formals args t substitute ctx
-                           state)))))))))
+; Warning: Do not install the world here!  See community book
+; books/system/tests/print-gv-installed-world.lisp.
+
+      (let ((formals (formals fn wrld))
+            (args (apply-user-stobj-alist-or-kwote
+                   (user-stobj-alist state)
+                   (nth 3 info)
+                   nil)))
+        (if conjunct
+            (let ((conjuncts (flatten-ands-in-lit (guard fn nil wrld))))
+              (print-gv-conjunct guard-fn formals conjuncts args 1
+                                 (length conjuncts) fn substitute ctx state))
+          (print-gv-form guard-fn guard nil formals args t substitute ctx
+                         state)))))))
 
 (defun print-gv-fn (evisc-tuple conjunct substitute state)
   (prog2$

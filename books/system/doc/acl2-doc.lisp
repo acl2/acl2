@@ -111281,6 +111281,11 @@ it."
  described in a comment labeled &ldquo;AI fix 1&rdquo; about CCL bug 733 in
  ACL2 source file @('acl2.lisp').</p>
 
+ <p>Fixed a soundness bug in @(tsee print-gv), which could install a logical
+ @(see world) supplied by user code rather than the world that was installed
+ when the @(see guard) violation took place.  For an example, see @(see
+ community-book) @('system/tests/print-gv-installed-world.lisp').</p>
+
  <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug in
  @(tsee search), which in @(see guard)-verified code compared list members
  using @(tsee eql) by default, although its logical definition uses @(tsee

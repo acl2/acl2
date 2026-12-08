@@ -107862,6 +107862,19 @@ Bug Fixes From AI via Eric Smith
   [30m[47msystem/tests/defattach-instructions-untranslate-hook.lisp[0m[0m.
 
   Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed [30m[47m[defattach][0m[0m to attach [30m[47mput-global[0m[0m or
+  [30m[47m[makunbound-global][0m[0m to a function, whose calls could then set or
+  unbind arbitrary state globals, including untouchable ones.  For an
+  example, see [community-book]
+  [30m[47msystem/tests/defattach-put-global.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed [30m[47m[defattach][0m[0m to attach [30m[47m[sys-call][0m[0m, or another function
+  that requires an active trust tag (see [defttag]), to a function
+  when no trust tag was active.  For an example, see [community-book]
+  [30m[47msystem/tests/defattach-sys-call.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
   that allowed a [30m[47m[table][0m[0m event to specify a custom guard violation
   message (see [30m[47m[set-guard-msg][0m[0m) by a term that calls an untouchable
   function, or calls [30m[47m[sys-call][0m[0m or another function that requires an
@@ -108062,6 +108075,14 @@ Bug Fixes From AI via Eric Smith
   an example, see [community-book]
   [30m[47msystem/tests/memoize-partial-table-def.lisp[0m[0m.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed a [30m[47m[table][0m[0m event to store a theory invariant (see
+  [theory-invariant]) that modifies [state] when it is evaluated, for
+  example by an [30m[47m[in-theory][0m[0m event.  The same was possible by calling
+  the source function [30m[47mchk-theory-invariant1[0m[0m, which is now
+  untouchable.  For an example, see [community-book]
+  [30m[47msystem/tests/theory-invariant-table-tterm.lisp[0m[0m.
+
   Fixed a soundness bug in the check on whether a symbol [30m[47mwarrant-fn[0m[0m is
   the warrant function of some function, [30m[47mfn[0m[0m (as performed by ACL2
   system function [30m[47mwarrant-function-namep[0m[0m).  See [community-books]
@@ -108160,6 +108181,11 @@ Bug Fixes From AI via Eric Smith
   https://github.com/Clozure/ccl/issues/733}, as described in a
   comment labeled ``AI fix 1'' about CCL bug 733 in ACL2 source file
   [30m[47macl2.lisp[0m[0m.
+
+  Fixed a soundness bug in [30m[47m[print-gv][0m[0m, which could install a logical
+  [world] supplied by user code rather than the world that was
+  installed when the [guard] violation took place.  For an example,
+  see [community-book] [30m[47msystem/tests/print-gv-installed-world.lisp[0m[0m.
 
   Applied (and checked) AI-suggested fix to eliminate a soundness bug
   in [30m[47m[search][0m[0m, which in [guard]-verified code compared list members
@@ -131617,7 +131643,7 @@ Subtopics
   (DEFTTAG)
   "Remove names from lists of untouchable symbols
 
-  Untouchables are functions that cannot be called or as [state] global
+  Untouchables are functions that cannot be called or [state] global
   variables (see [programming-with-state]) that cannot be modified or
   unbound.
 
