@@ -114,11 +114,27 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define ?c ()
+  :returns (term ltermp)
+  :short "The logical term that is the variable @('C'),
+          in the @('ACL2') package."
+  (lvar-name "C"))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define ?l ()
   :returns (term ltermp)
   :short "The logical term that is the variable @('L'),
           in the @('ACL2') package."
   (lvar-name "L"))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define ?n ()
+  :returns (term ltermp)
+  :short "The logical term that is the variable @('N'),
+          in the @('ACL2') package."
+  (lvar-name "N"))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -135,6 +151,14 @@
   :short "The logical term that is the variable @('Q'),
           in the @('ACL2') package."
   (lvar-name "Q"))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define ?r ()
+  :returns (term ltermp)
+  :short "The logical term that is the variable @('R'),
+          in the @('ACL2') package."
+  (lvar-name "R"))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -323,6 +347,14 @@
   :short "The logical term that is
           a call of @(tsee characterp) on a given term."
   (make-lterm-call :func (lisp-lsym "CHARACTERP") :args (list term)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define .char-code ((term ltermp))
+  :returns (call ltermp)
+  :short "The logical term that is
+          a call of @(tsee char-code) on a given term."
+  (make-lterm-call :func (lisp-lsym "CHAR-CODE") :args (list term)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
