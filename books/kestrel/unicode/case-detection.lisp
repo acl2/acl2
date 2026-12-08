@@ -15,7 +15,6 @@
 (include-book "range-trees")
 (include-book "range-operations")
 (include-book "normalization")
-(include-book "word-break")
 (include-book "case-conversions")
 (include-book "case-folding")
 
@@ -258,7 +257,8 @@
      with toUppercase and toTitlecase.")
    (xdoc::p
     "The conversion toTitlecase finds the word boundaries
-     [UAX #29, Section 4.1].
+     (see @(see word-boundaries)).
+     The NFD of a code point is one word.
      In the NFD of a code point
      that has more than one code point,
      the first code point is not
@@ -268,52 +268,17 @@
      The latter are the NFD of the precomposed Hangul syllables
      and of three vowel signs of the Kirat Rai script,
      U+16D68..U+16D6A, which are sequences of other vowel signs.
-     By the rules WB4 and WB5 of the word boundaries,
-     there is no boundary in these sequences;
-     so the NFD of a code point is one word,
-     and its toTitlecase is its @(tsee to-titlecase-word).")
+     By the rules WB4 and WB5,
+     there is no word boundary in these sequences.
+     So the toTitlecase of the NFD of a code point
+     is its @(tsee to-titlecase-word)
+     (see @(see to-titlecase-of-one-word)).")
    (xdoc::p
     "We prove these facts by checking them on every code point,
      for each version;
      so adding a version checks them for that version.
      The theorems are disabled by default:
      they rewrite a property to a computation."))
-
-  (local
-   (define extend-p ((cp code-point-p) (ver versionp))
-     :returns (yes/no booleanp)
-     (equal (code-point-word-break cp ver) (word-break-extend))
-     :hooks nil))
-
-  (local
-   (std::deflist extend-listp (x ver)
-     :guard (and (code-point-listp x)
-                 (versionp ver))
-     (extend-p x ver)))
-
-  (local
-   (define aletter-p ((cp code-point-p) (ver versionp))
-     :returns (yes/no booleanp)
-     (equal (code-point-word-break cp ver) (word-break-aletter))
-     :hooks nil))
-
-  (local
-   (std::deflist aletter-listp (x ver)
-     :guard (and (code-point-listp x)
-                 (versionp ver))
-     (aletter-p x ver)))
-
-  (local
-   (define one-word-p ((cps code-point-listp) (ver versionp))
-     :returns (yes/no booleanp)
-     (or (endp (cdr cps))
-         (and (not (member-equal (code-point-word-break (car cps) ver)
-                                 (list (word-break-cr)
-                                       (word-break-lf)
-                                       (word-break-newline))))
-              (extend-listp (cdr cps) ver))
-         (aletter-listp cps ver))
-     :hooks nil))
 
   (local
    (define case-change-ok ((cp code-point-p) (ver versionp))
@@ -325,7 +290,8 @@
                    (not (equal (to-uppercase nfd ver) nfd)))
             (equal (changes-when-titlecased-p cp ver)
                    (not (equal (to-titlecase-word nfd ver) nfd)))
-            (one-word-p nfd (version-fix ver))))
+            (not (consp (cdr (words nfd ver))))))
+     :guard-hints (("Goal" :in-theory (disable words-in-terms-of-word-pieces)))
      :hooks nil))
 
   (local
@@ -370,6 +336,14 @@
            (not (equal (to-titlecase-word (nfd (list cp) ver) ver)
                        (nfd (list cp) ver))))
     :enable case-change-ok
+    :use case-change-ok-holds)
+
+  (defruled changes-when-titlecased-p-in-terms-of-to-titlecase
+    (equal (changes-when-titlecased-p cp ver)
+           (not (equal (to-titlecase (nfd (list cp) ver) ver)
+                       (nfd (list cp) ver))))
+    :enable case-change-ok
+    :disable words-in-terms-of-word-pieces
     :use case-change-ok-holds))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

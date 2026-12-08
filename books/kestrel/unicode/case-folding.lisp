@@ -410,7 +410,21 @@
     (implies (not (member-equal #x0131 (code-point-list-fix cps)))
              (equal (to-casefold (to-titlecase-word cps ver) ver)
                     (to-casefold cps ver)))
-    :enable to-titlecase-word))
+    :enable to-titlecase-word)
+
+  (defrulel to-casefold-of-to-titlecase-from
+    (implies (not (member-equal #x0131 (code-point-list-fix cps)))
+             (equal (to-casefold (to-titlecase-from before cps titled ver)
+                                 ver)
+                    (to-casefold cps ver)))
+    :induct (to-titlecase-from before cps titled ver)
+    :enable (to-titlecase-from to-casefold code-point-list-fix))
+
+  (defrule to-casefold-of-to-titlecase
+    (implies (not (member-equal #x0131 (code-point-list-fix cps)))
+             (equal (to-casefold (to-titlecase cps ver) ver)
+                    (to-casefold cps ver)))
+    :enable to-titlecase))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
