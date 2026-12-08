@@ -826,6 +826,10 @@
 (test-parse :expression "x?")
 (test-parse :expression "x.await")
 (test-parse :expression "x.await?")
+(test-parse :expression "x.await(1)")
+(test-parse :expression "(x.await)()")
+(test-parse-fail :expression "x.await()")
+(test-parse-fail :expression "x.await() + 1")
 (test-parse :expression "x.f")
 (test-parse :expression "x.f()")
 (test-parse :expression "x.f::<u8>()")
@@ -1692,6 +1696,8 @@
                     (ungroup-left (parse-ok :expression "(|x| x) + 1")))
 (test-ungrammatical :expression
                     (ungroup-left (parse-ok :expression "(..) - 1")))
+(test-ungrammatical :expression
+                    (ungroup-left (parse-ok :expression "(x.await)()")))
 
 (test-ungrammatical
  :expression

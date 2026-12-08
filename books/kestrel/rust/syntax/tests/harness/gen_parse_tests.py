@@ -23,6 +23,8 @@ as, and where run_rustc_parse.py puts it:
   pattern             a pattern: the pattern of a match arm
   pattern-no-top-alt  a pattern without alternatives at the top:
                       the pattern of a let statement
+  expression          an expression: the expression of a const item
+  statements          the statements of a block: the body of a function
 
 Most categories enumerate all the sequences up to some length over a
 small alphabet of tokens, or of pieces of a few tokens, chosen to
@@ -34,7 +36,10 @@ construct of their place: a `;` outside delimiters, which would end
 the probe's item; in a type, `where`, which a type alias may have after
 its type; in a match arm, `=>` or `if` outside delimiters, and `#` at
 the start, which starts an attribute of the arm; and in a let
-statement, `=`, `:`, or `else` outside delimiters.  The categories of
+statement, `=`, `:`, or `else` outside delimiters.  In the statements
+of a block, a `;` outside delimiters ends a statement, and stays.  The
+categories of expressions and statements also take the strings of the
+unit tests of tests/parser.lisp in those places.  The categories of
 types whose pieces can make a type with bounds, or a type followed by
 `+`, come in two: <name> in the place type, and <name>-nb in the place
 type-no-bounds; those of patterns come in two too: <name> in the place
@@ -74,9 +79,10 @@ def outer_tokens(text):
 
 
 def keep(place, text):
-    """Whether the delimiters of text match, with no `;` outside them,
-    and whether the probe of the place reads text as its construct
-    alone (see the docstring of the module)."""
+    """Whether the delimiters of text match, with no `;` outside them
+    but in the statements of a block, and whether the probe of the
+    place reads text as its construct alone (see the docstring of the
+    module)."""
     if place.startswith('type') and 'where' in text.split():
         return False
     if place == 'pattern':
@@ -97,7 +103,7 @@ def keep(place, text):
         elif ch in CLOSE:
             if not stack or stack.pop() != ch:
                 return False
-        elif ch == ';' and not stack:
+        elif ch == ';' and not stack and place != 'statements':
             return False
     return not stack
 
@@ -450,6 +456,103 @@ HAND_PATTERNS = [
     'safe', 'raw', 'default', 'macro_rules', 'x y', 'x, y', 'S { x } { y }',
 ]
 pats2('pat-hand', HAND_PATTERNS)
+
+# Expressions, in a const item, and statements, in the body of a
+# function.
+
+
+def exprs(name, texts):
+    """A category of expressions."""
+    category(name, 'expression', texts)
+
+
+def stmts(name, texts):
+    """A category of the statements of a block."""
+    category(name, 'statements', texts)
+
+
+# Binary operators, ranges, assignments, and their grouping by
+# precedence climbing (SC28), with `-` as a unary operator too.
+exprs('expr-binop5', seqs(['a', '+', '*', '=', '..', '<', '&&', '-'], 1, 5))
+
+# Postfix operators: fields, tuple indices, method calls, calls,
+# indexing, `?`, and `.await`.
+exprs('expr-postfix5', seqs(['a', '.', 'b', '()', '[0]', '?', '0', 'await'], 1, 5))
+
+# Unary operators, borrows, and ranges without a lower bound.
+exprs('expr-unary4', seqs(['-', '!', '*', '&', '&&', 'mut', 'raw const', '..', '..=',
+                           'a', '1'], 1, 4))
+
+# Expressions with blocks, and what follows them in an expression.
+exprs('expr-block5', seqs(['{}', 'if a', 'else', 'loop', 'match a', '+', '.f', '(1)'],
+                          1, 5))
+
+# Closures: `||`, parameters, `move`, `async`, and return types.
+exprs('expr-closure4', seqs(['|', '||', 'a', 'move', 'async', '->', 'u8', '{}', '+'],
+                            1, 4))
+
+# Struct expressions, where they are allowed and in conditions,
+# where they are not (SC23).
+exprs('expr-struct4', seqs(['S', '{', '}', 'a', ':', ',', '..', 'if', 'x', '1'], 1, 4))
+
+# return, break, continue, and labels.
+exprs('expr-jump4', seqs(['return', 'break', 'continue', "'a", ':', 'loop', '{}', 'a', '+',
+                          '='], 1, 4))
+
+# Conditions with let: the whole condition only, and the bound of the
+# scrutinee (SC23).
+exprs('expr-cond4', seqs(['if let x =', 'while let x =', 'if', 'a', '&&', '||', '{}', '=',
+                          '..', 'else', 'b'], 1, 4))
+
+# Loops and labeled blocks.
+exprs('expr-loop4', seqs(["'a:", 'loop', 'while', 'for x in', 'a', '{}', 'break', "'a",
+                          'let x ='], 1, 4))
+
+# Outer attributes on the operands of operators.
+exprs('expr-attr4', seqs(['#[a]', 'a', '+', '..', '-', '.f()', '(', ')'], 1, 4))
+
+# Casts and comparisons, and what follows a cast (SC23).
+exprs('expr-cast4', seqs(['a', 'as', 'u8', '<', '>', '==', '.0', '(', ')', '+'], 1, 4))
+
+# Tuple indices, with float literals after `.` (SC27).
+exprs('expr-tidx4', seqs(['t', '.', '0', '1.2', '1e2', '1.', 'f', '()'], 1, 4))
+
+# Macro invocations in an expression, and what follows them.
+exprs('expr-mac', [p + '!' + d + s for p in MAC_PATHS for d in ['()', '[]', '{}']
+                   for s in ['', ' - 1', '.f()', '?']])
+
+# The statements of a block: what ends an expression statement, the
+# final operand, and an expression with a block that starts a
+# statement (SC29).
+stmts('stmt-seq5', seqs(['{}', 'a', ';', '-', '(1)', '.f', 'if a {}', '='], 1, 5))
+
+# Let statements, with types and else.
+stmts('stmt-let4', seqs(['let x', ':', 'u8', '=', '1', 'else', '{}', ';', '|', 'a && b'],
+                        1, 4))
+
+# The arms of a match expression, in a statement.
+stmts('stmt-arms4', ['match x { %s }' % t
+                     for t in seqs(['a', '=>', '{}', ',', '1', '-', '|', 'if b', '(a)'],
+                                   1, 4)])
+
+# Macro invocations at the start of a statement, which rustc's parser
+# reads as macro invocation statements or as expressions (SC29).
+stmts('stmt-mac4', seqs(['m!', '()', '{}', '[]', ';', '-', '1', '.f()', '?'], 1, 4))
+
+# Outer attributes of statements.
+stmts('stmt-attr4', seqs(['#[a]', 'a', ';', 'let x = 1;', '{}', '-', '1'], 1, 4))
+
+# The strings of the unit tests of tests/parser.lisp
+# in the places expression and statements.
+UNIT_TESTS = os.environ.get('UNIT_TESTS') or os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), '..', 'parser.lisp')
+TEST_STRING = re.compile(r'\(test-parse(?:-fail)?\s+:(expression|block)\s+"((?:[^"\\]|\\.)*)"\)')
+unit = {'expression': [], 'block': []}
+for kind, s in TEST_STRING.findall(open(UNIT_TESTS, encoding='utf-8').read()):
+    unit[kind].append(re.sub(r'\\(.)', r'\1', s))
+exprs('expr-unit', unit['expression'])
+stmts('stmt-unit', [s.strip()[1:-1].strip() for s in unit['block']
+                    if s.strip().startswith('{') and s.strip().endswith('}')])
 
 out = sys.argv[1]
 os.makedirs(out, exist_ok=True)

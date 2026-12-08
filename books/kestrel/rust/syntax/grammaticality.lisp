@@ -524,6 +524,19 @@
       (next-group-p (delim-paren) trees)
       (next-group-p (delim-bracket) trees)))
 
+(define empty-paren-group-next-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token tree is a group in parentheses
+          with nothing in it."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "rustc's @('recover_from_await_method_call') rejects it after @('.await'),
+     as in @('x.await()') [SC23]; with something in it,
+     it is the arguments of a call of the await expression."))
+  (and (next-group-p (delim-paren) trees)
+       (endp (token-tree-delimited->trees (car trees)))))
+
 (define complete-postfix-start-p ((trees token-tree-listp))
   :returns (yes/no booleanp)
   :short "Check if the token trees start a postfix operator
@@ -2874,7 +2887,9 @@
        and the start of arguments [SC17]
        (see @(tsee expr-segment-args-absent-okp)).
        A tuple index after @('.') is one that rustc's parser reads there
-       (see @(tsee tuple-index-after-dot-okp)).")
+       (see @(tsee tuple-index-after-dot-okp)).
+       An await expression is not followed by an empty group in parentheses
+       (see @(tsee empty-paren-group-next-p)) [SC23].")
      (xdoc::p
       "A struct expression is not where one is not allowed [SC23].
        The return type of a closure is followed by
@@ -3065,11 +3080,12 @@
                                                      (group-restrictions res)
                                                      nil)
         :array-expression (array-elements-option-grammaticalp x.elements)
-        :await-expression (expression-grammaticalp
-                           x.expression
-                           (expression-position-postfix-operand)
-                           res
-                           (append (punct ".") (kw "await") follow))
+        :await-expression (and (expression-grammaticalp
+                                x.expression
+                                (expression-position-postfix-operand)
+                                res
+                                (append (punct ".") (kw "await") follow))
+                               (not (empty-paren-group-next-p follow)))
         :index-expression
         (and (expression-grammaticalp
               x.expression

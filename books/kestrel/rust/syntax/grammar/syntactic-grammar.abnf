@@ -118,7 +118,8 @@
 ;       expressions, rustc's parser rejects: outer attributes before a
 ;       range without a lower bound; "...", "<-", and "..=" without an
 ;       upper bound; a comparison whose left operand is a comparison; a
-;       cast followed by a postfix operator; a lifetime after "&" or
+;       cast followed by a postfix operator; ".await" followed by an
+;       empty group in parentheses, as in x.await(); a lifetime after "&" or
 ;       "&&"; the identifier "not" followed by a token that can start
 ;       an expression and not continue one; "move" before "async"; a
 ;       label after "break" followed by ":", and an operand of "break"

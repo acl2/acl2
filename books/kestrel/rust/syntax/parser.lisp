@@ -2211,7 +2211,8 @@
     (xdoc::topstring
      (xdoc::p
       "This is rustc's @('parse_dot_suffix_expr') and @('parse_dot_suffix'):
-       @('await');
+       @('await'), which an empty group in parentheses does not follow
+       (rustc's @('recover_from_await_method_call') rejects it [SC23]);
        an integer literal, which is a tuple index;
        a float literal,
        which rustc's parser splits into tuple indices,
@@ -2228,7 +2229,11 @@
          (expr (expression-fix expr))
          (span (span-fix span))
          ((when (next-keyword-p "await" trees))
-          (b* ((span (span-join span (first-span trees))))
+          (b* ((span (span-join span (first-span trees)))
+               ((when (empty-paren-group-next-p (cdr trees)))
+                (mv (parser-error ".await without ()" (cdr trees))
+                    (irr-span)
+                    trees)))
             (parse-expression-postfix-rest
              res
              (make-await-expression :info (make-node-info :span span)
