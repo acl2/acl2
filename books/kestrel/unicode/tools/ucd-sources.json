@@ -104,6 +104,10 @@
       "sha256": "476464e71a4b7b779b8ba7c5671f4338fea77da8e6b6b05fb82b3fdd14603779",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/auxiliary/WordBreakProperty.txt"
     },
+    "auxiliary/WordBreakTest.txt": {
+      "sha256": "ad985d5721f3fa6b45495663dfe44180f2f68976100dee0ea7451ef1a8f838e8",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/auxiliary/WordBreakTest.txt"
+    },
     "emoji/emoji-data.txt": {
       "sha256": "f1365a5173eee18e1f98b240cdc492e84a25f1ce7e0c9d1094eb29c41a22696a",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/emoji/emoji-data.txt"
@@ -262,6 +266,10 @@
       "sha256": "72274cac1e6b919507db35655c3e175aa27274668a1ece95c28d2069f2ad9852",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/auxiliary/WordBreakProperty.txt"
     },
+    "auxiliary/WordBreakTest.txt": {
+      "sha256": "1de23a75f37904abc7d206239ee8d34f8fdf0fb4ab32a7174dfbabbde25419b2",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/auxiliary/WordBreakTest.txt"
+    },
     "emoji/emoji-data.txt": {
       "sha256": "2cb2bb9455cda83e8481541ecf5b6dfda66a3bb89efa3fa7c5297eccf607b72b",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/emoji/emoji-data.txt"
@@ -419,6 +427,10 @@
     "auxiliary/WordBreakProperty.txt": {
       "sha256": "8dbfa17063e11084201f33c3e76d485d3b9166930c71db8e39ed1c9234171aec",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/auxiliary/WordBreakProperty.txt"
+    },
+    "auxiliary/WordBreakTest.txt": {
+      "sha256": "3dd70c071781276067c680d87303f60434adce7b067bd063194af374edad86a5",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/auxiliary/WordBreakTest.txt"
     },
     "emoji/emoji-data.txt": {
       "sha256": "80d00f8e616a0ef27fd6b8de3b758c06383b5d917e2977709578e68baf733bf1",

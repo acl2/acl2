@@ -155,9 +155,10 @@ What is read, and how:
     line and no F line, or if a mapping of the status C or S has more
     than one code point, or one of the status F fewer than two.
 
-  * GraphemeBreakTest.txt is written with, for each line, the rules
-    that its comment gives for the positions inside its string; the
-    script checks that they agree with the breaks of the line.
+  * GraphemeBreakTest.txt and WordBreakTest.txt are written with, for
+    each line, the rules that its comment gives for the positions
+    inside its string; the script checks that they agree with the
+    breaks of the line.
   * The lines of NormalizationTest.txt are written in full for the
     lowest version only.  The book of a later version writes each part
     as edits of the lines of the same part of the version before it
@@ -209,6 +210,7 @@ UCD_FILES = {
     "auxiliary/GraphemeBreakProperty.txt": True,
     "auxiliary/GraphemeBreakTest.txt": True,
     "auxiliary/WordBreakProperty.txt": True,
+    "auxiliary/WordBreakTest.txt": True,
     "SpecialCasing.txt": True,
     "CaseFolding.txt": True,
     "HangulSyllableType.txt": True,
@@ -316,6 +318,20 @@ GRAPHEME_BREAK_RULES = {"3.0": "gb3", "4.0": "gb4", "5.0": "gb5",
 
 # The rules that break.
 GRAPHEME_BREAKING_RULES = {"gb4", "gb5", "gb999"}
+
+# The rules of UAX #29, Section 4.1.1, as numbered in the comments of
+# WordBreakTest.txt, for the positions inside a string.
+WORD_BREAK_RULES = {"3.0": "wb3", "3.1": "wb3a", "3.2": "wb3b",
+                    "3.3": "wb3c", "3.4": "wb3d", "4.0": "wb4",
+                    "5.0": "wb5", "6.0": "wb6", "7.0": "wb7",
+                    "7.1": "wb7a", "7.2": "wb7b", "7.3": "wb7c",
+                    "8.0": "wb8", "9.0": "wb9", "10.0": "wb10",
+                    "11.0": "wb11", "12.0": "wb12", "13.0": "wb13",
+                    "13.1": "wb13a", "13.2": "wb13b", "15.0": "wb15",
+                    "16.0": "wb16", "999.0": "wb999"}
+
+# The rules that break.
+WORD_BREAKING_RULES = {"wb3a", "wb3b", "wb999"}
 
 GENERAL_CATEGORIES = ["Lu", "Ll", "Lt", "Lm", "Lo",
                       "Mn", "Mc", "Me",
@@ -2634,12 +2650,12 @@ def book_indic_syllabic_category(version, sources):
     return book
 
 
-def book_grapheme_break_test(version, sources):
-    source = sources["auxiliary/GraphemeBreakTest.txt"]
-    book = Book(version, "grapheme-break-test",
-                "The test of the extended grapheme clusters,"
-                " auxiliary/GraphemeBreakTest.txt.",
-                [source], [], [])
+def book_break_test(version, source, name, title, section, rules_map,
+                    breaking, breaking_names, sot_eot):
+    """The book of a test file of UAX #29, such as GraphemeBreakTest.txt:
+    for each line, the code points of its string and the rules that its
+    comment gives for the positions inside the string."""
+    book = Book(version, name, title, [source], [], [])
     tests = []
     for number, line in enumerate(source.lines, start=1):
         where = "%s:%d" % (source.relpath, number)
@@ -2664,27 +2680,27 @@ def book_grapheme_break_test(version, sources):
                 % where)
         rules = []
         for mark, n in zip(marks, numbers[1:-1]):
-            if n not in GRAPHEME_BREAK_RULES or mark not in "\u00f7\u00d7":
+            if n not in rules_map or mark not in "\u00f7\u00d7":
                 die("%s: unknown rule %s or mark %s" % (where, n, mark))
-            rule = GRAPHEME_BREAK_RULES[n]
-            if (mark == "\u00f7") != (rule in GRAPHEME_BREAKING_RULES):
+            rule = rules_map[n]
+            if (mark == "\u00f7") != (rule in breaking):
                 die("%s: the mark does not fit rule %s" % (where, n))
             rules.append(rule)
         tests.append((cps, rules))
     book.comment(
         "The lines of the file, in order: for each line,\n"
         "the code points of the string, and the rules of UAX #29,"
-        " Section 3.1.1,\nthat the comment of the line gives"
+        " Section %s,\nthat the comment of the line gives"
         " for the positions inside the string,\n"
-        "from left to right; the rules GB4, GB5 and GB999 break,"
+        "from left to right; the rules %s break,"
         " the others do not.\n"
         "The breaks of the line are where these rules break;"
         " this script checks it.\n"
         "The string of a line is never empty, and it always has a break"
-        " at its start\nand at its end (rules GB1 and GB2).\n"
-        "%d lines." % len(tests))
+        " at its start\nand at its end (rules %s).\n"
+        "%d lines." % (section, breaking_names, sot_eot, len(tests)))
     book.blank()
-    const = book.constant("grapheme-break-test")
+    const = book.constant(name)
     book.lines.append("(defconst %s" % const)
     first = True
     for cps, rules in tests:
@@ -2713,6 +2729,25 @@ def book_grapheme_break_test(version, sources):
     book.blank()
     book.assert_equal("(len %s)" % const, len(tests))
     return book
+
+
+def book_grapheme_break_test(version, sources):
+    return book_break_test(
+        version, sources["auxiliary/GraphemeBreakTest.txt"],
+        "grapheme-break-test",
+        "The test of the extended grapheme clusters,"
+        " auxiliary/GraphemeBreakTest.txt.",
+        "3.1.1", GRAPHEME_BREAK_RULES, GRAPHEME_BREAKING_RULES,
+        "GB4, GB5 and GB999", "GB1 and GB2")
+
+
+def book_word_break_test(version, sources):
+    return book_break_test(
+        version, sources["auxiliary/WordBreakTest.txt"],
+        "word-break-test",
+        "The test of the word boundaries, auxiliary/WordBreakTest.txt.",
+        "4.1.1", WORD_BREAK_RULES, WORD_BREAKING_RULES,
+        "WB3a, WB3b and WB999", "WB1 and WB2")
 
 
 def normalization_test_edits(old, new):
@@ -3836,6 +3871,7 @@ BOOKS = [book_derived_core_properties,
          book_grapheme_break_property,
          book_grapheme_break_test,
          book_word_break_property,
+         book_word_break_test,
          book_hangul_syllable_type,
          book_indic_syllabic_category,
          book_east_asian_width,

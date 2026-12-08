@@ -112,7 +112,7 @@
       see @(see case-mappings).
       The default case conversions toUppercase and toLowercase
       of a string, with the casing context @('Final_Sigma'),
-      and toTitlecase of a string that is one word
+      and toTitlecase of a string, at its word boundaries
       [Unicode, Section 3.13.2, R1 to R3, and Table 3-17]:
       see @(see case-conversions).
       The properties @('Changes_When_Lowercased'),
@@ -261,8 +261,28 @@
       @('Single_Quote'), @('MidLetter') and @('MidNumLet'),
       which the definition of the case-ignorable characters uses,
       have the code points that the table lists for them:
-      see @(see word-break-property).
-      The word boundaries are not modeled.")
+      see @(see word-break-property).")
+    (xdoc::li
+     "The rules for the word boundaries [UAX #29, Section 4.1.1],
+      and the words of a text,
+      with the proofs that no word is empty,
+      that the words put together are the text,
+      and that the words are the pieces
+      between the positions whose rules make a boundary:
+      see @(see word-boundaries).
+      The sample sentence of [UAX #29, Figure 1] is an example.")
+    (xdoc::li
+     "The statement of [UAX #29, Section 6.1]
+      that the other default boundary specifications
+      never break within grapheme clusters,
+      for the word boundaries:
+      proved for the legacy grapheme clusters
+      except where rule GB12 or GB13 applies,
+      and for the extended ones
+      except where rule GB9a, GB9b, GB9c, GB12 or GB13 applies,
+      with texts where it does not hold;
+      and a text whose words are not those of its NFD:
+      see @(see word-boundaries-and-grapheme-clusters).")
     (xdoc::li
      "The @('Grapheme_Cluster_Break') property [UAX #29, Table 2],
       checked against the descriptions of that table,
@@ -639,8 +659,6 @@
       which use the mapping @('NFKC_Casefold');
       the case foldings for Turkic languages,
       which are the lines of @('CaseFolding.txt') with the status @('T');
-      the conversion toTitlecase of a string of several words,
-      which needs the word boundaries;
       the predicates on strings of [Unicode, Section 3.13.4],
       of which the library has the properties of code points;
       the case mappings tailored for a language,
@@ -688,9 +706,13 @@
       other than giving the direction of a paragraph.")
     (xdoc::li
      "From [UAX #29]:
-      the boundaries of words and of sentences,
-      with what [UAX #29, Section 6.1] says of them,
-      apart from the property @('Word_Break').
+      the boundaries of sentences,
+      with what [UAX #29, Section 6.1] says of them;
+      the tailorings of the word boundaries
+      that [UAX #29, Section 4.2] describes, such as rule WB5a;
+      and how the words of canonically equivalent texts correspond,
+      apart from the text whose words are not those of its NFD
+      (see @(see word-boundaries-and-grapheme-clusters)).
       Also [UAX #14], line breaking,
       of which the library has only the class @('AI')
       of @('Line_Break').")
