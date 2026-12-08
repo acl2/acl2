@@ -484,6 +484,28 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; Changes_When_Casefolded: 630 ranges, 1561 code points.
+; They are the code points that have it in Unicode 16.0.0,
+; without those that lose it (0 ranges) and with those that gain it
+; (4 ranges).
+
+(defconsts *changes-when-casefolded-gained-v17.0.0*
+  (list (range #xA7CE #xA7CE)
+        (range #xA7D2 #xA7D2)
+        (range #xA7D4 #xA7D4)
+        (range #x16EA0 #x16EB8)))
+
+(defconst *changes-when-casefolded-v17.0.0*
+  (ranges-change *changes-when-casefolded-v16.0.0*
+                 nil
+                 *changes-when-casefolded-gained-v17.0.0*))
+
+(assert-event (equal (len *changes-when-casefolded-v17.0.0*) 630))
+(assert-event (equal (range-list-size *changes-when-casefolded-v17.0.0*) 1561))
+(assert-event (ranges-normalized-p *changes-when-casefolded-v17.0.0*))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; Indic_Conjunct_Break=Linker: 20 ranges, 20 code points.
 
 (defconsts *indic-conjunct-break-linker-v17.0.0*

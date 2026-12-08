@@ -27,6 +27,8 @@
 #                                skeleton does not remove the default
 #                                ignorable code points, and it does not
 #                                have the writing system Hntl
+#   unicode-width 0.2.1          Unicode 16.0.0 (says so itself); the width
+#                                of a character in columns
 
 [package]
 name = "unicode-oracle-v16-0-0"
@@ -40,6 +42,7 @@ path = "../src/main.rs"
 
 [features]
 default = [
+    "have-unicode-width",
     "have-unicode-xid",
     "have-regex-syntax",
     "have-unicode-script",
@@ -52,6 +55,7 @@ have-unicode-ident-version = []
 have-unicode-script = []
 have-unicode-bidi = []
 have-unicode-security = []
+have-unicode-width = []
 unicode-security-removes-default-ignorables = []
 
 [dependencies]
@@ -66,6 +70,7 @@ unicode-properties = "=0.1.3"
 unicode-script = "=0.5.7"
 unicode-bidi = "=0.3.18"
 unicode-security = "=0.1.2"
+unicode-width = "=0.2.1"
 
 [profile.release]
 debug-assertions = true

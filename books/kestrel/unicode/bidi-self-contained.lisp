@@ -65,6 +65,8 @@
       while a segment alone could have some."))
    (xdoc::p
     "The predicate is @(tsee bidi-self-contained-segments-p).
+     Its conditions, like those of the guarded segments,
+     are this library's, not those of [UAX #9].
      For a plain text (see @(tsee bidi-plain-p))
      in a paragraph from left to right,
      the theorems of this book say that, if it holds,

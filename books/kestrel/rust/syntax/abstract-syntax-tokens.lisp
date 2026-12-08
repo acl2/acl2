@@ -206,7 +206,7 @@
 (define tuple-index-token-trees ((x tuple-indexp))
   :returns (trees token-tree-listp)
   :short "Token trees of a tuple index."
-  (token-trees-of-token (token-lit (lit-int (tuple-index->literal x)))))
+  (token-trees-of-token (token-lit (tuple-index->literal x))))
 
 (define literal-token-trees ((x literalp))
   :returns (trees token-tree-listp)
@@ -553,11 +553,14 @@
              (path-in-expression-token-trees x.path)
              (braces
               (append (struct-expr-field-list-token-trees x.fields)
-                      (if x.base
-                          (append (comma-if (consp x.fields))
-                                  (punct "..")
-                                  (expression-option-token-trees x.base))
-                        (final-comma x.final-comma)))))
+                      (cond (x.base
+                             (append (comma-if (consp x.fields))
+                                     (punct "..")
+                                     (expression-option-token-trees x.base)))
+                            (x.et-cetera
+                             (append (comma-if (consp x.fields))
+                                     (punct "..")))
+                            (t (final-comma x.final-comma))))))
      :call-expression
      (append (attribute-list-token-trees x.attrs)
              (expression-token-trees x.function)
@@ -574,7 +577,7 @@
      (append (attribute-list-token-trees x.attrs)
              (expression-token-trees x.expression)
              (punct ".")
-             (identifier-token-trees x.name))
+             (path-ident-segment-token-trees x.name))
      :closure-expression
      (append (attribute-list-token-trees x.attrs)
              (if x.async (kw "async") nil)
@@ -1871,6 +1874,8 @@
    (xdoc::p
     "The parser takes some tokens apart:
      a @('>>') that closes two lists of generic arguments is two @('>'),
+     the @('||') of @('|x|| y| y') is the @('|') that ends
+     the parameters of a closure and the one that starts the next,
      and the float literal @('0.1') of @('t.0.1') is two tuple indices.
      The abstract syntax tree has the parts,
      so its tokens are those of the input split, not those of the input.
@@ -1881,7 +1886,8 @@
      Two kinds of gluing are the inverse of the splits that the parser makes:
      punctuation tokens whose texts make the text of a punctuation token
      glue into it,
-     and an integer literal, @('.'), and an integer literal
+     and an integer literal, @('.'), and an integer or float literal,
+     or an integer literal and @('.'),
      whose texts make the text of a float literal
      glue into it.")
    (xdoc::p
@@ -1919,46 +1925,61 @@
   :returns (mv (okp booleanp)
                (rest token-tree-listp))
   :parents (token-gluing)
-  :short "Glue an integer literal, @('.'), and an integer literal
+  :short "Glue an integer literal, @('.'), and what follows them
           at the start of @('split')
           into the float literal @('target')."
   :long
   (xdoc::topstring
    (xdoc::p
-    "The first literal is decimal and has no suffix;
-     the float literal has the digits of the two, with @('.') between them,
-     and the suffix of the second."))
+    "The first literal is decimal and has no suffix.
+     Either the float literal is its digits and @('.'),
+     which follows it, as in @('t.1.') (the tuple index @('1') and @('.'));
+     or the float literal has the digits of the first literal,
+     @('.'), and the text of a third token,
+     a decimal integer literal or a float literal,
+     whose suffix is the float literal's,
+     as in @('t.0.1') and @('t.1.2e3') (two tuple indices)."))
   (b* (((unless (and (consp split)
-                     (consp (cdr split))
-                     (consp (cddr split))))
+                     (consp (cdr split))))
         (mv nil nil))
        (tree1 (first split))
        (tree2 (second split))
-       (tree3 (third split))
        ((unless (and (token-tree-case tree1 :leaf)
-                     (token-tree-case tree2 :leaf)
-                     (token-tree-case tree3 :leaf)))
+                     (token-tree-case tree2 :leaf)))
         (mv nil nil))
        (token1 (token+span->token (token-tree-leaf->token tree1)))
        (token2 (token+span->token (token-tree-leaf->token tree2)))
-       (token3 (token+span->token (token-tree-leaf->token tree3)))
        ((unless (and (token-case token1 :lit)
                      (lit-case (token-lit->lit token1) :int)
-                     (equal token2 (token-punct "."))
-                     (token-case token3 :lit)
-                     (lit-case (token-lit->lit token3) :int)))
+                     (equal token2 (token-punct "."))))
         (mv nil nil))
        (int1 (lit-int->int (token-lit->lit token1)))
-       (int3 (lit-int->int (token-lit->lit token3)))
        ((float-lit target) target)
        ((unless (and (radix-case (int-lit->radix int1) :dec)
-                     (equal (int-lit->suffix int1) "")
-                     (radix-case (int-lit->radix int3) :dec)
-                     (equal (str::cat (int-lit->digits int1)
-                                      "."
-                                      (int-lit->digits int3))
-                            target.text)
-                     (equal (int-lit->suffix int3) target.suffix)))
+                     (equal (int-lit->suffix int1) "")))
+        (mv nil nil))
+       (prefix (str::cat (int-lit->digits int1) "."))
+       ((when (and (equal target.text prefix)
+                   (equal target.suffix "")))
+        (mv t (token-tree-list-fix (cddr split))))
+       ((unless (and (consp (cddr split))
+                     (token-tree-case (third split) :leaf)))
+        (mv nil nil))
+       (token3 (token+span->token (token-tree-leaf->token (third split))))
+       ((unless (token-case token3 :lit)) (mv nil nil))
+       (lit3 (token-lit->lit token3))
+       ((mv okp3 text3 suffix3)
+        (lit-case lit3
+                  :int (mv (radix-case (int-lit->radix lit3.int) :dec)
+                           (int-lit->digits lit3.int)
+                           (int-lit->suffix lit3.int))
+                  :float (mv t
+                             (float-lit->text lit3.float)
+                             (float-lit->suffix lit3.float))
+                  :otherwise (mv nil "" "")))
+       ((unless (and okp3
+                     (equal (str::cat prefix text3) target.text)
+                     (equal suffix3 target.suffix)))
         (mv nil nil)))
     (mv t (token-tree-list-fix (cdddr split))))
   :hooks nil)
@@ -2110,12 +2131,12 @@
             :expression (make-expression-path-expression :info i
                                                          :attrs nil
                                                          :path path-t)
-            :index (make-tuple-index :info i :literal zero)))
+            :index (make-tuple-index :info i :literal (lit-int zero))))
       (t-0-1 (make-tuple-indexing-expression
               :info i
               :attrs nil
               :expression t-0
-              :index (make-tuple-index :info i :literal one)))
+              :index (make-tuple-index :info i :literal (lit-int one))))
       (t-tok (token-trees-of-token (token-ident "t" nil "t")))
       (split (append t-tok
                      (punct ".")

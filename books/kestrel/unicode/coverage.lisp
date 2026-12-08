@@ -87,10 +87,16 @@
       with their byte order marks:
       see @(see encoding-schemes).")
     (xdoc::li
-     "The connection of the code points of this library
-      to a verified decoder and encoder of UTF-8
-      [Unicode, Section 3.9], which is in another library:
-      see the book @('utf-8').")
+     "The encoding form UTF-8 [Unicode, D86, D92, Table 3-7]:
+      well-formed byte sequences,
+      and decoding with U+FFFD Substitution of Maximal Subparts
+      [Unicode, Section 3.9.6, D93a, D93b, Tables 3-8 to 3-11]:
+      see @(see utf-8-substitution).
+      The bytes of each scalar value are those of
+      the verified encoder of another library,
+      whose decoder fails on ill-formed byte sequences;
+      the book @('utf-8') connects the code points of this library
+      to that library: see @(see utf-8).")
     (xdoc::li
      "The cased characters [Unicode, D135]
       and the case-ignorable characters [Unicode, D136],
@@ -114,7 +120,25 @@
       and @('Changes_When_Casemapped'),
       with the proofs that they are what
       [Unicode, Section 3.13.4, D139 to D141 and D143] defines:
-      see @(see case-detection)."))
+      see @(see case-detection).")
+    (xdoc::li
+     "The simple and full case foldings,
+      @('Simple_Case_Folding') and @('Case_Folding'),
+      and the case foldings of a string, among them toCasefold
+      [Unicode, Section 3.13.3, R4],
+      with the proofs that the two foldings agree,
+      that folding a folded string does not change it,
+      and that the case mappings of a character fold as the character does,
+      except for U+0131:
+      see @(see case-folding).
+      The property @('Changes_When_Casefolded'),
+      with the proof that it is what
+      [Unicode, Section 3.13.4, D142] defines:
+      see @(see case-detection).
+      The caseless match, the canonical caseless match
+      and the compatibility caseless match
+      [Unicode, Section 3.13.5, D144 to D146]:
+      see @(see caseless-matching)."))
    (xdoc::p
     "From [UAX #15], Unicode Normalization Forms:")
    (xdoc::ul
@@ -299,6 +323,24 @@
       into standard Korean syllable blocks [UAX #29, Section 8.2],
       with the examples of [UAX #29, Table 7]:
       see @(see hangul-syllable-boundaries)."))
+   (xdoc::p
+    "From [UAX #11], East Asian Width:")
+   (xdoc::ul
+    (xdoc::li
+     "The property @('East_Asian_Width'), for every supported version,
+      with the proof of what [UAX #11] says of the values
+      of the characters that have @('Emoji_Presentation') (ED4),
+      of the private-use characters, of U+FFFD REPLACEMENT CHARACTER
+      and of the unassigned code points (Sections 4.2 and 6.1):
+      see @(see east-asian-width-property).")
+    (xdoc::li
+     "The widths of characters in the columns of a display,
+      which [UAX #11] does not define,
+      as the library @('unicode-width') computes them
+      from @('East_Asian_Width'),
+      the class @('AI') of @('Line_Break') [UAX #14]
+      and other properties:
+      see @(see display-width) and @(see line-break-ambiguous)."))
    (xdoc::p
     "From [UAX #44], the Unicode Character Database,
      the following properties, each for every supported version:")
@@ -582,9 +624,11 @@
     (xdoc::li
      "From [Unicode] and [UAX #44]:
       the named sequences [Unicode, Section 4.8];
-      case folding and caseless matching
-      [Unicode, Sections 3.13.3 and 3.13.5],
-      with the property @('Changes_When_Casefolded');
+      toNFKC_Casefold and the identifier caseless match
+      [Unicode, R5 and D147],
+      which use the mapping @('NFKC_Casefold');
+      the case foldings for Turkic languages,
+      which are the lines of @('CaseFolding.txt') with the status @('T');
       the conversion toTitlecase of a string of several words,
       which needs the word boundaries;
       the predicates on strings of [Unicode, Section 3.13.4],
@@ -600,10 +644,7 @@
     (xdoc::li
      "From [Unicode], Chapter 3:
       the conversion between two encoding forms
-      directly from code units to code units [Unicode, D93];
-      and U+FFFD Substitution of Maximal Subparts for UTF-8
-      [Unicode, Section 3.9.6, Tables 3-8 to 3-11],
-      whose decoder is in another library.")
+      directly from code units to code units [Unicode, D93].")
     (xdoc::li
      "From [UAX #15]:
       the sets of the code points that are stable under each form
@@ -640,7 +681,9 @@
       the boundaries of words and of sentences,
       with what [UAX #29, Section 6.1] says of them,
       apart from the property @('Word_Break').
-      Also [UAX #14], line breaking.")
+      Also [UAX #14], line breaking,
+      of which the library has only the class @('AI')
+      of @('Line_Break').")
     (xdoc::li
      "From [UTS #39]:
       the check of a string against
@@ -679,6 +722,13 @@
       the other validity criteria,
       and the conversions to and from the ASCII form of a label.
       Only its check of the Bidi Rule is modeled.")
+    (xdoc::li
+     "The widths of strings in the columns of a display,
+      which the library @('unicode-width') computes
+      with rules of its own for some sequences of characters,
+      such as emoji sequences and some ligatures;
+      the library has the widths of characters
+      (see @(see display-width)).")
     (xdoc::li
      "UTS #10, collation; UTS #18, regular expressions."))
 
@@ -773,7 +823,8 @@
       The loose matching of @(tsee loose-name-or-alias-code-point)
       accepts more names than that implementation does.")
     (xdoc::li
-     (xdoc::b "Rust: sufficient for the lexer.")
+     (xdoc::b "Rust: sufficient for the lexer
+              and for the warnings about identifiers.")
      " In Rust [The Rust Reference, `Identifiers' and `Whitespace'],
       an identifier starts with a character that has @('XID_Start')
       or with the underscore,
@@ -818,14 +869,27 @@
       which is only in the nightly builds
       [The Rust Standard Library, `char::to_titlecase'],
       is here too (see @(tsee titlecase-mapping));
-      its case folding of a character,
+      and so is its case folding of a character,
       which is also only in the nightly builds
-      [The Rust Standard Library, `char::to_casefold_unnormalized'],
-      is not.
+      [The Rust Standard Library, `char::to_casefold_unnormalized']:
+      it is @('Case_Folding'), without normalization
+      (see @(tsee full-case-folding)).
       Its lossy decoding of UTF-8
       [The Rust Standard Library, `String::from_utf8_lossy']
       replaces each maximal subpart of an ill-formed sequence by U+FFFD
-      [Unicode, Section 3.9.6], which is not here.
+      [Unicode, Section 3.9.6], which is here
+      (see @(tsee utf-8-decode)).
+      The compiler lays out its error messages
+      by the widths of characters in columns
+      (the function @('char_width') of its crate @('rustc_span')):
+      a tab takes four columns, some control characters one,
+      and every other character the width that
+      the crate @('unicode-width') gives outside an East Asian context,
+      or one column if that crate gives none,
+      and those widths are here (see @(tsee code-point-display-width)).
+      The formatter @('rustfmt') measures its lines
+      by the widths of strings,
+      whose rules for sequences of characters are not here.
       The warnings of the Rust compiler
       about uncommon characters in identifiers
       and about identifiers that can be confused with each other
@@ -833,11 +897,15 @@
       of [UTS #39]:
       see @(see identifier-status) and @(see confusable-detection).
       Its warning about identifiers that mix scripts
-      relies on the script sets of [UTS #39]
-      (see @(see mixed-script-detection))
-      and on a set of characters that the crate @('unicode-security')
+      relies on the augmented script sets of [UTS #39]
+      (see @(see mixed-script-detection)),
+      as the crate @('unicode-security') computes them,
+      without the writing system @('Hntl'),
+      which the specification adds from Unicode 18.0.0 on;
+      and on a set of characters that the crate
       derives from the confusables, the identifier status and the scripts
-      by rules of its own, which is not here.")
+      by rules of its own,
+      which is here (see @(see potential-mixed-script-confusables)).")
     (xdoc::li
      (xdoc::b "Scheme: sufficient.")
      " In Scheme as its sixth revised report defines it
