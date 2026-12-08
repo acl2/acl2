@@ -45,7 +45,7 @@ Where the columns come from:
     alpha, lower, upper, cased, ci, cwl, cwu, cwt, cwcm, cwcf
             the set of the code points that have the binary property
             (u_getBinaryPropertySet)
-    ccc, gc, sc, bc, bidif, blk, idst, gcb, incb, wb, eaw
+    ccc, gc, sc, bc, bidif, blk, idst, gcb, incb, wb, eaw, jt
             the value of the property (u_getIntPropertyValue), and for
             all but ccc and idst its name (u_getPropertyValueName)
     lbai    1 if the Line_Break (u_getIntPropertyValue) is AI, 0 if not
@@ -79,6 +79,17 @@ Where the columns come from:
             alone, with the options U_TITLECASE_NO_BREAK_ADJUSTMENT and
             U_TITLECASE_NO_LOWERCASE, so that the code point is mapped by
             its Titlecase_Mapping whether it is cased or not
+
+    cj1, cj2, cj3, cj4, cj5
+            whether uidna_labelToUnicode, with the options
+            UIDNA_CHECK_CONTEXTJ and UIDNA_NONTRANSITIONAL_TO_UNICODE,
+            finds no error UIDNA_ERROR_CONTEXTJ in the labels of
+            dump.lisp.  The field is `!`, which means "cannot say",
+            where the label that it gives back differs from the one
+            given, because the processing of UTS #46 maps or disallows a
+            code point, and where it finds an error after which ICU does
+            not check the rules CONTEXTJ (the errors that uts46.cpp
+            calls severe, such as UIDNA_ERROR_DISALLOWED for U+FFFD)
 
 A string is given to ICU in UTF-16.  A surrogate code point is given as
 the one code unit that it is.
@@ -119,7 +130,8 @@ COLUMNS = ["xids", "xidc", "pws", "bidic", "bidif", "ccc", "fce", "dm",
            "ri", "idst", "idty", "skel", "skelm", "wspace", "name",
            "correction", "gcb", "incb", "gext", "alpha", "lower", "upper",
            "cased", "ci", "wb", "suc", "slc", "stc", "uc", "lc", "tc", "cwl",
-           "cwu", "cwt", "cwcm", "scf", "cf", "cwcf", "eaw", "lbai"]
+           "cwu", "cwt", "cwcm", "scf", "cf", "cwcf", "eaw", "lbai", "jt",
+           "cj1", "cj2", "cj3", "cj4", "cj5"]
 
 EXPLICIT_FORMATTING = {"LRE", "RLE", "LRO", "RLO", "PDF",
                        "LRI", "RLI", "FSI", "PDI"}
@@ -131,6 +143,23 @@ U_DT_NONE, U_DT_CANONICAL = 0, 1
 U_BUFFER_OVERFLOW_ERROR = 15
 U_TITLECASE_NO_LOWERCASE, U_TITLECASE_NO_BREAK_ADJUSTMENT = 0x100, 0x200
 U_FOLD_CASE_DEFAULT = 0
+UIDNA_CHECK_CONTEXTJ, UIDNA_NONTRANSITIONAL_TO_UNICODE = 8, 0x20
+UIDNA_ERROR_CONTEXTJ = 0x1000
+# The errors after which ICU does not check the contextual rules, which
+# uts46.cpp calls severe: UIDNA_ERROR_LEADING_COMBINING_MARK,
+# UIDNA_ERROR_DISALLOWED, UIDNA_ERROR_PUNYCODE, UIDNA_ERROR_LABEL_HAS_DOT
+# and UIDNA_ERROR_INVALID_ACE_LABEL.
+UIDNA_SEVERE_ERRORS = 0x40 | 0x80 | 0x100 | 0x200 | 0x400
+
+
+class UIDNAInfo(ctypes.Structure):
+    """The structure UIDNAInfo of uidna.h."""
+    _fields_ = [("size", ctypes.c_int16),
+                ("isTransitionalDifferent", ctypes.c_int8),
+                ("reservedB3", ctypes.c_int8),
+                ("errors", ctypes.c_uint32),
+                ("reservedI2", ctypes.c_int32),
+                ("reservedI3", ctypes.c_int32)]
 
 
 def die(message):
@@ -289,6 +318,7 @@ def main():
     wb_prop = property_enum("Word_Break")
     eaw_prop = property_enum("East_Asian_Width")
     lb_prop = property_enum("Line_Break")
+    jt_prop = property_enum("Joining_Type")
     digit_value = function("u_charDigitValue", c_int32, [c_int32])
 
     codes = (c_int * 64)()
@@ -367,6 +397,29 @@ def main():
                         [c_void_p, c_void_p, c_int32, c_void_p, c_int32,
                          error_p])
 
+    # The rules CONTEXTJ, in the processing of a label of UTS #46.
+    idna = function("uidna_openUTS46", c_void_p,
+                    [ctypes.c_uint32, error_p])(
+        UIDNA_CHECK_CONTEXTJ | UIDNA_NONTRANSITIONAL_TO_UNICODE,
+        ctypes.byref(error))
+    check("uidna_openUTS46")
+    label_to_unicode = function("uidna_labelToUnicode", c_int32,
+                                [c_void_p, c_void_p, c_int32, c_void_p,
+                                 c_int32, ctypes.POINTER(UIDNAInfo),
+                                 error_p])
+    info = UIDNAInfo()
+
+    def contextj(cps):
+        ctypes.memset(ctypes.byref(info), 0, ctypes.sizeof(info))
+        info.size = ctypes.sizeof(info)
+        length = label_to_unicode(idna, source, put(cps), dest, capacity,
+                                  ctypes.byref(info), ctypes.byref(error))
+        check("uidna_labelToUnicode")
+        if (from_utf16(dest, length) != cps
+                or info.errors & UIDNA_SEVERE_ERRORS):
+            return "!"
+        return "0" if info.errors & UIDNA_ERROR_CONTEXTJ else "1"
+
     out = sys.stdout
     out.write("#cp;" + ";".join(c + "@icu" for c in COLUMNS) + "\n")
     nameless = []
@@ -398,6 +451,13 @@ def main():
         line_break = value_name(lb_prop, get_int(cp, lb_prop),
                                 U_SHORT_PROPERTY_NAME)
         row["lbai"] = "1" if line_break == "AI" else "0"
+        row["jt"] = value_name(jt_prop, get_int(cp, jt_prop),
+                               U_SHORT_PROPERTY_NAME)
+        row["cj1"] = contextj([0x0915, cp, 0x200D])
+        row["cj2"] = contextj([cp, 0x200C, 0x0628])
+        row["cj3"] = contextj([0x0628, 0x200C, cp])
+        row["cj4"] = contextj([0x0628, cp, 0x200C, 0x0628])
+        row["cj5"] = contextj([0x0628, 0x200C, cp, 0x0628])
 
         count = get_scx(cp, codes, 64, ctypes.byref(error))
         check("uscript_getScriptExtensions")

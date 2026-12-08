@@ -11,8 +11,10 @@ their aliases, the
 encoding forms UTF-16 and UTF-32 and the decoding of UTF-8, the grapheme
 clusters, the properties of letters and of case, the case mappings and
 conversions, case folding with caseless matching, `East_Asian_Width`,
-and the widths of characters on a display as the Rust crate
-`unicode-width` computes them.  It is a shared
+the widths of characters on a display as the Rust crate `unicode-width`
+computes them, and `Joining_Type` with the contexts in which an
+identifier may have the joining controls (UTS #39) and the rules CONTEXTJ
+of domain names (RFC 5892).  It is a shared
 library: nothing in it is specific to one language.
 
 The documentation is in XDOC (topic `unicode::unicode`); this file covers
@@ -193,6 +195,8 @@ validated.
 | `east-asian-width` | `East_Asian_Width` of UAX #11 (`code-point-east-asian-width`), with the proofs, checked on every code point for each version, that the characters with `Emoji_Presentation` other than the regional indicators are wide (ED4), that the regional indicators are neutral, that the private-use characters and U+FFFD are ambiguous, and that the unassigned code points are wide from U+F900 to U+FAFF, from U+20000 to U+2FFFD and from U+30000 to U+3FFFD, and neutral elsewhere (UAX #11, Sections 4.2 and 6.1). |
 | `line-break-ambiguous` | The code points whose `Line_Break` is `AI` (`line-break-ambiguous-p`).  The other values of `Line_Break`, and line breaking (UAX #14), are not modeled. |
 | `display-width` | The width of a character in the columns of a display (`code-point-display-width`), outside and in an East Asian context, by the rules for one character of the Rust crate `unicode-width`, in its versions 0.2.1, 0.2.2 and 0.2.3 for the three versions of Unicode (`display-width-zero-p` and `display-width-ambiguous-p` are two of the rules).  The rules of the crate for strings are not modeled. |
+| `joining-type` | `Joining_Type` (`code-point-joining-type`), from `extracted/DerivedJoiningType.txt`. |
+| `joining-control-contexts` | The conditions A1, A2 and B of UTS #39, Section 3.1.1.1, on the joining controls ZWNJ and ZWJ in identifiers (`zwnj-rule-a1-p`, `zwnj-rule-a2-p`, `zwj-rule-b-p`, and `joining-controls-allowed-p` for a list of code points), with A1 as each revision for a supported version gives it; the rules CONTEXTJ of RFC 5892, Appendix A (`contextj-p`); the proofs that A1 implies them and that, under B, they hold exactly when the code point before the ZWJ has the class Virama; identifiers that satisfy A2 or B and not the rules CONTEXTJ; and the examples of the specification. |
 | `bidi-controls` | `Bidi_Control`, and the explicit directional formatting characters with their `Bidi_Class`. |
 | `bidi-class` | `Bidi_Class` in full (`code-point-bidi-class`), and the proof that it agrees with the table of the explicit formatting classes of `bidi-controls`. |
 | `bidi-brackets` | `Bidi_Paired_Bracket_Type` and `Bidi_Paired_Bracket` (`code-point-bidi-bracket`), with the proof that each paired bracket is the partner of its partner. |
@@ -270,6 +274,7 @@ validated.
 | `indic-syllabic-category-tables` | The fixtype of the thirty-seven values of `Indic_Syllabic_Category`, and the runs of that property. |
 | `word-break-tables` | The fixtype of the nineteen values of `Word_Break`, and the runs of that property. |
 | `east-asian-width-tables` | The fixtype of the six values of `East_Asian_Width`, and the runs of that property. |
+| `joining-type-tables` | The fixtype of the six values of `Joining_Type`, and the runs of that property. |
 | `name-tables` | The fixtypes of the tables of the names: the tree maps from code points to names, the patterns of the names that end in the code point, and the tree maps from the keys of loose matching to code points.  The fixtypes of the aliases of the names, of their types, and of the tree maps from code points to lists of aliases. |
 | `coverage` | Documentation only: what the library models of each Unicode specification, what it does not, and for which programming languages that is enough. |
 | `top` | All of the above, and the overview topics of the documentation. |
@@ -977,6 +982,23 @@ display:
   `display-width-ambiguous-p`, which takes two columns there and one
   otherwise.
 
+About the joining controls in identifiers (UTS #39, Section 3.1.1.1) and
+the rules CONTEXTJ (RFC 5892, Appendix A):
+
+- `contextj-zwnj-p-when-zwnj-rule-a1-p`: a ZWNJ that satisfies A1
+  satisfies its rule CONTEXTJ, in every version.
+- `joining-control-after-virama-or-mark-when-rule-a2-or-b`: under A2 or
+  B, the code point right before the joining control is a virama or a
+  nonspacing mark whose class is not 0.
+  `contextj-zwj-p-when-zwj-rule-b-p`: a ZWJ that satisfies B satisfies
+  its rule CONTEXTJ exactly when that code point has the class Virama (9);
+  `contextj-zwnj-p-when-zwnj-rule-a2-p-after-virama`: a ZWNJ that
+  satisfies A2 satisfies its rule when it does.
+- `joining-controls-allowed-p-and-not-contextj-p`: U+0915 U+094D U+0301
+  U+200D and U+0915 U+094D U+0301 U+200C U+0915 satisfy the conditions
+  and not the rules CONTEXTJ, in every version (see "Issues found in the
+  specifications and in other software", below).
+
 About emoji sequences (UTS #51) and variation sequences.  What says that
 the sets are right is the comparison with ICU (see "Validation"); these
 theorems check them against the definitions of the specifications:
@@ -1428,6 +1450,8 @@ supported version, and nothing else of this library.
 | `code-point-east-asian-width`, `east-asian-width-ranges`; the type `east-asian-width` | `east-asian-width` | `east-asian-width-tables`, `general-category`, `emoji`, and the books that those load | `east-asian-width`, and the tables of those books |
 | `line-break-ambiguous-p` | `line-break-ambiguous` | `code-points`, `versions`, `ranges`, `range-trees` | `line-break` |
 | `code-point-display-width`, `display-width-zero-p`, `display-width-ambiguous-p` | `display-width` | `east-asian-width`, `line-break-ambiguous`, `default-ignorable`, `grapheme-extend`, `hangul-syllable-type`, `prepended-concatenation-marks`, `decompositions`, and the books that those load | the tables of those books |
+| `code-point-joining-type`, `joining-type-ranges`; the type `joining-type` | `joining-type` | `code-points`, `versions`, `ranges`, `range-trees`, `runs`, `joining-type-tables` | `joining-type` |
+| `joining-controls-allowed-p`, `zwnj-rule-a1-p`, `zwnj-rule-a2-p`, `zwj-rule-b-p`, `contextj-p` | `joining-control-contexts` | `joining-type`, `general-category`, `combining-classes`, `indic-syllabic-category`, `scripts`, `normalization`, `identifier-status`, and the books that those load | the tables of those books |
 | `pattern-syntax-p` | `pattern-syntax` | `code-points`, `versions`, `ranges` | `prop-list` |
 | `default-ignorable-p` | `default-ignorable` | `code-points`, `versions`, `ranges` | `derived-core-properties` |
 | `variation-selector-p`, `join-control-p`, `noncharacter-p`, `deprecated-p`, `prepended-concatenation-mark-p` | `variation-selectors`, `join-controls`, `noncharacters`, `deprecated`, `prepended-concatenation-marks` (one book each) | `code-points`, `versions`, `ranges` | `prop-list` |
@@ -1590,6 +1614,7 @@ of UTS #39, and from two data files of UTS #51:
 | `IndicSyllabicCategory.txt` | `indic-syllabic-category` | `Indic_Syllabic_Category` |
 | `EastAsianWidth.txt` | `east-asian-width` | `East_Asian_Width` |
 | `LineBreak.txt` | `line-break` | The code points whose `Line_Break` is `AI`; the other values are not written |
+| `extracted/DerivedJoiningType.txt` | `joining-type` | `Joining_Type` |
 
 Three more files are read only to interpret or cross-check those:
 `PropertyValueAliases.txt`, `CompositionExclusions.txt`, and
@@ -1678,11 +1703,11 @@ How the generator reads the UCD:
   if the two are the same, and otherwise in full.  A book with such
   tables includes the book of the version before it; the generator reads
   the tables of that version back from the generated books, and checks
-  that the changes give the table.  In 17.0.0, 33 tables are the same as
-  in 16.0.0, 39 are written as changes and 5 in full (the values `Linker`
+  that the changes give the table.  In 17.0.0, 35 tables are the same as
+  in 16.0.0, 43 are written as changes and 5 in full (the values `Linker`
   and `Consonant` of `Indic_Conjunct_Break`, `Extended_Pictographic`,
   `Identifier_Status` and `Identifier_Type`); in 18.0.0, 30 are the same,
-  46 are written as changes and 1 in full (the prototypes of confusable
+  52 are written as changes and 1 in full (the prototypes of confusable
   characters).  Of the eight lists of sequences, five are the same in
   17.0.0 as in 16.0.0, and six are the same in 18.0.0 as in 17.0.0.
   The certificate of a book records the changes, which `defconsts`
@@ -1789,7 +1814,8 @@ supported version, `Scripts.txt`, `ScriptExtensions.txt`, `Blocks.txt`,
 2026-12-01; `HangulSyllableType.txt` and `IndicSyllabicCategory.txt` on
 2026-12-03; `auxiliary/WordBreakProperty.txt` on 2026-12-04;
 `SpecialCasing.txt`, `CaseFolding.txt`, `EastAsianWidth.txt` and
-`LineBreak.txt` on 2026-12-06; and the other files on 2026-11-13.
+`LineBreak.txt` on 2026-12-06; `extracted/DerivedJoiningType.txt` on
+2026-12-07; and the other files on 2026-11-13.
 The dates are in Pacific time.
 
 To check the files and the books of a version:
@@ -1845,7 +1871,7 @@ For example 19.0.0:
    `indic-syllabic-category`, `word-break`, `lowercase`, `uppercase`,
    `alphabetic`, `cased`, `case-ignorable`, `case-mappings`,
    `case-conversions`, `case-folding`, `case-detection`,
-   `east-asian-width`, `line-break-ambiguous`),
+   `east-asian-width`, `line-break-ambiguous`, `joining-type`),
    add the `include-book` of the new data book and a `:v19.0.0` line to each
    selector; `grep -n v18.0.0 *.lisp` finds every place.  In
    `grapheme-cluster-regexes` and `indic-conjunct-break-derivation`, which
@@ -2464,6 +2490,26 @@ column, and the earlier versions none, as their documentation says; the
 library follows each, by version (see the documentation topic
 `display-width`).
 
+`Joining_Type` and the rules CONTEXTJ were compared on 2026-12-07 with
+ICU 76.1, 78.3 and 79.1, for every code point (`validation/dump.lisp`
+writes six more columns): `Joining_Type` with `u_getIntPropertyValue`;
+and the rules CONTEXTJ (`contextj-p`) with `uidna_labelToUnicode` of
+ICU, with the options `UIDNA_CHECK_CONTEXTJ` and
+`UIDNA_NONTRANSITIONAL_TO_UNICODE`, on five labels for each code point,
+in which it comes before a ZWJ after U+0915 DEVANAGARI LETTER KA, before
+a ZWNJ, after a ZWNJ, and between U+0628 ARABIC LETTER BEH and a ZWNJ on
+each side of it.  The processing of UTS #46 maps or disallows many code
+points, and ICU does not check the rules CONTEXTJ after the errors that
+its code calls severe, such as a disallowed code point or a combining
+mark at the start of a label; those labels are not compared.  So the
+rules CONTEXTJ were compared for 146,000 to 166,000 code points in each
+label and version; in 18.0.0, between 69 and 2,553 of them satisfy the
+rules in each label.  The comparisons above with ICU were run again.  No
+differences.  The conditions of UTS #39 on the joining controls are not
+compared: the spoof checker of ICU (`uspoof.h`) does not have them, and
+neither do the other implementations above.  The theorems of
+`joining-control-contexts` relate them to the rules CONTEXTJ.
+
 The skeletons and the script sets of UTS #39 were compared on 2026-11-20,
 for every code point (`validation/dump.lisp` writes four more columns for
 them), and the comparisons above of every code point were run again.  No
@@ -2998,7 +3044,7 @@ software.  They are gathered here.  Each item that the library has
 evidence for says where that evidence is.
 The Unicode documents are the revisions for Unicode 18.0.0, which were the
 current ones when the items were last checked, between 2026-11-30 and
-2026-12-06: UAX #15 revision 58, UAX #29 revision 49, UAX #31 revision
+2026-12-07: UAX #15 revision 58, UAX #29 revision 49, UAX #31 revision
 45, UAX #44 revision 38, UTS #39 revision 34 and UTS #51 revision 31.
 
 ### In the documents and the data of Unicode
@@ -3146,6 +3192,27 @@ current ones when the items were last checked, between 2026-11-30 and
 - UAX #31 and UAX #44 do not say what the X of `XID_Start` and
   `XID_Continue` stands for (see "Abbreviations", above).  This is a gap,
   not an error.
+- UTS #39, Section 3.1.1.1, says in revision 34 that its conditions A1,
+  A2 and B on the joining controls in identifiers are more restrictive
+  than the rules CONTEXTJ of IDNA2008 (RFC 5892, Appendix A), so that an
+  identifier that satisfies them also satisfies the rules CONTEXTJ;
+  revisions 30 and 32 said that they are similar.  A2 and B allow
+  nonspacing marks whose class is not 0 between the virama and the
+  joining control, and NFC keeps such a mark there when its class is 9 or
+  more; the rules CONTEXTJ require the code point right before the
+  joining control to have the class Virama (9).  U+0915 U+094D U+0301
+  U+200D (DEVANAGARI LETTER KA, DEVANAGARI SIGN VIRAMA, COMBINING ACUTE
+  ACCENT, ZERO WIDTH JOINER) is in NFC, has one script once the
+  characters of `Common` and `Inherited` are ignored, and satisfies B;
+  U+0915 U+094D U+0301 U+200C U+0915 satisfies A2; neither satisfies the
+  rules CONTEXTJ, in 16.0.0, 17.0.0 and 18.0.0, and the
+  `Identifier_Status` of their code points other than the joining
+  controls is `Allowed`.  The statement holds for A1, and for A2 and B
+  when the joining control comes right after the virama.  See the
+  theorems `joining-controls-allowed-p-and-not-contextj-p` and
+  `contextj-zwnj-p-when-zwnj-rule-a1-p` in `joining-control-contexts`,
+  and the comparison of the rules CONTEXTJ with ICU in "Comparison with
+  independent implementations", above.
 
 ### In RFC 5893, which UTS #46 applies
 
@@ -3289,7 +3356,7 @@ For `script`, the list of the values in the topic is generated from
 
 The rule is about topics without content.  It does not turn off topics
 that show a definition: the functions that `defruns` introduces for each
-table of runs (22 topics for each of eleven properties) keep theirs, because
+table of runs (22 topics for each of twelve properties) keep theirs, because
 the macro writes their definitions, and their topics are where those and
 their theorems can be read.  The smaller types of the same kind
 (`identifier-type`, with 12 values and 42 topics; `grapheme-cluster-break`
@@ -3297,7 +3364,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 2,400 topics.  The books of the
+With this, the library has about 2,500 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -3315,7 +3382,10 @@ folding, of case detection and of caseless matching 62, with 33 more in
 `maps` for the types of their tables, and the books of
 `East_Asian_Width`, of the class `AI` of `Line_Break` and of the widths of
 characters 66, of which 49 are for the type of the values of
-`East_Asian_Width` and its runs.
+`East_Asian_Width` and its runs, and the books of `Joining_Type` and of
+the joining controls in identifiers 127, of which 49 are for the type of
+the values of `Joining_Type` and its runs and 72 for the conditions on
+the joining controls and the rules CONTEXTJ.
 
 ## Performance
 
@@ -3400,13 +3470,13 @@ three million UTF-16 code units takes about a fifth of a second, and
 decoding three million UTF-8 bytes about a quarter of a second.
 
 The tables of the later versions that are written as changes (see "The
-data") are computed when their books are included: computing the 87
-constants of 17.0.0 and 18.0.0 that are written that way takes 0.07
-seconds and allocates 40 MB.  Including `top` takes about 7 seconds, of
+data") are computed when their books are included: computing the 97
+constants of 17.0.0 and 18.0.0 that are written that way takes 0.04
+seconds and allocates 41 MB.  Including `top` takes about 8 seconds, of
 which about 4 go to the data books, and the certificates of the library
-take about 53 MB.
+take about 54 MB.
 
-Certifying all the 263 books from scratch, the tests and the generated
+Certifying all the 269 books from scratch, the tests and the generated
 tables included, takes about nine minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about twenty to thirty-five seconds each:
