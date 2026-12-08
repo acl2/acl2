@@ -77,6 +77,7 @@
      (b* (((mv ast & rest) (parse-pattern-no-top-alt trees))) (mv ast rest)))
     (:block
      (b* (((mv ast & rest) (parse-block-expression trees))) (mv ast rest)))
+    (:crate (mv (parse-crate trees) nil))
     (otherwise (mv :fail nil))))
 
 (defun kind-token-trees (kind ast)
@@ -89,6 +90,7 @@
     (:pattern (pattern-token-trees ast))
     (:pattern-no-top-alt (pattern-no-top-alt-token-trees ast))
     (:block (block-expression-token-trees ast))
+    (:crate (crate-token-trees ast))
     (otherwise nil)))
 
 (defun kind-grammaticalp (kind ast)
@@ -104,6 +106,7 @@
     (:pattern (pattern-grammaticalp ast nil))
     (:pattern-no-top-alt (pattern-no-top-alt-grammaticalp ast nil))
     (:block (block-expression-grammaticalp ast))
+    (:crate (crate-grammaticalp ast))
     (otherwise nil)))
 
 (defun kind-erase-info (kind ast)
@@ -116,6 +119,7 @@
     (:pattern (pattern-erase-info ast))
     (:pattern-no-top-alt (pattern-no-top-alt-erase-info ast))
     (:block (block-expression-erase-info ast))
+    (:crate (crate-erase-info ast))
     (otherwise nil)))
 
 (defun kind-derivation (kind ast)
@@ -129,6 +133,7 @@
     (:pattern (pattern-derivation ast))
     (:pattern-no-top-alt (pattern-no-top-alt-derivation ast))
     (:block (block-expression-derivation ast))
+    (:crate (crate-derivation ast))
     (otherwise (no-tree))))
 
 (defun kind-rule (kind)
@@ -143,6 +148,7 @@
     (:pattern "pattern")
     (:pattern-no-top-alt "pattern-no-top-alt")
     (:block "block-expression")
+    (:crate "crate")
     (otherwise "")))
 
 ; The code points of the texts of tokens with spans, put together.
@@ -1133,14 +1139,112 @@
 (test-parse-fail :block "{ {} / 2 }")
 (test-parse-fail :block "{ if x {} >= 1 }")
 
-; Macro invocation statements come with the items:
-; rustc's parser reads these as macro invocation statements,
-; which the parser does not parse yet.
+; Macro invocation statements:
+; rustc's parser reads a statement that starts with a path,
+; followed by ! and a group, as one
+; when the group is in braces and not followed by . or ?,
+; or when it is in parentheses or brackets and followed by ;.
+; The path is a path in an expression.
 
-(test-parse-fail :block "{ m! {x} }")
-(test-parse-fail :block "{ m!(x); }")
-(test-parse-fail :block "{ a::<u8>!(); }")
-(test-parse-fail :block "{ m! {} - 1 }")
+(test-parse :block "{ m! {x} }")
+(test-parse :block "{ m!(x); }")
+(test-parse :block "{ m![x]; }")
+(test-parse :block "{ a::<u8>!(); }")
+(test-parse :block "{ a::<u8>! {} }")
+(test-parse :block "{ a::(u8)! {} }")
+(test-parse :block "{ m! {} - 1 }")
+(test-parse :block "{ m! {}; }")
+(test-parse :block "{ #[a] m!(); }")
+(test-parse :block "{ #[a] m! {} }")
+(test-parse :block "{ m! {} 1 }")
+(test-parse :block "{ m! {} {} }")
+(test-parse :block "{ m! {} [0] }")
+(test-parse :block "{ x; m! {} }")
+(test-parse :block "{ self::m! {} }")
+(test-parse :block "{ ::m! {} }")
+(test-parse :block "{ m![] [0] }")
+(test-parse :block "{ m!() - 1 }")
+(test-parse :block "{ m! {}.f() }")
+(test-parse :block "{ m! {}? }")
+(test-parse :block "{ m!() + 1; }")
+(test-parse :block "{ { m! {} } }")
+(test-parse :block "{ m![] }")
+(test-parse-fail :block "{ m! {} + 1 }")
+(test-parse-fail :block "{ <T>::m! {} }")
+(test-parse-fail :block "{ m!() x }")
+
+(assert-event
+ (b* ((block (parse-ok :block "{ m! {} - 1 }")))
+   (and (block-expressionp block)
+        (equal (len (block-expression->statements block)) 1)
+        (statement-case (car (block-expression->statements block)) :item)
+        (expression-case (block-expression->final-operand block)
+                         :negation-expression))))
+
+(assert-event
+ (b* ((block (parse-ok :block "{ m! {}; }")))
+   (and (block-expressionp block)
+        (equal (len (block-expression->statements block)) 2)
+        (statement-case (cadr (block-expression->statements block)) :empty))))
+
+(assert-event
+ (b* ((block (parse-ok :block "{ m!() }")))
+   (and (block-expressionp block)
+        (endp (block-expression->statements block))
+        (expression-case (block-expression->final-operand block)
+                         :macro-invocation))))
+
+; Items in blocks.
+; rustc's parser reads a statement that starts with a path
+; before it looks for an item,
+; so that safe fn f() {} is an error in a block;
+; a union and a macro_rules! definition are items there.
+; Items of unstable features are errors.
+
+(test-parse :block "{ struct S {}; }")
+(test-parse :block "{ fn f() {} }")
+(test-parse :block "{ fn f() {} 1 }")
+(test-parse :block "{ fn f() {}; }")
+(test-parse :block "{ struct S; 1 }")
+(test-parse :block "{ macro_rules! m {} }")
+(test-parse :block "{ macro_rules! m {} ; }")
+(test-parse :block "{ macro_rules! {} }")
+(test-parse :block "{ union U { a: u8 } }")
+(test-parse :block "{ union U {}; }")
+(test-parse :block "{ union::f(); }")
+(test-parse :block "{ pub fn f() {} }")
+(test-parse :block "{ pub(crate) struct S; }")
+(test-parse :block "{ mod m {} }")
+(test-parse :block "{ mod m; }")
+(test-parse :block "{ impl S {} }")
+(test-parse :block "{ use a; }")
+(test-parse :block "{ extern crate a; }")
+(test-parse :block "{ const C: u8 = 1; }")
+(test-parse :block "{ static S: u8 = 1; }")
+(test-parse :block "{ trait T {} }")
+(test-parse :block "{ enum E {} }")
+(test-parse :block "{ type T = u8; }")
+(test-parse :block "{ extern \"C\" {} }")
+(test-parse :block "{ unsafe fn f() {} }")
+(test-parse :block "{ async fn f() {} }")
+(test-parse :block "{ async safe fn f() {} }")
+(test-parse :block "{ unsafe extern \"C\" {} }")
+(test-parse :block "{ unsafe extern \"C\" fn f() {} }")
+(test-parse :block "{ unsafe impl Tr for S {} }")
+(test-parse :block "{ unsafe trait T {} }")
+(test-parse :block "{ unsafe mod m {} }")
+(test-parse :block "{ const fn f() {} }")
+(test-parse :block "{ extern fn f() {} }")
+(test-parse :block "{ #[a] struct S; }")
+(test-parse :block "{ let x = m! {}; }")
+(test-parse :block "{ impl Tr for .. {} }")
+(test-parse-fail :block "{ safe fn f() {} }")
+(test-parse-fail :block "{ default fn f() {} }")
+(test-parse-fail :block "{ pub let x = 1; }")
+(test-parse-fail :block "{ reuse a; }")
+(test-parse-fail :block "{ reuse < x; }")
+(test-parse-fail :block "{ builtin # x; }")
+(test-parse-fail :block "{ auto trait T {} }")
 
 (assert-event
  (b* ((block (parse-ok :block "{ if x {} - 1 }")))
@@ -1235,6 +1339,414 @@
         (endp (arithmetic-or-logical-expression->attrs expr))
         (consp (expression-path-expression->attrs
                 (arithmetic-or-logical-expression->left expr))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Crates and items.
+
+(test-parse :crate "")
+(test-parse :crate "#![a]")
+(test-parse :crate "#![a] fn f() {}")
+(test-parse :crate "//! d
+fn f() {}")
+(test-parse :crate "/// d
+fn f() {}")
+(test-parse-fail :crate ";")
+(test-parse-fail :crate "#[a]")
+(test-parse-fail :crate "fn f() {} #![a]")
+(test-parse-fail :crate "let x = 1;")
+
+; Visibilities.
+
+(test-parse :crate "pub fn f() {}")
+(test-parse :crate "pub(crate) fn f() {}")
+(test-parse :crate "pub(self) fn f() {}")
+(test-parse :crate "pub(super) fn f() {}")
+(test-parse :crate "pub(in a::b) fn f() {}")
+(test-parse :crate "pub(in self) fn f() {}")
+(test-parse-fail :crate "pub(a) fn f() {}")
+(test-parse-fail :crate "pub(crate::a) fn f() {}")
+(test-parse-fail :crate "pub pub fn f() {}")
+
+; Modules, extern crates, and use declarations.
+
+(test-parse :crate "mod m;")
+(test-parse :crate "mod m {}")
+(test-parse :crate "unsafe mod m {}")
+(test-parse :crate "unsafe mod m;")
+(test-parse :crate "pub mod m {}")
+(test-parse :crate "mod m { #![a] fn f() {} }")
+(test-parse-fail :crate "mod m { ; }")
+(test-parse :crate "extern crate a;")
+(test-parse :crate "extern crate a as b;")
+(test-parse :crate "extern crate a as _;")
+(test-parse :crate "extern crate self;")
+(test-parse :crate "extern crate self as a;")
+(test-parse :crate "extern crate r#a;")
+(test-parse-fail :crate "extern crate crate;")
+(test-parse-fail :crate "extern crate super;")
+(test-parse-fail :crate "extern crate a-b;")
+(test-parse :crate "use a;")
+(test-parse :crate "use a::b;")
+(test-parse :crate "use a::*;")
+(test-parse :crate "use a::{b, c};")
+(test-parse :crate "use ::a;")
+(test-parse :crate "use *;")
+(test-parse :crate "use ::*;")
+(test-parse :crate "use {a, b};")
+(test-parse :crate "use {};")
+(test-parse :crate "use a::{self};")
+(test-parse :crate "use a::{self as b};")
+(test-parse :crate "use a as b;")
+(test-parse :crate "use a as _;")
+(test-parse :crate "use a::self;")
+(test-parse :crate "use self::a;")
+(test-parse :crate "use super::a;")
+(test-parse :crate "use crate::a;")
+(test-parse :crate "use Self::a;")
+(test-parse :crate "use a::{b::{c, d}, e};")
+(test-parse :crate "use a::{b,};")
+(test-parse :crate "use a::{*};")
+(test-parse :crate "use ::{a};")
+(test-parse :crate "use r#fn;")
+(test-parse :crate "use a as r#fn;")
+(test-parse-fail :crate "use a::<b>;")
+(test-parse-fail :crate "use a:b;")
+(test-parse-fail :crate "use a::;")
+(test-parse-fail :crate "use a::*::b;")
+(test-parse-fail :crate "use a::{,};")
+(test-parse-fail :crate "use a as fn;")
+(test-parse-fail :crate "use a")
+
+; Functions.
+
+(test-parse :crate "fn f() {}")
+(test-parse :crate "fn f();")
+(test-parse :crate "fn f(...) {}")
+(test-parse :crate "fn f(x: ...) {}")
+(test-parse :crate "fn f(x: u8, ...) {}")
+(test-parse :crate "fn f(self) {}")
+(test-parse :crate "fn f(&self) {}")
+(test-parse :crate "fn f(&'a mut self) {}")
+(test-parse :crate "fn f(self: Box<Self>) {}")
+(test-parse :crate "fn f(mut self: Box<Self>) {}")
+(test-parse :crate "fn f(self, x: u8) {}")
+(test-parse :crate "fn f(#[a] x: u8) {}")
+(test-parse :crate "fn f((a | b): u8) {}")
+(test-parse :crate "fn f(_: u8) {}")
+(test-parse :crate "fn f(&x: u8) {}")
+(test-parse :crate "fn f(self,) {}")
+(test-parse :crate "fn f(x: u8,) {}")
+(test-parse :crate "fn f() -> impl A + B {}")
+(test-parse :crate "fn f() -> u8;")
+(test-parse :crate "fn f() where T: A;")
+(test-parse :crate "fn f<T>() where T: A {}")
+(test-parse :crate "fn f<'a, T: A, const N: usize>(x: &'a T) -> [T; N] {}")
+(test-parse :crate "fn f() { #![a] }")
+(test-parse-fail :crate "fn f(u8) {}")
+(test-parse-fail :crate "fn f(x: u8, self) {}")
+(test-parse-fail :crate "fn f(&self: S) {}")
+(test-parse-fail :crate "fn f(| x: u8) {}")
+(test-parse-fail :crate "fn f(a | b: u8) {}")
+(test-parse-fail :crate "fn f(,) {}")
+(test-parse-fail :crate "fn f() = 1;")
+(test-parse-fail :crate "fn f() -> u8")
+(test-parse :crate "const fn f() {}")
+(test-parse :crate "async fn f() {}")
+(test-parse :crate "unsafe fn f() {}")
+(test-parse :crate "extern \"C\" fn f() {}")
+(test-parse :crate "extern fn f() {}")
+(test-parse :crate "const async unsafe extern \"C\" fn f() {}")
+(test-parse :crate "safe fn f() {}")
+(test-parse :crate "safe extern \"C\" fn f() {}")
+(test-parse :crate "const unsafe fn f() {}")
+(test-parse :crate "async unsafe fn f() {}")
+(test-parse :crate "const extern \"C\" fn f() {}")
+(test-parse :crate "extern r\"C\" fn f() {}")
+(test-parse :crate "async safe fn f() {}")
+(test-parse :crate "async safe extern \"C\" fn f() {}")
+(test-parse :crate "const async safe fn f() {}")
+(test-parse :crate "pub(crate) async safe fn f() {}")
+(test-parse-fail :crate "async const fn f() {}")
+(test-parse-fail :crate "unsafe const fn f() {}")
+(test-parse-fail :crate "extern \"C\" unsafe fn f() {}")
+(test-parse-fail :crate "const safe fn f() {}")
+(test-parse-fail :crate "unsafe safe fn f() {}")
+(test-parse-fail :crate "safe safe fn f() {}")
+(test-parse-fail :crate "pub async safe fn f() {}")
+(test-parse-fail :crate "const safe extern \"C\" fn f() {}")
+(test-parse-fail :crate "async unsafe safe fn f() {}")
+(test-parse-fail :crate "extern b\"C\" fn f() {}")
+
+; Type aliases.
+
+(test-parse :crate "type T = u8;")
+(test-parse :crate "type T;")
+(test-parse :crate "type T<U> = U;")
+(test-parse :crate "type T: A = u8;")
+(test-parse :crate "type T: = u8;")
+(test-parse :crate "type T where A: B;")
+(test-parse :crate "type T = u8 where A: B;")
+(test-parse :crate "type T where A: B = u8 where C: D;")
+(test-parse :crate "type T where where C: D;")
+(test-parse :crate "type T where = u8;")
+(test-parse :crate "type T where A: B, = u8 where;")
+(test-parse :crate "type T where U = u8;")
+(test-parse-fail :crate "type T where A: B where C: D;")
+(test-parse-fail :crate "type T where A: B, where C: D;")
+(test-parse-fail :crate "type T = u8 where A: B where C: D;")
+(test-parse-fail :crate "type T where<'a> A: B;")
+
+; Structs, enumerations, and unions.
+
+(test-parse :crate "struct S;")
+(test-parse :crate "struct S {}")
+(test-parse :crate "struct S();")
+(test-parse :crate "struct S(u8) where u8: Copy;")
+(test-parse :crate "struct S<T> where T: A;")
+(test-parse :crate "struct S<T> where T: A {}")
+(test-parse :crate "struct S where T: A (u8);")
+(test-parse :crate "struct S(pub u8, pub(crate) u8, pub (u8));")
+(test-parse :crate "struct S { pub(crate) a: u8, }")
+(test-parse :crate "struct S(u8,);")
+(test-parse :crate "struct S { a: u8, b: u8 }")
+(test-parse :crate "struct S(pub(in a) u8);")
+(test-parse :crate "struct S { r#fn: u8 }")
+(test-parse :crate "struct S { #[a] a: u8 }")
+(test-parse :crate "struct S(#[a] u8);")
+(test-parse :crate "struct S(pub (crate::A));")
+(test-parse-fail :crate "struct S {};")
+(test-parse-fail :crate "struct S { a: u8 = 1 }")
+(test-parse-fail :crate "struct S { unsafe a: u8 }")
+(test-parse-fail :crate "struct S { a: u8 b: u8 }")
+(test-parse-fail :crate "struct S { a: u8; b: u8 }")
+(test-parse-fail :crate "struct S(pub(a) u8);")
+(test-parse-fail :crate "struct S { pub(a) a: u8 }")
+(test-parse-fail :crate "struct S { fn: u8 }")
+(test-parse-fail :crate "struct S { 0: u8 }")
+(test-parse-fail :crate "struct S where T: A, (u8);")
+(test-parse-fail :crate "struct S")
+(test-parse :crate "enum E {}")
+(test-parse :crate "enum E { A, B(u8), C { x: u8 }, D = 1, }")
+(test-parse :crate "enum E { pub A }")
+(test-parse :crate "enum E { A(u8) = 1 }")
+(test-parse :crate "enum E { #[a] A }")
+(test-parse :crate "enum E<T> where T: A { A }")
+(test-parse :crate "enum E { union }")
+(test-parse-fail :crate "enum E;")
+(test-parse-fail :crate "enum E { A! }")
+(test-parse-fail :crate "enum E { A,, }")
+(test-parse-fail :crate "enum E { , }")
+(test-parse-fail :crate "enum E { union U }")
+(test-parse-fail :crate "enum struct E {}")
+(test-parse :crate "union U { a: u8 }")
+(test-parse :crate "union U where T: A { a: u8 }")
+(test-parse :crate "union U {}")
+(test-parse :crate "union U<T> { a: T, }")
+(test-parse-fail :crate "union U;")
+(test-parse-fail :crate "union U(u8);")
+(test-parse-fail :crate "union<T> U {}")
+
+; Constant and static items.
+
+(test-parse :crate "const C: u8 = 1;")
+(test-parse :crate "const _: u8 = 1;")
+(test-parse :crate "const C: u8;")
+(test-parse :crate "const C: impl A + B = x;")
+(test-parse :crate "const safe: u8 = 1;")
+(test-parse-fail :crate "const C = 1;")
+(test-parse-fail :crate "const C<T>: u8 = 1;")
+(test-parse-fail :crate "const C: u8 = 1 where u8: Copy;")
+(test-parse-fail :crate "const mut C: u8 = 1;")
+(test-parse-fail :crate "const impl Tr for S {}")
+(test-parse :crate "static S: u8 = 1;")
+(test-parse :crate "static mut S: u8;")
+(test-parse :crate "unsafe static S: u8 = 1;")
+(test-parse :crate "safe static S: u8 = 1;")
+(test-parse-fail :crate "static S = 1;")
+(test-parse-fail :crate "static S<T>: u8 = 1;")
+(test-parse-fail :crate "static _: u8 = 1;")
+
+; Traits and implementations.
+
+(test-parse :crate "trait T {}")
+(test-parse :crate "unsafe trait T {}")
+(test-parse :crate "trait T: {}")
+(test-parse :crate "trait T: A + B where Self: C {}")
+(test-parse :crate "trait T<X> {}")
+(test-parse :crate "pub trait T {}")
+(test-parse :crate "trait T { #![a] }")
+(test-parse :crate "trait T {
+  fn f();
+  fn f() {}
+  const C: u8;
+  const C: u8 = 1;
+  type T;
+  type T: A = u8;
+  type T where Self: A;
+  type T<X>: A where X: B = u8 where X: C;
+  m! {}
+  m!();
+  pub fn f();
+  fn f(self);
+  const fn f();
+  async fn f();
+  unsafe fn f();
+  extern \"C\" fn f();
+  safe fn f();
+  const _: u8 = 1;
+}")
+(test-parse-fail :crate "trait T { m!() }")
+(test-parse-fail :crate "trait T { static S: u8; }")
+(test-parse-fail :crate "trait T { struct S; }")
+(test-parse-fail :crate "trait T { macro_rules! m {} }")
+(test-parse-fail :crate "trait T { ; }")
+(test-parse-fail :crate "trait T { fn f(u8); }")
+(test-parse-fail :crate "trait T { use a; }")
+(test-parse-fail :crate "trait T { impl S {} }")
+(test-parse-fail :crate "trait T { fn f() {}; }")
+(test-parse-fail :crate "trait T { m! {}; }")
+(test-parse-fail :crate "trait T { a::<u8>!(); }")
+(test-parse-fail :crate "trait T { /// d
+}")
+(test-parse-fail :crate "trait T { #[a] }")
+(test-parse-fail :crate "trait T { default fn f() {} }")
+(test-parse-fail :crate "trait A = B;")
+(test-parse-fail :crate "auto trait T {}")
+(test-parse-fail :crate "trait T;")
+(test-parse :crate "impl S {}")
+(test-parse :crate "impl<T> S<T> {}")
+(test-parse :crate "impl Tr for S {}")
+(test-parse :crate "unsafe impl Tr for S {}")
+(test-parse :crate "impl<T> Tr for S<T> where T: A {}")
+(test-parse :crate "impl<T> !Tr for S {}")
+(test-parse :crate "impl Fn() for S {}")
+(test-parse :crate "impl Fn(u8) -> u8 for S {}")
+(test-parse :crate "impl S + Send {}")
+(test-parse :crate "impl ::Tr for S {}")
+(test-parse :crate "impl <T>::A {}")
+(test-parse :crate "impl unsafe fn() {}")
+(test-parse :crate "unsafe impl S {}")
+(test-parse :crate "impl !S {}")
+(test-parse :crate "impl !Tr for S {}")
+(test-parse :crate "impl Tr for .. {}")
+(test-parse :crate "impl ! {}")
+(test-parse :crate "impl !! {}")
+(test-parse :crate "impl S {
+  #![a]
+  fn f() {}
+  fn f();
+  const C: u8 = 1;
+  type T = u8;
+  pub fn f() {}
+  pub(crate) const C: u8 = 1;
+  m! {}
+  m!();
+}")
+(test-parse-fail :crate "impl S { static S: u8 = 1; }")
+(test-parse-fail :crate "impl S { enum E {} }")
+(test-parse-fail :crate "impl S { fn f(u8) {} }")
+(test-parse-fail :crate "impl S { default fn f() {} }")
+(test-parse-fail :crate "impl const Tr for S {}")
+(test-parse-fail :crate "impl Tr S {}")
+(test-parse-fail :crate "impl (Tr) for S {}")
+(test-parse-fail :crate "impl dyn Tr for S {}")
+(test-parse-fail :crate "impl S;")
+(test-parse-fail :crate "impl Tr + Send for S {}")
+(test-parse-fail :crate "impl for S {}")
+(test-parse-fail :crate "impl <T as A>::B for S {}")
+(test-parse-fail :crate "default impl Tr for S {}")
+
+(assert-event
+ (b* ((crate (parse-ok :crate "impl <T>::A {}"))
+      (item (car (crate->items crate))))
+   (and (item-case item :inherent-impl)
+        (inherent-impl->generic-params item))))
+
+(assert-event
+ (b* ((crate (parse-ok :crate "impl Tr for .. {}"))
+      (item (car (crate->items crate))))
+   (and (item-case item :trait-impl)
+        (not (trait-impl->type item)))))
+
+(assert-event
+ (b* ((crate (parse-ok :crate "impl ! {}"))
+      (item (car (crate->items crate))))
+   (and (item-case item :inherent-impl)
+        (not (inherent-impl->negative item))
+        (type-case (inherent-impl->type item) :never-type))))
+
+; Extern blocks.
+
+(test-parse :crate "extern \"C\" {}")
+(test-parse :crate "extern {}")
+(test-parse :crate "unsafe extern \"C\" {}")
+(test-parse :crate "unsafe extern {}")
+(test-parse :crate "pub extern \"C\" {}")
+(test-parse :crate "extern \"C\" { #![a] }")
+(test-parse :crate "extern \"C\" {
+  fn f();
+  fn f(x: u8, ...);
+  fn f(...);
+  static S: u8;
+  static mut S: u8;
+  safe static S: u8;
+  unsafe static S: u8;
+  safe fn f();
+  unsafe fn f();
+  pub fn f();
+  m! {}
+  m!();
+  fn f() {}
+  static S: u8 = 1;
+  const fn f();
+  async fn f();
+  extern \"C\" fn f();
+}")
+(test-parse-fail :crate "extern \"C\" unsafe {}")
+(test-parse-fail :crate "extern \"C\" { type T; }")
+(test-parse-fail :crate "extern \"C\" { const C: u8; }")
+(test-parse-fail :crate "extern \"C\" { struct S; }")
+(test-parse-fail :crate "extern \"C\" { macro_rules! m {} }")
+(test-parse-fail :crate "extern \"C\" { fn f(u8); }")
+(test-parse-fail :crate "extern b\"C\" {}")
+
+; Macro invocation items and macro_rules! definitions.
+
+(test-parse :crate "m!();")
+(test-parse :crate "m![];")
+(test-parse :crate "m! {}")
+(test-parse :crate "a::b! {}")
+(test-parse :crate "::a! {}")
+(test-parse :crate "self::m! {}")
+(test-parse :crate "#[a] m! {}")
+(test-parse :crate "union! {}")
+(test-parse :crate "default!();")
+(test-parse :crate "safe!();")
+(test-parse :crate "macro_rules!();")
+(test-parse :crate "macro_rules! m {}")
+(test-parse :crate "macro_rules! m ();")
+(test-parse :crate "macro_rules! m [];")
+(test-parse :crate "macro_rules! r#m {}")
+(test-parse :crate "macro_rules! m { () => {} }")
+(test-parse-fail :crate "m! {};")
+(test-parse-fail :crate "m!()")
+(test-parse-fail :crate "a::<u8>!();")
+(test-parse-fail :crate "<T>::m! {}")
+(test-parse-fail :crate "pub m! {}")
+(test-parse-fail :crate "macro_rules! m ()")
+(test-parse-fail :crate "macro_rules! m {};")
+(test-parse-fail :crate "pub macro_rules! m {}")
+(test-parse-fail :crate "macro_rules! fn {}")
+(test-parse-fail :crate "macro_rules m {}")
+(test-parse-fail :crate "macro_rules! m! {}")
+(test-parse-fail :crate "macro m() {}")
+(test-parse-fail :crate "default fn f() {}")
+
+(assert-event
+ (b* ((crate (parse-ok :crate "macro_rules!();"))
+      (item (car (crate->items crate))))
+   (item-case item :macro-invocation-semi)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

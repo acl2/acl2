@@ -554,18 +554,20 @@
                        (optional-last-branches elements final-comma ",")
                        (list (list (string-leaf ")")))))))
 
-(define function-parameters-tree ((self abnf::treep)
+(define function-parameters-tree ((rule stringp)
+                                  (self abnf::treep)
                                   (self-present booleanp)
                                   (params abnf::tree-listp)
                                   (final-comma booleanp))
   :returns (tree abnf::treep)
-  :short "The tree of @('function-parameters'),
+  :short "The tree of @('function-parameters')
+          or @('function-parameters-with-names'), whichever @('rule') is,
           from the trees of the self parameter and the other parameters."
   (if (atom params)
-      (rule-node "function-parameters"
+      (rule-node rule
                  (list (list (abnf::tree-fix self))
                        (list (optional-sep final-comma ","))))
-    (rule-node "function-parameters"
+    (rule-node rule
                (list (list (option-node self-present
                                         (list (list (abnf::tree-fix self))
                                               (list (string-leaf ",")))))
@@ -573,14 +575,18 @@
                      (sep-groups "," (rest-trees params))
                      (list (optional-sep final-comma ","))))))
 
-(define optional-function-parameters ((self abnf::treep)
+(define optional-function-parameters ((rule stringp)
+                                      (self abnf::treep)
                                       (self-present booleanp)
                                       (params abnf::tree-listp)
                                       (final-comma booleanp))
   :returns (tree abnf::treep)
-  :short "The tree of @('[ function-parameters ]')."
+  :short "The tree of @('[ function-parameters ]')
+          or @('[ function-parameters-with-names ]'),
+          whichever @('rule') is."
   (option-node (or self-present (consp params))
-               (single (function-parameters-tree self
+               (single (function-parameters-tree rule
+                                                 self
                                                  self-present
                                                  params
                                                  final-comma))))
@@ -597,6 +603,235 @@
   :short "The trees of @('*outer-attribute') or @('*inner-attribute'),
           which are the trees of the attributes."
   (abnf::tree-list-fix attrs))
+
+(define visibility-derivation ((x visibilityp))
+  :returns (tree abnf::treep)
+  :short "Derivation of a visibility, from @('visibility')."
+  (visibility-case
+   x
+   :pub (rule-node "visibility" (single (string-leaf "pub")))
+   :pub-crate (rule-node "visibility" (list (list (string-leaf "pub"))
+                                            (list (string-leaf "("))
+                                            (list (string-leaf "crate"))
+                                            (list (string-leaf ")"))))
+   :pub-self (rule-node "visibility" (list (list (string-leaf "pub"))
+                                           (list (string-leaf "("))
+                                           (list (string-leaf "self"))
+                                           (list (string-leaf ")"))))
+   :pub-super (rule-node "visibility" (list (list (string-leaf "pub"))
+                                            (list (string-leaf "("))
+                                            (list (string-leaf "super"))
+                                            (list (string-leaf ")"))))
+   :pub-in (rule-node "visibility" (list (list (string-leaf "pub"))
+                                         (list (string-leaf "("))
+                                         (list (string-leaf "in"))
+                                         (list (simple-path-derivation x.path))
+                                         (list (string-leaf ")"))))))
+
+(define visibility-option-tree ((x visibility-optionp))
+  :returns (tree abnf::treep)
+  :short "The tree of @('[ visibility ]')."
+  (visibility-option-case x
+                          :some (option-node t (single (visibility-derivation
+                                                        x.val)))
+                          :none (option-node nil nil)))
+
+(define function-qualifiers-derivation ((x function-qualifiersp))
+  :returns (tree abnf::treep)
+  :short "Derivation of the qualifiers of a function,
+          from @('function-qualifiers')."
+  (b* (((function-qualifiers x) x))
+    (rule-node "function-qualifiers"
+               (list (list (optional-sep x.const "const"))
+                     (list (optional-sep x.async "async"))
+                     (list (option-node
+                            (and x.safety t)
+                            (single
+                             (item-safety-option-case
+                              x.safety
+                              :some (item-safety-derivation x.safety.val)
+                              :none (no-tree)))))
+                     (list (option-node
+                            x.extern
+                            (list (list (string-leaf "extern"))
+                                  (list (option-node
+                                         (and x.abi t)
+                                         (single
+                                          (abi-option-case
+                                           x.abi
+                                           :some (abi-derivation x.abi.val)
+                                           :none (no-tree))))))))))))
+
+(define identifier-or-underscore-alternative ((x identifier-or-underscorep))
+  :returns (tree abnf::treep)
+  :short "The tree of @('( identifier / \"_\" )') under its group."
+  (identifier-or-underscore-case x
+                                 :identifier (identifier-derivation
+                                              x.identifier)
+                                 :underscore (string-leaf "_")))
+
+(define rename-option-branches ((x identifier-or-underscore-optionp))
+  :returns (branches abnf::tree-list-listp)
+  :short "The branches of @('%s\"as\" ( identifier / \"_\" )'),
+          if there is a name."
+  (identifier-or-underscore-option-case
+   x
+   :some (list (list (string-leaf "as"))
+               (list (group-node (single (identifier-or-underscore-alternative
+                                          x.val)))))
+   :none nil))
+
+(define crate-ref-derivation ((x path-ident-segmentp))
+  :returns (tree abnf::treep)
+  :short "Derivation of a crate reference, from @('crate-ref')."
+  (rule-node "crate-ref"
+             (single (path-ident-segment-case
+                      x
+                      :identifier (identifier-derivation x.identifier)
+                      :self-lower (string-leaf "self")
+                      :otherwise (no-tree)))))
+
+(define use-tree-prefix-option ((prefix simple-path-optionp)
+                                (colons booleanp))
+  :returns (tree abnf::treep)
+  :short "The tree of @('[ [ simple-path ] \"::\" ]') in a use tree."
+  (option-node (or (and prefix t) colons)
+               (list (list (option-node
+                            (and prefix t)
+                            (single (simple-path-option-case
+                                     prefix
+                                     :some (simple-path-derivation prefix.val)
+                                     :none (no-tree)))))
+                     (list (string-leaf "::")))))
+
+(defines use-tree-derivations
+  :short "Derivations of use trees."
+
+  (define use-tree-derivation ((x use-treep))
+    :returns (tree abnf::treep)
+    :short "Derivation of a use tree, from @('use-tree')."
+    (use-tree-case
+     x
+     :glob (rule-node "use-tree"
+                      (list (list (use-tree-prefix-option x.prefix x.colons))
+                            (list (string-leaf "*"))))
+     :nested (rule-node "use-tree"
+                        (list (list (use-tree-prefix-option x.prefix x.colons))
+                              (list (string-leaf "{"))
+                              (list (option-node
+                                     (consp x.trees)
+                                     (sep-list-branches
+                                      (use-tree-list-derivations x.trees)
+                                      x.final-comma
+                                      ",")))
+                              (list (string-leaf "}"))))
+     :simple (rule-node "use-tree"
+                        (list (list (simple-path-derivation x.path))
+                              (list (option-node
+                                     (and x.rename t)
+                                     (rename-option-branches x.rename))))))
+    :measure (use-tree-count x))
+
+  (define use-tree-list-derivations ((x use-tree-listp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of use trees."
+    (if (endp x)
+        nil
+      (cons (use-tree-derivation (car x))
+            (use-tree-list-derivations (cdr x))))
+    :measure (use-tree-list-count x))
+
+  :verify-guards :after-returns
+
+  ///
+
+  (fty::deffixequiv-mutual use-tree-derivations))
+
+(define macro-body-branches ((tree token-treep))
+  :returns (branches abnf::tree-list-listp)
+  :short "The branches of a delimited group
+          followed by @(';') if it is in parentheses or brackets,
+          as in @('\"(\" *token-tree \")\" \";\"')."
+  (token-tree-case
+   tree
+   :leaf (single (no-tree))
+   :delimited (append (list (list (string-leaf
+                                   (token-text (token-open-delim tree.delim))))
+                            (token-tree-list-derivations tree.trees)
+                            (list (string-leaf
+                                   (token-text
+                                    (token-close-delim tree.delim)))))
+                      (if (macro-tree-semicolon-p tree)
+                          (list (list (string-leaf ";")))
+                        nil))))
+
+(define type-path-segment-idents ((segs type-path-segment-listp))
+  :returns (idents path-ident-segment-listp)
+  :short "The identifiers of the segments of a type path."
+  (if (endp segs)
+      nil
+    (cons (type-path-segment->ident (car segs))
+          (type-path-segment-idents (cdr segs)))))
+
+(define type-path-simple-path-derivation ((path type-pathp))
+  :returns (tree abnf::treep)
+  :short "Derivation of a type path whose segments have no arguments,
+          from @('simple-path')."
+  (simple-path-derivation
+   (make-simple-path :info (type-path->info path)
+                     :leading-colons (type-path->leading-colons path)
+                     :segments (type-path-segment-idents
+                                (type-path->segments path)))))
+
+(define sep-list-option-tree ((rule stringp)
+                              (trees abnf::tree-listp)
+                              (final-sep booleanp))
+  :returns (tree abnf::treep)
+  :short "The tree of @('[ rule ]'),
+          where @('rule') is @('element *( \",\" element ) [ \",\" ]'),
+          for elements with the given trees."
+  (option-node (consp trees)
+               (single (rule-node rule
+                                  (sep-list-branches trees final-sep ",")))))
+
+(define item-tree ((place symbolp)
+                   (attrs abnf::tree-listp)
+                   (vis abnf::treep)
+                   (macro booleanp)
+                   (kind abnf::treep))
+  :returns (tree abnf::treep)
+  :short "The tree of an item, from the trees of its outer attributes,
+          of its optional visibility, and of its kind."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "@('vis') is the tree of @('[ visibility ]').
+     @('macro') says whether the item is a macro invocation item
+     or a @('macro_rules!') definition, which have no visibility.
+     In a trait or an implementation (@('place') is @(':associated')),
+     the tree is one of @('associated-item');
+     in an extern block (@(':external')), of @('external-item');
+     elsewhere, of @('item')."))
+  (b* ((place (acl2::symbol-fix place)))
+    (if (member-eq place '(:associated :external))
+        (rule-node (if (eq place :associated) "associated-item" "external-item")
+                   (list (attributes-trees attrs)
+                         (list (group-node
+                                (if macro
+                                    (single kind)
+                                  (list (list (abnf::tree-fix vis))
+                                        (list (group-node (single kind)))))))))
+      (rule-node "item"
+                 (list (attributes-trees attrs)
+                       (list (group-node
+                              (single
+                               (if macro
+                                   (rule-node "macro-item" (single kind))
+                                 (rule-node "vis-item"
+                                            (list (list (abnf::tree-fix vis))
+                                                  (list (group-node
+                                                         (single
+                                                          kind))))))))))))))
 
 (define range-pattern-p ((x pattern-no-top-altp))
   :returns (yes/no booleanp)
@@ -981,6 +1216,19 @@
                                 :otherwise nil))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The flag function of the clique has the normalized definitions,
+; in which a test in an argument of a function is lifted out of the call,
+; as the test of an optional component in OPTION-NODE is.
+; So its measure conjecture has a clause for each case of such tests,
+; and its proof needs the clauses of each recursive call merged into one,
+; which the count of the component proves.
+; ACL2 merges them, by subsumption and replacement,
+; only when the clauses are not more than a limit, 500 by default,
+; which the clique exceeds.
+; The setting, in the acl2-defaults-table, is not exported from the book.
+
+(set-case-split-limitations '(nil 100))
 
 (defines abstract-syntax-derivation-functions
   :short "Derivations of the fixtypes of the clique."
@@ -1738,14 +1986,19 @@
     :long
     (xdoc::topstring
      (xdoc::p
-      "At this time, for statements other than items.
+      "A macro invocation item is derived
+       from @('macro-invocation-statement'),
+       and another item from @('item').
        The expression of an expression statement without a block
        is followed by a semicolon,
        and one with a block by an optional semicolon."))
     (statement-case
      x
      :empty (rule-node "statement" (single (string-leaf ";")))
-     :item (no-tree)
+     :item (rule-node "statement"
+                      (single (if (item-case x.item :macro-invocation-semi)
+                                  (macro-invocation-statement-derivation x.item)
+                                (item-derivation x.item :item))))
      :let-statement
      (rule-node
       "statement"
@@ -1790,36 +2043,550 @@
             (statement-list-derivations (cdr x))))
     :measure (two-nats-measure (statement-list-count x) 0))
 
+  (define macro-invocation-statement-derivation ((x itemp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a macro invocation item in a block,
+            from @('macro-invocation-statement')."
+    (item-case
+     x
+     :macro-invocation-semi
+     (rule-node "macro-invocation-statement"
+                (list (attributes-trees (attribute-list-derivations x.attrs))
+                      (list (type-path-expression-derivation
+                             (macro-invocation->path x.invocation)))
+                      (list (string-leaf "!"))
+                      (list (group-node
+                             (macro-body-branches
+                              (macro-invocation->tree x.invocation))))))
+     :otherwise (no-tree))
+    :measure (two-nats-measure (item-count x) 0))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Items.
+
+  (define item-derivation ((x itemp) (place symbolp))
+    :returns (tree abnf::treep)
+    :short "Derivation of an item:
+            from @('associated-item') if @('place') is @(':associated'),
+            from @('external-item') if it is @(':external'),
+            and from @('item') otherwise."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "The tree of the kind of item is under
+       the trees of the item, of @('vis-item') or @('macro-item'),
+       and of the group that chooses
+       (see @(tsee item-tree))."))
+    (item-case
+     x
+     :module
+     (item-tree
+      place
+      (attribute-list-derivations x.attrs)
+      (visibility-option-tree x.vis)
+      nil
+      (rule-node "module"
+                 (if x.semicolon
+                     (list (list (optional-sep x.unsafe "unsafe"))
+                           (list (string-leaf "mod"))
+                           (list (identifier-derivation x.name))
+                           (list (string-leaf ";")))
+                   (list (list (optional-sep x.unsafe "unsafe"))
+                         (list (string-leaf "mod"))
+                         (list (identifier-derivation x.name))
+                         (list (string-leaf "{"))
+                         (attributes-trees
+                          (attribute-list-derivations x.inner-attrs))
+                         (item-list-derivations x.items :item)
+                         (list (string-leaf "}"))))))
+     :extern-crate
+     (item-tree place
+                (attribute-list-derivations x.attrs)
+                (visibility-option-tree x.vis)
+                nil
+                (rule-node "extern-crate"
+                           (list (list (string-leaf "extern"))
+                                 (list (string-leaf "crate"))
+                                 (list (crate-ref-derivation x.crate-ref))
+                                 (list (option-node
+                                        (and x.as-clause t)
+                                        (single
+                                         (rule-node
+                                          "as-clause"
+                                          (rename-option-branches
+                                           x.as-clause)))))
+                                 (list (string-leaf ";")))))
+     :use-declaration
+     (item-tree place
+                (attribute-list-derivations x.attrs)
+                (visibility-option-tree x.vis)
+                nil
+                (rule-node "use-declaration"
+                           (list (list (string-leaf "use"))
+                                 (list (use-tree-derivation x.tree))
+                                 (list (string-leaf ";")))))
+     :function
+     (item-tree
+      place
+      (attribute-list-derivations x.attrs)
+      (visibility-option-tree x.vis)
+      nil
+      (rule-node
+       "function"
+       (list (list (function-qualifiers-derivation x.qualifiers))
+             (list (string-leaf "fn"))
+             (list (identifier-derivation x.name))
+             (list (generic-params-option-tree x.generic-params))
+             (list (string-leaf "("))
+             (list (optional-function-parameters
+                    "function-parameters-with-names"
+                    (self-param-option-derivation x.self-param)
+                    (and x.self-param t)
+                    (function-param-list-derivations x.parameters t)
+                    x.final-comma))
+             (list (string-leaf ")"))
+             (list (option-node
+                    (and x.return-type t)
+                    (single (rule-node
+                             "function-return-type"
+                             (list (list (string-leaf "->"))
+                                   (list (type-option-derivation
+                                          x.return-type)))))))
+             (list (where-clause-option-tree x.where-clause))
+             (list (group-node
+                    (single (block-expression-option-case
+                             x.body
+                             :some (block-expression-derivation x.body.val)
+                             :none (string-leaf ";"))))))))
+     :type-alias
+     (item-tree
+      place
+      (attribute-list-derivations x.attrs)
+      (visibility-option-tree x.vis)
+      nil
+      (rule-node
+       "type-alias"
+       (list (list (string-leaf "type"))
+             (list (identifier-derivation x.name))
+             (list (generic-params-option-tree x.generic-params))
+             (list (option-node
+                    (and x.bounds t)
+                    (list (list (string-leaf ":"))
+                          (list (type-param-bounds-option-derivation
+                                 x.bounds)))))
+             (list (where-clause-option-tree x.where-clause))
+             (list (option-node (and x.type t)
+                                (list (list (string-leaf "="))
+                                      (list (type-option-derivation x.type)))))
+             (list (where-clause-option-tree x.where-clause-after-type))
+             (list (string-leaf ";")))))
+     :struct-struct
+     (item-tree
+      place
+      (attribute-list-derivations x.attrs)
+      (visibility-option-tree x.vis)
+      nil
+      (rule-node
+       "struct"
+       (single
+        (rule-node
+         "struct-struct"
+         (list (list (string-leaf "struct"))
+               (list (identifier-derivation x.name))
+               (list (generic-params-option-tree x.generic-params))
+               (list (where-clause-option-tree x.where-clause))
+               (list (group-node
+                      (if x.semicolon
+                          (single (string-leaf ";"))
+                        (list (list (string-leaf "{"))
+                              (list (sep-list-option-tree
+                                     "struct-fields"
+                                     (struct-field-list-derivations x.fields)
+                                     x.final-comma))
+                              (list (string-leaf "}")))))))))))
+     :tuple-struct
+     (item-tree
+      place
+      (attribute-list-derivations x.attrs)
+      (visibility-option-tree x.vis)
+      nil
+      (rule-node
+       "struct"
+       (single
+        (rule-node
+         "tuple-struct"
+         (list (list (string-leaf "struct"))
+               (list (identifier-derivation x.name))
+               (list (generic-params-option-tree x.generic-params))
+               (list (string-leaf "("))
+               (list (sep-list-option-tree
+                      "tuple-fields"
+                      (tuple-field-list-derivations x.fields)
+                      x.final-comma))
+               (list (string-leaf ")"))
+               (list (where-clause-option-tree x.where-clause))
+               (list (string-leaf ";")))))))
+     :enumeration
+     (item-tree
+      place
+      (attribute-list-derivations x.attrs)
+      (visibility-option-tree x.vis)
+      nil
+      (rule-node
+       "enumeration"
+       (list (list (string-leaf "enum"))
+             (list (identifier-derivation x.name))
+             (list (generic-params-option-tree x.generic-params))
+             (list (where-clause-option-tree x.where-clause))
+             (list (string-leaf "{"))
+             (list (sep-list-option-tree "enum-items"
+                                         (enum-item-list-derivations x.items)
+                                         x.final-comma))
+             (list (string-leaf "}")))))
+     :union
+     (item-tree
+      place
+      (attribute-list-derivations x.attrs)
+      (visibility-option-tree x.vis)
+      nil
+      (rule-node
+       "union"
+       (list (list (string-leaf "union"))
+             (list (identifier-derivation x.name))
+             (list (generic-params-option-tree x.generic-params))
+             (list (where-clause-option-tree x.where-clause))
+             (list (string-leaf "{"))
+             (list (sep-list-option-tree "struct-fields"
+                                         (struct-field-list-derivations
+                                          x.fields)
+                                         x.final-comma))
+             (list (string-leaf "}")))))
+     :constant-item
+     (item-tree
+      place
+      (attribute-list-derivations x.attrs)
+      (visibility-option-tree x.vis)
+      nil
+      (rule-node
+       "constant-item"
+       (list (list (string-leaf "const"))
+             (list (group-node (single (identifier-or-underscore-alternative
+                                        x.name))))
+             (list (string-leaf ":"))
+             (list (type-derivation x.type t))
+             (list (option-node
+                    (and x.expression t)
+                    (list (list (string-leaf "="))
+                          (list (expression-option-derivation x.expression)))))
+             (list (string-leaf ";")))))
+     :static-item
+     (item-tree
+      place
+      (attribute-list-derivations x.attrs)
+      (visibility-option-tree x.vis)
+      nil
+      (rule-node
+       "static-item"
+       (list (list (option-node
+                    (and x.safety t)
+                    (single (item-safety-option-case
+                             x.safety
+                             :some (item-safety-derivation x.safety.val)
+                             :none (no-tree)))))
+             (list (string-leaf "static"))
+             (list (optional-sep x.mut "mut"))
+             (list (identifier-derivation x.name))
+             (list (string-leaf ":"))
+             (list (type-derivation x.type t))
+             (list (option-node
+                    (and x.expression t)
+                    (list (list (string-leaf "="))
+                          (list (expression-option-derivation x.expression)))))
+             (list (string-leaf ";")))))
+     :trait
+     (item-tree
+      place
+      (attribute-list-derivations x.attrs)
+      (visibility-option-tree x.vis)
+      nil
+      (rule-node
+       "trait"
+       (list (list (optional-sep x.unsafe "unsafe"))
+             (list (string-leaf "trait"))
+             (list (identifier-derivation x.name))
+             (list (generic-params-option-tree x.generic-params))
+             (list (option-node
+                    (and x.bounds t)
+                    (list (list (string-leaf ":"))
+                          (list (type-param-bounds-option-derivation
+                                 x.bounds)))))
+             (list (where-clause-option-tree x.where-clause))
+             (list (string-leaf "{"))
+             (attributes-trees (attribute-list-derivations x.inner-attrs))
+             (item-list-derivations x.items :associated)
+             (list (string-leaf "}")))))
+     :inherent-impl
+     (item-tree
+      place
+      (attribute-list-derivations x.attrs)
+      (visibility-option-tree x.vis)
+      nil
+      (rule-node
+       "implementation"
+       (single
+        (rule-node
+         "inherent-impl"
+         (list (list (optional-sep x.unsafe "unsafe"))
+               (list (string-leaf "impl"))
+               (list (generic-params-option-tree x.generic-params))
+               (list (optional-sep x.negative "!"))
+               (list (type-derivation x.type t))
+               (list (where-clause-option-tree x.where-clause))
+               (list (string-leaf "{"))
+               (attributes-trees (attribute-list-derivations x.inner-attrs))
+               (item-list-derivations x.items :associated)
+               (list (string-leaf "}")))))))
+     :trait-impl
+     (item-tree
+      place
+      (attribute-list-derivations x.attrs)
+      (visibility-option-tree x.vis)
+      nil
+      (rule-node
+       "implementation"
+       (single
+        (rule-node
+         "trait-impl"
+         (list (list (optional-sep x.unsafe "unsafe"))
+               (list (string-leaf "impl"))
+               (list (generic-params-option-tree x.generic-params))
+               (list (optional-sep x.negative "!"))
+               (list (type-path-derivation x.trait))
+               (list (string-leaf "for"))
+               (list (group-node
+                      (single (type-option-case
+                               x.type
+                               :some (type-derivation x.type.val t)
+                               :none (string-leaf "..")))))
+               (list (where-clause-option-tree x.where-clause))
+               (list (string-leaf "{"))
+               (attributes-trees (attribute-list-derivations x.inner-attrs))
+               (item-list-derivations x.items :associated)
+               (list (string-leaf "}")))))))
+     :extern-block
+     (item-tree
+      place
+      (attribute-list-derivations x.attrs)
+      (visibility-option-tree x.vis)
+      nil
+      (rule-node
+       "extern-block"
+       (list (list (optional-sep x.unsafe "unsafe"))
+             (list (string-leaf "extern"))
+             (list (option-node (and x.abi t)
+                                (single (abi-option-case
+                                         x.abi
+                                         :some (abi-derivation x.abi.val)
+                                         :none (no-tree)))))
+             (list (string-leaf "{"))
+             (attributes-trees (attribute-list-derivations x.inner-attrs))
+             (item-list-derivations x.items :external)
+             (list (string-leaf "}")))))
+     :macro-invocation-semi
+     (item-tree place
+                (attribute-list-derivations x.attrs)
+                (option-node nil nil)
+                t
+                (rule-node "macro-invocation-semi"
+                           (cons (list (type-path-simple-path-derivation
+                                        (macro-invocation->path
+                                         x.invocation)))
+                                 (cons (list (string-leaf "!"))
+                                       (macro-body-branches
+                                        (macro-invocation->tree
+                                         x.invocation))))))
+     :macro-rules-definition
+     (item-tree place
+                (attribute-list-derivations x.attrs)
+                (option-node nil nil)
+                t
+                (rule-node "macro-rules-definition"
+                           (list (list (string-leaf "macro_rules"))
+                                 (list (string-leaf "!"))
+                                 (list (identifier-derivation x.name))
+                                 (list (rule-node "macro-rules-def"
+                                                  (macro-body-branches
+                                                   x.tree)))))))
+    :measure (two-nats-measure (item-count x) 0))
+
+  (define item-list-derivations ((x item-listp) (place symbolp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of items in a place
+            (see @(tsee item-derivation))."
+    (if (endp x)
+        nil
+      (cons (item-derivation (car x) place)
+            (item-list-derivations (cdr x) place)))
+    :measure (two-nats-measure (item-list-count x) 0))
+
+  (define struct-field-derivation ((x struct-fieldp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a field of a struct, from @('struct-field')."
+    (b* (((struct-field x) x))
+      (rule-node "struct-field"
+                 (list (attributes-trees (attribute-list-derivations x.attrs))
+                       (list (visibility-option-tree x.vis))
+                       (list (identifier-derivation x.name))
+                       (list (string-leaf ":"))
+                       (list (type-derivation x.type t)))))
+    :measure (two-nats-measure (struct-field-count x) 0))
+
+  (define struct-field-list-derivations ((x struct-field-listp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of fields of a struct."
+    (if (endp x)
+        nil
+      (cons (struct-field-derivation (car x))
+            (struct-field-list-derivations (cdr x))))
+    :measure (two-nats-measure (struct-field-list-count x) 0))
+
+  (define tuple-field-derivation ((x tuple-fieldp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a field of a tuple struct, from @('tuple-field')."
+    (b* (((tuple-field x) x))
+      (rule-node "tuple-field"
+                 (list (attributes-trees (attribute-list-derivations x.attrs))
+                       (list (visibility-option-tree x.vis))
+                       (list (type-derivation x.type t)))))
+    :measure (two-nats-measure (tuple-field-count x) 0))
+
+  (define tuple-field-list-derivations ((x tuple-field-listp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of fields of a tuple struct."
+    (if (endp x)
+        nil
+      (cons (tuple-field-derivation (car x))
+            (tuple-field-list-derivations (cdr x))))
+    :measure (two-nats-measure (tuple-field-list-count x) 0))
+
+  (define enum-item-derivation ((x enum-itemp))
+    :returns (tree abnf::treep)
+    :short "Derivation of an item of an enumeration, from @('enum-item')."
+    (b* (((enum-item x) x))
+      (rule-node
+       "enum-item"
+       (list (attributes-trees (attribute-list-derivations x.attrs))
+             (list (visibility-option-tree x.vis))
+             (list (identifier-derivation x.name))
+             (list (option-node (and x.fields t)
+                                (single (enum-item-fields-option-derivation
+                                         x.fields))))
+             (list (option-node
+                    (and x.discriminant t)
+                    (single (rule-node
+                             "enum-item-discriminant"
+                             (list (list (string-leaf "="))
+                                   (list (expression-option-derivation
+                                          x.discriminant))))))))))
+    :measure (two-nats-measure (enum-item-count x) 0))
+
+  (define enum-item-list-derivations ((x enum-item-listp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of items of an enumeration."
+    (if (endp x)
+        nil
+      (cons (enum-item-derivation (car x))
+            (enum-item-list-derivations (cdr x))))
+    :measure (two-nats-measure (enum-item-list-count x) 0))
+
+  (define enum-item-fields-derivation ((x enum-item-fieldsp))
+    :returns (tree abnf::treep)
+    :short "Derivation of the fields of an item of an enumeration,
+            from @('enum-item-tuple') or @('enum-item-struct')."
+    (enum-item-fields-case
+     x
+     :enum-item-tuple
+     (rule-node "enum-item-tuple"
+                (list (list (string-leaf "("))
+                      (list (sep-list-option-tree
+                             "tuple-fields"
+                             (tuple-field-list-derivations x.fields)
+                             x.final-comma))
+                      (list (string-leaf ")"))))
+     :enum-item-struct
+     (rule-node "enum-item-struct"
+                (list (list (string-leaf "{"))
+                      (list (sep-list-option-tree
+                             "struct-fields"
+                             (struct-field-list-derivations x.fields)
+                             x.final-comma))
+                      (list (string-leaf "}")))))
+    :measure (two-nats-measure (enum-item-fields-count x) 0))
+
+  (define enum-item-fields-option-derivation ((x enum-item-fields-optionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of the optional fields of an item of an enumeration,
+            if there are any."
+    (enum-item-fields-option-case x
+                                  :some (enum-item-fields-derivation x.val)
+                                  :none (no-tree))
+    :measure (two-nats-measure (enum-item-fields-option-count x) 0))
+
+  (define generic-params-option-tree ((x generic-params-optionp))
+    :returns (tree abnf::treep)
+    :short "The tree of @('[ generic-params ]')."
+    (generic-params-option-case
+     x
+     :some (option-node t (single (generic-params-derivation x.val)))
+     :none (option-node nil nil))
+    :measure (two-nats-measure (generic-params-option-count x) 0))
+
+  (define where-clause-option-tree ((x where-clause-optionp))
+    :returns (tree abnf::treep)
+    :short "The tree of @('[ where-clause ]')."
+    (where-clause-option-case
+     x
+     :some (option-node t (single (where-clause-derivation x.val)))
+     :none (option-node nil nil))
+    :measure (two-nats-measure (where-clause-option-count x) 0))
+
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
   ;; Parameters.
 
-  (define function-param-derivation ((x function-paramp))
+  (define function-param-derivation ((x function-paramp) (named booleanp))
     :returns (tree abnf::treep)
-    :short "Derivation of a function parameter, from @('function-param')."
-    (function-param-case
-     x
-     :function-param-pattern
-     (rule-node
-      "function-param"
-      (list (attributes-trees (attribute-list-derivations x.attrs))
-            (list (group-node
-                   (single
-                    (rule-node
-                     "function-param-pattern"
-                     (list (list (pattern-no-top-alt-derivation x.pattern))
-                           (list (string-leaf ":"))
-                           (list (group-node
-                                  (single (param-type-derivation
-                                           x.type)))))))))))
-     :variadic
-     (rule-node "function-param"
-                (list (attributes-trees (attribute-list-derivations x.attrs))
-                      (list (group-node (single (string-leaf "..."))))))
-     :type
-     (rule-node "function-param"
-                (list (attributes-trees (attribute-list-derivations x.attrs))
-                      (list (group-node
-                             (single (type-derivation x.type t)))))))
+    :short "Derivation of a function parameter,
+            from @('function-param-with-name') if @('named') holds,
+            as in a function,
+            and from @('function-param') otherwise,
+            as in a function pointer type."
+    (b* ((rule (if named "function-param-with-name" "function-param")))
+      (function-param-case
+       x
+       :function-param-pattern
+       (rule-node
+        rule
+        (list (attributes-trees (attribute-list-derivations x.attrs))
+              (list (group-node
+                     (single
+                      (rule-node
+                       "function-param-pattern"
+                       (list (list (pattern-no-top-alt-derivation x.pattern))
+                             (list (string-leaf ":"))
+                             (list (group-node
+                                    (single (param-type-derivation
+                                             x.type)))))))))))
+       :variadic
+       (rule-node rule
+                  (list (attributes-trees (attribute-list-derivations x.attrs))
+                        (list (group-node (single (string-leaf "..."))))))
+       :type
+       (if named
+           (no-tree)
+         (rule-node "function-param"
+                    (list (attributes-trees (attribute-list-derivations x.attrs))
+                          (list (group-node
+                                 (single (type-derivation x.type t)))))))))
     :measure (two-nats-measure (function-param-count x) 0))
 
   (define param-type-derivation ((x type-optionp))
@@ -1831,13 +2598,16 @@
                       :none (string-leaf "..."))
     :measure (two-nats-measure (type-option-count x) 0))
 
-  (define function-param-list-derivations ((x function-param-listp))
+  (define function-param-list-derivations ((x function-param-listp)
+                                           (named booleanp))
     :returns (trees abnf::tree-listp)
-    :short "Derivations of function parameters."
+    :short "Derivations of function parameters,
+            with names if @('named') holds
+            (see @(tsee function-param-derivation))."
     (if (endp x)
         nil
-      (cons (function-param-derivation (car x))
-            (function-param-list-derivations (cdr x))))
+      (cons (function-param-derivation (car x) named)
+            (function-param-list-derivations (cdr x) named)))
     :measure (two-nats-measure (function-param-list-count x) 0))
 
   (define self-param-derivation ((x self-paramp))
@@ -2399,9 +3169,10 @@
              (list (string-leaf "fn"))
              (list (string-leaf "("))
              (list (optional-function-parameters
+                    "function-parameters"
                     (self-param-option-derivation x.self-param)
                     (and x.self-param t)
-                    (function-param-list-derivations x.parameters)
+                    (function-param-list-derivations x.parameters nil)
                     x.final-comma))
              (list (string-leaf ")"))
              (list (option-node
@@ -2810,6 +3581,16 @@
   ///
 
   (fty::deffixequiv-mutual abstract-syntax-derivation-functions))
+
+(set-case-split-limitations '(500 100))
+
+(define crate-derivation ((x cratep))
+  :returns (tree abnf::treep)
+  :short "Derivation of a crate, from @('crate')."
+  (b* (((crate x) x))
+    (rule-node "crate"
+               (list (attributes-trees (attribute-list-derivations x.attrs))
+                     (item-list-derivations x.items :item)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
