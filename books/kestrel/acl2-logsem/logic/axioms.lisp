@@ -11,6 +11,7 @@
 (in-package "ACL2LOGSEM")
 
 (include-book "abbreviations")
+(include-book "common-lisp-symbols")
 
 (acl2::controlled-configuration)
 
@@ -1268,6 +1269,295 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define axiom-coerce-inverse-1 ()
+  :returns (term ltermp)
+  :short "Conversion of character lists to strings and back."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 54 in [PDL:9.6],
+     and axiom @('coerce-inverse-1') in [impl]."))
+  (.implies (.character-listp (?x))
+            (.equal (.coerce (.coerce (?x) (.string))
+                             (quote-symbol (lisp-lsym "LIST")))
+                    (?x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-coerce-inverse-2 ()
+  :returns (term ltermp)
+  :short "Conversion of strings to character lists and back."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 55 in [PDL:9.6],
+     and axiom @('coerce-inverse-2') in [impl]."))
+  (.implies (.stringp (?x))
+            (.equal (.coerce (.coerce (?x) (quote-symbol (lisp-lsym "LIST")))
+                             (.string))
+                    (?x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-stringp-coerce ()
+  :returns (term ltermp)
+  :short "Type of @(tsee coerce) to strings."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 56 in [PDL:9.6].
+     It has no corresponding axiom in [impl],
+     where this fact is built into type sets."))
+  (.stringp (.coerce (?x) (.string))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-character-listp-coerce ()
+  :returns (term ltermp)
+  :short "Type of @(tsee coerce) to lists."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 57 in [PDL:9.6],
+     and essentially axiom @('character-listp-coerce') in [impl]
+     (except that the latter uses the variable @('str') instead of @('x'))."))
+  (.character-listp (.coerce (?x) (quote-symbol (lisp-lsym "LIST")))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-symbol-package-name-pkg-witness-name ()
+  :returns (term ltermp)
+  :short "Package names of the package witnesses."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This corresponds to the even-numbered conjuncts of axiom 58 in [PDL:9.7],
+     which are about the witness constants of the built-in packages:
+     [impl] now has @(tsee pkg-witness);
+     it has evolved since [PDL] was written.
+     This is axiom @('symbol-package-name-pkg-witness-name') in [impl]."))
+  (.equal (.symbol-package-name (.pkg-witness (?pkg-name)))
+          (.if (.and$ (.stringp (?pkg-name))
+                      (.not (.equal (?pkg-name) (quote-string ""))))
+               (?pkg-name)
+               (quote-string "ACL2"))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-symbol-name-pkg-witness ()
+  :returns (term ltermp)
+  :short "Names of the package witnesses."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This corresponds to the odd-numbered conjuncts of axiom 58 in [PDL:9.7],
+     which are about the witness constants of the built-in packages:
+     [impl] now has @(tsee pkg-witness);
+     it has evolved since [PDL] was written.
+     This is essentially axiom @('symbol-name-pkg-witness') in [impl]
+     (except that the latter uses
+     the named constant @('*pkg-witness-name*'))."))
+  (.equal (.symbol-name (.pkg-witness (?pkg-name)))
+          (quote-string "ACL2-PKG-WITNESS")))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-nil-symbol ()
+  :returns (term ltermp)
+  :short "Link between the @('nil') logical constant
+          and the @('nil') quoted constant abbreviation."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This corresponds to the first conjunct of axiom 59 in [PDL:9.7],
+     which uses the witness constant of the @('LISP') package:
+     [impl] now has @(tsee pkg-witness) and the @('COMMON-LISP') package;
+     it has evolved since [PDL] was written.
+     This axiom is related to axiom @('nil-is-not-circular') in [impl],
+     which uses the symbol @('string') instead of the package witness."))
+  (.equal (.nil)
+          (quote-symbol (lisp-lsym "NIL"))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-string-symbol ()
+  :returns (term ltermp)
+  :short "Link between the @('string') logical constant
+          and the @('string') quoted constant abbreviation."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This corresponds to the second conjunct of axiom 59 in [PDL:9.7],
+     which uses the witness constant of the @('LISP') package:
+     [impl] now has @(tsee pkg-witness) and the @('COMMON-LISP') package;
+     it has evolved since [PDL] was written.
+     This axiom is related to axiom @('string-is-not-circular') in [impl],
+     which uses @('(intern-in-package-of-symbol 0 0)')
+     instead of the package witness."))
+  (.equal (.string)
+          (quote-symbol (lisp-lsym "STRING"))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-stringp-symbol-name-and-package-name ()
+  :returns (term ltermp)
+  :short "Type of @(tsee symbol-name) and @(tsee symbol-package-name)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 60 in [PDL:9.7],
+     while [impl] only has @('stringp-symbol-package-name'),
+     which corresponds to the second conjunct;
+     the first conjunct is built into type sets."))
+  (.and$ (.stringp (.symbol-name (?x)))
+         (.stringp (.symbol-package-name (?x)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-symbolp-intern-in-package-of-symbol ()
+  :returns (term ltermp)
+  :short "Type of @(tsee intern-in-package-of-symbol)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 61 in [PDL:9.7],
+     and axiom @('symbolp-intern-in-package-of-symbol') in [impl]."))
+  (.symbolp (.intern-in-package-of-symbol (?x) (?y))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-intern-in-package-of-symbol-symbol-name ()
+  :returns (term ltermp)
+  :short "Reconstruction of symbols from their names and packages."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 62 in [PDL:9.7],
+     and axiom @('intern-in-package-of-symbol-symbol-name') in [impl]."))
+  (.implies (.and$ (.symbolp (?x))
+                   (.equal (.symbol-package-name (?x))
+                           (.symbol-package-name (?y))))
+            (.equal (.intern-in-package-of-symbol (.symbol-name (?x)) (?y))
+                    (?x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-symbol-name-intern-in-package-of-symbol ()
+  :returns (term ltermp)
+  :short "Names of interned symbols."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 63 in [PDL:9.7],
+     and essentially axiom @('symbol-name-intern-in-package-of-symbol')
+     in [impl]
+     (except that the latter uses the variables @('s') and @('any-symbol')
+     instead of @('x') and @('y'))."))
+  (.implies (.and$ (.stringp (?x))
+                   (.symbolp (?y)))
+            (.equal (.symbol-name (.intern-in-package-of-symbol (?x) (?y)))
+                    (?x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-lisp-package ()
+  :returns (term ltermp)
+  :short "Imports of the @('COMMON-LISP') package."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL].
+     It has no corresponding axiom in [impl],
+     where this equality is built into evaluation."))
+  (.equal (.pkg-imports (quote-string "COMMON-LISP"))
+          (.nil)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-keyword-package ()
+  :returns (term ltermp)
+  :short "Imports of the @('KEYWORD') package."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL];
+     it is axiom @('keyword-package') in [impl]."))
+  (.equal (.pkg-imports (quote-string "KEYWORD"))
+          (.nil)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-acl2-package ()
+  :returns (term ltermp)
+  :short "Imports of the @('ACL2') package."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL];
+     it is essentially axiom @('acl2-package') in [impl]
+     (except that the latter uses the named constant
+     @(tsee *common-lisp-symbols-from-main-lisp-package*))."))
+  (.equal (.pkg-imports (quote-string "ACL2"))
+          (.list (quote-symbol-list
+                  (common-lisp-symbols-from-main-lisp-package)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-acl2-input-channel-package ()
+  :returns (term ltermp)
+  :short "Imports of the @('ACL2-INPUT-CHANNEL') package."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL];
+     it is axiom @('acl2-input-channel-package') in [impl]."))
+  (.equal (.pkg-imports (quote-string "ACL2-INPUT-CHANNEL"))
+          (.nil)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-acl2-output-channel-package ()
+  :returns (term ltermp)
+  :short "Imports of the @('ACL2-OUTPUT-CHANNEL') package."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL];
+     it is axiom @('acl2-output-channel-package') in [impl]."))
+  (.equal (.pkg-imports (quote-string "ACL2-OUTPUT-CHANNEL"))
+          (.nil)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-symbol-package-name-intern-in-package-of-symbol ()
+  :returns (term ltermp)
+  :short "Package names of interned symbols
+          with names not among the imports."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is not in [PDL];
+     it is axiom @('symbol-package-name-intern-in-package-of-symbol')
+     in [impl].
+     Axioms 64, 65, 67, 69, and 70 in [PDL:9.7] follow from this axiom and,
+     respectively,
+     @(tsee axiom-acl2-input-channel-package),
+     @(tsee axiom-acl2-output-channel-package),
+     @(tsee axiom-acl2-package),
+     @(tsee axiom-keyword-package), and
+     @(tsee axiom-lisp-package)
+     (the last one with @('COMMON-LISP') instead of @('LISP'))."))
+  (.implies (.and$ (.stringp (?x))
+                   (.symbolp (?y))
+                   (.not (.member-symbol-name
+                          (?x)
+                          (.pkg-imports (.symbol-package-name (?y))))))
+            (.equal (.symbol-package-name
+                     (.intern-in-package-of-symbol (?x) (?y)))
+                    (.symbol-package-name (?y)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; TODO: add more term axioms
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1316,5 +1606,23 @@
         (axiom-code-char-type)
         (axiom-code-char-char-code-is-identity)
         (axiom-char-code-code-char-is-identity)
+        (axiom-coerce-inverse-1)
+        (axiom-coerce-inverse-2)
+        (axiom-stringp-coerce)
+        (axiom-character-listp-coerce)
+        (axiom-symbol-package-name-pkg-witness-name)
+        (axiom-symbol-name-pkg-witness)
+        (axiom-nil-symbol)
+        (axiom-string-symbol)
+        (axiom-stringp-symbol-name-and-package-name)
+        (axiom-symbolp-intern-in-package-of-symbol)
+        (axiom-intern-in-package-of-symbol-symbol-name)
+        (axiom-symbol-name-intern-in-package-of-symbol)
+        (axiom-lisp-package)
+        (axiom-keyword-package)
+        (axiom-acl2-package)
+        (axiom-acl2-input-channel-package)
+        (axiom-acl2-output-channel-package)
+        (axiom-symbol-package-name-intern-in-package-of-symbol)
         ;; TODO: add more
   ))
