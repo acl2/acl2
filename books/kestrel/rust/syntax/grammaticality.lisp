@@ -91,8 +91,7 @@
      (see @(see parser)):
      paths, generic arguments and parameters, types, trait bounds,
      where clauses, attributes, patterns, expressions, blocks,
-     and statements other than items.
-     They are false on items."))
+     statements, items, and crates."))
   :order-subtopics t
   :default-parent t)
 
@@ -834,6 +833,276 @@
                  (next-punct-p ":" trees2)
                  (next-punct-p "=" trees2)
                  (next-punct-p "?" trees2))))))
+
+(define skip-outer-attributes ((trees token-tree-listp))
+  :returns (rest token-tree-listp)
+  :short "The token trees after the outer attributes at their start."
+  (cond ((next-doc-comment-p (doc-style-outer) trees)
+         (skip-outer-attributes (cdr trees)))
+        ((and (next-punct-p "#" trees)
+              (next-group-p (delim-bracket) (cdr trees)))
+         (skip-outer-attributes (cddr trees)))
+        (t (token-tree-list-fix trees)))
+  :measure (len trees))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The tokens that start items.
+
+(define fn-qualifier-keyword-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token is @('const'), @('async'), @('unsafe'),
+          or @('extern'),
+          the qualifiers of functions that are reserved keywords."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "rustc's @('check_fn_front_matter') also has @('gen'),
+     a keyword of the edition 2024
+     whose functions are an unstable feature,
+     and @('safe'), which is not reserved."))
+  (or (next-keyword-p "const" trees)
+      (next-keyword-p "async" trees)
+      (next-keyword-p "unsafe" trees)
+      (next-keyword-p "extern" trees)))
+
+(define unsafe-extern-block-start-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next tokens start an extern block with @('unsafe'):
+          @('unsafe'), @('extern'), an optional literal,
+          and a group in braces."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is rustc's @('is_unsafe_foreign_mod').
+     The literal is the ABI, which is a string literal
+     in an extern block that rustc's parser accepts."))
+  (and (next-keyword-p "unsafe" trees)
+       (next-keyword-p "extern" (cdr trees))
+       (next-group-p (delim-brace)
+                     (if (next-lit-p (cddr trees))
+                         (cdddr trees)
+                       (cddr trees)))))
+
+(define fn-front-matter-p ((pub booleanp) (trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next tokens start a function, where an item can start,
+          after a visibility that is @('pub') if @('pub') holds."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is rustc's @('check_fn_front_matter'):
+     @('fn');
+     a qualifier (see @(tsee fn-qualifier-keyword-p)) or @('safe'),
+     followed by @('fn') or by a qualifier,
+     unless the tokens start an extern block with @('unsafe')
+     (see @(tsee unsafe-extern-block-start-p));
+     or @('extern'), a literal, and @('fn').")
+   (xdoc::p
+    "Where no item starts,
+     after no visibility or a visibility other than @('pub'),
+     rustc's parser looks again for keywords written in the wrong case,
+     and then reads @('safe') after a qualifier as a qualifier too,
+     although it is not reserved.
+     So @('async') followed by @('safe') starts a function there,
+     as in @('async safe fn f() {}')
+     (and @('const') followed by @('safe') starts a constant item,
+     which is then an error).
+     After @('pub'), rustc's parser reports a missing keyword instead."))
+  (b* ((qualifier (or (fn-qualifier-keyword-p trees)
+                      (next-ident-named-p "safe" trees))))
+    (or (next-keyword-p "fn" trees)
+        (and qualifier
+             (or (next-keyword-p "fn" (cdr trees))
+                 (and (fn-qualifier-keyword-p (cdr trees))
+                      (not (unsafe-extern-block-start-p trees)))))
+        (and (next-keyword-p "extern" trees)
+             (next-lit-p (cdr trees))
+             (next-keyword-p "fn" (cddr trees)))
+        (and (not pub)
+             (next-keyword-p "async" trees)
+             (next-ident-named-p "safe" (cdr trees))))))
+
+(define static-item-start-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next tokens start a static item."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is rustc's @('is_static_global'):
+     @('static') not followed by @('move'), @('use'), @('|'), or @('||'),
+     which start a closure;
+     or @('unsafe') or @('safe') followed by @('static')."))
+  (if (next-keyword-p "static" trees)
+      (not (or (next-keyword-p "move" (cdr trees))
+               (next-keyword-p "use" (cdr trees))
+               (next-punct-p "|" (cdr trees))
+               (next-punct-p "||" (cdr trees))))
+    (and (or (next-keyword-p "unsafe" trees)
+             (next-ident-named-p "safe" trees))
+         (next-keyword-p "static" (cdr trees)))))
+
+(define constant-item-start-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next tokens start a constant item:
+          @('const') not followed by a group in braces,
+          which makes a const block,
+          nor by @('move'), @('use'), @('static'), @('|'), or @('||'),
+          which start a closure."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is rustc's @('parse_constness') where it reads an item,
+     with its @('check_const_closure')."))
+  (and (next-keyword-p "const" trees)
+       (not (or (next-group-p (delim-brace) (cdr trees))
+                (next-keyword-p "move" (cdr trees))
+                (next-keyword-p "use" (cdr trees))
+                (next-keyword-p "static" (cdr trees))
+                (next-punct-p "|" (cdr trees))
+                (next-punct-p "||" (cdr trees))))))
+
+(define use-declaration-start-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next tokens start a use declaration:
+          @('use') not followed by a closure,
+          with or without @('move') or @('async') before it
+          (rustc's @('is_use_closure'))."
+  (and (next-keyword-p "use" trees)
+       (b* ((after (if (or (next-keyword-p "move" (cdr trees))
+                           (next-keyword-p "async" (cdr trees)))
+                       (cddr trees)
+                     (cdr trees))))
+         (not (or (next-punct-p "|" after)
+                  (next-punct-p "||" after))))))
+
+(define union-start-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next tokens start a union:
+          @('union') followed by an identifier."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "@('union') is a weak keyword, an identifier token,
+     which starts a union when an identifier follows it
+     (rustc's @('is_kw_followed_by_ident'))."))
+  (and (next-ident-named-p "union" trees)
+       (next-ident-p (cdr trees))))
+
+(define macro-rules-start-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next tokens start a @('macro_rules!') definition."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is rustc's @('is_macro_rules_item'):
+     @('macro_rules') followed by an identifier token
+     (see @(tsee next-ident-like-p)),
+     with @('!') between them or not;
+     without @('!'), it is an error."))
+  (and (next-ident-named-p "macro_rules" trees)
+       (or (next-ident-like-p (cdr trees))
+           (and (next-punct-p "!" (cdr trees))
+                (next-ident-like-p (cddr trees))))))
+
+(define path-start-item-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if tokens that can start a path start an item
+          where rustc's parser reads a statement."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is rustc's @('is_path_start_item'):
+     a union (see @(tsee union-start-p));
+     @('reuse') followed by a token that starts a path other than @('::'),
+     and @('auto') followed by @('trait'),
+     which start items of unstable features;
+     and a @('macro_rules!') definition
+     (see @(tsee macro-rules-start-p))."))
+  (or (union-start-p trees)
+      (and (next-ident-named-p "reuse" trees)
+           (or (next-path-ident-segment-p (cdr trees))
+               (next-qpath-start-p (cdr trees))))
+      (and (next-ident-named-p "auto" trees)
+           (next-keyword-p "trait" (cdr trees)))
+      (macro-rules-start-p trees)))
+
+(define path-statement-start-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if rustc's parser reads a statement that starts,
+          after its outer attributes, with these tokens
+          as one that starts with a path."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "In rustc's @('parse_stmt_without_recovery'),
+     a statement that starts with a token that can start a path,
+     but not a qualified path,
+     and that does not start an item (see @(tsee path-start-item-p)),
+     is a macro invocation statement or an expression statement:
+     rustc's parser reads it so before it looks for an item.
+     So an item in a block does not start so,
+     as @('safe fn f() {}') does,
+     which is an error in a block and not in a module."))
+  (and (next-path-start-p trees)
+       (not (path-start-item-p trees))))
+
+(define statement-item-start-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next tokens start an item,
+          where rustc's parser reads a statement
+          that does not start with a path."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These are the starts of the items of rustc's @('parse_item_kind'):
+     @('pub'), which starts a visibility;
+     a use declaration, a function, @('extern')
+     (an extern crate, an extern block, or a function),
+     an extern block with @('unsafe'), a static item, a constant item,
+     a trait, an implementation, a module, a type alias,
+     an enumeration, a struct, a union,
+     and a @('macro_rules!') definition.
+     rustc's parser also reads items of unstable features there,
+     whose starts these are not."))
+  (or (next-keyword-p "pub" trees)
+      (use-declaration-start-p trees)
+      (fn-front-matter-p nil trees)
+      (next-keyword-p "extern" trees)
+      (unsafe-extern-block-start-p trees)
+      (static-item-start-p trees)
+      (constant-item-start-p trees)
+      (next-keyword-p "trait" trees)
+      (and (next-keyword-p "unsafe" trees)
+           (or (next-keyword-p "trait" (cdr trees))
+               (next-keyword-p "impl" (cdr trees))
+               (next-keyword-p "mod" (cdr trees))))
+      (next-keyword-p "impl" trees)
+      (next-keyword-p "mod" trees)
+      (next-keyword-p "type" trees)
+      (next-keyword-p "enum" trees)
+      (next-keyword-p "struct" trees)
+      (union-start-p trees)
+      (macro-rules-start-p trees)))
+
+(define visibility-group-p ((trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the next token tree is a group in parentheses
+          that rustc's parser reads, after @('pub'),
+          as the restriction of a visibility."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is a group whose contents start with @('in'),
+     or are one of @('crate'), @('self'), and @('super')
+     (rustc's @('parse_visibility'))."))
+  (and (next-group-p (delim-paren) trees)
+       (b* ((contents (token-tree-delimited->trees (car trees))))
+         (or (next-keyword-p "in" contents)
+             (and (or (next-keyword-p "crate" contents)
+                      (next-keyword-p "self" contents)
+                      (next-keyword-p "super" contents))
+                  (endp (cdr contents)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -2828,6 +3097,444 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; Items.
+
+(fty::deftagsum item-place
+  :short "Fixtype of the places of items."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "An item is in a module or a crate;
+     in a block, as a statement;
+     in a trait or an implementation, as an associated item;
+     or in an extern block, as an external item."))
+  (:module ())
+  (:statement ())
+  (:associated ())
+  (:external ())
+  :pred item-placep)
+
+(define item-attrs ((x itemp))
+  :returns (attrs attribute-listp)
+  :short "The outer attributes of an item."
+  (item-case x
+             :module x.attrs
+             :extern-crate x.attrs
+             :use-declaration x.attrs
+             :function x.attrs
+             :type-alias x.attrs
+             :struct-struct x.attrs
+             :tuple-struct x.attrs
+             :enumeration x.attrs
+             :union x.attrs
+             :constant-item x.attrs
+             :static-item x.attrs
+             :trait x.attrs
+             :inherent-impl x.attrs
+             :trait-impl x.attrs
+             :extern-block x.attrs
+             :macro-invocation-semi x.attrs
+             :macro-rules-definition x.attrs)
+  ///
+  (defrule attribute-list-count-of-item-attrs
+    (< (attribute-list-count (item-attrs x))
+       (item-count x))
+    :rule-classes :linear))
+
+(define item-vis ((x itemp))
+  :returns (vis visibility-optionp)
+  :short "The visibility of an item, if any."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A macro invocation item and a @('macro_rules!') definition have none."))
+  (item-case x
+             :module x.vis
+             :extern-crate x.vis
+             :use-declaration x.vis
+             :function x.vis
+             :type-alias x.vis
+             :struct-struct x.vis
+             :tuple-struct x.vis
+             :enumeration x.vis
+             :union x.vis
+             :constant-item x.vis
+             :static-item x.vis
+             :trait x.vis
+             :inherent-impl x.vis
+             :trait-impl x.vis
+             :extern-block x.vis
+             :macro-invocation-semi nil
+             :macro-rules-definition nil))
+
+(define item-after-attrs-token-trees ((x itemp))
+  :returns (trees token-tree-listp)
+  :short "Token trees of an item after its outer attributes."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The token trees of every item
+     start with those of its outer attributes
+     (see @(tsee item-token-trees))."))
+  (nthcdr (len (attribute-list-token-trees (item-attrs x)))
+          (item-token-trees x)))
+
+(define item-kind-place-okp (kind (place item-placep))
+  :returns (yes/no booleanp)
+  :short "Check if an item of a kind, given by the keyword of its constructor,
+          can be in a place."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Every item can be in a module, a crate, or a block.
+     An associated item, @('AssociatedItem'),
+     is a constant item, a function, a type alias,
+     or a macro invocation item;
+     an external item, @('ExternalItem'),
+     is a static item, a function, or a macro invocation item.
+     rustc's parser reads every item in those places,
+     and then rejects the others (and type aliases in extern blocks
+     are an unstable feature)."))
+  (item-place-case
+   place
+   :module t
+   :statement t
+   :associated (and (member-eq kind
+                               '(:constant-item
+                                 :function
+                                 :type-alias
+                                 :macro-invocation-semi))
+                    t)
+   :external (and (member-eq kind
+                             '(:static-item
+                               :function
+                               :macro-invocation-semi))
+                  t)))
+
+(define item-place-okp ((x itemp) (place item-placep))
+  :returns (yes/no booleanp)
+  :short "Check if an item can be in a place
+          (see @(tsee item-kind-place-okp))."
+  (item-kind-place-okp (item-kind x) place))
+
+(define visibility-grammaticalp ((x visibilityp))
+  :returns (yes/no booleanp)
+  :short "Check if a visibility is grammatical."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The path of @('pub(in ...)') is a simple path,
+     which ends the group."))
+  (visibility-case x
+                   :pub-in (simple-path-grammaticalp x.path nil)
+                   :otherwise t))
+
+(define visibility-option-grammaticalp ((x visibility-optionp))
+  :returns (yes/no booleanp)
+  :short "Check if an optional visibility is grammatical."
+  (visibility-option-case x
+                          :some (visibility-grammaticalp x.val)
+                          :none t))
+
+(define visibility-pub-p ((x visibility-optionp))
+  :returns (yes/no booleanp)
+  :short "Check if an optional visibility is @('pub'), without a restriction."
+  (visibility-option-case x
+                          :some (visibility-case x.val :pub)
+                          :none nil))
+
+(define pub-before-type-okp ((vis visibility-optionp)
+                             (type-trees token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check that @('pub') before a type
+          is not followed by a group that rustc's parser reads
+          as the restriction of the visibility [SC17]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Before the type of a field of a tuple struct,
+     @('pub') can be followed by a type in parentheses,
+     as in @('struct S(pub (u8));'),
+     unless the group is one of a restricted visibility
+     (see @(tsee visibility-group-p)),
+     as in @('pub (crate)')."))
+  (not (and (visibility-pub-p vis)
+            (visibility-group-p type-trees))))
+
+(define function-qualifiers-okp ((x function-qualifiersp) (pub booleanp))
+  :returns (yes/no booleanp)
+  :short "Check the qualifiers of a function,
+          after a visibility that is @('pub') if @('pub') holds."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The ABI comes only after @('extern'),
+     and is a string literal, raw or not.
+     @('safe') is not right after @('const'),
+     where rustc's parser reads a constant item named @('safe');
+     nor right after @('async') at the start of a function after @('pub'),
+     where rustc's parser reports a missing keyword
+     (see @(tsee fn-front-matter-p)) [SC23]."))
+  (b* (((function-qualifiers x) x)
+       (safe (item-safety-option-case x.safety
+                                      :some (item-safety-case x.safety.val
+                                                              :safe)
+                                      :none nil)))
+    (and (abi-option-case x.abi
+                          :some (and x.extern
+                                     (str-kind-case
+                                      (str-lit->kind (abi->literal x.abi.val))
+                                      :plain))
+                          :none t)
+         (not (and safe x.const (not x.async)))
+         (not (and safe x.async (not x.const) pub)))))
+
+(define abi-option-plain-p ((x abi-optionp))
+  :returns (yes/no booleanp)
+  :short "Check that an optional ABI is a string literal, raw or not,
+          not a byte string or a C string."
+  (abi-option-case x
+                   :some (str-kind-case (str-lit->kind (abi->literal x.val))
+                                        :plain)
+                   :none t))
+
+(define crate-ref-okp ((x path-ident-segmentp))
+  :returns (yes/no booleanp)
+  :short "Check that a path identifier segment is a @('CrateRef'):
+          an identifier or @('self')."
+  (path-ident-segment-case x
+                           :identifier t
+                           :self-lower t
+                           :otherwise nil))
+
+(define type-path-segments-simple-p ((segs type-path-segment-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the segments of a type path have no arguments."
+  (or (endp segs)
+      (b* (((type-path-segment seg) (car segs)))
+        (and (not seg.colons)
+             (not seg.generic-args)
+             (not seg.type-path-fn)
+             (type-path-segments-simple-p (cdr segs)))))
+  :hooks nil
+  ///
+  (fty::deffixequiv type-path-segments-simple-p
+    :hints (("Goal"
+             :induct (type-path-segments-simple-p segs)
+             :in-theory (enable type-path-segments-simple-p)))))
+
+(define type-path-simple-p ((path type-pathp))
+  :returns (yes/no booleanp)
+  :short "Check if a type path has the form of a simple path:
+          no segment has arguments."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The path of a macro invocation item
+     outside a block has this form:
+     rustc's parser reads it as a simple path."))
+  (type-path-segments-simple-p (type-path->segments path)))
+
+(define macro-invocation-item-okp ((x macro-invocationp)
+                                   (place item-placep)
+                                   (follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check the path of a macro invocation item, and what follows it,
+          in a place."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "In a block, the item is a macro invocation statement,
+     whose path rustc's parser reads as a path in an expression
+     (see @(tsee type-path-expression-style-p));
+     its group in braces is not followed by @('.') or @('?') [SC29],
+     which would make it the start of an expression statement.
+     Elsewhere, its path is a simple path
+     (see @(tsee type-path-simple-p))."))
+  (if (item-place-case place :statement)
+      (and (type-path-expression-style-p (macro-invocation->path x))
+           (or (not (macro-invocation-braced-p x))
+               (not (or (next-punct-p "." follow)
+                        (next-punct-p "?" follow)))))
+    (type-path-simple-p (macro-invocation->path x))))
+
+(define item-statement-start-okp ((x itemp) (after-attrs token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check that rustc's parser reads an item in a block as an item."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "An item other than a macro invocation item
+     does not start, after its outer attributes,
+     as a statement that rustc's parser reads as one that starts with a path
+     (see @(tsee path-statement-start-p)).
+     A macro invocation item starts with its path,
+     and rustc's parser reads it as a macro invocation statement."))
+  (or (item-case x :macro-invocation-semi)
+      (not (path-statement-start-p after-attrs))))
+
+(define module-body-okp ((semicolon booleanp)
+                         (inner-attrs attribute-listp)
+                         (items item-listp))
+  :returns (yes/no booleanp)
+  :short "Check that a module written with @(';')
+          has no inner attributes and no items."
+  (or (not semicolon)
+      (and (endp inner-attrs)
+           (endp items))))
+
+(define struct-struct-body-okp ((semicolon booleanp)
+                                (fields struct-field-listp)
+                                (final-comma booleanp))
+  :returns (yes/no booleanp)
+  :short "Check the body of a struct struct."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Written with @(';'), it has no fields and no final comma;
+     otherwise a comma follows the last field only if there is one."))
+  (if semicolon
+      (and (endp fields) (not final-comma))
+    (sep-after-element-okp (consp fields) final-comma)))
+
+(define type-alias-where-okp ((where where-clause-optionp)
+                              (type type-optionp)
+                              (where-after where-clause-optionp))
+  :returns (yes/no booleanp)
+  :short "Check the two where clauses of a type alias."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Without a type,
+     the where clause after the type is there
+     only after a where clause without items,
+     as in @('type T where where U: Tr;'):
+     rustc's parser reads the first where clause first,
+     and rejects @('where') after the items of a where clause [SC23]."))
+  (or (and type t)
+      (not where-after)
+      (where-clause-option-case where
+                                :some (endp (where-clause->items where.val))
+                                :none nil)))
+
+(define impl-generics-okp ((generic-params generic-params-optionp)
+                           (after token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check that the tokens after @('impl'), without generic parameters,
+          do not start as generic parameters do."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "rustc's parser reads generic parameters after @('impl')
+     where the tokens start as generic parameters do
+     (see @(tsee generics-over-qpath-p)) [SC17],
+     as in @('impl <T>::A {}'),
+     whose generic parameters are @('<T>')."))
+  (or (and generic-params t)
+      (not (generics-over-qpath-p after))))
+
+(define function-body-token-trees ((body block-expression-optionp))
+  :returns (trees token-tree-listp)
+  :short "The token trees of the body of a function: a block, or @(';')."
+  (block-expression-option-case body
+                                :some (block-expression-token-trees body.val)
+                                :none (punct ";")))
+
+(define negative-token-trees ((negative booleanp))
+  :returns (trees token-tree-listp)
+  :short "The token trees of an optional @('!')."
+  (if negative (punct "!") nil))
+
+(define for-type-token-trees ((type type-optionp))
+  :returns (trees token-tree-listp)
+  :short "The token trees of the type after @('for') in a trait implementation:
+          a type, or @('..')."
+  (type-option-case type
+                    :some (type-token-trees type.val)
+                    :none (punct "..")))
+
+(define item-list-body-token-trees ((inner-attrs attribute-listp)
+                                    (items item-listp))
+  :returns (trees token-tree-listp)
+  :short "The token trees of inner attributes and items in braces."
+  (braces (append (attribute-list-token-trees inner-attrs)
+                  (item-list-token-trees items))))
+
+(define struct-struct-body-token-trees ((semicolon booleanp)
+                                        (fields struct-field-listp)
+                                        (final-comma booleanp))
+  :returns (trees token-tree-listp)
+  :short "The token trees of the body of a struct struct:
+          @(';'), or its fields in braces."
+  (if semicolon
+      (punct ";")
+    (braces (append (struct-field-list-token-trees fields)
+                    (final-comma final-comma)))))
+
+(define simple-path-option-grammaticalp ((x simple-path-optionp)
+                                         (follow token-tree-listp))
+  :returns (yes/no booleanp)
+  :short "Check if an optional simple path is grammatical,
+          where it is followed by @('follow')."
+  (simple-path-option-case x
+                           :some (simple-path-grammaticalp x.val follow)
+                           :none t))
+
+(define use-rename-token-trees ((rename identifier-or-underscore-optionp))
+  :returns (trees token-tree-listp)
+  :short "The token trees of the optional @('as') and name
+          of a simple use tree."
+  (identifier-or-underscore-option-case
+   rename
+   :some (append (kw "as") (identifier-or-underscore-token-trees rename.val))
+   :none nil))
+
+(defines use-tree-grammaticality
+  :short "Grammaticality of use trees."
+
+  (define use-tree-grammaticalp ((x use-treep))
+    :returns (yes/no booleanp)
+    :short "Check if a use tree is grammatical."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "In a glob and in nested trees,
+       a prefix is followed by @('::'),
+       and nested trees have a comma after the last one
+       only if they have one.
+       The paths are simple paths."))
+    (use-tree-case
+     x
+     :glob (and (simple-path-option-grammaticalp x.prefix
+                                                 (append (punct "::")
+                                                         (punct "*")))
+                (or (not x.prefix) x.colons))
+     :nested (and (use-tree-list-grammaticalp x.trees)
+                  (simple-path-option-grammaticalp x.prefix
+                                                   (append (punct "::")
+                                                           (braces nil)))
+                  (or (not x.prefix) x.colons)
+                  (sep-after-element-okp (consp x.trees) x.final-comma))
+     :simple (simple-path-grammaticalp x.path
+                                       (use-rename-token-trees x.rename)))
+    :measure (use-tree-count x))
+
+  (define use-tree-list-grammaticalp ((x use-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if use trees are grammatical."
+    (or (endp x)
+        (and (use-tree-grammaticalp (car x))
+             (use-tree-list-grammaticalp (cdr x))))
+    :measure (use-tree-list-count x))
+
+  :verify-guards :after-returns
+
+  ///
+
+  (fty::deffixequiv-mutual use-tree-grammaticality))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defines abstract-syntax-grammaticality
   :short "Grammaticality of the fixtypes of the clique."
   :long
@@ -3648,7 +4355,9 @@
        is an expression statement without a semicolon,
        and rustc's parser does not read it
        as a macro invocation statement
-       (see @(tsee statement-macro-p))."))
+       (see @(tsee statement-macro-p)),
+       nor, after its outer attributes, as an item
+       (see @(tsee path-start-item-p))."))
     (b* (((block-expression x) x)
          (final (expression-option-token-trees x.final-operand)))
       (and (attribute-list-grammaticalp
@@ -3664,7 +4373,8 @@
             x.final-operand
             :some (and (not (expression-complete-p x.final-operand.val))
                        (not (statement-macro-p x.final-operand.val nil)))
-            :none t)))
+            :none t)
+           (not (path-start-item-p (skip-outer-attributes final)))))
     :measure (block-expression-count x))
 
   (define block-expression-option-grammaticalp
@@ -3685,7 +4395,9 @@
     (xdoc::topstring
      (xdoc::p
       "An empty statement is grammatical.
-       Items come with the items, later; an item is not grammatical yet.")
+       An item is grammatical in a block
+       (see @(tsee item-grammaticalp)):
+       a macro invocation item there is a macro invocation statement.")
      (xdoc::p
       "The outer attributes of a let statement are not followed
        by the start of another one [SC17].
@@ -3706,12 +4418,16 @@
        which rustc's parser would take as its semicolon [SC17].
        rustc's parser does not read the statement
        as a macro invocation statement
-       (see @(tsee statement-macro-p))."))
+       (see @(tsee statement-macro-p)),
+       nor, after the outer attributes, as an item
+       (see @(tsee path-start-item-p)),
+       as in @('reuse < x;'),
+       where it reads an item of an unstable feature."))
     (b* ((follow (token-tree-list-fix follow)))
       (statement-case
        x
        :empty t
-       :item nil
+       :item (item-grammaticalp x.item (item-place-statement) follow)
        :let-statement
        (b* ((type (colon-type-token-trees x.type))
             (else (else-block-token-trees x.else))
@@ -3744,7 +4460,10 @@
                   (or x.semicolon
                       (not (next-punct-p ";" follow)))
                 x.semicolon)
-              (not (statement-macro-p x.expression after))))))
+              (not (statement-macro-p x.expression after))
+              (not (path-start-item-p
+                    (skip-outer-attributes
+                     (expression-token-trees x.expression))))))))
     :measure (statement-count x))
 
   (define statement-list-grammaticalp ((x statement-listp)
@@ -3761,6 +4480,398 @@
     :measure (statement-list-count x))
 
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Items.
+
+  (define item-grammaticalp ((x itemp)
+                             (place item-placep)
+                             (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if an item is grammatical,
+            where it is in a place and followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "Its outer attributes are not followed by the start of another one
+       [SC17];
+       its visibility is grammatical;
+       it can be in the place (see @(tsee item-place-okp));
+       and in a block, rustc's parser reads it as an item
+       (see @(tsee item-statement-start-okp)).")
+     (xdoc::p
+      "A module has inner attributes and items in braces,
+       or, with @(';'), neither (see @(tsee module-body-okp)).
+       The crate of an extern crate is an identifier or @('self').
+       A function has qualifiers that rustc's parser reads as written
+       (see @(tsee function-qualifiers-okp));
+       a comma after its last parameter only if it has a parameter;
+       parameters with patterns, or @('...');
+       and a return type that may have bounds.
+       The types of a type alias, of a constant item, of a static item,
+       and of an implementation may have bounds;
+       the two where clauses of a type alias are as
+       @(tsee type-alias-where-okp) says.
+       A struct, an enumeration, and a union have a comma
+       after their last field or item only if they have one.
+       The items of a trait and of an implementation are associated items,
+       and those of an extern block are external items;
+       the ABI of an extern block is a string literal, raw or not.
+       Without generic parameters,
+       the tokens after @('impl') do not start as generic parameters do
+       (see @(tsee impl-generics-okp)).
+       The trait of a trait implementation is followed by @('for').
+       The path of a macro invocation item is a path in an expression
+       in a block, and a simple path elsewhere
+       (see @(tsee macro-invocation-item-okp)).
+       The token tree of a @('macro_rules!') definition is a delimited group,
+       and is well-formed."))
+    (b* ((follow (token-tree-list-fix follow))
+         (after-attrs (item-after-attrs-token-trees x)))
+      (and (attribute-list-grammaticalp (item-attrs x)
+                                        (doc-style-outer)
+                                        after-attrs)
+           (item-case
+            x
+            :module
+            (and (attribute-list-grammaticalp x.inner-attrs
+                                              (doc-style-inner)
+                                              (item-list-token-trees x.items))
+                 (item-list-grammaticalp x.items (item-place-module) nil)
+                 (module-body-okp x.semicolon x.inner-attrs x.items))
+            :extern-crate (crate-ref-okp x.crate-ref)
+            :use-declaration (use-tree-grammaticalp x.tree)
+            :function
+            (b* ((self (self-param-option-token-trees x.self-param))
+                 (params (function-param-list-token-trees x.parameters))
+                 (end (final-comma x.final-comma))
+                 (body (function-body-token-trees x.body))
+                 (after-return (append (where-clause-option-token-trees
+                                        x.where-clause)
+                                       body)))
+              (and (generic-params-option-grammaticalp x.generic-params)
+                   (self-param-option-grammaticalp
+                    x.self-param
+                    (append (comma-between self params) params end))
+                   (function-param-list-grammaticalp x.parameters nil end)
+                   (type-option-grammaticalp x.return-type t after-return)
+                   (where-clause-option-grammaticalp x.where-clause body)
+                   (block-expression-option-grammaticalp x.body)
+                   (function-qualifiers-okp x.qualifiers
+                                            (visibility-pub-p x.vis))
+                   (bare-function-parameters-okp x.self-param
+                                                 x.parameters
+                                                 x.final-comma)))
+            :type-alias
+            (b* ((where-after (append (where-clause-option-token-trees
+                                       x.where-clause-after-type)
+                                      (punct ";")))
+                 (after-where (append (default-type-token-trees x.type)
+                                      where-after)))
+              (and (generic-params-option-grammaticalp x.generic-params)
+                   (type-param-bounds-option-grammaticalp
+                    x.bounds
+                    (append (where-clause-option-token-trees x.where-clause)
+                            after-where))
+                   (where-clause-option-grammaticalp x.where-clause after-where)
+                   (type-option-grammaticalp x.type t where-after)
+                   (where-clause-option-grammaticalp x.where-clause-after-type
+                                                     (punct ";"))
+                   (type-alias-where-okp x.where-clause
+                                         x.type
+                                         x.where-clause-after-type)))
+            :struct-struct
+            (and (generic-params-option-grammaticalp x.generic-params)
+                 (where-clause-option-grammaticalp
+                  x.where-clause
+                  (struct-struct-body-token-trees x.semicolon
+                                                  x.fields
+                                                  x.final-comma))
+                 (struct-field-list-grammaticalp x.fields
+                                                 (final-comma x.final-comma))
+                 (struct-struct-body-okp x.semicolon x.fields x.final-comma))
+            :tuple-struct
+            (and (generic-params-option-grammaticalp x.generic-params)
+                 (tuple-field-list-grammaticalp x.fields
+                                                (final-comma x.final-comma))
+                 (where-clause-option-grammaticalp x.where-clause (punct ";"))
+                 (sep-after-element-okp (consp x.fields) x.final-comma))
+            :enumeration
+            (and (generic-params-option-grammaticalp x.generic-params)
+                 (where-clause-option-grammaticalp
+                  x.where-clause
+                  (braces (append (enum-item-list-token-trees x.items)
+                                  (final-comma x.final-comma))))
+                 (enum-item-list-grammaticalp x.items
+                                              (final-comma x.final-comma))
+                 (sep-after-element-okp (consp x.items) x.final-comma))
+            :union
+            (and (generic-params-option-grammaticalp x.generic-params)
+                 (where-clause-option-grammaticalp
+                  x.where-clause
+                  (braces (append (struct-field-list-token-trees x.fields)
+                                  (final-comma x.final-comma))))
+                 (struct-field-list-grammaticalp x.fields
+                                                 (final-comma x.final-comma))
+                 (sep-after-element-okp (consp x.fields) x.final-comma))
+            :constant-item
+            (and (type-grammaticalp
+                  x.type
+                  t
+                  (append (default-expression-token-trees x.expression)
+                          (punct ";")))
+                 (expression-option-grammaticalp x.expression
+                                                 (top-position)
+                                                 (no-restrictions)
+                                                 (punct ";")))
+            :static-item
+            (and (type-grammaticalp
+                  x.type
+                  t
+                  (append (default-expression-token-trees x.expression)
+                          (punct ";")))
+                 (expression-option-grammaticalp x.expression
+                                                 (top-position)
+                                                 (no-restrictions)
+                                                 (punct ";")))
+            :trait
+            (b* ((body (item-list-body-token-trees x.inner-attrs x.items)))
+              (and (generic-params-option-grammaticalp x.generic-params)
+                   (type-param-bounds-option-grammaticalp
+                    x.bounds
+                    (append (where-clause-option-token-trees x.where-clause)
+                            body))
+                   (where-clause-option-grammaticalp x.where-clause body)
+                   (attribute-list-grammaticalp x.inner-attrs
+                                                (doc-style-inner)
+                                                (item-list-token-trees
+                                                 x.items))
+                   (item-list-grammaticalp x.items
+                                           (item-place-associated)
+                                           nil)))
+            :inherent-impl
+            (b* ((body (item-list-body-token-trees x.inner-attrs x.items)))
+              (and (generic-params-option-grammaticalp x.generic-params)
+                   (type-grammaticalp
+                    x.type
+                    t
+                    (append (where-clause-option-token-trees x.where-clause)
+                            body))
+                   (where-clause-option-grammaticalp x.where-clause body)
+                   (attribute-list-grammaticalp x.inner-attrs
+                                                (doc-style-inner)
+                                                (item-list-token-trees
+                                                 x.items))
+                   (item-list-grammaticalp x.items
+                                           (item-place-associated)
+                                           nil)
+                   (impl-generics-okp x.generic-params
+                                      (append (negative-token-trees x.negative)
+                                              (type-token-trees x.type)))))
+            :trait-impl
+            (b* ((body (item-list-body-token-trees x.inner-attrs x.items))
+                 (after-type (append (where-clause-option-token-trees
+                                      x.where-clause)
+                                     body)))
+              (and (generic-params-option-grammaticalp x.generic-params)
+                   (type-path-grammaticalp
+                    x.trait
+                    (append (kw "for")
+                            (for-type-token-trees x.type)
+                            after-type))
+                   (type-option-grammaticalp x.type t after-type)
+                   (where-clause-option-grammaticalp x.where-clause body)
+                   (attribute-list-grammaticalp x.inner-attrs
+                                                (doc-style-inner)
+                                                (item-list-token-trees
+                                                 x.items))
+                   (item-list-grammaticalp x.items
+                                           (item-place-associated)
+                                           nil)
+                   (impl-generics-okp x.generic-params
+                                      (append (negative-token-trees x.negative)
+                                              (type-path-token-trees
+                                               x.trait)))))
+            :extern-block
+            (and (attribute-list-grammaticalp x.inner-attrs
+                                              (doc-style-inner)
+                                              (item-list-token-trees x.items))
+                 (item-list-grammaticalp x.items (item-place-external) nil)
+                 (abi-option-plain-p x.abi))
+            :macro-invocation-semi
+            (and (macro-invocation-grammaticalp x.invocation
+                                                (item-place-case place
+                                                                 :statement))
+                 (macro-invocation-item-okp x.invocation place follow))
+            :macro-rules-definition
+            (and (token-tree-case x.tree :delimited)
+                 (token-tree-wfp x.tree)))
+           (visibility-option-grammaticalp (item-vis x))
+           (item-place-okp x place)
+           (or (not (item-place-case place :statement))
+               (item-statement-start-okp x after-attrs))))
+    :measure (item-count x))
+
+  (define item-list-grammaticalp ((x item-listp)
+                                  (place item-placep)
+                                  (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if items are grammatical,
+            where they are in a place and followed by @('follow')."
+    (b* ((follow (token-tree-list-fix follow)))
+      (or (endp x)
+          (and (item-grammaticalp (car x)
+                                  place
+                                  (append (item-list-token-trees (cdr x))
+                                          follow))
+               (item-list-grammaticalp (cdr x) place follow))))
+    :measure (item-list-count x))
+
+  (define struct-field-grammaticalp ((x struct-fieldp)
+                                     (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if a field of a struct is grammatical,
+            where it is followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "Its outer attributes are not followed by the start of another one
+       [SC17], its visibility is grammatical,
+       and its type may have bounds."))
+    (b* (((struct-field x) x)
+         (follow (token-tree-list-fix follow)))
+      (and (attribute-list-grammaticalp x.attrs
+                                        (doc-style-outer)
+                                        (struct-field-token-trees
+                                         (change-struct-field x :attrs nil)))
+           (type-grammaticalp x.type t follow)
+           (visibility-option-grammaticalp x.vis)))
+    :measure (struct-field-count x))
+
+  (define struct-field-list-grammaticalp ((x struct-field-listp)
+                                          (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if fields of a struct separated by commas
+            are grammatical, where they are followed by @('follow')."
+    (b* ((follow (token-tree-list-fix follow)))
+      (or (endp x)
+          (and (struct-field-grammaticalp
+                (car x)
+                (follow-in-list (punct ",")
+                                (struct-field-list-token-trees (cdr x))
+                                follow))
+               (struct-field-list-grammaticalp (cdr x) follow))))
+    :measure (struct-field-list-count x))
+
+  (define tuple-field-grammaticalp ((x tuple-fieldp)
+                                    (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if a field of a tuple struct is grammatical,
+            where it is followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "Its outer attributes are not followed by the start of another one
+       [SC17], its visibility is grammatical,
+       its type may have bounds,
+       and @('pub') before the type is not followed by
+       the group of a restricted visibility
+       (see @(tsee pub-before-type-okp))."))
+    (b* (((tuple-field x) x)
+         (follow (token-tree-list-fix follow)))
+      (and (attribute-list-grammaticalp x.attrs
+                                        (doc-style-outer)
+                                        (tuple-field-token-trees
+                                         (change-tuple-field x :attrs nil)))
+           (type-grammaticalp x.type t follow)
+           (visibility-option-grammaticalp x.vis)
+           (pub-before-type-okp x.vis (type-token-trees x.type))))
+    :measure (tuple-field-count x))
+
+  (define tuple-field-list-grammaticalp ((x tuple-field-listp)
+                                         (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if fields of a tuple struct separated by commas
+            are grammatical, where they are followed by @('follow')."
+    (b* ((follow (token-tree-list-fix follow)))
+      (or (endp x)
+          (and (tuple-field-grammaticalp
+                (car x)
+                (follow-in-list (punct ",")
+                                (tuple-field-list-token-trees (cdr x))
+                                follow))
+               (tuple-field-list-grammaticalp (cdr x) follow))))
+    :measure (tuple-field-list-count x))
+
+  (define enum-item-grammaticalp ((x enum-itemp) (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if an item of an enumeration is grammatical,
+            where it is followed by @('follow')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "Its outer attributes are not followed by the start of another one
+       [SC17], its visibility is grammatical,
+       and its discriminant is an expression without restrictions."))
+    (b* (((enum-item x) x)
+         (follow (token-tree-list-fix follow)))
+      (and (attribute-list-grammaticalp x.attrs
+                                        (doc-style-outer)
+                                        (enum-item-token-trees
+                                         (change-enum-item x :attrs nil)))
+           (enum-item-fields-option-grammaticalp x.fields)
+           (expression-option-grammaticalp x.discriminant
+                                           (top-position)
+                                           (no-restrictions)
+                                           follow)
+           (visibility-option-grammaticalp x.vis)))
+    :measure (enum-item-count x))
+
+  (define enum-item-list-grammaticalp ((x enum-item-listp)
+                                       (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if items of an enumeration separated by commas
+            are grammatical, where they are followed by @('follow')."
+    (b* ((follow (token-tree-list-fix follow)))
+      (or (endp x)
+          (and (enum-item-grammaticalp
+                (car x)
+                (follow-in-list (punct ",")
+                                (enum-item-list-token-trees (cdr x))
+                                follow))
+               (enum-item-list-grammaticalp (cdr x) follow))))
+    :measure (enum-item-list-count x))
+
+  (define enum-item-fields-grammaticalp ((x enum-item-fieldsp))
+    :returns (yes/no booleanp)
+    :short "Check if the fields of an item of an enumeration are grammatical."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "A comma follows the last field only if there is one."))
+    (enum-item-fields-case
+     x
+     :enum-item-tuple (and (tuple-field-list-grammaticalp
+                            x.fields
+                            (final-comma x.final-comma))
+                           (sep-after-element-okp (consp x.fields)
+                                                  x.final-comma))
+     :enum-item-struct (and (struct-field-list-grammaticalp
+                             x.fields
+                             (final-comma x.final-comma))
+                            (sep-after-element-okp (consp x.fields)
+                                                   x.final-comma)))
+    :measure (enum-item-fields-count x))
+
+  (define enum-item-fields-option-grammaticalp
+    ((x enum-item-fields-optionp))
+    :returns (yes/no booleanp)
+    :short "Check if the optional fields of an item of an enumeration
+            are grammatical."
+    (enum-item-fields-option-case x
+                                  :some (enum-item-fields-grammaticalp x.val)
+                                  :none t)
+    :measure (enum-item-fields-option-count x))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
   ;; Parameters.
 
   (define function-param-grammaticalp ((x function-paramp)
@@ -3772,16 +4883,20 @@
     :long
     (xdoc::topstring
      (xdoc::p
-      "@('fn-pointer') says that it is a parameter of a function pointer type,
-       which is the only place of function parameters at this time.
-       rustc's parser reads these parameters
-       as the parameters of a function, without requiring names.
-       A parameter has a pattern exactly when its tokens,
+      "@('fn-pointer') says whether it is a parameter
+       of a function pointer type or of a function.
+       rustc's parser reads the parameters of a function pointer type
+       as those of a function, without requiring names:
+       there a parameter has a pattern exactly when its tokens,
        after its outer attributes,
        start with an optional @('&'), @('&&'), or @('mut'),
        an identifier, a keyword, or @('_'), and @(':') [SC21]
        (see @(tsee named-param-start-p)).
-       Its tokens after its outer attributes
+       A parameter of a function has a pattern, or is @('...'):
+       rustc's parser requires names
+       in the editions 2021 and 2024.")
+     (xdoc::p
+      "Its tokens after its outer attributes
        do not start as a self parameter does [SC22]
        (see @(tsee self-param-start-p)).
        Its outer attributes are not followed
@@ -3799,7 +4914,8 @@
                   x.pattern
                   (append (punct ":") (param-type-token-trees x.type) follow))
                  (type-option-grammaticalp x.type t follow)
-                 (named-param-start-p after-attrs))
+                 (or (not fn-pointer)
+                     (named-param-start-p after-attrs)))
             :variadic (attribute-list-grammaticalp x.attrs
                                                    (doc-style-outer)
                                                    after-attrs)
@@ -3807,9 +4923,9 @@
                                                     (doc-style-outer)
                                                     after-attrs)
                        (type-grammaticalp x.type t follow)
+                       (and fn-pointer t)
                        (not (named-param-start-p after-attrs))))
-           (not (self-param-start-p after-attrs))
-           (and fn-pointer t)))
+           (not (self-param-start-p after-attrs))))
     :measure (function-param-count x))
 
   (define function-param-list-grammaticalp ((x function-param-listp)
@@ -3970,6 +5086,16 @@
                          after-items)))
            (where-clause-end-okp x.items x.final-comma follow)))
     :measure (where-clause-count x))
+
+  (define where-clause-option-grammaticalp ((x where-clause-optionp)
+                                            (follow token-tree-listp))
+    :returns (yes/no booleanp)
+    :short "Check if an optional where clause is grammatical,
+            where it is followed by @('follow')."
+    (where-clause-option-case x
+                              :some (where-clause-grammaticalp x.val follow)
+                              :none t)
+    :measure (where-clause-option-count x))
 
   (define where-clause-item-grammaticalp ((x where-clause-itemp)
                                           (follow token-tree-listp))
@@ -4891,3 +6017,19 @@
   ///
 
   (fty::deffixequiv-mutual abstract-syntax-grammaticality))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define crate-grammaticalp ((x cratep))
+  :returns (yes/no booleanp)
+  :short "Check if a crate is grammatical."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Its inner attributes are not followed by the start of another one
+     [SC17], and its items are in a module."))
+  (b* (((crate x) x))
+    (and (attribute-list-grammaticalp x.attrs
+                                      (doc-style-inner)
+                                      (item-list-token-trees x.items))
+         (item-list-grammaticalp x.items (item-place-module) nil))))

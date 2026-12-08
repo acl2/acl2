@@ -12,12 +12,10 @@
 ; version 1.87.0 [Reference], for the constructs that the parser
 ; covers at this time: paths, generic arguments and parameters, types,
 ; trait bounds, where clauses, attributes, patterns, expressions,
-; blocks, and statements other than items.  Its rules have the
+; blocks, statements, items, and crates.  Its rules have the
 ; Reference's names, in lower case and with hyphens between the words
 ; (TypePathSegment is type-path-segment), the Reference's
 ; alternatives, and the Reference's order within each right-hand side.
-; The rule for statements has, at this time, only some of its
-; alternatives; it says so.
 
 ; The grammar goes with the lexical grammar (lexical-grammar.abnf),
 ; whose rules it uses: the two together are one grammar, whose
@@ -202,6 +200,34 @@
 ;       statement, when the group is in braces and is not followed by
 ;       "." or "?", or when the group is in parentheses or brackets and
 ;       is followed by ";".
+; [SC30] Items: rustc's parser reads a statement that starts, after its
+;       outer attributes, with a token that can start a path, but not a
+;       qualified path, as a macro invocation statement or an expression
+;       statement, unless the tokens start a union ("union" followed by
+;       an identifier), a macro_rules! definition, or an item of an
+;       unstable feature ("auto trait", and "reuse" followed by a token
+;       that can start a path other than "::"); so another item in a
+;       block does not start so, as safe fn f() {} would, and an
+;       expression statement or the final operand of a block does not
+;       start as those items do, as reuse < x; would.  The qualifier
+;       "safe" of a function is not right after "const", where rustc's
+;       parser reads a constant item named safe, nor right after
+;       "async" at the start of a function whose visibility is "pub",
+;       where rustc's parser reports a missing keyword (with no
+;       visibility, or another one, it reads async safe as qualifiers
+;       when it looks again for keywords written in the wrong case).
+;       Without generic parameters, the tokens after "impl" do not start
+;       as generic parameters do: "<" followed by "#", ">", or "const",
+;       or by a lifetime, an identifier, a keyword, or "_" that is
+;       followed by ">", ",", ":", "=", or "?" (rustc's
+;       choose_generics_over_qpath).  In a type alias without a type,
+;       the where clause after the type is there only after a where
+;       clause without items: rustc's parser reads the first where
+;       clause first, and rejects "where" after the items of a where
+;       clause.  "pub" before the type of a field of a tuple struct is
+;       not followed by a group in parentheses that is (crate), (self),
+;       or (super), or that starts with "in", which rustc's parser reads
+;       as the restriction of the visibility.
 
 ;-------------------------------------------------------------------------------
 ; Tokens
@@ -891,12 +917,23 @@ match-arm = *outer-attribute pattern [ match-arm-guard ]
 
 match-arm-guard = %s"if" expression
 
-; At this time, a statement is not an item or a macro invocation
-; statement; those come with the items.
+; The Reference's Statement has MacroInvocationSemi, which Item has
+; too.  rustc's parser reads the path of a macro invocation statement
+; as a path in an expression (see macro-invocation), so that the
+; arguments of a segment may follow "::", which name resolution
+; rejects, and it reads outer attributes before it; we follow rustc's
+; parser.
 
 statement = ";"
+          / item ; [SC30]
           / let-statement
-          / expression-statement
+          / expression-statement ; [SC30]
+          / macro-invocation-statement
+
+macro-invocation-statement = *outer-attribute path-in-expression "!"
+                             ( "(" *token-tree ")" ";"
+                             / "[" *token-tree "]" ";"
+                             / "{" *token-tree "}" ) ; [SC29]
 
 let-statement = *outer-attribute %s"let" pattern-no-top-alt [ ":" type ]
                 [ "=" expression [ %s"else" block-expression ] ] ";" ; [SC23]
@@ -1022,3 +1059,171 @@ slice-pattern-items = pattern *( "," pattern ) [ "," ]
 ; [SC17].
 
 path-pattern = path-expression ; [SC17] [SC25]
+
+;-------------------------------------------------------------------------------
+; Crates and items
+;-------------------------------------------------------------------------------
+
+crate = *inner-attribute *item
+
+item = *outer-attribute ( vis-item / macro-item ) ; [SC17] [SC30]
+
+vis-item = [ visibility ]
+           ( module
+           / extern-crate
+           / use-declaration
+           / function
+           / type-alias
+           / struct
+           / enumeration
+           / union
+           / constant-item
+           / static-item
+           / trait
+           / implementation
+           / extern-block )
+
+macro-item = macro-invocation-semi
+           / macro-rules-definition
+
+visibility = %s"pub"
+           / %s"pub" "(" %s"crate" ")"
+           / %s"pub" "(" %s"self" ")"
+           / %s"pub" "(" %s"super" ")"
+           / %s"pub" "(" %s"in" simple-path ")"
+
+module = [ %s"unsafe" ] %s"mod" identifier ";"
+       / [ %s"unsafe" ] %s"mod" identifier "{" *inner-attribute *item "}"
+
+extern-crate = %s"extern" %s"crate" crate-ref [ as-clause ] ";"
+
+crate-ref = identifier
+          / %s"self"
+
+as-clause = %s"as" ( identifier / "_" )
+
+use-declaration = %s"use" use-tree ";"
+
+use-tree = [ [ simple-path ] "::" ] "*"
+         / [ [ simple-path ] "::" ]
+           "{" [ use-tree *( "," use-tree ) [ "," ] ] "}"
+         / simple-path [ %s"as" ( identifier / "_" ) ]
+
+function = function-qualifiers %s"fn" identifier [ generic-params ]
+           "(" [ function-parameters-with-names ] ")"
+           [ function-return-type ] [ where-clause ]
+           ( block-expression / ";" ) ; [SC30]
+
+function-qualifiers = [ %s"const" ] [ %s"async" ] [ item-safety ]
+                      [ %s"extern" [ abi ] ] ; [SC30]
+
+; rustc's parser requires a pattern in each parameter of a function,
+; in the editions 2021 and 2024, where the Reference's FunctionParam
+; also has a type alone, which only the edition 2015 allows; so these
+; rules leave it out.  The parameters of a function pointer type are
+; function-parameters, without required names.
+
+function-parameters-with-names = self-param [ "," ]
+                               / [ self-param "," ] function-param-with-name
+                                 *( "," function-param-with-name ) [ "," ]
+
+function-param-with-name = *outer-attribute
+                           ( function-param-pattern / "..." ) ; [SC22]
+
+function-return-type = "->" type
+
+; The Reference has TypeParamBounds after ":", and a where clause after
+; the type only with the type.  rustc's parser takes no bounds after
+; ":", and a where clause there without the type, after a where clause
+; without items [SC30].  We follow rustc's parser.
+
+type-alias = %s"type" identifier [ generic-params ]
+             [ ":" [ type-param-bounds ] ] [ where-clause ]
+             [ "=" type ] [ where-clause ] ";" ; [SC30]
+
+struct = struct-struct
+       / tuple-struct
+
+struct-struct = %s"struct" identifier [ generic-params ] [ where-clause ]
+                ( "{" [ struct-fields ] "}" / ";" )
+
+tuple-struct = %s"struct" identifier [ generic-params ]
+               "(" [ tuple-fields ] ")" [ where-clause ] ";"
+
+struct-fields = struct-field *( "," struct-field ) [ "," ]
+
+struct-field = *outer-attribute [ visibility ] identifier ":" type
+
+tuple-fields = tuple-field *( "," tuple-field ) [ "," ]
+
+tuple-field = *outer-attribute [ visibility ] type ; [SC30]
+
+enumeration = %s"enum" identifier [ generic-params ] [ where-clause ]
+              "{" [ enum-items ] "}"
+
+enum-items = enum-item *( "," enum-item ) [ "," ]
+
+enum-item = *outer-attribute [ visibility ] identifier
+            [ enum-item-tuple / enum-item-struct ]
+            [ enum-item-discriminant ]
+
+enum-item-tuple = "(" [ tuple-fields ] ")"
+
+enum-item-struct = "{" [ struct-fields ] "}"
+
+enum-item-discriminant = "=" expression
+
+union = %s"union" identifier [ generic-params ] [ where-clause ]
+        "{" [ struct-fields ] "}"
+
+constant-item = %s"const" ( identifier / "_" ) ":" type
+                [ "=" expression ] ";"
+
+static-item = [ item-safety ] %s"static" [ %s"mut" ] identifier ":" type
+              [ "=" expression ] ";"
+
+trait = [ %s"unsafe" ] %s"trait" identifier [ generic-params ]
+        [ ":" [ type-param-bounds ] ] [ where-clause ]
+        "{" *inner-attribute *associated-item "}"
+
+implementation = inherent-impl
+               / trait-impl ; [SC30]
+
+; rustc's parser also accepts "unsafe" and "!" in an inherent
+; implementation, as in unsafe impl S {} and impl !S {}, and ".." in
+; place of the type of a trait implementation, the obsolete form
+; impl Tr for .. {}; a later check rejects them.  We follow rustc's
+; parser.
+
+inherent-impl = [ %s"unsafe" ] %s"impl" [ generic-params ] [ "!" ] type
+                [ where-clause ]
+                "{" *inner-attribute *associated-item "}"
+
+trait-impl = [ %s"unsafe" ] %s"impl" [ generic-params ] [ "!" ] type-path
+             %s"for" ( type / ".." ) [ where-clause ]
+             "{" *inner-attribute *associated-item "}"
+
+extern-block = [ %s"unsafe" ] %s"extern" [ abi ]
+               "{" *inner-attribute *external-item "}"
+
+external-item = *outer-attribute
+                ( macro-invocation-semi
+                / [ visibility ] ( static-item / function ) )
+
+associated-item = *outer-attribute
+                  ( macro-invocation-semi
+                  / [ visibility ] ( type-alias / constant-item / function ) )
+
+macro-invocation-semi = simple-path "!" "(" *token-tree ")" ";"
+                      / simple-path "!" "[" *token-tree "]" ";"
+                      / simple-path "!" "{" *token-tree "}"
+
+; The body of a macro_rules! definition is token trees here; the
+; Reference's rules for it (MacroRules and the rules it uses) are
+; those of an entry point of the parser of its own.
+
+macro-rules-definition = %s"macro_rules" "!" identifier macro-rules-def
+
+macro-rules-def = "(" *token-tree ")" ";"
+                / "[" *token-tree "]" ";"
+                / "{" *token-tree "}"

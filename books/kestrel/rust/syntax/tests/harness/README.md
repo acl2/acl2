@@ -96,9 +96,11 @@ each in a place where rustc reads one kind of construct:
 a type, where bounds are allowed and where they are not,
 generic parameters, a where clause,
 a pattern, where alternatives are allowed at the top and where they are not,
-an expression, and the statements of a block
+an expression, the statements of a block,
+the items of a module, of a trait, of an implementation,
+and of an extern block
 (see "How the comparison works" below).
-The categories of expressions and statements
+The categories of expressions, statements, and items
 also take the strings of the unit tests of `tests/parser.lisp`
 in those places;
 `gen_parse_tests.py` reads that file from `../parser.lisp`,
@@ -493,6 +495,10 @@ that has the attribute `#[cfg(any())]`, at the place of the test:
 | `pattern-no-top-alt` | `fn f() { let ` input `; }` |
 | `expression` | `const C: () = ` input `;` |
 | `statements` | `fn f() { ` input `}` |
+| `items` | `mod m { ` input `}` |
+| `trait-items` | `trait T { ` input `}` |
+| `impl-items` | `impl T { ` input `}` |
+| `extern-items` | `extern "C" { ` input `}` |
 
 with a line feed after the input.
 rustc parses the item and removes it
@@ -505,7 +511,8 @@ The places are chosen so that what comes after the input
 cannot continue the construct, and nothing else in the item
 can take what the input has after the construct;
 for this, the inputs have no `;` outside delimiters
-(but those of the statements of a block, where `;` ends a statement),
+(but those of the statements of a block and of the items,
+which are in braces),
 the inputs of types have no `where`,
 which a type alias may have after its type,
 the inputs of the match arm have no `=>` or `if` outside delimiters
@@ -516,7 +523,11 @@ The driver parses the input as the construct of its place,
 from the token trees of the input alone,
 and accepts it when the parser uses all the trees;
 it parses the statements of a block as a block,
-in a group in braces around the token trees of the input.
+in a group in braces around the token trees of the input;
+the items of a module as a crate;
+and the items of a trait, of an implementation, and of an extern block
+as a crate with that item,
+whose group in braces holds the token trees of the input.
 On a tree that the parser returns, it also runs the checks
 of the tests in `tests/parser.lisp`:
 the tokens of the tree glue to the input;
@@ -542,18 +553,15 @@ accept the characters that later versions of Unicode added
 (the categories `unicode17` and `xid-sample` have some).
 The tags are heuristics on the input text, in `known_gaps`,
 so read the examples of a tagged group before trusting it.
-`compare_parse.py` has two tags.
-`statement-macro` is for an input with a statement,
-in the statements of a block or in a block within the input,
-that rustc's parser reads as a macro invocation statement,
-as in `m! {}` and `m!(x);`:
-those come with the items, and the parser rejects them for now.
-`unstable` is for syntax of an unstable feature
+`compare_parse.py` has one tag,
+`unstable`, for syntax of an unstable feature
 that rustc's parser accepts, leaving it to a later check:
 in a pattern, a `box` pattern, and `mut ref` before the name of a field
 in a struct pattern, as in `S { mut ref x }`;
-elsewhere, a `static` closure, and a `try` block,
-which rustc 1.87.0 accepts with a warning.
+elsewhere, a `static` closure and `default` before an item;
+a `try` block, an auto trait, a trait alias, and a `macro` definition,
+which rustc 1.87.0 accepts with a warning;
+and, in an extern block, a type.
 
 ## Files
 

@@ -1146,12 +1146,34 @@
        the items and the fields are empty when it is.
        A type alias has two optional where clauses,
        one before @('=') and one after the type.
-       In a trait implementation, @('negative') says whether @('!') is written.
+       In an implementation, @('negative') says whether @('!') is written.
        The token tree of a @('macro-invocation-semi')
        and of a @('macro-rules-definition')
        holds the delimiters,
        which say whether a semicolon follows:
-       it does after parentheses and brackets."))
+       it does after parentheses and brackets.")
+     (xdoc::p
+      "Three components follow rustc's parser
+       where it accepts more than the Reference,
+       and a later check rejects what it accepts.
+       An inherent implementation has @('unsafe') and @('negative'),
+       as in @('unsafe impl S {}') and @('impl !S {}').
+       The type of a trait implementation is optional:
+       an absent type stands for @('..'),
+       the obsolete form @('impl Tr for .. {}').
+       The where clause after the type of a type alias
+       can be there without the type,
+       after a where clause without items,
+       as in @('type T where where U: Tr;').")
+     (xdoc::p
+      "A @('macro-invocation-semi') holds a @(tsee macro-invocation):
+       rustc's parser reads the path of a macro invocation statement
+       as a path in an expression,
+       so that a segment can have generic arguments,
+       as in @('a::<u8>!();') in a block,
+       which name resolution rejects;
+       it reads the path of a macro invocation item
+       as a simple path."))
     (:module ((info node-info)
               (attrs attribute-list)
               (vis visibility-option)
@@ -1262,7 +1284,9 @@
     (:inherent-impl ((info node-info)
                      (attrs attribute-list)
                      (vis visibility-option)
+                     (unsafe bool)
                      (generic-params generic-params-option)
+                     (negative bool)
                      (type type)
                      (where-clause where-clause-option)
                      (inner-attrs attribute-list)
@@ -1275,7 +1299,7 @@
                   (generic-params generic-params-option)
                   (negative bool)
                   (trait type-path)
-                  (type type)
+                  (type type-option)
                   (where-clause where-clause-option)
                   (inner-attrs attribute-list)
                   (items item-list))
@@ -1290,8 +1314,7 @@
      :base-name extern-block)
     (:macro-invocation-semi ((info node-info)
                              (attrs attribute-list)
-                             (path simple-path)
-                             (tree token-tree))
+                             (invocation macro-invocation))
      :base-name macro-invocation-semi)
     (:macro-rules-definition ((info node-info)
                               (attrs attribute-list)
@@ -1300,7 +1323,7 @@
      :base-name macro-rules-definition)
     :pred itemp
     :base-case-override :macro-invocation-semi
-    :measure (two-nats-measure (acl2-count x) 1))
+    :measure (two-nats-measure (acl2-count x) 3))
 
   (fty::deflist item-list
     :short "Fixtype of lists of items."
