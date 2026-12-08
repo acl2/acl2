@@ -52,8 +52,6 @@
      we follow primarily [PDL],
      with the necessary extensions and adaptations based on [impl].
      The current formulation is work in progress:
-     not all axioms are present, as signaled by `TODO's in the file.
-     Even after the `TODO's are removed,
      we expect that some revisions and updates may be needed or useful."))
   :order-subtopics t
   :default-parent t)
@@ -2019,10 +2017,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; TODO: add more term axioms
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 (define term-axioms ()
   :returns (terms lterm-listp)
   :short "List of all the axioms expressed as terms."
@@ -2112,9 +2106,7 @@
         (axiom-booleanp-bad-atom<=)
         (axiom-bad-atom<=-antisymmetric)
         (axiom-bad-atom<=-transitive)
-        (axiom-bad-atom<=-total)
-        ;; TODO: add more
-  )
+        (axiom-bad-atom<=-total))
 
   ///
 
