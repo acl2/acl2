@@ -726,6 +726,9 @@
 ; for :pattern, a pattern, followed by => {};
 ; for :pattern-no-top-alt, a pattern without alternatives at the top,
 ; followed by ;
+; for :expression, an expression, followed by ;
+; for :statements, the statements of a block, which are parsed,
+; and checked, as a block in braces.
 ; It returns the number of tests.
 
 (define rv-parse-testp (x)
@@ -909,6 +912,51 @@
         :derivation))
     :ok))
 
+(define rv-parse-expression ((trees token-tree-listp)
+                             (follow token-tree-listp))
+  :parents nil
+  (b* (((mv expr & rest) (parse-expression trees))
+       ((when (or (reserrp expr) (consp rest))) :parse)
+       (expr-trees (expression-token-trees expr))
+       ((unless (token-tree-list-glues-p expr-trees trees)) :glue)
+       ((unless (expression-grammaticalp expr (top-position) (no-restrictions)
+                                         follow))
+        :grammatical)
+       ((mv expr2 & rest2) (parse-expression expr-trees))
+       ((unless (and (not (reserrp expr2))
+                     (atom rest2)
+                     (equal (expression-erase-info expr2)
+                            (expression-erase-info expr))))
+        :reparse)
+       ((unless (rv-derivation-okp (expression-derivation expr)
+                                   "expression"
+                                   expr-trees))
+        :derivation))
+    :ok))
+
+(define rv-parse-statements ((trees token-tree-listp))
+  :parents nil
+  (b* ((input (list (make-token-tree-delimited :delim (delim-brace)
+                                               :open-span (irr-span)
+                                               :trees trees
+                                               :close-span (irr-span))))
+       ((mv block & rest) (parse-block-expression input))
+       ((when (or (reserrp block) (consp rest))) :parse)
+       (block-trees (block-expression-token-trees block))
+       ((unless (token-tree-list-glues-p block-trees input)) :glue)
+       ((unless (block-expression-grammaticalp block)) :grammatical)
+       ((mv block2 & rest2) (parse-block-expression block-trees))
+       ((unless (and (not (reserrp block2))
+                     (atom rest2)
+                     (equal (block-expression-erase-info block2)
+                            (block-expression-erase-info block))))
+        :reparse)
+       ((unless (rv-derivation-okp (block-expression-derivation block)
+                                   "block-expression"
+                                   block-trees))
+        :derivation))
+    :ok))
+
 (define rv-parse1 ((place symbolp) (nats nat-listp) (edition rust::editionp))
   :parents nil
   (b* ((nats (rv-normalize nats))
@@ -923,6 +971,8 @@
       (:where-clause (rv-parse-where-clause trees (rv-braces)))
       (:pattern (rv-parse-pattern trees (rv-fat-arrow-braces)))
       (:pattern-no-top-alt (rv-parse-pattern-no-top-alt trees (rv-semicolon)))
+      (:expression (rv-parse-expression trees (rv-semicolon)))
+      (:statements (rv-parse-statements trees))
       (otherwise :place))))
 
 (define rv-parse ((tests rv-parse-test-listp)

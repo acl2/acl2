@@ -42,12 +42,13 @@ Where the columns come from:
 
     xids, xidc, pws, bidic, fce, di, vs, jc, nchar, dep, pcm, psyn, ids,
     idc, emoji, epres, emod, ebase, ecomp, extpict, ri, wspace, gext,
-    alpha, lower, upper, cased, ci, cwl, cwu, cwt, cwcm
+    alpha, lower, upper, cased, ci, cwl, cwu, cwt, cwcm, cwcf
             the set of the code points that have the binary property
             (u_getBinaryPropertySet)
-    ccc, gc, sc, bc, bidif, blk, idst, gcb, incb, wb
+    ccc, gc, sc, bc, bidif, blk, idst, gcb, incb, wb, eaw, jt
             the value of the property (u_getIntPropertyValue), and for
             all but ccc and idst its name (u_getPropertyValueName)
+    lbai    1 if the Line_Break (u_getIntPropertyValue) is AI, 0 if not
     scx     uscript_getScriptExtensions
     idty    u_getIDTypes
     dd      u_charDigitValue
@@ -67,14 +68,28 @@ Where the columns come from:
             is.  The script reports how many there are.  ICU 79.1 gives
             no name for the Jurchen characters and the small seal
             characters of Unicode 18.0.0.
-    suc, slc, stc
-            u_toupper, u_tolower and u_totitle
+    suc, slc, stc, scf
+            u_toupper, u_tolower, u_totitle, and u_foldCase with the
+            option U_FOLD_CASE_DEFAULT
     uc, lc  u_strToUpper and u_strToLower, for the root locale, on the
+            code point alone
+    cf      u_strFoldCase, with the option U_FOLD_CASE_DEFAULT, on the
             code point alone
     tc      ucasemap_toTitle, for the root locale, on the code point
             alone, with the options U_TITLECASE_NO_BREAK_ADJUSTMENT and
             U_TITLECASE_NO_LOWERCASE, so that the code point is mapped by
             its Titlecase_Mapping whether it is cased or not
+
+    cj1, cj2, cj3, cj4, cj5
+            whether uidna_labelToUnicode, with the options
+            UIDNA_CHECK_CONTEXTJ and UIDNA_NONTRANSITIONAL_TO_UNICODE,
+            finds no error UIDNA_ERROR_CONTEXTJ in the labels of
+            dump.lisp.  The field is `!`, which means "cannot say",
+            where the label that it gives back differs from the one
+            given, because the processing of UTS #46 maps or disallows a
+            code point, and where it finds an error after which ICU does
+            not check the rules CONTEXTJ (the errors that uts46.cpp
+            calls severe, such as UIDNA_ERROR_DISALLOWED for U+FFFD)
 
 A string is given to ICU in UTF-16.  A surrogate code point is given as
 the one code unit that it is.
@@ -105,6 +120,7 @@ BINARY = [
     ("cased", "Cased"), ("ci", "Case_Ignorable"),
     ("cwl", "Changes_When_Lowercased"), ("cwu", "Changes_When_Uppercased"),
     ("cwt", "Changes_When_Titlecased"), ("cwcm", "Changes_When_Casemapped"),
+    ("cwcf", "Changes_When_Casefolded"),
 ]
 
 COLUMNS = ["xids", "xidc", "pws", "bidic", "bidif", "ccc", "fce", "dm",
@@ -114,7 +130,8 @@ COLUMNS = ["xids", "xidc", "pws", "bidic", "bidif", "ccc", "fce", "dm",
            "ri", "idst", "idty", "skel", "skelm", "wspace", "name",
            "correction", "gcb", "incb", "gext", "alpha", "lower", "upper",
            "cased", "ci", "wb", "suc", "slc", "stc", "uc", "lc", "tc", "cwl",
-           "cwu", "cwt", "cwcm"]
+           "cwu", "cwt", "cwcm", "scf", "cf", "cwcf", "eaw", "lbai", "jt",
+           "cj1", "cj2", "cj3", "cj4", "cj5"]
 
 EXPLICIT_FORMATTING = {"LRE", "RLE", "LRO", "RLO", "PDF",
                        "LRI", "RLI", "FSI", "PDI"}
@@ -125,6 +142,24 @@ U_UNICODE_CHAR_NAME, U_CHAR_NAME_ALIAS = 0, 3
 U_DT_NONE, U_DT_CANONICAL = 0, 1
 U_BUFFER_OVERFLOW_ERROR = 15
 U_TITLECASE_NO_LOWERCASE, U_TITLECASE_NO_BREAK_ADJUSTMENT = 0x100, 0x200
+U_FOLD_CASE_DEFAULT = 0
+UIDNA_CHECK_CONTEXTJ, UIDNA_NONTRANSITIONAL_TO_UNICODE = 8, 0x20
+UIDNA_ERROR_CONTEXTJ = 0x1000
+# The errors after which ICU does not check the contextual rules, which
+# uts46.cpp calls severe: UIDNA_ERROR_LEADING_COMBINING_MARK,
+# UIDNA_ERROR_DISALLOWED, UIDNA_ERROR_PUNYCODE, UIDNA_ERROR_LABEL_HAS_DOT
+# and UIDNA_ERROR_INVALID_ACE_LABEL.
+UIDNA_SEVERE_ERRORS = 0x40 | 0x80 | 0x100 | 0x200 | 0x400
+
+
+class UIDNAInfo(ctypes.Structure):
+    """The structure UIDNAInfo of uidna.h."""
+    _fields_ = [("size", ctypes.c_int16),
+                ("isTransitionalDifferent", ctypes.c_int8),
+                ("reservedB3", ctypes.c_int8),
+                ("errors", ctypes.c_uint32),
+                ("reservedI2", ctypes.c_int32),
+                ("reservedI3", ctypes.c_int32)]
 
 
 def die(message):
@@ -281,6 +316,9 @@ def main():
     gcb_prop = property_enum("Grapheme_Cluster_Break")
     incb_prop = property_enum("Indic_Conjunct_Break")
     wb_prop = property_enum("Word_Break")
+    eaw_prop = property_enum("East_Asian_Width")
+    lb_prop = property_enum("Line_Break")
+    jt_prop = property_enum("Joining_Type")
     digit_value = function("u_charDigitValue", c_int32, [c_int32])
 
     codes = (c_int * 64)()
@@ -346,6 +384,10 @@ def main():
         (column, function(name, c_int32, string_arguments))
         for column, name in (("uc", "u_strToUpper"),
                              ("lc", "u_strToLower"))]
+    fold_case = function("u_foldCase", c_int32, [c_int32, ctypes.c_uint32])
+    str_fold_case = function("u_strFoldCase", c_int32,
+                             [c_void_p, c_int32, c_void_p, c_int32,
+                              ctypes.c_uint32, error_p])
     title_map = function("ucasemap_open", c_void_p,
                          [ctypes.c_char_p, ctypes.c_uint32, error_p])(
         b"", U_TITLECASE_NO_BREAK_ADJUSTMENT | U_TITLECASE_NO_LOWERCASE,
@@ -354,6 +396,29 @@ def main():
     to_title = function("ucasemap_toTitle", c_int32,
                         [c_void_p, c_void_p, c_int32, c_void_p, c_int32,
                          error_p])
+
+    # The rules CONTEXTJ, in the processing of a label of UTS #46.
+    idna = function("uidna_openUTS46", c_void_p,
+                    [ctypes.c_uint32, error_p])(
+        UIDNA_CHECK_CONTEXTJ | UIDNA_NONTRANSITIONAL_TO_UNICODE,
+        ctypes.byref(error))
+    check("uidna_openUTS46")
+    label_to_unicode = function("uidna_labelToUnicode", c_int32,
+                                [c_void_p, c_void_p, c_int32, c_void_p,
+                                 c_int32, ctypes.POINTER(UIDNAInfo),
+                                 error_p])
+    info = UIDNAInfo()
+
+    def contextj(cps):
+        ctypes.memset(ctypes.byref(info), 0, ctypes.sizeof(info))
+        info.size = ctypes.sizeof(info)
+        length = label_to_unicode(idna, source, put(cps), dest, capacity,
+                                  ctypes.byref(info), ctypes.byref(error))
+        check("uidna_labelToUnicode")
+        if (from_utf16(dest, length) != cps
+                or info.errors & UIDNA_SEVERE_ERRORS):
+            return "!"
+        return "0" if info.errors & UIDNA_ERROR_CONTEXTJ else "1"
 
     out = sys.stdout
     out.write("#cp;" + ";".join(c + "@icu" for c in COLUMNS) + "\n")
@@ -381,6 +446,18 @@ def main():
                                  U_LONG_PROPERTY_NAME)
         row["wb"] = value_name(wb_prop, get_int(cp, wb_prop),
                                U_LONG_PROPERTY_NAME)
+        row["eaw"] = value_name(eaw_prop, get_int(cp, eaw_prop),
+                                U_SHORT_PROPERTY_NAME)
+        line_break = value_name(lb_prop, get_int(cp, lb_prop),
+                                U_SHORT_PROPERTY_NAME)
+        row["lbai"] = "1" if line_break == "AI" else "0"
+        row["jt"] = value_name(jt_prop, get_int(cp, jt_prop),
+                               U_SHORT_PROPERTY_NAME)
+        row["cj1"] = contextj([0x0915, cp, 0x200D])
+        row["cj2"] = contextj([cp, 0x200C, 0x0628])
+        row["cj3"] = contextj([0x0628, 0x200C, cp])
+        row["cj4"] = contextj([0x0628, cp, 0x200C, 0x0628])
+        row["cj5"] = contextj([0x0628, 0x200C, cp, 0x0628])
 
         count = get_scx(cp, codes, 64, ctypes.byref(error))
         check("uscript_getScriptExtensions")
@@ -435,6 +512,11 @@ def main():
                           ctypes.byref(error))
         check("ucasemap_toTitle")
         row["tc"] = seq(from_utf16(dest, result))
+        row["scf"] = str(fold_case(cp, U_FOLD_CASE_DEFAULT))
+        result = str_fold_case(dest, capacity, source, length,
+                               U_FOLD_CASE_DEFAULT, ctypes.byref(error))
+        check("u_strFoldCase")
+        row["cf"] = seq(from_utf16(dest, result))
         out.write("%d;%s\n" % (cp, ";".join(row[c] for c in COLUMNS)))
     if nameless:
         print("icu-oracle.py: u_charName gives no name for %d code points"

@@ -3061,8 +3061,24 @@
          (and (termp tterm world)
               (subsetp-eq (all-vars tterm) '(ens state))))))
 
+(defun theory-invariant-table-guard-tterm (val world state)
+
+; Chk-theory-invariant1 evaluates the :tterm of each theory invariant on the
+; live state.  So we insist that the :tterm is the translation of the
+; :untrans-term, as computed by theory-invariant-fn; in particular, it calls no
+; untouchable function and does not modify state.  See community book
+; books/system/tests/theory-invariant-table-tterm.lisp.
+
+  (mv-let (erp tterm)
+    (translate-cmp (access theory-invariant-record val :untrans-term)
+                   '(nil) nil '(state) 'theory-invariant world
+                   (default-state-vars t))
+    (and (null erp)
+         (equal tterm (access theory-invariant-record val :tterm)))))
+
 (set-table-guard theory-invariant-table
-                 (theory-invariant-table-guard val world)
+                 (and (theory-invariant-table-guard val world)
+                      (theory-invariant-table-guard-tterm val world state))
                  :topic theory-invariant)
 
 (defun theory-invariant-fn (term state key error event-form)
@@ -29549,11 +29565,17 @@
                                        conjunct ; tguard
                                        f1 a1 nil substitute ctx state)))
           (mv-let (erp stobjs-out/replaced-val state)
-            (trans-eval-default-warning form ctx state t)
+
+; We translate (list form) instead of form, to guarantee that form returns a
+; single value.  This should always be the case in normal usage, for which form
+; is a guard.
+
+            (trans-eval-default-warning `(list ,form) ctx state t)
             (cond (erp
                    (value (msg "Evaluation causes an error:~|~x0"
                                conjunct)))
-                  ((cdr stobjs-out/replaced-val)
+                  ((car ; car, since we translated `(list ,form)
+                    (cdr stobjs-out/replaced-val))
                    (print-gv-conjunct guard-fn formals (cdr conjuncts) args
                                       (1+ index)
                                       len-all-conjuncts fn substitute ctx
@@ -29580,20 +29602,20 @@
 ; Note: (nth 2 fn-guard-stobjsin-args) is the stobjs-in of fn, but we don't
 ; need it.
 
-      (revert-world
-       (pprogn
-        (set-w! wrld state)
-        (let ((formals (formals fn wrld))
-              (args (apply-user-stobj-alist-or-kwote
-                     (user-stobj-alist state)
-                     (nth 3 info)
-                     nil)))
-          (if conjunct
-              (let ((conjuncts (flatten-ands-in-lit (guard fn nil wrld))))
-                (print-gv-conjunct guard-fn formals conjuncts args 1
-                                   (length conjuncts) fn substitute ctx state))
-            (print-gv-form guard-fn guard nil formals args t substitute ctx
-                           state)))))))))
+; Warning: Do not install the world here!  See community book
+; books/system/tests/print-gv-installed-world.lisp.
+
+      (let ((formals (formals fn wrld))
+            (args (apply-user-stobj-alist-or-kwote
+                   (user-stobj-alist state)
+                   (nth 3 info)
+                   nil)))
+        (if conjunct
+            (let ((conjuncts (flatten-ands-in-lit (guard fn nil wrld))))
+              (print-gv-conjunct guard-fn formals conjuncts args 1
+                                 (length conjuncts) fn substitute ctx state))
+          (print-gv-form guard-fn guard nil formals args t substitute ctx
+                         state)))))))
 
 (defun print-gv-fn (evisc-tuple conjunct substitute state)
   (prog2$
@@ -30954,6 +30976,30 @@
         (intersection-domains (cdr a1) a2))
     nil))
 
+(defun defattach-restricted-attachment-msg (g state)
+
+; Translate11 restricts calls of certain functions.  For example, the first
+; argument of a call of put-global or makunbound-global must be a quoted symbol
+; that is not an untouchable state global (taking into account
+; temp-touchable-vars), and a function in *ttag-fns*, such as sys-call, may be
+; called only when there is an active trust tag.  But if g is attached to f,
+; then a call of f with arbitrary arguments may invoke g on those arguments,
+; bypassing such restrictions.  So if g is such a function, we return a message
+; explaining why g may not be an attachment; otherwise we return nil.
+
+  (cond ((and (member-eq g '(makunbound-global put-global))
+              (not (eq (f-get-global 'temp-touchable-vars state) t)))
+         (msg "ACL2 restricts the first argument of each call of ~x0, for ~
+               example to protect untouchable state global variables (see ~
+               :DOC remove-untouchable)"
+              g))
+        ((and (assoc-eq g *ttag-fns*)
+              (not (ttag (w state))))
+         (msg "~x0 cannot be called unless a trust tag is in effect (see :DOC ~
+               defttag)"
+              g))
+        (t nil)))
+
 (defun process-defattach-args1 (args ctx wrld state erasures explicit-erasures
                                      attachment-alist helper-alist-lst
                                      skip-checks system-ok)
@@ -31061,6 +31107,12 @@
                                              (f-get-global 'temp-touchable-fns
                                                            state))
                            (list g)))))
+                ((defattach-restricted-attachment-msg g state)
+                 (er soft ctx
+                     "It is illegal to attach ~x0 to ~x1, because ~@2.~@3"
+                     g f
+                     (defattach-restricted-attachment-msg g state)
+                     see-doc))
                 ((and (not skip-checks-t)
                       (not (logicp f wrld)))
                  (cond ((null g)

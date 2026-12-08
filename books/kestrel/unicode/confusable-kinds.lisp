@@ -66,7 +66,14 @@
     "The specification also asks
      whether a string has a whole-script confusable at all,
      which is a question about every other string.
-     That is not here."))
+     That is not here.")
+   (xdoc::p
+    "The characters that [unicode-security]
+     calls potential mixed-script confusables
+     (see @(see potential-mixed-script-confusables))
+     are not one of these classes.
+     They are a set of characters,
+     which that library computes by rules of its own."))
   :order-subtopics t
   :default-parent t)
 

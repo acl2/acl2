@@ -26,10 +26,12 @@
 //! Each column is named `property@crate`.  A surrogate is not a `char`,
 //! so its fields are all `!`, which means "cannot say".
 //! Besides the crates that rustc uses, the columns come from
-//! unicode-script (Script and Script_Extensions), unicode-bidi (Bidi_Class)
-//! and unicode-security (Identifier_Status), for the versions of Unicode
-//! for which those crates have a release, from the emoji status of
-//! unicode-properties, and from the standard library: White_Space
+//! unicode-script (Script and Script_Extensions), unicode-bidi (Bidi_Class),
+//! unicode-security (Identifier_Status, augmented script sets, skeletons and
+//! potential mixed-script confusables) and unicode-width (the width of a
+//! character in columns, outside and in an East Asian context), for the
+//! versions of Unicode for which those crates have a release, from the emoji
+//! status of unicode-properties, and from the standard library: White_Space
 //! (char::is_whitespace) for every version, and, when the standard library
 //! of the toolchain implements VERSION (char::UNICODE_VERSION), Alphabetic,
 //! Lowercase and Uppercase (char::is_alphabetic, char::is_lowercase and
@@ -264,6 +266,17 @@ fn skeleton_code_points(s: &str) -> String {
         .join(" ")
 }
 
+/// The width of a character in columns according to unicode-width, outside
+/// or in an East Asian context, or `-` for a control character, for which
+/// the crate gives no width.
+#[cfg(feature = "have-unicode-width")]
+fn width_field(width: Option<usize>) -> String {
+    match width {
+        Some(width) => width.to_string(),
+        None => "-".to_string(),
+    }
+}
+
 /// The Bidi_Class of a character according to unicode-bidi, or `!` (not
 /// compared) for an unassigned code point.  For those, the crate does not
 /// follow the defaults of DerivedBidiClass.txt everywhere: in its version
@@ -311,12 +324,16 @@ fn code_points(
     if cfg!(feature = "have-unicode-security") {
         columns.push("idst@unicode-security");
         columns.push("ass_no_hntl@unicode-security");
+        columns.push("pmsc@unicode-security");
         if cfg!(feature = "unicode-security-removes-default-ignorables") {
             columns.push("skel@unicode-security");
             columns.push("skelm@unicode-security");
         } else {
             columns.push("skelk@unicode-security");
         }
+    }
+    if cfg!(feature = "have-unicode-width") {
+        columns.extend(["dw@unicode-width", "dwea@unicode-width"]);
     }
     if cfg!(feature = "have-unicode-xid") {
         columns.extend(["xids@unicode-xid", "xidc@unicode-xid"]);
@@ -428,6 +445,9 @@ fn code_points(
             use unicode_security::GeneralSecurityProfile;
             write!(out, ";{}", flag(c.identifier_allowed()))?;
             write!(out, ";{}", augmented_script_set_codes(c))?;
+            let pmsc =
+                unicode_security::is_potential_mixed_script_confusable_char(c);
+            write!(out, ";{}", flag(pmsc))?;
             write!(out, ";{}", skeleton_code_points(&c.to_string()))?;
             #[cfg(feature = "unicode-security-removes-default-ignorables")]
             {
@@ -435,6 +455,12 @@ fn code_points(
                     ['a', c, '\u{301}', '\u{327}'].iter().collect();
                 write!(out, ";{}", skeleton_code_points(&marked))?;
             }
+        }
+        #[cfg(feature = "have-unicode-width")]
+        {
+            use unicode_width::UnicodeWidthChar;
+            write!(out, ";{}", width_field(c.width()))?;
+            write!(out, ";{}", width_field(c.width_cjk()))?;
         }
         #[cfg(feature = "have-unicode-xid")]
         write!(
@@ -767,6 +793,15 @@ fn main() -> io::Result<()> {
         unicode_security::UNICODE_VERSION,
         version,
     );
+    #[cfg(feature = "have-unicode-width")]
+    {
+        let (a, b, c) = unicode_width::UNICODE_VERSION;
+        check_version(
+            "unicode-width",
+            (u64::from(a), u64::from(b), u64::from(c)),
+            version,
+        );
+    }
 
     match (args[2].as_str(), args.len()) {
         ("code-points", 3) => {

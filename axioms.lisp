@@ -22982,6 +22982,13 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
 
     doppelganger-apply$-userfn doppelganger-badge-userfn
 
+; Chk-theory-invariant1 evaluates the given theory invariants on the live
+; state, so it must only be called on invariants from theory-invariant-table,
+; whose table guard ensures that they do not modify state.
+
+    chk-theory-invariant1
+    chk-theory-invariant1@par ; for #+acl2-par
+
 ; We briefly included maybe-install-acl2-defaults-table, but that defeated the
 ; ability to call :puff.  It now seems unnecessary to include
 ; maybe-install-acl2-defaults-table, since its body is something one can call

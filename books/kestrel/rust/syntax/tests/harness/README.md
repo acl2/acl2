@@ -95,8 +95,14 @@ The inputs of the parser are short too,
 each in a place where rustc reads one kind of construct:
 a type, where bounds are allowed and where they are not,
 generic parameters, a where clause,
-and a pattern, where alternatives are allowed at the top and where they are not
+a pattern, where alternatives are allowed at the top and where they are not,
+an expression, and the statements of a block
 (see "How the comparison works" below).
+The categories of expressions and statements
+also take the strings of the unit tests of `tests/parser.lisp`
+in those places;
+`gen_parse_tests.py` reads that file from `../parser.lisp`,
+or from the file that the environment variable `UNIT_TESTS` names.
 The steps are those of the short inputs of the lexer,
 with other scripts and other names in `$DATA`.
 
@@ -106,7 +112,8 @@ with other scripts and other names in `$DATA`.
 
 2. Run them through rustc.
    Categories that already have a result file are skipped;
-   all of them take about 30 minutes per edition, with 4 jobs.
+   all of them take about an hour per edition, with 4 jobs;
+   the two editions can run at the same time.
 
        python3 run_rustc_parse.py $DATA/parse-tests $DATA/parse-rustc-1.87.0-2021 --edition 2021
        python3 run_rustc_parse.py $DATA/parse-tests $DATA/parse-rustc-1.87.0-2024 --edition 2024
@@ -484,6 +491,8 @@ that has the attribute `#[cfg(any())]`, at the place of the test:
 | `where-clause` | `fn f() ` input `{}` |
 | `pattern` | `fn f() { match x { ` input ` => {} } }` |
 | `pattern-no-top-alt` | `fn f() { let ` input `; }` |
+| `expression` | `const C: () = ` input `;` |
+| `statements` | `fn f() { ` input `}` |
 
 with a line feed after the input.
 rustc parses the item and removes it
@@ -495,7 +504,8 @@ that rustc makes on all the code that it parsed
 The places are chosen so that what comes after the input
 cannot continue the construct, and nothing else in the item
 can take what the input has after the construct;
-for this, the inputs have no `;` outside delimiters,
+for this, the inputs have no `;` outside delimiters
+(but those of the statements of a block, where `;` ends a statement),
 the inputs of types have no `where`,
 which a type alias may have after its type,
 the inputs of the match arm have no `=>` or `if` outside delimiters
@@ -504,7 +514,9 @@ and those of the `let` statement have no `=`, `:`, or `else`
 outside delimiters.
 The driver parses the input as the construct of its place,
 from the token trees of the input alone,
-and accepts it when the parser uses all the trees.
+and accepts it when the parser uses all the trees;
+it parses the statements of a block as a block,
+in a group in braces around the token trees of the input.
 On a tree that the parser returns, it also runs the checks
 of the tests in `tests/parser.lisp`:
 the tokens of the tree glue to the input;
@@ -531,17 +543,17 @@ accept the characters that later versions of Unicode added
 The tags are heuristics on the input text, in `known_gaps`,
 so read the examples of a tagged group before trusting it.
 `compare_parse.py` has two tags.
-`expression` is for an input of a type, generic parameters, or a where clause
-with an array length or a block
-that is an expression that the parser does not cover yet
-(it covers literals, negated literals, blocks, paths,
-and macro invocations, which the other constructs need).
-Such an expression can look like something else:
-in a block, `a<A = u8>!()` is the assignment `(a < A) = (u8 > !())`.
-`unstable` is for a pattern with syntax of an unstable feature
+`statement-macro` is for an input with a statement,
+in the statements of a block or in a block within the input,
+that rustc's parser reads as a macro invocation statement,
+as in `m! {}` and `m!(x);`:
+those come with the items, and the parser rejects them for now.
+`unstable` is for syntax of an unstable feature
 that rustc's parser accepts, leaving it to a later check:
-a `box` pattern, and `mut ref` before the name of a field
-in a struct pattern, as in `S { mut ref x }`.
+in a pattern, a `box` pattern, and `mut ref` before the name of a field
+in a struct pattern, as in `S { mut ref x }`;
+elsewhere, a `static` closure, and a `try` block,
+which rustc 1.87.0 accepts with a warning.
 
 ## Files
 

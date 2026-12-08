@@ -70,7 +70,7 @@
 (defirrelevant irr-tuple-index
   :short "A tuple-index witness."
   :type tuple-indexp
-  :body (make-tuple-index :info (irr-node-info) :literal (irr-int-lit)))
+  :body (make-tuple-index :info (irr-node-info) :literal (irr-lit)))
 
 (defirrelevant irr-literal
   :short "A literal witness."

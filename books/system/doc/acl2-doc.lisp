@@ -110972,6 +110972,25 @@ it."
  @('system/tests/corollary-instructions-untranslate-hook.lisp') and
  @('system/tests/defattach-instructions-untranslate-hook.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed @(tsee defattach) to attach @('put-global') or @(tsee
+ makunbound-global) to a function, whose calls could then set or unbind
+ arbitrary state globals, including untouchable ones.  For an example, see
+ @(see community-book) @('system/tests/defattach-put-global.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed @(tsee defattach) to attach @(tsee sys-call), or another function that
+ requires an active trust tag (see @(see defttag)), to a function when no trust
+ tag was active.  For an example, see @(see community-book)
+ @('system/tests/defattach-sys-call.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed a @(tsee table) event to specify a custom guard violation message (see
+ @(tsee set-guard-msg)) by a term that calls an untouchable function, or calls
+ @(tsee sys-call) or another function that requires an active trust tag (see
+ @(see defttag)) when no trust tag is active.  For an example, see @(see
+ community-book) @('system/tests/guard-msg-table-sys-call.lisp').</p>
+
  <p>Fixed a bug in @(tsee remove-guard-holders) (actually, source function
  @('remove-guard-holders1').  Example: the application of
  @('remove-guard-holders') to @('(f (return-last 'progn '7 (to-df x)))')
@@ -111159,6 +111178,14 @@ it."
  (or with the @(':total') argument of @(tsee memoize)).  For an example, see
  @(see community-book) @('system/tests/memoize-partial-table-def.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed a @(tsee table) event to store a theory invariant (see @(see
+ theory-invariant)) that modifies @(see state) when it is evaluated, for
+ example by an @(tsee in-theory) event.  The same was possible by calling the
+ source function @('chk-theory-invariant1'), which is now untouchable.  For an
+ example, see @(see community-book)
+ @('system/tests/theory-invariant-table-tterm.lisp').</p>
+
  <p>Fixed a soundness bug in the check on whether a symbol @('warrant-fn') is
  the warrant function of some function, @('fn') (as performed by ACL2 system
  function @('warrant-function-namep')).  See @(see community-books)
@@ -111175,6 +111202,12 @@ it."
  @('(booleanp (not x))') is proved as rule, tricking tau into classifying
  @('not') as a tau predicate instead of only treating it as negation. See @(see
  community-book) @('system/tests/tau-not-recognizer-conjunctive.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a @(see tau) soundness
+ bug that allowed a rule @('(booleanp 't)') to make @('quote') a tau predicate,
+ after which quoted constants in hypotheses could lead tau to store invalid
+ rules.  For an example, see @(see community-book)
+ @('system/tests/tau-quote-recognizer.lisp').</p>
 
  <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug in the
  evaluation of calls of @(tsee apply$) on @(tsee lambda$) expressions that
@@ -111247,6 +111280,11 @@ it."
  href='https://github.com/Clozure/ccl/issues/733'>related CCL bug</a>, as
  described in a comment labeled &ldquo;AI fix 1&rdquo; about CCL bug 733 in
  ACL2 source file @('acl2.lisp').</p>
+
+ <p>Fixed a soundness bug in @(tsee print-gv), which could install a logical
+ @(see world) supplied by user code rather than the world that was installed
+ when the @(see guard) violation took place.  For an example, see @(see
+ community-book) @('system/tests/print-gv-installed-world.lisp').</p>
 
  <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug in
  @(tsee search), which in @(see guard)-verified code compared list members
@@ -131941,7 +131979,7 @@ work on <tt>(q x)</tt>.</p>
 (defxdoc remove-untouchable
   :parents (defttag)
   :short "Remove names from lists of untouchable symbols"
-  :long "<p>Untouchables are functions that cannot be called or as @(see state)
+  :long "<p>Untouchables are functions that cannot be called or @(see state)
  global variables (see @(see programming-with-state)) that cannot be modified
  or unbound.</p>
 

@@ -43,6 +43,8 @@ PROBES = {
     'where-clause': ('#[cfg(any())] fn f() ', '\n{}\n'),
     'pattern': ('#[cfg(any())] fn f() { match x { ', '\n => {} } }\n'),
     'pattern-no-top-alt': ('#[cfg(any())] fn f() { let ', '\n; }\n'),
+    'expression': ('#[cfg(any())] const C: () = ', '\n;\n'),
+    'statements': ('#[cfg(any())] fn f() { ', '\n}\n'),
 }
 
 

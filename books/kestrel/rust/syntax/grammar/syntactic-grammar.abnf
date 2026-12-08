@@ -11,13 +11,13 @@
 ; This grammar transcribes the syntax rules of the Rust Reference at
 ; version 1.87.0 [Reference], for the constructs that the parser
 ; covers at this time: paths, generic arguments and parameters, types,
-; trait bounds, where clauses, attributes, and patterns.  Its rules
-; have the Reference's names, in lower case and with hyphens between
-; the words (TypePathSegment is type-path-segment), the Reference's
+; trait bounds, where clauses, attributes, patterns, expressions,
+; blocks, and statements other than items.  Its rules have the
+; Reference's names, in lower case and with hyphens between the words
+; (TypePathSegment is type-path-segment), the Reference's
 ; alternatives, and the Reference's order within each right-hand side.
-; The rules for expressions, blocks, and statements have, at this
-; time, only the alternatives that the constructs above use; each of
-; them says so.
+; The rule for statements has, at this time, only some of its
+; alternatives; it says so.
 
 ; The grammar goes with the lexical grammar (lexical-grammar.abnf),
 ; whose rules it uses: the two together are one grammar, whose
@@ -114,7 +114,38 @@
 ;       ".", a lifetime, "const" before a block, or a group in
 ;       parentheses that starts with one of these tokens or with a
 ;       token that can start a range pattern bound: rustc's parser
-;       reads a bound there (rustc's is_pat_range_end_start).
+;       reads a bound there (rustc's is_pat_range_end_start).  In
+;       expressions, rustc's parser rejects: outer attributes before a
+;       range without a lower bound; "...", "<-", and "..=" without an
+;       upper bound; a comparison whose left operand is a comparison; a
+;       cast followed by a postfix operator; ".await" followed by an
+;       empty group in parentheses, as in x.await(); a lifetime after "&" or
+;       "&&"; the identifier "not" followed by a token that can start
+;       an expression and not continue one; "move" before "async"; a
+;       label after "break" followed by ":", and an operand of "break"
+;       that is a path of one segment followed by an expression; an
+;       identifier, a keyword, or "_" after "continue"; a qualified
+;       path followed by "!" or by a group in braces; "=" instead of
+;       ":" in a field of a struct expression, and "," after its base;
+;       and a struct expression where one is not allowed.  In
+;       expressions with blocks and in statements, rustc's parser
+;       rejects: inner attributes in the block of an if or if let
+;       expression and in the block after its "else"; a scrutinee of
+;       if let or while let that is an expression of an operator whose
+;       precedence is that of "&&" or less (a lazy boolean expression,
+;       a range with a lower bound, or an assignment), as rustc's
+;       parser reads the scrutinee in an operand position whose bound
+;       is 6 and then reads such an operator with the let as its left
+;       operand; a pattern of a for loop without a label that starts as
+;       generic parameters do, as in for <T>::C in x {}, where it reads
+;       a closure with a binder, an unstable feature; after an
+;       expression with a block that starts a statement or is the
+;       expression of a match arm, the operators "=", "^", "/", "%",
+;       ">>", "<=", ">", ">=", the compound assignment operators, and
+;       "as" (rustc's can_continue_expr_unambiguously); and, in a let
+;       statement with "else", an expression that is a lazy boolean
+;       expression or that ends with "}", and a block with inner
+;       attributes.
 ; [SC24] Types that start as types do: a generic argument that is a
 ;       type, the type after "=" in a generic-args-binding, and the
 ;       first type of an item of a where clause without for-lifetimes
@@ -139,7 +170,38 @@
 ;       is_lit_bad_ident), as in 1foo or 0b1f32.
 ; [SC27] Tuple indices: a tuple index has no suffix, or one of the
 ;       suffixes i32, u32, isize, and usize, which rustc's parser
-;       accepts with a warning; it rejects the others.
+;       accepts with a warning; it rejects the others.  So does a float
+;       literal after the "." of an expression, which has no "." in it.
+; [SC28] Readings of expressions: the operators and their operands are
+;       grouped as rustc's parser groups them, by precedence climbing
+;       (see grammaticality.lisp), with the precedences of the
+;       Reference's table: operators of the same precedence associate
+;       to the left, but for assignments, which associate to the
+;       right, and comparisons and ranges, which do not chain.  A range
+;       without a lower bound, the operand of a unary operator, of
+;       "return", and of "break", and the body of a closure take all
+;       that their place lets them take, as in a + ..b + c, which is a
+;       + (..(b + c)); "return" and "break" end at their keyword when
+;       what follows cannot start an expression, as in return + 1,
+;       which is (return) + 1; and a call is not of a field
+;       expression, which would be a method call.
+; [SC29] Expressions that start a statement: rustc's parser does not
+;       continue an expression with a block (expression-with-block)
+;       that starts a statement, or that is the expression of a match
+;       arm, with an operator, a call, or an index, but only with the
+;       postfix operators "?" and "." that follow it; what follows it
+;       starts the next statement or match arm, as in { 42 } - 1, which
+;       is { 42 } followed by -1, and in { 42 } (1).  So such an
+;       expression is not the left operand of an operator, the function
+;       of a call, or the operand of an index there; an expression
+;       statement whose expression has a block and that has no ";" is
+;       not followed by ";", which rustc's parser takes as its ";"; and
+;       the final operand of a block has no block.  rustc's parser
+;       reads a statement that starts with a path followed by "!" and a
+;       group as a macro invocation statement, and not as an expression
+;       statement, when the group is in braces and is not followed by
+;       "." or "?", or when the group is in parentheses or brackets and
+;       is followed by ";".
 
 ;-------------------------------------------------------------------------------
 ; Tokens
@@ -531,19 +593,46 @@ token-tree = identifier-or-keyword
 ; Expressions, blocks, and statements
 ;-------------------------------------------------------------------------------
 
-; At this time, these rules have only the alternatives that the rules
-; above use; the others come with the expressions and the statements.
-
 expression = expression-without-block
            / expression-with-block
+
+; rustc's parser puts the outer attributes before an expression on the
+; leftmost operand of an operator expression or of a range with a lower
+; bound, and on an expression of postfix operators as a whole, and it
+; rejects them before a range without a lower bound [SC23].  A later
+; check rejects them where the Reference does not allow them.
 
 expression-without-block = *outer-attribute
                            ( literal-expression
                            / path-expression
                            / operator-expression
-                           / macro-invocation )
+                           / grouped-expression
+                           / array-expression
+                           / await-expression
+                           / index-expression
+                           / tuple-expression
+                           / tuple-indexing-expression
+                           / struct-expression
+                           / call-expression
+                           / method-call-expression
+                           / field-expression
+                           / closure-expression
+                           / async-block-expression
+                           / continue-expression
+                           / break-expression
+                           / range-expression
+                           / return-expression
+                           / underscore-expression
+                           / macro-invocation ) ; [SC28]
 
-expression-with-block = *outer-attribute block-expression
+expression-with-block = *outer-attribute
+                        ( block-expression
+                        / const-block-expression
+                        / unsafe-block-expression
+                        / loop-expression
+                        / if-expression
+                        / if-let-expression
+                        / match-expression )
 
 literal-expression = char-literal
                    / string-literal
@@ -561,14 +650,259 @@ literal-expression = char-literal
 path-expression = path-in-expression
                 / qualified-path-in-expression
 
-operator-expression = negation-expression
+operator-expression = borrow-expression
+                    / dereference-expression
+                    / error-propagation-expression
+                    / negation-expression
+                    / arithmetic-or-logical-expression
+                    / comparison-expression
+                    / lazy-boolean-expression
+                    / type-cast-expression
+                    / assignment-expression
+                    / compound-assignment-expression
+
+; The weak keyword raw is an identifier token.
+
+borrow-expression = ( "&" / "&&" ) expression
+                  / ( "&" / "&&" ) %s"mut" expression
+                  / ( "&" / "&&" ) %s"raw" %s"const" expression
+                  / ( "&" / "&&" ) %s"raw" %s"mut" expression
+
+dereference-expression = "*" expression
+
+error-propagation-expression = expression "?"
 
 negation-expression = "-" expression
                     / "!" expression
 
+arithmetic-or-logical-expression = expression "+" expression
+                                 / expression "-" expression
+                                 / expression "*" expression
+                                 / expression "/" expression
+                                 / expression "%" expression
+                                 / expression "&" expression
+                                 / expression "|" expression
+                                 / expression "^" expression
+                                 / expression "<<" expression
+                                 / expression ">>" expression
+
+comparison-expression = expression "==" expression
+                      / expression "!=" expression
+                      / expression ">" expression
+                      / expression "<" expression
+                      / expression ">=" expression
+                      / expression "<=" expression
+
+lazy-boolean-expression = expression "||" expression
+                        / expression "&&" expression
+
+type-cast-expression = expression %s"as" type-no-bounds
+
+assignment-expression = expression "=" expression
+
+compound-assignment-expression = expression "+=" expression
+                               / expression "-=" expression
+                               / expression "*=" expression
+                               / expression "/=" expression
+                               / expression "%=" expression
+                               / expression "&=" expression
+                               / expression "|=" expression
+                               / expression "^=" expression
+                               / expression "<<=" expression
+                               / expression ">>=" expression
+
+grouped-expression = "(" expression ")"
+
+array-expression = "[" [ array-elements ] "]"
+
+array-elements = expression *( "," expression ) [ "," ]
+               / expression ";" expression
+
+await-expression = expression "." %s"await"
+
+index-expression = expression "[" expression "]"
+
+tuple-expression = "(" [ tuple-elements ] ")"
+
+tuple-elements = 1*( expression "," ) [ expression ]
+
+; After the "." of an expression, rustc's parser also takes a float
+; literal: one without "." is a tuple index, as in t.1e2 [SC27]; one
+; with "." is split at the ".", into two tuple indices, as in t.0.1 and
+; t.1.2e3, or into a tuple index and "." when nothing follows the "."
+; in the literal, as in t.1. f.  A later check rejects the float
+; literals that are tuple indices; we follow rustc's parser.
+
+tuple-indexing-expression = expression "." ( tuple-index / float-literal )
+
+; The abstract syntax has no constructor for struct-expr-tuple and
+; struct-expr-unit: what they derive is a call expression or a path
+; expression.
+
+struct-expression = struct-expr-struct
+                  / struct-expr-tuple
+                  / struct-expr-unit
+
+struct-expr-struct = path-in-expression
+                     "{" [ struct-expr-fields / struct-base ] "}"
+
+struct-expr-fields = struct-expr-field *( "," struct-expr-field )
+                     ( "," struct-base / [ "," ] )
+
+struct-expr-field = *outer-attribute
+                    ( identifier
+                    / ( identifier / tuple-index ) ":" expression )
+
+; rustc's parser also takes ".." without an expression, which is the
+; form of the assignee of a destructuring assignment, as in
+; S { a, .. } = s; we follow rustc's parser.
+
+struct-base = ".." [ expression ]
+
+struct-expr-tuple = path-in-expression
+                    "(" [ expression *( "," expression ) [ "," ] ] ")"
+
+struct-expr-unit = path-in-expression
+
+call-expression = expression "(" [ call-params ] ")"
+
+call-params = expression *( "," expression ) [ "," ]
+
+method-call-expression = expression "." path-expr-segment
+                         "(" [ call-params ] ")"
+
+; The Reference's field is an identifier.  rustc's parser reads it as a
+; path identifier segment, which can be self, super, crate, or Self,
+; and a later check rejects these; we follow rustc's parser.
+
+field-expression = expression "." path-ident-segment ; [SC17]
+
+; The Reference's return type is a type-no-bounds.  rustc's parser
+; takes a type with bounds there, as in || -> impl A + B { x }; we
+; follow rustc's parser.
+
+closure-expression = [ %s"async" ] [ %s"move" ]
+                     ( "||" / "|" [ closure-parameters ] "|" )
+                     ( expression / "->" type block-expression )
+
+closure-parameters = closure-param *( "," closure-param ) [ "," ]
+
+closure-param = *outer-attribute pattern-no-top-alt [ ":" type ]
+
+async-block-expression = %s"async" [ %s"move" ] block-expression
+
+; The Reference's label is a lifetime whose name is not a keyword.
+; rustc's parser takes any lifetime token there, and rejects the names
+; that are reserved in the edition; that check is after the parser,
+; which does not depend on the edition.
+
+continue-expression = %s"continue" [ lifetime ] ; [SC23]
+
+break-expression = %s"break" [ lifetime ] [ expression ] ; [SC17] [SC23]
+
+range-expression = range-expr
+                 / range-from-expr
+                 / range-to-expr
+                 / range-full-expr
+                 / range-inclusive-expr
+                 / range-to-inclusive-expr
+
+range-expr = expression ".." expression
+
+range-from-expr = expression ".." ; [SC17]
+
+range-to-expr = ".." expression
+
+range-full-expr = ".." ; [SC17]
+
+range-inclusive-expr = expression "..=" expression
+
+range-to-inclusive-expr = "..=" expression
+
+return-expression = %s"return" [ expression ] ; [SC17]
+
+underscore-expression = "_"
+
 block-expression = "{" *inner-attribute [ statements ] "}"
 
-statements = expression-without-block
+statements = 1*statement
+           / 1*statement expression-without-block ; [SC29]
+           / expression-without-block ; [SC29]
+
+const-block-expression = %s"const" block-expression
+
+unsafe-block-expression = %s"unsafe" block-expression
+
+; The Reference's label block expression is a block expression, which
+; makes a block without a label a loop expression too; here, a label
+; block expression has a label.
+
+loop-expression = [ loop-label ]
+                  ( infinite-loop-expression
+                  / predicate-loop-expression
+                  / predicate-pattern-loop-expression
+                  / iterator-loop-expression )
+                / loop-label label-block-expression
+
+infinite-loop-expression = %s"loop" block-expression
+
+predicate-loop-expression = %s"while" expression block-expression
+
+; rustc's parser also takes outer attributes before "let", as in
+; while #[a] let x = y {}, and puts them on the let, which it reads as
+; an expression; we follow rustc's parser.
+
+predicate-pattern-loop-expression = %s"while" *outer-attribute %s"let"
+                                    pattern "=" scrutinee
+                                    block-expression ; [SC23]
+
+iterator-loop-expression = %s"for" pattern %s"in" expression
+                           block-expression ; [SC23]
+
+loop-label = lifetime ":"
+
+label-block-expression = block-expression
+
+if-expression = %s"if" expression block-expression
+                [ %s"else" ( block-expression
+                           / if-expression
+                           / if-let-expression ) ] ; [SC23]
+
+; rustc's parser also takes outer attributes before "let", as in
+; if #[a] let x = y {}, and puts them on the let; we follow rustc's
+; parser.
+
+if-let-expression = %s"if" *outer-attribute %s"let" pattern "=" scrutinee
+                    block-expression
+                    [ %s"else" ( block-expression
+                               / if-expression
+                               / if-let-expression ) ] ; [SC23]
+
+match-expression = %s"match" scrutinee "{" *inner-attribute [ match-arms ] "}"
+
+scrutinee = expression
+
+match-arms = *( match-arm "=>"
+                ( expression-without-block ","
+                / expression-with-block [ "," ] ) )
+             match-arm "=>" expression [ "," ] ; [SC29]
+
+match-arm = *outer-attribute pattern [ match-arm-guard ]
+
+match-arm-guard = %s"if" expression
+
+; At this time, a statement is not an item or a macro invocation
+; statement; those come with the items.
+
+statement = ";"
+          / let-statement
+          / expression-statement
+
+let-statement = *outer-attribute %s"let" pattern-no-top-alt [ ":" type ]
+                [ "=" expression [ %s"else" block-expression ] ] ";" ; [SC23]
+
+expression-statement = expression-without-block ";"
+                     / expression-with-block [ ";" ] ; [SC29]
 
 ;-------------------------------------------------------------------------------
 ; Patterns

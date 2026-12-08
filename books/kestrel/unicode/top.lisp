@@ -61,6 +61,7 @@
 (include-book "quick-check-algorithm")
 (include-book "quick-check-algorithm-theorems")
 (include-book "utf-8")
+(include-book "utf-8-substitution")
 (include-book "utf-16")
 (include-book "utf-32")
 (include-book "encoding-schemes")
@@ -73,6 +74,7 @@
 (include-book "confusable-kinds")
 (include-book "bidi-confusable-kinds")
 (include-book "mixed-numbers")
+(include-book "potential-mixed-script-confusables")
 (include-book "identifier-chunks")
 (include-book "name-tables")
 (include-book "names")
@@ -96,6 +98,8 @@
 (include-book "hangul-syllable-boundaries")
 (include-book "word-break-tables")
 (include-book "word-break")
+(include-book "word-boundaries")
+(include-book "word-boundaries-grapheme-clusters")
 (include-book "lowercase")
 (include-book "uppercase")
 (include-book "alphabetic")
@@ -103,9 +107,18 @@
 (include-book "case-ignorable")
 (include-book "case-mappings")
 (include-book "case-conversions")
+(include-book "case-folding")
 (include-book "case-detection")
+(include-book "caseless-matching")
 (include-book "variation-sequences")
 (include-book "emoji-sequences")
+(include-book "east-asian-width-tables")
+(include-book "east-asian-width")
+(include-book "line-break-ambiguous")
+(include-book "display-width")
+(include-book "joining-type-tables")
+(include-book "joining-type")
+(include-book "joining-control-contexts")
 (include-book "coverage")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -146,6 +159,14 @@
       and the encoding schemes that write their code units as bytes,
       with the byte order marks:
       see @(see utf-16), @(see utf-32) and @(see encoding-schemes).")
+    (xdoc::li
+     "A decoder of UTF-8
+      that replaces what is not well-formed by U+FFFD
+      as Section 3.9.6 of the Standard describes,
+      with the proof that it does so
+      and that it is the decoder of @('[books]/unicode')
+      on well-formed byte sequences:
+      see @(see utf-8-substitution).")
     (xdoc::li
      "The @('General_Category') property,
       which says whether a code point is a letter, a mark, a number,
@@ -189,6 +210,12 @@
       and whether its digits are of one system:
       see @(see mixed-script-detection)
       and @(see mixed-number-detection).")
+    (xdoc::li
+     "The characters that [unicode-security]
+      calls potential mixed-script confusables,
+      which it derives by rules of its own
+      from the prototypes, the identifier status and the scripts:
+      see @(see potential-mixed-script-confusables).")
     (xdoc::li
      "The chunks of an identifier,
       which are the words that its letter case and its punctuation
@@ -266,20 +293,51 @@
       see @(see alphabetic), @(see lowercase), @(see uppercase),
       @(see cased) and @(see case-ignorable).
       The @('Word_Break') property,
-      which the definition of the case-ignorable characters uses:
+      which the definition of the case-ignorable characters
+      and the word boundaries use:
       see @(see word-break-property).")
     (xdoc::li
      "The simple and full case mappings of the characters,
       the conversions of a string to uppercase and to lowercase,
       in which the capital sigma at the end of a word
       becomes the final small sigma,
-      the conversion of a word to titlecase,
+      the conversion of a string to titlecase, word by word,
       and the properties that say whether these conversions
       change a character,
       with the proofs that the two kinds of mappings agree
       and that the properties are what the Standard defines:
       see @(see case-mappings), @(see case-conversions)
       and @(see case-detection).")
+    (xdoc::li
+     "The @('East_Asian_Width') property of East Asian Width,
+      which says how wide characters are in East Asian legacy sets,
+      and the widths of characters in the columns of a display,
+      as [unicode-width] computes them:
+      see @(see east-asian-width-property)
+      and @(see display-width).")
+    (xdoc::li
+     "The @('Joining_Type') property,
+      which says how characters join with their neighbors
+      in scripts such as Arabic,
+      and the contexts in which an identifier may have
+      the joining controls ZWNJ and ZWJ
+      [UTS #39, Section 3.1.1],
+      with the rules CONTEXTJ of domain names [RFC 5892, Appendix A],
+      the proof that the condition A1 implies them,
+      and identifiers that satisfy A2 or B and not the rules CONTEXTJ,
+      although the revision of [UTS #39] for Unicode 18.0.0 says
+      that every identifier that satisfies the conditions
+      satisfies them:
+      see @(see joining-type-property)
+      and @(see joining-control-contexts).")
+    (xdoc::li
+     "The simple and full case foldings of the characters and of strings,
+      with the proofs that folding a folded string does not change it,
+      that the lowercase mapping of a character folds as the character does,
+      and that so do its uppercase and titlecase mappings
+      except for U+0131 LATIN SMALL LETTER DOTLESS I;
+      and the three kinds of caseless matching of strings:
+      see @(see case-folding) and @(see caseless-matching).")
     (xdoc::li
      "The bidirectional control characters,
       which a lexer may have to reject or report:
@@ -357,6 +415,23 @@
       see @(see grapheme-cluster-regular-expressions)
       and @(see grapheme-cluster-regex-equivalence).")
     (xdoc::li
+     "The words of a text,
+      with the rules of Unicode Text Segmentation
+      that define their boundaries:
+      see @(see word-boundaries).
+      The theorem that a word boundary is a boundary
+      of the legacy grapheme clusters,
+      except where they pair regional indicators,
+      and of the extended ones,
+      except where they also keep a spacing mark, a prepended character
+      or a conjunct with what is next to it,
+      and texts with a word boundary inside a grapheme cluster
+      of each variant,
+      although [UAX #29, Section 6.1] says that the word boundaries
+      never fall inside grapheme clusters;
+      and canonically equivalent texts with different words:
+      see @(see word-boundaries-and-grapheme-clusters).")
+    (xdoc::li
      "The @('Hangul_Syllable_Type') property,
       and the syllable blocks of the Hangul script:
       their boundaries, the standard Korean syllable blocks,
@@ -404,8 +479,11 @@
     "For UTF-8, the library @(see acl2::unicode)
      (in @('[books]/unicode'))
      has a verified decoder and encoder,
-     and the book @('utf-8') of this library
+     whose decoder fails on ill-formed byte sequences.
+     The book @('utf-8') of this library
      connects the scalar values here to it: see @(see utf-8).
+     The decoder of @(see utf-8-substitution)
+     replaces the ill-formed parts by U+FFFD.
      @('[books]/kestrel/unicode-light') has
      lightweight utilities for UTF-8 and UTF-16;
      the decoder of UTF-16 here combines surrogate pairs
@@ -488,6 +566,10 @@
       @('kestrel/unicode/mixed-numbers')
       for @(tsee mixed-number-systems-p),
       which loads @('decimal-digits');
+      @('kestrel/unicode/potential-mixed-script-confusables')
+      for @(tsee potential-mixed-script-confusable-p),
+      which loads @('confusables'), @('identifier-status')
+      and @('scripts');
       @('kestrel/unicode/identifier-chunks')
       for @(tsee identifier-chunks),
       which loads @('general-category') and @('scripts').")
@@ -517,6 +599,15 @@
       which loads @('grapheme-cluster-regexes')
       and @('grapheme-cluster-states').")
     (xdoc::li
+     "@('kestrel/unicode/word-boundaries')
+      for @(tsee words) and @(tsee word-boundary-p),
+      which loads @('word-break') and @('emoji');
+      @('kestrel/unicode/word-boundaries-grapheme-clusters')
+      for the theorems about the word boundaries
+      and the grapheme clusters,
+      which loads @('word-boundaries'), @('grapheme-clusters')
+      and @('normalization').")
+    (xdoc::li
      "@('kestrel/unicode/variation-sequences')
       for @(tsee variation-sequence-p),
       @(tsee standardized-variation-sequence-p)
@@ -528,6 +619,26 @@
       for @(tsee rgi-emoji-p), @(tsee emoji-sequence-p)
       and the predicates of the kinds of emoji sequences,
       which loads @('variation-sequences').")
+    (xdoc::li
+     "@('kestrel/unicode/east-asian-width')
+      for @(tsee code-point-east-asian-width),
+      which loads @('general-category') and @('emoji');
+      @('kestrel/unicode/line-break-ambiguous')
+      for @(tsee line-break-ambiguous-p);
+      @('kestrel/unicode/display-width')
+      for @(tsee code-point-display-width),
+      which loads @('east-asian-width'), @('line-break-ambiguous'),
+      @('default-ignorable'), @('grapheme-extend'),
+      @('hangul-syllable-type'), @('prepended-concatenation-marks')
+      and @('decompositions').")
+    (xdoc::li
+     "@('kestrel/unicode/joining-type')
+      for @(tsee code-point-joining-type);
+      @('kestrel/unicode/joining-control-contexts')
+      for @(tsee joining-controls-allowed-p) and @(tsee contextj-p),
+      which loads @('joining-type'), @('general-category'),
+      @('combining-classes'), @('indic-syllabic-category'),
+      @('scripts'), @('normalization') and @('identifier-status').")
     (xdoc::li
      "@('kestrel/unicode/lowercase'), @('kestrel/unicode/uppercase'),
       @('kestrel/unicode/alphabetic'), @('kestrel/unicode/cased')
@@ -544,12 +655,20 @@
       @(tsee titlecase-mapping) and the simple case mappings,
       which loads only the tables of the case mappings;
       @('kestrel/unicode/case-conversions')
-      for @(tsee to-uppercase), @(tsee to-lowercase)
-      and @(tsee to-titlecase-word),
-      which loads @('case-mappings'), @('cased') and @('case-ignorable');
+      for @(tsee to-uppercase), @(tsee to-lowercase),
+      @(tsee to-titlecase) and @(tsee to-titlecase-word),
+      which loads @('case-mappings'), @('cased'), @('case-ignorable')
+      and @('word-boundaries');
+      @('kestrel/unicode/case-folding')
+      for @(tsee full-case-folding), @(tsee simple-case-folding)
+      and @(tsee to-casefold),
+      which loads @('case-conversions');
       @('kestrel/unicode/case-detection')
-      for @(tsee changes-when-lowercased-p) and the other three properties,
-      which loads @('case-conversions') and @('normalization').")
+      for @(tsee changes-when-lowercased-p) and the other four properties,
+      which loads @('case-folding') and @('normalization');
+      @('kestrel/unicode/caseless-matching')
+      for @(tsee caseless-match-p) and the other two kinds of matching,
+      which loads @('case-folding') and @('normalization').")
     (xdoc::li
      "@('kestrel/unicode/pattern-white-space')
       for @(tsee pattern-white-space-p),
@@ -679,7 +798,11 @@
       It loads @('general-category') and @('noncharacters').")
     (xdoc::li
      "@('kestrel/unicode/utf-8') for the theorems that connect this library
-      to the UTF-8 decoder of @('[books]/unicode'), which it loads.")
+      to the UTF-8 decoder of @('[books]/unicode'), which it loads,
+      and @('kestrel/unicode/utf-8-substitution')
+      for the UTF-8 decoder that puts U+FFFD for ill-formed parts;
+      it loads @('utf-8').
+      Neither loads a table.")
     (xdoc::li
      "@('kestrel/unicode/utf-16') and @('kestrel/unicode/utf-32')
       for the encoding forms UTF-16 and UTF-32,
@@ -764,7 +887,7 @@
      the whole normalization conformance test
      of the Unicode Character Database,
      the conformance tests of the bidirectional algorithm,
-     and the test of the grapheme clusters,
+     and the tests of the grapheme clusters and of the word boundaries,
      for each supported version.
      In addition, the results of the functions of this library
      on every code point have been compared with those of
@@ -777,6 +900,10 @@
      and what was compared.
      The sets of emoji that are recommended for general interchange
      have been compared with those of the ICU library too,
+     the grapheme clusters and the words of random strings
+     with those of the ICU library and of a Rust crate,
+     the conversions of random strings to titlecase
+     with those of the ICU library,
      and the encoders and decoders of UTF-16 and UTF-32
      with the codecs of Python.")
    (xdoc::h3 "References")
@@ -787,6 +914,8 @@
      and whose conformance clauses are numbered C1, C2, etc.;
      and [UAX #n] refers to the Unicode Standard Annex with that number:
      [UAX #9] is the Unicode Bidirectional Algorithm,
+     [UAX #11] is East Asian Width,
+     [UAX #14] is the Unicode Line Breaking Algorithm,
      [UAX #15] is Unicode Normalization Forms,
      [UAX #24] is Unicode Script Property,
      [UAX #29] is Unicode Text Segmentation,
@@ -807,8 +936,39 @@
     (xdoc::ahref "https://unicode.org/policies/stability_policy.html"
                  "Unicode Character Encoding Stability Policies")
     ", which say what will not change in later versions of the standard;
-     its policies are cited by their names."))
+     its policies are cited by their names.")
+   (xdoc::p
+    "[unicode-width] and [unicode-security] refer to two libraries
+     for the Rust programming language, which the Rust compiler uses.
+     They define things that Unicode does not.
+     The library "
+    (xdoc::ahref "https://github.com/unicode-rs/unicode-width"
+                 "@('unicode-width')")
+    " gives the width of a character on a display
+     (see @(see display-width)),
+     in its versions 0.2.1, 0.2.2 and 0.2.3,
+     which are for Unicode 16.0.0, 17.0.0 and 18.0.0.
+     The library "
+    (xdoc::ahref "https://github.com/unicode-rs/unicode-security"
+                 "@('unicode-security')")
+    " gives the potential mixed-script confusables
+     (see @(see potential-mixed-script-confusables)),
+     in its versions 0.1.2 and 0.1.3,
+     which are for Unicode 16.0.0 and 18.0.0.
+     For the programs that use the two libraries,
+     see @(see unicode-coverage).")
+   (xdoc::p
+    "Each topic of this library says where its definitions come from:
+     a document of Unicode, a Request for Comments,
+     or one of the two libraries above, cited as above;
+     or this library itself, for a notion of its own,
+     and then the topic says so.
+     Where a function, a type, or a section of theorems or examples
+     cites nothing, its source is that of the topic that it is under.
+     The representations of the tables (see @(see tables))
+     are this library's own."))
   :order-subtopics (code-points
+                    utf-8
                     utf-16
                     utf-32
                     encoding-schemes
@@ -822,6 +982,8 @@
                     confusable-detection
                     mixed-script-detection
                     mixed-number-detection
+                    potential-mixed-script-confusables
+                    joining-control-contexts
                     identifier-word-boundaries
                     scripts
                     pattern-white-space
@@ -833,7 +995,9 @@
                     case-ignorable
                     case-mappings
                     case-conversions
+                    case-folding
                     case-detection
+                    caseless-matching
                     bidi-controls
                     bidi-class-property
                     bidi-paired-brackets
@@ -847,7 +1011,12 @@
                     grapheme-cluster-break-property
                     grapheme-extend
                     indic-conjunct-break-property
+                    word-boundaries
                     word-break-property
+                    east-asian-width-property
+                    line-break-ambiguous
+                    display-width
+                    joining-type-property
                     emoji-sequences
                     variation-sequences
                     tables))
@@ -884,8 +1053,10 @@
       @(see bidi-class-tables), @(see block-tables),
       @(see identifier-type-tables),
       @(see grapheme-cluster-break-tables), @(see word-break-tables),
-      @(see hangul-syllable-type-tables)
-      and @(see indic-syllabic-category-tables)."))
+      @(see hangul-syllable-type-tables),
+      @(see indic-syllabic-category-tables),
+      @(see east-asian-width-tables)
+      and @(see joining-type-tables)."))
    (xdoc::p
     "The emoji sequences and the variation sequences
      are lists of lists of code points:
@@ -962,4 +1133,6 @@
                     word-break-tables
                     hangul-syllable-type-tables
                     indic-syllabic-category-tables
+                    east-asian-width-tables
+                    joining-type-tables
                     name-tables))

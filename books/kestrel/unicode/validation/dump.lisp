@@ -34,6 +34,9 @@
 (include-book "../identifier-status")
 (include-book "../skeleton")
 (include-book "../mixed-scripts")
+(include-book "../potential-mixed-script-confusables")
+(include-book "../display-width")
+(include-book "../joining-control-contexts")
 (include-book "../names")
 (include-book "../code-point-labels")
 (include-book "../grapheme-cluster-break")
@@ -133,6 +136,26 @@
 ;   cwu     1 if it has Changes_When_Uppercased, 0 otherwise
 ;   cwt     1 if it has Changes_When_Titlecased, 0 otherwise
 ;   cwcm    1 if it has Changes_When_Casemapped, 0 otherwise
+;   scf     its Simple_Case_Folding
+;   cf      its Case_Folding
+;   cwcf    1 if it has Changes_When_Casefolded, 0 otherwise
+;   pmsc    1 if it is a potential mixed-script confusable,
+;           0 otherwise
+;   eaw     its East_Asian_Width, by its short name, such as Na
+;   lbai    1 if its Line_Break is AI, 0 otherwise
+;   dw      its width in columns, outside an East Asian context,
+;           or - for a control character
+;   dwea    its width in columns in an East Asian context,
+;           or - for a control character
+;   jt      its Joining_Type, by its short name, such as D
+;   cj1     1 if the label of U+0915 DEVANAGARI LETTER KA, the code
+;           point and U+200D ZERO WIDTH JOINER satisfies the rules
+;           CONTEXTJ (contextj-p), 0 otherwise
+;   cj2     the same for the code point, U+200C ZERO WIDTH NON-JOINER
+;           and U+0628 ARABIC LETTER BEH
+;   cj3     the same for U+0628, U+200C and the code point
+;   cj4     the same for U+0628, the code point, U+200C and U+0628
+;   cj5     the same for U+0628, U+200C, the code point and U+0628
 ;
 ; Numbers are in decimal; the code points of a sequence, and the items
 ; of a set, are separated by spaces.
@@ -355,7 +378,38 @@
        (state (dump-flag (changes-when-lowercased-p cp ver) channel state))
        (state (dump-flag (changes-when-uppercased-p cp ver) channel state))
        (state (dump-flag (changes-when-titlecased-p cp ver) channel state))
-       (state (dump-flag (changes-when-casemapped-p cp ver) channel state)))
+       (state (dump-flag (changes-when-casemapped-p cp ver) channel state))
+       (state (princ$ ";" channel state))
+       (state (princ$ (simple-case-folding cp ver) channel state))
+       (state (princ$ ";" channel state))
+       (state (dump-nats (full-case-folding cp ver) channel state))
+       (state (dump-flag (changes-when-casefolded-p cp ver) channel state))
+       (state (dump-flag (potential-mixed-script-confusable-p cp ver)
+                         channel state))
+       (state (princ$ ";" channel state))
+       (state (princ$ (east-asian-width-name
+                       (code-point-east-asian-width cp ver))
+                      channel state))
+       (state (dump-flag (line-break-ambiguous-p cp ver) channel state))
+       (state (princ$ ";" channel state))
+       (state (princ$ (or (code-point-display-width cp nil ver) "-")
+                      channel state))
+       (state (princ$ ";" channel state))
+       (state (princ$ (or (code-point-display-width cp t ver) "-")
+                      channel state))
+       (state (princ$ ";" channel state))
+       (state (princ$ (joining-type-name (code-point-joining-type cp ver))
+                      channel state))
+       (state (dump-flag (contextj-p (list #x0915 cp #x200D) ver)
+                         channel state))
+       (state (dump-flag (contextj-p (list cp #x200C #x0628) ver)
+                         channel state))
+       (state (dump-flag (contextj-p (list #x0628 #x200C cp) ver)
+                         channel state))
+       (state (dump-flag (contextj-p (list #x0628 cp #x200C #x0628) ver)
+                         channel state))
+       (state (dump-flag (contextj-p (list #x0628 #x200C cp #x0628) ver)
+                         channel state)))
     (newline channel state)))
 
 (defun dump-code-points (cp ver channel state)
@@ -384,7 +438,10 @@
                       channel state))
        (state (princ$ "gcb;incb;gext;alpha;lower;upper;cased;ci;wb;"
                       channel state))
-       (state (princ$ "suc;slc;stc;uc;lc;tc;cwl;cwu;cwt;cwcm" channel state))
+       (state (princ$ "suc;slc;stc;uc;lc;tc;cwl;cwu;cwt;cwcm;scf;cf;cwcf;"
+                      channel state))
+       (state (princ$ "pmsc;eaw;lbai;dw;dwea;jt;cj1;cj2;cj3;cj4;cj5"
+                      channel state))
        (state (newline channel state))
        (state (dump-code-points 0 ver channel state)))
     (close-output-channel channel state)))

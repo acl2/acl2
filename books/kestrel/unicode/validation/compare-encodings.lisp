@@ -11,13 +11,14 @@
 (in-package "UNICODE")
 
 (include-book "../encoding-schemes")
+(include-book "../utf-8-substitution")
 (include-book "std/io/read-file-objects" :dir :system)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; This book defines two functions for the comparison of
-; the encoders and decoders of UTF-16 and UTF-32 of this library
-; with those of another implementation;
+; the encoders and decoders of UTF-16 and UTF-32 of this library,
+; and of its UTF-8 decoder, with those of another implementation;
 ; the script python-encodings.py does the other half with Python's codecs:
 ; see the section "Validation" of ../README.md.
 ;
@@ -26,8 +27,8 @@
 ;
 ;   (kind input scalar-values)
 ;
-; where kind is one of the symbols UTF-16, UTF-32, UTF-16-SCHEME
-; and UTF-32-SCHEME, input is a list of code units (for the first two)
+; where kind is one of the symbols UTF-16, UTF-32, UTF-16-SCHEME,
+; UTF-32-SCHEME and UTF-8, input is a list of code units (for the first two)
 ; or of bytes (for the others), and scalar-values is what the other
 ; implementation decodes from the input.  The function decodes the input
 ; with this library (for the schemes, after deserializing the bytes)
@@ -47,6 +48,7 @@
     (utf-32 (utf-32-decode input))
     (utf-16-scheme (utf-16-decode (utf-16-scheme-deserialize input)))
     (utf-32-scheme (utf-32-decode (utf-32-scheme-deserialize input)))
+    (utf-8 (utf-8-decode input))
     (otherwise :unknown-kind)))
 
 (defun compare-encodings-cases (cases same different)

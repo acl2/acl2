@@ -20,6 +20,10 @@
       "sha256": "f3907b395d410f1b97342292ca6bc83dd12eb4b205f2a0c48efdef99e517d7b0",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/Blocks.txt"
     },
+    "CaseFolding.txt": {
+      "sha256": "6f1f9c588eb4a5c718d9e8f93b782685e5c7fec872cf05e8e6878053599e09bb",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/CaseFolding.txt"
+    },
     "CompositionExclusions.txt": {
       "sha256": "89e83cf9cc8bef6c1f8bf77e42cf6f0341dfa42e66261f4dbe9b492e7a23c8ee",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/CompositionExclusions.txt"
@@ -32,6 +36,10 @@
       "sha256": "4d4c03892dea9146d674b686e495df2d55a28d071ac474041d73518f887abddc",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/DerivedNormalizationProps.txt"
     },
+    "EastAsianWidth.txt": {
+      "sha256": "43adc76c0686a42cb370764eb8cfe2b2a45b10b855e5572a2db4a0eecce15d5b",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/EastAsianWidth.txt"
+    },
     "HangulSyllableType.txt": {
       "sha256": "329612f2aea8672379d93202ca6fcd948b4f08062d4fc43ee31c7061c66ed279",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/HangulSyllableType.txt"
@@ -43,6 +51,10 @@
     "Jamo.txt": {
       "sha256": "e0f42a73ec3bf9fa4bc404ea0a2921675c73742905dacbe439675fe8c9b2359f",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/Jamo.txt"
+    },
+    "LineBreak.txt": {
+      "sha256": "e97e4259d0d20fab150b9c7b4b28abfae5cd78ca97e7f4ac6ed20d685d5f4a7c",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/LineBreak.txt"
     },
     "NameAliases.txt": {
       "sha256": "9953f0fcebf5ea8091c5c581e4df0e43f20d2533c84ccca7987a9bb819a896a8",
@@ -92,6 +104,10 @@
       "sha256": "476464e71a4b7b779b8ba7c5671f4338fea77da8e6b6b05fb82b3fdd14603779",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/auxiliary/WordBreakProperty.txt"
     },
+    "auxiliary/WordBreakTest.txt": {
+      "sha256": "ad985d5721f3fa6b45495663dfe44180f2f68976100dee0ea7451ef1a8f838e8",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/auxiliary/WordBreakTest.txt"
+    },
     "emoji/emoji-data.txt": {
       "sha256": "f1365a5173eee18e1f98b240cdc492e84a25f1ce7e0c9d1094eb29c41a22696a",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/emoji/emoji-data.txt"
@@ -115,6 +131,10 @@
     "extracted/DerivedGeneralCategory.txt": {
       "sha256": "7676ab755a41ef82108460238569e60ad65c191ddafe61b36c6765ec1353f293",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/extracted/DerivedGeneralCategory.txt"
+    },
+    "extracted/DerivedJoiningType.txt": {
+      "sha256": "6bd08b97da66b70ccfdab105a352de2984e02625239ec5695422c99b33d854f0",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/extracted/DerivedJoiningType.txt"
     },
     "extracted/DerivedName.txt": {
       "sha256": "0cc1469faa0c5518572ef93f4f457f93aa8a160ce320aad3793d85f4b435fd24",
@@ -162,6 +182,10 @@
       "sha256": "c0edefaf1a19771e830a82735472716af6bf3c3975f6c2a23ffbe2580fbbcb15",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/Blocks.txt"
     },
+    "CaseFolding.txt": {
+      "sha256": "ff8d8fefbf123574205085d6714c36149eb946d717a0c585c27f0f4ef58c4183",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/CaseFolding.txt"
+    },
     "CompositionExclusions.txt": {
       "sha256": "2f239196ef3b5b61db5cc476e9bd80f534d15aa1b74e1be1dea5d042a344c85f",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/CompositionExclusions.txt"
@@ -174,6 +198,10 @@
       "sha256": "71fd6a206a2c0cdd41feb6b7f656aa31091db45e9cedc926985d718397f9e488",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/DerivedNormalizationProps.txt"
     },
+    "EastAsianWidth.txt": {
+      "sha256": "ea7ce50f3444a050333448dffef1cadd9325af55cbb764b4a2280faf52170a33",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/EastAsianWidth.txt"
+    },
     "HangulSyllableType.txt": {
       "sha256": "5a57450afde0d082bc5026f7458649eac3b615490cc7e3d916b0367f1593c0e3",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/HangulSyllableType.txt"
@@ -185,6 +213,10 @@
     "Jamo.txt": {
       "sha256": "17bb07f5e37f995351ddcef393c04464a9e3891ed0c0bd56a03a5c5e400a6326",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/Jamo.txt"
+    },
+    "LineBreak.txt": {
+      "sha256": "e6a18fa91f8f6a6f8e534b1d3f128c21ada45bfe152eb6b1bcc5e15fd8ac92e6",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/LineBreak.txt"
     },
     "NameAliases.txt": {
       "sha256": "793f6f1e4d15fd90f05ae66460191dc4d75d1fea90136a25f30dd6a4cb950eac",
@@ -234,6 +266,10 @@
       "sha256": "72274cac1e6b919507db35655c3e175aa27274668a1ece95c28d2069f2ad9852",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/auxiliary/WordBreakProperty.txt"
     },
+    "auxiliary/WordBreakTest.txt": {
+      "sha256": "1de23a75f37904abc7d206239ee8d34f8fdf0fb4ab32a7174dfbabbde25419b2",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/auxiliary/WordBreakTest.txt"
+    },
     "emoji/emoji-data.txt": {
       "sha256": "2cb2bb9455cda83e8481541ecf5b6dfda66a3bb89efa3fa7c5297eccf607b72b",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/emoji/emoji-data.txt"
@@ -257,6 +293,10 @@
     "extracted/DerivedGeneralCategory.txt": {
       "sha256": "d62e5bab70ca74f099343f71224fa051cb1fdd61a1ab45c0488c44cfc0b6102e",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/extracted/DerivedGeneralCategory.txt"
+    },
+    "extracted/DerivedJoiningType.txt": {
+      "sha256": "f39ebe974825d6736aee15582250307aa532b2cfab3caf3f86bd23fddc9c5c4d",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/extracted/DerivedJoiningType.txt"
     },
     "extracted/DerivedName.txt": {
       "sha256": "019758bbe6c756c40fca6d505187ea660c5e195533e2ff2c841963a212c9d369",
@@ -304,6 +344,10 @@
       "sha256": "a58f8d322f3c5e254f9f97b1cbf76a454a7e02de6ac35619a5e4f27aaabfd553",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/Blocks.txt"
     },
+    "CaseFolding.txt": {
+      "sha256": "a004797658a457bec4dc11683e39f69249ea3b595b752dbea6721c4c9f587b0d",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/CaseFolding.txt"
+    },
     "CompositionExclusions.txt": {
       "sha256": "c759b100e9ae8960ae6b50fc5765950a7581fd9f30d4ef95f68f25a6d97e818e",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/CompositionExclusions.txt"
@@ -316,6 +360,10 @@
       "sha256": "98ac7f67d985fe781e317f6182e885e94cabb0c314769e6dd73e48b226931ccd",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/DerivedNormalizationProps.txt"
     },
+    "EastAsianWidth.txt": {
+      "sha256": "a0cf29eacd00cfcaec4381c6b7c281685f18dbb4e7ff82b4076ccb342ca839aa",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/EastAsianWidth.txt"
+    },
     "HangulSyllableType.txt": {
       "sha256": "0468ce5e735a6e3f0e9d12ec006410e86cedc515c34706704c756808a6cf740e",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/HangulSyllableType.txt"
@@ -327,6 +375,10 @@
     "Jamo.txt": {
       "sha256": "2216bd39fbfeb8fc44825909e61bed4d866c5e155ed359fbf8d308e307b15c57",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/Jamo.txt"
+    },
+    "LineBreak.txt": {
+      "sha256": "ae8cf1970c73f3f1a12d77852df96c4b2b1723ca8b388e36bb5739250c6849de",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/LineBreak.txt"
     },
     "NameAliases.txt": {
       "sha256": "3d5cf5e468901b080cd99adf2230061b748083705fe633db43ac8b73ec7a13da",
@@ -376,6 +428,10 @@
       "sha256": "8dbfa17063e11084201f33c3e76d485d3b9166930c71db8e39ed1c9234171aec",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/auxiliary/WordBreakProperty.txt"
     },
+    "auxiliary/WordBreakTest.txt": {
+      "sha256": "3dd70c071781276067c680d87303f60434adce7b067bd063194af374edad86a5",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/auxiliary/WordBreakTest.txt"
+    },
     "emoji/emoji-data.txt": {
       "sha256": "80d00f8e616a0ef27fd6b8de3b758c06383b5d917e2977709578e68baf733bf1",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/emoji/emoji-data.txt"
@@ -399,6 +455,10 @@
     "extracted/DerivedGeneralCategory.txt": {
       "sha256": "d6b151d2d40ee9b1876d26f417980f45ffae47b6055ccf7203cb31f07a030f94",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/extracted/DerivedGeneralCategory.txt"
+    },
+    "extracted/DerivedJoiningType.txt": {
+      "sha256": "e2408ff2c92b175b0f7bf62c989bbb54c7b077528fe31f8d69b96fa09e7d61ed",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/extracted/DerivedJoiningType.txt"
     },
     "extracted/DerivedName.txt": {
       "sha256": "ac6cf808ea4ee29323031d5ba9449de13da51398a3f5ce401546d8fceb976df7",

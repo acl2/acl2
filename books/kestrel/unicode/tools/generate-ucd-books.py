@@ -146,9 +146,19 @@ What is read, and how:
     script stops on a line whose conditions are casing contexts other
     than Final_Sigma alone.
 
-  * GraphemeBreakTest.txt is written with, for each line, the rules
-    that its comment gives for the positions inside its string; the
-    script checks that they agree with the breaks of the line.
+  * Of CaseFolding.txt, the lines with the status C or S are written
+    as one map, of the simple case folding, and those with the status
+    F as another, of the full case foldings that differ from it; the
+    lines with the status T, for Turkic languages, are counted and not
+    written.  The script stops if a code point has two lines of the
+    same status, lines of the statuses C and S or C and F, or an S
+    line and no F line, or if a mapping of the status C or S has more
+    than one code point, or one of the status F fewer than two.
+
+  * GraphemeBreakTest.txt and WordBreakTest.txt are written with, for
+    each line, the rules that its comment gives for the positions
+    inside its string; the script checks that they agree with the
+    breaks of the line.
   * The lines of NormalizationTest.txt are written in full for the
     lowest version only.  The book of a later version writes each part
     as edits of the lines of the same part of the version before it
@@ -200,9 +210,14 @@ UCD_FILES = {
     "auxiliary/GraphemeBreakProperty.txt": True,
     "auxiliary/GraphemeBreakTest.txt": True,
     "auxiliary/WordBreakProperty.txt": True,
+    "auxiliary/WordBreakTest.txt": True,
     "SpecialCasing.txt": True,
+    "CaseFolding.txt": True,
     "HangulSyllableType.txt": True,
     "IndicSyllabicCategory.txt": True,
+    "EastAsianWidth.txt": True,
+    "LineBreak.txt": True,
+    "extracted/DerivedJoiningType.txt": True,
     "StandardizedVariants.txt": True,
     "emoji/emoji-variation-sequences.txt": True,
     "uts51/emoji-sequences.txt": True,
@@ -257,6 +272,27 @@ WORD_BREAKS = ["CR", "LF", "Newline", "Extend", "ZWJ", "Regional_Indicator",
 # lines of HangulSyllableType.txt use; NA (Not_Applicable) is the default.
 HANGUL_SYLLABLE_TYPES = ["L", "V", "T", "LV", "LVT", "NA"]
 
+# The values of East_Asian_Width, with the short names that
+# EastAsianWidth.txt uses, in the order of the definitions ED2 to ED7 of
+# UAX #11; N (Neutral) is the default.
+EAST_ASIAN_WIDTHS = ["F", "H", "W", "Na", "A", "N"]
+
+# The long names of those values, in lower case, which name the
+# constructors of the ACL2 type east-asian-width.
+EAST_ASIAN_WIDTH_NAMES = {"F": "fullwidth", "H": "halfwidth", "W": "wide",
+                          "Na": "narrow", "A": "ambiguous", "N": "neutral"}
+
+# The values of Joining_Type, with the short names that the data lines of
+# extracted/DerivedJoiningType.txt use, in the order of ArabicShaping.txt;
+# U (Non_Joining) is the default.
+JOINING_TYPES = ["R", "L", "D", "C", "U", "T"]
+
+# The long names of those values, in lower case and with hyphens, which name
+# the constructors of the ACL2 type joining-type.
+JOINING_TYPE_NAMES = {"R": "right-joining", "L": "left-joining",
+                      "D": "dual-joining", "C": "join-causing",
+                      "U": "non-joining", "T": "transparent"}
+
 # The values of Indic_Syllabic_Category, in the order of
 # IndicSyllabicCategory.txt; Other is the default.
 INDIC_SYLLABIC_CATEGORIES = [
@@ -282,6 +318,20 @@ GRAPHEME_BREAK_RULES = {"3.0": "gb3", "4.0": "gb4", "5.0": "gb5",
 
 # The rules that break.
 GRAPHEME_BREAKING_RULES = {"gb4", "gb5", "gb999"}
+
+# The rules of UAX #29, Section 4.1.1, as numbered in the comments of
+# WordBreakTest.txt, for the positions inside a string.
+WORD_BREAK_RULES = {"3.0": "wb3", "3.1": "wb3a", "3.2": "wb3b",
+                    "3.3": "wb3c", "3.4": "wb3d", "4.0": "wb4",
+                    "5.0": "wb5", "6.0": "wb6", "7.0": "wb7",
+                    "7.1": "wb7a", "7.2": "wb7b", "7.3": "wb7c",
+                    "8.0": "wb8", "9.0": "wb9", "10.0": "wb10",
+                    "11.0": "wb11", "12.0": "wb12", "13.0": "wb13",
+                    "13.1": "wb13a", "13.2": "wb13b", "15.0": "wb15",
+                    "16.0": "wb16", "999.0": "wb999"}
+
+# The rules that break.
+WORD_BREAKING_RULES = {"wb3a", "wb3b", "wb999"}
 
 GENERAL_CATEGORIES = ["Lu", "Ll", "Lt", "Lm", "Lo",
                       "Mn", "Mc", "Me",
@@ -1299,7 +1349,7 @@ def book_derived_core_properties(version, sources):
                  "Alphabetic", "Lowercase", "Uppercase", "Cased",
                  "Case_Ignorable", "Changes_When_Lowercased",
                  "Changes_When_Uppercased", "Changes_When_Titlecased",
-                 "Changes_When_Casemapped"]:
+                 "Changes_When_Casemapped", "Changes_When_Casefolded"]:
         book.rule()
         book.range_list(name.lower().replace("_", "-"),
                         binary_property(source, parsed, name), name)
@@ -1681,6 +1731,96 @@ def book_case_mappings(version, sources):
     book.blank()
     book.tree_map("final-sigma-special-casing", entries(final_sigma), False,
                   "special-casing-mapp")
+    return book
+
+
+def parse_case_folding(source):
+    """CaseFolding.txt: (simple, full, turkic), where simple is a dict
+    from the code points of the lines with the status C or S to their
+    mappings, each a code point; full is a dict from the code points of
+    the lines with the status F to their mappings, each a list of two or
+    more code points; and turkic is the number of the lines with the
+    status T.  The checks are those that make the simple case folding
+    the mappings C and S, and the full case folding the mappings C and
+    F (Unicode Standard, Section 3.13.3): a code point has at most one
+    line of each status, a code point with a C line has no S or F line,
+    and one with an S line has an F line."""
+    simple, full, statuses, turkic = {}, {}, {}, 0
+    for number, line in enumerate(source.lines, start=1):
+        where = "%s:%d" % (source.relpath, number)
+        line = line.split("#")[0].strip()
+        if not line:
+            continue
+        fields = [" ".join(field.split()) for field in line.split(";")]
+        if len(fields) != 4 or fields[3] != "":
+            die("%s: expected 3 fields, each followed by ';'" % where)
+        code, status, mapping = fields[:3]
+        if not re.match(r"^[0-9A-F]{4,6}$", code):
+            die("%s: bad code point" % where)
+        if not re.match(r"^[0-9A-F]{4,6}( [0-9A-F]{4,6})*$", mapping):
+            die("%s: bad mapping" % where)
+        if status not in ("C", "S", "F", "T"):
+            die("%s: unknown status %s" % (where, status))
+        cp = int(code, 16)
+        cps = [int(word, 16) for word in mapping.split()]
+        if status in statuses.setdefault(cp, set()):
+            die("%s: second line of status %s for U+%04X"
+                % (where, status, cp))
+        statuses[cp].add(status)
+        if status == "T":
+            turkic += 1
+        elif status == "F":
+            if len(cps) < 2:
+                die("%s: a mapping of status F with one code point" % where)
+            full[cp] = cps
+        else:
+            if len(cps) != 1:
+                die("%s: a mapping of status %s with more than one code"
+                    " point" % (where, status))
+            simple[cp] = cps[0]
+    for cp, have in sorted(statuses.items()):
+        if "C" in have and ("S" in have or "F" in have):
+            die("%s: U+%04X has a line of status C and one of status S"
+                " or F" % (source.relpath, cp))
+        if "S" in have and "F" not in have:
+            die("%s: U+%04X has a line of status S and none of status F"
+                % (source.relpath, cp))
+    return simple, full, turkic
+
+
+def book_case_folding(version, sources):
+    source = sources["CaseFolding.txt"]
+    book = Book(version, "case-folding",
+                "Case folding, from CaseFolding.txt.",
+                [source], ["maps"], ["std/util/defconsts"])
+    simple, full, turkic = parse_case_folding(source)
+    book.comment(
+        "The lines of CaseFolding.txt with the status C or S give the\n"
+        "simple case folding of their code point, a code point; those with\n"
+        "the status F give its full case folding, which has two or three\n"
+        "code points.  A code point without a line of status C or S folds\n"
+        "to itself in the simple case folding, and one without a line of\n"
+        "status F has its simple case folding as its full case folding.\n"
+        "The %d lines with the status T are the foldings for Turkic\n"
+        "languages; they are not recorded here." % turkic)
+    book.blank()
+    book.rule()
+    book.comment("Simple_Case_Folding (the lines with the status C or S):"
+                 " %s." % entries_of(len(simple)))
+    book.blank()
+    book.tree_map("simple-case-folding",
+                  ["(%s . %s)" % (hexcp(cp), hexcp(mapping))
+                   for cp, mapping in sorted(simple.items())],
+                  True, "simple-case-mapping-mapp")
+    book.blank()
+    book.rule()
+    book.comment("The full case foldings of the lines with the status F:"
+                 " %s." % entries_of(len(full)))
+    book.blank()
+    book.tree_map("full-case-folding",
+                  ["(%s %s)" % (hexcp(cp), " ".join(map(hexcp, mapping)))
+                   for cp, mapping in sorted(full.items())],
+                  True, "case-folding-mapp")
     return book
 
 
@@ -2336,6 +2476,135 @@ def book_hangul_syllable_type(version, sources):
     return book
 
 
+def book_east_asian_width(version, sources):
+    source = sources["EastAsianWidth.txt"]
+    book = Book(version, "east-asian-width",
+                "East_Asian_Width, from EastAsianWidth.txt.",
+                [source], ["east-asian-width-tables"],
+                ["std/util/defconsts"])
+    parsed = parse_property_file(source)
+    if [(lo, hi, fields) for lo, hi, fields in parsed[1]] != \
+       [(0, NUM_CP - 1, ["N"])]:
+        die("%s: the @missing lines are not the one line that gives N"
+            " to every code point" % source.relpath)
+    value = enumerated_property(source, parsed)
+    if not set(value) <= set(EAST_ASIAN_WIDTHS):
+        die("%s: a value is not one of the six of East_Asian_Width"
+            % source.relpath)
+    runs = to_runs(value)
+    count = {v: 0 for v in EAST_ASIAN_WIDTHS}
+    for lo, hi, v in runs:
+        count[v] += hi - lo + 1
+    book.comment(
+        "The East_Asian_Width of every code point, as a list of runs:\n"
+        "each run is a first code point, a last code point,\n"
+        "and the value that all the code points from the first to the last"
+        " have.\n"
+        "A run is written as a triple, with the short name of the value;\n"
+        "the macro east-asian-width-run-table makes the list of runs from\n"
+        "the triples.\n"
+        "The runs are maximal and in order, and cover every code point.\n"
+        "The code points that the file does not list have the value N\n"
+        "(Neutral), as its @missing line says; the file lists the\n"
+        "unassigned code points whose value is W.\n"
+        "%d runs.  Code points per value:" % len(runs))
+    for v in EAST_ASIAN_WIDTHS:
+        book.comment("  %-2s %7d" % (v, count[v]))
+    book.blank()
+    const = book.run_table("east-asian-width",
+                           "east-asian-width-run-table",
+                           "east-asian-width-run-list-covers-p", runs,
+                           lambda v: [v])
+    book.comment("The number of code points that have each value.")
+    book.blank()
+    for v in EAST_ASIAN_WIDTHS:
+        book.assert_range_list_size(
+            ["(east-asian-width-run-list-ranges",
+             " (east-asian-width-%s)" % EAST_ASIAN_WIDTH_NAMES[v],
+             " %s)" % const],
+            count[v])
+    return book
+
+
+def book_joining_type(version, sources):
+    source = sources["extracted/DerivedJoiningType.txt"]
+    aliases = parse_value_aliases(sources["PropertyValueAliases.txt"])
+    book = Book(version, "joining-type",
+                "Joining_Type, from extracted/DerivedJoiningType.txt.",
+                [source], ["joining-type-tables"],
+                ["std/util/defconsts"])
+    parsed = parse_property_file(source)
+    if [(lo, hi, fields) for lo, hi, fields in parsed[1]] != \
+       [(0, NUM_CP - 1, ["Non_Joining"])]:
+        die("%s: the @missing lines are not the one line that gives"
+            " Non_Joining to every code point" % source.relpath)
+    value = enumerated_property(source, parsed)
+    # The data lines give short names; the @missing line gives a long name.
+    short = {}
+    for v in set(value):
+        if ("jt", v) not in aliases:
+            die("%s: unknown joining type %r" % (source.relpath, v))
+        short[v] = aliases[("jt", v)][0]
+    value = [short[v] for v in value]
+    if not set(value) <= set(JOINING_TYPES):
+        die("%s: a value is not one of the six of Joining_Type"
+            % source.relpath)
+    runs = to_runs(value)
+    count = {v: 0 for v in JOINING_TYPES}
+    for lo, hi, v in runs:
+        count[v] += hi - lo + 1
+    book.comment(
+        "The Joining_Type of every code point, as a list of runs:\n"
+        "each run is a first code point, a last code point,\n"
+        "and the value that all the code points from the first to the last"
+        " have.\n"
+        "A run is written as a triple, with the short name of the value;\n"
+        "the macro joining-type-run-table makes the list of runs from\n"
+        "the triples.\n"
+        "The runs are maximal and in order, and cover every code point.\n"
+        "The code points that the file does not list have the value U\n"
+        "(Non_Joining), as its @missing line says.  Besides the values\n"
+        "of ArabicShaping.txt, the file gives the value T (Transparent)\n"
+        "to the code points that ArabicShaping.txt does not list and\n"
+        "whose General_Category is Mn, Me or Cf, as ArabicShaping.txt\n"
+        "says.\n"
+        "%d runs.  Code points per value:" % len(runs))
+    for v in JOINING_TYPES:
+        book.comment("  %-2s %7d" % (v, count[v]))
+    book.blank()
+    const = book.run_table("joining-type",
+                           "joining-type-run-table",
+                           "joining-type-run-list-covers-p", runs,
+                           lambda v: [v])
+    book.comment("The number of code points that have each value.")
+    book.blank()
+    for v in JOINING_TYPES:
+        book.assert_range_list_size(
+            ["(joining-type-run-list-ranges",
+             " (joining-type-%s)" % JOINING_TYPE_NAMES[v],
+             " %s)" % const],
+            count[v])
+    return book
+
+
+def book_line_break(version, sources):
+    source = sources["LineBreak.txt"]
+    book = Book(version, "line-break",
+                "The code points whose Line_Break is AI, from LineBreak.txt.",
+                [source], ["ranges"], ["std/util/defconsts"])
+    value = enumerated_property(source, parse_property_file(source))
+    if "AI" not in value:
+        die("%s: no code point has the value AI" % source.relpath)
+    book.comment(
+        "The code points whose Line_Break is AI, Ambiguous (Alphabetic or\n"
+        "Ideographic), in the terms of UAX #14.\n"
+        "The other values of Line_Break are not recorded.")
+    book.blank()
+    book.range_list("line-break-ai", [v == "AI" for v in value],
+                    "Line_Break=AI")
+    return book
+
+
 def book_indic_syllabic_category(version, sources):
     source = sources["IndicSyllabicCategory.txt"]
     book = Book(version, "indic-syllabic-category",
@@ -2381,12 +2650,12 @@ def book_indic_syllabic_category(version, sources):
     return book
 
 
-def book_grapheme_break_test(version, sources):
-    source = sources["auxiliary/GraphemeBreakTest.txt"]
-    book = Book(version, "grapheme-break-test",
-                "The test of the extended grapheme clusters,"
-                " auxiliary/GraphemeBreakTest.txt.",
-                [source], [], [])
+def book_break_test(version, source, name, title, section, rules_map,
+                    breaking, breaking_names, sot_eot):
+    """The book of a test file of UAX #29, such as GraphemeBreakTest.txt:
+    for each line, the code points of its string and the rules that its
+    comment gives for the positions inside the string."""
+    book = Book(version, name, title, [source], [], [])
     tests = []
     for number, line in enumerate(source.lines, start=1):
         where = "%s:%d" % (source.relpath, number)
@@ -2411,27 +2680,27 @@ def book_grapheme_break_test(version, sources):
                 % where)
         rules = []
         for mark, n in zip(marks, numbers[1:-1]):
-            if n not in GRAPHEME_BREAK_RULES or mark not in "\u00f7\u00d7":
+            if n not in rules_map or mark not in "\u00f7\u00d7":
                 die("%s: unknown rule %s or mark %s" % (where, n, mark))
-            rule = GRAPHEME_BREAK_RULES[n]
-            if (mark == "\u00f7") != (rule in GRAPHEME_BREAKING_RULES):
+            rule = rules_map[n]
+            if (mark == "\u00f7") != (rule in breaking):
                 die("%s: the mark does not fit rule %s" % (where, n))
             rules.append(rule)
         tests.append((cps, rules))
     book.comment(
         "The lines of the file, in order: for each line,\n"
         "the code points of the string, and the rules of UAX #29,"
-        " Section 3.1.1,\nthat the comment of the line gives"
+        " Section %s,\nthat the comment of the line gives"
         " for the positions inside the string,\n"
-        "from left to right; the rules GB4, GB5 and GB999 break,"
+        "from left to right; the rules %s break,"
         " the others do not.\n"
         "The breaks of the line are where these rules break;"
         " this script checks it.\n"
         "The string of a line is never empty, and it always has a break"
-        " at its start\nand at its end (rules GB1 and GB2).\n"
-        "%d lines." % len(tests))
+        " at its start\nand at its end (rules %s).\n"
+        "%d lines." % (section, breaking_names, sot_eot, len(tests)))
     book.blank()
-    const = book.constant("grapheme-break-test")
+    const = book.constant(name)
     book.lines.append("(defconst %s" % const)
     first = True
     for cps, rules in tests:
@@ -2460,6 +2729,25 @@ def book_grapheme_break_test(version, sources):
     book.blank()
     book.assert_equal("(len %s)" % const, len(tests))
     return book
+
+
+def book_grapheme_break_test(version, sources):
+    return book_break_test(
+        version, sources["auxiliary/GraphemeBreakTest.txt"],
+        "grapheme-break-test",
+        "The test of the extended grapheme clusters,"
+        " auxiliary/GraphemeBreakTest.txt.",
+        "3.1.1", GRAPHEME_BREAK_RULES, GRAPHEME_BREAKING_RULES,
+        "GB4, GB5 and GB999", "GB1 and GB2")
+
+
+def book_word_break_test(version, sources):
+    return book_break_test(
+        version, sources["auxiliary/WordBreakTest.txt"],
+        "word-break-test",
+        "The test of the word boundaries, auxiliary/WordBreakTest.txt.",
+        "4.1.1", WORD_BREAK_RULES, WORD_BREAKING_RULES,
+        "WB3a, WB3b and WB999", "WB1 and WB2")
 
 
 def normalization_test_edits(old, new):
@@ -3563,6 +3851,7 @@ BOOKS = [book_derived_core_properties,
          book_derived_combining_class,
          book_unicode_data,
          book_case_mappings,
+         book_case_folding,
          book_derived_normalization_props,
          book_derived_bidi_class,
          book_derived_general_category,
@@ -3582,8 +3871,12 @@ BOOKS = [book_derived_core_properties,
          book_grapheme_break_property,
          book_grapheme_break_test,
          book_word_break_property,
+         book_word_break_test,
          book_hangul_syllable_type,
          book_indic_syllabic_category,
+         book_east_asian_width,
+         book_line_break,
+         book_joining_type,
          book_emoji_sequences,
          book_variation_sequences]
 

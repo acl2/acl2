@@ -401,7 +401,9 @@
    (xdoc::p
     "This is the type of the tables of the properties
      @('Simple_Uppercase_Mapping'), @('Simple_Lowercase_Mapping')
-     and @('Simple_Titlecase_Mapping') (see @(see case-mappings)).
+     and @('Simple_Titlecase_Mapping') (see @(see case-mappings)),
+     and of the property @('Simple_Case_Folding')
+     (see @(see case-folding)).
      For example, the @('Simple_Uppercase_Mapping') of
      U+0061 LATIN SMALL LETTER A is
      U+0041 LATIN CAPITAL LETTER A."))
@@ -421,6 +423,41 @@
     "The result is @('nil') if the code point is not in the map."))
   (b* (((mv in? mapping) (tmap::lookup? (code-point-fix cp)
                                            (simple-case-mapping-map-fix map))))
+    (if in? mapping nil))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(fty::deftmap case-folding-map
+  :short "Fixtype of maps from code points to sequences of code points,
+          for the full case foldings."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the type of the tables of the lines
+     with the status @('F') of the file @('CaseFolding.txt')
+     (see @(see case-folding)).
+     For example, the full case folding of
+     U+00DF LATIN SMALL LETTER SHARP S
+     is two U+0073 LATIN SMALL LETTER S."))
+  :key-type code-point
+  :val-type code-point-list
+  :pred case-folding-mapp)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define case-folding-map-lookup ((cp code-point-p)
+                                 (map case-folding-mapp))
+  :returns (mapping code-point-listp)
+  :short "Look up a code point in a map of full case foldings."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The result is @('nil') if the code point is not in the map.
+     The sequences in the maps of the generated tables are not empty,
+     so there @('nil') means that the code point is not in the map."))
+  (b* (((mv in? mapping) (tmap::lookup? (code-point-fix cp)
+                                           (case-folding-map-fix map))))
     (if in? mapping nil))
   :hooks (:fix))
 

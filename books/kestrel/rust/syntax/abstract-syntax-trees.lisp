@@ -236,12 +236,22 @@
    (xdoc::p
     "This is @('TUPLE_INDEX'), an integer literal token.
      As in rustc's parser, it can have any radix and leading zeros;
-     its suffix is checked separately (see @(see grammaticality)).
-     A tuple index can also be half of a float literal token
-     that the parser splits, as in @('t.0.1');
-     its literal then has the digits of that half."))
+     its suffix is checked separately (see @(see grammaticality)).")
+   (xdoc::p
+    "After the @('.') of an expression, rustc's parser also reads
+     a float literal token as tuple indices,
+     and we follow it, so the literal is a @(tsee lit):
+     a float literal without @('.') is one index, as in @('t.1e2');
+     a float literal with @('.') is split at the @('.'),
+     into two indices, as in @('t.0.1') and @('t.1.2e3'),
+     whose literals have the text of each half
+     (the first is an integer literal,
+     the second an integer literal or a float literal with an exponent,
+     with the suffix of the token),
+     or, if nothing follows the @('.'), as in @('t.1.'),
+     into an index and a @('.')."))
   ((info node-info)
-   (literal int-lit))
+   (literal lit))
   :pred tuple-indexp)
 
 ;;;;;;;;;;;;;;;;;;;;
@@ -638,10 +648,24 @@
        @('or-or') says that the empty parameters are written @('||'),
        as one token.
        In a struct expression, @('base') is the expression after @('..'),
-       if there is one, and @('final-comma') says whether a comma
-       follows the last field when there is no base.
+       if there is one;
+       @('et-cetera') says that @('..') is written without an expression,
+       which rustc's parser accepts (it is the form of the assignee
+       of a destructuring assignment, as in @('S { a, .. } = s'));
+       and @('final-comma') says whether a comma
+       follows the last field when there is no @('..').
+       In a field expression, the name is a path identifier segment:
+       rustc's parser reads the name after @('.') as the segment of a path,
+       so it can be @('self'), @('super'), @('crate'), or @('Self'),
+       as in @('x.self'), which a later check rejects.
        In a compound assignment expression,
-       the operator is the one before @('=')."))
+       the operator is the one before @('=').
+       In an if let expression and in a predicate pattern loop expression,
+       @('let-attrs') are the outer attributes
+       between @('if') or @('while') and @('let'),
+       which rustc's parser accepts (as in @('if #[a] let x = y {}'))
+       and puts on the @('let'), which it reads as an expression;
+       the Reference has no attributes there."))
     (:literal-expression ((info node-info)
                           (attrs attribute-list)
                           (literal literal))
@@ -737,6 +761,7 @@
                           (path path-in-expression)
                           (fields struct-expr-field-list)
                           (base expression-option)
+                          (et-cetera bool)
                           (final-comma bool))
      :base-name struct-expr-struct)
     (:call-expression ((info node-info)
@@ -755,7 +780,7 @@
     (:field-expression ((info node-info)
                         (attrs attribute-list)
                         (expression expression)
-                        (name identifier))
+                        (name path-ident-segment))
      :base-name field-expression)
     (:closure-expression ((info node-info)
                           (attrs attribute-list)
@@ -841,6 +866,7 @@
     (:predicate-pattern-loop-expression ((info node-info)
                                          (attrs attribute-list)
                                          (label lifetime-option)
+                                         (let-attrs attribute-list)
                                          (pattern pattern)
                                          (scrutinee expression)
                                          (block block-expression))
@@ -865,6 +891,7 @@
      :base-name if-expression)
     (:if-let-expression ((info node-info)
                          (attrs attribute-list)
+                         (let-attrs attribute-list)
                          (pattern pattern)
                          (scrutinee expression)
                          (block block-expression)
