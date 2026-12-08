@@ -154,6 +154,7 @@ inst_size3 -
 inst_size4 - 
 koggestone - 
 nested - 
+nonblk_rhs - nonblocking assignment RHS and select indices read pre-update values, not earlier nonblocking writes in the same block
 param - 
 paraminst - 
 paramtypes - 
