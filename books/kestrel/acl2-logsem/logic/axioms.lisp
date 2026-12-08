@@ -13,6 +13,8 @@
 (include-book "abbreviations")
 (include-book "common-lisp-symbols")
 
+(local (include-book "std/lists/sets" :dir :system))
+
 (acl2::controlled-configuration)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -645,7 +647,13 @@
         (axiom-symbol-listp-def)
         (axiom-member-equal-def)
         (axiom-no-duplicatesp-equal-def)
-        (axiom-bad-atom-def)))
+        (axiom-bad-atom-def))
+
+  ///
+
+  (defruled formp-when-member-of-formula-axioms
+    (implies (member-equal form (formula-axioms))
+             (formp form))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1650,4 +1658,10 @@
         (axiom-symbol-package-name-intern-in-package-of-symbol)
         (axiom-intern-in-package-of-symbol-is-identity)
         ;; TODO: add more
-  ))
+  )
+
+  ///
+
+  (defruled ltermp-when-member-of-term-axioms
+    (implies (member-equal term (term-axioms))
+             (ltermp term))))
