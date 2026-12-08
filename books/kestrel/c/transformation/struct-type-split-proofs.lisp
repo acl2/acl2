@@ -779,91 +779,28 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "This says that the two stores are the same, except that
-     if the old one has the old struct object,
-     then the new one has, instead, the new left and right struct objects,
-     and the values of those three objects are related by
-     @(tsee stsp-value-splitp),
-     to which we pass the tags and member types
-     of the old, left new, and right new struct types."))
-  (b* (((stsp-mapping mapping) mapping)
+    "This is a wrapper of @(tsee stsp-static-splitp),
+     to which it passes the mapping."))
+  (b* ((mapping (stsp-mapping-fix mapping))
+       ((stsp-mapping mapping) mapping)
        (event
         `(define static-equivp ((old-static c::scopep)
                                 (new-static c::scopep))
            :returns (yes/no booleanp
                             :hints
                             (("Goal"
-                              :induct t
-                              :in-theory '(booleanp-compound-recognizer
-                                           static-equivp
-                                           (:t omap::emptyp)))))
-           (b* (((when (omap::emptyp (c::scope-fix old-static)))
-                 (omap::emptyp (c::scope-fix new-static)))
-                ((mv var old-val) (omap::head old-static)))
-             (if (equal var ',mapping.old-name)
-                 (b* ((newl-var ',mapping.newl-name)
-                      (newr-var ',mapping.newr-name)
-                      (newl-var+val
-                       (omap::assoc newl-var (c::scope-fix new-static)))
-                      (newr-var+val
-                       (omap::assoc newr-var (c::scope-fix new-static)))
-                      ((unless (and newl-var+val newr-var+val)) nil)
-                      (newl-val (cdr newl-var+val))
-                      (newr-val (cdr newr-var+val))
-                      ((unless (stsp-value-splitp old-val
-                                                  newl-val
-                                                  newr-val
-                                                  ',mapping.old-tag
-                                                  ',mapping.newl-tag
-                                                  ',mapping.newr-tag
-                                                  ',mapping.old-memtypes
-                                                  ',mapping.newl-memtypes
-                                                  ',mapping.newr-memtypes))
-                       nil)
-                      (old-static (omap::tail old-static))
-                      (new-static
-                       (omap::delete newl-var (c::scope-fix new-static)))
-                      (new-static
-                       (omap::delete newr-var (c::scope-fix new-static))))
-                   (static-equivp old-static new-static))
-               (b* ((new-var+val
-                     (omap::assoc var (c::scope-fix new-static)))
-                    ((unless new-var+val) nil)
-                    (new-val (cdr new-var+val))
-                    ((unless (equal old-val new-val)) nil)
-                    (old-static (omap::tail old-static))
-                    (new-static
-                     (omap::delete var (c::scope-fix new-static))))
-                 (static-equivp old-static new-static))))
-           :measure (acl2-count old-static)
-           :hints
-           (("Goal"
-             :in-theory '(c::emptyp-of-scope-fix-to-not-scope-or-emptyp
-                          omap::tail-count
-                          acl2::o<-when-o-finp-cheap
-                          acl2::o-finp-compound-recognizer
-                          (:t acl2-count))))
+                              :in-theory '(static-equivp
+                                           booleanp-of-stsp-static-splitp))))
+           (stsp-static-splitp old-static new-static ',mapping)
            :guard-simplify :limited
-           :guard-hints
-           (("Goal"
-             :in-theory '(c::mapp-when-scopep
-                          c::scope-fix-when-scopep
-                          c::scopep-of-delete
-                          c::scopep-of-tail
-                          c::valuep-of-cdr-of-assoc-scopep
-                          c::valuep-of-head-val-when-scopep
-                          (:t omap::assoc)
-                          (:e c::identp)
-                          (:e c::member-type-listp))))
+           :guard-hints (("Goal" :in-theory '((:e stsp-mappingp))))
            :hooks
            ((:fix
              :hints
              (("Goal"
-               :induct t
                :in-theory '(static-equivp
-                            c::scope-fix-when-scopep
-                            c::scopep-of-scope-fix
-                            c::emptyp-of-scope-fix-to-not-scope-or-emptyp)))))
+                            stsp-static-splitp-of-scope-fix-old-static
+                            stsp-static-splitp-of-scope-fix-new-static)))))
            ///
            (defruled struct-value-splitp-when-static-equivp
              (b* ((old-var+val (omap::assoc ',mapping.old-name old-static))
@@ -884,16 +821,18 @@
                                                 ',mapping.old-memtypes
                                                 ',mapping.newl-memtypes
                                                 ',mapping.newr-memtypes))))
-             :induct (static-equivp old-static new-static)
+             :use (:instance struct-value-splitp-when-stsp-static-splitp
+                             (mapping ',mapping))
              :in-theory '(static-equivp
-                          c::scope-fix-when-scopep
-                          c::scopep-of-tail
-                          c::scopep-of-delete
-                          omap::assoc-of-delete
-                          cdr-cons
-                          (:e equal)
-                          (:t omap::assoc))
-             :expand (omap::assoc ',mapping.old-name old-static))
+                          (:e stsp-mapping->old-tag)
+                          (:e stsp-mapping->newl-tag)
+                          (:e stsp-mapping->newr-tag)
+                          (:e stsp-mapping->old-memtypes)
+                          (:e stsp-mapping->newl-memtypes)
+                          (:e stsp-mapping->newr-memtypes)
+                          (:e stsp-mapping->old-name)
+                          (:e stsp-mapping->newl-name)
+                          (:e stsp-mapping->newr-name)))
            (defruled assoc-when-static-equivp
              (implies (and (c::scopep old-static)
                            (c::scopep new-static)
@@ -903,19 +842,12 @@
                            (not (equal var ',mapping.newr-name)))
                       (equal (omap::assoc var old-static)
                              (omap::assoc var new-static)))
-             :induct t
+             :use (:instance assoc-when-stsp-static-splitp
+                             (mapping ',mapping))
              :in-theory '(static-equivp
-                          c::scope-fix-when-scopep
-                          c::scopep-of-tail
-                          c::scopep-of-delete
-                          omap::assoc-of-delete
-                          omap::assoc-when-emptyp
-                          omap::car-of-assoc-when-assoc
-                          car-cons
-                          cdr-cons
-                          (:e equal)
-                          (:t omap::assoc))
-             :expand (omap::assoc var old-static)))))
+                          (:e stsp-mapping->old-name)
+                          (:e stsp-mapping->newl-name)
+                          (:e stsp-mapping->newr-name))))))
     event))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
