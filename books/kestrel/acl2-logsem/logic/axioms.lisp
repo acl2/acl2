@@ -1089,6 +1089,185 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define axiom-integer-0 ()
+  :returns (term ltermp)
+  :short "Integrality of zero."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 40 in [PDL:9.4],
+     and axiom @('integer-0') in [impl]."))
+  (.integerp (.zero)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-integer-1 ()
+  :returns (term ltermp)
+  :short "Integrality of one."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 41 in [PDL:9.4].
+     It has no corresponding axiom in [impl],
+     where @('integer-1') is a theorem."))
+  (.integerp (.one)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-0-<-1 ()
+  :returns (term ltermp)
+  :short "Ordering of zero and one."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 42 in [PDL:9.4].
+     It has no corresponding axiom in [impl],
+     where this inequality is built into type sets."))
+  (.< (.zero) (.one)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-integer-step ()
+  :returns (term ltermp)
+  :short "Closure of integers under successor and predecessor."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 43 in [PDL:9.4],
+     and axiom @('integer-step') in [impl]."))
+  (.implies (.integerp (?x))
+            (.and$ (.integerp (.add$ (?x) (.one)))
+                   (.integerp (.add$ (?x) (quote-int -1))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-lowest-terms ()
+  :returns (term ltermp)
+  :short "Numerators and denominators of rationals in lowest terms."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 44 in [PDL:9.4],
+     and axiom @('lowest-terms') in [impl]."))
+  (.implies (.and$ (.integerp (?n))
+                   (.rationalp (?x))
+                   (.integerp (?r))
+                   (.integerp (?q))
+                   (.< (.zero) (?n))
+                   (.equal (.numerator (?x)) (.mul$ (?n) (?r)))
+                   (.equal (.denominator (?x)) (.mul$ (?n) (?q))))
+            (.equal (?n) (.one))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-consp-cons ()
+  :returns (term ltermp)
+  :short "Type of @(tsee cons)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 45 in [PDL:9.5].
+     It has no corresponding axiom in [impl],
+     where this fact is built into type sets."))
+  (.consp (.cons (?x) (?y))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-car-cdr-elim ()
+  :returns (term ltermp)
+  :short "Reconstruction of pairs from their components."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 46 in [PDL:9.5],
+     and axiom @('car-cdr-elim') in [impl]."))
+  (.implies (.consp (?x))
+            (.equal (.cons (.car (?x)) (.cdr (?x))) (?x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-car-cons ()
+  :returns (term ltermp)
+  :short "First component of a pair."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 47 in [PDL:9.5],
+     and axiom @('car-cons') in [impl]."))
+  (.equal (.car (.cons (?x) (?y)))
+          (?x)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-cdr-cons ()
+  :returns (term ltermp)
+  :short "Second component of a pair."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 48 in [PDL:9.5],
+     and axiom @('cdr-cons') in [impl]."))
+  (.equal (.cdr (.cons (?x) (?y)))
+          (?y)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-char-code-type ()
+  :returns (term ltermp)
+  :short "Type of @(tsee char-code)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 49 in [PDL:9.6],
+     while [impl] only has @('char-code-linear'),
+     which corresponds to the last conjunct;
+     the other two conjuncts are built into type sets."))
+  (.and$ (.integerp (.char-code (?x)))
+         (.<= (.zero) (.char-code (?x)))
+         (.< (.char-code (?x)) (quote-nat 256))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-code-char-type ()
+  :returns (term ltermp)
+  :short "Type of @(tsee code-char)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 50 in [PDL:9.6],
+     and axiom @('code-char-type') in [impl]."))
+  (.characterp (.code-char (?n))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-code-char-char-code-is-identity ()
+  :returns (term ltermp)
+  :short "Inversion of @(tsee char-code) by @(tsee code-char)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 51 in [PDL:9.6],
+     and axiom @('code-char-char-code-is-identity') in [impl]."))
+  (.implies (.characterp (?c))
+            (.equal (.code-char (.char-code (?c))) (?c))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-char-code-code-char-is-identity ()
+  :returns (term ltermp)
+  :short "Inversion of @(tsee code-char) by @(tsee char-code)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is axiom 52 in [PDL:9.6],
+     and axiom @('char-code-code-char-is-identity') in [impl]."))
+  (.implies (.and$ (.integerp (?n))
+                   (.<= (.zero) (?n))
+                   (.< (?n) (quote-nat 256)))
+            (.equal (.char-code (.code-char (?n))) (?n))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; TODO: add more term axioms
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1124,5 +1303,18 @@
         (axiom-realpart-complex)
         (axiom-imagpart-complex)
         (axiom-nonnegative-product)
+        (axiom-integer-0)
+        (axiom-integer-1)
+        (axiom-0-<-1)
+        (axiom-integer-step)
+        (axiom-lowest-terms)
+        (axiom-consp-cons)
+        (axiom-car-cdr-elim)
+        (axiom-car-cons)
+        (axiom-cdr-cons)
+        (axiom-char-code-type)
+        (axiom-code-char-type)
+        (axiom-code-char-char-code-is-identity)
+        (axiom-char-code-code-char-is-identity)
         ;; TODO: add more
   ))
