@@ -6835,7 +6835,7 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "The events are wrapped into a @(tsee progn).")
+    "The events are wrapped into an @(tsee encapsulate).")
    (xdoc::p
     "If no XDOC is to be generated,
      the events are also wrapped into @('xdoc::without-xdoc'),
@@ -6919,9 +6919,10 @@
                            (list minimality-event)
                            minimality-print-events))
        (event `(progn
-                 ,@(if xdocp
-                       all-events
-                     `((xdoc::without-xdoc ,@all-events)))
+                 (encapsulate ()
+                   ,@(if xdocp
+                         all-events
+                       `((xdoc::without-xdoc ,@all-events))))
                  (value-triple :invisible)))
        (event (restore-output? (eq (evmac-input-print-fix print) :all)
                                event)))
