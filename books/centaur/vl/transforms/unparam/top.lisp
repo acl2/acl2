@@ -2133,6 +2133,17 @@ for each usertype is stored in the res field.</p>"
             ;; (new-x vl-genblob-p)
             )
   :apply-to-generates vl-generates-finish-unparam
+  ;; Push the generate array's own scope around its blocks, as the unrolling
+  ;; (vl-generate-resolve) and the translation (vl-generate->svex-modules,
+  ;; centaur/sv/vl/moddb.lisp) do.  Without it, block k of every generate array
+  ;; of a module shares one elabscope (:def <module> / :index k), and a
+  ;; localparam declared under the same name in two sibling generate loops
+  ;; gets the first loop's value in the second loop.
+  :genarray-bindings
+  ((elabindex (vl-elabindex-push (make-vl-genblob :scopetype :vl-genarray
+                                                  :id x.name))))
+  :return-from-genarray-bindings
+  ((elabindex (vl-elabindex-undo)))
   (b* (((vl-genblob x) (vl-genblob-fix x))
        ((vl-simpconfig config))
        (elabindex (vl-elabindex-push x))
