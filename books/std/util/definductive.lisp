@@ -5531,7 +5531,10 @@
              (defind-gen-ind-fns-print-events pred-infos name)))
        ((when (endp (cdr pred-infos)))
         (b* ((induction-thm
-              (defind-induction-thm-name pred-info1.name name)))
+              (defind-induction-thm-name pred-info1.name name))
+             (thm-print-event?
+              (and (evmac-input-print->= print :result)
+                   `((cw-event "Theorem ~x0.~%" ',induction-thm)))))
           (mv
            (list `(define ,fn-name1 (,@pred-info1.formals)
                     ,@(and xdocp
@@ -5551,7 +5554,7 @@
                     ((:induction
                       :pattern (,pred-info1.name ,@pred-info1.formals)
                       :scheme (,fn-name1 ,@pred-info1.formals)))))
-           print-events)))
+           (append print-events thm-print-event?))))
        (clique-name (defind-ind-fn-clique-name pred-info1.name name))
        (defines-event
          `(defines ,clique-name
