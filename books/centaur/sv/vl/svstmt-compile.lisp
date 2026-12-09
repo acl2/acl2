@@ -1097,11 +1097,19 @@ exists there.</p>"
        (svstack (if blockingp
                     st.blkst
                   (cons st.nonblkst st.blkst)))
+       ;; Reads (the RHS and the LHS select indices) see the blocking state
+       ;; only: in Verilog, the RHS of a nonblocking assignment is evaluated
+       ;; before any of the block's nonblocking updates take effect.  Composing
+       ;; with (cons nonblkst blkst) made "v0 <= a; v1 <= v0;" give v1 the new
+       ;; v0, as if blocking.  The variable's current value for a partial write
+       ;; (var-value below) still comes from SVSTACK, so that several
+       ;; nonblocking writes to parts of one variable accumulate.
+       (rdstack st.blkst)
        (lhs-indices (if xcond
                         (4veclist-quote (svexlist-xeval (svex-select->indices write.lhs)))
                       (svexlist-maskfree-rewrite
-                       (svexlist-compose-svstack (svex-select->indices write.lhs) svstack))))
-       (rhs (svex-compose-svstack write.rhs svstack))
+                       (svexlist-compose-svstack (svex-select->indices write.lhs) rdstack))))
+       (rhs (svex-compose-svstack write.rhs rdstack))
        (rhs (if (and (eq nb-delayp t)
                      (not blockingp))
                 (svex-add-delay rhs 1)

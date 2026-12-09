@@ -155,166 +155,6 @@
           c::member-type-list->name-list-of-member-types-of-member-values
           (c::x (c::value-struct->members val)))))
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define c::struct-value-splitp ((old-val c::valuep)
-                                (newl-val c::valuep)
-                                (newr-val c::valuep)
-                                (old-tag c::identp)
-                                (newl-tag c::identp)
-                                (newr-tag c::identp)
-                                (old-members c::member-type-listp)
-                                (newl-members c::member-type-listp)
-                                (newr-members c::member-type-listp))
-  :returns (yes/no booleanp)
-  :short "Check if a struct value is split into two."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "We put this in the @('C') package
-     because it pertains to the language formalization
-     and is more general than C-to-C transformations.")
-   (xdoc::p
-    "We check whether the value @('old-val')
-     is split into the new values @('newl-val') and @('newr-val'),
-     where the @('l') and @('r') after @('new') stand for `left' and `right'.
-     By `split' we mean that the members (names and values) of @('old-val')
-     have been divided between @('newl-val') and @('newr-val'),
-     which have no extra members other than the ones from @('old-val').
-     We also check that each value has the given tag
-     and the given members with associated types,
-     and that it has no flexible array member."))
-  (and (c::struct-valuep old-val old-tag old-members nil)
-       (c::struct-valuep newl-val newl-tag newl-members nil)
-       (c::struct-valuep newr-val newr-tag newr-members nil)
-       (c::struct-value-splitp-loop (c::value-struct->members old-val)
-                                    (c::value-struct->members newl-val)
-                                    (c::value-struct->members newr-val)))
-  :guard-hints
-  (("Goal" :in-theory (enable c::value-kind-when-struct-valuep)))
-  :prepwork
-  ((define c::struct-value-splitp-loop ((old-memvals c::member-value-listp)
-                                        (newl-memvals c::member-value-listp)
-                                        (newr-memvals c::member-value-listp))
-     :returns (yes/no booleanp)
-     :parents nil
-     (b* (((when (endp old-memvals))
-           (and (endp newl-memvals)
-                (endp newr-memvals)))
-          (old-memval (car old-memvals)))
-       (cond ((member-equal (c::member-value-fix old-memval)
-                            (c::member-value-list-fix newl-memvals))
-              (and (not (member-equal (c::member-value-fix old-memval)
-                                      (c::member-value-list-fix newr-memvals)))
-                   (c::struct-value-splitp-loop (cdr old-memvals)
-                                                (cdr newl-memvals)
-                                                newr-memvals)))
-             ((member-equal (c::member-value-fix old-memval)
-                            (c::member-value-list-fix newr-memvals))
-              (and (not (member-equal (c::member-value-fix old-memval)
-                                      (c::member-value-list-fix newl-memvals)))
-                   (c::struct-value-splitp-loop (cdr old-memvals)
-                                                newl-memvals
-                                                (cdr newr-memvals))))
-             (t nil)))
-     :hooks
-     ((:fix :hints (("Goal"
-                     :induct t
-                     :in-theory (enable c::member-value-list-fix)))))
-
-     ///
-
-     (defruled c::value-struct-read-aux-when-struct-value-splitp-loop
-       (implies (and (c::struct-value-splitp-loop old-memvals
-                                                  newl-memvals
-                                                  newr-memvals)
-                     (no-duplicatesp-equal
-                      (c::member-value-list->name-list old-memvals)))
-                (and (implies (member-equal
-                               (c::ident-fix name)
-                               (c::member-value-list->name-list newl-memvals))
-                              (equal
-                               (c::value-struct-read-aux name newl-memvals)
-                               (c::value-struct-read-aux name old-memvals)))
-                     (implies (member-equal
-                               (c::ident-fix name)
-                               (c::member-value-list->name-list newr-memvals))
-                              (equal
-                               (c::value-struct-read-aux name newr-memvals)
-                               (c::value-struct-read-aux name old-memvals)))))
-       :induct t
-       :enable (c::value-struct-read-aux
-                c::member-value-list->name-list
-                c::member-value-list-fix
-                c::member-value->name-in-name-list-when-member-value-in-list
-                no-duplicatesp-equal
-                member-equal
-                lemma)
-       :prep-lemmas
-       ((defruled lemma
-          (implies (and (c::struct-value-splitp-loop old-memvals
-                                                     newl-memvals
-                                                     newr-memvals)
-                        (no-duplicatesp-equal
-                         (c::member-value-list->name-list old-memvals)))
-                   (and (subsetp-equal
-                         (c::member-value-list->name-list newl-memvals)
-                         (c::member-value-list->name-list old-memvals))
-                        (subsetp-equal
-                         (c::member-value-list->name-list newr-memvals)
-                         (c::member-value-list->name-list old-memvals))))
-          :rule-classes :forward-chaining
-          :induct t
-          :enable (c::member-value-list->name-list
-                   c::member-value-list-fix
-                   c::member-value->name-in-name-list-when-member-value-in-list
-                   no-duplicatesp-equal
-                   subsetp-equal
-                   member-equal))))))
-
-  ///
-
-  (defruled c::struct-valuep-when-struct-value-splitp
-    (implies (c::struct-value-splitp old-val
-                                     newl-val
-                                     newr-val
-                                     old-tag
-                                     newl-tag
-                                     newr-tag
-                                     old-members
-                                     newl-members
-                                     newr-members)
-             (and (c::struct-valuep old-val old-tag old-members nil)
-                  (c::struct-valuep newl-val newl-tag newl-members nil)
-                  (c::struct-valuep newr-val newr-tag newr-members nil)))
-    :rule-classes :forward-chaining)
-
-  (defruled c::value-struct-read-when-struct-value-splitp
-    (implies (and (c::struct-value-splitp old-val
-                                          newl-val
-                                          newr-val
-                                          old-tag
-                                          newl-tag
-                                          newr-tag
-                                          old-members
-                                          newl-members
-                                          newr-members)
-                  (no-duplicatesp-equal
-                   (c::member-type-list->name-list old-members)))
-             (and (implies (c::member-type-lookup name newl-members)
-                           (equal (c::value-struct-read name newl-val)
-                                  (c::value-struct-read name old-val)))
-                  (implies (c::member-type-lookup name newr-members)
-                           (equal (c::value-struct-read name newr-val)
-                                  (c::value-struct-read name old-val)))))
-    :enable (c::value-struct-read
-             c::member-value-list->name-list-when-struct-valuep
-             c::member-type-lookup-iff-name-in-name-list)
-    :use (:instance c::value-struct-read-aux-when-struct-value-splitp-loop
-                    (old-memvals (c::value-struct->members old-val))
-                    (newl-memvals (c::value-struct->members newl-val))
-                    (newr-memvals (c::value-struct->members newr-val)))))
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define stsp-process-const-old/new (const (name symbolp) (wrld plist-worldp))
@@ -539,6 +379,254 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define stsp-value-splitp ((old-val c::valuep)
+                           (newl-val c::valuep)
+                           (newr-val c::valuep)
+                           (old-tag c::identp)
+                           (newl-tag c::identp)
+                           (newr-tag c::identp)
+                           (old-members c::member-type-listp)
+                           (newl-members c::member-type-listp)
+                           (newr-members c::member-type-listp))
+  :returns (yes/no booleanp)
+  :short "Check if a struct value is split into two."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "We check whether the value @('old-val')
+     is split into the new values @('newl-val') and @('newr-val'),
+     where the @('l') and @('r') after @('new') stand for `left' and `right'.
+     By `split' we mean that the members (names and values) of @('old-val')
+     have been divided between @('newl-val') and @('newr-val'),
+     which have no extra members other than the ones from @('old-val').
+     We also check that each value has the given tag
+     and the given members with associated types,
+     and that it has no flexible array member."))
+  (and (c::struct-valuep old-val old-tag old-members nil)
+       (c::struct-valuep newl-val newl-tag newl-members nil)
+       (c::struct-valuep newr-val newr-tag newr-members nil)
+       (stsp-value-splitp-loop (c::value-struct->members old-val)
+                               (c::value-struct->members newl-val)
+                               (c::value-struct->members newr-val)))
+  :guard-hints
+  (("Goal" :in-theory (enable c::value-kind-when-struct-valuep)))
+  :prepwork
+  ((define stsp-value-splitp-loop ((old-memvals c::member-value-listp)
+                                   (newl-memvals c::member-value-listp)
+                                   (newr-memvals c::member-value-listp))
+     :returns (yes/no booleanp)
+     :parents nil
+     (b* (((when (endp old-memvals))
+           (and (endp newl-memvals)
+                (endp newr-memvals)))
+          (old-memval (car old-memvals)))
+       (cond ((member-equal (c::member-value-fix old-memval)
+                            (c::member-value-list-fix newl-memvals))
+              (and (not (member-equal (c::member-value-fix old-memval)
+                                      (c::member-value-list-fix newr-memvals)))
+                   (stsp-value-splitp-loop (cdr old-memvals)
+                                           (cdr newl-memvals)
+                                           newr-memvals)))
+             ((member-equal (c::member-value-fix old-memval)
+                            (c::member-value-list-fix newr-memvals))
+              (and (not (member-equal (c::member-value-fix old-memval)
+                                      (c::member-value-list-fix newl-memvals)))
+                   (stsp-value-splitp-loop (cdr old-memvals)
+                                           newl-memvals
+                                           (cdr newr-memvals))))
+             (t nil)))
+     :hooks
+     ((:fix :hints (("Goal"
+                     :induct t
+                     :in-theory (enable c::member-value-list-fix)))))
+
+     ///
+
+     (defruled value-struct-read-aux-when-stsp-value-splitp-loop
+       (implies (and (stsp-value-splitp-loop old-memvals
+                                             newl-memvals
+                                             newr-memvals)
+                     (no-duplicatesp-equal
+                      (c::member-value-list->name-list old-memvals)))
+                (and (implies (member-equal
+                               (c::ident-fix name)
+                               (c::member-value-list->name-list newl-memvals))
+                              (equal
+                               (c::value-struct-read-aux name newl-memvals)
+                               (c::value-struct-read-aux name old-memvals)))
+                     (implies (member-equal
+                               (c::ident-fix name)
+                               (c::member-value-list->name-list newr-memvals))
+                              (equal
+                               (c::value-struct-read-aux name newr-memvals)
+                               (c::value-struct-read-aux name old-memvals)))))
+       :induct t
+       :enable (c::value-struct-read-aux
+                c::member-value-list->name-list
+                c::member-value-list-fix
+                c::member-value->name-in-name-list-when-member-value-in-list
+                no-duplicatesp-equal
+                member-equal
+                lemma)
+       :prep-lemmas
+       ((defruled lemma
+          (implies (and (stsp-value-splitp-loop old-memvals
+                                                newl-memvals
+                                                newr-memvals)
+                        (no-duplicatesp-equal
+                         (c::member-value-list->name-list old-memvals)))
+                   (and (subsetp-equal
+                         (c::member-value-list->name-list newl-memvals)
+                         (c::member-value-list->name-list old-memvals))
+                        (subsetp-equal
+                         (c::member-value-list->name-list newr-memvals)
+                         (c::member-value-list->name-list old-memvals))))
+          :rule-classes :forward-chaining
+          :induct t
+          :enable (c::member-value-list->name-list
+                   c::member-value-list-fix
+                   c::member-value->name-in-name-list-when-member-value-in-list
+                   no-duplicatesp-equal
+                   subsetp-equal
+                   member-equal))))))
+
+  ///
+
+  (defruled struct-valuep-when-stsp-value-splitp
+    (implies (stsp-value-splitp old-val
+                                newl-val
+                                newr-val
+                                old-tag
+                                newl-tag
+                                newr-tag
+                                old-members
+                                newl-members
+                                newr-members)
+             (and (c::struct-valuep old-val old-tag old-members nil)
+                  (c::struct-valuep newl-val newl-tag newl-members nil)
+                  (c::struct-valuep newr-val newr-tag newr-members nil)))
+    :rule-classes :forward-chaining)
+
+  (defruled value-struct-read-when-stsp-value-splitp
+    (implies (and (stsp-value-splitp old-val
+                                     newl-val
+                                     newr-val
+                                     old-tag
+                                     newl-tag
+                                     newr-tag
+                                     old-members
+                                     newl-members
+                                     newr-members)
+                  (no-duplicatesp-equal
+                   (c::member-type-list->name-list old-members)))
+             (and (implies (c::member-type-lookup name newl-members)
+                           (equal (c::value-struct-read name newl-val)
+                                  (c::value-struct-read name old-val)))
+                  (implies (c::member-type-lookup name newr-members)
+                           (equal (c::value-struct-read name newr-val)
+                                  (c::value-struct-read name old-val)))))
+    :enable (c::value-struct-read
+             c::member-value-list->name-list-when-struct-valuep
+             c::member-type-lookup-iff-name-in-name-list)
+    :use (:instance value-struct-read-aux-when-stsp-value-splitp-loop
+                    (old-memvals (c::value-struct->members old-val))
+                    (newl-memvals (c::value-struct->members newl-val))
+                    (newr-memvals (c::value-struct->members newr-val)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define stsp-static-splitp ((old-static c::scopep)
+                            (new-static c::scopep)
+                            (mapping stsp-mappingp))
+  :returns (yes/no booleanp)
+  :short "Check if certain struct values in a static store
+          are split into two in another static store."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This relates the old static store (i.e. before the STS transformation)
+     to the new static store (i.e. after the STS transformation).
+     The mapping given as input specifies the struct type being split
+     as well as the global struct object and its splitting into two.
+     We check that the two static stores are identical,
+     except that, if the old static store includes the old struct object,
+     then the new static store includes the new struct objects instead;
+     and we also check that the values are split."))
+  (b* (((stsp-mapping mapping))
+       ((when (omap::emptyp (c::scope-fix old-static)))
+        (omap::emptyp (c::scope-fix new-static)))
+       ((mv var old-val) (omap::head old-static)))
+    (if (equal var mapping.old-name)
+        (b* ((newl-var+val (omap::assoc mapping.newl-name
+                                        (c::scope-fix new-static)))
+             (newr-var+val (omap::assoc mapping.newr-name
+                                        (c::scope-fix new-static)))
+             ((unless (and newl-var+val newr-var+val)) nil)
+             (newl-val (cdr newl-var+val))
+             (newr-val (cdr newr-var+val))
+             ((unless (stsp-value-splitp old-val
+                                         newl-val
+                                         newr-val
+                                         mapping.old-tag
+                                         mapping.newl-tag
+                                         mapping.newr-tag
+                                         mapping.old-memtypes
+                                         mapping.newl-memtypes
+                                         mapping.newr-memtypes))
+              nil)
+             (old-static (omap::tail old-static))
+             (new-static (omap::delete mapping.newl-name
+                                       (c::scope-fix new-static)))
+             (new-static (omap::delete mapping.newr-name
+                                       (c::scope-fix new-static))))
+          (stsp-static-splitp old-static new-static mapping))
+      (b* ((new-var+val (omap::assoc var (c::scope-fix new-static)))
+           ((unless new-var+val) nil)
+           (new-val (cdr new-var+val))
+           ((unless (equal old-val new-val)) nil)
+           (old-static (omap::tail old-static))
+           (new-static (omap::delete var (c::scope-fix new-static))))
+        (stsp-static-splitp old-static new-static mapping))))
+  :measure (acl2-count old-static)
+
+  ///
+
+  (defruled struct-value-splitp-when-stsp-static-splitp
+    (b* (((stsp-mapping mapping))
+         (old-var+val (omap::assoc mapping.old-name old-static))
+         (newl-var+val (omap::assoc mapping.newl-name new-static))
+         (newr-var+val (omap::assoc mapping.newr-name new-static)))
+      (implies (and (stsp-static-splitp old-static new-static mapping)
+                    (c::scopep old-static)
+                    (c::scopep new-static)
+                    old-var+val)
+               (and newl-var+val
+                    newr-var+val
+                    (stsp-value-splitp (cdr old-var+val)
+                                       (cdr newl-var+val)
+                                       (cdr newr-var+val)
+                                       mapping.old-tag
+                                       mapping.newl-tag
+                                       mapping.newr-tag
+                                       mapping.old-memtypes
+                                       mapping.newl-memtypes
+                                       mapping.newr-memtypes))))
+    :induct (stsp-static-splitp old-static new-static mapping))
+
+  (defruled assoc-when-stsp-static-splitp
+    (b* (((stsp-mapping mapping)))
+      (implies (and (c::scopep old-static)
+                    (c::scopep new-static)
+                    (stsp-static-splitp old-static new-static mapping)
+                    (not (equal var mapping.old-name))
+                    (not (equal var mapping.newl-name))
+                    (not (equal var mapping.newr-name)))
+               (equal (omap::assoc var old-static)
+                      (omap::assoc var new-static))))
+    :induct (stsp-static-splitp old-static new-static mapping)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define stsp-check-struct-type-declon ((declon declonp))
   :guard (and (declon-unambp declon)
               (declon-annop declon))
@@ -685,153 +773,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define stsp-static-equiv ((mapping stsp-mappingp))
-  :returns (event pseudo-event-formp)
-  :short "Generate the equivalence predicate on old and new static store."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This says that the two stores are the same, except that
-     if the old one has the old struct object,
-     then the new one has, instead, the new left and right struct objects,
-     and the values of those three objects are related by
-     @(tsee c::struct-value-splitp),
-     to which we pass the tags and member types
-     of the old, left new, and right new struct types."))
-  (b* (((stsp-mapping mapping) mapping)
-       (event
-        `(define static-equivp ((old-static c::scopep)
-                                (new-static c::scopep))
-           :returns (yes/no booleanp
-                            :hints
-                            (("Goal"
-                              :induct t
-                              :in-theory '(booleanp-compound-recognizer
-                                           static-equivp
-                                           (:t omap::emptyp)))))
-           (b* (((when (omap::emptyp (c::scope-fix old-static)))
-                 (omap::emptyp (c::scope-fix new-static)))
-                ((mv var old-val) (omap::head old-static)))
-             (if (equal var ',mapping.old-name)
-                 (b* ((newl-var ',mapping.newl-name)
-                      (newr-var ',mapping.newr-name)
-                      (newl-var+val
-                       (omap::assoc newl-var (c::scope-fix new-static)))
-                      (newr-var+val
-                       (omap::assoc newr-var (c::scope-fix new-static)))
-                      ((unless (and newl-var+val newr-var+val)) nil)
-                      (newl-val (cdr newl-var+val))
-                      (newr-val (cdr newr-var+val))
-                      ((unless (c::struct-value-splitp old-val
-                                                       newl-val
-                                                       newr-val
-                                                       ',mapping.old-tag
-                                                       ',mapping.newl-tag
-                                                       ',mapping.newr-tag
-                                                       ',mapping.old-memtypes
-                                                       ',mapping.newl-memtypes
-                                                       ',mapping.newr-memtypes))
-                       nil)
-                      (old-static (omap::tail old-static))
-                      (new-static
-                       (omap::delete newl-var (c::scope-fix new-static)))
-                      (new-static
-                       (omap::delete newr-var (c::scope-fix new-static))))
-                   (static-equivp old-static new-static))
-               (b* ((new-var+val
-                     (omap::assoc var (c::scope-fix new-static)))
-                    ((unless new-var+val) nil)
-                    (new-val (cdr new-var+val))
-                    ((unless (equal old-val new-val)) nil)
-                    (old-static (omap::tail old-static))
-                    (new-static
-                     (omap::delete var (c::scope-fix new-static))))
-                 (static-equivp old-static new-static))))
-           :measure (acl2-count old-static)
-           :hints
-           (("Goal"
-             :in-theory '(c::emptyp-of-scope-fix-to-not-scope-or-emptyp
-                          omap::tail-count
-                          acl2::o<-when-o-finp-cheap
-                          acl2::o-finp-compound-recognizer
-                          (:t acl2-count))))
-           :guard-simplify :limited
-           :guard-hints
-           (("Goal"
-             :in-theory '(c::mapp-when-scopep
-                          c::scope-fix-when-scopep
-                          c::scopep-of-delete
-                          c::scopep-of-tail
-                          c::valuep-of-cdr-of-assoc-scopep
-                          c::valuep-of-head-val-when-scopep
-                          (:t omap::assoc)
-                          (:e c::identp)
-                          (:e c::member-type-listp))))
-           :hooks
-           ((:fix
-             :hints
-             (("Goal"
-               :induct t
-               :in-theory '(static-equivp
-                            c::scope-fix-when-scopep
-                            c::scopep-of-scope-fix
-                            c::emptyp-of-scope-fix-to-not-scope-or-emptyp)))))
-           ///
-           (defruled struct-value-splitp-when-static-equivp
-             (b* ((old-var+val (omap::assoc ',mapping.old-name old-static))
-                  (newl-var+val (omap::assoc ',mapping.newl-name new-static))
-                  (newr-var+val (omap::assoc ',mapping.newr-name new-static)))
-               (implies (and (static-equivp old-static new-static)
-                             (c::scopep old-static)
-                             (c::scopep new-static)
-                             old-var+val)
-                        (and newl-var+val
-                             newr-var+val
-                             (c::struct-value-splitp (cdr old-var+val)
-                                                     (cdr newl-var+val)
-                                                     (cdr newr-var+val)
-                                                     ',mapping.old-tag
-                                                     ',mapping.newl-tag
-                                                     ',mapping.newr-tag
-                                                     ',mapping.old-memtypes
-                                                     ',mapping.newl-memtypes
-                                                     ',mapping.newr-memtypes))))
-             :induct (static-equivp old-static new-static)
-             :in-theory '(static-equivp
-                          c::scope-fix-when-scopep
-                          c::scopep-of-tail
-                          c::scopep-of-delete
-                          omap::assoc-of-delete
-                          cdr-cons
-                          (:e equal)
-                          (:t omap::assoc))
-             :expand (omap::assoc ',mapping.old-name old-static))
-           (defruled assoc-when-static-equivp
-             (implies (and (c::scopep old-static)
-                           (c::scopep new-static)
-                           (static-equivp old-static new-static)
-                           (not (equal var ',mapping.old-name))
-                           (not (equal var ',mapping.newl-name))
-                           (not (equal var ',mapping.newr-name)))
-                      (equal (omap::assoc var old-static)
-                             (omap::assoc var new-static)))
-             :induct t
-             :in-theory '(static-equivp
-                          c::scope-fix-when-scopep
-                          c::scopep-of-tail
-                          c::scopep-of-delete
-                          omap::assoc-of-delete
-                          omap::assoc-when-emptyp
-                          omap::car-of-assoc-when-assoc
-                          car-cons
-                          cdr-cons
-                          (:e equal)
-                          (:t omap::assoc))
-             :expand (omap::assoc var old-static)))))
-    event))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 (define stsp-object-hyps ((mapping stsp-mappingp)
                           (old-compst-var symbolp)
                           (new-compst-var symbolp))
@@ -866,10 +807,12 @@
   (xdoc::topstring
    (xdoc::p
     "This says that
-     the static stores are equivalent,
+     the static stores are related by @(tsee stsp-static-splitp)
+     (to which we pass the mapping),
      the frame stacks are the same,
      and the heaps are the same."))
-  (b* (((stsp-mapping mapping) mapping)
+  (b* ((mapping (stsp-mapping-fix mapping))
+       ((stsp-mapping mapping) mapping)
        (obj-hyps (stsp-object-hyps mapping 'old-compst 'new-compst))
        (event
         `(define compustate-equivp ((old-compst c::compustatep)
@@ -880,14 +823,18 @@
                               :in-theory
                               '(booleanp-compound-recognizer
                                 compustate-equivp))))
-           (and (static-equivp (c::compustate->static old-compst)
-                               (c::compustate->static new-compst))
+           (and (stsp-static-splitp (c::compustate->static old-compst)
+                                    (c::compustate->static new-compst)
+                                    ',mapping)
                 (equal (c::compustate->frames old-compst)
                        (c::compustate->frames new-compst))
                 (equal (c::compustate->heap old-compst)
                        (c::compustate->heap new-compst)))
            :guard-simplify :limited
-           :guard-hints (("Goal" :in-theory '(c::scopep-of-compustate->static)))
+           :guard-hints
+           (("Goal"
+             :in-theory '(c::scopep-of-compustate->static
+                          (:e stsp-mappingp))))
            :hooks
            ((:fix
              :hints
@@ -903,8 +850,8 @@
                                        (c::push-frame frame new-compst))
                     (compustate-equivp old-compst new-compst))
              :in-theory
-             '(static-equivp-scope-equiv-congruence-on-new-static
-               static-equivp-scope-equiv-congruence-on-old-static
+             '(stsp-static-splitp-scope-equiv-congruence-on-new-static
+               stsp-static-splitp-scope-equiv-congruence-on-old-static
                compustate-equivp
                c::push-frame
                c::compustate->frames-of-compustate
@@ -922,8 +869,8 @@
                       (compustate-equivp (c::pop-frame old-compst)
                                          (c::pop-frame new-compst)))
              :in-theory
-             '(static-equivp-scope-equiv-congruence-on-new-static
-               static-equivp-scope-equiv-congruence-on-old-static
+             '(stsp-static-splitp-scope-equiv-congruence-on-new-static
+               stsp-static-splitp-scope-equiv-congruence-on-old-static
                compustate-equivp
                c::pop-frame
                c::compustate->frames-of-compustate
@@ -945,15 +892,15 @@
                     new-compst)))
                (implies (and (compustate-equivp old-compst new-compst)
                              ,@obj-hyps)
-                        (c::struct-value-splitp old-val
-                                                newl-val
-                                                newr-val
-                                                ',mapping.old-tag
-                                                ',mapping.newl-tag
-                                                ',mapping.newr-tag
-                                                ',mapping.old-memtypes
-                                                ',mapping.newl-memtypes
-                                                ',mapping.newr-memtypes)))
+                        (stsp-value-splitp old-val
+                                           newl-val
+                                           newr-val
+                                           ',mapping.old-tag
+                                           ',mapping.newl-tag
+                                           ',mapping.newr-tag
+                                           ',mapping.old-memtypes
+                                           ',mapping.newl-memtypes
+                                           ',mapping.newr-memtypes)))
              :use ((:instance
                     c::read-object-when-compustate-has-static-var-with-type-p
                     (var ',mapping.old-name)
@@ -970,15 +917,25 @@
                     (type (c::type-struct ',mapping.newr-tag))
                     (compst new-compst))
                    (:instance
-                    struct-value-splitp-when-static-equivp
+                    struct-value-splitp-when-stsp-static-splitp
                     (old-static (c::compustate->static old-compst))
-                    (new-static (c::compustate->static new-compst))))
+                    (new-static (c::compustate->static new-compst))
+                    (mapping ',mapping)))
              :in-theory
              '(compustate-equivp
                c::scopep-of-compustate->static
                c::assoc-static-when-compustate-has-static-var-with-type-p
                (:e c::ident-fix)
-               (:e c::identp)))
+               (:e c::identp)
+               (:e stsp-mapping->old-tag)
+               (:e stsp-mapping->newl-tag)
+               (:e stsp-mapping->newr-tag)
+               (:e stsp-mapping->old-memtypes)
+               (:e stsp-mapping->newl-memtypes)
+               (:e stsp-mapping->newr-memtypes)
+               (:e stsp-mapping->old-name)
+               (:e stsp-mapping->newl-name)
+               (:e stsp-mapping->newr-name)))
            (defruled objdesign-of-var-when-compustate-equivp
              (implies (and (compustate-equivp old-compst new-compst)
                            (not (equal (c::ident-fix var) ',mapping.old-name))
@@ -986,15 +943,19 @@
                            (not (equal (c::ident-fix var) ',mapping.newr-name)))
                       (equal (c::objdesign-of-var var old-compst)
                              (c::objdesign-of-var var new-compst)))
-             :use (:instance assoc-when-static-equivp
+             :use (:instance assoc-when-stsp-static-splitp
                              (var (c::ident-fix var))
                              (old-static (c::compustate->static old-compst))
-                             (new-static (c::compustate->static new-compst)))
+                             (new-static (c::compustate->static new-compst))
+                             (mapping ',mapping))
              :in-theory '(compustate-equivp
                           c::objdesign-of-var
                           c::top-frame
                           c::compustate-frames-number
-                          c::scopep-of-compustate->static))
+                          c::scopep-of-compustate->static
+                          (:e stsp-mapping->old-name)
+                          (:e stsp-mapping->newl-name)
+                          (:e stsp-mapping->newr-name)))
            (defruled read-object-when-compustate-equivp
              (implies (and (compustate-equivp old-compst new-compst)
                            (not (equal (c::ident-fix var) ',mapping.old-name))
@@ -1009,10 +970,11 @@
                              (c::read-object (c::objdesign-of-var var
                                                                   new-compst)
                                              new-compst)))
-             :use ((:instance assoc-when-static-equivp
+             :use ((:instance assoc-when-stsp-static-splitp
                               (var (c::ident-fix var))
                               (old-static (c::compustate->static old-compst))
-                              (new-static (c::compustate->static new-compst)))
+                              (new-static (c::compustate->static new-compst))
+                              (mapping ',mapping))
                    objdesign-of-var-when-compustate-equivp
                    (:instance c::objdesign-kind-of-objdesign-of-var
                               (c::var var)
@@ -1023,7 +985,9 @@
                           c::scopep-of-compustate->static
                           c::objdesign-static->name-of-objdesign-of-var
                           member-equal
-                          (:e equal)))
+                          (:e stsp-mapping->old-name)
+                          (:e stsp-mapping->newl-name)
+                          (:e stsp-mapping->newr-name)))
            (defruled compustate-has-var-with-type-p-when-compustate-equivp
              (implies (and (compustate-equivp old-compst new-compst)
                            (not (equal (c::ident-fix var) ',mapping.old-name))
@@ -1609,8 +1573,8 @@
              c::not-errorp-when-valuep
              c::exec-member
              c::apconvert-expr-value-when-not-array
-             c::struct-valuep-when-struct-value-splitp
-             c::value-struct-read-when-struct-value-splitp
+             struct-valuep-when-stsp-value-splitp
+             value-struct-read-when-stsp-value-splitp
              c::value-kind-when-struct-valuep
              c::value-struct-read-when-struct-valuep
              c::expr-value->value-of-expr-value
@@ -1767,8 +1731,7 @@
      and the tag of the new right structure type.")
    (xdoc::p
     "If everything checks out, we generate
-     the equivalence predicate on old and new static stores
-     and the equivalence predicate on the old and new computation states.")
+     the equivalence predicate on the old and new computation states.")
    (xdoc::p
     "We also return the mapping of the old and new struct tags and objects,
      in which we put the members of the struct types,
@@ -1795,7 +1758,6 @@
                                    :old-name old-name
                                    :newl-name newl-name
                                    :newr-name newr-name))
-       (static-equiv-pred (stsp-static-equiv mapping))
        (compustate-equiv-pred (stsp-compustate-equiv mapping))
        (exec-congs (stsp-exec-expr-congruences mapping))
        (exec-old-struct (stsp-exec-struct-thm 'old old-name old-tag))
@@ -1803,8 +1765,7 @@
        (exec-newr-struct (stsp-exec-struct-thm 'newr newr-name newr-tag))
        (exec-members (stsp-exec-mem-eq old-memtypes mapping)))
     (retok mapping
-           (append (list static-equiv-pred
-                         compustate-equiv-pred)
+           (append (list compustate-equiv-pred)
                    exec-congs
                    (list exec-old-struct
                          exec-newl-struct
@@ -1887,11 +1848,11 @@
                     (trans-item-fix new-item2)))
           ((erp old-memtypes newl-memtypes newr-memtypes)
            (stsp-struct-type-declon old-declon
-                                   new-declon
-                                   new-declon2
-                                   tag
-                                   tag2
-                                   rmems)))
+                                    new-declon
+                                    new-declon2
+                                    tag
+                                    tag2
+                                    rmems)))
        (retok (stsp-stage-types old-memtypes newl-memtypes newr-memtypes)
               (trans-item-list-fix (cdr new-items))
               nil))
@@ -3698,8 +3659,6 @@
        ((erp gout) (stsp-trans-unit old-tunit new-tunit tag tag2 rmems gin)))
     (retok `(encapsulate
               ()
-              (local (include-book "std/lists/top" :dir :system))
-              (local (include-book "std/omaps/delete" :dir :system))
               ,@(rev (gout->events gout))))) ; events in GOUT are in reverse
   :guard-hints (("Goal"
                  :expand
