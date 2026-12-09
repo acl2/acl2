@@ -135,10 +135,29 @@
       with the proof that it is what
       [Unicode, Section 3.13.4, D142] defines:
       see @(see case-detection).
-      The caseless match, the canonical caseless match
-      and the compatibility caseless match
-      [Unicode, Section 3.13.5, D144 to D146]:
-      see @(see caseless-matching)."))
+      The caseless match, the canonical caseless match,
+      the compatibility caseless match and the identifier caseless match
+      [Unicode, Section 3.13.5, D144 to D147],
+      with the proof that the last two agree
+      on code points alone that are not default ignorable,
+      and two identifiers that differ only by
+      U+034F COMBINING GRAPHEME JOINER
+      and are not an identifier caseless match,
+      although [UAX #31, Section 2.3] says that
+      the identifier caseless match ignores
+      the default ignorable code points:
+      see @(see caseless-matching).")
+    (xdoc::li
+     "The mappings @('NFKC_Casefold') and @('NFKC_Simple_Casefold'),
+      with the proof that each is the stable result
+      of its derivation in @('DerivedNormalizationProps.txt')
+      once the result is put in NFC,
+      which that file does not mention;
+      the property @('Changes_When_NFKC_Casefolded'),
+      with the proof that it is what that file defines;
+      and toNFKC_Casefold of a string
+      [Unicode, Section 3.13.3, R5]:
+      see @(see nfkc-case-folding)."))
    (xdoc::p
     "From [UAX #15], Unicode Normalization Forms:")
    (xdoc::ul
@@ -610,6 +629,17 @@
      "Identifier Stability, for the identifiers of @(see xid):
       an identifier of a version is an identifier of every later version.")
     (xdoc::li
+     "Case Folding Stability:
+      toCasefold of the NFKC form of a string of assigned characters,
+      and toNFKC_Casefold of a string of characters
+      that have @('XID_Continue'),
+      are the same in every later version.
+      In the supported versions,
+      toCasefold, its simple variant and toNFKC_Casefold
+      of every string of assigned characters are,
+      and so are the four caseless matches.
+      See @(see case-folding-across-versions).")
+    (xdoc::li
      "Name Stability:
       a code point that has a name in a version
       has the same name in every later version.
@@ -654,9 +684,6 @@
     (xdoc::li
      "From [Unicode] and [UAX #44]:
       the named sequences [Unicode, Section 4.8];
-      toNFKC_Casefold and the identifier caseless match
-      [Unicode, R5 and D147],
-      which use the mapping @('NFKC_Casefold');
       the case foldings for Turkic languages,
       which are the lines of @('CaseFolding.txt') with the status @('T');
       the predicates on strings of [Unicode, Section 3.13.4],

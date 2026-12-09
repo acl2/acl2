@@ -11,7 +11,7 @@ their aliases, the
 encoding forms UTF-16 and UTF-32 and the decoding of UTF-8, the grapheme
 clusters, the word boundaries, the properties of letters and of case,
 the case mappings and conversions, case folding with caseless matching,
-`East_Asian_Width`,
+`NFKC_Casefold` with the identifier caseless match, `East_Asian_Width`,
 the widths of characters on a display as the Rust crate `unicode-width`
 computes them, and `Joining_Type` with the contexts in which an
 identifier may have the joining controls (UTS #39) and the rules CONTEXTJ
@@ -29,6 +29,12 @@ validated.
   Table 1).  D is for the two decomposed forms and C for the two composed
   forms; K stands for compatibility, because C already stands for
   composition.
+- `NFKC_CF` and `NFKC_SCF` are the short names of `NFKC_Casefold` and
+  `NFKC_Simple_Casefold`, the case foldings with NFKC of
+  `DerivedNormalizationProps.txt`, and `CWKCF` is that of
+  `Changes_When_NFKC_Casefolded`.  toNFKC_Casefold is the operation on
+  strings with `NFKC_Casefold` (the Unicode Standard, Section 3.13.3,
+  R5).
 - `XID_Start`, `XID_Continue`: `ID` is short for identifier.  UAX #31
   derives these two properties from `ID_Start` and `ID_Continue` with the
   modifications of its Section 5.1, which are there so that normalizing an
@@ -194,7 +200,9 @@ validated.
 | `case-conversions` | The default case conversions of the Standard, Section 3.13.2: `to-uppercase` (R1), `to-lowercase` (R2), with the casing context `Final_Sigma` of Table 3-17, and `to-titlecase` (R3), which titlecases the first cased character after each word boundary, with `to-titlecase-word` for a string that is one word; the proofs that only U+03A3 has a line of `SpecialCasing.txt` for `Final_Sigma` and that its uppercase and titlecase mappings there are the full ones, so that the context matters only for lowercasing, and that `to-titlecase` is `to-titlecase-word` on a string that is one word. |
 | `case-folding` | `Simple_Case_Folding` and `Case_Folding` (`simple-case-folding` and `full-case-folding`), from `CaseFolding.txt`, and the case foldings of a string, `to-casefold` (toCasefold, the Standard, Section 3.13.3, R4) and `to-simple-casefold`.  The proofs, checked on every code point for each version, that the full case folding is the simple one when it is a single code point, that folding a folded string does not change it, that the case folding of the lowercase mapping of a code point is the case folding of the code point, and that so is that of its uppercase and titlecase mappings except for U+0131 LATIN SMALL LETTER DOTLESS I; so `to-lowercase` does not change the case folding of a string, and `to-uppercase` and `to-titlecase-word` do not change that of a string without U+0131. |
 | `case-detection` | `Changes_When_Lowercased`, `Changes_When_Uppercased`, `Changes_When_Titlecased`, `Changes_When_Casemapped` and `Changes_When_Casefolded` (`changes-when-lowercased-p` and the other four), with the proofs that they are what the Standard, Section 3.13.4, defines with the case conversions and the case folding of the NFD of a code point (D139 to D143), with D141 for both `to-titlecase` and `to-titlecase-word`, and that the NFD of a code point is one word. |
-| `caseless-matching` | The caseless match, the canonical caseless match and the compatibility caseless match of the Standard, Section 3.13.5, D144 to D146 (`caseless-match-p`, `canonical-caseless-match-p`, `compatibility-caseless-match-p`), with the examples of that section; a string is a caseless match for its `to-lowercase`, and for its `to-uppercase`, `to-titlecase` and `to-titlecase-word` when it has no U+0131. |
+| `nfkc-case-folding` | `NFKC_Casefold` and `NFKC_Simple_Casefold` (`nfkc-casefold` and `nfkc-simple-casefold`), from `DerivedNormalizationProps.txt`, `Changes_When_NFKC_Casefolded` (`changes-when-nfkc-casefolded-p`), and toNFKC_Casefold of a string (`to-nfkc-casefold`, the Standard, Section 3.13.3, R5), which maps each code point (`nfkc-casefold-each`) and puts the result in NFC.  The proofs, checked on every code point for each version, that each mapping is the result of one round of its derivation, which is NFKC, case folding, the removal of the default ignorable code points and NFC (`nfkc-casefold-round`, `nfkc-simple-casefold-round`), and that a second round leaves it unchanged; that the mappings are empty exactly for the default ignorable code points and are in NFKC; that `Changes_When_NFKC_Casefolded` is what `DerivedNormalizationProps.txt` defines; and that U+0345 COMBINING GREEK YPOGEGRAMMENI is the only non-starter whose `NFKC_Casefold` starts with a starter.  With U+01F0 as an example that the last NFC, which that file does not mention, is needed.  A string in NFC none of whose code points has `Changes_When_NFKC_Casefolded` is unchanged by toNFKC_Casefold. |
+| `caseless-matching` | The caseless match, the canonical caseless match, the compatibility caseless match and the identifier caseless match of the Standard, Section 3.13.5, D144 to D147 (`caseless-match-p`, `canonical-caseless-match-p`, `compatibility-caseless-match-p`, `identifier-caseless-match-p`), with the examples of that section; a string is a caseless match for its `to-lowercase`, and for its `to-uppercase`, `to-titlecase` and `to-titlecase-word` when it has no U+0131.  Canonical equivalents are an identifier caseless match.  Two code points alone are an identifier caseless match exactly when their `NFKC_Casefold` mappings are equal, and, if neither is default ignorable, exactly when they are a compatibility caseless match; for strings the two matches differ, as U+037A U+064E and U+0020 U+064E U+0345 show.  Two identifiers that differ only by U+034F COMBINING GRAPHEME JOINER and are not an identifier caseless match, although UAX #31, Section 2.3, says that the match ignores the default ignorable code points. |
+| `case-folding-across-versions` | The proofs that `Case_Folding`, `Simple_Case_Folding`, `NFKC_Casefold` and `NFKC_Simple_Casefold` of a code point that is assigned in a version consist of assigned code points and are the same in every later version, checked on every code point for each version and pair of versions; so the case foldings of a string of assigned code points, its toNFKC_Casefold and its four caseless matches are the same in every later version, which covers the two statements of the Case Folding Stability of the Unicode Standard (toCasefold of the NFKC form of a string of assigned characters, and toNFKC_Casefold of a string of characters with `XID_Continue`).  The mappings of a code point that is not assigned are itself, or nothing for `NFKC_Casefold` if it is default ignorable. |
 | `word-break` | `Word_Break` (`code-point-word-break`), with the proof that its values `Single_Quote`, `MidLetter` and `MidNumLet` have the code points that UAX #29, Table 3, lists for them. |
 | `word-boundaries` | The rules of UAX #29, Section 4.1.1, for the word boundaries (`word-boundary-rule-at`, `word-boundary-p`), where rule WB4 ignores the code points whose `Word_Break` is `Extend`, `Format` or `ZWJ` except after the start of the text, `CR`, `LF` and `Newline` (`wb4-skip-before`, `wb4-skip-after`), and the words of a list of code points (`words`), with the proofs that no word is empty, that the words put together are the list, and that the words are the pieces between the positions whose rules make a boundary; the sample sentence of UAX #29, Figure 1, as an example. |
 | `word-boundaries-grapheme-clusters` | The proof that a word boundary is a boundary of the legacy grapheme clusters except where rule GB12 or GB13 applies, and of the extended grapheme clusters except where rule GB9a, GB9b, GB9c, GB12 or GB13 applies, with texts that have a word boundary inside a grapheme cluster of each variant, although UAX #29, Section 6.1, says that the word boundaries never fall inside grapheme clusters; and a text with U+21AE whose words are not those of its NFD. |
@@ -237,7 +245,7 @@ validated.
 | `name-aliases` | `Name_Alias` (`code-point-name-aliases`): the aliases of the names, each with its type, which is one of correction, control, alternate, figment and abbreviation.  The code point of which a string is an alias (`name-alias-code-point`), or the name or an alias (`name-or-alias-code-point`), and the same by loose matching (`loose-name-alias-code-point`, `loose-name-or-alias-code-point`).  The proofs that an alias gives its code point back, that no alias matches a name or another alias loosely, that an alias is written like a name, and that an alias of a version is an alias in every later version. |
 | `code-point-types` | The seven basic types of code points of the Unicode Standard (`code-point-basic-type`): graphic, format, control, private-use, surrogate, noncharacter and reserved; and the code points of a type as a list of ranges (`basic-type-ranges`).  The proofs of which code points are the control codes, the private-use code points, the surrogates and the noncharacters, and that a code point that is not reserved has the same type in every later version. |
 | `code-point-labels` | The labels of the code points that have no name, such as `control-0009` (`code-point-label`); a name or a label for every code point (`code-point-name-or-label`); and the code point that has a label (`label-code-point`, `loose-label-code-point`).  The proofs that every code point has a name or a label and not both, that a label gives its code point back, that no label matches a name or an alias loosely, and that no two code points have the same name or label. |
-| `default-ignorable` | `Default_Ignorable_Code_Point`. |
+| `default-ignorable` | `Default_Ignorable_Code_Point`, and the removal of the code points that have it from a list (`remove-default-ignorable`). |
 | `variation-selectors` | `Variation_Selector`. |
 | `join-controls` | `Join_Control`: the zero width joiner and non-joiner. |
 | `noncharacters` | `Noncharacter_Code_Point`, with the proof that the tables are the 66 code points that the standard describes. |
@@ -267,7 +275,7 @@ validated.
 | `encoding-schemes` | The encoding schemes UTF-16BE, UTF-16LE, UTF-32BE and UTF-32LE (`utf-16-serialize`, `utf-16-deserialize`, `utf-32-serialize`, `utf-32-deserialize`, with the type `byte-order`), and the UTF-16 and UTF-32 encoding schemes, which read a byte order mark (`utf-16-scheme-deserialize`, `utf-32-scheme-deserialize`).  The proofs that deserializing undoes serializing, also after a byte order mark of either order, and, without a byte order mark, exactly when the first code unit does not look like one. |
 | `ranges` | The fixtypes of ranges of code points and of lists of ranges, which represent the binary properties. |
 | `range-operations` | Union, intersection, difference and complement of sets of code points given as lists of ranges, each with the theorem that says which code points are in the result; the normal form of a list of ranges; the list of the code points of a list of ranges; the change of a list of ranges by the code points that lose and gain a property (`ranges-change`), with which the tables of later versions are computed. |
-| `maps` | The fixtypes of the tree maps from code points to values, which represent the properties with a default value: combining classes, decompositions, the classes of the explicit formatting characters, the values of the decimal digits, the prototypes of confusable characters, the simple case mappings and the simple case folding, the mappings of the lines of `SpecialCasing.txt`, and the full case foldings. |
+| `maps` | The fixtypes of the tree maps from code points to values, which represent the properties with a default value: combining classes, decompositions, the classes of the explicit formatting characters, the values of the decimal digits, the prototypes of confusable characters, the simple case mappings and the simple case folding, the mappings of the lines of `SpecialCasing.txt`, the full case foldings, and the mappings `NFKC_Casefold` and `NFKC_Simple_Casefold`. |
 | `runs` | The macro `defruns`, which introduces, for a property with many values, the fixtype of runs of code points with the same value, the lookup, the ranges of a value (or, when the values are sets, of the code points whose set has an element), the lookup in a search tree of the runs, the change of a list of runs by other runs (`...-run-list-change`), with which the tables of later versions are computed, and the theorems that relate them. |
 | `range-trees` | Search trees of ranges of code points, each with a value, and their lookup, which takes time logarithmic in the number of ranges.  The proof that the lookup in the tree of an ordered list finds the entry that the lookup in the list finds.  The macro `def-range-tree`, which introduces the trees of a table for the supported versions; the functions of the properties with long tables use them in execution. |
 | `general-category-tables` | The fixtype of the thirty values of `General_Category`, the list of the thirty values (`general-category-values`), and the runs of that property. |
@@ -289,12 +297,12 @@ validated.
 | `data/names/` | **Generated**: the names of the Hangul syllables as `DerivedName.txt` lists them, which are the same for all the supported versions.  Only a test loads it. |
 | `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt`, `GraphemeBreakTest.txt` and `WordBreakTest.txt`, the sample grapheme clusters of UAX #29, Table 1a, the regular expressions of the grapheme clusters against the rules, examples of emoji sequences and variation sequences, and the examples of the encoding forms and schemes in Chapter 3 of the Standard. |
 | `tools/` | The generator of the data books, and the pinned SHA-256 of its inputs. |
-| `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, to compare the grapheme clusters and the words of random strings with the Rust crate `unicode-segmentation` and with ICU, to compare the conversions of random strings to lowercase and to uppercase with the standard library of Rust, with Python and with ICU, and to titlecase with ICU, to compare the RGI emoji sets with ICU, to compare the encoders and decoders of UTF-16 and UTF-32 with the codecs of Python, and to compare the UTF-8 decoder with Python and with the standard library of Rust. |
+| `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, to compare the grapheme clusters and the words of random strings with the Rust crate `unicode-segmentation` and with ICU, to compare the conversions of random strings to lowercase and to uppercase with the standard library of Rust, with Python and with ICU, and to titlecase with ICU, to compare toNFKC_Casefold of random strings with ICU, to compare the RGI emoji sets with ICU, to compare the encoders and decoders of UTF-16 and UTF-32 with the codecs of Python, and to compare the UTF-8 decoder with Python and with the standard library of Rust. |
 
 What is not modeled is listed, specification by specification, in the
 documentation topic `unicode-coverage` (book `coverage`).  Among other
 things: the case mappings and case foldings tailored for a language, the
-boundaries of words, sentences and lines,
+boundaries of sentences and lines,
 the names of sequences of characters, and collation.  That topic is also the
 only place where the library names programming languages: it says, for C,
 Java, Python, Rust, Scheme and Remora, whether the library has all that
@@ -996,6 +1004,51 @@ About letters and case:
   is uppercased or titlecased if it has no U+0131;
   `caseless-match-p-of-to-lowercase` and the other three say the same
   with caseless matching (D144).
+- `nfkc-casefold-round-of-code-point`,
+  `nfkc-casefold-round-of-nfkc-casefold` and the same two for
+  `NFKC_Simple_Casefold`: the mapping of a code point is the result of one
+  round of its derivation from the code point, and a round leaves it
+  unchanged, so repeating the rounds as `DerivedNormalizationProps.txt`
+  describes gives it after one round.  The round ends with NFC, which that
+  file does not mention; `nfkc-casefold-derivation-example` shows that it
+  is needed, with U+01F0 LATIN SMALL LETTER J WITH CARON.
+- `consp-of-nfkc-casefold`, `consp-of-nfkc-simple-casefold`: the mappings
+  are empty exactly for the default ignorable code points.
+  `nfkc-memberp-of-nfkc-casefold`, `nfkc-memberp-of-nfkc-simple-casefold`:
+  they are in NFKC, so that `to-nfkc-casefold-of-code-point`:
+  toNFKC_Casefold of a code point alone is its mapping.
+  `changes-when-nfkc-casefolded-p-in-terms-of-nfkc-casefold`:
+  `Changes_When_NFKC_Casefolded` is what `DerivedNormalizationProps.txt`
+  defines.  `not-starter-p-of-car-of-nfkc-casefold`: the `NFKC_Casefold`
+  of a non-starter starts with a non-starter, except for U+0345 COMBINING
+  GREEK YPOGEGRAMMENI, which maps to U+03B9 GREEK SMALL LETTER IOTA.
+- `to-nfkc-casefold-when-changes-when-nfkc-casefolded-free-p`: a string in
+  NFC none of whose code points has `Changes_When_NFKC_Casefolded` is
+  unchanged by toNFKC_Casefold; `to-nfkc-casefold-needs-nfc-example`
+  shows that the string has to be in NFC.
+- `identifier-caseless-match-p-when-canonical-equivalent-p`: canonical
+  equivalents are an identifier caseless match (D147).
+  `to-nfkc-casefold-of-nfd-of-code-point`,
+  `identifier-caseless-match-p-of-code-points`: two code points alone are
+  an identifier caseless match exactly when their `NFKC_Casefold` mappings
+  are equal.  `nfkd-of-nfkc-casefold`,
+  `compatibility-caseless-match-p-of-code-points`: for a code point that
+  is not default ignorable, the NFKD of its mapping is the form that the
+  compatibility caseless match compares, so for two such code points alone
+  the two matches agree.  `identifier-caseless-matching-examples`: for
+  strings they do not always agree, and two identifiers that differ only by
+  U+034F COMBINING GRAPHEME JOINER are not an identifier caseless match.
+- `to-casefold-of-later-version`, `to-simple-casefold-of-later-version`,
+  `to-nfkc-casefold-of-later-version`: the case foldings and
+  toNFKC_Casefold of a string of assigned code points are the same in
+  every later version; they follow from
+  `full-case-folding-of-later-version` and the same theorems for the other
+  three mappings of a code point.  `to-casefold-of-nfkc-of-later-version`
+  and `to-nfkc-casefold-of-later-version-when-xid-continue-listp` are the
+  two statements of Case Folding Stability.
+  `caseless-match-p-of-later-version` and the other three: the four
+  caseless matches of two strings of assigned code points are the same in
+  every later version.
 
 About East Asian Width (UAX #11) and the widths of characters on a
 display:
@@ -1485,14 +1538,16 @@ supported version, and nothing else of this library.
 | `to-uppercase`, `to-lowercase`, `to-titlecase`, `to-titlecase-word`, `final-sigma-p` | `case-conversions` | `case-mappings`, `case-ignorable`, `word-boundaries`, and the books that those load | `case-mappings`, and the tables of `case-ignorable` and of `word-boundaries` |
 | `simple-case-folding`, `full-case-folding`, `to-casefold`, `to-simple-casefold` | `case-folding` | `case-conversions`, and the books that it loads | `case-folding`, and the tables of `case-conversions` |
 | `changes-when-lowercased-p`, `changes-when-uppercased-p`, `changes-when-titlecased-p`, `changes-when-casemapped-p`, `changes-when-casefolded-p`, and their ranges | `case-detection` | `case-folding`, `normalization`, and the books that those load | the tables of `case-folding` and of `normalization` |
-| `caseless-match-p`, `canonical-caseless-match-p`, `compatibility-caseless-match-p` | `caseless-matching` | `case-folding`, `normalization`, and the books that those load | the tables of `case-folding` and of `normalization` |
+| `nfkc-casefold`, `nfkc-simple-casefold`, `changes-when-nfkc-casefolded-p`, `nfkc-casefold-each`, `to-nfkc-casefold`, `nfkc-casefold-round`, `nfkc-simple-casefold-round` | `nfkc-case-folding` | `case-folding`, `normalization`, `default-ignorable`, and the books that those load | `nfkc-casefold`, and the tables of those books |
+| `caseless-match-p`, `canonical-caseless-match-p`, `compatibility-caseless-match-p`, `identifier-caseless-match-p` | `caseless-matching` | `nfkc-case-folding`, `xid`, and the books that those load | the tables of those books |
+| The theorems that the case foldings, toNFKC_Casefold and the caseless matches of strings of assigned code points are the same in every later version | `case-folding-across-versions` | `caseless-matching`, `normalization-across-versions`, and the books that those load | the tables of those books |
 | `code-point-east-asian-width`, `east-asian-width-ranges`; the type `east-asian-width` | `east-asian-width` | `east-asian-width-tables`, `general-category`, `emoji`, and the books that those load | `east-asian-width`, and the tables of those books |
 | `line-break-ambiguous-p` | `line-break-ambiguous` | `code-points`, `versions`, `ranges`, `range-trees` | `line-break` |
 | `code-point-display-width`, `display-width-zero-p`, `display-width-ambiguous-p` | `display-width` | `east-asian-width`, `line-break-ambiguous`, `default-ignorable`, `grapheme-extend`, `hangul-syllable-type`, `prepended-concatenation-marks`, `decompositions`, and the books that those load | the tables of those books |
 | `code-point-joining-type`, `joining-type-ranges`; the type `joining-type` | `joining-type` | `code-points`, `versions`, `ranges`, `range-trees`, `runs`, `joining-type-tables` | `joining-type` |
 | `joining-controls-allowed-p`, `zwnj-rule-a1-p`, `zwnj-rule-a2-p`, `zwj-rule-b-p`, `contextj-p` | `joining-control-contexts` | `joining-type`, `general-category`, `combining-classes`, `indic-syllabic-category`, `scripts`, `normalization`, `identifier-status`, and the books that those load | the tables of those books |
 | `pattern-syntax-p` | `pattern-syntax` | `code-points`, `versions`, `ranges` | `prop-list` |
-| `default-ignorable-p` | `default-ignorable` | `code-points`, `versions`, `ranges` | `derived-core-properties` |
+| `default-ignorable-p`, `remove-default-ignorable` | `default-ignorable` | `code-points`, `versions`, `ranges` | `derived-core-properties` |
 | `variation-selector-p`, `join-control-p`, `noncharacter-p`, `deprecated-p`, `prepended-concatenation-mark-p` | `variation-selectors`, `join-controls`, `noncharacters`, `deprecated`, `prepended-concatenation-marks` (one book each) | `code-points`, `versions`, `ranges` | `prop-list` |
 | `bidi-control-p`, `bidi-explicit-formatting-p`, `bidi-explicit-formatting-class` | `bidi-controls` | `code-points`, `versions`, `ranges`, `maps` | `prop-list`, `derived-bidi-class` |
 | `code-point-bidi-bracket`; the type `bidi-bracket` | `bidi-brackets` | `versions`, `maps` | `bidi-brackets` |
@@ -1627,6 +1682,7 @@ of UTS #39, and from two data files of UTS #51:
 | `UnicodeData.txt` and `SpecialCasing.txt` | `case-mappings` | `Simple_Uppercase_Mapping`, `Simple_Lowercase_Mapping` and `Simple_Titlecase_Mapping`, each as the map of the code points whose field is not empty; the lines of `SpecialCasing.txt` without conditions, and those whose condition is `Final_Sigma`, each as a map from code points to the three mappings of the line.  The lines with a language are counted in a comment and not written |
 | `CaseFolding.txt` | `case-folding` | `Simple_Case_Folding`, as the map of the code points of the lines with the status `C` or `S`; the full case foldings of the lines with the status `F`, as a map from code points to their two or three code points.  The lines with the status `T`, for Turkic languages, are counted in a comment and not written |
 | `DerivedNormalizationProps.txt` | `derived-normalization-props` | `Full_Composition_Exclusion`, `NF*_Quick_Check` |
+| `DerivedNormalizationProps.txt` | `nfkc-casefold` | `NFKC_Casefold` and `NFKC_Simple_Casefold`, each as a map from the code points that the file lists to their mappings, which may be empty; `Changes_When_NFKC_Casefolded` |
 | `extracted/DerivedBidiClass.txt` | `derived-bidi-class` | `Bidi_Class`: a map for the nine explicit formatting classes, and the runs of the whole property |
 | `Scripts.txt` | `scripts` | `Script` |
 | `ScriptExtensions.txt` | `script-extensions` | `Script_Extensions` |
@@ -1701,7 +1757,10 @@ How the generator reads the UCD:
   (`extracted/DerivedBidiClass.txt` has two dozen such lines.)  Binary
   properties have no `@missing` lines; their default is "no".  The default
   of `Script_Extensions` is written `<script>`: the set of the one script
-  that `Scripts.txt` gives to the code point.
+  that `Scripts.txt` gives to the code point.  The default of
+  `NFKC_Casefold` and `NFKC_Simple_Casefold` is written `<code point>`:
+  the code point itself; their maps have the code points that the file
+  lists, whose mappings may be empty.
 - **The properties with many values are written as runs that cover every
   code point**, the defaults included: `Unknown` for the script,
   `No_Block` for the block, `Not_Character` for the identifier type,
@@ -1744,10 +1803,10 @@ How the generator reads the UCD:
   tables includes the book of the version before it; the generator reads
   the tables of that version back from the generated books, and checks
   that the changes give the table.  In 17.0.0, 35 tables are the same as
-  in 16.0.0, 43 are written as changes and 5 in full (the values `Linker`
+  in 16.0.0, 46 are written as changes and 5 in full (the values `Linker`
   and `Consonant` of `Indic_Conjunct_Break`, `Extended_Pictographic`,
   `Identifier_Status` and `Identifier_Type`); in 18.0.0, 30 are the same,
-  52 are written as changes and 1 in full (the prototypes of confusable
+  55 are written as changes and 1 in full (the prototypes of confusable
   characters).  Of the eight lists of sequences, five are the same in
   17.0.0 as in 16.0.0, and six are the same in 18.0.0 as in 17.0.0.
   The certificate of a book records the changes, which `defconsts`
@@ -1911,8 +1970,9 @@ For example 19.0.0:
    `variation-sequences`, `emoji-sequences`, `hangul-syllable-type`,
    `indic-syllabic-category`, `word-break`, `lowercase`, `uppercase`,
    `alphabetic`, `cased`, `case-ignorable`, `case-mappings`,
-   `case-conversions`, `case-folding`, `case-detection`,
-   `east-asian-width`, `line-break-ambiguous`, `joining-type`),
+   `case-conversions`, `case-folding`, `nfkc-case-folding`,
+   `case-detection`, `east-asian-width`, `line-break-ambiguous`,
+   `joining-type`),
    add the `include-book` of the new data book and a `:v19.0.0` line to each
    selector; `grep -n v18.0.0 *.lisp` finds every place.  In
    `grapheme-cluster-regexes` and `indic-conjunct-break-derivation`, which
@@ -1968,7 +2028,10 @@ For example 19.0.0:
    code point than U+03A3 or changes an uppercase or titlecase mapping;
    the theorems of `case-folding-theorems` in `case-folding` fail if a
    case mapping of a code point other than U+0131 folds differently from
-   the code point.
+   the code point; and those of `nfkc-casefold-derivation` in
+   `nfkc-case-folding` fail if a mapping of
+   `DerivedNormalizationProps.txt` is not the result of one round of its
+   derivation, or changes in a second round.
    If `unicode-security` has a release for the new version, read the
    rules for the potential mixed-script confusables in its program
    `scripts/unicode.py` (they are the same in 0.1.2 and 0.1.3), which
@@ -2055,11 +2118,22 @@ For example 19.0.0:
    - The theorems of `property-relations` are facts about the data, some
      of which the specifications state and some not.  If one fails, that
      is a change in Unicode to look at, as before.
+   - `full-case-folding-of-later-version`,
+     `simple-case-folding-of-later-version`,
+     `nfkc-casefold-of-later-version` and
+     `nfkc-simple-casefold-of-later-version` fail if the new version
+     changes a case folding of an assigned code point.  The standard
+     promises less: that toCasefold of the NFKC form of a string of
+     assigned characters, and toNFKC_Casefold of a string of characters
+     with `XID_Continue`, do not change.  Then the theorems about strings
+     of `case-folding-across-versions` have to be restated with the
+     hypotheses of the promise.
 
    A failure of any of the others (assigned code points, `XID_Start`,
    `XID_Continue`, `ID_Start`, `ID_Continue`, normalization, Stream-Safe
    text, the quick check for NFD and NFKD, the names of the characters
-   and their aliases, the labels,
+   and their aliases, the labels, the code points of `XID_Continue`,
+   which are assigned,
    `Pattern_White_Space`, `Pattern_Syntax`,
    noncharacters, the three fixed values of `General_Category`) would mean
    that the new version breaks a stability policy of the standard, or that
@@ -2563,6 +2637,18 @@ compared: the spoof checker of ICU (`uspoof.h`) does not have them, and
 neither do the other implementations above.  The theorems of
 `joining-control-contexts` relate them to the rules CONTEXTJ.
 
+`NFKC_Casefold`, `NFKC_Simple_Casefold` and
+`Changes_When_NFKC_Casefolded` were compared on 2026-12-07 with ICU 76.1,
+78.3 and 79.1, for every code point (`validation/dump.lisp` writes three
+more columns): the two mappings with `unorm2_normalize` on the code point
+alone, with the normalizers of `unorm2_getNFKCCasefoldInstance` and
+`unorm2_getNFKCSimpleCasefoldInstance`, which give the mapping of the
+code point in NFC (the mappings of the library are in NFC, by the
+theorems of `nfkc-case-folding`); and `Changes_When_NFKC_Casefolded`
+with `u_getBinaryPropertySet`.  The comparisons above with ICU were run
+again.  No differences.  Python and the Rust crates above have neither
+mapping.
+
 The skeletons and the script sets of UTS #39 were compared on 2026-11-20,
 for every code point (`validation/dump.lisp` writes four more columns for
 them), and the comparisons above of every code point were run again.  No
@@ -3002,6 +3088,47 @@ and then, in ACL2:
 (compare-titlecase (version-v18.0.0) "/tmp/icu-titlecase-18.lsp" state)
 ```
 
+toNFKC_Casefold of strings was compared on 2026-12-07 with ICU 76.1 and
+77.1 for 16.0.0, 78.3 for 17.0.0 and 79.1 for 18.0.0, by the script
+`validation/icu-nfkc-casefold.py` and the book
+`validation/compare-nfkc-casefold`.  The script draws strings of one to
+eight code points from 58 code points: U+0345 COMBINING GREEK
+YPOGEGRAMMENI, twice, and characters whose decompositions have it, Greek
+letters, combining marks of several classes, default ignorable code
+points, among them U+034F COMBINING GRAPHEME JOINER, compatibility
+characters, characters whose case foldings are special, such as U+0130
+and U+01F0, Hangul jamo and a syllable, and a space.  It writes each
+string with what `unorm2_normalize` gives with the normalizer of
+`unorm2_getNFKCCasefoldInstance`, for the string and for its NFD
+(`unorm2_getNFDInstance`), which is what the identifier caseless match
+compares.  On 200,000 strings for each of the four versions of ICU,
+`to-nfkc-casefold` gives the same results as ICU, for the strings and
+for their NFD; 1,159 of the strings have U+0345 followed, later, by
+U+034F.  To repeat this:
+
+```
+cert.pl validation/compare-nfkc-casefold
+python3 validation/icu-nfkc-casefold.py 16.0.0 ICU_76_LIB_DIR 200000 86 \
+  > /tmp/icu-nfkc-casefold-16.lsp
+python3 validation/icu-nfkc-casefold.py 17.0.0 ICU_78_LIB_DIR 200000 86 \
+  > /tmp/icu-nfkc-casefold-17.lsp
+python3 validation/icu-nfkc-casefold.py 18.0.0 ICU_79_LIB_DIR 200000 86 \
+  > /tmp/icu-nfkc-casefold-18.lsp
+```
+
+and then, in ACL2:
+
+```
+(include-book "validation/compare-nfkc-casefold")
+(in-package "UNICODE")
+(compare-nfkc-casefold (version-v16.0.0) "/tmp/icu-nfkc-casefold-16.lsp"
+                       state)
+(compare-nfkc-casefold (version-v17.0.0) "/tmp/icu-nfkc-casefold-17.lsp"
+                       state)
+(compare-nfkc-casefold (version-v18.0.0) "/tmp/icu-nfkc-casefold-18.lsp"
+                       state)
+```
+
 The conversions of strings to lowercase and to uppercase were compared
 on 2026-12-06 by the script `validation/casing.py`, the program in
 `validation/rust-casing` and the book `validation/compare-casing`.  The
@@ -3219,6 +3346,34 @@ current ones when the items were last checked, between 2026-11-30 and
   languages, folds U+0049 to U+0131.  It is the only code point for which
   a case mapping folds differently from the code point; these facts are
   theorems (see the documentation topic `case-folding-theorems`).
+- UAX #31, Section 2.3, says that an implementation that compares
+  identifiers with the identifier caseless match of the core
+  specification (D147) ignores the default ignorable code points, and the
+  core specification, before D147, says that these code points, which
+  `NFKC_Casefold` maps away, should not make a difference when comparing
+  identifiers.  They can, in 16.0.0, 17.0.0 and 18.0.0:
+  U+03B1 GREEK SMALL LETTER ALPHA, U+0345 COMBINING GREEK YPOGEGRAMMENI,
+  U+034F COMBINING GRAPHEME JOINER and U+0301 COMBINING ACUTE ACCENT form
+  an identifier, and so do the same code points without U+034F, which is
+  default ignorable; the two are not an identifier caseless match.  NFD
+  puts U+0301 before U+0345 unless a starter such as U+034F is between
+  them, and `NFKC_Casefold` maps U+0345 to U+03B9 GREEK SMALL LETTER
+  IOTA, a starter, so the accent ends on the alpha in one case and on the
+  iota in the other.  U+0345 is the only non-starter whose mapping starts
+  with a starter.  ICU gives the same results.  These facts are theorems,
+  in the documentation topics `caseless-matching-examples` and
+  `nfkc-case-folding-theorems`.
+- `DerivedNormalizationProps.txt` says that `NFKC_Casefold` is
+  constructed by applying NFKC, case folding and the removal of the
+  default ignorable code points, repeated until a stable result is
+  produced.  It does not say that the result is put in NFC, and the
+  mapping needs that: the three steps take U+01F0 LATIN SMALL LETTER J
+  WITH CARON, whose case folding is U+006A U+030C, to these two code
+  points, which they leave unchanged, while the file maps U+01F0 to
+  itself, their NFC.  With NFC at the end of each round, the mapping of
+  every code point is the result of one round from the code point, and
+  the same holds for `NFKC_Simple_Casefold`, in each supported version
+  (see the documentation topic `nfkc-casefold-derivation`).
 - UAX #15, Section 9, Table 9, says that a code point whose quick check
   value is Yes is a starter.  That does not hold in the data, for any of
   the four quick check properties.  Of the 934, 968 and 1,002
@@ -3586,7 +3741,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 2,500 topics.  The books of the
+With this, the library has about 2,550 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -3600,8 +3755,9 @@ sequences and of the variation sequences 39, the books of UTF-8,
 UTF-16, UTF-32 and the encoding schemes 83, the books of `Alphabetic`,
 `Lowercase`, `Uppercase`, `Cased`, `Case_Ignorable` and `Word_Break` 72,
 and the books of the case mappings, of the case conversions, of case
-folding, of case detection and of caseless matching 65, with 33 more in
-`maps` for the types of their tables, and the books of
+folding with and without NFKC, of case detection, of caseless matching
+and of the case foldings across versions 87, with 37 more in `maps` for
+the types of their tables, and the books of
 `East_Asian_Width`, of the class `AI` of `Line_Break` and of the widths of
 characters 66, of which 49 are for the type of the values of
 `East_Asian_Width` and its runs, the books of `Joining_Type` and of the
@@ -3651,10 +3807,12 @@ code point found, to compare.  The aliases of a code point are a lookup
 in a tree map.  The basic type and the label of a code point need its
 `General_Category`.  The skeleton of a list normalizes it twice.
 The simple and the full case mappings of a code point are lookups in
-tree maps.  The conversions of a list of code points to uppercase and to
-lowercase go through the list once, and for a capital sigma the
-conversion to lowercase looks back and forward past the case-ignorable
-characters; they are not tail recursive.
+tree maps, and so are its case foldings and its `NFKC_Casefold` and
+`NFKC_Simple_Casefold`; toNFKC_Casefold of a list maps each code point
+and normalizes the result.  The conversions of a list of code points to
+uppercase and to lowercase go through the list once, and for a capital
+sigma the conversion to lowercase looks back and forward past the
+case-ignorable characters; they are not tail recursive.
 The operations on lists of ranges take time proportional to the product of
 the lengths of the two lists; `general-category-changes`, which uses them
 on the ranges of each of the thirty values, takes well under a second.
@@ -3699,19 +3857,21 @@ three million UTF-16 code units takes about a fifth of a second, and
 decoding three million UTF-8 bytes about a quarter of a second.
 
 The tables of the later versions that are written as changes (see "The
-data") are computed when their books are included: computing the 97
+data") are computed when their books are included: computing the 103
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.04
 seconds and allocates 41 MB.  Including `top` takes about 8 seconds, of
 which about 4 go to the data books, and the certificates of the library
-take about 54 MB.
+take about 56 MB.
 
-Certifying all the 276 books from scratch, the tests and the generated
+Certifying all the 282 books from scratch, the tests and the generated
 tables included, takes about nine minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about twenty to thirty-five seconds each:
 `script-tables` (the type of the scripts is a tagged sum with 179 cases),
 `names`, `code-point-labels`, `bidi-rule-display-levels`,
-`quick-check-theorems` and `grapheme-clusters-normalization`.
+`quick-check-theorems`, `grapheme-clusters-normalization` and
+`nfkc-case-folding` (which checks the derivations of the two mappings on
+every code point).
 
 ## License
 

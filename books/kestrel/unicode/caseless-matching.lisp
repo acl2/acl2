@@ -12,6 +12,10 @@
 
 (include-book "case-folding")
 (include-book "normalization")
+(include-book "nfkc-case-folding")
+(include-book "xid")
+
+(local (include-book "std/lists/top" :dir :system)) ; for more DEFLIST theorems
 
 (acl2::controlled-configuration)
 
@@ -50,10 +54,40 @@
      when it does not contain U+0131 LATIN SMALL LETTER DOTLESS I:
      see @(see case-folding-theorems).")
    (xdoc::p
-    "The identifier caseless match [Unicode, D147]
-     uses the mapping @('NFKC_Casefold')
-     of the file @('DerivedNormalizationProps.txt'),
-     which is not in this library."))
+    "The identifier caseless match compares
+     the toNFKC_Casefold of the NFD of the strings
+     (see @(see nfkc-case-folding))
+     [Unicode, D147].
+     The Standard says that the mapping @('NFKC_Casefold')
+     incorporates the results of repeated case folding and NFKD,
+     so that it simplifies caseless matching for identifiers,
+     and that it removes the default ignorable code points,
+     which should not make a difference when comparing identifiers.
+     For a code point that is not default ignorable,
+     the NFKD of its mapping is the form
+     that the compatibility caseless match compares,
+     so for such code points alone the two matches agree:
+     see @(see caseless-matching-theorems).
+     For strings they do not always agree,
+     and default ignorable code points can make a difference.
+     U+0345 COMBINING GREEK YPOGEGRAMMENI is not a starter,
+     and its mapping is U+03B9 GREEK SMALL LETTER IOTA, a starter.
+     NFD puts the code points that follow U+0345
+     and are not starters before it,
+     but not past a starter:
+     with U+034F COMBINING GRAPHEME JOINER,
+     a default ignorable starter,
+     between U+0345 and such a code point,
+     the code point stays after U+0345,
+     and since the mapping of U+034F is empty,
+     it follows U+03B9 in the result.
+     So two identifiers that differ only by U+034F
+     are not always an identifier caseless match,
+     while [UAX #31, Section 2.3] says that
+     an implementation that compares identifiers
+     with the identifier caseless match
+     ignores the default ignorable code points:
+     see @(see caseless-matching-examples)."))
   :order-subtopics t
   :default-parent t)
 
@@ -96,6 +130,18 @@
     (equal x y))
   :hooks (:fix))
 
+;;;;;;;;;;;;;;;;;;;;
+
+(define identifier-caseless-match-p ((x code-point-listp)
+                                     (y code-point-listp)
+                                     (ver versionp))
+  :returns (yes/no booleanp)
+  :short "Check if two strings are an identifier caseless match
+          [Unicode, D147], in a version of Unicode."
+  (equal (to-nfkc-casefold (nfd x ver) ver)
+         (to-nfkc-casefold (nfd y ver) ver))
+  :hooks (:fix))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defsection caseless-matching-theorems
@@ -110,7 +156,20 @@
      the theorems in @(see case-folding-theorems) say why.
      For toTitlecase, there is a theorem
      about @(tsee to-titlecase) and one
-     about @(tsee to-titlecase-word), its form for one word."))
+     about @(tsee to-titlecase-word), its form for one word.")
+   (xdoc::p
+    "Two canonical equivalents are an identifier caseless match.
+     Two code points alone are an identifier caseless match
+     exactly when their @('NFKC_Casefold') mappings are equal;
+     if neither of them is default ignorable,
+     this is also when they are a compatibility caseless match.
+     These two theorems follow from facts
+     that we check on every code point, for each version:
+     the toNFKC_Casefold of the NFD of a code point alone
+     is its @('NFKC_Casefold') mapping;
+     and for a code point that is not default ignorable,
+     the NFKD of that mapping is the form
+     that the compatibility caseless match compares."))
 
   (defrule caseless-match-p-of-to-lowercase
     (caseless-match-p (to-lowercase cps ver) cps ver)
@@ -129,7 +188,98 @@
   (defrule caseless-match-p-of-to-titlecase
     (implies (not (member-equal #x0131 (code-point-list-fix cps)))
              (caseless-match-p (to-titlecase cps ver) cps ver))
-    :enable caseless-match-p))
+    :enable caseless-match-p)
+
+  (defrule identifier-caseless-match-p-when-canonical-equivalent-p
+    (implies (canonical-equivalent-p x y ver)
+             (identifier-caseless-match-p x y ver))
+    :enable (identifier-caseless-match-p
+             canonical-equivalent-p))
+
+  (local
+   (define identifier-ok ((cp code-point-p) (ver versionp))
+     :returns (yes/no booleanp)
+     (b* ((cp (code-point-fix cp))
+          (mapping (nfkc-casefold cp ver))
+          (nfd (nfd (list cp) ver)))
+       (and (equal (to-nfkc-casefold nfd ver) mapping)
+            (or (default-ignorable-p cp ver)
+                (equal (nfkd mapping ver)
+                       (nfkd (to-casefold (nfkd (to-casefold nfd ver) ver)
+                                          ver)
+                             ver)))))
+     :hooks nil))
+
+  (local
+   (std::deflist identifier-ok-listp (x ver)
+     :guard (and (code-point-listp x)
+                 (versionp ver))
+     (identifier-ok x ver)))
+
+  (local (comp t)) ; GCL needs compiled recursion for the full code-point list.
+
+  (defrulel identifier-ok-listp-of-all-code-points
+    (identifier-ok-listp (all-code-points) (version-fix ver))
+    :enable (version-fix-in-terms-of-version-case
+             (:e all-code-points))
+    :disable identifier-ok-listp-of-cons)
+
+  (defrulel identifier-ok-holds
+    (identifier-ok cp ver)
+    :enable identifier-ok
+    :use (:instance identifier-ok-when-member-equal-of-identifier-ok-listp
+                    (acl2::a (code-point-fix cp))
+                    (x (all-code-points))
+                    (ver (version-fix ver))))
+
+  (defrule to-nfkc-casefold-of-nfd-of-code-point
+    (equal (to-nfkc-casefold (nfd (list cp) ver) ver)
+           (nfkc-casefold cp ver))
+    :enable identifier-ok
+    :disable identifier-ok-holds
+    :use identifier-ok-holds)
+
+  (defruled nfkd-of-nfkc-casefold
+    (implies (not (default-ignorable-p cp ver))
+             (equal (nfkd (nfkc-casefold cp ver) ver)
+                    (nfkd (to-casefold
+                           (nfkd (to-casefold (nfd (list cp) ver) ver) ver)
+                           ver)
+                          ver)))
+    :enable identifier-ok
+    :disable identifier-ok-holds
+    :use identifier-ok-holds)
+
+  (defrule identifier-caseless-match-p-of-code-points
+    (equal (identifier-caseless-match-p (list cp1) (list cp2) ver)
+           (equal (nfkc-casefold cp1 ver)
+                  (nfkc-casefold cp2 ver)))
+    :enable identifier-caseless-match-p)
+
+  (defrulel nfkd-of-to-casefold-of-nfkd-of-to-casefold-of-nfd-of-code-point
+    (implies (not (default-ignorable-p cp ver))
+             (equal (nfkd (to-casefold
+                           (nfkd (to-casefold (nfd (list cp) ver) ver) ver)
+                           ver)
+                          ver)
+                    (nfkd (nfkc-casefold cp ver) ver)))
+    :enable nfkd-of-nfkc-casefold)
+
+  (defrulel equal-of-nfkd-and-nfkd-when-nfkc-memberp
+    (implies (and (nfkc-memberp cps1 ver)
+                  (nfkc-memberp cps2 ver))
+             (equal (equal (nfkd cps1 ver) (nfkd cps2 ver))
+                    (equal (code-point-list-fix cps1)
+                           (code-point-list-fix cps2))))
+    :enable compatibility-equivalent-p
+    :use compatibility-equivalent-p-in-terms-of-nfkc)
+
+  (defrule compatibility-caseless-match-p-of-code-points
+    (implies (and (not (default-ignorable-p cp1 ver))
+                  (not (default-ignorable-p cp2 ver)))
+             (equal (compatibility-caseless-match-p (list cp1) (list cp2) ver)
+                    (identifier-caseless-match-p (list cp1) (list cp2) ver)))
+    :enable compatibility-caseless-match-p))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -151,7 +301,49 @@
      are a caseless match;
      the first is case-folded and the second is not,
      as the example of [Unicode, Section 3.13.4, D142] says
-     (their NFD is themselves)."))
+     (their NFD is themselves).")
+   (xdoc::p
+    "These pairs are identifier caseless matches:
+     U+212A KELVIN SIGN and the letter k;
+     U+FB01 LATIN SMALL LIGATURE FI and the string `FI';
+     the string `ab' and the string of the letter A,
+     U+00AD SOFT HYPHEN and the letter B;
+     and U+3392 SQUARE MHZ and the string `MHz'.")
+   (xdoc::p
+    "Two identifiers that differ only by a default ignorable code point
+     are not always an identifier caseless match
+     (see @(see caseless-matching)).
+     U+03B1 GREEK SMALL LETTER ALPHA,
+     U+0345 COMBINING GREEK YPOGEGRAMMENI,
+     U+034F COMBINING GRAPHEME JOINER
+     and U+0301 COMBINING ACUTE ACCENT
+     form an identifier (see @(tsee xid-identifier-p)),
+     and so do the same code points without U+034F,
+     which is default ignorable.
+     The NFD of the first string is the string itself,
+     and toNFKC_Casefold maps it to U+03B1 followed by
+     U+03AF GREEK SMALL LETTER IOTA WITH TONOS:
+     the acute accent is on the iota.
+     The NFD of the second string puts U+0301 before U+0345,
+     and toNFKC_Casefold maps it to
+     U+03AC GREEK SMALL LETTER ALPHA WITH TONOS
+     followed by U+03B9 GREEK SMALL LETTER IOTA:
+     the acute accent is on the alpha.
+     So the two identifiers are not an identifier caseless match.")
+   (xdoc::p
+    "Strings without default ignorable code points
+     can be a compatibility caseless match
+     and not an identifier caseless match.
+     U+037A GREEK YPOGEGRAMMENI followed by U+064E ARABIC FATHA,
+     and a space followed by U+064E and U+0345,
+     are an example.
+     The compatibility decomposition of U+037A is
+     a space followed by U+0345,
+     which the compatibility caseless match puts after U+064E
+     before it folds U+0345 to U+03B9;
+     the @('NFKC_Casefold') of U+037A is
+     a space followed by U+03B9,
+     which stays before U+064E."))
 
   (defruled caseless-matching-of-u+00c5-example
     (and (not (caseless-match-p '(#x00C5) '(#x0041 #x030A) ver))
@@ -204,4 +396,77 @@
                                      (version-fix ver))
                         '(#x0068 #x0065 #x0069 #x00DF))))
        :rule-classes nil
-       :enable version-fix-in-terms-of-version-case))))
+       :enable version-fix-in-terms-of-version-case)))
+
+  (defrulel identifier-caseless-matching-examples-at-version-fix
+    (b* ((ver (version-fix ver)))
+      (and (identifier-caseless-match-p '(#x212A) '(#x006B) ver)
+           (identifier-caseless-match-p '(#xFB01) '(#x0046 #x0049) ver)
+           (identifier-caseless-match-p '(#x0061 #x0062)
+                                        '(#x0041 #x00AD #x0042)
+                                        ver)
+           (identifier-caseless-match-p '(#x3392) '(#x004D #x0048 #x007A)
+                                        ver)
+           (xid-identifier-p '(#x03B1 #x0345 #x034F #x0301) ver)
+           (xid-identifier-p '(#x03B1 #x0345 #x0301) ver)
+           (equal (remove-default-ignorable '(#x03B1 #x0345 #x034F #x0301)
+                                            ver)
+                  '(#x03B1 #x0345 #x0301))
+           (equal (nfd '(#x03B1 #x0345 #x034F #x0301) ver)
+                  '(#x03B1 #x0345 #x034F #x0301))
+           (equal (to-nfkc-casefold '(#x03B1 #x0345 #x034F #x0301) ver)
+                  '(#x03B1 #x03AF))
+           (equal (nfd '(#x03B1 #x0345 #x0301) ver)
+                  '(#x03B1 #x0301 #x0345))
+           (equal (to-nfkc-casefold '(#x03B1 #x0301 #x0345) ver)
+                  '(#x03AC #x03B9))
+           (not (identifier-caseless-match-p '(#x03B1 #x0345 #x034F #x0301)
+                                             '(#x03B1 #x0345 #x0301)
+                                             ver))
+           (equal (remove-default-ignorable '(#x037A #x064E) ver)
+                  '(#x037A #x064E))
+           (equal (remove-default-ignorable '(#x0020 #x064E #x0345) ver)
+                  '(#x0020 #x064E #x0345))
+           (compatibility-caseless-match-p '(#x037A #x064E)
+                                           '(#x0020 #x064E #x0345)
+                                           ver)
+           (not (identifier-caseless-match-p '(#x037A #x064E)
+                                             '(#x0020 #x064E #x0345)
+                                             ver))))
+    :rule-classes nil
+    :enable version-fix-in-terms-of-version-case)
+
+  (defrule identifier-caseless-matching-examples
+    (and (identifier-caseless-match-p '(#x212A) '(#x006B) ver)
+         (identifier-caseless-match-p '(#xFB01) '(#x0046 #x0049) ver)
+         (identifier-caseless-match-p '(#x0061 #x0062)
+                                      '(#x0041 #x00AD #x0042)
+                                      ver)
+         (identifier-caseless-match-p '(#x3392) '(#x004D #x0048 #x007A) ver)
+         (xid-identifier-p '(#x03B1 #x0345 #x034F #x0301) ver)
+         (xid-identifier-p '(#x03B1 #x0345 #x0301) ver)
+         (equal (remove-default-ignorable '(#x03B1 #x0345 #x034F #x0301) ver)
+                '(#x03B1 #x0345 #x0301))
+         (equal (nfd '(#x03B1 #x0345 #x034F #x0301) ver)
+                '(#x03B1 #x0345 #x034F #x0301))
+         (equal (to-nfkc-casefold '(#x03B1 #x0345 #x034F #x0301) ver)
+                '(#x03B1 #x03AF))
+         (equal (nfd '(#x03B1 #x0345 #x0301) ver)
+                '(#x03B1 #x0301 #x0345))
+         (equal (to-nfkc-casefold '(#x03B1 #x0301 #x0345) ver)
+                '(#x03AC #x03B9))
+         (not (identifier-caseless-match-p '(#x03B1 #x0345 #x034F #x0301)
+                                           '(#x03B1 #x0345 #x0301)
+                                           ver))
+         (equal (remove-default-ignorable '(#x037A #x064E) ver)
+                '(#x037A #x064E))
+         (equal (remove-default-ignorable '(#x0020 #x064E #x0345) ver)
+                '(#x0020 #x064E #x0345))
+         (compatibility-caseless-match-p '(#x037A #x064E)
+                                         '(#x0020 #x064E #x0345)
+                                         ver)
+         (not (identifier-caseless-match-p '(#x037A #x064E)
+                                           '(#x0020 #x064E #x0345)
+                                           ver)))
+    :rule-classes nil
+    :use identifier-caseless-matching-examples-at-version-fix))

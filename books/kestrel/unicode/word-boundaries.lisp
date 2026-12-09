@@ -837,4 +837,5 @@
                 (if (version<= (version-v17.0.0) ver)
                     '((#x0061 #x00B8 #x0062))
                   '((#x0061) (#x00B8) (#x0062)))))
+    :rule-classes nil
     :use word-boundaries-examples-at-version-fix))

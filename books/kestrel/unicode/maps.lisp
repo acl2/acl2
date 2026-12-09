@@ -525,3 +525,39 @@
                                           (special-casing-map-fix map))))
     (if in? casing nil))
   :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(fty::deftmap nfkc-casefold-map
+  :short "Fixtype of maps from code points to sequences of code points,
+          for the mappings @('NFKC_Casefold') and @('NFKC_Simple_Casefold')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the type of the tables of these two mappings
+     of the file @('DerivedNormalizationProps.txt')
+     (see @(see nfkc-case-folding)).
+     A sequence may be empty:
+     for example, both mappings of U+00AD SOFT HYPHEN are empty."))
+  :key-type code-point
+  :val-type code-point-list
+  :pred nfkc-casefold-mapp)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define nfkc-casefold-map-lookup ((cp code-point-p)
+                                  (map nfkc-casefold-mapp))
+  :returns (mapping code-point-listp)
+  :short "Look up a code point in a map of
+          @('NFKC_Casefold') or @('NFKC_Simple_Casefold') mappings."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The sequences in the maps may be empty,
+     so the result for a code point that is not in the map
+     is the default value of the two mappings,
+     the code point itself."))
+  (b* ((cp (code-point-fix cp))
+       ((mv in? mapping) (tmap::lookup? cp (nfkc-casefold-map-fix map))))
+    (if in? mapping (list cp)))
+  :hooks (:fix))

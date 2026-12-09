@@ -88,43 +88,14 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define remove-default-ignorable ((cps code-point-listp) (ver versionp))
-  :returns (new-cps code-point-listp)
-  :short "Remove from a list the code points that have the
-          @('Default_Ignorable_Code_Point') property,
-          in a version of Unicode."
-  (cond ((endp cps) nil)
-        ((default-ignorable-p (car cps) ver)
-         (remove-default-ignorable (cdr cps) ver))
-        (t (cons (code-point-fix (car cps))
-                 (remove-default-ignorable (cdr cps) ver))))
-  :hooks (:fix)
-
-  ///
-
-  (defrule scalar-value-listp-of-remove-default-ignorable
-    (implies (scalar-value-listp cps)
-             (scalar-value-listp (remove-default-ignorable cps ver)))
-    :induct t)
-
-  (defrule remove-default-ignorable-of-append
-    (equal (remove-default-ignorable (append cps1 cps2) ver)
-           (append (remove-default-ignorable cps1 ver)
-                   (remove-default-ignorable cps2 ver)))
-    :induct (remove-default-ignorable cps1 ver))
-
-  (defrule remove-default-ignorable-of-remove-default-ignorable
-    (equal (remove-default-ignorable (remove-default-ignorable cps ver) ver)
-           (remove-default-ignorable cps ver))
-    :induct t)
-
-  (defrule undecomposable-listp-of-remove-default-ignorable
-    (implies (undecomposable-listp cps compat ver1)
-             (undecomposable-listp (remove-default-ignorable cps ver)
-                                   compat
-                                   ver1))
-    :induct t
-    :enable undecomposable-listp))
+(defrule undecomposable-listp-of-remove-default-ignorable
+  (implies (undecomposable-listp cps compat ver1)
+           (undecomposable-listp (remove-default-ignorable cps ver)
+                                 compat
+                                 ver1))
+  :induct (remove-default-ignorable cps ver)
+  :enable (remove-default-ignorable
+           undecomposable-listp))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

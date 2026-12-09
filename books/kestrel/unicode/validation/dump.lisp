@@ -43,6 +43,7 @@
 (include-book "../indic-conjunct-break")
 (include-book "../case-ignorable")
 (include-book "../case-detection")
+(include-book "../nfkc-case-folding")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -139,6 +140,9 @@
 ;   scf     its Simple_Case_Folding
 ;   cf      its Case_Folding
 ;   cwcf    1 if it has Changes_When_Casefolded, 0 otherwise
+;   nfkccf  its NFKC_Casefold
+;   nfkcscf its NFKC_Simple_Casefold
+;   cwkcf   1 if it has Changes_When_NFKC_Casefolded, 0 otherwise
 ;   pmsc    1 if it is a potential mixed-script confusable,
 ;           0 otherwise
 ;   eaw     its East_Asian_Width, by its short name, such as Na
@@ -384,6 +388,12 @@
        (state (princ$ ";" channel state))
        (state (dump-nats (full-case-folding cp ver) channel state))
        (state (dump-flag (changes-when-casefolded-p cp ver) channel state))
+       (state (princ$ ";" channel state))
+       (state (dump-nats (nfkc-casefold cp ver) channel state))
+       (state (princ$ ";" channel state))
+       (state (dump-nats (nfkc-simple-casefold cp ver) channel state))
+       (state (dump-flag (changes-when-nfkc-casefolded-p cp ver)
+                         channel state))
        (state (dump-flag (potential-mixed-script-confusable-p cp ver)
                          channel state))
        (state (princ$ ";" channel state))
@@ -440,6 +450,7 @@
                       channel state))
        (state (princ$ "suc;slc;stc;uc;lc;tc;cwl;cwu;cwt;cwcm;scf;cf;cwcf;"
                       channel state))
+       (state (princ$ "nfkccf;nfkcscf;cwkcf;" channel state))
        (state (princ$ "pmsc;eaw;lbai;dw;dwea;jt;cj1;cj2;cj3;cj4;cj5"
                       channel state))
        (state (newline channel state))

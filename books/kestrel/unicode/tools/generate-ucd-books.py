@@ -155,6 +155,13 @@ What is read, and how:
     line and no F line, or if a mapping of the status C or S has more
     than one code point, or one of the status F fewer than two.
 
+  * Of DerivedNormalizationProps.txt, the mappings NFKC_Casefold and
+    NFKC_Simple_Casefold are written, in a book of their own, as maps
+    of the code points that the file lists to their mappings, which may
+    be empty; a code point that the file does not list maps to itself,
+    as its @missing lines say.  The book also has the property
+    Changes_When_NFKC_Casefolded, of the same file.
+
   * GraphemeBreakTest.txt and WordBreakTest.txt are written with, for
     each line, the rules that its comment gives for the positions
     inside its string; the script checks that they agree with the
@@ -972,6 +979,18 @@ def read_table(version, name, base, kind):
 
 def hexcp(cp):
     return "#x%04X" % cp
+
+
+def wrapped_entry(cp, cps):
+    """The text of the entry of a tree map from CP to the list of code
+    points CPS, on several lines if it is long."""
+    lines = ["(" + hexcp(cp)]
+    for c in cps:
+        if len(lines[-1]) + 1 + len(hexcp(c)) > 72:
+            lines.append(" " + hexcp(c))
+        else:
+            lines[-1] += " " + hexcp(c)
+    return "\n     ".join(lines) + ")"
 
 
 class Book:
@@ -1882,6 +1901,76 @@ def book_derived_normalization_props(version, sources):
                 book.range_list("%s-%s" % (name, word),
                                [x == v for x in value],
                                "%s=%s" % (prop, word.capitalize()))
+    return book
+
+
+def mapping_property(source, parsed, name):
+    """A mapping property of a file whose lines are 'range ; NAME ;
+    mapping', where the mapping is a sequence of code points, possibly
+    empty: a dict from each code point that the file lists to its
+    mapping, a list of code points.  The @missing line of the property
+    must give the code point itself as the default."""
+    entries, missing = parsed
+    defaults = [(lo, hi, fields) for lo, hi, fields in missing
+                if fields and fields[0] == name]
+    if defaults != [(0, MAX_CP, [name, "<code point>"])]:
+        die("%s: the @missing line of %s is not 0000..10FFFF with the"
+            " value <code point>" % (source.relpath, name))
+    mapping = {}
+    for lo, hi, fields in entries:
+        if fields[0] != name:
+            continue
+        if len(fields) != 2:
+            die("%s: bad line for %s at U+%04X"
+                % (source.relpath, name, lo))
+        if not re.match(r"^([0-9A-F]{4,6}( [0-9A-F]{4,6})*)?$", fields[1]):
+            die("%s: bad mapping for %s at U+%04X"
+                % (source.relpath, name, lo))
+        cps = [int(word, 16) for word in fields[1].split()]
+        if any(cp > MAX_CP for cp in cps):
+            die("%s: bad mapping for %s at U+%04X"
+                % (source.relpath, name, lo))
+        for cp in range(lo, hi + 1):
+            if cp in mapping:
+                die("%s: U+%04X listed twice for %s"
+                    % (source.relpath, cp, name))
+            mapping[cp] = cps
+    if not mapping:
+        die("%s: property %s not found" % (source.relpath, name))
+    return mapping
+
+
+def book_nfkc_casefold(version, sources):
+    source = sources["DerivedNormalizationProps.txt"]
+    parsed = parse_property_file(source)
+    book = Book(version, "nfkc-casefold",
+                "The NFKC_Casefold mappings, from"
+                " DerivedNormalizationProps.txt.",
+                [source], ["maps", "ranges"], ["std/util/defconsts"])
+    book.comment(
+        "The mappings NFKC_Casefold and NFKC_Simple_Casefold map a code\n"
+        "point to a sequence of code points, which may be empty.  The\n"
+        "maps here have the code points that the file lists; a code point\n"
+        "that it does not list maps to itself, as its @missing lines say.")
+    for prop, name in [("NFKC_CF", "nfkc-casefold"),
+                       ("NFKC_SCF", "nfkc-simple-casefold")]:
+        mapping = mapping_property(source, parsed, prop)
+        book.blank()
+        book.rule()
+        book.comment("%s: %s, %d of them empty."
+                     % (prop, entries_of(len(mapping)),
+                        sum(1 for cps in mapping.values() if not cps)))
+        book.blank()
+        book.tree_map(name,
+                      [wrapped_entry(cp, cps)
+                       for cp, cps in sorted(mapping.items())],
+                      True, "nfkc-casefold-mapp")
+    book.blank()
+    book.rule()
+    book.range_list("changes-when-nfkc-casefolded",
+                    binary_property(source, parsed,
+                                    "Changes_When_NFKC_Casefolded"),
+                    "Changes_When_NFKC_Casefolded")
     return book
 
 
@@ -3302,18 +3391,8 @@ def book_confusables(version, sources):
     for n in sorted(lengths):
         book.comment("  %2d  %5d" % (n, lengths[n]))
     book.blank()
-    def item(cp, target):
-        # An entry, on several lines if it is long.
-        lines = ["(" + hexcp(cp)]
-        for c in target:
-            if len(lines[-1]) + 1 + len(hexcp(c)) > 72:
-                lines.append(" " + hexcp(c))
-            else:
-                lines[-1] += " " + hexcp(c)
-        return "\n     ".join(lines) + ")"
-
     book.tree_map("prototype",
-                  [item(cp, target)
+                  [wrapped_entry(cp, target)
                    for cp, target in sorted(prototype.items())],
                   True, "prototype-mapp")
     return book
@@ -3853,6 +3932,7 @@ BOOKS = [book_derived_core_properties,
          book_case_mappings,
          book_case_folding,
          book_derived_normalization_props,
+         book_nfkc_casefold,
          book_derived_bidi_class,
          book_derived_general_category,
          book_scripts,
