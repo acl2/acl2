@@ -179,6 +179,8 @@
 
   (xdoc::evmac-topic-implementation-item-input "guard-hints")
 
+  (xdoc::evmac-topic-implementation-item-input "prepwork")
+
   (xdoc::evmac-topic-implementation-item-input "parents")
 
   (xdoc::evmac-topic-implementation-item-input "short")
@@ -3197,6 +3199,23 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define defind-process-prepwork (prepwork)
+  :returns (mv erp (prepwork pseudo-event-form-listp))
+  :short "Process the @(':prepwork') input."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "We only check that it satisfies @(tsee pseudo-event-form-listp):
+     ACL2 checks the events when they are submitted."))
+  (b* (((reterr) nil)
+       ((unless (pseudo-event-form-listp prepwork))
+        (reterr (msg "The :PREPWORK input must be a list of events, ~
+                      but it is ~x0 instead."
+                     prepwork))))
+    (retok prepwork)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define defind-process-parents/short/long (parents
                                            (parents-suppliedp booleanp)
                                            short
@@ -3312,6 +3331,7 @@
                                verify-guards
                                guard-hints
                                (guard-hints-suppliedp booleanp)
+                               prepwork
                                parents
                                (parents-suppliedp booleanp)
                                short
@@ -3328,6 +3348,7 @@
                (proof-induct2 booleanp)
                (verify-guards booleanp)
                (guard-hints true-listp)
+               (prepwork pseudo-event-form-listp)
                (parents symbol-listp)
                short
                long
@@ -3335,7 +3356,7 @@
                (print evmac-input-print-p)
                state)
   :short "Process all the inputs."
-  (b* (((reterr) nil nil nil nil nil nil nil nil nil nil nil :error state)
+  (b* (((reterr) nil nil nil nil nil nil nil nil nil nil nil nil :error state)
        (wrld (w state))
        ((erp name) (defind-process-name name wrld))
        ((erp pred-infos state)
@@ -3348,6 +3369,7 @@
        ((erp guard-hints)
         (defind-process-guard-hints
           guard-hints guard-hints-suppliedp verify-guards))
+       ((erp prepwork) (defind-process-prepwork prepwork))
        ((erp parents short long xdocp)
         (defind-process-parents/short/long
           parents parents-suppliedp
@@ -3355,7 +3377,7 @@
           long long-suppliedp))
        ((erp print) (defind-process-print print)))
     (retok name pred-infos irule-infos leveled-cliques
-           proof-induct2 verify-guards guard-hints
+           proof-induct2 verify-guards guard-hints prepwork
            parents short long xdocp print state))
 
   ///
@@ -6823,6 +6845,7 @@
                            (proof-induct2 booleanp)
                            (verify-guards booleanp)
                            (guard-hints true-listp)
+                           (prepwork pseudo-event-form-listp)
                            (parents symbol-listp)
                            short
                            long
@@ -6835,7 +6858,8 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "The events are wrapped into an @(tsee encapsulate).")
+    "The events are wrapped into an @(tsee encapsulate),
+     where they are preceded by the events in the @(':prepwork') input.")
    (xdoc::p
     "If no XDOC is to be generated,
      the events are also wrapped into @('xdoc::without-xdoc'),
@@ -6844,7 +6868,8 @@
      and @(tsee define) and @(tsee std::define-sk) generate XDOC topics
      if there are default parents
      (see @(tsee xdoc::set-default-parents)).
-     So this wrapper prevents all of that.")
+     So this wrapper prevents all of that.
+     The events in the @(':prepwork') input are outside this wrapper.")
    (xdoc::p
     "If the @(':print') input is @(':all'),
      we use @(tsee restore-output?) to restore all the output,
@@ -6920,6 +6945,7 @@
                            minimality-print-events))
        (event `(progn
                  (encapsulate ()
+                   ,@prepwork
                    ,@(if xdocp
                          all-events
                        `((xdoc::without-xdoc ,@all-events))))
@@ -6943,6 +6969,7 @@
                                               verify-guards
                                               guard-hints
                                               (guard-hints-suppliedp booleanp)
+                                              prepwork
                                               parents
                                               (parents-suppliedp booleanp)
                                               short
@@ -6956,7 +6983,7 @@
   :short "Process the inputs and generate all the events."
   (b* (((reterr) '(_) state)
        ((erp name pred-infos irule-infos leveled-cliques
-             proof-induct2 verify-guards guard-hints
+             proof-induct2 verify-guards guard-hints prepwork
              parents short long xdocp print state)
         (defind-process-inputs
           name
@@ -6965,6 +6992,7 @@
           proof-induct2
           verify-guards
           guard-hints guard-hints-suppliedp
+          prepwork
           parents parents-suppliedp
           short short-suppliedp
           long long-suppliedp
@@ -6972,7 +7000,7 @@
           state))
        (event (defind-gen-events
                 name pred-infos irule-infos leveled-cliques
-                proof-induct2 verify-guards guard-hints
+                proof-induct2 verify-guards guard-hints prepwork
                 parents short long xdocp print)))
     (retok event state)))
 
@@ -6987,6 +7015,7 @@
                          verify-guards
                          guard-hints
                          (guard-hints-suppliedp booleanp)
+                         prepwork
                          parents
                          (parents-suppliedp booleanp)
                          short
@@ -7009,6 +7038,7 @@
           proof-induct2
           verify-guards
           guard-hints guard-hints-suppliedp
+          prepwork
           parents parents-suppliedp
           short short-suppliedp
           long long-suppliedp
@@ -7029,6 +7059,7 @@
                           (proof-induct2 'nil)
                           (verify-guards 't)
                           (guard-hints 'nil guard-hints-suppliedp)
+                          (prepwork 'nil)
                           (parents 'nil parents-suppliedp)
                           (short 'nil short-suppliedp)
                           (long 'nil long-suppliedp)
@@ -7044,6 +7075,7 @@
         ',verify-guards
         ',guard-hints
         ',guard-hints-suppliedp
+        ',prepwork
         ',parents
         ',parents-suppliedp
         ',short

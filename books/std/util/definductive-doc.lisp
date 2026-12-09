@@ -158,6 +158,7 @@
      "              :proof-induct2 ...  ; default nil"
      "              :verify-guards ...  ; default t"
      "              :guard-hints   ...  ; no default"
+     "              :prepwork      ...  ; default nil"
      "              :parents       ...  ; no default"
      "              :short         ...  ; no default"
      "              :long          ...  ; no default"
@@ -329,6 +330,20 @@
        It must be absent if @(':verify-guards') is @('nil')."))
 
     (xdoc::desc
+     "@(':prepwork') &mdash; default @('nil')"
+     (xdoc::p
+      "Preparatory events, which precede the generated events
+       (see the Section `Generated Events' below).")
+     (xdoc::p
+      "It must be a list of events.
+       Only the ones wrapped in @(tsee local)
+       are local to the call of @('definductive').")
+     (xdoc::p
+      "The terms in the @(':preds') and @(':irules') inputs
+       are checked before these events are submitted:
+       they cannot call functions or macros introduced by these events."))
+
+    (xdoc::desc
      (list
       "@(':parents')"
       "@(':short')"
@@ -397,6 +412,10 @@
    ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
    (xdoc::evmac-section-generated
+
+    (xdoc::p
+     "The events described below are put into an @(tsee encapsulate),
+      where they are preceded by the events in the @(':prepwork') input.")
 
     (xdoc::desc
      "@('name')"

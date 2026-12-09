@@ -328,6 +328,41 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; A conclusion argument whose guard follows from a premise
+; only via the definition of a disabled function.
+; Guard verification needs that function to be enabled,
+; which a local event in the :PREPWORK input can do;
+; the function is still disabled after the DEFINDUCTIVE.
+
+(must-succeed*
+
+ (defund twice (x)
+   (declare (xargs :guard (natp x)))
+   (* 2 x))
+
+ (must-fail
+  (definductive powers-of-four
+    :preds ((pow4 x))
+    :irules ((one ()
+                  (pow4 1))
+             (times4 ((natp x)
+                      (pow4 x))
+                     (pow4 (twice (twice x)))))))
+
+ (definductive powers-of-four
+   :preds ((pow4 x))
+   :irules ((one ()
+                 (pow4 1))
+            (times4 ((natp x)
+                     (pow4 x))
+                    (pow4 (twice (twice x)))))
+   :prepwork ((local (in-theory (enable twice)))))
+
+ (assert-event (guard-verified-p 'pow4 (w state)))
+ (assert-event (disabledp 'twice)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (must-fail
  (definductive duplicate-formals
    :preds ((p x x))
@@ -391,6 +426,15 @@
    :irules ((ax ()
                 (p 0)))
    :guard-hints 3))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(must-fail
+ (definductive non-list-prepwork
+   :preds ((p x))
+   :irules ((ax ()
+                (p 0)))
+   :prepwork 3))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1607,3 +1651,26 @@
    :verify-guards nil)
 
  (assert-event (null (xdoc::get-xdoc-table (w state)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The XDOC topics of the :PREPWORK events are kept
+; even when no XDOC is generated.
+
+(must-succeed*
+
+ (table xdoc::xdoc 'xdoc::doc nil)
+
+ (definductive rtc-prepwork-xdoc
+   :preds ((r* a b))
+   :irules ((refl ()
+                  (r* a a))
+            (step ((r* a b))
+                  (r* a b)))
+   :prepwork ((defxdoc rtc-prepwork-topic
+                :short "A topic.")))
+
+ (assert-event
+  (b* ((topics (xdoc::get-xdoc-table (w state))))
+    (and (xdoc::find-topic 'rtc-prepwork-topic topics)
+         (equal (len topics) 1)))))
