@@ -2425,7 +2425,7 @@
 (define defind-pred-alt-when-proof-valid-thm-name ((pred-name symbolp)
                                                    (name symbolp))
   :returns (thm-name symbolp)
-  :short "Name of a @('p[i]-alt-when-proof-validp') theorem."
+  :short "Name of a @('p[i]-alt-when-p[i]-proof-validp') theorem."
   (packn-pos (list (defind-pred-alt-fn-name pred-name name)
                    '-when-
                    (defind-proof-valid-fn-name pred-name name))
@@ -2436,7 +2436,7 @@
 (define defind-pred-alt-when-proof-valid-thm-names ((preds symbol-setp)
                                                     (name symbolp))
   :returns (thm-names true-listp)
-  :short "Names of the @('p[i]-alt-when-proof-validp') theorems
+  :short "Names of the @('p[i]-alt-when-p[i]-proof-validp') theorems
           for a set of predicates."
   (b* (((when (set::emptyp (symbol-sfix preds))) nil)
        (pred (set::head preds))
@@ -3862,7 +3862,7 @@
      would remove a premise that it can prove by type reasoning,
      e.g. a call of a function whose type prescription says that
      it always returns @('t');
-     the proofs of the @('p[i]-alt-when-proof-validp') theorems,
+     the proofs of the @('p[i]-alt-when-p[i]-proof-validp') theorems,
      which use the constraint theorems under a restricted theory
      in which such a premise cannot be proved,
      would then fail to relieve that premise."))
@@ -6233,7 +6233,7 @@
   :returns (doublets true-list-listp)
   :short "Bindings of the variables of a rule
           in the instance of the constraint theorem for that rule,
-          in a @('p[i]-alt-when-proof-validp') theorem."
+          in a @('p[i]-alt-when-p[i]-proof-validp') theorem."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -6257,7 +6257,7 @@
    (pred-formals symbol-listp)
    (name symbolp))
   :returns (formula true-listp)
-  :short "Formula of a @('p[i]-alt-when-proof-validp') theorem."
+  :short "Formula of a @('p[i]-alt-when-p[i]-proof-validp') theorem."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -6287,7 +6287,7 @@
                (lemma-instances true-listp)
                (irule-valid-fns symbol-listp))
   :short "Generate the hints for the inference rules of a predicate,
-          to prove the @('p[i]-alt-when-proof-validp') theorem
+          to prove the @('p[i]-alt-when-p[i]-proof-validp') theorem
           of that predicate."
   :long
   (xdoc::topstring
@@ -6354,7 +6354,7 @@
     "If a premise has a predicate in a preceding clique,
      i.e. not in @('clique-preds'),
      the theory of the branch includes
-     the @('p[i]-alt-when-proof-validp') theorem of that predicate,
+     the @('p[i]-alt-when-p[i]-proof-validp') theorem of that predicate,
      which has been already proved at that point:
      it plays the role that,
      for a predicate in the same clique,
@@ -6445,7 +6445,7 @@
   :guard (defind-irule-names-unambp irule-infos)
   :returns (mv (thm-event pseudo-event-formp)
                (print-event? pseudo-event-form-listp))
-  :short "Generate a @('p[i]-alt-when-proof-validp') theorem,
+  :short "Generate a @('p[i]-alt-when-p[i]-proof-validp') theorem,
           for a predicate that forms a singleton clique."
   :long
   (xdoc::topstring
@@ -6519,7 +6519,7 @@
               (defind-irule-names-unambp irule-infos))
   :returns (mv (thm-event pseudo-event-formp)
                (print-events pseudo-event-form-listp))
-  :short "Generate the @('p[i]-alt-when-proof-validp') theorems of
+  :short "Generate the @('p[i]-alt-when-p[i]-proof-validp') theorems of
           a clique of multiple predicates."
   :long
   (xdoc::topstring
@@ -6626,7 +6626,7 @@
               (defind-irule-names-unambp irule-infos))
   :returns (mv (thm-events pseudo-event-form-listp)
                (print-events pseudo-event-form-listp))
-  :short "Generate all the @('p[i]-alt-when-proof-validp') theorems."
+  :short "Generate all the @('p[i]-alt-when-p[i]-proof-validp') theorems."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -6747,7 +6747,7 @@
           the @(tsee encapsulate) that introduces
           the @('p[i]-alt') constrained functions
           with the @('p[l[k]]-alt-rule[k]') constraints,
-          all the @('p[i]-alt-when-proof-validp') theorems,
+          all the @('p[i]-alt-when-p[i]-proof-validp') theorems,
           and all the @('p[i]-alt-when-p[i]') theorems."
   (b* (((mv encapsulate-event encapsulate-print-events)
         (defind-gen-pred-alt-encapsulate

@@ -855,9 +855,9 @@
 
     (xdoc::desc
      (list
-      "@('p[1]-alt-when-proof-validp')"
+      "@('p[1]-alt-when-p[1]-proof-validp')"
       "@('...')"
-      "@('p[n]-alt-when-proof-validp')")
+      "@('p[n]-alt-when-p[n]-proof-validp')")
      (xdoc::p
       "Theorems saying that the validity of each proof tree
        for conclusion arguments @('x[i,1]'), ..., @('x[i,m[i]]')
