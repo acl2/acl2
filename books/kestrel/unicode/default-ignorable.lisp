@@ -17,6 +17,8 @@
 (include-book "data/v17.0.0/derived-core-properties")
 (include-book "data/v18.0.0/derived-core-properties")
 
+(local (include-book "std/lists/append" :dir :system))
+
 (acl2::controlled-configuration)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -87,3 +89,42 @@
            (default-ignorable-p cp ver2))
     :rule-classes nil
     :enable default-ignorable-ranges))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define remove-default-ignorable ((cps code-point-listp) (ver versionp))
+  :returns (new-cps code-point-listp)
+  :short "Remove from a list the code points that have the
+          @('Default_Ignorable_Code_Point') property,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is a step of the internal skeleton
+     (see @(tsee internal-skeleton))
+     and of the derivation of the mapping @('NFKC_Casefold')
+     (see @(see nfkc-case-folding))."))
+  (cond ((endp cps) nil)
+        ((default-ignorable-p (car cps) ver)
+         (remove-default-ignorable (cdr cps) ver))
+        (t (cons (code-point-fix (car cps))
+                 (remove-default-ignorable (cdr cps) ver))))
+  :hooks (:fix)
+
+  ///
+
+  (defrule scalar-value-listp-of-remove-default-ignorable
+    (implies (scalar-value-listp cps)
+             (scalar-value-listp (remove-default-ignorable cps ver)))
+    :induct t)
+
+  (defrule remove-default-ignorable-of-append
+    (equal (remove-default-ignorable (append cps1 cps2) ver)
+           (append (remove-default-ignorable cps1 ver)
+                   (remove-default-ignorable cps2 ver)))
+    :induct (remove-default-ignorable cps1 ver))
+
+  (defrule remove-default-ignorable-of-remove-default-ignorable
+    (equal (remove-default-ignorable (remove-default-ignorable cps ver) ver)
+           (remove-default-ignorable cps ver))
+    :induct t))

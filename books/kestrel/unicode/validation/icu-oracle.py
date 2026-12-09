@@ -42,7 +42,7 @@ Where the columns come from:
 
     xids, xidc, pws, bidic, fce, di, vs, jc, nchar, dep, pcm, psyn, ids,
     idc, emoji, epres, emod, ebase, ecomp, extpict, ri, wspace, gext,
-    alpha, lower, upper, cased, ci, cwl, cwu, cwt, cwcm, cwcf
+    alpha, lower, upper, cased, ci, cwl, cwu, cwt, cwcm, cwcf, cwkcf
             the set of the code points that have the binary property
             (u_getBinaryPropertySet)
     ccc, gc, sc, bc, bidif, blk, idst, gcb, incb, wb, eaw, jt
@@ -75,6 +75,12 @@ Where the columns come from:
             code point alone
     cf      u_strFoldCase, with the option U_FOLD_CASE_DEFAULT, on the
             code point alone
+    nfkccf, nfkcscf
+            unorm2_normalize, on the code point alone, with the
+            normalizers of unorm2_getNFKCCasefoldInstance and
+            unorm2_getNFKCSimpleCasefoldInstance, which apply the
+            mapping NFKC_Casefold or NFKC_Simple_Casefold and put the
+            result in NFC; the mappings of the library are in NFC
     tc      ucasemap_toTitle, for the root locale, on the code point
             alone, with the options U_TITLECASE_NO_BREAK_ADJUSTMENT and
             U_TITLECASE_NO_LOWERCASE, so that the code point is mapped by
@@ -121,6 +127,7 @@ BINARY = [
     ("cwl", "Changes_When_Lowercased"), ("cwu", "Changes_When_Uppercased"),
     ("cwt", "Changes_When_Titlecased"), ("cwcm", "Changes_When_Casemapped"),
     ("cwcf", "Changes_When_Casefolded"),
+    ("cwkcf", "Changes_When_NFKC_Casefolded"),
 ]
 
 COLUMNS = ["xids", "xidc", "pws", "bidic", "bidif", "ccc", "fce", "dm",
@@ -130,7 +137,8 @@ COLUMNS = ["xids", "xidc", "pws", "bidic", "bidif", "ccc", "fce", "dm",
            "ri", "idst", "idty", "skel", "skelm", "wspace", "name",
            "correction", "gcb", "incb", "gext", "alpha", "lower", "upper",
            "cased", "ci", "wb", "suc", "slc", "stc", "uc", "lc", "tc", "cwl",
-           "cwu", "cwt", "cwcm", "scf", "cf", "cwcf", "eaw", "lbai", "jt",
+           "cwu", "cwt", "cwcm", "scf", "cf", "cwcf", "nfkccf", "nfkcscf",
+           "cwkcf", "eaw", "lbai", "jt",
            "cj1", "cj2", "cj3", "cj4", "cj5"]
 
 EXPLICIT_FORMATTING = {"LRE", "RLE", "LRO", "RLO", "PDF",
@@ -333,6 +341,11 @@ def main():
             ctypes.byref(error))
         for form in ("NFD", "NFC", "NFKD", "NFKC")]
     check("unorm2_getNFDInstance and the like")
+    casefold_normalizers = [
+        function("unorm2_get%sInstance" % form, c_void_p, [error_p])(
+            ctypes.byref(error))
+        for form in ("NFKCCasefold", "NFKCSimpleCasefold")]
+    check("unorm2_getNFKCCasefoldInstance and the like")
     nfkc = normalizers[3]
     normalize = function("unorm2_normalize", c_int32,
                          [c_void_p, c_void_p, c_int32, c_void_p, c_int32,
@@ -517,6 +530,13 @@ def main():
                                U_FOLD_CASE_DEFAULT, ctypes.byref(error))
         check("u_strFoldCase")
         row["cf"] = seq(from_utf16(dest, result))
+        length = put([cp])
+        for column, normalizer in zip(("nfkccf", "nfkcscf"),
+                                      casefold_normalizers):
+            result = normalize(normalizer, source, length, dest, capacity,
+                               ctypes.byref(error))
+            check("unorm2_normalize")
+            row[column] = seq(from_utf16(dest, result))
         out.write("%d;%s\n" % (cp, ";".join(row[c] for c in COLUMNS)))
     if nameless:
         print("icu-oracle.py: u_charName gives no name for %d code points"

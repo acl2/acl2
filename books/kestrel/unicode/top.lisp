@@ -108,8 +108,10 @@
 (include-book "case-mappings")
 (include-book "case-conversions")
 (include-book "case-folding")
+(include-book "nfkc-case-folding")
 (include-book "case-detection")
 (include-book "caseless-matching")
+(include-book "case-folding-across-versions")
 (include-book "variation-sequences")
 (include-book "emoji-sequences")
 (include-book "east-asian-width-tables")
@@ -336,8 +338,30 @@
       that the lowercase mapping of a character folds as the character does,
       and that so do its uppercase and titlecase mappings
       except for U+0131 LATIN SMALL LETTER DOTLESS I;
-      and the three kinds of caseless matching of strings:
+      and the four kinds of caseless matching of strings:
       see @(see case-folding) and @(see caseless-matching).")
+    (xdoc::li
+     "The case folding with normalization of identifiers:
+      the mappings @('NFKC_Casefold') and @('NFKC_Simple_Casefold'),
+      with the proof, on every code point,
+      that each is the stable result of its derivation
+      once the result is put in NFC,
+      which the file @('DerivedNormalizationProps.txt')
+      does not mention,
+      and toNFKC_Casefold of strings;
+      the identifier caseless match,
+      with identifiers that differ only by
+      U+034F COMBINING GRAPHEME JOINER
+      and are not an identifier caseless match,
+      although [UAX #31, Section 2.3] says that the match ignores
+      the default ignorable code points, such as U+034F;
+      and the proof that the case foldings,
+      toNFKC_Casefold and the four caseless matches
+      of text whose characters are assigned in a version
+      are the same in every later version,
+      which is more than the Standard promises:
+      see @(see nfkc-case-folding), @(see caseless-matching)
+      and @(see case-folding-across-versions).")
     (xdoc::li
      "The bidirectional control characters,
       which a lexer may have to reject or report:
@@ -663,12 +687,21 @@
       for @(tsee full-case-folding), @(tsee simple-case-folding)
       and @(tsee to-casefold),
       which loads @('case-conversions');
+      @('kestrel/unicode/nfkc-case-folding')
+      for @(tsee nfkc-casefold), @(tsee nfkc-simple-casefold),
+      @(tsee changes-when-nfkc-casefolded-p) and @(tsee to-nfkc-casefold),
+      which loads @('case-folding'), @('normalization')
+      and @('default-ignorable');
       @('kestrel/unicode/case-detection')
       for @(tsee changes-when-lowercased-p) and the other four properties,
       which loads @('case-folding') and @('normalization');
       @('kestrel/unicode/caseless-matching')
-      for @(tsee caseless-match-p) and the other two kinds of matching,
-      which loads @('case-folding') and @('normalization').")
+      for @(tsee caseless-match-p) and the other three kinds of matching,
+      which loads @('nfkc-case-folding') and @('xid');
+      @('kestrel/unicode/case-folding-across-versions')
+      for the theorems about the case foldings across versions,
+      which loads @('caseless-matching')
+      and @('normalization-across-versions').")
     (xdoc::li
      "@('kestrel/unicode/pattern-white-space')
       for @(tsee pattern-white-space-p),
@@ -903,6 +936,7 @@
      the grapheme clusters and the words of random strings
      with those of the ICU library and of a Rust crate,
      the conversions of random strings to titlecase
+     and their toNFKC_Casefold
      with those of the ICU library,
      and the encoders and decoders of UTF-16 and UTF-32
      with the codecs of Python.")
@@ -996,6 +1030,7 @@
                     case-mappings
                     case-conversions
                     case-folding
+                    nfkc-case-folding
                     case-detection
                     caseless-matching
                     bidi-controls
