@@ -15,6 +15,7 @@
 (include-book "../../extra-grammatical-restrictions")
 (include-book "../../source-units")
 (include-book "../../parser")
+(include-book "../../reserved-lifetimes")
 (include-book "../../abstract-syntax-derivations")
 
 (include-book "kestrel/file-io-light/read-objects-from-file" :dir :system)
@@ -716,6 +717,9 @@
 ;   and the derivation of the tree matches the grammar,
 ;   with the tokens of the tree as its leaves.
 ;   This should not happen.
+; - :reserved if the tree passes those checks and has a lifetime or a label
+;   whose name is reserved in the edition (see reserved-lifetimes.lisp):
+;   the input is rejected, as it is by the entry points of the parser.
 ; - :ok otherwise.
 ; - :place if the place is not one of those below.
 ; The place is where the probe of run_rustc_parse.py puts the input,
@@ -821,7 +825,8 @@
 
 (define rv-parse-type ((trees token-tree-listp)
                        (allow-plus booleanp)
-                       (follow token-tree-listp))
+                       (follow token-tree-listp)
+                       (edition rust::editionp))
   :parents nil
   (b* (((mv ty & rest) (parse-type allow-plus trees))
        ((when (or (reserrp ty) (consp rest))) :parse)
@@ -836,10 +841,12 @@
        ((unless (rv-derivation-okp (type-derivation ty allow-plus)
                                    (if allow-plus "type" "type-no-bounds")
                                    ty-trees))
-        :derivation))
+        :derivation)
+       ((when (type-reserved-lifetimes ty edition)) :reserved))
     :ok))
 
-(define rv-parse-generic-params ((trees token-tree-listp))
+(define rv-parse-generic-params ((trees token-tree-listp)
+                                 (edition rust::editionp))
   :parents nil
   (b* (((mv params & rest) (parse-generic-params trees))
        ((when (or (reserrp params) (consp rest))) :parse)
@@ -855,11 +862,13 @@
        ((unless (rv-derivation-okp (generic-params-derivation params)
                                    "generic-params"
                                    params-trees))
-        :derivation))
+        :derivation)
+       ((when (generic-params-reserved-lifetimes params edition)) :reserved))
     :ok))
 
 (define rv-parse-where-clause ((trees token-tree-listp)
-                               (follow token-tree-listp))
+                               (follow token-tree-listp)
+                               (edition rust::editionp))
   :parents nil
   (b* (((mv clause & rest) (parse-where-clause trees))
        ((when (or (reserrp clause) (consp rest))) :parse)
@@ -875,11 +884,13 @@
        ((unless (rv-derivation-okp (where-clause-derivation clause)
                                    "where-clause"
                                    clause-trees))
-        :derivation))
+        :derivation)
+       ((when (where-clause-reserved-lifetimes clause edition)) :reserved))
     :ok))
 
 (define rv-parse-pattern ((trees token-tree-listp)
-                          (follow token-tree-listp))
+                          (follow token-tree-listp)
+                          (edition rust::editionp))
   :parents nil
   (b* (((mv pattern & rest) (parse-pattern trees))
        ((when (or (reserrp pattern) (consp rest))) :parse)
@@ -895,11 +906,13 @@
        ((unless (rv-derivation-okp (pattern-derivation pattern)
                                    "pattern"
                                    pattern-trees))
-        :derivation))
+        :derivation)
+       ((when (pattern-reserved-lifetimes pattern edition)) :reserved))
     :ok))
 
 (define rv-parse-pattern-no-top-alt ((trees token-tree-listp)
-                                     (follow token-tree-listp))
+                                     (follow token-tree-listp)
+                                     (edition rust::editionp))
   :parents nil
   (b* (((mv pattern & rest) (parse-pattern-no-top-alt trees))
        ((when (or (reserrp pattern) (consp rest))) :parse)
@@ -915,11 +928,14 @@
        ((unless (rv-derivation-okp (pattern-no-top-alt-derivation pattern)
                                    "pattern-no-top-alt"
                                    pattern-trees))
-        :derivation))
+        :derivation)
+       ((when (pattern-no-top-alt-reserved-lifetimes pattern edition))
+        :reserved))
     :ok))
 
 (define rv-parse-expression ((trees token-tree-listp)
-                             (follow token-tree-listp))
+                             (follow token-tree-listp)
+                             (edition rust::editionp))
   :parents nil
   (b* (((mv expr & rest) (parse-expression trees))
        ((when (or (reserrp expr) (consp rest))) :parse)
@@ -937,10 +953,12 @@
        ((unless (rv-derivation-okp (expression-derivation expr)
                                    "expression"
                                    expr-trees))
-        :derivation))
+        :derivation)
+       ((when (expression-reserved-lifetimes expr edition)) :reserved))
     :ok))
 
-(define rv-parse-statements ((trees token-tree-listp))
+(define rv-parse-statements ((trees token-tree-listp)
+                             (edition rust::editionp))
   :parents nil
   (b* ((input (list (make-token-tree-delimited :delim (delim-brace)
                                                :open-span (irr-span)
@@ -960,10 +978,12 @@
        ((unless (rv-derivation-okp (block-expression-derivation block)
                                    "block-expression"
                                    block-trees))
-        :derivation))
+        :derivation)
+       ((when (block-expression-reserved-lifetimes block edition)) :reserved))
     :ok))
 
-(define rv-parse-crate ((trees token-tree-listp))
+(define rv-parse-crate ((trees token-tree-listp)
+                        (edition rust::editionp))
   :parents nil
   (b* ((crate (parse-crate trees))
        ((when (reserrp crate)) :parse)
@@ -978,7 +998,8 @@
        ((unless (rv-derivation-okp (crate-derivation crate)
                                    "crate"
                                    crate-trees))
-        :derivation))
+        :derivation)
+       ((when (crate-reserved-lifetimes crate edition)) :reserved))
     :ok))
 
 ; The items of a trait, of an implementation, and of an extern block
@@ -998,7 +1019,8 @@
              (list (make-token-tree-delimited :delim (delim-brace)
                                               :open-span (irr-span)
                                               :trees trees
-                                              :close-span (irr-span)))))))
+                                              :close-span (irr-span))))
+     edition)))
 
 (define rv-parse1 ((place symbolp) (nats nat-listp) (edition rust::editionp))
   :parents nil
@@ -1008,15 +1030,16 @@
        (trees (build-token-trees toks))
        ((when (reserrp trees)) :unbal))
     (case place
-      (:type (rv-parse-type trees t (rv-semicolon)))
-      (:type-no-bounds (rv-parse-type trees nil (rv-semicolon)))
-      (:generic-params (rv-parse-generic-params trees))
-      (:where-clause (rv-parse-where-clause trees (rv-braces)))
-      (:pattern (rv-parse-pattern trees (rv-fat-arrow-braces)))
-      (:pattern-no-top-alt (rv-parse-pattern-no-top-alt trees (rv-semicolon)))
-      (:expression (rv-parse-expression trees (rv-semicolon)))
-      (:statements (rv-parse-statements trees))
-      (:items (rv-parse-crate trees))
+      (:type (rv-parse-type trees t (rv-semicolon) edition))
+      (:type-no-bounds (rv-parse-type trees nil (rv-semicolon) edition))
+      (:generic-params (rv-parse-generic-params trees edition))
+      (:where-clause (rv-parse-where-clause trees (rv-braces) edition))
+      (:pattern (rv-parse-pattern trees (rv-fat-arrow-braces) edition))
+      (:pattern-no-top-alt
+       (rv-parse-pattern-no-top-alt trees (rv-semicolon) edition))
+      (:expression (rv-parse-expression trees (rv-semicolon) edition))
+      (:statements (rv-parse-statements trees edition))
+      (:items (rv-parse-crate trees edition))
       (:trait-items (rv-parse-braced-items "trait T" trees edition))
       (:impl-items (rv-parse-braced-items "impl T" trees edition))
       (:extern-items (rv-parse-braced-items "extern \"C\"" trees edition))

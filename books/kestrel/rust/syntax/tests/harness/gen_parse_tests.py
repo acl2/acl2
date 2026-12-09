@@ -7,9 +7,9 @@
 #
 # Author: Eric McCarthy (bendyarm on GitHub)
 
-"""Generate the short inputs of the parser differential tests.
+"""Generate the inputs of the parser differential tests.
 
-usage: gen_parse_tests.py OUTDIR
+usage: gen_parse_tests.py OUTDIR [FILES]
 
 Writes OUTDIR/<category>.json, each a list of {"id": "<category>:<i>",
 "place": str, "text": str}.  The place says what the input is parsed
@@ -49,6 +49,13 @@ types whose pieces can make a type with bounds, or a type followed by
 `+`, come in two: <name> in the place type, and <name>-nb in the place
 type-no-bounds; those of patterns come in two too: <name> in the place
 pattern, and <name>-nta in the place pattern-no-top-alt.
+
+The categories lt-* have lifetimes and labels with the names of
+keywords, in the places where the grammar has a lifetime or a label.
+
+With FILES, the file that gen_files.py writes, the category files has
+each of its whole files, in the place items: a source file is inner
+attributes and items, as the contents of a module are.
 
 The ids index the cached rustc results, so changing a category
 invalidates its results: prefer adding a new category.
@@ -741,6 +748,70 @@ HAND_EXTERN = [
 ]
 externs('extern-hand', HAND_EXTERN)
 
+# Lifetimes and labels whose names are keywords, of both editions or
+# of the edition 2024 only (SC31), with 'static and '_, which are
+# lifetimes and not labels, raw lifetimes, and weak keywords: in each
+# place where the grammar has a lifetime or a label, and in the token
+# trees of macro invocations and attributes, where a lifetime token is
+# not checked.  %L in a template is each of LIFETIMES, the same at all
+# its occurrences, and %M is each of the first five.
+LIFETIMES = ["'a", "'fn", "'gen", "'static", "'_", "'r#fn", "'r#gen", "'r#static", "'union",
+             "'async", "'await", "'dyn", "'try", "'self", "'Self", "'crate", "'super", "'true",
+             "'abstract", "'yield", "'macro", "'safe", "'raw", "'auto", "'default",
+             "'macro_rules"]
+
+
+def lifetimes(templates):
+    for t in templates:
+        for l in LIFETIMES:
+            if '%M' in t:
+                for m in LIFETIMES[:5]:
+                    yield t.replace('%L', l).replace('%M', m)
+            else:
+                yield t.replace('%L', l)
+
+
+types2('lt-type', lifetimes([
+    '&%L u8', '&%L mut u8', '& %L u8', 'dyn A + %L', 'dyn %L + A', 'impl A + %L', 'A + %L',
+    '%L + A', 'S<%L>', 'S<%L, u8>', 'S<%L, %M>', '&%L S<%M>', 'for<%L> fn()',
+    'for<%L> fn(&%L u8)', 'dyn for<%L> A', 'impl for<%L> A<%L>', 'impl Sized + use<%L>',
+    'Box<dyn A + %L>', 'fn(&%L u8)', '[u8; f::<%L>()]', 'm!(%L)']))
+params('lt-params', lifetimes([
+    '%L>', '%L: %M>', '%L, %M>', '%L: %M + %L>', 'T: %L>', 'T: for<%L> A>', 'T = &%L u8>',
+    'const N: S<%L>>', "#[a(%L)] 'a>"]))
+wheres('lt-where', lifetimes([
+    '%L: %M', '%L:', '%L: %M + %L,', 'T: %L', 'for<%L> T: A', 'T: for<%L> A<%L>',
+    '&%L T: A']))
+pats2('lt-pat', lifetimes([
+    'S::<%L>::A', '<T as A<%L>>::B', 'S::<%L> { x }', 'S::<%L>(x)', 'm!(%L)']))
+exprs('lt-expr', lifetimes([
+    '%L: loop {}', '%L: while x {}', '%L: while let x = y {}', '%L: for x in y {}', '%L: {}',
+    'break %L', 'break %L 1', 'continue %L', 'loop { break %L }', '%L: loop { break %M }',
+    '%L: loop { continue %M }', '%L: { break %L 1 }', 'async { %L: loop {} }',
+    '|| %L: loop {}', 'x as &%L u8', '|x: &%L u8| x', 'f::<%L>()', 'x.f::<%L>()',
+    'S::<%L> {}', 'if let S::<%L>::A = x {}', 'match x { S::<%L>::A => {} }', 'm!(%L)',
+    '#[a(%L)] x']))
+stmts('lt-stmt', lifetimes([
+    'let x: &%L u8;', '%L: loop {}', '%L: loop {} %M: loop {}',
+    'let _ = %L: loop { break %L; };', 'break %L;', 'fn f<%L>() {}', 'impl<%L> S<%L> {}',
+    'm!(%L);']))
+items('lt-item', lifetimes([
+    'fn f<%L>() {}', 'fn f(x: &%L u8) {}', 'fn f<%L>(x: &%L u8) -> &%L u8 {}',
+    'fn f() where %L: %M {}', 'fn f() -> impl Sized + use<%L> {}',
+    'fn f() { %L: loop { break %L; } }', 'impl<%L> S<%L> {}', 'impl<%L> A<%L> for S<%M> {}',
+    'impl S { fn f(&%L self) {} }', 'impl S { fn f(&%L mut self) {} }',
+    'struct S<%L>(&%L u8);', 'struct S<%L> { x: &%L u8 }', 'enum E<%L> { A(&%L u8) }',
+    'union U<%L> { x: &%L u8 }', 'type T<%L> = &%L u8;', 'trait T<%L>: %L {}',
+    'trait T: A<%L> + %M {}', 'const C: &%L u8 = x;', 'static S: &%L u8 = x;',
+    'extern "C" { fn f(x: &%L u8); }', 'mod m { fn f<%L>() {} }', 'use a::%L;', 'm!(%L);',
+    'macro_rules! m { (%L) => { %L }; }', '#[a(%L)] fn f() {}', '#![a(%L)]']))
+assoc('lt-assoc', lifetimes([
+    'fn f<%L>();', 'fn f(&%L self);', 'fn f(&%L mut self) {}', 'fn f(x: &%L u8) {}',
+    'fn f() { %L: loop {} }', 'type A<%L>: %L;', 'type A<%L> = &%L u8;', 'const C: &%L u8;',
+    'm!(%L);']))
+externs('lt-extern', lifetimes([
+    'fn f<%L>();', 'fn f(x: &%L u8);', 'static X: &%L u8;', 'm!(%L);']))
+
 # The strings of the unit tests of tests/parser.lisp
 # in the places expression, statements, and items.
 UNIT_TESTS = os.environ.get('UNIT_TESTS') or os.path.join(
@@ -755,13 +826,20 @@ stmts('stmt-unit', [s.strip()[1:-1].strip() for s in unit['block']
                     if s.strip().startswith('{') and s.strip().endswith('}')])
 items('item-unit', unit['crate'])
 
+# Whole files, each as the items of a module: those that gen_files.py
+# selected, if their file is given.  They are taken as they are.
+WHOLE = set()
+if len(sys.argv) > 2:
+    items('files', [t['text'] for t in json.load(open(sys.argv[2], encoding='utf-8'))])
+    WHOLE.add('files')
+
 out = sys.argv[1]
 os.makedirs(out, exist_ok=True)
 total = 0
 for name, (place, texts) in cats.items():
     seen, uniq = set(), []
     for t in texts:
-        if keep(place, t) and t not in seen:
+        if (name in WHOLE or keep(place, t)) and t not in seen:
             seen.add(t)
             uniq.append(t)
     json.dump([{'id': f'{name}:{i}', 'place': place, 'text': t} for i, t in enumerate(uniq)],

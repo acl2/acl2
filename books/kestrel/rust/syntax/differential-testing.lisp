@@ -21,7 +21,7 @@
 ; The numbers in the section on results are from 2026-11-23,
 ; those of the tokenizer against its specification from 2026-11-25,
 ; those of the kinds of tokens and of the keywords from 2026-12-01,
-; and those of the parser from 2026-12-06:
+; and those of the parser from 2026-12-08:
 ; update them, with the versions, when the comparison is run again.
 
 (defxdoc+ differential-testing
@@ -257,12 +257,19 @@
      as the pattern of a match arm,
      where a pattern can have alternatives at the top
      (@('fn f() { match x { ... => {} } }')),
-     and as the pattern of a let statement, where it cannot
-     (@('fn f() { let ...; }')).
+     as the pattern of a let statement, where it cannot
+     (@('fn f() { let ...; }')),
+     as the expression of a constant item (@('const C: () = ...;')),
+     as the statements of the body of a function (@('fn f() { ... }')),
+     and as the items of a module, of a trait, of an implementation,
+     and of an extern block
+     (@('mod m { ... }'), @('trait T { ... }'), @('impl T { ... }'),
+     and @('extern \"C\" { ... }')).
      The places are chosen so that the text after the input
      cannot continue the construct,
      and the inputs so that nothing else in the item
      can take what the input has after the construct:
+     but for the statements and the items, which are in braces,
      they have no @(';') outside delimiters,
      the inputs of types have no @('where'),
      which a type alias may have after its type,
@@ -273,7 +280,17 @@
      outside delimiters.
      Our parser parses the input as the construct of its place,
      from the token trees of the input alone,
-     and accepts it when it uses all the trees.")
+     and accepts it when it uses all the trees;
+     it parses the statements as a block, and the items as a crate.")
+   (xdoc::p
+    "rustc's parser also reports each lifetime and each label
+     whose name is a keyword of the edition.
+     Our parser does not depend on the edition:
+     the entry points of the parser look for such lifetimes and labels
+     in the tree that the parser returns
+     (see @(see reserved-lifetimes)).
+     The tests do the same on each tree,
+     and take the input as rejected when the tree has one.")
    (xdoc::p
     "On each tree that our parser returns,
      the tests also run the checks of the specification of parsing
@@ -353,11 +370,15 @@
       and in a pattern;
       the fields of struct patterns, alone and in pairs;
       numbers with suffixes, in the places of literals in patterns;
+      lists of chosen expressions, statements, and items of every kind;
+      lifetimes and labels of 26 names, among them keywords,
+      in each place where the grammar has a lifetime or a label,
+      and in the token trees of macro invocations and attributes;
       and the cases of the test book of the parser.
       The categories of types whose pieces can make a type with bounds
       are given in both places of types,
       and the categories of patterns in both places of patterns.
-      There are about 317,000 such inputs.")
+      There are about 755,000 such inputs.")
     (xdoc::li
      "Whole files, generated, for the input format: about 31,000.
       The probes for the shebang have, as the text under test,
@@ -376,7 +397,9 @@
       and some sequences of four bytes.")
     (xdoc::li
      "Source files of published crates,
-      taken from a local cargo registry.")
+      taken from a local cargo registry.
+      For the parser, each is given as the items of a module,
+      which is what a source file is.")
     (xdoc::li
      "Cases transcribed from the tests of rustc 1.87.0.
       These are in the certified test books of this library,
@@ -579,37 +602,52 @@
      In the second case both versions reject the file,
      with different errors.")
    (xdoc::p
-    "On the 316,759 short inputs of the parser,
+    "On the 755,220 inputs of the parser,
+     490 of which are source files of published crates,
      in each of the two editions:")
    (xdoc::ul
     (xdoc::li
-     "Our parser and rustc 1.87.0 agree on all the inputs but 306,
+     "Our parser and rustc 1.87.0 agree on all the inputs but 343,
       which rustc accepts and our parser rejects.
-      18 have, as the length of an array type or in a block,
-      an expression that our parser does not cover yet:
-      @('[a; - a]'), for instance,
-      or @('a<A = u8>!()') in a block,
-      which is the assignment @('(a < A) = (u8 > !())').
-      The other 288 are patterns with the syntax of unstable features,
-      which rustc's parser accepts and a later check rejects:
-      @('box') patterns, as in @('box x'),
-      and @('mut ref') before the name of a field of a struct pattern,
-      as in @('S { mut ref x }').")
+      All of them have the syntax of unstable features,
+      which rustc's parser accepts, some with a warning,
+      and a later check rejects:
+      288 are patterns with @('box'), as in @('box x'),
+      or with @('mut ref') before the name of a field of a struct pattern,
+      as in @('S { mut ref x }');
+      29 have @('default') before an item, as in @('default fn f() {}'),
+      one of them a source file;
+      12 have a type in an extern block;
+      6 an auto trait; 4 a trait alias; 2 a @('macro') definition;
+      and one each a @('static') closure and a @('try') block.")
     (xdoc::li
-     "Both accept 20,929 of the inputs in the edition 2021:
-      8,406 types where bounds are allowed,
-      6,429 types where they are not,
-      1,093 lists of generic parameters,
-      1,876 where clauses,
-      1,638 patterns of match arms,
-      and 1,487 patterns of let statements.
+     "Both accept 44,634 of the inputs in the edition 2021:
+      8,788 types where bounds are allowed,
+      6,715 types where they are not,
+      1,340 lists of generic parameters,
+      2,045 where clauses,
+      1,716 patterns of match arms,
+      1,565 patterns of let statements,
+      8,207 expressions,
+      11,265 lists of statements,
+      2,496 lists of items of a module,
+      among them 489 of the 490 source files,
+      192 lists of items of a trait, as many of an implementation,
+      and 113 of an extern block.
       On each of them, the checks of the specification hold.")
     (xdoc::li
-     "rustc accepts the same inputs in the two editions,
-      and so does our parser,
-      but for the pattern @('gen'), in both places,
-      which both accept in the edition 2021 and reject in the edition 2024,
-      where @('gen') is a keyword."))
+     "Of the 5,382 inputs with lifetimes and labels of chosen names,
+      rustc and our parser accept 2,474 in the edition 2021
+      and 2,136 in the edition 2024;
+      the check of reserved names rejects 2,516 and 2,854,
+      and the parser the other 392, in both editions.")
+    (xdoc::li
+     "Both accept 44,290 of the inputs in the edition 2024.
+      The inputs that both accept in the edition 2021 only
+      have @('gen') as an identifier,
+      as two of the source files do,
+      or @(''gen') as a lifetime or a label:
+      @('gen') is a keyword in the edition 2024."))
    (xdoc::h3 "Limits")
    (xdoc::p
     "These tests are evidence, not proof:
