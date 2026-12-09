@@ -716,6 +716,7 @@ constructed separately.)</p>"
    (inst-modname sv::modname-p)
    (inst-ifacesize maybe-natp "indicates that we're instantiating an interface,
                                so we need :self aliases among them"))
+  :parents (sv::vl-moddb.lisp)
   :guard (sv::svarlist-addr-p (vl-portinfolist-vars x))
   :guard-hints ((and stable-under-simplificationp
                      '(:in-theory (enable sv::name-p))))
@@ -825,6 +826,7 @@ constructed separately.)</p>"
                                  (ss vl-scopestack-p)
                                  (self-lsb maybe-natp)
                                  (context-mod sv::modname-p))
+  :parents (sv::vl-moddb.lisp)
   :returns (mv (warnings vl-warninglist-p)
                (wires sv::wirelist-p)
                (insts sv::modinstlist-p)
@@ -5114,6 +5116,7 @@ ports, by calling @(see vl-interfaceports->svex).</p>"
    (elabindex "global scope")
    (config vl-simpconfig-p)
    (modalist sv::modalist-p))
+  :parents (sv::vl-moddb.lisp)
   :returns (mv (warnings vl-reportcard-p)
                (modalist1 (and (sv::modalist-p modalist1)
                                (implies

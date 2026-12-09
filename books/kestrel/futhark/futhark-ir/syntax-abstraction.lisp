@@ -852,6 +852,7 @@
     (abs-decl-list-from-trees (cdr trees))))
 
 (define abs-program ((tree abnf::treep))
+  :parents (syntax-abstraction)
   :returns (program fut-program-resultp)
   (b* (((okf children) (first-branch tree "program"))
        (name-source-tree? (optional-first-direct-rulename children "name-source"))

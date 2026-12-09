@@ -977,6 +977,7 @@
 ;; The Jenkins one-at-a-time hash of an explicit byte list.
 (define jenkins-bytes
   ((bytes byte-listp))
+  :parents (jenkins-one-at-a-time)
   :returns (hash (unsigned-byte-p 32 hash))
   (jenkins-finalize (jenkins-acc-bytes bytes 0)))
 

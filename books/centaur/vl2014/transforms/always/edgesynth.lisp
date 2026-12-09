@@ -443,6 +443,7 @@ just build a table that lets us look up the kind of clock and tells us the
 clock names.</p>")
 
 (define vl-edgesynth-edge-p (x)
+  :parents (edgesynth)
   (and (vl-evatom-p x)
        (b* (((vl-evatom x) x))
          (and (or (eq x.type :vl-posedge)
@@ -1070,6 +1071,7 @@ rewrite:</p>
 (define vl-edgesynth-classify-iftest
   ((condition vl-expr-p    "The expression being tested by the IF.")
    (edgetable vl-edgetable-p))
+  :parents (edgesynth)
   :returns
   (mv (type vl-edgesynth-iftype-p
             "The type of this condition.")

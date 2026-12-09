@@ -1425,6 +1425,7 @@
   ((define montgomery-mul-nonneg ((scalar natp)
                                   (point pointp)
                                   (curve montgomery-curvep))
+     :parents (montgomery)
      :guard (point-on-montgomery-p point curve)
      :returns (point1 pointp)
      (b* (((when (zp scalar)) (montgomery-zero))

@@ -1576,6 +1576,7 @@ functions) and that it is being given the right number of arguments.</p>
 
 
 (define svexlist-rewrite-top ((x svexlist-p) &key (verbosep 'nil))
+  :parents (rewriting)
   :returns (xx svexlist-p)
   (b* (((mv masks toposort) (svexlist-mask-alist/toposort x))
        (multirefs (svexlist-multirefs-top x))
@@ -1635,6 +1636,7 @@ functions) and that it is being given the right number of arguments.</p>
 
 
 (define svex-alist-rewrite-top ((x svex-alist-p) &key (verbosep 'nil))
+  :parents (rewriting)
   :returns (xx svex-alist-p)
   (pairlis$ (svex-alist-keys x)
             (svexlist-rewrite-top (svex-alist-vals x) :verbosep verbosep))
@@ -1709,6 +1711,7 @@ functions) and that it is being given the right number of arguments.</p>
 
 
 (define svexlist-rewrite-fixpoint ((x svexlist-p) &key ((count natp) '4) (verbosep 'nil))
+  :parents (rewriting)
   :returns (xx svexlist-p)
   :measure (nfix count)
   (b* ((x (mbe :logic (svexlist-fix x) :exec x))
@@ -1776,6 +1779,7 @@ functions) and that it is being given the right number of arguments.</p>
                                      &key
                                      ((count natp) '4)
                                      (verbosep 'nil))
+  :parents (rewriting)
   :returns (xx svex-alist-p)
   (pairlis$ (svex-alist-keys x)
             (svexlist-rewrite-fixpoint (svex-alist-vals x)

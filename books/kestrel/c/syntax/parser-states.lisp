@@ -740,6 +740,7 @@
     :hooks nil)
 
   (define parstate->size (parstate)
+    :parents (parser-states)
     :returns (size natp :rule-classes (:rewrite :type-prescription))
     (mbe :logic (if (parstatep parstate)
                     (raw-parstate->size parstate)

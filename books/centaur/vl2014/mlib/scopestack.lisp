@@ -777,6 +777,7 @@ be very cheap in the single-threaded case.</p>"
   (memoize 'vl-design-scope-package-alist-aux))
 
 (define vl-design-scope-package-alist-top ((x vl-design-p))
+  :parents (scopestack)
   :enabled t
   (mbe :logic (vl-design-scope-package-alist x nil)
        :exec (make-fast-alist (vl-design-scope-package-alist-aux x))))
@@ -1014,6 +1015,7 @@ be very cheap in the single-threaded case.</p>"
            (vl-maybe-design-p design))))
 
 (define vl-scopestack-push ((scope vl-scope-p) (x vl-scopestack-p))
+  :parents (scopestack)
   :returns (x1 vl-scopestack-p)
   (progn$
    ;; [Jared] I'm curious about whether we ever do this.  If so it might screw

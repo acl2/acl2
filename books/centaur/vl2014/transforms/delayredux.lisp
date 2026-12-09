@@ -758,6 +758,7 @@ module."
 
 
 (define vl-design-delayredux ((x vl-design-p) &key vecp state-onlyp)
+  :parents (delayredux)
   :returns (new-x vl-design-p)
   (b* ((x (vl-design-fix x))
        ((vl-design x) x))

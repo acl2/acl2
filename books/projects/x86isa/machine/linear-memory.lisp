@@ -706,6 +706,7 @@
               (addr integerp "First linear address")
               (r-x :type (member :r :x) "Type of memory access")
               (x86))
+    :parents (reasoning-about-memory-reads-and-writes)
     :enabled t
     :verify-guards :after-returns
     :returns (mv flg
@@ -899,6 +900,7 @@
               (w :type (member :w) "Type of memory access")
               (value natp)
               (x86))
+    :parents (reasoning-about-memory-reads-and-writes)
 
     :ignore-ok t
     :guard (canonical-address-p (+ -1 n addr))
@@ -6207,6 +6209,7 @@
                     (addr   :type (signed-byte #.*max-linear-address-size*))
                     (r-x    :type (member :r :x))
                     (x86))
+    :parents (linear-memory)
     :guard (natp nbytes)
     :guard-hints (("Goal" :in-theory (e/d* (signed-byte-p) ())))
     :inline t
@@ -6268,6 +6271,7 @@
                     (addr   :type (signed-byte #.*max-linear-address-size*))
                     (r-x  :type (member :r :x))
                     (x86))
+    :parents (linear-memory)
     :inline t
     :no-function t
     :enabled t
@@ -6283,6 +6287,7 @@
                     (addr   :type (signed-byte #.*max-linear-address-size*))
                     (val    :type (integer 0 *))
                     (x86))
+    :parents (linear-memory)
     :guard (case nbytes
              (1  (n08p val))
              (2  (n16p val))
@@ -6343,6 +6348,7 @@
                     (addr   :type (signed-byte #.*max-linear-address-size*))
                     (val    :type integer)
                     (x86))
+    :parents (linear-memory)
     :guard (case nbytes
              (1 (i08p val))
              (2 (i16p val))

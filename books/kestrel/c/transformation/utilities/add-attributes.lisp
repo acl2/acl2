@@ -338,6 +338,7 @@
 (define trans-ensemble-add-attributes-with-qualified-idents
   ((ensemble trans-ensemblep)
    (attrs qualified-ident-attrib-spec-list-mapp))
+  :parents (add-attributes)
   :guard (trans-ensemble-annop ensemble)
   :returns (mv (er? maybe-msgp)
                (ensemble$ trans-ensemblep))

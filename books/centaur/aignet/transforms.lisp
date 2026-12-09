@@ -426,6 +426,7 @@ for translating between ABC and aignet does not support xors.</p>"
                                                               (output-ranges
                                                                aignet-output-range-map-p)
                                                               (state))
+  :parents (aignet-comb-transforms)
   :guard (<= (+ m n) (num-outs aignet))
   :returns (mv new-aignet2
                (new-output-ranges aignet-output-range-map-p)

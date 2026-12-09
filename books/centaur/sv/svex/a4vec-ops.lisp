@@ -3740,6 +3740,7 @@ creating enormous vectors when given a huge shift amount.</p>"
                             (in    a4vec-p "input in which the range gets written")
                             (val   a4vec-p "value to write to the range")
                             (mask  4vmask-p))
+  :parents (a4vec-operations)
 
   :prepwork ((local (defthm aig-and-implies-nonnil
                       (implies (aig-and a b)

@@ -6895,6 +6895,7 @@ checked to see if it is a valid bitselect and returned as a separate value."
 
   (define modalist-named->indexed ((x modalist-p) (moddb moddb-ok)
                                    &key (quiet 'nil))
+    :parents (moddb.lisp)
     :guard (svarlist-addr-p (modalist-vars x))
     :measure (len (modalist-fix x))
     :returns (mv errmsg (xx modalist-p))

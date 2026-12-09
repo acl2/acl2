@@ -432,6 +432,7 @@ particular interest.</p>"
 
 (define vl-warning-add-ctx ((x vl-warning-p)
                             (ctx))
+  :parents (warnings)
   :returns (new-x vl-warning-p)
   (b* (((vl-warning x))
        ((when x.context) (vl-warning-fix x)))

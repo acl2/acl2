@@ -1762,6 +1762,7 @@ shouldn't be trying to parse the ports as a list of ansi ports at all!</p>"
    (ports-acc     vl-portlist-p)
    (portdecls-acc vl-portdecllist-p)
    (vardecls-acc  vl-vardecllist-p))
+  :parents (sv-ansi-port-interpretation)
 
   :guard (and (consp ports-acc)
               (equal (vl-interfaceport-p (car ports-acc)) prev-ifacep)

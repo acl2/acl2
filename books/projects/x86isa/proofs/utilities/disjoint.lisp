@@ -52,6 +52,7 @@
                   (r-w-x-2 :type (member :r :w :x))
                   (n-2     posp)
                   (addr-2  integerp))
+  :parents (general-memory-utils)
   ;; r-w-x-1 and r-w-x-2 are just for finding appropriate bindings for
   ;; the free variables of rules where separateness of small regions
   ;; is to be deduced from that of bigger ones.

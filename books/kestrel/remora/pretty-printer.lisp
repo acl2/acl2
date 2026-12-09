@@ -1047,6 +1047,7 @@
   (import-to-pform x))
 
 (define decl-to-pform ((d declp))
+  :parents (pretty-printer)
   :returns (x pform-resultp)
   (decl-case d
     ;; "def" bind

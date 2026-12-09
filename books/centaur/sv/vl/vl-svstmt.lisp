@@ -1622,6 +1622,7 @@ because... (BOZO)</p>
                       ((ctxsize maybe-natp) 'nil)
                       ((type vl-maybe-datatype-p) 'nil)
                       ((lhs vl-maybe-expr-p) 'nil))
+  :parents (vl-svstmt.lisp)
   :returns (mv (warnings vl-warninglist-p)
                (new-x vl-expr-p))
   (b* (((mv ?ok ?constant warnings new-x ?svex)

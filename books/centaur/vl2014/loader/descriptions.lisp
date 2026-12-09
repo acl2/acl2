@@ -283,6 +283,7 @@ descriptions.  See @(see vl-fast-find-description) for a faster alternative.</p>
 (define vl-fast-find-description ((name         stringp)
                                   (descriptions vl-descriptionlist-p)
                                   (descalist    (equal descalist (vl-make-descalist descriptions))))
+  :parents (vl-description)
   :enabled t
   :inline t
   :hooks nil

@@ -169,22 +169,27 @@
   :pred errorp)
 
 (define make-parse-error ((msg stringp))
+  :parents (types)
   :returns (err errorp)
   (make-error :code -32700 :message msg :data nil))
 
 (define make-invalid-request-error ((msg stringp))
+  :parents (types)
   :returns (err errorp)
   (make-error :code -32600 :message msg :data nil))
 
 (define make-method-not-found-error ((msg stringp))
+  :parents (types)
   :returns (err errorp)
   (make-error :code -32601 :message msg :data nil))
 
 (define make-invalid-params-error ((msg stringp))
+  :parents (types)
   :returns (err errorp)
   (make-error :code -32602 :message msg :data nil))
 
 (define make-internal-error ((msg stringp))
+  :parents (types)
   :returns (err errorp)
   (make-error :code -32603 :message msg :data nil))
 

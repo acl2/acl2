@@ -1754,6 +1754,7 @@ construct fast alists binding identifiers to things, etc.</p>"
 
 
 (define vl-op-p (x)
+  :parents (expr-tools)
   (or (vl-unaryop-p x)
       (vl-binaryop-p x))
   ///

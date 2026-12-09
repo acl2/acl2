@@ -201,6 +201,7 @@
     (mv (ok) class)))
 
 (define vl-syscall-typedecide ((x vl-expr-p))
+  :parents (vl-expr-typedecide)
   :guard (vl-expr-case x :vl-call x.systemp :otherwise nil)
   :returns (mv (warnings vl-warninglist-p)
                (class    vl-arithclass-p))
