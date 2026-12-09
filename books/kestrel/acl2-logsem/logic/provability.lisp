@@ -21,12 +21,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; for speed
-(local (in-theory (enable formp-when-member-of-formula-axioms
-                          ltermp-when-member-of-term-axioms)))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 (defxdoc+ provability
   :parents (logic)
   :short "Provability in the ACL2 logic."
@@ -319,13 +313,19 @@
          (provablesp phiset (cons phi phis))))
 
   :guard-hints
-  (("Goal" :in-theory (enable* provability-definition-validp-defs))))
+  (("Goal" :in-theory (enable* provability-definition-validp-defs)))
+
+  :prepwork ((local (in-theory (enable formp-when-member-of-formula-axioms
+                                       ltermp-when-member-of-term-axioms)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defsection provability-holds-only-on-formulas
   :short "The provability predicates hold only on
           formulas, sets of formulas, and lists of formulas."
+
+  (local (in-theory (enable formp-when-member-of-formula-axioms
+                            ltermp-when-member-of-term-axioms)))
 
   (defthm-provablep-proof-validp-clique-flag
     (defthmd form-setp-and-formp-when-provablep-proof-validp
