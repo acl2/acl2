@@ -22,10 +22,8 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; for speed
-(local (in-theory (e/d (formp-when-member-of-formula-axioms
-                        ltermp-when-member-of-term-axioms)
-                       ((:e formula-axioms)
-                        (:e term-axioms)))))
+(local (in-theory (enable formp-when-member-of-formula-axioms
+                          ltermp-when-member-of-term-axioms)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
