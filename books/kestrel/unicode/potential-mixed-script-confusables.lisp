@@ -363,6 +363,8 @@
         (ranges (reverse (code-points-to-ranges cps nil))))
      `(defconst ,name ',ranges))))
 
+(local (comp t)) ; Compile the range builders before traversing all code points in GCL.
+
 (make-event
  (potential-mixed-script-confusable-ranges-event
   '*potential-mixed-script-confusable-ranges-v16.0.0*
