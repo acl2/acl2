@@ -215,8 +215,6 @@
 ; by checking them on each scalar value from #x10000 to #x10FFFF,
 ; and on each pair of a high and a low surrogate.
 
-(local (comp t)) ; Compile the checks before running them on a million values.
-
 (local
  (define supplementary-ok ((sv natp))
    :verify-guards nil
@@ -233,6 +231,8 @@
  (std::deflist supplementary-ok-listp (x)
    (supplementary-ok x)
    :verify-guards nil))
+
+(local (comp t)) ; Compile the checks before running them on a million values.
 
 (defrulel supplementary-ok-listp-of-integers-from-to
   (supplementary-ok-listp (integers-from-to #x10000 #x10FFFF))

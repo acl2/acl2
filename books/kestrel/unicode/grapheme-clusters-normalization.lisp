@@ -872,6 +872,8 @@
                (versionp ver))
    (decomposition-ok x ver)))
 
+(local (comp t)) ; GCL needs compiled recursion for the full code-point list.
+
 (defrulel decomposition-ok-listp-of-all-code-points
   (decomposition-ok-listp (all-code-points) (version-fix ver))
   :enable (version-fix-in-terms-of-version-case
@@ -1261,6 +1263,8 @@
    :guard (and (code-point-listp x)
                (versionp ver))
    (graphic-ok x ver)))
+
+(local (comp t)) ; GCL needs compiled recursion for the full code-point list.
 
 (defrulel graphic-ok-listp-of-all-code-points
   (graphic-ok-listp (all-code-points) (version-fix ver))
