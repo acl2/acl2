@@ -409,14 +409,15 @@
      (xdoc::p
       "If generated,
        this XDOC topic is generated with @(tsee defxdoc+),
-       with @(':order-topics t'),
+       with @(':order-subtopics t'),
        so that the other generated events (described below),
        which all have this XDOC topic as parent,
        are listed in order as subtopics.")
      (xdoc::p
       "If this XDOC topic is generated,
        the functions and theorems below are accompanied by XDOC,
-       and they all have this XDOC topic as parent."))
+       and they all have this XDOC topic as parent.
+       Otherwise, no XDOC topics are generated."))
 
     (xdoc::desc
      (list

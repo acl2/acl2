@@ -1572,3 +1572,38 @@
                         (xdoc::find-topic 'rtc-xdoc-minimal
                                           (xdoc::get-xdoc-table (w state)))))
          '(rtc-xdoc))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; No XDOC is generated when :PARENTS, :SHORT, and :LONG are all absent,
+; even if there are default parents,
+; for a clique of a single predicate and for a clique of two.
+; The XDOC topics are cleared first, so that any generated one is detected.
+
+(must-succeed*
+
+ (xdoc::set-default-parents acl2::std/util)
+
+ (table xdoc::xdoc 'xdoc::doc nil)
+
+ (definductive rtc-no-xdoc
+   :preds ((r* a b))
+   :irules ((refl ()
+                  (r* a a))
+            (step ((r* a b))
+                  (r* a b))))
+
+ (assert-event (null (xdoc::get-xdoc-table (w state))))
+
+ (definductive evenodd-no-xdoc
+   :preds ((evn n)
+           (odd n))
+   :irules ((zero ()
+                  (evn 0))
+            (evn-step ((evn n))
+                      (odd (1+ n)))
+            (odd-step ((odd n))
+                      (evn (1+ n))))
+   :verify-guards nil)
+
+ (assert-event (null (xdoc::get-xdoc-table (w state)))))
