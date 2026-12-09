@@ -21,6 +21,14 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; for speed
+(local (in-theory (e/d (formp-when-member-of-formula-axioms
+                        ltermp-when-member-of-term-axioms)
+                       ((:e formula-axioms)
+                        (:e term-axioms)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defxdoc+ provability
   :parents (logic)
   :short "Provability in the ACL2 logic."
@@ -186,12 +194,6 @@
                    (induction-measures m (cdr qs) (cdr substss))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-; for speed in definductive below
-(local (in-theory (e/d (formp-when-member-of-formula-axioms
-                        ltermp-when-member-of-term-axioms)
-                       ((:e formula-axioms)
-                        (:e term-axioms)))))
 
 (definductive provability-definition
 
