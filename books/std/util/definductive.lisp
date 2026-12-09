@@ -172,6 +172,8 @@
    one of the inference rules specified in the @(':irules') input,
    i.e. a @('rule[k]') in the user documentation."
 
+  (xdoc::evmac-topic-implementation-item-input "proof-induct2")
+
   "@('side') is 1 or 2, and designates
    one of the two proofs of a @('p[i]-proof-induct2') function."
 
