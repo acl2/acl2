@@ -88,12 +88,6 @@
          (xid-continue-p cp ver))
   :enable xid-continue-p)
 
-(local
- (std::deflist code-points-in-ranges-p (x ranges)
-   :guard (and (code-point-listp x)
-               (range-listp ranges))
-   (code-point-in-ranges-p x ranges)))
-
 (defrulel code-points-in-ranges-p-of-xid-continue-ranges
   (equal (code-points-in-ranges-p cps (xid-continue-ranges ver))
          (xid-continue-listp cps ver))

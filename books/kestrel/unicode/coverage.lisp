@@ -270,7 +270,11 @@
       see @(see id-compat-math).")
     (xdoc::li
      "The @('Pattern_White_Space') and @('Pattern_Syntax') properties:
-      see @(see pattern-white-space) and @(see pattern-syntax)."))
+      see @(see pattern-white-space) and @(see pattern-syntax).")
+    (xdoc::li
+     "The Recommended scripts [UAX #31, Table 5],
+      which the restriction levels of [UTS #39] use:
+      see @(tsee recommended-scripts)."))
    (xdoc::p
     "From [UAX #29], Unicode Text Segmentation:")
    (xdoc::ul
@@ -522,7 +526,15 @@
      "Mixed-script detection [UTS #39, Section 5.1]:
       augmented script sets, resolved script sets,
       and single-script and mixed-script strings:
-      see @(see mixed-script-detection).")
+      see @(see mixed-script-detection).
+      The sets of scripts that cover a string
+      [UTS #39, Section 5.1]: see @(tsee scripts-cover-p).")
+    (xdoc::li
+     "The restriction levels [UTS #39, Section 5.2],
+      with the identifier profile as a parameter,
+      and the proof that the logical process of that section
+      computes them:
+      see @(see restriction-level-detection).")
     (xdoc::li
      "Mixed-number detection [UTS #39, Section 5.3]:
       see @(see mixed-number-detection).")
@@ -755,8 +767,8 @@
       which scripts its whole-script confusables are in,
       and whether it has a mixed-script confusable
       [UTS #39, Sections 4.1 and 4.2];
-      the sets of scripts that cover a string [UTS #39, Section 5.1];
-      the restriction levels [UTS #39, Section 5.2];
+      the minimal sets of scripts that cover a string
+      [UTS #39, Section 5.1];
       the optional checks [UTS #39, Section 5.4];
       and the intentional confusables of the file @('intentional.txt')
       [UTS #39, Section 7].")
@@ -764,8 +776,11 @@
      "From [UTS #55]:
       whether a chunk of an identifier is confusing
       [UTS #55, Section 5.1.2.2],
-      which needs the restriction levels of [UTS #39]
-      and a search among the strings that are confusable with the chunk;
+      which needs a search among the strings
+      that are confusable with the chunk,
+      and the check of a string against
+      the General Security Profile for Identifiers
+      up to canonical equivalence;
       and the rest of that specification,
       which is guidance for the design of programming languages
       and of the tools that show their source code.")

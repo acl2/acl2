@@ -5,7 +5,8 @@ programming languages need: code points, the identifier and white space
 properties, normalization, scripts, the bidirectional classes and controls,
 the bidirectional algorithm, the properties that say which characters are
 safe in identifiers, the detection of strings that look alike or that
-mix scripts, the characters that the Rust crate `unicode-security` calls
+mix scripts, the restriction levels of identifiers (UTS #39), the
+characters that the Rust crate `unicode-security` calls
 potential mixed-script confusables, the names of the characters with
 their aliases, the
 encoding forms UTF-16 and UTF-32 and the decoding of UTF-8, the grapheme
@@ -84,6 +85,9 @@ validated.
   traditional Han with Latin, Japanese and Korean.  They are not values
   of the `Script` property; UTS #39 adds them to the sets of scripts that
   it compares.
+- SOSS: set of script sets, the set of the augmented script sets of the
+  characters of a string, from which the logical process of UTS #39,
+  Section 5.2, computes the restriction level of the string.
 - An embedding level, or level, is the number that the Unicode
   Bidirectional Algorithm gives to each character: text at an even level
   is displayed from left to right, text at an odd level from right to
@@ -172,6 +176,7 @@ validated.
 | `bidi-confusable-kinds` | The three classes of confusable strings for every list of code points and each direction of the paragraph, defined with `bidi-confusable-p`.  The proof that they agree with those of `confusable-kinds` on the lists that satisfy their guard. |
 | `mixed-scripts` | Mixed-script detection: the augmented script set of a code point, the resolved script set of a list (`resolved-script-set`), and whether a list is single-script (`single-script-p`). |
 | `mixed-numbers` | Mixed-number detection: whether a list has decimal digits of more than one system (`mixed-number-systems-p`). |
+| `restriction-levels` | The restriction levels of UTS #39, from ASCII-Only to Unrestricted, with the identifier profile as a parameter (`detect-restriction-level`); the sets of scripts that cover a list (`scripts-cover-p`) and the Recommended scripts of UAX #31 (`recommended-scripts`), which they use; and the proof that the logical process of UTS #39 computes them (`detect-restriction-level-by-process-correct`). |
 | `potential-mixed-script-confusables` | The characters that the Rust crate `unicode-security` calls potential mixed-script confusables (`potential-mixed-script-confusable-p`), which the crate derives from the prototypes, `Identifier_Status` and `Script` by rules of its own.  The set of each version is computed from the rules when the book is certified, with the proof that it is the set that the rules give. |
 | `identifier-chunks` | The identifier word boundaries of UTS #55 (`identifier-word-boundary-p`) and the chunks of an identifier (`identifier-chunks`), with the proofs that the chunks put together are the identifier and that no chunk is empty. |
 | `grapheme-clusters` | The rules of UAX #29, Section 3.1.1, for the boundaries of grapheme clusters (`grapheme-boundary-rule-at`, `grapheme-boundary-p`), with the form of rule GB9c of each version, and the extended grapheme clusters of a list of code points (`grapheme-clusters`), with the proofs that no cluster is empty, that the clusters put together are the list, and that the clusters are the pieces between the positions whose rules make a boundary (`grapheme-pieces`).  The legacy grapheme clusters (`legacy-grapheme-boundary-p`, `legacy-grapheme-clusters`), whose rules leave out GB9a, GB9b and GB9c, with the proof that every boundary of the extended clusters is a boundary of the legacy ones. |
@@ -795,18 +800,7 @@ About confusable strings and mixed scripts (UTS #39):
   rule for such prototypes says (`prototype-in-other-scripts-p`).  The
   sets are computed from the rules when the book is certified; the
   theorem is proved by checking them on every code point.
-
-About the chunks of an identifier (UTS #55):
-
-- `flatten-of-identifier-chunks`: the chunks of a list, put together in
-  order, are the list.  `not-member-equal-of-nil-and-identifier-chunks`:
-  no chunk is empty.  `consp-of-identifier-chunks`: a list has a chunk
-  exactly when it is not empty.
-- `script-extensions-of-titlecase-letter`: the `Script_Extensions` of a
-  titlecase letter is its `Script` alone.  The specification writes
-  `\p{Grek}` for the Greek titlecase letters, which could be read as
-  either property; by this theorem the two readings are the same.
-  `confusable-p-when-canonical-equivalent-p`: canonical equivalents are
+- `confusable-p-when-canonical-equivalent-p`: canonical equivalents are
   confusable.
 - `confusable-p-in-terms-of-kinds`,
   `not-mixed-script-confusable-p-when-single-script-confusable-p`,
@@ -819,6 +813,46 @@ About the chunks of an identifier (UTS #55):
   list with a mixed-script part is mixed-script.
   `not-script-set-empty-p-of-code-point-augmented-script-set`: a single
   code point is never mixed-script.
+- `traditional-han-with-latin-in-resolved-script-set-when-latin`: from
+  Unicode 18.0.0 on, a resolved script set that has Latin also has
+  `Hntl`, so no list has the resolved script set `{Latn}`.
+
+About the restriction levels (UTS #39, Section 5.2):
+
+- `detect-restriction-level-by-process-correct`: the logical process of the
+  specification, which computes the level of a string from its SOSS,
+  gives the levels as the specification defines them, for every string,
+  identifier profile and version.  For Moderately Restrictive, the
+  process asks for a Recommended script in the intersection of the
+  entries of the SOSS that do not contain Latin, and the definition asks
+  for Latin and one other Recommended script that cover the string; the
+  two are the same for a string that is not single-script.
+- `scripts-cover-p-of-latin-han-hiragana-katakana`,
+  `scripts-cover-p-of-latin-han-bopomofo`,
+  `scripts-cover-p-of-latin-han-hangul`: the two forms that the
+  specification gives for each set of scripts of Highly Restrictive
+  (Latin, Han, Hiragana and Katakana, or Latin and `Jpan`, and so on)
+  cover the same strings, as it says.
+- `restriction-level-qualifies-p-when-<=`: the levels are nested.
+  `restriction-level-qualifies-p-of-detect-restriction-level`,
+  `restriction-level-number-of-detect-restriction-level-<=`: a string qualifies
+  as its restriction level and as no level before it.
+- `single-script-p-when-ascii-code-point-listp`: a list of code points in
+  the ASCII range is single-script, so the first case of the definition
+  of Single Script is part of the second.
+- `scripts-cover-p-of-singleton`: a set of one script covers a string
+  exactly when the script is in the resolved script set of the string.
+
+About the chunks of an identifier (UTS #55):
+
+- `flatten-of-identifier-chunks`: the chunks of a list, put together in
+  order, are the list.  `not-member-equal-of-nil-and-identifier-chunks`:
+  no chunk is empty.  `consp-of-identifier-chunks`: a list has a chunk
+  exactly when it is not empty.
+- `script-extensions-of-titlecase-letter`: the `Script_Extensions` of a
+  titlecase letter is its `Script` alone.  The specification writes
+  `\p{Grek}` for the Greek titlecase letters, which could be read as
+  either property; by this theorem the two readings are the same.
 
 About grapheme clusters (UAX #29).  What says that the rules are right is
 the test `GraphemeBreakTest.txt` (see "Validation"); these theorems are
@@ -1504,6 +1538,7 @@ supported version, and nothing else of this library.
 | `bidi-single-script-confusable-p`, `bidi-mixed-script-confusable-p`, `bidi-whole-script-confusable-p` | `bidi-confusable-kinds` | `bidi-skeleton`, `confusable-kinds`, and the books that those load | the tables of those books |
 | `code-point-augmented-script-set`, `resolved-script-set`, `single-script-p`, `mixed-script-p`; the types `writing-system` and `script-set` | `mixed-scripts` | `scripts`, and the books that it loads | `scripts`, `script-extensions` |
 | `decimal-digit-zeros`, `mixed-number-systems-p` | `mixed-numbers` | `decimal-digits`, and the books that it loads | `unicode-data` |
+| `detect-restriction-level`, `detect-restriction-level-by-process`, `restriction-level-qualifies-p`, `scripts-cover-p`, `recommended-scripts`; the type `restriction-level` | `restriction-levels` | `mixed-scripts`, `identifier-status`, and the books that those load | the tables of those books |
 | `potential-mixed-script-confusable-p`, `potential-mixed-script-confusable-ranges` | `potential-mixed-script-confusables` | `confusables`, `identifier-status`, `scripts`, `range-operations`, and the books that those load | `confusables`, `identifier-status`, `identifier-type`, `scripts`, `script-extensions` |
 | `identifier-word-boundary-p`, `identifier-chunks` | `identifier-chunks` | `general-category`, `scripts`, `range-operations`, and the books that those load | `derived-general-category`, `scripts`, `script-extensions` |
 | `grapheme-extend-p`, `other-grapheme-extend-p` | `grapheme-extend` | `general-category`, `range-operations`, `range-trees`, and the books that those load | `derived-core-properties`, `prop-list`, `derived-general-category` |
@@ -1992,6 +2027,9 @@ For example 19.0.0:
    `decompositions`, `compositions` and `composing-pairs`, also copy the
    block that defines and checks the computed tables.  In `skeleton`, add a
    `:v19.0.0 nil` line to `internal-skeleton-unstable-code-points`.  In
+   `restriction-levels`, add a `:v19.0.0` line to `recommended-scripts`,
+   with the scripts of Table 5 of the revision of UAX #31 for the new
+   version.  In
    `names`, also copy the constant `*name-keys-v18.0.0*` with its two
    assertions, and add the new version to the local function `name-stable-ok`
    and to the local lemma `code-point-name-in-terms-of-version-case`.  In
@@ -2007,7 +2045,12 @@ For example 19.0.0:
 5. Read Section 5.1 of the revision of UTS #39 for the new version.  If
    the rules for the augmented script set have changed, as they did in
    the revision for 18.0.0, change `augment-script-extensions` in
-   `mixed-scripts`, with a condition on the version.  Read Section 3.1.1
+   `mixed-scripts`, with a condition on the version.  Read Section 5.2 of
+   the same revision: `restriction-level-qualifies-p` and
+   `detect-restriction-level-by-process` in `restriction-levels` follow its
+   definitions and its logical process, and
+   `detect-restriction-level-by-process-correct` fails if a change makes them
+   disagree.  Read Section 3.1.1
    of the revision of UAX #29 for the new version, and its list of
    modifications: in `grapheme-clusters`, `gb9c-left-context-p` selects
    the form of rule GB9c by version, and needs a line for the new
@@ -3129,6 +3172,69 @@ and then, in ACL2:
                        state)
 ```
 
+The restriction levels of strings were compared on 2026-12-08 with the
+spoof checker of ICU 76.1 for 16.0.0, 78.3 for 17.0.0 and 79.1 for 18.0.0,
+by the script `validation/icu-restriction-levels.py` and the book
+`validation/compare-restriction-levels`, and with the Rust crate
+`unicode-security` 0.1.2 for 16.0.0 and 0.1.3 for 18.0.0 (it has no
+release for 17.0.0), by the program in
+`validation/rust-restriction-levels`.  The script and the program draw the
+same strings of one to six code points from 80 code points: a letter of
+each Recommended script and of twelve scripts that are not Recommended,
+characters whose `Script_Extensions` has several scripts, such as U+064B
+ARABIC FATHATAN (Arabic and Syriac), U+0300 COMBINING GRAVE ACCENT and
+U+3001 IDEOGRAPHIC COMMA, mathematical letters, the joining controls, and
+ASCII characters, among them a space.  The script gives ICU an identifier
+profile as its allowed characters (`uspoof_setAllowedChars`): the General
+Security Profile, or every code point for no profile.  The crate always
+uses the General Security Profile.  With the General Security Profile, ICU
+gives the levels of `detect-restriction-level` on all 200,000 strings in
+16.0.0 and 17.0.0; in 18.0.0 it differs on 370, which are Single Script
+for the library and Highly Restrictive for ICU: they mix Latin and Han,
+whose augmented script sets share `Hntl` from 18.0.0 on, and ICU 79.1 does
+not add `Hntl`.  With no profile, ICU also differs, in each version, on
+3,321 strings that are Minimally Restrictive for the library and
+Moderately Restrictive for ICU, such as U+0485 U+3001 U+0300 U+1820, whose
+characters that do not have Latin have only Mongolian in common: ICU does
+not check that the script that remains is Recommended.  The crate differs
+on 95 strings in 16.0.0, which are Moderately Restrictive for the library
+and Minimally Restrictive for the crate, such as U+064B U+0301, whose
+characters that do not have Latin have Arabic and Syriac in common: the
+crate requires exactly one script to remain.  In 18.0.0 it differs on the
+same 95 strings and on the 370 strings of Latin and Han, as it does not
+have `Hntl` either.  Every difference is of one of these kinds (see
+"Issues found in the specifications and in other software").
+To repeat this:
+
+```
+cert.pl validation/compare-restriction-levels
+python3 validation/icu-restriction-levels.py 16.0.0 ICU_76_LIB_DIR gsp \
+  200000 88 > /tmp/icu-levels-16-gsp.lsp
+python3 validation/icu-restriction-levels.py 17.0.0 ICU_78_LIB_DIR gsp \
+  200000 88 > /tmp/icu-levels-17-gsp.lsp
+python3 validation/icu-restriction-levels.py 18.0.0 ICU_79_LIB_DIR gsp \
+  200000 88 > /tmp/icu-levels-18-gsp.lsp
+(cd validation/rust-restriction-levels/v16.0.0 && \
+  cargo run --release -- 16.0.0 200000 88) > /tmp/rust-levels-16.lsp
+(cd validation/rust-restriction-levels/v18.0.0 && \
+  cargo run --release -- 18.0.0 200000 88) > /tmp/rust-levels-18.lsp
+```
+
+and the same with `all` in place of `gsp`, and then, in ACL2:
+
+```
+(include-book "validation/compare-restriction-levels")
+(in-package "UNICODE")
+(compare-restriction-levels (version-v16.0.0) :gsp
+                            "/tmp/icu-levels-16-gsp.lsp" state)
+(compare-restriction-levels (version-v16.0.0) :gsp
+                            "/tmp/rust-levels-16.lsp" state)
+(compare-restriction-levels (version-v16.0.0) :all
+                            "/tmp/icu-levels-16-all.lsp" state)
+```
+
+and the same for the other files.
+
 The conversions of strings to lowercase and to uppercase were compared
 on 2026-12-06 by the script `validation/casing.py`, the program in
 `validation/rust-casing` and the book `validation/compare-casing`.  The
@@ -3329,8 +3435,9 @@ software.  They are gathered here.  Each item that the library has
 evidence for says where that evidence is.
 The Unicode documents are the revisions for Unicode 18.0.0, which were the
 current ones when the items were last checked, between 2026-11-30 and
-2026-12-07: UAX #15 revision 58, UAX #29 revision 49, UAX #31 revision
+2026-12-08: UAX #15 revision 58, UAX #29 revision 49, UAX #31 revision
 45, UAX #44 revision 38, UTS #39 revision 34 and UTS #51 revision 31.
+UTS #55 is at revision 5, of 2024, which has no proposed update.
 
 ### In the documents and the data of Unicode
 
@@ -3559,6 +3666,51 @@ current ones when the items were last checked, between 2026-11-30 and
   `contextj-zwnj-p-when-zwnj-rule-a1-p` in `joining-control-contexts`,
   and the comparison of the rules CONTEXTJ with ICU in "Comparison with
   independent implementations", above.
+- UTS #39, Section 5.1, defines when a set of scripts covers a string in
+  two forms that it says are the same: the intersection of the set with
+  the augmented script sets of all the characters is not empty, and every
+  character shares a script with the set.  Read alone, the first form says
+  that the set meets the resolved script set of the string; the second,
+  and the example that `{Latn, Cyrl}` covers U+0421 U+0069 U+0072 U+0441
+  U+006C U+0435 ("Circle" with three Cyrillic letters), whose resolved
+  script set is empty, say that the set meets each augmented script set,
+  which is the definition of the library (`scripts-cover-p`).  The section
+  then says that `{Hira}` covers U+3006 U+5207 (IDEOGRAPHIC CLOSING MARK
+  and a Han character) and is not minimal.  `{Hira}` does not cover it, by
+  either reading, in 16.0.0, 17.0.0 and 18.0.0: the augmented script set
+  of U+5207 has no Hiragana.  `{Hani}` covers it.  See the theorem
+  `restriction-level-examples` in `restriction-levels`.
+- UTS #39, Section 5.2: step 7 of the logical process returns Moderately
+  Restrictive if the intersection of the entries of the SOSS "contains any
+  single Recommended script except Cyrillic or Greek".  The definition of
+  Moderately Restrictive, which asks for Latin and any one other
+  Recommended script that cover the string, says that "single" means one
+  script, and not that the intersection has exactly one; with that reading
+  the process computes the levels as they are defined
+  (`detect-restriction-level-by-process-correct`).  `unicode-security`
+  takes the other reading (see below).  This is a gap, not an error.
+- UTS #55, Section 5.1.2.2, says that an identifier chunk X is confusing
+  when, among other conditions, a string Y that is confusable with X has
+  a resolved script set that is a subset of the union of the
+  `Script_Extensions` of the characters of X.  That union has only
+  scripts.  From 18.0.0 on, UTS #39 adds `Hntl` to the augmented script
+  set of every character whose `Script_Extensions` has Latin, so a
+  resolved script set that has Latin also has `Hntl`
+  (`traditional-han-with-latin-in-resolved-script-set-when-latin` in
+  `restriction-levels`), and no Y whose resolved script set has Latin
+  meets the condition.  The resolved script set of `microb`, which
+  UTS #55 gives as the string that makes `micro` followed by U+15AF
+  CANADIAN SYLLABICS AIVILIK B confusing, is `{Latn}` in 16.0.0 and
+  17.0.0 and `{Latn, Hntl}` in 18.0.0 (`resolved-script-set-of-microb`).
+  The same holds for `MIKPA`, which UTS #55 gives, with an all-Greek
+  string, for Greek `MIKR` followed by Latin `A`.  By the definition of
+  the augmented script set, the same holds in every version for a Y
+  whose resolved script set has Han, Hiragana, Katakana, Hangul or
+  Bopomofo, because it also has `Hanb`, `Jpan` or `Kore`.  The library
+  does not have the confusing chunks (see the documentation topic
+  `unicode-coverage`); the six chunks of the table of UTS #55 all have a
+  restriction level above Highly Restrictive, as it says
+  (`restriction-level-examples`).
 
 ### In RFC 5893, which UTS #46 applies
 
@@ -3638,6 +3790,22 @@ the Python Language Reference documents the language Python.
   whose name comes from rule NR2: the 914 Jurchen characters, U+18E00 to
   U+19191, and the 11,328 small seal characters, U+3D000 to U+3FC3F.  See
   "Comparison with independent implementations", above.
+- ICU and the restriction levels.  The spoof checker of ICU 79.1, which
+  has Unicode 18.0.0, does not add `Hntl` to the augmented script sets,
+  as UTS #39 does from 18.0.0 on, and neither do ICU4C and ICU4J on the
+  main branch of ICU on 2026-12-08: for a string of Latin and Han, such
+  as U+00E9 U+6F22, ICU 79.1 gives the restriction level Highly
+  Restrictive, and the specification gives Single Script.  And at step 7
+  of the logical process of UTS #39, Section 5.2, ICU 76.1, 78.3 and
+  79.1 return Moderately Restrictive when the intersection of the entries
+  of the SOSS that do not contain Latin is not empty and has neither
+  Cyrillic, Greek nor Cherokee, without checking that it has a
+  Recommended script.  With allowed characters outside the General
+  Security Profile, such as every code point, which is what
+  `uspoof_open` allows, U+0485 U+3001 U+0300 U+1820, whose intersection
+  is Mongolian, is Moderately Restrictive for ICU and Minimally
+  Restrictive by the specification.  See "Comparison with independent
+  implementations", above.
 - The Python Language Reference, in the documentation of Python 3.15.2,
   Section 2.5.4.5, "Named Unicode character", says that `\N{name}` in a
   string literal denotes the character with that name, and that the
@@ -3667,6 +3835,23 @@ the Python Language Reference documents the language Python.
   the set by the other rule, and U+0A07 is not.  The library computes the
   same set: see the documentation topic
   `potential-mixed-script-confusables`.
+- `unicode-security` and the restriction levels.  The function
+  `detect_restriction_level` of the Rust crate `unicode-security`,
+  versions 0.1.2 and 0.1.3, returns Moderately Restrictive at step 7 only
+  when the intersection has exactly one script, apart from the writing
+  systems, and that script is Recommended and is neither Cyrillic nor
+  Greek: U+064B U+0301 (ARABIC FATHATAN, COMBINING ACUTE ACCENT), whose
+  intersection is Arabic and Syriac, is Minimally Restrictive for the
+  crate and Moderately Restrictive by the definition of the level (see
+  the item on step 7 above).  Version 0.1.3, which has Unicode 18.0.0,
+  does not have `Hntl`, and so gives Highly Restrictive, as ICU does, to
+  strings of Latin and Han.  The function `is_recommended` of the crate
+  `unicode-script` 0.5.8 and 0.5.9 (Unicode 17.0.0 and 18.0.0), which
+  `unicode-security` uses, counts Bopomofo as Recommended, although UAX
+  #31 moved it to the Limited Use scripts in its revision for 17.0.0;
+  that changes no level with the General Security Profile of 17.0.0 or
+  18.0.0, which has no Bopomofo character.  See "Comparison with
+  independent implementations", above.
 - `unicode-segmentation` and rule WB3c.  The function
   `split_word_bounds` of the Rust crate `unicode-segmentation`, versions
   1.12.0 and 1.13.3, departs from the rules of UAX #29 after a zero width
@@ -3741,7 +3926,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 2,550 topics.  The books of the
+With this, the library has about 2,600 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -3763,8 +3948,9 @@ characters 66, of which 49 are for the type of the values of
 `East_Asian_Width` and its runs, the books of `Joining_Type` and of the
 joining controls in identifiers 127, of which 49 are for the type of the
 values of `Joining_Type` and its runs and 72 for the conditions on the
-joining controls and the rules CONTEXTJ, and the books of the word
-boundaries 24.
+joining controls and the rules CONTEXTJ, the books of the word
+boundaries 24, and the book of the restriction levels 54, of which 24 are
+for the type of the levels.
 
 ## Performance
 
@@ -3822,6 +4008,14 @@ quadratic in *n*.
 The quick check of a list goes through the list once, and it is tail
 recursive: for each code point it looks up the combining class in a map
 and one or two search trees of ranges.
+The restriction level of a list tests the levels in order, and each test
+goes through the list; the test of a code point against an identifier
+profile goes through the list of the ranges of the profile, of which the
+General Security Profile has 391 in 16.0.0 and about 1,600 in the later
+versions.  For a list of twenty code points that is Moderately
+Restrictive in 18.0.0, with that profile, `detect-restriction-level`
+takes about 90 microseconds, and `detect-restriction-level-by-process`,
+which goes through the list fewer times, about 20.
 The functions of the bidirectional algorithm are written to be read next
 to UAX #9, not for speed: they find a character by its position by going
 through the list, so a paragraph of *n* characters takes time quadratic in
@@ -3861,10 +4055,10 @@ data") are computed when their books are included: computing the 103
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.04
 seconds and allocates 41 MB.  Including `top` takes about 8 seconds, of
 which about 4 go to the data books, and the certificates of the library
-take about 56 MB.
+take about 57 MB.
 
-Certifying all the 282 books from scratch, the tests and the generated
-tables included, takes about nine minutes with two jobs
+Certifying all the 284 books from scratch, the tests and the generated
+tables included, takes about ten minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about twenty to thirty-five seconds each:
 `script-tables` (the type of the scripts is a tagged sum with 179 cases),
