@@ -107536,6 +107536,13 @@ Bug Fixes From AI via Eric Smith
   variables (see [extended-metafunctions]).  For an example, see
   [community-book] [30m[47msystem/tests/meta-extract-relieve-hyp.lisp[0m[0m.
 
+  Applied (and checked, with slight tweaking) AI-suggested fix to
+  eliminate a soundness bug that allowed a hypothesis produced by a
+  [meta] rule, or passed to [30m[47m[mfc-relieve-hyp][0m[0m, to be a call of [30m[47msynp[0m[0m
+  whose term to be evaluated escaped the restrictions on terms in
+  [30m[47m[syntaxp][0m[0m and [30m[47m[bind-free][0m[0m hypotheses.  For an example, see
+  [community-book] [30m[47msystem/tests/meta-synp-untranslated.lisp[0m[0m.
+
   Fixed a [tau-system] bug that could produce a raw Lisp error.  Thanks
   to Stephen Westfold for passing along AI's fix along with the
   following example, which exhibited the bug.
@@ -107702,6 +107709,13 @@ Bug Fixes From AI via Eric Smith
   important than that incompatible behavior is that the new rule
   could erase refinements; see [community-book]
   [30m[47msystem/tests/equivalence-coarsenings-reset.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed a [30m[47m[table][0m[0m event to store an override-hint (see
+  [override-hints]) that would be rejected by [30m[47m[set-override-hints][0m[0m,
+  for example one that turns on raw mode (see [set-raw-mode]) during
+  a proof.  For an example, see [community-book]
+  [30m[47msystem/tests/override-hints-table-translated.lisp[0m[0m.
 
   Fixed a soundness bug in a check on terms, which allowed illegal use
   of [type-prescription] rules saved in a book's [certificate].  For
