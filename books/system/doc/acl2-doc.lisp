@@ -110821,6 +110821,13 @@ it."
  behavior is that the new rule could erase refinements; see @(see
  community-book) @('system/tests/equivalence-coarsenings-reset.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed a @(tsee table) event to store an override-hint (see @(see
+ override-hints)) that would be rejected by @(tsee set-override-hints), for
+ example one that turns on raw mode (see @(see set-raw-mode)) during a proof.
+ For an example, see @(see community-book)
+ @('system/tests/override-hints-table-translated.lisp').</p>
+
  <p>Fixed a soundness bug in a check on terms, which allowed illegal use of
  @(see type-prescription) rules saved in a book's @(see certificate).  For an
  example see @(see community-book)

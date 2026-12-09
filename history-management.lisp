@@ -17348,7 +17348,14 @@
                                         (t hint)))
                                  ((eq (car hint)
                                       'eval-and-translate-hint-expression)
-                                  hint)
+                                  (cond ((eq hint-type 'override)
+
+; We save the untranslated hint at the end of the translated hint, so that
+; chk-override-hints-table-value can check that a value stored for the
+; :override key of default-hints-table is its translation.
+
+                                         (append hint (list (car lst))))
+                                        (t hint)))
                                  (t (er hard ctx
                                         "Internal error: Unexpected ~
                                          translation ~x0 for hint ~x1.  ~
@@ -18789,6 +18796,42 @@
   (msg "The attempt to change the :badge-userfn-structure of the badge-table ~
         failed because "))
 
+(defun override-hints-untranslated (val)
+
+; Val is a list of translated override-hints, as returned by
+; translate-override-hints.  We return the list of the untranslated hints
+; saved at the ends of the members of val.
+
+  (cond ((endp val) nil)
+        (t (cons (car (last (car val)))
+                 (override-hints-untranslated (cdr val))))))
+
+(defun chk-override-hints-table-value (val ctx wrld state)
+
+; Val is a proposed value for the :override key of default-hints-table that
+; satisfies the table's guard.  When override-hints are applied, the term in
+; each member of val is evaluated on the live state without being translated
+; again (see apply-override-hint1).  So we insist that val is the translation
+; of the untranslated hints saved in it, as computed by set-override-hints-fn;
+; in particular, those terms call no untouchable functions and set no
+; untouchable state globals.  See community book
+; books/system/tests/override-hints-table-translated.lisp.
+
+  (mv-let (erp tval state)
+    (translate-override-hints 'override-hints
+                              (override-hints-untranslated val)
+                              ctx wrld state)
+    (cond ((and (not erp)
+                (equal tval val))
+           (value nil))
+          (t (er soft ctx
+                 "The value for key :OVERRIDE of ~x0 must be a list of ~
+                  translated override-hints, as stored by ~v1.  But ~x2 is ~
+                  not of that form.  See :DOC override-hints."
+                 'default-hints-table
+                 '(set-override-hints add-override-hints remove-override-hints)
+                 val)))))
+
 (defun chk-table-guard (name key val ctx wrld ens state)
 
 ; This function returns an error triple.  In the non-error case, the value is
@@ -18881,6 +18924,10 @@
                         name
                         (list 'mv (car ev-result) (cadr ev-result))
                         'msgp)))))
+         (if (and (eq name 'default-hints-table)
+                  (eq key :override))
+             (chk-override-hints-table-value val ctx wrld state)
+           (value nil))
          (if (and (eq name 'acl2-defaults-table)
                   (eq key :ttag))
              (chk-acceptable-ttag val nil ctx wrld state)
