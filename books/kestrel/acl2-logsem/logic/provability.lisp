@@ -21,6 +21,14 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; for speed
+(local (in-theory (e/d (formp-when-member-of-formula-axioms
+                        ltermp-when-member-of-term-axioms)
+                       ((:e formula-axioms)
+                        (:e term-axioms)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defxdoc+ provability
   :parents (logic)
   :short "Provability in the ACL2 logic."
@@ -187,12 +195,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; for speed in definductive below
-(local (in-theory (e/d (formp-when-member-of-formula-axioms
-                        ltermp-when-member-of-term-axioms)
-                       ((:e formula-axioms)
-                        (:e term-axioms)))))
-
 (definductive provability-definition
 
   :short "Definition of provability."
@@ -320,3 +322,36 @@
 
   :guard-hints
   (("Goal" :in-theory (enable* provability-definition-validp-defs))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection provability-holds-only-on-formulas
+  :short "The provability predicates hold only on
+          formulas, sets of formulas, and lists of formulas."
+
+  (defthm-provablep-proof-validp-clique-flag
+    (defthmd form-setp-and-formp-when-provablep-proof-validp
+      (implies (provablep-proof-validp proof _phiset _phi)
+               (and (form-setp _phiset)
+                    (formp _phi)))
+      :flag provablep-proof-validp)
+    (defthmd form-setp-and-form-listp-when-provablesp-proof-validp
+      (implies (provablesp-proof-validp proof _phiset _phis)
+               (and (form-setp _phiset)
+                    (form-listp _phis)))
+      :flag provablesp-proof-validp)
+    :hints
+    (("Goal" :in-theory (enable* provability-definition-validp-defs))))
+
+  (defruled form-setp-and-formp-when-provablep
+    (implies (provablep phiset phi)
+             (and (form-setp phiset)
+                  (formp phi)))
+    :enable (provablep form-setp-and-formp-when-provablep-proof-validp))
+
+  (defruled form-setp-and-form-listp-when-provablesp
+    (implies (provablesp phiset phis)
+             (and (form-setp phiset)
+                  (form-listp phis)))
+    :enable (provablesp
+             form-setp-and-form-listp-when-provablesp-proof-validp)))
