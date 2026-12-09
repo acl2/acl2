@@ -133,7 +133,8 @@ def main():
                  "skelm", "ass", "wspace", "name", "aliases", "label",
                  "gcb", "incb", "gext", "alpha", "lower", "upper", "cased",
                  "ci", "wb", "suc", "slc", "stc", "uc", "lc", "tc", "cwl",
-                 "cwu", "cwt", "cwcm", "scf", "cf", "cwcf", "pmsc",
+                 "cwu", "cwt", "cwcm", "scf", "cf", "cwcf", "nfkccf",
+                 "nfkcscf", "cwkcf", "pmsc",
                  "eaw", "lbai", "dw", "dwea"]:
         if name not in index:
             die("%s: no column %s" % (sys.argv[1], name))

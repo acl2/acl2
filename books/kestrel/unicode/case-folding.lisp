@@ -69,7 +69,10 @@
      that the two foldings agree where @('Case_Folding') is one code point,
      that folding a folded string does not change it,
      and how folding relates to the case conversions:
-     see @(see case-folding-theorems)."))
+     see @(see case-folding-theorems).
+     The case foldings of a string of assigned characters
+     are the same in every later version:
+     see @(see case-folding-across-versions)."))
   :order-subtopics t
   :default-parent t)
 
