@@ -2591,7 +2591,7 @@
     "We may also check directly that it does not shadow any topic.
      But all these checks only take the current world into consideration:
      shadowing may occur when putting different books together,
-     and can be realiably detected only when building the whole manual.
+     and can be reliably detected only when building the whole manual.
      We could also omit these checks if no XDOC topic is in fact generated,
      but it seems conceptually best, even in that case,
      to ensure some separation between the name supplied here
