@@ -49,5 +49,12 @@
     (xdoc::li
      "The ACL2 "
      (xdoc::ahref "https://github.com/acl2/acl2" "implementation")
-     ", which we reference as `[impl]' in the documentation.")))
+     ", which we reference as `[impl]' in the documentation."))
+   (xdoc::p
+    "This formalization, written in ACL2 itself,
+     is being developed in parallel with
+     a version written in Lean,
+     available "
+    (xdoc::ahref "https://github.com/KestrelInstitute/acl2-in-lean" "here")
+    "."))
   :order-subtopics (logic))
