@@ -22,8 +22,6 @@
 
 (acl2::controlled-configuration)
 
-(local (comp t)) ; GCL needs compiled recursion for the full code-point list.
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; The list of the classes has no class twice,
@@ -48,6 +46,8 @@
          (subsetp-equal classes
                         (classes-of-code-points (all-code-points) ver nil))))
   :hooks nil)
+
+(local (comp t)) ; GCL needs compiled recursion for the full code-point list.
 
 (assert-event (classes-ok-p (version-v16.0.0)))
 (assert-event (classes-ok-p (version-v17.0.0)))
