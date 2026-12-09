@@ -110653,6 +110653,13 @@ it."
  extended-metafunctions)).  For an example, see @(see community-book)
  @('system/tests/meta-extract-relieve-hyp.lisp').</p>
 
+ <p>Applied (and checked, with slight tweaking) AI-suggested fix to eliminate a
+ soundness bug that allowed a hypothesis produced by a @(see meta) rule, or
+ passed to @(tsee mfc-relieve-hyp), to be a call of @('synp') whose term to be
+ evaluated escaped the restrictions on terms in @(tsee syntaxp) and @(tsee
+ bind-free) hypotheses.  For an example, see @(see community-book)
+ @('system/tests/meta-synp-untranslated.lisp').</p>
+
  <p>Fixed a @(see tau-system) bug that could produce a raw Lisp error.  Thanks
  to Stephen Westfold for passing along AI's fix along with the following
  example, which exhibited the bug.</p>

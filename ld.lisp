@@ -4461,6 +4461,11 @@
    the hypothesis list of the lemma named by rune ~x2.  The meta-level ~
    function computation was ignored.~%~%")
 
+(defconst *meta-level-function-problem-1f*
+  "~%~%Meta-level function Problem:  Some meta-level function applied ~x0 to ~
+   a hypothesis argument that is illegal because ~@1  The meta-level ~
+   function computation was ignored.~%~%")
+
 (defconst *meta-level-function-problem-2*
   "~%~%Meta-level function Problem:  Some meta-level function applied ~x0 to a ~
    context different from the one passed to the meta-level function ~
@@ -4720,6 +4725,10 @@
            ((not (logic-termp hyp wrld))
             (cw *meta-level-function-problem-1* 'mfc-relieve-hyp hyp)
             (throw-raw-ev-fncall ev-fncall-val))
+           ((let ((msg (untranslated-synp-hyp-msg (list hyp) wrld state)))
+              (when msg
+                (cw *meta-level-function-problem-1f* 'mfc-relieve-hyp msg)
+                (throw-raw-ev-fncall ev-fncall-val))))
            ((let ((msg (term-alistp-failure-msg alist wrld)))
               (when msg
                 (cw *meta-level-function-problem-1a* 'mfc-relieve-hyp msg)

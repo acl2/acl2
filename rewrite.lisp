@@ -14236,6 +14236,35 @@ its attachment is ignored during proofs"))))
       (or bad-synp-hyp-msg
           (bad-synp-hyp-msg (cdr hyps) bound-vars all-vars-bound-p wrld)))))
 
+(defun untranslated-synp-hyp-msg (hyps wrld state)
+
+; Hyps is a list of terms that, unlike the hypotheses of stored rules, need not
+; have been produced by translate: for example, hypotheses returned by a
+; metafunction.  When a hypothesis (synp 'VARS 'FORM 'TERM) is relieved, term
+; is evaluated using the live state (see ev-synp).  But bad-synp-hyp-msg1 only
+; checks that TERM is a term; it is translate that enforces restrictions on
+; such terms, for example on calls of untouchable functions and on changing
+; state.  So we insist that every such call of synp is the translation of FORM,
+; as is the case for the translation of a call of syntaxp or bind-free.  We
+; return nil if that is the case, and otherwise a message suitable for printing
+; with ~@.
+
+  (cond ((endp hyps) nil)
+        ((and (ffn-symb-p (car hyps) 'synp)
+              (not (and (all-quoteps (fargs (car hyps)))
+                        (mv-let (erp val)
+                          (translate-cmp (unquote (fargn (car hyps) 2))
+                                         t t t 'untranslated-synp-hyp-msg
+                                         wrld (default-state-vars t))
+                          (and (null erp)
+                               (equal val (car hyps)))))))
+         (msg "the hypothesis ~x0 is not the translation of a call of ~x1 or ~
+               ~x2, where that call is quoted as the second argument of that ~
+               hypothesis.  This is required so that the term to be evaluated ~
+               has passed the checks done by translation."
+              (car hyps) 'syntaxp 'bind-free))
+        (t (untranslated-synp-hyp-msg (cdr hyps) wrld state))))
+
 (defmacro sl-let (vars form &rest rest)
 
 ; Keep in sync with sl-let@par.
@@ -19371,13 +19400,17 @@ its attachment is ignored during proofs"))))
 ; nil then bad-synp-hyp-msg returns nil regardless of vars, so we avoid calling
 ; it.
 
-                                               (bad-synp-hyp-msg hyps0 vars nil
-                                                                 wrld)))
+                                               (or (bad-synp-hyp-msg hyps0 vars
+                                                                     nil wrld)
+                                                   (untranslated-synp-hyp-msg
+                                                    hyps0 wrld state))))
                                          (bad-synp-hyp-msg-extra
                                           (and extra-hyps ; optimize, as above
-                                               (bad-synp-hyp-msg extra-hyps
-                                                                 vars nil
-                                                                 wrld))))
+                                               (or (bad-synp-hyp-msg extra-hyps
+                                                                     vars nil
+                                                                     wrld)
+                                                   (untranslated-synp-hyp-msg
+                                                    extra-hyps wrld state)))))
                                     (cond
                                      (bad-synp-hyp-msg
                                       (mv step-limit
