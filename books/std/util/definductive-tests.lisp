@@ -1654,14 +1654,14 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; The XDOC topics of the :PREPWORK events are kept
-; even when no XDOC is generated.
+; The XDOC topics of the :PREPWORK events
+; are removed when no XDOC is generated, and kept otherwise.
 
 (must-succeed*
 
  (table xdoc::xdoc 'xdoc::doc nil)
 
- (definductive rtc-prepwork-xdoc
+ (definductive rtc-prepwork-no-xdoc
    :preds ((r* a b))
    :irules ((refl ()
                   (r* a a))
@@ -1670,7 +1670,20 @@
    :prepwork ((defxdoc rtc-prepwork-topic
                 :short "A topic.")))
 
+ (assert-event (null (xdoc::get-xdoc-table (w state)))))
+
+(must-succeed*
+
+ (definductive rtc-prepwork-xdoc
+   :preds ((r* a b))
+   :irules ((refl ()
+                  (r* a a))
+            (step ((r* a b))
+                  (r* a b)))
+   :prepwork ((defxdoc rtc-prepwork-topic
+                :short "A topic."))
+   :parents (acl2::top))
+
  (assert-event
-  (b* ((topics (xdoc::get-xdoc-table (w state))))
-    (and (xdoc::find-topic 'rtc-prepwork-topic topics)
-         (equal (len topics) 1)))))
+  (xdoc::find-topic 'rtc-prepwork-topic
+                    (xdoc::get-xdoc-table (w state)))))
