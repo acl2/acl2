@@ -56,8 +56,10 @@
     "We generate C abstract syntax,
      which we pretty-print to files
      and also assign to a named constant.
-     To print the files, we map the generated abstract syntax
-     with @(tsee c$::ildm-trans-ensemble) and use the "
+     To print the files, we map the generated translation units
+     with @(tsee c$::ildm-trans-unit),
+     we build a translation ensemble from the resulting translation units,
+     and we use the "
     (xdoc::seetopic "c$::printer" "pretty-printer for the syntax for tools")
     ".")
    (xdoc::p
@@ -528,6 +530,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define atc-gen-trans-ensemble ((targets symbol-listp)
+                                (file-name stringp)
                                 (path-wo-ext stringp)
                                 (proofs booleanp)
                                 (prog-const symbolp)
@@ -538,7 +541,7 @@
                                 (names-to-avoid symbol-listp)
                                 state)
   :returns (mv erp
-               (tunits trans-ensemblep)
+               (tunits$ c$::trans-ensemblep)
                (events pseudo-event-form-listp)
                (updated-names-to-avoid symbol-listp
                                        :hyp (symbol-listp names-to-avoid)))
@@ -546,6 +549,23 @@
           and accompanying events."
   :long
   (xdoc::topstring
+   (xdoc::p
+    "We generate the translation units
+     in the abstract syntax of the language formalization.
+     We put them into a translation ensemble in that abstract syntax,
+     which is used in the generated events.
+     We also map the translation units to the abstract syntax for tools,
+     with @(tsee c$::ildm-trans-unit),
+     and from the resulting translation units we directly build
+     a translation ensemble in the abstract syntax for tools,
+     which we return so that it can be printed to files.
+     The file paths in the latter translation ensemble
+     consist of the file name and the extensions,
+     and are thus relative to the output directory.
+     If the header is generated,
+     we pass the file name to the mapping of
+     the translation unit for the @('.c') file,
+     so that the latter includes the header.")
    (xdoc::p
     "In order to speed up the proofs of
      the generated theorems for the function environment
@@ -565,7 +585,7 @@
      and then we generate the theorem;
      however, in the generated events,
      we put that theorem before the ones for the functions."))
-  (b* (((reterr) (irr-trans-ensemble) nil nil)
+  (b* (((reterr) (c$::irr-trans-ensemble) nil nil)
        (wrld (w state))
        ((mv appcond-events fn-appconds appcond-thms names-to-avoid)
         (if proofs
@@ -597,6 +617,19 @@
        (tunits (make-trans-ensemble :path-wo-ext path-wo-ext
                                     :dot-h tunit-h
                                     :dot-c tunit-c))
+       (tunit-h$ (and header (c$::ildm-trans-unit nil tunit-h)))
+       (tunit-c$ (c$::ildm-trans-unit (and header file-name) tunit-c))
+       (tunitmap$ (omap::update (c$::filepath (str::cat file-name ".c"))
+                                tunit-c$
+                                nil))
+       (tunitmap$ (if header
+                      (omap::update (c$::filepath (str::cat file-name ".h"))
+                                    tunit-h$
+                                    tunitmap$)
+                    tunitmap$))
+       (tunits$ (c$::make-trans-ensemble :units tunitmap$
+                                         :resolved-includes nil
+                                         :info nil))
        (init-fun-env-events (atc-gen-init-fun-env-thm init-fun-env-thm
                                                       proofs
                                                       prog-const
@@ -608,7 +641,7 @@
                        wf-thm-events
                        init-fun-env-events
                        fn-thm-events)))
-    (retok tunits
+    (retok tunits$
            events
            names-to-avoid)))
 
@@ -676,16 +709,14 @@
            (c$::trans-ensemble->units tunits))
    :resolved-includes (c$::trans-ensemble->resolved-includes tunits)
    :info (c$::trans-ensemble->info tunits))
-  :hooks nil)
+  :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define atc-gen-fileset ((file-name stringp)
-                         (tunits trans-ensemblep)
+(define atc-gen-fileset ((tunits c$::trans-ensemblep)
                          (options c$::prioptp))
   :guard (b* ((new-tunits
-               (atc-add-generated-comments-to-trans-ensemble
-                (c$::ildm-trans-ensemble file-name tunits)))
+               (atc-add-generated-comments-to-trans-ensemble tunits))
               (dialect (atc-printer-dialect)))
            (and (c$::trans-ensemble-unambp new-tunits)
                 (c$::trans-ensemble-aidentp new-tunits dialect)))
@@ -694,21 +725,19 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "We map ATC's abstract syntax to the abstract syntax for tools,
-     add ATC's generated-file comment to each translation unit,
+    "The translation ensemble is in the abstract syntax for tools.
+     We add ATC's generated-file comment to each translation unit,
      and print the result to a file set with the C17 dialect option;
      the pretty-printing options are determined from the ones given to ATC."))
-  (b* ((new-tunits (atc-add-generated-comments-to-trans-ensemble
-                    (c$::ildm-trans-ensemble file-name tunits)))
+  (b* ((new-tunits (atc-add-generated-comments-to-trans-ensemble tunits))
        (dialect (atc-printer-dialect)))
     (c$::print-fileset new-tunits options dialect))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define atc-gen-trans-ensemble-event ((tunits trans-ensemblep)
+(define atc-gen-trans-ensemble-event ((tunits c$::trans-ensemblep)
                                       (output-dir stringp)
-                                      (file-name stringp)
                                       (pretty-printing c$::prioptp)
                                       (print evmac-input-print-p))
   :returns (event pseudo-event-formp)
@@ -754,10 +783,7 @@
                            `((cw-event " done.~%"))))
        (file-gen-event
         `(make-event
-          (b* ((fileset
-                (atc-gen-fileset ,file-name
-                                 ',tunits
-                                 ',pretty-printing))
+          (b* ((fileset (atc-gen-fileset ',tunits ',pretty-printing))
                ((mv erp state)
                 (c$::write-fileset fileset ,output-dir state))
                ((when erp) (mv erp nil state)))
@@ -833,12 +859,11 @@
   (b* (((reterr) '(_))
        (names-to-avoid (list* prog-const wf-thm (strip-cdrs fn-thms)))
        ((erp tunits events &)
-        (atc-gen-trans-ensemble targets path-wo-ext proofs
+        (atc-gen-trans-ensemble targets file-name path-wo-ext proofs
                                 prog-const wf-thm fn-thms
                                 header print names-to-avoid state))
        (tunits-gen-event (atc-gen-trans-ensemble-event tunits
                                                        output-dir
-                                                       file-name
                                                        pretty-printing
                                                        print))
        (assert-events (atc-gen-thm-assert-events wf-thm fn-thms proofs))
