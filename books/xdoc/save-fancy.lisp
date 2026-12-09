@@ -379,29 +379,30 @@
   state)
 ||#
 
-(defun json-encode-data-aux (topics xtopics-fal state acc)
-  (b* (((when (atom topics))
-        (mv acc state))
-       ((mv acc state) (json-encode-data-entry (car topics) xtopics-fal state acc))
-       ((when (atom (cdr topics)))
-        (mv acc state))
-       (acc (list* #\Space #\Newline #\Newline #\, acc)))
-    (json-encode-data-aux (cdr topics) xtopics-fal state acc)))
+; The topic data is written to the channel one topic at a time.
+; (Previously, it was accumulated into one list of characters,
+; taking several gigabytes for a large manual, and making it
+; difficult for the garbage collector to copy it.)
 
-(defun json-encode-data (topics xtopics-fal state acc)
-   (b* ((acc (cons #\{ acc))
-        ((mv acc state) (json-encode-data-aux topics xtopics-fal state acc))
-        (acc (cons #\} acc)))
-     (mv acc state)))
+(defun json-encode-data-aux (topics xtopics-fal channel state)
+  (b* (((when (atom topics))
+        state)
+       ((mv acc state) (json-encode-data-entry (car topics) xtopics-fal state nil))
+       (acc (if (atom (cdr topics))
+                acc
+              (list* #\Space #\Newline #\Newline #\, acc)))
+       (state (princ$ (str::rchars-to-string acc) channel state)))
+    (json-encode-data-aux (cdr topics) xtopics-fal channel state)))
+
+(defun json-encode-data (topics xtopics-fal channel state)
+   (b* ((state (princ$ "{" channel state))
+        (state (json-encode-data-aux topics xtopics-fal channel state)))
+     (princ$ "}" channel state)))
 
 #||
 (b* ((topics (take 5 (get-xdoc-table (w state))))
-     (topics-fal (topics-fal topics))
-     (acc nil)
-     ((mv acc state)
-      (json-encode-data topics topics-fal state acc))
-     (state (princ$ (str::rchars-to-string acc) *standard-co* state)))
-  state)
+     (topics-fal (topics-fal topics)))
+  (json-encode-data topics topics-fal *standard-co* state))
 ||#
 
 (defun save-json-files (topics dir error-on-undefined-parents error-on-missing-parents state)
@@ -461,17 +462,14 @@
        (state (princ$ index channel state))
        (state (close-output-channel channel state))
 
-       (data nil)
-       (data (str::revappend-chars "var xdata = " data))
-       ((mv data state)
-        (time$ (json-encode-data ordered-topics xtopics-fal state data)
-               :msg "; Preparing JSON topic data: ~st sec, ~sa bytes.~%"
-               :mintime 1/2))
-       (data (cons #\; data))
-       (data (str::rchars-to-string data))
        (datafile (oslib::catpath dir "xdata.js"))
        ((mv channel state) (open-output-channel datafile :character state))
-       (state (princ$ data channel state))
+       (state (princ$ "var xdata = " channel state))
+       (state
+        (time$ (json-encode-data ordered-topics xtopics-fal channel state)
+               :msg "; Writing JSON topic data: ~st sec, ~sa bytes.~%"
+               :mintime 1/2))
+       (state (princ$ ";" channel state))
        (state (close-output-channel channel state))
 
        (undefined-parent-info (undefined-parent-info topics topics-fal nil))
