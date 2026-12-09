@@ -387,11 +387,12 @@
 (defun json-encode-data-aux (topics xtopics-fal channel state)
   (b* (((when (atom topics))
         state)
-       ((mv acc state) (json-encode-data-entry (car topics) xtopics-fal state nil))
-       (acc (if (atom (cdr topics))
-                acc
-              (list* #\Space #\Newline #\Newline #\, acc)))
-       (state (princ$ (str::rchars-to-string acc) channel state)))
+       ((mv encoded-topic state)
+        (json-encode-data-entry (car topics) xtopics-fal state nil))
+       (encoded-topic (if (atom (cdr topics))
+                        encoded-topic
+                        (list* #\Space #\Newline #\Newline #\, encoded-topic)))
+       (state (princ$ (str::rchars-to-string encoded-topic) channel state)))
     (json-encode-data-aux (cdr topics) xtopics-fal channel state)))
 
 (defun json-encode-data (topics xtopics-fal channel state)
