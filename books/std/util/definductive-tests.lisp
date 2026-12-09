@@ -1519,3 +1519,56 @@
    :verify-guards nil
    :parents (acl2::top)
    :short "Even and odd natural numbers."))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The generated XDOC does not depend on the default parents,
+; and leaves them unchanged.
+; The sections of theorems have the generated XDOC topic as parent.
+
+(must-succeed*
+
+ (xdoc::set-default-parents acl2::std/util)
+
+ (definductive rtc-xdoc
+   :preds ((r* a b))
+   :irules ((refl ()
+                  (r* a a))
+            (step ((r* a b))
+                  (r* a b)))
+   :parents (acl2::top)
+   :short "Reflexive transitive closure.")
+
+ (assert-event
+  (equal (xdoc::get-default-parents (w state))
+         '(std/util)))
+
+ (assert-event
+  (equal (cdr (assoc-eq :parents
+                        (xdoc::find-topic 'rtc-xdoc-guard-verification
+                                          (xdoc::get-xdoc-table (w state)))))
+         '(rtc-xdoc)))
+
+ (assert-event
+  (equal (cdr (assoc-eq :parents
+                        (xdoc::find-topic 'rtc-xdoc-valid-proofs
+                                          (xdoc::get-xdoc-table (w state)))))
+         '(rtc-xdoc)))
+
+ (assert-event
+  (equal (cdr (assoc-eq :parents
+                        (xdoc::find-topic 'rtc-xdoc-induction-rules
+                                          (xdoc::get-xdoc-table (w state)))))
+         '(rtc-xdoc)))
+
+ (assert-event
+  (equal (cdr (assoc-eq :parents
+                        (xdoc::find-topic 'rtc-xdoc-rules
+                                          (xdoc::get-xdoc-table (w state)))))
+         '(rtc-xdoc)))
+
+ (assert-event
+  (equal (cdr (assoc-eq :parents
+                        (xdoc::find-topic 'rtc-xdoc-minimal
+                                          (xdoc::get-xdoc-table (w state)))))
+         '(rtc-xdoc))))

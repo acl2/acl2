@@ -3424,8 +3424,7 @@
                   (list :short short))
            ,@(and long
                   (list :long long))
-           :order-subtopics t
-           :default-parent ,name))
+           :order-subtopics t))
        (print-event?
         (and (evmac-input-print->= print :result)
              `((cw-event "XDOC topic ~x0.~%" ',name)))))
@@ -6032,6 +6031,7 @@
        (defsection-event
          (if xdocp
              `(defsection ,(defind-rule-thm-section-name name)
+                :parents (,(symbol-lfix name))
                 :short "Theorems corresponding to the inference rules."
                 ,@events)
            `(encapsulate () ,@events))))
@@ -6759,6 +6759,7 @@
        (defsection-event
          (if xdocp
              `(defsection ,(defind-minimality-section-name name)
+                :parents (,(symbol-lfix name))
                 :short "Minimality of the predicates."
                 ,@events)
            `(encapsulate () ,@events)))
@@ -6777,6 +6778,7 @@
 (define defind-gen-defsection ((topic symbolp)
                                (short stringp)
                                (events pseudo-event-form-listp)
+                               (name symbolp)
                                (xdocp booleanp))
   :returns (section-events pseudo-event-form-listp
                            :hints (("Goal" :in-theory (enable true-listp))))
@@ -6798,6 +6800,7 @@
        ((when (endp events)) nil))
     (list (if xdocp
               `(defsection ,(symbol-lfix topic)
+                 :parents (,(symbol-lfix name))
                  :short ,(str-fix short)
                  ,@events)
             `(encapsulate () ,@events))))
@@ -6860,12 +6863,14 @@
           (defind-gen-verify-guards
             pred-infos irule-infos leveled-cliques
             verify-guards guard-hints name)
+          name
           xdocp))
        (pred-thms-events
         (defind-gen-defsection
           (defind-valid-proof-thm-section-name name)
           "Theorems about valid proofs."
           pred-thm-events
+          name
           xdocp))
        ((mv ind-events ind-thm-events ind-print-events)
         (defind-gen-ind-fns
@@ -6875,6 +6880,7 @@
           (defind-induction-thm-section-name name)
           "Rules for reasoning by rule induction."
           ind-thm-events
+          name
           xdocp))
        ((mv irules-event irules-print-events)
         (defind-gen-irule-defsection
