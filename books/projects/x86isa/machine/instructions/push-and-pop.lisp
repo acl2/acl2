@@ -822,7 +822,7 @@
        (rsp (read-*sp proc-mode x86))
 
        ((mv flg new-rsp) (add-to-*sp proc-mode rsp operand-size x86))
-       ((when flg) (!!fault-fresh :ss 0 :push flg)) ;; #SS(0)
+       ((when flg) (!!fault-fresh :ss 0 :pop flg)) ;; #SS(0)
 
        ((mv flg0 val x86)
         (rme-size-opt
