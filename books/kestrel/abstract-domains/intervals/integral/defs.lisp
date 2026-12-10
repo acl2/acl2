@@ -16,3 +16,8 @@
 (include-book "ceiling-defs")
 (include-book "truncate-defs")
 (include-book "divide-defs")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; This book contains all the integral interval definitions without the
+;; theorems.

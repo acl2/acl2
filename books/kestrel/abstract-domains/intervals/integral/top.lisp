@@ -21,3 +21,9 @@
 (include-book "truncate")
 (include-book "divide")
 (include-book "extensionality")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; This book includes every integral interval book, to certify them together
+;; and to check for name collisions. Users should include only the books they
+;; need: the "-defs" books non-locally, and the matching rules books locally.
