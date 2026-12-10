@@ -110350,6 +110350,14 @@ it."
  proof attempt.  See @(see get-event-data) and @(see show-induction-records).
  Thanks to Grant Jurgensen for requesting such an enhancement.</p>
 
+ <p>New @(tsee defaxiom) @(see events), all with @(':rule-classes nil'),
+ characterize the types of ACL2 primitives (i.e., functions built into ACL2
+ without a defining event).  These formulas were all provable by ACL2, but
+ not (at least, very likely in most cases) not provable in the ACL2 logic from
+ the other axioms; we thank Alessandro Coglio for this observation.  These new
+ events appear near the end of ACL2 source file @('axioms.lisp'), under a
+ comment starting with: &ldquo;Here are type axioms for primitives.&rdquo;</p>
+
  <h3>Heuristic and Efficiency Changes</h3>
 
  <p>@(csee Certificate) files produced using @(see provisional-certification)
@@ -110617,6 +110625,12 @@ it."
  <p>Fixed a soundness bug in the evaluation of (@tsee lambda) forms,
  specifically with respect to their @(tsee type) @(see declaration)s.  See
  @('system/tests/exploit-lambda-guard-typedecl.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ caused @(tsee verify-guards), when applied to a theorem, to treat the @(see
+ lambda) objects in its formula as guard-verified without proving their guard
+ obligations.  For an example, see @(see community-book)
+ @('system/tests/verify-guards-theorem-lambda.lisp').</p>
 
  <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug caused
  that allowed @(tsee apply$) to evaluate the guard of a @(see lambda) object
@@ -111112,6 +111126,13 @@ it."
  locally bound variables.  This soundness bug has been fixed: corrected code is
  in source function @('termination-machine-rec') with comments explaining the
  mistake.</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug in the
+ termination analysis for a function defined with @(see loop$-recursion) when a
+ @(tsee loop$) scion such as @('sum$') is among its @(see ruler-extenders), for
+ example with @(':ruler-extenders :all'): recursive calls in the body of a
+ @(tsee loop$) produced no measure conjectures.  For an example, see @(see
+ community-book) @('system/tests/loop-recursion-ruler-extenders.lisp').</p>
 
  <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug in
  evaluation of @(tsee sync-ephemeral-whs-with-persistent-whs) (and hence of

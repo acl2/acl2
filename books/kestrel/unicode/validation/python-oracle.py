@@ -14,9 +14,10 @@ Usage:
 
     python-oracle.py VERSION code-points [UCD-DIR] > FILE
     python-oracle.py VERSION pairs PAIRS-FILE
+    python-oracle.py VERSION named-sequences SEQUENCES-FILE
     python-oracle.py VERSION files UCD-DIR > FILE
 
-For the first two forms, VERSION, e.g. 16.0.0, must be the version of
+For the first three forms, VERSION, e.g. 16.0.0, must be the version of
 Unicode of the Python interpreter's unicodedata module
 (unicodedata.unidata_version).  Python 3.14 has Unicode 16.0.0 and Python
 3.15 has Unicode 17.0.0.  If it is another version, the script uses the
@@ -46,6 +47,20 @@ Each column is named `property@source`, where the source is
              has a name [Unicode, Section 4.8], and the module does not
              say what it is.  The script reports how many there are.
              Python 3.14 gives no name for the Tangut ideographs.
+             The Numeric_Type is Decimal if unicodedata.decimal gives a
+             value, Digit if unicodedata.digit does and
+             unicodedata.decimal does not, Numeric if only
+             unicodedata.numeric does, and None otherwise.
+             unicodedata.numeric gives the Numeric_Value as a floating
+             point number; it is written as the fraction with a
+             denominator of at most 1000 that is nearest to it, and
+             the script stops if that fraction is not the number.
+             unicodedata.mirrored gives Bidi_Mirrored.
+             The Decomposition_Type is read from what
+             unicodedata.decomposition gives: the tag before the
+             mapping, with a capital first letter and the other letters
+             small (<noBreak> is Nobreak); Canonical for a mapping
+             without a tag; None if there is no mapping.
     regex    the third-party `regex` module, which has its own Unicode
              tables; its columns are written only if it is installed and
              its tables are for VERSION (it does not say which version
@@ -83,11 +98,17 @@ against unicodedata.normalize.  It exits with status 1 if any differs,
 or if the file does not end with the line `#end`, which DUMP-PAIRS writes
 last: such a file is not complete.
 
-The third form writes a header line and one line for each code point with
+The third form reads a file written by DUMP-NAMED-SEQUENCES of dump.lisp,
+with lines `name;code points`, and checks that unicodedata.lookup gives,
+for each name, the string of those code points.  It exits with status 1
+if any differs, or if the file does not end with the line `#end`.
+
+The fourth form writes a header line and one line for each code point with
 the columns of the source `files` only.  They do not depend on the
 interpreter, so this form is for a version of Unicode that no Python has.
 """
 
+import fractions
 import sys
 import unicodedata
 
@@ -241,7 +262,8 @@ def code_points(version, ucd_dir):
                 "tc@python", "cf@python"] if own else [])
     columns += [name + "@" + SOURCE
                 for name in ("bidif", "ccc", "dm", "nfd", "nfc", "nfkd",
-                             "nfkc", "gc", "bc", "dd", "name", "eaw")]
+                             "nfkc", "gc", "bc", "dd", "name", "eaw",
+                             "nt", "nv", "bidim", "dt")]
     if sets:
         columns += ["xids@regex", "xidc@regex", "pws@regex", "bidic@regex"]
     if skeleton:
@@ -268,13 +290,30 @@ def code_points(version, ucd_dir):
         bidi = unicodedata.bidirectional(c)
         mapping = unicodedata.decomposition(c)
         if not mapping:
-            dm = "-"
+            dm, dt = "-", "None"
         else:
             parts = mapping.split(" ")
-            kind = "c:"
+            kind, dt = "c:", "Canonical"
             if parts[0].startswith("<"):
+                # <noBreak> is the value Nobreak
+                dt = parts[0][1:-1].capitalize()
                 kind, parts = "k:", parts[1:]
             dm = kind + " ".join(str(int(p, 16)) for p in parts)
+        number = unicodedata.numeric(c, None)
+        if number is None:
+            nt, nv = "None", "-"
+        else:
+            if unicodedata.decimal(c, None) is not None:
+                nt = "Decimal"
+            elif unicodedata.digit(c, None) is not None:
+                nt = "Digit"
+            else:
+                nt = "Numeric"
+            fraction = fractions.Fraction(number).limit_denominator(1000)
+            if float(fraction) != number:
+                die("the numeric value %r of U+%04X is not a fraction with"
+                    " a denominator of at most 1000" % (number, cp))
+            nv = str(fraction)
         fields = [str(cp)]
         if own:
             fields += ["1" if xids else "0",
@@ -294,7 +333,11 @@ def code_points(version, ucd_dir):
                   bidi if bidi else "!",
                   str(unicodedata.decimal(c, "-")),
                   name,
-                  unicodedata.east_asian_width(c)]
+                  unicodedata.east_asian_width(c),
+                  nt,
+                  nv,
+                  str(unicodedata.mirrored(c)),
+                  dt]
         if sets:
             fields += ["1" if sets[k][cp] else "0"
                        for k in ("xids", "xidc", "pws", "bidic")]
@@ -364,10 +407,45 @@ def pairs(path):
     return differences == 0
 
 
+def named_sequences(path):
+    lines = differences = 0
+    ended = False
+    with open(path) as f:
+        for line in f:
+            line = line.rstrip("\n")
+            if line.startswith("#"):
+                ended = ended or line == "#end"
+                continue
+            if ended:
+                sys.exit("python-oracle.py: error: %s has lines after #end"
+                         % path)
+            lines += 1
+            name, _, cps = line.partition(";")
+            ours = "".join(chr(int(cp)) for cp in cps.split(" "))
+            try:
+                theirs = unicodedata.lookup(name)
+            except KeyError:
+                theirs = None
+            if theirs != ours:
+                differences += 1
+                if differences <= 20:
+                    print("DIFFERENT: %s (here: %s)"
+                          % (line, "no such name" if theirs is None
+                             else seq(theirs)))
+    if not ended:
+        # dump-named-sequences of dump.lisp writes that line last
+        sys.exit("python-oracle.py: error: %s does not end with the line"
+                 " #end: it is not complete" % path)
+    print("named-sequences@%s: %d sequences, %d different"
+          % (SOURCE, lines, differences))
+    return differences == 0
+
+
 def main():
     if len(sys.argv) < 3:
         die("usage: python-oracle.py VERSION code-points [UCD-DIR]"
             " | python-oracle.py VERSION pairs FILE"
+            " | python-oracle.py VERSION named-sequences FILE"
             " | python-oracle.py VERSION files UCD-DIR")
     version = sys.argv[1]
     if sys.argv[2] == "files" and len(sys.argv) == 4:
@@ -398,6 +476,9 @@ def main():
         code_points(version, sys.argv[3] if len(sys.argv) == 4 else None)
     elif sys.argv[2] == "pairs" and len(sys.argv) == 4:
         if not pairs(sys.argv[3]):
+            sys.exit(1)
+    elif sys.argv[2] == "named-sequences" and len(sys.argv) == 4:
+        if not named_sequences(sys.argv[3]):
             sys.exit(1)
     else:
         die("bad arguments")

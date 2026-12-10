@@ -2548,7 +2548,15 @@
                              tests
                              ruler-extenders
                              avoid-vars))
-   ((member-eq-all (ffn-symb body) ruler-extenders)
+   ((and (member-eq-all (ffn-symb body) ruler-extenders)
+
+; When loop$-recursion is t, a loop$ scion call is handled by the next case
+; even if the scion is a ruler-extender (as when ruler-extenders is :all).
+; Otherwise we would only explore its arguments, missing the recursive calls in
+; the body of its quoted lambda.
+
+         (not (and loop$-recursion
+                   (loop$-scion-style (ffn-symb body)))))
     (let ((rec-call (termination-machine-rec-for-list loop$-recursion
                                                       names (fargs body) alist
                                                       tests ruler-extenders

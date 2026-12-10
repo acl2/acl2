@@ -176,6 +176,7 @@ What is read, and how:
 import argparse
 import hashlib
 import json
+import math
 import re
 import sys
 import urllib.request
@@ -229,8 +230,12 @@ UCD_FILES = {
     "emoji/emoji-variation-sequences.txt": True,
     "uts51/emoji-sequences.txt": True,
     "uts51/emoji-zwj-sequences.txt": True,
+    "extracted/DerivedDecompositionType.txt": True,
+    "extracted/DerivedNumericType.txt": True,
+    "extracted/DerivedNumericValues.txt": True,
+    "NamedSequences.txt": True,
     "CompositionExclusions.txt": False,
-    "extracted/DerivedDecompositionType.txt": False,
+    "extracted/DerivedBinaryProperties.txt": False,
     "PropertyValueAliases.txt": False,
 }
 
@@ -302,6 +307,19 @@ JOINING_TYPE_NAMES = {"R": "right-joining", "L": "left-joining",
 
 # The values of Indic_Syllabic_Category, in the order of
 # IndicSyllabicCategory.txt; Other is the default.
+# The values of Numeric_Type, by their long names, in the order of
+# PropertyValueAliases.txt with None first.
+NUMERIC_TYPES = ["None", "Decimal", "Digit", "Numeric"]
+
+# The values of Decomposition_Type, by their long names: None, Canonical,
+# and the sixteen kinds of compatibility mapping in the order of
+# PropertyValueAliases.txt.  The tag of a kind in field 5 of
+# UnicodeData.txt is its long name, with a capital B in noBreak.
+DECOMPOSITION_TYPES = ["None", "Canonical", "Compat", "Circle", "Final",
+                       "Font", "Fraction", "Initial", "Isolated", "Medial",
+                       "Narrow", "Nobreak", "Small", "Square", "Sub",
+                       "Super", "Vertical", "Wide"]
+
 INDIC_SYLLABIC_CATEGORIES = [
     "Bindu", "Visarga", "Avagraha", "Nukta", "Virama", "Pure_Killer",
     "Reordering_Killer", "Invisible_Stacker", "Vowel_Independent",
@@ -3446,8 +3464,10 @@ def book_bidi_brackets(version, sources):
 def book_bidi_mirroring(version, sources):
     source = sources["BidiMirroring.txt"]
     book = Book(version, "bidi-mirroring",
-                "Bidi_Mirroring_Glyph, from BidiMirroring.txt.",
-                [source], ["maps"], ["std/util/defconsts"])
+                "Bidi_Mirroring_Glyph and Bidi_Mirrored,"
+                " from two files of the UCD.",
+                [source, sources["UnicodeData.txt"]], ["maps", "ranges"],
+                ["std/util/defconsts"])
     mirror = {}
     for number, line in enumerate(source.lines, start=1):
         where = "%s:%d" % (source.relpath, number)
@@ -3471,7 +3491,21 @@ def book_bidi_mirroring(version, sources):
                                   start=1):
         fields = line.split(";")
         if len(fields) > 9 and fields[9] == "Y":
+            if fields[1].endswith((", First>", ", Last>")):
+                die("%s:%d: Bidi_Mirrored=Y in a First/Last range"
+                    % (sources["UnicodeData.txt"].relpath, number))
             mirrored.add(int(fields[0], 16))
+        elif len(fields) > 9 and fields[9] != "N":
+            die("%s:%d: field 9 is neither Y nor N"
+                % (sources["UnicodeData.txt"].relpath, number))
+    # Cross-check with extracted/DerivedBinaryProperties.txt, which lists
+    # the code points of Bidi_Mirrored.
+    binary = sources["extracted/DerivedBinaryProperties.txt"]
+    derived = binary_property(binary, parse_property_file(binary),
+                              "Bidi_Mirrored")
+    if {cp for cp in range(NUM_CP) if derived[cp]} != mirrored:
+        die("%s: Bidi_Mirrored is not field 9 of UnicodeData.txt"
+            % binary.relpath)
     for cp in sorted(mirror):
         if cp not in mirrored:
             die("%s: U+%04X has a mirroring glyph"
@@ -3492,6 +3526,325 @@ def book_bidi_mirroring(version, sources):
                   ["(%s . %s)" % (hexcp(cp), hexcp(glyph))
                    for cp, glyph in sorted(mirror.items())],
                   True, "mirroring-mapp")
+    book.rule()
+    book.comment(
+        "The code points that have Bidi_Mirrored=Y in field 9 of\n"
+        "UnicodeData.txt; extracted/DerivedBinaryProperties.txt lists\n"
+        "the same code points.")
+    book.range_list("bidi-mirrored",
+                    [cp in mirrored for cp in range(NUM_CP)],
+                    "Bidi_Mirrored")
+    return book
+
+
+###############################################################################
+# Numeric_Type and Numeric_Value.
+
+def parse_numeric_values(source):
+    """The Numeric_Value of the code points that have one, as a dict from
+    the code point to (numerator, denominator), from
+    extracted/DerivedNumericValues.txt.  A data line is
+    'range ; decimal ; ; rational'; the rational is a whole number or a
+    fraction in lowest terms, and the decimal is its approximation."""
+    values = {}
+    entries, missing = parse_property_file(source)
+    if missing:
+        die("%s: an @missing line" % source.relpath)
+    for lo, hi, fields in entries:
+        where = "%s: U+%04X" % (source.relpath, lo)
+        if len(fields) != 3 or fields[1] != "":
+            die("%s: not 'range ; decimal ; ; rational'" % where)
+        m = re.match(r"^(-?[0-9]+)(?:/([1-9][0-9]*))?$", fields[2])
+        if not m:
+            die("%s: bad rational %r" % (where, fields[2]))
+        num, den = int(m.group(1)), int(m.group(2) or 1)
+        if math.gcd(num, den) != 1 or (den == 1 and m.group(2)):
+            die("%s: %r is not in lowest terms" % (where, fields[2]))
+        try:
+            approximation = float(fields[0])
+        except ValueError:
+            die("%s: bad decimal %r" % (where, fields[0]))
+        if abs(approximation - num / den) > 1e-6 * max(1.0, abs(num / den)):
+            die("%s: %r is not close to %r" % (where, fields[0], fields[2]))
+        for cp in range(lo, hi + 1):
+            if cp in values:
+                die("%s: listed twice" % where)
+            values[cp] = (num, den)
+    return values
+
+
+def book_numeric(version, sources):
+    type_source = sources["extracted/DerivedNumericType.txt"]
+    value_source = sources["extracted/DerivedNumericValues.txt"]
+    book = Book(version, "numeric",
+                "Numeric_Type and Numeric_Value,"
+                " from two derived files of the UCD.",
+                [type_source, value_source],
+                ["numeric-type-tables", "maps"], ["std/util/defconsts"])
+    parsed = parse_property_file(type_source)
+    if [(lo, hi, fields) for lo, hi, fields in parsed[1]] != \
+       [(0, NUM_CP - 1, ["None"])]:
+        die("%s: the @missing lines are not the one line that gives"
+            " None to every code point" % type_source.relpath)
+    value = enumerated_property(type_source, parsed)
+    if not set(value) <= set(NUMERIC_TYPES):
+        die("%s: a value is not one of the four of Numeric_Type"
+            % type_source.relpath)
+    values = parse_numeric_values(value_source)
+    # A code point has a Numeric_Value exactly when its Numeric_Type is
+    # not None.
+    for cp in range(NUM_CP):
+        if (value[cp] != "None") != (cp in values):
+            die("U+%04X: Numeric_Type %s, but %s Numeric_Value"
+                % (cp, value[cp], "a" if cp in values else "no"))
+    # Cross-check with fields 6, 7 and 8 of UnicodeData.txt: a field that
+    # is not empty gives the Numeric_Value, and the fields that are not
+    # empty give the Numeric_Type (UAX #44, Table 9).  The derived files
+    # also have the ideographs with a numeric value in the Unihan
+    # database, which UnicodeData.txt does not have.
+    for number, line in enumerate(sources["UnicodeData.txt"].lines,
+                                  start=1):
+        if not line:
+            continue
+        fields = line.split(";")
+        cp = int(fields[0], 16)
+        where = "%s:%d" % (sources["UnicodeData.txt"].relpath, number)
+        if fields[1].endswith((", First>", ", Last>")):
+            if fields[6] or fields[7] or fields[8]:
+                die("%s: numeric fields in a First/Last range" % where)
+            continue
+        if fields[6]:
+            expected = "Decimal"
+        elif fields[7]:
+            expected = "Digit"
+        elif fields[8]:
+            expected = "Numeric"
+        else:
+            continue
+        if value[cp] != expected:
+            die("%s: the fields imply Numeric_Type %s, but %s has %s"
+                % (where, expected, type_source.relpath, value[cp]))
+        # Field 8 is a whole number or a fraction, which need not be in
+        # lowest terms (2/12 for one sixth).
+        m = re.match(r"^(-?[0-9]+)(?:/([1-9][0-9]*))?$", fields[8])
+        num, den = values[cp]
+        if not m or int(m.group(1)) * den != num * int(m.group(2) or 1):
+            die("%s: field 8 is %s, but %s has %d/%d"
+                % (where, fields[8], value_source.relpath, num, den))
+    runs = to_runs(value)
+    count = {v: 0 for v in NUMERIC_TYPES}
+    for lo, hi, v in runs:
+        count[v] += hi - lo + 1
+    book.comment(
+        "The Numeric_Type of every code point, as a list of runs:\n"
+        "each run is a first code point, a last code point,\n"
+        "and the value that all the code points from the first to the last"
+        " have.\n"
+        "A run is written as a triple, with the long name of the value;\n"
+        "the macro numeric-type-run-table makes the list of runs from\n"
+        "the triples.\n"
+        "The runs are maximal and in order, and cover every code point.\n"
+        "The code points that the file does not list have the value None,\n"
+        "as its @missing line says.\n"
+        "%d runs.  Code points per value:" % len(runs))
+    for v in NUMERIC_TYPES:
+        book.comment("  %-7s %7d" % (v, count[v]))
+    book.blank()
+    const = book.run_table("numeric-type",
+                           "numeric-type-run-table",
+                           "numeric-type-run-list-covers-p", runs,
+                           lambda v: [v])
+    book.comment("The number of code points that have each value.")
+    book.blank()
+    for v in NUMERIC_TYPES:
+        book.assert_range_list_size(
+            ["(numeric-type-run-list-ranges",
+             " (numeric-type-%s)" % v.lower(),
+             " %s)" % const],
+            count[v])
+    book.rule()
+    book.comment(
+        "The Numeric_Value of the code points whose Numeric_Type is not\n"
+        "None: a map from the code point to the value, which is a\n"
+        "rational number.  A code point that is not in the map has no\n"
+        "numeric value (the file calls that NaN).\n"
+        "The values are those of field 8 of UnicodeData.txt and, for\n"
+        "ideographs, of the Unihan database; the file has them all.\n"
+        "%d entries; %d of the values are not whole numbers, and %d %s"
+        " negative."
+        % (len(values),
+           sum(1 for num, den in values.values() if den != 1),
+           sum(1 for num, den in values.values() if num < 0),
+           "is" if sum(1 for num, den in values.values() if num < 0) == 1
+           else "are"))
+    book.blank()
+    book.tree_map("numeric-value",
+                  ["(%s . %s)" % (hexcp(cp),
+                                  str(num) if den == 1
+                                  else "%d/%d" % (num, den))
+                   for cp, (num, den) in sorted(values.items())],
+                  True, "numeric-value-mapp")
+    return book
+
+
+###############################################################################
+# Decomposition_Type.
+
+def book_decomposition_type(version, sources):
+    source = sources["extracted/DerivedDecompositionType.txt"]
+    book = Book(version, "decomposition-type",
+                "Decomposition_Type,"
+                " from extracted/DerivedDecompositionType.txt.",
+                [source], ["decomposition-type-tables"],
+                ["std/util/defconsts"])
+    parsed = parse_property_file(source)
+    if [(lo, hi, fields) for lo, hi, fields in parsed[1]] != \
+       [(0, NUM_CP - 1, ["None"])]:
+        die("%s: the @missing lines are not the one line that gives"
+            " None to every code point" % source.relpath)
+    value = enumerated_property(source, parsed)
+    if not set(value) <= set(DECOMPOSITION_TYPES):
+        die("%s: a value is not one of the eighteen of Decomposition_Type"
+            % source.relpath)
+    # Cross-check with field 5 of UnicodeData.txt: the tag of a
+    # compatibility mapping is the long name of its type, and a mapping
+    # without a tag is canonical.  The precomposed Hangul syllables,
+    # whose mappings are not listed, are canonical.
+    ccc, decomposition, listed, category = parse_unicode_data(
+        sources["UnicodeData.txt"])
+    for cp in range(NUM_CP):
+        if HANGUL_S_BASE <= cp < HANGUL_S_BASE + HANGUL_S_COUNT:
+            expected = "canonical"
+        elif decomposition[cp] is None:
+            expected = "none"
+        elif decomposition[cp][0] is None:
+            expected = "canonical"
+        else:
+            expected = decomposition[cp][0].strip("<>").lower()
+        if value[cp].lower() != expected:
+            die("decomposition type of U+%04X: UnicodeData.txt implies %s,"
+                " %s has %s" % (cp, expected, source.relpath, value[cp]))
+    runs = to_runs(value)
+    count = {v: 0 for v in DECOMPOSITION_TYPES}
+    for lo, hi, v in runs:
+        count[v] += hi - lo + 1
+    book.comment(
+        "The Decomposition_Type of every code point, as a list of runs:\n"
+        "each run is a first code point, a last code point,\n"
+        "and the value that all the code points from the first to the last"
+        " have.\n"
+        "A run is written as a triple, with the long name of the value;\n"
+        "the macro decomposition-type-run-table makes the list of runs\n"
+        "from the triples.\n"
+        "The runs are maximal and in order, and cover every code point.\n"
+        "The code points that the file does not list have the value None,\n"
+        "as its @missing line says.  The values are those of the tags of\n"
+        "field 5 of UnicodeData.txt, with Canonical for a mapping without\n"
+        "a tag and for the precomposed Hangul syllables.\n"
+        "%d runs.  Code points per value:" % len(runs))
+    for v in DECOMPOSITION_TYPES:
+        book.comment("  %-9s %7d" % (v, count[v]))
+    book.blank()
+    const = book.run_table("decomposition-type",
+                           "decomposition-type-run-table",
+                           "decomposition-type-run-list-covers-p", runs,
+                           lambda v: [v])
+    book.comment("The number of code points that have each value.")
+    book.blank()
+    for v in DECOMPOSITION_TYPES:
+        book.assert_range_list_size(
+            ["(decomposition-type-run-list-ranges",
+             " (decomposition-type-%s)" % v.lower(),
+             " %s)" % const],
+            count[v])
+    return book
+
+
+###############################################################################
+# The named sequences.
+
+def named_sequence_table_lines(version):
+    """The lines of the table of the named sequences in the generated
+    book of VERSION, read from that book or, if the book says that its
+    table is that of an earlier version, from the book of that version;
+    None if there is no such book."""
+    text = generated_book_text(version, "named-sequences")
+    if text is None:
+        return None
+    form = constant_form(text, "*named-sequences-v%s*" % version)
+    if form is None:
+        return None
+    lines = form.split("\n")
+    if len(lines) > 1 and lines[1] == "  (list":
+        return lines[1:]
+    match = re.fullmatch(r"\(defconst \*named-sequences-v[0-9.]+\*\s+"
+                         r"\*named-sequences-v([0-9.]+)\*\)", form)
+    if not match:
+        die("*named-sequences-v%s* is not as this script writes it"
+            % version)
+    return named_sequence_table_lines(match.group(1))
+
+
+def book_named_sequences(version, sources):
+    source = sources["NamedSequences.txt"]
+    book = Book(version, "named-sequences",
+                "The named sequences, from NamedSequences.txt.",
+                [source], ["name-tables"], ["std/util/defconsts"])
+    sequences = []
+    names, seen = set(), set()
+    for number, line in enumerate(source.lines, start=1):
+        where = "%s:%d" % (source.relpath, number)
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        fields = [f.strip() for f in line.split(";")]
+        if len(fields) != 2:
+            die("%s: not 'name;code points'" % where)
+        name = fields[0]
+        check_name(name, where)
+        cps = tuple(parse_cp_range(f, where)[0] for f in fields[1].split())
+        if len(cps) < 2:
+            die("%s: fewer than two code points" % where)
+        if name in names:
+            die("%s: the name is listed twice" % where)
+        if cps in seen:
+            die("%s: the sequence is listed twice" % where)
+        names.add(name)
+        seen.add(cps)
+        sequences.append((name, cps))
+    const = book.constant("named-sequences")
+    book.comment(
+        "The named sequences (Unicode Standard, Section 4.8): each entry\n"
+        "has the name of a sequence of code points and the code points,\n"
+        "in the order of the file.\n"
+        "%d entries, of %d to %d code points."
+        % (len(sequences), min(len(cps) for name, cps in sequences),
+           max(len(cps) for name, cps in sequences)))
+    book.blank()
+    table = ["  (list"]
+    for name, cps in sequences:
+        head = '   (named-sequence "%s"' % name
+        tail = "'(%s))" % " ".join(hexcp(cp) for cp in cps)
+        if len(head) + 1 + len(tail) <= 79:
+            table.append(head + " " + tail)
+        else:
+            table.append(head)
+            table.append(" " * 19 + tail)
+    table[-1] += "))"
+    before = previous_version(version)
+    old_table = named_sequence_table_lines(before) if before else None
+    if old_table is not None and old_table == table:
+        book.comment("The entries are those of Unicode %s." % before)
+        book.blank()
+        book.same_as(const, "named-sequences", before)
+    else:
+        # With defconsts the list is built when the book is certified
+        # and its value is stored in the certificate.
+        book.lines.append("(defconsts %s" % const)
+        book.lines.extend(table)
+    book.blank()
+    book.assert_equal("(len %s)" % const, len(sequences))
+    book.assert_holds("(named-sequence-listp %s)" % const)
     return book
 
 
@@ -3944,6 +4297,9 @@ BOOKS = [book_derived_core_properties,
          book_confusables,
          book_bidi_brackets,
          book_bidi_mirroring,
+         book_numeric,
+         book_decomposition_type,
+         book_named_sequences,
          book_jamo,
          book_derived_name,
          book_name_aliases,

@@ -5264,8 +5264,15 @@
 ; cache on an as-needed basis.  This may slow down evaluation, but they're
 ; interpreted by *1* apply$ anyway so the user couldn't care much!
 
+; For a theorem, however, the guard conjecture is computed from its formula, in
+; which lambda objects are merely quoted constants (see
+; guard-obligation-clauses).  So the guard obligations of those lambda objects
+; have not been verified, and we do not collect them.
+
             (lambda-objects
              (and (not (global-val 'boot-strap-flg wrld1))
+                  (not (and (symbolp (car names))
+                            (getpropc (car names) 'theorem nil wrld1)))
                   (collect-well-formed-lambda-objects-lst names wrld1)))
             (wrld2 (global-set 'common-lisp-compliant-lambdas
                                (union-equal

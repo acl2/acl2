@@ -343,7 +343,7 @@
            (cons (b-and a0 b0)
                  (v-and a1 b1)))))
 
-(defthm consp-cons
+(defthm consp-cons-rewrite ; see ACL2 source file bdd.lisp
   (equal (consp (cons x y)) t))
 
 (defthm nth-cons

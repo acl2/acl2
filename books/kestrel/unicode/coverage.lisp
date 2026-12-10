@@ -254,6 +254,8 @@
       and the classes of its canonical decomposition,
       proved for every code point from Unicode 18.0.0 on
       and for all but three before;
+      the same relation for @('Bidi_Mirrored'),
+      proved for all but six code points;
       and two pairs of canonically equivalent texts
       that are not displayed in canonically equivalent ways,
       one by the levels and one by rule L4:
@@ -419,11 +421,17 @@
     (xdoc::li
      "@('Canonical_Combining_Class'),
       @('Decomposition_Mapping'),
-      with whether the mapping is canonical or a compatibility one,
-      which is all that normalization uses of @('Decomposition_Type'),
       @('Full_Composition_Exclusion'),
       and the four quick check properties,
       which are part of @(see normalization) and @(see quick-check).")
+    (xdoc::li
+     "@('Decomposition_Type') [UAX #44, Table 14],
+      with its eighteen values,
+      of which sixteen are the kinds of compatibility mapping.
+      It is proved to tell whether a code point has a mapping
+      and whether the mapping is canonical:
+      see @(see decomposition-type-property)
+      and @(see decomposition-type-theorems).")
     (xdoc::li
      "@('Default_Ignorable_Code_Point'), @('Variation_Selector'),
       @('Join_Control'), @('Noncharacter_Code_Point'),
@@ -438,7 +446,8 @@
       and @(see bidi-class-property), which has the whole property.")
     (xdoc::li
      "@('Bidi_Paired_Bracket_Type') and @('Bidi_Paired_Bracket')
-      [UAX #9, Section 3.1.3], and @('Bidi_Mirroring_Glyph')
+      [UAX #9, Section 3.1.3], @('Bidi_Mirrored')
+      [Unicode, Section 4.7] and @('Bidi_Mirroring_Glyph')
       [UAX #9, Section 7]:
       see @(see bidi-paired-brackets) and @(see bidi-mirroring).")
     (xdoc::li
@@ -465,6 +474,15 @@
       No alias is proved to match a name or another alias:
       see @(see name-aliases) and @(see name-aliases-theorems).")
     (xdoc::li
+     "The named sequences [Unicode, Section 4.8],
+      which are not a property,
+      with the functions from a name to its sequence,
+      exactly and by loose matching,
+      and from a sequence to its name.
+      No name of a sequence is proved to match
+      a name or an alias of a character or the name of another sequence:
+      see @(see named-sequences) and @(see named-sequences-theorems).")
+    (xdoc::li
      "The labels of the code points that have no name
       [Unicode, Section 4.8.2],
       which are not a property,
@@ -473,9 +491,14 @@
       and no label is proved to match a name or an alias:
       see @(see code-point-labels) and @(see code-point-labels-theorems).")
     (xdoc::li
-     "The decimal digits and their values,
-      which is the part of @('Numeric_Type') and @('Numeric_Value')
-      for the characters whose numeric type is @('Decimal'):
+     "@('Numeric_Type') and @('Numeric_Value')
+      [Unicode, Section 4.6] [UAX #44, Table 9],
+      for every character that stands for a number;
+      the value is a rational number:
+      see @(see numeric-properties).
+      The decimal digits, which are the characters
+      whose numeric type is @('Decimal'),
+      with the theorems about their systems of ten digits:
       see @(see decimal-digits).")
     (xdoc::li
      "@('XID_Start'), @('XID_Continue'),
@@ -574,7 +597,24 @@
     (xdoc::li
      "The identifier word boundaries and the chunks of an identifier
       [UTS #55, Section 5.1.2.1]:
-      see @(see identifier-word-boundaries)."))
+      see @(see identifier-word-boundaries).")
+    (xdoc::li
+     "The definition of a confusing identifier chunk
+      and of a visibly mixed-script one [UTS #55, Section 5.1.2.2],
+      with the General Security Profile for a string,
+      in which canonical equivalence applies [UTS #39, Section 3.1].
+      These are predicates with a quantifier, which are not executable.
+      A string that satisfies the conditions of the definition
+      is proved to make a chunk confusing,
+      and the three chunks that the specification gives as confusing
+      are proved to be so,
+      one of them in Unicode 16.0.0 and 17.0.0 only:
+      see @(see confusing-identifier-chunks).
+      A condition that can be evaluated
+      is proved to be enough for a chunk to be visibly mixed-script,
+      and the three chunks that the specification gives
+      as visibly mixed-script are proved to be so:
+      see @(see visibly-mixed-script-chunks)."))
    (xdoc::p
     "From [UTS #51], Unicode Emoji:")
    (xdoc::ul
@@ -644,7 +684,10 @@
       and so are the combining class and the decompositions
       of an assigned character,
       and the result of the Stream-Safe Text Process.
-      See @(see normalization-across-versions).")
+      See @(see normalization-across-versions).
+      So are its decomposition mapping, not expanded,
+      and its @('Decomposition_Type'):
+      see @(see decomposition-type-across-versions).")
     (xdoc::li
      "Property Value Stability, for these rows of its table:
       the code points of @('Noncharacter_Code_Point'),
@@ -672,22 +715,52 @@
       has @('Alphabetic') (see @(see cased-and-alphabetic));
       the combining classes are at most 254
       (see @(see combining-classes)),
-      and a code point whose combining class is not 0 is a mark
-      (see @(see general-category-relations));
-      the decimal digits are the code points
-      whose @('General_Category') is @('Decimal_Number'),
+      and a code point whose combining class is not 0
+      is a nonspacing mark or a spacing mark
+      (see @(see combining-class-and-general-category));
+      the decomposition mappings and the full decompositions
+      are in canonical order,
+      a canonical mapping has one or two code points,
+      the second of two has no canonical mapping,
+      and the first of two has the combining class 0,
+      with the four exceptions that the table lists
+      (see @(see decomposition-mapping-constraints));
+      case folding makes no text more than three times as long,
+      in code points, in UTF-8 and in UTF-16
+      (see @(see case-folding-expansion)),
+      and Normalization Form C makes no code point
+      more than three times as long
+      (see @(see normalization-expansion));
+      the decimal digits, which are the code points
+      whose @('Numeric_Type') is @('Decimal'),
+      are those whose @('General_Category') is @('Decimal_Number'),
       and they come in runs of ten with the values 0 to 9
-      (see @(see decimal-digit-relations)
+      (see @(see numeric-theorems), @(see decimal-digit-relations)
       and @(see decimal-digit-theorems));
+      a code point whose @('General_Category') is
+      @('Decimal_Number'), @('Letter_Number') or @('Other_Number')
+      has a @('Numeric_Type') other than @('None'),
+      and the code points whose @('Numeric_Type') is @('Digit')
+      are the same in every version
+      (see @(see numeric-theorems));
+      the @('Jamo_Short_Name') of every code point
+      is the same in every version
+      (see @(tsee jamo-short-names));
       the script of a character, if it is not
       @('Common') or @('Inherited'), is among its script extensions
       (see @(see script-theorems));
       a paired bracket has the bidirectional class @('ON')
-      (see @(see bidi-brackets-are-neutral));
-      and the bidirectional class of a code point
+      (see @(see bidi-brackets-are-neutral))
+      and @('Bidi_Mirrored')
+      (see @(see bidi-mirroring-theorems));
+      the bidirectional class of a code point
       is that of the first code point of its canonical decomposition,
       from Unicode 18.0.0 on
-      (see @(see bidi-class-of-canonical-decomposition)).")
+      (see @(see bidi-class-of-canonical-decomposition));
+      and a code point has @('Bidi_Mirrored') exactly when
+      the first code point of its canonical decomposition has it,
+      but for six symbols, for which the row does not hold
+      (see @(see bidi-mirrored-of-canonical-decomposition)).")
     (xdoc::li
      "Identifier Stability, for the identifiers of @(see xid):
       an identifier of a version is an identifier of every later version.")
@@ -713,12 +786,22 @@
       is an alias of that code point in every later version.
       See @(see name-aliases-theorems).")
     (xdoc::li
-     "Name Uniqueness, for the names of the characters and their aliases:
+     "Named Character Sequence Stability:
+      a name of a sequence in a version
+      is the name of the same sequence in every later version.
+      See @(see named-sequences-theorems).")
+    (xdoc::li
+     "Name Uniqueness, for the names of the characters, their aliases
+      and the names of the sequences taken together:
       no two of them match loosely.
-      The policy is about the names, the aliases
-      and the named sequences taken together,
-      and the library does not have the named sequences.
-      See @(see names-theorems) and @(see name-aliases-theorems)."))
+      See @(see names-theorems), @(see name-aliases-theorems)
+      and @(see named-sequences-theorems).")
+    (xdoc::li
+     "Case Pair Stability:
+      two code points that are assigned in a version
+      form a case pair in a later version
+      exactly when they form one in that version.
+      See @(see case-pairs)."))
    (xdoc::p
     "The @('General_Category') of other characters is not stable.
      The library computes its changes between two versions:
@@ -737,7 +820,20 @@
      and the similar topics of the other four properties.
      Nor are the case mappings:
      the uppercase mapping of U+A7D3 changes from 16.0.0 to 17.0.0
-     (see @(see case-mappings-examples)).")
+     (see @(see case-mappings-examples)).
+     Nor are the numeric properties:
+     the @('Numeric_Value') of the ideograph U+5146
+     changes from 16.0.0 to 17.0.0,
+     and some characters whose @('Numeric_Type') is @('None')
+     are given the type @('Numeric') in a later version;
+     in the supported versions, a code point
+     whose @('Numeric_Type') is not @('None') keeps its type,
+     and its value but for that ideograph
+     (see @(see numeric-across-versions)).
+     In the supported versions, an assigned code point
+     has @('Bidi_Mirrored') in a later version
+     exactly when it has it in the earlier one
+     (see @(see bidi-mirrored-across-versions)).")
 
    (xdoc::h3 "What is not modeled")
    (xdoc::p
@@ -746,19 +842,14 @@
    (xdoc::ul
     (xdoc::li
      "From [Unicode] and [UAX #44]:
-      the named sequences [Unicode, Section 4.8];
+      the named sequences whose names are provisional
+      (file @('NamedSequencesProv.txt'));
       the case foldings for Turkic languages,
       which are the lines of @('CaseFolding.txt') with the status @('T');
       the predicates on strings of [Unicode, Section 3.13.4],
       of which the library has the properties of code points;
       the case mappings tailored for a language,
       which are the lines of @('SpecialCasing.txt') with a language;
-      @('Numeric_Type') and @('Numeric_Value')
-      other than for the decimal digits;
-      the values of @('Decomposition_Type')
-      that tell the compatibility mappings apart,
-      such as @('<font>') and @('<noBreak>');
-      the property @('Bidi_Mirrored');
       the properties other than @('Joining_Type')
       that describe how characters join, such as @('Joining_Group');
       and every property that is not named
@@ -783,23 +874,13 @@
       and the other profiles and requirements of that annex.")
     (xdoc::li
      "From [Stability]:
-      the policies about the named sequences
-      and about the names and aliases of properties,
-      neither of which the library has;
-      the policy about case pairs;
-      these rows of the table of Property Value Stability:
-      that case folding and NFC make no text
-      more than three times as long;
-      that the decomposition mappings are in canonical order,
-      that a canonical one has one or two code points,
-      and that the first of two has the combining class 0,
-      with four exceptions;
-      that only marks of two general categories
-      have a combining class other than 0,
-      of which the library has that they are marks;
-      and the rows about @('Bidi_Mirrored')
-      and about the numeric types other than @('Decimal'),
+      the policies about the names and aliases of properties,
       which the library does not have;
+      one row of the table of Property Value Stability
+      for a text of more than one code point:
+      that Normalization Form C makes no text
+      more than three times as long
+      is proved for each code point alone;
       and the policies as promises about versions to come,
       which are not something a theorem about the tables can say:
       the theorems are about the supported versions,
@@ -825,10 +906,12 @@
       of @('Line_Break').")
     (xdoc::li
      "From [UTS #39]:
-      the check of a string against
+      a function that decides whether a string is in
       the General Security Profile for Identifiers,
-      in which canonical equivalence applies [UTS #39, Section 3.1],
-      of which the library has the properties of the code points;
+      in which canonical equivalence applies [UTS #39, Section 3.1]:
+      the library has the definition, which has a quantifier,
+      and three conditions that are each enough
+      (see @(tsee general-security-profile-p));
       the security profile for email addresses [UTS #39, Section 3.3],
       whose part for the domain needs [UTS #46];
       whether a string has a whole-script confusable,
@@ -842,13 +925,14 @@
       [UTS #39, Section 7].")
     (xdoc::li
      "From [UTS #55]:
-      whether a chunk of an identifier is confusing
-      [UTS #55, Section 5.1.2.2],
-      which needs a search among the strings
-      that are confusable with the chunk,
-      and the check of a string against
-      the General Security Profile for Identifiers
-      up to canonical equivalence;
+      a function that decides whether a chunk of an identifier
+      is confusing [UTS #55, Section 5.1.2.2]:
+      the library has the definition,
+      a condition that is enough for a chunk to be confusing
+      and one that is enough for it to be visibly mixed-script;
+      deciding it needs a search among the strings
+      that are confusable with the chunk
+      that is proved to miss none;
       the order in which source code is displayed
       [UTS #55, Section 4.1],
       with the insertion of isolates that the specification
@@ -1022,7 +1106,7 @@
       Identifiers are not normalized.
       See @(tsee code-point-general-category).")
     (xdoc::li
-     (xdoc::b "Operations: sufficient, but for three methods
+     (xdoc::b "Operations: sufficient, but for one method
                of the class @('Character') and for the conversions
                of the case of a string in some languages.")
      " The classes @('Character') and @('String')
@@ -1061,14 +1145,18 @@
       followed by the simple lowercase mapping.
       Other methods give the general category, the bidirectional class,
       the script and the block of a character,
-      its name, and the value of a decimal digit:
+      its name, the value of a decimal digit,
+      and whether it is mirrored (@('isMirrored')):
       see @(tsee code-point-bidi-class), @(tsee code-point-script),
-      @(tsee code-point-block), @(tsee code-point-name)
-      and @(tsee decimal-digit-value).
-      Three methods use properties that are not modeled:
-      @('getNumericValue') (@('Numeric_Value')),
-      @('isMirrored') (@('Bidi_Mirrored'))
-      and @('isIdeographic') (@('Ideographic')).
+      @(tsee code-point-block), @(tsee code-point-name),
+      @(tsee decimal-digit-value) and @(tsee bidi-mirrored-p).
+      The method @('getNumericValue') gives the @('Numeric_Value')
+      of a character when it is a whole number that is not negative
+      (see @(tsee code-point-numeric-value)),
+      and values of its own, from 10 to 35,
+      to the Latin letters and to their fullwidth forms.
+      One method uses a property that is not modeled:
+      @('isIdeographic') (@('Ideographic')).
       The conversions of a string to upper and to lower case
       follow the rules of a locale.
       The library has the conversions that are not tailored
@@ -1157,8 +1245,7 @@
       The loose matching of @(tsee loose-name-or-alias-code-point)
       accepts more names than that implementation does.")
     (xdoc::li
-     (xdoc::b "Operations: sufficient, but for the tests of digits
-               and of numbers.")
+     (xdoc::b "Operations: sufficient.")
      " A string is a sequence of code points,
       surrogates among them
       [The Python Standard Library, version 3.15, `Built-in Types'].
@@ -1185,27 +1272,41 @@
       are the three encoding forms and the encoding schemes:
       see @(see utf-8-substitution), @(see utf-16), @(see utf-32)
       and @(see encoding-schemes).
-      Two tests use values of @('Numeric_Type') that are not modeled:
-      @('isdigit'), which also takes the value @('Digit'),
-      and @('isnumeric'), which also takes @('Digit') and @('Numeric');
-      @('isalnum') is defined from them.
-      The library has the value @('Decimal')
-      (see @(see decimal-digits)).")
+      Two tests are defined by the @('Numeric_Type'):
+      @('isdigit') takes the values @('Decimal') and @('Digit'),
+      and @('isnumeric') takes those two and @('Numeric');
+      @('isalnum') is defined from them,
+      from @('isalpha') and from @('isdecimal').
+      See @(tsee code-point-numeric-type).")
     (xdoc::li
-     (xdoc::b "Unicode library: sufficient, but for four functions
-               of the module and for the names of sequences.")
+     (xdoc::b "Unicode library: sufficient,
+               but for the database of an earlier version.")
      " The module @('unicodedata')
       [The Python Standard Library, version 3.15]
       has the Unicode Character Database of Unicode 17.0.0.
       The library has what these functions of the module give:
-      @('name') and @('lookup'), for the names and their aliases
-      (see @(tsee code-point-name) and @(tsee name-or-alias-code-point));
+      @('name') and @('lookup'), for the names, their aliases
+      and the names of sequences
+      (see @(tsee code-point-name), @(tsee name-or-alias-code-point)
+      and @(tsee named-sequence-code-points));
       @('category'), @('bidirectional'), @('combining'),
       @('east_asian_width') and @('block')
       (see @(tsee code-point-general-category),
       @(tsee code-point-bidi-class), @(tsee canonical-combining-class),
       @(tsee code-point-east-asian-width) and @(tsee code-point-block));
-      @('decimal') (see @(tsee decimal-digit-value));
+      @('decimal'), @('digit') and @('numeric')
+      (see @(tsee decimal-digit-value)
+      and @(tsee code-point-numeric-value):
+      the second gives the value of a character
+      whose @('Numeric_Type') is @('Decimal') or @('Digit'),
+      and the third gives the value as a floating-point number,
+      where the library has the rational number);
+      @('mirrored') (see @(tsee bidi-mirrored-p));
+      @('decomposition'), which gives the decomposition mapping
+      after the tag of a compatibility mapping, such as @('<font>')
+      (see @(tsee decomposition-mapping),
+      @(tsee code-point-decomposition-type)
+      and @(tsee decomposition-type-tag));
       @('isxidstart') and @('isxidcontinue');
       @('grapheme_cluster_break'), @('indic_conjunct_break')
       and @('extended_pictographic')
@@ -1216,16 +1317,6 @@
       and @('iter_graphemes'), which gives
       the extended grapheme clusters of [UAX #29]
       (see @(tsee grapheme-clusters)).
-      Four functions use what is not modeled:
-      @('digit') and @('numeric'),
-      the values of numbers that are not decimal digits;
-      @('mirrored'), the property @('Bidi_Mirrored');
-      and @('decomposition'), which gives the decomposition mapping
-      with the kind of a compatibility mapping, such as @('<font>'),
-      while the library has the mapping
-      and whether it is canonical (see @(tsee decomposition-mapping)).
-      The function @('lookup') also takes the names of sequences,
-      which the library does not have.
       The object @('ucd_3_2_0') of the module
       has the database of Unicode 3.2,
       which is not a supported version."))
@@ -1373,7 +1464,7 @@
       [R6RS, Sections 11.11 and 11.12].
       See @(tsee scalar-value-p).")
     (xdoc::li
-     (xdoc::b "Unicode library: sufficient, but for one test.")
+     (xdoc::b "Unicode library: sufficient.")
      " The library @('(rnrs unicode (6))')
       [R6RS, Standard Libraries, Chapter 1]
       converts the case of a character by the simple case mappings,
@@ -1398,9 +1489,12 @@
       It has the four normalization forms (see @(see normalization)).
       The report says that @('char-numeric?') holds of a character
       that has the Unicode property `Numeric'.
-      No property has that name;
-      if it is a @('Numeric_Type') other than @('None'),
-      the library has it only for the decimal digits.
+      No property has that name.
+      The library has what it can mean:
+      a @('Numeric_Type') other than @('None'),
+      the value @('Numeric') of that property,
+      or a general category of numbers
+      (see @(tsee code-point-numeric-type)).
       The library @('(rnrs bytevectors (6))')
       [R6RS, Standard Libraries, Chapter 2]
       converts strings to and from UTF-8, UTF-16 and UTF-32,

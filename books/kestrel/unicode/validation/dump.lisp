@@ -30,6 +30,10 @@
 (include-book "../bidi-class")
 (include-book "../blocks")
 (include-book "../decimal-digits")
+(include-book "../numeric")
+(include-book "../decomposition-type")
+(include-book "../bidi-mirroring")
+(include-book "../named-sequences")
 (include-book "../emoji")
 (include-book "../identifier-status")
 (include-book "../skeleton")
@@ -160,6 +164,11 @@
 ;   cj3     the same for U+0628, U+200C and the code point
 ;   cj4     the same for U+0628, the code point, U+200C and U+0628
 ;   cj5     the same for U+0628, U+200C, the code point and U+0628
+;   nt      its Numeric_Type: None, Decimal, Digit or Numeric
+;   nv      its Numeric_Value, as a whole number or as a fraction
+;           such as 1/2 or -1/2; - if it has none
+;   bidim   1 if it has Bidi_Mirrored, 0 otherwise
+;   dt      its Decomposition_Type, by its long name, such as Nobreak
 ;
 ; Numbers are in decimal; the code points of a sequence, and the items
 ; of a set, are separated by spaces.
@@ -196,7 +205,11 @@
 ; each as a letter (Y for `yes', N for `no', M for `maybe'),
 ; separated by spaces.
 ;
-; The second, third and fourth files end with the line #end,
+; A fifth function writes, to a fifth file, the named sequences:
+; a line for each, with its name, a semicolon,
+; and its code points, separated by spaces.
+;
+; The second, third, fourth and fifth files end with the line #end,
 ; which is written last.  A program that reads one of them
 ; takes a file without that line to be incomplete.
 ; The first file has a known number of lines.
@@ -419,7 +432,18 @@
        (state (dump-flag (contextj-p (list #x0628 cp #x200C #x0628) ver)
                          channel state))
        (state (dump-flag (contextj-p (list #x0628 #x200C cp #x0628) ver)
-                         channel state)))
+                         channel state))
+       (state (princ$ ";" channel state))
+       (state (princ$ (numeric-type-name (code-point-numeric-type cp ver))
+                      channel state))
+       (state (princ$ ";" channel state))
+       (state (princ$ (or (code-point-numeric-value cp ver) "-")
+                      channel state))
+       (state (dump-flag (bidi-mirrored-p cp ver) channel state))
+       (state (princ$ ";" channel state))
+       (state (princ$ (decomposition-type-name
+                       (code-point-decomposition-type cp ver))
+                      channel state)))
     (newline channel state)))
 
 (defun dump-code-points (cp ver channel state)
@@ -451,8 +475,9 @@
        (state (princ$ "suc;slc;stc;uc;lc;tc;cwl;cwu;cwt;cwcm;scf;cf;cwcf;"
                       channel state))
        (state (princ$ "nfkccf;nfkcscf;cwkcf;" channel state))
-       (state (princ$ "pmsc;eaw;lbai;dw;dwea;jt;cj1;cj2;cj3;cj4;cj5"
+       (state (princ$ "pmsc;eaw;lbai;dw;dwea;jt;cj1;cj2;cj3;cj4;cj5;"
                       channel state))
+       (state (princ$ "nt;nv;bidim;dt" channel state))
        (state (newline channel state))
        (state (dump-code-points 0 ver channel state)))
     (close-output-channel channel state)))
@@ -697,6 +722,40 @@
        (state (dump-quick-check-line (list #x0DD9 #x0DCF #x0DCA)
                                      ver channel state))
        (state (dump-quick-check-of-code-points 0 ver channel state))
+       (state (princ$ "#end" channel state))
+       (state (newline channel state)))
+    (close-output-channel channel state)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The named sequences.
+
+(defun dump-named-sequence-lines (sequences channel state)
+  (declare (xargs :stobjs state))
+  (cond ((endp sequences) state)
+        (t (b* ((sequence (car sequences))
+                (state (princ$ (named-sequence->name sequence)
+                               channel state))
+                (state (princ$ ";" channel state))
+                (state (dump-nats (named-sequence->code-points sequence)
+                                  channel state))
+                (state (newline channel state)))
+             (dump-named-sequence-lines (cdr sequences) channel state)))))
+
+; Write the file.  For example:
+;   (dump-named-sequences (version-v16.0.0)
+;                         "/tmp/acl2-named-sequences-16.0.0.txt" state)
+
+(defun dump-named-sequences (ver filename state)
+  (declare (xargs :stobjs state))
+  (b* (((mv channel state) (open-output-channel filename :character state))
+       ((unless channel)
+        (prog2$ (er hard? 'dump-named-sequences "Cannot open ~x0." filename)
+                state))
+       (state (princ$ "#name;code points" channel state))
+       (state (newline channel state))
+       (state (dump-named-sequence-lines (named-sequence-table ver)
+                                         channel state))
        (state (princ$ "#end" channel state))
        (state (newline channel state)))
     (close-output-channel channel state)))
