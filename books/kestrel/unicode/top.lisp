@@ -74,6 +74,7 @@
 (include-book "confusable-kinds")
 (include-book "bidi-confusable-kinds")
 (include-book "mixed-numbers")
+(include-book "restriction-levels")
 (include-book "potential-mixed-script-confusables")
 (include-book "identifier-chunks")
 (include-book "name-tables")
@@ -212,6 +213,15 @@
       and whether its digits are of one system:
       see @(see mixed-script-detection)
       and @(see mixed-number-detection).")
+    (xdoc::li
+     "The restriction levels of the same specification,
+      from ASCII-Only to Unrestricted,
+      which say how far the scripts of a string are mixed,
+      with the sets of scripts that cover a string
+      and the Recommended scripts of Unicode Identifiers and Syntax;
+      and the proof that the logical process of the specification
+      computes them:
+      see @(see restriction-level-detection).")
     (xdoc::li
      "The characters that [unicode-security]
       calls potential mixed-script confusables,
@@ -590,6 +600,9 @@
       @('kestrel/unicode/mixed-numbers')
       for @(tsee mixed-number-systems-p),
       which loads @('decimal-digits');
+      @('kestrel/unicode/restriction-levels')
+      for @(tsee detect-restriction-level) and @(tsee scripts-cover-p),
+      which loads @('mixed-scripts') and @('identifier-status');
       @('kestrel/unicode/potential-mixed-script-confusables')
       for @(tsee potential-mixed-script-confusable-p),
       which loads @('confusables'), @('identifier-status')
@@ -938,6 +951,8 @@
      the conversions of random strings to titlecase
      and their toNFKC_Casefold
      with those of the ICU library,
+     the restriction levels of random strings
+     with those of the ICU library and of a Rust crate,
      and the encoders and decoders of UTF-16 and UTF-32
      with the codecs of Python.")
    (xdoc::h3 "References")
@@ -1016,6 +1031,7 @@
                     confusable-detection
                     mixed-script-detection
                     mixed-number-detection
+                    restriction-level-detection
                     potential-mixed-script-confusables
                     joining-control-contexts
                     identifier-word-boundaries
