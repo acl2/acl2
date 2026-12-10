@@ -115,14 +115,14 @@
   :by upper-inp-of-upper-when-inp)
 
 (defruled not-equal-of-empty-when-inp
-  (implies (inp r interval)
+  (implies (and (equiv interval$ (double-rewrite interval))
+                (inp r interval$))
            (not (equal interval (empty)))))
 
 (defrule not-equal-of-empty-when-inp-forward-chaining
   (implies (inp r interval)
            (not (equal interval (empty))))
-  :rule-classes :forward-chaining
-  :by not-equal-of-empty-when-inp)
+  :rule-classes :forward-chaining)
 
 (defruled inp-when-inp-and-inp-and-<=
   (implies (and (inp r0 interval)

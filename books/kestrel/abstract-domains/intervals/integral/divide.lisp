@@ -227,7 +227,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defruledl not-equal-of-arg1-and-exact-when-not-inp
-  (implies (not (inp value x))
+  (implies (not (inp value (double-rewrite x)))
            (not (equal x (exact value)))))
 
 ;;;;;;;;;;;;;;;;;;;;
@@ -1013,6 +1013,13 @@
      (floor-witness (iarbitrary (intersect (floor (/ x y)) quotients))
                     (/ x y)))))
 
+(defrulel ifloor-divisors-when-equiv-of-arg1-congruence
+  (implies (equiv quotients0 quotients1)
+           (equal (ifloor-divisors quotients0 x y)
+                  (ifloor-divisors quotients1 x y)))
+  :rule-classes :congruence
+  :enable ifloor-divisors)
+
 (defrulel ifloor-divisors-when-integral-equiv-of-arg2-congruence
   (implies (integral-equiv x0 x1)
            (equal (ifloor-divisors quotients x0 y)
@@ -1035,11 +1042,26 @@
   (not (inp 0 (ifloor-divisors quotients x y)))
   :enable ifloor-divisors)
 
-(defruledl inp-when-inp-of-ifloor-divisors
+(defrulel inp-when-inp-of-ifloor-divisors
   (implies (and (inp i (ifloor-divisors quotients x y))
                 (integerp i))
            (inp i y))
+  :rule-classes nil
   :enable ifloor-divisors)
+
+(defrulel ifloor-quotient-when-integral-equiv-of-arg2-congruence
+  (implies (integral-equiv x0 x1)
+           (equal (ifloor-quotient quotients x0 y)
+                  (ifloor-quotient quotients x1 y)))
+  :rule-classes :congruence
+  :enable ifloor-quotient)
+
+(defrulel ifloor-quotient-when-integral-equiv-of-arg3-congruence
+  (implies (integral-equiv y0 y1)
+           (equal (ifloor-quotient quotients x y0)
+                  (ifloor-quotient quotients x y1)))
+  :rule-classes :congruence
+  :enable ifloor-quotient)
 
 (defrulel inp-of-ifloor-quotient
   (implies (and (integralp quotients)
@@ -1106,46 +1128,6 @@
                   (y (floor (/ (tighten x)
                                (intersect (tighten y)
                                           (interval (closed 1) nil)))))))
-
-(defruledl ifloor-below-witness-left-becomes-i/-below-witness-left
-  (equal (ifloor-below-witness-left i x y)
-         (let ((quotients (interval nil (closed (rfix i)))))
-           (i/-below-witness-left (ifloor-quotient quotients x y)
-                                  x
-                                  (ifloor-divisors quotients x y))))
-  :enable (ifloor-below-witness-left
-           ifloor-quotient
-           ifloor-divisors))
-
-(defruledl ifloor-below-witness-right-becomes-i/-below-witness-right
-  (equal (ifloor-below-witness-right i x y)
-         (let ((quotients (interval nil (closed (rfix i)))))
-           (i/-below-witness-right (ifloor-quotient quotients x y)
-                                   x
-                                   (ifloor-divisors quotients x y))))
-  :enable (ifloor-below-witness-right
-           ifloor-quotient
-           ifloor-divisors))
-
-(defruledl ifloor-above-witness-left-becomes-i/-above-witness-left
-  (equal (ifloor-above-witness-left i x y)
-         (let ((quotients (interval (closed (rfix i)) nil)))
-           (i/-above-witness-left (ifloor-quotient quotients x y)
-                                  x
-                                  (ifloor-divisors quotients x y))))
-  :enable (ifloor-above-witness-left
-           ifloor-quotient
-           ifloor-divisors))
-
-(defruledl ifloor-above-witness-right-becomes-i/-above-witness-right
-  (equal (ifloor-above-witness-right i x y)
-         (let ((quotients (interval (closed (rfix i)) nil)))
-           (i/-above-witness-right (ifloor-quotient quotients x y)
-                                   x
-                                   (ifloor-divisors quotients x y))))
-  :enable (ifloor-above-witness-right
-           ifloor-quotient
-           ifloor-divisors))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -1234,6 +1216,46 @@
   :enable ifloor-above-witness-right)
 
 ;;;;;;;;;;;;;;;;;;;;
+
+(defruledl ifloor-below-witness-left-becomes-i/-below-witness-left
+  (equal (ifloor-below-witness-left i x y)
+         (let ((quotients (interval nil (closed (rfix i)))))
+           (i/-below-witness-left (ifloor-quotient quotients x y)
+                                  x
+                                  (ifloor-divisors quotients x y))))
+  :enable (ifloor-below-witness-left
+           ifloor-quotient
+           ifloor-divisors))
+
+(defruledl ifloor-below-witness-right-becomes-i/-below-witness-right
+  (equal (ifloor-below-witness-right i x y)
+         (let ((quotients (interval nil (closed (rfix i)))))
+           (i/-below-witness-right (ifloor-quotient quotients x y)
+                                   x
+                                   (ifloor-divisors quotients x y))))
+  :enable (ifloor-below-witness-right
+           ifloor-quotient
+           ifloor-divisors))
+
+(defruledl ifloor-above-witness-left-becomes-i/-above-witness-left
+  (equal (ifloor-above-witness-left i x y)
+         (let ((quotients (interval (closed (rfix i)) nil)))
+           (i/-above-witness-left (ifloor-quotient quotients x y)
+                                  x
+                                  (ifloor-divisors quotients x y))))
+  :enable (ifloor-above-witness-left
+           ifloor-quotient
+           ifloor-divisors))
+
+(defruledl ifloor-above-witness-right-becomes-i/-above-witness-right
+  (equal (ifloor-above-witness-right i x y)
+         (let ((quotients (interval (closed (rfix i)) nil)))
+           (i/-above-witness-right (ifloor-quotient quotients x y)
+                                   x
+                                   (ifloor-divisors quotients x y))))
+  :enable (ifloor-above-witness-right
+           ifloor-quotient
+           ifloor-divisors))
 
 (defrule inp-of-ifloor-below-witness-left
   (implies (and (integerp i)
@@ -1711,6 +1733,13 @@
      (truncate-witness (iarbitrary (intersect (truncate (/ x y)) quotients))
                        (/ x y)))))
 
+(defrulel itruncate-divisors-when-equiv-of-arg1-congruence
+  (implies (equiv quotients0 quotients1)
+           (equal (itruncate-divisors quotients0 x y)
+                  (itruncate-divisors quotients1 x y)))
+  :rule-classes :congruence
+  :enable itruncate-divisors)
+
 (defrulel itruncate-divisors-when-integral-equiv-of-arg2-congruence
   (implies (integral-equiv x0 x1)
            (equal (itruncate-divisors quotients x0 y)
@@ -1733,11 +1762,26 @@
   (not (inp 0 (itruncate-divisors quotients x y)))
   :enable itruncate-divisors)
 
-(defruledl inp-when-inp-of-itruncate-divisors
+(defrulel inp-when-inp-of-itruncate-divisors
   (implies (and (inp i (itruncate-divisors quotients x y))
                 (integerp i))
            (inp i y))
+  :rule-classes nil
   :enable itruncate-divisors)
+
+(defrulel itruncate-quotient-when-integral-equiv-of-arg2-congruence
+  (implies (integral-equiv x0 x1)
+           (equal (itruncate-quotient quotients x0 y)
+                  (itruncate-quotient quotients x1 y)))
+  :rule-classes :congruence
+  :enable itruncate-quotient)
+
+(defrulel itruncate-quotient-when-integral-equiv-of-arg3-congruence
+  (implies (integral-equiv y0 y1)
+           (equal (itruncate-quotient quotients x y0)
+                  (itruncate-quotient quotients x y1)))
+  :rule-classes :congruence
+  :enable itruncate-quotient)
 
 (defrulel inp-of-itruncate-quotient
   (implies (and (integralp quotients)
@@ -1804,46 +1848,6 @@
                   (y (truncate (/ (tighten x)
                                   (intersect (tighten y)
                                              (interval (closed 1) nil)))))))
-
-(defruledl itruncate-below-witness-left-becomes-i/-below-witness-left
-  (equal (itruncate-below-witness-left i x y)
-         (let ((quotients (interval nil (closed (rfix i)))))
-           (i/-below-witness-left (itruncate-quotient quotients x y)
-                                  x
-                                  (itruncate-divisors quotients x y))))
-  :enable (itruncate-below-witness-left
-           itruncate-quotient
-           itruncate-divisors))
-
-(defruledl itruncate-below-witness-right-becomes-i/-below-witness-right
-  (equal (itruncate-below-witness-right i x y)
-         (let ((quotients (interval nil (closed (rfix i)))))
-           (i/-below-witness-right (itruncate-quotient quotients x y)
-                                   x
-                                   (itruncate-divisors quotients x y))))
-  :enable (itruncate-below-witness-right
-           itruncate-quotient
-           itruncate-divisors))
-
-(defruledl itruncate-above-witness-left-becomes-i/-above-witness-left
-  (equal (itruncate-above-witness-left i x y)
-         (let ((quotients (interval (closed (rfix i)) nil)))
-           (i/-above-witness-left (itruncate-quotient quotients x y)
-                                  x
-                                  (itruncate-divisors quotients x y))))
-  :enable (itruncate-above-witness-left
-           itruncate-quotient
-           itruncate-divisors))
-
-(defruledl itruncate-above-witness-right-becomes-i/-above-witness-right
-  (equal (itruncate-above-witness-right i x y)
-         (let ((quotients (interval (closed (rfix i)) nil)))
-           (i/-above-witness-right (itruncate-quotient quotients x y)
-                                   x
-                                   (itruncate-divisors quotients x y))))
-  :enable (itruncate-above-witness-right
-           itruncate-quotient
-           itruncate-divisors))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -1932,6 +1936,46 @@
   :enable itruncate-above-witness-right)
 
 ;;;;;;;;;;;;;;;;;;;;
+
+(defruledl itruncate-below-witness-left-becomes-i/-below-witness-left
+  (equal (itruncate-below-witness-left i x y)
+         (let ((quotients (interval nil (closed (rfix i)))))
+           (i/-below-witness-left (itruncate-quotient quotients x y)
+                                  x
+                                  (itruncate-divisors quotients x y))))
+  :enable (itruncate-below-witness-left
+           itruncate-quotient
+           itruncate-divisors))
+
+(defruledl itruncate-below-witness-right-becomes-i/-below-witness-right
+  (equal (itruncate-below-witness-right i x y)
+         (let ((quotients (interval nil (closed (rfix i)))))
+           (i/-below-witness-right (itruncate-quotient quotients x y)
+                                   x
+                                   (itruncate-divisors quotients x y))))
+  :enable (itruncate-below-witness-right
+           itruncate-quotient
+           itruncate-divisors))
+
+(defruledl itruncate-above-witness-left-becomes-i/-above-witness-left
+  (equal (itruncate-above-witness-left i x y)
+         (let ((quotients (interval (closed (rfix i)) nil)))
+           (i/-above-witness-left (itruncate-quotient quotients x y)
+                                  x
+                                  (itruncate-divisors quotients x y))))
+  :enable (itruncate-above-witness-left
+           itruncate-quotient
+           itruncate-divisors))
+
+(defruledl itruncate-above-witness-right-becomes-i/-above-witness-right
+  (equal (itruncate-above-witness-right i x y)
+         (let ((quotients (interval (closed (rfix i)) nil)))
+           (i/-above-witness-right (itruncate-quotient quotients x y)
+                                   x
+                                   (itruncate-divisors quotients x y))))
+  :enable (itruncate-above-witness-right
+           itruncate-quotient
+           itruncate-divisors))
 
 (defrule inp-of-itruncate-below-witness-left
   (implies (and (integerp i)

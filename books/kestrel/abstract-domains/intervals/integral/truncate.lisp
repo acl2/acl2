@@ -185,7 +185,7 @@
                 (not (lower<= (closed 0) (lower x)))
                 (not (upper<= (upper x) (closed 0))))
            (equal (truncate x)
-                  (tighten x)))
+                  (tighten (double-rewrite x))))
   :enable (truncate
            nonnegative-part-when-inp-of-0
            inp-when-not-lower<=-and-not-upper<=

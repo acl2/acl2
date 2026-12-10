@@ -159,12 +159,14 @@
 (defrule inp-of-arg1-and-hull-when-inp-left
   (implies (inp r x)
            (inp r (hull x y)))
+  :disable inp-when-subintervalp
   :use (:instance inp-when-subintervalp
                   (y (hull x y))))
 
 (defrule inp-of-arg1-and-hull-when-inp-right
   (implies (inp r y)
            (inp r (hull x y)))
+  :disable inp-when-subintervalp
   :use (:instance inp-when-subintervalp
                   (x y)
                   (y (hull x y))))

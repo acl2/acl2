@@ -162,6 +162,7 @@
                 (upper<= upper (bound-complement bound)))
            (equal (lower-inp (consistentp-witness lower upper) bound)
                   (not (bound-finitep bound))))
+  :disable upper-inp-of-consistentp-witness-when-upper<=
   :use (:instance upper-inp-of-consistentp-witness-when-upper<=
                   (upper0 upper)
                   (upper1 (bound-complement bound))))
@@ -171,6 +172,7 @@
                 (lower<= (bound-complement bound) lower))
            (equal (upper-inp (consistentp-witness lower upper) bound)
                   (not (bound-finitep bound))))
+  :disable lower-inp-of-consistentp-witness-when-lower<=
   :use (:instance lower-inp-of-consistentp-witness-when-lower<=
                   (lower0 (bound-complement bound))
                   (lower1 lower)))

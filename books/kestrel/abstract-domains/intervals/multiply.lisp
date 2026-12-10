@@ -359,10 +359,12 @@
      :rule-classes nil
      :use ((:instance not-equal-of-empty-when-inp
                       (r a)
-                      (interval (nonnegative-part x)))
+                      (interval (nonnegative-part x))
+                      (interval$ (nonnegative-part x)))
            (:instance not-equal-of-empty-when-inp
                       (r b)
-                      (interval (nonnegative-part y)))))))
+                      (interval (nonnegative-part y))
+                      (interval$ (nonnegative-part y)))))))
 
 (defrule equal-of-*-and-empty
   (equal (equal (* x y) (empty))
