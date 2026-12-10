@@ -11,6 +11,7 @@
 (in-package "UNICODE")
 
 (include-book "xid")
+(include-book "id")
 (include-book "normalization")
 
 (local (include-book "std/lists/top" :dir :system)) ; for more DEFLIST theorems
@@ -691,3 +692,94 @@
                     (nfkc-memberp cps ver)))
     :enable (optional-start-p
              nfkc-memberp)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection xid-derivation
+  :short "@('XID_Start') and @('XID_Continue') are
+          @('ID_Start') and @('ID_Continue')
+          less the code points whose NFKC form
+          is not made of code points that have those."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "[UAX #31, Section 5.1.3] says that
+     @('XID_Start') and @('XID_Continue') are derived
+     from @('ID_Start') and @('ID_Continue')
+     so that identifiers are closed under Normalization Form KC (NFKC),
+     and lists the code points that the derivation takes out;
+     that list is in @(see id-and-xid).
+     The file @('DerivedCoreProperties.txt') says no more:
+     the two properties are @('ID_Start') and @('ID_Continue')
+     `modified for closure under NFKx'.")
+   (xdoc::p
+    "Here we prove a formula for the derivation, for each version.
+     A code point has @('XID_Continue') exactly when
+     it has @('ID_Continue') and
+     every code point of its NFKC form has @('ID_Continue').
+     A code point has @('XID_Start') exactly when
+     it has @('ID_Start'),
+     the first code point of its NFKC form has @('ID_Start'),
+     and the other code points of that form have @('ID_Continue').
+     So the two properties are what is left of
+     @('ID_Start') and @('ID_Continue')
+     when the code points are taken out
+     whose NFKC form, taken alone, is not an identifier
+     or a part of one in the sense of those two properties.")
+   (xdoc::p
+    "Both are checked on every code point, for each version."))
+
+  (local
+   (define xid-derivation-ok ((cp code-point-p) (ver versionp))
+     :returns (yes/no booleanp)
+     (b* ((form (nfkc (list cp) ver)))
+       (and (equal (xid-continue-p cp ver)
+                   (and (id-continue-p cp ver)
+                        (id-continue-listp form ver)))
+            (equal (xid-start-p cp ver)
+                   (and (id-start-p cp ver)
+                        (consp form)
+                        (id-start-p (car form) ver)
+                        (id-continue-listp (cdr form) ver)))))
+     :hooks (:fix)))
+
+  (local
+   (std::deflist xid-derivation-ok-listp (x ver)
+     :guard (and (code-point-listp x)
+                 (versionp ver))
+     (xid-derivation-ok x ver)))
+
+  (local (comp t)) ; GCL needs compiled recursion for the full code-point list.
+
+  (defrulel xid-derivation-ok-listp-of-all-code-points
+    (xid-derivation-ok-listp (all-code-points) (version-fix ver))
+    :enable (version-fix-in-terms-of-version-case
+             (:e all-code-points))
+    :disable xid-derivation-ok-listp-of-cons)
+
+  (defrulel xid-derivation-ok-holds
+    (xid-derivation-ok cp ver)
+    :use (:instance
+          xid-derivation-ok-when-member-equal-of-xid-derivation-ok-listp
+          (acl2::a (code-point-fix cp))
+          (x (all-code-points))
+          (ver (version-fix ver))))
+
+  (defruled xid-continue-p-in-terms-of-id-continue-p-and-nfkc
+    (equal (xid-continue-p cp ver)
+           (and (id-continue-p cp ver)
+                (id-continue-listp (nfkc (list cp) ver) ver)))
+    :enable xid-derivation-ok
+    :disable xid-derivation-ok-holds
+    :use xid-derivation-ok-holds)
+
+  (defruled xid-start-p-in-terms-of-id-start-p-and-nfkc
+    (equal (xid-start-p cp ver)
+           (b* ((form (nfkc (list cp) ver)))
+             (and (id-start-p cp ver)
+                  (consp form)
+                  (id-start-p (car form) ver)
+                  (id-continue-listp (cdr form) ver))))
+    :enable xid-derivation-ok
+    :disable xid-derivation-ok-holds
+    :use xid-derivation-ok-holds))

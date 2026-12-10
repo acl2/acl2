@@ -305,6 +305,24 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(std::deflist id-continue-listp (x ver)
+  :guard (and (code-point-listp x)
+              (versionp ver))
+  :short "Check if all the code points of a list
+          have the @('ID_Continue') property,
+          in a version of Unicode."
+  (id-continue-p x ver)
+
+  ///
+
+  (fty::deffixequiv id-continue-listp
+    :args ((x code-point-listp) (ver versionp))
+    :hints (("Goal"
+             :induct (id-continue-listp x ver)
+             :in-theory (enable id-continue-listp)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defsection id-and-xid
   :short "The code points that have @('ID_Start') or @('ID_Continue')
           are those that have @('XID_Start') or @('XID_Continue'),

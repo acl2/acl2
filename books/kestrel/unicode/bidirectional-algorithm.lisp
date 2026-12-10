@@ -180,7 +180,15 @@
       and the display of the text is the display of the first segment,
       followed by the display of the second segment, and so on
       (see @(see bidi-self-contained-segments)
-      and @(see bidi-self-contained-segments-theorem))."))
+      and @(see bidi-self-contained-segments-theorem)).")
+    (xdoc::li
+     "The algorithm does not preserve canonical equivalence,
+      although [UAX #9, Section 3.2] says that it does:
+      there are two canonically equivalent texts
+      whose displayed texts are not canonically equivalent.
+      What holds is a relation between the bidirectional class
+      of a code point and the classes of its canonical decomposition
+      (see @(see bidi-canonical-equivalence))."))
    (xdoc::p
     "The library also has the Bidi Rule,
      the condition that Internationalized Domain Names put
@@ -211,4 +219,5 @@
                     right-to-left-free
                     bidi-left-to-right
                     bidi-confinement
+                    bidi-canonical-equivalence
                     bidi-rule))

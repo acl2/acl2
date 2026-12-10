@@ -70,6 +70,7 @@
 (include-book "confusables")
 (include-book "skeleton")
 (include-book "bidi-skeleton")
+(include-book "bidi-canonical-equivalence")
 (include-book "mixed-scripts")
 (include-book "confusable-kinds")
 (include-book "bidi-confusable-kinds")
@@ -246,8 +247,10 @@
       see @(tsee canonical-equivalent-p)
       and @(tsee compatibility-equivalent-p).")
     (xdoc::li
-     "The proof that normalizing an identifier gives an identifier:
-      see @(see identifier-closure).")
+     "The proof that normalizing an identifier gives an identifier,
+      and the proof of how @('XID_Start') and @('XID_Continue')
+      are derived from @('ID_Start') and @('ID_Continue'):
+      see @(see identifier-closure) and @(see xid-derivation).")
     (xdoc::li
      "The code points that the normalization forms leave alone
       and across which they do not reach,
@@ -392,7 +395,9 @@
       that it leaves a text as it is stored
       when no character of the text can start text from right to left,
       and that it displays a text segment by segment
-      when the text is cut where the levels allow it:
+      when the text is cut where the levels allow it,
+      and with two canonically equivalent texts
+      that it does not display in canonically equivalent ways:
       see @(see bidirectional-algorithm).")
     (xdoc::li
      "The Bidi Rule of Internationalized Domain Names,
@@ -752,8 +757,8 @@
       from @('bidi-characters') to @('bidi-display'),
       and the theorems about them
       in @('bidi-rearrangement'), @('bidi-left-to-right'),
-      @('bidi-confinement'), @('bidi-guarded-theorem')
-      and @('bidi-self-contained'):
+      @('bidi-confinement'), @('bidi-guarded-theorem'),
+      @('bidi-self-contained') and @('bidi-canonical-equivalence'):
       see @(see bidirectional-algorithm).
       @('kestrel/unicode/right-to-left-free')
       for @(tsee right-to-left-free-p),
@@ -803,8 +808,9 @@
       Each of these loads @('normalization').")
     (xdoc::li
      "@('kestrel/unicode/identifier-closure') for the theorems
-      that normalizing an identifier gives an identifier.
-      It loads @('xid') and @('normalization').")
+      that normalizing an identifier gives an identifier,
+      and for the derivation of @('XID_Start') and @('XID_Continue').
+      It loads @('xid'), @('id') and @('normalization').")
     (xdoc::li
      "@('kestrel/unicode/quick-check') for the quick check properties.")
     (xdoc::li

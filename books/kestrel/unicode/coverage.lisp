@@ -31,7 +31,10 @@
      Its third part lists some programming languages
      and says, for each,
      whether the library has everything of Unicode
-     that the lexical rules of the language rely on.")
+     that the language relies on:
+     in its lexical rules,
+     in its operations on characters and strings,
+     and in its library for Unicode.")
    (xdoc::p
     "The specifications are cited as in the rest of the library:
      [Unicode] is the core specification of the Unicode Standard,
@@ -243,7 +246,18 @@
       With two more conditions on the bracket pairs,
       each segment is proved to be displayed as it is alone:
       see @(see bidi-self-contained-segments)
-      and @(see bidi-self-contained-segments-theorem)."))
+      and @(see bidi-self-contained-segments-theorem).")
+    (xdoc::li
+     "The statement of [UAX #9, Section 3.2]
+      that the algorithm preserves canonical equivalence:
+      the relation between the bidirectional class of a code point
+      and the classes of its canonical decomposition,
+      proved for every code point from Unicode 18.0.0 on
+      and for all but three before;
+      and two pairs of canonically equivalent texts
+      that are not displayed in canonically equivalent ways,
+      one by the levels and one by rule L4:
+      see @(see bidi-canonical-equivalence)."))
    (xdoc::p
     "From [UAX #31], Unicode Identifiers and Syntax:")
    (xdoc::ul
@@ -252,7 +266,13 @@
       and the default identifiers that they define,
       with the two optional start characters
       [UAX #31, UAX31-D1, UAX31-R1-1, UAX31-R1-2]:
-      see @(see xid).")
+      see @(see xid).
+      The proof that the two properties are
+      @('ID_Start') and @('ID_Continue')
+      less the code points whose form in NFKC
+      is not made of code points that have those
+      [UAX #31, Section 5.1.3]:
+      see @(see xid-derivation).")
     (xdoc::li
      "The closure of those identifiers under the four normalization forms
       [UAX #31, Section 5.1.3]: see @(see identifier-closure).")
@@ -260,6 +280,8 @@
      "The @('ID_Start') and @('ID_Continue') properties,
       with @('Other_ID_Start') and @('Other_ID_Continue'),
       the proof that they are what [UAX #31, Table 2] derives them from,
+      with the one code point, U+2E2F, that its exception
+      for @('Pattern_Syntax') and @('Pattern_White_Space') takes out,
       and the list of the code points
       in which they differ from @('XID_Start') and @('XID_Continue'):
       see @(see id-properties) and @(see id-relations).")
@@ -396,7 +418,9 @@
       see @(see white-space).")
     (xdoc::li
      "@('Canonical_Combining_Class'),
-      @('Decomposition_Type') and @('Decomposition_Mapping'),
+      @('Decomposition_Mapping'),
+      with whether the mapping is canonical or a compatibility one,
+      which is all that normalization uses of @('Decomposition_Type'),
       @('Full_Composition_Exclusion'),
       and the four quick check properties,
       which are part of @(see normalization) and @(see quick-check).")
@@ -622,7 +646,7 @@
       and the result of the Stream-Safe Text Process.
       See @(see normalization-across-versions).")
     (xdoc::li
-     "Property Value Stability, for the properties that the library has:
+     "Property Value Stability, for these rows of its table:
       the code points of @('Noncharacter_Code_Point'),
       of @('Pattern_Syntax') and of @('Pattern_White_Space')
       are the same in every version;
@@ -630,13 +654,40 @@
       (see @(see xid-across-versions)),
       and so does one that has @('ID_Start') or @('ID_Continue')
       (see @(see id-across-versions));
+      a code point that has one of the two start properties
+      has the continue property
+      (see @(see xid-theorems) and @(see id-theorems));
+      the two properties of the profile for mathematical notation
+      are the same in every version,
+      and the code points of the first have the second
+      (see @(see id-compat-math));
       no code point of @('Pattern_Syntax') or of @('Pattern_White_Space')
       has @('XID_Continue')
       (see @(see pattern-syntax-relations));
-      and the code points whose @('General_Category') is
+      the code points whose @('General_Category') is
       @('Control'), @('Private_Use') or @('Surrogate')
       are the same in every version
-      (see @(see general-category-stability)).")
+      (see @(see general-category-stability));
+      a character that has @('Lowercase') or @('Uppercase')
+      has @('Alphabetic') (see @(see cased-and-alphabetic));
+      the combining classes are at most 254
+      (see @(see combining-classes)),
+      and a code point whose combining class is not 0 is a mark
+      (see @(see general-category-relations));
+      the decimal digits are the code points
+      whose @('General_Category') is @('Decimal_Number'),
+      and they come in runs of ten with the values 0 to 9
+      (see @(see decimal-digit-relations)
+      and @(see decimal-digit-theorems));
+      the script of a character, if it is not
+      @('Common') or @('Inherited'), is among its script extensions
+      (see @(see script-theorems));
+      a paired bracket has the bidirectional class @('ON')
+      (see @(see bidi-brackets-are-neutral));
+      and the bidirectional class of a code point
+      is that of the first code point of its canonical decomposition,
+      from Unicode 18.0.0 on
+      (see @(see bidi-class-of-canonical-decomposition)).")
     (xdoc::li
      "Identifier Stability, for the identifiers of @(see xid):
       an identifier of a version is an identifier of every later version.")
@@ -702,7 +753,11 @@
       of which the library has the properties of code points;
       the case mappings tailored for a language,
       which are the lines of @('SpecialCasing.txt') with a language;
-      numeric values other than those of the decimal digits;
+      @('Numeric_Type') and @('Numeric_Value')
+      other than for the decimal digits;
+      the values of @('Decomposition_Type')
+      that tell the compatibility mappings apart,
+      such as @('<font>') and @('<noBreak>');
       the property @('Bidi_Mirrored');
       the properties other than @('Joining_Type')
       that describe how characters join, such as @('Joining_Group');
@@ -728,10 +783,23 @@
       and the other profiles and requirements of that annex.")
     (xdoc::li
      "From [Stability]:
-      the policies about the named sequences,
-      about case folding and case pairs,
+      the policies about the named sequences
       and about the names and aliases of properties,
-      none of which the library has;
+      neither of which the library has;
+      the policy about case pairs;
+      these rows of the table of Property Value Stability:
+      that case folding and NFC make no text
+      more than three times as long;
+      that the decomposition mappings are in canonical order,
+      that a canonical one has one or two code points,
+      and that the first of two has the combining class 0,
+      with four exceptions;
+      that only marks of two general categories
+      have a combining class other than 0,
+      of which the library has that they are marks;
+      and the rows about @('Bidi_Mirrored')
+      and about the numeric types other than @('Decimal'),
+      which the library does not have;
       and the policies as promises about versions to come,
       which are not something a theorem about the tables can say:
       the theorems are about the supported versions,
@@ -781,6 +849,14 @@
       and the check of a string against
       the General Security Profile for Identifiers
       up to canonical equivalence;
+      the order in which source code is displayed
+      [UTS #55, Section 4.1],
+      with the insertion of isolates that the specification
+      says is equivalent to it,
+      and the conversion to plain text [UTS #55, Section 5.2],
+      both of which are algorithms over the atoms
+      into which a language cuts its text;
+      the other diagnostics [UTS #55, Sections 5.1.3 to 5.1.6];
       and the rest of that specification,
       which is guidance for the design of programming languages
       and of the tools that show their source code.")
@@ -806,13 +882,32 @@
 
    (xdoc::h3 "Programming languages")
    (xdoc::p
-    "For each language below we say what its lexical rules
-     take from Unicode, according to the specification named,
-     and whether this library models all of it.
-     `Sufficient' means that the sets of characters
-     that those rules mention can be defined
-     from the functions of this library, with nothing added.
-     It does not mean that the library has a lexer for the language.
+    "For each language below there are three questions,
+     each answered from the specification named:")
+   (xdoc::ol
+    (xdoc::li
+     "The lexical rules:
+      what the rules for the text of a program take from Unicode.")
+    (xdoc::li
+     "The operations:
+      what the characters and the strings of the language,
+      and its own operations on them, take from Unicode.
+      The conversion of a string to upper case is one.")
+    (xdoc::li
+     "The Unicode library:
+      what the library that the language gives its programmers
+      for Unicode has, when there is one."))
+   (xdoc::p
+    "To each we say whether this library models all of it.
+     `Sufficient' means that what is taken from Unicode
+     can be defined from the functions of this library, with nothing added;
+     where that is not so, we say what is missing.
+     It does not mean that the library has a lexer for the language,
+     or a model of its operations or of its Unicode library.
+     The second and the third answer say how far this library
+     can be the specification against which
+     an implementation of those operations, or of that library,
+     is proved correct.
      The specifications were read in November and December 2026.")
    (xdoc::p
     "An implementation of a language
@@ -820,9 +915,11 @@
      The library has the versions listed in @(see versions);
      an implementation that uses an earlier version
      is not covered, whatever properties it uses.")
+
+   (xdoc::h4 "C")
    (xdoc::ul
     (xdoc::li
-     (xdoc::b "C: sufficient.")
+     (xdoc::b "Lexical rules: sufficient.")
      " In C23 [ISO/IEC 9899:2024, Section 6.4.3.1],
       the first character of an identifier
       has @('XID_Start') or is the underscore,
@@ -846,7 +943,61 @@
       These requirements are the ones proposed in WG14 N2728.
       See @(see utf-16) and @(see utf-32).")
     (xdoc::li
-     (xdoc::b "Java: sufficient.")
+     (xdoc::b "Operations: sufficient.")
+     " What the standard takes from Unicode
+      for its characters and strings is the three encoding forms.
+      Besides the literals above,
+      those with the prefix @('u8') are made of
+      code units of type @('char8_t'), encoded in UTF-8;
+      and the header @('<uchar.h>') has six functions
+      that convert between the multibyte characters of the current locale
+      and UTF-8, UTF-16 and UTF-32:
+      @('mbrtoc8'), @('c8rtomb'), @('mbrtoc16'), @('c16rtomb'),
+      @('mbrtoc32') and @('c32rtomb')
+      [ISO/IEC 9899:2024, `Unicode utilities'].
+      See @(see utf-8-substitution), @(see utf-16) and @(see utf-32).
+      The standard defines no operation by a property of Unicode.
+      Its functions that classify wide characters
+      and that convert their case,
+      such as @('iswalpha') and @('towupper') of the header @('<wctype.h>'),
+      go by the current locale,
+      and the standard does not relate the sets of characters of a locale
+      to the properties of Unicode.")
+    (xdoc::li
+     (xdoc::b "Unicode library: the standard has none;
+               not sufficient for ICU.")
+     " A program in C that needs more of Unicode
+      uses a library that is not part of the language.
+      The one of the Unicode Consortium is ICU,
+      whose part for C and C++ is called ICU4C.
+      Of what ICU takes from the Unicode specifications, this library has
+      the four normalization forms and @('NFKC_Casefold');
+      the case mappings, case conversions and case foldings
+      that are not tailored for a language;
+      the bidirectional algorithm;
+      the grapheme clusters and the words of [UAX #29];
+      the names of the characters and their aliases;
+      the three encoding forms;
+      of its checks for strings that look alike [UTS #39],
+      the skeleton, the restriction levels
+      and the detection of mixed numbers;
+      and the properties that are listed under `What is modeled'.
+      It does not have collation [UTS #10],
+      the boundaries of sentences and of lines,
+      the processing of domain names [UTS #46],
+      regular expressions [UTS #18],
+      the case mappings and case foldings tailored for a language,
+      nor the other properties.
+      ICU takes its rules for boundaries, and much else,
+      such as the formats of dates and of numbers,
+      from the Common Locale Data Repository
+      and not from the Unicode Standard;
+      none of that is in this library."))
+
+   (xdoc::h4 "Java")
+   (xdoc::ul
+    (xdoc::li
+     (xdoc::b "Lexical rules: sufficient.")
      " The Java Language Specification, Java SE 25 Edition,
       represents the text of a program
       as a sequence of UTF-16 code units [Section 3.1],
@@ -871,7 +1022,101 @@
       Identifiers are not normalized.
       See @(tsee code-point-general-category).")
     (xdoc::li
-     (xdoc::b "Python: sufficient.")
+     (xdoc::b "Operations: sufficient, but for three methods
+               of the class @('Character') and for the conversions
+               of the case of a string in some languages.")
+     " The classes @('Character') and @('String')
+      of the package @('java.lang')
+      [Java SE 25 API Specification]
+      are based on Unicode 16.0.
+      A string is a sequence of UTF-16 code units,
+      in which a surrogate need not be paired,
+      and strings are compared code unit by code unit:
+      see @(see utf-16).
+      The tests of a character are defined
+      by its general category
+      (@('isLetter'), @('isDigit'), @('isTitleCase'),
+      @('isSpaceChar'), and @('isWhitespace') with a list of code points);
+      by its general category with the properties
+      @('Other_Lowercase'), @('Other_Uppercase') and @('Other_Alphabetic')
+      (@('isLowerCase'), @('isUpperCase') and @('isAlphabetic'));
+      by its general category with the properties
+      @('Other_ID_Start') and @('Other_ID_Continue')
+      (@('isUnicodeIdentifierStart') and @('isUnicodeIdentifierPart'),
+      whose documentation says that they take U+2E2F VERTICAL TILDE,
+      which @('ID_Start') leaves out:
+      see @(see id-relations));
+      and by the six emoji properties.
+      See @(tsee code-point-general-category),
+      @(see lowercase), @(see uppercase), @(see alphabetic),
+      @(see id-properties) and @(see emoji).
+      The conversions of the case of a character
+      are the simple case mappings
+      (see @(tsee simple-lowercase-mapping),
+      @(tsee simple-uppercase-mapping)
+      and @(tsee simple-titlecase-mapping)),
+      and two strings are equal ignoring case
+      (@('equalsIgnoreCase')) when their code points are equal
+      after the simple uppercase mapping
+      followed by the simple lowercase mapping.
+      Other methods give the general category, the bidirectional class,
+      the script and the block of a character,
+      its name, and the value of a decimal digit:
+      see @(tsee code-point-bidi-class), @(tsee code-point-script),
+      @(tsee code-point-block), @(tsee code-point-name)
+      and @(tsee decimal-digit-value).
+      Three methods use properties that are not modeled:
+      @('getNumericValue') (@('Numeric_Value')),
+      @('isMirrored') (@('Bidi_Mirrored'))
+      and @('isIdeographic') (@('Ideographic')).
+      The conversions of a string to upper and to lower case
+      follow the rules of a locale.
+      The library has the conversions that are not tailored
+      (see @(tsee to-uppercase) and @(tsee to-lowercase));
+      it does not have those of a language that has its own,
+      such as Turkish, of which the documentation gives examples.")
+    (xdoc::li
+     (xdoc::b "Unicode library: sufficient for normalization,
+               for grapheme clusters and for the bidirectional algorithm;
+               not for collation, for domain names
+               and for regular expressions.")
+     " The platform has classes for some algorithms of Unicode
+      [Java SE 25 API Specification].
+      The class @('java.text.Normalizer') has
+      the four normalization forms of [UAX #15]
+      and the test that a text is in a form:
+      see @(see normalization).
+      The character instance of @('java.text.BreakIterator')
+      finds the extended grapheme clusters of [UAX #29]
+      (see @(tsee grapheme-clusters));
+      its instances for words, sentences and lines depend on a locale,
+      and the documentation does not relate them
+      to [UAX #29] or to [UAX #14].
+      The class @('java.text.Bidi') implements
+      the Unicode Bidirectional Algorithm:
+      it gives the levels of the characters of a paragraph,
+      and reorders by levels
+      (see @(tsee bidi-levels) and @(tsee bidi-display-order)).
+      The class @('java.text.Collator') compares strings for a locale,
+      and collation is not modeled.
+      The class @('java.net.IDN') converts domain names
+      by RFC 3490 on Unicode 3.2,
+      which is neither modeled nor a supported version.
+      The class @('java.util.regex.Pattern') says that it conforms
+      to Level 1 of [UTS #18] and to two requirements of its Level 2;
+      the library has no model of regular expressions over text.
+      It has what the patterns can name:
+      the general categories, the scripts, the blocks,
+      the names of the characters,
+      the binary properties that the documentation lists,
+      other than @('Ideographic') and @('Hex_Digit'),
+      the extended grapheme clusters,
+      and canonical equivalence (see @(tsee canonical-equivalent-p))."))
+
+   (xdoc::h4 "Python")
+   (xdoc::ul
+    (xdoc::li
+     (xdoc::b "Lexical rules: sufficient.")
      " In Python 3 [The Python Language Reference, `Lexical analysis'],
       a name starts with a character that has @('XID_Start')
       or with the underscore,
@@ -879,6 +1124,23 @@
       names are converted to Normalization Form KC
       and compared in that form.
       See @(tsee xid-start-p), @(tsee xid-continue-p) and @(tsee nfkc).
+      The reference also gives formulas for the two sets:
+      from the letters, the letter numbers
+      and the characters of @('Other_ID_Start'),
+      and for the second set also the nonspacing and spacing marks,
+      the decimal digits, the connector punctuation
+      and @('Other_ID_Continue'),
+      it removes the characters whose form in NFKC
+      is not made of such characters.
+      That is how @('XID_Start') and @('XID_Continue')
+      come from @('ID_Start') and @('ID_Continue')
+      (see @(see xid-derivation)).
+      But the formulas of the reference do not leave out
+      the characters of @('Pattern_Syntax'), as @('ID_Start') does,
+      and so they keep U+2E2F VERTICAL TILDE
+      (see @(see id-relations)),
+      which does not have @('XID_Start');
+      the implementation CPython 3.13 does not take it in a name.
       In a string literal, the escape sequence @('\\N{name}')
       denotes the character with that name,
       and the name can be an alias of the name of the character.
@@ -895,8 +1157,84 @@
       The loose matching of @(tsee loose-name-or-alias-code-point)
       accepts more names than that implementation does.")
     (xdoc::li
-     (xdoc::b "Rust: sufficient for the lexer
-              and for the warnings about identifiers.")
+     (xdoc::b "Operations: sufficient, but for the tests of digits
+               and of numbers.")
+     " A string is a sequence of code points,
+      surrogates among them
+      [The Python Standard Library, version 3.15, `Built-in Types'].
+      Its conversions to lower and to upper case
+      are the default case conversions of [Unicode, Section 3.13.2],
+      and @('str.casefold') is the default case folding
+      of [Unicode, Section 3.13.3]:
+      see @(tsee to-lowercase), @(tsee to-uppercase)
+      and @(tsee to-casefold).
+      The methods @('capitalize'), @('title') and @('swapcase'),
+      with the tests @('islower'), @('isupper') and @('istitle'),
+      go by the cased characters and by the case mappings,
+      with words that are runs of letters and not those of [UAX #29]:
+      see @(see cased), @(see lowercase), @(see uppercase)
+      and @(see case-mappings).
+      The tests @('isalpha'), @('isdecimal') and @('isprintable')
+      are defined by the general category,
+      and @('isspace') by the general category
+      and three bidirectional classes:
+      see @(tsee code-point-general-category)
+      and @(tsee code-point-bidi-class).
+      The test @('isidentifier') is that of the names above.
+      The codecs for UTF-8, UTF-16 and UTF-32
+      are the three encoding forms and the encoding schemes:
+      see @(see utf-8-substitution), @(see utf-16), @(see utf-32)
+      and @(see encoding-schemes).
+      Two tests use values of @('Numeric_Type') that are not modeled:
+      @('isdigit'), which also takes the value @('Digit'),
+      and @('isnumeric'), which also takes @('Digit') and @('Numeric');
+      @('isalnum') is defined from them.
+      The library has the value @('Decimal')
+      (see @(see decimal-digits)).")
+    (xdoc::li
+     (xdoc::b "Unicode library: sufficient, but for four functions
+               of the module and for the names of sequences.")
+     " The module @('unicodedata')
+      [The Python Standard Library, version 3.15]
+      has the Unicode Character Database of Unicode 17.0.0.
+      The library has what these functions of the module give:
+      @('name') and @('lookup'), for the names and their aliases
+      (see @(tsee code-point-name) and @(tsee name-or-alias-code-point));
+      @('category'), @('bidirectional'), @('combining'),
+      @('east_asian_width') and @('block')
+      (see @(tsee code-point-general-category),
+      @(tsee code-point-bidi-class), @(tsee canonical-combining-class),
+      @(tsee code-point-east-asian-width) and @(tsee code-point-block));
+      @('decimal') (see @(tsee decimal-digit-value));
+      @('isxidstart') and @('isxidcontinue');
+      @('grapheme_cluster_break'), @('indic_conjunct_break')
+      and @('extended_pictographic')
+      (see @(tsee code-point-grapheme-cluster-break),
+      @(tsee code-point-indic-conjunct-break)
+      and @(tsee extended-pictographic-p));
+      @('normalize') and @('is_normalized') (see @(see normalization));
+      and @('iter_graphemes'), which gives
+      the extended grapheme clusters of [UAX #29]
+      (see @(tsee grapheme-clusters)).
+      Four functions use what is not modeled:
+      @('digit') and @('numeric'),
+      the values of numbers that are not decimal digits;
+      @('mirrored'), the property @('Bidi_Mirrored');
+      and @('decomposition'), which gives the decomposition mapping
+      with the kind of a compatibility mapping, such as @('<font>'),
+      while the library has the mapping
+      and whether it is canonical (see @(tsee decomposition-mapping)).
+      The function @('lookup') also takes the names of sequences,
+      which the library does not have.
+      The object @('ucd_3_2_0') of the module
+      has the database of Unicode 3.2,
+      which is not a supported version."))
+
+   (xdoc::h4 "Rust")
+   (xdoc::ul
+    (xdoc::li
+     (xdoc::b "Lexical rules: sufficient,
+               also for the warnings about identifiers.")
      " In Rust [The Rust Reference, `Identifiers' and `Whitespace'],
       an identifier starts with a character that has @('XID_Start')
       or with the underscore,
@@ -909,59 +1247,6 @@
       See @(tsee xid-start-p), @(tsee xid-continue-p),
       @(tsee join-control-p), @(tsee nfc)
       and @(tsee pattern-white-space-p).
-      The standard library of Rust is another matter.
-      Its test for white space in a character
-      is the property @('White_Space')
-      [The Rust Standard Library, `char::is_whitespace'],
-      which is here (see @(tsee white-space-p)).
-      Its tests for letters and for letter case
-      are the properties @('Alphabetic'), @('Lowercase')
-      and @('Uppercase')
-      [The Rust Standard Library, `char::is_alphabetic',
-      `char::is_lowercase' and `char::is_uppercase'],
-      which are here (see @(tsee alphabetic-p), @(tsee lowercase-p)
-      and @(tsee uppercase-p)),
-      and so are the general categories of numbers and of controls
-      that its tests @('char::is_numeric') and @('char::is_control') use.
-      Its conversions of the case of a character
-      are the full case mappings, without tailoring
-      [The Rust Standard Library, `char::to_lowercase'
-      and `char::to_uppercase'],
-      which are here (see @(tsee lowercase-mapping)
-      and @(tsee uppercase-mapping)),
-      and its conversions of the case of a string
-      are toLowercase, with the casing context @('Final_Sigma'),
-      and toUppercase
-      [The Rust Standard Library, `str::to_lowercase'
-      and `str::to_uppercase'],
-      which are here (see @(tsee to-lowercase) and @(tsee to-uppercase)).
-      So this library is sufficient for a model
-      of these tests and conversions of the standard library.
-      Its titlecase mapping of a character,
-      which is only in the nightly builds
-      [The Rust Standard Library, `char::to_titlecase'],
-      is here too (see @(tsee titlecase-mapping));
-      and so is its case folding of a character,
-      which is also only in the nightly builds
-      [The Rust Standard Library, `char::to_casefold_unnormalized']:
-      it is @('Case_Folding'), without normalization
-      (see @(tsee full-case-folding)).
-      Its lossy decoding of UTF-8
-      [The Rust Standard Library, `String::from_utf8_lossy']
-      replaces each maximal subpart of an ill-formed sequence by U+FFFD
-      [Unicode, Section 3.9.6], which is here
-      (see @(tsee utf-8-decode)).
-      The compiler lays out its error messages
-      by the widths of characters in columns
-      (the function @('char_width') of its crate @('rustc_span')):
-      a tab takes four columns, some control characters one,
-      and every other character the width that
-      the crate @('unicode-width') gives outside an East Asian context,
-      or one column if that crate gives none,
-      and those widths are here (see @(tsee code-point-display-width)).
-      The formatter @('rustfmt') measures its lines
-      by the widths of strings,
-      whose rules for sequences of characters are not here.
       The warnings of the Rust compiler
       about uncommon characters in identifiers
       and about identifiers that can be confused with each other
@@ -977,9 +1262,101 @@
       and on a set of characters that the crate
       derives from the confusables, the identifier status and the scripts
       by rules of its own,
-      which is here (see @(see potential-mixed-script-confusables)).")
+      which is here (see @(see potential-mixed-script-confusables)).
+      The compiler lays out its error messages
+      by the widths of characters in columns
+      (the function @('char_width') of its crate @('rustc_span')):
+      a tab takes four columns, some control characters one,
+      and every other character the width that
+      the crate @('unicode-width') gives outside an East Asian context,
+      or one column if that crate gives none,
+      and those widths are here (see @(tsee code-point-display-width)).")
     (xdoc::li
-     (xdoc::b "Scheme: sufficient.")
+     (xdoc::b "Operations: sufficient.")
+     " A character is a Unicode scalar value,
+      and a string is well-formed UTF-8
+      [The Rust Standard Library, `char' and `str']:
+      see @(tsee scalar-value-p) and @(tsee utf-8-well-formed-p).
+      The test for white space in a character
+      is the property @('White_Space')
+      [The Rust Standard Library, `char::is_whitespace'],
+      which is here (see @(tsee white-space-p)).
+      The tests for letters and for letter case
+      are the properties @('Alphabetic'), @('Lowercase')
+      and @('Uppercase')
+      [The Rust Standard Library, `char::is_alphabetic',
+      `char::is_lowercase' and `char::is_uppercase'],
+      which are here (see @(tsee alphabetic-p), @(tsee lowercase-p)
+      and @(tsee uppercase-p)),
+      and so are the general categories of numbers and of controls
+      that the tests @('char::is_numeric') and @('char::is_control') use.
+      The conversions of the case of a character
+      are the full case mappings, without tailoring
+      [The Rust Standard Library, `char::to_lowercase'
+      and `char::to_uppercase'],
+      which are here (see @(tsee lowercase-mapping)
+      and @(tsee uppercase-mapping)),
+      and the conversions of the case of a string
+      are toLowercase, with the casing context @('Final_Sigma'),
+      and toUppercase
+      [The Rust Standard Library, `str::to_lowercase'
+      and `str::to_uppercase'],
+      which are here (see @(tsee to-lowercase) and @(tsee to-uppercase)).
+      The lossy decoding of UTF-8
+      [The Rust Standard Library, `String::from_utf8_lossy']
+      replaces each maximal subpart of an ill-formed sequence by U+FFFD
+      [Unicode, Section 3.9.6], which is here
+      (see @(tsee utf-8-decode));
+      and the conversions to and from UTF-16 are here
+      (see @(see utf-16)).
+      The same holds of what is only in the nightly builds:
+      the titlecase mapping of a character
+      [The Rust Standard Library, `char::to_titlecase']
+      (see @(tsee titlecase-mapping));
+      its case folding
+      [The Rust Standard Library, `char::to_casefold_unnormalized'],
+      which is @('Case_Folding'), without normalization
+      (see @(tsee full-case-folding));
+      and the tests for the properties
+      @('Cased'), @('Case_Ignorable')
+      and @('Default_Ignorable_Code_Point')
+      (see @(tsee cased-p), @(tsee case-ignorable-p)
+      and @(tsee default-ignorable-p)).")
+    (xdoc::li
+     (xdoc::b "Unicode library: the standard library has no more;
+               sufficient for some crates, not for others.")
+     " The standard library says that it does not provide
+      the grapheme clusters, and refers to other crates
+      [The Rust Standard Library, `str'].
+      The crates of the organization @('unicode-rs') are among them.
+      The library has what these take from Unicode:
+      @('unicode-normalization') [UAX #15]
+      (see @(see normalization) and @(see stream-safe));
+      the grapheme clusters and the words of
+      @('unicode-segmentation') [UAX #29]
+      (see @(tsee grapheme-clusters) and @(tsee words));
+      @('unicode-xid'); @('unicode-script') (see @(see scripts));
+      @('unicode-security') [UTS #39], with the remarks above;
+      the general category and the emoji properties
+      of @('unicode-properties');
+      @('unicode-charname') (see @(see names));
+      and @('caseless') (see @(see caseless-matching)).
+      It does not have the boundaries of sentences
+      of @('unicode-segmentation'),
+      nor the widths of strings of @('unicode-width'),
+      which that crate computes
+      with rules of its own for some sequences of characters,
+      and by which the formatter @('rustfmt') measures its lines;
+      it has the widths of characters (see @(see display-width)).
+      The crate @('icu') of the project ICU4X
+      has normalization, case mappings, properties,
+      the segmentation of text and collation;
+      what is said of ICU under C holds of it."))
+
+   (xdoc::h4 "Scheme")
+   (xdoc::ul
+    (xdoc::li
+     (xdoc::b "Lexical rules: sufficient.")
      " In Scheme as its sixth revised report defines it
       [R6RS, Section 4.2],
       the characters above U+007F that can be in an identifier,
@@ -988,7 +1365,53 @@
       Identifiers are not normalized.
       See @(tsee code-point-general-category).")
     (xdoc::li
-     (xdoc::b "Remora: sufficient.")
+     (xdoc::b "Operations: sufficient.")
+     " A character is a Unicode scalar value
+      and a string is a sequence of characters;
+      characters are compared by their scalar values,
+      and strings character by character
+      [R6RS, Sections 11.11 and 11.12].
+      See @(tsee scalar-value-p).")
+    (xdoc::li
+     (xdoc::b "Unicode library: sufficient, but for one test.")
+     " The library @('(rnrs unicode (6))')
+      [R6RS, Standard Libraries, Chapter 1]
+      converts the case of a character by the simple case mappings,
+      and folds it by the simple uppercase mapping
+      followed by the simple lowercase mapping,
+      except for U+0130 and U+0131, which it leaves as they are:
+      see @(tsee simple-uppercase-mapping)
+      and @(tsee simple-lowercase-mapping).
+      Its tests of a character are the properties
+      @('Alphabetic'), @('White_Space'),
+      @('Uppercase') and @('Lowercase'),
+      and the general category:
+      see @(tsee alphabetic-p), @(tsee white-space-p),
+      @(tsee uppercase-p), @(tsee lowercase-p)
+      and @(tsee code-point-general-category).
+      Its conversions of the case of a string
+      are those of Unicode that are not tailored,
+      with the lowercase of a final sigma,
+      with the words of [UAX #29] for the conversion to title case,
+      and with the full case folding:
+      see @(see case-conversions), @(tsee words) and @(tsee to-casefold).
+      It has the four normalization forms (see @(see normalization)).
+      The report says that @('char-numeric?') holds of a character
+      that has the Unicode property `Numeric'.
+      No property has that name;
+      if it is a @('Numeric_Type') other than @('None'),
+      the library has it only for the decimal digits.
+      The library @('(rnrs bytevectors (6))')
+      [R6RS, Standard Libraries, Chapter 2]
+      converts strings to and from UTF-8, UTF-16 and UTF-32,
+      with a byte order mark for the last two:
+      see @(see utf-8-substitution), @(see utf-16), @(see utf-32)
+      and @(see encoding-schemes)."))
+
+   (xdoc::h4 "Remora")
+   (xdoc::ul
+    (xdoc::li
+     (xdoc::b "Lexical rules: sufficient.")
      " The lexical syntax of Remora,
       as specified in the document
       `Unicode in the lexical syntax of Remora',
@@ -1013,5 +1436,10 @@
       which an open question of that document considers,
       and the rules CONTEXTJ of domain names,
       with which that section compares them:
-      see @(see joining-control-contexts).")))
+      see @(see joining-control-contexts).")
+    (xdoc::li
+     (xdoc::b "Operations and Unicode library: nothing to assess.")
+     " That document specifies the lexical syntax only.
+      It defines no operation on characters or strings
+      for a program that runs, and no library.")))
   :order-subtopics t)
