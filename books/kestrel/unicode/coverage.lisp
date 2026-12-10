@@ -597,7 +597,19 @@
     (xdoc::li
      "The identifier word boundaries and the chunks of an identifier
       [UTS #55, Section 5.1.2.1]:
-      see @(see identifier-word-boundaries)."))
+      see @(see identifier-word-boundaries).")
+    (xdoc::li
+     "The definition of a confusing identifier chunk
+      and of a visibly mixed-script one [UTS #55, Section 5.1.2.2],
+      with the General Security Profile for a string,
+      in which canonical equivalence applies [UTS #39, Section 3.1].
+      These are predicates with a quantifier, which are not executable.
+      A string that satisfies the conditions of the definition
+      is proved to make a chunk confusing,
+      and the three chunks that the specification gives as confusing
+      are proved to be so,
+      one of them in Unicode 16.0.0 and 17.0.0 only:
+      see @(see confusing-identifier-chunks)."))
    (xdoc::p
     "From [UTS #51], Unicode Emoji:")
    (xdoc::ul
@@ -889,10 +901,12 @@
       of @('Line_Break').")
     (xdoc::li
      "From [UTS #39]:
-      the check of a string against
+      a function that decides whether a string is in
       the General Security Profile for Identifiers,
-      in which canonical equivalence applies [UTS #39, Section 3.1],
-      of which the library has the properties of the code points;
+      in which canonical equivalence applies [UTS #39, Section 3.1]:
+      the library has the definition, which has a quantifier,
+      and three conditions that are each enough
+      (see @(tsee general-security-profile-p));
       the security profile for email addresses [UTS #39, Section 3.3],
       whose part for the domain needs [UTS #46];
       whether a string has a whole-script confusable,
@@ -906,13 +920,13 @@
       [UTS #39, Section 7].")
     (xdoc::li
      "From [UTS #55]:
-      whether a chunk of an identifier is confusing
-      [UTS #55, Section 5.1.2.2],
-      which needs a search among the strings
-      that are confusable with the chunk,
-      and the check of a string against
-      the General Security Profile for Identifiers
-      up to canonical equivalence;
+      a function that decides whether a chunk of an identifier
+      is confusing [UTS #55, Section 5.1.2.2]:
+      the library has the definition,
+      and deciding it needs a search among the strings
+      that are confusable with the chunk
+      that is proved to miss none;
+      so no chunk is proved to be visibly mixed-script;
       the order in which source code is displayed
       [UTS #55, Section 4.1],
       with the insertion of isolates that the specification

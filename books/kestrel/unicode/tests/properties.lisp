@@ -2445,3 +2445,72 @@
              '(#x73 #x73 #x66 #x66 #x69)))
 (test (equal (utf-8-list-length '(#xDF #xFB03)) 5))
 (test (equal (utf-8-list-length (to-casefold '(#xDF #xFB03) *v17*)) 5))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Confusing identifier chunks [UTS #55, Section 5.1.2.2]:
+; the conditions (a) to (c) on a string Y for a chunk X,
+; which can be evaluated.  That the chunks of the table
+; of the specification are confusing is a theorem of the library.
+
+; The Cyrillic letters of a Russian word, with a Latin a at the end,
+; and the word, all in Cyrillic.
+
+(defconst *stroka* '(#x0421 #x0442 #x0440 #x043E #x043A #x0061))
+(defconst *stroka-cyrillic* '(#x0421 #x0442 #x0440 #x043E #x043A #x0430))
+(defconst *micro-b* (append (ascii "micro") '(#x15AF)))
+
+(test (chunk-script-witness-p *stroka-cyrillic* *stroka* *ltr* *v17*))
+(test (identifier-allowed-listp *stroka-cyrillic* *v17*))
+
+; The chunk is confusable with itself,
+; but its resolved script set is empty.
+
+(test (bidi-confusable-p *stroka* *stroka* *ltr* *v17*))
+(test (script-set-empty-p (resolved-script-set *stroka* *v17*)))
+(test (not (chunk-script-witness-p *stroka* *stroka* *ltr* *v17*)))
+
+; A string that is not confusable with the chunk.
+
+(test (not (chunk-script-witness-p (ascii "stroka") *stroka* *ltr* *v17*)))
+
+; The union of the Script_Extensions of the characters of a chunk.
+
+(test (equal (code-point-list-script-extensions '(#x0061 #x0430) *v17*)
+             (list (script-latin) (script-cyrillic))))
+(test (equal (code-point-list-script-extensions nil *v17*) nil))
+
+; A resolved script set as a subset of a list of scripts.
+; ALL is not one; a set with a writing system that uses several scripts
+; is not one, as that of a Han character in every version,
+; and that of a Latin letter from Unicode 18.0.0 on.
+
+(test (script-set-within-scripts-p (resolved-script-set (ascii "a") *v17*)
+                                   (list (script-latin))))
+(test (not (script-set-within-scripts-p
+            (resolved-script-set (ascii "a") *v18*)
+            (list (script-latin)))))
+(test (not (script-set-within-scripts-p (resolved-script-set nil *v17*)
+                                        (list (script-latin)))))
+(test (not (script-set-within-scripts-p
+            (resolved-script-set '(#x4E00) *v17*)
+            (list (script-han)))))
+
+; So the all-Latin string that the specification gives
+; for "micro" followed by U+15AF CANADIAN SYLLABICS AIVILIK B
+; satisfies the conditions in Unicode 16.0.0 and 17.0.0 only.
+
+(test (chunk-script-witness-p (ascii "microb") *micro-b* *ltr* *v16*))
+(test (chunk-script-witness-p (ascii "microb") *micro-b* *ltr* *v17*))
+(test (not (chunk-script-witness-p (ascii "microb") *micro-b* *ltr* *v18*)))
+
+; The first condition: a restriction level above Highly Restrictive.
+
+(test (chunk-above-highly-restrictive-p
+       *stroka* (identifier-allowed-ranges *v17*) *v17*))
+(test (chunk-above-highly-restrictive-p
+       *micro-b* (identifier-allowed-ranges *v17*) *v17*))
+(test (not (chunk-above-highly-restrictive-p
+            (ascii "micro") (identifier-allowed-ranges *v17*) *v17*)))
+(test (not (chunk-above-highly-restrictive-p
+            *stroka-cyrillic* (identifier-allowed-ranges *v17*) *v17*)))

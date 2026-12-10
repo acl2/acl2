@@ -84,6 +84,7 @@
 (include-book "restriction-levels")
 (include-book "potential-mixed-script-confusables")
 (include-book "identifier-chunks")
+(include-book "confusing-chunks")
 (include-book "name-tables")
 (include-book "names")
 (include-book "name-aliases")
@@ -248,7 +249,15 @@
      "The chunks of an identifier,
       which are the words that its letter case and its punctuation
       make visible, of Unicode Source Code Handling:
-      see @(see identifier-word-boundaries).")
+      see @(see identifier-word-boundaries).
+      The definition of the chunks that are confusing,
+      which mix scripts in a way that a reader does not see,
+      with the proof that the chunks
+      that the specification gives as confusing are so,
+      one of them in Unicode 16.0.0 and 17.0.0 only,
+      and the General Security Profile for a string,
+      in which canonical equivalence applies:
+      see @(see confusing-identifier-chunks).")
     (xdoc::li
      "The four normalization forms, which are
       Normalization Forms D, C, KD and KC (NFD, NFC, NFKD and NFKC),

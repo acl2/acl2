@@ -84,14 +84,11 @@
     "The rules use only the @('General_Category') of the characters
      and whether the @('Script') of a titlecase letter is Greek.
      They do not use the properties @('Lowercase') and @('Uppercase')
-     or the case mappings, which this library does not have.")
+     or the case mappings.")
    (xdoc::p
     "What the specification then asks about a chunk,
      namely whether it is confusing [UTS #55, Section 5.1.2.2],
-     is not here:
-     it needs the restriction levels of [UTS #39, Section 5.2]
-     and a search among all the strings
-     that are confusable with the chunk."))
+     is defined in @(see confusing-identifier-chunks)."))
   :order-subtopics t
   :default-parent t)
 
