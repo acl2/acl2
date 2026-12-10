@@ -206,12 +206,12 @@
   "<h4>Op/En: M</h4>
 
   <p>F6/7:<br/>
-     IDIV r/m8:  \(AX div r/m8\),       AH  := Remainder, AL  := Quotient<br/><br/>
+     IDIV r/m8:  \(AX idiv r/m8\),       AH  := Remainder, AL  := Quotient<br/><br/>
 
      F7/7:<br/>
-     IDIV r/m16: \(DX:AX div r/m16\),   DX  := Remainder, AX  := Quotient <br/>
-     IDIV r/m32: \(EDX:EAX div r/m32\), EDX := Remainder, EAX := Quotient <br/>
-     IDIV r/m64: \(RDX:RAX div r/m64\), RDX := Remainder, RAX := Quotient</p>"
+     IDIV r/m16: \(DX:AX idiv r/m16\),   DX  := Remainder, AX  := Quotient <br/>
+     IDIV r/m32: \(EDX:EAX idiv r/m32\), EDX := Remainder, EAX := Quotient <br/>
+     IDIV r/m64: \(RDX:RAX idiv r/m64\), RDX := Remainder, RAX := Quotient</p>"
 
   :modr/m t
 
@@ -279,7 +279,7 @@
        (x86
         (case reg/mem-size
 
-          (1 ;; (AX div r/m8), AH := Remainder, AL := Quotient
+          (1 ;; (AX idiv r/m8), AH := Remainder, AL := Quotient
            (let* ((result
                    (mbe :logic (part-install remainder quotient
                                              :low 8 :width 8)
