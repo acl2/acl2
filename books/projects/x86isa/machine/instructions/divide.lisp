@@ -125,7 +125,7 @@
 
        ((mv flg (the (signed-byte #.*max-linear-address-size*) temp-rip))
         (add-to-*ip proc-mode temp-rip increment-RIP-by x86))
-       ((when flg) (!!ms-fresh :rip-increment--error temp-rip))
+       ((when flg) (!!ms-fresh :rip-increment-error temp-rip))
 
        (badlength? (check-instruction-length start-rip temp-rip 0))
        ((when badlength?)
