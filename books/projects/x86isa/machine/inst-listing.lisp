@@ -8970,7 +8970,7 @@
               :FEAT '(:AVX))
           NIL
           '(x86-vzeroupper) '((:EX (CHK-EXC :TYPE-8 (:AVX)))))
-    (INST "MREAD" (OP :OP #xF78)
+    (INST "VMREAD" (OP :OP #xF78)
           (ARG :OP1 '(E Y) :OP2 '(G Y))
           'NIL
           '((:UD (UD-LOCK-USED))
@@ -9071,7 +9071,7 @@
               :FEAT '(:AVX512F))
           NIL NIL
           '((:EX (CHK-EXC :TYPE-E3NF (:AVX512F)))))
-    (INST "MWRITE" (OP :OP #xF79)
+    (INST "VMWRITE" (OP :OP #xF79)
           (ARG :OP1 '(E Y) :OP2 '(G Y))
           'NIL
           '((:UD (UD-LOCK-USED))

@@ -1028,8 +1028,8 @@ think we basically need two new opcode maps for these.</p>")
 VMPTRLD
 ;; VMPTRST
 VMCLEAR
-MREAD ;; VMREAD
-MWRITE ;; VMWRITE
+VMREAD
+VMWRITE
 VMLAUNCH
 VMRESUME
 VMXOFF VMXON
@@ -1040,7 +1040,6 @@ VMFUNC
 )
   :doc "<ul>
 <li>VMPTRST (0x0F_C7 /7) is missing from the opcode map</li>
-<li>VMREAD and VMWRITE (0x0F_78 and 0x0F_79) are listed with mnemonics MREAD and MWRITE</li>
 </ul>")
 
 (def-sdm-instruction-section "5.23 Safer Mode Extensions"
