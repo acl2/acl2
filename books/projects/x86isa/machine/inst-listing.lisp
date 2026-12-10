@@ -10298,7 +10298,7 @@
               :REG #x5
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-8))
-          (ARG :OP1 '(E B) :OP2 '(I B))
+          (ARG :OP1 '(E V) :OP2 '(I B))
           '(X86-BT/BTS/BTR/BTC-0F-BA)
           '((:UD (UD-LOCK-USED-DEST-NOT-MEMORY-OP))))
     (INST "BTR"
@@ -10306,7 +10306,7 @@
               :REG #x6
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-8))
-          (ARG :OP1 '(E B) :OP2 '(I B))
+          (ARG :OP1 '(E V) :OP2 '(I B))
           '(X86-BT/BTS/BTR/BTC-0F-BA)
           '((:UD (UD-LOCK-USED-DEST-NOT-MEMORY-OP))))
     (INST "BTC"
@@ -10314,7 +10314,7 @@
               :REG #x7
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-8))
-          (ARG :OP1 '(E B) :OP2 '(I B))
+          (ARG :OP1 '(E V) :OP2 '(I B))
           '(X86-BT/BTS/BTR/BTC-0F-BA)
           '((:UD (UD-LOCK-USED-DEST-NOT-MEMORY-OP))))
     (INST "BTC" (OP :OP #xFBB)
