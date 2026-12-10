@@ -548,10 +548,10 @@
    VPSUBD xmm1, xmm2, xmm3/m128
    VPSUBQ xmm1, xmm2, xmm3/m128
 
-   VPSUBB ymm1, ymm2, ymm3/m128
-   VPSUBW ymm1, ymm2, ymm3/m128
-   VPSUBD ymm1, ymm2, ymm3/m128
-   VPSUBQ ymm1, ymm2, ymm3/m128
+   VPSUBB ymm1, ymm2, ymm3/m256
+   VPSUBW ymm1, ymm2, ymm3/m256
+   VPSUBD ymm1, ymm2, ymm3/m256
+   VPSUBQ ymm1, ymm2, ymm3/m256
    </code>"
 
   :vex t
