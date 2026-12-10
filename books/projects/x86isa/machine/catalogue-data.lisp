@@ -1026,7 +1026,7 @@ think we basically need two new opcode maps for these.</p>")
 (def-sdm-instruction-section "5.22 Virtual-Machine Extensions"
   :mnemonics '(
 VMPTRLD
-;; VMPTRST
+VMPTRST
 VMCLEAR
 VMREAD
 VMWRITE
@@ -1037,10 +1037,7 @@ INVEPT
 INVVPID
 VMCALL
 VMFUNC
-)
-  :doc "<ul>
-<li>VMPTRST (0x0F_C7 /7) is missing from the opcode map</li>
-</ul>")
+))
 
 (def-sdm-instruction-section "5.23 Safer Mode Extensions"
   :mnemonics '(GETSEC))

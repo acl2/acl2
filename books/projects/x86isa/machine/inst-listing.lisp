@@ -10726,7 +10726,7 @@
           '((:UD (UD-LOCK-USED))
             ;; BOZO Rob -- following GP only if executed outside VMX operation!
             (:GP (GP-CPL-NOT-0))))
-    (INST "VMPTRLD"
+    (INST "VMPTRST"
           (OP :OP #xFC7
               :REG #x7
               :MOD :MEM
