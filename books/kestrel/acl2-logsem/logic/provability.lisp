@@ -199,7 +199,8 @@
      where @('phiset') is @($\\Phi$)
      and @('phi') is @($\\phi$).")
    (xdoc::p
-    "The @('assumption') inference rule is implied by [PDL:2].")
+    "The @('from-axiom') inference rule is implied by [PDL:2].
+     It makes every formula in @($\\Phi$) provable.")
    (xdoc::p
     "The @('propositional') inference rule captures
      the propositional axiom schema in [PDL:5].")
@@ -235,7 +236,7 @@
 
   :irules
 
-  ((assumption ((form-setp phiset)
+  ((from-axiom ((form-setp phiset)
                 (formp phi)
                 (set::in phi phiset))
                (provablep phiset phi))
