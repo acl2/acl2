@@ -35,6 +35,15 @@
 (define-sk isubintervalp-sk (x y)
   :parents (integral-intervals)
   :short "Check that every integer in one interval is in another."
+  :long
+  (xdoc::topstring-p
+   "This is equal to @('(subintervalp (tighten x) y)').
+    The theory @('integral-pick-a-point') rewrites such a term,
+    and @('(subintervalp x y)') for an integral @('x'),
+    to this function,
+    and opens it to an implication about an arbitrary integer.
+    The theory @('integral-pick-a-point-polar') does so
+    only for a term that is a conclusion of the goal.")
   (forall (i)
     (non-exec
       (implies (and (integerp i)

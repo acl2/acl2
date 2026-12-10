@@ -58,7 +58,15 @@
      it forms a bounded lattice,
      whose least element is @('(empty)')
      and whose greatest element is @('(full)').
-     The lattice is neither distributive nor modular."))
+     The lattice is neither distributive nor modular.")
+   (xdoc::p
+    "To prove that one interval is a subinterval of another
+     by considering an arbitrary rational in the first,
+     enable the theory @('pick-a-point').
+     It rewrites @('(subintervalp x y)') to @(tsee subintervalp-sk),
+     and opens that to an implication about an arbitrary rational.
+     The theory @('pick-a-point-polar') does so
+     only for a term that is a conclusion of the goal."))
   (or (emptyp x)
       (and (not (emptyp y))
            (lower<= (lower y) (lower x))
@@ -216,6 +224,12 @@
 
 (define-sk subintervalp-sk (x y)
   :parents (subintervalp)
+  :short "Check that every rational in one interval is in another."
+  :long
+  (xdoc::topstring-p
+   "This is equal to @(tsee subintervalp),
+    stated with a quantifier over the rationals.
+    See @(tsee subintervalp) for its use in proofs.")
   (forall (r)
     (non-exec
       (implies (inp r x)

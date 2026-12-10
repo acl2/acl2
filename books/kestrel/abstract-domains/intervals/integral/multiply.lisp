@@ -358,7 +358,7 @@
            inp-of-floor-when-inp-of-arg1-and-tighten
            inp-of-ceiling-when-inp-of-arg1-and-tighten))
 
-(defrule <=-of-*-of-i*-below-witness-left-and-i*-below-witness-right
+(defrule <=-of-*-of-i*-below-witnesses
   (implies (inp product (* (tighten x) (tighten y)))
            (<= (acl2::* (i*-below-witness-left product x y)
                         (i*-below-witness-right product x y))
@@ -370,7 +370,7 @@
                   (a (*-witness-left product (tighten x) (tighten y)))
                   (b (*-witness-right product (tighten x) (tighten y)))))
 
-(defrule <=-of-arg1-and-*-of-i*-above-witness-left-and-i*-above-witness-right
+(defrule <=-of-arg1-and-*-of-i*-above-witnesses
   (implies (inp product (* (tighten x) (tighten y)))
            (<= (rfix product)
                (acl2::* (i*-above-witness-left product x y)

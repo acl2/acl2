@@ -38,10 +38,18 @@
      such as @($[x, \\infty)$), is @('(interval (closed x) nil)').
      The interval containing every rational,
      @($(-\\infty, \\infty)$), is @('(interval nil nil)'),
-     also written @(tsee full).")
+     also written @(tsee full).
+     The interval @($[x, x]$), which contains only @($x$),
+     is also written @('(exact x)') (see @(tsee exact)).")
    (xdoc::p
     "Each interval has exactly one representation.
      In particular, there is exactly one empty interval.")
+   (xdoc::p
+    "Whether an interval contains a rational is checked by @(tsee inp).
+     Two intervals that contain the same rationals are equal
+     (see @(tsee extensionality)),
+     and every nonempty interval contains a rational
+     (see @(tsee arbitrary)).")
    (xdoc::p
     "Intervals form a bounded lattice under @(tsee subintervalp).
      The meet is @(tsee intersect) and the join is @(tsee hull).
@@ -87,7 +95,10 @@
    (xdoc::p
     "The rounding operations @(tsee floor), @(tsee ceiling)
      and @(tsee truncate) are sound in the same way.
-     Their results are integral (see @(see integral-intervals)).")))
+     Their results are integral (see @(see integral-intervals)).
+     Division of integers has its own operations,
+     @(tsee ifloor) and @(tsee itruncate)
+     (see @(see integral-intervals)).")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -119,7 +130,11 @@
      and it contains the same integers.
      For instance, @($(0, 11/2]$) tightens to @($[1, 5]$).
      Two intervals with the same tightening
-     are equivalent as ranges of integers (see @(tsee integral-equiv)).")
+     are equivalent as ranges of integers (see @(tsee integral-equiv)).
+     One interval contains every integer of another
+     exactly when it contains the other's tightening.
+     To prove this by considering an arbitrary integer,
+     see @(tsee isubintervalp-sk).")
    (xdoc::p
     "The integral intervals are closed under
      @(tsee intersect), @(tsee hull),

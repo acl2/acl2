@@ -29,6 +29,12 @@
 
 (define-sk ext-equal (x y)
   :parents (extensionality)
+  :short "Check that two intervals contain the same rationals."
+  :long
+  (xdoc::topstring-p
+   "This is equal to @(tsee equiv),
+    stated with a quantifier over the rationals.
+    It supports the @(tsee extensionality) rule.")
   (forall (r)
     (non-exec
       (equal (inp r x)
@@ -178,6 +184,8 @@
   (xdoc::topstring-p
    "Two intervals are equal exactly when they contain the same rationals.
     Enable this rule to prove an equality that way.
+    The rule @('extensionality-polar') does so
+    only for an equality that is a conclusion of the goal.
     For an operation that is described by its bounds,
     enable @('equal-of-intervals') instead, which compares the bounds.")
   :rule-classes ((:rewrite :backchain-limit-lst (1 1 nil nil)))
