@@ -202,6 +202,11 @@
     "The @('from-axiom') inference rule is implied by [PDL:2].
      It makes every formula in @($\\Phi$) provable.")
    (xdoc::p
+    "The @('from-builtin-formula-axiom')
+     and @('from-builtin-term-axiom')
+     inference rules say that the built-in axioms are always provable.
+     See @(see provability) for a discussion on this.")
+   (xdoc::p
     "The @('propositional') inference rule captures
      the propositional axiom schema in [PDL:5].")
    (xdoc::p
@@ -215,11 +220,6 @@
    (xdoc::p
     "The @('equality-func') inference rule captures
      the equality axiom schema for functions in [PDL:5].")
-   (xdoc::p
-    "The @('from-builtin-formula-axiom')
-     and @('from-builtin-term-axiom')
-     inference rules say that the built-in axioms are always provable.
-     See @(see provability) for a discussion on this.")
    (xdoc::p
     "The @('induction') inference rule
      captures the homonymous rule of inference in [PDL:11].
@@ -241,6 +241,14 @@
                 (formp phi)
                 (set::in phi phiset))
                (provablep phiset phi))
+
+   (from-builtin-formula-axiom ((form-setp phiset)
+                                (member-equal phi (formula-axioms)))
+                               (provablep phiset phi))
+
+   (from-builtin-term-axiom ((form-setp phiset)
+                             (member-equal term (term-axioms)))
+                            (provablep phiset (form-term term)))
 
    (propositional ((form-setp phiset)
                    (formp phi))
@@ -282,14 +290,6 @@
                    (lsymp f)
                    (natp n))
                   (provablep phiset (axiom-schema-equality-for-functions f n)))
-
-   (from-builtin-formula-axiom ((form-setp phiset)
-                                (member-equal phi (formula-axioms)))
-                               (provablep phiset phi))
-
-   (from-builtin-term-axiom ((form-setp phiset)
-                             (member-equal term (term-axioms)))
-                            (provablep phiset (form-term term)))
 
    (induction ((form-setp phiset)
                (ltermp p)
