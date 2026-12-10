@@ -24,6 +24,7 @@
 (include-book "multiply")
 (include-book "reciprocal")
 (include-book "divide")
+(include-book "fty")
 (include-book "integral/top")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

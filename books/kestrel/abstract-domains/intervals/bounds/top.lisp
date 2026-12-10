@@ -22,6 +22,7 @@
 (include-book "integral")
 (include-book "tighten")
 (include-book "round")
+(include-book "fty")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
