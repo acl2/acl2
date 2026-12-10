@@ -111113,6 +111113,13 @@ it."
  in source function @('termination-machine-rec') with comments explaining the
  mistake.</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug in the
+ termination analysis for a function defined with @(see loop$-recursion) when a
+ @(tsee loop$) scion such as @('sum$') is among its @(see ruler-extenders), for
+ example with @(':ruler-extenders :all'): recursive calls in the body of a
+ @(tsee loop$) produced no measure conjectures.  For an example, see @(see
+ community-book) @('system/tests/loop-recursion-ruler-extenders.lisp').</p>
+
  <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug in
  evaluation of @(tsee sync-ephemeral-whs-with-persistent-whs) (and hence of
  @(tsee set-persistent-whs-and-ephemeral-whs)) during proofs, on @(see state)s
