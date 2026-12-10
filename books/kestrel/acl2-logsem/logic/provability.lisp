@@ -32,12 +32,12 @@
      where the provability of formulas is defined
      in the context of a set of formulas,
      which can be viewed as the (explicit and implicit) axioms in the history.
-     We formulate provability as sequents of the form")
+     We formulate provability as judgments of the form")
    (xdoc::@[]
     "\\Phi \\vdash \\phi")
    (xdoc::p
     "where @($\\Phi$) is the set of formulas and @($\\phi$) is the formula.
-     We formalize sequents via a binary predicate,
+     We formalize these judgments via a binary predicate,
      inductively defined via inference rules.")
    (xdoc::p
     "Our inference rules capture
@@ -194,13 +194,12 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "We formalize the sequent @($\\Phi \\vdash \\phi$) (see @(see provability))
+    "We formalize the judgment @($\\Phi \\vdash \\phi$) (see @(see provability))
      as @('(provablep phiset phi)'),
      where @('phiset') is @($\\Phi$)
      and @('phi') is @($\\phi$).")
    (xdoc::p
-    "The @('assumption') inference rule is implied by [PDL:2].
-     It captures the ``nature'' of the sequent.")
+    "The @('assumption') inference rule is implied by [PDL:2].")
    (xdoc::p
     "The @('propositional') inference rule captures
      the propositional axiom schema in [PDL:5].")
