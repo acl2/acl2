@@ -9072,7 +9072,7 @@
           NIL NIL
           '((:EX (CHK-EXC :TYPE-E3NF (:AVX512F)))))
     (INST "VMWRITE" (OP :OP #xF79)
-          (ARG :OP1 '(E Y) :OP2 '(G Y))
+          (ARG :OP1 '(G Y) :OP2 '(E Y))
           'NIL
           '((:UD (UD-LOCK-USED))
             (:GP (GP-CPL-NOT-0))))
