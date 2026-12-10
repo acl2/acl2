@@ -107501,6 +107501,12 @@ Bug Fixes From AI via Eric Smith
   [30m[47msystem/tests/exploit-lambda-guard-typedecl.lisp[0m[0m.
 
   Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that caused [30m[47m[verify-guards][0m[0m, when applied to a theorem, to treat
+  the [lambda] objects in its formula as guard-verified without
+  proving their guard obligations.  For an example, see
+  [community-book] [30m[47msystem/tests/verify-guards-theorem-lambda.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
   caused that allowed [30m[47m[apply$][0m[0m to evaluate the guard of a [lambda]
   object even when that guard calls [30m[47m[sys-call][0m[0m or another function
   that requires an active trust tag (see [defttag]) while no trust
@@ -108010,6 +108016,14 @@ Bug Fixes From AI via Eric Smith
   instantiate locally bound variables.  This soundness bug has been
   fixed: corrected code is in source function [30m[47mtermination-machine-rec[0m[0m
   with comments explaining the mistake.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  in the termination analysis for a function defined with
+  [loop$-recursion] when a [30m[47m[loop$][0m[0m scion such as [30m[47msum$[0m[0m is among its
+  [ruler-extenders], for example with [30m[47m:ruler-extenders :all[0m[0m:
+  recursive calls in the body of a [30m[47m[loop$][0m[0m produced no measure
+  conjectures.  For an example, see [community-book]
+  [30m[47msystem/tests/loop-recursion-ruler-extenders.lisp[0m[0m.
 
   Applied (and checked) AI-suggested fix to eliminate a soundness bug
   in evaluation of [30m[47m[sync-ephemeral-whs-with-persistent-whs][0m[0m (and

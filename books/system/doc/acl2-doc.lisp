@@ -110618,6 +110618,12 @@ it."
  specifically with respect to their @(tsee type) @(see declaration)s.  See
  @('system/tests/exploit-lambda-guard-typedecl.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ caused @(tsee verify-guards), when applied to a theorem, to treat the @(see
+ lambda) objects in its formula as guard-verified without proving their guard
+ obligations.  For an example, see @(see community-book)
+ @('system/tests/verify-guards-theorem-lambda.lisp').</p>
+
  <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug caused
  that allowed @(tsee apply$) to evaluate the guard of a @(see lambda) object
  even when that guard calls @(tsee sys-call) or another function that requires
