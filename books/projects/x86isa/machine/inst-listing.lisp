@@ -8350,7 +8350,7 @@
                :OP3 '(I B))
           '(X86-PSLL-IMM-SSE)
           '((:EX (CHK-EXC :TYPE-7 (:SSE2)))))
-    (INST "VPSLLD"
+    (INST "VPSRLD"
           (OP :OP #xF72
               :VEX '(:0F :NDD :128 :66 :WIG)
               :FEAT '(:AVX)
@@ -8359,7 +8359,7 @@
                :OP2 '(H X)
                :OP3 '(I B))
           NIL '((:EX (CHK-EXC :TYPE-7 (:AVX)))))
-    (INST "VPSLLD"
+    (INST "VPSRLD"
           (OP :OP #xF72
               :VEX '(:0F :NDD :256 :66 :WIG)
               :FEAT '(:AVX2)
@@ -8368,7 +8368,7 @@
                :OP2 '(H X)
                :OP3 '(I B))
           NIL '((:EX (CHK-EXC :TYPE-7 (:AVX2)))))
-    (INST "VPSRAW"
+    (INST "VPSRAD"
           (OP :OP #xF72
               :VEX '(:0F :NDD :128 :66 :WIG)
               :FEAT '(:AVX)
@@ -8377,7 +8377,7 @@
                :OP2 '(H X)
                :OP3 '(I B))
           NIL '((:EX (CHK-EXC :TYPE-7 (:AVX)))))
-    (INST "VPSRAW"
+    (INST "VPSRAD"
           (OP :OP #xF72
               :VEX '(:0F :NDD :256 :66 :WIG)
               :FEAT '(:AVX2)
@@ -8386,7 +8386,7 @@
                :OP2 '(H X)
                :OP3 '(I B))
           NIL '((:EX (CHK-EXC :TYPE-7 (:AVX2)))))
-    (INST "VPSLLW"
+    (INST "VPSLLD"
           (OP :OP #xF72
               :VEX '(:0F :NDD :128 :66 :WIG)
               :FEAT '(:AVX)
@@ -8395,7 +8395,7 @@
                :OP2 '(H X)
                :OP3 '(I B))
           NIL '((:EX (CHK-EXC :TYPE-7 (:AVX)))))
-    (INST "VPSLLW"
+    (INST "VPSLLD"
           (OP :OP #xF72
               :VEX '(:0F :NDD :256 :66 :WIG)
               :FEAT '(:AVX2)
