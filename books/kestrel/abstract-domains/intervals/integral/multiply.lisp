@@ -330,41 +330,33 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrulel inp-of-floor-when-inp-of-arg1-and-tighten
-  (implies (and (rationalp r)
-                (inp (double-rewrite r) (tighten (double-rewrite x))))
-           (inp (acl2::floor r 1) x))
-  :disable inp-of-floor-when-integralp
-  :use (:instance inp-of-floor-when-integralp
-                  (interval (tighten x))))
-
-(defrulel inp-of-ceiling-when-inp-of-arg1-and-tighten
-  (implies (and (rationalp r)
-                (inp (double-rewrite r) (tighten (double-rewrite x))))
-           (inp (acl2::ceiling r 1) x))
-  :disable inp-of-ceiling-when-integralp
-  :use (:instance inp-of-ceiling-when-integralp
-                  (interval (tighten x))))
-
 (defrule inp-of-i*-below-witness-left
   (implies (inp product (* (tighten x) (tighten y)))
            (inp (i*-below-witness-left product x y) x))
-  :enable i*-below-witness-left)
+  :enable (i*-below-witness-left
+           inp-of-floor-when-inp-of-arg1-and-tighten
+           inp-of-ceiling-when-inp-of-arg1-and-tighten))
 
 (defrule inp-of-i*-below-witness-right
   (implies (inp product (* (tighten x) (tighten y)))
            (inp (i*-below-witness-right product x y) y))
-  :enable i*-below-witness-right)
+  :enable (i*-below-witness-right
+           inp-of-floor-when-inp-of-arg1-and-tighten
+           inp-of-ceiling-when-inp-of-arg1-and-tighten))
 
 (defrule inp-of-i*-above-witness-left
   (implies (inp product (* (tighten x) (tighten y)))
            (inp (i*-above-witness-left product x y) x))
-  :enable i*-above-witness-left)
+  :enable (i*-above-witness-left
+           inp-of-floor-when-inp-of-arg1-and-tighten
+           inp-of-ceiling-when-inp-of-arg1-and-tighten))
 
 (defrule inp-of-i*-above-witness-right
   (implies (inp product (* (tighten x) (tighten y)))
            (inp (i*-above-witness-right product x y) y))
-  :enable i*-above-witness-right)
+  :enable (i*-above-witness-right
+           inp-of-floor-when-inp-of-arg1-and-tighten
+           inp-of-ceiling-when-inp-of-arg1-and-tighten))
 
 (defrule <=-of-*-of-i*-below-witness-left-and-i*-below-witness-right
   (implies (inp product (* (tighten x) (tighten y)))

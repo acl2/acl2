@@ -157,7 +157,15 @@
      of every integer in the first interval
      by every nonzero integer in the second.
      For instance, @('ifloor') of @($[1, 10]$) by @($[-1, 2]$)
-     is @($[-10, 10]$).")))
+     is @($[-10, 10]$).
+     Like multiplication, they are not precise:
+     @('ifloor') of @($[10, 10]$) by @($[1, 2]$) is @($[5, 10]$),
+     and only @('5') and @('10') are such quotients.
+     Every integer in the result does lie between two of the quotients
+     (see @(tsee ifloor-below-witness-left)
+     and @(tsee ifloor-above-witness-left),
+     and likewise for @('itruncate')),
+     so no smaller interval contains them all.")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

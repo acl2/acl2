@@ -261,6 +261,24 @@
   :rule-classes :forward-chaining
   :by inp-when-inp-of-arg1-and-tighten)
 
+(defruled inp-of-floor-when-inp-of-arg1-and-tighten
+  (implies (and (rationalp r)
+                (inp (double-rewrite r)
+                     (tighten (double-rewrite interval))))
+           (inp (acl2::floor r 1) interval))
+  :disable inp-of-floor-when-integralp
+  :use (:instance inp-of-floor-when-integralp
+                  (interval (tighten interval))))
+
+(defruled inp-of-ceiling-when-inp-of-arg1-and-tighten
+  (implies (and (rationalp r)
+                (inp (double-rewrite r)
+                     (tighten (double-rewrite interval))))
+           (inp (acl2::ceiling r 1) interval))
+  :disable inp-of-ceiling-when-integralp
+  :use (:instance inp-of-ceiling-when-integralp
+                  (interval (tighten interval))))
+
 (defruled not-equal-of-tighten-and-empty-when-inp
   (implies (and (inp i interval)
                 (integerp i))
