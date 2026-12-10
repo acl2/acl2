@@ -2514,3 +2514,142 @@
             (ascii "micro") (identifier-allowed-ranges *v17*) *v17*)))
 (test (not (chunk-above-highly-restrictive-p
             *stroka-cyrillic* (identifier-allowed-ranges *v17*) *v17*)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Visibly mixed-script chunks: the check that is enough
+; for no string to satisfy the conditions for a chunk.
+; That the chunks of the table of the specification
+; are visibly mixed-script is a theorem of the library.
+
+; The code points of the canonical decompositions
+; of the allowed code points are allowed code points,
+; conjoining jamo, and a few more.
+; U+0313 COMBINING COMMA ABOVE is allowed in Unicode 16.0.0 only;
+; it is in the decomposition of U+1FA0, which is allowed.
+
+(test (allowed-decomposition-p #x0061 *v17*))
+(test (not (identifier-allowed-p #x1100 *v17*)))
+(test (allowed-decomposition-p #x1100 *v17*))
+(test (identifier-allowed-p #x0313 *v16*))
+(test (not (identifier-allowed-p #x0313 *v17*)))
+(test (allowed-decomposition-p #x0313 *v17*))
+(test (identifier-allowed-p #x1FA0 *v17*))
+(test (equal (decomposition #x1FA0 nil *v17*) '(#x03C9 #x0313 #x0345)))
+(test (allowed-decomposition-listp (nfd '(#x1FA0 #xAC00) *v17*) *v17*))
+(test (not (identifier-allowed-listp (nfd '(#x1FA0 #xAC00) *v17*) *v17*)))
+
+; Each of the few more code points is not allowed,
+; and is in the canonical decomposition of an allowed code point:
+; here each is paired with one.
+
+(defun exception-sources-p (pairs ver)
+  (declare (xargs :mode :program))
+  (or (endp pairs)
+      (and (not (identifier-allowed-p (car (car pairs)) ver))
+           (member-equal (car (car pairs))
+                         (allowed-decomposition-exceptions ver))
+           (identifier-allowed-p (cdr (car pairs)) ver)
+           (member-equal (car (car pairs))
+                         (decomposition (cdr (car pairs)) nil ver))
+           (exception-sources-p (cdr pairs) ver))))
+
+(defconst *exception-sources-v16*
+  '((#x01B7 . #x01EE) (#x0292 . #x01EF) (#x0DDF . #x0DDE)))
+
+(defconst *exception-sources-v17*
+  '((#x0313 . #x1FA0) (#x0314 . #x1FA1) (#x032D . #x1E12)
+    (#x0342 . #x1FA6) (#x0345 . #x1FA0) (#x0653 . #x0622)
+    (#x09D7 . #x09CC) (#x0B57 . #x0B4C) (#x0BD7 . #x0B94)
+    (#x0C56 . #x0C48) (#x0CD5 . #x0CC0) (#x0CD6 . #x0CC8)
+    (#x0DDF . #x0DDE) (#x3099 . #x304C) (#x309A . #x3071)))
+
+(test (exception-sources-p *exception-sources-v16* *v16*))
+(test (equal (strip-cars *exception-sources-v16*)
+             (allowed-decomposition-exceptions *v16*)))
+(test (exception-sources-p *exception-sources-v17* *v17*))
+(test (equal (strip-cars *exception-sources-v17*)
+             (allowed-decomposition-exceptions *v17*)))
+(test (exception-sources-p *exception-sources-v17* *v18*))
+(test (equal (strip-cars *exception-sources-v17*)
+             (allowed-decomposition-exceptions *v18*)))
+
+; U+1D42D MATHEMATICAL BOLD SMALL T and U+00B5 MICRO SIGN are not
+; among those code points.
+
+(test (not (allowed-decomposition-p #x1D42D *v17*)))
+(test (not (allowed-decomposition-p #x00B5 *v17*)))
+
+; The scripts that come with a writing system that uses several scripts.
+
+(test (script-with-writing-system-p (script-han) *v16*))
+(test (script-with-writing-system-p (script-katakana) *v17*))
+(test (not (script-with-writing-system-p (script-latin) *v17*)))
+(test (script-with-writing-system-p (script-latin) *v18*))
+(test (not (script-with-writing-system-p (script-greek) *v18*)))
+
+; A code point of a string that satisfies the conditions,
+; when Greek is in the resolved script set of the string:
+; a Greek letter and a digit, which is Common, pass the check;
+; a Latin letter and the mathematical letter do not.
+
+(defconst *greek* (writing-system-script (script-greek)))
+
+(test (chunk-witness-code-point-p #x03B1 *greek* *v17*))
+(test (chunk-witness-code-point-p #x0031 *greek* *v17*))
+(test (not (chunk-witness-code-point-p #x0061 *greek* *v17*)))
+(test (not (chunk-witness-code-point-p #x1D42D *greek* *v17*)))
+
+; The code points that give a code point of a skeleton:
+; U+03BF GREEK SMALL LETTER OMICRON gives the letter o,
+; the mathematical letter gives the letter t,
+; U+03C4 GREEK SMALL LETTER TAU does not,
+; and a left parenthesis gives itself and, as its mirroring glyph,
+; a right parenthesis.
+
+(test (skeleton-source-p #x03BF #x006F *v17*))
+(test (skeleton-source-p #x1D42D #x0074 *v17*))
+(test (not (skeleton-source-p #x03C4 #x0074 *v17*)))
+(test (skeleton-source-p #x0028 #x0028 *v17*))
+(test (skeleton-source-p #x0028 #x0029 *v17*))
+
+; So the letter t is out of reach of Greek, and the letter o is not.
+; U+0394 GREEK CAPITAL LETTER DELTA is out of reach of Latin.
+
+(test (skeleton-code-point-out-of-reach-p #x0074 *greek* *v17*))
+(test (not (skeleton-code-point-out-of-reach-p #x006F *greek* *v17*)))
+(test (skeleton-code-point-out-of-reach-p
+       #x0394 (writing-system-script (script-latin)) *v17*))
+
+; U+0394 GREEK CAPITAL LETTER DELTA followed by the letter t:
+; its scripts, Greek and Latin, are blocked.
+; U+0394 followed by the mathematical letter
+; satisfies the conditions (a) to (c) for it.
+
+(defconst *delta-t* '(#x0394 #x0074))
+
+(test (chunk-scripts-blocked-p *delta-t* *ltr* *v17*))
+(test (chunk-script-witness-p '(#x0394 #x1D42D) *delta-t* *ltr* *v17*))
+(test (not (allowed-decomposition-listp (nfd '(#x0394 #x1D42D) *v17*)
+                                        *v17*)))
+
+; A chunk that is confusing is not blocked.
+
+(test (not (chunk-scripts-blocked-p *stroka* *ltr* *v17*)))
+
+; "micro" followed by U+15AF CANADIAN SYLLABICS AIVILIK B
+; is blocked from Unicode 18.0.0 on.
+; Its skeleton is "rnicrob", and the letter r
+; is out of reach of Canadian Aboriginal.
+
+(test (not (chunk-scripts-blocked-p *micro-b* *ltr* *v17*)))
+(test (chunk-scripts-blocked-p *micro-b* *ltr* *v18*))
+(test (equal (bidi-skeleton *micro-b* *ltr* *v18*) (ascii "rnicrob")))
+(test (skeleton-code-point-out-of-reach-p
+       #x0072 (writing-system-script (script-canadian-aboriginal)) *v18*))
+
+; A Han character followed by a Latin letter is blocked:
+; Han comes with writing systems,
+; and the Han character is out of reach of Latin.
+
+(test (chunk-scripts-blocked-p '(#x4E00 #x0061) *ltr* *v17*))

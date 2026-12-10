@@ -609,7 +609,12 @@
       and the three chunks that the specification gives as confusing
       are proved to be so,
       one of them in Unicode 16.0.0 and 17.0.0 only:
-      see @(see confusing-identifier-chunks)."))
+      see @(see confusing-identifier-chunks).
+      A condition that can be evaluated
+      is proved to be enough for a chunk to be visibly mixed-script,
+      and the three chunks that the specification gives
+      as visibly mixed-script are proved to be so:
+      see @(see visibly-mixed-script-chunks)."))
    (xdoc::p
     "From [UTS #51], Unicode Emoji:")
    (xdoc::ul
@@ -923,10 +928,11 @@
       a function that decides whether a chunk of an identifier
       is confusing [UTS #55, Section 5.1.2.2]:
       the library has the definition,
-      and deciding it needs a search among the strings
+      a condition that is enough for a chunk to be confusing
+      and one that is enough for it to be visibly mixed-script;
+      deciding it needs a search among the strings
       that are confusable with the chunk
       that is proved to miss none;
-      so no chunk is proved to be visibly mixed-script;
       the order in which source code is displayed
       [UTS #55, Section 4.1],
       with the insertion of isolates that the specification

@@ -185,7 +185,8 @@ validated.
 | `restriction-levels` | The restriction levels of UTS #39, from ASCII-Only to Unrestricted, with the identifier profile as a parameter (`detect-restriction-level`); the sets of scripts that cover a list (`scripts-cover-p`) and the Recommended scripts of UAX #31 (`recommended-scripts`), which they use; and the proof that the logical process of UTS #39 computes them (`detect-restriction-level-by-process-correct`). |
 | `potential-mixed-script-confusables` | The characters that the Rust crate `unicode-security` calls potential mixed-script confusables (`potential-mixed-script-confusable-p`), which the crate derives from the prototypes, `Identifier_Status` and `Script` by rules of its own.  The set of each version is computed from the rules when the book is certified, with the proof that it is the set that the rules give. |
 | `identifier-chunks` | The identifier word boundaries of UTS #55 (`identifier-word-boundary-p`) and the chunks of an identifier (`identifier-chunks`), with the proofs that the chunks put together are the identifier and that no chunk is empty. |
-| `confusing-chunks` | The confusing and the visibly mixed-script identifier chunks of UTS #55, Section 5.1.2.2 (`confusing-chunk-p`, `visibly-mixed-script-chunk-p`, `identifier-has-confusing-chunk-p`), and the General Security Profile of UTS #39 for a string, in which canonical equivalence applies (`general-security-profile-p`).  These predicates have a quantifier and are not executable.  The conditions on a string that are executable (`chunk-script-witness-p`), with the proofs that a string that satisfies them and is in the profile makes a chunk confusing, that such a string has only scripts in its resolved script set, and so, from 18.0.0 on, not Latin; and that the three chunks that UTS #55 gives as confusing are confusing, one of them in 16.0.0 and 17.0.0 only.  No function decides these predicates, and no chunk is proved to be visibly mixed-script. |
+| `confusing-chunks` | The confusing and the visibly mixed-script identifier chunks of UTS #55, Section 5.1.2.2 (`confusing-chunk-p`, `visibly-mixed-script-chunk-p`, `identifier-has-confusing-chunk-p`), and the General Security Profile of UTS #39 for a string, in which canonical equivalence applies (`general-security-profile-p`).  These predicates have a quantifier and are not executable.  The conditions on a string that are executable (`chunk-script-witness-p`), with the proofs that a string that satisfies them and is in the profile makes a chunk confusing, that such a string has only scripts in its resolved script set, and so, from 18.0.0 on, not Latin; and that the three chunks that UTS #55 gives as confusing are confusing, one of them in 16.0.0 and 17.0.0 only.  No function decides these predicates. |
+| `visibly-mixed-script-chunks` | A condition on an identifier chunk that is executable (`chunk-scripts-blocked-p`) and that is proved to be enough for no string to satisfy the conditions of UTS #55, Section 5.1.2.2, for the chunk, so that the chunk is visibly mixed-script if its restriction level is above Highly Restrictive.  For each script of the chunk, either the script comes with a writing system that uses several scripts, or a check on every code point shows that some code point of the skeleton of the chunk is in the skeleton of no string that is in the General Security Profile and whose resolved script set has the script.  With it, the three chunks that UTS #55 gives as visibly mixed-script are proved to be so in each version, and `micro` followed by U+15AF, which UTS #55 gives as confusing, is proved to be visibly mixed-script from 18.0.0 on.  A condition that every string in the General Security Profile satisfies (`allowed-decomposition-listp` of its NFD form), and the proof that a code point is in the internal skeleton of two lists put together exactly when it is in that of one of them. |
 | `grapheme-clusters` | The rules of UAX #29, Section 3.1.1, for the boundaries of grapheme clusters (`grapheme-boundary-rule-at`, `grapheme-boundary-p`), with the form of rule GB9c of each version, and the extended grapheme clusters of a list of code points (`grapheme-clusters`), with the proofs that no cluster is empty, that the clusters put together are the list, and that the clusters are the pieces between the positions whose rules make a boundary (`grapheme-pieces`).  The legacy grapheme clusters (`legacy-grapheme-boundary-p`, `legacy-grapheme-clusters`), whose rules leave out GB9a, GB9b and GB9c, with the proof that every boundary of the extended clusters is a boundary of the legacy ones. |
 | `grapheme-clusters-normalization` | The grapheme clusters of canonically equivalent lists (UAX #29, Section 3): the proof that for a list without U+21AE the clusters of its NFD form are the NFD forms of its clusters, for the extended clusters (`grapheme-clusters-of-nfd`) and the legacy ones (`legacy-grapheme-clusters-of-nfd`), so that canonical equivalents without U+21AE have clusters that are canonical equivalents one by one, and a list with U+21AE for which that fails.  The features of UAX #29, Section 6.1: no boundary between two nonspacing marks, nor between a base character and a nonspacing mark after it, in both variants. |
 | `grapheme-cluster-regexes` | The regular expressions of the grapheme clusters of UAX #29, Tables 1b and 1c, for each version (`legacy-grapheme-cluster-regex`, `extended-grapheme-cluster-regex`), as values of a type of regular expressions over sets of code points (`regex`, `regex-set`), with their matches in the order in which a backtracking matcher tries them (`regex-match-lengths`), so that the first match is the first, and the clusters that a regular expression determines (`regex-clusters`).  That these are the clusters of the rules is proved in `grapheme-cluster-regex-equivalence`. |
@@ -949,6 +950,40 @@ About the chunks of an identifier (UTS #55):
   `not-chunk-script-witness-p-when-ascii-from-v18.0.0`: from 18.0.0 on,
   no string whose resolved script set has Latin satisfies the
   conditions, and so no ASCII string does.
+  `not-chunk-script-witness-p-when-script-with-writing-system`, in
+  `visibly-mixed-script-chunks`: the same in every version for Han,
+  Bopomofo, Hiragana, Katakana and Hangul, which come with `Hanb`,
+  `Jpan` or `Kore` (`script-with-writing-system-p`).
+- `not-chunk-witness-p-when-chunk-scripts-blocked-p`: no string
+  satisfies the four conditions for a chunk whose scripts are all
+  blocked (`chunk-scripts-blocked-p`, which is executable): each script
+  of the `Script_Extensions` of the chunk comes with a writing system
+  that uses several scripts, or some code point of the bidirectional
+  skeleton of the chunk is in the internal skeleton of no code point,
+  and of no mirroring glyph of one, that has the script in its augmented
+  script set and whose canonical decomposition has only code points that
+  satisfy `allowed-decomposition-p` (see below).
+  `visibly-mixed-script-chunk-p-when-chunk-scripts-blocked-p`,
+  `not-confusing-chunk-p-when-chunk-scripts-blocked-p`: so such a chunk
+  is visibly mixed-script if its restriction level is above Highly
+  Restrictive, and it is not confusing.
+  `visibly-mixed-script-chunk-examples`: the three chunks that the
+  specification gives as visibly mixed-script are so in each version;
+  `micro` followed by U+15AF is confusing exactly in 16.0.0 and 17.0.0,
+  and visibly mixed-script exactly in 18.0.0; and U+0394 followed by
+  U+1D42D MATHEMATICAL BOLD SMALL T satisfies the conditions (a) to (c)
+  for U+0394 followed by the letter t and is not in the General Security
+  Profile.
+- `allowed-decomposition-listp-of-nfd-when-general-security-profile-p`:
+  every code point of the NFD form of a string in the General Security
+  Profile is allowed, or is a conjoining jamo, or is one of three code
+  points in 16.0.0 and fifteen in 17.0.0 and 18.0.0
+  (`allowed-decomposition-p`, `allowed-decomposition-exceptions`).  The
+  proof checks, on every code point, that the canonical decomposition of
+  an allowed code point has only such code points.
+  `member-equal-of-internal-skeleton-of-append`: a code point is in the
+  internal skeleton of two lists put one after the other exactly when it
+  is in the internal skeleton of one of the two.
 - `general-security-profile-p-when-identifier-allowed-listp`,
   `general-security-profile-p-when-nfc-is-allowed`,
   `general-security-profile-p-when-nfd-is-allowed`: a string is in the
@@ -1689,6 +1724,7 @@ supported version, and nothing else of this library.
 | `potential-mixed-script-confusable-p`, `potential-mixed-script-confusable-ranges` | `potential-mixed-script-confusables` | `confusables`, `identifier-status`, `scripts`, `range-operations`, and the books that those load | `confusables`, `identifier-status`, `identifier-type`, `scripts`, `script-extensions` |
 | `identifier-word-boundary-p`, `identifier-chunks` | `identifier-chunks` | `general-category`, `scripts`, `range-operations`, and the books that those load | `derived-general-category`, `scripts`, `script-extensions` |
 | `confusing-chunk-p`, `visibly-mixed-script-chunk-p`, `identifier-has-confusing-chunk-p`, `chunk-script-witness-p`, `general-security-profile-p` | `confusing-chunks` | `identifier-chunks`, `restriction-levels`, `bidi-skeleton`, `potential-mixed-script-confusables`, and the books that those load | the tables of those books |
+| `chunk-scripts-blocked-p`, `allowed-decomposition-listp`, `script-with-writing-system-p` | `visibly-mixed-script-chunks` | `confusing-chunks`, and the books that it loads | the tables of those books |
 | `grapheme-extend-p`, `other-grapheme-extend-p` | `grapheme-extend` | `general-category`, `range-operations`, `range-trees`, and the books that those load | `derived-core-properties`, `prop-list`, `derived-general-category` |
 | `code-point-indic-conjunct-break`; the type `indic-conjunct-break` | `indic-conjunct-break` | `code-points`, `versions`, `ranges`, `range-trees`, `range-operations` | `derived-core-properties` |
 | `code-point-grapheme-cluster-break`, `grapheme-cluster-break-ranges`; the type `grapheme-cluster-break` | `grapheme-cluster-break` | `grapheme-cluster-break-tables`, `grapheme-extend`, `emoji`, `default-ignorable`, `prepended-concatenation-marks`, `hangul`, and the books that those load | `grapheme-break-property`, and the tables of those books |
@@ -2323,6 +2359,17 @@ For example 19.0.0:
      the revision of UTS #39 for the new version changes the augmented
      script sets again; then the statement has to say what holds in
      the new version.
+   - `allowed-decomposition-exceptions`, in
+     `visibly-mixed-script-chunks`, lists for each version the code
+     points that are not allowed, that are not conjoining jamo, and
+     that the canonical decompositions of allowed code points have.
+     Give the new version the list of the version before.  The check
+     after it fails if the new version needs more; find them by looking
+     for the allowed code points of `IdentifierStatus.txt` whose
+     canonical decomposition has a code point that is not allowed.
+     `visibly-mixed-script-chunk-examples`, in the same book, says in
+     which versions four chunks are visibly mixed-script; it fails for
+     the same reasons as `confusing-chunk-examples`.
    - `bidi-mirrored-p-of-later-version` fails if the new version gives
      `Bidi_Mirrored` to a code point that was assigned before, or takes
      it away; the stability policies allow that.
@@ -3626,8 +3673,11 @@ all the evidence there is that the definition is the one the
 specification means.  The confusing chunks are not compared with another
 implementation either: of the six examples of the table of Section
 5.1.2.2, the three confusing ones are theorems
-(`confusing-chunk-examples`), and the three visibly mixed-script ones
-are not proved.  The file
+(`confusing-chunk-examples`), and so are the three visibly mixed-script
+ones (`visibly-mixed-script-chunk-examples`); one of the confusing ones
+is confusing in 16.0.0 and 17.0.0 and visibly mixed-script in 18.0.0
+(see "Issues found in the specifications and in other software").  The
+file
 `confusablesSummary.txt` of UTS #39 is not used as a test: its groups of
 look-alike strings are not the classes of strings with the same skeleton
 (by the second implementation, 73 of its 3,417 groups in 17.0.0, and 31
@@ -3963,9 +4013,20 @@ UTS #55 is at revision 5, of 2024, which has no proposed update.
   `not-chunk-script-witness-p-when-writing-system-in-resolved-script-set`
   in `confusing-chunks`): `microb` and `MIKPA` satisfy the conditions for
   their chunks in 16.0.0 and 17.0.0 and not in 18.0.0
-  (`confusing-chunk-examples`).  Whether `micro` followed by U+15AF is
-  confusing in 18.0.0, through another string, is not proved either
-  way.  The six chunks of the table of UTS #55 all have a restriction
+  (`confusing-chunk-examples`).  For `MIKR` followed by `A` the
+  all-Greek string still satisfies them, so that chunk is confusing in
+  each version.  For `micro` followed by U+15AF no string satisfies them
+  in 18.0.0: the chunk is confusing in 16.0.0 and 17.0.0, and by the
+  definition as it is written it is visibly mixed-script in 18.0.0
+  (`visibly-mixed-script-chunk-examples` in
+  `visibly-mixed-script-chunks`), which is not what the table of
+  UTS #55 says of it.  The scripts of the chunk are Latin and Canadian
+  Aboriginal.  Latin is excluded as above.  The skeleton of the chunk is
+  `rnicrob`, and its first letter is in the internal skeleton of no code
+  point that has Canadian Aboriginal in its augmented script set and
+  whose canonical decomposition satisfies `allowed-decomposition-listp`
+  (`skeleton-code-point-out-of-reach-p`; the tests have this case).
+  The six chunks of the table of UTS #55 all have a restriction
   level above Highly Restrictive, as it says
   (`restriction-level-examples`).
 
@@ -4289,7 +4350,7 @@ for the type of the levels, the books of `Numeric_Type` and
 which 28 are for the runs and for the functions of the type that are not
 turned off, the books of the named sequences, of the case pairs, of
 the expansion factors and of the constraints on the decomposition
-mappings 23, and the book of the confusing chunks 16.
+mappings 23, and the two books of the confusing chunks 40.
 
 ## Performance
 
@@ -4388,6 +4449,9 @@ UTF-32, the decoder of UTF-8, and the checks of well-formedness, go
 through their input once and are tail recursive in execution: decoding
 three million UTF-16 code units takes about a fifth of a second, and
 decoding three million UTF-8 bytes about a quarter of a second.
+The check `chunk-scripts-blocked-p` goes through all the code points
+once for each script of the chunk that it blocks with a code point of
+the skeleton, which takes about a third of a second each time.
 
 The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 110
@@ -4396,8 +4460,8 @@ seconds and allocates 42 MB.  Including `top` takes about 9 seconds, of
 which about 4 go to the data books, and the certificates of the library
 take about 60 MB.
 
-Certifying all the 306 books from scratch, the tests and the generated
-tables included, takes about eleven minutes with two jobs
+Certifying all the 307 books from scratch, the tests and the generated
+tables included, takes about twelve minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about twenty to thirty-five seconds each:
 `script-tables` (the type of the scripts is a tagged sum with 179 cases),

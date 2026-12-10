@@ -85,6 +85,7 @@
 (include-book "potential-mixed-script-confusables")
 (include-book "identifier-chunks")
 (include-book "confusing-chunks")
+(include-book "visibly-mixed-script-chunks")
 (include-book "name-tables")
 (include-book "names")
 (include-book "name-aliases")
@@ -257,7 +258,12 @@
       one of them in Unicode 16.0.0 and 17.0.0 only,
       and the General Security Profile for a string,
       in which canonical equivalence applies:
-      see @(see confusing-identifier-chunks).")
+      see @(see confusing-identifier-chunks).
+      A condition that can be evaluated
+      and that is enough for a chunk to be visibly mixed-script,
+      with the proof that the chunks
+      that the specification gives as visibly mixed-script are so:
+      see @(see visibly-mixed-script-chunks).")
     (xdoc::li
      "The four normalization forms, which are
       Normalization Forms D, C, KD and KC (NFD, NFC, NFKD and NFKC),

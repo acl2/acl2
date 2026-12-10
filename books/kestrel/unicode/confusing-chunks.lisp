@@ -78,13 +78,15 @@
      the third in Unicode 16.0.0 and 17.0.0 only.")
    (xdoc::p
     "The library has no function that decides
-     whether a chunk is confusing,
-     and it does not prove that a chunk is visibly mixed-script:
+     whether a chunk is confusing:
      that needs a search among all the strings
      that are confusable with the chunk,
      with a proof that the search misses none.
-     The three chunks that the specification gives
-     as visibly mixed-script are not proved to be so.")
+     It has a condition that can be evaluated
+     and that is enough for a chunk to be visibly mixed-script:
+     see @(see visibly-mixed-script-chunks).
+     With it, the three chunks that the specification gives
+     as visibly mixed-script are proved to be so.")
    (xdoc::p
     "Two things about the conditions as they are written.")
    (xdoc::ul
@@ -117,7 +119,9 @@
       U+15AF CANADIAN SYLLABICS AIVILIK B as confusing,
       because it is confusable with the Latin @('microb');
       from Unicode 18.0.0 on,
-      @('microb') does not satisfy (c) for that chunk.")))
+      @('microb') does not satisfy (c) for that chunk,
+      and no string satisfies the four conditions for it:
+      see @(see visibly-mixed-script-chunk-examples).")))
   :order-subtopics t
   :default-parent t)
 
@@ -153,7 +157,10 @@
      that the code points of the list are allowed,
      that those of its Normalization Form C are,
      and that those of its Normalization Form D are.
-     None of the three is necessary: see the examples there."))
+     None of the three is necessary: see the examples there.
+     A condition that can be evaluated
+     and that every list in the profile satisfies is in
+     @(see general-security-profile-necessary-condition)."))
   (exists (allowed)
           (and (code-point-listp allowed)
                (identifier-allowed-listp allowed ver)
@@ -577,7 +584,10 @@
      gives two chunks as confusable with an all-Latin string;
      from Unicode 18.0.0 on, those two strings
      do not satisfy the conditions as they are written
-     (see @(see confusing-chunk-examples))."))
+     (see @(see confusing-chunk-examples)).
+     See @(see scripts-with-writing-systems)
+     for the scripts that come with a writing system
+     in every supported version."))
 
   (defrulel not-script-set-within-scripts-p-when-not-script
     (implies (and (script-set-in system set)
@@ -727,16 +737,17 @@
       condition (c), because its resolved script set
       has @('Hntl') as well as Latin
       (see @(see chunk-witnesses-have-scripts-only)).
-      Whether another string satisfies the conditions for this chunk
-      in Unicode 18.0.0 is not proved here either way."))
+      No other string satisfies the conditions for this chunk
+      from Unicode 18.0.0 on:
+      see @(see visibly-mixed-script-chunk-examples)."))
    (xdoc::p
     "The three chunks that the specification gives
      as visibly mixed-script are
      U+0394 followed by the letter t;
      U+03BC, U+044D and the letters o and w;
      and @('HTTP') followed by a word in Devanagari.
-     That no string satisfies the conditions for them is not proved:
-     see @(see confusing-identifier-chunks).")
+     That no string satisfies the conditions for them
+     is proved in @(see visibly-mixed-script-chunk-examples).")
    (xdoc::p
     "The last conjunct is about an identifier:
      @('HTTP') followed by the first chunk above
