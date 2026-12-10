@@ -39,10 +39,10 @@
 ; are.  Extra-grammatical side conditions say which reading is the one
 ; that rustc's parser makes, and record where rustc's parser accepts
 ; less than the rules.  They are numbered after those of the lexical
-; grammar, and each is stated by predicates on abstract syntax trees
-; (see grammaticality.lisp), which depend on the place of a construct:
-; on whether a type may have bounds there, and on the tokens that
-; follow the construct.
+; grammar, and each but the last is stated by predicates on abstract
+; syntax trees (see grammaticality.lisp), which depend on the place of
+; a construct: on whether a type may have bounds there, and on the
+; tokens that follow the construct.
 ;
 ; [SC17] Constructs take all they can: an optional part or a repetition
 ;       of a rule is not left out where the tokens that follow can
@@ -120,6 +120,7 @@
 ;       empty group in parentheses, as in x.await(); a lifetime after "&" or
 ;       "&&"; the identifier "not" followed by a token that can start
 ;       an expression and not continue one; "move" before "async"; a
+;       label that is 'static or '_, which are lifetimes only; a
 ;       label after "break" followed by ":", and an operand of "break"
 ;       that is a path of one segment followed by an expression; an
 ;       identifier, a keyword, or "_" after "continue"; a qualified
@@ -228,6 +229,18 @@
 ;       not followed by a group in parentheses that is (crate), (self),
 ;       or (super), or that starts with "in", which rustc's parser reads
 ;       as the restriction of the visibility.
+; [SC31] Reserved names of lifetimes: a lifetime, and a label, that is
+;       not raw does not have the name of a keyword of the edition,
+;       strict or reserved, other than 'static: 'fn is not a lifetime,
+;       and 'gen is one in the edition 2021 and not in the edition 2024.
+;       rustc's parser reports each of them (rustc's expect_lifetime
+;       and eat_label).  This is the one side condition that depends on
+;       the edition and that the tokens do not settle: an identifier
+;       token is not a keyword of its edition [SC6], but a lifetime
+;       token is the same in both editions.  So it is not among the
+;       predicates of grammaticality.lisp, which do not take the
+;       edition: it is stated on abstract syntax trees with the edition
+;       (see reserved-lifetimes.lisp) and checked after the parser.
 
 ;-------------------------------------------------------------------------------
 ; Tokens
@@ -242,10 +255,10 @@ identifier = identifier-or-keyword ; [SC6]
 
 ; The Reference's Lifetime is LIFETIME_OR_LABEL, 'static, or '_, and
 ; its LIFETIME_OR_LABEL leaves out the names that are keywords.
-; rustc's parser takes any lifetime token, such as 'fn, and a later
-; check rejects the names that are keywords; we follow rustc's parser.
+; Here a lifetime is any lifetime token, such as 'fn, and the names
+; that are keywords of the edition are left out by [SC31].
 
-lifetime = lifetime-token
+lifetime = lifetime-token ; [SC31]
 
 ; The Reference's TUPLE_INDEX is an integer literal, and says which of
 ; them name which fields.  rustc's parser takes any integer literal
@@ -818,9 +831,9 @@ closure-param = *outer-attribute pattern-no-top-alt [ ":" type ]
 async-block-expression = %s"async" [ %s"move" ] block-expression
 
 ; The Reference's label is a lifetime whose name is not a keyword.
-; rustc's parser takes any lifetime token there, and rejects the names
-; that are reserved in the edition; that check is after the parser,
-; which does not depend on the edition.
+; Here a label is a lifetime token other than 'static and '_ [SC23],
+; and the names that are keywords of the edition are left out by
+; [SC31], as for lifetimes.
 
 continue-expression = %s"continue" [ lifetime ] ; [SC23]
 
