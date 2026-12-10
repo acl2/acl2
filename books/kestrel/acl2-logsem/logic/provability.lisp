@@ -216,8 +216,9 @@
     "The @('equality-func') inference rule captures
      the equality axiom schema for functions in [PDL:5].")
    (xdoc::p
-    "The @('axiom-formula') and @('axiom-term') inference rules
-     say that the built-in axioms are always provable.
+    "The @('from-builtin-formula-axiom')
+     and @('from-builtin-term-axiom')
+     inference rules say that the built-in axioms are always provable.
      See @(see provability) for a discussion on this.")
    (xdoc::p
     "The @('induction') inference rule
@@ -282,13 +283,13 @@
                    (natp n))
                   (provablep phiset (axiom-schema-equality-for-functions f n)))
 
-   (axiom-formula ((form-setp phiset)
-                   (member-equal phi (formula-axioms)))
-                  (provablep phiset phi))
+   (from-builtin-formula-axiom ((form-setp phiset)
+                                (member-equal phi (formula-axioms)))
+                               (provablep phiset phi))
 
-   (axiom-term ((form-setp phiset)
-                (member-equal term (term-axioms)))
-               (provablep phiset (form-term term)))
+   (from-builtin-term-axiom ((form-setp phiset)
+                             (member-equal term (term-axioms)))
+                            (provablep phiset (form-term term)))
 
    (induction ((form-setp phiset)
                (ltermp p)
