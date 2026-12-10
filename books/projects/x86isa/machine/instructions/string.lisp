@@ -747,7 +747,7 @@
      but not the actual operands, which are always implicit."))
 
   ;; AA STOSB:             Store AL         at address DI or EDI or RDI
-  ;; AB STOSW/STOSD/STOSQ: Store AX/EAX/RDX at address DI or EDI or RDI
+  ;; AB STOSW/STOSD/STOSQ: Store AX/EAX/RAX at address DI or EDI or RDI
 
   :returns (x86 x86p :hyp (x86p x86))
 
