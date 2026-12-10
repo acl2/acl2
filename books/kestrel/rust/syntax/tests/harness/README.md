@@ -105,12 +105,19 @@ also take the strings of the unit tests of `tests/parser.lisp`
 in those places;
 `gen_parse_tests.py` reads that file from `../parser.lisp`,
 or from the file that the environment variable `UNIT_TESTS` names.
+With a second argument, the file of whole files that `gen_files.py` writes
+(see "Whole files" below),
+`gen_parse_tests.py` adds the category `files`:
+each whole file as the items of a module,
+which is what a source file is.
 The steps are those of the short inputs of the lexer,
 with other scripts and other names in `$DATA`.
 
-1. Generate the inputs (only after adding a category to `gen_parse_tests.py`):
+1. Generate the inputs (only after adding a category to `gen_parse_tests.py`,
+   or after a change to the unit tests, whose categories then need
+   their results from rustc again: move the old ones away):
 
-       python3 gen_parse_tests.py $DATA/parse-tests
+       python3 gen_parse_tests.py $DATA/parse-tests $DATA/files.json
 
 2. Run them through rustc.
    Categories that already have a result file are skipped;
@@ -125,7 +132,7 @@ with other scripts and other names in `$DATA`.
        python3 to_acl2.py $DATA/parse-tests.lsp $DATA/parse-tests
 
 4. Run them through the ACL2 lexer, tokenizer, token-tree builder, and parser
-   (a few seconds each):
+   (about half a minute each):
 
        (rust$::rv-go-parse "/data/parse-tests.lsp" "/data/parse-acl2-2021.lsp" (rust::edition-2021) state)
        (rust$::rv-go-parse "/data/parse-tests.lsp" "/data/parse-acl2-2024.lsp" (rust::edition-2024) state)
@@ -536,9 +543,17 @@ the parser returns the same tree from the tree's own token trees;
 and the derivation of the tree matches the grammar.
 It writes `:lex`, `:unbal`, or `:parse` when the lexer and the tokenizer,
 the token-tree builder, or the parser rejects the input;
-`:ok` when the parser accepts it and the checks hold;
-and otherwise the name of the check that fails,
-which should not happen.
+the name of a check that fails, which should not happen;
+`:reserved` when the checks hold and the tree has a lifetime or a label
+whose name is a keyword of the edition
+(`rust$::reserved-lifetimes`), which rejects the input,
+as the entry points of the parser do;
+and `:ok` otherwise.
+rustc's parser reports such lifetimes and labels,
+also in an item that `#[cfg(any())]` removes;
+the categories `lt-*` have them in each place of a lifetime or a label,
+and in the token trees of macro invocations and attributes,
+where they are not reported.
 
 **Known gaps.**
 `compare.py` and `compare_bounds.py` tag a disagreement as a known gap

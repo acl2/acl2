@@ -39,6 +39,8 @@
 (include-book "grammaticality")
 (include-book "abstract-syntax-derivations")
 (include-book "parser")
+(include-book "reserved-lifetimes")
+(include-book "parser-entry-points")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -131,10 +133,12 @@
      and the predicates that say which trees are grammatical
      (see @(see grammaticality))
      specify parsing.
-     The parser (see @(see parser)) covers, at this time,
+     The parser (see @(see parser)) covers
      paths, generic arguments and parameters, types, trait bounds,
-     where clauses, and attributes,
-     with the few expressions and patterns that these need;
+     where clauses, attributes, patterns, expressions, blocks,
+     statements, items of every kind, and crates,
+     as the parser of rustc 1.87.0 reads them,
+     without the syntax of unstable features;
      it is proved to terminate, and its guards are verified.
      It is tested against the specification:
      on each test, the tree that it returns is grammatical,
@@ -144,7 +148,15 @@
      the predicates hold exactly where the parser returns the type
      from its token trees.
      It is also compared with rustc's parser,
-     on generated inputs (see @(see differential-testing)).
+     on generated inputs and on source files of published crates
+     (see @(see differential-testing)).
+     The parser does not depend on the edition;
+     the lifetimes and labels whose names are keywords of an edition
+     are found on the tree that it returns
+     (see @(see reserved-lifetimes)).
+     The entry points of the parser (see @(see parser-entry-points))
+     go from a source file to its abstract syntax tree,
+     or to an error with its line and column.
      The syntactic grammar (see @(tsee *syntactic-grammar*))
      transcribes the Reference's syntax rules for those constructs;
      the derivation of an abstract syntax tree in it

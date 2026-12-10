@@ -1018,6 +1018,26 @@
 (test-parse-fail :expression "'a loop {}")
 (test-parse-fail :expression "loop {} else {}")
 
+; A label is not 'static or '_, which are lifetimes only [SC23];
+; a raw one is a label.
+; A label, like a lifetime, whose name is a keyword parses:
+; it is rejected after the parser, in the editions where it is a keyword
+; (see reserved-lifetimes.lisp and the tests of the entry points).
+
+(test-parse :expression "'r#static: loop { break 'r#static; }")
+(test-parse :expression "'fn: loop { break 'fn; }")
+(test-parse :expression "'gen: { continue 'gen }")
+(test-parse-fail :expression "'static: loop {}")
+(test-parse-fail :expression "'_: loop {}")
+(test-parse-fail :expression "'static: while x {}")
+(test-parse-fail :expression "'_: while let x = y {}")
+(test-parse-fail :expression "'static: for x in y {}")
+(test-parse-fail :expression "'_: {}")
+(test-parse-fail :expression "break 'static")
+(test-parse-fail :expression "break '_ 1")
+(test-parse-fail :expression "continue 'static")
+(test-parse-fail :expression "continue '_")
+
 ; Match expressions.  A comma follows an arm's expression without a block,
 ; unless the arm is the last one.  The expression of an arm
 ; starts a statement [SC29]: after an expression with a block,
@@ -1977,6 +1997,90 @@ fn f() {}")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; Where an error is.
+
+; The place of the error of the parser on the token trees of a string:
+; the start and the end of its span, as offsets into the string;
+; :end if the error is at the end of all the token trees;
+; or :fail if the string is not token trees or the parser returns no error.
+
+(defun error-place (kind string)
+  (b* ((trees (trees string))
+       ((when (reserrp trees)) :fail)
+       ((mv ast &) (parse-kind kind trees))
+       ((unless (reserrp ast)) :fail)
+       (info (parser-error->info ast))
+       ((unless info) :fail)
+       (span (parser-error-info->at info))
+       ((unless span) :end))
+    (cons (span->start span) (span->end span))))
+
+(defmacro test-error-place (kind string place)
+  `(assert-event (equal (error-place ,kind ,string) ',place)))
+
+; An error at a token: the b, the ;, and the second comma.
+
+(test-error-place :expression "f(a b)" (4 . 5))
+(test-error-place :block "{ let x = ; }" (10 . 11))
+(test-error-place :expression "x.f(a,, b)" (6 . 7))
+
+; An error at the end of the contents of a group
+; is at the closing delimiter of the group:
+; in expressions and blocks,
+
+(test-error-place :expression "f(a +)" (5 . 6))
+(test-error-place :expression "a[]" (2 . 3))
+(test-error-place :expression "[a; ]" (4 . 5))
+(test-error-place :expression "S { a: }" (7 . 8))
+(test-error-place :expression "match x { a => }" (15 . 16))
+(test-error-place :expression "match x { a }" (12 . 13))
+(test-error-place :block "{ a + }" (6 . 7))
+(test-error-place :block "{ let }" (6 . 7))
+
+; in a group within a group, where it is at the inner one's,
+
+(test-error-place :block "{ f(g(1 +)) }" (9 . 10))
+
+; in types, generic parameters, patterns, and attributes,
+
+(test-error-place :type "[u8; ]" (5 . 6))
+(test-error-place :type "(u8, &)" (6 . 7))
+(test-error-place :type "fn(u8, x: )" (10 . 11))
+(test-error-place :type "typeof()" (7 . 8))
+(test-error-place :generic-params "<T: (?)>" (6 . 7))
+(test-error-place :pattern "S { x: }" (7 . 8))
+(test-error-place :pattern "(a, &)" (5 . 6))
+(test-error-place :pattern "[a, &]" (5 . 6))
+(test-error-place :pattern "S(a, &)" (6 . 7))
+(test-error-place :outer-attribute "#[a = ]" (6 . 7))
+(test-error-place :outer-attribute "#[unsafe()]" (9 . 10))
+
+; and in items.
+
+(test-error-place :crate "fn f() { a + }" (13 . 14))
+(test-error-place :crate "fn f(x: ) {}" (8 . 9))
+(test-error-place :crate "struct S { a: }" (14 . 15))
+(test-error-place :crate "struct S(pub );" (13 . 14))
+(test-error-place :crate "enum E { A = }" (13 . 14))
+(test-error-place :crate "enum E { A { b: } }" (16 . 17))
+(test-error-place :crate "enum E { A(pub) }" (14 . 15))
+(test-error-place :crate "union U { a: }" (13 . 14))
+(test-error-place :crate "mod m { fn }" (11 . 12))
+(test-error-place :crate "trait T { fn f() }" (17 . 18))
+(test-error-place :crate "impl T { const }" (15 . 16))
+(test-error-place :crate "extern \"C\" { static }" (20 . 21))
+(test-error-place :crate "use a::{b, c::};" (14 . 15))
+(test-error-place :crate "pub(in ) fn f() {}" (7 . 8))
+(test-error-place :crate "#![a = ]" (7 . 8))
+
+; An error at the end of all the token trees has no span.
+
+(test-error-place :expression "a +" :end)
+(test-error-place :crate "fn f()" :end)
+(test-error-place :crate "struct S" :end)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; Trees that are not grammatical.
 ; Each is made from a tree that parses, by a change
 ; that the predicates of grammaticality reject;
@@ -2398,6 +2502,41 @@ fn f() {}")
  :pattern-no-top-alt
  (change-struct-pattern (parse-ok :pattern-no-top-alt "S { x, .. }")
                         :final-comma t))
+
+; A label that is 'static, and one that is '_ [SC23]:
+; of a loop, of a block, of break, and of continue.
+
+(test-ungrammatical
+ :expression
+ (b* ((expr (parse-ok :expression "'a: loop {}")))
+   (change-infinite-loop-expression
+    expr
+    :label (change-lifetime (infinite-loop-expression->label expr)
+                            :name "static"))))
+
+(test-ungrammatical
+ :expression
+ (b* ((expr (parse-ok :expression "'a: {}")))
+   (change-label-block-expression
+    expr
+    :label (change-lifetime (label-block-expression->label expr)
+                            :name "_"))))
+
+(test-ungrammatical
+ :expression
+ (b* ((expr (parse-ok :expression "break 'a 1")))
+   (change-break-expression
+    expr
+    :label (change-lifetime (break-expression->label expr)
+                            :name "static"))))
+
+(test-ungrammatical
+ :expression
+ (b* ((expr (parse-ok :expression "continue 'a")))
+   (change-continue-expression
+    expr
+    :label (change-lifetime (continue-expression->label expr)
+                            :name "_"))))
 
 ; A tuple index with a suffix that rustc's parser rejects [SC27],
 ; and a literal pattern that is a number with an invalid suffix [SC26].

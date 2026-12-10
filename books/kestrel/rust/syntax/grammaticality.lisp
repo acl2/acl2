@@ -654,6 +654,29 @@
                        (and (not seg.generic-args)
                             (not seg.type-path-fn)))))))))
 
+(define label-okp ((label lifetime-optionp))
+  :returns (yes/no booleanp)
+  :short "Check that a label, if there is one,
+          is not @(''static') or @(''_')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A label is written as a lifetime token.
+     rustc's parser reports a label that is @(''static') or @(''_'),
+     which are lifetimes only [SC23];
+     a raw one, as in @(''r#static'), is a label.
+     rustc's parser also reports a label, like a lifetime,
+     whose name is a keyword of the edition [SC31]:
+     that is not checked here, where the edition is not known,
+     but on the tree that the parser returns
+     (see @(see reserved-lifetimes))."))
+  (lifetime-option-case
+   label
+   :none t
+   :some (b* (((lifetime label) label.val))
+           (or label.raw
+               (not (member-equal label.name '("static" "_")))))))
+
 (define next-plus-like-p ((trees token-tree-listp))
   :returns (yes/no booleanp)
   :short "Check if the next token is @('+') or @('+=')."
@@ -3614,7 +3637,11 @@
        (see @(tsee break-label-recovery-p)).
        Without a label, @('continue') is not followed
        by an identifier token [SC23]
-       (see @(tsee next-ident-or-keyword-p)).")
+       (see @(tsee next-ident-or-keyword-p)).
+       The label of @('break'), of @('continue'),
+       of a loop, and of a block
+       is not @(''static') or @(''_') [SC23]
+       (see @(tsee label-okp)).")
      (xdoc::p
       "The expressions in parentheses, brackets, and braces,
        and the operands of @('return') and @('break'),
@@ -3903,18 +3930,21 @@
                                                   :allow-let nil)
                   follow))))
         :async-block-expression (block-expression-grammaticalp x.block)
-        :continue-expression (or (and x.label t)
-                                 (not (next-ident-or-keyword-p follow)))
+        :continue-expression (and (label-okp x.label)
+                                  (or (and x.label t)
+                                      (not (next-ident-or-keyword-p follow))))
         :break-expression
         (expression-option-case
          x.expression
-         :none (and (or (not (expression-start-p follow))
+         :none (and (label-okp x.label)
+                    (or (not (expression-start-p follow))
                         (and no-struct
                              (next-group-p (delim-brace) follow)))
                     (or (not x.label)
                         (not (next-punct-p ":" follow))))
          :some (b* ((tokens (expression-token-trees x.expression.val)))
-                 (and (expression-grammaticalp x.expression.val
+                 (and (label-okp x.label)
+                      (expression-grammaticalp x.expression.val
                                                (top-position)
                                                none
                                                follow)
@@ -3971,9 +4001,11 @@
         :block-expression (block-expression-grammaticalp x.block)
         :const-block-expression (block-expression-grammaticalp x.block)
         :unsafe-block-expression (block-expression-grammaticalp x.block)
-        :infinite-loop-expression (block-expression-grammaticalp x.block)
+        :infinite-loop-expression (and (label-okp x.label)
+                                       (block-expression-grammaticalp x.block))
         :predicate-loop-expression
-        (and (expression-grammaticalp x.condition
+        (and (label-okp x.label)
+             (expression-grammaticalp x.condition
                                       (top-position)
                                       (condition-restrictions)
                                       (append (block-expression-token-trees
@@ -3983,7 +4015,8 @@
         :predicate-pattern-loop-expression
         (b* ((block (append (block-expression-token-trees x.block) follow))
              (scrutinee (expression-token-trees x.scrutinee)))
-          (and (attribute-list-grammaticalp
+          (and (label-okp x.label)
+               (attribute-list-grammaticalp
                 x.let-attrs
                 (doc-style-outer)
                 (append (kw "let")
@@ -4000,7 +4033,8 @@
                (block-expression-grammaticalp x.block)))
         :iterator-loop-expression
         (b* ((block (append (block-expression-token-trees x.block) follow)))
-          (and (pattern-grammaticalp x.pattern
+          (and (label-okp x.label)
+               (pattern-grammaticalp x.pattern
                                      (append (kw "in")
                                              (expression-token-trees x.iterator)
                                              block))
@@ -4012,7 +4046,8 @@
                (or (and x.label t)
                    (not (generics-over-qpath-p
                          (pattern-token-trees x.pattern))))))
-        :label-block-expression (block-expression-grammaticalp x.block)
+        :label-block-expression (and (label-okp x.label)
+                                     (block-expression-grammaticalp x.block))
         :if-expression
         (and (expression-grammaticalp x.condition
                                       (top-position)
