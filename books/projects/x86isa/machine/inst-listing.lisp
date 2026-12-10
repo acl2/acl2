@@ -519,7 +519,7 @@
           '((:UD (UD-LOCK-USED))))
     (INST "PUSH"
           (OP :OP #x54 :SUPERSCRIPTS '(:D64))
-          (ARG :OP1 '(:RSP/R11))
+          (ARG :OP1 '(:RSP/R12))
           '(X86-PUSH-GENERAL-REGISTER)
           '((:UD (UD-LOCK-USED))))
     (INST "PUSH"
@@ -559,7 +559,7 @@
           '((:UD (UD-LOCK-USED))))
     (INST "POP"
           (OP :OP #x5C :SUPERSCRIPTS '(:D64))
-          (ARG :OP1 '(:RSP/R11))
+          (ARG :OP1 '(:RSP/R12))
           '(X86-POP-GENERAL-REGISTER)
           '((:UD (UD-LOCK-USED))))
     (INST "POP"
