@@ -272,7 +272,7 @@
         (idiv-spec reg/mem-size dividend reg/mem))
 
        ((when overflow?)
-        (!!ms-fresh :unsigned-divide-error-overflow
+        (!!ms-fresh :signed-divide-error-overflow
                     (cons 'dividend  dividend)
                     (cons 'divisor   reg/mem)))
 
