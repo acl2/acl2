@@ -60,6 +60,10 @@
       "sha256": "9953f0fcebf5ea8091c5c581e4df0e43f20d2533c84ccca7987a9bb819a896a8",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/NameAliases.txt"
     },
+    "NamedSequences.txt": {
+      "sha256": "4ff660cb922480cd5aab9a689b1a6905d0a54575baf9967d0f1e00ac866f04dd",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/NamedSequences.txt"
+    },
     "NormalizationTest.txt": {
       "sha256": "d811971453e7075e1ad56fb1b301eece5aa80757b81f6156e74a1bfb3ae5ceb1",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/NormalizationTest.txt"
@@ -120,6 +124,10 @@
       "sha256": "71ed943a49c58568d8d92e80ecc2ba2f06e62aee9c8ebb0e6e8bd2c3ed8b180e",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/extracted/DerivedBidiClass.txt"
     },
+    "extracted/DerivedBinaryProperties.txt": {
+      "sha256": "1ed4d4791c0e34fcad4dfcb5dd4c4122e16428241b75452f05d780ffa661f89d",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/extracted/DerivedBinaryProperties.txt"
+    },
     "extracted/DerivedCombiningClass.txt": {
       "sha256": "52064d588c98c623b2373905e6a449eb520f900113954bcd212e94ef0810b471",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/extracted/DerivedCombiningClass.txt"
@@ -139,6 +147,14 @@
     "extracted/DerivedName.txt": {
       "sha256": "0cc1469faa0c5518572ef93f4f457f93aa8a160ce320aad3793d85f4b435fd24",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/extracted/DerivedName.txt"
+    },
+    "extracted/DerivedNumericType.txt": {
+      "sha256": "786833e0a3f5ec0c0cd0940e4c15f730f3a92163f354ecd7dede28a70c0fa892",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/extracted/DerivedNumericType.txt"
+    },
+    "extracted/DerivedNumericValues.txt": {
+      "sha256": "00b43cc5c9b86a834f82389c4537f103e652821387daa556f0bd220f6c23007e",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/extracted/DerivedNumericValues.txt"
     },
     "security/IdentifierStatus.txt": {
       "sha256": "c6108ca140e054b55a5b0378e7ebed8b1ef0e846251f6195361bc9af8ffc61b1",
@@ -222,6 +238,10 @@
       "sha256": "793f6f1e4d15fd90f05ae66460191dc4d75d1fea90136a25f30dd6a4cb950eac",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/NameAliases.txt"
     },
+    "NamedSequences.txt": {
+      "sha256": "0cd1c928edac72ea1369187599727c4f0d92367316b4c5ee5140475ab9298be0",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/NamedSequences.txt"
+    },
     "NormalizationTest.txt": {
       "sha256": "5019ffd530751a741900c849c0e010332f142a3612234639bd200b82138a87db",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/NormalizationTest.txt"
@@ -282,6 +302,10 @@
       "sha256": "4867b4b7f0731ed1bfcd34cc6251211ff1542541fce0734b6fbda139ee80b3a4",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/extracted/DerivedBidiClass.txt"
     },
+    "extracted/DerivedBinaryProperties.txt": {
+      "sha256": "13dd09d35a9377e33eb388a01e6581d4bfec6b2685316078c341982fa444071a",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/extracted/DerivedBinaryProperties.txt"
+    },
     "extracted/DerivedCombiningClass.txt": {
       "sha256": "191463abfbd202703c6fd6776a92a23ac44ec65e0476a7f95aa91ca492cef29b",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/extracted/DerivedCombiningClass.txt"
@@ -301,6 +325,14 @@
     "extracted/DerivedName.txt": {
       "sha256": "019758bbe6c756c40fca6d505187ea660c5e195533e2ff2c841963a212c9d369",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/extracted/DerivedName.txt"
+    },
+    "extracted/DerivedNumericType.txt": {
+      "sha256": "7c83684d3336b698381745b78a971c3e1242cb3fcac58604469086c19b6edcee",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/extracted/DerivedNumericType.txt"
+    },
+    "extracted/DerivedNumericValues.txt": {
+      "sha256": "139b976bdc288be01c80f018523da769cf2845109b5a7f0f8a432db64bfedcfa",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/extracted/DerivedNumericValues.txt"
     },
     "security/IdentifierStatus.txt": {
       "sha256": "617228a16da13850bf8af28b6cd08f5e9b6595d2eb60404fe6eee2c85b4e4a35",
@@ -384,6 +416,10 @@
       "sha256": "3d5cf5e468901b080cd99adf2230061b748083705fe633db43ac8b73ec7a13da",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/NameAliases.txt"
     },
+    "NamedSequences.txt": {
+      "sha256": "4666003f450ece06fb3f5d868c5d486622dc5275ff626a730ff0c94cbb303df0",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/NamedSequences.txt"
+    },
     "NormalizationTest.txt": {
       "sha256": "25a50d816764b04abfb4a646d3eb2b2a803284c3873d9a06757b94fe4513dde3",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/NormalizationTest.txt"
@@ -444,6 +480,10 @@
       "sha256": "d9e23222522551348ea1ccfbb4f62efbf98982afb95840f8959c08ed992c5607",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/extracted/DerivedBidiClass.txt"
     },
+    "extracted/DerivedBinaryProperties.txt": {
+      "sha256": "f4336d325727d94c31f06b660488f5213a5b6f6cf8bb55b090f87bac704805a5",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/extracted/DerivedBinaryProperties.txt"
+    },
     "extracted/DerivedCombiningClass.txt": {
       "sha256": "ef6b2611cfb660dba3f6b458b9eb4b05f44ed2417302ee7749d7f0f348793121",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/extracted/DerivedCombiningClass.txt"
@@ -463,6 +503,14 @@
     "extracted/DerivedName.txt": {
       "sha256": "ac6cf808ea4ee29323031d5ba9449de13da51398a3f5ce401546d8fceb976df7",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/extracted/DerivedName.txt"
+    },
+    "extracted/DerivedNumericType.txt": {
+      "sha256": "3dade4d96bd00d71b10022bf70b370090f3ca947f977ad4dc2854e06c4d074f6",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/extracted/DerivedNumericType.txt"
+    },
+    "extracted/DerivedNumericValues.txt": {
+      "sha256": "c84f084f83ec6852e1db6e7ef15f340a3af2df8cf0c386ac0d076c2cebd189e6",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/extracted/DerivedNumericValues.txt"
     },
     "security/IdentifierStatus.txt": {
       "sha256": "5863c7d99ca18f213c41c7318aa5528bebfb6d32ec0f1d5944e37192c119aebd",

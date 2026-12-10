@@ -50,7 +50,12 @@
      (the property @('Name_Alias')).
      This book has the type of an alias,
      and of the map from a code point to its aliases.
-     The functions that use that table are in @(see name-aliases)."))
+     The functions that use that table are in @(see name-aliases).")
+   (xdoc::p
+    "The file @('NamedSequences.txt') gives names
+     to some sequences of code points.
+     This book has the type of a named sequence.
+     The functions that use that table are in @(see named-sequences)."))
   :order-subtopics t
   :default-parent t)
 
@@ -293,3 +298,34 @@
         (name-alias-list-fix aliases)
       nil))
   :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(fty::defprod named-sequence
+  :short "Fixtype of named sequences of code points."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A named sequence consists of a name and of a list of code points
+     [Unicode, Section 4.8].
+     The name is written like the name of a character:
+     with capital letters, digits, spaces and hyphens."))
+  ((name string)
+   (code-points code-point-list))
+  :pred named-sequence-p)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(fty::defoption named-sequence-option
+  named-sequence
+  :short "Fixtype of optional named sequences of code points."
+  :pred named-sequence-option-p)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(fty::deflist named-sequence-list
+  :short "Fixtype of lists of named sequences of code points."
+  :elt-type named-sequence
+  :true-listp t
+  :elementp-of-nil nil
+  :pred named-sequence-listp)

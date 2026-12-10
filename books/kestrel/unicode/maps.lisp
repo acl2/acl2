@@ -393,6 +393,59 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defrulel rfix-when-rationalp
+  (implies (rationalp x)
+           (equal (rfix x) x))
+  :enable rfix)
+
+(fty::defoption rational-option
+  rational
+  :short "Fixtype of optional rational numbers."
+  :pred rational-option-p)
+
+;; The macro introduces a rule that concludes that something is
+;; a rational number, and that is tried whenever something has to be one.
+;; We leave it disabled.
+
+(in-theory (disable rationalp-when-rational-option-p))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(fty::deftmap numeric-value-map
+  :short "Fixtype of maps from code points to rational numbers,
+          for the @('Numeric_Value') property."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the type of the table of the code points
+     that have a @('Numeric_Value') [UAX #44, Table 9]:
+     those whose @('Numeric_Type') is not @('None').
+     The value is a rational number:
+     for example, U+00BD VULGAR FRACTION ONE HALF is mapped to 1/2.
+     A code point that is not in the map has no numeric value."))
+  :key-type code-point
+  :val-type rational
+  :pred numeric-value-mapp)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define numeric-value-map-lookup ((cp code-point-p)
+                                  (map numeric-value-mapp))
+  :returns (value? rational-option-p)
+  :short "Look up a code point in a map of numeric values."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The result is @('nil') if the code point is not in the map."))
+  (b* (((mv in? value) (tmap::lookup? (code-point-fix cp)
+                                         (numeric-value-map-fix map))))
+    (if in? value nil))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (fty::deftmap simple-case-mapping-map
   :short "Fixtype of maps from code points to code points,
           for the simple case mappings."

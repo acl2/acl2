@@ -42,16 +42,21 @@ Where the columns come from:
 
     xids, xidc, pws, bidic, fce, di, vs, jc, nchar, dep, pcm, psyn, ids,
     idc, emoji, epres, emod, ebase, ecomp, extpict, ri, wspace, gext,
-    alpha, lower, upper, cased, ci, cwl, cwu, cwt, cwcm, cwcf, cwkcf
+    alpha, lower, upper, cased, ci, cwl, cwu, cwt, cwcm, cwcf, cwkcf,
+    bidim
             the set of the code points that have the binary property
             (u_getBinaryPropertySet)
-    ccc, gc, sc, bc, bidif, blk, idst, gcb, incb, wb, eaw, jt
+    ccc, gc, sc, bc, bidif, blk, idst, gcb, incb, wb, eaw, jt, nt, dt
             the value of the property (u_getIntPropertyValue), and for
             all but ccc and idst its name (u_getPropertyValueName)
     lbai    1 if the Line_Break (u_getIntPropertyValue) is AI, 0 if not
     scx     uscript_getScriptExtensions
     idty    u_getIDTypes
     dd      u_charDigitValue
+    nv      u_getNumericValue, which gives a floating point number; it
+            is written as the fraction with a denominator of at most
+            1000 that is nearest to it, and the script stops if that
+            fraction is not the number
     dm      Decomposition_Type (u_getIntPropertyValue) and the mapping
             that unorm2_getRawDecomposition gives for NFKC
     nfd, nfc, nfkd, nfkc
@@ -102,6 +107,7 @@ the one code unit that it is.
 """
 
 import ctypes
+import fractions
 import pathlib
 import re
 import sys
@@ -128,6 +134,7 @@ BINARY = [
     ("cwt", "Changes_When_Titlecased"), ("cwcm", "Changes_When_Casemapped"),
     ("cwcf", "Changes_When_Casefolded"),
     ("cwkcf", "Changes_When_NFKC_Casefolded"),
+    ("bidim", "Bidi_Mirrored"),
 ]
 
 COLUMNS = ["xids", "xidc", "pws", "bidic", "bidif", "ccc", "fce", "dm",
@@ -139,7 +146,8 @@ COLUMNS = ["xids", "xidc", "pws", "bidic", "bidif", "ccc", "fce", "dm",
            "cased", "ci", "wb", "suc", "slc", "stc", "uc", "lc", "tc", "cwl",
            "cwu", "cwt", "cwcm", "scf", "cf", "cwcf", "nfkccf", "nfkcscf",
            "cwkcf", "eaw", "lbai", "jt",
-           "cj1", "cj2", "cj3", "cj4", "cj5"]
+           "cj1", "cj2", "cj3", "cj4", "cj5",
+           "nt", "nv", "bidim", "dt"]
 
 EXPLICIT_FORMATTING = {"LRE", "RLE", "LRO", "RLO", "PDF",
                        "LRI", "RLI", "FSI", "PDI"}
@@ -148,6 +156,7 @@ EXPLICIT_FORMATTING = {"LRE", "RLE", "LRO", "RLO", "PDF",
 U_SHORT_PROPERTY_NAME, U_LONG_PROPERTY_NAME = 0, 1
 U_UNICODE_CHAR_NAME, U_CHAR_NAME_ALIAS = 0, 3
 U_DT_NONE, U_DT_CANONICAL = 0, 1
+U_NO_NUMERIC_VALUE = -123456789.0
 U_BUFFER_OVERFLOW_ERROR = 15
 U_TITLECASE_NO_LOWERCASE, U_TITLECASE_NO_BREAK_ADJUSTMENT = 0x100, 0x200
 U_FOLD_CASE_DEFAULT = 0
@@ -327,7 +336,10 @@ def main():
     eaw_prop = property_enum("East_Asian_Width")
     lb_prop = property_enum("Line_Break")
     jt_prop = property_enum("Joining_Type")
+    nt_prop = property_enum("Numeric_Type")
     digit_value = function("u_charDigitValue", c_int32, [c_int32])
+    numeric_value = function("u_getNumericValue", ctypes.c_double,
+                             [c_int32])
 
     codes = (c_int * 64)()
     get_scx = function("uscript_getScriptExtensions", c_int32,
@@ -485,6 +497,19 @@ def main():
 
         digit = digit_value(cp)
         row["dd"] = str(digit) if digit >= 0 else "-"
+        row["nt"] = value_name(nt_prop, get_int(cp, nt_prop),
+                               U_LONG_PROPERTY_NAME)
+        number = numeric_value(cp)
+        if number == U_NO_NUMERIC_VALUE:
+            row["nv"] = "-"
+        else:
+            fraction = fractions.Fraction(number).limit_denominator(1000)
+            if float(fraction) != number:
+                die("the numeric value %r of U+%04X is not a fraction with"
+                    " a denominator of at most 1000" % (number, cp))
+            row["nv"] = str(fraction)
+        row["dt"] = value_name(dt_prop, get_int(cp, dt_prop),
+                               U_LONG_PROPERTY_NAME)
 
         kind = get_int(cp, dt_prop)
         if kind == U_DT_NONE:

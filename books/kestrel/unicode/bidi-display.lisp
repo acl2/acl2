@@ -405,18 +405,27 @@
    (xdoc::p
     "A character is drawn as its mirror image
      when it is at a right-to-left level
-     and has the property @('Bidi_Mirrored') [UAX #9, rule L4].
+     and has the property @('Bidi_Mirrored') [UAX #9, rule L4]
+     (see @(tsee bidi-mirrored-p)).
      Every character with a @('Bidi_Mirroring_Glyph')
-     has @('Bidi_Mirrored'),
-     which the tool that generates the tables checks,
-     so the test here is that the character has a mirroring glyph."))
+     has @('Bidi_Mirrored') (see @(see bidi-mirroring-theorems)),
+     so the test here is that the character has a mirroring glyph.
+     The theorem says that a character that this function changes
+     has @('Bidi_Mirrored')."))
   (b* (((bidi-shown-char char))
        (glyph? (code-point-bidi-mirroring-glyph char.code-point ver)))
     (if (and (oddp char.level)
              glyph?)
         (code-point-fix glyph?)
       char.code-point))
-  :hooks (:fix))
+  :hooks (:fix)
+
+  ///
+
+  (defrule bidi-mirrored-p-when-bidi-mirror-char-changes
+    (implies (not (equal (bidi-mirror-char char ver)
+                         (bidi-shown-char->code-point char)))
+             (bidi-mirrored-p (bidi-shown-char->code-point char) ver))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
