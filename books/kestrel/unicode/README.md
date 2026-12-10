@@ -164,7 +164,7 @@ validated.
 | `general-category` | `General_Category`: `code-point-general-category`, the ranges of the code points that have a value (`general-category-ranges`), and `assigned-p`. |
 | `general-category-changes` | The code points whose `General_Category` is not the same in two versions (`general-category-changes`), and those of them that are assigned in the first version (`general-category-changes-of-assigned`), as lists of ranges; the proof that in the supported versions the `General_Category` of an assigned code point is the same in every later version, with one exception, U+0295. |
 | `xid` | `XID_Start` and `XID_Continue`, and the XID identifiers (the default identifiers of UAX #31); the two optional characters for the start of an identifier, `$` and `_`. |
-| `id` | `ID_Start`, `ID_Continue`, `Other_ID_Start` and `Other_ID_Continue`; the exact difference between the `ID` and the `XID` properties (23 and 19 code points); a code point that has `ID_Start` or `ID_Continue` has it in every later version. |
+| `id` | `ID_Start`, `ID_Continue`, `Other_ID_Start` and `Other_ID_Continue`; the exact difference between the `ID` and the `XID` properties (23 and 19 code points); a code point that has `ID_Start` or `ID_Continue` has it in every later version. The lists of code points that all have `ID_Continue` (`id-continue-listp`). |
 | `id-compat-math` | `ID_Compat_Math_Start` and `ID_Compat_Math_Continue`, the characters of the mathematical notation profile of UAX #31. |
 | `scripts` | `Script` (`code-point-script`) and `Script_Extensions` (`code-point-script-extensions`), with the ranges of the code points of a script and of those whose script extensions contain it; the proof that the script extensions contain the script, unless it is `Common` or `Inherited`. |
 | `identifier-status` | `Identifier_Status` (`identifier-allowed-p`) and `Identifier_Type` (`code-point-identifier-types`) of UTS #39, with the proof that a code point is allowed exactly when all its types are `Inclusion` or `Recommended`. |
@@ -234,6 +234,7 @@ validated.
 | `bidi-confinement` | Confinement: a clean cut of a text (`bidi-clean-cut-p`), a text cut into segments whose cuts are all clean (`bidi-confined-p`), and the proofs that such a text is displayed segment by segment and that the two parts of a paragraph joined at a clean cut are each put in the order that they have with their own levels.  Conditions on the segments, on the bidirectional classes and the bracket pairs only, under which a plain text is confined (`bidi-guarded-segments-p`, `bidi-plain-p`). |
 | `bidi-guarded-theorem` | The proof that those conditions are enough: a plain text whose segments are guarded is confined (`bidi-confined-p-when-bidi-guarded-segments-p`). |
 | `bidi-self-contained` | Two more conditions, on the bracket pairs of the text, under which each segment of a plain text is displayed as it is alone (`bidi-self-contained-segments-p`), and the proof: in a paragraph from left to right, the levels are those of each segment alone, and the display is the display of each segment, one after the other. |
+| `bidi-canonical-equivalence` | The algorithm on canonically equivalent texts.  A code point has the bidirectional class of the first code point of its canonical decomposition, and the other code points of the decomposition have the class `NSM` or that class: for every code point from 18.0.0 on, and for all but three Balinese vowel signs before (`code-point-bidi-class-of-car-of-canonical-decomposition`, `bidi-class-of-balinese-vowel-signs`).  Two canonically equivalent texts whose displayed texts are not canonically equivalent (`bidi-display-of-canonical-equivalents-example`), and two of which rule L4 changes one and not the other (`bidi-mirroring-of-canonical-equivalents-example`). |
 | `bidi-guarded-plain`, `bidi-guarded-weak`, `bidi-guarded-brackets`, `bidi-guarded-neutral` | The steps of those two proofs, which `bidi-guarded-theorem` and `bidi-self-contained` include locally: a plain text is one isolating run sequence, at any paragraph embedding level, and what rule L1 does in it; the invariant of the first proof and rules W1 to W7; facts about the bracket pairs; rules N0 to N2, I1 and I2; and, for the second proof, that each rule does in a stretch of a text what it does to the stretch alone.  Their definitions are for the proofs only; they have comments and no documentation topics, and `top` does not load them. |
 | `bidi-rule` | The Bidi Rule for a label of a domain name (RFC 5893, Section 2, which UTS #46 applies with its option `CheckBidi`), as it is written: `bidi-rule-p` for a label and `bidi-rule-domain-name-p` for a domain name.  And two rules derived from it, which are of this library and not of a specification: a strict one (`bidi-rule-strict-p`), and a wide one for names that may begin or end with punctuation (`bidi-rule-wide-p`).  The predicates look only at `Bidi_Class` and `Bidi_Paired_Bracket_Type`, and the book does not load the algorithm.  With the proofs that the two ways in which the RFC says what a right-to-left label is agree under the rule, that a left-to-right label or name has no right-to-left character, and that the wide rule extends the strict one.  That the wide rule keeps two names from being displayed alike in a paragraph from left to right, and that the strict rule does in paragraphs of any direction, are proved in the books of the next rows. |
 | `bidi-rule-display` | How a name that satisfies the wide rule is displayed in a paragraph from left to right, computed without the rules of the algorithm (`bidi-name-display`): the name has three parts, the middle one goes from its first right-to-left letter to its last letter, digit or closing bracket of a pair with a letter or digit inside, and its clusters (a character with the marks after it) are displayed from right to left except that each number keeps its order.  And the way back from a display to the name (`bidi-name-read`), with the proof that it undoes the first function for every name that satisfies the wide rule, so that this display is different for different names.  The book also has the levels of such a name, computed in the same way (`bidi-name-levels`).  It loads the rules of the algorithm up to the bracket pairs, not the rest. |
@@ -256,7 +257,7 @@ validated.
 | `noncharacters` | `Noncharacter_Code_Point`, with the proof that the tables are the 66 code points that the standard describes. |
 | `deprecated` | `Deprecated`. |
 | `prepended-concatenation-marks` | `Prepended_Concatenation_Mark`. |
-| `property-relations` | Theorems that relate properties to each other: a code point that is not a starter is a mark; variation selectors are nonspacing marks; bidirectional controls, join controls and variation selectors are default ignorable; noncharacters are unassigned; `Pattern_Syntax` is disjoint from `Pattern_White_Space`, and both are disjoint from `XID_Continue`; `ID_Start` and `ID_Continue` are what UAX #31 derives them from; the script is `Unknown` exactly for the unassigned, private-use and surrogate code points; the decimal digits are the code points of category `Nd`; what the identifier types say about other properties; and more. |
+| `property-relations` | Theorems that relate properties to each other: a code point that is not a starter is a mark; variation selectors are nonspacing marks; bidirectional controls, join controls and variation selectors are default ignorable; noncharacters are unassigned; `Pattern_Syntax` is disjoint from `Pattern_White_Space`, and both are disjoint from `XID_Continue`; `ID_Start` and `ID_Continue` are what UAX #31 derives them from, and the exception of that derivation for `Pattern_Syntax` and `Pattern_White_Space` takes out U+2E2F alone; the script is `Unknown` exactly for the unassigned, private-use and surrogate code points; the decimal digits are the code points of category `Nd`; what the identifier types say about other properties; and more. |
 | `hangul` | The arithmetic decomposition and composition of Hangul syllables. |
 | `combining-classes` | `Canonical_Combining_Class`. |
 | `decompositions` | `Decomposition_Mapping`, and the full canonical and compatibility decompositions. |
@@ -268,7 +269,7 @@ validated.
 | `normalization-substrings` | The proof that every part of a list in one of the four forms is in that form (UAX #15, Section 1.4, calls this closed under substringing): for two lists one after the other, for the first code points of a list (`take`), and for the rest of it (`nthcdr`). |
 | `stream-safe` | The Stream-Safe Text Format (`stream-safe-p`) and the Stream-Safe Text Process (`stream-safe-process`) of UAX #15, with the proof that the process gives text in the format, leaves text in the format unchanged, and keeps text in each of the four normalization forms in its form, and that normalizing does not change whether text is in the format. |
 | `normalization-across-versions` | The proof that the four normalization forms of a list of code points that are assigned in a version are the same in every later version (the normalization stability of the Unicode Standard), and so are the combining class and the decompositions of an assigned code point, and what two assigned code points compose to.  The same for the Stream-Safe Text Format and Process, and for the quick check properties. |
-| `identifier-closure` | The proof that the four normalization forms take identifiers to identifiers, also when the identifier starts with `$` or `_`; a canonical equivalent of an identifier is an identifier. |
+| `identifier-closure` | The proof that the four normalization forms take identifiers to identifiers, also when the identifier starts with `$` or `_`; a canonical equivalent of an identifier is an identifier. The proof that `XID_Start` and `XID_Continue` are `ID_Start` and `ID_Continue` less the code points whose NFKC form is not made of code points that have those (`xid-derivation`). |
 | `quick-check` | The `NF*_Quick_Check` properties (the normalization functions do not use them). |
 | `quick-check-theorems` | The proof that the quick check is exact for NFD and NFKD, and that the code points that NFC and NFKC change are those whose quick check value is No. |
 | `quick-check-algorithm` | The quick check of a list of code points, which is the algorithm `quickCheck` of UAX #15, Section 9: it goes through the list once and answers Yes, No or Maybe.  `nfd-quick-check-of-list`, `nfc-quick-check-of-list`, `nfkd-quick-check-of-list`, `nfkc-quick-check-of-list`.  It does not load the normalization functions. |
@@ -311,7 +312,8 @@ boundaries of sentences and lines,
 the names of sequences of characters, and collation.  That topic is also the
 only place where the library names programming languages: it says, for C,
 Java, Python, Rust, Scheme and Remora, whether the library has all that
-their lexical rules take from Unicode.
+the language takes from Unicode, in three parts: its lexical rules, its
+operations on characters and strings, and its library for Unicode.
 
 UTF-16 and UTF-32 are here.  For UTF-8, `[books]/unicode` has a verified
 decoder and encoder, which the book `utf-8` connects to the scalar values
@@ -421,6 +423,16 @@ over the tables, and so re-checked whenever a version is added:
   `nfd` and `nfc` the theorems are equalities: a list is an identifier
   exactly when its form is.  The same theorems hold for
   `xid-continue-listp`, the lists of code points with `XID_Continue`.
+- `xid-continue-p-in-terms-of-id-continue-p-and-nfkc`,
+  `xid-start-p-in-terms-of-id-start-p-and-nfkc`: a formula for the
+  derivation of the two properties, which UAX #31, Section 5.1.3, and
+  `DerivedCoreProperties.txt` describe only as a modification of
+  `ID_Start` and `ID_Continue` for closure under NFKC.  A code point has
+  `XID_Continue` exactly when it has `ID_Continue` and every code point of
+  its NFKC form has `ID_Continue`; it has `XID_Start` exactly when it has
+  `ID_Start`, the first code point of its NFKC form has `ID_Start`, and
+  the others have `ID_Continue`.  Checked on every code point, for each
+  version.
 - `canonical-combining-class-when-xid-start-p`: a code point with
   `XID_Start` is a starter.
 - `canonical-equivalent-p` and `compatibility-equivalent-p` say that two
@@ -698,6 +710,11 @@ About identifiers:
   numbers (and, to continue, the marks, the decimal digits and the
   connector punctuation), with `Other_ID_Start` and `Other_ID_Continue`,
   without `Pattern_Syntax` and `Pattern_White_Space`.
+- `id-start-p-in-terms-of-general-category-and-u+2e2f`,
+  `id-continue-p-in-terms-of-general-category-without-exception`: in each
+  supported version, that exception takes one code point out of
+  `ID_Start`, U+2E2F VERTICAL TILDE, a modifier letter that has
+  `Pattern_Syntax`, and nothing more out of `ID_Continue`.
 - `id-start-p-in-terms-of-xid-start-p`,
   `id-continue-p-in-terms-of-xid-continue-p`: a code point has `ID_Start`
   exactly when it has `XID_Start` or is one of 23 code points, which
@@ -1244,6 +1261,24 @@ theorems are about what the algorithm does:
 - `code-point-bidi-class-when-code-point-bidi-bracket`: every paired
   bracket has the class `ON`, as `BidiBrackets.txt` says the stability
   policy guarantees; checked on every code point, for each version.
+- `code-point-bidi-class-of-car-of-canonical-decomposition`,
+  `code-point-bidi-class-when-in-cdr-of-canonical-decomposition`: a code
+  point has the bidirectional class of the first code point of its
+  canonical decomposition, and each other code point of that
+  decomposition has the class `NSM` or that same class.  This holds of
+  every code point in 18.0.0; in 16.0.0 and 17.0.0 it fails for U+1B3B,
+  U+1B3D and U+1B43, and only for them
+  (`bidi-class-of-balinese-vowel-signs`).  Checked on every code point,
+  for each version.
+- `bidi-display-of-canonical-equivalents-example`,
+  `bidi-mirroring-of-canonical-equivalents-example`: the algorithm does
+  not preserve canonical equivalence.  The texts U+05D0 U+05D1 U+1D165
+  U+0323 and U+05D0 U+05D1 U+0323 U+1D165 are canonically equivalent,
+  get the levels 1 1 0 0 and 1 1 1 0 in a paragraph from left to right,
+  and are displayed as texts that are not canonically equivalent; and
+  rule L4 replaces U+2224 by U+2AEE at an odd level and leaves its
+  canonical equivalent U+2223 U+0338 as it is.  See "Issues found",
+  below.
 
 About the Bidi Rule (RFC 5893, Section 2) and the two rules derived from
 it:
@@ -1595,7 +1630,8 @@ supported version, and nothing else of this library.
 | The theorems that every part of a list in a normalization form is in that form | `normalization-substrings` | `normalization`, and the books that it loads | the tables of `normalization` |
 | `stream-safe-p`, `stream-safe-process` | `stream-safe` | `normalization`, and the books that it loads | the tables of `normalization` |
 | The theorems that the normalization forms of assigned code points are the same in every later version, and the same for Stream-Safe text and for the quick check properties | `normalization-across-versions` | `normalization`, `stream-safe`, `quick-check`, `general-category`, and the books that those load | the tables of `normalization`, and `derived-general-category` |
-| The theorems that normalizing an identifier gives an identifier | `identifier-closure` | `xid`, `normalization`, and the books that those load | the tables of `xid` and of `normalization` |
+| The theorems that normalizing an identifier gives an identifier, and the derivation of `XID_Start` and `XID_Continue` | `identifier-closure` | `xid`, `id`, `normalization`, and the books that those load | the tables of `xid`, of `id` and of `normalization` |
+| The theorems about the bidirectional algorithm on canonically equivalent texts | `bidi-canonical-equivalence` | `bidi-display`, `normalization`, and the books that those load | the tables of those books |
 | `nfc-quick-check` and the other three | `quick-check` | `code-points`, `versions`, `ranges`, `range-trees` | `derived-normalization-props` |
 | The theorems that the quick check is exact for NFD and NFKD, and `nfc-changes-p`, `nfkc-changes-p` | `quick-check-theorems` | `quick-check`, `normalization`, and the books that those load | the tables of `normalization` |
 | `nfc-quick-check-of-list` and the other three, which are the quick check of a list of code points | `quick-check-algorithm` | `quick-check`, `combining-classes`, and the books that those load | `derived-normalization-props`, `derived-combining-class` |
@@ -2161,6 +2197,20 @@ For example 19.0.0:
    - The theorems of `property-relations` are facts about the data, some
      of which the specifications state and some not.  If one fails, that
      is a change in Unicode to look at, as before.
+   - The check of the tables in the section `xid-derivation` of
+     `identifier-closure` fails if `XID_Start` or `XID_Continue` of the
+     new version is not what the formula of that section gives; and
+     `id-start-ranges-as-derived-without-u+2e2f`, in `property-relations`,
+     fails if another letter gets `Pattern_Syntax` or
+     `Pattern_White_Space`.
+   - The check of the tables in `bidi-canonical-equivalence` fails if a
+     code point of the new version does not have the bidirectional class
+     of the first code point of its canonical decomposition.  The theorem
+     has a list of three code points for which that is so before 18.0.0:
+     a new one is added to the condition of the theorem, and to the
+     issues below.  The two examples of that book fail if the new version
+     changes the classes, the combining classes or the mirroring glyphs
+     of their characters.
    - `full-case-folding-of-later-version`,
      `simple-case-folding-of-later-version`,
      `nfkc-casefold-of-later-version` and
@@ -3435,8 +3485,9 @@ software.  They are gathered here.  Each item that the library has
 evidence for says where that evidence is.
 The Unicode documents are the revisions for Unicode 18.0.0, which were the
 current ones when the items were last checked, between 2026-11-30 and
-2026-12-08: UAX #15 revision 58, UAX #29 revision 49, UAX #31 revision
-45, UAX #44 revision 38, UTS #39 revision 34 and UTS #51 revision 31.
+2026-12-09: UAX #9 revision 52, UAX #15 revision 58, UAX #29 revision
+49, UAX #31 revision 45, UAX #44 revision 38, UTS #39 revision 34 and
+UTS #51 revision 31.
 UTS #55 is at revision 5, of 2024, which has no proposed update.
 
 ### In the documents and the data of Unicode
@@ -3712,6 +3763,55 @@ UTS #55 is at revision 5, of 2024, which has no proposed update.
   restriction level above Highly Restrictive, as it says
   (`restriction-level-examples`).
 
+- UAX #9, Section 3.2 (revision 52), says that the bidirectional classes
+  of a few characters were set so that the algorithm preserves canonical
+  equivalence: two canonically equivalent strings come out of it in
+  equivalent orders, and the invariant will be maintained.  The texts
+  U+05D0 U+05D1 U+1D165 U+0323 and U+05D0 U+05D1 U+0323 U+1D165 are
+  canonically equivalent: they differ in the order of two combining
+  marks with the combining classes 216 and 220.  U+1D165 MUSICAL SYMBOL
+  COMBINING STEM has the class `L`, and U+0323 COMBINING DOT BELOW the
+  class `NSM`.  In a paragraph from left to right, the first text gets
+  the levels 1 1 0 0 and the second 1 1 1 0, because by rule W1 the dot
+  takes the direction of what is before it: the stem in the first text,
+  the Hebrew letter in the second.  The first is displayed as U+05D1
+  U+05D0 U+1D165 U+0323 and the second as U+05D1 U+0323 U+05D0 U+1D165,
+  which are not canonically equivalent; the same holds in a paragraph
+  from right to left (`bidi-display-of-canonical-equivalents-example` in
+  `bidi-canonical-equivalence`).  What holds is a relation between the
+  class of a code point and the classes of its canonical decomposition
+  (`bidi-class-of-canonical-decomposition`); it says nothing of two
+  marks that canonical ordering exchanges.  In 18.0.0, 34 code points
+  have a combining class other than 0 and a class other than `NSM`,
+  which is `L` for all of them (28 in 16.0.0 and in 17.0.0): signs with
+  the combining classes 6, 9 and 224, and musical symbols with 216 and
+  226.
+- The Unicode Character Encoding Stability Policies, in the table of
+  Property Value Stability, say that from Unicode 4.0.0 on the values of
+  `Bidi_Class` preserve canonical equivalence.  In 16.0.0 and 17.0.0 the
+  Balinese vowel signs U+1B3B, U+1B3D and U+1B43 have the class `L`, and
+  the first code points of their canonical decompositions, U+1B3A, U+1B3C
+  and U+1B42, have the class `NSM`.  Unicode 18.0.0 gives those three
+  the class `L`.  The three are the only code points of 16.0.0 and
+  17.0.0 whose class is not that of the first code point of their
+  canonical decomposition, and 18.0.0 has none
+  (`code-point-bidi-class-of-car-of-canonical-decomposition`,
+  `bidi-class-of-balinese-vowel-signs`).
+- The same row of that table says the same of `Bidi_Mirrored`, and
+  rule L4 of UAX #9 goes by that property.  U+2224 DOES NOT DIVIDE is
+  canonically equivalent to U+2223 U+0338.  Its `Bidi_Mirroring_Glyph`
+  is U+2AEE DOES NOT DIVIDE WITH REVERSED NEGATION SLASH, which has no
+  decomposition, and U+2223 and U+0338 have no mirroring glyph.  So at
+  an odd level `bidi-display`, which applies rule L4 with the mirroring
+  glyphs, replaces U+2224 by U+2AEE and leaves U+2223 U+0338 as it is:
+  the two displayed texts are not canonically equivalent
+  (`bidi-mirroring-of-canonical-equivalents-example`).  The library does
+  not have `Bidi_Mirrored`.  In `UnicodeData.txt` of 16.0.0, 17.0.0 and
+  18.0.0, six code points have `Bidi_Mirrored=Y` and a canonical
+  decomposition whose two code points have `Bidi_Mirrored=N`: U+2224,
+  U+2226, U+2260, U+2262, U+226D and U+2ADC, each a symbol followed by
+  U+0338 COMBINING LONG SOLIDUS OVERLAY.
+
 ### In RFC 5893, which UTS #46 applies
 
 RFC 5893 is a document of the IETF (the Internet Engineering Task Force),
@@ -3811,6 +3911,25 @@ the Python Language Reference documents the language Python.
   string literal denotes the character with that name, and that the
   aliases of names are accepted.  It does not say whether the letter case
   of the name matters.
+- The Python Language Reference, in the documentation of Python 3.15.3,
+  "Lexical analysis", gives formulas for the characters of names: a set
+  `id_start` made of the letters, the letter numbers, the underscore and
+  `Other_ID_Start`; a set `id_continue` that adds the nonspacing and
+  spacing marks, the decimal digits, the connector punctuation and
+  `Other_ID_Continue`; and the sets `xid_start` and `xid_continue`, which
+  are those two without the characters whose NFKC form is not of the
+  form `id_start id_continue*`.  It says that they are based on
+  `XID_Start` and `XID_Continue`.  With `ID_Start` and `ID_Continue` in
+  place of the first two sets, the formulas give `XID_Start` and
+  `XID_Continue` exactly (`xid-derivation` in `identifier-closure`).  But
+  `ID_Start` is without the code points of `Pattern_Syntax` and
+  `Pattern_White_Space`, which the formulas of the reference do not take
+  out; that makes a difference of one code point, U+2E2F VERTICAL TILDE
+  (`id-start-p-in-terms-of-general-category-and-u+2e2f` in
+  `property-relations`), whose NFKC form is itself.  So the formulas put
+  U+2E2F in `xid_start` and `xid_continue`, and it has neither
+  `XID_Start` nor `XID_Continue`.  CPython 3.13.18 does not take it in a
+  name: `'\u2e2f'.isidentifier()` is false.
 - CPython 3.13.18, 3.14.6 and 3.15.0b4 take a name or an alias in
   `\N{...}` in any letter case, and otherwise only as the UCD writes it:
   `\N{latin small letter a}` is U+0061, but `\N{LATIN SMALL LETTERA}`,
@@ -4057,7 +4176,7 @@ seconds and allocates 41 MB.  Including `top` takes about 8 seconds, of
 which about 4 go to the data books, and the certificates of the library
 take about 57 MB.
 
-Certifying all the 284 books from scratch, the tests and the generated
+Certifying all the 285 books from scratch, the tests and the generated
 tables included, takes about ten minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about twenty to thirty-five seconds each:

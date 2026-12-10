@@ -537,7 +537,13 @@
      They are proved with the @(see range-operations):
      the ranges of each property, in normal form,
      are equal to the ranges that the definition gives,
-     which are computed from the tables of the other properties."))
+     which are computed from the tables of the other properties.")
+   (xdoc::p
+    "In each supported version,
+     the exception takes one code point out of @('ID_Start'):
+     U+2E2F VERTICAL TILDE, a modifier letter that has @('Pattern_Syntax').
+     It takes nothing more out of @('ID_Continue').
+     The last two theorems say so."))
 
   (defrulel id-start-ranges-as-derived
     (equal (ranges-normalize (id-start-ranges ver))
@@ -645,7 +651,116 @@
               (:e general-category-decimal-number)
               (:e general-category-connector-punctuation))
     :use (:instance code-point-in-ranges-p-of-ranges-normalize
-                    (ranges (id-continue-ranges ver)))))
+                    (ranges (id-continue-ranges ver))))
+
+  ;; What the exception takes out, in each version.
+
+  (defrulel id-start-ranges-as-derived-without-u+2e2f
+    (equal (ranges-normalize (id-start-ranges ver))
+           (ranges-difference
+            (append
+             (general-category-ranges (general-category-uppercase-letter)
+                                      ver)
+             (general-category-ranges (general-category-lowercase-letter)
+                                      ver)
+             (general-category-ranges (general-category-titlecase-letter)
+                                      ver)
+             (general-category-ranges (general-category-modifier-letter)
+                                      ver)
+             (general-category-ranges (general-category-other-letter) ver)
+             (general-category-ranges (general-category-letter-number) ver)
+             (other-id-start-ranges ver))
+            (list (range #x2E2F #x2E2F))))
+    :enable (id-start-ranges
+             general-category-ranges
+             general-category-runs
+             other-id-start-ranges))
+
+  (defrulel id-continue-ranges-as-derived-without-exception
+    (equal (ranges-normalize (id-continue-ranges ver))
+           (ranges-normalize
+            (append
+             (id-start-ranges ver)
+             (general-category-ranges (general-category-nonspacing-mark)
+                                      ver)
+             (general-category-ranges (general-category-spacing-mark) ver)
+             (general-category-ranges (general-category-decimal-number)
+                                      ver)
+             (general-category-ranges
+              (general-category-connector-punctuation) ver)
+             (other-id-continue-ranges ver))))
+    :enable (id-continue-ranges
+             id-start-ranges
+             general-category-ranges
+             general-category-runs
+             other-id-continue-ranges))
+
+  (defruled id-start-p-in-terms-of-general-category-and-u+2e2f
+    (equal (id-start-p cp ver)
+           (b* ((gc (code-point-general-category cp ver)))
+             (and (or (general-category-letter-p gc)
+                      (general-category-case gc :letter-number)
+                      (other-id-start-p cp ver))
+                  (not (equal (code-point-fix cp) #x2E2F)))))
+    :enable (id-start-p
+             other-id-start-p
+             general-category-letter-p
+             code-point-in-general-category-ranges
+             code-point-in-ranges-p
+             code-point-in-range-p
+             equal-of-general-category-uppercase-letter
+             equal-of-general-category-lowercase-letter
+             equal-of-general-category-titlecase-letter
+             equal-of-general-category-modifier-letter
+             equal-of-general-category-other-letter
+             equal-of-general-category-letter-number)
+    :disable (code-point-in-ranges-p-of-ranges-normalize
+              (:e general-category-uppercase-letter)
+              (:e general-category-lowercase-letter)
+              (:e general-category-titlecase-letter)
+              (:e general-category-modifier-letter)
+              (:e general-category-other-letter)
+              (:e general-category-letter-number))
+    :use (:instance code-point-in-ranges-p-of-ranges-normalize
+                    (ranges (id-start-ranges ver))))
+
+  (defruled id-continue-p-in-terms-of-general-category-without-exception
+    (equal (id-continue-p cp ver)
+           (b* ((gc (code-point-general-category cp ver)))
+             (or (id-start-p cp ver)
+                 (general-category-case gc :nonspacing-mark)
+                 (general-category-case gc :spacing-mark)
+                 (general-category-case gc :decimal-number)
+                 (general-category-case gc :connector-punctuation)
+                 (other-id-continue-p cp ver))))
+    :enable (id-continue-p
+             id-start-p
+             other-id-continue-p
+             code-point-in-general-category-ranges
+             equal-of-general-category-nonspacing-mark
+             equal-of-general-category-spacing-mark
+             equal-of-general-category-decimal-number
+             equal-of-general-category-connector-punctuation)
+    :disable (code-point-in-ranges-p-of-ranges-normalize
+              (:e general-category-nonspacing-mark)
+              (:e general-category-spacing-mark)
+              (:e general-category-decimal-number)
+              (:e general-category-connector-punctuation))
+    :use ((:instance code-point-in-ranges-p-of-ranges-normalize
+                     (ranges (id-continue-ranges ver)))
+          (:instance
+           code-point-in-ranges-p-of-ranges-normalize
+           (ranges
+            (append
+             (id-start-ranges ver)
+             (general-category-ranges (general-category-nonspacing-mark)
+                                      ver)
+             (general-category-ranges (general-category-spacing-mark) ver)
+             (general-category-ranges (general-category-decimal-number)
+                                      ver)
+             (general-category-ranges
+              (general-category-connector-punctuation) ver)
+             (other-id-continue-ranges ver)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
