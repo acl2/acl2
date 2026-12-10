@@ -322,7 +322,7 @@
      for an overview of string operations,
      including the use of repetition prefixes.
      Also see REPE/REPZ and REPNE/REPNZ instruction prefixes listed under `R`
-     in Intel manual Mar 206, Volume 2, alphabetical instruction list.")
+     in Intel manual Mar 2026, Volume 2, alphabetical instruction list.")
    (xdoc::p
     "The distinction between CMPS and the others is just at the assembly level,
      as explained in the Intel manual;
@@ -351,7 +351,7 @@
   ;; REPNE/REPNZ (F2): Repeats a string operation until the rCX
   ;; register equals 0 or the ZF is set to 1.
 
-  ;; Only the REP prefix is valid for CMPS
+  ;; Only the REPE/REPZ and REPNE/REPNZ prefixes are valid for CMPS.
 
   :returns (x86 x86p :hyp (x86p x86))
 
@@ -576,7 +576,7 @@
      for an overview of string operations,
      including the use of repetition prefixes.
      Also see REPE/REPZ and REPNE/REPNZ instruction prefixes listed under `R`
-     in Intel manual Mar 206, Volume 2, alphabetical instruction list.")
+     in Intel manual Mar 2026, Volume 2, alphabetical instruction list.")
    (xdoc::p
     "The distinction between SCAS and the others is just at the assembly level,
      as explained in the Intel manual;
