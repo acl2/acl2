@@ -651,7 +651,9 @@
 
   (defruled formp-when-member-of-formula-axioms
     (implies (member-equal form (formula-axioms))
-             (formp form))))
+             (formp form)))
+
+  (in-theory (disable (:e formula-axioms))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -2112,4 +2114,6 @@
 
   (defruled ltermp-when-member-of-term-axioms
     (implies (member-equal term (term-axioms))
-             (ltermp term))))
+             (ltermp term)))
+
+  (in-theory (disable (:e term-axioms))))

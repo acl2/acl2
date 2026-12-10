@@ -21,14 +21,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; for speed
-(local (in-theory (e/d (formp-when-member-of-formula-axioms
-                        ltermp-when-member-of-term-axioms)
-                       ((:e formula-axioms)
-                        (:e term-axioms)))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 (defxdoc+ provability
   :parents (logic)
   :short "Provability in the ACL2 logic."
@@ -40,12 +32,12 @@
      where the provability of formulas is defined
      in the context of a set of formulas,
      which can be viewed as the (explicit and implicit) axioms in the history.
-     We formulate provability as sequents of the form")
+     We formulate provability as judgments of the form")
    (xdoc::@[]
     "\\Phi \\vdash \\phi")
    (xdoc::p
     "where @($\\Phi$) is the set of formulas and @($\\phi$) is the formula.
-     We formalize sequents via a binary predicate,
+     We formalize these judgments via a binary predicate,
      inductively defined via inference rules.")
    (xdoc::p
     "Our inference rules capture
@@ -202,13 +194,18 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "We formalize the sequent @($\\Phi \\vdash \\phi$) (see @(see provability))
+    "We formalize the judgment @($\\Phi \\vdash \\phi$) (see @(see provability))
      as @('(provablep phiset phi)'),
      where @('phiset') is @($\\Phi$)
      and @('phi') is @($\\phi$).")
    (xdoc::p
-    "The @('assumption') inference rule is implied by [PDL:2].
-     It captures the ``nature'' of the sequent.")
+    "The @('from-axiom') inference rule is implied by [PDL:2].
+     It makes every formula in @($\\Phi$) provable.")
+   (xdoc::p
+    "The @('from-builtin-formula-axiom')
+     and @('from-builtin-term-axiom')
+     inference rules say that the built-in axioms are always provable.
+     See @(see provability) for a discussion on this.")
    (xdoc::p
     "The @('propositional') inference rule captures
      the propositional axiom schema in [PDL:5].")
@@ -223,10 +220,6 @@
    (xdoc::p
     "The @('equality-func') inference rule captures
      the equality axiom schema for functions in [PDL:5].")
-   (xdoc::p
-    "The @('axiom-formula') and @('axiom-term') inference rules
-     say that the built-in axioms are always provable.
-     See @(see provability) for a discussion on this.")
    (xdoc::p
     "The @('induction') inference rule
      captures the homonymous rule of inference in [PDL:11].
@@ -244,10 +237,18 @@
 
   :irules
 
-  ((assumption ((form-setp phiset)
+  ((from-axiom ((form-setp phiset)
                 (formp phi)
                 (set::in phi phiset))
                (provablep phiset phi))
+
+   (from-builtin-formula-axiom ((form-setp phiset)
+                                (member-equal phi (formula-axioms)))
+                               (provablep phiset phi))
+
+   (from-builtin-term-axiom ((form-setp phiset)
+                             (member-equal term (term-axioms)))
+                            (provablep phiset (form-term term)))
 
    (propositional ((form-setp phiset)
                    (formp phi))
@@ -290,14 +291,6 @@
                    (natp n))
                   (provablep phiset (axiom-schema-equality-for-functions f n)))
 
-   (axiom-formula ((form-setp phiset)
-                   (member-equal phi (formula-axioms)))
-                  (provablep phiset phi))
-
-   (axiom-term ((form-setp phiset)
-                (member-equal term (term-axioms)))
-               (provablep phiset (form-term term)))
-
    (induction ((form-setp phiset)
                (ltermp p)
                (lterm-listp qs)
@@ -321,13 +314,19 @@
          (provablesp phiset (cons phi phis))))
 
   :guard-hints
-  (("Goal" :in-theory (enable* provability-definition-validp-defs))))
+  (("Goal" :in-theory (enable* provability-definition-validp-defs)))
+
+  :prepwork ((local (in-theory (enable formp-when-member-of-formula-axioms
+                                       ltermp-when-member-of-term-axioms)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defsection provability-holds-only-on-formulas
   :short "The provability predicates hold only on
           formulas, sets of formulas, and lists of formulas."
+
+  (local (in-theory (enable formp-when-member-of-formula-axioms
+                            ltermp-when-member-of-term-axioms)))
 
   (defthm-provablep-proof-validp-clique-flag
     (defthmd form-setp-and-formp-when-provablep-proof-validp

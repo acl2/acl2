@@ -38,6 +38,7 @@
 (include-book "std/util/error-value-tuples" :dir :system)
 (include-book "system/pseudo-event-form-listp" :dir :system)
 (include-book "tools/rulesets" :dir :system)
+(include-book "xdoc/alter" :dir :system)
 
 (local (include-book "kestrel/lists-light/no-duplicatesp-equal" :dir :system))
 (local (include-book "kestrel/utilities/msgp" :dir :system))
@@ -171,12 +172,16 @@
    one of the inference rules specified in the @(':irules') input,
    i.e. a @('rule[k]') in the user documentation."
 
+  (xdoc::evmac-topic-implementation-item-input "proof-induct2")
+
   "@('side') is 1 or 2, and designates
    one of the two proofs of a @('p[i]-proof-induct2') function."
 
   (xdoc::evmac-topic-implementation-item-input "verify-guards")
 
   (xdoc::evmac-topic-implementation-item-input "guard-hints")
+
+  (xdoc::evmac-topic-implementation-item-input "prepwork")
 
   (xdoc::evmac-topic-implementation-item-input "parents")
 
@@ -2424,7 +2429,7 @@
 (define defind-pred-alt-when-proof-valid-thm-name ((pred-name symbolp)
                                                    (name symbolp))
   :returns (thm-name symbolp)
-  :short "Name of a @('p[i]-alt-when-proof-validp') theorem."
+  :short "Name of a @('p[i]-alt-when-p[i]-proof-validp') theorem."
   (packn-pos (list (defind-pred-alt-fn-name pred-name name)
                    '-when-
                    (defind-proof-valid-fn-name pred-name name))
@@ -2435,7 +2440,7 @@
 (define defind-pred-alt-when-proof-valid-thm-names ((preds symbol-setp)
                                                     (name symbolp))
   :returns (thm-names true-listp)
-  :short "Names of the @('p[i]-alt-when-proof-validp') theorems
+  :short "Names of the @('p[i]-alt-when-p[i]-proof-validp') theorems
           for a set of predicates."
   (b* (((when (set::emptyp (symbol-sfix preds))) nil)
        (pred (set::head preds))
@@ -2590,7 +2595,7 @@
     "We may also check directly that it does not shadow any topic.
      But all these checks only take the current world into consideration:
      shadowing may occur when putting different books together,
-     and can be realiably detected only when building the whole manual.
+     and can be reliably detected only when building the whole manual.
      We could also omit these checks if no XDOC topic is in fact generated,
      but it seems conceptually best, even in that case,
      to ensure some separation between the name supplied here
@@ -3196,6 +3201,23 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define defind-process-prepwork (prepwork)
+  :returns (mv erp (prepwork pseudo-event-form-listp))
+  :short "Process the @(':prepwork') input."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "We only check that it satisfies @(tsee pseudo-event-form-listp):
+     ACL2 checks the events when they are submitted."))
+  (b* (((reterr) nil)
+       ((unless (pseudo-event-form-listp prepwork))
+        (reterr (msg "The :PREPWORK input must be a list of events, ~
+                      but it is ~x0 instead."
+                     prepwork))))
+    (retok prepwork)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define defind-process-parents/short/long (parents
                                            (parents-suppliedp booleanp)
                                            short
@@ -3311,6 +3333,7 @@
                                verify-guards
                                guard-hints
                                (guard-hints-suppliedp booleanp)
+                               prepwork
                                parents
                                (parents-suppliedp booleanp)
                                short
@@ -3327,6 +3350,7 @@
                (proof-induct2 booleanp)
                (verify-guards booleanp)
                (guard-hints true-listp)
+               (prepwork pseudo-event-form-listp)
                (parents symbol-listp)
                short
                long
@@ -3334,7 +3358,7 @@
                (print evmac-input-print-p)
                state)
   :short "Process all the inputs."
-  (b* (((reterr) nil nil nil nil nil nil nil nil nil nil nil :error state)
+  (b* (((reterr) nil nil nil nil nil nil nil nil nil nil nil nil :error state)
        (wrld (w state))
        ((erp name) (defind-process-name name wrld))
        ((erp pred-infos state)
@@ -3347,6 +3371,7 @@
        ((erp guard-hints)
         (defind-process-guard-hints
           guard-hints guard-hints-suppliedp verify-guards))
+       ((erp prepwork) (defind-process-prepwork prepwork))
        ((erp parents short long xdocp)
         (defind-process-parents/short/long
           parents parents-suppliedp
@@ -3354,7 +3379,7 @@
           long long-suppliedp))
        ((erp print) (defind-process-print print)))
     (retok name pred-infos irule-infos leveled-cliques
-           proof-induct2 verify-guards guard-hints
+           proof-induct2 verify-guards guard-hints prepwork
            parents short long xdocp print state))
 
   ///
@@ -3424,8 +3449,7 @@
                   (list :short short))
            ,@(and long
                   (list :long long))
-           :order-subtopics t
-           :default-parent ,name))
+           :order-subtopics t))
        (print-event?
         (and (evmac-input-print->= print :result)
              `((cw-event "XDOC topic ~x0.~%" ',name)))))
@@ -3862,7 +3886,7 @@
      would remove a premise that it can prove by type reasoning,
      e.g. a call of a function whose type prescription says that
      it always returns @('t');
-     the proofs of the @('p[i]-alt-when-proof-validp') theorems,
+     the proofs of the @('p[i]-alt-when-p[i]-proof-validp') theorems,
      which use the constraint theorems under a restricted theory
      in which such a premise cannot be proved,
      would then fail to relieve that premise."))
@@ -5531,7 +5555,10 @@
              (defind-gen-ind-fns-print-events pred-infos name)))
        ((when (endp (cdr pred-infos)))
         (b* ((induction-thm
-              (defind-induction-thm-name pred-info1.name name)))
+              (defind-induction-thm-name pred-info1.name name))
+             (thm-print-event?
+              (and (evmac-input-print->= print :result)
+                   `((cw-event "Theorem ~x0.~%" ',induction-thm)))))
           (mv
            (list `(define ,fn-name1 (,@pred-info1.formals)
                     ,@(and xdocp
@@ -5551,7 +5578,7 @@
                     ((:induction
                       :pattern (,pred-info1.name ,@pred-info1.formals)
                       :scheme (,fn-name1 ,@pred-info1.formals)))))
-           print-events)))
+           (append print-events thm-print-event?))))
        (clique-name (defind-ind-fn-clique-name pred-info1.name name))
        (defines-event
          `(defines ,clique-name
@@ -6032,6 +6059,7 @@
        (defsection-event
          (if xdocp
              `(defsection ,(defind-rule-thm-section-name name)
+                :parents (,(symbol-lfix name))
                 :short "Theorems corresponding to the inference rules."
                 ,@events)
            `(encapsulate () ,@events))))
@@ -6229,7 +6257,7 @@
   :returns (doublets true-list-listp)
   :short "Bindings of the variables of a rule
           in the instance of the constraint theorem for that rule,
-          in a @('p[i]-alt-when-proof-validp') theorem."
+          in a @('p[i]-alt-when-p[i]-proof-validp') theorem."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -6253,7 +6281,7 @@
    (pred-formals symbol-listp)
    (name symbolp))
   :returns (formula true-listp)
-  :short "Formula of a @('p[i]-alt-when-proof-validp') theorem."
+  :short "Formula of a @('p[i]-alt-when-p[i]-proof-validp') theorem."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -6283,7 +6311,7 @@
                (lemma-instances true-listp)
                (irule-valid-fns symbol-listp))
   :short "Generate the hints for the inference rules of a predicate,
-          to prove the @('p[i]-alt-when-proof-validp') theorem
+          to prove the @('p[i]-alt-when-p[i]-proof-validp') theorem
           of that predicate."
   :long
   (xdoc::topstring
@@ -6350,7 +6378,7 @@
     "If a premise has a predicate in a preceding clique,
      i.e. not in @('clique-preds'),
      the theory of the branch includes
-     the @('p[i]-alt-when-proof-validp') theorem of that predicate,
+     the @('p[i]-alt-when-p[i]-proof-validp') theorem of that predicate,
      which has been already proved at that point:
      it plays the role that,
      for a predicate in the same clique,
@@ -6441,7 +6469,7 @@
   :guard (defind-irule-names-unambp irule-infos)
   :returns (mv (thm-event pseudo-event-formp)
                (print-event? pseudo-event-form-listp))
-  :short "Generate a @('p[i]-alt-when-proof-validp') theorem,
+  :short "Generate a @('p[i]-alt-when-p[i]-proof-validp') theorem,
           for a predicate that forms a singleton clique."
   :long
   (xdoc::topstring
@@ -6515,7 +6543,7 @@
               (defind-irule-names-unambp irule-infos))
   :returns (mv (thm-event pseudo-event-formp)
                (print-events pseudo-event-form-listp))
-  :short "Generate the @('p[i]-alt-when-proof-validp') theorems of
+  :short "Generate the @('p[i]-alt-when-p[i]-proof-validp') theorems of
           a clique of multiple predicates."
   :long
   (xdoc::topstring
@@ -6622,7 +6650,7 @@
               (defind-irule-names-unambp irule-infos))
   :returns (mv (thm-events pseudo-event-form-listp)
                (print-events pseudo-event-form-listp))
-  :short "Generate all the @('p[i]-alt-when-proof-validp') theorems."
+  :short "Generate all the @('p[i]-alt-when-p[i]-proof-validp') theorems."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -6743,7 +6771,7 @@
           the @(tsee encapsulate) that introduces
           the @('p[i]-alt') constrained functions
           with the @('p[l[k]]-alt-rule[k]') constraints,
-          all the @('p[i]-alt-when-proof-validp') theorems,
+          all the @('p[i]-alt-when-p[i]-proof-validp') theorems,
           and all the @('p[i]-alt-when-p[i]') theorems."
   (b* (((mv encapsulate-event encapsulate-print-events)
         (defind-gen-pred-alt-encapsulate
@@ -6759,6 +6787,7 @@
        (defsection-event
          (if xdocp
              `(defsection ,(defind-minimality-section-name name)
+                :parents (,(symbol-lfix name))
                 :short "Minimality of the predicates."
                 ,@events)
            `(encapsulate () ,@events)))
@@ -6777,6 +6806,7 @@
 (define defind-gen-defsection ((topic symbolp)
                                (short stringp)
                                (events pseudo-event-form-listp)
+                               (name symbolp)
                                (xdocp booleanp))
   :returns (section-events pseudo-event-form-listp
                            :hints (("Goal" :in-theory (enable true-listp))))
@@ -6798,6 +6828,7 @@
        ((when (endp events)) nil))
     (list (if xdocp
               `(defsection ,(symbol-lfix topic)
+                 :parents (,(symbol-lfix name))
                  :short ,(str-fix short)
                  ,@events)
             `(encapsulate () ,@events))))
@@ -6816,6 +6847,7 @@
                            (proof-induct2 booleanp)
                            (verify-guards booleanp)
                            (guard-hints true-listp)
+                           (prepwork pseudo-event-form-listp)
                            (parents symbol-listp)
                            short
                            long
@@ -6828,7 +6860,18 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "The events are wrapped into a @(tsee progn).")
+    "The events are wrapped into an @(tsee encapsulate),
+     where they are preceded by the events in the @(':prepwork') input.")
+   (xdoc::p
+    "If no XDOC is to be generated,
+     the events, including the ones in the @(':prepwork') input,
+     are also wrapped into @('xdoc::without-xdoc'),
+     which removes the XDOC topics generated by the events:
+     FTY always generates XDOC topics for the fixtypes,
+     and @(tsee define) and @(tsee std::define-sk) generate XDOC topics
+     if there are default parents
+     (see @(tsee xdoc::set-default-parents)).
+     So this wrapper prevents all of that.")
    (xdoc::p
     "If the @(':print') input is @(':all'),
      we use @(tsee restore-output?) to restore all the output,
@@ -6860,12 +6903,14 @@
           (defind-gen-verify-guards
             pred-infos irule-infos leveled-cliques
             verify-guards guard-hints name)
+          name
           xdocp))
        (pred-thms-events
         (defind-gen-defsection
           (defind-valid-proof-thm-section-name name)
           "Theorems about valid proofs."
           pred-thm-events
+          name
           xdocp))
        ((mv ind-events ind-thm-events ind-print-events)
         (defind-gen-ind-fns
@@ -6875,6 +6920,7 @@
           (defind-induction-thm-section-name name)
           "Rules for reasoning by rule induction."
           ind-thm-events
+          name
           xdocp))
        ((mv irules-event irules-print-events)
         (defind-gen-irule-defsection
@@ -6882,7 +6928,8 @@
        ((mv minimality-event minimality-print-events)
         (defind-gen-minimality-defsection
           pred-infos irule-infos leveled-cliques name xdocp print))
-       (all-events (append name-doc-events
+       (all-events (append prepwork
+                           name-doc-events
                            proof-type-events
                            irule-valid-events
                            proof-valid-events
@@ -6900,7 +6947,10 @@
                            (list minimality-event)
                            minimality-print-events))
        (event `(progn
-                 ,@all-events
+                 (encapsulate ()
+                   ,@(if xdocp
+                         all-events
+                       `((xdoc::without-xdoc ,@all-events))))
                  (value-triple :invisible)))
        (event (restore-output? (eq (evmac-input-print-fix print) :all)
                                event)))
@@ -6921,6 +6971,7 @@
                                               verify-guards
                                               guard-hints
                                               (guard-hints-suppliedp booleanp)
+                                              prepwork
                                               parents
                                               (parents-suppliedp booleanp)
                                               short
@@ -6934,7 +6985,7 @@
   :short "Process the inputs and generate all the events."
   (b* (((reterr) '(_) state)
        ((erp name pred-infos irule-infos leveled-cliques
-             proof-induct2 verify-guards guard-hints
+             proof-induct2 verify-guards guard-hints prepwork
              parents short long xdocp print state)
         (defind-process-inputs
           name
@@ -6943,6 +6994,7 @@
           proof-induct2
           verify-guards
           guard-hints guard-hints-suppliedp
+          prepwork
           parents parents-suppliedp
           short short-suppliedp
           long long-suppliedp
@@ -6950,7 +7002,7 @@
           state))
        (event (defind-gen-events
                 name pred-infos irule-infos leveled-cliques
-                proof-induct2 verify-guards guard-hints
+                proof-induct2 verify-guards guard-hints prepwork
                 parents short long xdocp print)))
     (retok event state)))
 
@@ -6965,6 +7017,7 @@
                          verify-guards
                          guard-hints
                          (guard-hints-suppliedp booleanp)
+                         prepwork
                          parents
                          (parents-suppliedp booleanp)
                          short
@@ -6987,6 +7040,7 @@
           proof-induct2
           verify-guards
           guard-hints guard-hints-suppliedp
+          prepwork
           parents parents-suppliedp
           short short-suppliedp
           long long-suppliedp
@@ -7007,6 +7061,7 @@
                           (proof-induct2 'nil)
                           (verify-guards 't)
                           (guard-hints 'nil guard-hints-suppliedp)
+                          (prepwork 'nil)
                           (parents 'nil parents-suppliedp)
                           (short 'nil short-suppliedp)
                           (long 'nil long-suppliedp)
@@ -7022,6 +7077,7 @@
         ',verify-guards
         ',guard-hints
         ',guard-hints-suppliedp
+        ',prepwork
         ',parents
         ',parents-suppliedp
         ',short

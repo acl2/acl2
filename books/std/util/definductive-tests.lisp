@@ -328,6 +328,41 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; A conclusion argument whose guard follows from a premise
+; only via the definition of a disabled function.
+; Guard verification needs that function to be enabled,
+; which a local event in the :PREPWORK input can do;
+; the function is still disabled after the DEFINDUCTIVE.
+
+(must-succeed*
+
+ (defund twice (x)
+   (declare (xargs :guard (natp x)))
+   (* 2 x))
+
+ (must-fail
+  (definductive powers-of-four
+    :preds ((pow4 x))
+    :irules ((one ()
+                  (pow4 1))
+             (times4 ((natp x)
+                      (pow4 x))
+                     (pow4 (twice (twice x)))))))
+
+ (definductive powers-of-four
+   :preds ((pow4 x))
+   :irules ((one ()
+                 (pow4 1))
+            (times4 ((natp x)
+                     (pow4 x))
+                    (pow4 (twice (twice x)))))
+   :prepwork ((local (in-theory (enable twice)))))
+
+ (assert-event (guard-verified-p 'pow4 (w state)))
+ (assert-event (disabledp 'twice)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (must-fail
  (definductive duplicate-formals
    :preds ((p x x))
@@ -391,6 +426,15 @@
    :irules ((ax ()
                 (p 0)))
    :guard-hints 3))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(must-fail
+ (definductive non-list-prepwork
+   :preds ((p x))
+   :irules ((ax ()
+                (p 0)))
+   :prepwork 3))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1519,3 +1563,127 @@
    :verify-guards nil
    :parents (acl2::top)
    :short "Even and odd natural numbers."))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The generated XDOC does not depend on the default parents,
+; and leaves them unchanged.
+; The sections of theorems have the generated XDOC topic as parent.
+
+(must-succeed*
+
+ (xdoc::set-default-parents acl2::std/util)
+
+ (definductive rtc-xdoc
+   :preds ((r* a b))
+   :irules ((refl ()
+                  (r* a a))
+            (step ((r* a b))
+                  (r* a b)))
+   :parents (acl2::top)
+   :short "Reflexive transitive closure.")
+
+ (assert-event
+  (equal (xdoc::get-default-parents (w state))
+         '(std/util)))
+
+ (assert-event
+  (equal (cdr (assoc-eq :parents
+                        (xdoc::find-topic 'rtc-xdoc-guard-verification
+                                          (xdoc::get-xdoc-table (w state)))))
+         '(rtc-xdoc)))
+
+ (assert-event
+  (equal (cdr (assoc-eq :parents
+                        (xdoc::find-topic 'rtc-xdoc-valid-proofs
+                                          (xdoc::get-xdoc-table (w state)))))
+         '(rtc-xdoc)))
+
+ (assert-event
+  (equal (cdr (assoc-eq :parents
+                        (xdoc::find-topic 'rtc-xdoc-induction-rules
+                                          (xdoc::get-xdoc-table (w state)))))
+         '(rtc-xdoc)))
+
+ (assert-event
+  (equal (cdr (assoc-eq :parents
+                        (xdoc::find-topic 'rtc-xdoc-rules
+                                          (xdoc::get-xdoc-table (w state)))))
+         '(rtc-xdoc)))
+
+ (assert-event
+  (equal (cdr (assoc-eq :parents
+                        (xdoc::find-topic 'rtc-xdoc-minimal
+                                          (xdoc::get-xdoc-table (w state)))))
+         '(rtc-xdoc))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; No XDOC is generated when :PARENTS, :SHORT, and :LONG are all absent,
+; even if there are default parents,
+; for a clique of a single predicate and for a clique of two.
+; The XDOC topics are cleared first, so that any generated one is detected.
+
+(must-succeed*
+
+ (xdoc::set-default-parents acl2::std/util)
+
+ (table xdoc::xdoc 'xdoc::doc nil)
+
+ (definductive rtc-no-xdoc
+   :preds ((r* a b))
+   :irules ((refl ()
+                  (r* a a))
+            (step ((r* a b))
+                  (r* a b))))
+
+ (assert-event (null (xdoc::get-xdoc-table (w state))))
+
+ (definductive evenodd-no-xdoc
+   :preds ((evn n)
+           (odd n))
+   :irules ((zero ()
+                  (evn 0))
+            (evn-step ((evn n))
+                      (odd (1+ n)))
+            (odd-step ((odd n))
+                      (evn (1+ n))))
+   :verify-guards nil)
+
+ (assert-event (null (xdoc::get-xdoc-table (w state)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The XDOC topics of the :PREPWORK events
+; are removed when no XDOC is generated, and kept otherwise.
+
+(must-succeed*
+
+ (table xdoc::xdoc 'xdoc::doc nil)
+
+ (definductive rtc-prepwork-no-xdoc
+   :preds ((r* a b))
+   :irules ((refl ()
+                  (r* a a))
+            (step ((r* a b))
+                  (r* a b)))
+   :prepwork ((defxdoc rtc-prepwork-topic
+                :short "A topic.")))
+
+ (assert-event (null (xdoc::get-xdoc-table (w state)))))
+
+(must-succeed*
+
+ (definductive rtc-prepwork-xdoc
+   :preds ((r* a b))
+   :irules ((refl ()
+                  (r* a a))
+            (step ((r* a b))
+                  (r* a b)))
+   :prepwork ((defxdoc rtc-prepwork-topic
+                :short "A topic."))
+   :parents (acl2::top))
+
+ (assert-event
+  (xdoc::find-topic 'rtc-prepwork-topic
+                    (xdoc::get-xdoc-table (w state)))))
