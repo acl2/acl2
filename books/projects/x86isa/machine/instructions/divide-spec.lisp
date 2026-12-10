@@ -348,7 +348,7 @@
   :inline t
   :no-function t
   :parents (instruction-semantic-functions)
-  :short "Specification for the @('IDIV') (unsigned idivide) instruction"
+  :short "Specification for the @('IDIV') (signed divide) instruction"
 
   (case size
     (1 (idiv-spec-8  dst src))
