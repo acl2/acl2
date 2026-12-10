@@ -485,8 +485,7 @@ float-integer are implemented as are scalar and packed float-float.</p>")
   :features :sse4.2)
 
 (def-sdm-instruction-section "5.12 Intel(R) AES-NI And PCLMULQDQ"
-  :mnemonics '(AESDEC AESDECLAST AESENC AESENCAST AESIMC AESKEYGENASSIST PCLMULQDQ)
-  :doc "<p>AESENCLAST is misspelled AESENCAST</p>")
+  :mnemonics '(AESDEC AESDECLAST AESENC AESENCLAST AESIMC AESKEYGENASSIST PCLMULQDQ))
 
 (def-sdm-instruction-section "5.13 Intel(R) Advanced Vector Extensions (Intel(R) AVX)"
   :doc "<p>The SDM doesn't have separate Chapter 5 sections for AVX instructions, but

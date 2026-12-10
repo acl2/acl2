@@ -19801,7 +19801,7 @@
                :OP3 '(W DQ))
           NIL
           '((:EX (CHK-EXC :TYPE-4 (:AES :AVX)))))
-    (INST "AESENCAST"
+    (INST "AESENCLAST"
           (OP :OP #xF38DD
               :PFX :66
               :FEAT '(:AES))
