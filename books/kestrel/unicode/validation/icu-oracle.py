@@ -43,7 +43,7 @@ Where the columns come from:
     xids, xidc, pws, bidic, fce, di, vs, jc, nchar, dep, pcm, psyn, ids,
     idc, emoji, epres, emod, ebase, ecomp, extpict, ri, wspace, gext,
     alpha, lower, upper, cased, ci, cwl, cwu, cwt, cwcm, cwcf, cwkcf,
-    bidim
+    bidim, sd, ideo
             the set of the code points that have the binary property
             (u_getBinaryPropertySet)
     ccc, gc, sc, bc, bidif, blk, idst, gcb, incb, wb, eaw, jt, nt, dt
@@ -135,6 +135,7 @@ BINARY = [
     ("cwcf", "Changes_When_Casefolded"),
     ("cwkcf", "Changes_When_NFKC_Casefolded"),
     ("bidim", "Bidi_Mirrored"),
+    ("sd", "Soft_Dotted"), ("ideo", "Ideographic"),
 ]
 
 COLUMNS = ["xids", "xidc", "pws", "bidic", "bidif", "ccc", "fce", "dm",
@@ -147,7 +148,7 @@ COLUMNS = ["xids", "xidc", "pws", "bidic", "bidif", "ccc", "fce", "dm",
            "cwu", "cwt", "cwcm", "scf", "cf", "cwcf", "nfkccf", "nfkcscf",
            "cwkcf", "eaw", "lbai", "jt",
            "cj1", "cj2", "cj3", "cj4", "cj5",
-           "nt", "nv", "bidim", "dt"]
+           "nt", "nv", "bidim", "dt", "sd", "ideo"]
 
 EXPLICIT_FORMATTING = {"LRE", "RLE", "LRO", "RLO", "PDF",
                        "LRI", "RLI", "FSI", "PDI"}

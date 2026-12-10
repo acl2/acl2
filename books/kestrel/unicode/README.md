@@ -15,13 +15,16 @@ potential mixed-script confusables, the names of the characters with
 their aliases, the
 encoding forms UTF-16 and UTF-32 and the decoding of UTF-8, the grapheme
 clusters, the word boundaries, the properties of letters and of case,
-the case mappings and conversions, case folding with caseless matching,
+the case mappings and conversions, with those that the Unicode Character
+Database tailors for Lithuanian, Turkish and Azerbaijani, the detection
+of the case of a string, case folding with caseless matching,
 `NFKC_Casefold` with the identifier caseless match, `East_Asian_Width`,
 the widths of characters on a display as the Rust crate `unicode-width`
 computes them, `Joining_Type` with the contexts in which an
 identifier may have the joining controls (UTS #39) and the rules CONTEXTJ
 of domain names (RFC 5892), `Numeric_Type` and `Numeric_Value`,
-`Decomposition_Type`, `Bidi_Mirrored`, the named sequences, and proofs
+`Decomposition_Type`, `Bidi_Mirrored`, `Soft_Dotted`, `Ideographic`, the
+named sequences, and proofs
 of what the stability policies of Unicode promise of all these.  It is a
 shared library: nothing in it is specific to one language.
 
@@ -207,13 +210,21 @@ validated.
 | `lowercase` | `Lowercase` (`lowercase-p`) and `Other_Lowercase`, with the proofs that `Lowercase` is `Ll` and `Other_Lowercase`, as `DerivedCoreProperties.txt` derives it, and that a code point that has it keeps it in a later version in which its `General_Category` is the same. |
 | `uppercase` | `Uppercase` (`uppercase-p`) and `Other_Uppercase`, with the proofs that `Uppercase` is `Lu` and `Other_Uppercase`, that no code point is both uppercase and lowercase, and that a code point that has it keeps it in later versions. |
 | `alphabetic` | `Alphabetic` (`alphabetic-p`) and `Other_Alphabetic`, with the proofs that `Alphabetic` is what `DerivedCoreProperties.txt` derives it from (`Uppercase`, `Lowercase`, `Lt`, `Lm`, `Lo`, `Nl` and `Other_Alphabetic`), that it is also `Lu`, `Ll`, `Lt`, `Lm`, `Lo`, `Nl` and `Other_Alphabetic`, and that a code point that has it keeps it in later versions. |
+| `soft-dotted` | `Soft_Dotted` (`soft-dotted-p`), the letters such as i and j whose dot an accent above replaces, which the casing context `After_Soft_Dotted` uses; the proofs, checked on every code point for each version, that a code point that has it has the `Canonical_Combining_Class` 0 and has `Lowercase`. |
+| `ideographic` | `Ideographic` (`ideographic-p`), with the proof that a code point that is assigned in a version has the property in a later version exactly when it has it in that version (`ideographic-p-of-later-version`). |
 | `cased` | `Cased` (`cased-p`), with the proofs that it is the cased characters of the Standard, Section 3.13, D135 (`Lowercase`, `Uppercase` and `Lt`), that every cased character is alphabetic, and that a code point that has it keeps it in a later version in which its `General_Category` is the same. |
 | `case-ignorable` | `Case_Ignorable` (`case-ignorable-p`), with the proofs that it is the case-ignorable characters of the Standard, Section 3.13, D136 (the values `MidLetter`, `MidNumLet` and `Single_Quote` of `Word_Break`, and `Mn`, `Me`, `Cf`, `Lm` and `Sk`), that U+0345 is both cased and case-ignorable, and that a code point that has it keeps it in later versions. |
 | `case-mappings` | The simple case mappings, `Simple_Uppercase_Mapping`, `Simple_Lowercase_Mapping` and `Simple_Titlecase_Mapping` (`simple-uppercase-mapping` and the other two), and the full case mappings, `Uppercase_Mapping`, `Lowercase_Mapping` and `Titlecase_Mapping` (`uppercase-mapping` and the other two), which are the lines of `SpecialCasing.txt` without conditions and otherwise the simple ones (the Standard, Section 3.13.1), with the proof that a full mapping that is a single code point is the simple mapping. |
 | `case-pairs` | The case pairs of the Unicode Character Encoding Stability Policies (`case-pair-p`): two different assigned code points of which the first is the `Uppercase_Mapping` of the second and the second is the `Lowercase_Mapping` of the first.  The proof of Case Pair Stability for the supported versions: two code points that are assigned in a version form a case pair in a later version exactly when they form one in that version (`case-pair-p-of-later-version`). |
 | `case-conversions` | The default case conversions of the Standard, Section 3.13.2: `to-uppercase` (R1), `to-lowercase` (R2), with the casing context `Final_Sigma` of Table 3-17, and `to-titlecase` (R3), which titlecases the first cased character after each word boundary, with `to-titlecase-word` for a string that is one word; the proofs that only U+03A3 has a line of `SpecialCasing.txt` for `Final_Sigma` and that its uppercase and titlecase mappings there are the full ones, so that the context matters only for lowercasing, and that `to-titlecase` is `to-titlecase-word` on a string that is one word. |
+| `case-conversion-properties` | The proofs, checked on every code point for each version, that the case mappings and the case foldings of a code point that is not cased are the code point itself (`case-mappings-when-not-cased-p`), and that every code point of a `Lowercase_Mapping` or of an `Uppercase_Mapping` is its own mapping of that kind, so that converting a string twice to lowercase, or twice to uppercase, is converting it once (`to-lowercase-of-to-lowercase`, `to-uppercase-of-to-uppercase`).  A string that `to-titlecase` changes twice (`to-titlecase-twice-example`). |
+| `casing-contexts` | The casing contexts `After_Soft_Dotted`, `More_Above`, `Before_Dot` and `After_I` of the Standard, Section 3.13.1, Table 3-17 (`after-soft-dotted-p`, `more-above-p`, `before-dot-p`, `after-i-p`), defined as the table describes them, and the test that the conditions of a line of `SpecialCasing.txt` are true of a character in a string (`casing-conditions-hold-p`).  The proofs that U+0307 has the combining class 230 and U+0049 the class 0, as a character with `Soft_Dotted` has, so that no character that a context looks for is one that it goes past, and that a character in `Before_Dot` is in `More_Above`. |
+| `tailored-case-conversions` | The case conversions tailored for Lithuanian, Turkish and Azerbaijani, which are R1, R2 and R3 of the Standard, Section 3.13.2, with the lines of `SpecialCasing.txt` that have a language: `to-uppercase-for-language`, `to-lowercase-for-language` and `to-titlecase-for-language`, and the mappings of a character in its context (`uppercase-mapping-for-language` and the other two).  The proofs that the code points with a line are seven for Lithuanian and the same four for Turkish and for Azerbaijani (`tailored-code-points-values`), each with one line for its language; that a character that is not one of them has the default mappings, so that a string without them is converted as by default (`to-lowercase-for-language-when-not-tailored` and the other two); and that the conversions for Azerbaijani are those for Turkish (`to-lowercase-for-language-when-azerbaijani` and the other two). |
 | `case-folding` | `Simple_Case_Folding` and `Case_Folding` (`simple-case-folding` and `full-case-folding`), from `CaseFolding.txt`, and the case foldings of a string, `to-casefold` (toCasefold, the Standard, Section 3.13.3, R4) and `to-simple-casefold`.  The proofs, checked on every code point for each version, that the full case folding is the simple one when it is a single code point, that folding a folded string does not change it, that the case folding of the lowercase mapping of a code point is the case folding of the code point, and that so is that of its uppercase and titlecase mappings except for U+0131 LATIN SMALL LETTER DOTLESS I; so `to-lowercase` does not change the case folding of a string, and `to-uppercase` and `to-titlecase-word` do not change that of a string without U+0131. |
+| `turkic-case-folding` | The case foldings for Turkic languages, with the two lines of `CaseFolding.txt` that have the status `T` (`turkic-full-case-folding`, `turkic-simple-case-folding`, `to-turkic-casefold`, `to-turkic-simple-casefold`).  The proofs, checked on every code point for each version, that they are the default foldings but for U+0049 and U+0130, and that folding a folded string does not change it.  U+0130 and its canonical decomposition fold to strings that are not canonically equivalent (`turkic-case-folding-of-u+0130-examples`). |
+| `case-folding-by-case-mappings` | The simple lowercase mapping of the simple uppercase mapping of a code point and of each code point of a string (`simple-lowercase-of-uppercase`, `to-simple-lowercase-of-uppercase`), by which some programming languages compare strings without regard to case.  The proofs, checked on every code point for each version, that this and `Simple_Case_Folding` make the same code points equal, and so the same strings, apart from five code points, and six in 18.0.0 (`simple-lowercase-of-uppercase-exceptions`), each of which is shown to be an exception. |
 | `case-detection` | `Changes_When_Lowercased`, `Changes_When_Uppercased`, `Changes_When_Titlecased`, `Changes_When_Casemapped` and `Changes_When_Casefolded` (`changes-when-lowercased-p` and the other four), with the proofs that they are what the Standard, Section 3.13.4, defines with the case conversions and the case folding of the NFD of a code point (D139 to D143), with D141 for both `to-titlecase` and `to-titlecase-word`, and that the NFD of a code point is one word. |
+| `string-case-detection` | The predicates of the Standard, Section 3.13.4, on a string: isLowercase, isUppercase, isTitlecase, isCasefolded and isCased, D139 to D143 (`lowercase-string-p`, `uppercase-string-p`, `titlecase-string-p`, `casefolded-string-p`, `cased-string-p`), with the examples of that section and of its Table 3-18.  The proofs that a string is lowercase exactly when no code point of its NFD has `Changes_When_Lowercased`, the same for uppercase and for case-folded, and that it is cased exactly when some code point of its NFD has `Changes_When_Casemapped`; and, checked on every code point for each version, that the full case mappings and the full case folding are not empty and that a code point that has `Changes_When_Titlecased` has `Changes_When_Lowercased` or `Changes_When_Uppercased`. |
 | `nfkc-case-folding` | `NFKC_Casefold` and `NFKC_Simple_Casefold` (`nfkc-casefold` and `nfkc-simple-casefold`), from `DerivedNormalizationProps.txt`, `Changes_When_NFKC_Casefolded` (`changes-when-nfkc-casefolded-p`), and toNFKC_Casefold of a string (`to-nfkc-casefold`, the Standard, Section 3.13.3, R5), which maps each code point (`nfkc-casefold-each`) and puts the result in NFC.  The proofs, checked on every code point for each version, that each mapping is the result of one round of its derivation, which is NFKC, case folding, the removal of the default ignorable code points and NFC (`nfkc-casefold-round`, `nfkc-simple-casefold-round`), and that a second round leaves it unchanged; that the mappings are empty exactly for the default ignorable code points and are in NFKC; that `Changes_When_NFKC_Casefolded` is what `DerivedNormalizationProps.txt` defines; and that U+0345 COMBINING GREEK YPOGEGRAMMENI is the only non-starter whose `NFKC_Casefold` starts with a starter.  With U+01F0 as an example that the last NFC, which that file does not mention, is needed.  A string in NFC none of whose code points has `Changes_When_NFKC_Casefolded` is unchanged by toNFKC_Casefold. |
 | `caseless-matching` | The caseless match, the canonical caseless match, the compatibility caseless match and the identifier caseless match of the Standard, Section 3.13.5, D144 to D147 (`caseless-match-p`, `canonical-caseless-match-p`, `compatibility-caseless-match-p`, `identifier-caseless-match-p`), with the examples of that section; a string is a caseless match for its `to-lowercase`, and for its `to-uppercase`, `to-titlecase` and `to-titlecase-word` when it has no U+0131.  Canonical equivalents are an identifier caseless match.  Two code points alone are an identifier caseless match exactly when their `NFKC_Casefold` mappings are equal, and, if neither is default ignorable, exactly when they are a compatibility caseless match; for strings the two matches differ, as U+037A U+064E and U+0020 U+064E U+0345 show.  Two identifiers that differ only by U+034F COMBINING GRAPHEME JOINER and are not an identifier caseless match, although UAX #31, Section 2.3, says that the match ignores the default ignorable code points. |
 | `case-folding-across-versions` | The proofs that `Case_Folding`, `Simple_Case_Folding`, `NFKC_Casefold` and `NFKC_Simple_Casefold` of a code point that is assigned in a version consist of assigned code points and are the same in every later version, checked on every code point for each version and pair of versions; so the case foldings of a string of assigned code points, its toNFKC_Casefold and its four caseless matches are the same in every later version, which covers the two statements of the Case Folding Stability of the Unicode Standard (toCasefold of the NFKC form of a string of assigned characters, and toNFKC_Casefold of a string of characters with `XID_Continue`).  The mappings of a code point that is not assigned are itself, or nothing for `NFKC_Casefold` if it is default ignorable. |
@@ -311,6 +322,7 @@ validated.
 | `joining-type-tables` | The fixtype of the six values of `Joining_Type`, and the runs of that property. |
 | `numeric-type-tables` | The fixtype of the four values of `Numeric_Type`, and the runs of that property. |
 | `decomposition-type-tables` | The fixtype of the eighteen values of `Decomposition_Type`, with the tag of each in `UnicodeData.txt`, such as `<noBreak>` (`decomposition-type-tag`), and the runs of that property. |
+| `special-casing-tables` | The fixtypes of the lines of `SpecialCasing.txt` whose conditions include a language: the three languages (`casing-language`), the five casing contexts of the Standard, Table 3-17 (`casing-context`), a condition, which is a context that may be negated (`casing-condition`), and a line (`language-special-casing`). |
 | `name-tables` | The fixtypes of the tables of the names: the tree maps from code points to names, the patterns of the names that end in the code point, and the tree maps from the keys of loose matching to code points.  The fixtypes of the aliases of the names, of their types, and of the tree maps from code points to lists of aliases.  The fixtype of the named sequences. |
 | `coverage` | Documentation only: what the library models of each Unicode specification, what it does not, and for which programming languages that is enough. |
 | `top` | All of the above, and the overview topics of the documentation. |
@@ -319,13 +331,12 @@ validated.
 | `data/names/` | **Generated**: the names of the Hangul syllables as `DerivedName.txt` lists them, which are the same for all the supported versions.  Only a test loads it. |
 | `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt`, `GraphemeBreakTest.txt` and `WordBreakTest.txt`, the sample grapheme clusters of UAX #29, Table 1a, the regular expressions of the grapheme clusters against the rules, examples of emoji sequences and variation sequences, and the examples of the encoding forms and schemes in Chapter 3 of the Standard. |
 | `tools/` | The generator of the data books, and the pinned SHA-256 of its inputs. |
-| `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, to compare the grapheme clusters and the words of random strings with the Rust crate `unicode-segmentation` and with ICU, to compare the conversions of random strings to lowercase and to uppercase with the standard library of Rust, with Python and with ICU, and to titlecase with ICU, to compare toNFKC_Casefold of random strings with ICU, to compare the RGI emoji sets with ICU, to compare the encoders and decoders of UTF-16 and UTF-32 with the codecs of Python, and to compare the UTF-8 decoder with Python and with the standard library of Rust. |
+| `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, to compare the grapheme clusters and the words of random strings with the Rust crate `unicode-segmentation` and with ICU, to compare the conversions of random strings to lowercase and to uppercase with the standard library of Rust, with Python and with ICU, and to titlecase with ICU, to compare the conversions tailored for a language and the case foldings for Turkic languages with ICU, to compare toNFKC_Casefold of random strings with ICU, to compare the RGI emoji sets with ICU, to compare the encoders and decoders of UTF-16 and UTF-32 with the codecs of Python, and to compare the UTF-8 decoder with Python and with the standard library of Rust. |
 
 What is not modeled is listed, specification by specification, in the
 documentation topic `unicode-coverage` (book `coverage`).  Among other
-things: the case mappings and case foldings tailored for a language, the
-boundaries of sentences and lines,
-the names of sequences of characters, and collation.  That topic is also the
+things: the boundaries of sentences and lines, collation, the processing
+of domain names, and regular expressions.  That topic is also the
 only place where the library names programming languages: it says, for C,
 Java, Python, Rust, Scheme and Remora, whether the library has all that
 the language takes from Unicode, in three parts: its lexical rules, its
@@ -1150,6 +1161,39 @@ About letters and case:
   one code point are its full mappings.
 - `to-titlecase-when-one-word`: on a string that is one word for the
   word boundaries of UAX #29, `to-titlecase` is `to-titlecase-word`.
+- `case-mappings-when-not-cased-p`: the three full case mappings, the
+  three simple ones and the two case foldings of a code point that is not
+  cased are the code point itself.  The converse does not hold: U+00AA
+  FEMININE ORDINAL INDICATOR is cased and is its own mappings
+  (`case-mappings-of-u+00aa-example`).
+- `to-lowercase-of-to-lowercase`, `to-uppercase-of-to-uppercase`:
+  converting a string twice to lowercase, or twice to uppercase, is
+  converting it once.  `to-titlecase-twice-example`: `to-titlecase`
+  takes U+03A3 U+002E U+0345, which is two words, to U+03A3 U+002E
+  U+0399, which is one word, and that to U+03A3 U+002E U+03B9.
+- `canonical-combining-class-when-soft-dotted-p`,
+  `lowercase-p-when-soft-dotted-p`: a code point that has `Soft_Dotted`
+  has the combining class 0 and has `Lowercase`.
+  `canonical-combining-class-of-u+0307-and-u+0049`: U+0307 COMBINING DOT
+  ABOVE has the class 230 and U+0049 the class 0.
+  `more-above-p-when-before-dot-p`: a character in the casing context
+  `Before_Dot` is in `More_Above`.
+- `tailored-code-points-values`: the code points that have a line of
+  `SpecialCasing.txt` with a language are U+0307, U+0049, U+004A, U+012E,
+  U+00CC, U+00CD and U+0128 for Lithuanian, and U+0130, U+0307, U+0049
+  and U+0069 for Turkish and for Azerbaijani;
+  `no-duplicatesp-equal-of-tailored-code-points`: each has one line for
+  its language.  `lowercase-mapping-for-language-when-not-tailored` and
+  the same for uppercase and titlecase: a character that is not one of
+  them has the default mappings, whatever its context;
+  `to-lowercase-for-language-when-not-tailored`,
+  `to-uppercase-for-language-when-not-tailored`,
+  `to-titlecase-for-language-when-not-tailored`: so the tailored
+  conversions of a string without them are `to-lowercase`, `to-uppercase`
+  and `to-titlecase`.  `to-lowercase-for-language-when-azerbaijani` and
+  the other two: the conversions for Azerbaijani are those for Turkish.
+  `not-cased-p-of-u+0307`: U+0307 is not cased, so the titlecase
+  conversion does not use the titlecase mappings of its lines.
 - `changes-when-lowercased-p-in-terms-of-to-lowercase`,
   `changes-when-uppercased-p-in-terms-of-to-uppercase` and
   `changes-when-titlecased-p-in-terms-of-to-titlecase`: the three
@@ -1163,10 +1207,51 @@ About letters and case:
 - `changes-when-casefolded-p-in-terms-of-to-casefold`:
   `Changes_When_Casefolded` is what `DerivedCoreProperties.txt` and D142
   define with the case folding of the NFD of a code point.
+- `lowercase-string-p-in-terms-of-changes-when-lowercased`,
+  `uppercase-string-p-in-terms-of-changes-when-uppercased`,
+  `casefolded-string-p-in-terms-of-changes-when-casefolded`: a string is
+  lowercase (D139) exactly when no code point of its NFD has
+  `Changes_When_Lowercased`, and the same for uppercase (D140) and for
+  case-folded (D142).  `cased-string-p-in-terms-of-changes-when-casemapped`:
+  a string is cased (D143) exactly when some code point of its NFD has
+  `Changes_When_Casemapped`;
+  `titlecase-string-p-when-changes-when-casemapped-free-p`: so a string
+  of which none has it is titlecase (D141).  They rest on
+  `consp-of-lowercase-mapping` and the same for the other two mappings
+  and for the full case folding (none is empty),
+  `changes-when-case-mapped-when-undecomposable-p` (for a code point that
+  has no canonical decomposition, each of the four properties holds
+  exactly when the mapping of that name is not the code point itself) and
+  `changes-when-casemapped-p-in-terms-of-lowercased-and-uppercased`
+  (`Changes_When_Casemapped` is the union of `Changes_When_Lowercased` and
+  `Changes_When_Uppercased`: a code point that has
+  `Changes_When_Titlecased` has one of the two).
 - `full-case-folding-when-single`: a full case folding that is a single
   code point is the simple case folding.  `to-casefold-of-to-casefold`,
   `to-simple-casefold-of-to-simple-casefold`: folding a folded string
   does not change it.
+- `turkic-case-foldings-of-u+0049-and-u+0130`,
+  `turkic-full-case-folding-when-not-u+0049-or-u+0130`,
+  `turkic-simple-case-folding-when-not-u+0049-or-u+0130`: the foldings
+  for Turkic languages take U+0049 to U+0131 and U+0130 to U+0069, and
+  are the default foldings of every other code point;
+  `to-turkic-casefold-when-no-u+0049-or-u+0130`: so a string without the
+  two is folded as by default.
+  `to-turkic-casefold-of-to-turkic-casefold`,
+  `to-turkic-simple-casefold-of-to-turkic-simple-casefold`: folding a
+  folded string does not change it.
+- `simple-case-folding-of-simple-lowercase-of-uppercase`,
+  `simple-lowercase-of-uppercase-of-simple-case-folding`: for a code
+  point that is not in the list `simple-lowercase-of-uppercase-exceptions`
+  (U+0130, U+0131, U+1FD3, U+1FE3 and U+FB05, and U+1DF95 from 18.0.0
+  on), the `Simple_Case_Folding` of the simple lowercase mapping of its
+  simple uppercase mapping is its `Simple_Case_Folding`, and the other
+  way round.  `equal-of-simple-lowercase-of-uppercase-in-terms-of-folding`,
+  `equal-of-to-simple-lowercase-of-uppercase-in-terms-of-folding`: so two
+  code points that are not in the list are made equal by the one exactly
+  when they are by the other, and so are two strings without code points
+  of the list.  `simple-lowercase-of-uppercase-exception-fails`: every
+  code point of the list fails one of the first two.
 - `to-casefold-of-lowercase-mapping`, `to-casefold-of-uppercase-mapping`,
   `to-casefold-of-titlecase-mapping`: the case folding of a full case
   mapping of a code point is the case folding of the code point, except
@@ -1667,7 +1752,8 @@ in that version),
 the decomposition mapping of an assigned code point stay the same),
 `bidi-mirrored-p-of-later-version` (an assigned code point has
 `Bidi_Mirrored` in a later version exactly when it has it in the earlier
-one), `code-point-numeric-type-of-later-version` and
+one), `ideographic-p-of-later-version` (the same for `Ideographic`),
+`code-point-numeric-type-of-later-version` and
 `code-point-numeric-value-of-later-version` (a code point whose
 `Numeric_Type` is not `None` keeps its type, and its value unless it is
 U+5146, whose value is 1,000,000 in 16.0.0 and 1,000,000,000,000 from
@@ -1748,6 +1834,8 @@ supported version, and nothing else of this library.
 | `lowercase-p`, `lowercase-ranges`, `other-lowercase-p` | `lowercase` | `general-category`, `range-operations`, `range-trees`, and the books that those load | `derived-core-properties`, `prop-list`, `derived-general-category` |
 | `uppercase-p`, `uppercase-ranges`, `other-uppercase-p` | `uppercase` | `lowercase`, and the books that it loads | the same |
 | `alphabetic-p`, `alphabetic-ranges`, `other-alphabetic-p` | `alphabetic` | `uppercase`, and the books that it loads | the same |
+| `soft-dotted-p`, `soft-dotted-ranges` | `soft-dotted` | `combining-classes`, `lowercase`, and the books that those load | `prop-list`, and the tables of those books |
+| `ideographic-p`, `ideographic-ranges` | `ideographic` | `general-category`, `range-operations`, and the books that those load | `prop-list`, and the tables of `general-category` |
 | `cased-p`, `cased-ranges` | `cased` | `alphabetic`, and the books that it loads | the same |
 | `code-point-word-break`, `word-break-ranges`; the type `word-break` | `word-break` | `code-points`, `versions`, `ranges`, `range-trees`, `runs`, `word-break-tables` | `word-break-property` |
 | `case-ignorable-p`, `case-ignorable-ranges` | `case-ignorable` | `cased`, `word-break`, and the books that those load | the tables of `cased` and of `word-break` |
@@ -1755,8 +1843,14 @@ supported version, and nothing else of this library.
 | the theorems `legacy-grapheme-boundary-p-when-word-boundary-p` and `grapheme-boundary-p-when-word-boundary-p` | `word-boundaries-grapheme-clusters` | `word-boundaries`, `grapheme-clusters`, `normalization`, and the books that those load | the tables of those books |
 | `uppercase-mapping`, `lowercase-mapping`, `titlecase-mapping`, and the three simple case mappings | `case-mappings` | `code-points`, `versions`, `maps` | `case-mappings` |
 | `to-uppercase`, `to-lowercase`, `to-titlecase`, `to-titlecase-word`, `final-sigma-p` | `case-conversions` | `case-mappings`, `case-ignorable`, `word-boundaries`, and the books that those load | `case-mappings`, and the tables of `case-ignorable` and of `word-boundaries` |
+| The theorems `case-mappings-when-not-cased-p`, `to-lowercase-of-to-lowercase` and `to-uppercase-of-to-uppercase` | `case-conversion-properties` | `case-folding`, and the books that it loads | the tables of `case-folding` |
+| `after-soft-dotted-p`, `more-above-p`, `before-dot-p`, `after-i-p`, `casing-conditions-hold-p`; the types `casing-language`, `casing-context`, `casing-condition` and `language-special-casing` | `casing-contexts` | `special-casing-tables`, `soft-dotted`, `case-conversions`, and the books that those load | the tables of `soft-dotted` and of `case-conversions` |
+| `to-uppercase-for-language`, `to-lowercase-for-language`, `to-titlecase-for-language`, the three mappings for a language, `tailored-code-points` | `tailored-case-conversions` | `casing-contexts`, and the books that it loads | the same |
 | `simple-case-folding`, `full-case-folding`, `to-casefold`, `to-simple-casefold` | `case-folding` | `case-conversions`, and the books that it loads | `case-folding`, and the tables of `case-conversions` |
+| `turkic-full-case-folding`, `turkic-simple-case-folding`, `to-turkic-casefold`, `to-turkic-simple-casefold` | `turkic-case-folding` | `case-folding`, `normalization`, and the books that those load | the tables of those books |
+| `simple-lowercase-of-uppercase`, `to-simple-lowercase-of-uppercase`, `simple-lowercase-of-uppercase-exceptions` | `case-folding-by-case-mappings` | `case-folding`, and the books that it loads | the same |
 | `changes-when-lowercased-p`, `changes-when-uppercased-p`, `changes-when-titlecased-p`, `changes-when-casemapped-p`, `changes-when-casefolded-p`, and their ranges | `case-detection` | `case-folding`, `normalization`, and the books that those load | the tables of `case-folding` and of `normalization` |
+| `lowercase-string-p`, `uppercase-string-p`, `titlecase-string-p`, `casefolded-string-p`, `cased-string-p`, `changes-when-lowercased-free-p` and the other three | `string-case-detection` | `case-detection`, and the books that it loads | the same |
 | `nfkc-casefold`, `nfkc-simple-casefold`, `changes-when-nfkc-casefolded-p`, `nfkc-casefold-each`, `to-nfkc-casefold`, `nfkc-casefold-round`, `nfkc-simple-casefold-round` | `nfkc-case-folding` | `case-folding`, `normalization`, `default-ignorable`, and the books that those load | `nfkc-casefold`, and the tables of those books |
 | `caseless-match-p`, `canonical-caseless-match-p`, `compatibility-caseless-match-p`, `identifier-caseless-match-p` | `caseless-matching` | `nfkc-case-folding`, `xid`, and the books that those load | the tables of those books |
 | The theorems that the case foldings, toNFKC_Casefold and the caseless matches of strings of assigned code points are the same in every later version | `case-folding-across-versions` | `caseless-matching`, `normalization-across-versions`, and the books that those load | the tables of those books |
@@ -1895,12 +1989,12 @@ of UTS #39, and from two data files of UTS #51:
 | UCD file | Generated book | Tables |
 |----------|----------------|--------|
 | `DerivedCoreProperties.txt` | `derived-core-properties` | `XID_Start`, `XID_Continue`, `Default_Ignorable_Code_Point`, `ID_Start`, `ID_Continue`, `Grapheme_Extend`, `Alphabetic`, `Lowercase`, `Uppercase`, `Cased`, `Case_Ignorable`, `Changes_When_Lowercased`, `Changes_When_Uppercased`, `Changes_When_Titlecased`, `Changes_When_Casemapped`, `Changes_When_Casefolded`; the ranges of the three values of `Indic_Conjunct_Break` other than `None` |
-| `PropList.txt` | `prop-list` | `Pattern_White_Space`, `Bidi_Control`, `Join_Control`, `Variation_Selector`, `Noncharacter_Code_Point`, `Deprecated`, `Prepended_Concatenation_Mark`, `Pattern_Syntax`, `Other_ID_Start`, `Other_ID_Continue`, `ID_Compat_Math_Start`, `ID_Compat_Math_Continue`, `Regional_Indicator`, `White_Space`, `Other_Grapheme_Extend`, `Other_Alphabetic`, `Other_Lowercase`, `Other_Uppercase` |
+| `PropList.txt` | `prop-list` | `Pattern_White_Space`, `Bidi_Control`, `Join_Control`, `Variation_Selector`, `Noncharacter_Code_Point`, `Deprecated`, `Prepended_Concatenation_Mark`, `Pattern_Syntax`, `Other_ID_Start`, `Other_ID_Continue`, `ID_Compat_Math_Start`, `ID_Compat_Math_Continue`, `Regional_Indicator`, `White_Space`, `Other_Grapheme_Extend`, `Other_Alphabetic`, `Other_Lowercase`, `Other_Uppercase`, `Soft_Dotted`, `Ideographic` |
 | `extracted/DerivedGeneralCategory.txt` | `derived-general-category` | `General_Category` |
 | `extracted/DerivedCombiningClass.txt` | `derived-combining-class` | `Canonical_Combining_Class` |
 | `UnicodeData.txt` | `unicode-data` | `Decomposition_Mapping` (canonical and compatibility); the values of the decimal digits |
-| `UnicodeData.txt` and `SpecialCasing.txt` | `case-mappings` | `Simple_Uppercase_Mapping`, `Simple_Lowercase_Mapping` and `Simple_Titlecase_Mapping`, each as the map of the code points whose field is not empty; the lines of `SpecialCasing.txt` without conditions, and those whose condition is `Final_Sigma`, each as a map from code points to the three mappings of the line.  The lines with a language are counted in a comment and not written |
-| `CaseFolding.txt` | `case-folding` | `Simple_Case_Folding`, as the map of the code points of the lines with the status `C` or `S`; the full case foldings of the lines with the status `F`, as a map from code points to their two or three code points.  The lines with the status `T`, for Turkic languages, are counted in a comment and not written |
+| `UnicodeData.txt` and `SpecialCasing.txt` | `case-mappings` | `Simple_Uppercase_Mapping`, `Simple_Lowercase_Mapping` and `Simple_Titlecase_Mapping`, each as the map of the code points whose field is not empty; the lines of `SpecialCasing.txt` without conditions, and those whose condition is `Final_Sigma`, each as a map from code points to the three mappings of the line; the lines with a language, as a list, each with its code point, its language, its other conditions and its three mappings, in the order of the file |
+| `CaseFolding.txt` | `case-folding` | `Simple_Case_Folding`, as the map of the code points of the lines with the status `C` or `S`; the full case foldings of the lines with the status `F`, as a map from code points to their two or three code points; the lines with the status `T`, for Turkic languages, as a map from code points to the one code point of each |
 | `DerivedNormalizationProps.txt` | `derived-normalization-props` | `Full_Composition_Exclusion`, `NF*_Quick_Check` |
 | `DerivedNormalizationProps.txt` | `nfkc-casefold` | `NFKC_Casefold` and `NFKC_Simple_Casefold`, each as a map from the code points that the file lists to their mappings, which may be empty; `Changes_When_NFKC_Casefolded` |
 | `extracted/DerivedBidiClass.txt` | `derived-bidi-class` | `Bidi_Class`: a map for the nine explicit formatting classes, and the runs of the whole property |
@@ -2202,7 +2296,9 @@ For example 19.0.0:
    `alphabetic`, `cased`, `case-ignorable`, `case-mappings`,
    `case-conversions`, `case-folding`, `nfkc-case-folding`,
    `case-detection`, `east-asian-width`, `line-break-ambiguous`,
-   `joining-type`, `numeric`, `decomposition-type`, `named-sequences`),
+   `joining-type`, `numeric`, `decomposition-type`, `named-sequences`,
+   `soft-dotted`, `ideographic`, `tailored-case-conversions`,
+   `turkic-case-folding`),
    add the `include-book` of the new data book and a `:v19.0.0` line to each
    selector; `grep -n v18.0.0 *.lisp` finds every place.  In
    `grapheme-cluster-regexes` and `indic-conjunct-break-derivation`, which
@@ -2261,7 +2357,23 @@ For example 19.0.0:
    Read Section 3.13 of the core specification, for the case
    algorithms: the generator stops if `SpecialCasing.txt` has a line
    whose conditions are casing contexts other than `Final_Sigma` alone,
-   and the theorems of `final-sigma-casing-theorems` in
+   a line with a language other than `lt`, `tr` and `az` or with two
+   languages, a second line for a code point and a language, or a
+   condition that is neither a language nor one of the five casing
+   contexts of Table 3-17, and if `CaseFolding.txt` has a line with the
+   status `T` whose mapping is not one code point.  A new language needs
+   a value in the type `casing-language` of `special-casing-tables` and
+   in `LANGUAGES` of the generator, and a new casing context a value in
+   `casing-context` and a definition in `casing-contexts`.  The theorems
+   `tailored-code-points-values` and the ones about Azerbaijani in
+   `tailored-case-conversions` fail if the lines with a language change;
+   then they have to say what the new lines are.  In
+   `case-folding-by-case-mappings`, add a `:v19.0.0` line to
+   `simple-lowercase-of-uppercase-exceptions` with the list of the
+   version before; the check after it fails if the list is not exactly
+   the code points on which the two mappings disagree, and finding them
+   is a matter of evaluating the two equations of that check on every
+   code point.  The theorems of `final-sigma-casing-theorems` in
    `case-conversions` fail if a line for `Final_Sigma` is for another
    code point than U+03A3 or changes an uppercase or titlecase mapping;
    the theorems of `case-folding-theorems` in `case-folding` fail if a
@@ -2372,7 +2484,20 @@ For example 19.0.0:
      the same reasons as `confusing-chunk-examples`.
    - `bidi-mirrored-p-of-later-version` fails if the new version gives
      `Bidi_Mirrored` to a code point that was assigned before, or takes
-     it away; the stability policies allow that.
+     it away; the stability policies allow that.  It is the same for
+     `ideographic-p-of-later-version` and `Ideographic`.
+   - The checks of `case-conversion-properties`, of
+     `string-case-detection-theorems` and of `soft-dotted-theorems` fail
+     if the new version has a code point that is not cased and has a
+     case mapping or folding other than itself; a case mapping whose code
+     points are not their own mappings of that kind; an empty case
+     mapping or folding; a code point without a canonical decomposition
+     for which a property `Changes_When_` is not what its mapping says; a
+     code point with `Changes_When_Titlecased` and neither
+     `Changes_When_Lowercased` nor `Changes_When_Uppercased`; or a code
+     point with `Soft_Dotted` whose combining class is not 0 or that does
+     not have `Lowercase`.  The Standard promises none of these; then the
+     theorems that rest on the fact have to be restated.
    - The check in the section `normalization-expansion` of
      `expansion-factors` fails if a code point of the new version makes
      NFD, NFKC or NFKD longer than the numbers of that section say,
@@ -2862,6 +2987,11 @@ above of every code point were run again on that day.  No differences:
   as a floating point number, which the oracles turn back into a
   fraction; the library has the fraction.  The other columns of these
   oracles were compared again in the same runs, with no differences.
+- `Soft_Dotted` and `Ideographic` (the columns `sd` and `ideo`), for
+  every code point, on 2026-12-10: with ICU 76.1, 78.3 and 79.1 for the
+  three versions, from the sets of the two binary properties.  No
+  differences.  The other columns of the ICU oracle were compared again
+  in the same runs, with no differences.
 - The named sequences: `validation/dump.lisp` writes the 461 of each
   version, and the Python oracle checks that `unicodedata.lookup` gives
   the sequence of each name; with the same three interpreters, on
@@ -3568,6 +3698,53 @@ and then, in ACL2:
 (compare-casing (version-v17.0.0) "/tmp/casing-rust-17.lsp" state)
 ```
 
+The case conversions tailored for a language and the case foldings for
+Turkic languages were compared on 2026-12-10 with ICU 76.1 for 16.0.0,
+78.3 for 17.0.0 and 79.1 for 18.0.0, by the script
+`validation/icu-tailored-casing.py` and the function
+`compare-tailored-casing` of the book `validation/compare-casing`.  The
+script draws strings of one to eight code points from 41 code points,
+some of them several times: the code points that have a line with a
+language in `SpecialCasing.txt`; other letters with a soft dot, and
+U+0131; marks of combining class 230, of other classes that are not 0,
+and of class 0; other cased letters, among them U+03A3 and letters whose
+full mappings have more than one code point; a space, punctuation and a
+digit.  For each of the locales `lt`, `tr` and `az` it converts each
+string with `u_strToLower`, `u_strToUpper` and `ucasemap_toTitle` of
+ICU, the last with the option `U_TITLECASE_ADJUST_TO_CASED`, as above;
+and it folds it with `u_strFoldCase`, and each of its code points with
+`u_foldCase`, with the option `U_FOLD_CASE_EXCLUDE_SPECIAL_I`, which
+makes ICU use the mappings with the status `T`.  On 200,000 strings for
+each of the three versions, the eleven results of the library
+(`to-lowercase-for-language`, `to-uppercase-for-language` and
+`to-titlecase-for-language` for the three languages, `to-turkic-casefold`
+and `to-turkic-simple-casefold`) are those of ICU.  Of those strings,
+64,081 (65,704 for 18.0.0) have a conversion for Lithuanian that is not
+the default one, 92,210 one for Turkish, and 71,881 a folding for Turkic
+languages that is not the default one.  As a control, the results of the
+library in 17.0.0 differ from those of ICU for 18.0.0 on 26,845 strings.
+To repeat this:
+
+```
+cert.pl validation/compare-casing
+python3 validation/icu-tailored-casing.py 16.0.0 ICU_76_LIB_DIR 200000 \
+  20261210 > /tmp/icu-tailored-16.lsp
+python3 validation/icu-tailored-casing.py 17.0.0 ICU_78_LIB_DIR 200000 \
+  20261210 > /tmp/icu-tailored-17.lsp
+python3 validation/icu-tailored-casing.py 18.0.0 ICU_79_LIB_DIR 200000 \
+  20261210 > /tmp/icu-tailored-18.lsp
+```
+
+and then, in ACL2:
+
+```
+(include-book "validation/compare-casing")
+(in-package "UNICODE")
+(compare-tailored-casing (version-v16.0.0) "/tmp/icu-tailored-16.lsp" state)
+(compare-tailored-casing (version-v17.0.0) "/tmp/icu-tailored-17.lsp" state)
+(compare-tailored-casing (version-v18.0.0) "/tmp/icu-tailored-18.lsp" state)
+```
+
 The encoders and decoders of UTF-16 and UTF-32, and the encoding
 schemes, were compared on 2026-12-03 with the codecs of Python 3.13.18,
 by the script `validation/python-encodings.py` and the book
@@ -3735,7 +3912,7 @@ software.  They are gathered here.  Each item that the library has
 evidence for says where that evidence is.
 The Unicode documents are the revisions for Unicode 18.0.0, which were the
 current ones when the items were last checked, between 2026-11-30 and
-2026-12-09: UAX #9 revision 52, UAX #15 revision 58, UAX #29 revision
+2026-12-10: UAX #9 revision 52, UAX #15 revision 58, UAX #29 revision
 49, UAX #31 revision 45, UAX #44 revision 38, UTS #39 revision 34 and
 UTS #51 revision 31.
 UTS #55 is at revision 5, of 2024, which has no proposed update.
@@ -3754,6 +3931,22 @@ UTS #55 is at revision 5, of 2024, which has no proposed update.
   languages, folds U+0049 to U+0131.  It is the only code point for which
   a case mapping folds differently from the code point; these facts are
   theorems (see the documentation topic `case-folding-theorems`).
+- `SpecialCasing.txt` has a line for Lithuanian that gives U+0307
+  COMBINING DOT ABOVE, in the casing context `After_Soft_Dotted`, an
+  empty uppercase mapping and an empty titlecase mapping, under a comment
+  that says that the dot above is removed after i in upper case or
+  title case.  The conversion toTitlecase of the core specification
+  (Section 3.13.2, R3) cannot use that titlecase mapping, in 16.0.0,
+  17.0.0 and 18.0.0: it maps to its titlecase mapping only the first
+  cased character after a word boundary, and U+0307 is not cased
+  (`not-cased-p-of-u+0307`); a character after that one is mapped to its
+  lowercase mapping, which in that line is U+0307.  So in Lithuanian
+  U+0069 U+0307 U+0301 is uppercased to U+0049 U+0301, without the dot,
+  and titlecased to U+0049 U+0307 U+0301, with it
+  (`lithuanian-case-conversion-examples`).  ICU 76.1, 78.3 and 79.1 give
+  the same two results.  The line for U+0307 in Turkish and Azerbaijani
+  has U+0307 itself as its titlecase mapping, so it makes no difference
+  that R3 does not use it.
 - UAX #31, Section 2.3, says that an implementation that compares
   identifiers with the identifier caseless match of the core
   specification (D147) ignores the default ignorable code points, and the
@@ -4320,7 +4513,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 2,800 topics.  The books of the
+With this, the library has about 2,950 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -4336,7 +4529,12 @@ UTF-16, UTF-32 and the encoding schemes 83, the books of `Alphabetic`,
 and the books of the case mappings, of the case conversions, of case
 folding with and without NFKC, of case detection, of caseless matching
 and of the case foldings across versions 87, with 37 more in `maps` for
-the types of their tables, and the books of
+the types of their tables, the books of the case conversions tailored
+for a language, of their casing contexts, of the properties of the
+conversions, of the foldings for Turkic languages, of the comparison by
+the simple case mappings and of the case detection of strings 61, with
+65 more in `special-casing-tables` for the types of the lines with a
+language, the books of `Soft_Dotted` and `Ideographic` 10, and the books of
 `East_Asian_Width`, of the class `AI` of `Line_Break` and of the widths of
 characters 66, of which 49 are for the type of the values of
 `East_Asian_Width` and its runs, the books of `Joining_Type` and of the
@@ -4454,14 +4652,14 @@ once for each script of the chunk that it blocks with a code point of
 the skeleton, which takes about a third of a second each time.
 
 The tables of the later versions that are written as changes (see "The
-data") are computed when their books are included: computing the 110
+data") are computed when their books are included: computing the 113
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.05
 seconds and allocates 42 MB.  Including `top` takes about 9 seconds, of
 which about 4 go to the data books, and the certificates of the library
 take about 60 MB.
 
-Certifying all the 307 books from scratch, the tests and the generated
-tables included, takes about twelve minutes with two jobs
+Certifying all the 316 books from scratch, the tests and the generated
+tables included, takes about eleven minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about twenty to thirty-five seconds each:
 `script-tables` (the type of the scripts is a tagged sum with 179 cases),

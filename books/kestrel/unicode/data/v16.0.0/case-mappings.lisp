@@ -28,6 +28,7 @@
 (in-package "UNICODE")
 
 (include-book "../../maps")
+(include-book "../../special-casing-tables")
 
 (include-book "std/util/defconsts" :dir :system)
 
@@ -37,9 +38,11 @@
 ; are the lines of SpecialCasing.txt: each table maps a code point
 ; to its lowercase, titlecase and uppercase mappings, each a list
 ; of code points.  One table has the lines without a condition
-; list, and the other the lines whose condition list is
+; list, and another the lines whose condition list is
 ; Final_Sigma.  The other 15 lines have a condition list with a
-; language ID; they are not recorded here.
+; language ID; they are a list, in the order of the file, each
+; with its code point, its language, its other conditions, which
+; are casing contexts, and its three mappings.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -4618,3 +4621,74 @@
 
 (assert-event (special-casing-mapp *final-sigma-special-casing-v16.0.0*))
 (assert-event (equal (tmap::size *final-sigma-special-casing-v16.0.0*) 1))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The lines of SpecialCasing.txt whose condition list has a language ID:
+; 15 entries.
+
+(defconsts *language-special-casing-v16.0.0*
+  (list (language-special-casing
+         #x0307 (casing-language-lithuanian)
+         (list (casing-condition (casing-context-after-soft-dotted) nil))
+         (special-casing '(#x0307) '() '()))
+        (language-special-casing
+         #x0049 (casing-language-lithuanian)
+         (list (casing-condition (casing-context-more-above) nil))
+         (special-casing '(#x0069 #x0307) '(#x0049) '(#x0049)))
+        (language-special-casing
+         #x004A (casing-language-lithuanian)
+         (list (casing-condition (casing-context-more-above) nil))
+         (special-casing '(#x006A #x0307) '(#x004A) '(#x004A)))
+        (language-special-casing
+         #x012E (casing-language-lithuanian)
+         (list (casing-condition (casing-context-more-above) nil))
+         (special-casing '(#x012F #x0307) '(#x012E) '(#x012E)))
+        (language-special-casing
+         #x00CC (casing-language-lithuanian)
+         nil
+         (special-casing '(#x0069 #x0307 #x0300) '(#x00CC) '(#x00CC)))
+        (language-special-casing
+         #x00CD (casing-language-lithuanian)
+         nil
+         (special-casing '(#x0069 #x0307 #x0301) '(#x00CD) '(#x00CD)))
+        (language-special-casing
+         #x0128 (casing-language-lithuanian)
+         nil
+         (special-casing '(#x0069 #x0307 #x0303) '(#x0128) '(#x0128)))
+        (language-special-casing
+         #x0130 (casing-language-turkish)
+         nil
+         (special-casing '(#x0069) '(#x0130) '(#x0130)))
+        (language-special-casing
+         #x0130 (casing-language-azerbaijani)
+         nil
+         (special-casing '(#x0069) '(#x0130) '(#x0130)))
+        (language-special-casing
+         #x0307 (casing-language-turkish)
+         (list (casing-condition (casing-context-after-i) nil))
+         (special-casing '() '(#x0307) '(#x0307)))
+        (language-special-casing
+         #x0307 (casing-language-azerbaijani)
+         (list (casing-condition (casing-context-after-i) nil))
+         (special-casing '() '(#x0307) '(#x0307)))
+        (language-special-casing
+         #x0049 (casing-language-turkish)
+         (list (casing-condition (casing-context-before-dot) t))
+         (special-casing '(#x0131) '(#x0049) '(#x0049)))
+        (language-special-casing
+         #x0049 (casing-language-azerbaijani)
+         (list (casing-condition (casing-context-before-dot) t))
+         (special-casing '(#x0131) '(#x0049) '(#x0049)))
+        (language-special-casing
+         #x0069 (casing-language-turkish)
+         nil
+         (special-casing '(#x0069) '(#x0130) '(#x0130)))
+        (language-special-casing
+         #x0069 (casing-language-azerbaijani)
+         nil
+         (special-casing '(#x0069) '(#x0130) '(#x0130)))))
+
+(assert-event
+ (language-special-casing-listp *language-special-casing-v16.0.0*))
+(assert-event (equal (len *language-special-casing-v16.0.0*) 15))

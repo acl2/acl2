@@ -141,19 +141,22 @@ What is read, and how:
     not empty.  Of SpecialCasing.txt, the lines without a condition
     list are written as one map, and the lines whose condition list is
     Final_Sigma alone as another.  A condition is a casing context of
-    the Unicode Standard, possibly preceded by Not_, or a language ID;
-    the lines with a language ID are counted and not written, and the
-    script stops on a line whose conditions are casing contexts other
-    than Final_Sigma alone.
+    the Unicode Standard, possibly preceded by Not_, or a language ID.
+    The lines with a language ID are written as a list, each with its
+    code point, its language, its other conditions and its mappings.
+    The script stops on a line whose conditions are casing contexts
+    other than Final_Sigma alone, on a line with two language IDs or
+    with one that is not lt, tr or az, and on a second line for the
+    same code point and language.
 
   * Of CaseFolding.txt, the lines with the status C or S are written
     as one map, of the simple case folding, and those with the status
     F as another, of the full case foldings that differ from it; the
-    lines with the status T, for Turkic languages, are counted and not
-    written.  The script stops if a code point has two lines of the
+    lines with the status T, for Turkic languages, are written as a
+    third map.  The script stops if a code point has two lines of the
     same status, lines of the statuses C and S or C and F, or an S
-    line and no F line, or if a mapping of the status C or S has more
-    than one code point, or one of the status F fewer than two.
+    line and no F line, or if a mapping of the status C, S or T has
+    more than one code point, or one of the status F fewer than two.
 
   * Of DerivedNormalizationProps.txt, the mappings NFKC_Casefold and
     NFKC_Simple_Casefold are written, in a book of their own, as maps
@@ -992,6 +995,39 @@ def read_table(version, name, base, kind):
         % (const, version))
 
 
+def read_form_list(version, name, base):
+    """The list BASE of VERSION that Book.form_list wrote, as the list
+    of the normalized texts of its forms, read back from the generated
+    book NAME of VERSION and, if it is not written in full there, from
+    those of the versions before it.  None if the book or the list is
+    not there."""
+    text = generated_book_text(version, name)
+    const = "*%s-v%s*" % (base, version)
+    form = constant_form(text, const) if text is not None else None
+    if form is None:
+        return None
+    if not form.startswith("(defconsts "):
+        word = normalized(form[len("(defconst " + const):-1])
+        match = re.fullmatch(r"\*%s-v([0-9.]+)\*" % re.escape(base), word)
+        if not match:
+            die("%s of Unicode %s is not as this script writes it"
+                % (const, version))
+        return read_form_list(match.group(1), name, base)
+    body = form[len("(defconsts " + const):-1].strip()
+    if body == "nil":
+        return []
+    if not body.startswith("(list "):
+        die("%s of Unicode %s is not as this script writes it"
+            % (const, version))
+    items = []
+    at = body.find("(", 1)
+    while at != -1:
+        end = sexp_end(body, at)
+        items.append(normalized(body[at:end]))
+        at = body.find("(", end)
+    return items
+
+
 ###############################################################################
 # Writing ACL2.
 
@@ -1343,6 +1379,31 @@ class Book:
         self.assert_equal("(tmap::size %s)" % const, len(entries))
         return const
 
+    def form_list(self, name, items, recognizer):
+        """Emit a constant whose value is the list of the values of the
+        forms ITEMS: the constant of the version before this one if
+        that has the same forms, and otherwise the list in full."""
+        const = self.constant(name)
+        before = previous_version(self.version)
+        old = read_form_list(before, self.name, name) if before else None
+        if old is not None and old == [normalized(item) for item in items]:
+            self.comment("The entries are those of Unicode %s." % before)
+            self.blank()
+            self.same_as(const, name, before)
+        else:
+            self.lines.append("(defconsts %s" % const)
+            if not items:
+                self.lines.append("  nil)")
+            else:
+                self.lines.append("  (list %s" % items[0])
+                for item in items[1:]:
+                    self.lines.append("        %s" % item)
+                self.lines[-1] += "))"
+        self.blank()
+        self.assert_holds("(%s %s)" % (recognizer, const))
+        self.assert_equal("(len %s)" % const, len(items))
+        return const
+
     def assert_holds(self, form):
         """Emit an assertion that FORM is true."""
         line = "(assert-event %s)" % form
@@ -1422,7 +1483,8 @@ def book_prop_list(version, sources):
                  "ID_Compat_Math_Start", "ID_Compat_Math_Continue",
                  "Regional_Indicator", "White_Space",
                  "Other_Grapheme_Extend", "Other_Alphabetic",
-                 "Other_Lowercase", "Other_Uppercase"]:
+                 "Other_Lowercase", "Other_Uppercase",
+                 "Soft_Dotted", "Ideographic"]:
         book.rule()
         book.range_list(name.lower().replace("_", "-"),
                         binary_property(source, parsed, name), name)
@@ -1653,19 +1715,28 @@ def parse_simple_case_mappings(source):
     return upper, lower, title
 
 
+# The languages of the lines of SpecialCasing.txt, with the names of the
+# values of the type casing-language of ../special-casing-tables.lisp.
+LANGUAGES = {"lt": "lithuanian", "tr": "turkish", "az": "azerbaijani"}
+
+
 def parse_special_casing(source):
     """SpecialCasing.txt: (unconditional, final_sigma, others), where
     unconditional is a dict from the code points of the lines without a
     condition list to their (lower, title, upper) mappings, each a list
     of code points; final_sigma is the same for the lines whose condition
-    list is Final_Sigma alone; and others is the number of the other
-    lines, whose condition lists have a language ID.  A condition is a
-    casing context of the Unicode Standard (Section 3.13, Table 3-17),
-    possibly preceded by Not_, or else a language ID; case distinctions
-    in the condition list are not significant (as the file says)."""
+    list is Final_Sigma alone; and others is the list of the other
+    lines, whose condition lists have a language ID, in the order of the
+    file: each is (code point, language, contexts, mappings), where
+    language is one of LANGUAGES and contexts is the list of the other
+    conditions, each a pair of a casing context and whether it is
+    preceded by Not_.  A condition is a casing context of the Unicode
+    Standard (Section 3.13, Table 3-17), possibly preceded by Not_, or
+    else a language ID; case distinctions in the condition list are not
+    significant (as the file says)."""
     contexts = {"final_sigma", "after_soft_dotted", "more_above",
                 "before_dot", "after_i"}
-    unconditional, final_sigma, others = {}, {}, 0
+    unconditional, final_sigma, others, seen = {}, {}, [], set()
     for number, line in enumerate(source.lines, start=1):
         where = "%s:%d" % (source.relpath, number)
         line = line.split("#")[0].strip()
@@ -1690,18 +1761,28 @@ def parse_special_casing(source):
             unconditional[cp] = mapping
             continue
         conditions = fields[4].lower().split()
-        language = False
+        languages, line_contexts = [], []
         for condition in conditions:
-            context = condition[4:] if condition.startswith("not_") \
-                else condition
+            negated = condition.startswith("not_")
+            context = condition[4:] if negated else condition
             if context in contexts:
+                line_contexts.append((context, negated))
                 continue
             if not re.match(r"^[a-z]{2,3}([-_][a-z0-9]+)*$", condition):
                 die("%s: %s is neither a casing context nor a language ID"
                     % (where, condition))
-            language = True
-        if language:
-            others += 1
+            languages.append(condition)
+        if languages:
+            if len(languages) != 1:
+                die("%s: a condition list with two language IDs" % where)
+            if languages[0] not in LANGUAGES:
+                die("%s: the language %s is not one of %s"
+                    % (where, languages[0], ", ".join(sorted(LANGUAGES))))
+            if (cp, languages[0]) in seen:
+                die("%s: second mapping of U+%04X for the language %s"
+                    % (where, cp, languages[0]))
+            seen.add((cp, languages[0]))
+            others.append((cp, languages[0], line_contexts, mapping))
         elif conditions == ["final_sigma"]:
             if cp in final_sigma:
                 die("%s: second Final_Sigma mapping of U+%04X" % (where, cp))
@@ -1717,7 +1798,7 @@ def book_case_mappings(version, sources):
     special = sources["SpecialCasing.txt"]
     book = Book(version, "case-mappings",
                 "Case mappings, from UnicodeData.txt and SpecialCasing.txt.",
-                [unicode_data, special], ["maps"],
+                [unicode_data, special], ["maps", "special-casing-tables"],
                 ["std/util/defconsts"])
     upper, lower, title = parse_simple_case_mappings(unicode_data)
     unconditional, final_sigma, others = parse_special_casing(special)
@@ -1728,9 +1809,11 @@ def book_case_mappings(version, sources):
         "are the lines of SpecialCasing.txt: each table maps a code point\n"
         "to its lowercase, titlecase and uppercase mappings, each a list\n"
         "of code points.  One table has the lines without a condition\n"
-        "list, and the other the lines whose condition list is\n"
+        "list, and another the lines whose condition list is\n"
         "Final_Sigma.  The other %d lines have a condition list with a\n"
-        "language ID; they are not recorded here." % others)
+        "language ID; they are a list, in the order of the file, each\n"
+        "with its code point, its language, its other conditions, which\n"
+        "are casing contexts, and its three mappings." % len(others))
     for name, table, field, what in (
             ("simple-uppercase-mapping", upper, 12,
              "Simple_Uppercase_Mapping"),
@@ -1768,6 +1851,29 @@ def book_case_mappings(version, sources):
     book.blank()
     book.tree_map("final-sigma-special-casing", entries(final_sigma), False,
                   "special-casing-mapp")
+    book.blank()
+    book.rule()
+    book.comment("The lines of SpecialCasing.txt whose condition list has a"
+                 " language ID:\n%s." % entries_of(len(others)))
+    book.blank()
+
+    def line_form(line):
+        cp, language, line_contexts, mapping = line
+        conditions = " ".join(
+            "(casing-condition (casing-context-%s) %s)"
+            % (context.replace("_", "-"), "t" if negated else "nil")
+            for context, negated in line_contexts)
+        return ("(language-special-casing\n"
+                "         %s (casing-language-%s)\n"
+                "         %s\n"
+                "         (special-casing %s))"
+                % (hexcp(cp), LANGUAGES[language],
+                   "(list %s)" % conditions if conditions else "nil",
+                   " ".join("'(%s)" % " ".join(map(hexcp, cps))
+                            for cps in mapping)))
+
+    book.form_list("language-special-casing", list(map(line_form, others)),
+                   "language-special-casing-listp")
     return book
 
 
@@ -1776,13 +1882,14 @@ def parse_case_folding(source):
     from the code points of the lines with the status C or S to their
     mappings, each a code point; full is a dict from the code points of
     the lines with the status F to their mappings, each a list of two or
-    more code points; and turkic is the number of the lines with the
-    status T.  The checks are those that make the simple case folding
+    more code points; and turkic is a dict from the code points of the
+    lines with the status T to their mappings, each a code point.
+    The checks are those that make the simple case folding
     the mappings C and S, and the full case folding the mappings C and
     F (Unicode Standard, Section 3.13.3): a code point has at most one
     line of each status, a code point with a C line has no S or F line,
     and one with an S line has an F line."""
-    simple, full, statuses, turkic = {}, {}, {}, 0
+    simple, full, statuses, turkic = {}, {}, {}, {}
     for number, line in enumerate(source.lines, start=1):
         where = "%s:%d" % (source.relpath, number)
         line = line.split("#")[0].strip()
@@ -1805,7 +1912,10 @@ def parse_case_folding(source):
                 % (where, status, cp))
         statuses[cp].add(status)
         if status == "T":
-            turkic += 1
+            if len(cps) != 1:
+                die("%s: a mapping of status T with more than one code"
+                    " point" % where)
+            turkic[cp] = cps[0]
         elif status == "F":
             if len(cps) < 2:
                 die("%s: a mapping of status F with one code point" % where)
@@ -1839,7 +1949,9 @@ def book_case_folding(version, sources):
         "to itself in the simple case folding, and one without a line of\n"
         "status F has its simple case folding as its full case folding.\n"
         "The %d lines with the status T are the foldings for Turkic\n"
-        "languages; they are not recorded here." % turkic)
+        "languages, each a code point; a folding for those languages\n"
+        "uses them in place of the other lines of their code points."
+        % len(turkic))
     book.blank()
     book.rule()
     book.comment("Simple_Case_Folding (the lines with the status C or S):"
@@ -1858,6 +1970,15 @@ def book_case_folding(version, sources):
                   ["(%s %s)" % (hexcp(cp), " ".join(map(hexcp, mapping)))
                    for cp, mapping in sorted(full.items())],
                   True, "case-folding-mapp")
+    book.blank()
+    book.rule()
+    book.comment("The case foldings for Turkic languages (the lines with"
+                 " the status T):\n%s." % entries_of(len(turkic)))
+    book.blank()
+    book.tree_map("turkic-case-folding",
+                  ["(%s . %s)" % (hexcp(cp), hexcp(mapping))
+                   for cp, mapping in sorted(turkic.items())],
+                  True, "simple-case-mapping-mapp")
     return book
 
 

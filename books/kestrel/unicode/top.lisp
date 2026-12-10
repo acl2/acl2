@@ -114,14 +114,23 @@
 (include-book "lowercase")
 (include-book "uppercase")
 (include-book "alphabetic")
+(include-book "soft-dotted")
+(include-book "ideographic")
 (include-book "cased")
 (include-book "case-ignorable")
 (include-book "case-mappings")
 (include-book "case-pairs")
 (include-book "case-conversions")
+(include-book "case-conversion-properties")
+(include-book "special-casing-tables")
+(include-book "casing-contexts")
+(include-book "tailored-case-conversions")
 (include-book "case-folding")
+(include-book "turkic-case-folding")
+(include-book "case-folding-by-case-mappings")
 (include-book "nfkc-case-folding")
 (include-book "case-detection")
+(include-book "string-case-detection")
 (include-book "caseless-matching")
 (include-book "case-folding-across-versions")
 (include-book "variation-sequences")
@@ -363,9 +372,31 @@
       and that the properties are what the Standard defines:
       see @(see case-mappings), @(see case-conversions)
       and @(see case-detection).
+      The proofs that these conversions change only cased characters
+      and that converting twice to lowercase or to uppercase
+      is converting once,
+      with a string that the conversion to titlecase changes twice:
+      see @(see case-conversion-properties).
+      The predicates that say whether a string as a whole
+      is lowercase, uppercase, titlecase, case-folded or cased,
+      with the proofs of how the properties decide them:
+      see @(see string-case-detection).
       The case pairs, with the proof that they are stable
       from a version to the next:
       see @(see case-pairs).")
+    (xdoc::li
+     "The conversions of a string to lowercase, to uppercase
+      and to titlecase tailored for Lithuanian, Turkish and Azerbaijani,
+      with the four casing contexts that they use
+      and the @('Soft_Dotted') property,
+      which says which letters, such as i and j,
+      have a dot that an accent above replaces,
+      and with the proofs that each conversion is the default one
+      on a string without the few characters
+      that have mappings for the language,
+      and that the conversions for Azerbaijani are those for Turkish:
+      see @(see tailored-case-conversions), @(see casing-contexts)
+      and @(see soft-dotted).")
     (xdoc::li
      "The @('East_Asian_Width') property of East Asian Width,
       which says how wide characters are in East Asian legacy sets,
@@ -395,7 +426,17 @@
       and that so do its uppercase and titlecase mappings
       except for U+0131 LATIN SMALL LETTER DOTLESS I;
       and the four kinds of caseless matching of strings:
-      see @(see case-folding) and @(see caseless-matching).")
+      see @(see case-folding) and @(see caseless-matching).
+      The case foldings for Turkic languages,
+      with the proof that they are the default ones
+      but for two letters:
+      see @(see turkic-case-folding).
+      The comparison of strings by the simple uppercase mapping
+      followed by the simple lowercase mapping,
+      with the proof that it makes the same strings equal
+      as the simple case folding,
+      apart from five characters, and six in Unicode 18.0.0:
+      see @(see case-folding-by-case-mappings).")
     (xdoc::li
      "The case folding with normalization of identifiers:
       the mappings @('NFKC_Casefold') and @('NFKC_Simple_Casefold'),
@@ -464,6 +505,12 @@
       which give the value of every character that stands for a number,
       such as a fraction, a Roman numeral or an ideograph:
       see @(see numeric-properties).")
+    (xdoc::li
+     "The @('Ideographic') property,
+      which says which characters are ideographs
+      of Chinese, Japanese, Korean or Vietnamese,
+      or of another writing system related to Chinese:
+      see @(see ideographic).")
     (xdoc::li
      "The @('Block') property: see @(see blocks).")
     (xdoc::li
@@ -750,6 +797,9 @@
       @('kestrel/unicode/word-break'),
       which is the part for @(tsee code-point-word-break).")
     (xdoc::li
+     "@('kestrel/unicode/ideographic') for @(tsee ideographic-p),
+      which loads @('general-category') for its theorem across versions.")
+    (xdoc::li
      "@('kestrel/unicode/case-mappings')
       for @(tsee uppercase-mapping), @(tsee lowercase-mapping),
       @(tsee titlecase-mapping) and the simple case mappings,
@@ -759,10 +809,29 @@
       @(tsee to-titlecase) and @(tsee to-titlecase-word),
       which loads @('case-mappings'), @('cased'), @('case-ignorable')
       and @('word-boundaries');
+      @('kestrel/unicode/case-conversion-properties')
+      for the theorems about converting twice
+      and about the characters that are not cased,
+      which loads @('case-folding');
+      @('kestrel/unicode/tailored-case-conversions')
+      for @(tsee to-lowercase-for-language),
+      @(tsee to-uppercase-for-language)
+      and @(tsee to-titlecase-for-language),
+      which loads @('case-conversions')
+      and @('kestrel/unicode/casing-contexts'),
+      the part for the four casing contexts,
+      which loads @('kestrel/unicode/soft-dotted'),
+      the part for @(tsee soft-dotted-p), and @('combining-classes');
       @('kestrel/unicode/case-folding')
       for @(tsee full-case-folding), @(tsee simple-case-folding)
       and @(tsee to-casefold),
       which loads @('case-conversions');
+      @('kestrel/unicode/turkic-case-folding')
+      for @(tsee to-turkic-casefold) and @(tsee to-turkic-simple-casefold),
+      which loads @('case-folding') and @('normalization');
+      @('kestrel/unicode/case-folding-by-case-mappings')
+      for @(tsee to-simple-lowercase-of-uppercase),
+      which loads @('case-folding');
       @('kestrel/unicode/nfkc-case-folding')
       for @(tsee nfkc-casefold), @(tsee nfkc-simple-casefold),
       @(tsee changes-when-nfkc-casefolded-p) and @(tsee to-nfkc-casefold),
@@ -771,6 +840,9 @@
       @('kestrel/unicode/case-detection')
       for @(tsee changes-when-lowercased-p) and the other four properties,
       which loads @('case-folding') and @('normalization');
+      @('kestrel/unicode/string-case-detection')
+      for @(tsee lowercase-string-p) and the other four predicates,
+      which loads @('case-detection');
       @('kestrel/unicode/caseless-matching')
       for @(tsee caseless-match-p) and the other three kinds of matching,
       which loads @('nfkc-case-folding') and @('xid');
@@ -1012,7 +1084,9 @@
      have been compared with those of the ICU library too,
      the grapheme clusters and the words of random strings
      with those of the ICU library and of a Rust crate,
-     the conversions of random strings to titlecase
+     the conversions of random strings to titlecase,
+     their conversions tailored for a language,
+     their case foldings for Turkic languages
      and their toNFKC_Casefold
      with those of the ICU library,
      the restriction levels of random strings

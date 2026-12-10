@@ -249,3 +249,39 @@
 
 (assert-event (equal (len *other-uppercase-v17.0.0*) 5))
 (assert-event (equal (range-list-size *other-uppercase-v17.0.0*) 120))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Soft_Dotted: 34 ranges, 50 code points.
+; They are the ranges of Unicode 16.0.0.
+
+(defconst *soft-dotted-v17.0.0*
+  *soft-dotted-v16.0.0*)
+
+(assert-event (equal (len *soft-dotted-v17.0.0*) 34))
+(assert-event (equal (range-list-size *soft-dotted-v17.0.0*) 50))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Ideographic: 21 ranges, 110943 code points.
+; They are the code points that have it in Unicode 16.0.0,
+; without those that lose it (0 ranges) and with those that gain it
+; (7 ranges).
+
+(defconsts *ideographic-gained-v17.0.0*
+  (list (range #x16FF2 #x16FF6)
+        (range #x187F8 #x187FF)
+        (range #x18D09 #x18D1E)
+        (range #x18D80 #x18DF2)
+        (range #x2B73A #x2B73F)
+        (range #x2CEA2 #x2CEAD)
+        (range #x323B0 #x33479)))
+
+(defconst *ideographic-v17.0.0*
+  (ranges-change *ideographic-v16.0.0*
+                 nil
+                 *ideographic-gained-v17.0.0*))
+
+(assert-event (equal (len *ideographic-v17.0.0*) 21))
+(assert-event (equal (range-list-size *ideographic-v17.0.0*) 110943))
+(assert-event (ranges-normalized-p *ideographic-v17.0.0*))

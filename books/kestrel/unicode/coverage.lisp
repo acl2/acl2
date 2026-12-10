@@ -118,12 +118,36 @@
       and toTitlecase of a string, at its word boundaries
       [Unicode, Section 3.13.2, R1 to R3, and Table 3-17]:
       see @(see case-conversions).
+      The proofs that the case mappings and foldings
+      change only cased characters,
+      and that toLowercase and toUppercase do not change their results,
+      with a string that toTitlecase changes twice:
+      see @(see case-conversion-properties).
       The properties @('Changes_When_Lowercased'),
       @('Changes_When_Uppercased'), @('Changes_When_Titlecased')
       and @('Changes_When_Casemapped'),
       with the proofs that they are what
       [Unicode, Section 3.13.4, D139 to D141 and D143] defines:
-      see @(see case-detection).")
+      see @(see case-detection).
+      The predicates isLowercase, isUppercase, isTitlecase,
+      isCasefolded and isCased of a string
+      [Unicode, Section 3.13.4, D139 to D143],
+      with the examples of [Unicode, Table 3-18]
+      and the proofs of how those properties decide them:
+      see @(see string-case-detection).")
+    (xdoc::li
+     "The case conversions of a string
+      tailored for Lithuanian, Turkish and Azerbaijani,
+      which are the lines of @('SpecialCasing.txt') with a language,
+      and the four casing contexts of those lines,
+      @('After_Soft_Dotted'), @('More_Above'),
+      @('Before_Dot') and @('After_I')
+      [Unicode, Section 3.13, and Table 3-17],
+      with the proofs that each conversion is the default one
+      on a string without the code points
+      that have a line for the language,
+      and that the conversions for Azerbaijani are those for Turkish:
+      see @(see tailored-case-conversions) and @(see casing-contexts).")
     (xdoc::li
      "The simple and full case foldings,
       @('Simple_Case_Folding') and @('Case_Folding'),
@@ -134,6 +158,20 @@
       and that the case mappings of a character fold as the character does,
       except for U+0131:
       see @(see case-folding).
+      The case foldings for Turkic languages,
+      which are the lines of @('CaseFolding.txt') with the status @('T'),
+      with the proofs that they are the default ones
+      but for U+0049 and U+0130,
+      and that folding a folded string does not change it:
+      see @(see turkic-case-folding).
+      The comparison of strings by the simple uppercase mapping
+      followed by the simple lowercase mapping,
+      which is not in the Unicode Standard,
+      with the proof that it makes the same strings equal
+      as the simple case folding
+      when the strings have none of five code points,
+      or of six in Unicode 18.0.0:
+      see @(see case-folding-by-case-mappings).
       The property @('Changes_When_Casefolded'),
       with the proof that it is what
       [Unicode, Section 3.13.4, D142] defines:
@@ -529,7 +567,17 @@
       that no code point is both lowercase and uppercase,
       and that every cased character is alphabetic:
       see @(see alphabetic), @(see lowercase) and @(see uppercase).
-      @('Cased') and @('Case_Ignorable'), as said above."))
+      @('Cased') and @('Case_Ignorable'), as said above.")
+    (xdoc::li
+     "@('Soft_Dotted'), which the casing context
+      @('After_Soft_Dotted') uses,
+      with the proofs that a character that has it
+      has the combining class 0 and has @('Lowercase'):
+      see @(see soft-dotted).
+      @('Ideographic'), with the proof that, in the supported versions,
+      a code point that is assigned keeps or lacks the property
+      in the later versions:
+      see @(see ideographic)."))
    (xdoc::p
     "From [UTS #39], Unicode Security Mechanisms:")
    (xdoc::ul
@@ -844,12 +892,11 @@
      "From [Unicode] and [UAX #44]:
       the named sequences whose names are provisional
       (file @('NamedSequencesProv.txt'));
-      the case foldings for Turkic languages,
-      which are the lines of @('CaseFolding.txt') with the status @('T');
-      the predicates on strings of [Unicode, Section 3.13.4],
-      of which the library has the properties of code points;
-      the case mappings tailored for a language,
-      which are the lines of @('SpecialCasing.txt') with a language;
+      the tailorings of the case conversions
+      that are not in @('SpecialCasing.txt'),
+      such as the uppercase of Greek without its accents,
+      for which [Unicode, Section 3.13] refers
+      to the Common Locale Data Repository;
       the properties other than @('Joining_Type')
       that describe how characters join, such as @('Joining_Group');
       and every property that is not named
@@ -1056,8 +1103,11 @@
       whose part for C and C++ is called ICU4C.
       Of what ICU takes from the Unicode specifications, this library has
       the four normalization forms and @('NFKC_Casefold');
-      the case mappings, case conversions and case foldings
-      that are not tailored for a language;
+      the case mappings, case conversions and case foldings,
+      with those that the Unicode Character Database
+      tailors for Lithuanian, Turkish and Azerbaijani
+      (see @(see tailored-case-conversions)
+      and @(see turkic-case-folding));
       the bidirectional algorithm;
       the grapheme clusters and the words of [UAX #29];
       the names of the characters and their aliases;
@@ -1070,7 +1120,8 @@
       the boundaries of sentences and of lines,
       the processing of domain names [UTS #46],
       regular expressions [UTS #18],
-      the case mappings and case foldings tailored for a language,
+      the case conversions that ICU tailors for other languages
+      (ICU 78.3 does for Greek, Dutch and Armenian),
       nor the other properties.
       ICU takes its rules for boundaries, and much else,
       such as the formats of dates and of numbers,
@@ -1106,9 +1157,7 @@
       Identifiers are not normalized.
       See @(tsee code-point-general-category).")
     (xdoc::li
-     (xdoc::b "Operations: sufficient, but for one method
-               of the class @('Character') and for the conversions
-               of the case of a string in some languages.")
+     (xdoc::b "Operations: sufficient.")
      " The classes @('Character') and @('String')
       of the package @('java.lang')
       [Java SE 25 API Specification]
@@ -1142,7 +1191,11 @@
       and two strings are equal ignoring case
       (@('equalsIgnoreCase')) when their code points are equal
       after the simple uppercase mapping
-      followed by the simple lowercase mapping.
+      followed by the simple lowercase mapping:
+      see @(tsee to-simple-lowercase-of-uppercase),
+      and @(see case-folding-by-case-mappings-theorems)
+      for the strings on which that is
+      the simple caseless match of Unicode.
       Other methods give the general category, the bidirectional class,
       the script and the block of a character,
       its name, the value of a decimal digit,
@@ -1155,14 +1208,20 @@
       (see @(tsee code-point-numeric-value)),
       and values of its own, from 10 to 35,
       to the Latin letters and to their fullwidth forms.
-      One method uses a property that is not modeled:
-      @('isIdeographic') (@('Ideographic')).
+      The method @('isIdeographic') gives the property @('Ideographic')
+      (see @(tsee ideographic-p)).
       The conversions of a string to upper and to lower case
-      follow the rules of a locale.
+      follow the rules of a locale,
+      and the documentation says that the case mapping
+      is based on the Unicode Standard;
+      it gives examples for Turkish.
       The library has the conversions that are not tailored
-      (see @(tsee to-uppercase) and @(tsee to-lowercase));
-      it does not have those of a language that has its own,
-      such as Turkish, of which the documentation gives examples.")
+      (see @(tsee to-uppercase) and @(tsee to-lowercase))
+      and those of the three languages
+      for which the Unicode Character Database has rules,
+      Lithuanian, Turkish and Azerbaijani
+      (see @(tsee to-uppercase-for-language)
+      and @(tsee to-lowercase-for-language)).")
     (xdoc::li
      (xdoc::b "Unicode library: sufficient for normalization,
                for grapheme clusters and for the bidirectional algorithm;
@@ -1197,7 +1256,7 @@
       the general categories, the scripts, the blocks,
       the names of the characters,
       the binary properties that the documentation lists,
-      other than @('Ideographic') and @('Hex_Digit'),
+      other than @('Hex_Digit'),
       the extended grapheme clusters,
       and canonical equivalence (see @(tsee canonical-equivalent-p))."))
 
@@ -1471,8 +1530,13 @@
       and folds it by the simple uppercase mapping
       followed by the simple lowercase mapping,
       except for U+0130 and U+0131, which it leaves as they are:
-      see @(tsee simple-uppercase-mapping)
-      and @(tsee simple-lowercase-mapping).
+      see @(tsee simple-uppercase-mapping),
+      @(tsee simple-lowercase-mapping)
+      and @(tsee simple-lowercase-of-uppercase).
+      Those two code points are the first two
+      of the code points on which the two mappings in a row
+      and the simple case folding do not agree:
+      see @(tsee simple-lowercase-of-uppercase-exceptions).
       Its tests of a character are the properties
       @('Alphabetic'), @('White_Space'),
       @('Uppercase') and @('Lowercase'),

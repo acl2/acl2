@@ -2653,3 +2653,236 @@
 ; and the Han character is out of reach of Latin.
 
 (test (chunk-scripts-blocked-p '(#x4E00 #x0061) *ltr* *v17*))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Soft_Dotted and Ideographic.
+
+; The letters i and j have a soft dot; the capital I and U+0131 LATIN
+; SMALL LETTER DOTLESS I do not.  U+0456 CYRILLIC SMALL LETTER
+; BYELORUSSIAN-UKRAINIAN I and U+2071 SUPERSCRIPT LATIN SMALL LETTER I
+; have one.
+(test (soft-dotted-p #x0069 *v17*))
+(test (soft-dotted-p #x006A *v17*))
+(test (not (soft-dotted-p #x0049 *v17*)))
+(test (not (soft-dotted-p #x0131 *v17*)))
+(test (soft-dotted-p #x0456 *v16*))
+(test (soft-dotted-p #x2071 *v16*))
+
+; U+1DF6F LATIN SMALL LETTER PHONOTYPIC DIPHTHONG AI is added, with a
+; soft dot, in Unicode 18.0.0.
+(test (not (soft-dotted-p #x1DF6F *v17*)))
+(test (soft-dotted-p #x1DF6F *v18*))
+
+(test (equal (range-list-size (soft-dotted-ranges *v16*)) 50))
+(test (equal (range-list-size (soft-dotted-ranges *v17*)) 50))
+(test (equal (range-list-size (soft-dotted-ranges *v18*)) 54))
+
+; A Han character, U+3007 IDEOGRAPHIC NUMBER ZERO, a Tangut character
+; and a Nushu character are ideographic; a Hiragana letter, a Hangul
+; syllable and a Latin letter are not.
+(test (ideographic-p #x4E00 *v17*))
+(test (ideographic-p #x3007 *v17*))
+(test (ideographic-p #x17000 *v17*))
+(test (ideographic-p #x1B170 *v17*))
+(test (not (ideographic-p #x3042 *v17*)))
+(test (not (ideographic-p #xAC00 *v17*)))
+(test (not (ideographic-p #x0061 *v17*)))
+
+(test (equal (range-list-size (ideographic-ranges *v16*)) 106477))
+(test (equal (range-list-size (ideographic-ranges *v17*)) 110943))
+(test (equal (range-list-size (ideographic-ranges *v18*)) 123244))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The casing contexts.
+
+; U+0328 COMBINING OGONEK has the combining class 202: the contexts
+; go past it.  U+034F COMBINING GRAPHEME JOINER has the class 0,
+; and U+0300 COMBINING GRAVE ACCENT the class 230: they stop them.
+(test (more-above-p '(#x0328 #x0301) *v17*))
+(test (not (more-above-p '(#x034F #x0301) *v17*)))
+(test (before-dot-p '(#x0328 #x0307) *v17*))
+(test (not (before-dot-p '(#x0300 #x0307) *v17*)))
+(test (after-soft-dotted-p '(#x0328 #x0456) *v17*))
+(test (not (after-soft-dotted-p '(#x0300 #x0456) *v17*)))
+(test (after-i-p '(#x0328 #x0049) *v17*))
+(test (not (after-i-p '(#x034F #x0049) *v17*)))
+
+; The condition Not_Before_Dot is true of a character that is followed
+; by a letter, and false of one that is followed by U+0307.
+(defconst *not-before-dot*
+  (list (casing-condition (casing-context-before-dot) t)))
+
+(test (casing-conditions-hold-p *not-before-dot* nil '(#x0061) *v17*))
+(test (not (casing-conditions-hold-p *not-before-dot* nil '(#x0307) *v17*)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The case conversions tailored for a language.
+
+(defconst *lt* (casing-language-lithuanian))
+(defconst *tr* (casing-language-turkish))
+(defconst *az* (casing-language-azerbaijani))
+
+; The file has fifteen lines with a language.
+(test (equal (len (language-special-casings *v16*)) 15))
+(test (equal (language-special-casings *v18*)
+             (language-special-casings *v16*)))
+
+; In Turkish and in Azerbaijani, DIYARBAKIR is lowercased with two
+; U+0131 LATIN SMALL LETTER DOTLESS I, and the lowercase word with a
+; letter i and a U+0131 is uppercased with U+0130 LATIN CAPITAL LETTER I
+; WITH DOT ABOVE and a capital I.
+(defconst *diyarbakir-lower*
+  '(#x0064 #x0069 #x0079 #x0061 #x0072 #x0062 #x0061 #x006B #x0131 #x0072))
+
+(test (equal (to-lowercase-for-language (ascii "DIYARBAKIR") *tr* *v17*)
+             '(#x0064 #x0131 #x0079 #x0061 #x0072
+               #x0062 #x0061 #x006B #x0131 #x0072)))
+(test (equal (to-uppercase-for-language *diyarbakir-lower* *tr* *v17*)
+             '(#x0044 #x0130 #x0059 #x0041 #x0052
+               #x0042 #x0041 #x004B #x0049 #x0052)))
+(test (equal (to-uppercase-for-language *diyarbakir-lower* *az* *v17*)
+             (to-uppercase-for-language *diyarbakir-lower* *tr* *v17*)))
+(test (equal (to-uppercase *diyarbakir-lower* *v17*)
+             (ascii "DIYARBAKIR")))
+
+; Each word of "izmir ilk" is titlecased with U+0130.
+(test (equal (to-titlecase-for-language (ascii "izmir ilk") *tr* *v17*)
+             '(#x0130 #x007A #x006D #x0069 #x0072 #x0020
+               #x0130 #x006C #x006B)))
+
+; The casing context Final_Sigma applies in the tailored conversions.
+(test (equal (to-lowercase-for-language '(#x039F #x03A3) *tr* *v17*)
+             '(#x03BF #x03C2)))
+
+; U+FB01 LATIN SMALL LIGATURE FI has no line for Turkish: it is
+; uppercased to F and I, which are lowercased to f and U+0131.
+(test (equal (to-uppercase-for-language '(#xFB01) *tr* *v17*)
+             '(#x0046 #x0049)))
+(test (equal (to-lowercase-for-language '(#x0046 #x0049) *tr* *v17*)
+             '(#x0066 #x0131)))
+
+; In Lithuanian, a capital J with an acute accent, a capital I with an
+; ogonek and a tilde, and U+0128 LATIN CAPITAL LETTER I WITH TILDE are
+; lowercased with a dot above.
+(test (equal (to-lowercase-for-language '(#x004A #x0301) *lt* *v17*)
+             '(#x006A #x0307 #x0301)))
+(test (equal (to-lowercase-for-language '(#x012E #x0303) *lt* *v17*)
+             '(#x012F #x0307 #x0303)))
+(test (equal (to-lowercase-for-language '(#x0128) *lt* *v17*)
+             '(#x0069 #x0307 #x0303)))
+
+; The dot above is removed in the uppercase of a letter with a soft dot,
+; also with an ogonek between them; not after the letter a.
+(test (equal (to-uppercase-for-language '(#x006A #x0307) *lt* *v17*)
+             '(#x004A)))
+(test (equal (to-uppercase-for-language '(#x0069 #x0328 #x0307 #x0301)
+                                        *lt* *v17*)
+             '(#x0049 #x0328 #x0301)))
+(test (equal (to-uppercase-for-language '(#x0061 #x0307) *lt* *v17*)
+             '(#x0041 #x0307)))
+
+; A string without the code points that are tailored for a language
+; is converted as by default.
+(test (equal (tailored-code-points *tr* *v18*)
+             '(#x0130 #x0307 #x0049 #x0069)))
+(test (equal (to-lowercase-for-language (ascii "ABC DEF") *tr* *v18*)
+             (to-lowercase (ascii "ABC DEF") *v18*)))
+(test (equal (to-titlecase-for-language (ascii "abc def") *lt* *v18*)
+             (to-titlecase (ascii "abc def") *v18*)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The case foldings for Turkic languages.
+
+(test (equal (to-turkic-casefold (ascii "KIZ") *v17*)
+             '(#x006B #x0131 #x007A)))
+(test (equal (to-casefold (ascii "KIZ") *v17*) (ascii "kiz")))
+(test (equal (to-turkic-simple-casefold '(#x0130 #x0049 #x0041) *v18*)
+             '(#x0069 #x0131 #x0061)))
+(test (equal (to-simple-casefold '(#x0130 #x0049 #x0041) *v18*)
+             '(#x0130 #x0069 #x0061)))
+
+; U+00DF LATIN SMALL LETTER SHARP S folds as by default.
+(test (equal (to-turkic-casefold '(#x00DF) *v17*) '(#x0073 #x0073)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Case detection of strings.
+
+(test (lowercase-string-p (ascii "abc 123") *v17*))
+(test (not (lowercase-string-p (ascii "aBc") *v17*)))
+(test (uppercase-string-p (ascii "ABC 123") *v17*))
+(test (not (uppercase-string-p (ascii "ABc") *v17*)))
+(test (titlecase-string-p (ascii "Hello World") *v17*))
+(test (not (titlecase-string-p (ascii "Hello world") *v17*)))
+(test (not (titlecase-string-p (ascii "hello") *v17*)))
+
+; U+00C5 LATIN CAPITAL LETTER A WITH RING ABOVE is uppercase:
+; the definition is on its Normalization Form D, the letter A and a mark.
+(test (uppercase-string-p '(#x00C5) *v17*))
+(test (not (lowercase-string-p '(#x00C5) *v17*)))
+
+; U+01C5 LATIN CAPITAL LETTER D WITH SMALL LETTER Z WITH CARON
+; is titlecase, and neither lowercase nor uppercase.
+(test (titlecase-string-p '(#x01C5) *v17*))
+(test (not (lowercase-string-p '(#x01C5) *v17*)))
+(test (not (uppercase-string-p '(#x01C5) *v17*)))
+
+; U+03C2 GREEK SMALL LETTER FINAL SIGMA is lowercase and not case-folded.
+; U+13A0 CHEROKEE LETTER A is uppercase and case-folded;
+; U+AB70 CHEROKEE SMALL LETTER A is lowercase and not case-folded.
+(test (lowercase-string-p '(#x03C2) *v17*))
+(test (not (casefolded-string-p '(#x03C2) *v17*)))
+(test (uppercase-string-p '(#x13A0) *v17*))
+(test (casefolded-string-p '(#x13A0) *v17*))
+(test (lowercase-string-p '(#xAB70) *v17*))
+(test (not (casefolded-string-p '(#xAB70) *v17*)))
+
+; A Han character and a digit are not cased.
+; U+00AA FEMININE ORDINAL INDICATOR has the property Cased
+; and no case mapping: the string that it makes is not cased.
+(test (not (cased-string-p '(#x4E00 #x0031) *v17*)))
+(test (cased-p #x00AA *v17*))
+(test (not (cased-string-p '(#x00AA) *v17*)))
+(test (cased-string-p (ascii "a1") *v17*))
+
+; The tests by the properties of code points.
+(test (changes-when-lowercased-free-p (ascii "abc 123") *v17*))
+(test (not (changes-when-lowercased-free-p (ascii "aBc") *v17*)))
+(test (changes-when-casemapped-free-p '(#x4E00 #x0031 #x00AA) *v17*))
+(test (not (changes-when-casefolded-free-p '(#x03C2) *v17*)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The simple lowercase mapping of the simple uppercase mapping.
+
+(test (equal (to-simple-lowercase-of-uppercase (ascii "MASSE Masse") *v17*)
+             (ascii "masse masse")))
+
+; U+0130 LATIN CAPITAL LETTER I WITH DOT ABOVE, U+0131 LATIN SMALL LETTER
+; DOTLESS I and the capital I are mapped to the letter i;
+; the simple case folding does not change the first two.
+(test (equal (to-simple-lowercase-of-uppercase '(#x0130 #x0131 #x0049) *v17*)
+             '(#x0069 #x0069 #x0069)))
+(test (equal (to-simple-casefold '(#x0130 #x0131 #x0049) *v17*)
+             '(#x0130 #x0131 #x0069)))
+
+; Characters that the two map alike: U+1E9E LATIN CAPITAL LETTER SHARP S,
+; U+03C2 GREEK SMALL LETTER FINAL SIGMA, U+00B5 MICRO SIGN,
+; U+017F LATIN SMALL LETTER LONG S, U+212A KELVIN SIGN
+; and U+0345 COMBINING GREEK YPOGEGRAMMENI.
+(defconst *alike* '(#x1E9E #x03C2 #x00B5 #x017F #x212A #x0345))
+
+(test (equal (to-simple-lowercase-of-uppercase *alike* *v17*)
+             '(#x00DF #x03C3 #x03BC #x0073 #x006B #x03B9)))
+(test (equal (to-simple-casefold *alike* *v17*)
+             '(#x00DF #x03C3 #x03BC #x0073 #x006B #x03B9)))
+
+; The exceptions.
+(test (equal (simple-lowercase-of-uppercase-exceptions *v17*)
+             '(#x0130 #x0131 #x1FD3 #x1FE3 #xFB05)))
+(test (equal (simple-lowercase-of-uppercase-exceptions *v18*)
+             '(#x0130 #x0131 #x1FD3 #x1FE3 #xFB05 #x1DF95)))

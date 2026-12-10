@@ -650,3 +650,76 @@
 
 (assert-event (equal (len *other-uppercase-v16.0.0*) 5))
 (assert-event (equal (range-list-size *other-uppercase-v16.0.0*) 120))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Soft_Dotted: 34 ranges, 50 code points.
+
+(defconsts *soft-dotted-v16.0.0*
+  (list (range #x0069 #x006A)
+        (range #x012F #x012F)
+        (range #x0249 #x0249)
+        (range #x0268 #x0268)
+        (range #x029D #x029D)
+        (range #x02B2 #x02B2)
+        (range #x03F3 #x03F3)
+        (range #x0456 #x0456)
+        (range #x0458 #x0458)
+        (range #x1D62 #x1D62)
+        (range #x1D96 #x1D96)
+        (range #x1DA4 #x1DA4)
+        (range #x1DA8 #x1DA8)
+        (range #x1E2D #x1E2D)
+        (range #x1ECB #x1ECB)
+        (range #x2071 #x2071)
+        (range #x2148 #x2149)
+        (range #x2C7C #x2C7C)
+        (range #x1D422 #x1D423)
+        (range #x1D456 #x1D457)
+        (range #x1D48A #x1D48B)
+        (range #x1D4BE #x1D4BF)
+        (range #x1D4F2 #x1D4F3)
+        (range #x1D526 #x1D527)
+        (range #x1D55A #x1D55B)
+        (range #x1D58E #x1D58F)
+        (range #x1D5C2 #x1D5C3)
+        (range #x1D5F6 #x1D5F7)
+        (range #x1D62A #x1D62B)
+        (range #x1D65E #x1D65F)
+        (range #x1D692 #x1D693)
+        (range #x1DF1A #x1DF1A)
+        (range #x1E04C #x1E04D)
+        (range #x1E068 #x1E068)))
+
+(assert-event (equal (len *soft-dotted-v16.0.0*) 34))
+(assert-event (equal (range-list-size *soft-dotted-v16.0.0*) 50))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Ideographic: 21 ranges, 106477 code points.
+
+(defconsts *ideographic-v16.0.0*
+  (list (range #x3006 #x3007)
+        (range #x3021 #x3029)
+        (range #x3038 #x303A)
+        (range #x3400 #x4DBF)
+        (range #x4E00 #x9FFF)
+        (range #xF900 #xFA6D)
+        (range #xFA70 #xFAD9)
+        (range #x16FE4 #x16FE4)
+        (range #x17000 #x187F7)
+        (range #x18800 #x18CD5)
+        (range #x18CFF #x18D08)
+        (range #x1B170 #x1B2FB)
+        (range #x20000 #x2A6DF)
+        (range #x2A700 #x2B739)
+        (range #x2B740 #x2B81D)
+        (range #x2B820 #x2CEA1)
+        (range #x2CEB0 #x2EBE0)
+        (range #x2EBF0 #x2EE5D)
+        (range #x2F800 #x2FA1D)
+        (range #x30000 #x3134A)
+        (range #x31350 #x323AF)))
+
+(assert-event (equal (len *ideographic-v16.0.0*) 21))
+(assert-event (equal (range-list-size *ideographic-v16.0.0*) 106477))

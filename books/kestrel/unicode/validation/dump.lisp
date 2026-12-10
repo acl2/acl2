@@ -33,6 +33,8 @@
 (include-book "../numeric")
 (include-book "../decomposition-type")
 (include-book "../bidi-mirroring")
+(include-book "../soft-dotted")
+(include-book "../ideographic")
 (include-book "../named-sequences")
 (include-book "../emoji")
 (include-book "../identifier-status")
@@ -169,6 +171,8 @@
 ;           such as 1/2 or -1/2; - if it has none
 ;   bidim   1 if it has Bidi_Mirrored, 0 otherwise
 ;   dt      its Decomposition_Type, by its long name, such as Nobreak
+;   sd      1 if it has Soft_Dotted, 0 otherwise
+;   ideo    1 if it has Ideographic, 0 otherwise
 ;
 ; Numbers are in decimal; the code points of a sequence, and the items
 ; of a set, are separated by spaces.
@@ -443,7 +447,9 @@
        (state (princ$ ";" channel state))
        (state (princ$ (decomposition-type-name
                        (code-point-decomposition-type cp ver))
-                      channel state)))
+                      channel state))
+       (state (dump-flag (soft-dotted-p cp ver) channel state))
+       (state (dump-flag (ideographic-p cp ver) channel state)))
     (newline channel state)))
 
 (defun dump-code-points (cp ver channel state)
@@ -477,7 +483,7 @@
        (state (princ$ "nfkccf;nfkcscf;cwkcf;" channel state))
        (state (princ$ "pmsc;eaw;lbai;dw;dwea;jt;cj1;cj2;cj3;cj4;cj5;"
                       channel state))
-       (state (princ$ "nt;nv;bidim;dt" channel state))
+       (state (princ$ "nt;nv;bidim;dt;sd;ideo" channel state))
        (state (newline channel state))
        (state (dump-code-points 0 ver channel state)))
     (close-output-channel channel state)))
