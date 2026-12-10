@@ -51,7 +51,12 @@
      of the Unicode Character Database, for each supported version.
      The other numeric characters,
      such as superscript digits, fractions and Roman numerals,
-     are not decimal digits in this sense and are not here."))
+     are not decimal digits in this sense and are not here:
+     see @(see numeric-properties),
+     which has the @('Numeric_Type') and the @('Numeric_Value')
+     of every code point,
+     and the theorem that the decimal digits
+     are the code points whose @('Numeric_Type') is @('Decimal')."))
   :order-subtopics t
   :default-parent t)
 

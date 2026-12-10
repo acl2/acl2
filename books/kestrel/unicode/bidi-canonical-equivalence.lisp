@@ -31,8 +31,9 @@
      so that the algorithm preserves canonical equivalence:
      two canonically equivalent texts
      are to come out of it in equivalent orders.
-     [Stability, Property Value Stability] says of the property
-     @('Bidi_Class') that its values preserve canonical equivalence.")
+     [Stability, Property Value Stability] says of the properties
+     @('Bidi_Class') and @('Bidi_Mirrored')
+     that their values preserve canonical equivalence.")
    (xdoc::p
     "What holds of the classes is in
      @(see bidi-class-of-canonical-decomposition):
@@ -58,9 +59,19 @@
      @(see bidi-display-of-canonical-equivalents-example)
      has two such texts, with their levels and how they are displayed.")
    (xdoc::p
-    "Rule L4 does not preserve canonical equivalence either,
-     when it replaces a character by its @('Bidi_Mirroring_Glyph')
-     as @(tsee bidi-display) does:
+    "What holds of @('Bidi_Mirrored') is in
+     @(see bidi-mirrored-of-canonical-decomposition):
+     a code point has the property exactly when
+     the first code point of its canonical decomposition has it,
+     except for six symbols,
+     which have the property and whose decompositions do not;
+     and no other code point of a canonical decomposition has it.
+     So rule L4, which draws a character
+     with @('Bidi_Mirrored') as its mirror image,
+     does not preserve canonical equivalence:
+     it mirrors each of the six symbols and not its decomposition.
+     Nor does it when it replaces a character
+     by its @('Bidi_Mirroring_Glyph') as @(tsee bidi-display) does:
      see @(see bidi-mirroring-of-canonical-equivalents-example)."))
   :order-subtopics t
   :default-parent t)
@@ -231,6 +242,167 @@
                   first-class)))
     :rule-classes nil
     :use bidi-class-of-balinese-vowel-signs-at-version-fix))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection bidi-mirrored-of-canonical-decomposition
+  :short "A code point has @('Bidi_Mirrored') exactly when
+          the first code point of its canonical decomposition has it,
+          with six exceptions,
+          and no other code point of that decomposition has it."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is checked on every code point, for each version.
+     An example is U+226E NOT LESS-THAN,
+     which is canonically equivalent to U+003C LESS-THAN SIGN
+     followed by U+0338 COMBINING LONG SOLIDUS OVERLAY:
+     U+226E and U+003C have the property, and U+0338 does not.")
+   (xdoc::p
+    "The six exceptions are symbols that have the property,
+     each canonically equivalent to a symbol that does not have it
+     followed by U+0338:")
+   (xdoc::ul
+    (xdoc::li "U+2224 DOES NOT DIVIDE, to U+2223 DIVIDES;")
+    (xdoc::li "U+2226 NOT PARALLEL TO, to U+2225 PARALLEL TO;")
+    (xdoc::li "U+2260 NOT EQUAL TO, to U+003D EQUALS SIGN;")
+    (xdoc::li "U+2262 NOT IDENTICAL TO, to U+2261 IDENTICAL TO;")
+    (xdoc::li "U+226D NOT EQUIVALENT TO, to U+224D EQUIVALENT TO;")
+    (xdoc::li "U+2ADC FORKING, to U+2ADD NONFORKING."))
+   (xdoc::p
+    "The slash of each of the six leans one way,
+     and its mirror image leans the other way;
+     the symbol under the slash is its own mirror image.
+     So at a right-to-left level, rule L4 [UAX #9, rule L4]
+     mirrors the symbol and not its decomposition,
+     which is canonically equivalent to it.
+     The last theorem has the properties of the twelve symbols
+     and of the slash."))
+
+  ;; No code point of a list has Bidi_Mirrored.
+
+  (local
+   (define none-mirrored-p ((cps code-point-listp) (ver versionp))
+     :returns (yes/no booleanp)
+     (or (endp cps)
+         (and (not (bidi-mirrored-p (car cps) ver))
+              (none-mirrored-p (cdr cps) ver)))
+     :hooks nil
+
+     ///
+
+     (fty::deffixequiv none-mirrored-p
+       :args ((cps code-point-listp) (ver versionp))
+       :hints (("Goal"
+                :induct (none-mirrored-p cps ver)
+                :expand ((none-mirrored-p (code-point-list-fix cps) ver))
+                :in-theory (enable none-mirrored-p))))
+
+     (defrule not-bidi-mirrored-p-when-member-equal-and-none-mirrored-p
+       (implies (and (none-mirrored-p cps ver)
+                     (member-equal c cps))
+                (not (bidi-mirrored-p c ver)))
+       :induct t
+       :enable member-equal)))
+
+  (local
+   (define mirrored-ok ((cp code-point-p) (ver versionp))
+     :returns (yes/no booleanp)
+     (b* ((decomposition (decomposition cp nil ver)))
+       (and (or (equal (bidi-mirrored-p (car decomposition) ver)
+                       (bidi-mirrored-p cp ver))
+                (and (member-equal (code-point-fix cp)
+                                   '(#x2224 #x2226 #x2260
+                                     #x2262 #x226D #x2ADC))
+                     t))
+            (none-mirrored-p (cdr decomposition) ver)))
+     :hooks (:fix)))
+
+  (local
+   (std::deflist mirrored-ok-listp (x ver)
+     :guard (and (code-point-listp x)
+                 (versionp ver))
+     (mirrored-ok x ver)))
+
+  (local (comp t)) ; GCL needs compiled recursion for the full code-point list.
+
+  (defrulel mirrored-ok-listp-of-all-code-points
+    (mirrored-ok-listp (all-code-points) (version-fix ver))
+    :enable (version-fix-in-terms-of-version-case
+             (:e all-code-points))
+    :disable mirrored-ok-listp-of-cons)
+
+  (defrulel mirrored-ok-holds
+    (mirrored-ok cp ver)
+    :use (:instance
+          mirrored-ok-when-member-equal-of-mirrored-ok-listp
+          (acl2::a (code-point-fix cp))
+          (x (all-code-points))
+          (ver (version-fix ver))))
+
+  (defruled bidi-mirrored-p-of-car-of-canonical-decomposition
+    (implies (not (member-equal (code-point-fix cp)
+                                '(#x2224 #x2226 #x2260
+                                  #x2262 #x226D #x2ADC)))
+             (equal (bidi-mirrored-p (car (decomposition cp nil ver)) ver)
+                    (bidi-mirrored-p cp ver)))
+    :enable mirrored-ok
+    :disable mirrored-ok-holds
+    :use mirrored-ok-holds)
+
+  (defrule not-bidi-mirrored-p-when-in-cdr-of-canonical-decomposition
+    (implies (member-equal c (cdr (decomposition cp nil ver)))
+             (not (bidi-mirrored-p c ver)))
+    :enable mirrored-ok
+    :disable mirrored-ok-holds
+    :use mirrored-ok-holds)
+
+  (defrulel bidi-mirrored-of-negated-symbols-at-version-fix
+    (b* ((ver (version-fix ver)))
+      (and (equal (decomposition #x2224 nil ver) '(#x2223 #x0338))
+           (equal (decomposition #x2226 nil ver) '(#x2225 #x0338))
+           (equal (decomposition #x2260 nil ver) '(#x003D #x0338))
+           (equal (decomposition #x2262 nil ver) '(#x2261 #x0338))
+           (equal (decomposition #x226D nil ver) '(#x224D #x0338))
+           (equal (decomposition #x2ADC nil ver) '(#x2ADD #x0338))
+           (bidi-mirrored-p #x2224 ver)
+           (bidi-mirrored-p #x2226 ver)
+           (bidi-mirrored-p #x2260 ver)
+           (bidi-mirrored-p #x2262 ver)
+           (bidi-mirrored-p #x226D ver)
+           (bidi-mirrored-p #x2ADC ver)
+           (not (bidi-mirrored-p #x2223 ver))
+           (not (bidi-mirrored-p #x2225 ver))
+           (not (bidi-mirrored-p #x003D ver))
+           (not (bidi-mirrored-p #x2261 ver))
+           (not (bidi-mirrored-p #x224D ver))
+           (not (bidi-mirrored-p #x2ADD ver))
+           (not (bidi-mirrored-p #x0338 ver))))
+    :rule-classes nil
+    :enable version-fix-in-terms-of-version-case)
+
+  (defrule bidi-mirrored-of-negated-symbols
+    (and (equal (decomposition #x2224 nil ver) '(#x2223 #x0338))
+         (equal (decomposition #x2226 nil ver) '(#x2225 #x0338))
+         (equal (decomposition #x2260 nil ver) '(#x003D #x0338))
+         (equal (decomposition #x2262 nil ver) '(#x2261 #x0338))
+         (equal (decomposition #x226D nil ver) '(#x224D #x0338))
+         (equal (decomposition #x2ADC nil ver) '(#x2ADD #x0338))
+         (bidi-mirrored-p #x2224 ver)
+         (bidi-mirrored-p #x2226 ver)
+         (bidi-mirrored-p #x2260 ver)
+         (bidi-mirrored-p #x2262 ver)
+         (bidi-mirrored-p #x226D ver)
+         (bidi-mirrored-p #x2ADC ver)
+         (not (bidi-mirrored-p #x2223 ver))
+         (not (bidi-mirrored-p #x2225 ver))
+         (not (bidi-mirrored-p #x003D ver))
+         (not (bidi-mirrored-p #x2261 ver))
+         (not (bidi-mirrored-p #x224D ver))
+         (not (bidi-mirrored-p #x2ADD ver))
+         (not (bidi-mirrored-p #x0338 ver)))
+    :rule-classes nil
+    :use bidi-mirrored-of-negated-symbols-at-version-fix))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

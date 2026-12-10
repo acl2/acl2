@@ -77,9 +77,8 @@
      in the same namespace:
      the labels of the code points without a name,
      for which see @(see code-point-labels),
-     and the names of sequences of code points
-     (file @('NamedSequences.txt')),
-     which this library does not have."))
+     and the names of sequences of code points,
+     for which see @(see named-sequences)."))
   :order-subtopics t
   :default-parent t)
 

@@ -126,11 +126,26 @@
   :returns (map name-mapp)
   :short "The map from the conjoining jamo of the Hangul syllables
           to their short names, in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The Unicode Standard promises that
+     the @('Jamo_Short_Name') of a character does not change
+     [Stability, Property Value Stability].
+     The theorem says that the map is the same
+     in every supported version."))
   (version-case ver
                 :v16.0.0 *jamo-short-names-v16.0.0*
                 :v17.0.0 *jamo-short-names-v17.0.0*
                 :v18.0.0 *jamo-short-names-v18.0.0*)
-  :hooks (:fix))
+  :hooks (:fix)
+
+  ///
+
+  (defrule jamo-short-names-same-in-all-versions
+    (equal (jamo-short-names ver1)
+           (jamo-short-names ver2))
+    :rule-classes nil))
 
 ;;;;;;;;;;;;;;;;;;;;
 

@@ -43,7 +43,7 @@
 #
 # The files that ACL2 writes for VERSION are removed from WORK_DIR first,
 # so that what is compared is what this run writes.  The exit status is 0
-# if ACL2 writes its four files to the end and nothing differs.
+# if ACL2 writes its five files to the end and nothing differs.
 
 set -euo pipefail
 
@@ -59,10 +59,12 @@ mkdir -p "$work"
 work=$(cd "$work" && pwd)
 
 echo "== ACL2: writing $work/acl2-$version.txt, acl2-pairs-$version.txt,"
-echo "   acl2-stream-safe-$version.txt and acl2-quick-check-$version.txt"
+echo "   acl2-stream-safe-$version.txt, acl2-quick-check-$version.txt"
+echo "   and acl2-named-sequences-$version.txt"
 dumps=("$work/acl2-$version.txt" "$work/acl2-pairs-$version.txt"
        "$work/acl2-stream-safe-$version.txt"
-       "$work/acl2-quick-check-$version.txt")
+       "$work/acl2-quick-check-$version.txt"
+       "$work/acl2-named-sequences-$version.txt")
 rm -f "${dumps[@]}"
 # ACL2 exits with status 0 also when a form fails, for example when the
 # book dump is not certified; so the files are checked.  The programs
@@ -77,6 +79,8 @@ ACL2_CUSTOMIZATION=NONE acl2 > "$work/acl2-$version.log" 2>&1 <<EOF2
                   state)
 (dump-quick-check (version-v$version) "$work/acl2-quick-check-$version.txt"
                   state)
+(dump-named-sequences (version-v$version)
+                      "$work/acl2-named-sequences-$version.txt" state)
 EOF2
 for file in "${dumps[@]}"; do
     if [ ! -s "$file" ]; then
@@ -112,6 +116,8 @@ if [ $# -gt 0 ]; then
     files+=("$work/python-$version.txt")
     "$@" "$here/python-oracle.py" "$version" pairs \
          "$work/acl2-pairs-$version.txt" || status=1
+    "$@" "$here/python-oracle.py" "$version" named-sequences \
+         "$work/acl2-named-sequences-$version.txt" || status=1
 elif [ -n "${UCD_DIR:-}" ]; then
     echo "== Reading the labels from the files of the version"
     python3 "$here/python-oracle.py" "$version" files "$UCD_DIR" \

@@ -1,7 +1,11 @@
 # Unicode Library
 
-An ACL2 model of the parts of the Unicode Standard that the lexers of
-programming languages need: code points, the identifier and white space
+An ACL2 model of the parts of the Unicode Standard that programming
+languages rely on, in three places: their lexical rules, their operations
+on characters and strings (the conversion of a string to upper case is
+one), and the libraries for Unicode that they give to programs.  It is a
+specification against which an implementation of those can be verified.
+It has: code points, the identifier and white space
 properties, normalization, scripts, the bidirectional classes and controls,
 the bidirectional algorithm, the properties that say which characters are
 safe in identifiers, the detection of strings that look alike or that
@@ -14,10 +18,12 @@ clusters, the word boundaries, the properties of letters and of case,
 the case mappings and conversions, case folding with caseless matching,
 `NFKC_Casefold` with the identifier caseless match, `East_Asian_Width`,
 the widths of characters on a display as the Rust crate `unicode-width`
-computes them, and `Joining_Type` with the contexts in which an
+computes them, `Joining_Type` with the contexts in which an
 identifier may have the joining controls (UTS #39) and the rules CONTEXTJ
-of domain names (RFC 5892).  It is a shared
-library: nothing in it is specific to one language.
+of domain names (RFC 5892), `Numeric_Type` and `Numeric_Value`,
+`Decomposition_Type`, `Bidi_Mirrored`, the named sequences, and proofs
+of what the stability policies of Unicode promise of all these.  It is a
+shared library: nothing in it is specific to one language.
 
 The documentation is in XDOC (topic `unicode::unicode`); this file covers
 what a maintainer needs: where things are, where the data comes from, how to
@@ -202,6 +208,7 @@ validated.
 | `cased` | `Cased` (`cased-p`), with the proofs that it is the cased characters of the Standard, Section 3.13, D135 (`Lowercase`, `Uppercase` and `Lt`), that every cased character is alphabetic, and that a code point that has it keeps it in a later version in which its `General_Category` is the same. |
 | `case-ignorable` | `Case_Ignorable` (`case-ignorable-p`), with the proofs that it is the case-ignorable characters of the Standard, Section 3.13, D136 (the values `MidLetter`, `MidNumLet` and `Single_Quote` of `Word_Break`, and `Mn`, `Me`, `Cf`, `Lm` and `Sk`), that U+0345 is both cased and case-ignorable, and that a code point that has it keeps it in later versions. |
 | `case-mappings` | The simple case mappings, `Simple_Uppercase_Mapping`, `Simple_Lowercase_Mapping` and `Simple_Titlecase_Mapping` (`simple-uppercase-mapping` and the other two), and the full case mappings, `Uppercase_Mapping`, `Lowercase_Mapping` and `Titlecase_Mapping` (`uppercase-mapping` and the other two), which are the lines of `SpecialCasing.txt` without conditions and otherwise the simple ones (the Standard, Section 3.13.1), with the proof that a full mapping that is a single code point is the simple mapping. |
+| `case-pairs` | The case pairs of the Unicode Character Encoding Stability Policies (`case-pair-p`): two different assigned code points of which the first is the `Uppercase_Mapping` of the second and the second is the `Lowercase_Mapping` of the first.  The proof of Case Pair Stability for the supported versions: two code points that are assigned in a version form a case pair in a later version exactly when they form one in that version (`case-pair-p-of-later-version`). |
 | `case-conversions` | The default case conversions of the Standard, Section 3.13.2: `to-uppercase` (R1), `to-lowercase` (R2), with the casing context `Final_Sigma` of Table 3-17, and `to-titlecase` (R3), which titlecases the first cased character after each word boundary, with `to-titlecase-word` for a string that is one word; the proofs that only U+03A3 has a line of `SpecialCasing.txt` for `Final_Sigma` and that its uppercase and titlecase mappings there are the full ones, so that the context matters only for lowercasing, and that `to-titlecase` is `to-titlecase-word` on a string that is one word. |
 | `case-folding` | `Simple_Case_Folding` and `Case_Folding` (`simple-case-folding` and `full-case-folding`), from `CaseFolding.txt`, and the case foldings of a string, `to-casefold` (toCasefold, the Standard, Section 3.13.3, R4) and `to-simple-casefold`.  The proofs, checked on every code point for each version, that the full case folding is the simple one when it is a single code point, that folding a folded string does not change it, that the case folding of the lowercase mapping of a code point is the case folding of the code point, and that so is that of its uppercase and titlecase mappings except for U+0131 LATIN SMALL LETTER DOTLESS I; so `to-lowercase` does not change the case folding of a string, and `to-uppercase` and `to-titlecase-word` do not change that of a string without U+0131. |
 | `case-detection` | `Changes_When_Lowercased`, `Changes_When_Uppercased`, `Changes_When_Titlecased`, `Changes_When_Casemapped` and `Changes_When_Casefolded` (`changes-when-lowercased-p` and the other four), with the proofs that they are what the Standard, Section 3.13.4, defines with the case conversions and the case folding of the NFD of a code point (D139 to D143), with D141 for both `to-titlecase` and `to-titlecase-word`, and that the NFD of a code point is one word. |
@@ -219,7 +226,7 @@ validated.
 | `bidi-controls` | `Bidi_Control`, and the explicit directional formatting characters with their `Bidi_Class`. |
 | `bidi-class` | `Bidi_Class` in full (`code-point-bidi-class`), and the proof that it agrees with the table of the explicit formatting classes of `bidi-controls`. |
 | `bidi-brackets` | `Bidi_Paired_Bracket_Type` and `Bidi_Paired_Bracket` (`code-point-bidi-bracket`), with the proof that each paired bracket is the partner of its partner. |
-| `bidi-mirroring` | `Bidi_Mirroring_Glyph` (`code-point-bidi-mirroring-glyph`), with the proofs that the mirroring glyph of a mirroring glyph is the first code point, that the partner of a paired bracket is its mirroring glyph, and that a mirroring glyph is a scalar value. |
+| `bidi-mirroring` | `Bidi_Mirrored` (`bidi-mirrored-p`) and `Bidi_Mirroring_Glyph` (`code-point-bidi-mirroring-glyph`), with the proofs that the mirroring glyph of a mirroring glyph is the first code point, that the partner of a paired bracket is its mirroring glyph, that a mirroring glyph is a scalar value, that a code point with a mirroring glyph, its mirroring glyph and every paired bracket have `Bidi_Mirrored`, that a code point with `Bidi_Mirrored` has the bidirectional class `ON` and is assigned, and that an assigned code point has `Bidi_Mirrored` in a later version exactly when it has it in the earlier one. |
 | `bidirectional-algorithm` | The Unicode Bidirectional Algorithm of UAX #9: the resolved levels of a list of code points (`bidi-levels`), the order in which it is displayed (`bidi-display-order`), and the whole text as it is displayed (`bidi-display`).  It loads the seven books of the rules and the five books of theorems, below. |
 | `bidi-characters` | What the algorithm looks at in a character (the type `bidi-char`), the direction of a paragraph, and rules P2 and P3.  The proof that every paired bracket has the class `ON`. |
 | `bidi-explicit-levels` | Rules X1 to X8: the levels and the overrides that the explicit formatting characters give. |
@@ -234,7 +241,7 @@ validated.
 | `bidi-confinement` | Confinement: a clean cut of a text (`bidi-clean-cut-p`), a text cut into segments whose cuts are all clean (`bidi-confined-p`), and the proofs that such a text is displayed segment by segment and that the two parts of a paragraph joined at a clean cut are each put in the order that they have with their own levels.  Conditions on the segments, on the bidirectional classes and the bracket pairs only, under which a plain text is confined (`bidi-guarded-segments-p`, `bidi-plain-p`). |
 | `bidi-guarded-theorem` | The proof that those conditions are enough: a plain text whose segments are guarded is confined (`bidi-confined-p-when-bidi-guarded-segments-p`). |
 | `bidi-self-contained` | Two more conditions, on the bracket pairs of the text, under which each segment of a plain text is displayed as it is alone (`bidi-self-contained-segments-p`), and the proof: in a paragraph from left to right, the levels are those of each segment alone, and the display is the display of each segment, one after the other. |
-| `bidi-canonical-equivalence` | The algorithm on canonically equivalent texts.  A code point has the bidirectional class of the first code point of its canonical decomposition, and the other code points of the decomposition have the class `NSM` or that class: for every code point from 18.0.0 on, and for all but three Balinese vowel signs before (`code-point-bidi-class-of-car-of-canonical-decomposition`, `bidi-class-of-balinese-vowel-signs`).  Two canonically equivalent texts whose displayed texts are not canonically equivalent (`bidi-display-of-canonical-equivalents-example`), and two of which rule L4 changes one and not the other (`bidi-mirroring-of-canonical-equivalents-example`). |
+| `bidi-canonical-equivalence` | The algorithm on canonically equivalent texts.  A code point has the bidirectional class of the first code point of its canonical decomposition, and the other code points of the decomposition have the class `NSM` or that class: for every code point from 18.0.0 on, and for all but three Balinese vowel signs before (`code-point-bidi-class-of-car-of-canonical-decomposition`, `bidi-class-of-balinese-vowel-signs`).  A code point has `Bidi_Mirrored` exactly when the first code point of its canonical decomposition has it, but for six symbols, and no other code point of the decomposition has it (`bidi-mirrored-p-of-car-of-canonical-decomposition`, `bidi-mirrored-of-negated-symbols`).  Two canonically equivalent texts whose displayed texts are not canonically equivalent (`bidi-display-of-canonical-equivalents-example`), and two of which rule L4 changes one and not the other (`bidi-mirroring-of-canonical-equivalents-example`). |
 | `bidi-guarded-plain`, `bidi-guarded-weak`, `bidi-guarded-brackets`, `bidi-guarded-neutral` | The steps of those two proofs, which `bidi-guarded-theorem` and `bidi-self-contained` include locally: a plain text is one isolating run sequence, at any paragraph embedding level, and what rule L1 does in it; the invariant of the first proof and rules W1 to W7; facts about the bracket pairs; rules N0 to N2, I1 and I2; and, for the second proof, that each rule does in a stretch of a text what it does to the stretch alone.  Their definitions are for the proofs only; they have comments and no documentation topics, and `top` does not load them. |
 | `bidi-rule` | The Bidi Rule for a label of a domain name (RFC 5893, Section 2, which UTS #46 applies with its option `CheckBidi`), as it is written: `bidi-rule-p` for a label and `bidi-rule-domain-name-p` for a domain name.  And two rules derived from it, which are of this library and not of a specification: a strict one (`bidi-rule-strict-p`), and a wide one for names that may begin or end with punctuation (`bidi-rule-wide-p`).  The predicates look only at `Bidi_Class` and `Bidi_Paired_Bracket_Type`, and the book does not load the algorithm.  With the proofs that the two ways in which the RFC says what a right-to-left label is agree under the rule, that a left-to-right label or name has no right-to-left character, and that the wide rule extends the strict one.  That the wide rule keeps two names from being displayed alike in a paragraph from left to right, and that the strict rule does in paragraphs of any direction, are proved in the books of the next rows. |
 | `bidi-rule-display` | How a name that satisfies the wide rule is displayed in a paragraph from left to right, computed without the rules of the algorithm (`bidi-name-display`): the name has three parts, the middle one goes from its first right-to-left letter to its last letter, digit or closing bracket of a pair with a letter or digit inside, and its clusters (a character with the marks after it) are displayed from right to left except that each number keeps its order.  And the way back from a display to the name (`bidi-name-read`), with the proof that it undoes the first function for every name that satisfies the wide rule, so that this display is different for different names.  The book also has the levels of such a name, computed in the same way (`bidi-name-levels`).  It loads the rules of the algorithm up to the bracket pairs, not the rest. |
@@ -246,9 +253,11 @@ validated.
 | `bidi-rule-display-theorem` | The theorems that the rows above lead to.  In a paragraph from left to right, the algorithm displays a name that satisfies the wide rule as `bidi-name-display` says, and no two such names are displayed alike.  In a paragraph of any direction, the algorithm displays a label that satisfies the strict rule as `bidi-name-display` says, and no two such labels are displayed alike. |
 | `emoji` | `Emoji`, `Emoji_Presentation`, `Emoji_Modifier`, `Emoji_Modifier_Base`, `Emoji_Component`, `Extended_Pictographic` and `Regional_Indicator`, with how they contain each other. |
 | `decimal-digits` | The decimal digits and their values (`decimal-digit-value`), with the proof that the digits of a system are ten consecutive code points with the values 0 to 9. |
+| `numeric` | `Numeric_Type` (`code-point-numeric-type`) and `Numeric_Value` (`code-point-numeric-value`, a rational number or `nil`), from `extracted/DerivedNumericType.txt` and `extracted/DerivedNumericValues.txt`.  The proofs that a code point has a value exactly when its type is not `None`, that the type is `Decimal` exactly for the decimal digits, with the same value, that the value of a `Digit` is a whole number from 0 to 9, that a code point whose `General_Category` is `Nd`, `Nl` or `No` has a type other than `None`, that the code points of `Digit` are the same in every version, and that a code point whose type is not `None` keeps its type in later versions, and its value but for U+5146. |
 | `blocks` | `Block` (`code-point-block`), with the proof that a block is one range and that a block of a version is the same block in every later version. |
 | `names` | `Name` (`code-point-name`): the names that are listed one by one, the names of the Hangul syllables, which are made from `Jamo_Short_Name`, and the names that end in the code point.  The code point with a given name (`name-code-point`).  The loose matching of names of UAX #44 (`name-loose-key`, `loose-name-code-point`).  The proofs that the two functions between code points and names undo each other, that no two names match loosely, that a name is made of capital letters, digits, spaces and hyphens, that the code points without a name are those whose `General_Category` is `Cc`, `Cs`, `Co` or `Cn`, and that a name is the same in every later version. |
 | `name-aliases` | `Name_Alias` (`code-point-name-aliases`): the aliases of the names, each with its type, which is one of correction, control, alternate, figment and abbreviation.  The code point of which a string is an alias (`name-alias-code-point`), or the name or an alias (`name-or-alias-code-point`), and the same by loose matching (`loose-name-alias-code-point`, `loose-name-or-alias-code-point`).  The proofs that an alias gives its code point back, that no alias matches a name or another alias loosely, that an alias is written like a name, and that an alias of a version is an alias in every later version. |
+| `named-sequences` | The named sequences of `NamedSequences.txt` (`named-sequence-table`): the sequence with a given name (`named-sequence-code-points`), the same by loose matching (`loose-named-sequence-code-points`), and the name of a sequence (`named-sequence-name`).  The proofs that the functions undo each other, that no name of a sequence matches loosely the name or an alias of a character or the name of another sequence, that a named sequence has at least two code points, which are assigned scalar values, and that a name of a sequence in a version names the same sequence in every later version. |
 | `code-point-types` | The seven basic types of code points of the Unicode Standard (`code-point-basic-type`): graphic, format, control, private-use, surrogate, noncharacter and reserved; and the code points of a type as a list of ranges (`basic-type-ranges`).  The proofs of which code points are the control codes, the private-use code points, the surrogates and the noncharacters, and that a code point that is not reserved has the same type in every later version. |
 | `code-point-labels` | The labels of the code points that have no name, such as `control-0009` (`code-point-label`); a name or a label for every code point (`code-point-name-or-label`); and the code point that has a label (`label-code-point`, `loose-label-code-point`).  The proofs that every code point has a name or a label and not both, that a label gives its code point back, that no label matches a name or an alias loosely, and that no two code points have the same name or label. |
 | `default-ignorable` | `Default_Ignorable_Code_Point`, and the removal of the code points that have it from a list (`remove-default-ignorable`). |
@@ -261,6 +270,9 @@ validated.
 | `hangul` | The arithmetic decomposition and composition of Hangul syllables. |
 | `combining-classes` | `Canonical_Combining_Class`. |
 | `decompositions` | `Decomposition_Mapping`, and the full canonical and compatibility decompositions. |
+| `decomposition-type` | `Decomposition_Type` (`code-point-decomposition-type`), from `extracted/DerivedDecompositionType.txt`, with the proofs that the type is `None` exactly when the code point has no decomposition mapping and `Canonical` exactly when the mapping is canonical, and that the type and the mapping of an assigned code point are the same in every later version. |
+| `decomposition-constraints` | The proofs of four rows of the table of Property Value Stability: the decomposition mappings and the full decompositions are in canonical order; a canonical mapping has one or two code points; the second of two has no canonical mapping; the first of two is a starter, but for U+0344, U+0F73, U+0F75 and U+0F81; and a code point whose combining class is not 0 has the `General_Category` `Mn` or `Mc`. |
+| `expansion-factors` | The number of code units of a code point and of a list in UTF-8 and in UTF-16 (`utf-8-length`, `utf-8-list-length`, `utf-16-length`, `utf-16-list-length`), proved to be the lengths of what the encoders give.  The proof that case folding makes no list more than three times as long, in code points, in UTF-8 and in UTF-16.  The proof, for each code point alone, of how much longer each normalization form can make it: 3 times for NFC in the three encoding forms; for NFD, 4 code points, 3 times in UTF-8 and 4 times in UTF-16; for NFKC and NFKD, 18 code points, 11 times in UTF-8 and 18 times in UTF-16; with a code point that reaches each factor. |
 | `compositions` | `Full_Composition_Exclusion`, and the pairs that compose. |
 | `normalization` | The canonical ordering and composition algorithms; `nfd`, `nfc`, `nfkd`, `nfkc`; `nfd-memberp`, `nfc-memberp`, `nfkd-memberp`, `nfkc-memberp`; `canonical-equivalent-p`, `compatibility-equivalent-p`.  The proof that canonical composition keeps a list in canonical order, so that text in any of the four forms is in canonical order. |
 | `composing-pairs` | The code points that compose with a code point after them (`composes-with-following-p`) and those that compose with a code point before them (`composes-with-previous-p`); the type of sets of code points. |
@@ -281,7 +293,7 @@ validated.
 | `encoding-schemes` | The encoding schemes UTF-16BE, UTF-16LE, UTF-32BE and UTF-32LE (`utf-16-serialize`, `utf-16-deserialize`, `utf-32-serialize`, `utf-32-deserialize`, with the type `byte-order`), and the UTF-16 and UTF-32 encoding schemes, which read a byte order mark (`utf-16-scheme-deserialize`, `utf-32-scheme-deserialize`).  The proofs that deserializing undoes serializing, also after a byte order mark of either order, and, without a byte order mark, exactly when the first code unit does not look like one. |
 | `ranges` | The fixtypes of ranges of code points and of lists of ranges, which represent the binary properties. |
 | `range-operations` | Union, intersection, difference and complement of sets of code points given as lists of ranges, each with the theorem that says which code points are in the result; the normal form of a list of ranges; the list of the code points of a list of ranges; the change of a list of ranges by the code points that lose and gain a property (`ranges-change`), with which the tables of later versions are computed. |
-| `maps` | The fixtypes of the tree maps from code points to values, which represent the properties with a default value: combining classes, decompositions, the classes of the explicit formatting characters, the values of the decimal digits, the prototypes of confusable characters, the simple case mappings and the simple case folding, the mappings of the lines of `SpecialCasing.txt`, the full case foldings, and the mappings `NFKC_Casefold` and `NFKC_Simple_Casefold`. |
+| `maps` | The fixtypes of the tree maps from code points to values, which represent the properties with a default value: combining classes, decompositions, the classes of the explicit formatting characters, the values of the decimal digits, the numeric values, which are rational numbers, the prototypes of confusable characters, the simple case mappings and the simple case folding, the mappings of the lines of `SpecialCasing.txt`, the full case foldings, and the mappings `NFKC_Casefold` and `NFKC_Simple_Casefold`. |
 | `runs` | The macro `defruns`, which introduces, for a property with many values, the fixtype of runs of code points with the same value, the lookup, the ranges of a value (or, when the values are sets, of the code points whose set has an element), the lookup in a search tree of the runs, the change of a list of runs by other runs (`...-run-list-change`), with which the tables of later versions are computed, and the theorems that relate them. |
 | `range-trees` | Search trees of ranges of code points, each with a value, and their lookup, which takes time logarithmic in the number of ranges.  The proof that the lookup in the tree of an ordered list finds the entry that the lookup in the list finds.  The macro `def-range-tree`, which introduces the trees of a table for the supported versions; the functions of the properties with long tables use them in execution. |
 | `general-category-tables` | The fixtype of the thirty values of `General_Category`, the list of the thirty values (`general-category-values`), and the runs of that property. |
@@ -295,7 +307,9 @@ validated.
 | `word-break-tables` | The fixtype of the nineteen values of `Word_Break`, and the runs of that property. |
 | `east-asian-width-tables` | The fixtype of the six values of `East_Asian_Width`, and the runs of that property. |
 | `joining-type-tables` | The fixtype of the six values of `Joining_Type`, and the runs of that property. |
-| `name-tables` | The fixtypes of the tables of the names: the tree maps from code points to names, the patterns of the names that end in the code point, and the tree maps from the keys of loose matching to code points.  The fixtypes of the aliases of the names, of their types, and of the tree maps from code points to lists of aliases. |
+| `numeric-type-tables` | The fixtype of the four values of `Numeric_Type`, and the runs of that property. |
+| `decomposition-type-tables` | The fixtype of the eighteen values of `Decomposition_Type`, with the tag of each in `UnicodeData.txt`, such as `<noBreak>` (`decomposition-type-tag`), and the runs of that property. |
+| `name-tables` | The fixtypes of the tables of the names: the tree maps from code points to names, the patterns of the names that end in the code point, and the tree maps from the keys of loose matching to code points.  The fixtypes of the aliases of the names, of their types, and of the tree maps from code points to lists of aliases.  The fixtype of the named sequences. |
 | `coverage` | Documentation only: what the library models of each Unicode specification, what it does not, and for which programming languages that is enough. |
 | `top` | All of the above, and the overview topics of the documentation. |
 | `data/v<version>/` | **Generated** tables, from files of the Unicode Character Database, three data files of UTS #39 and two of UTS #51 (see "The data"). |
@@ -764,6 +778,12 @@ About scripts, bidirectional classes, emoji, digits and blocks:
   bracket is its mirroring glyph.
   `scalar-value-p-of-code-point-bidi-mirroring-glyph`: a mirroring glyph
   is not a surrogate.
+  `bidi-mirrored-p-when-code-point-bidi-mirroring-glyph`,
+  `bidi-mirrored-p-when-code-point-bidi-bracket`: a code point with a
+  mirroring glyph has `Bidi_Mirrored`, and so has a paired bracket, as
+  the stability policies promise.
+  `code-point-bidi-class-when-bidi-mirrored-p`: a code point with
+  `Bidi_Mirrored` has the class `ON`.
 - `emoji-p-when-emoji-presentation-p` (and the same for the modifiers,
   the modifier bases and the regional indicators);
   `extended-pictographic-p-or-emoji-component-p-when-emoji-p`: an emoji is
@@ -775,6 +795,51 @@ About scripts, bidirectional classes, emoji, digits and blocks:
   `decimal-digit-zero`, the code point of a digit less its value, tells the
   systems of digits apart.  `decimal-digit-p-in-terms-of-general-category`:
   the decimal digits are the code points of category `Nd`.
+- `code-point-numeric-value-iff-numeric-type-not-none`: a code point has
+  a `Numeric_Value` exactly when its `Numeric_Type` is not `None`.
+  `decimal-digit-p-in-terms-of-code-point-numeric-type`,
+  `code-point-numeric-value-when-decimal-digit-p`: the type is `Decimal`
+  exactly for the decimal digits, with the same value; the two come from
+  different files.
+  `digit-value-p-of-code-point-numeric-value-when-digit`: the value of a
+  code point of type `Digit` is a whole number from 0 to 9.
+  `code-point-numeric-type-when-general-category-is-number`: a code point
+  of category `Nd`, `Nl` or `No` has a type other than `None`.
+  `numeric-type-digit-ranges-same-in-all-versions`: the code points of
+  type `Digit` are the same 128 in every version.  The last three are
+  rows of the table of Property Value Stability.
+- `code-point-decomposition-type-is-none`,
+  `code-point-decomposition-type-is-canonical`: the `Decomposition_Type`
+  is `None` exactly when `decomposition-mapping` gives no mapping, and
+  `Canonical` exactly when it says that the mapping is canonical; the
+  type and the mapping come from different files.
+- `canonically-ordered-p-of-decomposition-mapping`,
+  `canonically-ordered-p-of-decomposition`,
+  `len-of-canonical-decomposition-mapping`,
+  `no-canonical-mapping-of-second-of-canonical-decomposition-mapping`,
+  `starter-p-of-first-of-canonical-decomposition-mapping`: the
+  decomposition mappings and the full decompositions are in canonical
+  order; a canonical mapping has one or two code points; the second of
+  two has no canonical mapping; and the first of two is a starter,
+  unless the code point is U+0344, U+0F73, U+0F75 or U+0F81.
+  `code-point-general-category-when-not-starter-p`: a code point whose
+  combining class is not 0 has the category `Mn` or `Mc`.  These are
+  rows of the same table.
+- `len-of-to-casefold-upper-bound`,
+  `utf-8-list-length-of-to-casefold-upper-bound`,
+  `utf-16-list-length-of-to-casefold-upper-bound`: the case folding of a
+  list has at most three times its code points, its bytes of UTF-8 and
+  its code units of UTF-16; `len-of-ustring=>utf8-of-to-casefold-upper-bound`
+  and `len-of-utf-16-encode-of-to-casefold-upper-bound` say the same of
+  the encoders, for a list of scalar values.
+  `nfc-of-one-code-point-upper-bounds` (and the same for the other three
+  forms): the NFC form of a code point alone has at most 3 code points,
+  3 times its bytes of UTF-8 and 3 times its code units of UTF-16; for
+  NFD the three numbers are 4, 3 and 4, and for NFKC and NFKD they are
+  18, 11 and 18.  `case-folding-expansion-is-reached` and
+  `normalization-expansion-is-reached` have a code point for each
+  number.  The bound for NFC is proved for one code point, not for a
+  list of several.
 - `len-of-block-ranges-upper-bound`: a block is one range.
   `block-ranges-of-later-version`: a block of a version is the same block
   in every later version.
@@ -1533,6 +1598,23 @@ stay the same), `code-point-name-of-later-version` (a code point that
 has a name has the same name in every later version),
 `code-point-name-aliases-of-later-version` (an alias of a code point is
 an alias of it in every later version),
+`named-sequence-code-points-of-later-version` (a name of a sequence names
+the same sequence in every later version),
+`case-pair-p-of-later-version` (two code points that are assigned in a
+version form a case pair in a later version exactly when they form one
+in that version),
+`code-point-decomposition-type-of-later-version` and
+`decomposition-mapping-of-later-version` (the `Decomposition_Type` and
+the decomposition mapping of an assigned code point stay the same),
+`bidi-mirrored-p-of-later-version` (an assigned code point has
+`Bidi_Mirrored` in a later version exactly when it has it in the earlier
+one), `code-point-numeric-type-of-later-version` and
+`code-point-numeric-value-of-later-version` (a code point whose
+`Numeric_Type` is not `None` keeps its type, and its value unless it is
+U+5146, whose value is 1,000,000 in 16.0.0 and 1,000,000,000,000 from
+17.0.0 on; eight cuneiform signs that have the type `None` in 16.0.0
+have the type `Numeric` from 17.0.0 on, and two ideographs from 18.0.0
+on),
 `code-point-basic-type-of-later-version` (a code point that is not
 reserved has the same basic type in every later version), and
 `code-point-label-of-later-version` (such a code point has the same
@@ -1559,6 +1641,12 @@ supported version, and nothing else of this library.
 | `code-point-label`, `code-point-name-or-label`, `label-code-point`, `loose-label-code-point` | `code-point-labels` | `name-aliases`, `code-point-types`, and the books that those load | the tables of `name-aliases` and of `code-point-types` |
 | `emoji-p`, `emoji-presentation-p`, `emoji-modifier-p`, `emoji-modifier-base-p`, `emoji-component-p`, `extended-pictographic-p`, `regional-indicator-p` | `emoji` | `code-points`, `versions`, `ranges`, `range-trees` | `emoji-data`, `prop-list` |
 | `decimal-digit-value`, `decimal-digit-p`, `decimal-digit-zero` | `decimal-digits` | `code-points`, `versions`, `ranges`, `maps` | `unicode-data` |
+| `code-point-numeric-type`, `numeric-type-ranges`, `code-point-numeric-value`; the type `numeric-type` | `numeric` | `numeric-type-tables`, `maps`, `decimal-digits`, `general-category`, and the books that those load | `numeric`, `unicode-data`, `derived-general-category` |
+| `code-point-decomposition-type`, `decomposition-type-ranges`, `decomposition-type-tag`; the type `decomposition-type` | `decomposition-type` | `decomposition-type-tables`, `decompositions`, `general-category`, and the books that those load | `decomposition-type`, `unicode-data`, `derived-general-category` |
+| `named-sequence-code-points`, `loose-named-sequence-code-points`, `named-sequence-name`, `named-sequence-table`; the type `named-sequence` | `named-sequences` | `name-aliases`, and the books that it loads | `named-sequences`, and the tables of `name-aliases` |
+| `case-pair-p` | `case-pairs` | `case-mappings`, `general-category`, and the books that those load | the tables of those books |
+| `utf-8-length`, `utf-8-list-length`, `utf-16-length`, `utf-16-list-length`, and the theorems about how much longer case folding and normalization make a text | `expansion-factors` | `normalization`, `case-folding`, `utf-8`, `utf-16`, and the books that those load | the tables of those books |
+| The theorems about the form of the decomposition mappings and about the combining classes of marks | `decomposition-constraints` | `normalization`, `general-category`, and the books that those load | the tables of those books |
 | `identifier-allowed-p`, `code-point-identifier-types`, `identifier-type-ranges`; the type `identifier-type` | `identifier-status` | `code-points`, `versions`, `ranges`, `range-trees`, `runs`, `identifier-type-tables` | `identifier-status`, `identifier-type` |
 | The theorems that relate the identifier status and types to NFKC | `identifier-status-normalization` | `property-relations`, `quick-check-theorems`, and the books that those load | the tables of those books |
 | `prototype`, `replace-by-prototypes` | `confusables` | `versions`, `maps` | `confusables` |
@@ -1621,7 +1709,7 @@ supported version, and nothing else of this library.
 | `variation-selector-p`, `join-control-p`, `noncharacter-p`, `deprecated-p`, `prepended-concatenation-mark-p` | `variation-selectors`, `join-controls`, `noncharacters`, `deprecated`, `prepended-concatenation-marks` (one book each) | `code-points`, `versions`, `ranges` | `prop-list` |
 | `bidi-control-p`, `bidi-explicit-formatting-p`, `bidi-explicit-formatting-class` | `bidi-controls` | `code-points`, `versions`, `ranges`, `maps` | `prop-list`, `derived-bidi-class` |
 | `code-point-bidi-bracket`; the type `bidi-bracket` | `bidi-brackets` | `versions`, `maps` | `bidi-brackets` |
-| `code-point-bidi-mirroring-glyph` | `bidi-mirroring` | `bidi-brackets`, and the books that it loads | `bidi-brackets`, `bidi-mirroring` |
+| `bidi-mirrored-p`, `bidi-mirrored-ranges`, `code-point-bidi-mirroring-glyph` | `bidi-mirroring` | `bidi-brackets`, `bidi-class`, `general-category`, `range-trees`, and the books that those load | `bidi-brackets`, `bidi-mirroring`, and the tables of `bidi-class` and of `general-category` |
 | `bidi-levels`, `bidi-display-order`, `bidi-display`, `bidi-arrange`, `bidi-paragraph-levels`, `bidi-paragraph-embedding-level`; the types `bidi-char`, `paragraph-direction` and `bidi-shown-char`; `bidi-confined-p`, `bidi-guarded-segments-p`, `bidi-self-contained-segments-p`; the theorems about the algorithm | `bidirectional-algorithm` | `bidi-display` and the six other books of the rules, `bidi-rearrangement`, `right-to-left-free`, `bidi-left-to-right`, `bidi-confinement`, `bidi-guarded-theorem`, `bidi-self-contained`, `bidi-class`, `bidi-brackets`, `bidi-mirroring`, `decompositions`, `general-category`, `kestrel/lists-light/perm`, `std/lists/flatten`, and the books that those load | `derived-bidi-class`, `bidi-brackets`, `bidi-mirroring`, `unicode-data`, `derived-general-category` |
 | `nfd`, `nfc`, `nfkd`, `nfkc`; `nfd-memberp` and the other three; `canonical-equivalent-p`, `compatibility-equivalent-p` | `normalization` | `code-points`, `versions`, `ranges`, `range-trees`, `maps`, `hangul`, `combining-classes`, `decompositions`, `compositions` | `unicode-data`, `derived-combining-class`, `derived-normalization-props` |
 | `composes-with-following-p`, `composes-with-previous-p`; the type `code-point-set` | `composing-pairs` | `compositions`, and the books that it loads | `unicode-data`, `derived-normalization-props` |
@@ -1763,7 +1851,7 @@ of UTS #39, and from two data files of UTS #51:
 | `IdentifierType.txt` of UTS #39 | `identifier-type` | `Identifier_Type` |
 | `confusables.txt` of UTS #39 | `confusables` | the prototypes of confusable characters |
 | `BidiBrackets.txt` | `bidi-brackets` | `Bidi_Paired_Bracket_Type` with `Bidi_Paired_Bracket` |
-| `BidiMirroring.txt` | `bidi-mirroring` | `Bidi_Mirroring_Glyph` |
+| `BidiMirroring.txt` and `UnicodeData.txt` | `bidi-mirroring` | `Bidi_Mirroring_Glyph`; `Bidi_Mirrored`, from field 9 of `UnicodeData.txt`, as a list of ranges |
 | `extracted/DerivedName.txt` | `derived-name` | `Name`: the names that are listed one by one, and a pattern for each range of the names that end in the code point.  The book of 16.0.0 has every listed name; the book of a later version has the names that the version adds |
 | `Jamo.txt` | `jamo` | `Jamo_Short_Name` |
 | `NameAliases.txt` | `name-aliases` | `Name_Alias`: for each code point that has aliases, the list of them, each with its type, in the order of the file |
@@ -1782,10 +1870,18 @@ of UTS #39, and from two data files of UTS #51:
 | `EastAsianWidth.txt` | `east-asian-width` | `East_Asian_Width` |
 | `LineBreak.txt` | `line-break` | The code points whose `Line_Break` is `AI`; the other values are not written |
 | `extracted/DerivedJoiningType.txt` | `joining-type` | `Joining_Type` |
+| `extracted/DerivedNumericType.txt` and `extracted/DerivedNumericValues.txt` | `numeric` | `Numeric_Type`, as runs; `Numeric_Value`, as a map from the code points that have one to rational numbers |
+| `extracted/DerivedDecompositionType.txt` | `decomposition-type` | `Decomposition_Type`, as runs |
+| `NamedSequences.txt` | `named-sequences` | The named sequences: each with its name and its code points, in the order of the file |
 
 Three more files are read only to interpret or cross-check those:
 `PropertyValueAliases.txt`, `CompositionExclusions.txt`, and
-`extracted/DerivedDecompositionType.txt`.
+`extracted/DerivedBinaryProperties.txt`, which lists the code points of
+`Bidi_Mirrored`.  The generator also checks the books `numeric` and
+`decomposition-type` against `UnicodeData.txt`: fields 6 to 8 of each
+line against the numeric type and value of the code point (field 8 can
+be a fraction that is not in lowest terms, such as `2/12`), and the tag
+of field 5 against its decomposition type.
 
 The three files of UTS #39 are not in the `ucd/` directory, and they
 moved: they are at `https://www.unicode.org/Public/security/16.0.0/` for
@@ -1985,8 +2081,10 @@ supported version, `Scripts.txt`, `ScriptExtensions.txt`, `Blocks.txt`,
 2026-12-03; `auxiliary/WordBreakProperty.txt` on 2026-12-04;
 `SpecialCasing.txt`, `CaseFolding.txt`, `EastAsianWidth.txt` and
 `LineBreak.txt` on 2026-12-06; `extracted/DerivedJoiningType.txt` and
-`auxiliary/WordBreakTest.txt` on 2026-12-07; and the other files on
-2026-11-13.
+`auxiliary/WordBreakTest.txt` on 2026-12-07;
+`extracted/DerivedNumericType.txt`, `extracted/DerivedNumericValues.txt`,
+`extracted/DerivedBinaryProperties.txt` and `NamedSequences.txt` on
+2026-12-09; and the other files on 2026-11-13.
 The dates are in Pacific time.
 
 To check the files and the books of a version:
@@ -2043,7 +2141,7 @@ For example 19.0.0:
    `alphabetic`, `cased`, `case-ignorable`, `case-mappings`,
    `case-conversions`, `case-folding`, `nfkc-case-folding`,
    `case-detection`, `east-asian-width`, `line-break-ambiguous`,
-   `joining-type`),
+   `joining-type`, `numeric`, `decomposition-type`, `named-sequences`),
    add the `include-book` of the new data book and a `:v19.0.0` line to each
    selector; `grep -n v18.0.0 *.lisp` finds every place.  In
    `grapheme-cluster-regexes` and `indic-conjunct-break-derivation`, which
@@ -2126,7 +2224,12 @@ For example 19.0.0:
    `word-break-test.lisp`, `grapheme-cluster-regexes.lisp` and
    `grapheme-cluster-states.lisp` the assertions for the new version,
    and to `names.lisp`, `name-aliases.lisp` and `code-point-types.lisp`
-   the tests of the new version that count code points or aliases.  In
+   the tests of the new version that count code points or aliases.
+   In `numeric.lisp`, `decomposition-type.lisp` and
+   `named-sequences.lisp`, add the counts of the new version to the
+   tests that count the code points of each numeric type and of each
+   decomposition type, and the named sequences; and in
+   `properties.lisp`, the number of the code points of `Bidi_Mirrored`.  In
    `emoji-sequences.lisp`, add a line for the new version to the macro
    `assert-in-all-versions`.  Then run the generator with `--check` for
    each of the older versions.
@@ -2180,6 +2283,30 @@ For example 19.0.0:
      NFC or NFKC, have to be made more general.
    - `block-ranges-of-later-version` fails if the new version changes a
      block; the stability policies do not cover blocks.
+   - `code-point-numeric-value-of-later-version` names the one code
+     point, U+5146, whose `Numeric_Value` has changed.  The check before
+     it fails if the new version changes the value of another code
+     point, or the type of one whose type is not `None`; the stability
+     policies allow both, except that no code point is to get the type
+     `Digit`.  Find the code points by comparing the two files of the
+     new version with those of the version before, and add them to the
+     statement.
+   - `bidi-mirrored-p-of-later-version` fails if the new version gives
+     `Bidi_Mirrored` to a code point that was assigned before, or takes
+     it away; the stability policies allow that.
+   - The check in the section `normalization-expansion` of
+     `expansion-factors` fails if a code point of the new version makes
+     NFD, NFKC or NFKD longer than the numbers of that section say,
+     which the stability policies allow; they do not allow it for NFC.
+     Then the numbers have to be raised.
+   - `bidi-mirrored-p-of-car-of-canonical-decomposition`, in
+     `bidi-canonical-equivalence`, has a list of the six code points
+     that have `Bidi_Mirrored` and whose canonical decompositions do
+     not.  The check before it fails if the new version has another,
+     which is then added to the list and to the issues below; if the
+     new version takes `Bidi_Mirrored` away from one of the six, the
+     theorem `bidi-mirrored-of-negated-symbols` fails, and the code
+     point is taken off the list.
    - The check of the tables in the section `skeleton-idempotence` of
      `skeleton` fails if the internal skeleton of some code point of the
      new version is not its own internal skeleton.  UTS #39 says that
@@ -2418,6 +2545,24 @@ there is no formal specification to prove that against.  The evidence is:
   version, the number of aliases of each type: 35 corrections in 16.0.0
   and 39 in the other two, 84 of type control, 1 alternate, 3 of type
   figment and 354 abbreviations.
+- `numeric`: examples of `Numeric_Type` and `Numeric_Value`: decimal
+  digits, digits that are not decimal, fractions, the value below zero,
+  Roman, Tamil, cuneiform and Mayan numbers, ideographs, and the code
+  points whose type or value is not the same in two versions.  Then, for
+  each version, the number of code points of each type: 760 of type
+  `Decimal` in 16.0.0 and 770 in the other two; 128 of type `Digit`;
+  1,114, 1,125 and 1,450 of type `Numeric`.
+- `decomposition-type`: for each kind of mapping, a code point with its
+  tag and its mapping as `UnicodeData.txt` writes them; a Hangul
+  syllable; and, for each version, the number of code points of each of
+  the eighteen types, which add up to the number of code points.
+- `named-sequences`: examples of the three functions on named sequences,
+  with strings that are not names and a sequence that is canonically
+  equivalent to a named one; the 461 named sequences of each version
+  are 424 of two code points, 24 of three and 13 of four.  Examples of
+  case pairs and of pairs that are not: the sharp S, the dotted and the
+  dotless I, a titlecase letter, the final sigma, and the two pairs that
+  17.0.0 and 18.0.0 add for a small letter that was assigned before.
 - `code-point-types`: examples of each basic type, and, for each
   version, the number of code points of each type, counted on the
   ranges: 65 control codes, 137,468 private-use code points, 2,048
@@ -2476,8 +2621,8 @@ and `validation/compare.py` compares the files.  A second file, with 97,080
 pairs of code points (every first of a composing pair with every second of a
 composing pair, Hangul included), compares composition and the NFC form of
 each pair.  A third file compares the Stream-Safe Text Process on sequences
-of code points, and a fourth file the quick check of a list of code
-points: see below.
+of code points, a fourth file the quick check of a list of code
+points, and a fifth file the named sequences: see below.
 
 Run on 2026-11-13, with ACL2 at commit `3ccb342c8` (SBCL 2.6.1):
 
@@ -2623,6 +2768,25 @@ above of every code point were run again on that day.  No differences:
 - As a control, comparing the 17.0.0 output of the library with the
   18.0.0 oracle reports 13,007 code points that differ in `Script`, 9 in
   emoji status, and 1 in `Identifier_Status`.
+- `Numeric_Type`, `Numeric_Value`, `Bidi_Mirrored` and
+  `Decomposition_Type` (the columns `nt`, `nv`, `bidim` and `dt`), for
+  every code point, on 2026-12-09: with Python 3.14.6 for 16.0.0 and
+  Python 3.15.0b4 for 17.0.0, with `unicodedata2` 18.0.0 (in Python
+  3.13.18) for 18.0.0, and with ICU 76.1, 78.3 and 79.1 for the three
+  versions.  No differences.  From Python, the type is read from which of
+  `unicodedata.decimal`, `unicodedata.digit` and `unicodedata.numeric`
+  give a value, the value from `unicodedata.numeric`, `Bidi_Mirrored`
+  from `unicodedata.mirrored`, and the decomposition type from the tag
+  that `unicodedata.decomposition` gives.  From ICU, they are
+  `u_getIntPropertyValue` for the two types, `u_getNumericValue`, and
+  the set of the binary property.  Python and ICU give the numeric value
+  as a floating point number, which the oracles turn back into a
+  fraction; the library has the fraction.  The other columns of these
+  oracles were compared again in the same runs, with no differences.
+- The named sequences: `validation/dump.lisp` writes the 461 of each
+  version, and the Python oracle checks that `unicodedata.lookup` gives
+  the sequence of each name; with the same three interpreters, on
+  2026-12-09.  No differences.  ICU has no function for them.
 
 `Block` and `Identifier_Type` are compared with ICU, below, and with
 nothing else; the identifier types are also proved to agree with the
@@ -3469,9 +3633,9 @@ Python, an interpreter that has `unicodedata2` installed.
 
 The script does not report "no differences" when ACL2 fails or is cut
 short.  It first removes the files that ACL2 wrote for the version in an
-earlier run, and it stops if ACL2 does not write one of its four files.
-The file of the pairs, the file of the Stream-Safe sequences and the file
-of the quick check end with
+earlier run, and it stops if ACL2 does not write one of its five files.
+The file of the pairs, the file of the Stream-Safe sequences, the file
+of the quick check and the file of the named sequences end with
 the line `#end`, which ACL2 writes last, and the programs that read them
 stop if that line is not there.  `validation/compare.py` stops if a file
 does not have a line for each of the 1,114,112 code points.
@@ -3798,19 +3962,26 @@ UTS #55 is at revision 5, of 2024, which has no proposed update.
   (`code-point-bidi-class-of-car-of-canonical-decomposition`,
   `bidi-class-of-balinese-vowel-signs`).
 - The same row of that table says the same of `Bidi_Mirrored`, and
-  rule L4 of UAX #9 goes by that property.  U+2224 DOES NOT DIVIDE is
-  canonically equivalent to U+2223 U+0338.  Its `Bidi_Mirroring_Glyph`
+  rule L4 of UAX #9 goes by that property.  In 16.0.0, 17.0.0 and
+  18.0.0, six code points have `Bidi_Mirrored` and a canonical
+  decomposition of which no code point has it: U+2224 DOES NOT DIVIDE,
+  U+2226 NOT PARALLEL TO, U+2260 NOT EQUAL TO, U+2262 NOT IDENTICAL TO,
+  U+226D NOT EQUIVALENT TO and U+2ADC FORKING, each canonically
+  equivalent to a symbol followed by U+0338 COMBINING LONG SOLIDUS
+  OVERLAY (`bidi-mirrored-of-negated-symbols` in
+  `bidi-canonical-equivalence`).  So at a right-to-left level rule L4
+  mirrors each of the six and not the text that is canonically
+  equivalent to it.  The six are the only code points that do not have
+  `Bidi_Mirrored` exactly when the first code point of their canonical
+  decomposition has it
+  (`bidi-mirrored-p-of-car-of-canonical-decomposition`).  With the
+  mirroring glyphs it is the same: the `Bidi_Mirroring_Glyph` of U+2224
   is U+2AEE DOES NOT DIVIDE WITH REVERSED NEGATION SLASH, which has no
-  decomposition, and U+2223 and U+0338 have no mirroring glyph.  So at
+  decomposition, and U+2223 and U+0338 have no mirroring glyph; so at
   an odd level `bidi-display`, which applies rule L4 with the mirroring
-  glyphs, replaces U+2224 by U+2AEE and leaves U+2223 U+0338 as it is:
-  the two displayed texts are not canonically equivalent
-  (`bidi-mirroring-of-canonical-equivalents-example`).  The library does
-  not have `Bidi_Mirrored`.  In `UnicodeData.txt` of 16.0.0, 17.0.0 and
-  18.0.0, six code points have `Bidi_Mirrored=Y` and a canonical
-  decomposition whose two code points have `Bidi_Mirrored=N`: U+2224,
-  U+2226, U+2260, U+2262, U+226D and U+2ADC, each a symbol followed by
-  U+0338 COMBINING LONG SOLIDUS OVERLAY.
+  glyphs, replaces U+2224 by U+2AEE and leaves U+2223 U+0338 as it is,
+  and the two displayed texts are not canonically equivalent
+  (`bidi-mirroring-of-canonical-equivalents-example`).
 
 ### In RFC 5893, which UTS #46 applies
 
@@ -4013,7 +4184,7 @@ source of the topic that it is under.
 The rule of this library: when one form generates more than 50
 documentation topics, and they say nothing that one written topic could
 not say, the form goes inside `xdoc::without-xdoc` (book `xdoc/alter`),
-and one topic is written for it.  Six types are over the line:
+and one topic is written for it.  Seven types are over the line:
 
 | Type | Values | Generated topics, turned off |
 |---|---|---|
@@ -4023,6 +4194,7 @@ and one topic is written for it.  Six types are over the line:
 | `bidi-class` | 23 | 75 |
 | `word-boundary-rule` | 23 | 75 |
 | `word-break` | 19 | 63 |
+| `decomposition-type` | 18 | 60 |
 
 The written topic of each of these types lists the values, says how the
 constructors are named, and names the recognizer, the fixer, the
@@ -4037,7 +4209,7 @@ For `script`, the list of the values in the topic is generated from
 
 The rule is about topics without content.  It does not turn off topics
 that show a definition: the functions that `defruns` introduces for each
-table of runs (22 topics for each of twelve properties) keep theirs, because
+table of runs (22 topics for each of fourteen properties) keep theirs, because
 the macro writes their definitions, and their topics are where those and
 their theorems can be read.  The smaller types of the same kind
 (`identifier-type`, with 12 values and 42 topics; `grapheme-cluster-break`
@@ -4045,7 +4217,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 2,600 topics.  The books of the
+With this, the library has about 2,800 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -4068,8 +4240,14 @@ characters 66, of which 49 are for the type of the values of
 joining controls in identifiers 127, of which 49 are for the type of the
 values of `Joining_Type` and its runs and 72 for the conditions on the
 joining controls and the rules CONTEXTJ, the books of the word
-boundaries 24, and the book of the restriction levels 54, of which 24 are
-for the type of the levels.
+boundaries 24, the book of the restriction levels 54, of which 24 are
+for the type of the levels, the books of `Numeric_Type` and
+`Numeric_Value` 53, of which 43 are for the type of the values of
+`Numeric_Type` and its runs, the books of `Decomposition_Type` 37, of
+which 28 are for the runs and for the functions of the type that are not
+turned off, and the books of the named sequences, of the case pairs, of
+the expansion factors and of the constraints on the decomposition
+mappings 23.
 
 ## Performance
 
@@ -4170,14 +4348,14 @@ three million UTF-16 code units takes about a fifth of a second, and
 decoding three million UTF-8 bytes about a quarter of a second.
 
 The tables of the later versions that are written as changes (see "The
-data") are computed when their books are included: computing the 103
-constants of 17.0.0 and 18.0.0 that are written that way takes 0.04
-seconds and allocates 41 MB.  Including `top` takes about 8 seconds, of
+data") are computed when their books are included: computing the 110
+constants of 17.0.0 and 18.0.0 that are written that way takes 0.05
+seconds and allocates 42 MB.  Including `top` takes about 9 seconds, of
 which about 4 go to the data books, and the certificates of the library
-take about 57 MB.
+take about 60 MB.
 
-Certifying all the 285 books from scratch, the tests and the generated
-tables included, takes about ten minutes with two jobs
+Certifying all the 305 books from scratch, the tests and the generated
+tables included, takes about eleven minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about twenty to thirty-five seconds each:
 `script-tables` (the type of the scripts is a tagged sum with 179 cases),

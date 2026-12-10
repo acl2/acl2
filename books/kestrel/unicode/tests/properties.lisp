@@ -2061,6 +2061,28 @@
 (test (equal (tmap::size (bidi-mirroring-glyphs *v17*)) 428))
 (test (equal (tmap::size (bidi-mirroring-glyphs *v18*)) 438))
 
+; Bidi_Mirrored: the characters above that have a mirroring glyph,
+; and U+222B INTEGRAL, which has none.
+; A letter and a quotation mark do not have it.
+
+(test (bidi-mirrored-p #x28 *v17*))
+(test (bidi-mirrored-p #x29 *v17*))
+(test (bidi-mirrored-p #x3C *v17*))
+(test (bidi-mirrored-p #x222B *v17*))
+(test (not (bidi-mirrored-p #x61 *v17*)))
+(test (not (bidi-mirrored-p #x22 *v17*)))
+(test (equal (range-list-size (bidi-mirrored-ranges *v16*)) 554))
+(test (equal (range-list-size (bidi-mirrored-ranges *v17*)) 554))
+(test (equal (range-list-size (bidi-mirrored-ranges *v18*)) 570))
+
+; U+2260 NOT EQUAL TO has Bidi_Mirrored,
+; and its canonical decomposition, U+003D U+0338, does not.
+
+(test (bidi-mirrored-p #x2260 *v17*))
+(test (equal (decomposition #x2260 nil *v17*) '(#x3D #x338)))
+(test (not (bidi-mirrored-p #x3D *v17*)))
+(test (not (bidi-mirrored-p #x338 *v17*)))
+
 ; The two angle brackets that have canonical equivalents
 ; have the identifiers of those in bracket pairs.
 
@@ -2396,3 +2418,30 @@
                                       *first-strong* *v17*))
 (test (bidi-single-script-confusable-p *ljeto-with-digraph* *ljeto*
                                        *ltr* *v17*))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The number of code units of code points and of lists,
+; in UTF-8 and in UTF-16, at the ends of each length;
+; for scalar values they are the lengths of what the encoders give.
+
+(test (equal (utf-8-length #x7F) 1))
+(test (equal (utf-8-length #x80) 2))
+(test (equal (utf-8-length #x7FF) 2))
+(test (equal (utf-8-length #x800) 3))
+(test (equal (utf-8-length #xFFFF) 3))
+(test (equal (utf-8-length #x10000) 4))
+(test (equal (utf-8-length #x10FFFF) 4))
+(test (equal (utf-16-length #xFFFF) 1))
+(test (equal (utf-16-length #x10000) 2))
+(test (equal (utf-8-list-length '(#x41 #xE9 #x20AC #x1F600)) 10))
+(test (equal (utf-16-list-length '(#x41 #xE9 #x20AC #x1F600)) 5))
+(test (equal (len (acl2::ustring=>utf8 '(#x41 #xE9 #x20AC #x1F600))) 10))
+(test (equal (len (utf-16-encode '(#x41 #xE9 #x20AC #x1F600))) 5))
+
+; The German sharp s folds to two letters, and the ligature ffi to three.
+
+(test (equal (to-casefold '(#xDF #xFB03) *v17*)
+             '(#x73 #x73 #x66 #x66 #x69)))
+(test (equal (utf-8-list-length '(#xDF #xFB03)) 5))
+(test (equal (utf-8-list-length (to-casefold '(#xDF #xFB03) *v17*)) 5))

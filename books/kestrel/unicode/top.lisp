@@ -31,6 +31,8 @@
 (include-book "blocks")
 (include-book "emoji")
 (include-book "decimal-digits")
+(include-book "numeric-type-tables")
+(include-book "numeric")
 (include-book "identifier-type-tables")
 (include-book "identifier-status")
 (include-book "pattern-white-space")
@@ -47,6 +49,8 @@
 (include-book "hangul")
 (include-book "combining-classes")
 (include-book "decompositions")
+(include-book "decomposition-type-tables")
+(include-book "decomposition-type")
 (include-book "compositions")
 (include-book "normalization")
 (include-book "composing-pairs")
@@ -55,6 +59,8 @@
 (include-book "normalization-substrings")
 (include-book "stream-safe")
 (include-book "normalization-across-versions")
+(include-book "decomposition-constraints")
+(include-book "expansion-factors")
 (include-book "identifier-closure")
 (include-book "quick-check")
 (include-book "quick-check-theorems")
@@ -81,6 +87,7 @@
 (include-book "name-tables")
 (include-book "names")
 (include-book "name-aliases")
+(include-book "named-sequences")
 (include-book "code-point-types")
 (include-book "code-point-labels")
 (include-book "grapheme-cluster-break-tables")
@@ -108,6 +115,7 @@
 (include-book "cased")
 (include-book "case-ignorable")
 (include-book "case-mappings")
+(include-book "case-pairs")
 (include-book "case-conversions")
 (include-book "case-folding")
 (include-book "nfkc-case-folding")
@@ -140,12 +148,19 @@
     " and of the "
     (xdoc::ahref "https://www.unicode.org/reports/tr44/"
                  "Unicode Character Database")
-    " that the lexers of programming languages need.
-     It is meant to be shared by the models of those languages:
+    " that programming languages rely on:
+     in their lexical rules,
+     in their operations on characters and strings,
+     such as changing the case of a string,
+     and in the libraries for Unicode that they give to programs.
+     It is a specification
+     against which an implementation of those can be verified,
+     and it is meant to be shared by the models of those languages:
      nothing in it is specific to one language.
      The one topic that names programming languages
      is @(see unicode-coverage),
-     which says for which of them the library has enough.
+     which says, for each of them and for each of the three,
+     whether the library has enough.
      Currently it has:")
    (xdoc::ul
     (xdoc::li
@@ -240,7 +255,17 @@
       with what they are made of:
       decompositions, combining classes, composition exclusions,
       and the algorithms for Hangul syllables:
-      see @(see normalization).")
+      see @(see normalization).
+      The @('Decomposition_Type') property,
+      which says of what kind a decomposition mapping is:
+      see @(see decomposition-type-property).
+      The proofs of what the Standard promises
+      of the decomposition mappings and of the combining classes:
+      see @(see decomposition-constraints).")
+    (xdoc::li
+     "How much longer case folding and each normalization form
+      can make a text, in code points, in UTF-8 and in UTF-16:
+      see @(see expansion-factors).")
     (xdoc::li
      "Canonical equivalence and compatibility equivalence,
       which are defined by the normalization forms:
@@ -322,7 +347,10 @@
       with the proofs that the two kinds of mappings agree
       and that the properties are what the Standard defines:
       see @(see case-mappings), @(see case-conversions)
-      and @(see case-detection).")
+      and @(see case-detection).
+      The case pairs, with the proof that they are stable
+      from a version to the next:
+      see @(see case-pairs).")
     (xdoc::li
      "The @('East_Asian_Width') property of East Asian Width,
       which says how wide characters are in East Asian legacy sets,
@@ -385,7 +413,9 @@
       from left to right or from right to left:
       see @(see bidi-class-property).")
     (xdoc::li
-     "The paired brackets and the mirroring glyphs:
+     "The paired brackets, the @('Bidi_Mirrored') property,
+      which says which characters are drawn as their mirror image
+      in text from right to left, and the mirroring glyphs:
       see @(see bidi-paired-brackets) and @(see bidi-mirroring).")
     (xdoc::li
      "The Unicode Bidirectional Algorithm,
@@ -397,8 +427,13 @@
       and that it displays a text segment by segment
       when the text is cut where the levels allow it,
       and with two canonically equivalent texts
-      that it does not display in canonically equivalent ways:
-      see @(see bidirectional-algorithm).")
+      that it does not display in canonically equivalent ways;
+      and the proof of how far @('Bidi_Class') and @('Bidi_Mirrored')
+      agree with canonical equivalence,
+      with six symbols that are mirrored
+      and whose canonical decompositions are not:
+      see @(see bidirectional-algorithm)
+      and @(see bidi-canonical-equivalence).")
     (xdoc::li
      "The Bidi Rule of Internationalized Domain Names,
       a condition on a name with right-to-left characters,
@@ -409,7 +444,11 @@
       see @(see emoji).")
     (xdoc::li
      "The decimal digits of every system of digits, with their values:
-      see @(see decimal-digits).")
+      see @(see decimal-digits).
+      The @('Numeric_Type') and @('Numeric_Value') properties,
+      which give the value of every character that stands for a number,
+      such as a fraction, a Roman numeral or an ideograph:
+      see @(see numeric-properties).")
     (xdoc::li
      "The @('Block') property: see @(see blocks).")
     (xdoc::li
@@ -421,6 +460,10 @@
       The aliases of the names,
       which are the values of the @('Name_Alias') property:
       see @(see name-aliases).
+      The named sequences of characters,
+      with the proof that their names, the names of the characters
+      and the aliases are unique in one namespace:
+      see @(see named-sequences).
       The labels of the code points that have no name:
       see @(see code-point-labels).")
     (xdoc::li
