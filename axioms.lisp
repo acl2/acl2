@@ -31080,3 +31080,68 @@ Lisp definition."
 (defun strict-table-guard (x)
   (declare (xargs :guard t))
   x)
+
+; Here are type axioms for primitives.  Each is provable in ACL2 (without these
+; axioms) but probably not provable logically from the other axioms, except
+; perhaps for the axiom about equal.
+
+(defaxiom booleanp-acl2-numberp
+  (booleanp (acl2-numberp x))
+  :rule-classes nil)
+
+(defaxiom booleanp-<
+  (booleanp (< x y))
+  :rule-classes nil)
+
+(defaxiom booleanp-complex-rationalp
+  (booleanp (complex-rationalp x))
+  :rule-classes nil)
+
+(defaxiom booleanp-consp
+  (booleanp (consp x))
+  :rule-classes nil)
+
+(defaxiom booleanp-equal
+  (booleanp (equal x y))
+  :rule-classes nil)
+
+(defaxiom booleanp-integerp
+  (booleanp (integerp x))
+  :rule-classes nil)
+
+(defaxiom booleanp-rationalp
+  (booleanp (rationalp x))
+  :rule-classes nil)
+
+(defaxiom booleanp-stringp
+  (booleanp (stringp x))
+  :rule-classes nil)
+
+(defaxiom booleanp-symbolp
+  (booleanp (symbolp x))
+  :rule-classes nil)
+
+(defaxiom natp-char-code
+; If we use natp here, we get a build-time error from check-out-instantiablep
+; about natp being "instantiable and shouldn't be".
+  (and (integerp (char-code x))
+       (<= 0 (char-code x)))
+  :rule-classes nil)
+
+(defaxiom stringp-coerce-to-string
+  (stringp (coerce x 'string))
+  :rule-classes nil)
+
+(defaxiom stringp-symbol-name
+  (stringp (symbol-name x))
+  :rule-classes nil)
+
+(defaxiom consp-cons
+  (consp (cons x y))
+  :rule-classes nil)
+
+(defaxiom acl2-numberp-definition
+; This can be proved using :hints (("Goal" :cases ((acl2-numberp x)))).
+  (equal (acl2-numberp x)
+         (or (complex-rationalp x) (rationalp x)))
+  :rule-classes nil)

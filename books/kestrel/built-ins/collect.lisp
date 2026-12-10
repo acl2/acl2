@@ -350,10 +350,19 @@
     iff-implies-equal-not))
 
 (defconst *builtin-defaxiom/defthm-booleans*
-  '(booleanp-compound-recognizer
-    boolean-listp-cons
+  '(boolean-listp-cons
     boolean-listp-forward
-    boolean-listp-forward-to-symbol-listp))
+    boolean-listp-forward-to-symbol-listp
+    booleanp-<
+    booleanp-acl2-numberp
+    booleanp-complex-rationalp
+    booleanp-compound-recognizer
+    booleanp-consp
+    booleanp-equal
+    booleanp-integerp
+    booleanp-rationalp
+    booleanp-stringp
+    booleanp-symbolp))
 
 (defconst *builtin-defaxiom/defthm-cons-pairs*
   '(car-cdr-elim
@@ -364,7 +373,8 @@
     completion-of-cdr
     default-car
     default-cdr
-    cons-car-cdr))
+    cons-car-cdr
+    consp-cons))
 
 (defconst *builtin-defaxiom/defthm-numbers*
   '(closure
@@ -444,7 +454,9 @@
     commutativity-2-of-+
     fold-consts-in-+
     distributivity-of-minus-over-+
-    pos-listp-forward-to-integer-listp))
+    pos-listp-forward-to-integer-listp
+    natp-char-code
+    acl2-numberp-definition))
 
 (defconst *builtin-defaxiom/defthm-dfs*
   '(stringp-df-string
@@ -592,7 +604,9 @@
     string<-l-irreflexive
     string<-l-asymmetric
     string<-l-transitive
-    string<-l-trichotomy))
+    string<-l-trichotomy
+    stringp-symbol-name
+    stringp-coerce-to-string))
 
 (defconst *builtin-defaxiom/defthm-symbols*
   '(stringp-symbol-package-name

@@ -110350,6 +110350,14 @@ it."
  proof attempt.  See @(see get-event-data) and @(see show-induction-records).
  Thanks to Grant Jurgensen for requesting such an enhancement.</p>
 
+ <p>New @(tsee defaxiom) @(see events), all with @(':rule-classes nil'),
+ characterize the types of ACL2 primitives (i.e., functions built into ACL2
+ without a defining event).  These formulas were all provable by ACL2, but
+ not (at least, very likely in most cases) not provable in the ACL2 logic from
+ the other axioms; we thank Alessandro Coglio for this observation.  These new
+ events appear near the end of ACL2 source file @('axioms.lisp'), under a
+ comment starting with: &ldquo;Here are type axioms for primitives.&rdquo;</p>
+
  <h3>Heuristic and Efficiency Changes</h3>
 
  <p>@(csee Certificate) files produced using @(see provisional-certification)

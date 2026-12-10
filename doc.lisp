@@ -107236,6 +107236,15 @@ New Features
   [show-induction-records].  Thanks to Grant Jurgensen for requesting
   such an enhancement.
 
+  New [30m[47m[defaxiom][0m[0m [events], all with [30m[47m:rule-classes nil[0m[0m, characterize the
+  types of ACL2 primitives (i.e., functions built into ACL2 without a
+  defining event).  These formulas were all provable by ACL2, but not
+  (at least, very likely in most cases) not provable in the ACL2
+  logic from the other axioms; we thank Alessandro Coglio for this
+  observation.  These new events appear near the end of ACL2 source
+  file [30m[47maxioms.lisp[0m[0m, under a comment starting with: ``Here are type
+  axioms for primitives.''
+
 
 Heuristic and Efficiency Changes
 

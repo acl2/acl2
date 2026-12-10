@@ -1165,7 +1165,7 @@
                 :rhs (fcons-term* 'if 'x *nil* *t*))))
    ((eq fn 'consp)
 
-; (defthm consp-cons (consp (cons x y)))
+; (defthm consp-cons-rewrite (consp (cons x y)))
 
     (list (make rewrite-rule
                 :nume nil :hyps nil :equiv 'equal
