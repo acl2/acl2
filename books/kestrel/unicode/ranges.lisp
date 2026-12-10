@@ -93,6 +93,23 @@
   (defrule code-point-in-ranges-p-of-nil
     (not (code-point-in-ranges-p cp nil))))
 
+;;;;;;;;;;;;;;;;;;;;
+
+(std::deflist code-points-in-ranges-p (x ranges)
+  :guard (and (code-point-listp x)
+              (range-listp ranges))
+  :short "Check if every code point of a list
+          is in one of the ranges of a list."
+  (code-point-in-ranges-p x ranges)
+
+  ///
+
+  (fty::deffixequiv code-points-in-ranges-p
+    :args ((x code-point-listp) (ranges range-listp))
+    :hints (("Goal"
+             :induct (code-points-in-ranges-p x ranges)
+             :in-theory (enable code-points-in-ranges-p)))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define range-size ((range range-p))
