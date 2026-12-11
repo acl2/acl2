@@ -12,12 +12,12 @@
 (include-book "std/util/defrule" :dir :system)
 (include-book "xdoc/constructors" :dir :system)
 
-(include-book "kestrel/abstract-domains/4vl/type-defs" :dir :system)
+(include-book "kestrel/abstract-domains/4vl/value-defs" :dir :system)
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
 (local (acl2::controlled-configuration :hooks nil :type-prescription :none))
 
-(local (include-book "kestrel/abstract-domains/4vl/type" :dir :system))
+(local (include-book "kestrel/abstract-domains/4vl/value" :dir :system))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
