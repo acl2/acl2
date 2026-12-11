@@ -164,6 +164,28 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(defruled theoremp-modus-tollens
+  :short "Modus tollens."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The implication, which is a disjunction,
+     is commuted via @(tsee theoremp-or-comm).
+     Then @(tsee theoremp-disjunctive-syllogism) applies
+     to that and to the negated consequent."))
+  (implies (and (theoremp axioms (form-imp form1 form2))
+                (theoremp axioms (form-not form2)))
+           (theoremp axioms (form-not form1)))
+  :use ((:instance theoremp-or-comm
+                   (form1 (form-not form1))
+                   (form2 form2))
+        (:instance theoremp-disjunctive-syllogism
+                   (form1 form2)
+                   (form2 (form-not form1))))
+  :enable form-imp)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defruled theoremp-imp-refl
   :short "Reflexivity of implication."
   :long
@@ -219,6 +241,29 @@
         (:instance theoremp-or-comm
                    (form1 (form-not form1))
                    (form2 (form-not (form-not form2)))))
+  :enable (form-imp form-setp-and-formp-when-theoremp))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-contraposition-converse
+  :short "Converse of contraposition."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is derived via a cut between
+     the propositional axiom for the consequent of the conclusion
+     and the premise,
+     followed by @(tsee theoremp-or-comm)."))
+  (implies (theoremp axioms (form-imp (form-not form2) (form-not form1)))
+           (theoremp axioms (form-imp form1 form2)))
+  :use ((:instance theoremp-propositional! (form form2))
+        (:instance theoremp-cut!
+                   (form1 (form-not form2))
+                   (form2 form2)
+                   (form3 (form-not form1)))
+        (:instance theoremp-or-comm
+                   (form1 form2)
+                   (form2 (form-not form1))))
   :enable (form-imp form-setp-and-formp-when-theoremp))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -348,6 +393,54 @@
                    (form1 (form-or form1 form2))
                    (form2 (form-not form2))))
   :enable form-setp-and-formp-when-theoremp)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-not-imp-intro
+  :short "Introduction of negated implication."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The antecedent is doubly negated via @(tsee theoremp-not-not-intro).
+     Then @(tsee theoremp-not-or-intro) applies,
+     because an implication is
+     the disjunction of the negated antecedent with the consequent."))
+  (implies (and (theoremp axioms form1)
+                (theoremp axioms (form-not form2)))
+           (theoremp axioms (form-not (form-imp form1 form2))))
+  :use ((:instance theoremp-not-not-intro (form form1))
+        (:instance theoremp-not-or-intro (form1 (form-not form1))))
+  :enable form-imp)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-not-imp-elim-left
+  :short "Left elimination of negated implication."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The double negation of the antecedent,
+     derived via @(tsee theoremp-not-or-elim-left),
+     is eliminated via @(tsee theoremp-not-not-elim)."))
+  (implies (and (formp form1)
+                (theoremp axioms (form-not (form-imp form1 form2))))
+           (theoremp axioms form1))
+  :use ((:instance theoremp-not-or-elim-left (form1 (form-not form1)))
+        (:instance theoremp-not-not-elim (form form1)))
+  :enable form-imp)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-not-imp-elim-right
+  :short "Right elimination of negated implication."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is an instance of @(tsee theoremp-not-or-elim-right)."))
+  (implies (theoremp axioms (form-not (form-imp form1 form2)))
+           (theoremp axioms (form-not form2)))
+  :use (:instance theoremp-not-or-elim-right (form1 (form-not form1)))
+  :enable form-imp)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
