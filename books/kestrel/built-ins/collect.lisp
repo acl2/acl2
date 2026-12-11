@@ -346,7 +346,8 @@
 ; where <topic> describes a type or function.
 
 (defconst *builtin-defaxiom/defthm-logical-connectives*
-  '(iff-is-an-equivalence
+  '(booleanp-equal
+    iff-is-an-equivalence
     iff-implies-equal-implies-1
     iff-implies-equal-implies-2
     iff-implies-equal-not))
@@ -357,7 +358,6 @@
     boolean-listp-forward-to-symbol-listp
     booleanp-compound-recognizer
     booleanp-consp
-    booleanp-equal
     booleanp-stringp
     booleanp-symbolp))
 
