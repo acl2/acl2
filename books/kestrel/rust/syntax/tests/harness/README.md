@@ -185,6 +185,22 @@ and that the crate alone is printed (`rust$::print-crate`),
 which checks that its plain print is a print of it and parses to it.
 It takes about seven seconds for each edition.
 
+## rustc's syntax tree
+
+    python3 rustc_ast.py census $DATA/files.json --edition 2021 --jobs 8
+
+The released compiler prints the tree that its parser makes of a file,
+before macro expansion, with
+`RUSTC_BOOTSTRAP=1 rustc -Zunpretty=ast-tree`
+(the variable lets it take the option).
+`rustc_ast.py` reads that output.
+Its `census` prints every struct of `rustc_ast` that occurs in the
+trees of the files, with its fields, every variant with the number of
+its arguments, and how often each occurs:
+it says which types of rustc's tree, and which of their variants,
+its parser makes of real code.
+It takes a few seconds.
+
 ## The input layer
 
 What comes before lexing
@@ -629,4 +645,5 @@ and, in an extern block, a type.
 | `reference-driver/` | Runs the short inputs through the Reference's interpreter |
 | `rustc-lexer-driver/` | Runs the short inputs and the whole files through rustc's lexer, giving the kind and the boundaries of each token |
 | `compare_kinds.py` | Compares the kinds and the boundaries of the ACL2 lexemes with those of the tokens of rustc's lexer |
+| `rustc_ast.py` | Reads the syntax tree that rustc prints; counts the kinds of its nodes over a set of files |
 | `keywords.py` | Compares the keywords of the ACL2 tokenizer with rustc's table of symbols and with rustc |
