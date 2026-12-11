@@ -262,6 +262,93 @@
                    (form2 form)))
   :enable form-setp-and-formp-when-theoremp)
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-not-or-intro
+  :short "Introduction of negated disjunction."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The propositional axiom for the disjunction,
+     commuted via @(tsee theoremp-or-comm)
+     and associated to the right via @(tsee theoremp-associativity-right),
+     is the disjunction of the two disjuncts with the negated disjunction.
+     Each disjunct is discharged via @(tsee theoremp-disjunctive-syllogism),
+     since its negation is a theorem."))
+  (implies (and (theoremp axioms (form-not form1))
+                (theoremp axioms (form-not form2)))
+           (theoremp axioms (form-not (form-or form1 form2))))
+  :use ((:instance theoremp-propositional! (form (form-or form1 form2)))
+        (:instance theoremp-or-comm
+                   (form1 (form-not (form-or form1 form2)))
+                   (form2 (form-or form1 form2)))
+        (:instance theoremp-associativity-right
+                   (form3 (form-not (form-or form1 form2))))
+        (:instance theoremp-disjunctive-syllogism
+                   (form2 (form-or form2 (form-not (form-or form1 form2)))))
+        (:instance theoremp-disjunctive-syllogism
+                   (form1 form2)
+                   (form2 (form-not (form-or form1 form2)))))
+  :enable form-setp-and-formp-when-theoremp)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-not-or-elim-left
+  :short "Left elimination of negated disjunction."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The propositional axiom for the left disjunct yields,
+     via @(tsee theoremp-expansion-right),
+     @(tsee theoremp-associativity-right),
+     and @(tsee theoremp-or-comm),
+     the disjunction of the non-negated disjunction
+     with the negated left disjunct.
+     The latter follows via @(tsee theoremp-disjunctive-syllogism)."))
+  (implies (theoremp axioms (form-not (form-or form1 form2)))
+           (theoremp axioms (form-not form1)))
+  :use ((:instance theoremp-propositional! (form form1))
+        (:instance theoremp-expansion-right
+                   (form1 (form-or (form-not form1) form1)))
+        (:instance theoremp-associativity-right
+                   (form1 (form-not form1))
+                   (form2 form1)
+                   (form3 form2))
+        (:instance theoremp-or-comm
+                   (form1 (form-not form1))
+                   (form2 (form-or form1 form2)))
+        (:instance theoremp-disjunctive-syllogism
+                   (form1 (form-or form1 form2))
+                   (form2 (form-not form1))))
+  :enable form-setp-and-formp-when-theoremp)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-not-or-elim-right
+  :short "Right elimination of negated disjunction."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The propositional axiom for the right disjunct yields,
+     via @(tsee theoremp-or-comm), expansion, and associativity,
+     the disjunction of the non-negated disjunction
+     with the negated right disjunct.
+     The latter follows via @(tsee theoremp-disjunctive-syllogism)."))
+  (implies (theoremp axioms (form-not (form-or form1 form2)))
+           (theoremp axioms (form-not form2)))
+  :use ((:instance theoremp-propositional! (form form2))
+        (:instance theoremp-or-comm
+                   (form1 (form-not form2))
+                   (form2 form2))
+        (:instance theoremp-expansion!
+                   (form2 (form-or form2 (form-not form2))))
+        (:instance theoremp-associativity!
+                   (form3 (form-not form2)))
+        (:instance theoremp-disjunctive-syllogism
+                   (form1 (form-or form1 form2))
+                   (form2 (form-not form2))))
+  :enable form-setp-and-formp-when-theoremp)
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defruled theoremp-and-intro
