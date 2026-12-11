@@ -70574,6 +70574,11 @@ forms allowed for a @('let') form are  @('ignore'), @('ignorable'), and
   <i>fn</i> recursively must occur as the first argument of a @('loop$') scion
   and <i>not</i> in some arbitrary scion,</li>
 
+  <li>apart from such calls in quoted @('lambda') objects, <i>fn</i> must not
+  be called by way of @(tsee apply$) or @(tsee ev$), for example by
+  @('(apply$ 'fn (list x))') or @('(ev$ '(fn x) alist)'), since such calls
+  generate no measure conjectures,</li>
+
   <li>there is at least one recursive call of <i>fn</i> inside a quoted
   @('lambda') object which means that the @('loop$-recursion t') declaration
   was actually necessary, and</li>
@@ -110761,6 +110766,13 @@ it."
  due to this variable capture..  AI then exploited this bug to prove @('nil')
  using a metafunction.  See @(see community-book)
  @('system/tests/do-mv-capture.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed a function @('f') defined with @(see loop$-recursion) to call itself
+ through @(tsee apply$) or @(tsee ev$), as in @('(apply$ 'f (list x))'),
+ although no measure conjecture was generated for such a call.  For an example,
+ see @(see community-book)
+ @('system/tests/loop-recursion-quoted-self.lisp').</p>
 
  <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug for
  @(tsee loop$) expressions of the form @('(loop$ ... when test collect

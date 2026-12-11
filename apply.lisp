@@ -865,6 +865,57 @@
 
 (mutual-recursion
 
+(defun quoted-fn-in-fn-or-expr-slotp (fn x wrld)
+
+; We return t if x has a :FN slot occupied by 'fn or an :EXPR slot occupied by
+; a quoted object in which fn occurs, possibly inside the bodies of lambda
+; objects in :FN slots.  Calls of fn are not considered.  Like
+; executable-tamep, this function does not assume that x is a term.
+
+  (declare (xargs :mode :program))
+  (cond ((atom x) nil)
+        ((eq (car x) 'quote) nil)
+        ((symbolp (car x))
+         (let ((bdg (executable-badge (car x) wrld)))
+           (quoted-fn-in-fn-or-expr-slotp-lst
+            fn
+            (and bdg (access apply$-badge bdg :ilks))
+            (cdr x)
+            wrld)))
+        ((consp (car x))
+         (or (quoted-fn-in-fn-or-expr-slotp fn (lambda-object-body (car x))
+                                            wrld)
+             (quoted-fn-in-fn-or-expr-slotp-lst fn nil (cdr x) wrld)))
+        (t nil)))
+
+(defun quoted-fn-in-fn-or-expr-slotp-lst (fn ilks args wrld)
+
+; Ilks is a list of ilks for args, or else t or nil, meaning that all ilks are
+; nil.
+
+  (declare (xargs :mode :program))
+  (cond ((atom args) nil)
+        (t (or (let ((ilk (and (consp ilks) (car ilks)))
+                     (arg (car args)))
+                 (cond ((and (or (eq ilk :fn) (eq ilk :expr))
+                             (consp arg)
+                             (eq (car arg) 'quote)
+                             (consp (cdr arg)))
+                        (let ((obj (cadr arg)))
+                          (cond ((eq ilk :expr) (tree-occur-eq fn obj))
+                                ((symbolp obj) (eq obj fn))
+                                (t (quoted-fn-in-fn-or-expr-slotp
+                                    fn (lambda-object-body obj) wrld)))))
+                       (t (quoted-fn-in-fn-or-expr-slotp fn arg wrld))))
+               (quoted-fn-in-fn-or-expr-slotp-lst fn
+                                                  (and (consp ilks)
+                                                       (cdr ilks))
+                                                  (cdr args)
+                                                  wrld)))))
+)
+
+(mutual-recursion
+
 (defun guess-ilks-alist (fn new-badge term ilk wrld alist)
 
 ; Fn is the name of a function being defined.  New-badge is either nil or a
@@ -934,16 +985,14 @@
       (cond
        ((symbolp (cadr term))
         (cond
-         ((and (eq fn (cadr term))
-               (not (executable-badge fn wrld)))
+         ((eq fn (cadr term))
 
-; Note that we avoid the error by testing whether (executable-badge fn wrld) is
-; non-nil.  This means fn was admitted with :LOOP$-RECURSION.  But at the
-; moment, a loop like (loop$ for x in lst collect (fn x)) translates to
-; (collect$ (lambda$ (x)(fn x)) lst), not (collect$ 'fn lst), so technically
-; loop$ recursion has not occurred!  But the user who knows what is going on
-; could well type (collect$ 'fn lst) if she wanted to, since it is logically
-; equivalent to the loop$ translation and more succinct!  So we allow it.
+; We cause this error even if fn was admitted with :LOOP$-RECURSION, in which
+; case fn has a badge.  Such fns may only call themselves in the lambda objects
+; of loop$ scion calls, which give rise to measure conjectures; there is no
+; measure conjecture for an application of 'fn.  (We used to allow this case
+; for such fns, thinking of (collect$ 'fn lst), but that is rejected by
+; chk-lambdas-for-loop$-recursion; and allowing (apply$ 'fn ...) was unsound.)
 
           (mv (msg "~x0 cannot be badged because a :FN slot in its body is ~
                     occupied by a quoted reference to ~x0 itself; recursion ~
@@ -981,6 +1030,21 @@
                           fn
                           term)
                      nil))
+                ((quoted-fn-in-fn-or-expr-slotp
+                  fn (lambda-object-body (cadr term)) wrld)
+
+; This case is relevant when fn was admitted with :LOOP$-RECURSION (else fn has
+; no badge, so the lambda object is not tame).  See the comment about such fns
+; in the case above for 'fn.
+
+                 (mv (msg "~x0 cannot be badged because a :FN slot in its ~
+                           body is occupied by a lambda object, ~x1, that ~
+                           might apply ~x0 by way of a quoted reference to ~
+                           ~x0 in a :FN or :EXPR slot; recursion through ~
+                           APPLY$ is only permitted by calls in LOOP$s."
+                          fn
+                          term)
+                     nil))
                 ((executable-tamep-lambdap (cadr term) wrld)
 
 ; See item (3) of the above mentioned discussion.
@@ -1013,14 +1077,16 @@
       (cond
        ((termp (cadr term) wrld)
 
-        (cond ((ffnnamep fn (cadr term))
+        (cond ((tree-occur-eq fn (cadr term))
 
 ; We don't even allow fns admitted with :LOOP$-RECURSION T because we don't
-; think the user will ever explicitly type a call of EV$!
+; think the user will ever explicitly type a call of EV$!  For such fns we must
+; also reject fn in lambda objects or quoted terms inside the quoted term, so
+; we simply check whether fn occurs anywhere in it.
 
                (mv (msg "~x0 cannot be badged because an :EXPR slot ~
                          in its body is occupied by a quoted term, ~x1, that ~
-                         calls ~x0; recursion through EV$ is not permitted!"
+                         mentions ~x0; recursion through EV$ is not permitted!"
                         fn
                         term)
                    nil))
