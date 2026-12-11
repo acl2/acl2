@@ -606,12 +606,12 @@
     string<-l-asymmetric
     string<-l-transitive
     string<-l-trichotomy
-    stringp-symbol-name
     stringp-coerce-to-string))
 
 (defconst *builtin-defaxiom/defthm-symbols*
   '(booleanp-symbolp
     stringp-symbol-package-name
+    stringp-symbol-name
     symbolp-intern-in-package-of-symbol
     symbolp-pkg-witness
     intern-in-package-of-symbol-symbol-name
