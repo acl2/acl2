@@ -16,6 +16,7 @@
 (include-book "common-lisp-symbols")
 (include-book "axioms")
 (include-book "provability")
+(include-book "propositional-rules")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -35,4 +36,5 @@
                     logic-abbreviations
                     common-lisp-symbols
                     axioms
-                    provability))
+                    provability
+                    propositional-rules))
