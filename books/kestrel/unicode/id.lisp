@@ -523,3 +523,86 @@
              (id-continue-p cp ver2))
     :enable (id-continue-p
              code-point-in-ranges-p-when-ranges-within-ranges-p)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define id-identifier-p ((cps code-point-listp) (ver versionp))
+  :returns (yes/no booleanp)
+  :short "Check if a list of code points is an @('ID') identifier,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "By @('ID') identifier we mean an identifier
+     that is made of code points with the @('ID') properties:
+     a code point that has @('ID_Start'),
+     followed by any number of code points that have @('ID_Continue').
+     This is the identifier syntax of [UAX #31, UAX31-D1]
+     with these two properties as its lexical classes
+     and no medial code points.
+     [UAX #31, UAX31-R1-2] gives it as a profile
+     of the default identifiers, for backward compatibility;
+     the default identifiers are those of the @('XID') properties
+     (see @(tsee xid-identifier-p)).")
+   (xdoc::p
+    "Every @('XID') identifier is an @('ID') identifier.
+     The list that consists of U+037A GREEK YPOGEGRAMMENI
+     is an @('ID') identifier and not an @('XID') identifier.
+     An @('ID') identifier of a version of Unicode
+     is one of every later version, among the supported versions;
+     the Unicode Standard promises this
+     [Stability, Property Value Stability]."))
+  (and (consp cps)
+       (id-start-p (car cps) ver)
+       (id-continue-listp (cdr cps) ver))
+  :hooks (:fix)
+
+  ///
+
+  (defrule id-identifier-p-of-cons
+    (equal (id-identifier-p (cons cp cps) ver)
+           (and (id-start-p cp ver)
+                (id-continue-listp cps ver))))
+
+  (defrule id-continue-listp-when-id-identifier-p
+    (implies (id-identifier-p cps ver)
+             (id-continue-listp cps ver))
+    :rule-classes (:rewrite :forward-chaining))
+
+  (defrule id-continue-listp-when-xid-continue-listp
+    (implies (xid-continue-listp cps ver)
+             (id-continue-listp cps ver))
+    :induct t
+    :enable (id-continue-listp
+             xid-continue-listp))
+
+  (defrule id-identifier-p-when-xid-identifier-p
+    (implies (xid-identifier-p cps ver)
+             (id-identifier-p cps ver))
+    :enable xid-identifier-p)
+
+  (defruled id-continue-listp-of-later-version
+    (implies (and (version<= ver1 ver2)
+                  (id-continue-listp cps ver1))
+             (id-continue-listp cps ver2))
+    :induct (len cps)
+    :enable (id-continue-listp
+             id-continue-p-of-later-version
+             len))
+
+  (defruled id-identifier-p-of-later-version
+    (implies (and (version<= ver1 ver2)
+                  (id-identifier-p cps ver1))
+             (id-identifier-p cps ver2))
+    :enable (id-start-p-of-later-version
+             id-continue-listp-of-later-version))
+
+  (defrule id-identifier-p-of-u+037a-example
+    (and (id-identifier-p (list #x037A) ver)
+         (not (xid-identifier-p (list #x037A) ver)))
+    :rule-classes nil
+    :enable (id-start-p
+             id-start-ranges
+             xid-identifier-p
+             xid-start-p
+             xid-start-ranges)))

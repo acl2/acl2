@@ -176,8 +176,12 @@ validated.
 | `general-category` | `General_Category`: `code-point-general-category`, the ranges of the code points that have a value (`general-category-ranges`), and `assigned-p`. |
 | `general-category-changes` | The code points whose `General_Category` is not the same in two versions (`general-category-changes`), and those of them that are assigned in the first version (`general-category-changes-of-assigned`), as lists of ranges; the proof that in the supported versions the `General_Category` of an assigned code point is the same in every later version, with one exception, U+0295. |
 | `xid` | `XID_Start` and `XID_Continue`, and the XID identifiers (the default identifiers of UAX #31); the two optional characters for the start of an identifier, `$` and `_`. |
-| `id` | `ID_Start`, `ID_Continue`, `Other_ID_Start` and `Other_ID_Continue`; the exact difference between the `ID` and the `XID` properties (23 and 19 code points); a code point that has `ID_Start` or `ID_Continue` has it in every later version. The lists of code points that all have `ID_Continue` (`id-continue-listp`). |
+| `id` | `ID_Start`, `ID_Continue`, `Other_ID_Start` and `Other_ID_Continue`; the exact difference between the `ID` and the `XID` properties (23 and 19 code points); a code point that has `ID_Start` or `ID_Continue` has it in every later version. The lists of code points that all have `ID_Continue` (`id-continue-listp`), and the identifiers of the two properties (`id-identifier-p`), which are identifiers in every later version. |
 | `id-compat-math` | `ID_Compat_Math_Start` and `ID_Compat_Math_Continue`, the characters of the mathematical notation profile of UAX #31. |
+| `identifier-syntax` | The identifier syntax of UAX #31 (UAX31-D1) for any three lexical classes `Start`, `Continue` and `Medial`, given as lists of ranges (`identifier-classes`, `identifier-syntax-p`); the proof that the recognizer accepts exactly what the grammar derives (`identifier-continuation-p-is-the-grammar`); and the proof that classes within others have fewer identifiers.  It loads no table. |
+| `identifier-profiles` | The default classes and those of `ID_Start` and `ID_Continue` (`default-identifier-classes`, `id-identifier-classes`), with the proofs that their identifiers are those of `xid-identifier-p` and `id-identifier-p`; profiles as additions to the classes and removals from them (`identifier-classes-add`, `identifier-classes-remove`); the optional characters of UAX #31, Tables 3, 3a and 3b (`optional-characters-profile`); the Mathematical Compatibility Notation Profile and the Default Ignorable Exclusion Profile (Sections 7.1 and 7.3); and the proof that an identifier of each of these three profiles is one in every later version. |
+| `immutable-identifiers` | Immutable identifiers (UAX31-R2-1: `immutable-identifier-p`), with the ranges of their code points; the proofs that they are the same in every supported version and that every `ID` identifier is one; and the numbers of the table of UAX #31, Section 3, which compares them with the default identifiers and with the names of XML (`xml-name-char-ranges`). |
+| `whitespace-and-syntax` | The three classes of the characters of `Pattern_White_Space` (UAX31-R3a-1: `pattern-white-space-class`); the check that the characters of identifiers, of white space and of syntax are disjoint (UAX31-R3b-1: `lexical-sets-disjoint-p`), proved for the default, the `ID` and the immutable identifiers, and for the mathematical profile with its profile for the syntax; and operators as identifiers (UAX31-R3c-1: `operator-identifier-p`). |
 | `scripts` | `Script` (`code-point-script`) and `Script_Extensions` (`code-point-script-extensions`), with the ranges of the code points of a script and of those whose script extensions contain it; the proof that the script extensions contain the script, unless it is `Common` or `Inherited`. |
 | `identifier-status` | `Identifier_Status` (`identifier-allowed-p`) and `Identifier_Type` (`code-point-identifier-types`) of UTS #39, with the proof that a code point is allowed exactly when all its types are `Inclusion` or `Recommended`. |
 | `identifier-status-normalization` | The proof that NFKC changes no allowed code point, and changes every code point that has the type `Not_NFKC`. |
@@ -305,7 +309,10 @@ validated.
 | `normalization-substrings` | The proof that every part of a list in one of the four forms is in that form (UAX #15, Section 1.4, calls this closed under substringing): for two lists one after the other, for the first code points of a list (`take`), and for the rest of it (`nthcdr`). |
 | `stream-safe` | The Stream-Safe Text Format (`stream-safe-p`) and the Stream-Safe Text Process (`stream-safe-process`) of UAX #15, with the proof that the process gives text in the format, leaves text in the format unchanged, and keeps text in each of the four normalization forms in its form, and that normalizing does not change whether text is in the format. |
 | `normalization-across-versions` | The proof that the four normalization forms of a list of code points that are assigned in a version are the same in every later version (the normalization stability of the Unicode Standard), and so are the combining class and the decompositions of an assigned code point, and what two assigned code points compose to.  The same for the Stream-Safe Text Format and Process, and for the quick check properties. |
-| `identifier-closure` | The proof that the four normalization forms take identifiers to identifiers, also when the identifier starts with `$` or `_`; a canonical equivalent of an identifier is an identifier. The proof that `XID_Start` and `XID_Continue` are `ID_Start` and `ID_Continue` less the code points whose NFKC form is not made of code points that have those (`xid-derivation`). |
+| `identifier-closure` | The proof that the four normalization forms take identifiers to identifiers, also when the identifier starts with `$` or `_`; a canonical equivalent of an identifier is an identifier. The proof that `XID_Start` and `XID_Continue` are `ID_Start` and `ID_Continue` less the code points whose NFKC form is not made of code points that have those (`xid-derivation`). The examples of UAX #31, Table 8: code points that are in no identifier and whose forms in NFKC and NFKD are made of identifier characters (`reverse-normalization-closure`). |
+| `identifier-comparison` | The comparison of identifiers of UAX #31, Section 5: equivalent identifiers under a normalization form and under simple or full case folding (UAX31-R4 and UAX31-R5: `equivalent-normalized-identifiers-p`, `equivalent-case-insensitive-identifiers-p`), and the identifiers that are allowed when the others are filtered out (UAX31-R6 and UAX31-R7: `filtered-normalized-identifier-p`, `filtered-case-insensitive-identifier-p`).  The proofs that the equivalent identifiers under NFC or NFD are the canonical equivalents, and under NFKC or NFKD the compatibility equivalents; that the form of a default identifier is allowed; and that full case folding leaves a list unchanged exactly when the list has no code point with `Changes_When_Casefolded` and none of 24 others (`changes-when-casefolded-exceptions`). |
+| `identifier-case-closure` | The proof that the lowercase, the uppercase and the case folding, full or simple, of an XID identifier are XID identifiers (UAX #31, Section 5.1.3, Figure 6), and that U+0345 is the only code point without `XID_Start` whose uppercase or case folding is an identifier. |
+| `hashtag-identifiers` | Hashtag identifiers (UAX31-D2 and UAX31-R8-1: `hashtag-identifier-p`) and their comparison by toNFKC_Casefold (`hashtag-identifiers-match-p`); the proof that the three code points that start one are those whose NFKD form is the number sign; and a hashtag identifier of 16.0.0 that is not one in 17.0.0. |
 | `quick-check` | The `NF*_Quick_Check` properties (the normalization functions do not use them). |
 | `quick-check-theorems` | The proof that the quick check is exact for NFD and NFKD, and that the code points that NFC and NFKC change are those whose quick check value is No. |
 | `quick-check-algorithm` | The quick check of a list of code points, which is the algorithm `quickCheck` of UAX #15, Section 9: it goes through the list once and answers Yes, No or Maybe.  `nfd-quick-check-of-list`, `nfc-quick-check-of-list`, `nfkd-quick-check-of-list`, `nfkc-quick-check-of-list`.  It does not load the normalization functions. |
@@ -340,9 +347,9 @@ validated.
 | `data/v<version>/` | **Generated** tables, from files of the Unicode Character Database, three data files of UTS #39 and two of UTS #51 (see "The data"). |
 | `data/bidi/` | **Generated**: the two conformance files of the bidirectional algorithm, which are the same for all the supported versions. |
 | `data/names/` | **Generated**: the names of the Hangul syllables as `DerivedName.txt` lists them, which are the same for all the supported versions.  Only a test loads it. |
-| `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt`, `GraphemeBreakTest.txt` and `WordBreakTest.txt`, the sample grapheme clusters of UAX #29, Table 1a, the regular expressions of the grapheme clusters against the rules, examples of emoji sequences and variation sequences, and the examples of the encoding forms and schemes in Chapter 3 of the Standard. |
+| `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt`, `GraphemeBreakTest.txt` and `WordBreakTest.txt`, the sample grapheme clusters of UAX #29, Table 1a, the regular expressions of the grapheme clusters against the rules, examples of emoji sequences and variation sequences, examples of the identifiers of UAX #31, and the examples of the encoding forms and schemes in Chapter 3 of the Standard. |
 | `tools/` | The generator of the data books, and the pinned SHA-256 of its inputs. |
-| `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, to compare the grapheme clusters and the words of random strings with the Rust crate `unicode-segmentation` and with ICU, to compare the conversions of random strings to lowercase and to uppercase with the standard library of Rust, with Python and with ICU, and to titlecase with ICU, to compare the conversions tailored for a language and the case foldings for Turkic languages with ICU, to compare toNFKC_Casefold of random strings with ICU, to compare the RGI emoji sets with ICU, to compare the encoders and decoders of UTF-16 and UTF-32 with the codecs of Python, and to compare the UTF-8 decoder with Python and with the standard library of Rust. |
+| `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, to compare the grapheme clusters and the words of random strings with the Rust crate `unicode-segmentation` and with ICU, to compare the conversions of random strings to lowercase and to uppercase with the standard library of Rust, with Python and with ICU, and to titlecase with ICU, to compare the conversions tailored for a language and the case foldings for Turkic languages with ICU, to compare toNFKC_Casefold of random strings with ICU, to compare the RGI emoji sets with ICU, to compare the sets of code points of the identifiers of UAX #31 with ICU and the identifiers of random strings with Python, to compare the encoders and decoders of UTF-16 and UTF-32 with the codecs of Python, and to compare the UTF-8 decoder with Python and with the standard library of Rust. |
 
 What is not modeled is listed, specification by specification, in the
 documentation topic `unicode-coverage` (book `coverage`).  Among other
@@ -625,6 +632,12 @@ version is in their hypotheses only.
 - `xid-start-p-of-later-version`, `xid-continue-p-of-later-version`,
   `xid-identifier-p-of-later-version`: a code point that has `XID_Start` or
   `XID_Continue` keeps it, and an XID identifier stays one.
+  `id-identifier-p-of-later-version`: so does an `ID` identifier.
+  `identifier-syntax-p-of-optional-characters-profile-of-later-version`,
+  `identifier-syntax-p-of-mathematical-profile-of-later-version`,
+  `identifier-syntax-p-of-default-ignorable-exclusion-profile-of-later-version`,
+  `operator-identifier-p-of-later-version`: so does an identifier of each
+  of three profiles of the default identifiers, and an operator.
 - `nfc-of-later-version` (and the same for the other three forms): if every
   code point of a list is assigned in a version, the form of the list is
   the same in every later version.  This is the normalization stability of
@@ -777,6 +790,130 @@ About identifiers:
   `not-xid-continue-p-when-identifier-type-not-xid`: the identifier types
   are what UTS #39, Table 1, says they are, in terms of the other
   properties.
+
+About the identifier syntax of UAX #31, its profiles, and the comparison
+of identifiers:
+
+- `identifier-continuation-p-is-the-grammar`: the function that
+  recognizes what follows the first code point of an identifier reads
+  the list from left to right; the theorem says that it accepts exactly
+  what `<Continue>* (<Medial> <Continue>+)*` derives: a list of code
+  points of `Continue`, or a list that it accepts followed by a code
+  point of `Medial` and one or more of `Continue`.
+  `identifier-syntax-p-when-no-medial`: without `Medial`, an identifier
+  is a code point of `Start` followed by code points of `Continue`.
+- `identifier-syntax-p-of-default-identifier-classes`,
+  `identifier-syntax-p-of-id-identifier-classes`: with the default
+  classes, and with those of `ID_Start` and `ID_Continue`, the
+  identifiers of the syntax are those of `xid-identifier-p` and of
+  `id-identifier-p`.  `id-identifier-p-when-xid-identifier-p`: every XID
+  identifier is an `ID` identifier.
+- `identifier-syntax-p-of-identifier-classes-add`: adding code points to
+  the classes takes no identifier away.
+  `identifier-syntax-p-when-identifier-classes-within-p`: if each class
+  is within the class of the same name of other classes, each
+  identifier is an identifier for those.
+- `not-xid-continue-p-when-optional-medial-p`,
+  `not-id-continue-p-when-optional-medial-p`, and the same for
+  `optional-continue-p`: none of the eleven optional characters for
+  `Medial` of UAX #31, Table 3a, and not the one for `Continue` of Table
+  3b, has `XID_Continue` or `ID_Continue`.
+  `medial-of-optional-characters-profile-of-default-identifier-classes`:
+  in the profile that adds the three tables to the default classes,
+  `Medial` is disjoint from `Start` and from `Continue`, as a note of
+  UAX31-R1-2 asks.
+- `default-ignorable-exclusion-profile-of-default-identifier-classes`:
+  the Default Ignorable Exclusion Profile takes four code points out of
+  `Start`, which are Hangul fillers, and 269 out of `Continue`.
+- `immutable-identifier-p-same-in-all-versions`: a list is an immutable
+  identifier in a version exactly when it is one in another.
+  `immutable-identifier-ranges-size`: 971,700 code points are allowed in
+  immutable identifiers and 142,412 are not.
+  `immutable-identifier-p-when-id-identifier-p`,
+  `immutable-identifier-p-when-xid-identifier-p`: an `ID` or an XID
+  identifier is an immutable identifier.
+- `immutable-identifier-ranges-without-xid-continue-sizes`,
+  `xid-continue-ranges-without-xml-name-char-ranges`,
+  `immutable-identifier-ranges-and-xml-name-char-ranges-sizes`,
+  `xml-name-char-ranges-without-xid-continue-sizes`: the numbers of the
+  table of UAX #31, Section 3.  809,619 code points are allowed in
+  immutable identifiers and do not have `XID_Continue` in 18.0.0
+  (827,178 in 16.0.0 and 822,479 in 17.0.0); four code points have
+  `XID_Continue` and are not name characters of XML, in each version;
+  259 code points are allowed in immutable identifiers and are not name
+  characters of XML; 192 name characters of XML are not allowed in
+  immutable identifiers, 28 noncharacters and 164 code points of
+  `Pattern_Syntax`; and 809,556 name characters of XML do not have
+  `XID_Continue` in 18.0.0 (827,115 in 16.0.0 and 822,416 in 17.0.0).
+- `pattern-white-space-class-alt-def`: of the eleven code points of
+  `Pattern_White_Space`, seven are ends of lines, U+200E and U+200F are
+  ignorable format controls, and U+0009 and U+0020 are horizontal space.
+  `pattern-white-space-class-same-in-all-versions`.
+- `lexical-sets-disjoint-p-of-default-identifier-classes`, and the same
+  for the `ID` and the immutable identifiers: the characters of the
+  identifiers, `Pattern_White_Space` and `Pattern_Syntax` are disjoint.
+  `pattern-syntax-and-id-compat-math-continue`: three code points of the
+  mathematical profile have `Pattern_Syntax`, U+2202, U+2207 and U+221E;
+  `lexical-sets-disjoint-p-of-mathematical-profile`: without them in the
+  characters of syntax, the three sets of that profile are disjoint.
+  `optional-characters-and-pattern-syntax`: eight of the optional
+  characters have `Pattern_Syntax`.
+- `operator-identifier-classes-start-sizes`: of the 2,760 code points of
+  `Pattern_Syntax`, 2,680 are assigned in 16.0.0, 2,681 in 17.0.0 and
+  2,685 in 18.0.0; those start an operator.
+  `operator-start-and-xid-continue`: none of them has `XID_Continue`.
+  `operator-continue-and-decimal-digits`: no code point that can be in
+  an operator is a decimal digit (the category `Nd`).
+  `operator-continue-and-xid-start`: two code points can continue an
+  operator and start a default identifier, U+1885 and U+1886 (see
+  "Issues found in the specifications and in other software").
+- `hashtag-start-in-terms-of-nfkd`: the three code points that start a
+  hashtag identifier are the code points whose NFKD form is the number
+  sign.  `emoji-component-p-of-number-sign`: the number sign has
+  `Emoji_Component`, so it would be in `Continue` if UAX31-R8-1 did not
+  take the three out of it; the two others have none of the properties
+  that `Continue` is made of.
+  `hashtag-identifier-p-of-black-star-example`,
+  `hashtag-continue-lost-sizes`: `Continue` of the hashtag identifiers
+  loses 689 code points from 16.0.0 to 17.0.0 and 18 from 17.0.0 to
+  18.0.0, with `Extended_Pictographic`; the number sign followed by
+  U+2605 BLACK STAR is a hashtag identifier in 16.0.0 only.
+- `equivalent-normalized-identifiers-p-in-terms-of-equivalence`: the
+  identifiers that are equivalent under NFC or under NFD are the
+  canonical equivalents, and under NFKC or under NFKD the compatibility
+  equivalents.  `equivalent-case-insensitive-identifiers-p-when-full`:
+  under full case folding they are the caseless matches (D144).
+  `filtered-normalized-identifier-p-of-to-normalization-form`: the form
+  of a default identifier is an identifier that UAX31-R6 allows.
+- `nfkc-quick-check-is-not-no-when-in-normalization-form-p` (and the
+  same for NFC): a list in NFKC has no code point whose
+  `NFKC_Quick_Check` is `No`, which the note of UAX31-R6 says to
+  disallow.  `filtered-normalized-identifier-p-examples`: the letter `a`
+  followed by U+0301 has no such code point and is not in NFKC.
+- `full-case-folding-unchanged-in-terms-of-changes-when-casefolded`:
+  full case folding leaves a code point unchanged exactly when the code
+  point does not have `Changes_When_Casefolded` and is not one of the 24
+  code points of `changes-when-casefolded-exceptions`.
+  `in-case-folded-form-p-in-terms-of-changes-when-casefolded`: so a
+  list is its own full case folding exactly when it has no code point
+  with the property and none of the 24.
+  `canonical-equivalent-p-of-full-case-folding-of-exception`: each of
+  the 24 is a canonical equivalent of its case folding.
+  `in-case-folded-form-p-when-nfd-memberp`: a list in NFD is its own
+  full case folding exactly when it has no code point with the
+  property.  Checked on every code point, for each version.
+- `xid-identifier-p-of-to-lowercase`, `xid-identifier-p-of-to-uppercase`,
+  `xid-identifier-p-of-to-casefold`,
+  `xid-identifier-p-of-to-simple-casefold`: the lowercase, the uppercase
+  and the two case foldings of an XID identifier are XID identifiers.
+  This is the closure under case of UAX #31, Section 5.1.3, Figure 6.
+  `xid-start-p-when-xid-identifier-p-of-case-mapping`: a code point
+  whose lowercase mapping is an identifier has `XID_Start`, and so does
+  one whose uppercase mapping or case folding is an identifier, unless
+  it is U+0345.  Checked on every code point, for each version.
+- `reverse-closure-fails-for-compatibility-forms`: for each of the 193
+  code points of UAX #31, Table 8, the letter `a` followed by the code
+  point is not an identifier, and its forms in NFKC and in NFKD are.
 
 About scripts, bidirectional classes, emoji, digits and blocks:
 
@@ -1868,6 +2005,11 @@ supported version, and nothing else of this library.
 | `xid-start-p`, `xid-continue-p`, `xid-identifier-p`, `optional-start-p` | `xid` | `code-points`, `versions`, `ranges`, `range-trees` | `derived-core-properties` |
 | `id-start-p`, `id-continue-p`, `other-id-start-p`, `other-id-continue-p` | `id` | `xid`, and the books that it loads | `derived-core-properties`, `prop-list` |
 | `id-compat-math-start-p`, `id-compat-math-continue-p` | `id-compat-math` | `id`, and the books that it loads | the same |
+| `identifier-syntax-p`, `identifier-classes`, `identifier-classes-within-p` | `identifier-syntax` | `code-points`, `ranges` | none |
+| `default-identifier-classes`, `id-identifier-classes`, `identifier-classes-add`, `identifier-classes-remove`, `optional-characters-profile`, `mathematical-compatibility-notation-profile`, `default-ignorable-exclusion-profile` | `identifier-profiles` | `identifier-syntax`, `xid`, `id`, `id-compat-math`, `default-ignorable`, `range-operations`, and the books that those load | `derived-core-properties`, `prop-list` |
+| `immutable-identifier-p`, `immutable-identifier-ranges`, `xml-name-char-ranges` | `immutable-identifiers` | `identifier-profiles`, `pattern-white-space`, `pattern-syntax`, `noncharacters`, `general-category`, and the books that those load | the tables of those books |
+| `pattern-white-space-class`, `lexical-sets-disjoint-p`, `operator-identifier-p` | `whitespace-and-syntax` | `immutable-identifiers`, and the books that it loads | the same |
+| `hashtag-identifier-p`, `hashtag-identifiers-match-p` | `hashtag-identifiers` | `identifier-syntax`, `xid`, `emoji`, `general-category`, `nfkc-case-folding`, `range-operations`, and the books that those load | the tables of those books |
 | `code-point-script`, `script-ranges`, `code-point-script-extensions`, `script-extensions-ranges`; the type `script` | `scripts` | `code-points`, `versions`, `ranges`, `range-trees`, `runs`, `script-tables` | `scripts`, `script-extensions` |
 | `code-point-bidi-class`, `bidi-class-ranges`; the type `bidi-class` and its predicates such as `bidi-class-right-to-left-p` | `bidi-class` | `bidi-controls`, `range-trees`, `runs`, `bidi-class-tables`, and the books that those load | `derived-bidi-class`, `prop-list` |
 | `code-point-block`, `block-ranges`, `block-names` | `blocks` | `code-points`, `versions`, `ranges`, `range-trees`, `runs`, `block-tables` | `blocks` |
@@ -1973,6 +2115,8 @@ supported version, and nothing else of this library.
 | `stream-safe-p`, `stream-safe-process` | `stream-safe` | `normalization`, and the books that it loads | the tables of `normalization` |
 | The theorems that the normalization forms of assigned code points are the same in every later version, and the same for Stream-Safe text and for the quick check properties | `normalization-across-versions` | `normalization`, `stream-safe`, `quick-check`, `general-category`, and the books that those load | the tables of `normalization`, and `derived-general-category` |
 | The theorems that normalizing an identifier gives an identifier, and the derivation of `XID_Start` and `XID_Continue` | `identifier-closure` | `xid`, `id`, `normalization`, and the books that those load | the tables of `xid`, of `id` and of `normalization` |
+| `equivalent-normalized-identifiers-p`, `equivalent-case-insensitive-identifiers-p`, `filtered-normalized-identifier-p`, `filtered-case-insensitive-identifier-p`, `changes-when-casefolded-exceptions` | `identifier-comparison` | `identifier-profiles`, `identifier-closure`, `caseless-matching`, `string-case-detection`, `quick-check-algorithm-theorems`, and the books that those load | the tables of those books |
+| The theorems that the case conversions and the case foldings of an identifier are identifiers | `identifier-case-closure` | `xid`, `case-conversions`, `case-folding`, and the books that those load | the tables of those books |
 | The theorems about the bidirectional algorithm on canonically equivalent texts | `bidi-canonical-equivalence` | `bidi-display`, `normalization`, and the books that those load | the tables of those books |
 | `nfc-quick-check` and the other three | `quick-check` | `code-points`, `versions`, `ranges`, `range-trees` | `derived-normalization-props` |
 | The theorems that the quick check is exact for NFD and NFKD, and `nfc-changes-p`, `nfkc-changes-p` | `quick-check-theorems` | `quick-check`, `normalization`, and the books that those load | the tables of `normalization` |
@@ -1986,7 +2130,11 @@ supported version, and nothing else of this library.
 | Theorems that relate properties to each other | `property-relations` | the books of all the properties that it relates, which are most of the library except normalization | the tables of those books |
 
 A front end for a language whose identifiers follow UAX #31 typically needs
-`xid`; `normalization` if it normalizes or compares identifiers, and then
+`xid`; `identifier-profiles` if its identifiers have other characters than
+the default ones, or characters that stand only in the middle;
+`identifier-comparison` if it compares identifiers under a normalization
+form or under case folding, or allows only those that are in such a form;
+`normalization` if it normalizes or compares identifiers, and then
 `identifier-closure` to know that what it normalizes is still an identifier,
 and `normalization-inert` to know that normalization does not reach across
 its delimiters;
@@ -2685,6 +2833,35 @@ For example 19.0.0:
      of `case-folding-across-versions` have to be restated with the
      hypotheses of the promise.
 
+   - In the books about the identifiers of UAX #31:
+     `full-case-folding-unchanged-in-terms-of-changes-when-casefolded`,
+     in `identifier-comparison`, fails if the new version has another
+     code point that full case folding changes and that does not have
+     `Changes_When_Casefolded`; it is then added to
+     `changes-when-casefolded-exceptions`.  The checks of
+     `identifier-case-closure` fail if a case mapping or a case folding
+     of the new version has a code point without `XID_Continue` for a
+     code point that has it, or if another code point than U+0345
+     without `XID_Start` has an uppercase mapping or a case folding
+     that is an identifier.  `hashtag-start-in-terms-of-nfkd` fails if
+     another code point has the number sign as its NFKD form.  The
+     check of `reverse-normalization-closure`, in `identifier-closure`,
+     fails if a code point of UAX #31, Table 8, gets `XID_Continue`.
+     The theorem about the Default Ignorable Exclusion Profile in
+     `identifier-profiles-across-versions` fails if a code point that
+     had `XID_Continue` becomes default ignorable, the one about the
+     mathematical profile if a code point loses a property of that
+     profile, and `operator-identifier-p-of-later-version` if a
+     nonspacing mark gets another `General_Category`; the stability
+     policies allow these.  The theorems that give numbers of code
+     points for each version
+     (`immutable-identifier-ranges-without-xid-continue-sizes`,
+     `xml-name-char-ranges-without-xid-continue-sizes`,
+     `operator-identifier-classes-start-sizes`,
+     `hashtag-continue-lost-sizes`) name the versions, so they do not
+     fail: add the numbers of the new version to them, and compare the
+     first two with the table of UAX #31, Section 3, for that version.
+
    A failure of any of the others (assigned code points, `XID_Start`,
    `XID_Continue`, `ID_Start`, `ID_Continue`, normalization, Stream-Safe
    text, the quick check for NFD and NFKD, the names of the characters
@@ -2779,6 +2956,16 @@ there is no formal specification to prove that against.  The evidence is:
   of the RGI sets (a flag of two regional indicators that is no region, a
   keycap without U+FE0F, an emoji that is new in 17.0.0), of their
   grapheme clusters, and of variation sequences, assigned and not.
+- `identifiers`: examples of each function of the books about the
+  identifiers of UAX #31: the identifier syntax with a hyphen as
+  `Medial` (`a-b-c` is an identifier, and `a-`, `-a` and `a--b` are
+  not); the `ID` identifiers; the optional characters and the three
+  profiles; immutable identifiers and the name characters of XML; the
+  classes of white space, the three disjoint sets and the operators;
+  hashtag identifiers, with the one that is not one after 16.0.0; the
+  four normalization forms and the two case foldings, with the
+  equivalent and the filtered identifiers; the case conversions of
+  identifiers, with U+0345; and an example of UAX #31, Table 8.
 - `bidi-confinement`: the theorem that a plain text whose segments are
   guarded is confined, checked by running the algorithm on every text of
   one to four characters over sixteen characters (one for each of the
@@ -3991,7 +4178,93 @@ and then, in ACL2:
 (compare-emoji (version-v18.0.0) "/tmp/emoji-18.lsp" state)
 ```
 
-Not compared with another implementation: the bidirectional skeleton as
+The sets of code points of the identifiers of UAX #31 were compared on
+2026-12-10 with ICU 76.1 (Unicode 16.0.0), 78.3 (17.0.0) and 79.1
+(18.0.0), built as above, by the script `validation/icu-identifiers.py`
+and the book `validation/compare-identifiers`.  UAX #31 gives the
+lexical classes of its kinds of identifiers as sets of code points, in
+the UnicodeSet notation of UTS #35 or in words.  The script has a
+pattern in that notation for each of fifteen sets, and ICU evaluates
+the patterns (`uset_openPattern`) with its own data of the properties
+and its own operations on sets: `Start` and `Continue` of the default
+identifiers, of the `ID` identifiers, of the operators, of the
+Mathematical Compatibility Notation Profile and of the Default Ignorable
+Exclusion Profile; `Continue` of the hashtag identifiers, with the
+pattern that UAX #31 gives; the code points of immutable identifiers;
+the ignorable format controls and the horizontal space of
+`Pattern_White_Space`; and the characters of syntax of the mathematical
+profile.  A sixteenth set is the code points that the full case folding
+of ICU (`u_strFoldCase`) changes and that do not have
+`Changes_When_Casefolded` in ICU.  For each version, each of the sixteen
+sets is the set of the library: for example 971,700 code points of
+immutable identifiers in the three versions; 2,680, 2,681 and 2,685
+code points that start an operator; 148,189, 152,199 and 165,041 code
+points in `Continue` of the hashtag identifiers; and the 24 code points
+of `changes-when-casefolded-exceptions`.
+
+The identifiers of strings were compared on 2026-12-10 with Python 3.14
+(Unicode 16.0.0) and Python 3.15.0b4 (17.0.0), by the script
+`validation/python-identifiers.py` and the same book.  The names of
+Python are the identifiers of UAX #31 for the default classes with the
+underscore added to `Start`, and the parser puts each name in NFKC,
+which is requirement UAX31-R4 with that form.  The script writes the
+empty string and 200,000 strings of one to six code points, drawn so
+that many are identifiers or almost, and for each what
+`str.isidentifier` says and, when the string is an identifier, the name
+that the parser gives for it (`ast.parse`).  For each of the two
+versions, `identifier-syntax-p` with those classes agrees with
+`str.isidentifier` on every string (67,152 of the strings are
+identifiers in 16.0.0 and 67,308 in 17.0.0), and the name of each
+identifier is its form in NFKC as `to-normalization-form` gives it (in
+16.0.0 that form is not the string for 19,753 of the identifiers).  To
+repeat the two comparisons:
+
+```
+cert.pl validation/compare-identifiers
+python3 validation/icu-identifiers.py 16.0.0 ICU_76_LIB_DIR \
+  > /tmp/identifiers-16.lsp
+python3 validation/icu-identifiers.py 17.0.0 ICU_78_LIB_DIR \
+  > /tmp/identifiers-17.lsp
+python3 validation/icu-identifiers.py 18.0.0 ICU_79_LIB_DIR \
+  > /tmp/identifiers-18.lsp
+python3.14 validation/python-identifiers.py 16.0.0 200000 31 \
+  > /tmp/strings-16.lsp
+python3.15 validation/python-identifiers.py 17.0.0 200000 31 \
+  > /tmp/strings-17.lsp
+```
+
+and then, in ACL2:
+
+```
+(include-book "validation/compare-identifiers")
+(in-package "UNICODE")
+(compare-identifier-sets (version-v16.0.0) "/tmp/identifiers-16.lsp" state)
+(compare-identifier-sets (version-v17.0.0) "/tmp/identifiers-17.lsp" state)
+(compare-identifier-sets (version-v18.0.0) "/tmp/identifiers-18.lsp" state)
+(compare-identifier-strings (version-v16.0.0) "/tmp/strings-16.lsp" state)
+(compare-identifier-strings (version-v17.0.0) "/tmp/strings-17.lsp" state)
+```
+
+The two methods of the class `Character` of Java for the identifiers of
+Unicode were compared once, on 2026-12-10, with a program that is not in
+this directory.  Their documentation gives them as a profile of
+UAX31-R1: `Start` is `ID_Start` with U+2E2F, and `Continue` is that,
+`ID_Continue` and the characters that `isIdentifierIgnorable` takes.
+OpenJDK 21.0.12 has Unicode 15.0.0, which the library does not have.  On
+the 288,767 code points that it has as assigned,
+`isUnicodeIdentifierStart` is that `Start` with `ID_Start` of 16.0.0, and
+`isUnicodeIdentifierPart` is that `Continue` with the two properties of
+16.0.0, except for U+30FB KATAKANA MIDDLE DOT and U+FF65 HALFWIDTH
+KATAKANA MIDDLE DOT, which have `Other_ID_Continue` from Unicode 15.1.0
+on.
+
+Not compared with another implementation: the identifier syntax with
+code points in `Medial`, for which what says that the recognizer is
+right is the theorem that it accepts what the grammar derives; the
+name characters of XML, whose ranges are copied from the Recommendation,
+and whose numbers are those of the table of UAX #31; and the comparison
+of hashtag identifiers, which is toNFKC_Casefold, compared above.
+Also not compared: the bidirectional skeleton as
 a whole (its two parts are, above: the displayed text and the internal
 skeleton; and the tests have the worked example of UTS #39); the
 resolved script set of a list, the three classes of confusable strings,
@@ -4450,6 +4723,63 @@ UTS #55 is at revision 5, of 2024, which has no proposed update.
   `property-relations`).  In both, the part that takes `White_Space`
   away removes nothing in the three versions
   (`default-ignorable-derivation-without-white-space`).
+- UAX #31, Section 2.4, has the optional characters for `Medial` in
+  Table 3a, which has eleven rows, and then gives the characters of its
+  three tables in UnicodeSet notation.  The set for Table 3a has twelve
+  characters: the eleven of the rows and U+30FB KATAKANA MIDDLE DOT.  It
+  is so in revisions 41, 43 and 45, which are those for 16.0.0, 17.0.0
+  and 18.0.0.  The library has the eleven of the rows
+  (`optional-medial-ranges`).  U+30FB has `XID_Continue` in the three
+  versions (`optional-medial-p-of-u+30fb-example` in
+  `identifier-profiles`), so with the default classes it is in
+  `Continue`, and a note of UAX31-R1-2 says that `Medial` must not
+  overlap `Continue`; none of the eleven has `XID_Continue`
+  (`not-xid-continue-p-when-optional-medial-p`).
+- UAX #31, Section 4.2.1, says that its definition of operators
+  (UAX31-R3c-1) avoids interactions with default identifiers: an
+  operator should not have a character that can be at the start of an
+  identifier.  The definition puts the nonspacing marks in `Continue`
+  of the operators.  U+1885 MONGOLIAN LETTER ALI GALI BALUDA and U+1886
+  MONGOLIAN LETTER ALI GALI THREE BALUDA are nonspacing marks and have
+  `XID_Start`, in the three versions: the plus sign followed by U+1885
+  is an operator, and U+1885 alone is a default identifier
+  (`operator-identifier-p-of-u+1885-example` in `whitespace-and-syntax`).
+  They are the only two code points that can continue an operator and
+  start a default identifier (`operator-continue-and-xid-start`); no
+  code point that can start an operator has `XID_Continue`
+  (`operator-start-and-xid-continue`).
+- UAX #31, Section 5, has a note under UAX31-R7 that says that, with
+  full case folding, the filtering involves disallowing the characters
+  of `Changes_When_Casefolded`.  A string without such a character can
+  differ from its full case folding.  In 16.0.0, 17.0.0 and 18.0.0, full
+  case folding changes 24 code points that do not have the property
+  (`full-case-folding-unchanged-in-terms-of-changes-when-casefolded` in
+  `identifier-comparison`, checked on every code point; ICU 76.1, 78.3
+  and 79.1 give the same 24).  For example U+01F0 LATIN SMALL LETTER J
+  WITH CARON is a default identifier in NFC, does not have the property,
+  and its full case folding is the letter `j` followed by U+030C
+  COMBINING CARON (`filtered-case-insensitive-identifier-p-examples`).
+  The property is defined on the NFD form of a character (the core
+  specification, D142), and for a string in NFD the note is exact
+  (`in-case-folded-form-p-when-nfd-memberp`).  The note under UAX31-R6
+  is of the same kind: it says to disallow the characters whose
+  `NFKC_Quick_Check` is `No`, and the letter `a` followed by U+0301
+  COMBINING ACUTE ACCENT has none and is not in NFKC
+  (`filtered-normalized-identifier-p-examples`); there the value `Maybe`
+  of the property says that more is needed.
+- UAX #31, Section 5.1.3, says that the three implications of its
+  Figure 6, from a string that is an identifier to its lowercase, its
+  uppercase and its case folding, hold with exceptions that involve one
+  character, U+0345 COMBINING GREEK YPOGEGRAMMENI at the start of a
+  string.  The implications hold without exception, in 16.0.0, 17.0.0
+  and 18.0.0 (`xid-identifier-p-of-to-lowercase`,
+  `xid-identifier-p-of-to-uppercase`, `xid-identifier-p-of-to-casefold`
+  in `identifier-case-closure`): a string that starts with U+0345 is not
+  an identifier, so they say nothing of it.  What U+0345 is the one
+  exception to is the reverse of two of them: it is not an identifier,
+  and its uppercase and its case folding are
+  (`identifier-case-closure-of-u+0345-example`,
+  `xid-start-p-when-xid-identifier-p-of-case-mapping`).
 
 ### In RFC 5893, which UTS #46 applies
 
@@ -4700,7 +5030,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 3,030 topics.  The books of the
+With this, the library has about 3,170 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -4737,7 +5067,9 @@ for the type of the levels, the books of `Numeric_Type` and
 which 28 are for the runs and for the functions of the type that are not
 turned off, the books of the named sequences, of the case pairs, of
 the expansion factors and of the constraints on the decomposition
-mappings 23, and the two books of the confusing chunks 40.
+mappings 23, the two books of the confusing chunks 40, and the seven
+books of the identifier syntax of UAX #31, of its profiles and of the
+comparison of identifiers 136, of which 66 are for five small types.
 
 ## Performance
 
@@ -4846,12 +5178,12 @@ the skeleton, which takes about a third of a second each time.
 The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 127
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.06
-seconds and allocates 43 MB.  Including `top` takes about 9 seconds, of
+seconds and allocates 43 MB.  Including `top` takes about 10 seconds, of
 which about 4 go to the data books, and the certificates of the library
 take about 60 MB.
 
-Certifying all the 324 books from scratch, the tests and the generated
-tables included, takes about eleven minutes with two jobs
+Certifying all the 333 books from scratch, the tests and the generated
+tables included, takes about twelve minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about twenty to thirty-five seconds each:
 `script-tables` (the type of the scripts is a tagged sum with 179 cases),

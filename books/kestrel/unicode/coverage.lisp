@@ -334,6 +334,60 @@
      "The @('Pattern_White_Space') and @('Pattern_Syntax') properties:
       see @(see pattern-white-space) and @(see pattern-syntax).")
     (xdoc::li
+     "The identifier syntax with its three lexical classes,
+      @('Start'), @('Continue') and @('Medial') [UAX #31, UAX31-D1],
+      for any classes,
+      with the proof that the recognizer accepts
+      exactly what the grammar derives;
+      the default classes and those of
+      @('ID_Start') and @('ID_Continue'),
+      with the identifiers that these two properties define;
+      profiles as additions to the classes and removals from them
+      [UAX #31, UAX31-R1-1 and UAX31-R1-2];
+      the optional characters [UAX #31, Tables 3, 3a and 3b];
+      the Mathematical Compatibility Notation Profile
+      and the Default Ignorable Exclusion Profile
+      [UAX #31, Sections 7.1 and 7.3]:
+      see @(see identifier-syntax) and @(see identifier-profiles).")
+    (xdoc::li
+     "Immutable identifiers [UAX #31, UAX31-R2-1],
+      with the proof that they are the same in every supported version,
+      and the numbers of the table of [UAX #31, Section 3]
+      that compares them with the default identifiers
+      and with the names of XML:
+      see @(see immutable-identifiers).")
+    (xdoc::li
+     "The three classes of the characters of white space
+      [UAX #31, UAX31-R3a-1];
+      the check that the characters of identifiers, of white space
+      and of syntax are disjoint [UAX #31, UAX31-R3b-1],
+      with the profile for the syntax
+      that goes with the mathematical profile;
+      and operators as identifiers [UAX #31, UAX31-R3c-1]:
+      see @(see whitespace-and-syntax).")
+    (xdoc::li
+     "The comparison of identifiers:
+      equivalent identifiers under a normalization form
+      and under case folding [UAX #31, UAX31-R4 and UAX31-R5],
+      and the identifiers that are allowed
+      when the others are filtered out
+      [UAX #31, UAX31-R6 and UAX31-R7],
+      with what the notes of the last two requirements
+      give and do not give:
+      see @(see identifier-comparison).")
+    (xdoc::li
+     "The closure of the default identifiers under the case operations
+      [UAX #31, Section 5.1.3, Figure 6],
+      and the examples of code points for which
+      the reverse of the closure under normalization fails
+      [UAX #31, Section 5.1.3, Figure 7 and Table 8]:
+      see @(see identifier-case-closure)
+      and @(see reverse-normalization-closure).")
+    (xdoc::li
+     "Hashtag identifiers and their comparison
+      [UAX #31, UAX31-D2 and UAX31-R8-1]:
+      see @(see hashtag-identifiers).")
+    (xdoc::li
      "The Recommended scripts [UAX #31, Table 5],
       which the restriction levels of [UTS #39] use:
       see @(tsee recommended-scripts)."))
@@ -867,7 +921,16 @@
       (see @(see bidi-mirrored-of-canonical-decomposition)).")
     (xdoc::li
      "Identifier Stability, for the identifiers of @(see xid):
-      an identifier of a version is an identifier of every later version.")
+      an identifier of a version is an identifier of every later version.
+      The same is proved for the identifiers of
+      @('ID_Start') and @('ID_Continue') (see @(tsee id-identifier-p)),
+      for those of three profiles
+      (see @(see identifier-profiles-across-versions))
+      and for the operators (see @(see operator-identifier-theorems));
+      immutable identifiers are the same in every supported version
+      (see @(see immutable-identifiers-across-versions)).
+      It does not hold for hashtag identifiers:
+      see @(see hashtag-identifiers-across-versions).")
     (xdoc::li
      "Case Folding Stability:
       toCasefold of the NFKC form of a string of assigned characters,
@@ -978,13 +1041,30 @@
       of which the library has a subset that is common to the four.")
     (xdoc::li
      "From [UAX #31]:
-      predicates for the identifiers
-      that @('ID_Start') and @('ID_Continue') define,
-      and for those of the profile for mathematical notation:
-      the library has the properties,
-      and a predicate only for the identifiers
-      of @('XID_Start') and @('XID_Continue');
-      and the other profiles and requirements of that annex.")
+      the Emoji Profile [UAX #31, Section 7.2],
+      whose classes have sequences of code points
+      where the classes of this library have code points
+      (the library has the set of emoji that the profile adds:
+      see @(tsee rgi-emoji-p));
+      the places where a language should allow
+      the ignorable format controls
+      [UAX #31, Section 4.1.3, UAX31-I1 to UAX31-I3]
+      and the advice on required spaces [UAX #31, Section 4.1.2],
+      which are about the syntax of a language;
+      the syntax of patterns [UAX #31, Section 4.3];
+      the test that tells variables from atoms by the case
+      of the first character [UAX #31, Section 5.2];
+      the recognition of hashtags in running text [UAX #31, Section 6];
+      the Excluded and Limited Use scripts as tables
+      [UAX #31, Tables 4 and 7]
+      (the library has the identifier types of [UTS #39]
+      that are made from them: see @(see identifier-status));
+      and the requirements whose content
+      is a profile that a language declares,
+      which are UAX31-R1-2, UAX31-R2-2, UAX31-R3a-2, UAX31-R3b-2,
+      UAX31-R3c-2 and UAX31-R8-2:
+      the library has the operations on the classes
+      with which such a profile is written.")
     (xdoc::li
      "From [Stability]:
       the policies about the names and aliases of properties,
@@ -1126,6 +1206,11 @@
       is left to the implementation.
       See @(tsee xid-start-p), @(tsee xid-continue-p),
       @(tsee optional-start-p) and @(tsee nfc-memberp).
+      These are the identifiers that are allowed
+      under requirement UAX31-R6 of [UAX #31] with that form,
+      for the default classes with the underscore added to @('Start'):
+      see @(tsee filtered-normalized-identifier-p)
+      and @(tsee identifier-classes-add).
       The character constants and string literals
       with the prefix @('u') are made of code units of type @('char16_t'),
       encoded in UTF-16,
@@ -1242,9 +1327,13 @@
       by its general category with the properties
       @('Other_ID_Start') and @('Other_ID_Continue')
       (@('isUnicodeIdentifierStart') and @('isUnicodeIdentifierPart'),
-      whose documentation says that they take U+2E2F VERTICAL TILDE,
-      which @('ID_Start') leaves out:
-      see @(see id-relations));
+      whose documentation gives them as a profile of [UAX #31]:
+      @('Start') is @('ID_Start') with U+2E2F VERTICAL TILDE,
+      which @('ID_Start') leaves out (see @(see id-relations)),
+      and @('Continue') is that, @('ID_Continue')
+      and the characters that @('isIdentifierIgnorable') takes;
+      see @(tsee id-identifier-classes)
+      and @(tsee identifier-classes-add));
       and by the six emoji properties.
       See @(tsee code-point-general-category),
       @(see lowercase), @(see uppercase), @(see alphabetic),
@@ -1341,6 +1430,11 @@
       names are converted to Normalization Form KC
       and compared in that form.
       See @(tsee xid-start-p), @(tsee xid-continue-p) and @(tsee nfkc).
+      The names are the identifiers of [UAX #31]
+      for the default classes with the underscore added to @('Start')
+      (see @(tsee identifier-syntax-p) and @(tsee identifier-classes-add)),
+      and their comparison is requirement UAX31-R4 with that form
+      (see @(tsee equivalent-normalized-identifiers-p)).
       The reference also gives formulas for the two sets:
       from the letters, the letter numbers
       and the characters of @('Other_ID_Start'),
@@ -1467,6 +1561,13 @@
       See @(tsee xid-start-p), @(tsee xid-continue-p),
       @(tsee join-control-p), @(tsee nfc)
       and @(tsee pattern-white-space-p).
+      The reference states the profile of [UAX #31]
+      that adds the underscore to @('Start');
+      that profile and the removal of the two join controls
+      are written with @(tsee identifier-classes-add)
+      and @(tsee identifier-classes-remove),
+      and the comparison is requirement UAX31-R4 with that form
+      (see @(tsee equivalent-normalized-identifiers-p)).
       The warnings of the Rust compiler
       about uncommon characters in identifiers
       and about identifiers that can be confused with each other

@@ -62,6 +62,10 @@
 (include-book "decomposition-constraints")
 (include-book "expansion-factors")
 (include-book "identifier-closure")
+(include-book "identifier-syntax")
+(include-book "identifier-profiles")
+(include-book "immutable-identifiers")
+(include-book "whitespace-and-syntax")
 (include-book "quick-check")
 (include-book "quick-check-theorems")
 (include-book "quick-check-algorithm")
@@ -141,6 +145,9 @@
 (include-book "string-case-detection")
 (include-book "caseless-matching")
 (include-book "case-folding-across-versions")
+(include-book "identifier-comparison")
+(include-book "identifier-case-closure")
+(include-book "hashtag-identifiers")
 (include-book "variation-sequences")
 (include-book "emoji-sequences")
 (include-book "east-asian-width-tables")
@@ -222,6 +229,26 @@
       with the exact difference between them,
       and the two properties of the mathematical notation profile:
       see @(see id-properties) and @(see id-compat-math).")
+    (xdoc::li
+     "The identifier syntax of [UAX #31] for any lexical classes,
+      which can have characters that stand only in the middle of an identifier,
+      with the proof that the recognizer accepts what the grammar derives;
+      the default classes, the optional characters and
+      two of the standard profiles:
+      see @(see identifier-syntax) and @(see identifier-profiles).")
+    (xdoc::li
+     "Immutable identifiers, which are the same in every version of Unicode,
+      with their relation to the default identifiers
+      and to the names of XML:
+      see @(see immutable-identifiers).")
+    (xdoc::li
+     "The classes of the characters of white space,
+      the check that the characters of identifiers, of white space
+      and of syntax are disjoint, and operators as identifiers:
+      see @(see whitespace-and-syntax).")
+    (xdoc::li
+     "Hashtag identifiers and their comparison:
+      see @(see hashtag-identifiers).")
     (xdoc::li
      "The @('Script') and @('Script_Extensions') properties,
       which say which writing system a character belongs to:
@@ -308,6 +335,16 @@
       and the proof of how @('XID_Start') and @('XID_Continue')
       are derived from @('ID_Start') and @('ID_Continue'):
       see @(see identifier-closure) and @(see xid-derivation).")
+    (xdoc::li
+     "The comparison of identifiers under a normalization form
+      and under case folding,
+      as equivalent identifiers or as identifiers that are filtered,
+      with the code points that full case folding changes
+      and that do not have @('Changes_When_Casefolded');
+      and the proof that the lowercase, the uppercase and the case folding
+      of an identifier are identifiers:
+      see @(see identifier-comparison)
+      and @(see identifier-case-closure).")
     (xdoc::li
      "The code points that the normalization forms leave alone
       and across which they do not reach,
@@ -1013,6 +1050,40 @@
       and for the derivation of @('XID_Start') and @('XID_Continue').
       It loads @('xid'), @('id') and @('normalization').")
     (xdoc::li
+     "@('kestrel/unicode/identifier-syntax')
+      for @(tsee identifier-syntax-p) and @(tsee identifier-classes),
+      which loads no table;
+      @('kestrel/unicode/identifier-profiles')
+      for @(tsee default-identifier-classes),
+      @(tsee optional-characters-profile) and the other profiles,
+      which loads @('identifier-syntax'), @('xid'), @('id'),
+      @('id-compat-math') and @('default-ignorable');
+      @('kestrel/unicode/immutable-identifiers')
+      for @(tsee immutable-identifier-p),
+      and @('kestrel/unicode/whitespace-and-syntax')
+      for @(tsee pattern-white-space-class),
+      @(tsee lexical-sets-disjoint-p) and @(tsee operator-identifier-p);
+      each of these two loads @('identifier-profiles'),
+      @('pattern-white-space'), @('pattern-syntax')
+      and @('general-category').
+      @('kestrel/unicode/hashtag-identifiers')
+      for @(tsee hashtag-identifier-p)
+      and @(tsee hashtag-identifiers-match-p),
+      which loads @('identifier-syntax'), @('xid'), @('emoji')
+      and @('nfkc-case-folding').")
+    (xdoc::li
+     "@('kestrel/unicode/identifier-comparison')
+      for @(tsee equivalent-normalized-identifiers-p),
+      @(tsee filtered-normalized-identifier-p)
+      and the same two for case folding.
+      It loads @('identifier-profiles'), @('identifier-closure'),
+      @('caseless-matching'), @('string-case-detection')
+      and @('quick-check-algorithm-theorems').
+      @('kestrel/unicode/identifier-case-closure') for the theorems
+      that the case conversions and the case foldings of an identifier
+      are identifiers.
+      It loads @('xid'), @('case-conversions') and @('case-folding').")
+    (xdoc::li
      "@('kestrel/unicode/quick-check') for the quick check properties.")
     (xdoc::li
      "@('kestrel/unicode/quick-check-theorems') for the theorems
@@ -1069,6 +1140,12 @@
    (xdoc::p
     "A model of a language whose identifiers follow [UAX #31]
      typically needs @('xid');
+     @('identifier-profiles') if its identifiers
+     have other characters than the default ones,
+     or characters that stand only in the middle;
+     @('identifier-comparison') if it compares identifiers
+     under a normalization form or under case folding,
+     or allows only those that are in such a form;
      @('normalization') if it normalizes or compares identifiers,
      and then @('identifier-closure') for the theorems
      that what it normalizes is still an identifier,
@@ -1195,7 +1272,12 @@
     (xdoc::ahref "https://unicode.org/policies/stability_policy.html"
                  "Unicode Character Encoding Stability Policies")
     ", which say what will not change in later versions of the standard;
-     its policies are cited by their names.")
+     its policies are cited by their names.
+     [XML] refers to "
+    (xdoc::ahref "https://www.w3.org/TR/xml/"
+                 "Extensible Markup Language (XML) 1.0 (Fifth Edition)")
+    ", a Recommendation of the World Wide Web Consortium,
+     with which [UAX #31] compares its identifiers.")
    (xdoc::p
     "[unicode-width] and [unicode-security] refer to two libraries
      for the Rust programming language, which the Rust compiler uses.
@@ -1218,7 +1300,7 @@
      see @(see unicode-coverage).")
    (xdoc::p
     "Each topic of this library says where its definitions come from:
-     a document of Unicode, a Request for Comments,
+     a document of Unicode, a Request for Comments, [XML],
      or one of the two libraries above, cited as above;
      or this library itself, for a notion of its own,
      and then the topic says so.
@@ -1236,6 +1318,13 @@
                     id-properties
                     normalization
                     identifier-closure
+                    identifier-syntax
+                    identifier-profiles
+                    immutable-identifiers
+                    whitespace-and-syntax
+                    hashtag-identifiers
+                    identifier-comparison
+                    identifier-case-closure
                     identifier-status
                     confusables
                     confusable-detection
