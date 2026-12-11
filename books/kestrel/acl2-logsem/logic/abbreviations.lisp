@@ -940,6 +940,18 @@
      but semantically equal to it, via @(tsee axiom-nil-symbol)."))
   (quote-symbol (lisp-lsym "NIL")))
 
+;;;;;;;;;;;;;;;;;;;;
+
+(define qsym-string ()
+  :returns (term ltermp)
+  :short "The symbol @('string')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is syntactically different from the logical constant @(tsee .string),
+     but semantically equal to it, via @(tsee axiom-string-symbol)."))
+  (quote-symbol (lisp-lsym "STRING")))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define .and ((args lterm-listp))

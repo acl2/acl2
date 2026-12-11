@@ -1401,8 +1401,7 @@
      This axiom is related to axiom @('string-is-not-circular') in [impl],
      which uses @('(intern-in-package-of-symbol 0 0)')
      instead of the package witness."))
-  (.equal (.string)
-          (quote-symbol (lisp-lsym "STRING"))))
+  (.equal (.string) (qsym-string)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
