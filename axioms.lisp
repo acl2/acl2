@@ -22941,6 +22941,16 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
     process-embedded-events
     encapsulate-pass-2
     include-book-fn1
+
+; Eval-clause-processor calls set-w!, but more importantly, it evaluates a term
+; using the live state, relying on the checks made by translate when that term
+; was produced from a :clause-processor hint, for example on changes to
+; untouchable state globals.  The same holds for eval-clause-processor@par
+; (for ACL2(p)).  See community book
+; books/system/tests/eval-clause-processor-untouchable.lisp.
+
+    eval-clause-processor eval-clause-processor@par
+
 ;   defabsstobj-fn1 ; called by defabsstobj-missing-events; seems safe
     maybe-add-command-landmark
     ubt-ubu-fn1

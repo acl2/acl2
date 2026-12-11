@@ -110411,6 +110411,16 @@ it."
 
  </ul>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug due to
+ permitting the user to call the system function @('eval-clause-processor'),
+ which evaluates a term using the live @(see state) on the assumption that the
+ term was already checked, as for a @(':')@(tsee clause-processor) hint.  For
+ example, a book could thus turn on raw mode (see @(see set-raw-mode)) during
+ its certification, so that its remaining events were not checked.  This
+ function is now untouchable (see @(see push-untouchable)).  For an example,
+ see @(see community-book)
+ @('system/tests/eval-clause-processor-untouchable.lisp').</p>
+
  <p>An additional restriction was added to @(':')@(tsee elim) rules, namely,
  for the general form @('(implies hyp (equiv lhs x))'), all occurrences of
  @('x') in @('hyp') must be @('equiv')-hittable preserving @('iff').  See @(see

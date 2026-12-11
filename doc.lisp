@@ -107298,6 +107298,17 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
       [30m[47mbooks/system/tests/abs-complex-float.lisp[0m[0m, and
       [30m[47mbooks/system/tests/signum-complex-float.lisp[0m[0m.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  due to permitting the user to call the system function
+  [30m[47meval-clause-processor[0m[0m, which evaluates a term using the live
+  [state] on the assumption that the term was already checked, as for
+  a [30m[47m:[0m[0m[30m[47m[clause-processor][0m[0m hint.  For example, a book could thus turn on
+  raw mode (see [set-raw-mode]) during its certification, so that its
+  remaining events were not checked.  This function is now
+  untouchable (see [push-untouchable]).  For an example, see
+  [community-book]
+  [30m[47msystem/tests/eval-clause-processor-untouchable.lisp[0m[0m.
+
   An additional restriction was added to [30m[47m:[0m[0m[30m[47m[elim][0m[0m rules, namely, for the
   general form [30m[47m(implies hyp (equiv lhs x))[0m[0m, all occurrences of [30m[47mx[0m[0m in
   [30m[47mhyp[0m[0m must be [30m[47mequiv[0m[0m-hittable preserving [30m[47miff[0m[0m.  See [elim].  This
@@ -107421,6 +107432,17 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
       nor a true list; and
 
     * when the second argument of [30m[47m[defevaluator][0m[0m is ill-formed.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  due to permitting the user to call the system function [30m[47mxtrans-eval[0m[0m,
+  which can evaluate a term using the live [state] on the assumption
+  that the term was already checked, as for [computed-hints], as well
+  as two system functions that call it on terms from hints that they
+  are given.  For example, a book could thus turn on raw mode (see
+  [set-raw-mode]) during its certification, so that its remaining
+  events were not checked.  These functions are now untouchable (see
+  [push-untouchable]).  For an example, see [community-book]
+  [30m[47msystem/tests/xtrans-eval-untouchable.lisp[0m[0m.
 
   Fixed many dozens of typos in comments and error messages.
 
@@ -108098,6 +108120,13 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
   caused a contradiction but instead returned a tau that was
   contradictory but not the canonical tau contradiction.  See
   [community-book] [30m[47msystem/tests/tau-combine-hard-error.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed user code to call certain system functions, such as
+  ones that implement [30m[47m[defun][0m[0m and [30m[47m[table][0m[0m events, on a logical
+  [world] of its choosing, which those functions then installed.  For
+  an example, see [community-book]
+  [30m[47msystem/tests/install-caller-supplied-world.lisp[0m[0m.
 
   Fixed a [tau] soundness bug related to the application of signature
   rules.  When we apply a signature rule we have to check that the
