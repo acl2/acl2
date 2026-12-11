@@ -64,6 +64,38 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(defruled theoremp-associativity-right
+  :short "Associativity to the right."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This complements the defining rule @('associativity'),
+     which associates to the left.
+     It is derived by alternating
+     @(tsee theoremp-or-comm), three times,
+     with that rule, twice."))
+  (implies (theoremp axioms (form-or (form-or form1 form2) form3))
+           (theoremp axioms (form-or form1 (form-or form2 form3))))
+  :use ((:instance theoremp-or-comm
+                   (form1 (form-or form1 form2))
+                   (form2 form3))
+        (:instance theoremp-associativity!
+                   (form1 form3)
+                   (form2 form1)
+                   (form3 form2))
+        (:instance theoremp-or-comm
+                   (form1 (form-or form3 form1))
+                   (form2 form2))
+        (:instance theoremp-associativity!
+                   (form1 form2)
+                   (form2 form3)
+                   (form3 form1))
+        (:instance theoremp-or-comm
+                   (form1 (form-or form2 form3))
+                   (form2 form1))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defruled theoremp-disjunctive-syllogism
   :short "Disjunctive syllogism."
   :long
@@ -82,6 +114,32 @@
   :use ((:instance theoremp-expansion-right (form1 (form-not form1)))
         (:instance theoremp-cut! (form3 form2))
         (:instance theoremp-contraction! (form form2))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-or-elim
+  :short "Elimination of disjunction."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is proof by cases.
+     A cut between the disjunction
+     and the implication from the left disjunct
+     yields the disjunction of the right disjunct with the consequent.
+     A cut between that and the implication from the right disjunct
+     yields the disjunction of the consequent with itself,
+     which is contracted."))
+  (implies (and (formp form3)
+                (theoremp axioms (form-or form1 form2))
+                (theoremp axioms (form-imp form1 form3))
+                (theoremp axioms (form-imp form2 form3)))
+           (theoremp axioms form3))
+  :use (theoremp-cut!
+        (:instance theoremp-cut!
+                   (form1 form2)
+                   (form2 form3))
+        (:instance theoremp-contraction! (form form3)))
+  :enable form-imp)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -103,6 +161,106 @@
         (:instance theoremp-cut! (form3 form2))
         (:instance theoremp-contraction! (form form2)))
   :enable form-imp)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-imp-refl
+  :short "Reflexivity of implication."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the propositional axiom, expressed as an implication."))
+  (implies (form-setp axioms)
+           (theoremp axioms (form-imp form form)))
+  :use theoremp-propositional!
+  :enable form-imp)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-imp-trans
+  :short "Transitivity of implication."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The implication to the middle formula, which is a disjunction,
+     is commuted via @(tsee theoremp-or-comm),
+     and then cut with the implication from the middle formula."))
+  (implies (and (theoremp axioms (form-imp form1 form2))
+                (theoremp axioms (form-imp form2 form3)))
+           (theoremp axioms (form-imp form1 form3)))
+  :use ((:instance theoremp-or-comm
+                   (form1 (form-not form1))
+                   (form2 form2))
+        (:instance theoremp-cut!
+                   (form1 form2)
+                   (form2 (form-not form1))))
+  :enable form-imp)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-contraposition
+  :short "Contraposition."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The propositional axiom for the negated consequent,
+     commuted via @(tsee theoremp-or-comm),
+     is the implication from the consequent to its double negation.
+     That is composed with the premise via @(tsee theoremp-imp-trans),
+     and the result is commuted via @(tsee theoremp-or-comm)."))
+  (implies (theoremp axioms (form-imp form1 form2))
+           (theoremp axioms (form-imp (form-not form2) (form-not form1))))
+  :use ((:instance theoremp-propositional! (form (form-not form2)))
+        (:instance theoremp-or-comm
+                   (form1 (form-not (form-not form2)))
+                   (form2 (form-not form2)))
+        (:instance theoremp-imp-trans
+                   (form3 (form-not (form-not form2))))
+        (:instance theoremp-or-comm
+                   (form1 (form-not form1))
+                   (form2 (form-not (form-not form2)))))
+  :enable (form-imp form-setp-and-formp-when-theoremp))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-not-not-intro
+  :short "Introduction of double negation."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The propositional axiom for the negated formula,
+     commuted via @(tsee theoremp-or-comm),
+     is the implication from the formula to its double negation,
+     to which @(tsee theoremp-modus-ponens) applies."))
+  (implies (theoremp axioms form)
+           (theoremp axioms (form-not (form-not form))))
+  :use ((:instance theoremp-propositional! (form (form-not form)))
+        (:instance theoremp-or-comm
+                   (form1 (form-not (form-not form)))
+                   (form2 (form-not form)))
+        (:instance theoremp-modus-ponens
+                   (form1 form)
+                   (form2 (form-not (form-not form)))))
+  :enable (form-imp form-setp-and-formp-when-theoremp))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-not-not-elim
+  :short "Elimination of double negation."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is derived via @(tsee theoremp-disjunctive-syllogism),
+     applied to the propositional axiom for the formula
+     and to the double negation."))
+  (implies (and (formp form)
+                (theoremp axioms (form-not (form-not form))))
+           (theoremp axioms form))
+  :use (theoremp-propositional!
+        (:instance theoremp-disjunctive-syllogism
+                   (form1 (form-not form))
+                   (form2 form)))
+  :enable form-setp-and-formp-when-theoremp)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -225,3 +383,128 @@
         (:instance theoremp-and-intro
                    (form1 (form-fix form2))
                    (form2 (form-fix form1)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-and-contraction
+  :short "Contraction of conjunction."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is analogous to the defining rule @('contraction'),
+     which is for disjunction.
+     It is an instance of @(tsee theoremp-and-elim-left)."))
+  (implies (and (formp form)
+                (theoremp axioms (form-and form form)))
+           (theoremp axioms form))
+  :use (:instance theoremp-and-elim-left
+                  (form1 form)
+                  (form2 form)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-iff-intro
+  :short "Introduction of equivalence."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is an instance of @(tsee theoremp-and-intro),
+     because an equivalence is a conjunction of two implications."))
+  (implies (and (theoremp axioms (form-imp form1 form2))
+                (theoremp axioms (form-imp form2 form1)))
+           (theoremp axioms (form-iff form1 form2)))
+  :use (:instance theoremp-and-intro
+                  (form1 (form-imp form1 form2))
+                  (form2 (form-imp form2 form1)))
+  :enable form-iff)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-iff-elim-left
+  :short "Left elimination of equivalence."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is an instance of @(tsee theoremp-and-elim-left)."))
+  (implies (theoremp axioms (form-iff form1 form2))
+           (theoremp axioms (form-imp form1 form2)))
+  :use (:instance theoremp-and-elim-left
+                  (form1 (form-imp form1 form2))
+                  (form2 (form-imp form2 form1)))
+  :enable form-iff)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-iff-elim-right
+  :short "Right elimination of equivalence."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is an instance of @(tsee theoremp-and-elim-right)."))
+  (implies (theoremp axioms (form-iff form1 form2))
+           (theoremp axioms (form-imp form2 form1)))
+  :use (:instance theoremp-and-elim-right
+                  (form1 (form-imp form1 form2))
+                  (form2 (form-imp form2 form1)))
+  :enable form-iff)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-iff-refl
+  :short "Reflexivity of equivalence."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This follows from @(tsee theoremp-imp-refl)
+     via @(tsee theoremp-iff-intro)."))
+  (implies (form-setp axioms)
+           (theoremp axioms (form-iff form form)))
+  :use (theoremp-imp-refl
+        (:instance theoremp-iff-intro
+                   (form1 form)
+                   (form2 form))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-iff-symm
+  :short "Symmetry of equivalence."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is an instance of @(tsee theoremp-and-comm)."))
+  (implies (theoremp axioms (form-iff form1 form2))
+           (theoremp axioms (form-iff form2 form1)))
+  :use (:instance theoremp-and-comm
+                  (form1 (form-imp form1 form2))
+                  (form2 (form-imp form2 form1)))
+  :enable form-iff)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-iff-trans
+  :short "Transitivity of equivalence."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The implications in the two equivalences,
+     derived via @(tsee theoremp-iff-elim-left)
+     and @(tsee theoremp-iff-elim-right),
+     are composed in each direction via @(tsee theoremp-imp-trans),
+     and the results are recombined via @(tsee theoremp-iff-intro)."))
+  (implies (and (theoremp axioms (form-iff form1 form2))
+                (theoremp axioms (form-iff form2 form3)))
+           (theoremp axioms (form-iff form1 form3)))
+  :use (theoremp-iff-elim-left
+        theoremp-iff-elim-right
+        (:instance theoremp-iff-elim-left
+                   (form1 form2)
+                   (form2 form3))
+        (:instance theoremp-iff-elim-right
+                   (form1 form2)
+                   (form2 form3))
+        theoremp-imp-trans
+        (:instance theoremp-imp-trans
+                   (form1 form3)
+                   (form3 form1))
+        (:instance theoremp-iff-intro
+                   (form2 form3))))
