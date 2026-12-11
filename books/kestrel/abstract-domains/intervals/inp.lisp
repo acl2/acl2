@@ -204,3 +204,21 @@
                   (bound-value (lower interval))))
   :rule-classes ((:rewrite :backchain-limit-lst (0)))
   :by arbitrary-when-exactp)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define get ((interval intervalp))
+  :guard (and (not (emptyp interval))
+              (exactp interval))
+  :returns (value rationalp :rule-classes :type-prescription)
+  :parents (exact)
+  :short "Get the rational contained in an @(see exact) interval."
+  :long
+  (xdoc::topstring-p
+   "Logically, this is @(tsee arbitrary), and it is enabled by default.
+    It differs by requiring the interval to be exact,
+    which makes it faster to execute.")
+  (mbe :logic (arbitrary interval)
+       :exec (bound-value (lower interval)))
+  :inline t
+  :enabled t)

@@ -19,5 +19,4 @@
 (std::defredundant
   :names (exactp
           exact
-          get
           ))

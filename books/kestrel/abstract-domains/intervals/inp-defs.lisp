@@ -12,6 +12,7 @@
 (include-book "bounds/inp-defs")
 (include-book "bounds/consistent-defs")
 (include-book "interval-defs")
+(include-book "exact-defs")
 
 (local (include-book "std/util/defredundant" :dir :system))
 (local (include-book "inp"))
@@ -21,4 +22,5 @@
 (std::defredundant
   :names (inp
           arbitrary
+          get
           ))
