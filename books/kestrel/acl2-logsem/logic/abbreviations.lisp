@@ -957,6 +957,18 @@
 (define .t ()
   :returns (term ltermp)
   :short "The symbol @('t')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is similar to
+     @(tsee qsym-nil), @(tsee qsym-string), and @(tsee qsym-list).
+     Thus, a uniform name for this function would be @('qsym-t').
+     However, given the pervasiveness of @('t'),
+     we prefer the shorter name @('.t'), which mirrors @(tsee .nil),
+     even though, unlike the latter, this is not a logical constant.
+     The shorter name also matches [PDL:7],
+     where @('t') abbreviates @('\'t'),
+     just as @('nil') abbreviates @('\'nil')."))
   (quote-symbol (lisp-lsym "T")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
