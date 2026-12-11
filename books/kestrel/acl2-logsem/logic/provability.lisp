@@ -203,11 +203,11 @@
      and @('theorem') is @($\\phi$).")
    (xdoc::p
     "The @('from-axiom') inference rule is implied by [PDL:2].
-     It makes every formula in @($\\Phi$) provable.")
+     It makes every axiom in the set a theorem.")
    (xdoc::p
     "The @('from-builtin-formula-axiom')
      and @('from-builtin-term-axiom')
-     inference rules say that the built-in axioms are always provable.
+     inference rules say that the built-in axioms are theorems.
      See @(see provability) for a discussion on this.")
    (xdoc::p
     "The @('propositional') inference rule captures
