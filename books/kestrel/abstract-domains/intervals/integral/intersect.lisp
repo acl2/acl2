@@ -21,7 +21,7 @@
 (local (include-book "../bounds/min-max"))
 (local (include-book "../bounds/integral"))
 (local (include-book "../interval"))
-(local (include-book "../subintervalp"))
+(local (include-book "../subinterval"))
 (local (include-book "../intersect"))
 (local (include-book "integral"))
 
@@ -38,7 +38,7 @@
          (intersect (tighten x)
                     (tighten y)))
   :rule-classes nil
-  :enable antisymmetry-of-subintervalp)
+  :enable antisymmetry-of-subinterval)
 
 (defrule intersect-when-integral-equiv-of-arg1-congruence
   (implies (integral-equiv x0 x1)

@@ -8,14 +8,19 @@
 
 (in-package "INTERVAL")
 
-(include-book "bound-defs")
+(include-book "bounds/bound-defs")
+(include-book "bounds/in-defs")
+(include-book "bounds/consistent-defs")
+(include-book "interval-defs")
+(include-book "exact-defs")
 
 (local (include-book "std/util/defredundant" :dir :system))
-(local (include-book "inp"))
+(local (include-book "in"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (std::defredundant
-  :names (lower-inp
-          upper-inp
+  :names (in
+          arbitrary
+          get
           ))

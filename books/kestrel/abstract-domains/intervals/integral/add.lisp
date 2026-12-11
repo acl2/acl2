@@ -14,7 +14,7 @@
 
 (include-book "../interval-defs")
 (include-book "../exact-defs")
-(include-book "../inp-defs")
+(include-book "../in-defs")
 (include-book "../intersect-defs")
 (include-book "../add-defs")
 (include-book "../negate-defs")
@@ -32,8 +32,8 @@
 (local (include-book "../bounds/integral"))
 (local (include-book "../interval"))
 (local (include-book "../exact"))
-(local (include-book "../inp"))
-(local (include-book "../subintervalp"))
+(local (include-book "../in"))
+(local (include-book "../subinterval"))
 (local (include-book "../intersect"))
 (local (include-book "../add"))
 (local (include-book "../negate"))
@@ -59,7 +59,7 @@
    (y intervalp))
   :guard (and (integralp x)
               (integralp y)
-              (inp sum (+ x y)))
+              (in sum (+ x y)))
   :returns (addend integerp :rule-classes :type-prescription)
   :parents (integral-intervals +)
   :short "An integer in the first of two integral intervals
@@ -76,7 +76,7 @@
     Compare @(tsee +-witness), which may return any rational.")
   (iarbitrary (intersect (integral-fix x)
                          (- (exact sum) (integral-fix y))))
-  :guard-hints (("Goal" :in-theory (enable inp-of-arg1-and-+))))
+  :guard-hints (("Goal" :in-theory (enable in-of-arg1-and-+))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -101,20 +101,20 @@
   :rule-classes :congruence
   :enable i+-witness)
 
-(defrule inp-of-i+-witness
+(defrule in-of-i+-witness
   (implies (and (integerp sum)
-                (inp sum (+ (tighten x) (tighten y))))
-           (inp (i+-witness sum x y) x))
+                (in sum (+ (tighten x) (tighten y))))
+           (in (i+-witness sum x y) x))
   :enable (i+-witness
-           inp-of-arg1-and-+))
+           in-of-arg1-and-+))
 
-(defrule inp-of---of-i+-witness
+(defrule in-of---of-i+-witness
   (implies (and (integerp sum)
-                (inp sum (+ (tighten x) (tighten y))))
-           (inp (acl2::- sum (i+-witness sum x y)) y))
+                (in sum (+ (tighten x) (tighten y))))
+           (in (acl2::- sum (i+-witness sum x y)) y))
   :enable (i+-witness
-           inp-of-arg1-and-+)
-  :disable inp-of-iarbitrary-when-subintervalp
-  :use (:instance inp-of-iarbitrary-when-subintervalp
+           in-of-arg1-and-+)
+  :disable in-of-iarbitrary-when-subinterval
+  :use (:instance in-of-iarbitrary-when-subinterval
                   (x (intersect x (+ (exact sum) (tighten (- y)))))
                   (y (+ (exact sum) (tighten (- y))))))

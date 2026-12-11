@@ -15,7 +15,7 @@
 (include-book "bound-defs")
 (include-book "order-defs")
 (include-book "min-max-defs")
-(include-book "inp-defs")
+(include-book "in-defs")
 (include-book "consistent-defs")
 (include-book "complement-defs")
 (include-book "add-defs")
@@ -28,7 +28,7 @@
 (local (include-book "bound"))
 (local (include-book "order"))
 (local (include-book "min-max"))
-(local (include-book "inp"))
+(local (include-book "in"))
 (local (include-book "consistent"))
 (local (include-book "complement"))
 (local (include-book "add"))
@@ -258,17 +258,17 @@
   :enable (lower<=
            upper<=))
 
-(defrule upper-inp-of-arg1-and-bound--
-  (equal (upper-inp r (bound-- x))
-         (lower-inp (acl2::- r) x))
-  :enable (upper-inp
-           lower-inp))
+(defrule upper-in-of-arg1-and-bound--
+  (equal (upper-in r (bound-- x))
+         (lower-in (acl2::- r) x))
+  :enable (upper-in
+           lower-in))
 
-(defrule lower-inp-of-arg1-and-bound--
-  (equal (lower-inp r (bound-- x))
-         (upper-inp (acl2::- r) x))
-  :enable (lower-inp
-           upper-inp))
+(defrule lower-in-of-arg1-and-bound--
+  (equal (lower-in r (bound-- x))
+         (upper-in (acl2::- r) x))
+  :enable (lower-in
+           upper-in))
 
 (defrule consistentp-of-bound---and-bound--
   (equal (consistentp (bound-- upper) (bound-- lower))
@@ -303,12 +303,12 @@
 
 (defruled consistentp-of-arg1-and-bound-+-of-closed-and-bound--
   (equal (consistentp lower (bound-+ (closed sum) (bound-- lower0)))
-         (lower-inp sum (bound-+ lower lower0)))
+         (lower-in sum (bound-+ lower lower0)))
   :enable (consistentp
-           lower-inp))
+           lower-in))
 
 (defruled consistentp-of-bound-+-of-closed-and-bound--
   (equal (consistentp (bound-+ (closed sum) (bound-- upper0)) upper)
-         (upper-inp sum (bound-+ upper upper0)))
+         (upper-in sum (bound-+ upper upper0)))
   :enable (consistentp
-           upper-inp))
+           upper-in))

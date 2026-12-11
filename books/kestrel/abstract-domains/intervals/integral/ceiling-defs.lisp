@@ -12,7 +12,7 @@
 (include-book "../bounds/tighten-defs")
 (include-book "../bounds/round-defs")
 (include-book "../interval-defs")
-(include-book "../inp-defs")
+(include-book "../in-defs")
 (include-book "../intersect-defs")
 
 (local (include-book "std/util/defredundant" :dir :system))

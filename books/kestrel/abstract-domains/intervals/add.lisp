@@ -17,8 +17,8 @@
 (include-book "bounds/add-defs")
 (include-book "interval-defs")
 (include-book "exact-defs")
-(include-book "inp-defs")
-(include-book "subintervalp-defs")
+(include-book "in-defs")
+(include-book "subinterval-defs")
 (include-book "hull-defs")
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
@@ -29,13 +29,13 @@
 (local (include-book "bounds/bound"))
 (local (include-book "bounds/order"))
 (local (include-book "bounds/min-max"))
-(local (include-book "bounds/inp"))
+(local (include-book "bounds/in"))
 (local (include-book "bounds/consistent"))
 (local (include-book "bounds/add"))
 (local (include-book "interval"))
 (local (include-book "exact"))
-(local (include-book "inp"))
-(local (include-book "subintervalp"))
+(local (include-book "in"))
+(local (include-book "subinterval"))
 (local (include-book "hull"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -114,24 +114,24 @@
          (bound-+ (upper x) (upper y)))
   :enable +)
 
-(defrule inp-of-+-and-+
+(defrule in-of-+-and-+
   (implies (and (rationalp a)
                 (rationalp b)
-                (inp (double-rewrite a) x)
-                (inp (double-rewrite b) y))
-           (inp (acl2::+ a b)
-                (+ x y)))
-  :enable inp)
+                (in (double-rewrite a) x)
+                (in (double-rewrite b) y))
+           (in (acl2::+ a b)
+               (+ x y)))
+  :enable in)
 
-(defrule inp-of-arg1-and-+-of-exact
-  (equal (inp r (+ (exact value) y))
-         (inp (acl2::- (rfix r) (rfix value)) y))
-  :enable inp)
+(defrule in-of-arg1-and-+-of-exact
+  (equal (in r (+ (exact value) y))
+         (in (acl2::- (rfix r) (rfix value)) y))
+  :enable in)
 
-(defrule inp-of-arg1-and-+-of-arg1-and-exact
-  (equal (inp r (+ x (exact value)))
-         (inp (acl2::- (rfix r) (rfix value)) x))
-  :enable inp)
+(defrule in-of-arg1-and-+-of-arg1-and-exact
+  (equal (in r (+ x (exact value)))
+         (in (acl2::- (rfix r) (rfix value)) x))
+  :enable in)
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -151,29 +151,29 @@
   :enable equal-of-intervals)
 
 (defruled monotonicity-of-+-left
-  (implies (subintervalp x0 x1)
-           (subintervalp (+ x0 y)
-                         (+ x1 y)))
-  :enable subintervalp)
+  (implies (subinterval x0 x1)
+           (subinterval (+ x0 y)
+                        (+ x1 y)))
+  :enable subinterval)
 
 (defruled monotonicity-of-+-right
-  (implies (subintervalp y0 y1)
-           (subintervalp (+ x y0)
-                         (+ x y1)))
-  :enable subintervalp)
+  (implies (subinterval y0 y1)
+           (subinterval (+ x y0)
+                        (+ x y1)))
+  :enable subinterval)
 
 (defrule monotonicity-of-+
-  (implies (and (subintervalp x0 x1)
-                (subintervalp y0 y1))
-           (subintervalp (+ x0 y0)
-                         (+ x1 y1)))
-  :enable subintervalp)
+  (implies (and (subinterval x0 x1)
+                (subinterval y0 y1))
+           (subinterval (+ x0 y0)
+                        (+ x1 y1)))
+  :enable subinterval)
 
 (defrule monotonicity-of-+-crossed
-  (implies (and (subintervalp x0 y1)
-                (subintervalp y0 x1))
-           (subintervalp (+ x0 y0)
-                         (+ x1 y1)))
+  (implies (and (subinterval x0 y1)
+                (subinterval y0 x1))
+           (subinterval (+ x0 y0)
+                        (+ x1 y1)))
   :disable monotonicity-of-+
   :use (:instance monotonicity-of-+
                   (x1 y1)

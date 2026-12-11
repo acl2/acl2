@@ -15,14 +15,14 @@
 (include-book "kestrel/utilities/polarity" :dir :system)
 
 (include-book "interval-defs")
-(include-book "inp-defs")
+(include-book "in-defs")
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
 (local (acl2::controlled-configuration :hooks nil :type-prescription :none))
 
 (local (include-book "interval"))
-(local (include-book "inp"))
-(local (include-book "subintervalp"))
+(local (include-book "in"))
+(local (include-book "subinterval"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -36,8 +36,8 @@
     It supports the @(tsee extensionality) rule.")
   (forall (r)
     (non-exec
-      (equal (inp r x)
-             (inp r y)))))
+      (equal (in r x)
+             (in r y)))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -95,11 +95,11 @@
                    (x y)
                    (y x))))
 
-(defruledl subintervalp-when-ext-equal
+(defruledl subinterval-when-ext-equal
   (implies (ext-equal x y)
-           (subintervalp x y))
-  :enable (subintervalp-becomes-subintervalp-sk
-           subintervalp-sk
+           (subinterval x y))
+  :enable (subinterval-becomes-subinterval-sk
+           subinterval-sk
            ext-equal-necc))
 
 (defruled ext-equal-becomes-equiv
@@ -111,8 +111,8 @@
      (implies (ext-equal x y)
               (equiv x y))
      :rule-classes nil
-     :enable (antisymmetry-of-subintervalp-weak
-              subintervalp-when-ext-equal))))
+     :enable (antisymmetry-of-subinterval-weak
+              subinterval-when-ext-equal))))
 
 (defruled equiv-becomes-ext-equal
   (equal (equiv x y)
@@ -140,8 +140,8 @@
                 (equiv y$ (double-rewrite y)))
            (equal (equal x y)
                   (let ((arbitrary-r (ext-equal-witness x y)))
-                    (equal (inp arbitrary-r x$)
-                           (inp arbitrary-r y$)))))
+                    (equal (in arbitrary-r x$)
+                           (in arbitrary-r y$)))))
   :use lemma
   :prep-lemmas
   ((defrule lemma
@@ -149,8 +149,8 @@
                    (intervalp y))
               (equal (equal x y)
                      (let ((arbitrary-r (ext-equal-witness x y)))
-                       (equal (inp arbitrary-r x)
-                              (inp arbitrary-r y)))))
+                       (equal (in arbitrary-r x)
+                              (in arbitrary-r y)))))
      :rule-classes nil
      :enable (ext-equal
               equiv)
@@ -164,8 +164,8 @@
                 (equiv y$ (double-rewrite y)))
            (equal (equal x y)
                   (let ((arbitrary-r (ext-equal-witness x y)))
-                    (equal (inp arbitrary-r x$)
-                           (inp arbitrary-r y$)))))
+                    (equal (in arbitrary-r x$)
+                           (in arbitrary-r y$)))))
   :by extensionality-no-backchain-limit)
 
 (defruled extensionality
@@ -175,8 +175,8 @@
                 (equiv y$ (double-rewrite y)))
            (equal (equal x y)
                   (let ((arbitrary-r (ext-equal-witness x y)))
-                    (equal (inp arbitrary-r x$)
-                           (inp arbitrary-r y$)))))
+                    (equal (in arbitrary-r x$)
+                           (in arbitrary-r y$)))))
   :parents (intervals)
   :short "Extensional equality of @(see intervals)."
   :long
@@ -198,7 +198,7 @@
                 (equiv y$ (double-rewrite y)))
            (equal (equal x y)
                   (let ((arbitrary-r (ext-equal-witness x y)))
-                    (equal (inp arbitrary-r x$)
-                           (inp arbitrary-r y$)))))
+                    (equal (in arbitrary-r x$)
+                           (in arbitrary-r y$)))))
   :rule-classes ((:rewrite :backchain-limit-lst (nil 1 1 nil nil)))
   :by extensionality-no-backchain-limit)

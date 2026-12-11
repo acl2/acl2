@@ -15,8 +15,8 @@
 (include-book "../bounds/bound-defs")
 (include-book "../interval-defs")
 (include-book "../exact-defs")
-(include-book "../inp-defs")
-(include-book "../subintervalp-defs")
+(include-book "../in-defs")
+(include-book "../subinterval-defs")
 (include-book "integral-defs")
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
@@ -25,13 +25,13 @@
 (local (include-book "kestrel/utilities/arith-fix-and-equiv" :dir :system))
 
 (local (include-book "../bounds/bound"))
-(local (include-book "../bounds/inp"))
+(local (include-book "../bounds/in"))
 (local (include-book "../bounds/integral"))
 (local (include-book "../bounds/tighten"))
 (local (include-book "../interval"))
 (local (include-book "../exact"))
-(local (include-book "../inp"))
-(local (include-book "../subintervalp"))
+(local (include-book "../in"))
+(local (include-book "../subinterval"))
 (local (include-book "integral"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -70,28 +70,28 @@
   :rule-classes :congruence
   :enable iarbitrary)
 
-(defrule inp-of-iarbitrary
-  (equal (inp (iarbitrary interval) interval)
+(defrule in-of-iarbitrary
+  (equal (in (iarbitrary interval) interval)
          (not (equal (tighten interval) (empty))))
-  :disable inp-of-arg1-and-tighten
-  :use ((:instance inp-of-arg1-and-tighten
+  :disable in-of-arg1-and-tighten
+  :use ((:instance in-of-arg1-and-tighten
                    (i (iarbitrary interval)))
         (:instance lemma
                    (interval (tighten interval))))
   :prep-lemmas
   ((defrule lemma
      (implies (integralp interval)
-              (equal (inp (iarbitrary interval) interval)
+              (equal (in (iarbitrary interval) interval)
                      (not (equal interval (empty)))))
      :rule-classes nil
      :enable (iarbitrary
-              inp
+              in
               bound-closedp-when-bound-integralp))))
 
-(defrule inp-of-iarbitrary-when-subintervalp
-  (implies (and (subintervalp x y)
+(defrule in-of-iarbitrary-when-subinterval
+  (implies (and (subinterval x y)
                 (not (equal (tighten x) (empty))))
-           (inp (iarbitrary x) y)))
+           (in (iarbitrary x) y)))
 
 (defruled iarbitrary-when-exactp
   (implies (and (exactp interval)

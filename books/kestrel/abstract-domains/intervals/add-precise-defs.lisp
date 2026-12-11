@@ -10,7 +10,7 @@
 
 (include-book "interval-defs")
 (include-book "exact-defs")
-(include-book "inp-defs")
+(include-book "in-defs")
 (include-book "intersect-defs")
 (include-book "add-defs")
 (include-book "negate-defs")

@@ -14,7 +14,7 @@
 
 (include-book "interval-defs")
 (include-book "exact-defs")
-(include-book "inp-defs")
+(include-book "in-defs")
 (include-book "intersect-defs")
 (include-book "add-defs")
 (include-book "negate-defs")
@@ -28,25 +28,25 @@
 (local (include-book "bounds/bound"))
 (local (include-book "bounds/order"))
 (local (include-book "bounds/min-max"))
-(local (include-book "bounds/inp"))
+(local (include-book "bounds/in"))
 (local (include-book "bounds/consistent"))
 (local (include-book "bounds/add"))
 (local (include-book "bounds/negate"))
 (local (include-book "interval"))
 (local (include-book "exact"))
-(local (include-book "inp"))
-(local (include-book "subintervalp"))
+(local (include-book "in"))
+(local (include-book "subinterval"))
 (local (include-book "intersect"))
 (local (include-book "add"))
 (local (include-book "negate"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defruled inp-of-arg1-and-+
-  (equal (inp sum (+ x y))
+(defruled in-of-arg1-and-+
+  (equal (in sum (+ x y))
          (not (equal (intersect x (+ (exact sum) (- y)))
                      (empty))))
-  :enable (inp
+  :enable (in
            not
            equal-of-intersect-and-empty
            consistentp-of-arg1-and-bound-+-of-closed-and-bound--
@@ -58,7 +58,7 @@
   ((sum rationalp)
    (x intervalp)
    (y intervalp))
-  :guard (inp sum (+ x y))
+  :guard (in sum (+ x y))
   :returns (addend rationalp :rule-classes :type-prescription)
   :parents (+)
   :short "A rational in the first of two intervals
@@ -71,7 +71,7 @@
     So every rational in a sum of intervals
     is the sum of a rational from each.")
   (arbitrary (intersect x (- (exact sum) y)))
-  :guard-hints (("Goal" :in-theory (enable inp-of-arg1-and-+))))
+  :guard-hints (("Goal" :in-theory (enable in-of-arg1-and-+))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -96,19 +96,19 @@
   :rule-classes :congruence
   :enable +-witness)
 
-(defrule inp-of-+-witness
-  (implies (inp sum (+ x y))
-           (inp (+-witness sum x y) x))
+(defrule in-of-+-witness
+  (implies (in sum (+ x y))
+           (in (+-witness sum x y) x))
   :enable (+-witness
-           inp-of-arg1-and-+))
+           in-of-arg1-and-+))
 
-(defrule inp-of---of-+-witness
+(defrule in-of---of-+-witness
   (implies (and (rationalp sum)
-                (inp sum (+ x y)))
-           (inp (acl2::- sum (+-witness sum x y)) y))
+                (in sum (+ x y)))
+           (in (acl2::- sum (+-witness sum x y)) y))
   :enable (+-witness
-           inp-of-arg1-and-+)
-  :disable inp-of-arbitrary-when-subintervalp
-  :use (:instance inp-of-arbitrary-when-subintervalp
+           in-of-arg1-and-+)
+  :disable in-of-arbitrary-when-subinterval
+  :use (:instance in-of-arbitrary-when-subinterval
                   (x (intersect x (+ (exact sum) (- y))))
                   (y (+ (exact sum) (- y)))))

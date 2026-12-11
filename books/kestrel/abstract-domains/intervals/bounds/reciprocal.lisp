@@ -14,7 +14,7 @@
 
 (include-book "bound-defs")
 (include-book "order-defs")
-(include-book "inp-defs")
+(include-book "in-defs")
 (include-book "consistent-defs")
 (include-book "negate-defs")
 
@@ -27,7 +27,7 @@
 
 (local (include-book "bound"))
 (local (include-book "order"))
-(local (include-book "inp"))
+(local (include-book "in"))
 (local (include-book "consistent"))
 (local (include-book "negate"))
 
@@ -195,43 +195,43 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule upper-inp-of-arg1-and-bound-/-when-lower<=
+(defrule upper-in-of-arg1-and-bound-/-when-lower<=
   (implies (lower<= (closed 0) x)
-           (equal (upper-inp r (bound-/ x))
+           (equal (upper-in r (bound-/ x))
                   (or (<= (rfix r) 0)
-                      (lower-inp (acl2::/ r) x))))
-  :enable (upper-inp
-           lower-inp
+                      (lower-in (acl2::/ r) x))))
+  :enable (upper-in
+           lower-in
            lower<=
            bound-/))
 
-(defrule upper-inp-of-arg1-and-bound-/-when-not-lower<=
+(defrule upper-in-of-arg1-and-bound-/-when-not-lower<=
   (implies (not (lower<= (closed 0) x))
-           (equal (upper-inp r (bound-/ x))
+           (equal (upper-in r (bound-/ x))
                   (and (< (rfix r) 0)
-                       (lower-inp (acl2::/ r) x))))
-  :enable (upper-inp
-           lower-inp
+                       (lower-in (acl2::/ r) x))))
+  :enable (upper-in
+           lower-in
            lower<=
            bound-/))
 
-(defrule lower-inp-of-arg1-and-bound-/-when-upper<=
+(defrule lower-in-of-arg1-and-bound-/-when-upper<=
   (implies (upper<= x (closed 0))
-           (equal (lower-inp r (bound-/ x))
+           (equal (lower-in r (bound-/ x))
                   (or (<= 0 (rfix r))
-                      (upper-inp (acl2::/ r) x))))
-  :enable (lower-inp
-           upper-inp
+                      (upper-in (acl2::/ r) x))))
+  :enable (lower-in
+           upper-in
            upper<=
            bound-/))
 
-(defrule lower-inp-of-arg1-and-bound-/-when-not-upper<=
+(defrule lower-in-of-arg1-and-bound-/-when-not-upper<=
   (implies (not (upper<= x (closed 0)))
-           (equal (lower-inp r (bound-/ x))
+           (equal (lower-in r (bound-/ x))
                   (and (< 0 (rfix r))
-                       (upper-inp (acl2::/ r) x))))
-  :enable (lower-inp
-           upper-inp
+                       (upper-in (acl2::/ r) x))))
+  :enable (lower-in
+           upper-in
            upper<=
            bound-/))
 

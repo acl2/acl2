@@ -18,8 +18,8 @@
 (include-book "bounds/negate-defs")
 (include-book "interval-defs")
 (include-book "exact-defs")
-(include-book "inp-defs")
-(include-book "subintervalp-defs")
+(include-book "in-defs")
+(include-book "subinterval-defs")
 (include-book "intersect-defs")
 (include-book "hull-defs")
 (include-book "add-defs")
@@ -32,14 +32,14 @@
 (local (include-book "bounds/bound"))
 (local (include-book "bounds/order"))
 (local (include-book "bounds/min-max"))
-(local (include-book "bounds/inp"))
+(local (include-book "bounds/in"))
 (local (include-book "bounds/consistent"))
 (local (include-book "bounds/add"))
 (local (include-book "bounds/negate"))
 (local (include-book "interval"))
 (local (include-book "exact"))
-(local (include-book "inp"))
-(local (include-book "subintervalp"))
+(local (include-book "in"))
+(local (include-book "subinterval"))
 (local (include-book "extensionality"))
 (local (include-book "intersect"))
 (local (include-book "hull"))
@@ -131,10 +131,10 @@
          (bound-- (lower x)))
   :enable -)
 
-(defrule inp-of-arg1-and--
-  (equal (inp r (- x))
-         (inp (acl2::- r) x))
-  :enable inp)
+(defrule in-of-arg1-and--
+  (equal (in r (- x))
+         (in (acl2::- r) x))
+  :enable in)
 
 (defrule --of--
   (equal (- (- x))
@@ -154,10 +154,10 @@
   :enable (exactp
            bound-equiv))
 
-(defrule subintervalp-of---and--
-  (equal (subintervalp (- x) (- y))
-         (subintervalp x y))
-  :enable subintervalp)
+(defrule subinterval-of---and--
+  (equal (subinterval (- x) (- y))
+         (subinterval x y))
+  :enable subinterval)
 
 (defrule --of-empty
   (equal (- (empty))

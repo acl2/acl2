@@ -9,7 +9,7 @@
 (in-package "INTERVAL")
 
 (include-book "../interval-defs")
-(include-book "../inp-defs")
+(include-book "../in-defs")
 (include-book "../multiply-defs")
 (include-book "integral-defs")
 

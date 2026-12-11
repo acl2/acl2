@@ -14,7 +14,7 @@
 
 (include-book "bound-defs")
 (include-book "min-max-defs")
-(include-book "inp-defs")
+(include-book "in-defs")
 (include-book "add-defs")
 (include-book "negate-defs")
 (include-book "multiply-defs")
@@ -29,7 +29,7 @@
 
 (local (include-book "bound"))
 (local (include-book "min-max"))
-(local (include-book "inp"))
+(local (include-book "in"))
 (local (include-book "add"))
 (local (include-book "negate"))
 (local (include-book "multiply"))
@@ -148,30 +148,30 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule lower-inp-of-floor-when-bound-integralp
+(defrule lower-in-of-floor-when-bound-integralp
   (implies (and (bound-integralp bound)
                 (rationalp r)
-                (lower-inp (double-rewrite r) bound))
-           (lower-inp (acl2::floor r 1) bound))
+                (lower-in (double-rewrite r) bound))
+           (lower-in (acl2::floor r 1) bound))
   :enable (bound-integralp
-           lower-inp
+           lower-in
            acl2::<-of-floor-arg1))
 
-(defrule lower-inp-of-ceiling
+(defrule lower-in-of-ceiling
   (implies (and (rationalp r)
-                (lower-inp (double-rewrite r) bound))
-           (lower-inp (acl2::ceiling r 1) bound))
-  :enable lower-inp)
+                (lower-in (double-rewrite r) bound))
+           (lower-in (acl2::ceiling r 1) bound))
+  :enable lower-in)
 
-(defrule upper-inp-of-floor
+(defrule upper-in-of-floor
   (implies (and (rationalp r)
-                (upper-inp (double-rewrite r) bound))
-           (upper-inp (acl2::floor r 1) bound))
-  :enable upper-inp)
+                (upper-in (double-rewrite r) bound))
+           (upper-in (acl2::floor r 1) bound))
+  :enable upper-in)
 
-(defrule upper-inp-of-ceiling-when-bound-integralp
+(defrule upper-in-of-ceiling-when-bound-integralp
   (implies (and (bound-integralp bound)
                 (rationalp r)
-                (upper-inp (double-rewrite r) bound))
-           (upper-inp (acl2::ceiling r 1) bound))
-  :enable upper-inp)
+                (upper-in (double-rewrite r) bound))
+           (upper-in (acl2::ceiling r 1) bound))
+  :enable upper-in)

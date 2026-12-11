@@ -15,7 +15,7 @@
 (include-book "bound-defs")
 (include-book "order-defs")
 (include-book "min-max-defs")
-(include-book "inp-defs")
+(include-book "in-defs")
 (include-book "consistent-defs")
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
@@ -26,7 +26,7 @@
 (local (include-book "bound"))
 (local (include-book "order"))
 (local (include-book "min-max"))
-(local (include-book "inp"))
+(local (include-book "in"))
 (local (include-book "consistent"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -211,14 +211,14 @@
                     (bound-+ x1 y1)))
   :enable lower<=)
 
-(defrule lower-inp-of-+-and-bound-+
+(defrule lower-in-of-+-and-bound-+
   (implies (and (rationalp a)
                 (rationalp b)
-                (lower-inp (double-rewrite a) x)
-                (lower-inp (double-rewrite b) y))
-           (lower-inp (acl2::+ a b)
-                      (bound-+ x y)))
-  :enable lower-inp)
+                (lower-in (double-rewrite a) x)
+                (lower-in (double-rewrite b) y))
+           (lower-in (acl2::+ a b)
+                     (bound-+ x y)))
+  :enable lower-in)
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -241,14 +241,14 @@
                     (bound-+ x1 y1)))
   :enable upper<=)
 
-(defrule upper-inp-of-+-and-bound-+
+(defrule upper-in-of-+-and-bound-+
   (implies (and (rationalp a)
                 (rationalp b)
-                (upper-inp (double-rewrite a) x)
-                (upper-inp (double-rewrite b) y))
-           (upper-inp (acl2::+ a b)
-                      (bound-+ x y)))
-  :enable upper-inp)
+                (upper-in (double-rewrite a) x)
+                (upper-in (double-rewrite b) y))
+           (upper-in (acl2::+ a b)
+                     (bound-+ x y)))
+  :enable upper-in)
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -261,25 +261,25 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule lower-inp-of-arg1-and-bound-+-of-closed
-  (equal (lower-inp r (bound-+ (closed value) y))
-         (lower-inp (acl2::- (rfix r) (rfix value)) y))
-  :enable lower-inp)
+(defrule lower-in-of-arg1-and-bound-+-of-closed
+  (equal (lower-in r (bound-+ (closed value) y))
+         (lower-in (acl2::- (rfix r) (rfix value)) y))
+  :enable lower-in)
 
-(defrule lower-inp-of-arg1-and-bound-+-of-arg1-and-closed
-  (equal (lower-inp r (bound-+ x (closed value)))
-         (lower-inp (acl2::- (rfix r) (rfix value)) x))
-  :enable lower-inp)
+(defrule lower-in-of-arg1-and-bound-+-of-arg1-and-closed
+  (equal (lower-in r (bound-+ x (closed value)))
+         (lower-in (acl2::- (rfix r) (rfix value)) x))
+  :enable lower-in)
 
-(defrule upper-inp-of-arg1-and-bound-+-of-closed
-  (equal (upper-inp r (bound-+ (closed value) y))
-         (upper-inp (acl2::- (rfix r) (rfix value)) y))
-  :enable upper-inp)
+(defrule upper-in-of-arg1-and-bound-+-of-closed
+  (equal (upper-in r (bound-+ (closed value) y))
+         (upper-in (acl2::- (rfix r) (rfix value)) y))
+  :enable upper-in)
 
-(defrule upper-inp-of-arg1-and-bound-+-of-arg1-and-closed
-  (equal (upper-inp r (bound-+ x (closed value)))
-         (upper-inp (acl2::- (rfix r) (rfix value)) x))
-  :enable upper-inp)
+(defrule upper-in-of-arg1-and-bound-+-of-arg1-and-closed
+  (equal (upper-in r (bound-+ x (closed value)))
+         (upper-in (acl2::- (rfix r) (rfix value)) x))
+  :enable upper-in)
 
 ;;;;;;;;;;;;;;;;;;;;
 

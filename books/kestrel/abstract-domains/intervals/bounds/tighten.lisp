@@ -15,7 +15,7 @@
 (include-book "bound-defs")
 (include-book "order-defs")
 (include-book "min-max-defs")
-(include-book "inp-defs")
+(include-book "in-defs")
 (include-book "consistent-defs")
 (include-book "negate-defs")
 (include-book "integral-defs")
@@ -31,7 +31,7 @@
 (local (include-book "bound"))
 (local (include-book "order"))
 (local (include-book "min-max"))
-(local (include-book "inp"))
+(local (include-book "in"))
 (local (include-book "consistent"))
 (local (include-book "negate"))
 (local (include-book "integral"))
@@ -163,27 +163,27 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule lower-inp-of-arg1-and-lower-tighten
+(defrule lower-in-of-arg1-and-lower-tighten
   (implies (integerp i)
-           (equal (lower-inp i (lower-tighten bound))
-                  (lower-inp i bound)))
+           (equal (lower-in i (lower-tighten bound))
+                  (lower-in i bound)))
   :enable (lower-tighten
-           lower-inp
+           lower-in
            not))
 
-(defruledl lower<=-becomes-lower-inp-when-bound-closedp
+(defruledl lower<=-becomes-lower-in-when-bound-closedp
   (implies (bound-closedp y)
            (equal (lower<= x y)
-                  (lower-inp (bound-value y) x)))
+                  (lower-in (bound-value y) x)))
   :enable (lower<=
-           lower-inp))
+           lower-in))
 
 (defrule lower<=-of-lower-tighten-when-bound-integralp
   (implies (bound-integralp y)
            (equal (lower<= (lower-tighten x) y)
                   (lower<= x y)))
   :enable (bound-integralp
-           lower<=-becomes-lower-inp-when-bound-closedp
+           lower<=-becomes-lower-in-when-bound-closedp
            lower<=))
 
 (defrule lower<=-of-arg1-and-lower-tighten
@@ -194,19 +194,19 @@
                   (x y)
                   (y (lower-tighten y))))
 
-(defruled lower-inp-when-lower-inp-of-arg1-and-lower-tighten
-  (implies (lower-inp r (lower-tighten bound))
-           (lower-inp r bound))
-  :disable lower-inp-when-lower<=
-  :use (:instance lower-inp-when-lower<=
+(defruled lower-in-when-lower-in-of-arg1-and-lower-tighten
+  (implies (lower-in r (lower-tighten bound))
+           (lower-in r bound))
+  :disable lower-in-when-lower<=
+  :use (:instance lower-in-when-lower<=
                   (x bound)
                   (y (lower-tighten bound))))
 
-(defrule lower-inp-when-lower-inp-of-arg1-and-lower-tighten-forward-chaining
-  (implies (lower-inp r (lower-tighten bound))
-           (lower-inp r bound))
+(defrule lower-in-when-lower-in-of-arg1-and-lower-tighten-forward-chaining
+  (implies (lower-in r (lower-tighten bound))
+           (lower-in r bound))
   :rule-classes :forward-chaining
-  :by lower-inp-when-lower-inp-of-arg1-and-lower-tighten)
+  :by lower-in-when-lower-in-of-arg1-and-lower-tighten)
 
 (defrule monotonicity-of-lower-tighten
   (implies (lower<= x y)
@@ -321,28 +321,28 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule upper-inp-of-arg1-and-upper-tighten
+(defrule upper-in-of-arg1-and-upper-tighten
   (implies (integerp i)
-           (equal (upper-inp i (upper-tighten bound))
-                  (upper-inp i bound)))
+           (equal (upper-in i (upper-tighten bound))
+                  (upper-in i bound)))
   :enable (upper-tighten
-           upper-inp
+           upper-in
            not
            acl2::<-of-floor-arg1))
 
-(defruledl upper<=-becomes-upper-inp-when-bound-closedp
+(defruledl upper<=-becomes-upper-in-when-bound-closedp
   (implies (bound-closedp x)
            (equal (upper<= x y)
-                  (upper-inp (bound-value x) y)))
+                  (upper-in (bound-value x) y)))
   :enable (upper<=
-           upper-inp))
+           upper-in))
 
 (defrule upper<=-of-arg1-and-upper-tighten-when-bound-integralp
   (implies (bound-integralp x)
            (equal (upper<= x (upper-tighten y))
                   (upper<= x y)))
   :enable (bound-integralp
-           upper<=-becomes-upper-inp-when-bound-closedp
+           upper<=-becomes-upper-in-when-bound-closedp
            upper<=))
 
 (defrule upper<=-of-upper-tighten
@@ -353,19 +353,19 @@
                   (x (upper-tighten x))
                   (y x)))
 
-(defruled upper-inp-when-upper-inp-of-arg1-and-upper-tighten
-  (implies (upper-inp r (upper-tighten bound))
-           (upper-inp r bound))
-  :disable upper-inp-when-upper<=
-  :use (:instance upper-inp-when-upper<=
+(defruled upper-in-when-upper-in-of-arg1-and-upper-tighten
+  (implies (upper-in r (upper-tighten bound))
+           (upper-in r bound))
+  :disable upper-in-when-upper<=
+  :use (:instance upper-in-when-upper<=
                   (x (upper-tighten bound))
                   (y bound)))
 
-(defrule upper-inp-when-upper-inp-of-arg1-and-upper-tighten-forward-chaining
-  (implies (upper-inp r (upper-tighten bound))
-           (upper-inp r bound))
+(defrule upper-in-when-upper-in-of-arg1-and-upper-tighten-forward-chaining
+  (implies (upper-in r (upper-tighten bound))
+           (upper-in r bound))
   :rule-classes :forward-chaining
-  :by upper-inp-when-upper-inp-of-arg1-and-upper-tighten)
+  :by upper-in-when-upper-in-of-arg1-and-upper-tighten)
 
 (defrule monotonicity-of-upper-tighten
   (implies (upper<= x y)
@@ -420,12 +420,12 @@
   :by consistentp-when-consistentp-of-tighten)
 
 (defrule consistentp-of-lower-tighten-and-upper-tighten-when-integerp
-  (implies (and (lower-inp i lower)
-                (upper-inp i upper)
+  (implies (and (lower-in i lower)
+                (upper-in i upper)
                 (integerp i))
            (consistentp (lower-tighten lower) (upper-tighten upper)))
-  :disable consistentp-when-lower-inp-and-upper-inp
-  :use (:instance consistentp-when-lower-inp-and-upper-inp
+  :disable consistentp-when-lower-in-and-upper-in
+  :use (:instance consistentp-when-lower-in-and-upper-in
                   (r i)
                   (lower (lower-tighten lower))
                   (upper (upper-tighten upper))))

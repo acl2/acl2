@@ -11,7 +11,7 @@
 (include-book "bound-defs")
 (include-book "order-defs")
 (include-book "min-max-defs")
-(include-book "inp-defs")
+(include-book "in-defs")
 (include-book "consistent-defs")
 (include-book "complement-defs")
 (include-book "add-defs")

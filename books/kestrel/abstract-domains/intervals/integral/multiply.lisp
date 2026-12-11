@@ -13,7 +13,7 @@
 (include-book "xdoc/constructors" :dir :system)
 
 (include-book "../interval-defs")
-(include-book "../inp-defs")
+(include-book "../in-defs")
 (include-book "../multiply-defs")
 (include-book "integral-defs")
 
@@ -26,7 +26,7 @@
 
 (local (include-book "../bounds/integral"))
 (local (include-book "../interval"))
-(local (include-book "../inp"))
+(local (include-book "../in"))
 (local (include-book "../multiply"))
 (local (include-book "integral"))
 (local (include-book "intersect"))
@@ -128,7 +128,7 @@
    (y intervalp))
   :guard (and (integralp x)
               (integralp y)
-              (inp product (* x y)))
+              (in product (* x y)))
   :returns (factor integerp :rule-classes :type-prescription)
   :parents (integral-intervals *)
   :short "An integer in the first of two integral intervals
@@ -161,7 +161,7 @@
    (y intervalp))
   :guard (and (integralp x)
               (integralp y)
-              (inp product (* x y)))
+              (in product (* x y)))
   :returns (factor integerp :rule-classes :type-prescription)
   :parents (integral-intervals *)
   :short "An integer in the second of two integral intervals
@@ -190,7 +190,7 @@
    (y intervalp))
   :guard (and (integralp x)
               (integralp y)
-              (inp product (* x y)))
+              (in product (* x y)))
   :returns (factor integerp :rule-classes :type-prescription)
   :parents (integral-intervals *)
   :short "An integer in the first of two integral intervals
@@ -219,7 +219,7 @@
    (y intervalp))
   :guard (and (integralp x)
               (integralp y)
-              (inp product (* x y)))
+              (in product (* x y)))
   :returns (factor integerp :rule-classes :type-prescription)
   :parents (integral-intervals *)
   :short "An integer in the second of two integral intervals
@@ -330,36 +330,36 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule inp-of-i*-below-witness-left
-  (implies (inp product (* (tighten x) (tighten y)))
-           (inp (i*-below-witness-left product x y) x))
+(defrule in-of-i*-below-witness-left
+  (implies (in product (* (tighten x) (tighten y)))
+           (in (i*-below-witness-left product x y) x))
   :enable (i*-below-witness-left
-           inp-of-floor-when-inp-of-arg1-and-tighten
-           inp-of-ceiling-when-inp-of-arg1-and-tighten))
+           in-of-floor-when-in-of-arg1-and-tighten
+           in-of-ceiling-when-in-of-arg1-and-tighten))
 
-(defrule inp-of-i*-below-witness-right
-  (implies (inp product (* (tighten x) (tighten y)))
-           (inp (i*-below-witness-right product x y) y))
+(defrule in-of-i*-below-witness-right
+  (implies (in product (* (tighten x) (tighten y)))
+           (in (i*-below-witness-right product x y) y))
   :enable (i*-below-witness-right
-           inp-of-floor-when-inp-of-arg1-and-tighten
-           inp-of-ceiling-when-inp-of-arg1-and-tighten))
+           in-of-floor-when-in-of-arg1-and-tighten
+           in-of-ceiling-when-in-of-arg1-and-tighten))
 
-(defrule inp-of-i*-above-witness-left
-  (implies (inp product (* (tighten x) (tighten y)))
-           (inp (i*-above-witness-left product x y) x))
+(defrule in-of-i*-above-witness-left
+  (implies (in product (* (tighten x) (tighten y)))
+           (in (i*-above-witness-left product x y) x))
   :enable (i*-above-witness-left
-           inp-of-floor-when-inp-of-arg1-and-tighten
-           inp-of-ceiling-when-inp-of-arg1-and-tighten))
+           in-of-floor-when-in-of-arg1-and-tighten
+           in-of-ceiling-when-in-of-arg1-and-tighten))
 
-(defrule inp-of-i*-above-witness-right
-  (implies (inp product (* (tighten x) (tighten y)))
-           (inp (i*-above-witness-right product x y) y))
+(defrule in-of-i*-above-witness-right
+  (implies (in product (* (tighten x) (tighten y)))
+           (in (i*-above-witness-right product x y) y))
   :enable (i*-above-witness-right
-           inp-of-floor-when-inp-of-arg1-and-tighten
-           inp-of-ceiling-when-inp-of-arg1-and-tighten))
+           in-of-floor-when-in-of-arg1-and-tighten
+           in-of-ceiling-when-in-of-arg1-and-tighten))
 
 (defrule <=-of-*-of-i*-below-witnesses
-  (implies (inp product (* (tighten x) (tighten y)))
+  (implies (in product (* (tighten x) (tighten y)))
            (<= (acl2::* (i*-below-witness-left product x y)
                         (i*-below-witness-right product x y))
                (rfix product)))
@@ -371,7 +371,7 @@
                   (b (*-witness-right product (tighten x) (tighten y)))))
 
 (defrule <=-of-arg1-and-*-of-i*-above-witnesses
-  (implies (inp product (* (tighten x) (tighten y)))
+  (implies (in product (* (tighten x) (tighten y)))
            (<= (rfix product)
                (acl2::* (i*-above-witness-left product x y)
                         (i*-above-witness-right product x y))))

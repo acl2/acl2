@@ -18,8 +18,8 @@
 (include-book "../bounds/round-defs")
 (include-book "../interval-defs")
 (include-book "../exact-defs")
-(include-book "../inp-defs")
-(include-book "../subintervalp-defs")
+(include-book "../in-defs")
+(include-book "../subinterval-defs")
 (include-book "../intersect-defs")
 (include-book "../negate-defs")
 (include-book "integral-defs")
@@ -33,7 +33,7 @@
 (local (include-book "kestrel/utilities/arith-fix-and-equiv" :dir :system))
 
 (local (include-book "../bounds/bound"))
-(local (include-book "../bounds/inp"))
+(local (include-book "../bounds/in"))
 (local (include-book "../bounds/consistent"))
 (local (include-book "../bounds/negate"))
 (local (include-book "../bounds/integral"))
@@ -41,8 +41,8 @@
 (local (include-book "../bounds/round"))
 (local (include-book "../interval"))
 (local (include-book "../exact"))
-(local (include-book "../inp"))
-(local (include-book "../subintervalp"))
+(local (include-book "../in"))
+(local (include-book "../subinterval"))
 (local (include-book "../intersect"))
 (local (include-book "../negate"))
 (local (include-book "integral"))
@@ -156,20 +156,20 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule inp-of-ceiling-and-ceiling
+(defrule in-of-ceiling-and-ceiling
   (implies (and (rationalp r)
-                (inp (double-rewrite r) x))
-           (inp (acl2::ceiling r 1)
-                (ceiling x)))
+                (in (double-rewrite r) x))
+           (in (acl2::ceiling r 1)
+               (ceiling x)))
   :enable (ceiling
-           inp))
+           in))
 
 (defrule monotonicity-of-ceiling
-  (implies (subintervalp x y)
-           (subintervalp (ceiling x)
-                         (ceiling y)))
+  (implies (subinterval x y)
+           (subinterval (ceiling x)
+                        (ceiling y)))
   :enable (ceiling
-           subintervalp))
+           subinterval))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -187,22 +187,22 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defrulel not-equal-of-intersect-and-empty-when-inp-of-arg1-and-ceiling
+(defrulel not-equal-of-intersect-and-empty-when-in-of-arg1-and-ceiling
   (implies (and (integerp i)
-                (inp i (ceiling x)))
+                (in i (ceiling x)))
            (not (equal (intersect x (interval (open (acl2::+ -1 i))
                                               (closed i)))
                        (empty))))
   :enable (ceiling
-           inp
+           in
            equal-of-intersect-and-empty
-           upper-inp-of-arg1-and-bound-ceiling
+           upper-in-of-arg1-and-bound-ceiling
            consistentp-of-arg1-and-closed))
 
 (define ceiling-witness
   ((i integerp)
    (x intervalp))
-  :guard (inp i (ceiling x))
+  :guard (in i (ceiling x))
   :returns (r rationalp :rule-classes :type-prescription)
   :parents (ceiling)
   :short "A rational in an interval whose ceiling is a given integer."
@@ -232,15 +232,15 @@
   :rule-classes :congruence
   :enable ceiling-witness)
 
-(defrule inp-of-ceiling-witness
+(defrule in-of-ceiling-witness
   (implies (and (integerp i)
-                (inp i (ceiling x)))
-           (inp (ceiling-witness i x) x))
+                (in i (ceiling x)))
+           (in (ceiling-witness i x) x))
   :enable ceiling-witness)
 
 (defrule ceiling-of-ceiling-witness
   (implies (and (integerp i)
-                (inp i (ceiling x)))
+                (in i (ceiling x)))
            (equal (acl2::ceiling (ceiling-witness i x) 1)
                   i))
   :enable ceiling-witness
@@ -251,8 +251,8 @@
   ((defrule lemma
      (implies (and (integerp i)
                    (rationalp r)
-                   (inp r (interval (open (acl2::+ -1 i))
-                                    (closed i))))
+                   (in r (interval (open (acl2::+ -1 i))
+                                   (closed i))))
               (equal (acl2::ceiling r 1)
                      i))
      :rule-classes nil)))

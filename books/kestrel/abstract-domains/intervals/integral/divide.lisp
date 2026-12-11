@@ -15,8 +15,8 @@
 (include-book "../bounds/bound-defs")
 (include-book "../interval-defs")
 (include-book "../exact-defs")
-(include-book "../inp-defs")
-(include-book "../subintervalp-defs")
+(include-book "../in-defs")
+(include-book "../subinterval-defs")
 (include-book "../intersect-defs")
 (include-book "../hull-defs")
 (include-book "../negate-defs")
@@ -39,15 +39,15 @@
 
 (local (include-book "../bounds/bound"))
 (local (include-book "../bounds/order"))
-(local (include-book "../bounds/inp"))
+(local (include-book "../bounds/in"))
 (local (include-book "../bounds/consistent"))
 (local (include-book "../bounds/negate"))
 (local (include-book "../bounds/integral"))
 (local (include-book "../bounds/tighten"))
 (local (include-book "../interval"))
 (local (include-book "../exact"))
-(local (include-book "../inp"))
-(local (include-book "../subintervalp"))
+(local (include-book "../in"))
+(local (include-book "../subinterval"))
 (local (include-book "../intersect"))
 (local (include-book "../hull"))
 (local (include-book "../negate"))
@@ -224,82 +224,82 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defruledl not-equal-of-arg1-and-exact-when-not-inp
-  (implies (not (inp value (double-rewrite x)))
+(defruledl not-equal-of-arg1-and-exact-when-not-in
+  (implies (not (in value (double-rewrite x)))
            (not (equal x (exact value)))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defruledl upper<=-of-upper-and-closed-0-when-not-inp-of-0
-  (implies (and (not (inp 0 x))
+(defruledl upper<=-of-upper-and-closed-0-when-not-in-of-0
+  (implies (and (not (in 0 x))
                 (not (equal x (empty)))
                 (not (lower<= (closed 0) (lower x))))
            (upper<= (upper x) (closed 0)))
-  :enable (inp
+  :enable (in
            lower<=
            upper<=
-           lower-inp
-           upper-inp))
+           lower-in
+           upper-in))
 
-(defruledl inp-of-/-of-*-witness-right-of-arg1-and-/-when-not-inp-of-0
-  (implies (and (inp product (* x (/ y)))
-                (not (inp 0 y)))
-           (inp (acl2::/ (*-witness-right product x (/ y)))
-                y))
+(defruledl in-of-/-of-*-witness-right-of-arg1-and-/-when-not-in-of-0
+  (implies (and (in product (* x (/ y)))
+                (not (in 0 y)))
+           (in (acl2::/ (*-witness-right product x (/ y)))
+               y))
   :cases ((equal y (empty)))
-  :enable upper<=-of-upper-and-closed-0-when-not-inp-of-0)
+  :enable upper<=-of-upper-and-closed-0-when-not-in-of-0)
 
-(defruledl not-equal-of-*-witness-right-of-arg1-and-/-and-0-when-not-inp-of-0
-  (implies (and (inp product (* x (/ y)))
-                (not (inp 0 y)))
+(defruledl not-equal-of-*-witness-right-of-arg1-and-/-and-0-when-not-in-of-0
+  (implies (and (in product (* x (/ y)))
+                (not (in 0 y)))
            (not (equal (*-witness-right product x (/ y)) 0)))
-  :enable upper<=-of-upper-and-closed-0-when-not-inp-of-0)
+  :enable upper<=-of-upper-and-closed-0-when-not-in-of-0)
 
 ;;;;;;;;;;;;;;;;;;;;
 
 ;; An element of a hull is at or above some element of one of the two
 ;; intervals, and at or below some element of one of them.
 
-(defruledl not-equal-of-intersect-and-empty-when-inp-of-hull-below
+(defruledl not-equal-of-intersect-and-empty-when-in-of-hull-below
   (implies (and (rationalp r)
-                (inp r (hull x y))
+                (in r (hull x y))
                 (equal (intersect y (interval nil (closed r))) (empty)))
            (not (equal (intersect x (interval nil (closed r))) (empty))))
-  :disable inp-of-arg1-and-intersect
-  :use ((:instance inp-of-arg1-and-hull-when-inp-left-and-inp-right
+  :disable in-of-arg1-and-intersect
+  :use ((:instance in-of-arg1-and-hull-when-in-left-and-in-right
                    (a (arbitrary x))
                    (b (arbitrary y)))
-        (:instance inp-of-arg1-and-intersect
+        (:instance in-of-arg1-and-intersect
                    (y (interval nil (closed r))))
-        (:instance inp-of-arg1-and-intersect
+        (:instance in-of-arg1-and-intersect
                    (x y)
                    (y (interval nil (closed r))))
-        (:instance inp-of-arg1-and-intersect
+        (:instance in-of-arg1-and-intersect
                    (r (arbitrary x))
                    (y (interval nil (closed r))))
-        (:instance inp-of-arg1-and-intersect
+        (:instance in-of-arg1-and-intersect
                    (r (arbitrary y))
                    (x y)
                    (y (interval nil (closed r))))))
 
-(defruledl not-equal-of-intersect-and-empty-when-inp-of-hull-above
+(defruledl not-equal-of-intersect-and-empty-when-in-of-hull-above
   (implies (and (rationalp r)
-                (inp r (hull x y))
+                (in r (hull x y))
                 (equal (intersect y (interval (closed r) nil)) (empty)))
            (not (equal (intersect x (interval (closed r) nil)) (empty))))
-  :disable inp-of-arg1-and-intersect
-  :use ((:instance inp-of-arg1-and-hull-when-inp-left-and-inp-right
+  :disable in-of-arg1-and-intersect
+  :use ((:instance in-of-arg1-and-hull-when-in-left-and-in-right
                    (a (arbitrary x))
                    (b (arbitrary y)))
-        (:instance inp-of-arg1-and-intersect
+        (:instance in-of-arg1-and-intersect
                    (y (interval (closed r) nil)))
-        (:instance inp-of-arg1-and-intersect
+        (:instance in-of-arg1-and-intersect
                    (x y)
                    (y (interval (closed r) nil)))
-        (:instance inp-of-arg1-and-intersect
+        (:instance in-of-arg1-and-intersect
                    (r (arbitrary x))
                    (y (interval (closed r) nil)))
-        (:instance inp-of-arg1-and-intersect
+        (:instance in-of-arg1-and-intersect
                    (r (arbitrary y))
                    (x y)
                    (y (interval (closed r) nil)))))
@@ -324,19 +324,19 @@
   (implies (and (bound-integralp bound)
                 (integerp i))
            (equal (lower<= (closed i) bound)
-                  (not (lower-inp (acl2::+ -1 i) bound))))
+                  (not (lower-in (acl2::+ -1 i) bound))))
   :enable (bound-integralp
            lower<=
-           lower-inp))
+           lower-in))
 
 (defruledl upper<=-of-arg1-and-closed-when-bound-integralp
   (implies (and (bound-integralp bound)
                 (integerp i))
            (equal (upper<= bound (closed i))
-                  (not (upper-inp (acl2::+ 1 i) bound))))
+                  (not (upper-in (acl2::+ 1 i) bound))))
   :enable (bound-integralp
            upper<=
-           upper-inp))
+           upper-in))
 
 (defruledl intersect-of-interval-nil-closed--1-when-lower<=
   (implies (lower<= (closed 1) (lower x))
@@ -350,15 +350,15 @@
   (implies (lower<= (closed 1) (lower x))
            (equal (intersect (interval (closed 1) nil) x)
                   (fix x)))
-  :enable (intersect-when-subintervalp-arg2-arg1
-           subintervalp))
+  :enable (intersect-when-subinterval-arg2-arg1
+           subinterval))
 
 (defruledl intersect-of-interval-nil-closed--1-when-upper<=
   (implies (upper<= (upper x) (closed -1))
            (equal (intersect (interval nil (closed -1)) x)
                   (fix x)))
-  :enable (intersect-when-subintervalp-arg2-arg1
-           subintervalp))
+  :enable (intersect-when-subinterval-arg2-arg1
+           subinterval))
 
 (defruledl intersect-of-interval-closed-1-nil-when-upper<=
   (implies (upper<= (upper x) (closed -1))
@@ -376,8 +376,8 @@
    (y intervalp))
   :guard (and (integralp x)
               (integralp y)
-              (not (inp 0 y))
-              (inp quotient (/ x y)))
+              (not (in 0 y))
+              (in quotient (/ x y)))
   :returns (dividend integerp :rule-classes :type-prescription)
   :parents (integral-intervals /)
   :short "An integer in the first of two integral intervals
@@ -406,8 +406,8 @@
    (y intervalp))
   :guard (and (integralp x)
               (integralp y)
-              (not (inp 0 y))
-              (inp quotient (/ x y)))
+              (not (in 0 y))
+              (in quotient (/ x y)))
   :returns (divisor integerp :rule-classes :type-prescription)
   :parents (integral-intervals /)
   :short "An integer in the second of two integral intervals
@@ -433,7 +433,7 @@
   (("Goal"
     :in-theory
     (enable
-     not-equal-of-*-witness-right-of-arg1-and-/-and-0-when-not-inp-of-0))))
+     not-equal-of-*-witness-right-of-arg1-and-/-and-0-when-not-in-of-0))))
 
 (define i/-above-witness-left
   ((quotient rationalp)
@@ -441,8 +441,8 @@
    (y intervalp))
   :guard (and (integralp x)
               (integralp y)
-              (not (inp 0 y))
-              (inp quotient (/ x y)))
+              (not (in 0 y))
+              (in quotient (/ x y)))
   :returns (dividend integerp :rule-classes :type-prescription)
   :parents (integral-intervals /)
   :short "An integer in the first of two integral intervals
@@ -471,8 +471,8 @@
    (y intervalp))
   :guard (and (integralp x)
               (integralp y)
-              (not (inp 0 y))
-              (inp quotient (/ x y)))
+              (not (in 0 y))
+              (in quotient (/ x y)))
   :returns (divisor integerp :rule-classes :type-prescription)
   :parents (integral-intervals /)
   :short "An integer in the second of two integral intervals
@@ -498,7 +498,7 @@
   (("Goal"
     :in-theory
     (enable
-     not-equal-of-*-witness-right-of-arg1-and-/-and-0-when-not-inp-of-0))))
+     not-equal-of-*-witness-right-of-arg1-and-/-and-0-when-not-in-of-0))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -588,89 +588,89 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule inp-of-i/-below-witness-left
-  (implies (inp quotient (* (tighten x) (/ (tighten y))))
-           (inp (i/-below-witness-left quotient x y) x))
+(defrule in-of-i/-below-witness-left
+  (implies (in quotient (* (tighten x) (/ (tighten y))))
+           (in (i/-below-witness-left quotient x y) x))
   :enable (i/-below-witness-left
-           inp-of-floor-when-inp-of-arg1-and-tighten
-           inp-of-ceiling-when-inp-of-arg1-and-tighten))
+           in-of-floor-when-in-of-arg1-and-tighten
+           in-of-ceiling-when-in-of-arg1-and-tighten))
 
-(defrule inp-of-i/-below-witness-right
-  (implies (and (inp quotient (* (tighten x) (/ (tighten y))))
-                (not (inp 0 y)))
-           (inp (i/-below-witness-right quotient x y) y))
+(defrule in-of-i/-below-witness-right
+  (implies (and (in quotient (* (tighten x) (/ (tighten y))))
+                (not (in 0 y)))
+           (in (i/-below-witness-right quotient x y) y))
   :enable (i/-below-witness-right
-           inp-of-/-of-*-witness-right-of-arg1-and-/-when-not-inp-of-0
-           inp-of-floor-when-inp-of-arg1-and-tighten
-           inp-of-ceiling-when-inp-of-arg1-and-tighten))
+           in-of-/-of-*-witness-right-of-arg1-and-/-when-not-in-of-0
+           in-of-floor-when-in-of-arg1-and-tighten
+           in-of-ceiling-when-in-of-arg1-and-tighten))
 
-(defrule inp-of-i/-above-witness-left
-  (implies (inp quotient (* (tighten x) (/ (tighten y))))
-           (inp (i/-above-witness-left quotient x y) x))
+(defrule in-of-i/-above-witness-left
+  (implies (in quotient (* (tighten x) (/ (tighten y))))
+           (in (i/-above-witness-left quotient x y) x))
   :enable (i/-above-witness-left
-           inp-of-floor-when-inp-of-arg1-and-tighten
-           inp-of-ceiling-when-inp-of-arg1-and-tighten))
+           in-of-floor-when-in-of-arg1-and-tighten
+           in-of-ceiling-when-in-of-arg1-and-tighten))
 
-(defrule inp-of-i/-above-witness-right
-  (implies (and (inp quotient (* (tighten x) (/ (tighten y))))
-                (not (inp 0 y)))
-           (inp (i/-above-witness-right quotient x y) y))
+(defrule in-of-i/-above-witness-right
+  (implies (and (in quotient (* (tighten x) (/ (tighten y))))
+                (not (in 0 y)))
+           (in (i/-above-witness-right quotient x y) y))
   :enable (i/-above-witness-right
-           inp-of-/-of-*-witness-right-of-arg1-and-/-when-not-inp-of-0
-           inp-of-floor-when-inp-of-arg1-and-tighten
-           inp-of-ceiling-when-inp-of-arg1-and-tighten))
+           in-of-/-of-*-witness-right-of-arg1-and-/-when-not-in-of-0
+           in-of-floor-when-in-of-arg1-and-tighten
+           in-of-ceiling-when-in-of-arg1-and-tighten))
 
 (defrule <=-of-*-of-i/-below-witnesses
-  (implies (and (inp quotient (* (tighten x) (/ (tighten y))))
-                (not (inp 0 y)))
+  (implies (and (in quotient (* (tighten x) (/ (tighten y))))
+                (not (in 0 y)))
            (<= (acl2::* (i/-below-witness-left quotient x y)
                         (acl2::/ (i/-below-witness-right quotient x y)))
                (rfix quotient)))
   :rule-classes :linear
   :enable (i/-below-witness-left
            i/-below-witness-right
-           inp-of-/-of-*-witness-right-of-arg1-and-/-when-not-inp-of-0
-           not-equal-of-*-witness-right-of-arg1-and-/-and-0-when-not-inp-of-0)
+           in-of-/-of-*-witness-right-of-arg1-and-/-when-not-in-of-0
+           not-equal-of-*-witness-right-of-arg1-and-/-and-0-when-not-in-of-0)
   :disable acl2::equal-of-0-and-floor-gen
   :use ((:instance <=-of-*-of-/-of-floor-or-ceiling-and-*-of-/
                    (a (*-witness-left quotient (tighten x) (/ (tighten y))))
                    (b (acl2::/ (*-witness-right quotient
                                                 (tighten x)
                                                 (/ (tighten y))))))
-        (:instance inp-of-floor-when-inp-of-arg1-and-tighten
+        (:instance in-of-floor-when-in-of-arg1-and-tighten
                    (r (acl2::/ (*-witness-right quotient
                                                 (tighten x)
                                                 (/ (tighten y)))))
                    (interval y))
-        (:instance inp-of-ceiling-when-inp-of-arg1-and-tighten
+        (:instance in-of-ceiling-when-in-of-arg1-and-tighten
                    (r (acl2::/ (*-witness-right quotient
                                                 (tighten x)
                                                 (/ (tighten y)))))
                    (interval y))))
 
 (defrule <=-of-arg1-and-*-of-i/-above-witnesses
-  (implies (and (inp quotient (* (tighten x) (/ (tighten y))))
-                (not (inp 0 y)))
+  (implies (and (in quotient (* (tighten x) (/ (tighten y))))
+                (not (in 0 y)))
            (<= (rfix quotient)
                (acl2::* (i/-above-witness-left quotient x y)
                         (acl2::/ (i/-above-witness-right quotient x y)))))
   :rule-classes :linear
   :enable (i/-above-witness-left
            i/-above-witness-right
-           inp-of-/-of-*-witness-right-of-arg1-and-/-when-not-inp-of-0
-           not-equal-of-*-witness-right-of-arg1-and-/-and-0-when-not-inp-of-0)
+           in-of-/-of-*-witness-right-of-arg1-and-/-when-not-in-of-0
+           not-equal-of-*-witness-right-of-arg1-and-/-and-0-when-not-in-of-0)
   :disable acl2::equal-of-0-and-floor-gen
   :use ((:instance <=-of-*-of-/-and-*-of-/-of-ceiling-or-floor
                    (a (*-witness-left quotient (tighten x) (/ (tighten y))))
                    (b (acl2::/ (*-witness-right quotient
                                                 (tighten x)
                                                 (/ (tighten y))))))
-        (:instance inp-of-floor-when-inp-of-arg1-and-tighten
+        (:instance in-of-floor-when-in-of-arg1-and-tighten
                    (r (acl2::/ (*-witness-right quotient
                                                 (tighten x)
                                                 (/ (tighten y)))))
                    (interval y))
-        (:instance inp-of-ceiling-when-inp-of-arg1-and-tighten
+        (:instance in-of-ceiling-when-in-of-arg1-and-tighten
                    (r (acl2::/ (*-witness-right quotient
                                                 (tighten x)
                                                 (/ (tighten y)))))
@@ -771,15 +771,15 @@
   :disable (--of-tighten
             --of-intersect))
 
-(defruled ifloor-when-not-inp-of-0
-  (implies (not (inp 0 y))
+(defruled ifloor-when-not-in-of-0
+  (implies (not (in 0 y))
            (equal (ifloor x y)
                   (floor (/ (tighten x) (tighten y)))))
   :cases ((equal (tighten y) (empty))
           (lower<= (closed 1) (lower (tighten y)))
           (upper<= (upper (tighten y)) (closed -1)))
   :enable (ifloor
-           inp
+           in
            lower<=-of-closed-when-bound-integralp
            upper<=-of-arg1-and-closed-when-bound-integralp
            bound-integralp-of-lower-when-integralp
@@ -813,41 +813,41 @@
      :enable (equal-of-intersect-and-empty
               consistentp-of-closed
               consistentp-of-arg1-and-closed
-              not-equal-of-arg1-and-exact-when-not-inp
+              not-equal-of-arg1-and-exact-when-not-in
               equal-of-exact-0-when-lower<=-and-upper<=
               lower<=-of-closed-when-bound-integralp
               upper<=-of-arg1-and-closed-when-bound-integralp))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule inp-of-floor-and-ifloor
+(defrule in-of-floor-and-ifloor
   (implies (and (integerp a)
                 (integerp b)
                 (not (equal b 0))
-                (inp (double-rewrite a) x)
-                (inp (double-rewrite b) y))
-           (inp (acl2::floor a b)
-                (ifloor x y)))
+                (in (double-rewrite a) x)
+                (in (double-rewrite b) y))
+           (in (acl2::floor a b)
+               (ifloor x y)))
   :use lemma
   :prep-lemmas
   ((defrule lemma
      (implies (and (integerp a)
                    (integerp b)
                    (not (equal b 0))
-                   (inp a x)
-                   (inp b y))
-              (inp (acl2::floor (acl2::* a (acl2::/ b)) 1)
-                   (ifloor x y)))
+                   (in a x)
+                   (in b y))
+              (in (acl2::floor (acl2::* a (acl2::/ b)) 1)
+                  (ifloor x y)))
      :rule-classes nil
      :cases ((<= 1 b))
      :enable ifloor
      :disable acl2::floor-of-*-of-/-and-1)))
 
 (defrule monotonicity-of-ifloor
-  (implies (and (subintervalp x0 x1)
-                (subintervalp y0 y1))
-           (subintervalp (ifloor x0 y0)
-                         (ifloor x1 y1)))
+  (implies (and (subinterval x0 x1)
+                (subinterval y0 y1))
+           (subinterval (ifloor x0 y0)
+                        (ifloor x1 y1)))
   :enable ifloor)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -858,7 +858,7 @@
    (y intervalp))
   :guard (and (integralp x)
               (integralp y)
-              (inp i (ifloor x y)))
+              (in i (ifloor x y)))
   :returns (dividend integerp :rule-classes :type-prescription)
   :parents (ifloor)
   :short "An integer in the first of two integral intervals
@@ -892,7 +892,7 @@
    (y intervalp))
   :guard (and (integralp x)
               (integralp y)
-              (inp i (ifloor x y)))
+              (in i (ifloor x y)))
   :returns (divisor integerp :rule-classes :type-prescription)
   :parents (ifloor)
   :short "A nonzero integer in the second of two integral intervals
@@ -927,7 +927,7 @@
    (y intervalp))
   :guard (and (integralp x)
               (integralp y)
-              (inp i (ifloor x y)))
+              (in i (ifloor x y)))
   :returns (dividend integerp :rule-classes :type-prescription)
   :parents (ifloor)
   :short "An integer in the first of two integral intervals
@@ -961,7 +961,7 @@
    (y intervalp))
   :guard (and (integralp x)
               (integralp y)
-              (inp i (ifloor x y)))
+              (in i (ifloor x y)))
   :returns (divisor integerp :rule-classes :type-prescription)
   :parents (ifloor)
   :short "A nonzero integer in the second of two integral intervals
@@ -1036,14 +1036,14 @@
   (integralp (ifloor-divisors quotients x y))
   :enable ifloor-divisors)
 
-(defrulel inp-of-0-and-ifloor-divisors
-  (not (inp 0 (ifloor-divisors quotients x y)))
+(defrulel in-of-0-and-ifloor-divisors
+  (not (in 0 (ifloor-divisors quotients x y)))
   :enable ifloor-divisors)
 
-(defrulel inp-when-inp-of-ifloor-divisors
-  (implies (and (inp i (ifloor-divisors quotients x y))
+(defrulel in-when-in-of-ifloor-divisors
+  (implies (and (in i (ifloor-divisors quotients x y))
                 (integerp i))
-           (inp i y))
+           (in i y))
   :rule-classes nil
   :enable ifloor-divisors)
 
@@ -1061,31 +1061,31 @@
   :rule-classes :congruence
   :enable ifloor-quotient)
 
-(defrulel inp-of-ifloor-quotient
+(defrulel in-of-ifloor-quotient
   (implies (and (integralp quotients)
                 (not (equal (intersect
                              (floor (/ (tighten x)
                                        (ifloor-divisors quotients x y)))
                              quotients)
                             (empty))))
-           (inp (ifloor-quotient quotients x y)
-                (* (tighten x) (/ (ifloor-divisors quotients x y)))))
+           (in (ifloor-quotient quotients x y)
+               (* (tighten x) (/ (ifloor-divisors quotients x y)))))
   :enable ifloor-quotient)
 
-(defrulel inp-of-floor-of-ifloor-quotient
+(defrulel in-of-floor-of-ifloor-quotient
   (implies (and (integralp quotients)
                 (not (equal (intersect
                              (floor (/ (tighten x)
                                        (ifloor-divisors quotients x y)))
                              quotients)
                             (empty))))
-           (inp (acl2::floor (ifloor-quotient quotients x y) 1)
-                quotients))
+           (in (acl2::floor (ifloor-quotient quotients x y) 1)
+               quotients))
   :enable ifloor-quotient)
 
-(defruledl not-equal-of-intersect-and-empty-when-inp-of-ifloor-below
+(defruledl not-equal-of-intersect-and-empty-when-in-of-ifloor-below
   (implies (and (integerp i)
-                (inp i (ifloor x y)))
+                (in i (ifloor x y)))
            (not (equal (intersect
                         (floor
                          (/ (tighten x)
@@ -1096,7 +1096,7 @@
                        (empty))))
   :enable (ifloor
            ifloor-divisors)
-  :use (:instance not-equal-of-intersect-and-empty-when-inp-of-hull-below
+  :use (:instance not-equal-of-intersect-and-empty-when-in-of-hull-below
                   (r i)
                   (x (floor (/ (tighten x)
                                (intersect (tighten y)
@@ -1105,9 +1105,9 @@
                                (intersect (tighten y)
                                           (interval (closed 1) nil)))))))
 
-(defruledl not-equal-of-intersect-and-empty-when-inp-of-ifloor-above
+(defruledl not-equal-of-intersect-and-empty-when-in-of-ifloor-above
   (implies (and (integerp i)
-                (inp i (ifloor x y)))
+                (in i (ifloor x y)))
            (not (equal (intersect
                         (floor
                          (/ (tighten x)
@@ -1118,7 +1118,7 @@
                        (empty))))
   :enable (ifloor
            ifloor-divisors)
-  :use (:instance not-equal-of-intersect-and-empty-when-inp-of-hull-above
+  :use (:instance not-equal-of-intersect-and-empty-when-in-of-hull-above
                   (r i)
                   (x (floor (/ (tighten x)
                                (intersect (tighten y)
@@ -1255,79 +1255,79 @@
            ifloor-quotient
            ifloor-divisors))
 
-(defrule inp-of-ifloor-below-witness-left
+(defrule in-of-ifloor-below-witness-left
   (implies (and (integerp i)
-                (inp i (ifloor x y)))
-           (inp (ifloor-below-witness-left i x y) x))
+                (in i (ifloor x y)))
+           (in (ifloor-below-witness-left i x y) x))
   :enable ifloor-below-witness-left-becomes-i/-below-witness-left
-  :use not-equal-of-intersect-and-empty-when-inp-of-ifloor-below)
+  :use not-equal-of-intersect-and-empty-when-in-of-ifloor-below)
 
-(defrule inp-of-ifloor-below-witness-right
+(defrule in-of-ifloor-below-witness-right
   (implies (and (integerp i)
-                (inp i (ifloor x y)))
-           (inp (ifloor-below-witness-right i x y) y))
+                (in i (ifloor x y)))
+           (in (ifloor-below-witness-right i x y) y))
   :enable ifloor-below-witness-right-becomes-i/-below-witness-right
-  :use (not-equal-of-intersect-and-empty-when-inp-of-ifloor-below
-        (:instance inp-when-inp-of-ifloor-divisors
+  :use (not-equal-of-intersect-and-empty-when-in-of-ifloor-below
+        (:instance in-when-in-of-ifloor-divisors
                    (i (ifloor-below-witness-right i x y))
                    (quotients (interval nil (closed i))))))
 
 (defrule not-equal-of-ifloor-below-witness-right-and-0
   (implies (and (integerp i)
-                (inp i (ifloor x y)))
+                (in i (ifloor x y)))
            (not (equal (ifloor-below-witness-right i x y) 0)))
   :enable ifloor-below-witness-right-becomes-i/-below-witness-right
-  :disable inp-of-i/-below-witness-right
-  :use (not-equal-of-intersect-and-empty-when-inp-of-ifloor-below
-        (:instance inp-of-i/-below-witness-right
+  :disable in-of-i/-below-witness-right
+  :use (not-equal-of-intersect-and-empty-when-in-of-ifloor-below
+        (:instance in-of-i/-below-witness-right
                    (quotient
                     (ifloor-quotient (interval nil (closed i)) x y))
                    (y (ifloor-divisors (interval nil (closed i)) x y)))))
 
-(defrule inp-of-ifloor-above-witness-left
+(defrule in-of-ifloor-above-witness-left
   (implies (and (integerp i)
-                (inp i (ifloor x y)))
-           (inp (ifloor-above-witness-left i x y) x))
+                (in i (ifloor x y)))
+           (in (ifloor-above-witness-left i x y) x))
   :enable ifloor-above-witness-left-becomes-i/-above-witness-left
-  :use not-equal-of-intersect-and-empty-when-inp-of-ifloor-above)
+  :use not-equal-of-intersect-and-empty-when-in-of-ifloor-above)
 
-(defrule inp-of-ifloor-above-witness-right
+(defrule in-of-ifloor-above-witness-right
   (implies (and (integerp i)
-                (inp i (ifloor x y)))
-           (inp (ifloor-above-witness-right i x y) y))
+                (in i (ifloor x y)))
+           (in (ifloor-above-witness-right i x y) y))
   :enable ifloor-above-witness-right-becomes-i/-above-witness-right
-  :use (not-equal-of-intersect-and-empty-when-inp-of-ifloor-above
-        (:instance inp-when-inp-of-ifloor-divisors
+  :use (not-equal-of-intersect-and-empty-when-in-of-ifloor-above
+        (:instance in-when-in-of-ifloor-divisors
                    (i (ifloor-above-witness-right i x y))
                    (quotients (interval (closed i) nil)))))
 
 (defrule not-equal-of-ifloor-above-witness-right-and-0
   (implies (and (integerp i)
-                (inp i (ifloor x y)))
+                (in i (ifloor x y)))
            (not (equal (ifloor-above-witness-right i x y) 0)))
   :enable ifloor-above-witness-right-becomes-i/-above-witness-right
-  :disable inp-of-i/-above-witness-right
-  :use (not-equal-of-intersect-and-empty-when-inp-of-ifloor-above
-        (:instance inp-of-i/-above-witness-right
+  :disable in-of-i/-above-witness-right
+  :use (not-equal-of-intersect-and-empty-when-in-of-ifloor-above
+        (:instance in-of-i/-above-witness-right
                    (quotient
                     (ifloor-quotient (interval (closed i) nil) x y))
                    (y (ifloor-divisors (interval (closed i) nil) x y)))))
 
 (defrule <=-of-floor-of-ifloor-below-witnesses
   (implies (and (integerp i)
-                (inp i (ifloor x y)))
+                (in i (ifloor x y)))
            (<= (acl2::floor (ifloor-below-witness-left i x y)
                             (ifloor-below-witness-right i x y))
                i))
   :rule-classes :linear
   :enable (ifloor-below-witness-left-becomes-i/-below-witness-left
            ifloor-below-witness-right-becomes-i/-below-witness-right)
-  :disable (inp-of-floor-of-ifloor-quotient
+  :disable (in-of-floor-of-ifloor-quotient
             not-equal-of-ifloor-below-witness-right-and-0
             acl2::floor-weak-monotone)
-  :use (not-equal-of-intersect-and-empty-when-inp-of-ifloor-below
+  :use (not-equal-of-intersect-and-empty-when-in-of-ifloor-below
         not-equal-of-ifloor-below-witness-right-and-0
-        (:instance inp-of-floor-of-ifloor-quotient
+        (:instance in-of-floor-of-ifloor-quotient
                    (quotients (interval nil (closed i))))
         (:instance acl2::floor-weak-monotone
                    (i1 (acl2::*
@@ -1338,19 +1338,19 @@
 
 (defrule <=-of-arg1-and-floor-of-ifloor-above-witnesses
   (implies (and (integerp i)
-                (inp i (ifloor x y)))
+                (in i (ifloor x y)))
            (<= i
                (acl2::floor (ifloor-above-witness-left i x y)
                             (ifloor-above-witness-right i x y))))
   :rule-classes :linear
   :enable (ifloor-above-witness-left-becomes-i/-above-witness-left
            ifloor-above-witness-right-becomes-i/-above-witness-right)
-  :disable (inp-of-floor-of-ifloor-quotient
+  :disable (in-of-floor-of-ifloor-quotient
             not-equal-of-ifloor-above-witness-right-and-0
             acl2::floor-weak-monotone)
-  :use (not-equal-of-intersect-and-empty-when-inp-of-ifloor-above
+  :use (not-equal-of-intersect-and-empty-when-in-of-ifloor-above
         not-equal-of-ifloor-above-witness-right-and-0
-        (:instance inp-of-floor-of-ifloor-quotient
+        (:instance in-of-floor-of-ifloor-quotient
                    (quotients (interval (closed i) nil)))
         (:instance acl2::floor-weak-monotone
                    (i1 (ifloor-quotient (interval (closed i) nil) x y))
@@ -1364,33 +1364,33 @@
 (verify-guards ifloor-below-witness-left
   :hints (("Goal"
            :in-theory (e/d (ifloor-divisors)
-                           (inp-of-ifloor-quotient))
-           :use (not-equal-of-intersect-and-empty-when-inp-of-ifloor-below
-                 (:instance inp-of-ifloor-quotient
+                           (in-of-ifloor-quotient))
+           :use (not-equal-of-intersect-and-empty-when-in-of-ifloor-below
+                 (:instance in-of-ifloor-quotient
                             (quotients (interval nil (closed i))))))))
 
 (verify-guards ifloor-below-witness-right
   :hints (("Goal"
            :in-theory (e/d (ifloor-divisors)
-                           (inp-of-ifloor-quotient))
-           :use (not-equal-of-intersect-and-empty-when-inp-of-ifloor-below
-                 (:instance inp-of-ifloor-quotient
+                           (in-of-ifloor-quotient))
+           :use (not-equal-of-intersect-and-empty-when-in-of-ifloor-below
+                 (:instance in-of-ifloor-quotient
                             (quotients (interval nil (closed i))))))))
 
 (verify-guards ifloor-above-witness-left
   :hints (("Goal"
            :in-theory (e/d (ifloor-divisors)
-                           (inp-of-ifloor-quotient))
-           :use (not-equal-of-intersect-and-empty-when-inp-of-ifloor-above
-                 (:instance inp-of-ifloor-quotient
+                           (in-of-ifloor-quotient))
+           :use (not-equal-of-intersect-and-empty-when-in-of-ifloor-above
+                 (:instance in-of-ifloor-quotient
                             (quotients (interval (closed i) nil)))))))
 
 (verify-guards ifloor-above-witness-right
   :hints (("Goal"
            :in-theory (e/d (ifloor-divisors)
-                           (inp-of-ifloor-quotient))
-           :use (not-equal-of-intersect-and-empty-when-inp-of-ifloor-above
-                 (:instance inp-of-ifloor-quotient
+                           (in-of-ifloor-quotient))
+           :use (not-equal-of-intersect-and-empty-when-in-of-ifloor-above
+                 (:instance in-of-ifloor-quotient
                             (quotients (interval (closed i) nil)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1491,15 +1491,15 @@
   :disable (--of-tighten
             --of-intersect))
 
-(defruled itruncate-when-not-inp-of-0
-  (implies (not (inp 0 y))
+(defruled itruncate-when-not-in-of-0
+  (implies (not (in 0 y))
            (equal (itruncate x y)
                   (truncate (/ (tighten x) (tighten y)))))
   :cases ((equal (tighten y) (empty))
           (lower<= (closed 1) (lower (tighten y)))
           (upper<= (upper (tighten y)) (closed -1)))
   :enable (itruncate
-           inp
+           in
            lower<=-of-closed-when-bound-integralp
            upper<=-of-arg1-and-closed-when-bound-integralp
            bound-integralp-of-lower-when-integralp
@@ -1533,41 +1533,41 @@
      :enable (equal-of-intersect-and-empty
               consistentp-of-closed
               consistentp-of-arg1-and-closed
-              not-equal-of-arg1-and-exact-when-not-inp
+              not-equal-of-arg1-and-exact-when-not-in
               equal-of-exact-0-when-lower<=-and-upper<=
               lower<=-of-closed-when-bound-integralp
               upper<=-of-arg1-and-closed-when-bound-integralp))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule inp-of-truncate-and-itruncate
+(defrule in-of-truncate-and-itruncate
   (implies (and (integerp a)
                 (integerp b)
                 (not (equal b 0))
-                (inp (double-rewrite a) x)
-                (inp (double-rewrite b) y))
-           (inp (acl2::truncate a b)
-                (itruncate x y)))
+                (in (double-rewrite a) x)
+                (in (double-rewrite b) y))
+           (in (acl2::truncate a b)
+               (itruncate x y)))
   :use lemma
   :prep-lemmas
   ((defrule lemma
      (implies (and (integerp a)
                    (integerp b)
                    (not (equal b 0))
-                   (inp a x)
-                   (inp b y))
-              (inp (acl2::truncate (acl2::* a (acl2::/ b)) 1)
-                   (itruncate x y)))
+                   (in a x)
+                   (in b y))
+              (in (acl2::truncate (acl2::* a (acl2::/ b)) 1)
+                  (itruncate x y)))
      :rule-classes nil
      :cases ((<= 1 b))
      :enable itruncate
      :disable truncate-of-*-of-/-and-1)))
 
 (defrule monotonicity-of-itruncate
-  (implies (and (subintervalp x0 x1)
-                (subintervalp y0 y1))
-           (subintervalp (itruncate x0 y0)
-                         (itruncate x1 y1)))
+  (implies (and (subinterval x0 x1)
+                (subinterval y0 y1))
+           (subinterval (itruncate x0 y0)
+                        (itruncate x1 y1)))
   :enable itruncate)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1578,7 +1578,7 @@
    (y intervalp))
   :guard (and (integralp x)
               (integralp y)
-              (inp i (itruncate x y)))
+              (in i (itruncate x y)))
   :returns (dividend integerp :rule-classes :type-prescription)
   :parents (itruncate)
   :short "An integer in the first of two integral intervals
@@ -1612,7 +1612,7 @@
    (y intervalp))
   :guard (and (integralp x)
               (integralp y)
-              (inp i (itruncate x y)))
+              (in i (itruncate x y)))
   :returns (divisor integerp :rule-classes :type-prescription)
   :parents (itruncate)
   :short "A nonzero integer in the second of two integral intervals
@@ -1647,7 +1647,7 @@
    (y intervalp))
   :guard (and (integralp x)
               (integralp y)
-              (inp i (itruncate x y)))
+              (in i (itruncate x y)))
   :returns (dividend integerp :rule-classes :type-prescription)
   :parents (itruncate)
   :short "An integer in the first of two integral intervals
@@ -1681,7 +1681,7 @@
    (y intervalp))
   :guard (and (integralp x)
               (integralp y)
-              (inp i (itruncate x y)))
+              (in i (itruncate x y)))
   :returns (divisor integerp :rule-classes :type-prescription)
   :parents (itruncate)
   :short "A nonzero integer in the second of two integral intervals
@@ -1756,14 +1756,14 @@
   (integralp (itruncate-divisors quotients x y))
   :enable itruncate-divisors)
 
-(defrulel inp-of-0-and-itruncate-divisors
-  (not (inp 0 (itruncate-divisors quotients x y)))
+(defrulel in-of-0-and-itruncate-divisors
+  (not (in 0 (itruncate-divisors quotients x y)))
   :enable itruncate-divisors)
 
-(defrulel inp-when-inp-of-itruncate-divisors
-  (implies (and (inp i (itruncate-divisors quotients x y))
+(defrulel in-when-in-of-itruncate-divisors
+  (implies (and (in i (itruncate-divisors quotients x y))
                 (integerp i))
-           (inp i y))
+           (in i y))
   :rule-classes nil
   :enable itruncate-divisors)
 
@@ -1781,31 +1781,31 @@
   :rule-classes :congruence
   :enable itruncate-quotient)
 
-(defrulel inp-of-itruncate-quotient
+(defrulel in-of-itruncate-quotient
   (implies (and (integralp quotients)
                 (not (equal (intersect
                              (truncate (/ (tighten x)
                                           (itruncate-divisors quotients x y)))
                              quotients)
                             (empty))))
-           (inp (itruncate-quotient quotients x y)
-                (* (tighten x) (/ (itruncate-divisors quotients x y)))))
+           (in (itruncate-quotient quotients x y)
+               (* (tighten x) (/ (itruncate-divisors quotients x y)))))
   :enable itruncate-quotient)
 
-(defrulel inp-of-truncate-of-itruncate-quotient
+(defrulel in-of-truncate-of-itruncate-quotient
   (implies (and (integralp quotients)
                 (not (equal (intersect
                              (truncate (/ (tighten x)
                                           (itruncate-divisors quotients x y)))
                              quotients)
                             (empty))))
-           (inp (acl2::truncate (itruncate-quotient quotients x y) 1)
-                quotients))
+           (in (acl2::truncate (itruncate-quotient quotients x y) 1)
+               quotients))
   :enable itruncate-quotient)
 
-(defruledl not-equal-of-intersect-and-empty-when-inp-of-itruncate-below
+(defruledl not-equal-of-intersect-and-empty-when-in-of-itruncate-below
   (implies (and (integerp i)
-                (inp i (itruncate x y)))
+                (in i (itruncate x y)))
            (not (equal (intersect
                         (truncate
                          (/ (tighten x)
@@ -1816,7 +1816,7 @@
                        (empty))))
   :enable (itruncate
            itruncate-divisors)
-  :use (:instance not-equal-of-intersect-and-empty-when-inp-of-hull-below
+  :use (:instance not-equal-of-intersect-and-empty-when-in-of-hull-below
                   (r i)
                   (x (truncate (/ (tighten x)
                                   (intersect (tighten y)
@@ -1825,9 +1825,9 @@
                                   (intersect (tighten y)
                                              (interval (closed 1) nil)))))))
 
-(defruledl not-equal-of-intersect-and-empty-when-inp-of-itruncate-above
+(defruledl not-equal-of-intersect-and-empty-when-in-of-itruncate-above
   (implies (and (integerp i)
-                (inp i (itruncate x y)))
+                (in i (itruncate x y)))
            (not (equal (intersect
                         (truncate
                          (/ (tighten x)
@@ -1838,7 +1838,7 @@
                        (empty))))
   :enable (itruncate
            itruncate-divisors)
-  :use (:instance not-equal-of-intersect-and-empty-when-inp-of-hull-above
+  :use (:instance not-equal-of-intersect-and-empty-when-in-of-hull-above
                   (r i)
                   (x (truncate (/ (tighten x)
                                   (intersect (tighten y)
@@ -1975,82 +1975,82 @@
            itruncate-quotient
            itruncate-divisors))
 
-(defrule inp-of-itruncate-below-witness-left
+(defrule in-of-itruncate-below-witness-left
   (implies (and (integerp i)
-                (inp i (itruncate x y)))
-           (inp (itruncate-below-witness-left i x y) x))
+                (in i (itruncate x y)))
+           (in (itruncate-below-witness-left i x y) x))
   :enable itruncate-below-witness-left-becomes-i/-below-witness-left
-  :use not-equal-of-intersect-and-empty-when-inp-of-itruncate-below)
+  :use not-equal-of-intersect-and-empty-when-in-of-itruncate-below)
 
-(defrule inp-of-itruncate-below-witness-right
+(defrule in-of-itruncate-below-witness-right
   (implies (and (integerp i)
-                (inp i (itruncate x y)))
-           (inp (itruncate-below-witness-right i x y) y))
+                (in i (itruncate x y)))
+           (in (itruncate-below-witness-right i x y) y))
   :enable itruncate-below-witness-right-becomes-i/-below-witness-right
-  :use (not-equal-of-intersect-and-empty-when-inp-of-itruncate-below
-        (:instance inp-when-inp-of-itruncate-divisors
+  :use (not-equal-of-intersect-and-empty-when-in-of-itruncate-below
+        (:instance in-when-in-of-itruncate-divisors
                    (i (itruncate-below-witness-right i x y))
                    (quotients (interval nil (closed i))))))
 
 (defrule not-equal-of-itruncate-below-witness-right-and-0
   (implies (and (integerp i)
-                (inp i (itruncate x y)))
+                (in i (itruncate x y)))
            (not (equal (itruncate-below-witness-right i x y) 0)))
   :enable itruncate-below-witness-right-becomes-i/-below-witness-right
-  :disable inp-of-i/-below-witness-right
-  :use (not-equal-of-intersect-and-empty-when-inp-of-itruncate-below
-        (:instance inp-of-i/-below-witness-right
+  :disable in-of-i/-below-witness-right
+  :use (not-equal-of-intersect-and-empty-when-in-of-itruncate-below
+        (:instance in-of-i/-below-witness-right
                    (quotient
                     (itruncate-quotient (interval nil (closed i)) x y))
                    (y (itruncate-divisors (interval nil (closed i)) x y)))))
 
-(defrule inp-of-itruncate-above-witness-left
+(defrule in-of-itruncate-above-witness-left
   (implies (and (integerp i)
-                (inp i (itruncate x y)))
-           (inp (itruncate-above-witness-left i x y) x))
+                (in i (itruncate x y)))
+           (in (itruncate-above-witness-left i x y) x))
   :enable itruncate-above-witness-left-becomes-i/-above-witness-left
-  :use not-equal-of-intersect-and-empty-when-inp-of-itruncate-above)
+  :use not-equal-of-intersect-and-empty-when-in-of-itruncate-above)
 
-(defrule inp-of-itruncate-above-witness-right
+(defrule in-of-itruncate-above-witness-right
   (implies (and (integerp i)
-                (inp i (itruncate x y)))
-           (inp (itruncate-above-witness-right i x y) y))
+                (in i (itruncate x y)))
+           (in (itruncate-above-witness-right i x y) y))
   :enable itruncate-above-witness-right-becomes-i/-above-witness-right
-  :use (not-equal-of-intersect-and-empty-when-inp-of-itruncate-above
-        (:instance inp-when-inp-of-itruncate-divisors
+  :use (not-equal-of-intersect-and-empty-when-in-of-itruncate-above
+        (:instance in-when-in-of-itruncate-divisors
                    (i (itruncate-above-witness-right i x y))
                    (quotients (interval (closed i) nil)))))
 
 (defrule not-equal-of-itruncate-above-witness-right-and-0
   (implies (and (integerp i)
-                (inp i (itruncate x y)))
+                (in i (itruncate x y)))
            (not (equal (itruncate-above-witness-right i x y) 0)))
   :enable itruncate-above-witness-right-becomes-i/-above-witness-right
-  :disable inp-of-i/-above-witness-right
-  :use (not-equal-of-intersect-and-empty-when-inp-of-itruncate-above
-        (:instance inp-of-i/-above-witness-right
+  :disable in-of-i/-above-witness-right
+  :use (not-equal-of-intersect-and-empty-when-in-of-itruncate-above
+        (:instance in-of-i/-above-witness-right
                    (quotient
                     (itruncate-quotient (interval (closed i) nil) x y))
                    (y (itruncate-divisors (interval (closed i) nil) x y)))))
 
 (defrule <=-of-truncate-of-itruncate-below-witnesses
   (implies (and (integerp i)
-                (inp i (itruncate x y)))
+                (in i (itruncate x y)))
            (<= (acl2::truncate (itruncate-below-witness-left i x y)
                                (itruncate-below-witness-right i x y))
                i))
   :rule-classes :linear
   :enable (itruncate-below-witness-left-becomes-i/-below-witness-left
            itruncate-below-witness-right-becomes-i/-below-witness-right)
-  :disable (inp-of-truncate-of-itruncate-quotient
+  :disable (in-of-truncate-of-itruncate-quotient
             not-equal-of-itruncate-below-witness-right-and-0
             acl2::<-of-*-of-/-arg1
             acl2::<-of-*-of-/-arg1-alt
             acl2::<-of-*-of-/-arg2
             acl2::<-of-*-of-/-arg2-alt)
-  :use (not-equal-of-intersect-and-empty-when-inp-of-itruncate-below
+  :use (not-equal-of-intersect-and-empty-when-in-of-itruncate-below
         not-equal-of-itruncate-below-witness-right-and-0
-        (:instance inp-of-truncate-of-itruncate-quotient
+        (:instance in-of-truncate-of-itruncate-quotient
                    (quotients (interval nil (closed i))))
         (:instance truncate-weak-monotone
                    (i1 (acl2::*
@@ -2060,22 +2060,22 @@
 
 (defrule <=-of-arg1-and-truncate-of-itruncate-above-witnesses
   (implies (and (integerp i)
-                (inp i (itruncate x y)))
+                (in i (itruncate x y)))
            (<= i
                (acl2::truncate (itruncate-above-witness-left i x y)
                                (itruncate-above-witness-right i x y))))
   :rule-classes :linear
   :enable (itruncate-above-witness-left-becomes-i/-above-witness-left
            itruncate-above-witness-right-becomes-i/-above-witness-right)
-  :disable (inp-of-truncate-of-itruncate-quotient
+  :disable (in-of-truncate-of-itruncate-quotient
             not-equal-of-itruncate-above-witness-right-and-0
             acl2::<-of-*-of-/-arg1
             acl2::<-of-*-of-/-arg1-alt
             acl2::<-of-*-of-/-arg2
             acl2::<-of-*-of-/-arg2-alt)
-  :use (not-equal-of-intersect-and-empty-when-inp-of-itruncate-above
+  :use (not-equal-of-intersect-and-empty-when-in-of-itruncate-above
         not-equal-of-itruncate-above-witness-right-and-0
-        (:instance inp-of-truncate-of-itruncate-quotient
+        (:instance in-of-truncate-of-itruncate-quotient
                    (quotients (interval (closed i) nil)))
         (:instance truncate-weak-monotone
                    (i1 (itruncate-quotient (interval (closed i) nil) x y))
@@ -2088,31 +2088,31 @@
 (verify-guards itruncate-below-witness-left
   :hints (("Goal"
            :in-theory (e/d (itruncate-divisors)
-                           (inp-of-itruncate-quotient))
-           :use (not-equal-of-intersect-and-empty-when-inp-of-itruncate-below
-                 (:instance inp-of-itruncate-quotient
+                           (in-of-itruncate-quotient))
+           :use (not-equal-of-intersect-and-empty-when-in-of-itruncate-below
+                 (:instance in-of-itruncate-quotient
                             (quotients (interval nil (closed i))))))))
 
 (verify-guards itruncate-below-witness-right
   :hints (("Goal"
            :in-theory (e/d (itruncate-divisors)
-                           (inp-of-itruncate-quotient))
-           :use (not-equal-of-intersect-and-empty-when-inp-of-itruncate-below
-                 (:instance inp-of-itruncate-quotient
+                           (in-of-itruncate-quotient))
+           :use (not-equal-of-intersect-and-empty-when-in-of-itruncate-below
+                 (:instance in-of-itruncate-quotient
                             (quotients (interval nil (closed i))))))))
 
 (verify-guards itruncate-above-witness-left
   :hints (("Goal"
            :in-theory (e/d (itruncate-divisors)
-                           (inp-of-itruncate-quotient))
-           :use (not-equal-of-intersect-and-empty-when-inp-of-itruncate-above
-                 (:instance inp-of-itruncate-quotient
+                           (in-of-itruncate-quotient))
+           :use (not-equal-of-intersect-and-empty-when-in-of-itruncate-above
+                 (:instance in-of-itruncate-quotient
                             (quotients (interval (closed i) nil)))))))
 
 (verify-guards itruncate-above-witness-right
   :hints (("Goal"
            :in-theory (e/d (itruncate-divisors)
-                           (inp-of-itruncate-quotient))
-           :use (not-equal-of-intersect-and-empty-when-inp-of-itruncate-above
-                 (:instance inp-of-itruncate-quotient
+                           (in-of-itruncate-quotient))
+           :use (not-equal-of-intersect-and-empty-when-in-of-itruncate-above
+                 (:instance in-of-itruncate-quotient
                             (quotients (interval (closed i) nil)))))))

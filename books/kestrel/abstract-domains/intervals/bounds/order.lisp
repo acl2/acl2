@@ -31,7 +31,7 @@
   (xdoc::topstring-p
    "One lower bound is below another
     when it admits every rational that the other admits
-    (see @(tsee lower-inp)).
+    (see @(tsee lower-in)).
     This is a total order.
     The infinite bound is the least element.
     Of a closed bound and an open bound with the same value,
@@ -167,7 +167,7 @@
   (xdoc::topstring-p
    "One upper bound is below another
     when every rational that it admits is admitted by the other
-    (see @(tsee upper-inp)).
+    (see @(tsee upper-in)).
     This is a total order.
     The infinite bound is the greatest element.
     Of a closed bound and an open bound with the same value,

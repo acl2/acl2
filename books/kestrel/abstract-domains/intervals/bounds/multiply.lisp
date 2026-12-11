@@ -14,7 +14,7 @@
 
 (include-book "bound-defs")
 (include-book "order-defs")
-(include-book "inp-defs")
+(include-book "in-defs")
 (include-book "consistent-defs")
 (include-book "negate-defs")
 (include-book "reciprocal-defs")
@@ -28,7 +28,7 @@
 
 (local (include-book "bound"))
 (local (include-book "order"))
-(local (include-book "inp"))
+(local (include-book "in"))
 (local (include-book "consistent"))
 (local (include-book "negate"))
 (local (include-book "reciprocal"))
@@ -241,28 +241,28 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule lower-inp-of-*-and-bound-*
+(defrule lower-in-of-*-and-bound-*
   (implies (and (rationalp a)
                 (rationalp b)
-                (lower-inp (double-rewrite a) x)
-                (lower-inp (double-rewrite b) y)
+                (lower-in (double-rewrite a) x)
+                (lower-in (double-rewrite b) y)
                 (lower<= (closed 0) x)
                 (lower<= (closed 0) y))
-           (lower-inp (acl2::* a b)
-                      (bound-* x y)))
-  :enable (lower-inp
+           (lower-in (acl2::* a b)
+                     (bound-* x y)))
+  :enable (lower-in
            bound-*))
 
-(defrule upper-inp-of-*-and-bound-*
+(defrule upper-in-of-*-and-bound-*
   (implies (and (rationalp a)
                 (rationalp b)
                 (<= 0 a)
                 (<= 0 b)
-                (upper-inp (double-rewrite a) x)
-                (upper-inp (double-rewrite b) y))
-           (upper-inp (acl2::* a b)
-                      (bound-* x y)))
-  :enable (upper-inp
+                (upper-in (double-rewrite a) x)
+                (upper-in (double-rewrite b) y))
+           (upper-in (acl2::* a b)
+                     (bound-* x y)))
+  :enable (upper-in
            bound-*))
 
 ;;;;;;;;;;;;;;;;;;;;
@@ -320,13 +320,13 @@
            lower<=
            bound-*))
 
-(defrule lower-inp-of-0-and-bound-*
+(defrule lower-in-of-0-and-bound-*
   (implies (and (lower<= (closed 0) x)
                 (lower<= (closed 0) y))
-           (equal (lower-inp 0 (bound-* x y))
-                  (or (lower-inp 0 x)
-                      (lower-inp 0 y))))
-  :enable (lower-inp
+           (equal (lower-in 0 (bound-* x y))
+                  (or (lower-in 0 x)
+                      (lower-in 0 y))))
+  :enable (lower-in
            lower<=
            bound-*))
 
@@ -334,18 +334,18 @@
 
 ;; The product with a positive closed bound.
 
-(defrule lower-inp-of-arg1-and-bound-*-of-closed
+(defrule lower-in-of-arg1-and-bound-*-of-closed
   (implies (< 0 (rfix c))
-           (equal (lower-inp r (bound-* (closed c) y))
-                  (lower-inp (acl2::/ (rfix r) (rfix c)) y)))
-  :enable (lower-inp
+           (equal (lower-in r (bound-* (closed c) y))
+                  (lower-in (acl2::/ (rfix r) (rfix c)) y)))
+  :enable (lower-in
            bound-*))
 
-(defrule upper-inp-of-arg1-and-bound-*-of-closed
+(defrule upper-in-of-arg1-and-bound-*-of-closed
   (implies (< 0 (rfix c))
-           (equal (upper-inp r (bound-* (closed c) y))
-                  (upper-inp (acl2::/ (rfix r) (rfix c)) y)))
-  :enable (upper-inp
+           (equal (upper-in r (bound-* (closed c) y))
+                  (upper-in (acl2::/ (rfix r) (rfix c)) y)))
+  :enable (upper-in
            bound-*))
 
 (defrule consistentp-of-bound-*-of-closed-and-bound-*-of-closed
@@ -365,10 +365,10 @@
   (implies (and (< 0 (rfix r))
                 (lower<= (closed 0) x)
                 (lower<= (closed 0) y)
-                (lower-inp r (bound-* x y)))
+                (lower-in r (bound-* x y)))
            (consistentp x (bound-* (closed r) (bound-/ y))))
   :enable (consistentp
-           lower-inp
+           lower-in
            lower<=
            bound-*
            bound-/))
@@ -377,10 +377,10 @@
   (implies (and (< 0 (rfix r))
                 (upper<= (closed 0) x)
                 (upper<= (closed 0) y)
-                (upper-inp r (bound-* x y)))
+                (upper-in r (bound-* x y)))
            (consistentp (bound-* (closed r) (bound-/ y)) x))
   :enable (consistentp
-           upper-inp
+           upper-in
            upper<=
            bound-*
            bound-/))

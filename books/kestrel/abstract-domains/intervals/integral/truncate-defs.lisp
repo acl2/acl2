@@ -13,7 +13,7 @@
 (include-book "../bounds/tighten-defs")
 (include-book "../bounds/round-defs")
 (include-book "../interval-defs")
-(include-book "../inp-defs")
+(include-book "../in-defs")
 (include-book "../intersect-defs")
 (include-book "../hull-defs")
 (include-book "../negate-defs")

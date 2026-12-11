@@ -18,8 +18,8 @@
 (include-book "../bounds/round-defs")
 (include-book "../interval-defs")
 (include-book "../exact-defs")
-(include-book "../inp-defs")
-(include-book "../subintervalp-defs")
+(include-book "../in-defs")
+(include-book "../subinterval-defs")
 (include-book "../intersect-defs")
 (include-book "../hull-defs")
 (include-book "../negate-defs")
@@ -40,7 +40,7 @@
 (local (include-book "../bounds/bound"))
 (local (include-book "../bounds/order"))
 (local (include-book "../bounds/min-max"))
-(local (include-book "../bounds/inp"))
+(local (include-book "../bounds/in"))
 (local (include-book "../bounds/consistent"))
 (local (include-book "../bounds/negate"))
 (local (include-book "../bounds/integral"))
@@ -48,8 +48,8 @@
 (local (include-book "../bounds/round"))
 (local (include-book "../interval"))
 (local (include-book "../exact"))
-(local (include-book "../inp"))
-(local (include-book "../subintervalp"))
+(local (include-book "../in"))
+(local (include-book "../subinterval"))
 (local (include-book "../intersect"))
 (local (include-book "../hull"))
 (local (include-book "../negate"))
@@ -145,9 +145,9 @@
   :enable truncate)
 
 (defrule monotonicity-of-truncate
-  (implies (subintervalp x y)
-           (subintervalp (truncate x)
-                         (truncate y)))
+  (implies (subinterval x y)
+           (subinterval (truncate x)
+                        (truncate y)))
   :enable (truncate
            nonnegative-part))
 
@@ -160,9 +160,9 @@
   :enable (truncate
            nonnegative-part-when-lower<=
            nonnegative-part-of---when-lower<=
-           hull-when-subintervalp-arg2-arg1)
-  :disable inp-of-floor-and-floor
-  :use (:instance inp-of-floor-and-floor
+           hull-when-subinterval-arg2-arg1)
+  :disable in-of-floor-and-floor
+  :use (:instance in-of-floor-and-floor
                   (r 0)))
 
 (defruled truncate-when-upper<=
@@ -185,14 +185,14 @@
            (equal (truncate x)
                   (tighten (double-rewrite x))))
   :enable (truncate
-           nonnegative-part-when-inp-of-0
-           inp-when-not-lower<=-and-not-upper<=
+           nonnegative-part-when-in-of-0
+           in-when-not-lower<=-and-not-upper<=
            equal-of-intervals
            lower-min-when-lower<=-arg2-arg1
            upper-max-when-upper<=
            consistentp-of-closed
            consistentp-of-arg1-and-closed)
-  :use (:instance not-equal-of-tighten-and-empty-when-inp
+  :use (:instance not-equal-of-tighten-and-empty-when-in
                   (i 0)
                   (interval x)))
 
@@ -204,8 +204,8 @@
   :enable (truncate-when-lower<=
            truncate-when-upper<=
            truncate-when-not-lower<=-and-not-upper<=
-           inp-when-not-lower<=-and-not-upper<=)
-  :use (:instance not-equal-of-tighten-and-empty-when-inp
+           in-when-not-lower<=-and-not-upper<=)
+  :use (:instance not-equal-of-tighten-and-empty-when-in
                   (i 0)
                   (interval x)))
 
@@ -280,11 +280,11 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule inp-of-truncate-and-truncate
+(defrule in-of-truncate-and-truncate
   (implies (and (rationalp r)
-                (inp (double-rewrite r) x))
-           (inp (acl2::truncate r 1)
-                (truncate x)))
+                (in (double-rewrite r) x))
+           (in (acl2::truncate r 1)
+               (truncate x)))
   :cases ((<= 0 r))
   :enable (truncate-of-arg1-and-1
            acl2::ceiling-in-terms-of-floor)
@@ -296,18 +296,18 @@
   ((defrule lemma
      (implies (and (rationalp r)
                    (<= 0 r)
-                   (inp r x))
-              (inp (acl2::truncate r 1)
-                   (truncate x)))
+                   (in r x))
+              (in (acl2::truncate r 1)
+                  (truncate x)))
      :rule-classes nil
      :enable (truncate
               truncate-of-arg1-and-1))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defrulel not-equal-of-intersect-and-empty-when-inp-of-arg1-and-truncate
+(defrulel not-equal-of-intersect-and-empty-when-in-of-arg1-and-truncate
   (implies (and (integerp i)
-                (inp i (truncate x)))
+                (in i (truncate x)))
            (not (equal (intersect x (interval (if (< 0 i)
                                                   (closed i)
                                                 (open (acl2::+ -1 i)))
@@ -315,22 +315,22 @@
                                                   (closed i)
                                                 (open (acl2::+ 1 i)))))
                        (empty))))
-  :enable (inp
+  :enable (in
            lower-of-truncate
            upper-of-truncate
            equal-of-intersect-and-empty
-           lower-inp-of-arg1-and-bound-floor
-           upper-inp-of-arg1-and-bound-ceiling
+           lower-in-of-arg1-and-bound-floor
+           upper-in-of-arg1-and-bound-ceiling
            consistentp
            lower<=
            upper<=
-           lower-inp
-           upper-inp))
+           lower-in
+           upper-in))
 
 (define truncate-witness
   ((i integerp)
    (x intervalp))
-  :guard (inp i (truncate x))
+  :guard (in i (truncate x))
   :returns (r rationalp :rule-classes :type-prescription)
   :parents (truncate)
   :short "A rational in an interval whose truncation is a given integer."
@@ -364,23 +364,23 @@
   :rule-classes :congruence
   :enable truncate-witness)
 
-(defrule inp-of-truncate-witness
+(defrule in-of-truncate-witness
   (implies (and (integerp i)
-                (inp i (truncate x)))
-           (inp (truncate-witness i x) x))
+                (in i (truncate x)))
+           (in (truncate-witness i x) x))
   :enable truncate-witness
-  :disable not-equal-of-intersect-and-empty-when-inp-of-arg1-and-truncate
-  :use not-equal-of-intersect-and-empty-when-inp-of-arg1-and-truncate)
+  :disable not-equal-of-intersect-and-empty-when-in-of-arg1-and-truncate
+  :use not-equal-of-intersect-and-empty-when-in-of-arg1-and-truncate)
 
 (defrule truncate-of-truncate-witness
   (implies (and (integerp i)
-                (inp i (truncate x)))
+                (in i (truncate x)))
            (equal (acl2::truncate (truncate-witness i x) 1)
                   i))
   :enable truncate-witness
-  :disable (not-equal-of-intersect-and-empty-when-inp-of-arg1-and-truncate
-            inp-of-arg1-and-interval)
-  :use (not-equal-of-intersect-and-empty-when-inp-of-arg1-and-truncate
+  :disable (not-equal-of-intersect-and-empty-when-in-of-arg1-and-truncate
+            in-of-arg1-and-interval)
+  :use (not-equal-of-intersect-and-empty-when-in-of-arg1-and-truncate
         (:instance lemma
                    (r (arbitrary
                        (intersect x (interval (if (< 0 i)
@@ -393,12 +393,12 @@
   ((defrule lemma
      (implies (and (integerp i)
                    (rationalp r)
-                   (inp r (interval (if (< 0 i)
-                                        (closed i)
-                                      (open (acl2::+ -1 i)))
-                                    (if (< i 0)
-                                        (closed i)
-                                      (open (acl2::+ 1 i))))))
+                   (in r (interval (if (< 0 i)
+                                       (closed i)
+                                     (open (acl2::+ -1 i)))
+                                   (if (< i 0)
+                                       (closed i)
+                                     (open (acl2::+ 1 i))))))
               (equal (acl2::truncate r 1)
                      i))
      :rule-classes nil

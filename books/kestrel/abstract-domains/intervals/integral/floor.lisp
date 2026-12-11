@@ -18,8 +18,8 @@
 (include-book "../bounds/round-defs")
 (include-book "../interval-defs")
 (include-book "../exact-defs")
-(include-book "../inp-defs")
-(include-book "../subintervalp-defs")
+(include-book "../in-defs")
+(include-book "../subinterval-defs")
 (include-book "../intersect-defs")
 (include-book "integral-defs")
 
@@ -30,15 +30,15 @@
 (local (include-book "kestrel/utilities/arith-fix-and-equiv" :dir :system))
 
 (local (include-book "../bounds/bound"))
-(local (include-book "../bounds/inp"))
+(local (include-book "../bounds/in"))
 (local (include-book "../bounds/consistent"))
 (local (include-book "../bounds/integral"))
 (local (include-book "../bounds/tighten"))
 (local (include-book "../bounds/round"))
 (local (include-book "../interval"))
 (local (include-book "../exact"))
-(local (include-book "../inp"))
-(local (include-book "../subintervalp"))
+(local (include-book "../in"))
+(local (include-book "../subinterval"))
 (local (include-book "../intersect"))
 (local (include-book "integral"))
 
@@ -150,39 +150,39 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule inp-of-floor-and-floor
+(defrule in-of-floor-and-floor
   (implies (and (rationalp r)
-                (inp (double-rewrite r) x))
-           (inp (acl2::floor r 1)
-                (floor x)))
+                (in (double-rewrite r) x))
+           (in (acl2::floor r 1)
+               (floor x)))
   :enable (floor
-           inp))
+           in))
 
 (defrule monotonicity-of-floor
-  (implies (subintervalp x y)
-           (subintervalp (floor x)
-                         (floor y)))
+  (implies (subinterval x y)
+           (subinterval (floor x)
+                        (floor y)))
   :enable (floor
-           subintervalp))
+           subinterval))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defrulel not-equal-of-intersect-and-empty-when-inp-of-arg1-and-floor
+(defrulel not-equal-of-intersect-and-empty-when-in-of-arg1-and-floor
   (implies (and (integerp i)
-                (inp i (floor x)))
+                (in i (floor x)))
            (not (equal (intersect x (interval (closed i)
                                               (open (acl2::+ 1 i))))
                        (empty))))
   :enable (floor
-           inp
+           in
            equal-of-intersect-and-empty
-           lower-inp-of-arg1-and-bound-floor
+           lower-in-of-arg1-and-bound-floor
            consistentp-of-closed))
 
 (define floor-witness
   ((i integerp)
    (x intervalp))
-  :guard (inp i (floor x))
+  :guard (in i (floor x))
   :returns (r rationalp :rule-classes :type-prescription)
   :parents (floor)
   :short "A rational in an interval whose floor is a given integer."
@@ -212,15 +212,15 @@
   :rule-classes :congruence
   :enable floor-witness)
 
-(defrule inp-of-floor-witness
+(defrule in-of-floor-witness
   (implies (and (integerp i)
-                (inp i (floor x)))
-           (inp (floor-witness i x) x))
+                (in i (floor x)))
+           (in (floor-witness i x) x))
   :enable floor-witness)
 
 (defrule floor-of-floor-witness
   (implies (and (integerp i)
-                (inp i (floor x)))
+                (in i (floor x)))
            (equal (acl2::floor (floor-witness i x) 1)
                   i))
   :enable floor-witness
@@ -231,8 +231,8 @@
   ((defrule lemma
      (implies (and (integerp i)
                    (rationalp r)
-                   (inp r (interval (closed i)
-                                    (open (acl2::+ 1 i)))))
+                   (in r (interval (closed i)
+                                   (open (acl2::+ 1 i)))))
               (equal (acl2::floor r 1)
                      i))
      :rule-classes nil)))

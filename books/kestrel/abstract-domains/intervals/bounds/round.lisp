@@ -14,7 +14,7 @@
 
 (include-book "bound-defs")
 (include-book "order-defs")
-(include-book "inp-defs")
+(include-book "in-defs")
 (include-book "consistent-defs")
 (include-book "negate-defs")
 (include-book "integral-defs")
@@ -30,7 +30,7 @@
 
 (local (include-book "bound"))
 (local (include-book "order"))
-(local (include-book "inp"))
+(local (include-book "in"))
 (local (include-book "consistent"))
 (local (include-book "negate"))
 (local (include-book "integral"))
@@ -137,19 +137,19 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule lower-inp-of-floor-and-bound-floor
+(defrule lower-in-of-floor-and-bound-floor
   (implies (and (rationalp r)
-                (lower-inp (double-rewrite r) bound))
-           (lower-inp (acl2::floor r 1) (bound-floor bound)))
+                (lower-in (double-rewrite r) bound))
+           (lower-in (acl2::floor r 1) (bound-floor bound)))
   :enable (bound-floor
-           lower-inp))
+           lower-in))
 
-(defruled lower-inp-of-arg1-and-bound-floor
+(defruled lower-in-of-arg1-and-bound-floor
   (implies (integerp i)
-           (equal (lower-inp i (bound-floor bound))
+           (equal (lower-in i (bound-floor bound))
                   (consistentp bound (open (acl2::+ 1 i)))))
   :enable (bound-floor
-           lower-inp
+           lower-in
            consistentp
            not))
 
@@ -258,19 +258,19 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule upper-inp-of-ceiling-and-bound-ceiling
+(defrule upper-in-of-ceiling-and-bound-ceiling
   (implies (and (rationalp r)
-                (upper-inp (double-rewrite r) bound))
-           (upper-inp (acl2::ceiling r 1) (bound-ceiling bound)))
+                (upper-in (double-rewrite r) bound))
+           (upper-in (acl2::ceiling r 1) (bound-ceiling bound)))
   :enable (bound-ceiling
-           upper-inp))
+           upper-in))
 
-(defruled upper-inp-of-arg1-and-bound-ceiling
+(defruled upper-in-of-arg1-and-bound-ceiling
   (implies (integerp i)
-           (equal (upper-inp i (bound-ceiling bound))
+           (equal (upper-in i (bound-ceiling bound))
                   (consistentp (open (acl2::+ -1 i)) bound)))
   :enable (bound-ceiling
-           upper-inp
+           upper-in
            consistentp
            not
            <-of-ceiling-of-arg1-and-1-when-integerp))

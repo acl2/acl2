@@ -8,15 +8,14 @@
 
 (in-package "INTERVAL")
 
-(include-book "bounds/bound-defs")
-(include-book "bounds/order-defs")
-(include-book "interval-defs")
+(include-book "bound-defs")
 
 (local (include-book "std/util/defredundant" :dir :system))
-(local (include-book "subintervalp"))
+(local (include-book "in"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (std::defredundant
-  :names (subintervalp
+  :names (lower-in
+          upper-in
           ))

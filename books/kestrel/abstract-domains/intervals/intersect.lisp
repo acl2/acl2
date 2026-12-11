@@ -17,8 +17,8 @@
 (include-book "bounds/consistent-defs")
 (include-book "interval-defs")
 (include-book "exact-defs")
-(include-book "inp-defs")
-(include-book "subintervalp-defs")
+(include-book "in-defs")
+(include-book "subinterval-defs")
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
 (local (acl2::controlled-configuration :hooks nil :type-prescription :none))
@@ -26,12 +26,12 @@
 (local (include-book "bounds/bound"))
 (local (include-book "bounds/order"))
 (local (include-book "bounds/min-max"))
-(local (include-book "bounds/inp"))
+(local (include-book "bounds/in"))
 (local (include-book "bounds/consistent"))
 (local (include-book "interval"))
 (local (include-book "exact"))
-(local (include-book "inp"))
-(local (include-book "subintervalp"))
+(local (include-book "in"))
+(local (include-book "subinterval"))
 (local (include-book "extensionality"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -42,7 +42,7 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is the meet under @(tsee subintervalp).
+    "This is the meet under @(tsee subinterval).
      It contains a rational when every argument does.")
    (xdoc::p
     "@('intersect') is a macro taking any number of arguments,
@@ -91,12 +91,12 @@
   :rule-classes :congruence
   :enable intersect)
 
-(defrule inp-of-arg1-and-intersect
-  (equal (inp r (intersect x y))
-         (and (inp r x)
-              (inp r y)))
+(defrule in-of-arg1-and-intersect
+  (equal (in r (intersect x y))
+         (and (in r x)
+              (in r y)))
   :enable (intersect
-           inp))
+           in))
 
 (defruled equal-of-intersect-and-empty
   (equal (equal (intersect x y) (empty))
@@ -136,24 +136,24 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule subintervalp-of-intersect-left
-  (subintervalp (intersect x y) x)
+(defrule subinterval-of-intersect-left
+  (subinterval (intersect x y) x)
   :enable pick-a-point)
 
-(defrule subintervalp-of-intersect-right
-  (subintervalp (intersect x y) y)
+(defrule subinterval-of-intersect-right
+  (subinterval (intersect x y) y)
   :enable pick-a-point)
 
-(defrule subintervalp-of-arg1-and-intersect
-  (equal (subintervalp z (intersect x y))
-         (and (subintervalp z x)
-              (subintervalp z y)))
+(defrule subinterval-of-arg1-and-intersect
+  (equal (subinterval z (intersect x y))
+         (and (subinterval z x)
+              (subinterval z y)))
   :use lemma
   :prep-lemmas
   ((defrule lemma
-     (implies (and (subintervalp z x)
-                   (subintervalp z y))
-              (subintervalp z (intersect x y)))
+     (implies (and (subinterval z x)
+                   (subinterval z y))
+              (subinterval z (intersect x y)))
      :rule-classes nil
      :enable pick-a-point-polar)))
 
@@ -183,49 +183,49 @@
   :enable extensionality)
 
 (defruled monotonicity-of-intersect-left
-  (implies (subintervalp x0 x1)
-           (subintervalp (intersect x0 y)
-                         (intersect x1 y)))
+  (implies (subinterval x0 x1)
+           (subinterval (intersect x0 y)
+                        (intersect x1 y)))
   :enable pick-a-point-polar)
 
 (defruled monotonicity-of-intersect-right
-  (implies (subintervalp y0 y1)
-           (subintervalp (intersect x y0)
-                         (intersect x y1)))
+  (implies (subinterval y0 y1)
+           (subinterval (intersect x y0)
+                        (intersect x y1)))
   :enable pick-a-point-polar)
 
 (defrule monotonicity-of-intersect
-  (implies (and (subintervalp x0 x1)
-                (subintervalp y0 y1))
-           (subintervalp (intersect x0 y0)
-                         (intersect x1 y1)))
+  (implies (and (subinterval x0 x1)
+                (subinterval y0 y1))
+           (subinterval (intersect x0 y0)
+                        (intersect x1 y1)))
   :enable pick-a-point-polar)
 
-(defruled intersect-when-subintervalp-arg1-arg2
-  (implies (subintervalp x y)
+(defruled intersect-when-subinterval-arg1-arg2
+  (implies (subinterval x y)
            (equal (intersect x y)
                   (fix x)))
   :enable extensionality)
 
-(defrule intersect-when-subintervalp-arg1-arg2-cheap
-  (implies (subintervalp x y)
+(defrule intersect-when-subinterval-arg1-arg2-cheap
+  (implies (subinterval x y)
            (equal (intersect x y)
                   (fix x)))
   :rule-classes ((:rewrite :backchain-limit-lst (0)))
-  :by intersect-when-subintervalp-arg1-arg2)
+  :by intersect-when-subinterval-arg1-arg2)
 
-(defruled intersect-when-subintervalp-arg2-arg1
-  (implies (subintervalp y x)
+(defruled intersect-when-subinterval-arg2-arg1
+  (implies (subinterval y x)
            (equal (intersect x y)
                   (fix y)))
   :enable extensionality)
 
-(defrule intersect-when-subintervalp-arg2-arg1-cheap
-  (implies (subintervalp y x)
+(defrule intersect-when-subinterval-arg2-arg1-cheap
+  (implies (subinterval y x)
            (equal (intersect x y)
                   (fix y)))
   :rule-classes ((:rewrite :backchain-limit-lst (0)))
-  :by intersect-when-subintervalp-arg2-arg1)
+  :by intersect-when-subinterval-arg2-arg1)
 
 (defrule intersect-of-empty
   (equal (intersect (empty) y)
@@ -247,19 +247,19 @@
 
 (defrule intersect-of-exact
   (equal (intersect (exact value) y)
-         (if (inp value y)
+         (if (in value y)
              (exact value)
            (empty)))
-  :cases ((inp value y))
-  :enable (intersect-when-subintervalp-arg2-arg1
+  :cases ((in value y))
+  :enable (intersect-when-subinterval-arg2-arg1
            equal-of-intersect-and-empty
-           inp
+           in
            consistentp-of-closed
            consistentp-of-arg1-and-closed))
 
 (defrule intersect-of-arg1-and-exact
   (equal (intersect x (exact value))
-         (if (inp value x)
+         (if (in value x)
              (exact value)
            (empty)))
   :disable commutativity-of-intersect

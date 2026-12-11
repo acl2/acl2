@@ -45,13 +45,13 @@
     "Each interval has exactly one representation.
      In particular, there is exactly one empty interval.")
    (xdoc::p
-    "Whether an interval contains a rational is checked by @(tsee inp).
+    "Whether an interval contains a rational is checked by @(tsee in).
      Two intervals that contain the same rationals are equal
      (see @(tsee extensionality)),
      and every nonempty interval contains a rational
      (see @(tsee arbitrary)).")
    (xdoc::p
-    "Intervals form a bounded lattice under @(tsee subintervalp).
+    "Intervals form a bounded lattice under @(tsee subinterval).
      The meet is @(tsee intersect) and the join is @(tsee hull).
      The least element is @('(empty)')
      and the greatest is @(tsee full).")
@@ -134,7 +134,7 @@
      One interval contains every integer of another
      exactly when it contains the other's tightening.
      To prove this by considering an arbitrary integer,
-     see @(tsee isubintervalp-sk).")
+     see @(tsee isubinterval-sk).")
    (xdoc::p
     "The integral intervals are closed under
      @(tsee intersect), @(tsee hull),

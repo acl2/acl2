@@ -14,7 +14,7 @@
 
 (include-book "bound-defs")
 (include-book "order-defs")
-(include-book "inp-defs")
+(include-book "in-defs")
 (include-book "consistent-defs")
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
@@ -24,7 +24,7 @@
 
 (local (include-book "bound"))
 (local (include-book "order"))
-(local (include-book "inp"))
+(local (include-book "in"))
 (local (include-book "consistent"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -43,7 +43,7 @@
     the complement of a lower bound admits a rational
     exactly when the lower bound does not,
     and likewise with the two sides exchanged
-    (see @(tsee lower-inp) and @(tsee upper-inp)).
+    (see @(tsee lower-in) and @(tsee upper-in)).
     The infinite bound excludes no rational, so it has no complement.
     If the bound is infinite (contrary to the guard),
     we logically return the infinite bound.")
@@ -114,19 +114,19 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule upper-inp-of-arg1-and-bound-complement
-  (equal (upper-inp r (bound-complement bound))
+(defrule upper-in-of-arg1-and-bound-complement
+  (equal (upper-in r (bound-complement bound))
          (not (and (bound-finitep bound)
-                   (lower-inp r bound))))
-  :enable (upper-inp
-           lower-inp))
+                   (lower-in r bound))))
+  :enable (upper-in
+           lower-in))
 
-(defrule lower-inp-of-arg1-and-bound-complement
-  (equal (lower-inp r (bound-complement bound))
+(defrule lower-in-of-arg1-and-bound-complement
+  (equal (lower-in r (bound-complement bound))
          (not (and (bound-finitep bound)
-                   (upper-inp r bound))))
-  :enable (lower-inp
-           upper-inp))
+                   (upper-in r bound))))
+  :enable (lower-in
+           upper-in))
 
 (defrule upper<=-of-bound-complement-and-bound-complement
   (implies (and (bound-finitep x)
@@ -158,22 +158,22 @@
   :enable (consistentp
            upper<=))
 
-(defrule lower-inp-of-consistentp-witness-when-upper<=-of-bound-complement
+(defrule lower-in-of-consistentp-witness-when-upper<=-of-bound-complement
   (implies (and (consistentp lower upper)
                 (upper<= upper (bound-complement bound)))
-           (equal (lower-inp (consistentp-witness lower upper) bound)
+           (equal (lower-in (consistentp-witness lower upper) bound)
                   (not (bound-finitep bound))))
-  :disable upper-inp-of-consistentp-witness-when-upper<=
-  :use (:instance upper-inp-of-consistentp-witness-when-upper<=
+  :disable upper-in-of-consistentp-witness-when-upper<=
+  :use (:instance upper-in-of-consistentp-witness-when-upper<=
                   (upper0 upper)
                   (upper1 (bound-complement bound))))
 
-(defrule upper-inp-of-consistentp-witness-when-lower<=-of-bound-complement
+(defrule upper-in-of-consistentp-witness-when-lower<=-of-bound-complement
   (implies (and (consistentp lower upper)
                 (lower<= (bound-complement bound) lower))
-           (equal (upper-inp (consistentp-witness lower upper) bound)
+           (equal (upper-in (consistentp-witness lower upper) bound)
                   (not (bound-finitep bound))))
-  :disable lower-inp-of-consistentp-witness-when-lower<=
-  :use (:instance lower-inp-of-consistentp-witness-when-lower<=
+  :disable lower-in-of-consistentp-witness-when-lower<=
+  :use (:instance lower-in-of-consistentp-witness-when-lower<=
                   (lower0 (bound-complement bound))
                   (lower1 lower)))

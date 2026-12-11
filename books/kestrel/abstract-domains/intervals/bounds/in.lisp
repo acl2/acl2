@@ -27,7 +27,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lower-inp
+(define lower-in
   ((r rationalp)
    (bound boundp))
   :returns (yes/no booleanp :rule-classes :type-prescription)
@@ -47,88 +47,88 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule lower-inp-when-rational-equiv-congruence
+(defrule lower-in-when-rational-equiv-congruence
   (implies (rational-equiv r0 r1)
-           (equal (lower-inp r0 bound)
-                  (lower-inp r1 bound)))
+           (equal (lower-in r0 bound)
+                  (lower-in r1 bound)))
   :rule-classes :congruence
-  :enable lower-inp)
+  :enable lower-in)
 
-(defrule lower-inp-when-bound-equiv-congruence
+(defrule lower-in-when-bound-equiv-congruence
   (implies (bound-equiv bound0 bound1)
-           (equal (lower-inp r bound0)
-                  (lower-inp r bound1)))
+           (equal (lower-in r bound0)
+                  (lower-in r bound1)))
   :rule-classes :congruence
-  :enable lower-inp)
+  :enable lower-in)
 
-(defrule lower-inp-of-arg1-and-nil
-  (lower-inp r nil)
-  :enable lower-inp)
+(defrule lower-in-of-arg1-and-nil
+  (lower-in r nil)
+  :enable lower-in)
 
-(defrule lower-inp-of-arg1-and-closed
-  (equal (lower-inp r (closed value))
+(defrule lower-in-of-arg1-and-closed
+  (equal (lower-in r (closed value))
          (<= (rfix value) (rfix r)))
-  :enable lower-inp)
+  :enable lower-in)
 
-(defrule lower-inp-of-arg1-and-open
-  (equal (lower-inp r (open value))
+(defrule lower-in-of-arg1-and-open
+  (equal (lower-in r (open value))
          (< (rfix value) (rfix r)))
-  :enable lower-inp)
+  :enable lower-in)
 
-(defruled lower-inp-when-not-bound-finitep
+(defruled lower-in-when-not-bound-finitep
   (implies (not (bound-finitep bound))
-           (lower-inp r bound))
-  :enable lower-inp)
+           (lower-in r bound))
+  :enable lower-in)
 
-(defrule lower-inp-when-not-bound-finitep-cheap
+(defrule lower-in-when-not-bound-finitep-cheap
   (implies (not (bound-finitep bound))
-           (lower-inp r bound))
+           (lower-in r bound))
   :rule-classes ((:rewrite :backchain-limit-lst (0)))
-  :by lower-inp-when-not-bound-finitep)
+  :by lower-in-when-not-bound-finitep)
 
-(defrule lower-inp-of-bound-value
-  (equal (lower-inp (bound-value bound) bound)
+(defrule lower-in-of-bound-value
+  (equal (lower-in (bound-value bound) bound)
          (or (bound-closedp bound)
              (not (bound-finitep bound))))
-  :enable lower-inp)
+  :enable lower-in)
 
-(defruled lower-inp-becomes-lower<=
-  (equal (lower-inp r bound)
+(defruled lower-in-becomes-lower<=
+  (equal (lower-in r bound)
          (lower<= bound (closed r)))
-  :enable (lower-inp
+  :enable (lower-in
            lower<=))
 
-(defrule lower-inp-when-lower<=
+(defrule lower-in-when-lower<=
   (implies (and (lower<= x y)
-                (lower-inp r y))
-           (lower-inp r x))
-  :enable (lower-inp
+                (lower-in r y))
+           (lower-in r x))
+  :enable (lower-in
            lower<=))
 
-(defruled lower-inp-when-lower-inp-and-<=
-  (implies (and (lower-inp r bound)
+(defruled lower-in-when-lower-in-and-<=
+  (implies (and (lower-in r bound)
                 (<= (rfix r) (rfix s)))
-           (lower-inp s bound))
-  :enable lower-inp)
+           (lower-in s bound))
+  :enable lower-in)
 
-(defruled lower-inp-of-arg1-and-lower-min
-  (equal (lower-inp r (lower-min x y))
-         (or (lower-inp r x)
-             (lower-inp r y)))
+(defruled lower-in-of-arg1-and-lower-min
+  (equal (lower-in r (lower-min x y))
+         (or (lower-in r x)
+             (lower-in r y)))
   :enable (lower-min
-           lower-inp))
+           lower-in))
 
-(defrule lower-inp-of-arg1-and-lower-max
-  (equal (lower-inp r (lower-max x y))
-         (and (lower-inp r x)
-              (lower-inp r y)))
+(defrule lower-in-of-arg1-and-lower-max
+  (equal (lower-in r (lower-max x y))
+         (and (lower-in r x)
+              (lower-in r y)))
   :enable (lower-max
-           lower-inp
+           lower-in
            lower<=))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define upper-inp
+(define upper-in
   ((r rationalp)
    (bound boundp))
   :returns (yes/no booleanp :rule-classes :type-prescription)
@@ -148,81 +148,81 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule upper-inp-when-rational-equiv-congruence
+(defrule upper-in-when-rational-equiv-congruence
   (implies (rational-equiv r0 r1)
-           (equal (upper-inp r0 bound)
-                  (upper-inp r1 bound)))
+           (equal (upper-in r0 bound)
+                  (upper-in r1 bound)))
   :rule-classes :congruence
-  :enable upper-inp)
+  :enable upper-in)
 
-(defrule upper-inp-when-bound-equiv-congruence
+(defrule upper-in-when-bound-equiv-congruence
   (implies (bound-equiv bound0 bound1)
-           (equal (upper-inp r bound0)
-                  (upper-inp r bound1)))
+           (equal (upper-in r bound0)
+                  (upper-in r bound1)))
   :rule-classes :congruence
-  :enable upper-inp)
+  :enable upper-in)
 
-(defrule upper-inp-of-arg1-and-nil
-  (upper-inp r nil)
-  :enable upper-inp)
+(defrule upper-in-of-arg1-and-nil
+  (upper-in r nil)
+  :enable upper-in)
 
-(defrule upper-inp-of-arg1-and-closed
-  (equal (upper-inp r (closed value))
+(defrule upper-in-of-arg1-and-closed
+  (equal (upper-in r (closed value))
          (<= (rfix r) (rfix value)))
-  :enable upper-inp)
+  :enable upper-in)
 
-(defrule upper-inp-of-arg1-and-open
-  (equal (upper-inp r (open value))
+(defrule upper-in-of-arg1-and-open
+  (equal (upper-in r (open value))
          (< (rfix r) (rfix value)))
-  :enable upper-inp)
+  :enable upper-in)
 
-(defruled upper-inp-when-not-bound-finitep
+(defruled upper-in-when-not-bound-finitep
   (implies (not (bound-finitep bound))
-           (upper-inp r bound))
-  :enable upper-inp)
+           (upper-in r bound))
+  :enable upper-in)
 
-(defrule upper-inp-when-not-bound-finitep-cheap
+(defrule upper-in-when-not-bound-finitep-cheap
   (implies (not (bound-finitep bound))
-           (upper-inp r bound))
+           (upper-in r bound))
   :rule-classes ((:rewrite :backchain-limit-lst (0)))
-  :by upper-inp-when-not-bound-finitep)
+  :by upper-in-when-not-bound-finitep)
 
-(defrule upper-inp-of-bound-value
-  (equal (upper-inp (bound-value bound) bound)
+(defrule upper-in-of-bound-value
+  (equal (upper-in (bound-value bound) bound)
          (or (bound-closedp bound)
              (not (bound-finitep bound))))
-  :enable upper-inp)
+  :enable upper-in)
 
-(defruled upper-inp-becomes-upper<=
-  (equal (upper-inp r bound)
+(defruled upper-in-becomes-upper<=
+  (equal (upper-in r bound)
          (upper<= (closed r) bound))
-  :enable (upper-inp
+  :enable (upper-in
            upper<=))
 
-(defrule upper-inp-when-upper<=
+(defrule upper-in-when-upper<=
   (implies (and (upper<= x y)
-                (upper-inp r x))
-           (upper-inp r y))
-  :enable (upper-inp
+                (upper-in r x))
+           (upper-in r y))
+  :enable (upper-in
            upper<=))
 
-(defruled upper-inp-when-upper-inp-and-<=
-  (implies (and (upper-inp r bound)
+(defruled upper-in-when-upper-in-and-<=
+  (implies (and (upper-in r bound)
                 (<= (rfix s) (rfix r)))
-           (upper-inp s bound))
-  :enable upper-inp)
+           (upper-in s bound))
+  :enable upper-in)
 
-(defrule upper-inp-of-arg1-and-upper-min
-  (equal (upper-inp r (upper-min x y))
-         (and (upper-inp r x)
-              (upper-inp r y)))
+(defrule upper-in-of-arg1-and-upper-min
+  (equal (upper-in r (upper-min x y))
+         (and (upper-in r x)
+              (upper-in r y)))
   :enable (upper-min
-           upper-inp
+           upper-in
            upper<=))
 
-(defruled upper-inp-of-arg1-and-upper-max
-  (equal (upper-inp r (upper-max x y))
-         (or (upper-inp r x)
-             (upper-inp r y)))
+(defruled upper-in-of-arg1-and-upper-max
+  (equal (upper-in r (upper-max x y))
+         (or (upper-in r x)
+             (upper-in r y)))
   :enable (upper-max
-           upper-inp))
+           upper-in))

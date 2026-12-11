@@ -18,7 +18,7 @@
 (include-book "bounds/reciprocal-defs")
 (include-book "interval-defs")
 (include-book "exact-defs")
-(include-book "inp-defs")
+(include-book "in-defs")
 (include-book "multiply-defs")
 (include-book "reciprocal-defs")
 
@@ -37,7 +37,7 @@
 (local (include-book "bounds/reciprocal"))
 (local (include-book "interval"))
 (local (include-book "exact"))
-(local (include-book "inp"))
+(local (include-book "in"))
 (local (include-book "extensionality"))
 (local (include-book "negate"))
 (local (include-book "multiply"))
@@ -188,7 +188,7 @@
 ;;;;;;;;;;;;;;;;;;;;
 
 (defrulel *-of-/-of-*-witness-left-and-/-of-*-witness-right
-  (implies (inp product (* x y))
+  (implies (in product (* x y))
            (equal (acl2::* (acl2::/ (*-witness-left product x y))
                            (acl2::/ (*-witness-right product x y)))
                   (acl2::/ (rfix product))))
@@ -201,8 +201,8 @@
   (not (equal (/ x) (exact 0)))
   :enable (/-when-not-lower<=-and-not-upper<=
            equal-of-intervals)
-  :disable inp-of-0-and-/
-  :use inp-of-0-and-/)
+  :disable in-of-0-and-/
+  :use in-of-0-and-/)
 
 (defrule /-of-*
   (equal (/ (* x y))
@@ -233,14 +233,14 @@
    (defrule forward-lemma
      (implies (and (rationalp r)
                    (not (equal r 0))
-                   (inp (acl2::/ r) (* x y)))
-              (inp r (* (/ x) (/ y))))
+                   (in (acl2::/ r) (* x y)))
+              (in r (* (/ x) (/ y))))
      :rule-classes nil
-     :disable inp-of-*-and-*
+     :disable in-of-*-and-*
      :use ((:instance arithmetic-lemma
                       (a (*-witness-left (acl2::/ r) x y))
                       (b (*-witness-right (acl2::/ r) x y)))
-           (:instance inp-of-*-and-*
+           (:instance in-of-*-and-*
                       (a (acl2::/ (*-witness-left (acl2::/ r) x y)))
                       (b (acl2::/ (*-witness-right (acl2::/ r) x y)))
                       (x (/ x))
@@ -251,26 +251,26 @@
                        (upper<= (upper x) (closed 0)))
                    (or (lower<= (closed 0) (lower y))
                        (upper<= (upper y) (closed 0)))
-                   (inp r (* (/ x) (/ y))))
+                   (in r (* (/ x) (/ y))))
               (and (not (equal r 0))
-                   (inp (acl2::/ r) (* x y))))
+                   (in (acl2::/ r) (* x y))))
      :rule-classes nil
-     :enable inp-of-arg1-and-/
-     :disable (inp-of-*-and-*
-               inp-of-*-witness-left
-               inp-of-*-witness-right)
+     :enable in-of-arg1-and-/
+     :disable (in-of-*-and-*
+               in-of-*-witness-left
+               in-of-*-witness-right)
      :use ((:instance arithmetic-lemma
                       (a (*-witness-left r (/ x) (/ y)))
                       (b (*-witness-right r (/ x) (/ y))))
-           (:instance inp-of-*-witness-left
+           (:instance in-of-*-witness-left
                       (product r)
                       (x (/ x))
                       (y (/ y)))
-           (:instance inp-of-*-witness-right
+           (:instance in-of-*-witness-right
                       (product r)
                       (x (/ x))
                       (y (/ y)))
-           (:instance inp-of-*-and-*
+           (:instance in-of-*-and-*
                       (a (acl2::/ (*-witness-left r (/ x) (/ y))))
                       (b (acl2::/ (*-witness-right r (/ x) (/ y)))))))
    (defrule pointwise-lemma
@@ -281,10 +281,10 @@
                        (upper<= (upper y) (closed 0)))
                    (not (equal x (empty)))
                    (not (equal y (empty))))
-              (equal (inp r (/ (* x y)))
-                     (inp r (* (/ x) (/ y)))))
+              (equal (in r (/ (* x y)))
+                     (in r (* (/ x) (/ y)))))
      :rule-classes nil
-     :enable inp-of-arg1-and-/
+     :enable in-of-arg1-and-/
      :use (*-on-one-side-of-0
            forward-lemma
            backward-lemma))
@@ -303,8 +303,8 @@
                      (r (rfix (ext-equal-witness (/ (* x y))
                                                  (* (/ x) (/ y)))))))))
 
-(defrule inp-of-1-and-*-of-/
-  (equal (inp 1 (* x (/ x)))
+(defrule in-of-1-and-*-of-/
+  (equal (in 1 (* x (/ x)))
          (and (not (equal x (empty)))
               (not (equal x (exact 0)))))
   :cases ((or (equal x (empty))
@@ -313,23 +313,23 @@
                (not (upper<= (upper x) (closed 0)))))
   :enable (*-of-arg1-and-interval-nil-nil
            /-when-not-lower<=-and-not-upper<=)
-  :disable inp-of-*-and-*
-  :use ((:instance inp-of-arg1-and-/
+  :disable in-of-*-and-*
+  :use ((:instance in-of-arg1-and-/
                    (r (arbitrary (/ x))))
-        (:instance inp-of-*-and-*
+        (:instance in-of-*-and-*
                    (a (acl2::/ (arbitrary (/ x))))
                    (b (arbitrary (/ x)))
                    (y (/ x)))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule inp-of-/-of-*-witness-right-of-arg1-and-/
-  (implies (and (inp product (* x (/ y)))
+(defrule in-of-/-of-*-witness-right-of-arg1-and-/
+  (implies (and (in product (* x (/ y)))
                 (or (lower<= (closed 0) (lower y))
                     (upper<= (upper y) (closed 0))))
-           (inp (acl2::/ (*-witness-right product x (/ y)))
-                y))
-  :enable inp-of-arg1-and-/
-  :disable inp-of-*-witness-right
-  :use (:instance inp-of-*-witness-right
+           (in (acl2::/ (*-witness-right product x (/ y)))
+               y))
+  :enable in-of-arg1-and-/
+  :disable in-of-*-witness-right
+  :use (:instance in-of-*-witness-right
                   (y (/ y))))

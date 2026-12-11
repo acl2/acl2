@@ -16,8 +16,8 @@
 (include-book "bounds/min-max-defs")
 (include-book "bounds/consistent-defs")
 (include-book "interval-defs")
-(include-book "inp-defs")
-(include-book "subintervalp-defs")
+(include-book "in-defs")
+(include-book "subinterval-defs")
 (include-book "intersect-defs")
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
@@ -26,11 +26,11 @@
 (local (include-book "bounds/bound"))
 (local (include-book "bounds/order"))
 (local (include-book "bounds/min-max"))
-(local (include-book "bounds/inp"))
+(local (include-book "bounds/in"))
 (local (include-book "bounds/consistent"))
 (local (include-book "interval"))
-(local (include-book "inp"))
-(local (include-book "subintervalp"))
+(local (include-book "in"))
+(local (include-book "subinterval"))
 (local (include-book "intersect"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -52,7 +52,7 @@
   (xdoc::topstring
    (xdoc::p
     "The hull is the smallest interval that contains every argument.
-     This is the join under @(tsee subintervalp).
+     This is the join under @(tsee subinterval).
      It contains every rational that some argument contains,
      and the rationals that lie between the arguments.")
    (xdoc::p
@@ -137,66 +137,66 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule subintervalp-of-arg1-and-hull-left
-  (subintervalp x (hull x y))
-  :enable (subintervalp
+(defrule subinterval-of-arg1-and-hull-left
+  (subinterval x (hull x y))
+  :enable (subinterval
            hull))
 
-(defrule subintervalp-of-arg1-and-hull-right
-  (subintervalp y (hull x y))
-  :enable (subintervalp
+(defrule subinterval-of-arg1-and-hull-right
+  (subinterval y (hull x y))
+  :enable (subinterval
            hull))
 
-(defrule subintervalp-of-hull
-  (equal (subintervalp (hull x y) z)
-         (and (subintervalp x z)
-              (subintervalp y z)))
-  :enable (subintervalp
+(defrule subinterval-of-hull
+  (equal (subinterval (hull x y) z)
+         (and (subinterval x z)
+              (subinterval y z)))
+  :enable (subinterval
            hull))
 
-(defrule inp-of-arg1-and-hull-when-inp-left
-  (implies (inp r x)
-           (inp r (hull x y)))
-  :disable inp-when-subintervalp
-  :use (:instance inp-when-subintervalp
+(defrule in-of-arg1-and-hull-when-in-left
+  (implies (in r x)
+           (in r (hull x y)))
+  :disable in-when-subinterval
+  :use (:instance in-when-subinterval
                   (y (hull x y))))
 
-(defrule inp-of-arg1-and-hull-when-inp-right
-  (implies (inp r y)
-           (inp r (hull x y)))
-  :disable inp-when-subintervalp
-  :use (:instance inp-when-subintervalp
+(defrule in-of-arg1-and-hull-when-in-right
+  (implies (in r y)
+           (in r (hull x y)))
+  :disable in-when-subinterval
+  :use (:instance in-when-subinterval
                   (x y)
                   (y (hull x y))))
 
-(defruled inp-of-arg1-and-hull-when-inp-and-inp
-  (implies (and (inp c x)
-                (inp c y))
-           (equal (inp r (hull x y))
-                  (or (inp r x)
-                      (inp r y))))
+(defruled in-of-arg1-and-hull-when-in-and-in
+  (implies (and (in c x)
+                (in c y))
+           (equal (in r (hull x y))
+                  (or (in r x)
+                      (in r y))))
   :cases ((<= (rfix r) (rfix c)))
-  :enable (inp
-           lower-inp-of-arg1-and-lower-min
-           upper-inp-of-arg1-and-upper-max
-           lower-inp-when-lower-inp-and-<=
-           upper-inp-when-upper-inp-and-<=))
+  :enable (in
+           lower-in-of-arg1-and-lower-min
+           upper-in-of-arg1-and-upper-max
+           lower-in-when-lower-in-and-<=
+           upper-in-when-upper-in-and-<=))
 
-(defruled inp-of-arg1-and-hull-when-inp-left-and-inp-right
-  (implies (and (inp a x)
-                (inp b y))
-           (equal (inp r (hull x y))
-                  (or (inp r x)
-                      (inp r y)
+(defruled in-of-arg1-and-hull-when-in-left-and-in-right
+  (implies (and (in a x)
+                (in b y))
+           (equal (in r (hull x y))
+                  (or (in r x)
+                      (in r y)
                       (and (<= (rfix a) (rfix r))
                            (<= (rfix r) (rfix b)))
                       (and (<= (rfix b) (rfix r))
                            (<= (rfix r) (rfix a))))))
-  :enable (inp
-           lower-inp-of-arg1-and-lower-min
-           upper-inp-of-arg1-and-upper-max
-           lower-inp-when-lower-inp-and-<=
-           upper-inp-when-upper-inp-and-<=))
+  :enable (in
+           lower-in-of-arg1-and-lower-min
+           upper-in-of-arg1-and-upper-max
+           lower-in-when-lower-in-and-<=
+           upper-in-when-upper-in-and-<=))
 
 (defrule associativity-of-hull
   (equal (hull (hull x y) z)
@@ -234,46 +234,46 @@
            upper-of-hull))
 
 (defruled monotonicity-of-hull-left
-  (implies (subintervalp x0 x1)
-           (subintervalp (hull x0 y)
-                         (hull x1 y))))
+  (implies (subinterval x0 x1)
+           (subinterval (hull x0 y)
+                        (hull x1 y))))
 
 (defruled monotonicity-of-hull-right
-  (implies (subintervalp y0 y1)
-           (subintervalp (hull x y0)
-                         (hull x y1))))
+  (implies (subinterval y0 y1)
+           (subinterval (hull x y0)
+                        (hull x y1))))
 
 (defrule monotonicity-of-hull
-  (implies (and (subintervalp x0 x1)
-                (subintervalp y0 y1))
-           (subintervalp (hull x0 y0)
-                         (hull x1 y1))))
+  (implies (and (subinterval x0 x1)
+                (subinterval y0 y1))
+           (subinterval (hull x0 y0)
+                        (hull x1 y1))))
 
-(defruled hull-when-subintervalp-arg1-arg2
-  (implies (subintervalp x y)
+(defruled hull-when-subinterval-arg1-arg2
+  (implies (subinterval x y)
            (equal (hull x y)
                   (fix y)))
-  :enable antisymmetry-of-subintervalp)
+  :enable antisymmetry-of-subinterval)
 
-(defrule hull-when-subintervalp-arg1-arg2-cheap
-  (implies (subintervalp x y)
+(defrule hull-when-subinterval-arg1-arg2-cheap
+  (implies (subinterval x y)
            (equal (hull x y)
                   (fix y)))
   :rule-classes ((:rewrite :backchain-limit-lst (0)))
-  :by hull-when-subintervalp-arg1-arg2)
+  :by hull-when-subinterval-arg1-arg2)
 
-(defruled hull-when-subintervalp-arg2-arg1
-  (implies (subintervalp y x)
+(defruled hull-when-subinterval-arg2-arg1
+  (implies (subinterval y x)
            (equal (hull x y)
                   (fix x)))
-  :enable antisymmetry-of-subintervalp)
+  :enable antisymmetry-of-subinterval)
 
-(defrule hull-when-subintervalp-arg2-arg1-cheap
-  (implies (subintervalp y x)
+(defrule hull-when-subinterval-arg2-arg1-cheap
+  (implies (subinterval y x)
            (equal (hull x y)
                   (fix x)))
   :rule-classes ((:rewrite :backchain-limit-lst (0)))
-  :by hull-when-subintervalp-arg2-arg1)
+  :by hull-when-subinterval-arg2-arg1)
 
 (defrule hull-of-empty
   (equal (hull (empty) y)
@@ -287,7 +287,7 @@
 (defrule hull-of-interval-nil-nil
   (equal (hull (interval nil nil) y)
          (interval nil nil))
-  :enable hull-when-subintervalp-arg2-arg1)
+  :enable hull-when-subinterval-arg2-arg1)
 
 (defrule hull-of-arg1-and-interval-nil-nil
   (equal (hull x (interval nil nil))
@@ -298,9 +298,9 @@
 (defrule absorption-of-intersect
   (equal (intersect x (hull x y))
          (fix x))
-  :enable intersect-when-subintervalp-arg1-arg2)
+  :enable intersect-when-subinterval-arg1-arg2)
 
 (defrule absorption-of-hull
   (equal (hull x (intersect x y))
          (fix x))
-  :enable hull-when-subintervalp-arg2-arg1)
+  :enable hull-when-subinterval-arg2-arg1)

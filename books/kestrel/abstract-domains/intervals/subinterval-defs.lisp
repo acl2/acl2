@@ -9,18 +9,14 @@
 (in-package "INTERVAL")
 
 (include-book "bounds/bound-defs")
-(include-book "bounds/inp-defs")
-(include-book "bounds/consistent-defs")
+(include-book "bounds/order-defs")
 (include-book "interval-defs")
-(include-book "exact-defs")
 
 (local (include-book "std/util/defredundant" :dir :system))
-(local (include-book "inp"))
+(local (include-book "subinterval"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (std::defredundant
-  :names (inp
-          arbitrary
-          get
+  :names (subinterval
           ))

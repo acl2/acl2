@@ -21,7 +21,7 @@
 (local (include-book "../bounds/negate"))
 (local (include-book "../bounds/integral"))
 (local (include-book "../interval"))
-(local (include-book "../subintervalp"))
+(local (include-book "../subinterval"))
 (local (include-book "../negate"))
 (local (include-book "integral"))
 
@@ -35,18 +35,18 @@
 (defrule --of-tighten
   (equal (- (tighten x))
          (tighten (- x)))
-  :enable antisymmetry-of-subintervalp
-  :disable subintervalp-of---and--
+  :enable antisymmetry-of-subinterval
+  :disable subinterval-of---and--
   :use (lemma
         (:instance lemma
                    (x (- x)))
-        (:instance subintervalp-of---and--
+        (:instance subinterval-of---and--
                    (x (- (tighten (- x))))
                    (y (tighten x))))
   :prep-lemmas
   ((defrule lemma
-     (subintervalp (- (tighten x))
-                   (tighten (- x)))
+     (subinterval (- (tighten x))
+                  (tighten (- x)))
      :rule-classes nil)))
 
 (defrule --when-integral-equiv-congruence

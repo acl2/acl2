@@ -18,8 +18,8 @@
 (include-book "bounds/reciprocal-defs")
 (include-book "interval-defs")
 (include-book "exact-defs")
-(include-book "inp-defs")
-(include-book "subintervalp-defs")
+(include-book "in-defs")
+(include-book "subinterval-defs")
 (include-book "negate-defs")
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
@@ -30,14 +30,14 @@
 
 (local (include-book "bounds/bound"))
 (local (include-book "bounds/order"))
-(local (include-book "bounds/inp"))
+(local (include-book "bounds/in"))
 (local (include-book "bounds/consistent"))
 (local (include-book "bounds/negate"))
 (local (include-book "bounds/reciprocal"))
 (local (include-book "interval"))
 (local (include-book "exact"))
-(local (include-book "inp"))
-(local (include-book "subintervalp"))
+(local (include-book "in"))
+(local (include-book "subinterval"))
 (local (include-book "extensionality"))
 (local (include-book "negate"))
 
@@ -150,55 +150,55 @@
   :rule-classes :congruence
   :enable /)
 
-(defruled inp-of-arg1-and-/
-  (equal (inp r (/ x))
+(defruled in-of-arg1-and-/
+  (equal (in r (/ x))
          (if (or (lower<= (closed 0) (lower x))
                  (upper<= (upper x) (closed 0)))
              (and (not (equal (rfix r) 0))
-                  (inp (acl2::/ r) x))
+                  (in (acl2::/ r) x))
            (not (equal x (empty)))))
   :enable (/
-           inp)
-  :disable (lower-inp-when-lower<=
-            upper-inp-when-upper<=)
-  :use ((:instance lower-inp-when-lower<=
+           in)
+  :disable (lower-in-when-lower<=
+            upper-in-when-upper<=)
+  :use ((:instance lower-in-when-lower<=
                    (r (acl2::/ r))
                    (x (closed 0))
                    (y (lower x)))
-        (:instance upper-inp-when-upper<=
+        (:instance upper-in-when-upper<=
                    (r (acl2::/ r))
                    (x (upper x))
                    (y (closed 0)))))
 
-(defrule inp-of-arg1-and-/-when-lower<=
+(defrule in-of-arg1-and-/-when-lower<=
   (implies (lower<= (closed 0) (lower x))
-           (equal (inp r (/ x))
+           (equal (in r (/ x))
                   (and (not (equal (rfix r) 0))
-                       (inp (acl2::/ r) x))))
-  :enable inp-of-arg1-and-/)
+                       (in (acl2::/ r) x))))
+  :enable in-of-arg1-and-/)
 
-(defrule inp-of-arg1-and-/-when-upper<=
+(defrule in-of-arg1-and-/-when-upper<=
   (implies (upper<= (upper x) (closed 0))
-           (equal (inp r (/ x))
+           (equal (in r (/ x))
                   (and (not (equal (rfix r) 0))
-                       (inp (acl2::/ r) x))))
-  :enable inp-of-arg1-and-/)
+                       (in (acl2::/ r) x))))
+  :enable in-of-arg1-and-/)
 
-(defrule inp-of-arg1-and-/-when-not-inp-of-0
-  (implies (not (inp 0 x))
-           (equal (inp r (/ x))
+(defrule in-of-arg1-and-/-when-not-in-of-0
+  (implies (not (in 0 x))
+           (equal (in r (/ x))
                   (and (not (equal (rfix r) 0))
-                       (inp (acl2::/ r) x))))
-  :enable (inp-of-arg1-and-/
-           inp))
+                       (in (acl2::/ r) x))))
+  :enable (in-of-arg1-and-/
+           in))
 
-(defrule inp-of-/-and-/
+(defrule in-of-/-and-/
   (implies (and (rationalp a)
                 (not (equal a 0))
-                (inp (double-rewrite a) x))
-           (inp (acl2::/ a)
-                (/ x)))
-  :enable inp-of-arg1-and-/)
+                (in (double-rewrite a) x))
+           (in (acl2::/ a)
+               (/ x)))
+  :enable in-of-arg1-and-/)
 
 (defrule equal-of-/-and-empty
   (equal (equal (/ x) (empty))
@@ -229,12 +229,12 @@
          (- (/ x)))
   :enable /)
 
-(defrule inp-of-0-and-/
-  (equal (inp 0 (/ x))
+(defrule in-of-0-and-/
+  (equal (in 0 (/ x))
          (and (not (equal x (empty)))
               (not (lower<= (closed 0) (lower x)))
               (not (upper<= (upper x) (closed 0)))))
-  :enable inp-of-arg1-and-/)
+  :enable in-of-arg1-and-/)
 
 (defruled /-when-lower<=
   (implies (lower<= (closed 0) (lower x))
@@ -264,8 +264,8 @@
                   (interval nil nil)))
   :enable /)
 
-(defrule /-of-/-when-not-inp-of-0
-  (implies (not (inp 0 x))
+(defrule /-of-/-when-not-in-of-0
+  (implies (not (in 0 x))
            (equal (/ (/ x))
                   (fix x)))
   :enable extensionality
@@ -274,17 +274,17 @@
   :prep-lemmas
   ((defruled lemma
      (implies (and (rationalp r)
-                   (not (inp 0 x)))
-              (equal (inp r (/ (/ x)))
-                     (inp r x)))
-     :use (:instance inp-when-not-lower<=-and-not-upper<=
+                   (not (in 0 x)))
+              (equal (in r (/ (/ x)))
+                     (in r x)))
+     :use (:instance in-when-not-lower<=-and-not-upper<=
                      (r 0)
                      (interval x)))))
 
 (defrule /-of-/-of-/
   (equal (/ (/ (/ x)))
          (/ x))
-  :cases ((inp 0 (/ x)))
+  :cases ((in 0 (/ x)))
   :enable /-when-not-lower<=-and-not-upper<=)
 
 (defrule exactp-of-/
@@ -302,11 +302,11 @@
 ;;;;;;;;;;;;;;;;;;;;
 
 (defrule monotonicity-of-/
-  (implies (subintervalp x0 x1)
-           (subintervalp (/ x0)
-                         (/ x1)))
+  (implies (subinterval x0 x1)
+           (subinterval (/ x0)
+                        (/ x1)))
   :enable (pick-a-point-polar
-           inp-of-arg1-and-/)
+           in-of-arg1-and-/)
   :disable transitivity-of-upper<=
   :use (:instance transitivity-of-upper<=
                   (x (upper x0))

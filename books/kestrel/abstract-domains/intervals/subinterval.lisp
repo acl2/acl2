@@ -19,7 +19,7 @@
 (include-book "bounds/order-defs")
 (include-book "interval-defs")
 (include-book "exact-defs")
-(include-book "inp-defs")
+(include-book "in-defs")
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
 (local (acl2::controlled-configuration :hooks nil :type-prescription :none))
@@ -29,16 +29,16 @@
 (local (include-book "bounds/bound"))
 (local (include-book "bounds/order"))
 (local (include-book "bounds/min-max"))
-(local (include-book "bounds/inp"))
+(local (include-book "bounds/in"))
 (local (include-book "bounds/consistent"))
 (local (include-book "bounds/complement"))
 (local (include-book "interval"))
 (local (include-book "exact"))
-(local (include-book "inp"))
+(local (include-book "in"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define subintervalp
+(define subinterval
   ((x intervalp)
    (y intervalp))
   :returns (yes/no booleanp :rule-classes :type-prescription)
@@ -61,7 +61,7 @@
     "To prove that one interval is a subinterval of another
      by considering an arbitrary rational in the first,
      enable the theory @('pick-a-point').
-     It rewrites @('(subintervalp x y)') to @(tsee subintervalp-sk),
+     It rewrites @('(subinterval x y)') to @(tsee subinterval-sk),
      and opens that to an implication about an arbitrary rational.
      The theory @('pick-a-point-polar') does so
      only for a term that is a conclusion of the goal."))
@@ -72,59 +72,59 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule subintervalp-when-equiv-of-arg1-congruence
+(defrule subinterval-when-equiv-of-arg1-congruence
   (implies (equiv x0 x1)
-           (equal (subintervalp x0 y)
-                  (subintervalp x1 y)))
+           (equal (subinterval x0 y)
+                  (subinterval x1 y)))
   :rule-classes :congruence
-  :enable subintervalp)
+  :enable subinterval)
 
-(defrule subintervalp-when-equiv-of-arg2-congruence
+(defrule subinterval-when-equiv-of-arg2-congruence
   (implies (equiv y0 y1)
-           (equal (subintervalp x y0)
-                  (subintervalp x y1)))
+           (equal (subinterval x y0)
+                  (subinterval x y1)))
   :rule-classes :congruence
-  :enable subintervalp)
+  :enable subinterval)
 
-(defrule subintervalp-of-empty
-  (subintervalp (empty) y)
-  :enable subintervalp)
+(defrule subinterval-of-empty
+  (subinterval (empty) y)
+  :enable subinterval)
 
-(defrule subintervalp-of-arg1-and-empty
-  (equal (subintervalp x (empty))
+(defrule subinterval-of-arg1-and-empty
+  (equal (subinterval x (empty))
          (equal x (empty)))
-  :enable subintervalp)
+  :enable subinterval)
 
-(defrule subintervalp-of-interval-nil-nil
-  (equal (subintervalp (interval nil nil) y)
+(defrule subinterval-of-interval-nil-nil
+  (equal (subinterval (interval nil nil) y)
          (and (not (equal y (empty)))
               (not (bound-finitep (lower y)))
               (not (bound-finitep (upper y)))))
-  :enable subintervalp)
+  :enable subinterval)
 
-(defrule subintervalp-of-arg1-and-interval-nil-nil
-  (subintervalp x (interval nil nil))
-  :enable subintervalp)
+(defrule subinterval-of-arg1-and-interval-nil-nil
+  (subinterval x (interval nil nil))
+  :enable subinterval)
 
-(defrule subintervalp-of-exact
-  (equal (subintervalp (exact r) interval)
-         (inp r interval))
-  :enable (subintervalp
-           inp
-           lower-inp-becomes-lower<=
-           upper-inp-becomes-upper<=))
+(defrule subinterval-of-exact
+  (equal (subinterval (exact r) interval)
+         (in r interval))
+  :enable (subinterval
+           in
+           lower-in-becomes-lower<=
+           upper-in-becomes-upper<=))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule reflexivity-of-subintervalp
-  (subintervalp x x)
-  :enable subintervalp)
+(defrule reflexivity-of-subinterval
+  (subinterval x x)
+  :enable subinterval)
 
-(defruled antisymmetry-of-subintervalp-weak
-  (implies (and (subintervalp x y)
-                (subintervalp y x))
+(defruled antisymmetry-of-subinterval-weak
+  (implies (and (subinterval x y)
+                (subinterval y x))
            (equiv x y))
-  :enable (subintervalp
+  :enable (subinterval
            equiv-of-intervals
            bound-equiv)
   :use ((:instance antisymmetry-of-lower<=-weak
@@ -134,175 +134,175 @@
                    (x (upper x))
                    (y (upper y)))))
 
-(defrule antisymmetry-of-subintervalp-forward-chaining
-  (implies (and (subintervalp x y)
-                (subintervalp y x))
+(defrule antisymmetry-of-subinterval-forward-chaining
+  (implies (and (subinterval x y)
+                (subinterval y x))
            (equiv x y))
   :rule-classes :forward-chaining
-  :by antisymmetry-of-subintervalp-weak)
+  :by antisymmetry-of-subinterval-weak)
 
-(defruled antisymmetry-of-subintervalp-no-backchain-limit
+(defruled antisymmetry-of-subinterval-no-backchain-limit
   (implies (and (intervalp x)
                 (intervalp y)
                 (equiv x$ (double-rewrite x))
                 (equiv y$ (double-rewrite y)))
            (equal (equal x y)
-                  (and (subintervalp x$ y$)
-                       (subintervalp y$ x$))))
+                  (and (subinterval x$ y$)
+                       (subinterval y$ x$))))
   :use lemma
   :prep-lemmas
   ((defrule lemma
      (implies (and (intervalp x)
                    (intervalp y))
               (equal (equal x y)
-                     (and (subintervalp x y)
-                          (subintervalp y x))))
+                     (and (subinterval x y)
+                          (subinterval y x))))
      :rule-classes nil
      :enable equiv
-     :use antisymmetry-of-subintervalp-weak)))
+     :use antisymmetry-of-subinterval-weak)))
 
-(defruled antisymmetry-of-subintervalp
+(defruled antisymmetry-of-subinterval
   (implies (and (intervalp x)
                 (intervalp y)
                 (equiv x$ (double-rewrite x))
                 (equiv y$ (double-rewrite y)))
            (equal (equal x y)
-                  (and (subintervalp x$ y$)
-                       (subintervalp y$ x$))))
+                  (and (subinterval x$ y$)
+                       (subinterval y$ x$))))
   :rule-classes ((:rewrite :backchain-limit-lst (1 1 nil nil)))
-  :by antisymmetry-of-subintervalp-no-backchain-limit)
+  :by antisymmetry-of-subinterval-no-backchain-limit)
 
-(defrule transitivity-of-subintervalp
-  (implies (and (subintervalp x y)
-                (subintervalp y z))
-           (subintervalp x z))
-  :enable subintervalp)
+(defrule transitivity-of-subinterval
+  (implies (and (subinterval x y)
+                (subinterval y z))
+           (subinterval x z))
+  :enable subinterval)
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule inp-when-subintervalp
-  (implies (and (subintervalp x y)
-                (inp r x))
-           (inp r y))
-  :enable (subintervalp
-           inp))
+(defrule in-when-subinterval
+  (implies (and (subinterval x y)
+                (in r x))
+           (in r y))
+  :enable (subinterval
+           in))
 
-(defrule inp-of-arbitrary-when-subintervalp
-  (implies (and (subintervalp x y)
+(defrule in-of-arbitrary-when-subinterval
+  (implies (and (subinterval x y)
                 (not (equal x (empty))))
-           (inp (arbitrary x) y)))
+           (in (arbitrary x) y)))
 
-(defrule lower<=-of-lower-and-lower-when-subintervalp
-  (implies (and (subintervalp x y)
+(defrule lower<=-of-lower-and-lower-when-subinterval
+  (implies (and (subinterval x y)
                 (not (equal x (empty))))
            (lower<= (lower y) (lower x)))
-  :enable subintervalp)
+  :enable subinterval)
 
-(defrule upper<=-of-upper-and-upper-when-subintervalp
-  (implies (and (subintervalp x y)
+(defrule upper<=-of-upper-and-upper-when-subinterval
+  (implies (and (subinterval x y)
                 (not (equal x (empty))))
            (upper<= (upper x) (upper y)))
-  :enable subintervalp)
+  :enable subinterval)
 
-(defruled bound-finitep-of-lower-when-subintervalp
-  (implies (and (subintervalp x y)
+(defruled bound-finitep-of-lower-when-subinterval
+  (implies (and (subinterval x y)
                 (not (equal x (empty)))
                 (bound-finitep (lower y)))
            (bound-finitep (lower x)))
-  :enable subintervalp)
+  :enable subinterval)
 
-(defruled bound-finitep-of-upper-when-subintervalp
-  (implies (and (subintervalp x y)
+(defruled bound-finitep-of-upper-when-subinterval
+  (implies (and (subinterval x y)
                 (not (equal x (empty)))
                 (bound-finitep (upper y)))
            (bound-finitep (upper x)))
-  :enable subintervalp)
+  :enable subinterval)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define-sk subintervalp-sk (x y)
-  :parents (subintervalp)
+(define-sk subinterval-sk (x y)
+  :parents (subinterval)
   :short "Check that every rational in one interval is in another."
   :long
   (xdoc::topstring-p
-   "This is equal to @(tsee subintervalp),
+   "This is equal to @(tsee subinterval),
     stated with a quantifier over the rationals.
-    See @(tsee subintervalp) for its use in proofs.")
+    See @(tsee subinterval) for its use in proofs.")
   (forall (r)
     (non-exec
-      (implies (inp r x)
-               (inp r y)))))
+      (implies (in r x)
+               (in r y)))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defruled subintervalp-becomes-subintervalp-sk
-  (equal (subintervalp x y)
-         (subintervalp-sk x y))
-  :use (subintervalp-becomes-subintervalp-sk-lemma0
-        subintervalp-becomes-subintervalp-sk-lemma1)
+(defruled subinterval-becomes-subinterval-sk
+  (equal (subinterval x y)
+         (subinterval-sk x y))
+  :use (subinterval-becomes-subinterval-sk-lemma0
+        subinterval-becomes-subinterval-sk-lemma1)
 
   :prep-lemmas
-  ((defrule subintervalp-becomes-subintervalp-sk-lemma0
-     (implies (subintervalp x y)
-              (subintervalp-sk x y))
+  ((defrule subinterval-becomes-subinterval-sk-lemma0
+     (implies (subinterval x y)
+              (subinterval-sk x y))
      :rule-classes nil
-     :enable subintervalp-sk)
+     :enable subinterval-sk)
 
-   (defrule subintervalp-becomes-subintervalp-sk-lemma1
-     (implies (subintervalp-sk x y)
-              (subintervalp x y))
+   (defrule subinterval-becomes-subinterval-sk-lemma1
+     (implies (subinterval-sk x y)
+              (subinterval x y))
      :rule-classes nil
-     :enable subintervalp
-     :use ((:instance subintervalp-sk-necc
+     :enable subinterval
+     :use ((:instance subinterval-sk-necc
                       (r (consistentp-witness
                            (lower x)
                            (upper-min (upper x)
                                       (bound-complement (lower y))))))
-           (:instance subintervalp-sk-necc
+           (:instance subinterval-sk-necc
                       (r (consistentp-witness
                            (lower-max (lower x)
                                       (bound-complement (upper y)))
                            (upper x))))))))
 
-(defrule subintervalp-sk-when-equiv-of-arg1-congruence
+(defrule subinterval-sk-when-equiv-of-arg1-congruence
   (implies (equiv x0 x1)
-           (equal (subintervalp-sk x0 y)
-                  (subintervalp-sk x1 y)))
+           (equal (subinterval-sk x0 y)
+                  (subinterval-sk x1 y)))
   :rule-classes :congruence
-  :use ((:instance subintervalp-becomes-subintervalp-sk
+  :use ((:instance subinterval-becomes-subinterval-sk
                    (x x0))
-        (:instance subintervalp-becomes-subintervalp-sk
+        (:instance subinterval-becomes-subinterval-sk
                    (x x1))))
 
-(defrule subintervalp-sk-when-equiv-of-arg2-congruence
+(defrule subinterval-sk-when-equiv-of-arg2-congruence
   (implies (equiv y0 y1)
-           (equal (subintervalp-sk x y0)
-                  (subintervalp-sk x y1)))
+           (equal (subinterval-sk x y0)
+                  (subinterval-sk x y1)))
   :rule-classes :congruence
-  :use ((:instance subintervalp-becomes-subintervalp-sk
+  :use ((:instance subinterval-becomes-subinterval-sk
                    (y y0))
-        (:instance subintervalp-becomes-subintervalp-sk
+        (:instance subinterval-becomes-subinterval-sk
                    (y y1))))
 
-(defruled subintervalp-sk-becomes-subintervalp
-  (equal (subintervalp-sk x y)
-         (subintervalp x y))
-  :by subintervalp-becomes-subintervalp-sk)
+(defruled subinterval-sk-becomes-subinterval
+  (equal (subinterval-sk x y)
+         (subinterval x y))
+  :by subinterval-becomes-subinterval-sk)
 
 (theory-invariant
-  (incompatible! (:rewrite subintervalp-becomes-subintervalp-sk)
-                 (:rewrite subintervalp-sk-becomes-subintervalp)))
+  (incompatible! (:rewrite subinterval-becomes-subinterval-sk)
+                 (:rewrite subinterval-sk-becomes-subinterval)))
 
 (defthy pick-a-point
-  '(subintervalp-becomes-subintervalp-sk
-    subintervalp-sk))
+  '(subinterval-becomes-subinterval-sk
+    subinterval-sk))
 
-(defruled subintervalp-becomes-subintervalp-sk-polar
-  (implies (syntaxp (acl2::want-to-weaken (subintervalp x y)))
-           (equal (subintervalp x y)
-                  (subintervalp-sk x y)))
-  :by subintervalp-becomes-subintervalp-sk)
+(defruled subinterval-becomes-subinterval-sk-polar
+  (implies (syntaxp (acl2::want-to-weaken (subinterval x y)))
+           (equal (subinterval x y)
+                  (subinterval-sk x y)))
+  :by subinterval-becomes-subinterval-sk)
 
 (defthy pick-a-point-polar
-  '(subintervalp-becomes-subintervalp-sk-polar
-    subintervalp-sk))
+  '(subinterval-becomes-subinterval-sk-polar
+    subinterval-sk))

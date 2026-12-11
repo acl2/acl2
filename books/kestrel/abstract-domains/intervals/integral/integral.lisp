@@ -18,8 +18,8 @@
 (include-book "../bounds/tighten-defs")
 (include-book "../interval-defs")
 (include-book "../exact-defs")
-(include-book "../inp-defs")
-(include-book "../subintervalp-defs")
+(include-book "../in-defs")
+(include-book "../subinterval-defs")
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
 (local (acl2::controlled-configuration :hooks nil :type-prescription :none))
@@ -28,14 +28,14 @@
 
 (local (include-book "../bounds/bound"))
 (local (include-book "../bounds/order"))
-(local (include-book "../bounds/inp"))
+(local (include-book "../bounds/in"))
 (local (include-book "../bounds/consistent"))
 (local (include-book "../bounds/integral"))
 (local (include-book "../bounds/tighten"))
 (local (include-book "../interval"))
 (local (include-book "../exact"))
-(local (include-book "../inp"))
-(local (include-book "../subintervalp"))
+(local (include-book "../in"))
+(local (include-book "../subinterval"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -131,19 +131,19 @@
   :rule-classes ((:rewrite :backchain-limit-lst (0)))
   :by integralp-when-exactp)
 
-(defrule inp-of-floor-when-integralp
+(defrule in-of-floor-when-integralp
   (implies (and (integralp interval)
                 (rationalp r)
-                (inp (double-rewrite r) interval))
-           (inp (acl2::floor r 1) interval))
-  :enable inp)
+                (in (double-rewrite r) interval))
+           (in (acl2::floor r 1) interval))
+  :enable in)
 
-(defrule inp-of-ceiling-when-integralp
+(defrule in-of-ceiling-when-integralp
   (implies (and (integralp interval)
                 (rationalp r)
-                (inp (double-rewrite r) interval))
-           (inp (acl2::ceiling r 1) interval))
-  :enable inp)
+                (in (double-rewrite r) interval))
+           (in (acl2::ceiling r 1) interval))
+  :enable in)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -241,73 +241,73 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defrule inp-of-arg1-and-tighten
+(defrule in-of-arg1-and-tighten
   (implies (integerp i)
-           (equal (inp i (tighten interval))
-                  (inp i interval)))
+           (equal (in i (tighten interval))
+                  (in i interval)))
   :enable (tighten
-           inp))
+           in))
 
-(defruled inp-when-inp-of-arg1-and-tighten
-  (implies (inp r (tighten interval))
-           (inp r interval))
-  :enable inp)
+(defruled in-when-in-of-arg1-and-tighten
+  (implies (in r (tighten interval))
+           (in r interval))
+  :enable in)
 
-(defrule inp-when-inp-of-arg1-and-tighten-forward-chaining
-  (implies (inp r (tighten interval))
-           (inp r interval))
+(defrule in-when-in-of-arg1-and-tighten-forward-chaining
+  (implies (in r (tighten interval))
+           (in r interval))
   :rule-classes :forward-chaining
-  :by inp-when-inp-of-arg1-and-tighten)
+  :by in-when-in-of-arg1-and-tighten)
 
-(defruled inp-of-floor-when-inp-of-arg1-and-tighten
+(defruled in-of-floor-when-in-of-arg1-and-tighten
   (implies (and (rationalp r)
-                (inp (double-rewrite r)
-                     (tighten (double-rewrite interval))))
-           (inp (acl2::floor r 1) interval))
-  :disable inp-of-floor-when-integralp
-  :use (:instance inp-of-floor-when-integralp
+                (in (double-rewrite r)
+                    (tighten (double-rewrite interval))))
+           (in (acl2::floor r 1) interval))
+  :disable in-of-floor-when-integralp
+  :use (:instance in-of-floor-when-integralp
                   (interval (tighten interval))))
 
-(defruled inp-of-ceiling-when-inp-of-arg1-and-tighten
+(defruled in-of-ceiling-when-in-of-arg1-and-tighten
   (implies (and (rationalp r)
-                (inp (double-rewrite r)
-                     (tighten (double-rewrite interval))))
-           (inp (acl2::ceiling r 1) interval))
-  :disable inp-of-ceiling-when-integralp
-  :use (:instance inp-of-ceiling-when-integralp
+                (in (double-rewrite r)
+                    (tighten (double-rewrite interval))))
+           (in (acl2::ceiling r 1) interval))
+  :disable in-of-ceiling-when-integralp
+  :use (:instance in-of-ceiling-when-integralp
                   (interval (tighten interval))))
 
-(defruled not-equal-of-tighten-and-empty-when-inp
-  (implies (and (inp i interval)
+(defruled not-equal-of-tighten-and-empty-when-in
+  (implies (and (in i interval)
                 (integerp i))
            (not (equal (tighten interval) (empty))))
-  :disable inp-of-arg1-and-tighten
-  :use inp-of-arg1-and-tighten)
+  :disable in-of-arg1-and-tighten
+  :use in-of-arg1-and-tighten)
 
-(defrule not-equal-of-tighten-and-empty-when-inp-forward-chaining
-  (implies (and (inp i interval)
+(defrule not-equal-of-tighten-and-empty-when-in-forward-chaining
+  (implies (and (in i interval)
                 (integerp i))
            (not (equal (tighten interval) (empty))))
   :rule-classes :forward-chaining
-  :by not-equal-of-tighten-and-empty-when-inp)
+  :by not-equal-of-tighten-and-empty-when-in)
 
-(defrule subintervalp-of-tighten
-  (implies (subintervalp x y)
-           (subintervalp (tighten x) y))
-  :disable transitivity-of-subintervalp
-  :use ((:instance transitivity-of-subintervalp
+(defrule subinterval-of-tighten
+  (implies (subinterval x y)
+           (subinterval (tighten x) y))
+  :disable transitivity-of-subinterval
+  :use ((:instance transitivity-of-subinterval
                    (x (tighten x))
                    (y x)
                    (z y)))
   :prep-lemmas
   ((defrule lemma
-     (subintervalp (tighten x) x)
+     (subinterval (tighten x) x)
      :enable pick-a-point)))
 
-(defrule subintervalp-of-arg1-and-tighten-when-integralp
+(defrule subinterval-of-arg1-and-tighten-when-integralp
   (implies (integralp x)
-           (equal (subintervalp x (tighten y))
-                  (subintervalp x y)))
+           (equal (subinterval x (tighten y))
+                  (subinterval x y)))
   :use lemma
   :prep-lemmas
   ((defruled consistentp-when-consistentp-and-lower<=-and-upper<=
@@ -321,10 +321,10 @@
                       (lower lower0))))
    (defrule lemma
      (implies (and (integralp x)
-                   (subintervalp x y))
-              (subintervalp x (tighten y)))
+                   (subinterval x y))
+              (subinterval x (tighten y)))
      :rule-classes nil
-     :enable (subintervalp
+     :enable (subinterval
               tighten)
      :use (:instance consistentp-when-consistentp-and-lower<=-and-upper<=
                      (lower0 (lower-tighten (lower y)))
@@ -333,9 +333,9 @@
                      (upper1 (upper-tighten (upper y)))))))
 
 (defrule monotonicity-of-tighten
-  (implies (subintervalp x y)
-           (subintervalp (tighten x)
-                         (tighten y))))
+  (implies (subinterval x y)
+           (subinterval (tighten x)
+                        (tighten y))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

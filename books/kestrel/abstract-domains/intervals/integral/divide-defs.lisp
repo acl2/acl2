@@ -10,7 +10,7 @@
 
 (include-book "../bounds/bound-defs")
 (include-book "../interval-defs")
-(include-book "../inp-defs")
+(include-book "../in-defs")
 (include-book "../intersect-defs")
 (include-book "../hull-defs")
 (include-book "../multiply-defs")
