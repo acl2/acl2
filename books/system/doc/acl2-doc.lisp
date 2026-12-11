@@ -26464,7 +26464,9 @@ of @('term'). This can be retrieved with @(tsee getpropc).</p>
  guard)'' for @('fn') be the term @('g') and the ``measure'' be the term
  @('m').  The notion of ``measure'' is crucial to ACL2's definitional
  principle.  The notion of ``guard'' is not, and is discussed elsewhere; see
- @(see verify-guards) and see @(see set-verify-guards-eagerness).  Note that a
+ @(see verify-guards) and see @(see set-verify-guards-eagerness); but generally
+ speaking, if a guard is provided in a @('defun') @('verify-guards') is called
+ by @('defun') to generate and prove the guard conditions.  Note that a
  @(':measure') is not allowed for a non-recursive definition unless it is part
  of a @(tsee mutual-recursion) (exception: a measure of @('nil') is treated as
  though the @('measure') was omitted); moreover, if a @(':measure') is
@@ -110365,7 +110367,7 @@ it."
  This may slow down provisional certification for large collections of large
  books.</p>
 
- <h3>Bug Fixes From AI via Eric Smith</h3>
+ <h3>Fixes for Bugs That Were Passed Along from AI by Eric Smith</h3>
 
  <p><i>The bugs described in this section were all reported by Eric Smith, who
  used AI to find the bugs.  We thank Eric for his persistence and skilled
@@ -111283,6 +111285,11 @@ it."
  @('system/tests/cl-cache-failed-defun-good-line.lisp'),
  @('system/tests/cl-cache-local-defun-good-line.lisp'), and
  @('system/tests/cl-cache-make-event-expansion-good-line.lisp').</p>
+
+ <p>Fixed a soundness bug by changing @(tsee verify-guards) to require that all
+ quoted @('LAMBDA') objects in a @(tsee defun) are well-formed.  See @(see
+ community-books) @('system/tests/guard-theorem-late-well-formed-lambda.lisp')
+ and @('system/tests/guard-theorem-loop-special-conjecture.lisp').</p>
 
  <p>Fixed a soundness bug due to a failure to track @(see invariant-risk) after
  the use of @(tsee defattach).  See @(see community-books)
@@ -163924,19 +163931,22 @@ introduction-to-the-tau-system) for more information about Tau.</dd>
  (verify-guards oddlp :hints nil)
  })
 
- <p>If the guard or body of @('name') include any quoted well-formed
- @('LAMBDA') objects, @('verify-guards') include their proof obligations in
- those generated for @('name').  Roughly speaking, the guard obligations for a
- well-formed @('LAMBDA') object are exactly those that would be generated for a
- separately defined non-recursive function with the formals, guard, and body of
- the @('LAMBDA') object.  We discuss this further in the ``Remarks on
- @('LAMBDA') objects in defined functions'' below.  As a non-logical
- side-effect of the successful verification of all the proof obligations, all
- well-formed @('LAMBDA') objects in the guard or body of @('name') (including
- @('name') itself if it is a @('lambda$') expression or @('LAMBDA') object) are
- added to the compiled lambda cache.  This will speed up the execution of
- @('name') in the evaluation theory when those well-formed @('LAMBDA') objects
- are @('apply$')d.  See @(tsee print-cl-cache).</p>
+ <p>Every quoted @('LAMBDA') object (including those created by @(tsee
+ lambda$)) in the guard or body of @('name') must be well-formed.  See @(tsee
+ well-formed-lambda-objectp).  The guard conditions for all those quoted lambda
+ objects will be among the guard conditions generated for @('name')</p>
+
+ <p>Roughly speaking, the guard conditions for a well-formed @('LAMBDA') object
+ are exactly those that would be generated for a separately defined
+ non-recursive function with the formals, guard, and body of the @('LAMBDA')
+ object.  We discuss this further in the ``Remarks on @('LAMBDA') objects in
+ defined functions'' below.  As a non-logical side-effect of the successful
+ verification of all the proof obligations, all well-formed @('LAMBDA') objects
+ in the guard or body of @('name') (including @('name') itself if it is a
+ @('lambda$') expression or @('LAMBDA') object) are added to the compiled
+ lambda cache.  This will speed up the execution of @('name') in the evaluation
+ theory when those well-formed @('LAMBDA') objects are @('apply$')d.  See
+ @(tsee print-cl-cache).</p>
 
  <p>If @('name') is a theorem or axiom name, @('verify-guards') verifies the
  guards of the associated formula.  When a theorem has had its guards verified
@@ -164089,37 +164099,62 @@ introduction-to-the-tau-system) for more information about Tau.</dd>
  necessary for the user to formulate the inductively provable properties before
  @(see guard) verification is attempted.</p>
 
- <p><b>Remarks on @('LAMBDA') objects in defined functions</b>.  The guard
- obligations of a function, @('name'), include the guard obligations of every
- quoted well-formed @('LAMBDA') object occurring in either the guard or body of
- @('name').  We point this out because quoted well-formed @('LAMBDA') objects
- are, after all, just quoted constants and no other quoted constant generates
- guard obligations!  Note also that we collect <i>all</i> quoted well-formed
- @('LAMBDA') objects, not just the translations of @(tsee lambda$) expressions
- and not just objects in slots of @(see ilk) @(':FN').  (We do not actually
- expect the user to write quoted well-formed @('LAMBDA') objects in
- non-@(':FN') slots -- it can't be done with @('lambda$') expressions -- but we
- collect them all anyway.  If such a quoted constant is not guard verifiable,
- you could always use so-called Bypass 1 of @(see
- gratuitous-lambda-object-restrictions) and avoid quoting it.)  We assume that
- when calls of @('name') are executed some of those @('LAMBDA') objects may
- reach @('apply$') and be applied.  Those applications will be faster if the
- guards for the @('LAMBDA')s are verified too.  The guard obligations of a
- quoted well-formed @('LAMBDA') object are just those obligations that would be
- generated by a defined function with the same formals, guard, and body as the
- @('LAMBDA') object.  Those obligations are unioned with the rest of the
- obligations generated for @('name') and all must be proved for
- @('(verify-guards name)') to be successful.  If the guards of some @('LAMBDA')
- object requires hints to prove, the hints may be supplied to
- @('verify-guards') as you would for any other failing guard obligation in
- @('name').  When successful, the @('LAMBDA') objects thus verified are added,
- behind the scenes, to the compiled lambda cache (see @(tsee print-cl-cache))
- to speed up @('apply$') in the evaluation theory.</p>
+ <p><b>Remarks on @('LAMBDA') objects in defined functions</b>.  When the
+ guards conditions for a defined function, @('name') are verified, they will
+ include the guard conditions for every quoted @('LAMBDA') object occurring in
+ either the guard or body of @('name').  All such objects must be
+ well-formed.</p>
 
- <p>Since, in general, @('LAMBDA') objects can be passed around or re-used in
- different contexts, the guard obligations generated for a quoted well-formed
- @('LAMBDA') object occurring in @('name') are entirely independent of the
- guard on the @('name') itself.  This is best explained by example.</p>
+ <p>We make a point of mentioning quoted @('LAMBDA') objects because they are,
+ after all, just quoted constants and no other quoted constant generates
+ guard obligations!  But quoted @('LAMBDA') objects do!</p>
+
+ <p>Note also that we collect <i>all</i> quoted well-formed @('LAMBDA')
+ objects, not just the translations of @(tsee lambda$) expressions and not just
+ objects in slots of @(see ilk) @(':FN').  We do not actually expect the user
+ to write quoted @('LAMBDA') objects in non-@(':FN') slots &mdash; it can't be
+ done with @('lambda$') expressions &mdash; but we collect them all anyway.</p>
+
+ <p>We assume that when calls of @('name') are executed some of those
+ @('LAMBDA') objects may reach @('apply$') and be applied.  Those applications
+ will be faster if the guards for the @('LAMBDA')s are verified too.  The guard
+ obligations of a quoted well-formed @('LAMBDA') object are just those
+ obligations that would be generated by a defined function with the same
+ formals, guard, and body as the @('LAMBDA') object.  Those obligations are
+ unioned with the rest of the obligations generated for @('name') and all must
+ be proved for @('(verify-guards name)') to be successful.  If the guards of
+ some @('LAMBDA') object requires hints to prove, the hints may be supplied to
+ @('verify-guards') as you would for any other failing guard obligation in
+ @('name').  Once the guards of a well-formed @('LAMBDA') object are verified
+ the object is compiled and stored in the compiled lambda cache (see @(tsee
+ print-cl-cache)) to speed up @('apply$') in the evaluation theory.</p>
+
+ <p>Ordinary list constants, like @(''(lambda mu nu xi omicron)'), can be
+ mistaken for lambda objects!  So you need to know how to write them so as not
+ to fool @('verify-guards') into trying to generate and prove guards for them.
+ You might also wish experiment with @(tsee apply$) by mentioning quoted
+ @('lambda')-like constants that are not well-formed (e.g., perhaps one
+ references an undefined function) or are well-formed but not guard verifiable.
+ To do so in a function that is guard verifiable, use Bypass 1 of @(see
+ gratuitous-lambda-object-restrictions) to avoid quoting the object.  Since the
+ object is no longer recognizeable as a quoted lambda expression, its guard
+ conditions are not considered by @('verify-guards').  However, if the object
+ eventually reaches @(tsee apply$) and is well-formed by the time it is
+ applied (e.g., the missing definition has been admitted) its guard conditions
+ will be generated and a feeble attempt will be made to prove them with @(see
+ tau-system) reasoning.  When successful, the @('LAMBDA') object thus verified
+ are added, behind the scenes, to the compiled lambda cache (see @(tsee
+ print-cl-cache)).  However, those verified guard conditions are not part of
+ the @(tsee guard-theorem) of @('name') because they were not proved during the
+ verification of @('name')'s guards.  If @('apply$') is given an ill-formed
+ @('lambda') object its application is handled axiomatically.</p>
+
+ <p>We now return to the subject of the guard conditions generated for a
+ well-formed @('LAMBDA') object.  Since, in general, @('LAMBDA') objects can be
+ passed around or re-used in different contexts, the guard obligations
+ generated for a quoted well-formed @('LAMBDA') object occurring in @('name')
+ are entirely independent of the guard on the @('name') itself.  This is best
+ explained by example.</p>
 
  <p>In the @('defun') below, which contains a @('lambda$') expression in its
  body, we assume each function has the guard shown below:</p>

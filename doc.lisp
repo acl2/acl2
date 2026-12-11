@@ -29789,8 +29789,10 @@ Subtopics
   The notion of ``measure'' is crucial to ACL2's definitional
   principle.  The notion of ``guard'' is not, and is discussed
   elsewhere; see [verify-guards] and see
-  [set-verify-guards-eagerness].  Note that a [30m[47m:measure[0m[0m is not allowed
-  for a non-recursive definition unless it is part of a
+  [set-verify-guards-eagerness]; but generally speaking, if a guard
+  is provided in a [30m[47mdefun[0m[0m [30m[47mverify-guards[0m[0m is called by [30m[47mdefun[0m[0m to generate
+  and prove the guard conditions.  Note that a [30m[47m:measure[0m[0m is not
+  allowed for a non-recursive definition unless it is part of a
   [30m[47m[mutual-recursion][0m[0m (exception: a measure of [30m[47mnil[0m[0m is treated as
   though the [30m[47mmeasure[0m[0m was omitted); moreover, if a [30m[47m:measure[0m[0m is
   supplied, then it must be a legal term.  Apart from these
@@ -107254,7 +107256,7 @@ Heuristic and Efficiency Changes
   collections of large books.
 
 
-Bug Fixes From AI via Eric Smith
+Fixes for Bugs That Were Passed Along from AI by Eric Smith
 
   [3mThe bugs described in this section were all reported by Eric Smith,
   who used AI to find the bugs.  We thank Eric for his persistence
@@ -108186,6 +108188,12 @@ Bug Fixes From AI via Eric Smith
   [30m[47msystem/tests/cl-cache-failed-defun-good-line.lisp[0m[0m,
   [30m[47msystem/tests/cl-cache-local-defun-good-line.lisp[0m[0m, and
   [30m[47msystem/tests/cl-cache-make-event-expansion-good-line.lisp[0m[0m.
+
+  Fixed a soundness bug by changing [30m[47m[verify-guards][0m[0m to require that all
+  quoted [30m[47mLAMBDA[0m[0m objects in a [30m[47m[defun][0m[0m are well-formed.  See
+  [community-books]
+  [30m[47msystem/tests/guard-theorem-late-well-formed-lambda.lisp[0m[0m and
+  [30m[47msystem/tests/guard-theorem-loop-special-conjecture.lisp[0m[0m.
 
   Fixed a soundness bug due to a failure to track [invariant-risk]
   after the use of [30m[47m[defattach][0m[0m.  See [community-books]
@@ -163384,20 +163392,23 @@ Remarks
     ; explicitly (even though :hints is nil, which is the default).
     (verify-guards oddlp :hints nil)
 
-  If the guard or body of [30m[47mname[0m[0m include any quoted well-formed [30m[47mLAMBDA[0m[0m
-  objects, [30m[47mverify-guards[0m[0m include their proof obligations in those
-  generated for [30m[47mname[0m[0m.  Roughly speaking, the guard obligations for a
-  well-formed [30m[47mLAMBDA[0m[0m object are exactly those that would be generated
-  for a separately defined non-recursive function with the formals,
-  guard, and body of the [30m[47mLAMBDA[0m[0m object.  We discuss this further in
-  the ``Remarks on [30m[47mLAMBDA[0m[0m objects in defined functions'' below.  As a
-  non-logical side-effect of the successful verification of all the
-  proof obligations, all well-formed [30m[47mLAMBDA[0m[0m objects in the guard or
-  body of [30m[47mname[0m[0m (including [30m[47mname[0m[0m itself if it is a [30m[47mlambda$[0m[0m expression
-  or [30m[47mLAMBDA[0m[0m object) are added to the compiled lambda cache.  This
-  will speed up the execution of [30m[47mname[0m[0m in the evaluation theory when
-  those well-formed [30m[47mLAMBDA[0m[0m objects are [30m[47mapply$[0m[0md.  See
-  [30m[47m[print-cl-cache][0m[0m.
+  Every quoted [30m[47mLAMBDA[0m[0m object (including those created by [30m[47m[lambda$][0m[0m) in
+  the guard or body of [30m[47mname[0m[0m must be well-formed.  See
+  [30m[47m[well-formed-lambda-objectp][0m[0m.  The guard conditions for all those
+  quoted lambda objects will be among the guard conditions generated
+  for [30m[47mname[0m[0m
+
+  Roughly speaking, the guard conditions for a well-formed [30m[47mLAMBDA[0m[0m
+  object are exactly those that would be generated for a separately
+  defined non-recursive function with the formals, guard, and body of
+  the [30m[47mLAMBDA[0m[0m object.  We discuss this further in the ``Remarks on
+  [30m[47mLAMBDA[0m[0m objects in defined functions'' below.  As a non-logical
+  side-effect of the successful verification of all the proof
+  obligations, all well-formed [30m[47mLAMBDA[0m[0m objects in the guard or body of
+  [30m[47mname[0m[0m (including [30m[47mname[0m[0m itself if it is a [30m[47mlambda$[0m[0m expression or [30m[47mLAMBDA[0m[0m
+  object) are added to the compiled lambda cache.  This will speed up
+  the execution of [30m[47mname[0m[0m in the evaluation theory when those
+  well-formed [30m[47mLAMBDA[0m[0m objects are [30m[47mapply$[0m[0md.  See [30m[47m[print-cl-cache][0m[0m.
 
   If [30m[47mname[0m[0m is a theorem or axiom name, [30m[47mverify-guards[0m[0m verifies the guards
   of the associated formula.  When a theorem has had its guards
@@ -163536,21 +163547,23 @@ Remarks
   functions it is necessary for the user to formulate the inductively
   provable properties before [guard] verification is attempted.
 
-  [31;1mRemarks on [30m[47mLAMBDA[0m[0m[31;1m objects in defined functions[0m.  The guard
-  obligations of a function, [30m[47mname[0m[0m, include the guard obligations of
-  every quoted well-formed [30m[47mLAMBDA[0m[0m object occurring in either the
-  guard or body of [30m[47mname[0m[0m.  We point this out because quoted
-  well-formed [30m[47mLAMBDA[0m[0m objects are, after all, just quoted constants
-  and no other quoted constant generates guard obligations!  Note
-  also that we collect [3mall[0m quoted well-formed [30m[47mLAMBDA[0m[0m objects, not
+  [31;1mRemarks on [30m[47mLAMBDA[0m[0m[31;1m objects in defined functions[0m.  When the guards
+  conditions for a defined function, [30m[47mname[0m[0m are verified, they will
+  include the guard conditions for every quoted [30m[47mLAMBDA[0m[0m object
+  occurring in either the guard or body of [30m[47mname[0m[0m.  All such objects
+  must be well-formed.
+
+  We make a point of mentioning quoted [30m[47mLAMBDA[0m[0m objects because they are,
+  after all, just quoted constants and no other quoted constant
+  generates guard obligations!  But quoted [30m[47mLAMBDA[0m[0m objects do!
+
+  Note also that we collect [3mall[0m quoted well-formed [30m[47mLAMBDA[0m[0m objects, not
   just the translations of [30m[47m[lambda$][0m[0m expressions and not just objects
-  in slots of [ilk] [30m[47m:FN[0m[0m.  (We do not actually expect the user to
-  write quoted well-formed [30m[47mLAMBDA[0m[0m objects in non-[30m[47m:FN[0m[0m slots -- it
-  can't be done with [30m[47mlambda$[0m[0m expressions -- but we collect them all
-  anyway.  If such a quoted constant is not guard verifiable, you
-  could always use so-called Bypass 1 of
-  [gratuitous-lambda-object-restrictions] and avoid quoting it.)  We
-  assume that when calls of [30m[47mname[0m[0m are executed some of those [30m[47mLAMBDA[0m[0m
+  in slots of [ilk] [30m[47m:FN[0m[0m.  We do not actually expect the user to write
+  quoted [30m[47mLAMBDA[0m[0m objects in non-[30m[47m:FN[0m[0m slots --- it can't be done with
+  [30m[47mlambda$[0m[0m expressions --- but we collect them all anyway.
+
+  We assume that when calls of [30m[47mname[0m[0m are executed some of those [30m[47mLAMBDA[0m[0m
   objects may reach [30m[47mapply$[0m[0m and be applied.  Those applications will
   be faster if the guards for the [30m[47mLAMBDA[0m[0ms are verified too.  The
   guard obligations of a quoted well-formed [30m[47mLAMBDA[0m[0m object are just
@@ -163560,16 +163573,40 @@ Remarks
   for [30m[47mname[0m[0m and all must be proved for [30m[47m(verify-guards name)[0m[0m to be
   successful.  If the guards of some [30m[47mLAMBDA[0m[0m object requires hints to
   prove, the hints may be supplied to [30m[47mverify-guards[0m[0m as you would for
-  any other failing guard obligation in [30m[47mname[0m[0m.  When successful, the
-  [30m[47mLAMBDA[0m[0m objects thus verified are added, behind the scenes, to the
-  compiled lambda cache (see [30m[47m[print-cl-cache][0m[0m) to speed up [30m[47mapply$[0m[0m in
-  the evaluation theory.
+  any other failing guard obligation in [30m[47mname[0m[0m.  Once the guards of a
+  well-formed [30m[47mLAMBDA[0m[0m object are verified the object is compiled and
+  stored in the compiled lambda cache (see [30m[47m[print-cl-cache][0m[0m) to speed
+  up [30m[47mapply$[0m[0m in the evaluation theory.
 
-  Since, in general, [30m[47mLAMBDA[0m[0m objects can be passed around or re-used in
-  different contexts, the guard obligations generated for a quoted
-  well-formed [30m[47mLAMBDA[0m[0m object occurring in [30m[47mname[0m[0m are entirely
-  independent of the guard on the [30m[47mname[0m[0m itself.  This is best
-  explained by example.
+  Ordinary list constants, like [30m[47m'(lambda mu nu xi omicron)[0m[0m, can be
+  mistaken for lambda objects!  So you need to know how to write them
+  so as not to fool [30m[47mverify-guards[0m[0m into trying to generate and prove
+  guards for them.  You might also wish experiment with [30m[47m[apply$][0m[0m by
+  mentioning quoted [30m[47mlambda[0m[0m-like constants that are not well-formed
+  (e.g., perhaps one references an undefined function) or are
+  well-formed but not guard verifiable.  To do so in a function that
+  is guard verifiable, use Bypass 1 of
+  [gratuitous-lambda-object-restrictions] to avoid quoting the
+  object.  Since the object is no longer recognizeable as a quoted
+  lambda expression, its guard conditions are not considered by
+  [30m[47mverify-guards[0m[0m.  However, if the object eventually reaches [30m[47m[apply$][0m[0m
+  and is well-formed by the time it is applied (e.g., the missing
+  definition has been admitted) its guard conditions will be
+  generated and a feeble attempt will be made to prove them with
+  [tau-system] reasoning.  When successful, the [30m[47mLAMBDA[0m[0m object thus
+  verified are added, behind the scenes, to the compiled lambda cache
+  (see [30m[47m[print-cl-cache][0m[0m).  However, those verified guard conditions
+  are not part of the [30m[47m[guard-theorem][0m[0m of [30m[47mname[0m[0m because they were not
+  proved during the verification of [30m[47mname[0m[0m's guards.  If [30m[47mapply$[0m[0m is
+  given an ill-formed [30m[47mlambda[0m[0m object its application is handled
+  axiomatically.
+
+  We now return to the subject of the guard conditions generated for a
+  well-formed [30m[47mLAMBDA[0m[0m object.  Since, in general, [30m[47mLAMBDA[0m[0m objects can
+  be passed around or re-used in different contexts, the guard
+  obligations generated for a quoted well-formed [30m[47mLAMBDA[0m[0m object
+  occurring in [30m[47mname[0m[0m are entirely independent of the guard on the [30m[47mname[0m[0m
+  itself.  This is best explained by example.
 
   In the [30m[47mdefun[0m[0m below, which contains a [30m[47mlambda$[0m[0m expression in its body,
   we assume each function has the guard shown below:
