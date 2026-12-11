@@ -43,7 +43,7 @@
      the abbreviations for quoted constants in [PDL:7],
      in the logic proper we do not define quoted constants explicitly;
      we will do so when we define the mapping
-     from translated terms to the core logic syntax."))
+     from translated terms to the logic syntax."))
   :order-subtopics t
   :default-parent t)
 
