@@ -91,17 +91,14 @@
                   (exact 0))
                  (t (full))))))
   :enabled t
-  ;; Verified below
-  :verify-guards nil)
-
-(verify-guards binary-/
-  :hints (("Goal" :in-theory (enable equal-of-exact-0-when-lower<=-and-upper<=
-                                     /-when-lower<=
-                                     /-when-upper<=
-                                     /-when-not-lower<=-and-not-upper<=
-                                     *-of-arg1-and-interval-nil-nil)
-                  :use (:instance *-becomes-sign-cases
-                                  (y (/ y))))))
+  :guard-hints
+  (("Goal" :in-theory (enable equal-of-exact-0-when-lower<=-and-upper<=
+                              /-when-lower<=
+                              /-when-upper<=
+                              /-when-not-lower<=-and-not-upper<=
+                              *-of-arg1-and-interval-nil-nil)
+           :use (:instance *-becomes-sign-cases
+                           (y (/ y))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

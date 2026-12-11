@@ -13,12 +13,14 @@
 (include-book "xdoc/constructors" :dir :system)
 
 (include-book "bounds/bound-defs")
+(include-book "bounds/min-max-defs")
 (include-book "bounds/consistent-defs")
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
 (local (acl2::controlled-configuration :hooks nil :type-prescription :none))
 
 (local (include-book "bounds/bound"))
+(local (include-book "bounds/min-max"))
 (local (include-book "bounds/consistent"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -473,6 +475,12 @@
            fix
            interval
            intervalp))
+
+(defrule consistentp-of-lower-min-and-upper-max-of-lower-and-upper
+  (consistentp (lower-min (lower x) (lower y))
+               (upper-max (upper x) (upper y)))
+  :enable (consistentp-of-lower-min
+           consistentp-of-arg1-and-upper-max))
 
 (defrule interval-of-lower-and-upper
   (implies (not (equal interval (empty)))

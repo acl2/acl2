@@ -35,16 +35,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-;; Library extensions
-
-(defrulel consistentp-of-lower-min-and-upper-max-of-lower-and-upper
-  (consistentp (lower-min (lower x) (lower y))
-               (upper-max (upper x) (upper y)))
-  :enable (consistentp-of-lower-min
-           consistentp-of-arg1-and-upper-max))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 (defxdoc hull
   :parents (intervals)
   :short "The hull of two or more intervals."
