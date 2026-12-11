@@ -478,7 +478,7 @@
      and is isomorphic to the definition of @(tsee length) in [impl]."))
   (form-eq (.length (?x))
            (.if (.stringp (?x))
-                (.len (.coerce (?x) (quote-symbol (lisp-lsym "LIST"))))
+                (.len (.coerce (?x) (qsym-list)))
                 (.len (?x)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1286,8 +1286,7 @@
     "This is axiom 54 in [PDL:9.6],
      and axiom @('coerce-inverse-1') in [impl]."))
   (.implies (.character-listp (?x))
-            (.equal (.coerce (.coerce (?x) (.string))
-                             (quote-symbol (lisp-lsym "LIST")))
+            (.equal (.coerce (.coerce (?x) (.string)) (qsym-list))
                     (?x))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1301,7 +1300,7 @@
     "This is axiom 55 in [PDL:9.6],
      and axiom @('coerce-inverse-2') in [impl]."))
   (.implies (.stringp (?x))
-            (.equal (.coerce (.coerce (?x) (quote-symbol (lisp-lsym "LIST")))
+            (.equal (.coerce (.coerce (?x) (qsym-list))
                              (.string))
                     (?x))))
 
@@ -1329,7 +1328,7 @@
     "This is axiom 57 in [PDL:9.6],
      and essentially axiom @('character-listp-coerce') in [impl]
      (except that the latter uses the variable @('str') instead of @('x'))."))
-  (.character-listp (.coerce (?x) (quote-symbol (lisp-lsym "LIST")))))
+  (.character-listp (.coerce (?x) (qsym-list))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1774,9 +1773,9 @@
      (except that the latter uses @(tsee cond)
      instead of the outer @(tsee if))."))
   (.equal (.coerce (?x) (?y))
-          (.if (.equal (?y) (quote-symbol (lisp-lsym "LIST")))
+          (.if (.equal (?y) (qsym-list))
                (.if (.stringp (?x))
-                    (.coerce (?x) (quote-symbol (lisp-lsym "LIST")))
+                    (.coerce (?x) (qsym-list))
                     (.nil))
                (.coerce (.make-character-list (?x))
                         (.string)))))

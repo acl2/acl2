@@ -952,6 +952,13 @@
      but semantically equal to it, via @(tsee axiom-string-symbol)."))
   (quote-symbol (lisp-lsym "STRING")))
 
+;;;;;;;;;;;;;;;;;;;;
+
+(define qsym-list ()
+  :returns (term ltermp)
+  :short "The symbol @('list')."
+  (quote-symbol (lisp-lsym "LIST")))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define .and ((args lterm-listp))
