@@ -362,7 +362,7 @@
      Each negation is brought to the front,
      via associativity and @(tsee theoremp-or-comm),
      and discharged via @(tsee theoremp-modus-ponens),
-     since the negated formula is a theorem."))
+     since the corresponding conjunct is a theorem."))
   (implies (and (theoremp axioms form1)
                 (theoremp axioms form2))
            (theoremp axioms (form-and form1 form2)))
