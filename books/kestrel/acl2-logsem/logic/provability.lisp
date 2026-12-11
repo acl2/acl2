@@ -198,9 +198,9 @@
   (xdoc::topstring
    (xdoc::p
     "We formalize the judgment @($\\Phi \\vdash \\phi$) (see @(see provability))
-     as @('(provablep axioms phi)'),
+     as @('(provablep axioms theorem)'),
      where @('axioms') is @($\\Phi$)
-     and @('phi') is @($\\phi$).")
+     and @('theorem') is @($\\phi$).")
    (xdoc::p
     "The @('from-axiom') inference rule is implied by [PDL:2].
      It makes every formula in @($\\Phi$) provable.")
@@ -233,10 +233,10 @@
     "The @('nil') and @('cons') inference rules are structural:
      they lift provability to lists of formulas."))
 
-  :preds ((provablep axioms phi
-                     :guard (and (form-setp axioms) (formp phi)))
-          (provablesp axioms phis
-                      :guard (and (form-setp axioms) (form-listp phis))))
+  :preds ((provablep axioms theorem
+                     :guard (and (form-setp axioms) (formp theorem)))
+          (provablesp axioms theorems
+                      :guard (and (form-setp axioms) (form-listp theorems))))
 
   :irules
 
@@ -332,14 +332,14 @@
 
   (defthm-provablep-proof-validp-clique-flag
     (defthmd form-setp-and-formp-when-provablep-proof-validp
-      (implies (provablep-proof-validp proof _axioms _phi)
+      (implies (provablep-proof-validp proof _axioms _theorem)
                (and (form-setp _axioms)
-                    (formp _phi)))
+                    (formp _theorem)))
       :flag provablep-proof-validp)
     (defthmd form-setp-and-form-listp-when-provablesp-proof-validp
-      (implies (provablesp-proof-validp proof _axioms _phis)
+      (implies (provablesp-proof-validp proof _axioms _theorems)
                (and (form-setp _axioms)
-                    (form-listp _phis)))
+                    (form-listp _theorems)))
       :flag provablesp-proof-validp)
     :hints
     (("Goal" :in-theory (enable* provability-definition-validp-defs))))
