@@ -31,12 +31,15 @@
      Our formalization uses a more modular approach,
      where the provability of formulas is defined
      in the context of a set of formulas,
-     which can be viewed as the (explicit and implicit) axioms in the history.
+     which can be viewed as the axioms in the history.
      We formulate provability as judgments of the form")
    (xdoc::@[]
     "\\Phi \\vdash \\phi")
    (xdoc::p
-    "where @($\\Phi$) is the set of formulas and @($\\phi$) is the formula.
+    "where @($\\Phi$) is a set of formulas and @($\\phi$) is a formula:
+     @($\\Phi$) are the axioms, and @($\\phi$) is the theorem;
+     note that each axiom and the theorem are
+     implicitly universally quantified over their own variables.
      We formalize these judgments via a binary predicate,
      inductively defined via inference rules.")
    (xdoc::p
@@ -44,8 +47,8 @@
      what [PDL:5] and [PDL:11] call `rules of inference',
      as well as what [PDL:5] calls `axiom schemas';
      the latter are inference rules without provability premises
-     (with the exception of reflexivity, which we capture as an axiom;
-     see @(tsee axiom-reflexivity)).
+     (with the exception of reflexivity,
+     which we capture as @(tsee axiom-reflexivity)).
      We also capture the built-in axioms of the ACL2 logic
      as inference rules without provability premises,
      which pick the axiom from a defined collection.
@@ -65,7 +68,13 @@
 
 (define axiom-schema-equality-for-functions ((f lsymp) (n natp))
   :returns (form formp)
-  :short "Equality axiom schema for functions [PDL:5]."
+  :short "Formula of an equality axiom for a function [PDL:5]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is parameterized over the function symbol and also over the arity.
+     As explained in @(see logic-syntax),
+     function symbols are regarded as overloaded."))
   (b* ((x1...xn (lvar-name-nums-from-to "X" 1 n))
        (y1...yn (lvar-name-nums-from-to "Y" 1 n))
        (antecedents (form-eq-list x1...xn y1...yn))
@@ -140,7 +149,7 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "Here @('subst') is @($\\sigma_{i,j}$) in [PDL:11].")
+    "Here @('subst') is the substitution @($\\sigma_{i,j}$) in [PDL:11].")
    (xdoc::p
     "[PDL:11] uses @('e0-ord-<'),
      but it is @(tsee o<) in [impl],
@@ -195,16 +204,16 @@
   (xdoc::topstring
    (xdoc::p
     "We formalize the judgment @($\\Phi \\vdash \\phi$) (see @(see provability))
-     as @('(provablep phiset phi)'),
-     where @('phiset') is @($\\Phi$)
-     and @('phi') is @($\\phi$).")
+     as @('(theoremp axioms theorem)'),
+     where @('axioms') is @($\\Phi$)
+     and @('theorem') is @($\\phi$).")
    (xdoc::p
     "The @('from-axiom') inference rule is implied by [PDL:2].
-     It makes every formula in @($\\Phi$) provable.")
+     It makes every axiom in the set a theorem.")
    (xdoc::p
     "The @('from-builtin-formula-axiom')
      and @('from-builtin-term-axiom')
-     inference rules say that the built-in axioms are always provable.
+     inference rules say that the built-in axioms are theorems.
      See @(see provability) for a discussion on this.")
    (xdoc::p
     "The @('propositional') inference rule captures
@@ -225,93 +234,92 @@
      captures the homonymous rule of inference in [PDL:11].
      The quantification over the induction steps and measure conditions
      is realized via a companion provability predicate on lists,
-     namely @('provablesp').")
+     namely @('theoremsp').")
    (xdoc::p
     "The @('nil') and @('cons') inference rules are structural:
      they lift provability to lists of formulas."))
 
-  :preds ((provablep phiset phi
-                     :guard (and (form-setp phiset) (formp phi)))
-          (provablesp phiset phis
-                      :guard (and (form-setp phiset) (form-listp phis))))
+  :preds ((theoremp axioms theorem
+                    :guard (and (form-setp axioms) (formp theorem)))
+          (theoremsp axioms theorems
+                     :guard (and (form-setp axioms) (form-listp theorems))))
 
   :irules
 
-  ((from-axiom ((form-setp phiset)
-                (formp phi)
-                (set::in phi phiset))
-               (provablep phiset phi))
+  ((from-axiom ((form-setp axioms)
+                (set::in form axioms))
+               (theoremp axioms form))
 
-   (from-builtin-formula-axiom ((form-setp phiset)
-                                (member-equal phi (formula-axioms)))
-                               (provablep phiset phi))
+   (from-builtin-formula-axiom ((form-setp axioms)
+                                (member-equal form (formula-axioms)))
+                               (theoremp axioms form))
 
-   (from-builtin-term-axiom ((form-setp phiset)
+   (from-builtin-term-axiom ((form-setp axioms)
                              (member-equal term (term-axioms)))
-                            (provablep phiset (form-term term)))
+                            (theoremp axioms (form-term term)))
 
-   (propositional ((form-setp phiset)
-                   (formp phi))
-                  (provablep phiset (form-or (form-not phi) phi)))
+   (propositional ((form-setp axioms)
+                   (formp form))
+                  (theoremp axioms (form-or (form-not form) form)))
 
-   (expansion ((form-setp phiset)
-               (formp phi1)
-               (formp phi2)
-               (provablep phiset phi2))
-              (provablep phiset (form-or phi1 phi2)))
+   (expansion ((form-setp axioms)
+               (formp form1)
+               (formp form2)
+               (theoremp axioms form2))
+              (theoremp axioms (form-or form1 form2)))
 
-   (contraction ((form-setp phiset)
-                 (formp phi)
-                 (provablep phiset (form-or phi phi)))
-                (provablep phiset phi))
+   (contraction ((form-setp axioms)
+                 (formp form)
+                 (theoremp axioms (form-or form form)))
+                (theoremp axioms form))
 
-   (associativity ((form-setp phiset)
-                   (formp phi1)
-                   (formp phi2)
-                   (formp phi3)
-                   (provablep phiset (form-or phi1 (form-or phi2 phi3))))
-                  (provablep phiset (form-or (form-or phi1 phi2) phi3)))
+   (associativity ((form-setp axioms)
+                   (formp form1)
+                   (formp form2)
+                   (formp form3)
+                   (theoremp axioms (form-or form1 (form-or form2 form3))))
+                  (theoremp axioms (form-or (form-or form1 form2) form3)))
 
-   (cut ((form-setp phiset)
-         (formp phi1)
-         (formp phi2)
-         (formp phi3)
-         (provablep phiset (form-or phi1 phi2))
-         (provablep phiset (form-or (form-not phi1) phi3)))
-        (provablep phiset (form-or phi2 phi3)))
+   (cut ((form-setp axioms)
+         (formp form1)
+         (formp form2)
+         (formp form3)
+         (theoremp axioms (form-or form1 form2))
+         (theoremp axioms (form-or (form-not form1) form3)))
+        (theoremp axioms (form-or form2 form3)))
 
-   (instantiation ((form-setp phiset)
-                   (formp phi)
+   (instantiation ((form-setp axioms)
+                   (formp form)
                    (lsubstp subst)
-                   (provablep phiset phi))
-                  (provablep phiset (form-subst subst phi)))
+                   (theoremp axioms form))
+                  (theoremp axioms (form-subst subst form)))
 
-   (equality-func ((form-setp phiset)
+   (equality-func ((form-setp axioms)
                    (lsymp f)
                    (natp n))
-                  (provablep phiset (axiom-schema-equality-for-functions f n)))
+                  (theoremp axioms (axiom-schema-equality-for-functions f n)))
 
-   (induction ((form-setp phiset)
+   (induction ((form-setp axioms)
                (ltermp p)
                (lterm-listp qs)
                (lsubst-list-listp substss)
                (ltermp m)
                (equal (len qs) (len substss))
-               (provablep phiset (induction-base p qs))
-               (provablesp phiset (induction-steps p qs substss))
-               (provablep phiset (induction-ordinal m))
-               (provablesp phiset (induction-measures m qs substss)))
-              (provablep phiset (form-term p)))
+               (theoremp axioms (induction-base p qs))
+               (theoremsp axioms (induction-steps p qs substss))
+               (theoremp axioms (induction-ordinal m))
+               (theoremsp axioms (induction-measures m qs substss)))
+              (theoremp axioms (form-term p)))
 
-   (nil ((form-setp phiset))
-        (provablesp phiset nil))
+   (nil ((form-setp axioms))
+        (theoremsp axioms nil))
 
-   (cons ((form-setp phiset)
-          (formp phi)
-          (form-listp phis)
-          (provablep phiset phi)
-          (provablesp phiset phis))
-         (provablesp phiset (cons phi phis))))
+   (cons ((form-setp axioms)
+          (formp form)
+          (form-listp forms)
+          (theoremp axioms form)
+          (theoremsp axioms forms))
+         (theoremsp axioms (cons form forms))))
 
   :guard-hints
   (("Goal" :in-theory (enable* provability-definition-validp-defs)))
@@ -328,29 +336,183 @@
   (local (in-theory (enable formp-when-member-of-formula-axioms
                             ltermp-when-member-of-term-axioms)))
 
-  (defthm-provablep-proof-validp-clique-flag
-    (defthmd form-setp-and-formp-when-provablep-proof-validp
-      (implies (provablep-proof-validp proof _phiset _phi)
-               (and (form-setp _phiset)
-                    (formp _phi)))
-      :flag provablep-proof-validp)
-    (defthmd form-setp-and-form-listp-when-provablesp-proof-validp
-      (implies (provablesp-proof-validp proof _phiset _phis)
-               (and (form-setp _phiset)
-                    (form-listp _phis)))
-      :flag provablesp-proof-validp)
+  (defthm-theoremp-proof-validp-clique-flag
+    (defthmd form-setp-and-formp-when-theoremp-proof-validp
+      (implies (theoremp-proof-validp proof _axioms _theorem)
+               (and (form-setp _axioms)
+                    (formp _theorem)))
+      :flag theoremp-proof-validp)
+    (defthmd form-setp-and-form-listp-when-theoremsp-proof-validp
+      (implies (theoremsp-proof-validp proof _axioms _theorems)
+               (and (form-setp _axioms)
+                    (form-listp _theorems)))
+      :flag theoremsp-proof-validp)
     :hints
     (("Goal" :in-theory (enable* provability-definition-validp-defs))))
 
-  (defruled form-setp-and-formp-when-provablep
-    (implies (provablep phiset phi)
-             (and (form-setp phiset)
-                  (formp phi)))
-    :enable (provablep form-setp-and-formp-when-provablep-proof-validp))
+  (defruled form-setp-and-formp-when-theoremp
+    (implies (theoremp axioms form)
+             (and (form-setp axioms)
+                  (formp form)))
+    :enable (theoremp form-setp-and-formp-when-theoremp-proof-validp))
 
-  (defruled form-setp-and-form-listp-when-provablesp
-    (implies (provablesp phiset phis)
-             (and (form-setp phiset)
-                  (form-listp phis)))
-    :enable (provablesp
-             form-setp-and-form-listp-when-provablesp-proof-validp)))
+  (defruled form-setp-and-form-listp-when-theoremsp
+    (implies (theoremsp axioms forms)
+             (and (form-setp axioms)
+                  (form-listp forms)))
+    :enable (theoremsp
+             form-setp-and-form-listp-when-theoremsp-proof-validp)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection provability-stronger-rules
+  :short "Stronger versions of some of the defining rules of provability."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These omit hypotheses
+     that follow from @(see provability-holds-only-on-formulas),
+     or that are absorbed by the fixing operated by
+     fixtype constructors and other functions.")
+   (xdoc::p
+    "The @('!') at the end of the name conveys the idea of `stronger'.
+     These are not stronger in the logical sense,
+     but just more easily applicable because of the fewer hypotheses.")
+   (xdoc::p
+    "The proof trees for these rules are the same as the weaker variants,
+     up to the fixing of the variables in the rules proved via fixing."))
+
+  (defruled theoremp-propositional!
+    (implies (form-setp axioms)
+             (theoremp axioms (form-or (form-not form) form)))
+    :use (:instance theoremp-propositional (form (form-fix form))))
+
+  (defruled theoremp-expansion!
+    (implies (theoremp axioms form2)
+             (theoremp axioms (form-or form1 form2)))
+    :use (:instance theoremp-expansion (form1 (form-fix form1)))
+    :enable form-setp-and-formp-when-theoremp)
+
+  (defruled theoremp-contraction!
+    (implies (and (formp form)
+                  (theoremp axioms (form-or form form)))
+             (theoremp axioms form))
+    :use theoremp-contraction
+    :enable form-setp-and-formp-when-theoremp)
+
+  (defruled theoremp-associativity!
+    (implies (theoremp axioms (form-or form1 (form-or form2 form3)))
+             (theoremp axioms (form-or (form-or form1 form2) form3)))
+    :use (:instance theoremp-associativity
+                    (form1 (form-fix form1))
+                    (form2 (form-fix form2))
+                    (form3 (form-fix form3)))
+    :enable form-setp-and-formp-when-theoremp)
+
+  (defruled theoremp-cut!
+    (implies (and (theoremp axioms (form-or form1 form2))
+                  (theoremp axioms (form-or (form-not form1) form3)))
+             (theoremp axioms (form-or form2 form3)))
+    :use (:instance theoremp-cut
+                    (form1 (form-fix form1))
+                    (form2 (form-fix form2))
+                    (form3 (form-fix form3)))
+    :enable form-setp-and-formp-when-theoremp)
+
+  (defruled theoremp-instantiation!
+    (implies (theoremp axioms form)
+             (theoremp axioms (form-subst subst form)))
+    :use (:instance theoremp-instantiation (subst (lsubst-fix subst)))
+    :enable form-setp-and-formp-when-theoremp)
+
+  (defruled theoremp-equality-func!
+    (implies (form-setp axioms)
+             (theoremp axioms (axiom-schema-equality-for-functions f n)))
+    :use (:instance theoremp-equality-func
+                    (f (lsym-fix f))
+                    (n (nfix n))))
+
+  (defruled theoremp-induction!
+    (implies (and (equal (len qs) (len substss))
+                  (theoremp axioms (induction-base p qs))
+                  (theoremsp axioms (induction-steps p qs substss))
+                  (theoremp axioms (induction-ordinal m))
+                  (theoremsp axioms (induction-measures m qs substss)))
+             (theoremp axioms (form-term p)))
+    :use (:instance theoremp-induction
+                    (p (lterm-fix p))
+                    (qs (lterm-list-fix qs))
+                    (substss (lsubst-list-list-fix substss))
+                    (m (lterm-fix m)))
+    :enable form-setp-and-formp-when-theoremp)
+
+  (defruled theoremsp-cons!
+    (implies (and (theoremp axioms form)
+                  (theoremsp axioms forms))
+             (theoremsp axioms (cons form forms)))
+    :use theoremsp-cons
+    :enable (form-setp-and-formp-when-theoremp
+             form-setp-and-form-listp-when-theoremsp)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection provability-monotonicity
+  :short "Monotonicity of provability with respect to the axioms."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A theorem remains a theorem when more axioms are added:
+     if @('axioms1') is a subset of @('axioms2'),
+     every theorem of @('axioms1') is also a theorem of @('axioms2').
+     The same holds for lists of theorems.")
+   (xdoc::p
+    "The proof is by induction on proof trees;
+     the inclusion is only needed for the @('from-axiom') inference rule."))
+
+  (local
+   (defthm-theoremp-proof-validp-clique-flag
+     (defthmd theoremp-mono-when-theoremp-proof-validp
+       (implies (and (theoremp-proof-validp proof _axioms _theorem)
+                     (form-setp axioms2)
+                     (set::subset _axioms axioms2))
+                (theoremp axioms2 _theorem))
+       :flag theoremp-proof-validp)
+     (defthmd theoremsp-mono-when-theoremsp-proof-validp
+       (implies (and (theoremsp-proof-validp proof _axioms _theorems)
+                     (form-setp axioms2)
+                     (set::subset _axioms axioms2))
+                (theoremsp axioms2 _theorems))
+       :flag theoremsp-proof-validp)
+     :hints
+     (("Goal"
+       :in-theory
+       (acl2::e/d* (provability-definition-validp-defs
+                    theoremp-from-axiom
+                    theoremp-from-builtin-formula-axiom
+                    theoremp-from-builtin-term-axiom
+                    theoremp-propositional
+                    theoremp-expansion
+                    theoremp-contraction
+                    theoremp-associativity
+                    theoremp-cut
+                    theoremp-instantiation
+                    theoremp-equality-func
+                    theoremp-induction
+                    theoremsp-nil
+                    theoremsp-cons
+                    set::subset-in)
+                   (equal-of-form-or))))))
+
+  (defruled theoremp-mono
+    (implies (and (form-setp axioms2)
+                  (set::subset axioms1 axioms2)
+                  (theoremp axioms1 form))
+             (theoremp axioms2 form))
+    :enable (theoremp theoremp-mono-when-theoremp-proof-validp))
+
+  (defruled theoremsp-mono
+    (implies (and (form-setp axioms2)
+                  (set::subset axioms1 axioms2)
+                  (theoremsp axioms1 forms))
+             (theoremsp axioms2 forms))
+    :enable (theoremsp theoremsp-mono-when-theoremsp-proof-validp)))
