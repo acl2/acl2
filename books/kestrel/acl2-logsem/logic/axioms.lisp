@@ -1370,7 +1370,7 @@
 
 (define axiom-nil-symbol ()
   :returns (term ltermp)
-  :short "Link between the @('nil') logical constant
+  :short "Link between the @('nil') logic constant
           and the @('nil') quoted constant abbreviation."
   :long
   (xdoc::topstring
@@ -1387,7 +1387,7 @@
 
 (define axiom-string-symbol ()
   :returns (term ltermp)
-  :short "Link between the @('string') logical constant
+  :short "Link between the @('string') logic constant
           and the @('string') quoted constant abbreviation."
   :long
   (xdoc::topstring

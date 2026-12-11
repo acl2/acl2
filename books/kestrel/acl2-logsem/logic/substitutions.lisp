@@ -32,7 +32,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (fty::defomap lsubst
-  :short "Fixtype of substitutions of logical variables with logical terms."
+  :short "Fixtype of substitutions of logic variables with logic terms."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -64,13 +64,13 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defines lterms-subst
-  :short "Apply a substitution to logical terms and lists of logical terms
+  :short "Apply a substitution to logic terms and lists of logic terms
           [PDL:4]."
 
   (define lterm-subst ((subst lsubstp) (term ltermp))
     :returns (new-term ltermp)
     :parents (logic-substitutions lterms-subst)
-    :short "Apply a substitution to a logical term."
+    :short "Apply a substitution to a logic term."
     (lterm-case
      term
      :var (b* ((var+term (omap::assoc term.name (lsubst-fix subst))))
@@ -85,7 +85,7 @@
   (define lterm-list-subst ((subst lsubstp) (terms lterm-listp))
     :returns (new-terms lterm-listp)
     :parents (logic-substitutions lterms-subst)
-    :short "Apply a substitution to a list of logical terms."
+    :short "Apply a substitution to a list of logic terms."
     (cond ((endp terms) nil)
           (t (cons (lterm-subst subst (car terms))
                    (lterm-list-subst subst (cdr terms)))))

@@ -64,7 +64,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (fty::defprod lsym
-  :short "Fixtype of logical symbols."
+  :short "Fixtype of logic symbols."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -86,7 +86,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (fty::deflist lsym-list
-  :short "Fixtype of lists of logical symbols."
+  :short "Fixtype of lists of logic symbols."
   :elt-type lsym
   :true-listp t
   :elementp-of-nil nil
@@ -95,7 +95,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (fty::deftagsum lconst
-  :short "Fixtype of logical constants."
+  :short "Fixtype of logic constants."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -110,7 +110,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (fty::deftypes lterms
-  :short "Fixtypes of logical terms and lists of terms."
+  :short "Fixtypes of logic terms and lists of terms."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -119,12 +119,12 @@
      neither the untranslated terms
      nor the translated terms
      in [impl];
-     we call the ones defined here `logical terms',
+     we call the ones defined here `logic terms',
      to distinguish them from the others."))
 
   (fty::deftagsum lterm
     :parents (logic-syntax lterms)
-    :short "Fixtype of logical terms."
+    :short "Fixtype of logic terms."
     (:var ((name lsym)))
     (:const ((const lconst)))
     (:call ((func lsym) (args lterm-list)))
@@ -132,7 +132,7 @@
 
   (fty::deflist lterm-list
     :parents (logic-syntax lterms)
-    :short "Fixtype of lists of logical terms."
+    :short "Fixtype of lists of logic terms."
     :elt-type lterm
     :true-listp t
     :elementp-of-nil nil
