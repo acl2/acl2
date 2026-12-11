@@ -14,7 +14,8 @@ characters that the Rust crate `unicode-security` calls
 potential mixed-script confusables, the names of the characters with
 their aliases, the
 encoding forms UTF-16 and UTF-32 and the decoding of UTF-8, the grapheme
-clusters, the word boundaries, the properties of letters and of case,
+clusters, the word boundaries, the sentence boundaries, the properties of
+letters and of case,
 the case mappings and conversions, with those that the Unicode Character
 Database tailors for Lithuanian, Turkish and Azerbaijani, the detection
 of the case of a string, case folding with caseless matching,
@@ -162,6 +163,19 @@ validated.
 - UAX #29 calls words the pieces into which the word boundaries cut a
   text, also the pieces that are only spaces or punctuation.  Its rules
   for the word boundaries are numbered WB1 to WB999.
+- UAX #29 calls sentences the pieces into which the sentence boundaries
+  cut a text.  Its rules for the sentence boundaries are numbered SB1 to
+  SB998.  In them, `ParaSep` stands for the values `Sep`, `CR` and `LF`
+  of `Sentence_Break`, the paragraph separators, and `SATerm` for `STerm`
+  and `ATerm`, the sentence terminators: `ATerm` is the value of the full
+  stop and of three characters like it, which can also be inside an
+  abbreviation or a number, and `STerm` that of the other terminators.
+  `OLetter` is the value of the letters that are neither `Lower` nor
+  `Upper`, `SContinue` that of punctuation that does not end a sentence,
+  such as a comma, `Sp` that of the spaces, and `Close` that of the
+  opening and closing punctuation and of the quotation marks.  A
+  sentence ender is this library's own name for a code point whose
+  `Sentence_Break` is one of the values of `ParaSep` and `SATerm`.
 - The Hangul script writes a syllable as a block of jamo: a leading
   consonant, a vowel and possibly a trailing consonant, whose values of
   `Hangul_Syllable_Type` are `L`, `V` and `T`.  A precomposed Hangul
@@ -263,8 +277,13 @@ validated.
 | `word-break` | `Word_Break` (`code-point-word-break`), with the proof that its values `Single_Quote`, `MidLetter` and `MidNumLet` have the code points that UAX #29, Table 3, lists for them. |
 | `word-boundaries` | The rules of UAX #29, Section 4.1.1, for the word boundaries (`word-boundary-rule-at`, `word-boundary-p`), where rule WB4 ignores the code points whose `Word_Break` is `Extend`, `Format` or `ZWJ` except after the start of the text, `CR`, `LF` and `Newline` (`wb4-skip-before`, `wb4-skip-after`), and the words of a list of code points (`words`), with the proofs that no word is empty, that the words put together are the list, and that the words are the pieces between the positions whose rules make a boundary; the sample sentence of UAX #29, Figure 1, as an example. |
 | `word-boundaries-grapheme-clusters` | The proof that a word boundary is a boundary of the legacy grapheme clusters except where rule GB12 or GB13 applies, and of the extended grapheme clusters except where rule GB9a, GB9b, GB9c, GB12 or GB13 applies, with texts that have a word boundary inside a grapheme cluster of each variant, although UAX #29, Section 6.1, says that the word boundaries never fall inside grapheme clusters; and a text with U+21AE whose words are not those of its NFD. |
+| `sentence-break` | `Sentence_Break` (`code-point-sentence-break`), with the ranges of the code points of each value (`sentence-break-ranges`). |
+| `sentence-break-derivation` | The proofs that give the code points of each value of `Sentence_Break` but `Other` in terms of other properties: for eleven values, as UAX #29, Table 4, describes them; for `Format`, `OLetter` and `Numeric`, as the data file has them, which is not as the table describes them (`sentence-break-ranges-of-format` and the like, `sentence-break-and-table-4`). |
+| `sentence-boundaries` | The rules of UAX #29, Section 5.1.1, for the sentence boundaries (`sentence-boundary-rule-at`, `sentence-boundary-p`), where rule SB5 ignores the code points whose `Sentence_Break` is `Extend` or `Format` except after the start of the text and after a paragraph separator (`sb5-skip-before`), and the sentences of a list of code points (`sentences`), with the proofs that no sentence is empty, that the sentences put together are the list, that the sentences are the pieces between the positions whose rules make a boundary, and that a text without paragraph separators and sentence terminators is one sentence (`has-sentence-ender-p`); the texts of UAX #29, Figures 3 and 4, as examples. |
+| `sentence-boundaries-grapheme-clusters` | The proof that a sentence boundary is a boundary of the legacy grapheme clusters except where rule GB9 or GB11 applies, and of the extended grapheme clusters except where rule GB9, GB9a, GB9b or GB11 applies, or rule GB9c in Unicode 18.0.0, with the code points at which the first three exceptions happen and with texts that have a sentence boundary inside a grapheme cluster of each variant, although UAX #29, Section 6.1, says that the sentence boundaries never fall inside grapheme clusters; and a text with a sentence boundary inside a word. |
 | `east-asian-width` | `East_Asian_Width` of UAX #11 (`code-point-east-asian-width`), with the proofs, checked on every code point for each version, that the characters with `Emoji_Presentation` other than the regional indicators are wide (ED4), that the regional indicators are neutral, that the private-use characters and U+FFFD are ambiguous, and that the unassigned code points are wide from U+F900 to U+FAFF, from U+20000 to U+2FFFD and from U+30000 to U+3FFFD, and neutral elsewhere (UAX #11, Sections 4.2 and 6.1). |
-| `line-break-ambiguous` | The code points whose `Line_Break` is `AI` (`line-break-ambiguous-p`).  The other values of `Line_Break`, and line breaking (UAX #14), are not modeled. |
+| `line-break-ambiguous` | The code points whose `Line_Break` is `AI` (`line-break-ambiguous-p`).  Line breaking (UAX #14) is not modeled, and of the other values of `Line_Break` only `NU` and `QU` are. |
+| `line-break-numeric-quotation` | The code points whose `Line_Break` is `NU` or `QU` (`line-break-numeric-p`, `line-break-quotation-p`), with which UAX #29, Table 4, describes two values of `Sentence_Break`. |
 | `display-width` | The width of a character in the columns of a display (`code-point-display-width`), outside and in an East Asian context, by the rules for one character of the Rust crate `unicode-width`, in its versions 0.2.1, 0.2.2 and 0.2.3 for the three versions of Unicode (`display-width-zero-p` and `display-width-ambiguous-p` are two of the rules).  The rules of the crate for strings are not modeled. |
 | `joining-type` | `Joining_Type` (`code-point-joining-type`), from `extracted/DerivedJoiningType.txt`. |
 | `joining-control-contexts` | The conditions A1, A2 and B of UTS #39, Section 3.1.1.1, on the joining controls ZWNJ and ZWJ in identifiers (`zwnj-rule-a1-p`, `zwnj-rule-a2-p`, `zwj-rule-b-p`, and `joining-controls-allowed-p` for a list of code points), with A1 as each revision for a supported version gives it; the rules CONTEXTJ of RFC 5892, Appendix A (`contextj-p`); the proofs that A1 implies them and that, under B, they hold exactly when the code point before the ZWJ has the class Virama; identifiers that satisfy A2 or B and not the rules CONTEXTJ; and the examples of the specification. |
@@ -356,6 +375,7 @@ validated.
 | `hangul-syllable-type-tables` | The fixtype of the six values of `Hangul_Syllable_Type`, and the runs of that property. |
 | `indic-syllabic-category-tables` | The fixtype of the thirty-seven values of `Indic_Syllabic_Category`, and the runs of that property. |
 | `word-break-tables` | The fixtype of the nineteen values of `Word_Break`, and the runs of that property. |
+| `sentence-break-tables` | The fixtype of the fifteen values of `Sentence_Break`, and the runs of that property. |
 | `east-asian-width-tables` | The fixtype of the six values of `East_Asian_Width`, and the runs of that property. |
 | `joining-type-tables` | The fixtype of the six values of `Joining_Type`, and the runs of that property. |
 | `numeric-type-tables` | The fixtype of the four values of `Numeric_Type`, and the runs of that property. |
@@ -367,7 +387,7 @@ validated.
 | `data/v<version>/` | **Generated** tables, from files of the Unicode Character Database, three data files of UTS #39 and two of UTS #51 (see "The data"). |
 | `data/bidi/` | **Generated**: the two conformance files of the bidirectional algorithm, which are the same for all the supported versions. |
 | `data/names/` | **Generated**: the names of the Hangul syllables as `DerivedName.txt` lists them, which are the same for all the supported versions.  Only a test loads it. |
-| `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt`, `GraphemeBreakTest.txt` and `WordBreakTest.txt`, the sample grapheme clusters of UAX #29, Table 1a, the regular expressions of the grapheme clusters against the rules, examples of emoji sequences and variation sequences, examples of the identifiers of UAX #31, examples of the compatibility properties, of the simple loose matches and of the logical lines of UTS #18, and the examples of the encoding forms and schemes in Chapter 3 of the Standard. |
+| `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt`, `GraphemeBreakTest.txt`, `WordBreakTest.txt` and `SentenceBreakTest.txt`, the sample grapheme clusters of UAX #29, Table 1a, the regular expressions of the grapheme clusters against the rules, examples of emoji sequences and variation sequences, examples of the identifiers of UAX #31, examples of the compatibility properties, of the simple loose matches and of the logical lines of UTS #18, and the examples of the encoding forms and schemes in Chapter 3 of the Standard. |
 | `tools/` | The generator of the data books, and the pinned SHA-256 of its inputs. |
 | `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, to compare the grapheme clusters and the words of random strings with the Rust crate `unicode-segmentation` and with ICU, to compare the conversions of random strings to lowercase and to uppercase with the standard library of Rust, with Python and with ICU, and to titlecase with ICU, to compare the conversions tailored for a language and the case foldings for Turkic languages with ICU, to compare toNFKC_Casefold of random strings with ICU, to compare the RGI emoji sets with ICU, to compare the sets of code points of the identifiers of UAX #31 with ICU and the identifiers of random strings with Python, to compare the compatibility properties of UTS #18, the code points that match without regard to case and the lines of random texts with ICU, and three classes of the regular expressions of Python with what they are in terms of the properties, to compare the encoders and decoders of UTF-16 and UTF-32 with the codecs of Python, and to compare the UTF-8 decoder with Python and with the standard library of Rust. |
 
@@ -1426,6 +1446,78 @@ about the words and the grapheme clusters:
   its NFD, although UAX #29, Section 6.1, says otherwise (see "Issues
   found in the specifications and in other software").
 
+About the sentence boundaries (UAX #29).  What says that the rules are
+right is the test `SentenceBreakTest.txt` (see "Validation"); these
+theorems are about the sentences, the property, the grapheme clusters
+and the words:
+
+- `flatten-of-sentences`: the sentences of a list, put together in
+  order, are the list.  `not-member-equal-of-nil-and-sentences`: no
+  sentence is empty.  `consp-of-sentences`: a list has a sentence
+  exactly when it is not empty.  `sentences-in-terms-of-sentence-pieces`:
+  the sentences are the pieces between the positions whose rules make a
+  boundary.
+- `sentences-when-not-has-sentence-ender-p`: a list that is not empty
+  and has no code point whose `Sentence_Break` is `Sep`, `CR`, `LF`,
+  `STerm` or `ATerm` is one sentence.
+  `not-sentence-boundary-p-when-not-has-sentence-ender-p`: there is a
+  sentence boundary at a position inside a list only if such a code
+  point is before the position.
+  `sentence-boundary-p-when-sentence-break-parasep-p`: there is a
+  boundary after `Sep`, `CR` and `LF`, except between `CR` and `LF`.
+  `not-sentence-boundary-p-when-sb5-ignorable-p`: there is none before a
+  code point whose `Sentence_Break` is `Extend` or `Format`, except after
+  `Sep`, `CR` and `LF`.
+  `not-sentence-boundary-p-when-not-after-ender-close-or-sp`: there is
+  none at a position where the nearest code point before it that rule
+  SB5 does not ignore has a `Sentence_Break` other than `Sep`, `CR`,
+  `LF`, `STerm`, `ATerm`, `Close` and `Sp`.
+- `sentence-break-ranges-of-extend` and thirteen more, one for each
+  value of `Sentence_Break` but `Other`: the ranges of the code points
+  of the value, in terms of other properties, in each supported version.
+  For `CR`, `LF`, `Sep`, `Extend`, `Sp`, `Lower`, `Upper`, `ATerm`,
+  `SContinue`, `STerm` and `Close` they are those that the row of
+  UAX #29, Table 4, describes.  For the other three they are not:
+  `Format` is `General_Category=Format` without the code points whose
+  `Sentence_Break` is `Extend` or `Numeric`; `OLetter` is `Alphabetic`
+  and U+05F3, without `Lower`, `Upper` and `Extend`, and so without
+  U+00A0; `Numeric` is `Line_Break=Numeric` and
+  `General_Category=Decimal_Number`.  `sentence-break-and-table-4` has a
+  code point for each difference (see "Issues found in the
+  specifications and in other software").
+- `legacy-grapheme-boundary-p-when-sentence-boundary-p`: a sentence
+  boundary is a boundary of the legacy grapheme clusters, unless the
+  rule of the legacy clusters there is GB9 or GB11.
+  `grapheme-boundary-p-when-sentence-boundary-p`: it is a boundary of
+  the extended grapheme clusters, unless the rule of the extended
+  clusters there is GB9, GB9a, GB9b or GB11, or the version is 18.0.0
+  and the rule is GB9c.  `sentence-boundary-p-inside-grapheme-cluster`:
+  where a sentence boundary is not a boundary of the extended grapheme
+  clusters, the rule of the clusters is GB9 and the code point after the
+  position is an emoji modifier; or it is GB9a and that code point is
+  U+0E33 or U+0EB3; or it is GB9b and the code point before the position
+  is U+070F; or it is GB9c and the version is 18.0.0; or it is GB11.
+  `sentence-break-kind-when-emoji-modifier-p`: the `Sentence_Break` of
+  an emoji modifier is `Other`.
+  The proofs use facts about the data that are checked on every code
+  point: a code point whose `Grapheme_Cluster_Break` is `CR` or `LF` has
+  the same `Sentence_Break`; one where it is `L`, `V`, `T`, `LV` or
+  `LVT` has the `Sentence_Break` `OLetter`; one where it is
+  `Regional_Indicator` has `Other`; one whose `Sentence_Break` is `Sep`,
+  `CR` or `LF` has the `Grapheme_Cluster_Break` `Control`, `CR` or `LF`;
+  one whose `Grapheme_Cluster_Break` is `Extend` or `ZWJ` has the
+  `Sentence_Break` `Extend`, or is an emoji modifier; one where it is
+  `SpacingMark` has `Extend`, or is U+0E33 or U+0EB3; one where it is
+  `Prepend` has `Numeric` or `OLetter`, or is U+070F; one whose
+  `Indic_Conjunct_Break` is `Consonant` has the `Sentence_Break`
+  `OLetter`; and one where it is `Extend` or `Linker` has `Extend`,
+  `Other` or `OLetter`.
+  `sentence-boundaries-and-other-segments-examples`: texts with a
+  sentence boundary inside a grapheme cluster of both variants, or of
+  the extended variant, although UAX #29, Section 6.1, says otherwise
+  (see "Issues found in the specifications and in other software"), and
+  a text with a sentence boundary inside a word.
+
 About letters and case:
 
 - `lowercase-p-in-terms-of-other-properties`,
@@ -2166,6 +2258,10 @@ supported version, and nothing else of this library.
 | `case-ignorable-p`, `case-ignorable-ranges` | `case-ignorable` | `cased`, `word-break`, and the books that those load | the tables of `cased` and of `word-break` |
 | `words`, `word-boundary-p`, `word-boundary-rule-at`, `word-boundary-rules`, `word-pieces`, `wb4-skip-before`, `wb4-skip-after`; the type `word-boundary-rule` | `word-boundaries` | `word-break`, `emoji`, and the books that those load | the tables of those books |
 | the theorems `legacy-grapheme-boundary-p-when-word-boundary-p` and `grapheme-boundary-p-when-word-boundary-p` | `word-boundaries-grapheme-clusters` | `word-boundaries`, `grapheme-clusters`, `normalization`, and the books that those load | the tables of those books |
+| `code-point-sentence-break`, `sentence-break-ranges`; the type `sentence-break` | `sentence-break` | `code-points`, `versions`, `ranges`, `range-trees`, `runs`, `sentence-break-tables` | `sentence-break-property` |
+| `sentences`, `sentence-boundary-p`, `sentence-boundary-rule-at`, `sentence-boundary-rules`, `sentence-pieces`, `sb5-skip-before`, `sentence-ender-p`, `has-sentence-ender-p`; the type `sentence-boundary-rule` | `sentence-boundaries` | `sentence-break`, and the books that it loads | `sentence-break-property` |
+| the theorems `sentence-break-ranges-of-extend` and the like | `sentence-break-derivation` | `sentence-break`, `general-category`, `grapheme-extend`, `white-space`, `lowercase`, `uppercase`, `alphabetic`, `punctuation-properties`, `line-break-numeric-quotation`, `range-operations`, and the books that those load | the tables of those books |
+| the theorems `legacy-grapheme-boundary-p-when-sentence-boundary-p`, `grapheme-boundary-p-when-sentence-boundary-p` and `sentence-boundary-p-inside-grapheme-cluster` | `sentence-boundaries-grapheme-clusters` | `sentence-boundaries`, `grapheme-clusters`, `word-boundaries`, and the books that those load | the tables of those books |
 | `uppercase-mapping`, `lowercase-mapping`, `titlecase-mapping`, and the three simple case mappings | `case-mappings` | `code-points`, `versions`, `maps` | `case-mappings` |
 | `to-uppercase`, `to-lowercase`, `to-titlecase`, `to-titlecase-word`, `final-sigma-p` | `case-conversions` | `case-mappings`, `case-ignorable`, `word-boundaries`, and the books that those load | `case-mappings`, and the tables of `case-ignorable` and of `word-boundaries` |
 | The theorems `case-mappings-when-not-cased-p`, `to-lowercase-of-to-lowercase` and `to-uppercase-of-to-uppercase` | `case-conversion-properties` | `case-folding`, and the books that it loads | the tables of `case-folding` |
@@ -2181,6 +2277,7 @@ supported version, and nothing else of this library.
 | The theorems that the case foldings, toNFKC_Casefold and the caseless matches of strings of assigned code points are the same in every later version | `case-folding-across-versions` | `caseless-matching`, `normalization-across-versions`, and the books that those load | the tables of those books |
 | `code-point-east-asian-width`, `east-asian-width-ranges`; the type `east-asian-width` | `east-asian-width` | `east-asian-width-tables`, `general-category`, `emoji`, and the books that those load | `east-asian-width`, and the tables of those books |
 | `line-break-ambiguous-p` | `line-break-ambiguous` | `code-points`, `versions`, `ranges`, `range-trees` | `line-break` |
+| `line-break-numeric-p`, `line-break-quotation-p` | `line-break-numeric-quotation` | `code-points`, `versions`, `ranges`, `range-trees` | `line-break` |
 | `code-point-display-width`, `display-width-zero-p`, `display-width-ambiguous-p` | `display-width` | `east-asian-width`, `line-break-ambiguous`, `default-ignorable`, `grapheme-extend`, `hangul-syllable-type`, `prepended-concatenation-marks`, `decompositions`, and the books that those load | the tables of those books |
 | `code-point-joining-type`, `joining-type-ranges`; the type `joining-type` | `joining-type` | `code-points`, `versions`, `ranges`, `range-trees`, `runs`, `joining-type-tables` | `joining-type` |
 | `joining-controls-allowed-p`, `zwnj-rule-a1-p`, `zwnj-rule-a2-p`, `zwj-rule-b-p`, `contextj-p` | `joining-control-contexts` | `joining-type`, `general-category`, `combining-classes`, `indic-syllabic-category`, `scripts`, `normalization`, `identifier-status`, and the books that those load | the tables of those books |
@@ -2356,12 +2453,14 @@ of UTS #39, and from two data files of UTS #51:
 | `NormalizationTest.txt` | `normalization-test` | The conformance test vectors |
 | `auxiliary/GraphemeBreakProperty.txt` | `grapheme-break-property` | `Grapheme_Cluster_Break` |
 | `auxiliary/WordBreakProperty.txt` | `word-break-property` | `Word_Break` |
+| `auxiliary/SentenceBreakProperty.txt` | `sentence-break-property` | `Sentence_Break` |
 | `auxiliary/GraphemeBreakTest.txt` | `grapheme-break-test` | The test of the grapheme clusters: for each line, the code points and the rules of its positions |
 | `auxiliary/WordBreakTest.txt` | `word-break-test` | The test of the word boundaries: for each line, the code points and the rules of its positions |
+| `auxiliary/SentenceBreakTest.txt` | `sentence-break-test` | The test of the sentence boundaries: for each line, the code points and the rules of its positions |
 | `HangulSyllableType.txt` | `hangul-syllable-type` | `Hangul_Syllable_Type` |
 | `IndicSyllabicCategory.txt` | `indic-syllabic-category` | `Indic_Syllabic_Category` |
 | `EastAsianWidth.txt` | `east-asian-width` | `East_Asian_Width` |
-| `LineBreak.txt` | `line-break` | The code points whose `Line_Break` is `AI`; the other values are not written |
+| `LineBreak.txt` | `line-break` | The code points whose `Line_Break` is `AI`, those where it is `NU` and those where it is `QU`; the other values are not written |
 | `extracted/DerivedJoiningType.txt` | `joining-type` | `Joining_Type` |
 | `extracted/DerivedNumericType.txt` and `extracted/DerivedNumericValues.txt` | `numeric` | `Numeric_Type`, as runs; `Numeric_Value`, as a map from the code points that have one to rational numbers |
 | `extracted/DerivedDecompositionType.txt` | `decomposition-type` | `Decomposition_Type`, as runs |
@@ -2430,12 +2529,13 @@ How the generator reads the UCD:
   code point**, the defaults included: `Unknown` for the script,
   `No_Block` for the block, `Not_Character` for the identifier type,
   `Other` for `Grapheme_Cluster_Break`.
-- **`GraphemeBreakTest.txt` and `WordBreakTest.txt` are written with
-  their rules.**  For each line, the book has the code points and the
-  rule that the comment of the line gives for each position inside the
-  string; the generator checks that the rules that break are where the
-  line has breaks.  The comments number the start and the end of the
-  string 0.2 and 0.3 up to 17.0.0, and 1.0 and 2.0 from 18.0.0 on.
+- **`GraphemeBreakTest.txt`, `WordBreakTest.txt` and
+  `SentenceBreakTest.txt` are written with their rules.**  For each
+  line, the book has the code points and the rule that the comment of
+  the line gives for each position inside the string; the generator
+  checks that the rules that break are where the line has breaks.  The
+  comments number the start and the end of the string 0.2 and 0.3 up to
+  17.0.0, and 1.0 and 2.0 from 18.0.0 on.
 - **The scripts are checked against the type.**  The book `scripts` of a
   version asserts that every script of `PropertyValueAliases.txt`, with
   its code and its long name, is an entry of `*script-table*`.
@@ -2582,7 +2682,9 @@ supported version, `Scripts.txt`, `ScriptExtensions.txt`, `Blocks.txt`,
 `auxiliary/WordBreakTest.txt` on 2026-12-07;
 `extracted/DerivedNumericType.txt`, `extracted/DerivedNumericValues.txt`,
 `extracted/DerivedBinaryProperties.txt` and `NamedSequences.txt` on
-2026-12-09; and the other files on 2026-11-13.
+2026-12-09; `auxiliary/SentenceBreakProperty.txt` and
+`auxiliary/SentenceBreakTest.txt` on 2026-12-11; and the other files on
+2026-11-13.
 The dates are in Pacific time.
 
 To check the files and the books of a version:
@@ -2635,7 +2737,8 @@ For example 19.0.0:
    `quick-check`, `names`, `name-aliases`, `grapheme-extend`,
    `indic-conjunct-break`, `grapheme-cluster-break`,
    `variation-sequences`, `emoji-sequences`, `hangul-syllable-type`,
-   `indic-syllabic-category`, `word-break`, `lowercase`, `uppercase`,
+   `indic-syllabic-category`, `word-break`, `sentence-break`,
+   `line-break-numeric-quotation`, `lowercase`, `uppercase`,
    `alphabetic`, `cased`, `case-ignorable`, `case-mappings`,
    `case-conversions`, `case-folding`, `nfkc-case-folding`,
    `case-detection`, `east-asian-width`, `line-break-ambiguous`,
@@ -2702,7 +2805,20 @@ For example 19.0.0:
    position.  Read Section 4.1.1 of the same revision: the rules of
    `word-boundary-rule-at` in `word-boundaries` are the same for the
    supported versions, and a rule that changes needs a condition on the
-   version.  Read the definitions ED-8a to ED-27 of the revision of
+   version.  Read Section 5.1.1 of the same revision: the rules of
+   `sentence-boundary-rule-at` in `sentence-boundaries` are the same
+   for the supported versions too, and a rule that changes needs a
+   condition on the version.  The theorems of `sentence-break-derivation`
+   are proved by computing the ranges of each value of `Sentence_Break`
+   for each version: if one fails for the new version, compare the
+   ranges of that value with the row of UAX #29, Table 4, and with
+   `SentenceBreakProperty.txt`, and give the theorem a condition on the
+   version.  The book `sentence-boundaries-grapheme-clusters` checks on
+   every code point the facts that its theorems rest on; if the check
+   fails for the new version, a code point has a `Sentence_Break` that
+   the facts do not allow for its `Grapheme_Cluster_Break` or its
+   `Indic_Conjunct_Break`, and the theorems need another exception.
+   Read the definitions ED-8a to ED-27 of the revision of
    UTS #51 for the new version, which `emoji-sequences` models, and
    Section 3.6.2 of the core specification, for the variation sequences.
    Read Section 3.13 of the core specification, for the case
@@ -2745,7 +2861,8 @@ For example 19.0.0:
 6. In `tests/`, copy `normalization-test-v18.0.0.lisp` and
    `quick-check-v18.0.0.lisp`, changing the version, and add to
    `bidi-character-test.lisp`, `grapheme-break-test.lisp`,
-   `word-break-test.lisp`, `grapheme-cluster-regexes.lisp` and
+   `word-break-test.lisp`, `sentence-break-test.lisp`,
+   `sentence-boundaries.lisp`, `grapheme-cluster-regexes.lisp` and
    `grapheme-cluster-states.lisp` the assertions for the new version,
    and to `names.lisp`, `name-aliases.lisp` and `code-point-types.lisp`
    the tests of the new version that count code points or aliases.
@@ -3072,6 +3189,23 @@ there is no formal specification to prove that against.  The evidence is:
   which does not ignore a code point at the start of the text or after
   `CR`, `LF` or `Newline`, and of the regional indicators, which rules
   WB15 and WB16 pair over the code points that rule WB4 ignores.
+- `sentence-break-test`: **all of `SentenceBreakTest.txt`**, for each
+  version (512 lines for each): for each position inside the string of a
+  line, the rule of UAX #29 that decides it is the rule that the comment
+  of the line gives, and the sentences of the string are the pieces
+  between its breaks.
+- `sentence-boundaries`: 24 texts that are not in `SentenceBreakTest.txt`,
+  with their sentences and the rules of their positions, in each
+  version: the empty text and a text of one code point; a text of
+  UAX #29, Section 5; texts for each rule from SB3 to SB11, among them
+  line feeds one after the other, a combining mark after a line feed and
+  at the start of a text, ignored code points after a full stop, a full
+  stop before a digit and before a space and a digit, three full stops
+  before a lowercase and before an uppercase letter, and closing
+  punctuation, spaces and a line feed after a full stop; and a text
+  without sentence enders.  For each, the pieces by its rules are its
+  sentences.  Then the boundaries at the ends of a text, and examples of
+  `sentence-ender-p` and `has-sentence-ender-p`.
 - `emoji-sequences`: examples of each kind of emoji sequence, in and out
   of the RGI sets (a flag of two regional indicators that is no region, a
   keycap without U+FE0F, an emoji that is new in 17.0.0), of their
@@ -3995,6 +4129,73 @@ and then, in ACL2:
 (compare-words (version-v18.0.0) "/tmp/icu-words-18.lsp" state)
 ```
 
+The sentences were compared on 2026-12-11 with the crate
+`unicode-segmentation`, version 1.12.0 for 16.0.0 and version 1.13.3 for
+17.0.0, by the program in `validation/rust-sentences` and the book
+`validation/compare-sentences`.  The program writes six texts, those of
+the theorem `sentence-boundaries-and-other-segments-examples`, which
+have a sentence boundary inside a grapheme cluster or inside a word, and
+then strings of one to sixteen code points that it draws from 66 code
+points: code points of every value of `Sentence_Break`, and ten whose
+`Sentence_Break` is not the same in the three supported versions.  It
+writes each with the lengths of its sentences as the function
+`split_sentence_bounds` of the crate gives them.  On the six texts and
+200,000 strings, for each of the two versions, the sentences of the
+library are those of the crate.  Every rule from SB3 to SB998 decides
+some of the positions.  As a control, the sentences of the crate for
+16.0.0 are not those of the library for 17.0.0 on 9,637 of the strings.
+To repeat this:
+
+```
+cert.pl validation/compare-sentences
+(cd validation/rust-sentences/v16.0.0 && cargo run --release -- 200000 29) \
+  > /tmp/sentences-16.lsp
+(cd validation/rust-sentences/v17.0.0 && cargo run --release -- 200000 29) \
+  > /tmp/sentences-17.lsp
+```
+
+and then, in ACL2:
+
+```
+(include-book "validation/compare-sentences")
+(in-package "UNICODE")
+(compare-sentences (version-v16.0.0) "/tmp/sentences-16.lsp" state)
+(compare-sentences (version-v17.0.0) "/tmp/sentences-17.lsp" state)
+```
+
+The sentences were compared on 2026-12-11 with ICU too: ICU 76.1 and
+77.1 for 16.0.0, 78.3 for 17.0.0 and 79.1 for 18.0.0, by the script
+`validation/icu-sentences.py` and the book
+`validation/compare-sentences`.  The script gives the sentences of the
+sentence break iterator of ICU (`ubrk_open` with `UBRK_SENTENCE`, for
+the root locale), on the texts and the strings that the Rust program
+writes for the same number of strings and the same seed.  On the six
+texts and 200,000 strings, for each of the three versions, the
+sentences of the library are those of ICU.  As a control, the sentences
+of ICU 78.3 are not those of the library for 18.0.0 on 21,741 of the
+strings, and those of ICU 76.1 are not those of the library for 18.0.0
+on 29,899.  To repeat this:
+
+```
+cert.pl validation/compare-sentences
+python3 validation/icu-sentences.py 16.0.0 ICU_77_DIR/lib 200000 29 \
+  > /tmp/icu-sentences-16.lsp
+python3 validation/icu-sentences.py 17.0.0 ICU_78_LIB_DIR 200000 29 \
+  > /tmp/icu-sentences-17.lsp
+python3 validation/icu-sentences.py 18.0.0 ICU_79_LIB_DIR 200000 29 \
+  > /tmp/icu-sentences-18.lsp
+```
+
+and then, in ACL2:
+
+```
+(include-book "validation/compare-sentences")
+(in-package "UNICODE")
+(compare-sentences (version-v16.0.0) "/tmp/icu-sentences-16.lsp" state)
+(compare-sentences (version-v17.0.0) "/tmp/icu-sentences-17.lsp" state)
+(compare-sentences (version-v18.0.0) "/tmp/icu-sentences-18.lsp" state)
+```
+
 The conversions of strings to titlecase were compared on 2026-12-07 with
 ICU 77.1 for 16.0.0, 78.3 for 17.0.0 and 79.1 for 18.0.0, by the script
 `validation/icu-titlecase.py` and the function `compare-titlecase` of
@@ -4589,7 +4790,7 @@ software.  They are gathered here.  Each item that the library has
 evidence for says where that evidence is.
 The Unicode documents are the revisions for Unicode 18.0.0, which were the
 current ones when the items were last checked, between 2026-11-30 and
-2026-12-10: UAX #9 revision 52, UAX #15 revision 58, UAX #29 revision
+2026-12-11: UAX #9 revision 52, UAX #15 revision 58, UAX #29 revision
 49, UAX #31 revision 45, UAX #44 revision 38, UTS #39 revision 34 and
 UTS #51 revision 31.
 UTS #55 is at revision 5, of 2024, which has no proposed update.
@@ -4792,6 +4993,53 @@ UTS #18 is at revision 25, of 2025-01-16, which was the latest one on
   77.1, 78.3 and 79.1 give the words of the library for the texts with
   regional indicators, with U+0600 and with U+21AE; they find the words
   of Thai and of Myanmar with dictionaries.
+- The same statement of UAX #29, Section 6.1, does not hold of the
+  sentence boundaries either, in any supported version.  Rule GB9 keeps
+  an emoji modifier with the code point before it, and the
+  `Sentence_Break` of the five emoji modifiers is `Other`, so that rule
+  SB5 does not ignore them: U+0021 EXCLAMATION MARK and U+1F3FB EMOJI
+  MODIFIER FITZPATRICK TYPE-1-2 are one grapheme cluster, of each
+  variant, and two sentences.  Rule GB11 keeps a zero width joiner with
+  the pictographic characters around it, and U+203C DOUBLE EXCLAMATION
+  MARK has `Extended_Pictographic` and the `Sentence_Break` `STerm`:
+  U+203C, U+200D, U+1F600 GRINNING FACE are one grapheme cluster, of
+  each variant, and two sentences.  The extended grapheme clusters also
+  keep together U+0021 and U+0E33 THAI CHARACTER SARA AM, a
+  `SpacingMark` whose `Sentence_Break` is `OLetter`, by rule GB9a;
+  U+070F SYRIAC ABBREVIATION MARK, a `Prepend` whose `Sentence_Break` is
+  `Format`, and the code point after it, by rule GB9b, while in U+0021,
+  U+070F, U+0061 the sentence boundary is after U+070F; and, in 18.0.0,
+  U+0021, U+094D DEVANAGARI SIGN VIRAMA and U+0915 DEVANAGARI LETTER KA,
+  by rule GB9c, while the sentence boundary is after the virama.  The
+  library proves that the statement holds everywhere else, and at which
+  code points the exceptions of GB9, GB9a and GB9b happen
+  (`legacy-grapheme-boundary-p-when-sentence-boundary-p`,
+  `grapheme-boundary-p-when-sentence-boundary-p`,
+  `sentence-boundary-p-inside-grapheme-cluster`; the texts are in
+  `sentence-boundaries-and-other-segments-examples`).  ICU 76.1, 77.1,
+  78.3 and 79.1 and the crate `unicode-segmentation` 1.12.0 and 1.13.3
+  give the sentences of the library for these texts (see "Validation").
+- UAX #29 says that Table 4 summarizes the values of `Sentence_Break`
+  and that its lists of characters are illustrative.  Three of its rows
+  are not what `SentenceBreakProperty.txt` has, in any supported
+  version.  The row of `Format` is `General_Category=Format` without
+  U+200C and U+200D; the file gives `Numeric` to twelve such code
+  points, among them U+0600 ARABIC NUMBER SIGN, and `Extend` to the
+  tag characters from U+E0020 to U+E007F.  The row of `OLetter` lists
+  U+00A0 NO-BREAK SPACE; the file gives it `Sp`, as the row of `Sp`
+  does.  The row of `Numeric` is `Line_Break=Numeric`; the file also
+  gives `Numeric` to the code points whose `General_Category` is
+  `Decimal_Number` and whose `Line_Break` is not `Numeric`, such as
+  U+FF11 FULLWIDTH DIGIT ONE.  The library proves what the file has for
+  each value, in terms of other properties
+  (`sentence-break-ranges-of-format`, `sentence-break-ranges-of-oletter`,
+  `sentence-break-ranges-of-numeric`, and `sentence-break-and-table-4`
+  for the code points named here).
+- UAX #29, Figure 4, divides the text `She said "See spot run." John
+  shook his head.`, whose quotation marks are U+201C and U+201D, before
+  the space that follows the closing quotation mark.  By rule SB9 there
+  is no boundary there: the boundary that the rules make is after that
+  space (`sentence-boundaries-examples`).
 - UTS #51, ED-17, says that all emoji sequences are single grapheme
   clusters.  That holds for the emoji core sequences and the emoji tag
   sequences, which the library proves, and for the RGI emoji ZWJ
@@ -5314,7 +5562,7 @@ source of the topic that it is under.
 The rule of this library: when one form generates more than 50
 documentation topics, and they say nothing that one written topic could
 not say, the form goes inside `xdoc::without-xdoc` (book `xdoc/alter`),
-and one topic is written for it.  Seven types are over the line:
+and one topic is written for it.  Eight types are over the line:
 
 | Type | Values | Generated topics, turned off |
 |---|---|---|
@@ -5325,6 +5573,7 @@ and one topic is written for it.  Seven types are over the line:
 | `word-boundary-rule` | 23 | 75 |
 | `word-break` | 19 | 63 |
 | `decomposition-type` | 18 | 60 |
+| `sentence-break` | 15 | 51 |
 
 The written topic of each of these types lists the values, says how the
 constructors are named, and names the recognizer, the fixer, the
@@ -5339,7 +5588,7 @@ For `script`, the list of the values in the topic is generated from
 
 The rule is about topics without content.  It does not turn off topics
 that show a definition: the functions that `defruns` introduces for each
-table of runs (22 topics for each of fourteen properties) keep theirs, because
+table of runs (22 topics for each of fifteen properties) keep theirs, because
 the macro writes their definitions, and their topics are where those and
 their theorems can be read.  The smaller types of the same kind
 (`identifier-type`, with 12 values and 42 topics; `grapheme-cluster-break`
@@ -5347,7 +5596,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 3,270 topics.  The books of the
+With this, the library has about 3,380 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -5377,7 +5626,10 @@ characters 66, of which 49 are for the type of the values of
 joining controls in identifiers 127, of which 49 are for the type of the
 values of `Joining_Type` and its runs and 72 for the conditions on the
 joining controls and the rules CONTEXTJ, the books of the word
-boundaries 24, the book of the restriction levels 54, of which 24 are
+boundaries 24, the books of the sentence boundaries 101, of which 39
+are for the type of the rules and 27 for the type of the values of
+`Sentence_Break` and its runs, the book of the classes `NU` and `QU` of
+`Line_Break` 7, the book of the restriction levels 54, of which 24 are
 for the type of the levels, the books of `Numeric_Type` and
 `Numeric_Value` 53, of which 43 are for the type of the values of
 `Numeric_Type` and its runs, the books of `Decomposition_Type` 37, of
@@ -5508,10 +5760,10 @@ data") are computed when their books are included: computing the 127
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.06
 seconds and allocates 43 MB.  Including `top` takes about 10 seconds, of
 which about 4 go to the data books, and the certificates of the library
-take about 65 MB.
+take about 67 MB.
 
-Certifying all the 338 books from scratch, the tests and the generated
-tables included, takes about thirteen minutes with two jobs
+Certifying all the 353 books from scratch, the tests and the generated
+tables included, takes about fourteen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about twenty to thirty-five seconds each:
 `script-tables` (the type of the scripts is a tagged sum with 179 cases),

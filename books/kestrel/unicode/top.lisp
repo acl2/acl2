@@ -115,6 +115,12 @@
 (include-book "word-break")
 (include-book "word-boundaries")
 (include-book "word-boundaries-grapheme-clusters")
+(include-book "sentence-break-tables")
+(include-book "sentence-break")
+(include-book "line-break-numeric-quotation")
+(include-book "sentence-break-derivation")
+(include-book "sentence-boundaries")
+(include-book "sentence-boundaries-grapheme-clusters")
 (include-book "lowercase")
 (include-book "uppercase")
 (include-book "alphabetic")
@@ -677,6 +683,28 @@
       and canonically equivalent texts with different words:
       see @(see word-boundaries-and-grapheme-clusters).")
     (xdoc::li
+     "The @('Sentence_Break') property,
+      with the proofs that give its values in terms of other properties,
+      as [UAX #29, Table 4] describes them for eleven of the values,
+      and otherwise for three:
+      see @(see sentence-break-property)
+      and @(see sentence-break-derivation).
+      The sentences of a text,
+      with the rules of Unicode Text Segmentation
+      that define their boundaries,
+      and the theorem that a text without paragraph separators
+      and sentence terminators is one sentence:
+      see @(see sentence-boundaries).
+      The theorem that a sentence boundary is a boundary
+      of the legacy grapheme clusters,
+      except where rule GB9 or GB11 applies,
+      and of the extended ones,
+      except where rule GB9, GB9a, GB9b or GB11 applies,
+      or GB9c in Unicode 18.0.0,
+      and texts with a sentence boundary inside a grapheme cluster
+      of each variant, and inside a word:
+      see @(see sentence-boundaries-and-other-segments).")
+    (xdoc::li
      "The @('Hangul_Syllable_Type') property,
       and the syllable blocks of the Hangul script:
       their boundaries, the standard Korean syllable blocks,
@@ -855,6 +883,26 @@
       and the grapheme clusters,
       which loads @('word-boundaries'), @('grapheme-clusters')
       and @('normalization').")
+    (xdoc::li
+     "@('kestrel/unicode/sentence-break')
+      for @(tsee code-point-sentence-break);
+      @('kestrel/unicode/sentence-boundaries')
+      for @(tsee sentences) and @(tsee sentence-boundary-p),
+      which loads @('sentence-break');
+      @('kestrel/unicode/sentence-break-derivation')
+      for the theorems that give the values of @('Sentence_Break')
+      in terms of other properties,
+      which loads @('sentence-break'), @('general-category'),
+      @('grapheme-extend'), @('white-space'), @('alphabetic'),
+      @('punctuation-properties')
+      and @('kestrel/unicode/line-break-numeric-quotation'),
+      the part for @(tsee line-break-numeric-p)
+      and @(tsee line-break-quotation-p);
+      @('kestrel/unicode/sentence-boundaries-grapheme-clusters')
+      for the theorems about the sentence boundaries,
+      the grapheme clusters and the words,
+      which loads @('sentence-boundaries'), @('grapheme-clusters')
+      and @('word-boundaries').")
     (xdoc::li
      "@('kestrel/unicode/variation-sequences')
       for @(tsee variation-sequence-p),
@@ -1258,7 +1306,8 @@
      the whole normalization conformance test
      of the Unicode Character Database,
      the conformance tests of the bidirectional algorithm,
-     and the tests of the grapheme clusters and of the word boundaries,
+     and the tests of the grapheme clusters, of the word boundaries
+     and of the sentence boundaries,
      for each supported version.
      In addition, the results of the functions of this library
      on every code point have been compared with those of
@@ -1271,7 +1320,8 @@
      and what was compared.
      The sets of emoji that are recommended for general interchange
      have been compared with those of the ICU library too,
-     the grapheme clusters and the words of random strings
+     the grapheme clusters, the words and the sentences
+     of random strings
      with those of the ICU library and of a Rust crate,
      the conversions of random strings to titlecase,
      their conversions tailored for a language,
@@ -1424,8 +1474,11 @@
                     indic-conjunct-break-property
                     word-boundaries
                     word-break-property
+                    sentence-boundaries
+                    sentence-break-property
                     east-asian-width-property
                     line-break-ambiguous
+                    line-break-numeric-and-quotation
                     display-width
                     joining-type-property
                     emoji-sequences
@@ -1464,6 +1517,7 @@
       @(see bidi-class-tables), @(see block-tables),
       @(see identifier-type-tables),
       @(see grapheme-cluster-break-tables), @(see word-break-tables),
+      @(see sentence-break-tables),
       @(see hangul-syllable-type-tables),
       @(see indic-syllabic-category-tables),
       @(see east-asian-width-tables)
@@ -1542,6 +1596,7 @@
                     identifier-type-tables
                     grapheme-cluster-break-tables
                     word-break-tables
+                    sentence-break-tables
                     hangul-syllable-type-tables
                     indic-syllabic-category-tables
                     east-asian-width-tables
