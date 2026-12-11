@@ -20707,7 +20707,42 @@
      (lambda-body (ffn-symb term))
      wrld
      (collect-certain-lambda-objects-lst flg (fargs term) wrld ans)))
-   (t (collect-certain-lambda-objects-lst flg (fargs term) wrld ans))))
+   ((eq (ffn-symb term) 'wormhole-eval)
+
+; Wormhole and wormhole-eval both appear to take quoted lambda objects among
+; their inputs.  As the comment in the logical defun of wormhole-eval reminds us:
+
+; (Remember: the quoted lambda of wormhole-eval is unrelated to apply$.)
+
+; Parts of these ``quoted lambda objects'' will be embedded in the macro
+; expansions of wormhole and (the raw Lisp version of) wormhole-eval. But in
+; logical terms they can be mistaken for lambda objects to be manipulated by
+; apply$ and so we have to treat calls of wormhole and wormhole-eval carefully.
+
+; Calls of wormhole are translated into calls of wormhole1 and the ``quoted
+; lambda object'' that appeared in the original call will have disappeared.
+; This function treats wormhole1 calls as ordinary terms -- if there are lambda
+; objects anywhere in them, we'll pick them up here as per flg.
+
+; But calls of wormhole-eval, and the quoted lambda object appearing as its
+; second argument, survive translation in logic terms:
+
+; A translated call of wormhole-eval will look like this:
+
+; (WORMHOLE-EVAL (QUOTE <name>) '(LAMBDA (<var>) <term>) <free-term>)
+; or
+; (WORMHOLE-EVAL (QUOTE <name>) '(LAMBDA ()      <term>) <free-term>)
+
+; where <name> may be anything, <var>, if present, is a variable symbol, <term>
+; is a term, and <tree-term> is a term that contains all the free variables of
+; <term> except <var> and contains no quoted lambdas.  (In particular,
+; <free-term> is the translation of (PROGN$ <free-vars-of-the-lambda>).)
+
+; So, there are no quoted lambda objects (in the apply$ sense) in this
+; term!
+
+    ans)
+   (T (collect-certain-lambda-objects-lst flg (fargs term) wrld ans))))
 
 (defun collect-certain-lambda-objects-lst (flg terms wrld ans)
   (cond

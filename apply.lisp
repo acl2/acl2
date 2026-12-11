@@ -1943,11 +1943,13 @@
 ; supporting fn.
 
           (mv t (msg "~x0 cannot be warranted because it an~-ces~-tral~-ly ~
-                      de~-pends on apply$ through siblings, con~-straints or ~
+                      de~-pends on apply$ (or other primitive callers of ~
+                      apply$-userfn) through siblings, con~-straints or ~
                       ter~-mi~-na~-tion jus~-ti~-fi~-ca~-tions.  The ~
                       offending path~#1~[ is~/s are~] shown below.~%~X23.  ~
-                      See :DOC defwarrant for suggestions for how paths to ~
-                      apply$ can sometimes be eliminated."
+                      See :DOC defwarrant for an explanation of ``paths'' and ~
+                      some suggestions for how offending paths can sometimes ~
+                      be eliminated."
                      fn
                      (if (cdr bad-paths) 1 0)
                      (if (cdr bad-paths) bad-paths (car bad-paths))

@@ -4282,25 +4282,50 @@
 ; about how not all names have been defined in wrld.
 
   (cond ((null names) (value-cmp nil))
-        (t (let* ((fns (set-difference-eq
-                        (all-fnnames1-exec
-                         t ; list of terms (all-fnnames-exec (car terms))
-                         (cons (car terms)
-                               (if (global-val 'boot-strap-flg wrld)
-                                   nil
-                                   (collect-guards-and-bodies
-                                    (collect-certain-lambda-objects
-                                     :well-formed
-                                     (car terms)
-                                     wrld
-                                     nil))))
-                         (if (global-val 'boot-strap-flg wrld)
-                             nil
-                             (all-fnnames! nil :inside nil
-                                           (car terms)
-                                           nil wrld nil)))
-                        names0))
-                  (bad (collect-non-common-lisp-compliants fns wrld)))
+        (t (let* ((all-lambdas
+                   (collect-certain-lambda-objects
+                    :all
+                    (car terms)
+                    wrld
+                    nil))
+                  (well-formed-lambdas
+                   (collect-certain-lambda-objects
+                    :well-formed
+                    (car terms)
+                    wrld
+                    nil))
+                  (bad-lambdas
+                   (if (global-val 'boot-strap-flg wrld)
+                       nil
+                       (set-difference-equal all-lambdas
+                                             well-formed-lambdas))))
+             (cond
+              (bad-lambdas
+               (er-cmp ctx
+                       "The ~@0 for ~x1 contains one or more ill-formed ~
+                        lambdas, namely, ~&2.  Guard verification requires ~
+                        that all lambda objects be well-formed.  See :DOC ~
+                        verify-guards."
+                       str (car names) bad-lambdas))
+              (t
+
+; We now know that all-lambdas are well-formed.
+
+               (let*
+                   ((fns (set-difference-eq
+                          (all-fnnames1-exec
+                           t ; list of terms (all-fnnames-exec (car terms))
+                           (cons (car terms)
+                                 (if (global-val 'boot-strap-flg wrld)
+                                     nil
+                                     (collect-guards-and-bodies all-lambdas)))
+                           (if (global-val 'boot-strap-flg wrld)
+                               nil
+                               (all-fnnames! nil :inside nil
+                                             (car terms)
+                                             nil wrld nil)))
+                          names0))
+                    (bad (collect-non-common-lisp-compliants fns wrld)))
              (cond
               (bad
                (er-cmp ctx "The ~@0 for ~x1 calls the function~#2~[ ~&2~/s ~
@@ -4327,7 +4352,7 @@
                              str (car names) unwarranteds))
                     (t (chk-common-lisp-compliant-subfunctions-cmp
                         names0 (cdr names) (cdr terms)
-                        wrld str ctx))))))))))
+                        wrld str ctx)))))))))))))
 
 (defun chk-common-lisp-compliant-subfunctions (names0 names terms wrld str ctx
                                                       state)

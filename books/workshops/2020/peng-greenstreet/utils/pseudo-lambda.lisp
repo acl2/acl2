@@ -52,9 +52,11 @@
   ;; to change a bunch of places for consistency and now it seems better to
   ;; first focus on function expansion. The :doc pseudo-term-fty stuff looks
   ;; really cool.
+
+; J Moore replaced (lambda nil nil) by (lambda nil 'nil) below.
   (define pseudo-lambda-fix ((x pseudo-lambdap))
     :returns (fixed pseudo-lambdap)
-    (mbe :logic (if (pseudo-lambdap x) x '(lambda nil nil))
+    (mbe :logic (if (pseudo-lambdap x) x '(lambda nil 'nil))
          :exec x)
     ///
     (more-returns
