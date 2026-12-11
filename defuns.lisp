@@ -10866,7 +10866,18 @@
                                          (all-programp names wrld)))
         (state-vars (default-state-vars t)))
     (er-let*
-        ((wrld1 (chk-just-new-names names 'function rc ctx wrld state))
+        ((wrld1 (if (equal wrld (w state)) ; normally eq
+
+; Since we install worlds extending wrld (see update-w below), wrld must be the
+; installed world; otherwise, for example, a caller could pass a world in which
+; nil is a theorem.  This function is not untouchable, since some community
+; books call it or chk-acceptable-defuns (e.g., acl2s/ccg/ccg.lisp and
+; centaur/misc/tailrec.lisp).
+
+                    (chk-just-new-names names 'function rc ctx wrld state)
+                  (er soft ctx
+                      "The world passed to ~x0 is not the installed world."
+                      'chk-acceptable-defuns1)))
          (wrld2 (update-w
                  big-mutrec
                  (store-stobjs-ins

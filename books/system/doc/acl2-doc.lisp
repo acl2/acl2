@@ -111196,6 +111196,12 @@ it."
  canonical tau contradiction.  See @(see community-book)
  @('system/tests/tau-combine-hard-error.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed user code to call certain system functions, such as ones that
+ implement @(tsee defun) and @(tsee table) events, on a logical @(see world) of
+ its choosing, which those functions then installed.  For an example, see @(see
+ community-book) @('system/tests/install-caller-supplied-world.lisp').</p>
+
  <p>Fixed a @(see tau) soundness bug related to the application of signature
  rules.  When we apply a signature rule we have to check that the tau of the
  instance of each variable implies the tau of the hypothesis about that
