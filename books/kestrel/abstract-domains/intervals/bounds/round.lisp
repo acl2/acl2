@@ -45,12 +45,7 @@
                 (rationalp r))
            (equal (< (acl2::ceiling r 1) i)
                   (<= r (acl2::+ -1 i))))
-  :cases ((< (acl2::+ -1 i) r))
-  :disable acl2::<-of-ceiling-arg1
-  :use (:instance acl2::<-of-ceiling-arg1
-                  (acl2::k (acl2::+ -1 i))
-                  (acl2::i r)
-                  (acl2::j 1)))
+  :cases ((< (acl2::+ -1 i) r)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

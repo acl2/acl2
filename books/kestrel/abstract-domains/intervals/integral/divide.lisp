@@ -78,10 +78,7 @@
                 (rationalp i1)
                 (rationalp i2))
            (<= (acl2::truncate i1 1) (acl2::truncate i2 1)))
-  :enable acl2::truncate-becomes-floor-other
-  :disable acl2::floor-weak-monotone
-  :use (:instance acl2::floor-weak-monotone
-                  (j 1)))
+  :enable acl2::truncate-becomes-floor-other)
 
 (defruledl <=-of-/-and-/-when-same-sign
   (implies (and (rationalp x0)
@@ -156,11 +153,7 @@
         (:instance <=-of-*-and-*-same
                    (a (acl2::/ b))
                    (b0 a0)
-                   (b a))
-        (:instance <=-of-*-and-*-same
-                   (a (acl2::/ b))
-                   (b0 a)
-                   (b a0))))
+                   (b a))))
 
 (defrulel <=-of-*-of-/-of-floor-or-ceiling-and-*-of-/
   (implies (and (rationalp a)
@@ -207,20 +200,16 @@
   :disable (acl2::<-of-*-of-/-arg1
             acl2::<-of-*-of-/-arg1-alt
             acl2::<-of-*-of-/-arg2
-            acl2::<-of-*-of-/-arg2-alt
-            acl2::ceiling-upper-bound)
-  :use ((:instance acl2::ceiling-upper-bound
-                   (i b)
-                   (j 1))
-        (:instance <=-of-*-of-/-and-*-of-/
-                   (a0 a)
-                   (b0 b)
-                   (a (if (< 0 b)
-                          (acl2::ceiling a 1)
-                        (acl2::floor a 1)))
-                   (b (if (< 0 a)
-                          (acl2::floor b 1)
-                        (acl2::ceiling b 1))))))
+            acl2::<-of-*-of-/-arg2-alt)
+  :use (:instance <=-of-*-of-/-and-*-of-/
+                  (a0 a)
+                  (b0 b)
+                  (a (if (< 0 b)
+                         (acl2::ceiling a 1)
+                       (acl2::floor a 1)))
+                  (b (if (< 0 a)
+                         (acl2::floor b 1)
+                       (acl2::ceiling b 1)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -265,44 +254,22 @@
                 (in r (hull x y))
                 (equal (intersect y (interval nil (closed r))) (empty)))
            (not (equal (intersect x (interval nil (closed r))) (empty))))
-  :disable in-of-arg1-and-intersect
-  :use ((:instance in-of-arg1-and-hull-when-in-left-and-in-right
-                   (a (arbitrary x))
-                   (b (arbitrary y)))
-        (:instance in-of-arg1-and-intersect
-                   (y (interval nil (closed r))))
-        (:instance in-of-arg1-and-intersect
-                   (x y)
-                   (y (interval nil (closed r))))
-        (:instance in-of-arg1-and-intersect
-                   (r (arbitrary x))
-                   (y (interval nil (closed r))))
-        (:instance in-of-arg1-and-intersect
-                   (r (arbitrary y))
-                   (x y)
-                   (y (interval nil (closed r))))))
+  :enable (equal-of-intersect-and-empty
+           in
+           lower-of-hull
+           consistentp-of-arg1-and-closed
+           lower-in-of-arg1-and-lower-min))
 
 (defruledl not-equal-of-intersect-and-empty-when-in-of-hull-above
   (implies (and (rationalp r)
                 (in r (hull x y))
                 (equal (intersect y (interval (closed r) nil)) (empty)))
            (not (equal (intersect x (interval (closed r) nil)) (empty))))
-  :disable in-of-arg1-and-intersect
-  :use ((:instance in-of-arg1-and-hull-when-in-left-and-in-right
-                   (a (arbitrary x))
-                   (b (arbitrary y)))
-        (:instance in-of-arg1-and-intersect
-                   (y (interval (closed r) nil)))
-        (:instance in-of-arg1-and-intersect
-                   (x y)
-                   (y (interval (closed r) nil)))
-        (:instance in-of-arg1-and-intersect
-                   (r (arbitrary x))
-                   (y (interval (closed r) nil)))
-        (:instance in-of-arg1-and-intersect
-                   (r (arbitrary y))
-                   (x y)
-                   (y (interval (closed r) nil)))))
+  :enable (equal-of-intersect-and-empty
+           in
+           upper-of-hull
+           consistentp-of-closed
+           upper-in-of-arg1-and-upper-max))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -629,7 +596,7 @@
   :rule-classes :linear
   :enable (i/-below-witness-left
            i/-below-witness-right
-           in-of-/-of-*-witness-right-of-arg1-and-/-when-not-in-of-0
+           in-of-arg1-and-tighten-becomes-floor-and-ceiling
            not-equal-of-*-witness-right-of-arg1-and-/-and-0-when-not-in-of-0)
   :disable acl2::equal-of-0-and-floor-gen
   :use ((:instance <=-of-*-of-/-of-floor-or-ceiling-and-*-of-/
@@ -637,16 +604,10 @@
                    (b (acl2::/ (*-witness-right quotient
                                                 (tighten x)
                                                 (/ (tighten y))))))
-        (:instance in-of-floor-when-in-of-arg1-and-tighten
-                   (r (acl2::/ (*-witness-right quotient
-                                                (tighten x)
-                                                (/ (tighten y)))))
-                   (interval y))
-        (:instance in-of-ceiling-when-in-of-arg1-and-tighten
-                   (r (acl2::/ (*-witness-right quotient
-                                                (tighten x)
-                                                (/ (tighten y)))))
-                   (interval y))))
+        (:instance in-of-/-of-*-witness-right-of-arg1-and-/-when-not-in-of-0
+                   (product quotient)
+                   (x (tighten x))
+                   (y (tighten y)))))
 
 (defrule <=-of-arg1-and-*-of-i/-above-witnesses
   (implies (and (in quotient (* (tighten x) (/ (tighten y))))
@@ -657,7 +618,7 @@
   :rule-classes :linear
   :enable (i/-above-witness-left
            i/-above-witness-right
-           in-of-/-of-*-witness-right-of-arg1-and-/-when-not-in-of-0
+           in-of-arg1-and-tighten-becomes-floor-and-ceiling
            not-equal-of-*-witness-right-of-arg1-and-/-and-0-when-not-in-of-0)
   :disable acl2::equal-of-0-and-floor-gen
   :use ((:instance <=-of-*-of-/-and-*-of-/-of-ceiling-or-floor
@@ -665,16 +626,10 @@
                    (b (acl2::/ (*-witness-right quotient
                                                 (tighten x)
                                                 (/ (tighten y))))))
-        (:instance in-of-floor-when-in-of-arg1-and-tighten
-                   (r (acl2::/ (*-witness-right quotient
-                                                (tighten x)
-                                                (/ (tighten y)))))
-                   (interval y))
-        (:instance in-of-ceiling-when-in-of-arg1-and-tighten
-                   (r (acl2::/ (*-witness-right quotient
-                                                (tighten x)
-                                                (/ (tighten y)))))
-                   (interval y))))
+        (:instance in-of-/-of-*-witness-right-of-arg1-and-/-when-not-in-of-0
+                   (product quotient)
+                   (x (tighten x))
+                   (y (tighten y)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1323,18 +1278,11 @@
   :enable (ifloor-below-witness-left-becomes-i/-below-witness-left
            ifloor-below-witness-right-becomes-i/-below-witness-right)
   :disable (in-of-floor-of-ifloor-quotient
-            not-equal-of-ifloor-below-witness-right-and-0
-            acl2::floor-weak-monotone)
+            not-equal-of-ifloor-below-witness-right-and-0)
   :use (not-equal-of-intersect-and-empty-when-in-of-ifloor-below
         not-equal-of-ifloor-below-witness-right-and-0
         (:instance in-of-floor-of-ifloor-quotient
-                   (quotients (interval nil (closed i))))
-        (:instance acl2::floor-weak-monotone
-                   (i1 (acl2::*
-                        (ifloor-below-witness-left i x y)
-                        (acl2::/ (ifloor-below-witness-right i x y))))
-                   (i2 (ifloor-quotient (interval nil (closed i)) x y))
-                   (j 1))))
+                   (quotients (interval nil (closed i))))))
 
 (defrule <=-of-arg1-and-floor-of-ifloor-above-witnesses
   (implies (and (integerp i)
@@ -1346,18 +1294,11 @@
   :enable (ifloor-above-witness-left-becomes-i/-above-witness-left
            ifloor-above-witness-right-becomes-i/-above-witness-right)
   :disable (in-of-floor-of-ifloor-quotient
-            not-equal-of-ifloor-above-witness-right-and-0
-            acl2::floor-weak-monotone)
+            not-equal-of-ifloor-above-witness-right-and-0)
   :use (not-equal-of-intersect-and-empty-when-in-of-ifloor-above
         not-equal-of-ifloor-above-witness-right-and-0
         (:instance in-of-floor-of-ifloor-quotient
-                   (quotients (interval (closed i) nil)))
-        (:instance acl2::floor-weak-monotone
-                   (i1 (ifloor-quotient (interval (closed i) nil) x y))
-                   (i2 (acl2::*
-                        (ifloor-above-witness-left i x y)
-                        (acl2::/ (ifloor-above-witness-right i x y))))
-                   (j 1))))
+                   (quotients (interval (closed i) nil)))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -2043,13 +1984,11 @@
   :enable (itruncate-below-witness-left-becomes-i/-below-witness-left
            itruncate-below-witness-right-becomes-i/-below-witness-right)
   :disable (in-of-truncate-of-itruncate-quotient
-            not-equal-of-itruncate-below-witness-right-and-0
             acl2::<-of-*-of-/-arg1
             acl2::<-of-*-of-/-arg1-alt
             acl2::<-of-*-of-/-arg2
             acl2::<-of-*-of-/-arg2-alt)
   :use (not-equal-of-intersect-and-empty-when-in-of-itruncate-below
-        not-equal-of-itruncate-below-witness-right-and-0
         (:instance in-of-truncate-of-itruncate-quotient
                    (quotients (interval nil (closed i))))
         (:instance truncate-weak-monotone
@@ -2068,13 +2007,11 @@
   :enable (itruncate-above-witness-left-becomes-i/-above-witness-left
            itruncate-above-witness-right-becomes-i/-above-witness-right)
   :disable (in-of-truncate-of-itruncate-quotient
-            not-equal-of-itruncate-above-witness-right-and-0
             acl2::<-of-*-of-/-arg1
             acl2::<-of-*-of-/-arg1-alt
             acl2::<-of-*-of-/-arg2
             acl2::<-of-*-of-/-arg2-alt)
   :use (not-equal-of-intersect-and-empty-when-in-of-itruncate-above
-        not-equal-of-itruncate-above-witness-right-and-0
         (:instance in-of-truncate-of-itruncate-quotient
                    (quotients (interval (closed i) nil)))
         (:instance truncate-weak-monotone

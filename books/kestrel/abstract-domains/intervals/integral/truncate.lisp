@@ -169,13 +169,10 @@
   (implies (upper<= (upper x) (closed 0))
            (equal (truncate x)
                   (ceiling x)))
-  :disable (truncate-of--
-            ceiling-of--)
+  :disable truncate-of--
   :use ((:instance truncate-of--
                    (x (- x)))
         (:instance truncate-when-lower<=
-                   (x (- x)))
-        (:instance ceiling-of--
                    (x (- x)))))
 
 (defruled truncate-when-not-lower<=-and-not-upper<=

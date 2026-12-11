@@ -205,7 +205,4 @@
            equal-of-bounds
            consistentp
            lower<=
-           upper<=)
-  :disable consistentp-of-lower-and-upper
-  :use (:instance consistentp-of-lower-and-upper
-                  (interval x)))
+           upper<=))

@@ -247,11 +247,6 @@
   (implies (and (consistentp lower1 upper)
                 (lower<= lower0 lower1))
            (lower-in (consistentp-witness lower1 upper) lower0))
-  :disable lower-in-when-lower<=
-  :use (:instance lower-in-when-lower<=
-                  (x lower0)
-                  (y lower1)
-                  (r (consistentp-witness lower1 upper)))
   :prep-lemmas
   ((defrule lemma
      (implies (consistentp lower upper)
@@ -264,11 +259,6 @@
   (implies (and (consistentp lower upper0)
                 (upper<= upper0 upper1))
            (upper-in (consistentp-witness lower upper0) upper1))
-  :disable upper-in-when-upper<=
-  :use (:instance upper-in-when-upper<=
-                  (x upper0)
-                  (y upper1)
-                  (r (consistentp-witness lower upper0)))
   :prep-lemmas
   ((defrule lemma
      (implies (consistentp lower upper)

@@ -256,10 +256,7 @@
      :disable (in-of-*-and-*
                in-of-*-witness-left
                in-of-*-witness-right)
-     :use ((:instance arithmetic-lemma
-                      (a (*-witness-left r (/ x) (/ y)))
-                      (b (*-witness-right r (/ x) (/ y))))
-           (:instance in-of-*-witness-left
+     :use ((:instance in-of-*-witness-left
                       (product r)
                       (x (/ x))
                       (y (/ y)))

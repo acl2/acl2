@@ -69,12 +69,7 @@
                       (< x1 x2)
                     (if (equal 0 y)
                         nil
-                      (< x2 x1)))))
-  :disable acl2::<-of-*-and-*-cancel-gen
-  :use (:instance acl2::<-of-*-and-*-cancel-gen
-                  (acl2::x1 x1)
-                  (acl2::x2 x2)
-                  (acl2::y y)))
+                      (< x2 x1))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -457,10 +452,7 @@
   (equal (nonnegative-* x (exact 0))
          (if (equal x (empty))
              (empty)
-           (exact 0)))
-  :disable commutativity-of-nonnegative-*
-  :use (:instance commutativity-of-nonnegative-*
-                  (y (exact 0))))
+           (exact 0))))
 
 (defrulel in-of-0-and-nonnegative-*-when-in-left
   (implies (and (in 0 x)
@@ -476,11 +468,7 @@
   (implies (and (in 0 y)
                 (lower<= (closed 0) (lower x))
                 (lower<= (closed 0) (lower y)))
-           (in 0 (nonnegative-* x y)))
-  :disable in-of-*-and-nonnegative-*
-  :use (:instance in-of-*-and-nonnegative-*
-                  (a (arbitrary x))
-                  (b 0)))
+           (in 0 (nonnegative-* x y))))
 
 (defruledl *-when-lower<=
   (implies (lower<= (closed 0) (lower x))
@@ -706,10 +694,7 @@
            equal-of-bounds
            consistentp
            lower<=
-           upper<=)
-  :disable consistentp-of-lower-and-upper
-  :use (:instance consistentp-of-lower-and-upper
-                  (interval y)))
+           upper<=))
 
 (defruled *-of-arg1-and-interval-nil-nil
   (equal (* x (interval nil nil))
@@ -791,16 +776,11 @@
   (implies (and (not (equal (nonnegative-part x) (empty)))
                 (not (equal (nonnegative-part (- x)) (empty))))
            (in 0 x))
-  :disable in-of-arbitrary
-  :use ((:instance in-of-arbitrary
-                   (interval (nonnegative-part x)))
-        (:instance in-of-arbitrary
-                   (interval (nonnegative-part (- x))))
-        (:instance in-when-in-and-in-and-<=
-                   (r0 (acl2::- (arbitrary (nonnegative-part (- x)))))
-                   (r1 (arbitrary (nonnegative-part x)))
-                   (r 0)
-                   (interval x))))
+  :enable (nonnegative-part
+           equal-of-intersect-and-empty
+           in
+           consistentp-of-closed
+           consistentp-of-arg1-and-closed))
 
 (defrulel in-of-0-and-*-when-in-left
   (implies (and (in 0 x)
@@ -854,32 +834,12 @@
            (not (equal (intersect x (* (exact r) (/ y)))
                        (empty))))
   :rule-classes nil
-  :disable in-of-arbitrary
-  :use (in-of-arg1-and-*-becomes-nonnegative-part-cases
-        (:instance lemma0
-                   (x (nonnegative-part x)))
-        (:instance lemma0
-                   (r (acl2::- r))
-                   (x (nonnegative-part (- x))))
-        (:instance lemma1
-                   (x (nonnegative-part x)))
-        (:instance lemma1
-                   (r (acl2::- r))
-                   (x (nonnegative-part (- x))))
-        (:instance in-of-arbitrary
-                   (interval (intersect (nonnegative-part x)
-                                        (* (exact r) (/ y)))))
-        (:instance in-of-arbitrary
-                   (interval (intersect (nonnegative-part (- x))
-                                        (* (exact (acl2::- r)) (/ y)))))
+  :disable --of-intersect
+  :use (lemma2
         (:instance lemma2
-                   (r (arbitrary (intersect (nonnegative-part x)
-                                            (* (exact r) (/ y)))))
-                   (y (* (exact r) (/ y))))
-        (:instance lemma2
-                   (r (acl2::- (arbitrary
-                                 (intersect (nonnegative-part (- x))
-                                            (* (exact (acl2::- r)) (/ y))))))
+                   (r (acl2::- r))
+                   (x (- x)))
+        (:instance --of-intersect
                    (y (* (exact r) (/ y)))))
   :prep-lemmas
   ((defrule lemma0
@@ -909,12 +869,24 @@
               consistentp-of-arg1-and-bound-*-of-closed-and-bound-/
               consistentp-of-bound-*-of-closed-and-bound-/))
    (defrule lemma2
-     (implies (and (in r x)
-                   (in r y))
-              (not (equal (intersect x y) (empty))))
+     (implies (and (rationalp r)
+                   (< 0 r)
+                   (lower<= (closed 0) (lower y))
+                   (in r (* x y)))
+              (not (equal (intersect x (* (exact r) (/ y)))
+                          (empty))))
      :rule-classes nil
-     :disable in-of-arg1-and-intersect
-     :use in-of-arg1-and-intersect)))
+     :enable pick-a-point-polar
+     :use (in-of-arg1-and-*-becomes-nonnegative-part-cases
+           (:instance lemma0
+                      (r (acl2::- r))
+                      (x (nonnegative-part (- x))))
+           (:instance lemma1
+                      (x (nonnegative-part x)))
+           (:instance monotonicity-of-intersect-left
+                      (x0 (nonnegative-part x))
+                      (x1 x)
+                      (y (* (exact r) (/ y))))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -926,9 +898,17 @@
                   (in 0 y))))
   :cases ((equal x (empty))
           (equal y (empty)))
-  :use lemma2
+  :enable in-when-not-lower<=-and-not-upper<=
+  :use (lemma
+        (:instance lemma
+                   (x (- x)))
+        (:instance lemma
+                   (y (- y)))
+        (:instance lemma
+                   (x (- x))
+                   (y (- y))))
   :prep-lemmas
-  ((defrule lemma0
+  ((defrule lemma
      (implies (and (lower<= (closed 0) (lower x))
                    (lower<= (closed 0) (lower y))
                    (in 0 (* x y)))
@@ -937,32 +917,7 @@
      :rule-classes nil
      :enable (*-when-lower<=-and-lower<=
               in
-              upper-in-becomes-upper<=))
-   (defrule lemma1
-     (implies (and (lower<= (closed 0) (lower y))
-                   (in 0 (* x y)))
-              (or (in 0 x)
-                  (in 0 y)))
-     :rule-classes nil
-     :use ((:instance in-of-arg1-and-*-becomes-nonnegative-part-cases
-                      (r 0))
-           (:instance lemma0
-                      (x (nonnegative-part x)))
-           (:instance lemma0
-                      (x (nonnegative-part (- x))))))
-   (defrule lemma2
-     (implies (in 0 (* x y))
-              (or (in 0 x)
-                  (in 0 y)))
-     :rule-classes nil
-     :use ((:instance in-of-arg1-and-*-becomes-nonnegative-part-cases
-                      (r 0)
-                      (x y)
-                      (y x))
-           (:instance lemma1
-                      (y (nonnegative-part y)))
-           (:instance lemma1
-                      (y (nonnegative-part (- y))))))))
+              upper-in-becomes-upper<=))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1239,16 +1194,7 @@
                    (equal ab (acl2::* a b))
                    (equal r (acl2::* ab c)))
               (in r (* x y z)))
-     :rule-classes nil
-     :disable in-of-*-and-*
-     :use ((:instance in-of-*-and-*
-                      (a b)
-                      (b c)
-                      (x y)
-                      (y z))
-           (:instance in-of-*-and-*
-                      (b (acl2::* b c))
-                      (y (* y z)))))
+     :rule-classes nil)
    (defrule lemma1
      (implies (in r (* (* x y) z))
               (in r (* x y z)))
@@ -1289,13 +1235,7 @@
                    (equal b+c (acl2::+ b c))
                    (equal r (acl2::* a b+c)))
               (in r (+ (* x y) (* x z))))
-     :rule-classes nil
-     :disable in-of-+-and-+
-     :use (:instance in-of-+-and-+
-                     (a (acl2::* a b))
-                     (b (acl2::* a c))
-                     (x (* x y))
-                     (y (* x z))))
+     :rule-classes nil)
    (defrule lemma1
      (implies (in r (* x (+ y z)))
               (in r (+ (* x y) (* x z))))

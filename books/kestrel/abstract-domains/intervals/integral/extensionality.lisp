@@ -65,16 +65,9 @@
               (subinterval (tighten x) y))
      :rule-classes nil
      :enable (pick-a-point
+              in-of-arg1-and-tighten-becomes-floor-and-ceiling
               in-when-in-and-in-and-<=)
-     :disable (in-of-floor-when-integralp
-               in-of-ceiling-when-integralp)
-     :use ((:instance in-of-floor-when-integralp
-                      (r (rfix (subinterval-sk-witness (tighten x) y)))
-                      (interval (tighten x)))
-           (:instance in-of-ceiling-when-integralp
-                      (r (rfix (subinterval-sk-witness (tighten x) y)))
-                      (interval (tighten x)))
-           (:instance isubinterval-sk-necc
+     :use ((:instance isubinterval-sk-necc
                       (i (acl2::floor
                            (rfix (subinterval-sk-witness (tighten x) y))
                            1)))
