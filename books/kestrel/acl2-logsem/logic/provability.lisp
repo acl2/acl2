@@ -47,8 +47,8 @@
      what [PDL:5] and [PDL:11] call `rules of inference',
      as well as what [PDL:5] calls `axiom schemas';
      the latter are inference rules without provability premises
-     (with the exception of reflexivity, which we capture as an axiom;
-     see @(tsee axiom-reflexivity)).
+     (with the exception of reflexivity,
+     which we capture as @(tsee axiom-reflexivity)).
      We also capture the built-in axioms of the ACL2 logic
      as inference rules without provability premises,
      which pick the axiom from a defined collection.
@@ -68,7 +68,13 @@
 
 (define axiom-schema-equality-for-functions ((f lsymp) (n natp))
   :returns (form formp)
-  :short "Equality axiom schema for functions [PDL:5]."
+  :short "Formula of an equality axiom for a function [PDL:5]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is parameterized over the function symbol and also over the arity.
+     As explained in @(see logic-syntax),
+     function symbols are regarded as overloaded."))
   (b* ((x1...xn (lvar-name-nums-from-to "X" 1 n))
        (y1...yn (lvar-name-nums-from-to "Y" 1 n))
        (antecedents (form-eq-list x1...xn y1...yn))
@@ -143,7 +149,7 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "Here @('subst') is @($\\sigma_{i,j}$) in [PDL:11].")
+    "Here @('subst') is the substitution @($\\sigma_{i,j}$) in [PDL:11].")
    (xdoc::p
     "[PDL:11] uses @('e0-ord-<'),
      but it is @(tsee o<) in [impl],
