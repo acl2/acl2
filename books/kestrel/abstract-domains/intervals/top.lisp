@@ -10,7 +10,6 @@
 
 (include-book "bounds/top")
 (include-book "defs")
-(include-book "type")
 (include-book "interval")
 (include-book "exact")
 (include-book "inp")

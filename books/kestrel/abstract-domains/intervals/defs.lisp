@@ -9,7 +9,6 @@
 (in-package "INTERVAL")
 
 (include-book "bounds/defs")
-(include-book "type-defs")
 (include-book "interval-defs")
 (include-book "exact-defs")
 (include-book "inp-defs")

@@ -12,10 +12,10 @@
 (include-book "std/util/defrule" :dir :system)
 (include-book "xdoc/constructors" :dir :system)
 
-(include-book "../type-defs")
+(include-book "../interval-defs")
 (include-book "../inp-defs")
 (include-book "../multiply-defs")
-(include-book "type-defs")
+(include-book "integral-defs")
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
 (local (acl2::controlled-configuration :hooks nil :type-prescription :none))
@@ -25,10 +25,10 @@
 (local (include-book "kestrel/utilities/arith-fix-and-equiv" :dir :system))
 
 (local (include-book "../bounds/integral"))
-(local (include-book "../type"))
+(local (include-book "../interval"))
 (local (include-book "../inp"))
 (local (include-book "../multiply"))
-(local (include-book "type"))
+(local (include-book "integral"))
 (local (include-book "intersect"))
 (local (include-book "hull"))
 (local (include-book "negate"))

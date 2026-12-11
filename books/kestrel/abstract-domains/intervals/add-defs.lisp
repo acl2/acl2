@@ -8,10 +8,9 @@
 
 (in-package "INTERVAL")
 
-(include-book "bounds/type-defs")
+(include-book "bounds/bound-defs")
 (include-book "bounds/consistent-defs")
 (include-book "bounds/add-defs")
-(include-book "type-defs")
 (include-book "interval-defs")
 (include-book "exact-defs")
 

@@ -8,11 +8,10 @@
 
 (in-package "INTERVAL")
 
-(include-book "../bounds/type-defs")
+(include-book "../bounds/bound-defs")
 (include-book "../bounds/order-defs")
 (include-book "../bounds/tighten-defs")
 (include-book "../bounds/round-defs")
-(include-book "../type-defs")
 (include-book "../interval-defs")
 (include-book "../inp-defs")
 (include-book "../intersect-defs")

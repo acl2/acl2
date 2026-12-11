@@ -8,10 +8,9 @@
 
 (in-package "INTERVAL")
 
-(include-book "bounds/type-defs")
+(include-book "bounds/bound-defs")
 (include-book "bounds/inp-defs")
 (include-book "bounds/consistent-defs")
-(include-book "type-defs")
 (include-book "interval-defs")
 
 (local (include-book "std/util/defredundant" :dir :system))

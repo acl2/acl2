@@ -12,11 +12,10 @@
 (include-book "std/util/defrule" :dir :system)
 (include-book "xdoc/constructors" :dir :system)
 
-(include-book "../bounds/type-defs")
+(include-book "../bounds/bound-defs")
 (include-book "../bounds/consistent-defs")
 (include-book "../bounds/integral-defs")
 (include-book "../bounds/tighten-defs")
-(include-book "../type-defs")
 (include-book "../interval-defs")
 (include-book "../exact-defs")
 (include-book "../inp-defs")
@@ -27,13 +26,12 @@
 
 (local (include-book "kestrel/utilities/arith-fix-and-equiv" :dir :system))
 
-(local (include-book "../bounds/type"))
+(local (include-book "../bounds/bound"))
 (local (include-book "../bounds/order"))
 (local (include-book "../bounds/inp"))
 (local (include-book "../bounds/consistent"))
 (local (include-book "../bounds/integral"))
 (local (include-book "../bounds/tighten"))
-(local (include-book "../type"))
 (local (include-book "../interval"))
 (local (include-book "../exact"))
 (local (include-book "../inp"))

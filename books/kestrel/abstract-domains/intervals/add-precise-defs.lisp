@@ -8,7 +8,7 @@
 
 (in-package "INTERVAL")
 
-(include-book "type-defs")
+(include-book "interval-defs")
 (include-book "exact-defs")
 (include-book "inp-defs")
 (include-book "intersect-defs")

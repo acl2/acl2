@@ -10,11 +10,10 @@
 
 (include-book "../bounds/integral-defs")
 (include-book "../bounds/tighten-defs")
-(include-book "../type-defs")
 (include-book "../interval-defs")
 
 (local (include-book "std/util/defredundant" :dir :system))
-(local (include-book "type"))
+(local (include-book "integral"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

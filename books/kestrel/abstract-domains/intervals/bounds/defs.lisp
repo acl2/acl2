@@ -8,7 +8,7 @@
 
 (in-package "INTERVAL")
 
-(include-book "type-defs")
+(include-book "bound-defs")
 (include-book "order-defs")
 (include-book "min-max-defs")
 (include-book "inp-defs")

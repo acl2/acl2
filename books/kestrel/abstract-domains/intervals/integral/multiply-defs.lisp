@@ -8,10 +8,10 @@
 
 (in-package "INTERVAL")
 
-(include-book "../type-defs")
+(include-book "../interval-defs")
 (include-book "../inp-defs")
 (include-book "../multiply-defs")
-(include-book "type-defs")
+(include-book "integral-defs")
 
 (local (include-book "std/util/defredundant" :dir :system))
 (local (include-book "multiply"))

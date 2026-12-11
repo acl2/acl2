@@ -14,13 +14,12 @@
 
 (include-book "kestrel/utilities/polarity" :dir :system)
 
-(include-book "type-defs")
+(include-book "interval-defs")
 (include-book "inp-defs")
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
 (local (acl2::controlled-configuration :hooks nil :type-prescription :none))
 
-(local (include-book "type"))
 (local (include-book "interval"))
 (local (include-book "inp"))
 (local (include-book "subintervalp"))

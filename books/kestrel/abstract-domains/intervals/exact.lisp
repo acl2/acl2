@@ -12,9 +12,8 @@
 (include-book "std/util/defrule" :dir :system)
 (include-book "xdoc/constructors" :dir :system)
 
-(include-book "bounds/type-defs")
+(include-book "bounds/bound-defs")
 (include-book "bounds/order-defs")
-(include-book "type-defs")
 (include-book "interval-defs")
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
@@ -22,9 +21,8 @@
 
 (local (include-book "kestrel/utilities/arith-fix-and-equiv" :dir :system))
 
-(local (include-book "bounds/type"))
+(local (include-book "bounds/bound"))
 (local (include-book "bounds/consistent"))
-(local (include-book "type"))
 (local (include-book "interval"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

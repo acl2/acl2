@@ -13,10 +13,10 @@
 
 (include-book "kestrel/utilities/polarity" :dir :system)
 
-(include-book "../type-defs")
+(include-book "../interval-defs")
 (include-book "../inp-defs")
 (include-book "../subintervalp-defs")
-(include-book "type-defs")
+(include-book "integral-defs")
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
 (local (acl2::controlled-configuration :hooks nil :type-prescription :none))
@@ -25,10 +25,10 @@
 (local (include-book "kestrel/arithmetic-light/floor" :dir :system))
 (local (include-book "kestrel/utilities/arith-fix-and-equiv" :dir :system))
 
-(local (include-book "../type"))
+(local (include-book "../interval"))
 (local (include-book "../inp"))
 (local (include-book "../subintervalp"))
-(local (include-book "type"))
+(local (include-book "integral"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

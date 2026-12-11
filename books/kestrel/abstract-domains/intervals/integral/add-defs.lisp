@@ -8,13 +8,13 @@
 
 (in-package "INTERVAL")
 
-(include-book "../type-defs")
+(include-book "../interval-defs")
 (include-book "../exact-defs")
 (include-book "../inp-defs")
 (include-book "../intersect-defs")
 (include-book "../add-defs")
 (include-book "../negate-defs")
-(include-book "type-defs")
+(include-book "integral-defs")
 (include-book "iarbitrary-defs")
 
 (local (include-book "std/util/defredundant" :dir :system))

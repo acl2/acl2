@@ -12,7 +12,7 @@
 (include-book "std/util/defrule" :dir :system)
 (include-book "xdoc/constructors" :dir :system)
 
-(include-book "type-defs")
+(include-book "bound-defs")
 (include-book "order-defs")
 (include-book "min-max-defs")
 (include-book "inp-defs")
@@ -25,7 +25,7 @@
 
 (local (include-book "kestrel/utilities/arith-fix-and-equiv" :dir :system))
 
-(local (include-book "type"))
+(local (include-book "bound"))
 (local (include-book "order"))
 (local (include-book "min-max"))
 (local (include-book "inp"))

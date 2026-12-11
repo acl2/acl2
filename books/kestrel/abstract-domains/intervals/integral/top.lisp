@@ -9,7 +9,7 @@
 (in-package "INTERVAL")
 
 (include-book "defs")
-(include-book "type")
+(include-book "integral")
 (include-book "iarbitrary")
 (include-book "intersect")
 (include-book "hull")

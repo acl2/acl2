@@ -10,21 +10,20 @@
 
 (include-book "std/util/defrule" :dir :system)
 
-(include-book "../type-defs")
+(include-book "../interval-defs")
 (include-book "../intersect-defs")
-(include-book "type-defs")
+(include-book "integral-defs")
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
 (local (acl2::controlled-configuration :hooks nil :type-prescription :none))
 
-(local (include-book "../bounds/type"))
+(local (include-book "../bounds/bound"))
 (local (include-book "../bounds/min-max"))
 (local (include-book "../bounds/integral"))
-(local (include-book "../type"))
 (local (include-book "../interval"))
 (local (include-book "../subintervalp"))
 (local (include-book "../intersect"))
-(local (include-book "type"))
+(local (include-book "integral"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

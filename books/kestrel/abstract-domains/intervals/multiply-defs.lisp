@@ -8,12 +8,11 @@
 
 (in-package "INTERVAL")
 
-(include-book "bounds/type-defs")
+(include-book "bounds/bound-defs")
 (include-book "bounds/order-defs")
 (include-book "bounds/min-max-defs")
 (include-book "bounds/consistent-defs")
 (include-book "bounds/multiply-defs")
-(include-book "type-defs")
 (include-book "interval-defs")
 (include-book "exact-defs")
 (include-book "inp-defs")

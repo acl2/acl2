@@ -11,7 +11,7 @@
 (include-book "kestrel/utilities/arith-fix-and-equiv-defs" :dir :system)
 
 (local (include-book "std/util/defredundant" :dir :system))
-(local (include-book "type"))
+(local (include-book "bound"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

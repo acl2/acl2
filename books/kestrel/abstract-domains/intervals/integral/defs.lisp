@@ -8,7 +8,7 @@
 
 (in-package "INTERVAL")
 
-(include-book "type-defs")
+(include-book "integral-defs")
 (include-book "iarbitrary-defs")
 (include-book "add-defs")
 (include-book "multiply-defs")

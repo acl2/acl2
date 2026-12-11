@@ -8,8 +8,7 @@
 
 (in-package "INTERVAL")
 
-(include-book "../bounds/type-defs")
-(include-book "../type-defs")
+(include-book "../bounds/bound-defs")
 (include-book "../interval-defs")
 (include-book "../inp-defs")
 (include-book "../intersect-defs")
@@ -17,7 +16,7 @@
 (include-book "../multiply-defs")
 (include-book "../reciprocal-defs")
 (include-book "../divide-defs")
-(include-book "type-defs")
+(include-book "integral-defs")
 (include-book "iarbitrary-defs")
 (include-book "floor-defs")
 (include-book "truncate-defs")

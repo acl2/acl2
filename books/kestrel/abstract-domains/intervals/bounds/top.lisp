@@ -9,7 +9,7 @@
 (in-package "INTERVAL")
 
 (include-book "defs")
-(include-book "type")
+(include-book "bound")
 (include-book "order")
 (include-book "min-max")
 (include-book "inp")

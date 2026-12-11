@@ -8,7 +8,7 @@
 
 (in-package "INTERVAL")
 
-(include-book "type-defs")
+(include-book "bound-defs")
 (include-book "order-defs")
 
 (local (include-book "std/util/defredundant" :dir :system))

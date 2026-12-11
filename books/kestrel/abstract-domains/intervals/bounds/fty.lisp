@@ -10,11 +10,11 @@
 
 (include-book "centaur/fty/fixtype" :dir :system)
 
-(include-book "type-defs")
+(include-book "bound-defs")
 
 (set-induction-depth-limit 0)
 
-(local (include-book "type"))
+(local (include-book "bound"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

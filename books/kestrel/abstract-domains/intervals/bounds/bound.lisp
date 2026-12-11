@@ -136,8 +136,9 @@
 (in-theory (disable (:e closed)))
 
 (defrule closed-type-prescription
-  (boundp (closed value))
-  :rule-classes ((:type-prescription :typed-term (closed value))))
+  (rationalp (closed value))
+  :rule-classes :type-prescription
+  :enable closed)
 
 (defrule closed-when-rational-equiv-congruence
   (implies (rational-equiv value0 value1)
@@ -173,8 +174,9 @@
 (in-theory (disable (:e open)))
 
 (defrule open-type-prescription
-  (boundp (open value))
-  :rule-classes ((:type-prescription :typed-term (open value))))
+  (consp (open value))
+  :rule-classes :type-prescription
+  :enable open)
 
 (defrule open-when-rational-equiv-congruence
   (implies (rational-equiv value0 value1)
