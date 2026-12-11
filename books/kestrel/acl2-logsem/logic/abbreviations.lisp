@@ -928,6 +928,18 @@
   :short "The symbol @('t')."
   (quote-symbol (lisp-lsym "T")))
 
+;;;;;;;;;;;;;;;;;;;;
+
+(define qsym-nil ()
+  :returns (term ltermp)
+  :short "The symbol @('nil')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is syntactically different from the logical constant @(tsee .nil),
+     but semantically equal to it, via @(tsee axiom-nil-symbol)."))
+  (quote-symbol (lisp-lsym "NIL")))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define .and ((args lterm-listp))

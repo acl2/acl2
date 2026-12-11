@@ -1383,8 +1383,7 @@
      it has evolved since [PDL] was written.
      This axiom is related to axiom @('nil-is-not-circular') in [impl],
      which uses the symbol @('string') instead of the package witness."))
-  (.equal (.nil)
-          (quote-symbol (lisp-lsym "NIL"))))
+  (.equal (.nil) (qsym-nil)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
