@@ -689,6 +689,75 @@
      @('Grapheme_Link'), @('Expands_On_NFC'), @('Expands_On_NFD'),
      @('Expands_On_NFKC') and @('Expands_On_NFKD').")
    (xdoc::p
+    "From [UTS #18], Unicode Regular Expressions,
+     the sets of characters and the relations on text
+     that its requirements are about,
+     and not the syntax of regular expressions nor their matching:")
+   (xdoc::ul
+    (xdoc::li
+     "The properties that [UTS #18, RL1.2] asks for at least.
+      The @('General_Category'), @('Script'), @('Script_Extensions'),
+      @('Alphabetic'), @('Uppercase'), @('Lowercase'), @('White_Space'),
+      @('Noncharacter_Code_Point')
+      and @('Default_Ignorable_Code_Point') properties
+      are properties of this library.
+      Of the three that [UTS #18, Section 1.2.5] defines,
+      @('Assigned') is @(tsee assigned-p),
+      @('Any') is every code point,
+      and @('ASCII') is the code points from U+0000 to U+007F.")
+    (xdoc::li
+     "The compatibility properties [UTS #18, RL1.2a and Annex C],
+      in the Standard and in the POSIX Compatible variants,
+      with the proofs that both variants have the relations
+      that [POSIX] requires among its classes,
+      and that among the ASCII characters the second variant
+      is the classes of the POSIX locale:
+      see @(see compatibility-properties),
+      @(see compatibility-property-relations)
+      and @(tsee compatibility-property-ascii-ranges).
+      How the property @('word') differs from @('ID_Continue'):
+      see @(see compatibility-properties-and-other-properties).")
+    (xdoc::li
+     "The union, the intersection and the difference
+      of sets of code points [UTS #18, RL1.3],
+      and the complement:
+      see @(see range-operations).")
+    (xdoc::li
+     "The class of the word characters
+      of the simple word boundaries [UTS #18, RL1.4]:
+      see @(tsee simple-word-character-p).")
+    (xdoc::li
+     "The simple loose matches [UTS #18, RL1.5]:
+      the code points that match a code point without regard to case,
+      the strings that match, the closure of a set under case,
+      and which of the compatibility properties are closed:
+      see @(see simple-loose-matches)
+      and @(see simple-case-closed-properties).
+      The example of [UTS #18, Section 1.5],
+      a set of 133 code points whose closure has 140,
+      is a theorem for the supported versions.")
+    (xdoc::li
+     "The newline sequences and the logical lines
+      [UTS #18, Section 1.6]:
+      see @(see line-boundaries).")
+    (xdoc::li
+     "What the requirements of Level 2 refer to in the Unicode Standard:
+      canonical equivalence [UTS #18, RL2.1]
+      (see @(tsee canonical-equivalent-p));
+      the extended grapheme clusters and their boundaries
+      [UTS #18, RL2.2]
+      (see @(see grapheme-cluster-boundaries));
+      the default word boundaries [UTS #18, RL2.3]
+      (see @(see word-boundaries));
+      the full default case folding [UTS #18, RL2.4]
+      (see @(tsee to-casefold));
+      the names of the characters, their aliases
+      and the named sequences, with the loose matching of names
+      [UTS #18, RL2.5]
+      (see @(see names), @(see name-aliases) and @(see named-sequences));
+      and the properties of [UTS #18, RL2.7] except seven,
+      which are listed under `What is not modeled' below."))
+   (xdoc::p
     "From [UTS #39], Unicode Security Mechanisms:")
    (xdoc::ul
     (xdoc::li
@@ -1155,7 +1224,28 @@
       the library has the widths of characters
       (see @(see display-width)).")
     (xdoc::li
-     "UTS #10, collation; UTS #18, regular expressions."))
+     "From [UTS #18]:
+      the syntax of regular expressions and their matching over text.
+      That is, the notation for code points [UTS #18, RL1.1];
+      the syntax of properties and of the operations on sets,
+      with the matching of the names of properties and of their values
+      [UTS #18, Sections 1.2.4 and 1.3];
+      the simple word boundaries [UTS #18, RL1.4],
+      for which the specification gives the class of the word characters
+      and no rules;
+      the patterns for the start and the end of a line
+      [UTS #18, Section 1.6];
+      the matching of canonically equivalent texts [UTS #18, RL2.1];
+      the character classes with strings
+      [UTS #18, Section 2.2.1 and Annex D];
+      and the wildcards in the values of properties [UTS #18, RL2.6].
+      Of the properties of [UTS #18, RL2.7], the library does not have
+      @('Age'), @('Joining_Group'), @('Vertical_Orientation'),
+      @('Sentence_Break'), @('Equivalent_Unified_Ideograph')
+      and @('RGI_Emoji_Qualification'),
+      and of @('Line_Break') it has only the class @('AI').")
+    (xdoc::li
+     "UTS #10, collation."))
 
    (xdoc::h3 "Programming languages")
    (xdoc::p
@@ -1266,11 +1356,22 @@
       of its checks for strings that look alike [UTS #39],
       the skeleton, the restriction levels
       and the detection of mixed numbers;
-      and the properties that are listed under `What is modeled'.
+      the properties that are listed under `What is modeled';
+      and, of its regular expressions,
+      the classes for a word character, a digit and a white space
+      character, which are the compatibility properties
+      @('word'), @('digit') and @('space') of [UTS #18, Annex C],
+      the class for a horizontal white space character,
+      which is @('blank'),
+      the newline sequences of [UTS #18, Section 1.6],
+      and the closure of a set of characters
+      under simple case folding
+      (see @(see compatibility-properties),
+      @(see line-boundaries) and @(tsee ranges-simple-case-closure)).
       It does not have collation [UTS #10],
       the boundaries of sentences and of lines,
       the processing of domain names [UTS #46],
-      regular expressions [UTS #18],
+      the syntax and the matching of regular expressions [UTS #18],
       the case conversions that ICU tailors for other languages
       (ICU 78.3 does for Greek, Dutch and Armenian),
       nor the other properties.
@@ -1413,11 +1514,35 @@
       the binary properties that the documentation lists,
       the extended grapheme clusters,
       and canonical equivalence (see @(tsee canonical-equivalent-p)).
-      One of those binary properties is named @('Hex_Digit');
+      It also has the classes of characters of the patterns.
+      With the flag @('UNICODE_CHARACTER_CLASS'),
+      the documentation defines the POSIX classes
+      and the classes for a digit, a white space character
+      and a word character
+      as the compatibility properties of [UTS #18, Annex C],
+      in the Standard variant
+      (see @(tsee has-compatibility-property-p));
+      without the flag, they are the ASCII characters
+      of the POSIX Compatible variant
+      (see @(tsee compatibility-property-ascii-ranges)).
+      The linebreak matcher matches
+      the newline sequences of [UTS #18, Section 1.6]
+      (see @(tsee newline-sequence-length)).
+      The class for a horizontal white space character
+      is @('blank') with U+180E MONGOLIAN VOWEL SEPARATOR.
+      One of the binary properties is named @('Hex_Digit');
       in OpenJDK 21 a pattern for it matches every decimal digit
       as well as the characters of the property
-      (see @(tsee hex-digit-p)),
-      as the file @('README.md') describes."))
+      (see @(tsee hex-digit-p)):
+      what it matches is the compatibility property @('xdigit').
+      And in OpenJDK 21 the matching without regard to case,
+      with the flags @('CASE_INSENSITIVE') and @('UNICODE_CASE'),
+      is not that of [UTS #18, RL1.5]
+      (see @(tsee simple-case-equivalent-p)) for six code points:
+      the letters I and i match U+0130 and U+0131,
+      and the pattern U+00DF does not match U+1E9E,
+      although the pattern U+1E9E matches U+00DF.
+      The file @('README.md') describes both."))
 
    (xdoc::h4 "Python")
    (xdoc::ul
@@ -1500,7 +1625,23 @@
       and @('isnumeric') takes those two and @('Numeric');
       @('isalnum') is defined from them,
       from @('isalpha') and from @('isdecimal').
-      See @(tsee code-point-numeric-type).")
+      See @(tsee code-point-numeric-type).
+      The module @('re') has three classes of characters
+      for the patterns that are strings.
+      The class for a digit matches the decimal digits,
+      which are the compatibility property @('digit')
+      of [UTS #18, Annex C] in its Standard variant
+      (see @(tsee has-compatibility-property-p)).
+      The class for a white space character
+      matches the characters of @('isspace'),
+      which are those that have @('White_Space')
+      and the four from U+001C to U+001F.
+      The class for a word character
+      matches the characters of @('isalnum') and the underscore:
+      the letters and the characters
+      whose @('Numeric_Type') is not @('None').
+      It is not the compatibility property @('word'),
+      which has the marks.")
     (xdoc::li
      (xdoc::b "Unicode library: sufficient,
                but for the database of an earlier version.")

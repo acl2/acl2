@@ -130,6 +130,10 @@
 (test (equal (name-alias-code-point "SINGLE-SHIFT-2" *v16*) #x008E))
 (test (equal (name-alias-code-point "BYTE ORDER MARK" *v16*) #xFEFF))
 (test (equal (name-alias-code-point "BOM" *v16*) #xFEFF))
+(test (equal (name-alias-code-point "CHARACTER TABULATION" *v16*) #x0009))
+(test (equal (name-alias-code-point "CHARACTER TABULATION" *v17*) #x0009))
+(test (equal (name-alias-code-point "CHARACTER TABULATION" *v18*) #x0009))
+(test (equal (name-alias-code-point "NEXT LINE" *v16*) #x0085))
 (test (equal (name-alias-code-point "ZWSP" *v16*) #x200B))
 (test (equal (name-alias-code-point "VS256" *v16*) #xE01EF))
 (test (equal (name-alias-code-point "TIBETAN MARK BKA- SHOG GI MGO RGYAN"
@@ -150,6 +154,9 @@
 (test (not (name-alias-code-point "LATIN SMALL LETTER A" *v16*)))
 (test (not (name-alias-code-point "ZERO WIDTH NO-BREAK SPACE" *v16*)))
 (test (not (name-code-point "LINE FEED" *v16*)))
+(test (not (name-code-point "CHARACTER TABULATION" *v16*)))
+(test (equal (code-point-name #x0009 *v16*) ""))
+(test (equal (name-or-alias-code-point "CHARACTER TABULATION" *v16*) #x0009))
 (test (not (name-code-point "BYTE ORDER MARK" *v16*)))
 (test (not (loose-name-code-point "byte order mark" *v16*)))
 
