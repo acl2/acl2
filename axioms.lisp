@@ -22963,6 +22963,17 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
     ld-fn-body                ; calls ld-loop
     ld-fn0 ld-fn1             ; both call ld-fn-body
 
+; Xtrans-eval calls set-w!, but more importantly, when its trans-flg argument
+; is nil it evaluates a term using the live state without translating that
+; term, so none of the checks made by translate apply, for example on changes
+; to untouchable state globals.  The next two functions (and the @par versions,
+; for ACL2(p)) call xtrans-eval in that way on a term from a hint that they are
+; given.  See community book books/system/tests/xtrans-eval-untouchable.lisp.
+
+    xtrans-eval xtrans-eval-with-ev-w xtrans-eval@par
+    eval-and-translate-hint-expression eval-and-translate-hint-expression@par
+    apply-override-hint1 apply-override-hint1@par
+
 ; End of functions leading to calls of set-w
 
 ;   read-idate - used by write-acl2-html, so can't be untouchable?

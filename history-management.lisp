@@ -4574,12 +4574,29 @@
 (defun xtrans-eval@par (uterm alist trans-flg ev-flg ctx state aok)
   (xtrans-eval-with-ev-w uterm alist trans-flg ev-flg ctx state aok))
 
+(defun translate-and-xtrans-eval (form ctx state)
+
+; Form is an untranslated term with an output signature of * or (mv * *
+; state).  We translate and evaluate it using xtrans-eval.  Xtrans-eval is
+; untouchable because it does not translate when its trans-flg argument is nil,
+; but this function always translates, so it may be called in user code.  In
+; particular, it is called in the expansion of with-ctx-summarized (by way of
+; xtrans-eval-state-fn-attachment), a macro that users may call.
+
+  (xtrans-eval form
+               nil ; alist
+               t   ; trans-flg
+               t   ; ev-flg
+               ctx
+               state
+               t ; aok
+               ))
+
 (defmacro xtrans-eval-state-fn-attachment (form ctx)
 
-; We call xtrans-eval on (pprogn (fn state) (value nil)), unless we are in the
-; boot-strap or fn is unattached, in which cases we return (value nil).
-
-; Note that arguments trans-flg and aok are t in our call of xtrans-eval.
+; We call translate-and-xtrans-eval on (pprogn (fn state) (value nil)), unless
+; we are in the boot-strap or fn is unattached, in which cases we return (value
+; nil).  We avoid calling xtrans-eval directly, since it is untouchable.
 
   (declare (xargs :guard (and (true-listp form)
                               (symbolp (car form)))))
@@ -4593,14 +4610,7 @@
                                 (append form '(state))
                                 '(value nil))))
                 (mv-let (erp val state)
-                        (xtrans-eval form
-                                     nil ; alist
-                                     t   ; trans-flg
-                                     t   ; ev-flg
-                                     ctx
-                                     state
-                                     t ; aok
-                                     )
+                        (translate-and-xtrans-eval form ctx state)
                         (cond (erp (er soft ctx
                                        "The error above occurred during ~
                                         evaluation of ~x0."

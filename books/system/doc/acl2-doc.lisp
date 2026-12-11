@@ -110540,6 +110540,16 @@ it."
 
  </ul>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug due to
+ permitting the user to call the system function @('xtrans-eval'), which can
+ evaluate a term using the live @(see state) on the assumption that the term
+ was already checked, as for @(see computed-hints), as well as two system
+ functions that call it on terms from hints that they are given.  For example,
+ a book could thus turn on raw mode (see @(see set-raw-mode)) during its
+ certification, so that its remaining events were not checked.  These functions
+ are now untouchable (see @(see push-untouchable)).  For an example, see @(see
+ community-book) @('system/tests/xtrans-eval-untouchable.lisp').</p>
+
  <p>Fixed many dozens of typos in comments and error messages.</p>
 
  <p>Applied fixes from AI for bugs in the raw Lisp definitions supporting
