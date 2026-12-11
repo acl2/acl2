@@ -110820,6 +110820,11 @@ it."
  but instead pertaining to @(tsee loop$) expressions.  See @(see
  community-book) @('system/tests/loop-alist-stripped-holders.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug in the
+ induction schemes suggested by @('do$') terms, which mishandled alist keys
+ that are not legal variables, such as strings.  For an example, see @(see
+ community-book) @('system/tests/do-induction-non-variable-keys.lisp').</p>
+
  <p>Fixed an error that could be inappropriately caused by running @(tsee
  apply$) on a @(tsee lambda$) expression from within a @(':')@(tsee
  program)-mode function.  Below is an example that formerly caused an error, as
