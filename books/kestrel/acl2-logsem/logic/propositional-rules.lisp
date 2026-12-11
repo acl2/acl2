@@ -490,6 +490,80 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(defruled theoremp-de-morgan-not-or-intro
+  :short "De Morgan's law,
+          from conjunction of negations to negated disjunction."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The two conjuncts,
+     derived via @(tsee theoremp-and-elim-left)
+     and @(tsee theoremp-and-elim-right),
+     are combined via @(tsee theoremp-not-or-intro)."))
+  (implies (theoremp axioms (form-and (form-not form1) (form-not form2)))
+           (theoremp axioms (form-not (form-or form1 form2))))
+  :use ((:instance theoremp-and-elim-left
+                   (form1 (form-not form1))
+                   (form2 (form-not form2)))
+        (:instance theoremp-and-elim-right
+                   (form1 (form-not form1))
+                   (form2 (form-not form2)))
+        theoremp-not-or-intro))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-de-morgan-not-or-elim
+  :short "De Morgan's law,
+          from negated disjunction to conjunction of negations."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The two conjuncts,
+     derived via @(tsee theoremp-not-or-elim-left)
+     and @(tsee theoremp-not-or-elim-right),
+     are combined via @(tsee theoremp-and-intro)."))
+  (implies (theoremp axioms (form-not (form-or form1 form2)))
+           (theoremp axioms (form-and (form-not form1) (form-not form2))))
+  :use (theoremp-not-or-elim-left
+        theoremp-not-or-elim-right
+        (:instance theoremp-and-intro
+                   (form1 (form-not form1))
+                   (form2 (form-not form2)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-de-morgan-not-and-intro
+  :short "De Morgan's law,
+          from disjunction of negations to negated conjunction."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is an instance of @(tsee theoremp-not-not-intro),
+     because a conjunction is
+     the negation of the disjunction of the negated conjuncts."))
+  (implies (theoremp axioms (form-or (form-not form1) (form-not form2)))
+           (theoremp axioms (form-not (form-and form1 form2))))
+  :use (:instance theoremp-not-not-intro
+                  (form (form-or (form-not form1) (form-not form2))))
+  :enable form-and)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-de-morgan-not-and-elim
+  :short "De Morgan's law,
+          from negated conjunction to disjunction of negations."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is an instance of @(tsee theoremp-not-not-elim)."))
+  (implies (theoremp axioms (form-not (form-and form1 form2)))
+           (theoremp axioms (form-or (form-not form1) (form-not form2))))
+  :use (:instance theoremp-not-not-elim
+                  (form (form-or (form-not form1) (form-not form2))))
+  :enable form-and)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defruled theoremp-iff-intro
   :short "Introduction of equivalence."
   :long
