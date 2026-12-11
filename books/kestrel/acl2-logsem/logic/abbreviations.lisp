@@ -923,13 +923,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define .t ()
-  :returns (term ltermp)
-  :short "The symbol @('t')."
-  (quote-symbol (lisp-lsym "T")))
-
-;;;;;;;;;;;;;;;;;;;;
-
 (define qsym-nil ()
   :returns (term ltermp)
   :short "The symbol @('nil')."
@@ -958,6 +951,13 @@
   :returns (term ltermp)
   :short "The symbol @('list')."
   (quote-symbol (lisp-lsym "LIST")))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define .t ()
+  :returns (term ltermp)
+  :short "The symbol @('t')."
+  (quote-symbol (lisp-lsym "T")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
