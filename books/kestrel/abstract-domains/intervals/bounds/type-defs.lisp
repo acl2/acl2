@@ -28,6 +28,9 @@
 
 (defequiv bound-equiv)
 
+;; These rules must be non-local: other books export type-prescription rules
+;; concluding (boundp ...), which require boundp to be a compound recognizer,
+;; which in turn requires it to be known Boolean.
 (defthm boundp-type-prescription
   (booleanp (boundp x))
   :rule-classes ((:type-prescription :typed-term (boundp x)))

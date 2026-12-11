@@ -144,8 +144,7 @@
    (xdoc::p
     "If the interval is empty (contrary to the guard),
      we logically return the infinite bound, @('nil')."))
-  (mbe :logic (car (fix interval))
-       :exec (car interval))
+  (car (fix interval))
   :inline t)
 
 ;;;;;;;;;;;;;;;;;;;;
@@ -219,8 +218,7 @@
    (xdoc::p
     "If the interval is empty (contrary to the guard),
      we logically return the infinite bound, @('nil')."))
-  (mbe :logic (cdr (fix interval))
-       :exec (cdr interval))
+  (cdr (fix interval))
   :inline t)
 
 ;;;;;;;;;;;;;;;;;;;;
@@ -313,8 +311,7 @@
            full
            intervalp
            empty
-           bound-finitep)
-  :disable bound-fix-under-iff)
+           bound-finitep))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

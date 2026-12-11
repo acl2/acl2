@@ -208,8 +208,7 @@
    "A bound is finite when it is not the infinite bound, @('nil').
     A finite bound has a value (see @(tsee bound-value)),
     and is either closed or open (see @(tsee bound-closedp)).")
-  (mbe :logic (and (bound-fix bound) t)
-       :exec (and bound t))
+  (and (bound-fix bound) t)
   :inline t)
 
 ;;;;;;;;;;;;;;;;;;;;
@@ -229,7 +228,7 @@
   (bound-finitep (open value))
   :enable bound-finitep)
 
-(defrule bound-fix-under-iff
+(defruled bound-fix-under-iff
   (iff (bound-fix bound)
        (bound-finitep bound))
   :enable bound-finitep)
@@ -241,8 +240,7 @@
   (implies (not (bound-finitep bound))
            (equal (bound-fix bound)
                   nil))
-  :enable bound-finitep
-  :disable bound-fix-under-iff)
+  :enable bound-finitep)
 
 (defrule bound-fix-when-not-bound-finitep-cheap
   (implies (not (bound-finitep bound))
@@ -254,8 +252,7 @@
 (defruled bound-finitep-when-not-boundp
   (implies (not (boundp bound))
            (not (bound-finitep bound)))
-  :enable bound-finitep
-  :disable bound-fix-under-iff)
+  :enable bound-finitep)
 
 (defrule bound-finitep-when-not-boundp-cheap
   (implies (not (boundp bound))
@@ -303,8 +300,7 @@
            (bound-finitep bound))
   :enable (bound-closedp
            bound-finitep
-           boundp)
-  :disable bound-fix-under-iff)
+           boundp))
 
 (defrule bound-finitep-when-bound-closedp-forward-chaining
   (implies (bound-closedp bound)
@@ -340,27 +336,27 @@
   :guard (bound-finitep bound)
   :returns (value rationalp
                   :rule-classes :type-prescription
-                  :hints (("Goal" :in-theory (e/d (bound-finitep
-                                                   bound-fix
-                                                   boundp)
-                                                  (bound-fix-under-iff)))))
+                  :hints (("Goal" :in-theory (enable bound-closedp
+                                                     bound-finitep
+                                                     bound-fix
+                                                     boundp))))
   :parents (bounds)
   :short "Get the value of a finite bound."
   :long
   (xdoc::topstring-p
    "If the bound is infinite (contrary to the guard),
     we logically return @('0').")
-  (mbe :logic (cond ((rationalp bound) bound)
-                    ((bound-finitep bound) (car bound))
-                    (t 0))
+  (mbe :logic (cond ((not (bound-finitep bound)) 0)
+                    ((bound-closedp bound) bound)
+                    (t (car bound)))
        :exec (if (consp bound)
                  (car bound)
                bound))
   :inline t
-  :guard-hints (("Goal" :in-theory (e/d (bound-finitep
-                                         bound-fix
-                                         boundp)
-                                        (bound-fix-under-iff)))))
+  :guard-hints (("Goal" :in-theory (enable bound-closedp
+                                           bound-finitep
+                                           bound-fix
+                                           boundp))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -373,32 +369,31 @@
            bound-equiv
            bound-finitep
            bound-fix
-           boundp)
-  :disable bound-fix-under-iff)
+           boundp))
 
 (defrule bound-value-of-closed
   (equal (bound-value (closed value))
          (rfix value))
   :enable (bound-value
+           bound-closedp
+           bound-finitep
+           boundp
            closed))
 
 (defrule bound-value-of-open
   (equal (bound-value (open value))
          (rfix value))
   :enable (bound-value
+           bound-closedp
            bound-finitep
            boundp
-           open)
-  :disable bound-fix-under-iff)
+           open))
 
 (defruled bound-value-when-not-bound-finitep
   (implies (not (bound-finitep bound))
            (equal (bound-value bound)
                   0))
-  :enable (bound-value
-           bound-finitep
-           boundp)
-  :disable bound-fix-under-iff)
+  :enable bound-value)
 
 (defrule bound-value-when-not-bound-finitep-cheap
   (implies (not (bound-finitep bound))
@@ -415,7 +410,8 @@
                   bound))
   :enable (closed
            bound-value
-           bound-closedp))
+           bound-closedp
+           bound-finitep-when-bound-closedp))
 
 (defrule open-of-bound-value-when-not-bound-closedp
   (implies (and (bound-finitep bound)
@@ -427,8 +423,7 @@
            bound-closedp
            bound-finitep
            bound-fix
-           boundp)
-  :disable bound-fix-under-iff)
+           boundp))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -442,8 +437,7 @@
            bound-closedp
            bound-finitep
            bound-fix
-           boundp)
-  :disable bound-fix-under-iff)
+           boundp))
 
 (defruled equal-of-bounds-no-backchain-limit
   (implies (and (boundp x)

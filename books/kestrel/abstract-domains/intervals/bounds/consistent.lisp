@@ -39,8 +39,8 @@
   :long
   (xdoc::topstring-p
    "Two finite bounds are consistent
-    when the value of the lower bound is less than the value of the upper
-    bound,
+    when the value of the lower bound is less
+    than the value of the upper bound,
     or when the values are equal and both bounds are closed.
     An infinite bound is consistent with every bound.")
   (or (not (bound-finitep lower))

@@ -27,6 +27,9 @@
 
 (defequiv equiv)
 
+;; These rules must be non-local: other books export type-prescription rules
+;; concluding (intervalp ...), which require intervalp to be a compound
+;; recognizer, which in turn requires it to be known Boolean.
 (defthm intervalp-type-prescription
   (booleanp (intervalp x))
   :rule-classes ((:type-prescription :typed-term (intervalp x)))

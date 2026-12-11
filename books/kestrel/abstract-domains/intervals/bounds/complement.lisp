@@ -37,15 +37,16 @@
   :long
   (xdoc::topstring-p
    "The complement of a closed bound is the open bound with the same value,
-    and the complement of an open bound is the closed bound with the same
-    value.
+    and the complement of an open bound
+    is the closed bound with the same value.
     Read as an upper bound,
     the complement of a lower bound admits a rational
     exactly when the lower bound does not,
     and likewise with the two sides exchanged
     (see @(tsee lower-inp) and @(tsee upper-inp)).
-    The infinite bound excludes no rational, so it has no complement;
-    for it (contrary to the guard), we logically return the infinite bound.")
+    The infinite bound excludes no rational, so it has no complement.
+    If the bound is infinite (contrary to the guard),
+    we logically return the infinite bound.")
   (mbe :logic (cond ((bound-closedp bound) (open (bound-value bound)))
                     ((bound-finitep bound) (closed (bound-value bound)))
                     (t nil))
