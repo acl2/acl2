@@ -60,11 +60,7 @@
    (xdoc::p
     "To prove that one interval is a subinterval of another
      by considering an arbitrary rational in the first,
-     enable the theory @('pick-a-point').
-     It rewrites @('(subinterval x y)') to @(tsee subinterval-sk),
-     and opens that to an implication about an arbitrary rational.
-     The theory @('pick-a-point-polar') does so
-     only for a term that is a conclusion of the goal."))
+     enable @(tsee pick-a-point)."))
   (or (emptyp x)
       (and (not (emptyp y))
            (lower<= (lower y) (lower x))
@@ -227,7 +223,7 @@
   (xdoc::topstring-p
    "This is equal to @(tsee subinterval),
     stated with a quantifier over the rationals.
-    See @(tsee subinterval) for its use in proofs.")
+    It supports the @(tsee pick-a-point) rule.")
   (forall (r)
     (non-exec
       (implies (in r x)
@@ -293,16 +289,29 @@
   (incompatible! (:rewrite subinterval-becomes-subinterval-sk)
                  (:rewrite subinterval-sk-becomes-subinterval)))
 
-(defthy pick-a-point
-  '(subinterval-becomes-subinterval-sk
-    subinterval-sk))
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defruled subinterval-becomes-subinterval-sk-polar
+(defruled pick-a-point
+  (equal (subinterval x y)
+         (let ((arbitrary-r (subinterval-sk-witness x y)))
+           (implies (in arbitrary-r x)
+                    (in arbitrary-r y))))
+  :parents (subinterval)
+  :short "Pick-a-point reasoning for @(tsee subinterval)."
+  :long
+  (xdoc::topstring-p
+   "One interval is a subinterval of another
+    exactly when every rational in the first is in the second.
+    Enable this rule to prove a subinterval relation that way.
+    The rule @('pick-a-point-polar') does so
+    only for a term that is a conclusion of the goal.")
+  :enable (subinterval-becomes-subinterval-sk
+           subinterval-sk))
+
+(defruled pick-a-point-polar
   (implies (syntaxp (acl2::want-to-weaken (subinterval x y)))
            (equal (subinterval x y)
-                  (subinterval-sk x y)))
-  :by subinterval-becomes-subinterval-sk)
-
-(defthy pick-a-point-polar
-  '(subinterval-becomes-subinterval-sk-polar
-    subinterval-sk))
+                  (let ((arbitrary-r (subinterval-sk-witness x y)))
+                    (implies (in arbitrary-r x)
+                             (in arbitrary-r y)))))
+  :by pick-a-point)

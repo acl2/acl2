@@ -38,12 +38,7 @@
   :long
   (xdoc::topstring-p
    "This is equal to @('(subinterval (tighten x) y)').
-    The theory @('integral-pick-a-point') rewrites such a term,
-    and @('(subinterval x y)') for an integral @('x'),
-    to this function,
-    and opens it to an implication about an arbitrary integer.
-    The theory @('integral-pick-a-point-polar') does so
-    only for a term that is a conclusion of the goal.")
+    It supports the @(tsee integral-pick-a-point) rule.")
   (forall (i)
     (non-exec
       (implies (and (integerp i)
@@ -141,29 +136,49 @@
     (:rewrite subinterval-becomes-isubinterval-sk-when-integralp)
     (:rewrite isubinterval-sk-becomes-subinterval-of-tighten)))
 
-(defthy integral-pick-a-point
-  '(subinterval-of-tighten-becomes-isubinterval-sk
-    subinterval-becomes-isubinterval-sk-when-integralp
-    isubinterval-sk))
+;;;;;;;;;;;;;;;;;;;;
 
-(defruled subinterval-of-tighten-becomes-isubinterval-sk-polar
-  (implies (syntaxp (acl2::want-to-weaken (subinterval (tighten x) y)))
-           (equal (subinterval (tighten x) y)
-                  (isubinterval-sk x (double-rewrite y))))
-  :by subinterval-of-tighten-becomes-isubinterval-sk)
+(defruled integral-pick-a-point
+  (and (equal (subinterval (tighten x) y)
+              (let ((arbitrary-i (isubinterval-sk-witness x y)))
+                (implies (and (integerp arbitrary-i)
+                              (in arbitrary-i x))
+                         (in arbitrary-i y))))
+       (implies (integralp x)
+                (equal (subinterval x y)
+                       (let ((arbitrary-i (isubinterval-sk-witness x y)))
+                         (implies (and (integerp arbitrary-i)
+                                       (in arbitrary-i x))
+                                  (in arbitrary-i y))))))
+  :parents (integral-intervals)
+  :short "Pick-a-point reasoning over the integers."
+  :long
+  (xdoc::topstring-p
+   "The tightening of one interval is a subinterval of another
+    exactly when every integer in the first is in the second.
+    Enable this rule to prove such a subinterval relation that way,
+    or one whose first interval is integral.
+    The rule @('integral-pick-a-point-polar') does so
+    only for a term that is a conclusion of the goal.")
+  :enable (subinterval-of-tighten-becomes-isubinterval-sk
+           subinterval-becomes-isubinterval-sk-when-integralp
+           isubinterval-sk))
 
-(defruled subinterval-becomes-isubinterval-sk-when-integralp-polar
-  (implies (and (syntaxp (acl2::want-to-weaken (subinterval x y)))
-                (integralp x))
-           (equal (subinterval x y)
-                  (isubinterval-sk (double-rewrite x)
-                                   (double-rewrite y))))
-  :by subinterval-becomes-isubinterval-sk-when-integralp)
-
-(defthy integral-pick-a-point-polar
-  '(subinterval-of-tighten-becomes-isubinterval-sk-polar
-    subinterval-becomes-isubinterval-sk-when-integralp-polar
-    isubinterval-sk))
+(defruled integral-pick-a-point-polar
+  (and (implies (syntaxp (acl2::want-to-weaken (subinterval (tighten x) y)))
+                (equal (subinterval (tighten x) y)
+                       (let ((arbitrary-i (isubinterval-sk-witness x y)))
+                         (implies (and (integerp arbitrary-i)
+                                       (in arbitrary-i x))
+                                  (in arbitrary-i y)))))
+       (implies (and (syntaxp (acl2::want-to-weaken (subinterval x y)))
+                     (integralp x))
+                (equal (subinterval x y)
+                       (let ((arbitrary-i (isubinterval-sk-witness x y)))
+                         (implies (and (integerp arbitrary-i)
+                                       (in arbitrary-i x))
+                                  (in arbitrary-i y))))))
+  :by integral-pick-a-point)
 
 ;;;;;;;;;;;;;;;;;;;;
 
