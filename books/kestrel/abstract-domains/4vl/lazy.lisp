@@ -10,7 +10,7 @@
 
 (include-book "xdoc/constructors" :dir :system)
 
-(include-book "type-defs")
+(include-book "value-defs")
 (include-book "may-must-defs")
 (include-book "not-defs")
 (include-book "and-defs")

@@ -8,7 +8,7 @@
 
 (in-package "4VL")
 
-(include-book "type-defs")
+(include-book "value-defs")
 (include-book "may-must-defs")
 
 (local (include-book "std/util/defredundant" :dir :system))

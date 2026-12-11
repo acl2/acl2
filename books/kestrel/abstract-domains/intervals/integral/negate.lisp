@@ -1,0 +1,62 @@
+; Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+;
+; License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+;
+; Author: Grant Jurgensen (grant@kestrel.edu)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(in-package "INTERVAL")
+
+(include-book "std/util/defrule" :dir :system)
+
+(include-book "../interval-defs")
+(include-book "../negate-defs")
+(include-book "integral-defs")
+
+(local (include-book "std/basic/controlled-configuration" :dir :system))
+(local (acl2::controlled-configuration :hooks nil :type-prescription :none))
+
+(local (include-book "../bounds/bound"))
+(local (include-book "../bounds/negate"))
+(local (include-book "../bounds/integral"))
+(local (include-book "../interval"))
+(local (include-book "../subinterval"))
+(local (include-book "../negate"))
+(local (include-book "integral"))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defrule integralp-of--
+  (equal (integralp (- x))
+         (integralp x))
+  :enable integralp)
+
+(defrule --of-tighten
+  (equal (- (tighten x))
+         (tighten (- x)))
+  :enable antisymmetry-of-subinterval
+  :disable subinterval-of---and--
+  :use (lemma
+        (:instance lemma
+                   (x (- x)))
+        (:instance subinterval-of---and--
+                   (x (- (tighten (- x))))
+                   (y (tighten x))))
+  :prep-lemmas
+  ((defrule lemma
+     (subinterval (- (tighten x))
+                  (tighten (- x)))
+     :rule-classes nil)))
+
+(defrule --when-integral-equiv-congruence
+  (implies (integral-equiv x0 x1)
+           (integral-equiv (- x0)
+                           (- x1)))
+  :rule-classes :congruence
+  :enable integral-equiv
+  :disable --of-tighten
+  :use ((:instance --of-tighten
+                   (x x0))
+        (:instance --of-tighten
+                   (x x1))))

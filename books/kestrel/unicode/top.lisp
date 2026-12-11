@@ -115,6 +115,12 @@
 (include-book "word-break")
 (include-book "word-boundaries")
 (include-book "word-boundaries-grapheme-clusters")
+(include-book "sentence-break-tables")
+(include-book "sentence-break")
+(include-book "line-break-numeric-quotation")
+(include-book "sentence-break-derivation")
+(include-book "sentence-boundaries")
+(include-book "sentence-boundaries-grapheme-clusters")
 (include-book "lowercase")
 (include-book "uppercase")
 (include-book "alphabetic")
@@ -148,6 +154,9 @@
 (include-book "identifier-comparison")
 (include-book "identifier-case-closure")
 (include-book "hashtag-identifiers")
+(include-book "compatibility-properties")
+(include-book "simple-loose-matches")
+(include-book "line-boundaries")
 (include-book "variation-sequences")
 (include-book "emoji-sequences")
 (include-book "east-asian-width-tables")
@@ -505,6 +514,24 @@
       see @(see nfkc-case-folding), @(see caseless-matching)
       and @(see case-folding-across-versions).")
     (xdoc::li
+     "The compatibility properties of regular expressions,
+      which are the classes such as @('alpha'), @('digit'),
+      @('space') and @('word'),
+      in the two variants of [UTS #18, Annex C],
+      as predicates and as sets of code points,
+      with the proofs of the relations that [POSIX] requires among them,
+      of what they are among the ASCII characters,
+      and of how the word characters differ
+      from the characters of identifiers:
+      see @(see compatibility-properties).")
+    (xdoc::li
+     "The code points and the strings that match
+      without regard to case in regular expressions [UTS #18],
+      the closure of a set of code points under case,
+      with the proof of which compatibility properties are closed;
+      and the newline sequences and the logical lines of a text:
+      see @(see simple-loose-matches) and @(see line-boundaries).")
+    (xdoc::li
      "The bidirectional control characters,
       which a lexer may have to reject or report:
       see @(see bidi-controls).")
@@ -655,6 +682,28 @@
       never fall inside grapheme clusters;
       and canonically equivalent texts with different words:
       see @(see word-boundaries-and-grapheme-clusters).")
+    (xdoc::li
+     "The @('Sentence_Break') property,
+      with the proofs that give its values in terms of other properties,
+      as [UAX #29, Table 4] describes them for eleven of the values,
+      and otherwise for three:
+      see @(see sentence-break-property)
+      and @(see sentence-break-derivation).
+      The sentences of a text,
+      with the rules of Unicode Text Segmentation
+      that define their boundaries,
+      and the theorem that a text without paragraph separators
+      and sentence terminators is one sentence:
+      see @(see sentence-boundaries).
+      The theorem that a sentence boundary is a boundary
+      of the legacy grapheme clusters,
+      except where rule GB9 or GB11 applies,
+      and of the extended ones,
+      except where rule GB9, GB9a, GB9b or GB11 applies,
+      or GB9c in Unicode 18.0.0,
+      and texts with a sentence boundary inside a grapheme cluster
+      of each variant, and inside a word:
+      see @(see sentence-boundaries-and-other-segments).")
     (xdoc::li
      "The @('Hangul_Syllable_Type') property,
       and the syllable blocks of the Hangul script:
@@ -834,6 +883,26 @@
       and the grapheme clusters,
       which loads @('word-boundaries'), @('grapheme-clusters')
       and @('normalization').")
+    (xdoc::li
+     "@('kestrel/unicode/sentence-break')
+      for @(tsee code-point-sentence-break);
+      @('kestrel/unicode/sentence-boundaries')
+      for @(tsee sentences) and @(tsee sentence-boundary-p),
+      which loads @('sentence-break');
+      @('kestrel/unicode/sentence-break-derivation')
+      for the theorems that give the values of @('Sentence_Break')
+      in terms of other properties,
+      which loads @('sentence-break'), @('general-category'),
+      @('grapheme-extend'), @('white-space'), @('alphabetic'),
+      @('punctuation-properties')
+      and @('kestrel/unicode/line-break-numeric-quotation'),
+      the part for @(tsee line-break-numeric-p)
+      and @(tsee line-break-quotation-p);
+      @('kestrel/unicode/sentence-boundaries-grapheme-clusters')
+      for the theorems about the sentence boundaries,
+      the grapheme clusters and the words,
+      which loads @('sentence-boundaries'), @('grapheme-clusters')
+      and @('word-boundaries').")
     (xdoc::li
      "@('kestrel/unicode/variation-sequences')
       for @(tsee variation-sequence-p),
@@ -1128,6 +1197,21 @@
       it loads @('utf-8').
       Neither loads a table.")
     (xdoc::li
+     "@('kestrel/unicode/compatibility-properties')
+      for @(tsee has-compatibility-property-p)
+      and @(tsee compatibility-property-ranges),
+      which loads @('alphabetic'), @('lowercase'), @('uppercase'),
+      @('white-space'), @('hex-digits'), @('join-controls')
+      and @('general-category');
+      @('kestrel/unicode/simple-loose-matches')
+      for @(tsee simple-case-equivalents), @(tsee simple-loose-match-p)
+      and @(tsee ranges-simple-case-closure),
+      which loads @('compatibility-properties'), @('case-folding')
+      and @('blocks');
+      and @('kestrel/unicode/line-boundaries')
+      for @(tsee newline-sequence-length) and @(tsee logical-lines),
+      which loads no table.")
+    (xdoc::li
      "@('kestrel/unicode/utf-16') and @('kestrel/unicode/utf-32')
       for the encoding forms UTF-16 and UTF-32,
       and @('kestrel/unicode/encoding-schemes')
@@ -1163,6 +1247,11 @@
      and @('names'), or @('name-aliases'),
      if it has escape sequences
      that denote a character by its name or by an alias of its name.
+     A model of the regular expressions of a language
+     typically needs @('compatibility-properties')
+     for its classes of characters,
+     @('simple-loose-matches') if it matches without regard to case,
+     and @('line-boundaries') for the lines of a text.
      None of these loads the tests.
      A book in another package can call the functions of this library
      with the package prefix once it has included the book;
@@ -1217,7 +1306,8 @@
      the whole normalization conformance test
      of the Unicode Character Database,
      the conformance tests of the bidirectional algorithm,
-     and the tests of the grapheme clusters and of the word boundaries,
+     and the tests of the grapheme clusters, of the word boundaries
+     and of the sentence boundaries,
      for each supported version.
      In addition, the results of the functions of this library
      on every code point have been compared with those of
@@ -1230,7 +1320,8 @@
      and what was compared.
      The sets of emoji that are recommended for general interchange
      have been compared with those of the ICU library too,
-     the grapheme clusters and the words of random strings
+     the grapheme clusters, the words and the sentences
+     of random strings
      with those of the ICU library and of a Rust crate,
      the conversions of random strings to titlecase,
      their conversions tailored for a language,
@@ -1239,6 +1330,12 @@
      with those of the ICU library,
      the restriction levels of random strings
      with those of the ICU library and of a Rust crate,
+     the compatibility properties of regular expressions,
+     the code points that match without regard to case
+     and the lines of random texts
+     with those of the ICU library,
+     three classes of the regular expressions of Python
+     with what they are in terms of the properties,
      and the encoders and decoders of UTF-16 and UTF-32
      with the codecs of Python.")
    (xdoc::h3 "References")
@@ -1258,6 +1355,7 @@
      [UAX #44] is the Unicode Character Database
      and [UAX #53] is Unicode Arabic Mark Rendering.
      [UTS #n] refers to the Unicode Technical Standard with that number:
+     [UTS #18] is Unicode Regular Expressions,
      [UTS #39] is Unicode Security Mechanisms,
      [UTS #46] is Unicode IDNA Compatibility Processing,
      [UTS #51] is Unicode Emoji
@@ -1277,7 +1375,17 @@
     (xdoc::ahref "https://www.w3.org/TR/xml/"
                  "Extensible Markup Language (XML) 1.0 (Fifth Edition)")
     ", a Recommendation of the World Wide Web Consortium,
-     with which [UAX #31] compares its identifiers.")
+     with which [UAX #31] compares its identifiers.
+     [POSIX] refers to the "
+    (xdoc::ahref
+     "https://pubs.opengroup.org/onlinepubs/009695399/basedefs/xbd_chap07.html"
+     "chapter Locale")
+    " of the Base Definitions volume of
+     The Open Group Base Specifications Issue 6,
+     IEEE Std 1003.1, 2004 Edition,
+     which is the edition that [UTS #18] refers to
+     for the classes of characters of POSIX
+     (the Portable Operating System Interface).")
    (xdoc::p
     "[unicode-width] and [unicode-security] refer to two libraries
      for the Rust programming language, which the Rust compiler uses.
@@ -1300,7 +1408,7 @@
      see @(see unicode-coverage).")
    (xdoc::p
     "Each topic of this library says where its definitions come from:
-     a document of Unicode, a Request for Comments, [XML],
+     a document of Unicode, a Request for Comments, [XML], [POSIX],
      or one of the two libraries above, cited as above;
      or this library itself, for a notion of its own,
      and then the topic says so.
@@ -1348,6 +1456,9 @@
                     nfkc-case-folding
                     case-detection
                     caseless-matching
+                    compatibility-properties
+                    simple-loose-matches
+                    line-boundaries
                     bidi-controls
                     bidi-class-property
                     bidi-paired-brackets
@@ -1363,8 +1474,11 @@
                     indic-conjunct-break-property
                     word-boundaries
                     word-break-property
+                    sentence-boundaries
+                    sentence-break-property
                     east-asian-width-property
                     line-break-ambiguous
+                    line-break-numeric-and-quotation
                     display-width
                     joining-type-property
                     emoji-sequences
@@ -1403,6 +1517,7 @@
       @(see bidi-class-tables), @(see block-tables),
       @(see identifier-type-tables),
       @(see grapheme-cluster-break-tables), @(see word-break-tables),
+      @(see sentence-break-tables),
       @(see hangul-syllable-type-tables),
       @(see indic-syllabic-category-tables),
       @(see east-asian-width-tables)
@@ -1481,6 +1596,7 @@
                     identifier-type-tables
                     grapheme-cluster-break-tables
                     word-break-tables
+                    sentence-break-tables
                     hangul-syllable-type-tables
                     indic-syllabic-category-tables
                     east-asian-width-tables

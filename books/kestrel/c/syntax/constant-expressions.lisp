@@ -18,7 +18,7 @@
 (acl2::controlled-configuration)
 
 (local (include-book "kestrel/utilities/ordinals" :dir :system))
-(local (include-book "kestrel/abstract-domains/3vl/type" :dir :system))
+(local (include-book "kestrel/abstract-domains/3vl/value" :dir :system))
 (local (include-book "kestrel/abstract-domains/3vl/not" :dir :system))
 (local (include-book "kestrel/abstract-domains/3vl/and" :dir :system))
 

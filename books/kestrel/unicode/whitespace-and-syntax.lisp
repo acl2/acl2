@@ -16,6 +16,7 @@
 (include-book "pattern-syntax")
 (include-book "general-category")
 (include-book "range-operations")
+(include-book "line-boundaries")
 
 (acl2::controlled-configuration)
 
@@ -133,14 +134,28 @@
      a carriage return followed by a line feed is one end of line.")
    (xdoc::p
     "The seven have @('Pattern_White_Space'), in every supported version:
-     see @(see pattern-white-space-class-theorems)."))
+     see @(see pattern-white-space-class-theorems).")
+   (xdoc::p
+    "They are the seven code points
+     that are a newline sequence by themselves in [UTS #18, Section 1.6],
+     where a carriage return followed by a line feed is one newline sequence:
+     see @(tsee newline-character-p)
+     and the theorem
+     @('end-of-line-character-p-in-terms-of-newline-character-p')."))
   (b* ((cp (code-point-fix cp)))
     (or (and (<= #x000A cp)
              (<= cp #x000D))
         (equal cp #x0085)
         (equal cp #x2028)
         (equal cp #x2029)))
-  :hooks (:fix))
+  :hooks (:fix)
+
+  ///
+
+  (defruled end-of-line-character-p-in-terms-of-newline-character-p
+    (equal (end-of-line-character-p cp)
+           (newline-character-p cp))
+    :enable newline-character-p))
 
 ;;;;;;;;;;;;;;;;;;;;
 

@@ -10,7 +10,7 @@
 
 (include-book "kestrel/abstract-domains/4vl/join-defs" :dir :system)
 
-(include-book "type-defs")
+(include-book "value-defs")
 
 (local (include-book "std/util/defredundant" :dir :system))
 (local (include-book "join"))
