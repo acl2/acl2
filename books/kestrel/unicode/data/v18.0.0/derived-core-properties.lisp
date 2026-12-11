@@ -651,6 +651,95 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; Math: 145 ranges, 2384 code points.
+; They are the code points that have it in Unicode 17.0.0,
+; without those that lose it (0 ranges) and with those that gain it
+; (6 ranges).
+
+(defconsts *math-gained-v18.0.0*
+  (list (range #x1CEDD #x1CEDF)
+        (range #x1CEF1 #x1CEFD)
+        (range #x1D6A6 #x1D6A6)
+        (range #x1DB00 #x1DB1C)
+        (range #x1F7DB #x1F7DB)
+        (range #x1F7F1 #x1F7FF)))
+
+(defconst *math-v18.0.0*
+  (ranges-change *math-v17.0.0*
+                 nil
+                 *math-gained-v18.0.0*))
+
+(assert-event (equal (len *math-v18.0.0*) 145))
+(assert-event (equal (range-list-size *math-v18.0.0*) 2384))
+(assert-event (ranges-normalized-p *math-v18.0.0*))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Grapheme_Base: 910 ranges, 170464 code points.
+; They are the code points that have it in Unicode 17.0.0,
+; without those that lose it (0 ranges) and with those that gain it
+; (47 ranges).
+
+(defconsts *grapheme-base-gained-v18.0.0*
+  (list (range #x0558 #x0558)
+        (range #x058B #x058C)
+        (range #x208F #x208F)
+        (range #x209D #x209F)
+        (range #x20C2 #x20C4)
+        (range #x2E60 #x2E63)
+        (range #xA7DD #xA7DD)
+        (range #xA7E2 #xA7E2)
+        (range #xAB6C #xAB6D)
+        (range #x107BB #x107BF)
+        (range #x10EC9 #x10ECA)
+        (range #x10ED9 #x10EEE)
+        (range #x11B0A #x11B0A)
+        (range #x11DF1 #x11DF1)
+        (range #x1246F #x1246F)
+        (range #x12475 #x1247F)
+        (range #x12550 #x12686)
+        (range #x18CD6 #x18CDA)
+        (range #x18D1F #x18D20)
+        (range #x18E00 #x19191)
+        (range #x191A0 #x191D2)
+        (range #x1B123 #x1B128)
+        (range #x1B168 #x1B168)
+        (range #x1CED2 #x1CED4)
+        (range #x1CEDD #x1CEDF)
+        (range #x1CEF1 #x1CEFD)
+        (range #x1D1EB #x1D1FF)
+        (range #x1D253 #x1D25A)
+        (range #x1D25D #x1D25E)
+        (range #x1D260 #x1D27F)
+        (range #x1D6A6 #x1D6A6)
+        (range #x1DB00 #x1DB1C)
+        (range #x1DF1F #x1DF24)
+        (range #x1DF2B #x1DF81)
+        (range #x1DF90 #x1DF96)
+        (range #x1DFCD #x1DFFF)
+        (range #x1F1AE #x1F1AE)
+        (range #x1F6D9 #x1F6D9)
+        (range #x1F7DA #x1F7DB)
+        (range #x1F7F1 #x1F7FF)
+        (range #x1FA8B #x1FA8D)
+        (range #x1FACC #x1FACC)
+        (range #x1FADD #x1FADD)
+        (range #x1FAEB #x1FAEB)
+        (range #x1FAF9 #x1FAFA)
+        (range #x2B81E #x2B81E)
+        (range #x3D000 #x3FC3F)))
+
+(defconst *grapheme-base-v18.0.0*
+  (ranges-change *grapheme-base-v17.0.0*
+                 nil
+                 *grapheme-base-gained-v18.0.0*))
+
+(assert-event (equal (len *grapheme-base-v18.0.0*) 910))
+(assert-event (equal (range-list-size *grapheme-base-v18.0.0*) 170464))
+(assert-event (ranges-normalized-p *grapheme-base-v18.0.0*))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; Indic_Conjunct_Break=Linker: 22 ranges, 23 code points.
 ; They are the code points that have it in Unicode 17.0.0,
 ; without those that lose it (0 ranges) and with those that gain it

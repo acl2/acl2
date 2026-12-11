@@ -43,7 +43,8 @@ Where the columns come from:
     xids, xidc, pws, bidic, fce, di, vs, jc, nchar, dep, pcm, psyn, ids,
     idc, emoji, epres, emod, ebase, ecomp, extpict, ri, wspace, gext,
     alpha, lower, upper, cased, ci, cwl, cwu, cwt, cwcm, cwcf, cwkcf,
-    bidim
+    bidim, sd, ideo, ahex, hex, dash, hyphen, qmark, term, sterm, dia,
+    ext, uideo, radical, idsun, idsbin, idstri, loe, mcm, math, gbase
             the set of the code points that have the binary property
             (u_getBinaryPropertySet)
     ccc, gc, sc, bc, bidif, blk, idst, gcb, incb, wb, eaw, jt, nt, dt
@@ -135,6 +136,17 @@ BINARY = [
     ("cwcf", "Changes_When_Casefolded"),
     ("cwkcf", "Changes_When_NFKC_Casefolded"),
     ("bidim", "Bidi_Mirrored"),
+    ("sd", "Soft_Dotted"), ("ideo", "Ideographic"),
+    ("ahex", "ASCII_Hex_Digit"), ("hex", "Hex_Digit"),
+    ("dash", "Dash"), ("hyphen", "Hyphen"), ("qmark", "Quotation_Mark"),
+    ("term", "Terminal_Punctuation"), ("sterm", "Sentence_Terminal"),
+    ("dia", "Diacritic"), ("ext", "Extender"),
+    ("uideo", "Unified_Ideograph"), ("radical", "Radical"),
+    ("idsun", "IDS_Unary_Operator"), ("idsbin", "IDS_Binary_Operator"),
+    ("idstri", "IDS_Trinary_Operator"),
+    ("loe", "Logical_Order_Exception"),
+    ("mcm", "Modifier_Combining_Mark"),
+    ("math", "Math"), ("gbase", "Grapheme_Base"),
 ]
 
 COLUMNS = ["xids", "xidc", "pws", "bidic", "bidif", "ccc", "fce", "dm",
@@ -147,7 +159,10 @@ COLUMNS = ["xids", "xidc", "pws", "bidic", "bidif", "ccc", "fce", "dm",
            "cwu", "cwt", "cwcm", "scf", "cf", "cwcf", "nfkccf", "nfkcscf",
            "cwkcf", "eaw", "lbai", "jt",
            "cj1", "cj2", "cj3", "cj4", "cj5",
-           "nt", "nv", "bidim", "dt"]
+           "nt", "nv", "bidim", "dt", "sd", "ideo",
+           "ahex", "hex", "dash", "hyphen", "qmark", "term", "sterm",
+           "dia", "ext", "uideo", "radical", "idsun", "idsbin", "idstri",
+           "loe", "mcm", "math", "gbase"]
 
 EXPLICIT_FORMATTING = {"LRE", "RLE", "LRO", "RLO", "PDF",
                        "LRI", "RLI", "FSI", "PDI"}

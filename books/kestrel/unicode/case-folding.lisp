@@ -57,9 +57,8 @@
      and its @('Simple_Case_Folding') is itself.
      The lines with the status @('T') are foldings for Turkic languages,
      in which U+0049 LATIN CAPITAL LETTER I
-     folds to U+0131 LATIN SMALL LETTER DOTLESS I;
-     like the case mappings tailored for a language
-     (see @(see case-mappings)), they are not in this library.")
+     folds to U+0131 LATIN SMALL LETTER DOTLESS I:
+     see @(see turkic-case-folding).")
    (xdoc::p
     "The default case folding of a string, toCasefold,
      maps each character to its @('Case_Folding') [Unicode, R4];
@@ -241,7 +240,8 @@
      and toUppercase and toTitlecase do not change it
      when the string does not contain U+0131.
      The foldings with the status @('T'), for Turkic languages,
-     fold U+0049 to U+0131;
+     fold U+0049 to U+0131
+     (see @(see turkic-case-folding));
      the default foldings have no mapping for U+0131.")
    (xdoc::p
     "The first theorems are proved by checking them on every code point,

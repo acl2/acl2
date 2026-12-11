@@ -62,7 +62,10 @@
      The uppercase and titlecase mappings of the lines for @('Final_Sigma')
      are the full case mappings
      (see @(see final-sigma-casing-theorems)),
-     so the context matters only for the lowercase mappings.")
+     so the context matters only for the lowercase mappings.
+     The lines with a language, and their four casing contexts,
+     are in @(see tailored-case-conversions)
+     and @(see casing-contexts).")
    (xdoc::p
     "The context @('Final_Sigma') holds for a character C
      when C is preceded by a cased character
