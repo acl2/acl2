@@ -357,7 +357,6 @@
     boolean-listp-forward
     boolean-listp-forward-to-symbol-listp
     booleanp-compound-recognizer
-    booleanp-stringp
     booleanp-symbolp))
 
 (defconst *builtin-defaxiom/defthm-cons-pairs*
@@ -588,7 +587,8 @@
     true-listp-explode-atom))
 
 (defconst *builtin-defaxiom/defthm-strings*
-  '(coerce-inverse-1
+  '(booleanp-stringp
+    coerce-inverse-1
     coerce-inverse-2
     character-listp-coerce
     completion-of-coerce
