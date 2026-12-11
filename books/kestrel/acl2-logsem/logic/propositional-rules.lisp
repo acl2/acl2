@@ -590,6 +590,71 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(defruled theoremp-and-associativity
+  :short "Associativity of conjunction."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is analogous to the defining rule @('associativity'),
+     which is for disjunction.
+     The three conjuncts,
+     derived via @(tsee theoremp-and-elim-left)
+     and @(tsee theoremp-and-elim-right),
+     are recombined via @(tsee theoremp-and-intro)."))
+  (implies (theoremp axioms (form-and form1 (form-and form2 form3)))
+           (theoremp axioms (form-and (form-and form1 form2) form3)))
+  :use ((:instance theoremp-and-elim-left
+                   (form1 (form-fix form1))
+                   (form2 (form-and form2 form3)))
+        (:instance theoremp-and-elim-right
+                   (form1 (form-fix form1))
+                   (form2 (form-and form2 form3)))
+        (:instance theoremp-and-elim-left
+                   (form1 (form-fix form2))
+                   (form2 (form-fix form3)))
+        (:instance theoremp-and-elim-right
+                   (form1 (form-fix form2))
+                   (form2 (form-fix form3)))
+        (:instance theoremp-and-intro
+                   (form1 (form-fix form1))
+                   (form2 (form-fix form2)))
+        (:instance theoremp-and-intro
+                   (form1 (form-and form1 form2))
+                   (form2 (form-fix form3)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-and-associativity-right
+  :short "Associativity of conjunction to the right."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This complements @(tsee theoremp-and-associativity),
+     which associates to the left.
+     It is derived in the same way."))
+  (implies (theoremp axioms (form-and (form-and form1 form2) form3))
+           (theoremp axioms (form-and form1 (form-and form2 form3))))
+  :use ((:instance theoremp-and-elim-left
+                   (form1 (form-and form1 form2))
+                   (form2 (form-fix form3)))
+        (:instance theoremp-and-elim-right
+                   (form1 (form-and form1 form2))
+                   (form2 (form-fix form3)))
+        (:instance theoremp-and-elim-left
+                   (form1 (form-fix form1))
+                   (form2 (form-fix form2)))
+        (:instance theoremp-and-elim-right
+                   (form1 (form-fix form1))
+                   (form2 (form-fix form2)))
+        (:instance theoremp-and-intro
+                   (form1 (form-fix form2))
+                   (form2 (form-fix form3)))
+        (:instance theoremp-and-intro
+                   (form1 (form-fix form1))
+                   (form2 (form-and form2 form3)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defruled theoremp-and-contraction
   :short "Contraction of conjunction."
   :long
@@ -602,6 +667,21 @@
                 (theoremp axioms (form-and form form)))
            (theoremp axioms form))
   :use (:instance theoremp-and-elim-left
+                  (form1 form)
+                  (form2 form)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-and-expansion
+  :short "Expansion of conjunction."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the converse of @(tsee theoremp-and-contraction).
+     It is an instance of @(tsee theoremp-and-intro)."))
+  (implies (theoremp axioms form)
+           (theoremp axioms (form-and form form)))
+  :use (:instance theoremp-and-intro
                   (form1 form)
                   (form2 form)))
 
