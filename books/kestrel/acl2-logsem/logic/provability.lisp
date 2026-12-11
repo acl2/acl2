@@ -241,7 +241,6 @@
   :irules
 
   ((from-axiom ((form-setp phiset)
-                (formp phi)
                 (set::in phi phiset))
                (provablep phiset phi))
 
@@ -366,8 +365,7 @@
   (xdoc::topstring
    (xdoc::p
     "These omit hypotheses
-     that follow from @(see provability-holds-only-on-formulas)
-     or from membership in the set of formulas,
+     that follow from @(see provability-holds-only-on-formulas),
      or that are absorbed by the fixing operated by
      fixtype constructors and other functions.")
    (xdoc::p
@@ -377,12 +375,6 @@
    (xdoc::p
     "The proof trees for these rules are the same as the weaker variants,
      up to the fixing of the variables in the rules proved via fixing."))
-
-  (defruled provablep-from-axiom!
-    (implies (and (form-setp phiset)
-                  (set::in phi phiset))
-             (provablep phiset phi))
-    :use provablep-from-axiom)
 
   (defruled provablep-propositional!
     (implies (form-setp phiset)
