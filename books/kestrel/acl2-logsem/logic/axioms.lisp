@@ -1300,8 +1300,7 @@
     "This is axiom 55 in [PDL:9.6],
      and axiom @('coerce-inverse-2') in [impl]."))
   (.implies (.stringp (?x))
-            (.equal (.coerce (.coerce (?x) (qsym-list))
-                             (.string))
+            (.equal (.coerce (.coerce (?x) (qsym-list)) (.string))
                     (?x))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
