@@ -37,7 +37,8 @@
 ; to itself in the simple case folding, and one without a line of
 ; status F has its simple case folding as its full case folding.
 ; The 2 lines with the status T are the foldings for Turkic
-; languages; they are not recorded here.
+; languages, each a code point; a folding for those languages
+; uses them in place of the other lines of their code points.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -94,3 +95,16 @@
 
 (assert-event (case-folding-mapp *full-case-folding-v18.0.0*))
 (assert-event (equal (tmap::size *full-case-folding-v18.0.0*) 105))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The case foldings for Turkic languages (the lines with the status T):
+; 2 entries.
+
+; The entries are those of Unicode 17.0.0.
+
+(defconst *turkic-case-folding-v18.0.0*
+  *turkic-case-folding-v17.0.0*)
+
+(assert-event (simple-case-mapping-mapp *turkic-case-folding-v18.0.0*))
+(assert-event (equal (tmap::size *turkic-case-folding-v18.0.0*) 2))

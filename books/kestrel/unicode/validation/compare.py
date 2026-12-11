@@ -136,7 +136,10 @@ def main():
                  "cwu", "cwt", "cwcm", "scf", "cf", "cwcf", "nfkccf",
                  "nfkcscf", "cwkcf", "pmsc",
                  "eaw", "lbai", "dw", "dwea",
-                 "nt", "nv", "bidim", "dt"]:
+                 "nt", "nv", "bidim", "dt", "sd", "ideo",
+                 "ahex", "hex", "dash", "hyphen", "qmark", "term", "sterm",
+                 "dia", "ext", "uideo", "radical", "idsun", "idsbin",
+                 "idstri", "loe", "mcm", "math", "gbase"]:
         if name not in index:
             die("%s: no column %s" % (sys.argv[1], name))
 
