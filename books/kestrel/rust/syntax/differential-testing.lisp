@@ -296,8 +296,11 @@
     "On each tree that our parser returns,
      the tests also run the checks of the specification of parsing
      that the test book of the parser runs:
-     the tokens of the tree glue to the input
-     (see @(see abstract-syntax-tokens));
+     the tokens of the tree glue to the input,
+     and the token trees that the tree holds,
+     such as the argument of a macro invocation,
+     are those of the input
+     (see @(see token-gluing));
      the tree is grammatical (see @(see grammaticality)),
      followed by what follows the input in its place;
      the parser returns the same tree, modulo node information,

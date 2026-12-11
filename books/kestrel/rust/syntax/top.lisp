@@ -145,6 +145,8 @@
      It is tested against the specification:
      on each test, the tree that it returns is grammatical,
      its token trees glue to the input,
+     with the token trees that it holds, such as the argument
+     of a macro invocation, the same as in the input,
      and the parser returns the tree from its own token trees;
      and on thousands of generated types,
      the predicates hold exactly where the parser returns the type

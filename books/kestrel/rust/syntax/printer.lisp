@@ -49,15 +49,14 @@
      the tokens of the type @('Vec<Vec<u8>>') end with two @('>'),
      and the text that ends with @('>>') is a print of it.")
    (xdoc::p
-    "The relation of gluing is the same in every group of tokens,
-     and so it is too loose in the token trees
-     that a crate holds as they are:
-     the input of a macro invocation and of an attribute,
-     and the body of a macro definition.
-     There the tokens are not to be glued:
+    "Only the tokens that the syntax makes are glued.
+     The token trees that a crate holds as they are,
+     the input of a macro invocation and of an attribute
+     and the body of a macro definition,
+     are those of the text, but for spans
+     (see @(tsee marked-token-tree-list-glues-p)):
      @('m!(a >> b)') and @('m!(a > > b)') are two crates,
-     and the first text is, by this relation, a print of both.
-     The second check below tells them apart.")
+     and each text is a print of its own crate and not of the other.")
    (xdoc::p
     "A text parses to a crate when the parser,
      applied to the text in the edition, returns that crate
@@ -114,7 +113,8 @@
      it has no lifetime or label whose name is reserved in the edition
      (see @(see reserved-lifetimes));
      and its token trees (see @(tsee crate-token-trees))
-     glue to those of the text (see @(tsee token-tree-list-glues-p)).")
+     glue to those of the text
+     (see @(tsee marked-token-tree-list-glues-p)).")
    (xdoc::p
     "The node information of the crate has no part in this,
      but for the spans of the tokens that it holds, which gluing ignores."))
@@ -122,7 +122,7 @@
     (and (not (reserrp trees))
          (crate-grammaticalp crate)
          (not (consp (crate-reserved-lifetimes crate edition)))
-         (token-tree-list-glues-p (crate-token-trees crate) trees))))
+         (marked-token-tree-list-glues-p (crate-token-trees crate) trees))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -171,8 +171,8 @@
   (xdoc::topstring
    (xdoc::p
     "The node information of the crate is erased,
-     and the text is the plain print of the token trees of the result
-     (see @(tsee crate-token-trees)
+     and the text is the plain print of the plain token trees of the result
+     (see @(tsee crate-plain-token-trees)
      and @(tsee token-tree-list-plain-print)).
      The text is returned if it is a print of the crate without its
      node information (see @(tsee print-of-crate-p))
@@ -190,7 +190,7 @@
      two crates that differ in their node information alone
      are printed as the same text."))
   (b* ((erased (crate-erase-info crate))
-       (trees (crate-token-trees erased))
+       (trees (crate-plain-token-trees erased))
        (text (token-tree-list-plain-print trees))
        ((when (and (print-of-crate-p text erased edition)
                    (parses-to-crate-p text crate edition)))
@@ -224,7 +224,7 @@
     (implies (not (reserrp text))
              (equal text
                     (token-tree-list-plain-print
-                     (crate-token-trees (crate-erase-info crate))))))
+                     (crate-plain-token-trees (crate-erase-info crate))))))
 
   (defruled print-crate-when-same-erasure
     (implies (equal (crate-erase-info crate1)

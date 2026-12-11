@@ -171,9 +171,9 @@ fn f ( ) { }")
 (test-not-print-of "fn" "")
 
 ; In the input of a macro invocation, one token is not two.
-; The text with >> does not parse to the crate with > >, nor the reverse.
-; The relation of gluing does not see the difference in one direction:
-; the text with >> is a print of the crate with > >.
+; The text with >> does not parse to the crate with > >, nor the reverse,
+; and neither text is a print of the crate of the other:
+; the tokens that a crate holds are not glued.
 
 (assert-event
  (b* ((edition (rust::edition-2021))
@@ -190,7 +190,19 @@ fn f ( ) { }")
         (print-of-crate-p joined crate-joined edition)
         (print-of-crate-p split crate-split edition)
         (not (print-of-crate-p split crate-joined edition))
-        (print-of-crate-p joined crate-split edition))))
+        (not (print-of-crate-p joined crate-split edition)))))
+
+; The same in the body of a macro definition and in the input of an attribute.
+
+(test-not-print-of "macro_rules! m { ($x:expr) => { $x >> 1 }; }"
+                   "macro_rules! m { ($x:expr) => { $x > > 1 }; }")
+(test-not-print-of "#[a(b >> c)] fn f() {}" "#[a(b > > c)] fn f() {}")
+(test-not-print-of "m!(0.1);" "m!(0 . 1);")
+
+; Next to a held token tree, the tokens that the syntax makes still glue.
+
+(test-print-of "type T = Vec<Vec<u8>>; m!(a > > b);"
+               "type T = Vec<Vec<u8> >; m!(a > > b);")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

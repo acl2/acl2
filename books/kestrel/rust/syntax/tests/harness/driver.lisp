@@ -716,7 +716,9 @@
 ; - :glue, :grammatical, :reparse, :derivation, or :print
 ;   if the parser returns a tree on which that check fails.
 ;   The first four checks are those of the tests in tests/parser.lisp:
-;   the tokens of the tree glue to the input;
+;   the tokens of the tree glue to the input,
+;   and the token trees that it holds are those of the input
+;   (see marked-token-tree-list-glues-p);
 ;   the tree is grammatical, followed by what follows it in the probe;
 ;   the parser returns the same tree, modulo node information,
 ;   from the tree's own token trees;
@@ -858,8 +860,9 @@
   :parents nil
   (b* (((mv ty & rest) (parse-type allow-plus trees))
        ((when (or (reserrp ty) (consp rest))) :parse)
-       (ty-trees (type-token-trees ty))
-       ((unless (token-tree-list-glues-p ty-trees trees)) :glue)
+       (ty-trees (type-plain-token-trees ty))
+       ((unless (marked-token-tree-list-glues-p (type-token-trees ty) trees))
+        :glue)
        ((unless (type-grammaticalp ty allow-plus follow)) :grammatical)
        ((mv ty2 & rest2) (parse-type allow-plus ty-trees))
        ((unless (and (not (reserrp ty2))
@@ -885,8 +888,11 @@
   :parents nil
   (b* (((mv params & rest) (parse-generic-params trees))
        ((when (or (reserrp params) (consp rest))) :parse)
-       (params-trees (generic-params-token-trees params))
-       ((unless (token-tree-list-glues-p params-trees trees)) :glue)
+       (params-trees (generic-params-plain-token-trees params))
+       ((unless (marked-token-tree-list-glues-p
+                 (generic-params-token-trees params)
+                 trees))
+        :glue)
        ((unless (generic-params-grammaticalp params)) :grammatical)
        ((mv params2 & rest2) (parse-generic-params params-trees))
        ((unless (and (not (reserrp params2))
@@ -915,8 +921,11 @@
   :parents nil
   (b* (((mv clause & rest) (parse-where-clause trees))
        ((when (or (reserrp clause) (consp rest))) :parse)
-       (clause-trees (where-clause-token-trees clause))
-       ((unless (token-tree-list-glues-p clause-trees trees)) :glue)
+       (clause-trees (where-clause-plain-token-trees clause))
+       ((unless (marked-token-tree-list-glues-p
+                 (where-clause-token-trees clause)
+                 trees))
+        :glue)
        ((unless (where-clause-grammaticalp clause follow)) :grammatical)
        ((mv clause2 & rest2) (parse-where-clause clause-trees))
        ((unless (and (not (reserrp clause2))
@@ -945,8 +954,10 @@
   :parents nil
   (b* (((mv pattern & rest) (parse-pattern trees))
        ((when (or (reserrp pattern) (consp rest))) :parse)
-       (pattern-trees (pattern-token-trees pattern))
-       ((unless (token-tree-list-glues-p pattern-trees trees)) :glue)
+       (pattern-trees (pattern-plain-token-trees pattern))
+       ((unless (marked-token-tree-list-glues-p (pattern-token-trees pattern)
+                                                trees))
+        :glue)
        ((unless (pattern-grammaticalp pattern follow)) :grammatical)
        ((mv pattern2 & rest2) (parse-pattern pattern-trees))
        ((unless (and (not (reserrp pattern2))
@@ -975,8 +986,11 @@
   :parents nil
   (b* (((mv pattern & rest) (parse-pattern-no-top-alt trees))
        ((when (or (reserrp pattern) (consp rest))) :parse)
-       (pattern-trees (pattern-no-top-alt-token-trees pattern))
-       ((unless (token-tree-list-glues-p pattern-trees trees)) :glue)
+       (pattern-trees (pattern-no-top-alt-plain-token-trees pattern))
+       ((unless (marked-token-tree-list-glues-p
+                 (pattern-no-top-alt-token-trees pattern)
+                 trees))
+        :glue)
        ((unless (pattern-no-top-alt-grammaticalp pattern follow)) :grammatical)
        ((mv pattern2 & rest2) (parse-pattern-no-top-alt pattern-trees))
        ((unless (and (not (reserrp pattern2))
@@ -1006,8 +1020,10 @@
   :parents nil
   (b* (((mv expr & rest) (parse-expression trees))
        ((when (or (reserrp expr) (consp rest))) :parse)
-       (expr-trees (expression-token-trees expr))
-       ((unless (token-tree-list-glues-p expr-trees trees)) :glue)
+       (expr-trees (expression-plain-token-trees expr))
+       ((unless (marked-token-tree-list-glues-p (expression-token-trees expr)
+                                                trees))
+        :glue)
        ((unless (expression-grammaticalp expr (top-position) (no-restrictions)
                                          follow))
         :grammatical)
@@ -1041,8 +1057,11 @@
                                                :close-span (irr-span))))
        ((mv block & rest) (parse-block-expression input))
        ((when (or (reserrp block) (consp rest))) :parse)
-       (block-trees (block-expression-token-trees block))
-       ((unless (token-tree-list-glues-p block-trees input)) :glue)
+       (block-trees (block-expression-plain-token-trees block))
+       ((unless (marked-token-tree-list-glues-p
+                 (block-expression-token-trees block)
+                 input))
+        :glue)
        ((unless (block-expression-grammaticalp block)) :grammatical)
        ((mv block2 & rest2) (parse-block-expression block-trees))
        ((unless (and (not (reserrp block2))
@@ -1070,8 +1089,10 @@
   :parents nil
   (b* ((crate (parse-crate trees))
        ((when (reserrp crate)) :parse)
-       (crate-trees (crate-token-trees crate))
-       ((unless (token-tree-list-glues-p crate-trees trees)) :glue)
+       (crate-trees (crate-plain-token-trees crate))
+       ((unless (marked-token-tree-list-glues-p (crate-token-trees crate)
+                                                trees))
+        :glue)
        ((unless (crate-grammaticalp crate)) :grammatical)
        (crate2 (parse-crate crate-trees))
        ((unless (and (not (reserrp crate2))

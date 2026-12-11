@@ -554,7 +554,10 @@ as a crate with that item,
 whose group in braces holds the token trees of the input.
 On a tree that the parser returns, it also runs the checks
 of the tests in `tests/parser.lisp`:
-the tokens of the tree glue to the input;
+the tokens of the tree glue to the input,
+and the token trees that the tree holds, such as the argument of a macro
+invocation, are those of the input
+(`rust$::marked-token-tree-list-glues-p`);
 the tree is grammatical, followed by what follows the input in the probe;
 the parser returns the same tree from the tree's own token trees;
 and the derivation of the tree matches the grammar.
