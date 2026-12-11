@@ -1096,6 +1096,127 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(defruled theoremp-exportation
+  :short "Exportation."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A cut between
+     the propositional axiom for the disjunction of the negated conjuncts
+     and the premise
+     yields the disjunction of those negations with the consequent,
+     which is associated to the right
+     via @(tsee theoremp-associativity-right)."))
+  (implies (theoremp axioms (form-imp (form-and form1 form2) form3))
+           (theoremp axioms (form-imp form1 (form-imp form2 form3))))
+  :use ((:instance theoremp-propositional!
+                   (form (form-or (form-not form1) (form-not form2))))
+        (:instance theoremp-cut!
+                   (form1 (form-and form1 form2))
+                   (form2 (form-or (form-not form1) (form-not form2)))
+                   (form3 form3))
+        (:instance theoremp-associativity-right
+                   (form1 (form-not form1))
+                   (form2 (form-not form2))
+                   (form3 form3)))
+  :enable (form-and form-imp form-setp-and-formp-when-theoremp))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-importation
+  :short "Importation."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The premise, associated to the left,
+     has the disjunction of the negated conjuncts as left disjunct
+     and the consequent as right disjunct.
+     Doubly negating the left disjunct,
+     via @(tsee theoremp-or-mono)
+     with @(tsee theoremp-not-not-intro-imp) and @(tsee theoremp-imp-refl),
+     yields the conclusion."))
+  (implies (theoremp axioms (form-imp form1 (form-imp form2 form3)))
+           (theoremp axioms (form-imp (form-and form1 form2) form3)))
+  :use ((:instance theoremp-associativity!
+                   (form1 (form-not form1))
+                   (form2 (form-not form2))
+                   (form3 form3))
+        (:instance theoremp-not-not-intro-imp
+                   (form (form-or (form-not form1) (form-not form2))))
+        (:instance theoremp-imp-refl (form form3))
+        (:instance theoremp-or-mono
+                   (form1 (form-or (form-not form1) (form-not form2)))
+                   (form2 form3)
+                   (form3 (form-not (form-and form1 form2)))
+                   (form4 form3)))
+  :enable (form-and form-imp form-setp-and-formp-when-theoremp))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-imp-and-intro
+  :short "Introduction of implication to a conjunction."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The two implications, which are disjunctions,
+     are combined via @(tsee theoremp-and-intro).
+     Then @(tsee theoremp-or-distrib-converse) applies."))
+  (implies (and (theoremp axioms (form-imp form1 form2))
+                (theoremp axioms (form-imp form1 form3)))
+           (theoremp axioms (form-imp form1 (form-and form2 form3))))
+  :use ((:instance theoremp-and-intro
+                   (form1 (form-imp form1 form2))
+                   (form2 (form-imp form1 form3)))
+        (:instance theoremp-or-distrib-converse
+                   (form1 (form-not form1))))
+  :enable form-imp)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-or-imp-intro
+  :short "Introduction of implication from a disjunction."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The propositional axiom for the disjunction,
+     commuted via @(tsee theoremp-or-comm)
+     and associated to the right via @(tsee theoremp-associativity-right),
+     is the disjunction of the two disjuncts with the negated disjunction.
+     Two cuts with the two implications,
+     with @(tsee theoremp-associativity-right) in between,
+     yield the disjunction of the conclusion with the consequent,
+     from which the conclusion follows via @(tsee theoremp-or-elim),
+     with @(tsee theoremp-imp-refl) and @(tsee theoremp-expansion-imp)."))
+  (implies (and (theoremp axioms (form-imp form1 form3))
+                (theoremp axioms (form-imp form2 form3)))
+           (theoremp axioms (form-imp (form-or form1 form2) form3)))
+  :use ((:instance theoremp-propositional! (form (form-or form1 form2)))
+        (:instance theoremp-or-comm
+                   (form1 (form-not (form-or form1 form2)))
+                   (form2 (form-or form1 form2)))
+        (:instance theoremp-associativity-right
+                   (form3 (form-not (form-or form1 form2))))
+        (:instance theoremp-cut!
+                   (form2 (form-or form2 (form-not (form-or form1 form2)))))
+        (:instance theoremp-associativity-right
+                   (form1 form2)
+                   (form2 (form-not (form-or form1 form2))))
+        (:instance theoremp-cut!
+                   (form1 form2)
+                   (form2 (form-imp (form-or form1 form2) form3)))
+        (:instance theoremp-imp-refl
+                   (form (form-imp (form-or form1 form2) form3)))
+        (:instance theoremp-expansion-imp
+                   (form1 (form-not (form-or form1 form2)))
+                   (form2 form3))
+        (:instance theoremp-or-elim
+                   (form1 (form-imp (form-or form1 form2) form3))
+                   (form2 form3)
+                   (form3 (form-imp (form-or form1 form2) form3))))
+  :enable (form-imp form-setp-and-formp-when-theoremp))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defruled theoremp-de-morgan-not-or-intro
   :short "De Morgan's law,
           from conjunction of negations to negated disjunction."
