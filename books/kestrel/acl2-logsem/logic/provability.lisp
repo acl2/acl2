@@ -241,52 +241,52 @@
   :irules
 
   ((from-axiom ((form-setp axioms)
-                (set::in phi axioms))
-               (provablep axioms phi))
+                (set::in form axioms))
+               (provablep axioms form))
 
    (from-builtin-formula-axiom ((form-setp axioms)
-                                (member-equal phi (formula-axioms)))
-                               (provablep axioms phi))
+                                (member-equal form (formula-axioms)))
+                               (provablep axioms form))
 
    (from-builtin-term-axiom ((form-setp axioms)
                              (member-equal term (term-axioms)))
                             (provablep axioms (form-term term)))
 
    (propositional ((form-setp axioms)
-                   (formp phi))
-                  (provablep axioms (form-or (form-not phi) phi)))
+                   (formp form))
+                  (provablep axioms (form-or (form-not form) form)))
 
    (expansion ((form-setp axioms)
-               (formp phi1)
-               (formp phi2)
-               (provablep axioms phi2))
-              (provablep axioms (form-or phi1 phi2)))
+               (formp form1)
+               (formp form2)
+               (provablep axioms form2))
+              (provablep axioms (form-or form1 form2)))
 
    (contraction ((form-setp axioms)
-                 (formp phi)
-                 (provablep axioms (form-or phi phi)))
-                (provablep axioms phi))
+                 (formp form)
+                 (provablep axioms (form-or form form)))
+                (provablep axioms form))
 
    (associativity ((form-setp axioms)
-                   (formp phi1)
-                   (formp phi2)
-                   (formp phi3)
-                   (provablep axioms (form-or phi1 (form-or phi2 phi3))))
-                  (provablep axioms (form-or (form-or phi1 phi2) phi3)))
+                   (formp form1)
+                   (formp form2)
+                   (formp form3)
+                   (provablep axioms (form-or form1 (form-or form2 form3))))
+                  (provablep axioms (form-or (form-or form1 form2) form3)))
 
    (cut ((form-setp axioms)
-         (formp phi1)
-         (formp phi2)
-         (formp phi3)
-         (provablep axioms (form-or phi1 phi2))
-         (provablep axioms (form-or (form-not phi1) phi3)))
-        (provablep axioms (form-or phi2 phi3)))
+         (formp form1)
+         (formp form2)
+         (formp form3)
+         (provablep axioms (form-or form1 form2))
+         (provablep axioms (form-or (form-not form1) form3)))
+        (provablep axioms (form-or form2 form3)))
 
    (instantiation ((form-setp axioms)
-                   (formp phi)
+                   (formp form)
                    (lsubstp subst)
-                   (provablep axioms phi))
-                  (provablep axioms (form-subst subst phi)))
+                   (provablep axioms form))
+                  (provablep axioms (form-subst subst form)))
 
    (equality-func ((form-setp axioms)
                    (lsymp f)
@@ -309,11 +309,11 @@
         (provablesp axioms nil))
 
    (cons ((form-setp axioms)
-          (formp phi)
-          (form-listp phis)
-          (provablep axioms phi)
-          (provablesp axioms phis))
-         (provablesp axioms (cons phi phis))))
+          (formp form)
+          (form-listp forms)
+          (provablep axioms form)
+          (provablesp axioms forms))
+         (provablesp axioms (cons form forms))))
 
   :guard-hints
   (("Goal" :in-theory (enable* provability-definition-validp-defs)))
@@ -345,15 +345,15 @@
     (("Goal" :in-theory (enable* provability-definition-validp-defs))))
 
   (defruled form-setp-and-formp-when-provablep
-    (implies (provablep axioms phi)
+    (implies (provablep axioms form)
              (and (form-setp axioms)
-                  (formp phi)))
+                  (formp form)))
     :enable (provablep form-setp-and-formp-when-provablep-proof-validp))
 
   (defruled form-setp-and-form-listp-when-provablesp
-    (implies (provablesp axioms phis)
+    (implies (provablesp axioms forms)
              (and (form-setp axioms)
-                  (form-listp phis)))
+                  (form-listp forms)))
     :enable (provablesp
              form-setp-and-form-listp-when-provablesp-proof-validp)))
 
@@ -378,44 +378,44 @@
 
   (defruled provablep-propositional!
     (implies (form-setp axioms)
-             (provablep axioms (form-or (form-not phi) phi)))
-    :use (:instance provablep-propositional (phi (form-fix phi))))
+             (provablep axioms (form-or (form-not form) form)))
+    :use (:instance provablep-propositional (form (form-fix form))))
 
   (defruled provablep-expansion!
-    (implies (provablep axioms phi2)
-             (provablep axioms (form-or phi1 phi2)))
-    :use (:instance provablep-expansion (phi1 (form-fix phi1)))
+    (implies (provablep axioms form2)
+             (provablep axioms (form-or form1 form2)))
+    :use (:instance provablep-expansion (form1 (form-fix form1)))
     :enable form-setp-and-formp-when-provablep)
 
   (defruled provablep-contraction!
-    (implies (and (formp phi)
-                  (provablep axioms (form-or phi phi)))
-             (provablep axioms phi))
+    (implies (and (formp form)
+                  (provablep axioms (form-or form form)))
+             (provablep axioms form))
     :use provablep-contraction
     :enable form-setp-and-formp-when-provablep)
 
   (defruled provablep-associativity!
-    (implies (provablep axioms (form-or phi1 (form-or phi2 phi3)))
-             (provablep axioms (form-or (form-or phi1 phi2) phi3)))
+    (implies (provablep axioms (form-or form1 (form-or form2 form3)))
+             (provablep axioms (form-or (form-or form1 form2) form3)))
     :use (:instance provablep-associativity
-                    (phi1 (form-fix phi1))
-                    (phi2 (form-fix phi2))
-                    (phi3 (form-fix phi3)))
+                    (form1 (form-fix form1))
+                    (form2 (form-fix form2))
+                    (form3 (form-fix form3)))
     :enable form-setp-and-formp-when-provablep)
 
   (defruled provablep-cut!
-    (implies (and (provablep axioms (form-or phi1 phi2))
-                  (provablep axioms (form-or (form-not phi1) phi3)))
-             (provablep axioms (form-or phi2 phi3)))
+    (implies (and (provablep axioms (form-or form1 form2))
+                  (provablep axioms (form-or (form-not form1) form3)))
+             (provablep axioms (form-or form2 form3)))
     :use (:instance provablep-cut
-                    (phi1 (form-fix phi1))
-                    (phi2 (form-fix phi2))
-                    (phi3 (form-fix phi3)))
+                    (form1 (form-fix form1))
+                    (form2 (form-fix form2))
+                    (form3 (form-fix form3)))
     :enable form-setp-and-formp-when-provablep)
 
   (defruled provablep-instantiation!
-    (implies (provablep axioms phi)
-             (provablep axioms (form-subst subst phi)))
+    (implies (provablep axioms form)
+             (provablep axioms (form-subst subst form)))
     :use (:instance provablep-instantiation (subst (lsubst-fix subst)))
     :enable form-setp-and-formp-when-provablep)
 
@@ -441,9 +441,9 @@
     :enable form-setp-and-formp-when-provablep)
 
   (defruled provablesp-cons!
-    (implies (and (provablep axioms phi)
-                  (provablesp axioms phis))
-             (provablesp axioms (cons phi phis)))
+    (implies (and (provablep axioms form)
+                  (provablesp axioms forms))
+             (provablesp axioms (cons form forms)))
     :use provablesp-cons
     :enable (form-setp-and-formp-when-provablep
              form-setp-and-form-listp-when-provablesp)))
