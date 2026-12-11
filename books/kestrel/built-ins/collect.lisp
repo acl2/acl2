@@ -455,8 +455,7 @@
     commutativity-2-of-+
     fold-consts-in-+
     distributivity-of-minus-over-+
-    pos-listp-forward-to-integer-listp
-    natp-char-code))
+    pos-listp-forward-to-integer-listp))
 
 (defconst *builtin-defaxiom/defthm-dfs*
   '(stringp-df-string
@@ -546,6 +545,7 @@
     characterp-tab
     characterp-rubout
     characterp-return
+    natp-char-code
     char-code-linear
     code-char-type
     code-char-char-code-is-identity
