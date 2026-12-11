@@ -371,7 +371,9 @@
      or that are absorbed by the fixing operated by
      fixtype constructors and other functions.")
    (xdoc::p
-    "The @('!') at the end of the name conveys the idea of `stronger'.")
+    "The @('!') at the end of the name conveys the idea of `stronger'.
+     These are not stronger in the logical sense,
+     but just more easily applicable because of the fewer hypotheses.")
    (xdoc::p
     "The proof trees for these rules are the same as the weaker variants,
      up to the fixing of the variables in the rules proved via fixing."))
