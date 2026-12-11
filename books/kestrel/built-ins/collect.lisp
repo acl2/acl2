@@ -353,10 +353,10 @@
     iff-implies-equal-not))
 
 (defconst *builtin-defaxiom/defthm-booleans*
-  '(boolean-listp-cons
+  '(booleanp-compound-recognizer
+    boolean-listp-cons
     boolean-listp-forward
-    boolean-listp-forward-to-symbol-listp
-    booleanp-compound-recognizer))
+    boolean-listp-forward-to-symbol-listp))
 
 (defconst *builtin-defaxiom/defthm-cons-pairs*
   '(car-cdr-elim
