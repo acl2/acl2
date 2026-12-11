@@ -453,3 +453,66 @@
     :use theoremsp-cons
     :enable (form-setp-and-formp-when-theoremp
              form-setp-and-form-listp-when-theoremsp)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection provability-monotonicity
+  :short "Monotonicity of provability with respect to the axioms."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A theorem remains a theorem when more axioms are added:
+     if @('axioms1') is a subset of @('axioms2'),
+     every theorem of @('axioms1') is also a theorem of @('axioms2').
+     The same holds for lists of theorems.")
+   (xdoc::p
+    "The proof is by induction on proof trees;
+     the inclusion is only needed for the @('from-axiom') inference rule."))
+
+  (local
+   (defthm-theoremp-proof-validp-clique-flag
+     (defthmd theoremp-mono-when-theoremp-proof-validp
+       (implies (and (theoremp-proof-validp proof _axioms _theorem)
+                     (form-setp axioms2)
+                     (set::subset _axioms axioms2))
+                (theoremp axioms2 _theorem))
+       :flag theoremp-proof-validp)
+     (defthmd theoremsp-mono-when-theoremsp-proof-validp
+       (implies (and (theoremsp-proof-validp proof _axioms _theorems)
+                     (form-setp axioms2)
+                     (set::subset _axioms axioms2))
+                (theoremsp axioms2 _theorems))
+       :flag theoremsp-proof-validp)
+     :hints
+     (("Goal"
+       :in-theory
+       (acl2::e/d* (provability-definition-validp-defs
+                    theoremp-from-axiom
+                    theoremp-from-builtin-formula-axiom
+                    theoremp-from-builtin-term-axiom
+                    theoremp-propositional
+                    theoremp-expansion
+                    theoremp-contraction
+                    theoremp-associativity
+                    theoremp-cut
+                    theoremp-instantiation
+                    theoremp-equality-func
+                    theoremp-induction
+                    theoremsp-nil
+                    theoremsp-cons
+                    set::subset-in)
+                   (equal-of-form-or))))))
+
+  (defruled theoremp-mono
+    (implies (and (form-setp axioms2)
+                  (set::subset axioms1 axioms2)
+                  (theoremp axioms1 form))
+             (theoremp axioms2 form))
+    :enable (theoremp theoremp-mono-when-theoremp-proof-validp))
+
+  (defruled theoremsp-mono
+    (implies (and (form-setp axioms2)
+                  (set::subset axioms1 axioms2)
+                  (theoremsp axioms1 forms))
+             (theoremsp axioms2 forms))
+    :enable (theoremsp theoremsp-mono-when-theoremsp-proof-validp)))
