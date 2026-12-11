@@ -43,13 +43,12 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "The @('strict-merge') flag says whether the validation of the code
-     rejects identifiers with external linkage
-     declared with incompatible types in different translation units
-     (see @(tsee valid-merge-externals-loop))."))
+    "The @('strict-types') flag says whether the validation of the code
+     rejects incompatible types where it constructs a composite type
+     (see @(tsee valid-trans-ensemble))."))
   ((trans-units trans-ensemble)
    (ienv ienv)
-   (strict-merge bool :default t))
+   (strict-types bool :default t))
   :pred code-ensemblep)
 
 ;;;;;;;;;;;;;;;;;;;;

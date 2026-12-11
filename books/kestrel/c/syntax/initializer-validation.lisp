@@ -420,7 +420,7 @@
 
 (define subobjects-from-type ((type typep)
                               (completions type-completions-p))
-  :guard (or (3vl::must (type-aggregate-3p type))
+  :guard (or (4vl::must (type-aggregate-4p type))
              (type-case type '(:union :unknown)))
   :returns (mv (erp maybe-msgp)
                (unknownp booleanp)
@@ -430,7 +430,9 @@
   :long
   (xdoc::topstring-p
    "Types are expected be complete.
-    An incomplete type may result in an error.")
+    An incomplete type may result in an error.
+    The contradiction type satisfies the guard vacuously (see @(see type));
+    like the unknown type, it has unknown subobjects.")
   (b* (((reterr) nil nil)
        (type (type-fix type))
        (completions (type-completions-fix completions)))
@@ -465,16 +467,17 @@
                       :of type.of
                       :index 0))
       :unknown (retok t nil)
+      :contradiction (retok t nil)
       :otherwise (prog2$ (impossible) (retmsg$ "Internal error."))))
-  :guard-hints (("Goal" :in-theory (enable type-aggregate-3p))))
+  :guard-hints (("Goal" :in-theory (enable type-aggregate-4p))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define subobjects-stack-enter ((stack initer-subobjects-stack-p)
                                 (completions type-completions-p))
   :guard (and (not (subobjects-stack-end-p stack))
-              (or (3vl::must
-                    (type-aggregate-3p (subobjects-stack-peek-type stack)))
+              (or (4vl::must
+                    (type-aggregate-4p (subobjects-stack-peek-type stack)))
                   (type-case (subobjects-stack-peek-type stack) :union)))
   :returns (mv (erp maybe-msgp)
                (new-stack initer-subobjects-stack-p))
@@ -500,7 +503,7 @@
 (define initer-context-enter ((ctx initer-context-p)
                               (completions type-completions-p))
   :guard (and (not (initer-context-end-p ctx))
-              (or (3vl::must (type-aggregate-3p (initer-context->type ctx)))
+              (or (4vl::must (type-aggregate-4p (initer-context->type ctx)))
                   (type-case (initer-context->type ctx) :union)))
   :returns (mv (erp maybe-msgp)
                (stack initer-subobjects-stack-p))

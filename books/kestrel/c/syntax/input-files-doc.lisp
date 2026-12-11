@@ -61,7 +61,7 @@
      "             :include-dirs       ...  ; default nil"
      "             :process            ...  ; default :validate"
      "             :const              ...  ; required, no default"
-     "             :strict-merge       ...  ; default t"
+     "             :strict-types       ...  ; default t"
      "             :keep-going         ...  ; default nil"
      "             :ienv               ...  ; default (ienv-default)"
      "  )"))
@@ -340,24 +340,25 @@
        let @('*const*') be the name of this constant."))
 
     (xdoc::desc
-     "@(':strict-merge') &mdash; default @('t')"
+     "@(':strict-types') &mdash; default @('t')"
      (xdoc::p
-      "Boolean flag saying whether validation rejects
-       an identifier with external linkage
-       declared with incompatible types in different files.
-       This makes the behavior undefined [C17:6.2.7/2],
-       but it violates no constraint,
-       and compilers and linkers accept it,
-       so it may occur in practical code.")
+      "Boolean flag saying whether validation rejects incompatible types
+       where it constructs a composite type:
+       in redeclarations of an identifier with linkage,
+       in the same file or, for external linkage, in different files;
+       and in the second and third operands of a conditional expression.
+       Incompatible types there make the behavior undefined [C17:6.2.7/2]
+       or violate a constraint [C17:6.5.15/3] [C17:6.7/4].
+       Compilers and linkers accept
+       incompatible declarations in different files,
+       so these may occur in practical code.")
      (xdoc::p
-      "When @('t'), such declarations are rejected.
+      "When @('t'), incompatible types are rejected.
        When @('nil'), they are accepted,
-       and the information about the identifier merged across the files
-       ignores the declarations whose types are incompatible with
-       the type merged from the files before them,
-       in the order of their paths
-       (see @(tsee valid-merge-externals-loop)).
-       This flag does not affect validation within each file.")
+       and the composite type has the contradiction type
+       where the types conflict
+       (see @(tsee valid-trans-ensemble)).
+       Later uses of the conflicting parts may still be rejected.")
      (xdoc::p
       "The flag becomes part of the code ensemble
        that is the value of the constant @('*const*')."))

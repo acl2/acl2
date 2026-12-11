@@ -701,7 +701,7 @@
                         (not sdeclor.expr?)))
            (retmsg$ "Unsupported proof generation for ~x0." sdeclon))
           (type (type-vinfo->type sdeclor.info))
-          ((unless (and (3vl::must (type-integer-3p type))
+          ((unless (and (4vl::must (type-integer-4p type))
                         (not (type-case type :char))))
            (retmsg$ "Unsupported proof generation for ~x0." sdeclon))
           (mem (declor->ident sdeclor.declor?))

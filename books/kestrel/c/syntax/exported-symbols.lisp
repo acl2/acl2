@@ -562,7 +562,7 @@
     code-ensemblep
     code-ensemble->trans-units
     code-ensemble->ienv
-    code-ensemble->strict-merge
+    code-ensemble->strict-types
     make-code-ensemble
     change-code-ensemble
 
@@ -818,7 +818,7 @@
 
     type-formalp
     type-to-value-kind
-    type-integer-3p
+    type-integer-4p
 
     iconst-vinfo
 

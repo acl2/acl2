@@ -22,17 +22,17 @@
 (include-book "std/basic/two-nats-measure" :dir :system)
 (include-book "std/util/defirrelevant" :dir :system)
 
-(include-book "kestrel/abstract-domains/3vl/defs" :dir :system)
-(include-book "kestrel/abstract-domains/3vl/lazy" :dir :system)
+(include-book "kestrel/abstract-domains/4vl/defs" :dir :system)
+(include-book "kestrel/abstract-domains/4vl/lazy" :dir :system)
 
 (acl2::controlled-configuration)
 
 (local (include-book "std/basic/inductions" :dir :system))
 
-(local (include-book "kestrel/abstract-domains/3vl/value" :dir :system))
-(local (include-book "kestrel/abstract-domains/3vl/may-must" :dir :system))
-(local (include-book "kestrel/abstract-domains/3vl/and" :dir :system))
-(local (include-book "kestrel/abstract-domains/3vl/or" :dir :system))
+(local (include-book "kestrel/abstract-domains/4vl/value" :dir :system))
+(local (include-book "kestrel/abstract-domains/4vl/may-must" :dir :system))
+(local (include-book "kestrel/abstract-domains/4vl/and" :dir :system))
+(local (include-book "kestrel/abstract-domains/4vl/or" :dir :system))
 
 (local (include-book "kestrel/utilities/acl2-count" :dir :system))
 (local (include-book "kestrel/utilities/arith-fix-and-equiv" :dir :system))
@@ -210,10 +210,30 @@
         the previously described unknown type to be at least scalar.")
       (xdoc::li
        "An ``unknown arithmetic'' type that restricts
-        the previously described unknown type to be at least arithmetic."))
+        the previously described unknown type to be at least arithmetic.")
+      (xdoc::li
+       "A ``contradiction'' type that represents
+        the absence of any consistent type,
+        e.g. for an entity declared with incompatible types."))
      (xdoc::p
       "The unknown built-in, scalar, and arithmetic types
        are useful to improve the precision of our validation.")
+     (xdoc::p
+      "The unknown types and the contradiction type
+       can be viewed as sets of types:
+       the unknown type is the set of all types,
+       and the contradiction type is the empty set.
+       Ordering types by precision, with the more precise types below,
+       the unknown type is the top element
+       and the contradiction type is the bottom element.")
+     (xdoc::p
+      "Accordingly, checks on types, such as @(tsee type-integer-4p), are "
+      (xdoc::seetopic "acl2::4vl" "four-valued")
+      ". A check answers @('t') if every type in the set has the property,
+       @('nil') if none does,
+       and @(':unknown') if it cannot tell.
+       For the contradiction type, both @('t') and @('nil') hold vacuously,
+       and the check answers @(':contradiction').")
      (xdoc::p
       "Besides the approximations noted above,
        currently we do not capture atomic types [C17:6.2.5/20],
@@ -255,6 +275,7 @@
     (:unknown-builtin ())
     (:unknown-scalar ())
     (:unknown-arithmetic ())
+    (:contradiction ())
     :pred typep
     :layout :fulltree
     :measure (two-nats-measure (acl2-count x) 0))
@@ -537,6 +558,20 @@
   :induct t
   :enable type-struni-member-list-lookup)
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define type-struni-member-list-same-names-p ((x type-struni-member-listp)
+                                              (y type-struni-member-listp))
+  :returns (yes/no booleanp)
+  :short "Check whether two lists of structure or union members
+          have the same names, in the same order."
+  (if (endp x)
+      (endp y)
+    (and (not (endp y))
+         (equal (type-struni-member->name? (first x))
+                (type-struni-member->name? (first y)))
+         (type-struni-member-list-same-names-p (rest x) (rest y)))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (fty::deffold-reduce well-formed-p
@@ -733,8 +768,65 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define type-derived-3p ((type typep))
-  :returns (3vl 3vl::p)
+(defines type/type-list-has-contradictionp
+  (define type-has-contradictionp ((type typep))
+    :returns (yes/no booleanp)
+    :short "Check if a type is or is derived from the contradiction type."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "This looks through array, pointer, and function types,
+       but not into the members of structure and union types,
+       which are identified by their @(see UID)s."))
+    (type-case
+     type
+     :contradiction t
+     :array (type-has-contradictionp type.of)
+     :pointer (type-has-contradictionp type.to)
+     :function (or (type-has-contradictionp type.ret)
+                   (type-params-has-contradictionp type.params))
+     :otherwise nil)
+    :measure (type-count type))
+
+  (define type-params-has-contradictionp ((params type-params-p))
+    :returns (yes/no booleanp)
+    :short "Check if a parameter type of a function type
+            is or is derived from the contradiction type."
+    (type-params-case
+     params
+     :prototype (type-list-has-contradictionp params.params)
+     :old-style (type-list-has-contradictionp params.params)
+     :unspecified nil)
+    :measure (type-params-count params))
+
+  (define type-list-has-contradictionp ((types type-listp))
+    :returns (yes/no booleanp)
+    :short "Check if a type in a list
+            is or is derived from the contradiction type."
+    (and (not (endp types))
+         (or (type-has-contradictionp (first types))
+             (type-list-has-contradictionp (rest types))))
+    :measure (type-list-count types))
+
+  ///
+
+  (fty::deffixequiv-mutual type/type-list-has-contradictionp))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define type-struni-member-list-has-contradictionp
+  ((members type-struni-member-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the type of a member in a list of structure or union members
+          is or is derived from the contradiction type."
+  (and (not (endp members))
+       (or (type-has-contradictionp (type-struni-member->type (first members)))
+           (type-struni-member-list-has-contradictionp (rest members)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define type-derived-4p ((type typep))
+  :returns (4vl 4vl::p)
   :short "Check if the type is a derived type."
   :long
   (xdoc::topstring
@@ -744,9 +836,10 @@
      [C17:6.2.5/20].
      Since we do not currently have a representation of atomic types,
      atomicity is not considered.
-     The result is a "
-    (xdoc::seetopic "acl2::3vl" "three-valued generalized boolean")
-    " in order to reflect uncertainty around certain of the unknown types."))
+     The result is "
+    (xdoc::seetopic "acl2::4vl" "four-valued")
+    ", to accommodate the unknown types and the contradiction type
+     (see @(see type))."))
   (type-case
    type
    :array t
@@ -757,12 +850,13 @@
    :unknown :unknown
    :unknown-builtin :unknown
    :unknown-scalar :unknown
+   :contradiction :contradiction
    :otherwise nil))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define type-standard-signed-integer-3p ((type typep))
-  :returns (3vl 3vl::p)
+(define type-standard-signed-integer-4p ((type typep))
+  :returns (4vl 4vl::p)
   :short "Check if a type is a standard signed integer type [C17:6.2.5/4]."
   (cond ((member-eq (type-kind type)
                     '(:schar :sshort :sint :slong :sllong))
@@ -773,14 +867,16 @@
                       :unknown-scalar
                       :unknown-arithmetic))
          :unknown)
+        ((type-case type :contradiction)
+         :contradiction)
         (t nil))
 
   ///
 
-  (defrule type-standard-signed-integer-3p-when-type-kind-syntaxp
+  (defrule type-standard-signed-integer-4p-when-type-kind-syntaxp
     (implies (and (equal (type-kind type) kind)
                   (syntaxp (quotep kind)))
-             (equal (type-standard-signed-integer-3p type)
+             (equal (type-standard-signed-integer-4p type)
                     (cond ((member-equal
                              kind
                              '(:schar :sshort :sint :slong :sllong))
@@ -790,12 +886,14 @@
                                                 :unknown-scalar
                                                 :unknown-arithmetic))
                            :unknown)
+                          ((equal kind :contradiction)
+                           :contradiction)
                           (t nil))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define type-signed-integer-3p ((type typep))
-  :returns (3vl 3vl::p)
+(define type-signed-integer-4p ((type typep))
+  :returns (4vl 4vl::p)
   :short "Check if a type is a signed integer type [C17:6.2.5/4]."
   :long
   (xdoc::topstring
@@ -803,20 +901,20 @@
     "For now we do not model any extended signed integer types,
      so the signed integer types coincide with
      the standard signed integer types."))
-  (type-standard-signed-integer-3p type)
+  (type-standard-signed-integer-4p type)
 
   ///
 
-  (defrule type-signed-integer-3p-when-type-kind-syntaxp
+  (defrule type-signed-integer-4p-when-type-kind-syntaxp
     (implies (and (equal (type-kind type) kind)
                   (syntaxp (quotep kind)))
-             (equal (type-signed-integer-3p type)
-                    (type-standard-signed-integer-3p type)))))
+             (equal (type-signed-integer-4p type)
+                    (type-standard-signed-integer-4p type)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define type-standard-unsigned-integer-3p ((type typep))
-  :returns (3vl 3vl::p)
+(define type-standard-unsigned-integer-4p ((type typep))
+  :returns (4vl 4vl::p)
   :short "Check if a type is a standard unsigned integer type
           [C17:6.2.5/6]."
   (cond ((member-eq (type-kind type)
@@ -828,14 +926,16 @@
                       :unknown-scalar
                       :unknown-arithmetic))
          :unknown)
+        ((type-case type :contradiction)
+         :contradiction)
         (t nil))
 
   ///
 
-  (defrule type-standard-unsigned-integer-3p-when-type-kind-syntaxp
+  (defrule type-standard-unsigned-integer-4p-when-type-kind-syntaxp
     (implies (and (equal (type-kind type) kind)
                   (syntaxp (quotep kind)))
-             (equal (type-standard-unsigned-integer-3p type)
+             (equal (type-standard-unsigned-integer-4p type)
                     (cond ((member-equal
                              kind
                              '(:bool :uchar :ushort :uint :ulong :ullong))
@@ -845,12 +945,14 @@
                                                 :unknown-scalar
                                                 :unknown-arithmetic))
                            :unknown)
+                          ((equal kind :contradiction)
+                           :contradiction)
                           (t nil))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define type-unsigned-integer-3p ((type typep))
-  :returns (3vl 3vl::p)
+(define type-unsigned-integer-4p ((type typep))
+  :returns (4vl 4vl::p)
   :short "Check if a type is an unsigned integer type [C17:6.2.5/6]."
   :long
   (xdoc::topstring
@@ -858,37 +960,37 @@
     "For now we do not model any extended unsigned integer types,
      so the unsigned integer types coincide with
      the standard unsigned integer types."))
-  (type-standard-unsigned-integer-3p type)
+  (type-standard-unsigned-integer-4p type)
 
   ///
 
-  (defrule type-unsigned-integer-3p-when-type-kind-syntaxp
+  (defrule type-unsigned-integer-4p-when-type-kind-syntaxp
     (implies (and (equal (type-kind type) kind)
                   (syntaxp (quotep kind)))
-             (equal (type-unsigned-integer-3p type)
-                    (type-standard-unsigned-integer-3p type)))))
+             (equal (type-unsigned-integer-4p type)
+                    (type-standard-unsigned-integer-4p type)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define type-standard-integer-3p ((type typep))
-  :returns (3vl 3vl::p)
+(define type-standard-integer-4p ((type typep))
+  :returns (4vl 4vl::p)
   :short "Check if a type is a standard integer type [C17:6.2.5/7]."
-  (3vl::or (type-standard-signed-integer-3p type)
-           (type-standard-unsigned-integer-3p type))
+  (4vl::or (type-standard-signed-integer-4p type)
+           (type-standard-unsigned-integer-4p type))
 
   ///
 
-  (defrule type-standard-integer-3p-when-type-kind-syntaxp
+  (defrule type-standard-integer-4p-when-type-kind-syntaxp
     (implies (and (equal (type-kind type) kind)
                   (syntaxp (quotep kind)))
-             (equal (type-standard-integer-3p type)
-                    (3vl::or (type-standard-signed-integer-3p type)
-                             (type-standard-unsigned-integer-3p type))))))
+             (equal (type-standard-integer-4p type)
+                    (4vl::or (type-standard-signed-integer-4p type)
+                             (type-standard-unsigned-integer-4p type))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define type-real-floating-3p ((type typep))
-  :returns (3vl 3vl::p)
+(define type-real-floating-4p ((type typep))
+  :returns (4vl 4vl::p)
   :short "Check if a type is a real floating type [C17:6.2.5/10]."
   (cond ((member-eq (type-kind type)  '(:float :double :ldouble))
          t)
@@ -898,14 +1000,16 @@
                       :unknown-scalar
                       :unknown-arithmetic))
          :unknown)
+        ((type-case type :contradiction)
+         :contradiction)
         (t nil))
 
   ///
 
-  (defrule type-real-floating-3p-when-type-kind-syntaxp
+  (defrule type-real-floating-4p-when-type-kind-syntaxp
     (implies (and (equal (type-kind type) kind)
                   (syntaxp (quotep kind)))
-             (equal (type-real-floating-3p type)
+             (equal (type-real-floating-4p type)
                     (cond ((member-equal kind '(:float :double :ldouble))
                            t)
                           ((member-equal kind '(:unknown
@@ -913,12 +1017,14 @@
                                                 :unknown-scalar
                                                 :unknown-arithmetic))
                            :unknown)
+                          ((equal kind :contradiction)
+                           :contradiction)
                           (t nil))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define type-complex-3p ((type typep))
-  :returns (3vl 3vl::p)
+(define type-complex-4p ((type typep))
+  :returns (4vl 4vl::p)
   :short "Check if a type is a complex type [C17:6.2.5/11]."
   (cond ((member-eq (type-kind type)  '(:floatc :doublec :ldoublec))
          t)
@@ -928,14 +1034,16 @@
                       :unknown-scalar
                       :unknown-arithmetic))
          :unknown)
+        ((type-case type :contradiction)
+         :contradiction)
         (t nil))
 
   ///
 
-  (defrule type-complex-3p-when-type-kind-syntaxp
+  (defrule type-complex-4p-when-type-kind-syntaxp
     (implies (and (equal (type-kind type) kind)
                   (syntaxp (quotep kind)))
-             (equal (type-complex-3p type)
+             (equal (type-complex-4p type)
                     (cond ((member-equal kind '(:floatc :doublec :ldoublec))
                            t)
                           ((member-equal kind '(:unknown
@@ -943,50 +1051,52 @@
                                                 :unknown-scalar
                                                 :unknown-arithmetic))
                            :unknown)
+                          ((equal kind :contradiction)
+                           :contradiction)
                           (t nil))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define type-floating-3p ((type typep))
-  :returns (3vl 3vl::p)
+(define type-floating-4p ((type typep))
+  :returns (4vl 4vl::p)
   :short "Check if a type is a floating type [C17:6.2.5/11]."
-  (3vl::or (type-real-floating-3p type)
-           (type-complex-3p type))
+  (4vl::or (type-real-floating-4p type)
+           (type-complex-4p type))
 
   ///
 
-  (defrule type-floating-3p-when-type-kind-syntaxp
+  (defrule type-floating-4p-when-type-kind-syntaxp
     (implies (and (equal (type-kind type) kind)
                   (syntaxp (quotep kind)))
-             (equal (type-floating-3p type)
-                    (3vl::or (type-real-floating-3p type)
-                             (type-complex-3p type))))))
+             (equal (type-floating-4p type)
+                    (4vl::or (type-real-floating-4p type)
+                             (type-complex-4p type))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define type-basic-3p ((type typep))
-  :returns (3vl 3vl::p)
+(define type-basic-4p ((type typep))
+  :returns (4vl 4vl::p)
   :short "Check if a type is a basic type [C17:6.2.5/14]."
-  (3vl::or (type-case type :char)
-           (type-signed-integer-3p type)
-           (type-unsigned-integer-3p type)
-           (type-floating-3p type))
+  (4vl::or (type-case type :char)
+           (type-signed-integer-4p type)
+           (type-unsigned-integer-4p type)
+           (type-floating-4p type))
 
   ///
 
-  (defrule type-basic-3p-when-type-kind-syntaxp
+  (defrule type-basic-4p-when-type-kind-syntaxp
     (implies (and (equal (type-kind type) kind)
                   (syntaxp (quotep kind)))
-             (equal (type-basic-3p type)
-                    (3vl::or (equal kind :char)
-                             (type-signed-integer-3p type)
-                             (type-unsigned-integer-3p type)
-                             (type-floating-3p type))))))
+             (equal (type-basic-4p type)
+                    (4vl::or (equal kind :char)
+                             (type-signed-integer-4p type)
+                             (type-unsigned-integer-4p type)
+                             (type-floating-4p type))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define type-character-3p ((type typep))
-  :returns (3vl 3vl::p)
+(define type-character-4p ((type typep))
+  :returns (4vl 4vl::p)
   :short "Check if a type is a character type [C17:6.2.5/15]."
   (cond ((member-eq (type-kind type)  '(:char :schar :uchar))
          t)
@@ -996,14 +1106,16 @@
                       :unknown-scalar
                       :unknown-arithmetic))
          :unknown)
+        ((type-case type :contradiction)
+         :contradiction)
         (t nil))
 
   ///
 
-  (defrule type-character-3p-when-type-kind-syntaxp
+  (defrule type-character-4p-when-type-kind-syntaxp
     (implies (and (equal (type-kind type) kind)
                   (syntaxp (quotep kind)))
-             (equal (type-character-3p type)
+             (equal (type-character-4p type)
                     (cond ((member-equal kind '(:char :schar :uchar))
                            t)
                           ((member-equal kind '(:unknown
@@ -1011,92 +1123,94 @@
                                                 :unknown-scalar
                                                 :unknown-arithmetic))
                            :unknown)
+                          ((equal kind :contradiction)
+                           :contradiction)
                           (t nil))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define type-integer-3p ((type typep))
-  :returns (3vl 3vl::p)
+(define type-integer-4p ((type typep))
+  :returns (4vl 4vl::p)
   :short "Check if a type is an integer type [C17:6.2.5/17]."
-  (3vl::or (type-case type :char)
-           (type-signed-integer-3p type)
-           (type-unsigned-integer-3p type)
+  (4vl::or (type-case type :char)
+           (type-signed-integer-4p type)
+           (type-unsigned-integer-4p type)
            (type-case type :enum))
 
   ///
 
-  (defrule type-integer-3p-when-type-kind-syntaxp
+  (defrule type-integer-4p-when-type-kind-syntaxp
     (implies (and (equal (type-kind type) kind)
                   (syntaxp (quotep kind)))
-             (equal (type-integer-3p type)
-                    (3vl::or (equal kind :char)
-                             (type-signed-integer-3p type)
-                             (type-unsigned-integer-3p type)
+             (equal (type-integer-4p type)
+                    (4vl::or (equal kind :char)
+                             (type-signed-integer-4p type)
+                             (type-unsigned-integer-4p type)
                              (equal kind :enum))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define type-real-3p ((type typep))
-  :returns (3vl 3vl::p)
+(define type-real-4p ((type typep))
+  :returns (4vl 4vl::p)
   :short "Check if a type is a real type [C17:6.2.5/17]."
-  (3vl::or (type-integer-3p type)
-           (type-real-floating-3p type))
+  (4vl::or (type-integer-4p type)
+           (type-real-floating-4p type))
 
   ///
 
-  (defrule type-real-3p-when-type-kind-syntaxp
+  (defrule type-real-4p-when-type-kind-syntaxp
     (implies (and (equal (type-kind type) kind)
                   (syntaxp (quotep kind)))
-             (equal (type-real-3p type)
-                    (3vl::or (type-integer-3p type)
-                             (type-real-floating-3p type))))))
+             (equal (type-real-4p type)
+                    (4vl::or (type-integer-4p type)
+                             (type-real-floating-4p type))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define type-arithmetic-3p ((type typep))
-  :returns (3vl 3vl::p)
+(define type-arithmetic-4p ((type typep))
+  :returns (4vl 4vl::p)
   :short "Check if a type is an arithmetic type [C17:6.2.5/18]."
-  (3vl::or (type-integer-3p type)
-           (type-floating-3p type)
+  (4vl::or (type-integer-4p type)
+           (type-floating-4p type)
            (type-case type :unknown-arithmetic))
 
   ///
 
-  (defrule type-arithmetic-3p-when-type-kind-syntaxp
+  (defrule type-arithmetic-4p-when-type-kind-syntaxp
     (implies (and (equal (type-kind type) kind)
                   (syntaxp (quotep kind)))
-             (equal (type-arithmetic-3p type)
-                    (3vl::or (type-integer-3p type)
-                             (type-floating-3p type)
+             (equal (type-arithmetic-4p type)
+                    (4vl::or (type-integer-4p type)
+                             (type-floating-4p type)
                              (equal kind :unknown-arithmetic)))))
 
-  (defrule type-arithmetic-3p-when-type-integer-3p
-    (implies (3vl::must (type-integer-3p type))
-             (3vl::must (type-arithmetic-3p type)))))
+  (defrule type-arithmetic-4p-when-type-integer-4p
+    (implies (4vl::must (type-integer-4p type))
+             (4vl::must (type-arithmetic-4p type)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define type-scalar-3p ((type typep))
-  :returns (3vl 3vl::p)
+(define type-scalar-4p ((type typep))
+  :returns (4vl 4vl::p)
   :short "Check if a type is a scalar type [C17:6.2.5/21]."
-  (3vl::or (type-arithmetic-3p type)
+  (4vl::or (type-arithmetic-4p type)
            (type-case type :pointer)
            (type-case type :unknown-scalar))
 
   ///
 
-  (defrule type-scalar-3p-when-type-kind-syntaxp
+  (defrule type-scalar-4p-when-type-kind-syntaxp
     (implies (and (equal (type-kind type) kind)
                   (syntaxp (quotep kind)))
-             (equal (type-scalar-3p type)
-                    (3vl::or (type-arithmetic-3p type)
+             (equal (type-scalar-4p type)
+                    (4vl::or (type-arithmetic-4p type)
                              (equal kind :pointer)
                              (equal kind :unknown-scalar))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define type-aggregate-3p ((type typep))
-  :returns (3vl 3vl::p)
+(define type-aggregate-4p ((type typep))
+  :returns (4vl 4vl::p)
   :short "Check if a type is an aggregate type [C17:6.2.5/21]."
   (cond ((or (type-case type :array)
              (type-case type :struct))
@@ -1104,25 +1218,29 @@
         ((or (type-case type :unknown)
              (type-case type :unknown-builtin))
          :unknown)
+        ((type-case type :contradiction)
+         :contradiction)
         (t nil))
 
   ///
 
-  (defrule type-aggregate-3p-when-type-kind-syntaxp
+  (defrule type-aggregate-4p-when-type-kind-syntaxp
     (implies (and (equal (type-kind type) kind)
                   (syntaxp (quotep kind)))
-             (equal (type-aggregate-3p type)
+             (equal (type-aggregate-4p type)
                     (cond ((member-equal kind '(:array :struct))
                            t)
                           ((member-equal kind '(:unknown :unknown-builtin))
                            :unknown)
+                          ((equal kind :contradiction)
+                           :contradiction)
                           (t nil))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define type-array-kind-equal-3p ((x type-array-kindp)
+(define type-array-kind-equal-4p ((x type-array-kindp)
                                   (y type-array-kindp))
-  :returns (3vl 3vl::p)
+  :returns (4vl 4vl::p)
   :short "Check whether two array kinds are equal."
   :long
   (xdoc::topstring
@@ -1162,10 +1280,10 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defines type/type-list-equal-3p
-  (define type-equal-3p ((x typep)
+(defines type/type-list-equal-4p
+  (define type-equal-4p ((x typep)
                          (y typep))
-    :returns (3vl 3vl::p)
+    :returns (4vl 4vl::p)
     :short "Check whether two types are equal."
     :long
     (xdoc::topstring
@@ -1173,7 +1291,9 @@
       "This is equality of types,
        accommodating the imprecision of the representation")
      (xdoc::p
-      "If either type is one of the unknown types,
+      "If either type is the contradiction type,
+       the result is @(':contradiction') (see @(see type)).
+       Otherwise, if either type is one of the unknown types,
        the types may be equal if the other type
        may be of the kind that the unknown type stands for.
        Otherwise, two types of different kinds are different.
@@ -1183,37 +1303,40 @@
        since we do not currently distinguish different enumerations.
        The remaining types are equal
        if they are represented identically."))
-    (cond ((or (type-case x :unknown)
+    (cond ((or (type-case x :contradiction)
+               (type-case y :contradiction))
+           :contradiction)
+          ((or (type-case x :unknown)
                (type-case x :unknown-builtin)
                (type-case y :unknown)
                (type-case y :unknown-builtin))
            :unknown)
           ((type-case x :unknown-scalar)
-           (3vl::and (type-scalar-3p y) :unknown))
+           (4vl::and (type-scalar-4p y) :unknown))
           ((type-case y :unknown-scalar)
-           (3vl::and (type-scalar-3p x) :unknown))
+           (4vl::and (type-scalar-4p x) :unknown))
           ((type-case x :unknown-arithmetic)
-           (3vl::and (type-arithmetic-3p y) :unknown))
+           (4vl::and (type-arithmetic-4p y) :unknown))
           ((type-case y :unknown-arithmetic)
-           (3vl::and (type-arithmetic-3p x) :unknown))
+           (4vl::and (type-arithmetic-4p x) :unknown))
           (t (type-case
                x
                :array
                (type-case
                  y
-                 :array (3vl::and$ (type-array-kind-equal-3p x.kind y.kind)
-                                   (type-equal-3p x.of y.of))
+                 :array (4vl::and$ (type-array-kind-equal-4p x.kind y.kind)
+                                   (type-equal-4p x.of y.of))
                  :otherwise nil)
                :pointer
                (type-case
                  y
-                 :pointer (type-equal-3p x.to y.to)
+                 :pointer (type-equal-4p x.to y.to)
                  :otherwise nil)
                :function
                (type-case
                  y
-                 :function (3vl::and$ (type-equal-3p x.ret y.ret)
-                                      (type-params-equal-3p
+                 :function (4vl::and$ (type-equal-4p x.ret y.ret)
+                                      (type-params-equal-4p
                                        x.params y.params))
                  :otherwise nil)
                :struct
@@ -1236,9 +1359,9 @@
     :measure (+ (type-count x)
                 (type-count y)))
 
-  (define type-params-equal-3p ((x type-params-p)
+  (define type-params-equal-4p ((x type-params-p)
                                 (y type-params-p))
-    :returns (3vl 3vl::p)
+    :returns (4vl 4vl::p)
     :short "Check whether the parameter portions of two function types
             are equal."
     (type-params-case
@@ -1247,28 +1370,28 @@
       (type-params-case
         y
         :prototype (if (equal x.ellipsis y.ellipsis)
-                       (type-list-equal-3p x.params y.params)
+                       (type-list-equal-4p x.params y.params)
                      nil)
         :otherwise nil)
       :old-style
       (type-params-case
         y
-        :old-style (type-list-equal-3p x.params y.params)
+        :old-style (type-list-equal-4p x.params y.params)
         :otherwise nil)
       :unspecified (type-params-case y :unspecified))
     :measure (+ (type-params-count x)
                 (type-params-count y)))
 
-  (define type-list-equal-3p ((x type-listp)
+  (define type-list-equal-4p ((x type-listp)
                               (y type-listp))
-    :returns (3vl 3vl::p)
+    :returns (4vl 4vl::p)
     :short "Check whether two lists of types are equal."
     (b* (((when (endp x))
           (endp y))
          ((when (endp y))
           nil))
-      (3vl::and$ (type-equal-3p (first x) (first y))
-                 (type-list-equal-3p (rest x) (rest y))))
+      (4vl::and$ (type-equal-4p (first x) (first y))
+                 (type-list-equal-4p (rest x) (rest y))))
     :measure (+ (type-list-count x)
                 (type-list-count y)))
 
@@ -1276,20 +1399,20 @@
   :verify-guards :after-returns
   ///
 
-  (fty::deffixequiv-mutual type/type-list-equal-3p
+  (fty::deffixequiv-mutual type/type-list-equal-4p
     :hints (("Goal" :in-theory (disable type-fix-when-enum)))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define type-struni-member-list-equal-3p ((x type-struni-member-listp)
+(define type-struni-member-list-equal-4p ((x type-struni-member-listp)
                                           (y type-struni-member-listp))
-  :returns (3vl 3vl::p)
+  :returns (4vl 4vl::p)
   :short "Check whether two lists of structure or union members are equal."
   :long
   (xdoc::topstring
    (xdoc::p
     "The names must be the same, in the same order,
-     and the types must be equal in the sense of @(tsee type-equal-3p)."))
+     and the types must be equal in the sense of @(tsee type-equal-4p)."))
   (b* (((when (endp x))
         (endp y))
        ((when (endp y))
@@ -1298,94 +1421,108 @@
        ((type-struni-member member-y) (first y))
        ((unless (equal member-x.name? member-y.name?))
         nil))
-    (3vl::and$ (type-equal-3p member-x.type member-y.type)
-               (type-struni-member-list-equal-3p (rest x) (rest y))))
+    (4vl::and$ (type-equal-4p member-x.type member-y.type)
+               (type-struni-member-list-equal-4p (rest x) (rest y))))
   :verify-guards :after-returns)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defrule type-array-kind-equal-3p-under-iff-when-same
-  (iff (type-array-kind-equal-3p x x)
+(defrule type-array-kind-equal-4p-under-iff-when-same
+  (iff (type-array-kind-equal-4p x x)
        t)
-  :enable type-array-kind-equal-3p)
+  :enable type-array-kind-equal-4p)
 
-(defrule may-of-type-array-kind-equal-3p-when-same
-  (3vl::may (type-array-kind-equal-3p x x))
-  :enable type-array-kind-equal-3p)
+(defrule may-of-type-array-kind-equal-4p-when-same
+  (4vl::may (type-array-kind-equal-4p x x))
+  :enable type-array-kind-equal-4p)
 
-(defrule type-array-kind-equal-3p-symmetric
-  (equal (type-array-kind-equal-3p y x)
-         (type-array-kind-equal-3p x y))
-  :enable type-array-kind-equal-3p)
+(defrule type-array-kind-equal-4p-symmetric
+  (equal (type-array-kind-equal-4p y x)
+         (type-array-kind-equal-4p x y))
+  :enable type-array-kind-equal-4p)
 
-(encapsulate ()
-  (local
-    (defthm-type/type-list-equal-3p-flag
-      (defthm type-equal-3p-when-same-lemma
-        (implies (equal x y)
-                 (iff (type-equal-3p x y)
-                      t))
-        :flag type-equal-3p)
-      (defthm type-params-equal-3p-when-same-lemma
-        (implies (equal x y)
-                 (iff (type-params-equal-3p x y)
-                      t))
-        :flag type-params-equal-3p)
-      (defthm type-list-equal-3p-when-same-lemma
-        (implies (equal x y)
-                 (iff (type-list-equal-3p x y)
-                      t))
-        :flag type-list-equal-3p)
-      :hints (("Goal"
-               :in-theory (enable type-equal-3p
-                                  type-params-equal-3p
-                                  type-list-equal-3p
-                                  (:i type/type-list-equal-3p-flag))))))
+(local
+  (defthm-type/type-list-equal-4p-flag
+    (defthm type-equal-4p-when-same-lemma
+      (implies (and (equal x y)
+                    (not (type-has-contradictionp x)))
+               (4vl::may (type-equal-4p x y)))
+      :flag type-equal-4p)
+    (defthm type-params-equal-4p-when-same-lemma
+      (implies (and (equal x y)
+                    (not (type-params-has-contradictionp x)))
+               (4vl::may (type-params-equal-4p x y)))
+      :flag type-params-equal-4p)
+    (defthm type-list-equal-4p-when-same-lemma
+      (implies (and (equal x y)
+                    (not (type-list-has-contradictionp x)))
+               (4vl::may (type-list-equal-4p x y)))
+      :flag type-list-equal-4p)
+    :hints (("Goal"
+             :in-theory (enable type-equal-4p
+                                type-params-equal-4p
+                                type-list-equal-4p
+                                type-has-contradictionp
+                                type-params-has-contradictionp
+                                type-list-has-contradictionp
+                                (:i type/type-list-equal-4p-flag))))))
 
-  (defrule type-equal-3p-under-iff-when-same
-    (iff (type-equal-3p x x)
-         t))
+(defrule may-of-type-equal-4p-when-same
+  (implies (not (type-has-contradictionp x))
+           (4vl::may (type-equal-4p x x))))
 
-  (defrule type-params-equal-3p-under-iff-when-same
-    (iff (type-params-equal-3p x x)
-         t))
+(defrule may-of-type-params-equal-4p-when-same
+  (implies (not (type-params-has-contradictionp x))
+           (4vl::may (type-params-equal-4p x x))))
 
-  (defrule type-list-equal-3p-under-iff-when-same
-    (iff (type-list-equal-3p x x)
-         t)))
+(defrule may-of-type-list-equal-4p-when-same
+  (implies (not (type-list-has-contradictionp x))
+           (4vl::may (type-list-equal-4p x x))))
 
-(defrule may-of-type-equal-3p-when-same
-  (3vl::may (type-equal-3p x x)))
+(defrule type-equal-4p-under-iff-when-same
+  (implies (not (type-has-contradictionp x))
+           (iff (type-equal-4p x x)
+                t))
+  :use may-of-type-equal-4p-when-same
+  :disable may-of-type-equal-4p-when-same)
 
-(defrule may-of-type-params-equal-3p-when-same
-  (3vl::may (type-params-equal-3p x x)))
+(defrule type-params-equal-4p-under-iff-when-same
+  (implies (not (type-params-has-contradictionp x))
+           (iff (type-params-equal-4p x x)
+                t))
+  :use may-of-type-params-equal-4p-when-same
+  :disable may-of-type-params-equal-4p-when-same)
 
-(defrule may-of-type-list-equal-3p-when-same
-  (3vl::may (type-list-equal-3p x x)))
+(defrule type-list-equal-4p-under-iff-when-same
+  (implies (not (type-list-has-contradictionp x))
+           (iff (type-list-equal-4p x x)
+                t))
+  :use may-of-type-list-equal-4p-when-same
+  :disable may-of-type-list-equal-4p-when-same)
 
-(defthm-type/type-list-equal-3p-flag
-  (defthm type-equal-3p-symmetric
-    (equal (type-equal-3p y x)
-           (type-equal-3p x y))
-    :flag type-equal-3p)
-  (defthm type-params-equal-3p-symmetric
-    (equal (type-params-equal-3p y x)
-           (type-params-equal-3p x y))
-    :flag type-params-equal-3p)
-  (defthm type-list-equal-3p-symmetric
-    (equal (type-list-equal-3p y x)
-           (type-list-equal-3p x y))
-    :flag type-list-equal-3p)
+(defthm-type/type-list-equal-4p-flag
+  (defthm type-equal-4p-symmetric
+    (equal (type-equal-4p y x)
+           (type-equal-4p x y))
+    :flag type-equal-4p)
+  (defthm type-params-equal-4p-symmetric
+    (equal (type-params-equal-4p y x)
+           (type-params-equal-4p x y))
+    :flag type-params-equal-4p)
+  (defthm type-list-equal-4p-symmetric
+    (equal (type-list-equal-4p y x)
+           (type-list-equal-4p x y))
+    :flag type-list-equal-4p)
   :hints (("Goal"
-           :in-theory (enable type-equal-3p
-                              type-params-equal-3p
-                              type-list-equal-3p
-                              (:i type/type-list-equal-3p-flag)))))
+           :in-theory (enable type-equal-4p
+                              type-params-equal-4p
+                              type-list-equal-4p
+                              (:i type/type-list-equal-4p-flag)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define type-integer-promotedp ((type typep))
-  :guard (3vl::must (type-arithmetic-3p type))
+  :guard (4vl::must (type-arithmetic-4p type))
   :returns (yes/no booleanp)
   :short "Check if an arithmetic type is a promoted one."
   :long
@@ -1410,7 +1547,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define type-default-arg-promotedp ((type typep))
-  :guard (3vl::must (type-arithmetic-3p type))
+  :guard (4vl::must (type-arithmetic-4p type))
   :returns (yes/no booleanp)
   :short "Check if type is a default argument promoted type."
   :long
@@ -1465,7 +1602,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define type-integer-promote ((type typep) (ienv ienvp))
-  :guard (3vl::must (type-arithmetic-3p type))
+  :guard (4vl::must (type-arithmetic-4p type))
   :returns (new-type typep)
   :short "Perform integer promotions on an arithmetic type [C17:6.3.1.1/2]."
   :long
@@ -1521,8 +1658,8 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define type-uaconvert-signed ((type1 typep) (type2 typep))
-  :guard (and (3vl::must (type-signed-integer-3p type1))
-              (3vl::must (type-signed-integer-3p type2))
+  :guard (and (4vl::must (type-signed-integer-4p type1))
+              (4vl::must (type-signed-integer-4p type2))
               (type-integer-promotedp type1)
               (type-integer-promotedp type2))
   :returns (new-type typep)
@@ -1541,14 +1678,14 @@
         (type-case type2 :slong))
     (type-slong))
    (t (type-sint)))
-  :guard-hints (("Goal" :in-theory (enable type-arithmetic-3p
-                                           type-integer-3p))))
+  :guard-hints (("Goal" :in-theory (enable type-arithmetic-4p
+                                           type-integer-4p))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
 (define type-uaconvert-unsigned ((type1 typep) (type2 typep))
-  :guard (and (3vl::must (type-unsigned-integer-3p type1))
-              (3vl::must (type-unsigned-integer-3p type2))
+  :guard (and (4vl::must (type-unsigned-integer-4p type1))
+              (4vl::must (type-unsigned-integer-4p type2))
               (type-integer-promotedp type1)
               (type-integer-promotedp type2))
   :returns (new-type typep)
@@ -1567,16 +1704,16 @@
         (type-case type2 :ulong))
     (type-ulong))
    (t (type-uint)))
-  :guard-hints (("Goal" :in-theory (enable type-arithmetic-3p
-                                           type-integer-3p))))
+  :guard-hints (("Goal" :in-theory (enable type-arithmetic-4p
+                                           type-integer-4p))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
 (define type-uaconvert-signed-unsigned ((type1 typep)
                                         (type2 typep)
                                         (ienv ienvp))
-  :guard (and (3vl::must (type-signed-integer-3p type1))
-              (3vl::must (type-unsigned-integer-3p type2))
+  :guard (and (4vl::must (type-signed-integer-4p type1))
+              (4vl::must (type-unsigned-integer-4p type2))
               (type-integer-promotedp type1)
               (type-integer-promotedp type2))
   :returns (new-type typep)
@@ -1608,7 +1745,9 @@
      but the overall logic is similar to just above.")
    (xdoc::p
     "The unsigned type cannot be anything else,
-     so we have covered all the cases."))
+     except the contradiction type,
+     which satisfies the guard vacuously (see @(see type)):
+     we return it unchanged."))
   (cond
    ((type-case type2 :ullong)
     (type-ullong))
@@ -1628,21 +1767,15 @@
                (type-slong)
              (type-ulong)))
           (t (type-uint))))
-   (t (prog2$ (impossible) (irr-type))))
-  :guard-hints
-  (("Goal" :in-theory (enable type-arithmetic-3p
-                              type-integer-3p
-                              type-integer-promotedp
-                              type-unsigned-integer-3p
-                              type-signed-integer-3p
-                              type-standard-unsigned-integer-3p
-                              type-standard-signed-integer-3p))))
+   (t (type-fix type2)))
+  :guard-hints (("Goal" :in-theory (enable type-arithmetic-4p
+                                           type-integer-4p))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
 (define type-common-real ((type1 typep) (type2 typep) (ienv ienvp))
-  :guard (and (3vl::must (type-arithmetic-3p type1))
-              (3vl::must (type-arithmetic-3p type2)))
+  :guard (and (4vl::must (type-arithmetic-4p type1))
+              (4vl::must (type-arithmetic-4p type2)))
   :returns (new-type typep)
   :short "Common real type of two arithmetic types [C17:6.3.1.8/1]."
   :long
@@ -1690,39 +1823,39 @@
          ((or (type-case type1 :unknown-arithmetic)
               (type-case type2 :unknown-arithmetic))
           (type-unknown-arithmetic))
-         ((and (3vl::must (type-signed-integer-3p type1))
-               (3vl::must (type-signed-integer-3p type2)))
+         ((and (4vl::must (type-signed-integer-4p type1))
+               (4vl::must (type-signed-integer-4p type2)))
           (type-uaconvert-signed type1 type2))
-         ((and (3vl::must (type-unsigned-integer-3p type1))
-               (3vl::must (type-unsigned-integer-3p type2)))
+         ((and (4vl::must (type-unsigned-integer-4p type1))
+               (4vl::must (type-unsigned-integer-4p type2)))
           (type-uaconvert-unsigned type1 type2))
-         ((and (3vl::must (type-signed-integer-3p type1))
-               (3vl::must (type-unsigned-integer-3p type2)))
+         ((and (4vl::must (type-signed-integer-4p type1))
+               (4vl::must (type-unsigned-integer-4p type2)))
           (type-uaconvert-signed-unsigned type1 type2 ienv))
-         ((and (3vl::must (type-unsigned-integer-3p type1))
-               (3vl::must (type-signed-integer-3p type2)))
+         ((and (4vl::must (type-unsigned-integer-4p type1))
+               (4vl::must (type-signed-integer-4p type2)))
           (type-uaconvert-signed-unsigned type2 type1 ienv))
          (t (prog2$ (impossible) (irr-type)))))))
   :guard-hints (("Goal"
                  :do-not '(preprocess)
                  :in-theory (enable type-some-unknownp
-                                    type-arithmetic-3p
-                                    type-integer-3p
-                                    type-unsigned-integer-3p
-                                    type-signed-integer-3p
-                                    type-standard-unsigned-integer-3p
-                                    type-standard-signed-integer-3p
+                                    type-arithmetic-4p
+                                    type-integer-4p
+                                    type-unsigned-integer-4p
+                                    type-signed-integer-4p
+                                    type-standard-unsigned-integer-4p
+                                    type-standard-signed-integer-4p
                                     type-integer-promote
                                     type-integer-promotedp
-                                    type-floating-3p
-                                    type-real-floating-3p
-                                    type-complex-3p))))
+                                    type-floating-4p
+                                    type-real-floating-4p
+                                    type-complex-4p))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
 (define type-uaconvert ((type1 typep) (type2 typep) (ienv ienvp))
-  :guard (and (3vl::must (type-arithmetic-3p type1))
-              (3vl::must (type-arithmetic-3p type2)))
+  :guard (and (4vl::must (type-arithmetic-4p type1))
+              (4vl::must (type-arithmetic-4p type2)))
   :returns (new-type typep)
   :short "Perform the usual arithmetic conversions on two arithmetic types
           [C17:6.3.1.8]."
@@ -1742,8 +1875,8 @@
      thus, the @(':otherwise') case below is never reached
      when a complex result is needed."))
   (b* ((type (type-common-real type1 type2 ienv))
-       ((unless (or (3vl::must (type-complex-3p type1))
-                    (3vl::must (type-complex-3p type2))))
+       ((unless (or (4vl::must (type-complex-4p type1))
+                    (4vl::must (type-complex-4p type2))))
         type))
     (type-case
      type
@@ -1760,7 +1893,7 @@
   (type-case
    type
    :float (type-double)
-   :otherwise (if (3vl::must (type-arithmetic-3p type))
+   :otherwise (if (4vl::must (type-arithmetic-4p type))
                   (type-integer-promote type ienv)
                 (type-fix type)))
 
@@ -1862,7 +1995,8 @@
       :unknown nil
       :unknown-builtin nil
       :unknown-scalar nil
-      :unknown-arithmetic nil))
+      :unknown-arithmetic nil
+      :contradiction nil))
   :measure (type-count type))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

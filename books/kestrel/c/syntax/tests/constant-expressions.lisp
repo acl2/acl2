@@ -30,11 +30,11 @@
 ;; Whether sizeof has an integer-constant result, based on its operand type.
 
 (assert-event
-  (equal (type-sizeof-result-const-3p (type-sint))
+  (equal (type-sizeof-result-const-4p (type-sint))
          t))
 
 (assert-event
-  (equal (type-sizeof-result-const-3p
+  (equal (type-sizeof-result-const-4p
            (make-type-array
              :of (type-sint)
              :kind (make-type-array-kind-const-len :len 10)))
@@ -42,28 +42,28 @@
 
 ;; An unknown constant length does not make the array a VLA.
 (assert-event
-  (equal (type-sizeof-result-const-3p
+  (equal (type-sizeof-result-const-4p
            (make-type-array
              :of (type-sint)
              :kind (make-type-array-kind-const-len :len nil)))
          t))
 
 (assert-event
-  (equal (type-sizeof-result-const-3p
+  (equal (type-sizeof-result-const-4p
            (make-type-array
              :of (type-sint)
              :kind (type-array-kind-nonconst-len)))
          nil))
 
 (assert-event
-  (equal (type-sizeof-result-const-3p
+  (equal (type-sizeof-result-const-4p
            (make-type-array
              :of (type-sint)
              :kind (type-array-kind-unknown-complete)))
          :unknown))
 
 (assert-event
-  (equal (type-sizeof-result-const-3p
+  (equal (type-sizeof-result-const-4p
            (make-type-array
              :of (type-sint)
              :kind (type-array-kind-incomplete)))
@@ -71,7 +71,7 @@
 
 ;; A constant outer bound does not hide a variable-length element type.
 (assert-event
-  (equal (type-sizeof-result-const-3p
+  (equal (type-sizeof-result-const-4p
            (make-type-array
              :of (make-type-array
                    :of (type-sint)
@@ -81,7 +81,7 @@
 
 ;; The pointed-to type does not affect whether sizeof the pointer is constant.
 (assert-event
-  (equal (type-sizeof-result-const-3p
+  (equal (type-sizeof-result-const-4p
            (make-type-pointer
              :to (make-type-array
                    :of (type-sint)
