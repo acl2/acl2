@@ -281,7 +281,7 @@
   :no-function t
 
   :parents (instruction-semantic-functions)
-  :short "Specification for the @('IMUL') (unsigned imultiply) instruction"
+  :short "Specification for the @('IMUL') (signed multiply) instruction"
 
   (case size
     (1 (imul-spec-8  dst src))

@@ -72,7 +72,7 @@
   ;; Note: opcode is the second byte of the two-byte opcode.
 
   (b* (((when (app-view x86))
-        (!!ms-fresh :lgdt-unimplemented-in-app-view))
+        (!!ms-fresh :ltr-unimplemented-in-app-view))
 
        ;; If the current privilege level is not 0, the #GP exception is raised
        ;; --- this is handled during dispatch; see opcode-maps for details.
