@@ -356,8 +356,7 @@
   '(boolean-listp-cons
     boolean-listp-forward
     boolean-listp-forward-to-symbol-listp
-    booleanp-compound-recognizer
-    booleanp-symbolp))
+    booleanp-compound-recognizer))
 
 (defconst *builtin-defaxiom/defthm-cons-pairs*
   '(car-cdr-elim
@@ -611,7 +610,8 @@
     stringp-coerce-to-string))
 
 (defconst *builtin-defaxiom/defthm-symbols*
-  '(stringp-symbol-package-name
+  '(booleanp-symbolp
+    stringp-symbol-package-name
     symbolp-intern-in-package-of-symbol
     symbolp-pkg-witness
     intern-in-package-of-symbol-symbol-name
