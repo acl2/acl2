@@ -163,7 +163,7 @@
                      (sf (general-sf-spec ,size result))
                      (of
                       ;; OF is set when the top two bits of the original
-                      ;; operand are the same.
+                      ;; operand are different.
                       (b-xor cf
                              (mbe :logic (logbit ,size-1 result)
                                   :exec (the (unsigned-byte 1)

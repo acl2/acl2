@@ -618,7 +618,7 @@ indirectly with a memory location \(m16:16 or m16:32 or m16:64\).</p>"
                           ;; when DPL <= CPL (numerically).  RPL is ignored
                           ;; for this privilege check.
                           (<= dpl cpl)
-                        ;; Access is allowed to a conforming code segment
+                        ;; Access is allowed to a non-conforming code segment
                         ;; when RPL <= CPL (numerically) and CPL = DPL.
                         (and (<= sel-rpl cpl)
                              (equal cpl dpl))))
@@ -826,7 +826,7 @@ indirectly with a memory location \(m16:16 or m16:32 or m16:64\).</p>"
              ((when (or (and ;; Conforming code segment
                          (equal c-bit 1)
                          (not (<= cs-dpl cpl)))
-                        (and ;; Conforming code segment
+                        (and ;; Non-conforming code segment
                          (equal c-bit 0)
                          (not (eql cs-dpl cpl)))))
               (!!fault-fresh :gp cs-sel-index ;; #GP(selector)

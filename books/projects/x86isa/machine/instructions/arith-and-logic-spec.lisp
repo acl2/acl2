@@ -94,7 +94,7 @@
            (#.*OP-CMP* ;; 8
             ;; We will re-use the SUB specification here.
             (,gpr-sub-spec-fn dst src input-rflags))
-           (#.*OP-XADD* ;; 0
+           (#.*OP-XADD* ;; 38
             (,gpr-xadd-spec-fn dst src input-rflags))
            (otherwise
             ;; The guard will prevent us from reaching here.
