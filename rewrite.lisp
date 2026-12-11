@@ -16342,6 +16342,44 @@ its attachment is ignored during proofs"))))
                (collect-0-ary-hyps (cdr type-alist))))
         (t (collect-0-ary-hyps (cdr type-alist)))))
 
+(defun assumption-with-vars-p (assumptions)
+
+; Assumptions is a list of assumption records.  We return t if a variable
+; occurs in the :term of one of them or in a term of its :type-alist.
+
+  (cond ((endp assumptions) nil)
+        ((or (free-varsp (access assumption (car assumptions) :term) nil)
+             (free-varsp-lst (strip-cars (access assumption (car assumptions)
+                                                 :type-alist))
+                             nil))
+         t)
+        (t (assumption-with-vars-p (cdr assumptions)))))
+
+(defun rewrite-lambda-object-assumption-warning (evg rewritten-body ttree
+                                                     wrld)
+
+; Evg is a well-formed quoted lambda object whose body has been rewritten to
+; rewritten-body using the runes in ttree, but the rewrite has been rejected
+; because it made an assumption that mentions a variable.  See
+; rewrite-lambda-object.
+
+; Note: Wrld is used in the expansion of warning$-cw1.
+
+  (let ((state-vars (default-state-vars nil)))
+    (warning$-cw1 'rewrite-lambda-object
+                  "rewrite-lambda-object"
+                  "The body of the well-formed (and tame) lambda ~
+                   object~%~Y01rewrote to~%~Y21which was rejected because ~
+                   the rewriting forced a hypothesis (see :DOC force and :DOC ~
+                   case-split) that mentions a variable, either directly or ~
+                   in the context in which it was forced.  The following ~
+                   runes were used to produce this rejected object: ~X31.  ~
+                   See :DOC rewrite-lambda-object."
+                  evg
+                  nil
+                  `(lambda ,(lambda-object-formals evg) ,rewritten-body)
+                  (merge-sort-runes (all-runes-in-ttree ttree nil)))))
+
 ; Essay on Rewriting Quoted Constants
 
 ; ACL2 (and Nqthm before it) never rewrote quoted constants.  In the days
@@ -23558,7 +23596,26 @@ its attachment is ignored during proofs"))))
                                    wrld
                                    temp-ttree1
                                    (backchain-limit wrld :ts))
-                        (mv step-limit temp-rewritten-body temp-ttree1)))
+                        (cond
+                         ((and (not (equal temp-rewritten-body body))
+                               (assumption-with-vars-p
+                                (tagged-objects 'assumption temp-ttree1)))
+
+; The rewriting forced (or split on) a hypothesis that mentions a variable,
+; typically a formal of evg, in its :term or :type-alist.  But that variable is
+; unrelated to any variable of the same name in the goal, where the assumption
+; would be used: for example, a case-split hypothesis is added to the goal
+; clause, and an unrewritten forced hypothesis is later rewritten using the
+; goal's linear arithmetic facts.  So we reject the rewrite, by returning the
+; original body.  Variable-free assumptions, such as forced warrants, mean the
+; same thing in the goal as in body, so we allow them.
+
+                          (prog2$ (rewrite-lambda-object-assumption-warning
+                                   evg temp-rewritten-body temp-ttree1 wrld)
+                                  (mv step-limit body nil)))
+                         (t (mv step-limit
+                                temp-rewritten-body
+                                temp-ttree1)))))
                      (mv step-limit
                          (clean-up-dirty-lambda-object-body
                           :all

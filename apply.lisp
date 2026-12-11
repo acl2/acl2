@@ -872,7 +872,7 @@
 ; objects in :FN slots.  Calls of fn are not considered.  Like
 ; executable-tamep, this function does not assume that x is a term.
 
-  (declare (xargs :mode :program))
+  (declare (xargs :mode :program :measure (acl2-count x)))
   (cond ((atom x) nil)
         ((eq (car x) 'quote) nil)
         ((symbolp (car x))
@@ -893,7 +893,7 @@
 ; Ilks is a list of ilks for args, or else t or nil, meaning that all ilks are
 ; nil.
 
-  (declare (xargs :mode :program))
+  (declare (xargs :mode :program :measure (acl2-count args)))
   (cond ((atom args) nil)
         (t (or (let ((ilk (and (consp ilks) (car ilks)))
                      (arg (car args)))

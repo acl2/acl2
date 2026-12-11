@@ -70161,6 +70161,11 @@ Restrictions
       recursively must occur as the first argument of a [30m[47mloop$[0m[0m scion
       and [3mnot[0m in some arbitrary scion,
 
+    * apart from such calls in quoted [30m[47mlambda[0m[0m objects, [3mfn[0m must not be called
+      by way of [30m[47m[apply$][0m[0m or [30m[47m[ev$][0m[0m, for example by [30m[47m(apply$ 'fn (list
+      x))[0m[0m or [30m[47m(ev$ '(fn x) alist)[0m[0m, since such calls generate no
+      measure conjectures,
+
     * there is at least one recursive call of [3mfn[0m inside a quoted [30m[47mlambda[0m[0m
       object which means that the [30m[47mloop$-recursion t[0m[0m declaration was
       actually necessary, and
@@ -107576,6 +107581,14 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
   [community-book] [30m[47msystem/tests/implies-not-nil.lisp[0m[0m.  Thanks to
   Grant Jurgensen for supplying the bug fix.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  in the rewriting of quoted [30m[47m[lambda][0m[0m objects (see
+  [rewrite-lambda-object]): a [force]d or [30m[47m[case-split][0m[0m hypothesis
+  about a formal of the [30m[47mlambda[0m[0m object could be treated as a
+  hypothesis about a variable of the same name in the goal.  For an
+  example, see [community-book]
+  [30m[47msystem/tests/quoted-lambda-forced-hyp.lisp[0m[0m.
+
   Fixed a [proof-builder] soundness bug that failed to require [force]d
   hypotheses to be proved when an application of the [30m[47m:s[0m[0m command found
   a contradiction in the assumptions governing the current subterm.
@@ -107648,6 +107661,13 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
   [community-book] [30m[47msystem/tests/do-mv-capture.lisp[0m[0m.
 
   Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed a function [30m[47mf[0m[0m defined with [loop$-recursion] to call
+  itself through [30m[47m[apply$][0m[0m or [30m[47m[ev$][0m[0m, as in [30m[47m(apply$ 'f (list x))[0m[0m,
+  although no measure conjecture was generated for such a call.  For
+  an example, see [community-book]
+  [30m[47msystem/tests/loop-recursion-quoted-self.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
   for [30m[47m[loop$][0m[0m expressions of the form [30m[47m(loop$ ... when test collect
   it)[0m[0m (or similarly with [30m[47msum[0m[0m or [30m[47mappend[0m[0m).  Logically [30m[47mit[0m[0m is an ordinary
   variable there, but evaluation used the value of [30m[47mtest[0m[0m for [30m[47mit[0m[0m, as in
@@ -107690,6 +107710,12 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
   analogous to the one discussed immediately above for [30m[47m[lambda][0m[0m
   objects but instead pertaining to [30m[47m[loop$][0m[0m expressions.  See
   [community-book] [30m[47msystem/tests/loop-alist-stripped-holders.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  in the induction schemes suggested by [30m[47mdo$[0m[0m terms, which mishandled
+  alist keys that are not legal variables, such as strings.  For an
+  example, see [community-book]
+  [30m[47msystem/tests/do-induction-non-variable-keys.lisp[0m[0m.
 
   Fixed an error that could be inappropriately caused by running
   [30m[47m[apply$][0m[0m on a [30m[47m[lambda$][0m[0m expression from within a [30m[47m:[0m[0m[30m[47m[program][0m[0m-mode
@@ -133164,20 +133190,24 @@ What Happens After Rewriting a [30m[47mLambda[0m[0m Body
   [30m[47mlambda[0m[0m with the rewritten body, [30m[47m(lambda([0m[0m[3mv1...vn[0m[30m[47m)[0m[0m[3mb'[0m[30m[47m)[0m[0m, or to ignore
   the rewrite and return the original (unrewritten) object.  ACL2
   ignores the rewrite and returns the original [30m[47mlambda[0m[0m object if any
-  of the following three cases obtains:
+  of the following four cases obtains:
 
     * (a) [3mb'[0m contains variables other than the [30m[47mlambda[0m[0m formals [3mv1,...,vn[0m,
 
-    * (b) [3mb'[0m is not tame, or
+    * (b) [3mb'[0m is not tame,
 
     * (c) some function symbol appearing in [3mb'[0m has no warrant hypothesis in
-      the goal clause but forcing is disabled (see [30m[47m[force][0m[0m).
+      the goal clause but forcing is disabled (see [30m[47m[force][0m[0m), or
+
+    * (d) producing [3mb'[0m required forcing a hypothesis (see [30m[47m[force][0m[0m and
+      [30m[47m[case-split][0m[0m) that mentions a variable, either directly or in
+      the context in which it was forced.
 
   In all cases, the rewriter prints a [30m[47m\"rewrite-lambda-object\"[0m[0m warning
   when the rewritten body is different from the original one but the
   rewrite is rejected.  The warning message displays the before and
   after [30m[47mlambda[0m[0m objects, lists the rewrite rules used, and explains
-  which of the three conditions above was violated.  However, this
+  which of the four conditions above was violated.  However, this
   message is only printed once per [30m[47mlambda[0m[0m object per proof attempt
   because otherwise the presence of a [30m[47mlambda[0m[0m object that rewrites
   inappropriately will litter the output with repeated warnings.
@@ -133192,7 +133222,11 @@ What Happens After Rewriting a [30m[47mLambda[0m[0m Body
   perhaps better because it means all the ``usual'' rewriting is
   done, normalizing terms as expected.  Condition (c) can be
   addressed by using [30m[47mdefwarrant[0m[0m to issue a warrant for the offending
-  function symbol and enabling forcing (see [30m[47m[force][0m[0m).
+  function symbol and enabling forcing (see [30m[47m[force][0m[0m).  Condition (d)
+  prevents a forced hypothesis about the [30m[47mlambda[0m[0m formals from being
+  treated as a hypothesis about variables of the goal that have the
+  same names; disabling the rule with the forced hypothesis is
+  recommended.
 
   The warning message noted above can become annoying.  You may turn
   these warnings off with [30m[47m([0m[0m[30m[47m[toggle-inhibit-warning][0m[0m

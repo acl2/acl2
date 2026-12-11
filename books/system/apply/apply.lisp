@@ -333,6 +333,38 @@
 (local
  (encapsulate nil
 
+; The following progn was added after tree-occur-eq and
+; quoted-fn-in-fn-or-expr-slotp[-lst] were used in the definition of
+; guess-ilks-alist.
+   (progn
+
+     (verify-termination tree-occur-eq)
+
+     (verify-termination quoted-fn-in-fn-or-expr-slotp)
+
+     (make-flag ffnnamep-flag ffnnamep)
+
+     (defthm-ffnnamep-flag
+; Thanks to AI for discovering that (symbolp fn) is needed here, but term need
+; not satisfy termp and l need not satisfy term-listp.
+       (defthm tree-occur-eq-when-ffnnamep
+         (implies (and (symbolp fn)
+                       (ffnnamep fn term))
+                  (tree-occur-eq fn term))
+         :flag ffnnamep)
+       (defthm tree-occur-eq-when-ffnnamep-lst
+         (implies (and (symbolp fn)
+                       (ffnnamep-lst fn l))
+                  (tree-occur-eq fn l))
+         :flag ffnnamep-lst))
+
+     (defthm lemma-1
+       (implies (and (symbolp fn)
+                     (termp term wrld)
+                     (ffnnamep fn term))
+                (tree-occur-eq fn term)))
+     )
+
 ; To define check-ilks in :logic mode and to reason about guess-ilks-alist, we
 ; have to verify the termination of some :program mode functions that otherwise
 ; don't have to be in :logic mode.
@@ -576,7 +608,8 @@
    (defthm-checker
 
      (defthm guess-ilks-alist-correct
-       (implies (and (null
+       (implies (and (symbolp fn)
+                     (null
                       (mv-nth 0 (guess-ilks-alist fn new-badge term
                                                   ilk wrld alist)))
                      (alist-okp term formals new-badge alist wrld)
@@ -593,7 +626,8 @@
        :flag guess-ilks-alist)
 
      (defthm guess-ilks-alist-list-correct
-       (implies (and (null
+       (implies (and (symbolp fn)
+                     (null
                       (mv-nth 0 (guess-ilks-alist-list fn new-badge terms
                                                        ilks wrld alist)))
                      (alist-okp-list terms formals new-badge alist wrld)

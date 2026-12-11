@@ -110699,6 +110699,13 @@ it."
  @('system/tests/implies-not-nil.lisp').  Thanks to Grant Jurgensen for
  supplying the bug fix.</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug in the
+ rewriting of quoted @(tsee lambda) objects (see @(see rewrite-lambda-object)):
+ a @(see force)d or @(tsee case-split) hypothesis about a formal of the
+ @('lambda') object could be treated as a hypothesis about a variable of the
+ same name in the goal.  For an example, see @(see community-book)
+ @('system/tests/quoted-lambda-forced-hyp.lisp').</p>
+
  <p>Fixed a @(see proof-builder) soundness bug that failed to require @(see
  force)d hypotheses to be proved when an application of the @(':s') command
  found a contradiction in the assumptions governing the current
@@ -133374,22 +133381,27 @@ work on <tt>(q x)</tt>.</p>
   rewritten body, @('(lambda(')<i>v1...vn</i>@(')')<i>b'</i>@(')'), or to
   ignore the rewrite and return the original (unrewritten) object.  ACL2
   ignores the rewrite and returns the original @('lambda') object if any of the
-  following three cases obtains:</p>
+  following four cases obtains:</p>
 
   <ul>
   <li>(a) <i>b'</i> contains variables other than
   the @('lambda') formals <i>v1,...,vn</i>,</li>
 
-  <li>(b) <i>b'</i> is not tame, or</li>
+  <li>(b) <i>b'</i> is not tame,</li>
 
   <li>(c) some function symbol appearing in <i>b'</i> has no warrant
-  hypothesis in the goal clause but forcing is disabled (see @(tsee force)).</li>
+  hypothesis in the goal clause but forcing is disabled (see @(tsee force)),
+  or</li>
+
+  <li>(d) producing <i>b'</i> required forcing a hypothesis (see @(tsee force)
+  and @(tsee case-split)) that mentions a variable, either directly or in the
+  context in which it was forced.</li>
   </ul>
 
   <p>In all cases, the rewriter prints a @('\"rewrite-lambda-object\"') warning
   when the rewritten body is different from the original one but the rewrite is
   rejected.  The warning message displays the before and after @('lambda')
-  objects, lists the rewrite rules used, and explains which of the three
+  objects, lists the rewrite rules used, and explains which of the four
   conditions above was violated.  However, this message is only printed once
   per @('lambda') object per proof attempt because otherwise the presence of a
   @('lambda') object that rewrites inappropriately will litter the output with
@@ -133404,7 +133416,10 @@ work on <tt>(q x)</tt>.</p>
   latter response is perhaps better because it means all the ``usual''
   rewriting is done, normalizing terms as expected.  Condition (c) can be
   addressed by using @('defwarrant') to issue a warrant for the offending
-  function symbol and enabling forcing (see @(tsee force)).</p>
+  function symbol and enabling forcing (see @(tsee force)).  Condition (d)
+  prevents a forced hypothesis about the @('lambda') formals from being treated
+  as a hypothesis about variables of the goal that have the same names;
+  disabling the rule with the forced hypothesis is recommended.</p>
 
   <p>The warning message noted above can become annoying.  You may turn these
   warnings off with @('(')@(tsee toggle-inhibit-warning)
