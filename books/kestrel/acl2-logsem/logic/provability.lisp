@@ -198,8 +198,8 @@
   (xdoc::topstring
    (xdoc::p
     "We formalize the judgment @($\\Phi \\vdash \\phi$) (see @(see provability))
-     as @('(provablep phiset phi)'),
-     where @('phiset') is @($\\Phi$)
+     as @('(provablep axioms phi)'),
+     where @('axioms') is @($\\Phi$)
      and @('phi') is @($\\phi$).")
    (xdoc::p
     "The @('from-axiom') inference rule is implied by [PDL:2].
@@ -233,87 +233,87 @@
     "The @('nil') and @('cons') inference rules are structural:
      they lift provability to lists of formulas."))
 
-  :preds ((provablep phiset phi
-                     :guard (and (form-setp phiset) (formp phi)))
-          (provablesp phiset phis
-                      :guard (and (form-setp phiset) (form-listp phis))))
+  :preds ((provablep axioms phi
+                     :guard (and (form-setp axioms) (formp phi)))
+          (provablesp axioms phis
+                      :guard (and (form-setp axioms) (form-listp phis))))
 
   :irules
 
-  ((from-axiom ((form-setp phiset)
-                (set::in phi phiset))
-               (provablep phiset phi))
+  ((from-axiom ((form-setp axioms)
+                (set::in phi axioms))
+               (provablep axioms phi))
 
-   (from-builtin-formula-axiom ((form-setp phiset)
+   (from-builtin-formula-axiom ((form-setp axioms)
                                 (member-equal phi (formula-axioms)))
-                               (provablep phiset phi))
+                               (provablep axioms phi))
 
-   (from-builtin-term-axiom ((form-setp phiset)
+   (from-builtin-term-axiom ((form-setp axioms)
                              (member-equal term (term-axioms)))
-                            (provablep phiset (form-term term)))
+                            (provablep axioms (form-term term)))
 
-   (propositional ((form-setp phiset)
+   (propositional ((form-setp axioms)
                    (formp phi))
-                  (provablep phiset (form-or (form-not phi) phi)))
+                  (provablep axioms (form-or (form-not phi) phi)))
 
-   (expansion ((form-setp phiset)
+   (expansion ((form-setp axioms)
                (formp phi1)
                (formp phi2)
-               (provablep phiset phi2))
-              (provablep phiset (form-or phi1 phi2)))
+               (provablep axioms phi2))
+              (provablep axioms (form-or phi1 phi2)))
 
-   (contraction ((form-setp phiset)
+   (contraction ((form-setp axioms)
                  (formp phi)
-                 (provablep phiset (form-or phi phi)))
-                (provablep phiset phi))
+                 (provablep axioms (form-or phi phi)))
+                (provablep axioms phi))
 
-   (associativity ((form-setp phiset)
+   (associativity ((form-setp axioms)
                    (formp phi1)
                    (formp phi2)
                    (formp phi3)
-                   (provablep phiset (form-or phi1 (form-or phi2 phi3))))
-                  (provablep phiset (form-or (form-or phi1 phi2) phi3)))
+                   (provablep axioms (form-or phi1 (form-or phi2 phi3))))
+                  (provablep axioms (form-or (form-or phi1 phi2) phi3)))
 
-   (cut ((form-setp phiset)
+   (cut ((form-setp axioms)
          (formp phi1)
          (formp phi2)
          (formp phi3)
-         (provablep phiset (form-or phi1 phi2))
-         (provablep phiset (form-or (form-not phi1) phi3)))
-        (provablep phiset (form-or phi2 phi3)))
+         (provablep axioms (form-or phi1 phi2))
+         (provablep axioms (form-or (form-not phi1) phi3)))
+        (provablep axioms (form-or phi2 phi3)))
 
-   (instantiation ((form-setp phiset)
+   (instantiation ((form-setp axioms)
                    (formp phi)
                    (lsubstp subst)
-                   (provablep phiset phi))
-                  (provablep phiset (form-subst subst phi)))
+                   (provablep axioms phi))
+                  (provablep axioms (form-subst subst phi)))
 
-   (equality-func ((form-setp phiset)
+   (equality-func ((form-setp axioms)
                    (lsymp f)
                    (natp n))
-                  (provablep phiset (axiom-schema-equality-for-functions f n)))
+                  (provablep axioms (axiom-schema-equality-for-functions f n)))
 
-   (induction ((form-setp phiset)
+   (induction ((form-setp axioms)
                (ltermp p)
                (lterm-listp qs)
                (lsubst-list-listp substss)
                (ltermp m)
                (equal (len qs) (len substss))
-               (provablep phiset (induction-base p qs))
-               (provablesp phiset (induction-steps p qs substss))
-               (provablep phiset (induction-ordinal m))
-               (provablesp phiset (induction-measures m qs substss)))
-              (provablep phiset (form-term p)))
+               (provablep axioms (induction-base p qs))
+               (provablesp axioms (induction-steps p qs substss))
+               (provablep axioms (induction-ordinal m))
+               (provablesp axioms (induction-measures m qs substss)))
+              (provablep axioms (form-term p)))
 
-   (nil ((form-setp phiset))
-        (provablesp phiset nil))
+   (nil ((form-setp axioms))
+        (provablesp axioms nil))
 
-   (cons ((form-setp phiset)
+   (cons ((form-setp axioms)
           (formp phi)
           (form-listp phis)
-          (provablep phiset phi)
-          (provablesp phiset phis))
-         (provablesp phiset (cons phi phis))))
+          (provablep axioms phi)
+          (provablesp axioms phis))
+         (provablesp axioms (cons phi phis))))
 
   :guard-hints
   (("Goal" :in-theory (enable* provability-definition-validp-defs)))
@@ -332,27 +332,27 @@
 
   (defthm-provablep-proof-validp-clique-flag
     (defthmd form-setp-and-formp-when-provablep-proof-validp
-      (implies (provablep-proof-validp proof _phiset _phi)
-               (and (form-setp _phiset)
+      (implies (provablep-proof-validp proof _axioms _phi)
+               (and (form-setp _axioms)
                     (formp _phi)))
       :flag provablep-proof-validp)
     (defthmd form-setp-and-form-listp-when-provablesp-proof-validp
-      (implies (provablesp-proof-validp proof _phiset _phis)
-               (and (form-setp _phiset)
+      (implies (provablesp-proof-validp proof _axioms _phis)
+               (and (form-setp _axioms)
                     (form-listp _phis)))
       :flag provablesp-proof-validp)
     :hints
     (("Goal" :in-theory (enable* provability-definition-validp-defs))))
 
   (defruled form-setp-and-formp-when-provablep
-    (implies (provablep phiset phi)
-             (and (form-setp phiset)
+    (implies (provablep axioms phi)
+             (and (form-setp axioms)
                   (formp phi)))
     :enable (provablep form-setp-and-formp-when-provablep-proof-validp))
 
   (defruled form-setp-and-form-listp-when-provablesp
-    (implies (provablesp phiset phis)
-             (and (form-setp phiset)
+    (implies (provablesp axioms phis)
+             (and (form-setp axioms)
                   (form-listp phis)))
     :enable (provablesp
              form-setp-and-form-listp-when-provablesp-proof-validp)))
@@ -377,26 +377,26 @@
      up to the fixing of the variables in the rules proved via fixing."))
 
   (defruled provablep-propositional!
-    (implies (form-setp phiset)
-             (provablep phiset (form-or (form-not phi) phi)))
+    (implies (form-setp axioms)
+             (provablep axioms (form-or (form-not phi) phi)))
     :use (:instance provablep-propositional (phi (form-fix phi))))
 
   (defruled provablep-expansion!
-    (implies (provablep phiset phi2)
-             (provablep phiset (form-or phi1 phi2)))
+    (implies (provablep axioms phi2)
+             (provablep axioms (form-or phi1 phi2)))
     :use (:instance provablep-expansion (phi1 (form-fix phi1)))
     :enable form-setp-and-formp-when-provablep)
 
   (defruled provablep-contraction!
     (implies (and (formp phi)
-                  (provablep phiset (form-or phi phi)))
-             (provablep phiset phi))
+                  (provablep axioms (form-or phi phi)))
+             (provablep axioms phi))
     :use provablep-contraction
     :enable form-setp-and-formp-when-provablep)
 
   (defruled provablep-associativity!
-    (implies (provablep phiset (form-or phi1 (form-or phi2 phi3)))
-             (provablep phiset (form-or (form-or phi1 phi2) phi3)))
+    (implies (provablep axioms (form-or phi1 (form-or phi2 phi3)))
+             (provablep axioms (form-or (form-or phi1 phi2) phi3)))
     :use (:instance provablep-associativity
                     (phi1 (form-fix phi1))
                     (phi2 (form-fix phi2))
@@ -404,9 +404,9 @@
     :enable form-setp-and-formp-when-provablep)
 
   (defruled provablep-cut!
-    (implies (and (provablep phiset (form-or phi1 phi2))
-                  (provablep phiset (form-or (form-not phi1) phi3)))
-             (provablep phiset (form-or phi2 phi3)))
+    (implies (and (provablep axioms (form-or phi1 phi2))
+                  (provablep axioms (form-or (form-not phi1) phi3)))
+             (provablep axioms (form-or phi2 phi3)))
     :use (:instance provablep-cut
                     (phi1 (form-fix phi1))
                     (phi2 (form-fix phi2))
@@ -414,25 +414,25 @@
     :enable form-setp-and-formp-when-provablep)
 
   (defruled provablep-instantiation!
-    (implies (provablep phiset phi)
-             (provablep phiset (form-subst subst phi)))
+    (implies (provablep axioms phi)
+             (provablep axioms (form-subst subst phi)))
     :use (:instance provablep-instantiation (subst (lsubst-fix subst)))
     :enable form-setp-and-formp-when-provablep)
 
   (defruled provablep-equality-func!
-    (implies (form-setp phiset)
-             (provablep phiset (axiom-schema-equality-for-functions f n)))
+    (implies (form-setp axioms)
+             (provablep axioms (axiom-schema-equality-for-functions f n)))
     :use (:instance provablep-equality-func
                     (f (lsym-fix f))
                     (n (nfix n))))
 
   (defruled provablep-induction!
     (implies (and (equal (len qs) (len substss))
-                  (provablep phiset (induction-base p qs))
-                  (provablesp phiset (induction-steps p qs substss))
-                  (provablep phiset (induction-ordinal m))
-                  (provablesp phiset (induction-measures m qs substss)))
-             (provablep phiset (form-term p)))
+                  (provablep axioms (induction-base p qs))
+                  (provablesp axioms (induction-steps p qs substss))
+                  (provablep axioms (induction-ordinal m))
+                  (provablesp axioms (induction-measures m qs substss)))
+             (provablep axioms (form-term p)))
     :use (:instance provablep-induction
                     (p (lterm-fix p))
                     (qs (lterm-list-fix qs))
@@ -441,9 +441,9 @@
     :enable form-setp-and-formp-when-provablep)
 
   (defruled provablesp-cons!
-    (implies (and (provablep phiset phi)
-                  (provablesp phiset phis))
-             (provablesp phiset (cons phi phis)))
+    (implies (and (provablep axioms phi)
+                  (provablesp axioms phis))
+             (provablesp axioms (cons phi phis)))
     :use provablesp-cons
     :enable (form-setp-and-formp-when-provablep
              form-setp-and-form-listp-when-provablesp)))
