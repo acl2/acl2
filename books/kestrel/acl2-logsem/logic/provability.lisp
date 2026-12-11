@@ -198,7 +198,7 @@
   (xdoc::topstring
    (xdoc::p
     "We formalize the judgment @($\\Phi \\vdash \\phi$) (see @(see provability))
-     as @('(provablep axioms theorem)'),
+     as @('(theoremp axioms theorem)'),
      where @('axioms') is @($\\Phi$)
      and @('theorem') is @($\\phi$).")
    (xdoc::p
@@ -228,70 +228,70 @@
      captures the homonymous rule of inference in [PDL:11].
      The quantification over the induction steps and measure conditions
      is realized via a companion provability predicate on lists,
-     namely @('provablesp').")
+     namely @('theoremsp').")
    (xdoc::p
     "The @('nil') and @('cons') inference rules are structural:
      they lift provability to lists of formulas."))
 
-  :preds ((provablep axioms theorem
-                     :guard (and (form-setp axioms) (formp theorem)))
-          (provablesp axioms theorems
-                      :guard (and (form-setp axioms) (form-listp theorems))))
+  :preds ((theoremp axioms theorem
+                    :guard (and (form-setp axioms) (formp theorem)))
+          (theoremsp axioms theorems
+                     :guard (and (form-setp axioms) (form-listp theorems))))
 
   :irules
 
   ((from-axiom ((form-setp axioms)
                 (set::in form axioms))
-               (provablep axioms form))
+               (theoremp axioms form))
 
    (from-builtin-formula-axiom ((form-setp axioms)
                                 (member-equal form (formula-axioms)))
-                               (provablep axioms form))
+                               (theoremp axioms form))
 
    (from-builtin-term-axiom ((form-setp axioms)
                              (member-equal term (term-axioms)))
-                            (provablep axioms (form-term term)))
+                            (theoremp axioms (form-term term)))
 
    (propositional ((form-setp axioms)
                    (formp form))
-                  (provablep axioms (form-or (form-not form) form)))
+                  (theoremp axioms (form-or (form-not form) form)))
 
    (expansion ((form-setp axioms)
                (formp form1)
                (formp form2)
-               (provablep axioms form2))
-              (provablep axioms (form-or form1 form2)))
+               (theoremp axioms form2))
+              (theoremp axioms (form-or form1 form2)))
 
    (contraction ((form-setp axioms)
                  (formp form)
-                 (provablep axioms (form-or form form)))
-                (provablep axioms form))
+                 (theoremp axioms (form-or form form)))
+                (theoremp axioms form))
 
    (associativity ((form-setp axioms)
                    (formp form1)
                    (formp form2)
                    (formp form3)
-                   (provablep axioms (form-or form1 (form-or form2 form3))))
-                  (provablep axioms (form-or (form-or form1 form2) form3)))
+                   (theoremp axioms (form-or form1 (form-or form2 form3))))
+                  (theoremp axioms (form-or (form-or form1 form2) form3)))
 
    (cut ((form-setp axioms)
          (formp form1)
          (formp form2)
          (formp form3)
-         (provablep axioms (form-or form1 form2))
-         (provablep axioms (form-or (form-not form1) form3)))
-        (provablep axioms (form-or form2 form3)))
+         (theoremp axioms (form-or form1 form2))
+         (theoremp axioms (form-or (form-not form1) form3)))
+        (theoremp axioms (form-or form2 form3)))
 
    (instantiation ((form-setp axioms)
                    (formp form)
                    (lsubstp subst)
-                   (provablep axioms form))
-                  (provablep axioms (form-subst subst form)))
+                   (theoremp axioms form))
+                  (theoremp axioms (form-subst subst form)))
 
    (equality-func ((form-setp axioms)
                    (lsymp f)
                    (natp n))
-                  (provablep axioms (axiom-schema-equality-for-functions f n)))
+                  (theoremp axioms (axiom-schema-equality-for-functions f n)))
 
    (induction ((form-setp axioms)
                (ltermp p)
@@ -299,21 +299,21 @@
                (lsubst-list-listp substss)
                (ltermp m)
                (equal (len qs) (len substss))
-               (provablep axioms (induction-base p qs))
-               (provablesp axioms (induction-steps p qs substss))
-               (provablep axioms (induction-ordinal m))
-               (provablesp axioms (induction-measures m qs substss)))
-              (provablep axioms (form-term p)))
+               (theoremp axioms (induction-base p qs))
+               (theoremsp axioms (induction-steps p qs substss))
+               (theoremp axioms (induction-ordinal m))
+               (theoremsp axioms (induction-measures m qs substss)))
+              (theoremp axioms (form-term p)))
 
    (nil ((form-setp axioms))
-        (provablesp axioms nil))
+        (theoremsp axioms nil))
 
    (cons ((form-setp axioms)
           (formp form)
           (form-listp forms)
-          (provablep axioms form)
-          (provablesp axioms forms))
-         (provablesp axioms (cons form forms))))
+          (theoremp axioms form)
+          (theoremsp axioms forms))
+         (theoremsp axioms (cons form forms))))
 
   :guard-hints
   (("Goal" :in-theory (enable* provability-definition-validp-defs)))
@@ -330,32 +330,32 @@
   (local (in-theory (enable formp-when-member-of-formula-axioms
                             ltermp-when-member-of-term-axioms)))
 
-  (defthm-provablep-proof-validp-clique-flag
-    (defthmd form-setp-and-formp-when-provablep-proof-validp
-      (implies (provablep-proof-validp proof _axioms _theorem)
+  (defthm-theoremp-proof-validp-clique-flag
+    (defthmd form-setp-and-formp-when-theoremp-proof-validp
+      (implies (theoremp-proof-validp proof _axioms _theorem)
                (and (form-setp _axioms)
                     (formp _theorem)))
-      :flag provablep-proof-validp)
-    (defthmd form-setp-and-form-listp-when-provablesp-proof-validp
-      (implies (provablesp-proof-validp proof _axioms _theorems)
+      :flag theoremp-proof-validp)
+    (defthmd form-setp-and-form-listp-when-theoremsp-proof-validp
+      (implies (theoremsp-proof-validp proof _axioms _theorems)
                (and (form-setp _axioms)
                     (form-listp _theorems)))
-      :flag provablesp-proof-validp)
+      :flag theoremsp-proof-validp)
     :hints
     (("Goal" :in-theory (enable* provability-definition-validp-defs))))
 
-  (defruled form-setp-and-formp-when-provablep
-    (implies (provablep axioms form)
+  (defruled form-setp-and-formp-when-theoremp
+    (implies (theoremp axioms form)
              (and (form-setp axioms)
                   (formp form)))
-    :enable (provablep form-setp-and-formp-when-provablep-proof-validp))
+    :enable (theoremp form-setp-and-formp-when-theoremp-proof-validp))
 
-  (defruled form-setp-and-form-listp-when-provablesp
-    (implies (provablesp axioms forms)
+  (defruled form-setp-and-form-listp-when-theoremsp
+    (implies (theoremsp axioms forms)
              (and (form-setp axioms)
                   (form-listp forms)))
-    :enable (provablesp
-             form-setp-and-form-listp-when-provablesp-proof-validp)))
+    :enable (theoremsp
+             form-setp-and-form-listp-when-theoremsp-proof-validp)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -376,74 +376,74 @@
     "The proof trees for these rules are the same as the weaker variants,
      up to the fixing of the variables in the rules proved via fixing."))
 
-  (defruled provablep-propositional!
+  (defruled theoremp-propositional!
     (implies (form-setp axioms)
-             (provablep axioms (form-or (form-not form) form)))
-    :use (:instance provablep-propositional (form (form-fix form))))
+             (theoremp axioms (form-or (form-not form) form)))
+    :use (:instance theoremp-propositional (form (form-fix form))))
 
-  (defruled provablep-expansion!
-    (implies (provablep axioms form2)
-             (provablep axioms (form-or form1 form2)))
-    :use (:instance provablep-expansion (form1 (form-fix form1)))
-    :enable form-setp-and-formp-when-provablep)
+  (defruled theoremp-expansion!
+    (implies (theoremp axioms form2)
+             (theoremp axioms (form-or form1 form2)))
+    :use (:instance theoremp-expansion (form1 (form-fix form1)))
+    :enable form-setp-and-formp-when-theoremp)
 
-  (defruled provablep-contraction!
+  (defruled theoremp-contraction!
     (implies (and (formp form)
-                  (provablep axioms (form-or form form)))
-             (provablep axioms form))
-    :use provablep-contraction
-    :enable form-setp-and-formp-when-provablep)
+                  (theoremp axioms (form-or form form)))
+             (theoremp axioms form))
+    :use theoremp-contraction
+    :enable form-setp-and-formp-when-theoremp)
 
-  (defruled provablep-associativity!
-    (implies (provablep axioms (form-or form1 (form-or form2 form3)))
-             (provablep axioms (form-or (form-or form1 form2) form3)))
-    :use (:instance provablep-associativity
+  (defruled theoremp-associativity!
+    (implies (theoremp axioms (form-or form1 (form-or form2 form3)))
+             (theoremp axioms (form-or (form-or form1 form2) form3)))
+    :use (:instance theoremp-associativity
                     (form1 (form-fix form1))
                     (form2 (form-fix form2))
                     (form3 (form-fix form3)))
-    :enable form-setp-and-formp-when-provablep)
+    :enable form-setp-and-formp-when-theoremp)
 
-  (defruled provablep-cut!
-    (implies (and (provablep axioms (form-or form1 form2))
-                  (provablep axioms (form-or (form-not form1) form3)))
-             (provablep axioms (form-or form2 form3)))
-    :use (:instance provablep-cut
+  (defruled theoremp-cut!
+    (implies (and (theoremp axioms (form-or form1 form2))
+                  (theoremp axioms (form-or (form-not form1) form3)))
+             (theoremp axioms (form-or form2 form3)))
+    :use (:instance theoremp-cut
                     (form1 (form-fix form1))
                     (form2 (form-fix form2))
                     (form3 (form-fix form3)))
-    :enable form-setp-and-formp-when-provablep)
+    :enable form-setp-and-formp-when-theoremp)
 
-  (defruled provablep-instantiation!
-    (implies (provablep axioms form)
-             (provablep axioms (form-subst subst form)))
-    :use (:instance provablep-instantiation (subst (lsubst-fix subst)))
-    :enable form-setp-and-formp-when-provablep)
+  (defruled theoremp-instantiation!
+    (implies (theoremp axioms form)
+             (theoremp axioms (form-subst subst form)))
+    :use (:instance theoremp-instantiation (subst (lsubst-fix subst)))
+    :enable form-setp-and-formp-when-theoremp)
 
-  (defruled provablep-equality-func!
+  (defruled theoremp-equality-func!
     (implies (form-setp axioms)
-             (provablep axioms (axiom-schema-equality-for-functions f n)))
-    :use (:instance provablep-equality-func
+             (theoremp axioms (axiom-schema-equality-for-functions f n)))
+    :use (:instance theoremp-equality-func
                     (f (lsym-fix f))
                     (n (nfix n))))
 
-  (defruled provablep-induction!
+  (defruled theoremp-induction!
     (implies (and (equal (len qs) (len substss))
-                  (provablep axioms (induction-base p qs))
-                  (provablesp axioms (induction-steps p qs substss))
-                  (provablep axioms (induction-ordinal m))
-                  (provablesp axioms (induction-measures m qs substss)))
-             (provablep axioms (form-term p)))
-    :use (:instance provablep-induction
+                  (theoremp axioms (induction-base p qs))
+                  (theoremsp axioms (induction-steps p qs substss))
+                  (theoremp axioms (induction-ordinal m))
+                  (theoremsp axioms (induction-measures m qs substss)))
+             (theoremp axioms (form-term p)))
+    :use (:instance theoremp-induction
                     (p (lterm-fix p))
                     (qs (lterm-list-fix qs))
                     (substss (lsubst-list-list-fix substss))
                     (m (lterm-fix m)))
-    :enable form-setp-and-formp-when-provablep)
+    :enable form-setp-and-formp-when-theoremp)
 
-  (defruled provablesp-cons!
-    (implies (and (provablep axioms form)
-                  (provablesp axioms forms))
-             (provablesp axioms (cons form forms)))
-    :use provablesp-cons
-    :enable (form-setp-and-formp-when-provablep
-             form-setp-and-form-listp-when-provablesp)))
+  (defruled theoremsp-cons!
+    (implies (and (theoremp axioms form)
+                  (theoremsp axioms forms))
+             (theoremsp axioms (cons form forms)))
+    :use theoremsp-cons
+    :enable (form-setp-and-formp-when-theoremp
+             form-setp-and-form-listp-when-theoremsp)))
