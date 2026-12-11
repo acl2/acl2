@@ -62,6 +62,10 @@
 (include-book "decomposition-constraints")
 (include-book "expansion-factors")
 (include-book "identifier-closure")
+(include-book "identifier-syntax")
+(include-book "identifier-profiles")
+(include-book "immutable-identifiers")
+(include-book "whitespace-and-syntax")
 (include-book "quick-check")
 (include-book "quick-check-theorems")
 (include-book "quick-check-algorithm")
@@ -114,16 +118,36 @@
 (include-book "lowercase")
 (include-book "uppercase")
 (include-book "alphabetic")
+(include-book "soft-dotted")
+(include-book "ideographic")
+(include-book "ideographic-description")
+(include-book "hex-digits")
+(include-book "punctuation-properties")
+(include-book "diacritics-and-extenders")
+(include-book "math")
+(include-book "grapheme-base")
+(include-book "logical-order-exception")
+(include-book "modifier-combining-marks")
 (include-book "cased")
 (include-book "case-ignorable")
 (include-book "case-mappings")
 (include-book "case-pairs")
 (include-book "case-conversions")
+(include-book "case-conversion-properties")
+(include-book "special-casing-tables")
+(include-book "casing-contexts")
+(include-book "tailored-case-conversions")
 (include-book "case-folding")
+(include-book "turkic-case-folding")
+(include-book "case-folding-by-case-mappings")
 (include-book "nfkc-case-folding")
 (include-book "case-detection")
+(include-book "string-case-detection")
 (include-book "caseless-matching")
 (include-book "case-folding-across-versions")
+(include-book "identifier-comparison")
+(include-book "identifier-case-closure")
+(include-book "hashtag-identifiers")
 (include-book "variation-sequences")
 (include-book "emoji-sequences")
 (include-book "east-asian-width-tables")
@@ -205,6 +229,26 @@
       with the exact difference between them,
       and the two properties of the mathematical notation profile:
       see @(see id-properties) and @(see id-compat-math).")
+    (xdoc::li
+     "The identifier syntax of [UAX #31] for any lexical classes,
+      which can have characters that stand only in the middle of an identifier,
+      with the proof that the recognizer accepts what the grammar derives;
+      the default classes, the optional characters and
+      two of the standard profiles:
+      see @(see identifier-syntax) and @(see identifier-profiles).")
+    (xdoc::li
+     "Immutable identifiers, which are the same in every version of Unicode,
+      with their relation to the default identifiers
+      and to the names of XML:
+      see @(see immutable-identifiers).")
+    (xdoc::li
+     "The classes of the characters of white space,
+      the check that the characters of identifiers, of white space
+      and of syntax are disjoint, and operators as identifiers:
+      see @(see whitespace-and-syntax).")
+    (xdoc::li
+     "Hashtag identifiers and their comparison:
+      see @(see hashtag-identifiers).")
     (xdoc::li
      "The @('Script') and @('Script_Extensions') properties,
       which say which writing system a character belongs to:
@@ -292,6 +336,16 @@
       are derived from @('ID_Start') and @('ID_Continue'):
       see @(see identifier-closure) and @(see xid-derivation).")
     (xdoc::li
+     "The comparison of identifiers under a normalization form
+      and under case folding,
+      as equivalent identifiers or as identifiers that are filtered,
+      with the code points that full case folding changes
+      and that do not have @('Changes_When_Casefolded');
+      and the proof that the lowercase, the uppercase and the case folding
+      of an identifier are identifiers:
+      see @(see identifier-comparison)
+      and @(see identifier-case-closure).")
+    (xdoc::li
      "The code points that the normalization forms leave alone
       and across which they do not reach,
       which is what a language needs to know about its delimiters:
@@ -363,9 +417,31 @@
       and that the properties are what the Standard defines:
       see @(see case-mappings), @(see case-conversions)
       and @(see case-detection).
+      The proofs that these conversions change only cased characters
+      and that converting twice to lowercase or to uppercase
+      is converting once,
+      with a string that the conversion to titlecase changes twice:
+      see @(see case-conversion-properties).
+      The predicates that say whether a string as a whole
+      is lowercase, uppercase, titlecase, case-folded or cased,
+      with the proofs of how the properties decide them:
+      see @(see string-case-detection).
       The case pairs, with the proof that they are stable
       from a version to the next:
       see @(see case-pairs).")
+    (xdoc::li
+     "The conversions of a string to lowercase, to uppercase
+      and to titlecase tailored for Lithuanian, Turkish and Azerbaijani,
+      with the four casing contexts that they use
+      and the @('Soft_Dotted') property,
+      which says which letters, such as i and j,
+      have a dot that an accent above replaces,
+      and with the proofs that each conversion is the default one
+      on a string without the few characters
+      that have mappings for the language,
+      and that the conversions for Azerbaijani are those for Turkish:
+      see @(see tailored-case-conversions), @(see casing-contexts)
+      and @(see soft-dotted).")
     (xdoc::li
      "The @('East_Asian_Width') property of East Asian Width,
       which says how wide characters are in East Asian legacy sets,
@@ -395,7 +471,17 @@
       and that so do its uppercase and titlecase mappings
       except for U+0131 LATIN SMALL LETTER DOTLESS I;
       and the four kinds of caseless matching of strings:
-      see @(see case-folding) and @(see caseless-matching).")
+      see @(see case-folding) and @(see caseless-matching).
+      The case foldings for Turkic languages,
+      with the proof that they are the default ones
+      but for two letters:
+      see @(see turkic-case-folding).
+      The comparison of strings by the simple uppercase mapping
+      followed by the simple lowercase mapping,
+      with the proof that it makes the same strings equal
+      as the simple case folding,
+      apart from five characters, and six in Unicode 18.0.0:
+      see @(see case-folding-by-case-mappings).")
     (xdoc::li
      "The case folding with normalization of identifiers:
       the mappings @('NFKC_Casefold') and @('NFKC_Simple_Casefold'),
@@ -465,6 +551,44 @@
       such as a fraction, a Roman numeral or an ideograph:
       see @(see numeric-properties).")
     (xdoc::li
+     "The @('Ideographic') property,
+      which says which characters are ideographs
+      of Chinese, Japanese, Korean or Vietnamese,
+      or of another writing system related to Chinese,
+      and the @('Unified_Ideograph') property,
+      which gives the exact set of the unified ideographs
+      of Chinese, Japanese and Korean:
+      see @(see ideographic).
+      The @('Radical') property and the three properties
+      of the operators of the Ideographic Description Sequences:
+      see @(see ideographic-description).")
+    (xdoc::li
+     "The @('ASCII_Hex_Digit') and @('Hex_Digit') properties,
+      which give the hexadecimal digits:
+      see @(see hex-digits).")
+    (xdoc::li
+     "The @('Dash'), @('Hyphen'), @('Quotation_Mark'),
+      @('Terminal_Punctuation') and @('Sentence_Terminal') properties,
+      which say what a punctuation character is for:
+      see @(see punctuation-properties).")
+    (xdoc::li
+     "The @('Diacritic') and @('Extender') properties:
+      see @(see diacritics-and-extenders).")
+    (xdoc::li
+     "The @('Math') property,
+      which gives the characters of mathematical notation,
+      with the proof of how it is derived:
+      see @(see math).")
+    (xdoc::li
+     "The @('Logical_Order_Exception') property,
+      which gives the vowels of four scripts of Southeast Asia
+      that are stored before the consonant that begins their syllable,
+      and the @('Modifier_Combining_Mark') property,
+      which gives the Arabic combining marks
+      that an algorithm of Unicode Arabic Mark Rendering may reorder:
+      see @(see logical-order-exception)
+      and @(see modifier-combining-marks).")
+    (xdoc::li
      "The @('Block') property: see @(see blocks).")
     (xdoc::li
      "The names of the characters,
@@ -501,6 +625,9 @@
       from the @('Indic_Syllabic_Category') property:
       see @(see indic-conjunct-break-derivation)
       and @(see indic-syllabic-category-property).
+      The @('Grapheme_Base') property,
+      with the proof of how it is derived:
+      see @(see grapheme-base).
       The clusters of canonically equivalent texts
       are canonically equivalent, except with one character:
       see @(see grapheme-clusters-of-canonical-equivalents).
@@ -750,6 +877,37 @@
       @('kestrel/unicode/word-break'),
       which is the part for @(tsee code-point-word-break).")
     (xdoc::li
+     "@('kestrel/unicode/ideographic') for @(tsee ideographic-p)
+      and @(tsee unified-ideograph-p),
+      which loads @('general-category') for its theorems,
+      and @('kestrel/unicode/ideographic-description')
+      for @(tsee radical-p), @(tsee ids-unary-operator-p),
+      @(tsee ids-binary-operator-p) and @(tsee ids-trinary-operator-p),
+      which loads @('ideographic').")
+    (xdoc::li
+     "@('kestrel/unicode/hex-digits')
+      for @(tsee hex-digit-p) and @(tsee ascii-hex-digit-p),
+      which loads none of the other books of properties.")
+    (xdoc::li
+     "@('kestrel/unicode/punctuation-properties')
+      for @(tsee dash-p), @(tsee hyphen-p), @(tsee quotation-mark-p),
+      @(tsee terminal-punctuation-p) and @(tsee sentence-terminal-p),
+      @('kestrel/unicode/diacritics-and-extenders')
+      for @(tsee diacritic-p) and @(tsee extender-p),
+      and @('kestrel/unicode/math')
+      for @(tsee math-p) and @(tsee other-math-p).
+      Each loads @('general-category') for its theorems.")
+    (xdoc::li
+     "@('kestrel/unicode/grapheme-base') for @(tsee grapheme-base-p),
+      which loads @('grapheme-extend').")
+    (xdoc::li
+     "@('kestrel/unicode/logical-order-exception')
+      for @(tsee logical-order-exception-p)
+      and @('kestrel/unicode/modifier-combining-marks')
+      for @(tsee modifier-combining-mark-p).
+      Each loads @('general-category') and @('scripts'),
+      and the second also loads @('combining-classes').")
+    (xdoc::li
      "@('kestrel/unicode/case-mappings')
       for @(tsee uppercase-mapping), @(tsee lowercase-mapping),
       @(tsee titlecase-mapping) and the simple case mappings,
@@ -759,10 +917,29 @@
       @(tsee to-titlecase) and @(tsee to-titlecase-word),
       which loads @('case-mappings'), @('cased'), @('case-ignorable')
       and @('word-boundaries');
+      @('kestrel/unicode/case-conversion-properties')
+      for the theorems about converting twice
+      and about the characters that are not cased,
+      which loads @('case-folding');
+      @('kestrel/unicode/tailored-case-conversions')
+      for @(tsee to-lowercase-for-language),
+      @(tsee to-uppercase-for-language)
+      and @(tsee to-titlecase-for-language),
+      which loads @('case-conversions')
+      and @('kestrel/unicode/casing-contexts'),
+      the part for the four casing contexts,
+      which loads @('kestrel/unicode/soft-dotted'),
+      the part for @(tsee soft-dotted-p), and @('combining-classes');
       @('kestrel/unicode/case-folding')
       for @(tsee full-case-folding), @(tsee simple-case-folding)
       and @(tsee to-casefold),
       which loads @('case-conversions');
+      @('kestrel/unicode/turkic-case-folding')
+      for @(tsee to-turkic-casefold) and @(tsee to-turkic-simple-casefold),
+      which loads @('case-folding') and @('normalization');
+      @('kestrel/unicode/case-folding-by-case-mappings')
+      for @(tsee to-simple-lowercase-of-uppercase),
+      which loads @('case-folding');
       @('kestrel/unicode/nfkc-case-folding')
       for @(tsee nfkc-casefold), @(tsee nfkc-simple-casefold),
       @(tsee changes-when-nfkc-casefolded-p) and @(tsee to-nfkc-casefold),
@@ -771,6 +948,9 @@
       @('kestrel/unicode/case-detection')
       for @(tsee changes-when-lowercased-p) and the other four properties,
       which loads @('case-folding') and @('normalization');
+      @('kestrel/unicode/string-case-detection')
+      for @(tsee lowercase-string-p) and the other four predicates,
+      which loads @('case-detection');
       @('kestrel/unicode/caseless-matching')
       for @(tsee caseless-match-p) and the other three kinds of matching,
       which loads @('nfkc-case-folding') and @('xid');
@@ -870,6 +1050,40 @@
       and for the derivation of @('XID_Start') and @('XID_Continue').
       It loads @('xid'), @('id') and @('normalization').")
     (xdoc::li
+     "@('kestrel/unicode/identifier-syntax')
+      for @(tsee identifier-syntax-p) and @(tsee identifier-classes),
+      which loads no table;
+      @('kestrel/unicode/identifier-profiles')
+      for @(tsee default-identifier-classes),
+      @(tsee optional-characters-profile) and the other profiles,
+      which loads @('identifier-syntax'), @('xid'), @('id'),
+      @('id-compat-math') and @('default-ignorable');
+      @('kestrel/unicode/immutable-identifiers')
+      for @(tsee immutable-identifier-p),
+      and @('kestrel/unicode/whitespace-and-syntax')
+      for @(tsee pattern-white-space-class),
+      @(tsee lexical-sets-disjoint-p) and @(tsee operator-identifier-p);
+      each of these two loads @('identifier-profiles'),
+      @('pattern-white-space'), @('pattern-syntax')
+      and @('general-category').
+      @('kestrel/unicode/hashtag-identifiers')
+      for @(tsee hashtag-identifier-p)
+      and @(tsee hashtag-identifiers-match-p),
+      which loads @('identifier-syntax'), @('xid'), @('emoji')
+      and @('nfkc-case-folding').")
+    (xdoc::li
+     "@('kestrel/unicode/identifier-comparison')
+      for @(tsee equivalent-normalized-identifiers-p),
+      @(tsee filtered-normalized-identifier-p)
+      and the same two for case folding.
+      It loads @('identifier-profiles'), @('identifier-closure'),
+      @('caseless-matching'), @('string-case-detection')
+      and @('quick-check-algorithm-theorems').
+      @('kestrel/unicode/identifier-case-closure') for the theorems
+      that the case conversions and the case foldings of an identifier
+      are identifiers.
+      It loads @('xid'), @('case-conversions') and @('case-folding').")
+    (xdoc::li
      "@('kestrel/unicode/quick-check') for the quick check properties.")
     (xdoc::li
      "@('kestrel/unicode/quick-check-theorems') for the theorems
@@ -926,6 +1140,12 @@
    (xdoc::p
     "A model of a language whose identifiers follow [UAX #31]
      typically needs @('xid');
+     @('identifier-profiles') if its identifiers
+     have other characters than the default ones,
+     or characters that stand only in the middle;
+     @('identifier-comparison') if it compares identifiers
+     under a normalization form or under case folding,
+     or allows only those that are in such a form;
      @('normalization') if it normalizes or compares identifiers,
      and then @('identifier-closure') for the theorems
      that what it normalizes is still an identifier,
@@ -1012,7 +1232,9 @@
      have been compared with those of the ICU library too,
      the grapheme clusters and the words of random strings
      with those of the ICU library and of a Rust crate,
-     the conversions of random strings to titlecase
+     the conversions of random strings to titlecase,
+     their conversions tailored for a language,
+     their case foldings for Turkic languages
      and their toNFKC_Casefold
      with those of the ICU library,
      the restriction levels of random strings
@@ -1033,7 +1255,8 @@
      [UAX #24] is Unicode Script Property,
      [UAX #29] is Unicode Text Segmentation,
      [UAX #31] is Unicode Identifiers and Syntax,
-     and [UAX #44] is the Unicode Character Database.
+     [UAX #44] is the Unicode Character Database
+     and [UAX #53] is Unicode Arabic Mark Rendering.
      [UTS #n] refers to the Unicode Technical Standard with that number:
      [UTS #39] is Unicode Security Mechanisms,
      [UTS #46] is Unicode IDNA Compatibility Processing,
@@ -1049,7 +1272,12 @@
     (xdoc::ahref "https://unicode.org/policies/stability_policy.html"
                  "Unicode Character Encoding Stability Policies")
     ", which say what will not change in later versions of the standard;
-     its policies are cited by their names.")
+     its policies are cited by their names.
+     [XML] refers to "
+    (xdoc::ahref "https://www.w3.org/TR/xml/"
+                 "Extensible Markup Language (XML) 1.0 (Fifth Edition)")
+    ", a Recommendation of the World Wide Web Consortium,
+     with which [UAX #31] compares its identifiers.")
    (xdoc::p
     "[unicode-width] and [unicode-security] refer to two libraries
      for the Rust programming language, which the Rust compiler uses.
@@ -1072,7 +1300,7 @@
      see @(see unicode-coverage).")
    (xdoc::p
     "Each topic of this library says where its definitions come from:
-     a document of Unicode, a Request for Comments,
+     a document of Unicode, a Request for Comments, [XML],
      or one of the two libraries above, cited as above;
      or this library itself, for a notion of its own,
      and then the topic says so.
@@ -1090,6 +1318,13 @@
                     id-properties
                     normalization
                     identifier-closure
+                    identifier-syntax
+                    identifier-profiles
+                    immutable-identifiers
+                    whitespace-and-syntax
+                    hashtag-identifiers
+                    identifier-comparison
+                    identifier-case-closure
                     identifier-status
                     confusables
                     confusable-detection

@@ -1,6 +1,6 @@
 ; Built-Ins Library
 ;
-; Copyright (C) 2023 Kestrel Institute (http://www.kestrel.edu)
+; Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
 ;
 ; License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
 ;
@@ -17,6 +17,8 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; (depends-on "build/ground-zero-theory.certdep" :dir :system)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; First, we go through the ACL2 world
 ; and collect all the names introduced by events.
@@ -344,25 +346,17 @@
 ; where <topic> describes a type or function.
 
 (defconst *builtin-defaxiom/defthm-logical-connectives*
-  '(iff-is-an-equivalence
+  '(booleanp-equal
+    iff-is-an-equivalence
     iff-implies-equal-implies-1
     iff-implies-equal-implies-2
     iff-implies-equal-not))
 
 (defconst *builtin-defaxiom/defthm-booleans*
-  '(boolean-listp-cons
+  '(booleanp-compound-recognizer
+    boolean-listp-cons
     boolean-listp-forward
-    boolean-listp-forward-to-symbol-listp
-    booleanp-<
-    booleanp-acl2-numberp
-    booleanp-complex-rationalp
-    booleanp-compound-recognizer
-    booleanp-consp
-    booleanp-equal
-    booleanp-integerp
-    booleanp-rationalp
-    booleanp-stringp
-    booleanp-symbolp))
+    boolean-listp-forward-to-symbol-listp))
 
 (defconst *builtin-defaxiom/defthm-cons-pairs*
   '(car-cdr-elim
@@ -374,10 +368,16 @@
     default-car
     default-cdr
     cons-car-cdr
-    consp-cons))
+    consp-cons
+    booleanp-consp))
 
 (defconst *builtin-defaxiom/defthm-numbers*
-  '(closure
+  '(booleanp-acl2-numberp
+    booleanp-complex-rationalp
+    booleanp-rationalp
+    booleanp-integerp
+    acl2-numberp-definition
+    closure
     associativity-of-+
     commutativity-of-+
     unicity-of-0
@@ -387,6 +387,7 @@
     unicity-of-1
     inverse-of-*
     distributivity
+    booleanp-<
     <-on-others
     zero
     trichotomy
@@ -454,9 +455,7 @@
     commutativity-2-of-+
     fold-consts-in-+
     distributivity-of-minus-over-+
-    pos-listp-forward-to-integer-listp
-    natp-char-code
-    acl2-numberp-definition))
+    pos-listp-forward-to-integer-listp))
 
 (defconst *builtin-defaxiom/defthm-dfs*
   '(stringp-df-string
@@ -546,6 +545,7 @@
     characterp-tab
     characterp-rubout
     characterp-return
+    natp-char-code
     char-code-linear
     code-char-type
     code-char-char-code-is-identity
@@ -586,7 +586,8 @@
     true-listp-explode-atom))
 
 (defconst *builtin-defaxiom/defthm-strings*
-  '(coerce-inverse-1
+  '(booleanp-stringp
+    coerce-inverse-1
     coerce-inverse-2
     character-listp-coerce
     completion-of-coerce
@@ -605,11 +606,12 @@
     string<-l-asymmetric
     string<-l-transitive
     string<-l-trichotomy
-    stringp-symbol-name
     stringp-coerce-to-string))
 
 (defconst *builtin-defaxiom/defthm-symbols*
-  '(stringp-symbol-package-name
+  '(booleanp-symbolp
+    stringp-symbol-package-name
+    stringp-symbol-name
     symbolp-intern-in-package-of-symbol
     symbolp-pkg-witness
     intern-in-package-of-symbol-symbol-name

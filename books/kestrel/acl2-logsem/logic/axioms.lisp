@@ -215,8 +215,16 @@
   (xdoc::topstring
    (xdoc::p
     "This is axiom 11 in [PDL:9.3].
-     It has no corresponding definition in [impl],
-     where @(tsee acl2-numberp) is a @(see primitive)."))
+     It has no corresponding function definition in [impl],
+     where @(tsee acl2-numberp) is a @(see primitive);
+     but it has a corresponding axiom @('acl2-numberp-definition') in [impl],
+     which is phrased with @(tsee equal) (i.e. as a term).")
+   (xdoc::p
+    "Axiom @('booleanp-acl2-numberp') in [impl]
+     should be derivable from this axiom,
+     @(tsee axiom-booleanp-complex-rationalp), and
+     @(tsee axiom-booleanp-rationalp);
+     we plan to prove that."))
   (form-eq (.acl2-numberp (?x))
            (.or$ (.complex-rationalp (?x)) (.rationalp (?x)))))
 
@@ -478,7 +486,7 @@
      and is isomorphic to the definition of @(tsee length) in [impl]."))
   (form-eq (.length (?x))
            (.if (.stringp (?x))
-                (.len (.coerce (?x) (quote-symbol (lisp-lsym "LIST"))))
+                (.len (.coerce (?x) (qsym-list)))
                 (.len (?x)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -657,29 +665,115 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define axiom-boolean-valued-functions ()
+(define axiom-booleanp-complex-rationalp ()
   :returns (term ltermp)
-  :short "Boolean-valuedness of some functions."
+  :short "Boolean-valuedness of @(tsee complex-rationalp)."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is axiom 10 in [PDL:9.2],
-     while [impl] only has @('booleanp-characterp'),
-     which corresponds to one conjunct.")
+    "This is the first conjunct of axiom 10 in [PDL:9.2],
+     and axiom @('booleanp-complex-rationalp') in [impl]."))
+  (.booleanp (.complex-rationalp (?x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-booleanp-rationalp ()
+  :returns (term ltermp)
+  :short "Boolean-valuedness of @(tsee rationalp)."
+  :long
+  (xdoc::topstring
    (xdoc::p
-    "The conjunct for @(tsee equal) may be redundant,
-     given @(tsee axiom-equal-def-t) and @(tsee axiom-equal-def-nil).
-     We may also need to add conjuncts for more functions
-     that do not have defining axioms."))
-  (.and$ (.booleanp (.complex-rationalp (?x)))
-         (.booleanp (.rationalp (?x)))
-         (.booleanp (.integerp (?x)))
-         (.booleanp (.equal (?x) (?y)))
-         (.booleanp (.consp (?x)))
-         (.booleanp (.symbolp (?x)))
-         (.booleanp (.stringp (?x)))
-         (.booleanp (.characterp (?x)))
-         (.booleanp (.< (?x) (?y)))))
+    "This is the second conjunct of axiom 10 in [PDL:9.2],
+     and axiom @('booleanp-rationalp') in [impl]."))
+  (.booleanp (.rationalp (?x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-booleanp-integerp ()
+  :returns (term ltermp)
+  :short "Boolean-valuedness of @(tsee integerp)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the third conjunct of axiom 10 in [PDL:9.2],
+     and axiom @('booleanp-integerp') in [impl]."))
+  (.booleanp (.integerp (?x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-booleanp-equal ()
+  :returns (term ltermp)
+  :short "Boolean-valuedness of @(tsee equal)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the fourth conjunct of axiom 10 in [PDL:9.2],
+     and axiom @('booleanp-equal') in [impl].")
+   (xdoc::p
+    "This axiom should be redundant,
+     given @(tsee axiom-equal-def-t) and @(tsee axiom-equal-def-nil);
+     we plan to prove that."))
+  (.booleanp (.equal (?x) (?y))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-booleanp-consp ()
+  :returns (term ltermp)
+  :short "Boolean-valuedness of @(tsee consp)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the fifth conjunct of axiom 10 in [PDL:9.2],
+     and axiom @('booleanp-consp') in [impl]."))
+  (.booleanp (.consp (?x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-booleanp-symbolp ()
+  :returns (term ltermp)
+  :short "Boolean-valuedness of @(tsee symbolp)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the sixth conjunct of axiom 10 in [PDL:9.2],
+     and axiom @('booleanp-symbolp') in [impl]."))
+  (.booleanp (.symbolp (?x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-booleanp-stringp ()
+  :returns (term ltermp)
+  :short "Boolean-valuedness of @(tsee stringp)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the seventh conjunct of axiom 10 in [PDL:9.2],
+     and axiom @('booleanp-stringp') in [impl]."))
+  (.booleanp (.stringp (?x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-booleanp-characterp ()
+  :returns (term ltermp)
+  :short "Boolean-valuedness of @(tsee characterp)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the eighth conjunct of axiom 10 in [PDL:9.2],
+     and axiom @('booleanp-characterp') in [impl]."))
+  (.booleanp (.characterp (?x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-booleanp-< ()
+  :returns (term ltermp)
+  :short "Boolean-valuedness of less-than."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the ninth conjunct of axiom 10 in [PDL:9.2],
+     and axiom @('booleanp-<') in [impl]."))
+  (.booleanp (.< (?x) (?y))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1175,9 +1269,8 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is axiom 45 in [PDL:9.5].
-     It has no corresponding axiom in [impl],
-     where this fact is built into type sets."))
+    "This is axiom 45 in [PDL:9.5],
+     and axiom @('consp-cons') in [impl]."))
   (.consp (.cons (?x) (?y))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1228,9 +1321,9 @@
   (xdoc::topstring
    (xdoc::p
     "This is axiom 49 in [PDL:9.6],
-     while [impl] only has @('char-code-linear'),
-     which corresponds to the last conjunct;
-     the other two conjuncts are built into type sets."))
+     while [impl] has two axioms:
+     @('natp-char-code'), which corresponds to the first two conjuncts;
+     and @('char-code-linear'), which corresponds to the last conjunct."))
   (.and$ (.integerp (.char-code (?x)))
          (.<= (.zero) (.char-code (?x)))
          (.< (.char-code (?x)) (quote-nat 256))))
@@ -1286,8 +1379,7 @@
     "This is axiom 54 in [PDL:9.6],
      and axiom @('coerce-inverse-1') in [impl]."))
   (.implies (.character-listp (?x))
-            (.equal (.coerce (.coerce (?x) (.string))
-                             (quote-symbol (lisp-lsym "LIST")))
+            (.equal (.coerce (.coerce (?x) (.string)) (qsym-list))
                     (?x))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1301,21 +1393,19 @@
     "This is axiom 55 in [PDL:9.6],
      and axiom @('coerce-inverse-2') in [impl]."))
   (.implies (.stringp (?x))
-            (.equal (.coerce (.coerce (?x) (quote-symbol (lisp-lsym "LIST")))
-                             (.string))
+            (.equal (.coerce (.coerce (?x) (qsym-list)) (.string))
                     (?x))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define axiom-stringp-coerce ()
+(define axiom-stringp-coerce-to-string ()
   :returns (term ltermp)
   :short "Type of @(tsee coerce) to strings."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is axiom 56 in [PDL:9.6].
-     It has no corresponding axiom in [impl],
-     where this fact is built into type sets."))
+    "This is axiom 56 in [PDL:9.6],
+     and axiom @('stringp-coerce-to-string') in [impl]."))
   (.stringp (.coerce (?x) (.string))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1329,7 +1419,7 @@
     "This is axiom 57 in [PDL:9.6],
      and essentially axiom @('character-listp-coerce') in [impl]
      (except that the latter uses the variable @('str') instead of @('x'))."))
-  (.character-listp (.coerce (?x) (quote-symbol (lisp-lsym "LIST")))))
+  (.character-listp (.coerce (?x) (qsym-list))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1372,7 +1462,7 @@
 
 (define axiom-nil-symbol ()
   :returns (term ltermp)
-  :short "Link between the @('nil') logical constant
+  :short "Link between the @('nil') logic constant
           and the @('nil') quoted constant abbreviation."
   :long
   (xdoc::topstring
@@ -1383,14 +1473,13 @@
      it has evolved since [PDL] was written.
      This axiom is related to axiom @('nil-is-not-circular') in [impl],
      which uses the symbol @('string') instead of the package witness."))
-  (.equal (.nil)
-          (quote-symbol (lisp-lsym "NIL"))))
+  (.equal (.nil) (qsym-nil)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define axiom-string-symbol ()
   :returns (term ltermp)
-  :short "Link between the @('string') logical constant
+  :short "Link between the @('string') logic constant
           and the @('string') quoted constant abbreviation."
   :long
   (xdoc::topstring
@@ -1402,23 +1491,31 @@
      This axiom is related to axiom @('string-is-not-circular') in [impl],
      which uses @('(intern-in-package-of-symbol 0 0)')
      instead of the package witness."))
-  (.equal (.string)
-          (quote-symbol (lisp-lsym "STRING"))))
+  (.equal (.string) (qsym-string)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define axiom-stringp-symbol-name-and-package-name ()
+(define axiom-stringp-symbol-name ()
   :returns (term ltermp)
-  :short "Type of @(tsee symbol-name) and @(tsee symbol-package-name)."
+  :short "Type of @(tsee symbol-name)."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is axiom 60 in [PDL:9.7],
-     while [impl] only has @('stringp-symbol-package-name'),
-     which corresponds to the second conjunct;
-     the first conjunct is built into type sets."))
-  (.and$ (.stringp (.symbol-name (?x)))
-         (.stringp (.symbol-package-name (?x)))))
+    "This is the first conjunct of axiom 60 in [PDL:9.7],
+     and axiom @('stringp-symbol-name') in [impl]."))
+  (.stringp (.symbol-name (?x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define axiom-stringp-symbol-package-name ()
+  :returns (term ltermp)
+  :short "Type of @(tsee symbol-package-name)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the second conjunct of axiom 60 in [PDL:9.7],
+     and axiom @('stringp-symbol-package-name') in [impl]."))
+  (.stringp (.symbol-package-name (?x))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1776,9 +1873,9 @@
      (except that the latter uses @(tsee cond)
      instead of the outer @(tsee if))."))
   (.equal (.coerce (?x) (?y))
-          (.if (.equal (?y) (quote-symbol (lisp-lsym "LIST")))
+          (.if (.equal (?y) (qsym-list))
                (.if (.stringp (?x))
-                    (.coerce (?x) (quote-symbol (lisp-lsym "LIST")))
+                    (.coerce (?x) (qsym-list))
                     (.nil))
                (.coerce (.make-character-list (?x))
                         (.string)))))
@@ -2022,7 +2119,15 @@
 (define term-axioms ()
   :returns (terms lterm-listp)
   :short "List of all the axioms expressed as terms."
-  (list$ (axiom-boolean-valued-functions)
+  (list$ (axiom-booleanp-complex-rationalp)
+         (axiom-booleanp-rationalp)
+         (axiom-booleanp-integerp)
+         (axiom-booleanp-equal)
+         (axiom-booleanp-consp)
+         (axiom-booleanp-symbolp)
+         (axiom-booleanp-stringp)
+         (axiom-booleanp-characterp)
+         (axiom-booleanp-<)
          (axiom-disjoint-complex-rationalp-and-rationalp)
          (axiom-integer-implies-rational)
          (axiom-disjointness)
@@ -2065,13 +2170,14 @@
          (axiom-char-code-code-char-is-identity)
          (axiom-coerce-inverse-1)
          (axiom-coerce-inverse-2)
-         (axiom-stringp-coerce)
+         (axiom-stringp-coerce-to-string)
          (axiom-character-listp-coerce)
          (axiom-symbol-package-name-pkg-witness-name)
          (axiom-symbol-name-pkg-witness)
          (axiom-nil-symbol)
          (axiom-string-symbol)
-         (axiom-stringp-symbol-name-and-package-name)
+         (axiom-stringp-symbol-name)
+         (axiom-stringp-symbol-package-name)
          (axiom-symbolp-intern-in-package-of-symbol)
          (axiom-intern-in-package-of-symbol-symbol-name)
          (axiom-symbol-name-intern-in-package-of-symbol)

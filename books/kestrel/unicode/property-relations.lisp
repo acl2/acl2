@@ -29,6 +29,10 @@
 (include-book "identifier-status")
 (include-book "deprecated")
 (include-book "quick-check")
+(include-book "hex-digits")
+(include-book "ideographic")
+(include-book "ideographic-description")
+(include-book "decomposition-type")
 (include-book "range-operations")
 
 (local (include-book "std/lists/top" :dir :system)) ; for more DEFLIST theorems
@@ -77,7 +81,13 @@
       and every join control has it.")
     (xdoc::li
      "No prepended concatenation mark has it:
-      these are the format characters that are visible."))
+      these are the format characters that are visible.")
+    (xdoc::li
+     "It is what the Unicode Character Database derives it from:
+      the format characters, the variation selectors
+      and the code points of @('Other_Default_Ignorable_Code_Point'),
+      without some ranges and properties.
+      See @(see default-ignorable-derivation)."))
    (xdoc::p
     "About the @('Pattern_Syntax') property
      (see @(see pattern-syntax)):")
@@ -135,6 +145,21 @@
      (see @(see identifier-status)),
      whose types are defined in terms of other properties:
      see @(see identifier-type-relations).")
+   (xdoc::p
+    "About the decomposition mappings
+     (see @(tsee decomposition-mapping)):")
+   (xdoc::ul
+    (xdoc::li
+     "The code points that have @('Hex_Digit') are
+      those that have @('ASCII_Hex_Digit')
+      and those whose @('Decomposition_Type') is @('Wide')
+      and whose mapping is one of them.
+      See @(see hex-digit-relations).")
+    (xdoc::li
+     "A code point that has @('Unified_Ideograph') has no mapping,
+      and an ideographic code point that has a mapping
+      is mapped to one code point that has @('Unified_Ideograph').
+      See @(see ideograph-decompositions)."))
    (xdoc::p
     "These are proved by evaluation on the tables, for each version:
      so adding a version checks them for that version,
@@ -354,6 +379,222 @@
     :enable (prepended-concatenation-mark-p
              default-ignorable-p
              not-code-point-in-ranges-p-when-ranges-disjoint-from-ranges-p)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection default-ignorable-derivation
+  :short "@('Default_Ignorable_Code_Point') is
+          what the Unicode Character Database derives it from."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The file @('DerivedCoreProperties.txt') says, in each supported version,
+     that the property is generated from
+     the code points of @('Other_Default_Ignorable_Code_Point'),
+     those whose @('General_Category') is @('Cf') (@('Format'))
+     and the variation selectors,
+     without the code points of @('White_Space'),
+     without U+FFF9 to U+FFFB,
+     which are the interlinear annotation characters,
+     without U+13430 to U+13440,
+     and without the prepended concatenation marks.
+     The theorem @('default-ignorable-p-in-terms-of-other-properties')
+     is that statement.
+     It is proved by evaluation on the tables, for each version.
+     It is disabled by default:
+     it rewrites the property to other properties.")
+   (xdoc::p
+    "[UAX #44, Section 5.1, Table 9] gives the same derivation
+     with the range U+13430 to U+1343F,
+     which are the format characters of the Egyptian hieroglyphs,
+     where the file has U+13430 to U+13440.
+     The two give the same code points:
+     U+13440 EGYPTIAN HIEROGLYPH MIRROR HORIZONTALLY
+     is a nonspacing mark that is not a variation selector
+     and does not have @('Other_Default_Ignorable_Code_Point'),
+     so it is not among the code points
+     from which the range is taken away.
+     See the theorems
+     @('default-ignorable-p-in-terms-of-other-properties-as-in-uax44')
+     and @('default-ignorable-derivation-of-u+13440').")
+   (xdoc::p
+    "No code point of @('White_Space') is in the union,
+     in the supported versions:
+     see the theorem
+     @('default-ignorable-derivation-without-white-space').
+     So that part of the derivation takes nothing away in these versions."))
+
+  (defrulel default-ignorable-ranges-in-terms-of-other-properties
+    (equal (default-ignorable-ranges ver)
+           (ranges-difference
+            (ranges-difference
+             (ranges-difference
+              (ranges-difference
+               (ranges-union
+                (other-default-ignorable-ranges ver)
+                (ranges-union
+                 (general-category-ranges (general-category-format) ver)
+                 (variation-selector-ranges ver)))
+               (white-space-ranges ver))
+              (list (range #xFFF9 #xFFFB)))
+             (list (range #x13430 #x13440)))
+            (prepended-concatenation-mark-ranges ver)))
+    :enable (default-ignorable-ranges
+             other-default-ignorable-ranges
+             variation-selector-ranges
+             white-space-ranges
+             prepended-concatenation-mark-ranges
+             general-category-ranges
+             general-category-runs))
+
+  (defruled default-ignorable-p-in-terms-of-other-properties
+    (equal (default-ignorable-p cp ver)
+           (b* ((cp (code-point-fix cp)))
+             (and (or (other-default-ignorable-p cp ver)
+                      (equal (code-point-general-category cp ver)
+                             (general-category-format))
+                      (variation-selector-p cp ver))
+                  (not (white-space-p cp ver))
+                  (not (and (<= #xFFF9 cp) (<= cp #xFFFB)))
+                  (not (and (<= #x13430 cp) (<= cp #x13440)))
+                  (not (prepended-concatenation-mark-p cp ver)))))
+    :enable (default-ignorable-p
+             other-default-ignorable-p
+             variation-selector-p
+             white-space-p
+             prepended-concatenation-mark-p
+             code-point-in-general-category-ranges
+             code-point-in-ranges-p
+             code-point-in-range-p)
+    :disable ((:e general-category-format)))
+
+  (defrulel default-ignorable-derivation-of-u+13440-at-version-fix
+    (b* ((ver (version-fix ver)))
+      (and (not (other-default-ignorable-p #x13440 ver))
+           (equal (code-point-general-category #x13440 ver)
+                  (general-category-nonspacing-mark))
+           (not (variation-selector-p #x13440 ver))
+           (not (default-ignorable-p #x13440 ver))))
+    :rule-classes nil
+    :enable version-fix-in-terms-of-version-case)
+
+  (defrule default-ignorable-derivation-of-u+13440
+    (and (not (other-default-ignorable-p #x13440 ver))
+         (equal (code-point-general-category #x13440 ver)
+                (general-category-nonspacing-mark))
+         (not (variation-selector-p #x13440 ver))
+         (not (default-ignorable-p #x13440 ver)))
+    :rule-classes nil
+    :use default-ignorable-derivation-of-u+13440-at-version-fix)
+
+  (defrulel default-ignorable-ranges-in-terms-of-other-properties-as-in-uax44
+    (equal (default-ignorable-ranges ver)
+           (ranges-difference
+            (ranges-difference
+             (ranges-difference
+              (ranges-difference
+               (ranges-union
+                (other-default-ignorable-ranges ver)
+                (ranges-union
+                 (general-category-ranges (general-category-format) ver)
+                 (variation-selector-ranges ver)))
+               (white-space-ranges ver))
+              (list (range #xFFF9 #xFFFB)))
+             (list (range #x13430 #x1343F)))
+            (prepended-concatenation-mark-ranges ver)))
+    :enable (default-ignorable-ranges
+             other-default-ignorable-ranges
+             variation-selector-ranges
+             white-space-ranges
+             prepended-concatenation-mark-ranges
+             general-category-ranges
+             general-category-runs)
+    :disable default-ignorable-ranges-in-terms-of-other-properties)
+
+  (defruled default-ignorable-p-in-terms-of-other-properties-as-in-uax44
+    (equal (default-ignorable-p cp ver)
+           (b* ((cp (code-point-fix cp)))
+             (and (or (other-default-ignorable-p cp ver)
+                      (equal (code-point-general-category cp ver)
+                             (general-category-format))
+                      (variation-selector-p cp ver))
+                  (not (white-space-p cp ver))
+                  (not (and (<= #xFFF9 cp) (<= cp #xFFFB)))
+                  (not (and (<= #x13430 cp) (<= cp #x1343F)))
+                  (not (prepended-concatenation-mark-p cp ver)))))
+    :enable (default-ignorable-p
+             other-default-ignorable-p
+             variation-selector-p
+             white-space-p
+             prepended-concatenation-mark-p
+             code-point-in-general-category-ranges
+             code-point-in-ranges-p
+             code-point-in-range-p)
+    :disable ((:e general-category-format)
+              default-ignorable-ranges-in-terms-of-other-properties))
+
+  (defrulel white-space-ranges-disjoint-from-default-ignorable-sources
+    (and (ranges-disjoint-from-ranges-p
+          (white-space-ranges ver)
+          (other-default-ignorable-ranges ver))
+         (ranges-disjoint-from-ranges-p
+          (white-space-ranges ver)
+          (general-category-ranges (general-category-format) ver))
+         (ranges-disjoint-from-ranges-p
+          (white-space-ranges ver)
+          (variation-selector-ranges ver)))
+    :enable (other-default-ignorable-ranges
+             variation-selector-ranges
+             white-space-ranges
+             general-category-ranges
+             general-category-runs))
+
+  (defrule default-ignorable-derivation-without-white-space
+    (implies (white-space-p cp ver)
+             (and (not (other-default-ignorable-p cp ver))
+                  (not (equal (code-point-general-category cp ver)
+                              (general-category-format)))
+                  (not (variation-selector-p cp ver))))
+    :rule-classes nil
+    :enable (other-default-ignorable-p
+             variation-selector-p
+             white-space-p
+             equal-of-code-point-general-category
+             not-code-point-in-ranges-p-when-ranges-disjoint-from-ranges-p)
+    :disable ((:e general-category-format)))
+
+  (defrulel default-ignorable-derivation-examples-at-version-fix
+    (b* ((ver (version-fix ver)))
+      (and (default-ignorable-p #x200B ver)
+           (not (other-default-ignorable-p #x200B ver))
+           (equal (code-point-general-category #x200B ver)
+                  (general-category-format))
+           (not (default-ignorable-p #xFFF9 ver))
+           (equal (code-point-general-category #xFFF9 ver)
+                  (general-category-format))
+           (not (default-ignorable-p #x13430 ver))
+           (equal (code-point-general-category #x13430 ver)
+                  (general-category-format))
+           (not (default-ignorable-p #x0600 ver))
+           (prepended-concatenation-mark-p #x0600 ver)))
+    :rule-classes nil
+    :enable version-fix-in-terms-of-version-case)
+
+  (defrule default-ignorable-derivation-examples
+    (and (default-ignorable-p #x200B ver)
+         (not (other-default-ignorable-p #x200B ver))
+         (equal (code-point-general-category #x200B ver)
+                (general-category-format))
+         (not (default-ignorable-p #xFFF9 ver))
+         (equal (code-point-general-category #xFFF9 ver)
+                (general-category-format))
+         (not (default-ignorable-p #x13430 ver))
+         (equal (code-point-general-category #x13430 ver)
+                (general-category-format))
+         (not (default-ignorable-p #x0600 ver))
+         (prepended-concatenation-mark-p #x0600 ver))
+    :rule-classes nil
+    :use default-ignorable-derivation-examples-at-version-fix))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -946,6 +1187,260 @@
                (general-category-ranges (general-category-decimal-number)
                                         (version-fix ver))))
            (ver (version-fix ver))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection hex-digit-relations
+  :short "@('Hex_Digit') is @('ASCII_Hex_Digit')
+          and the code points whose @('Decomposition_Type') is @('Wide')
+          and whose mapping is a code point of @('ASCII_Hex_Digit')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "[UAX #44, Section 5.1, Table 9] describes @('Hex_Digit') as
+     the characters that commonly write hexadecimal numbers
+     and their compatibility equivalents
+     whose @('Decomposition_Type') is @('Wide').
+     The theorem @('hex-digit-p-in-terms-of-decomposition')
+     makes that exact, with @('ASCII_Hex_Digit') for the first part,
+     and it is checked on every code point, for each version.
+     It is disabled by default:
+     it rewrites the property to other properties.")
+   (xdoc::p
+    "The type matters.
+     U+FF10 FULLWIDTH DIGIT ZERO has the type @('Wide')
+     and the mapping U+0030, and it has @('Hex_Digit').
+     U+1D7CE MATHEMATICAL BOLD DIGIT ZERO has the type @('Font')
+     and the same mapping, and it does not have @('Hex_Digit').
+     U+FF27 FULLWIDTH LATIN CAPITAL LETTER G has the type @('Wide')
+     and the mapping U+0047, which is not a hexadecimal digit."))
+
+  (local
+   (define hex-ok ((cp code-point-p) (ver versionp))
+     :returns (yes/no booleanp)
+     (equal (hex-digit-p cp ver)
+            (or (ascii-hex-digit-p cp ver)
+                (b* (((mv & mapping) (decomposition-mapping cp ver)))
+                  (and (equal (code-point-decomposition-type cp ver)
+                              (decomposition-type-wide))
+                       (consp mapping)
+                       (not (consp (cdr mapping)))
+                       (ascii-hex-digit-p (car mapping) ver)))))
+     :hooks nil))
+
+  (local
+   (std::deflist hex-ok-listp (x ver)
+     :guard (and (code-point-listp x)
+                 (versionp ver))
+     (hex-ok x ver)))
+
+  (local (comp t)) ; GCL needs compiled recursion for the full code-point list.
+
+  (defrulel hex-ok-listp-of-all-code-points
+    (hex-ok-listp (all-code-points) (version-fix ver))
+    :enable (version-fix-in-terms-of-version-case
+             (:e all-code-points))
+    :disable hex-ok-listp-of-cons)
+
+  (defrulel hex-ok-holds
+    (hex-ok cp ver)
+    :rule-classes nil
+    :use (:instance hex-ok-when-member-equal-of-hex-ok-listp
+                    (acl2::a (code-point-fix cp))
+                    (x (all-code-points))
+                    (ver (version-fix ver)))
+    :enable hex-ok)
+
+  (defruled hex-digit-p-in-terms-of-decomposition
+    (equal (hex-digit-p cp ver)
+           (or (ascii-hex-digit-p cp ver)
+               (b* ((mapping (mv-nth 1 (decomposition-mapping cp ver))))
+                 (and (equal (code-point-decomposition-type cp ver)
+                             (decomposition-type-wide))
+                      (consp mapping)
+                      (not (consp (cdr mapping)))
+                      (ascii-hex-digit-p (car mapping) ver)))))
+    :enable hex-ok
+    :disable ((:e decomposition-type-wide))
+    :use hex-ok-holds)
+
+  (defrulel hex-digit-relations-examples-at-version-fix
+    (b* ((ver (version-fix ver)))
+      (and (hex-digit-p #xFF10 ver)
+           (equal (code-point-decomposition-type #xFF10 ver)
+                  (decomposition-type-wide))
+           (equal (mv-list 2 (decomposition-mapping #xFF10 ver))
+                  '(nil (#x0030)))
+           (not (hex-digit-p #x1D7CE ver))
+           (equal (code-point-decomposition-type #x1D7CE ver)
+                  (decomposition-type-font))
+           (equal (mv-list 2 (decomposition-mapping #x1D7CE ver))
+                  '(nil (#x0030)))
+           (not (hex-digit-p #xFF27 ver))
+           (equal (code-point-decomposition-type #xFF27 ver)
+                  (decomposition-type-wide))
+           (equal (mv-list 2 (decomposition-mapping #xFF27 ver))
+                  '(nil (#x0047)))))
+    :rule-classes nil
+    :enable version-fix-in-terms-of-version-case)
+
+  (defrule hex-digit-relations-examples
+    (and (hex-digit-p #xFF10 ver)
+         (equal (code-point-decomposition-type #xFF10 ver)
+                (decomposition-type-wide))
+         (equal (mv-list 2 (decomposition-mapping #xFF10 ver))
+                '(nil (#x0030)))
+         (not (hex-digit-p #x1D7CE ver))
+         (equal (code-point-decomposition-type #x1D7CE ver)
+                (decomposition-type-font))
+         (equal (mv-list 2 (decomposition-mapping #x1D7CE ver))
+                '(nil (#x0030)))
+         (not (hex-digit-p #xFF27 ver))
+         (equal (code-point-decomposition-type #xFF27 ver)
+                (decomposition-type-wide))
+         (equal (mv-list 2 (decomposition-mapping #xFF27 ver))
+                '(nil (#x0047))))
+    :rule-classes nil
+    :use hex-digit-relations-examples-at-version-fix))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection ideograph-decompositions
+  :short "A code point that has @('Unified_Ideograph')
+          has no decomposition mapping,
+          and an ideographic code point that has a mapping
+          is mapped to one code point that has @('Unified_Ideograph')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "[UAX #44, Section 5.1, Table 9] says that @('Unified_Ideograph')
+     leaves out the CJK compatibility ideographs,
+     which have canonical decompositions to unified ideographs.
+     The two theorems here are the part of that
+     which is about the mappings.
+     They are checked on every code point, for each version.")
+   (xdoc::p
+    "The second theorem is about the mappings of both kinds.
+     U+F900 CJK COMPATIBILITY IDEOGRAPH-F900 is ideographic
+     and has the canonical mapping U+8C48.
+     U+3038 HANGZHOU NUMERAL TEN is ideographic
+     and has the compatibility mapping U+5341.
+     Neither has @('Unified_Ideograph'), and both mappings have it.")
+   (xdoc::p
+    "The name of a character does not tell which case it is in.
+     U+FA0E CJK COMPATIBILITY IDEOGRAPH-FA0E
+     has @('Unified_Ideograph') and no mapping.")
+   (xdoc::p
+    "The converse of the second theorem does not hold.
+     U+2F00 KANGXI RADICAL ONE has the compatibility mapping U+4E00,
+     which has @('Unified_Ideograph'),
+     and U+2F00 is a radical and is not ideographic
+     (see @(see ideographic-description))."))
+
+  (local
+   (define ideograph-ok ((cp code-point-p) (ver versionp))
+     :returns (yes/no booleanp)
+     (b* (((mv & mapping) (decomposition-mapping cp ver)))
+       (and (or (not (unified-ideograph-p cp ver))
+                (not mapping))
+            (or (not (ideographic-p cp ver))
+                (not mapping)
+                (and (consp mapping)
+                     (not (consp (cdr mapping)))
+                     (unified-ideograph-p (car mapping) ver)))))
+     :hooks nil))
+
+  (local
+   (std::deflist ideograph-ok-listp (x ver)
+     :guard (and (code-point-listp x)
+                 (versionp ver))
+     (ideograph-ok x ver)))
+
+  (local (comp t)) ; GCL needs compiled recursion for the full code-point list.
+
+  (defrulel ideograph-ok-listp-of-all-code-points
+    (ideograph-ok-listp (all-code-points) (version-fix ver))
+    :enable (version-fix-in-terms-of-version-case
+             (:e all-code-points))
+    :disable ideograph-ok-listp-of-cons)
+
+  (defrulel ideograph-ok-holds
+    (ideograph-ok cp ver)
+    :rule-classes nil
+    :use (:instance ideograph-ok-when-member-equal-of-ideograph-ok-listp
+                    (acl2::a (code-point-fix cp))
+                    (x (all-code-points))
+                    (ver (version-fix ver)))
+    :enable ideograph-ok)
+
+  (defrule decomposition-mapping-when-unified-ideograph-p
+    (implies (unified-ideograph-p cp ver)
+             (equal (mv-nth 1 (decomposition-mapping cp ver))
+                    nil))
+    :enable ideograph-ok
+    :use ideograph-ok-holds)
+
+  (defrule code-point-decomposition-type-when-unified-ideograph-p
+    (implies (unified-ideograph-p cp ver)
+             (equal (code-point-decomposition-type cp ver)
+                    (decomposition-type-none)))
+    :enable code-point-decomposition-type-is-none
+    :disable ((:e decomposition-type-none)))
+
+  (defrule decomposition-mapping-when-ideographic-p
+    (b* ((mapping (mv-nth 1 (decomposition-mapping cp ver))))
+      (implies (and (ideographic-p cp ver)
+                    mapping)
+               (and (consp mapping)
+                    (not (consp (cdr mapping)))
+                    (unified-ideograph-p (car mapping) ver))))
+    :enable ideograph-ok
+    :use ideograph-ok-holds)
+
+  (defrulel ideograph-decompositions-examples-at-version-fix
+    (b* ((ver (version-fix ver)))
+      (and (ideographic-p #xF900 ver)
+           (not (unified-ideograph-p #xF900 ver))
+           (equal (mv-list 2 (decomposition-mapping #xF900 ver))
+                  '(t (#x8C48)))
+           (unified-ideograph-p #x8C48 ver)
+           (ideographic-p #x3038 ver)
+           (not (unified-ideograph-p #x3038 ver))
+           (equal (mv-list 2 (decomposition-mapping #x3038 ver))
+                  '(nil (#x5341)))
+           (unified-ideograph-p #x5341 ver)
+           (unified-ideograph-p #xFA0E ver)
+           (equal (mv-list 2 (decomposition-mapping #xFA0E ver))
+                  '(nil nil))
+           (radical-p #x2F00 ver)
+           (not (ideographic-p #x2F00 ver))
+           (equal (mv-list 2 (decomposition-mapping #x2F00 ver))
+                  '(nil (#x4E00)))
+           (unified-ideograph-p #x4E00 ver)))
+    :rule-classes nil
+    :enable version-fix-in-terms-of-version-case)
+
+  (defrule ideograph-decompositions-examples
+    (and (ideographic-p #xF900 ver)
+         (not (unified-ideograph-p #xF900 ver))
+         (equal (mv-list 2 (decomposition-mapping #xF900 ver))
+                '(t (#x8C48)))
+         (unified-ideograph-p #x8C48 ver)
+         (ideographic-p #x3038 ver)
+         (not (unified-ideograph-p #x3038 ver))
+         (equal (mv-list 2 (decomposition-mapping #x3038 ver))
+                '(nil (#x5341)))
+         (unified-ideograph-p #x5341 ver)
+         (unified-ideograph-p #xFA0E ver)
+         (equal (mv-list 2 (decomposition-mapping #xFA0E ver))
+                '(nil nil))
+         (radical-p #x2F00 ver)
+         (not (ideographic-p #x2F00 ver))
+         (equal (mv-list 2 (decomposition-mapping #x2F00 ver))
+                '(nil (#x4E00)))
+         (unified-ideograph-p #x4E00 ver))
+    :rule-classes nil
+    :use ideograph-decompositions-examples-at-version-fix))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
