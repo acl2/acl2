@@ -357,3 +357,99 @@
                   (form-listp phis)))
     :enable (provablesp
              form-setp-and-form-listp-when-provablesp-proof-validp)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection provability-stronger-rules
+  :short "Stronger versions of some of the defining rules of provability."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These omit hypotheses
+     that follow from @(see provability-holds-only-on-formulas)
+     or from membership in the set of formulas,
+     or that are absorbed by the fixing operated by
+     fixtype constructors and other functions.")
+   (xdoc::p
+    "The @('!') at the end of the name conveys the idea of `stronger'.")
+   (xdoc::p
+    "The proof trees for these rules are the same as the weaker variants,
+     up to the fixing of the variables in the rules proved via fixing."))
+
+  (defruled provablep-from-axiom!
+    (implies (and (form-setp phiset)
+                  (set::in phi phiset))
+             (provablep phiset phi))
+    :use provablep-from-axiom)
+
+  (defruled provablep-propositional!
+    (implies (form-setp phiset)
+             (provablep phiset (form-or (form-not phi) phi)))
+    :use (:instance provablep-propositional (phi (form-fix phi))))
+
+  (defruled provablep-expansion!
+    (implies (provablep phiset phi2)
+             (provablep phiset (form-or phi1 phi2)))
+    :use (:instance provablep-expansion (phi1 (form-fix phi1)))
+    :enable form-setp-and-formp-when-provablep)
+
+  (defruled provablep-contraction!
+    (implies (and (formp phi)
+                  (provablep phiset (form-or phi phi)))
+             (provablep phiset phi))
+    :use provablep-contraction
+    :enable form-setp-and-formp-when-provablep)
+
+  (defruled provablep-associativity!
+    (implies (provablep phiset (form-or phi1 (form-or phi2 phi3)))
+             (provablep phiset (form-or (form-or phi1 phi2) phi3)))
+    :use (:instance provablep-associativity
+                    (phi1 (form-fix phi1))
+                    (phi2 (form-fix phi2))
+                    (phi3 (form-fix phi3)))
+    :enable form-setp-and-formp-when-provablep)
+
+  (defruled provablep-cut!
+    (implies (and (provablep phiset (form-or phi1 phi2))
+                  (provablep phiset (form-or (form-not phi1) phi3)))
+             (provablep phiset (form-or phi2 phi3)))
+    :use (:instance provablep-cut
+                    (phi1 (form-fix phi1))
+                    (phi2 (form-fix phi2))
+                    (phi3 (form-fix phi3)))
+    :enable form-setp-and-formp-when-provablep)
+
+  (defruled provablep-instantiation!
+    (implies (provablep phiset phi)
+             (provablep phiset (form-subst subst phi)))
+    :use (:instance provablep-instantiation (subst (lsubst-fix subst)))
+    :enable form-setp-and-formp-when-provablep)
+
+  (defruled provablep-equality-func!
+    (implies (form-setp phiset)
+             (provablep phiset (axiom-schema-equality-for-functions f n)))
+    :use (:instance provablep-equality-func
+                    (f (lsym-fix f))
+                    (n (nfix n))))
+
+  (defruled provablep-induction!
+    (implies (and (equal (len qs) (len substss))
+                  (provablep phiset (induction-base p qs))
+                  (provablesp phiset (induction-steps p qs substss))
+                  (provablep phiset (induction-ordinal m))
+                  (provablesp phiset (induction-measures m qs substss)))
+             (provablep phiset (form-term p)))
+    :use (:instance provablep-induction
+                    (p (lterm-fix p))
+                    (qs (lterm-list-fix qs))
+                    (substss (lsubst-list-list-fix substss))
+                    (m (lterm-fix m)))
+    :enable form-setp-and-formp-when-provablep)
+
+  (defruled provablesp-cons!
+    (implies (and (provablep phiset phi)
+                  (provablesp phiset phis))
+             (provablesp phiset (cons phi phis)))
+    :use provablesp-cons
+    :enable (form-setp-and-formp-when-provablep
+             form-setp-and-form-listp-when-provablesp)))
