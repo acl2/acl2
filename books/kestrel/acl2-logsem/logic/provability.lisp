@@ -31,12 +31,15 @@
      Our formalization uses a more modular approach,
      where the provability of formulas is defined
      in the context of a set of formulas,
-     which can be viewed as the (explicit and implicit) axioms in the history.
+     which can be viewed as the axioms in the history.
      We formulate provability as judgments of the form")
    (xdoc::@[]
     "\\Phi \\vdash \\phi")
    (xdoc::p
-    "where @($\\Phi$) is the set of formulas and @($\\phi$) is the formula.
+    "where @($\\Phi$) is a set of formulas and @($\\phi$) is a formula:
+     @($\\Phi$) are the axioms, and @($\\phi$) is the theorem;
+     note that each axiom and the theorem are
+     implicitly universally quantified over their own variables.
      We formalize these judgments via a binary predicate,
      inductively defined via inference rules.")
    (xdoc::p
