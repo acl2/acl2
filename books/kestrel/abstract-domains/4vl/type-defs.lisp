@@ -21,6 +21,9 @@
 
 (defequiv equiv)
 
+;; These rules must be non-local: other books export type-prescription rules
+;; concluding (p ...), which require p to be a compound recognizer, which in
+;; turn requires it to be known Boolean.
 (defthm p-type-prescription
   (booleanp (p x))
   :rule-classes ((:type-prescription :typed-term (p x)))
