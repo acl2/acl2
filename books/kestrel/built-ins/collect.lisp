@@ -355,14 +355,9 @@
   '(boolean-listp-cons
     boolean-listp-forward
     boolean-listp-forward-to-symbol-listp
-    booleanp-<
-    booleanp-acl2-numberp
-    booleanp-complex-rationalp
     booleanp-compound-recognizer
     booleanp-consp
     booleanp-equal
-    booleanp-integerp
-    booleanp-rationalp
     booleanp-stringp
     booleanp-symbolp))
 
@@ -379,7 +374,11 @@
     consp-cons))
 
 (defconst *builtin-defaxiom/defthm-numbers*
-  '(closure
+  '(booleanp-acl2-numberp
+    booleanp-complex-rationalp
+    booleanp-rationalp
+    booleanp-integerp
+    closure
     associativity-of-+
     commutativity-of-+
     unicity-of-0
@@ -389,6 +388,7 @@
     unicity-of-1
     inverse-of-*
     distributivity
+    booleanp-<
     <-on-others
     zero
     trichotomy
