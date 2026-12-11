@@ -23,7 +23,10 @@ the widths of characters on a display as the Rust crate `unicode-width`
 computes them, `Joining_Type` with the contexts in which an
 identifier may have the joining controls (UTS #39) and the rules CONTEXTJ
 of domain names (RFC 5892), `Numeric_Type` and `Numeric_Value`,
-`Decomposition_Type`, `Bidi_Mirrored`, `Soft_Dotted`, `Ideographic`, the
+`Decomposition_Type`, `Bidi_Mirrored`, `Soft_Dotted`, `Ideographic`,
+the other binary properties of `PropList.txt` (the hexadecimal digits,
+the dashes and the quotation marks are three), `Math` and
+`Grapheme_Base`, the
 named sequences, and proofs
 of what the stability policies of Unicode promise of all these.  It is a
 shared library: nothing in it is specific to one language.
@@ -201,6 +204,7 @@ validated.
 | `hangul-syllable-boundaries` | The boundaries of the Hangul syllable blocks of UAX #29, Section 8 (`hangul-syllable-break-p`, `hangul-syllables`), with the proof that between two jamo or precomposed syllables they are the boundaries of the grapheme clusters; the standard Korean syllable blocks (`standard-korean-syllable-block-p`), with the proof that they are the lists of the form `(L+ V+ T*) \| (L* LV V* T*) \| (L* LVT T*)`, that the precomposed syllables are blocks, and that the modern blocks have one-character precomposed forms; and the fillers that make the syllables of a sequence of jamo into standard blocks (`hangul-standard-syllables`), with the proof that they do and the examples of UAX #29, Table 7. |
 | `grapheme-cluster-break` | `Grapheme_Cluster_Break` (`code-point-grapheme-cluster-break`), with the proofs that its values are what UAX #29, Table 2, describes: `Extend` is `Grapheme_Extend` or `Emoji_Modifier`, `SpacingMark` and `Control` are as described (except that the tag characters are `Extend`, not `Control`), and `LV` and `LVT` are the Hangul syllables without and with a trailing consonant. |
 | `grapheme-extend` | `Grapheme_Extend` and `Other_Grapheme_Extend`, with the proof that `Grapheme_Extend` is `Me`, `Mn` and `Other_Grapheme_Extend`. |
+| `grapheme-base` | `Grapheme_Base` (`grapheme-base-p`), with the proofs that it is what `DerivedCoreProperties.txt` derives it from (every code point without `Cc`, `Cf`, `Cs`, `Co`, `Cn`, `Zl`, `Zp` and `Grapheme_Extend`; `grapheme-base-p-in-terms-of-other-properties`), and that a code point that is assigned in a version has the property in a later version exactly when it has it in that version (`grapheme-base-p-of-later-version`). |
 | `indic-conjunct-break` | `Indic_Conjunct_Break` (`code-point-indic-conjunct-break`), with the proof that its three lists of ranges have no code point in common.  Its derivation is in `indic-conjunct-break-derivation`. |
 | `variation-sequences` | The variation sequences (`variation-sequence-p`), with their first code points (`variation-base-p`), and the standardized and emoji variation sequences that the UCD lists (`standardized-variation-sequence-p`, `emoji-variation-sequence-p`).  The proofs that each listed sequence is a variation sequence, that a standardized one uses a Mongolian free variation selector exactly when its first code point is Mongolian, that an emoji one is an emoji character with U+FE0E or U+FE0F and that the other of the two is listed with it, that no sequence is listed as both, and that every variation sequence is one extended grapheme cluster. |
 | `emoji-sequences` | The emoji sequences of UTS #51 (`emoji-sequence-p`), with a predicate for each kind (presentation, modifier, flag, tag, keycap, core and ZWJ sequences), and the RGI emoji sets (`basic-emoji-p`, the lists of the keycap sequences, `rgi-emoji-modifier-sequence-p`, `rgi-emoji-flag-sequence-p`, `rgi-emoji-tag-sequence-p`, `rgi-emoji-zwj-sequence-p`, and their union `rgi-emoji-p`).  The proofs that the sets are what UTS #51 describes, that each RGI sequence is of its kind, that every RGI emoji, every emoji core sequence and every emoji tag sequence is one extended grapheme cluster, and that some emoji ZWJ sequences are two. |
@@ -211,7 +215,14 @@ validated.
 | `uppercase` | `Uppercase` (`uppercase-p`) and `Other_Uppercase`, with the proofs that `Uppercase` is `Lu` and `Other_Uppercase`, that no code point is both uppercase and lowercase, and that a code point that has it keeps it in later versions. |
 | `alphabetic` | `Alphabetic` (`alphabetic-p`) and `Other_Alphabetic`, with the proofs that `Alphabetic` is what `DerivedCoreProperties.txt` derives it from (`Uppercase`, `Lowercase`, `Lt`, `Lm`, `Lo`, `Nl` and `Other_Alphabetic`), that it is also `Lu`, `Ll`, `Lt`, `Lm`, `Lo`, `Nl` and `Other_Alphabetic`, and that a code point that has it keeps it in later versions. |
 | `soft-dotted` | `Soft_Dotted` (`soft-dotted-p`), the letters such as i and j whose dot an accent above replaces, which the casing context `After_Soft_Dotted` uses; the proofs, checked on every code point for each version, that a code point that has it has the `Canonical_Combining_Class` 0 and has `Lowercase`. |
-| `ideographic` | `Ideographic` (`ideographic-p`), with the proof that a code point that is assigned in a version has the property in a later version exactly when it has it in that version (`ideographic-p-of-later-version`). |
+| `ideographic` | `Ideographic` (`ideographic-p`) and `Unified_Ideograph` (`unified-ideograph-p`), with the proofs that a code point that has the second has the first and the category `Lo`, and that a code point that is assigned in a version has each property in a later version exactly when it has it in that version (`ideographic-p-of-later-version`, `unified-ideograph-p-of-later-version`). |
+| `ideographic-description` | `Radical`, `IDS_Unary_Operator`, `IDS_Binary_Operator` and `IDS_Trinary_Operator` (`radical-p`, `ids-unary-operator-p`, `ids-binary-operator-p`, `ids-trinary-operator-p`), the properties of the characters of the Ideographic Description Sequences, with the proofs that no code point has two of the four, that none of them is ideographic, and that the four are the same in all the supported versions.  The sequences are not modeled. |
+| `hex-digits` | `ASCII_Hex_Digit` and `Hex_Digit` (`ascii-hex-digit-p`, `hex-digit-p`), with their ranges written out (`ascii-hex-digit-ranges-alt-def`, `hex-digit-ranges-alt-def`), the same in all the supported versions. |
+| `punctuation-properties` | `Dash`, `Hyphen`, `Quotation_Mark`, `Terminal_Punctuation` and `Sentence_Terminal` (`dash-p`, `hyphen-p`, `quotation-mark-p`, `terminal-punctuation-p`, `sentence-terminal-p`), with the proofs that a sentence terminal is terminal punctuation, that a hyphen is a dash unless it is one of three code points, of the general categories of each, and of what stays the same from a version to a later one. |
+| `diacritics-and-extenders` | `Diacritic` and `Extender` (`diacritic-p`, `extender-p`), with the proofs that a code point that has `Diacritic` keeps it in a later version (`diacritic-p-of-later-version`), and that a code point that is assigned in a version has `Extender` in a later version exactly when it has it in that version (`extender-p-of-later-version`).  Assigned code points do gain `Diacritic`: `diacritic-p-of-assigned-code-points-examples` has two. |
+| `math` | `Math` (`math-p`) and `Other_Math`, with the proofs that `Math` is `Sm` and `Other_Math`, as `DerivedCoreProperties.txt` derives it (`math-p-in-terms-of-other-properties`), that the two parts do not overlap, and that a code point that is assigned in a version has each property in a later version exactly when it has it in that version. |
+| `logical-order-exception` | `Logical_Order_Exception` (`logical-order-exception-p`), the vowels of four scripts that are stored before the consonant that begins their syllable, with the proofs that its code points have the category `Lo` and the script `Thai`, `Lao`, `New_Tai_Lue` or `Tai_Viet`, and that it is the same in all the supported versions. |
+| `modifier-combining-marks` | `Modifier_Combining_Mark` (`modifier-combining-mark-p`), the Arabic combining marks that the algorithm of UAX #53 may reorder, with the proofs that its code points have the category `Mn`, the combining class 220 or 230 and the script `Arabic` or `Inherited`, and that a code point that is assigned in a version has the property in a later version exactly when it has it in that version.  The algorithm is not modeled. |
 | `cased` | `Cased` (`cased-p`), with the proofs that it is the cased characters of the Standard, Section 3.13, D135 (`Lowercase`, `Uppercase` and `Lt`), that every cased character is alphabetic, and that a code point that has it keeps it in a later version in which its `General_Category` is the same. |
 | `case-ignorable` | `Case_Ignorable` (`case-ignorable-p`), with the proofs that it is the case-ignorable characters of the Standard, Section 3.13, D136 (the values `MidLetter`, `MidNumLet` and `Single_Quote` of `Word_Break`, and `Mn`, `Me`, `Cf`, `Lm` and `Sk`), that U+0345 is both cased and case-ignorable, and that a code point that has it keeps it in later versions. |
 | `case-mappings` | The simple case mappings, `Simple_Uppercase_Mapping`, `Simple_Lowercase_Mapping` and `Simple_Titlecase_Mapping` (`simple-uppercase-mapping` and the other two), and the full case mappings, `Uppercase_Mapping`, `Lowercase_Mapping` and `Titlecase_Mapping` (`uppercase-mapping` and the other two), which are the lines of `SpecialCasing.txt` without conditions and otherwise the simple ones (the Standard, Section 3.13.1), with the proof that a full mapping that is a single code point is the simple mapping. |
@@ -273,13 +284,13 @@ validated.
 | `named-sequences` | The named sequences of `NamedSequences.txt` (`named-sequence-table`): the sequence with a given name (`named-sequence-code-points`), the same by loose matching (`loose-named-sequence-code-points`), and the name of a sequence (`named-sequence-name`).  The proofs that the functions undo each other, that no name of a sequence matches loosely the name or an alias of a character or the name of another sequence, that a named sequence has at least two code points, which are assigned scalar values, and that a name of a sequence in a version names the same sequence in every later version. |
 | `code-point-types` | The seven basic types of code points of the Unicode Standard (`code-point-basic-type`): graphic, format, control, private-use, surrogate, noncharacter and reserved; and the code points of a type as a list of ranges (`basic-type-ranges`).  The proofs of which code points are the control codes, the private-use code points, the surrogates and the noncharacters, and that a code point that is not reserved has the same type in every later version. |
 | `code-point-labels` | The labels of the code points that have no name, such as `control-0009` (`code-point-label`); a name or a label for every code point (`code-point-name-or-label`); and the code point that has a label (`label-code-point`, `loose-label-code-point`).  The proofs that every code point has a name or a label and not both, that a label gives its code point back, that no label matches a name or an alias loosely, and that no two code points have the same name or label. |
-| `default-ignorable` | `Default_Ignorable_Code_Point`, and the removal of the code points that have it from a list (`remove-default-ignorable`). |
+| `default-ignorable` | `Default_Ignorable_Code_Point` and `Other_Default_Ignorable_Code_Point` (`default-ignorable-p`, `other-default-ignorable-p`), and the removal of the code points that have the first from a list (`remove-default-ignorable`). |
 | `variation-selectors` | `Variation_Selector`. |
 | `join-controls` | `Join_Control`: the zero width joiner and non-joiner. |
 | `noncharacters` | `Noncharacter_Code_Point`, with the proof that the tables are the 66 code points that the standard describes. |
 | `deprecated` | `Deprecated`. |
 | `prepended-concatenation-marks` | `Prepended_Concatenation_Mark`. |
-| `property-relations` | Theorems that relate properties to each other: a code point that is not a starter is a mark; variation selectors are nonspacing marks; bidirectional controls, join controls and variation selectors are default ignorable; noncharacters are unassigned; `Pattern_Syntax` is disjoint from `Pattern_White_Space`, and both are disjoint from `XID_Continue`; `ID_Start` and `ID_Continue` are what UAX #31 derives them from, and the exception of that derivation for `Pattern_Syntax` and `Pattern_White_Space` takes out U+2E2F alone; the script is `Unknown` exactly for the unassigned, private-use and surrogate code points; the decimal digits are the code points of category `Nd`; what the identifier types say about other properties; and more. |
+| `property-relations` | Theorems that relate properties to each other: a code point that is not a starter is a mark; variation selectors are nonspacing marks; bidirectional controls, join controls and variation selectors are default ignorable; noncharacters are unassigned; `Pattern_Syntax` is disjoint from `Pattern_White_Space`, and both are disjoint from `XID_Continue`; `ID_Start` and `ID_Continue` are what UAX #31 derives them from, and the exception of that derivation for `Pattern_Syntax` and `Pattern_White_Space` takes out U+2E2F alone; the script is `Unknown` exactly for the unassigned, private-use and surrogate code points; the decimal digits are the code points of category `Nd`; what the identifier types say about other properties; `Default_Ignorable_Code_Point` is what `DerivedCoreProperties.txt` derives it from (`default-ignorable-p-in-terms-of-other-properties`); `Hex_Digit` is `ASCII_Hex_Digit` and the code points whose `Decomposition_Type` is `Wide` and whose mapping is a code point of `ASCII_Hex_Digit` (`hex-digit-p-in-terms-of-decomposition`); a code point that has `Unified_Ideograph` has no decomposition mapping, and an ideographic code point that has a mapping is mapped to one code point that has `Unified_Ideograph`; and more. |
 | `hangul` | The arithmetic decomposition and composition of Hangul syllables. |
 | `combining-classes` | `Canonical_Combining_Class`. |
 | `decompositions` | `Decomposition_Mapping`, and the full canonical and compatibility decompositions. |
@@ -856,6 +867,75 @@ About scripts, bidirectional classes, emoji, digits and blocks:
 - `len-of-block-ranges-upper-bound`: a block is one range.
   `block-ranges-of-later-version`: a block of a version is the same block
   in every later version.
+
+About the other binary properties of `PropList.txt`, `Math` and
+`Grapheme_Base`:
+
+- `math-p-in-terms-of-other-properties`: `Math` is the category `Sm` and
+  `Other_Math`, as `DerivedCoreProperties.txt` derives it.
+  `code-point-general-category-when-other-math-p`: no code point of
+  `Other_Math` has the category `Sm`.
+- `grapheme-base-p-in-terms-of-other-properties`: `Grapheme_Base` is
+  every code point without the categories `Cc`, `Cf`, `Cs`, `Co`, `Cn`,
+  `Zl` and `Zp` and without `Grapheme_Extend`, as that file derives it.
+  `assigned-p-when-grapheme-base-p`,
+  `not-grapheme-extend-p-when-grapheme-base-p`: a code point that has it
+  is assigned and does not have `Grapheme_Extend`.
+- `default-ignorable-p-in-terms-of-other-properties`:
+  `Default_Ignorable_Code_Point` is `Other_Default_Ignorable_Code_Point`,
+  the category `Cf` and `Variation_Selector`, without `White_Space`,
+  U+FFF9 to U+FFFB, U+13430 to U+13440 and
+  `Prepended_Concatenation_Mark`, as that file derives it.
+  `default-ignorable-p-in-terms-of-other-properties-as-in-uax44`: the
+  same with U+13430 to U+1343F, the range that UAX #44 gives (see "Issues
+  found in the specifications and in other software").
+  `default-ignorable-derivation-without-white-space`: no code point of
+  `White_Space` is in the union, so that part of the derivation takes
+  nothing away in the supported versions.
+- `hex-digit-p-in-terms-of-decomposition`: a code point has `Hex_Digit`
+  exactly when it has `ASCII_Hex_Digit`, or its `Decomposition_Type` is
+  `Wide` and its mapping is one code point that has `ASCII_Hex_Digit`.
+  `hex-digit-relations-examples`: U+1D7CE MATHEMATICAL BOLD DIGIT ZERO,
+  whose type is `Font` and whose mapping is U+0030, does not have it.
+- `ideographic-p-when-unified-ideograph-p`,
+  `code-point-general-category-when-unified-ideograph-p`: a code point
+  that has `Unified_Ideograph` has `Ideographic` and the category `Lo`.
+  `decomposition-mapping-when-unified-ideograph-p`: it has no
+  decomposition mapping.  `decomposition-mapping-when-ideographic-p`: an
+  ideographic code point that has a mapping is mapped to one code point,
+  which has `Unified_Ideograph`.  `ideograph-decompositions-examples`:
+  U+FA0E CJK COMPATIBILITY IDEOGRAPH-FA0E has `Unified_Ideograph` and no
+  mapping; U+2F00 KANGXI RADICAL ONE is mapped to U+4E00 and is not
+  ideographic.
+- `at-most-one-ideographic-description-property`: no code point has two
+  of `Radical`, `IDS_Unary_Operator`, `IDS_Binary_Operator` and
+  `IDS_Trinary_Operator`.  `not-ideographic-p-when-radical-p`,
+  `not-ideographic-p-when-ids-operator-p`: none of them is ideographic.
+- `terminal-punctuation-p-when-sentence-terminal-p`: a code point of
+  `Sentence_Terminal` has `Terminal_Punctuation`.  `dash-p-when-hyphen-p`:
+  a code point of `Hyphen` has `Dash`, unless it is U+00AD, U+30FB or
+  U+FF65.  `code-point-general-category-when-terminal-punctuation-p`:
+  the category of a code point of `Terminal_Punctuation` is `Po`.
+  `general-category-punctuation-p-when-quotation-mark-p`: a quotation
+  mark is punctuation.  `code-point-general-category-when-dash-p`: the
+  category of a dash is `Pd` or `Sm`, unless it is U+2053 SWUNG DASH,
+  whose category is `Po`.
+- `code-point-general-category-when-logical-order-exception-p`,
+  `code-point-script-when-logical-order-exception-p`: a code point of
+  `Logical_Order_Exception` has the category `Lo` and the script `Thai`,
+  `Lao`, `New_Tai_Lue` or `Tai_Viet`.
+- `code-point-general-category-when-modifier-combining-mark-p`,
+  `canonical-combining-class-when-modifier-combining-mark-p`,
+  `code-point-script-when-modifier-combining-mark-p`: a code point of
+  `Modifier_Combining_Mark` has the category `Mn`, the combining class
+  220 or 230, and the script `Arabic` or `Inherited`.
+- The properties that are the same in all the supported versions, each
+  with a theorem that lists its ranges or says so: `ASCII_Hex_Digit`,
+  `Hex_Digit`, `Dash`, `Hyphen`, `Quotation_Mark`, `Radical`, the three
+  properties of the operators, `Logical_Order_Exception`,
+  `Other_Default_Ignorable_Code_Point` and
+  `Default_Ignorable_Code_Point`.  Of these the Standard stabilizes only
+  `Hyphen` (UAX #44, Section 2.3.4).
 
 About confusable strings and mixed scripts (UTS #39):
 
@@ -1752,7 +1832,18 @@ in that version),
 the decomposition mapping of an assigned code point stay the same),
 `bidi-mirrored-p-of-later-version` (an assigned code point has
 `Bidi_Mirrored` in a later version exactly when it has it in the earlier
-one), `ideographic-p-of-later-version` (the same for `Ideographic`),
+one), `ideographic-p-of-later-version`,
+`unified-ideograph-p-of-later-version`,
+`terminal-punctuation-p-of-later-version`,
+`sentence-terminal-p-of-later-version`, `extender-p-of-later-version`,
+`math-p-of-later-version`, `other-math-p-of-later-version`,
+`grapheme-base-p-of-later-version` and
+`modifier-combining-mark-p-of-later-version` (the same for `Ideographic`,
+`Unified_Ideograph`, `Terminal_Punctuation`, `Sentence_Terminal`,
+`Extender`, `Math`, `Other_Math`, `Grapheme_Base` and
+`Modifier_Combining_Mark`), `diacritic-p-of-later-version` (a code point
+that has `Diacritic` keeps it; assigned code points gain it, such as
+U+05A2 in 17.0.0 and U+0656 in 18.0.0),
 `code-point-numeric-type-of-later-version` and
 `code-point-numeric-value-of-later-version` (a code point whose
 `Numeric_Type` is not `None` keeps its type, and its value unless it is
@@ -1835,7 +1926,15 @@ supported version, and nothing else of this library.
 | `uppercase-p`, `uppercase-ranges`, `other-uppercase-p` | `uppercase` | `lowercase`, and the books that it loads | the same |
 | `alphabetic-p`, `alphabetic-ranges`, `other-alphabetic-p` | `alphabetic` | `uppercase`, and the books that it loads | the same |
 | `soft-dotted-p`, `soft-dotted-ranges` | `soft-dotted` | `combining-classes`, `lowercase`, and the books that those load | `prop-list`, and the tables of those books |
-| `ideographic-p`, `ideographic-ranges` | `ideographic` | `general-category`, `range-operations`, and the books that those load | `prop-list`, and the tables of `general-category` |
+| `ideographic-p`, `ideographic-ranges`, `unified-ideograph-p`, `unified-ideograph-ranges` | `ideographic` | `general-category`, `range-operations`, and the books that those load | `prop-list`, and the tables of `general-category` |
+| `radical-p`, `ids-unary-operator-p`, `ids-binary-operator-p`, `ids-trinary-operator-p`, and their ranges | `ideographic-description` | `ideographic`, and the books that it loads | the same |
+| `hex-digit-p`, `ascii-hex-digit-p`, and their ranges | `hex-digits` | `code-points`, `versions`, `ranges` | `prop-list` |
+| `dash-p`, `hyphen-p`, `quotation-mark-p`, `terminal-punctuation-p`, `sentence-terminal-p`, and their ranges | `punctuation-properties` | `general-category`, `range-operations`, `range-trees`, and the books that those load | `prop-list`, and the tables of `general-category` |
+| `diacritic-p`, `extender-p`, and their ranges | `diacritics-and-extenders` | the same | the same |
+| `math-p`, `math-ranges`, `other-math-p` | `math` | the same | `derived-core-properties`, `prop-list`, and the tables of `general-category` |
+| `grapheme-base-p`, `grapheme-base-ranges` | `grapheme-base` | `grapheme-extend`, and the books that it loads | the same |
+| `logical-order-exception-p`, `logical-order-exception-ranges` | `logical-order-exception` | `general-category`, `scripts`, `range-operations`, and the books that those load | `prop-list`, and the tables of `general-category` and of `scripts` |
+| `modifier-combining-mark-p`, `modifier-combining-mark-ranges` | `modifier-combining-marks` | `general-category`, `scripts`, `combining-classes`, `range-operations`, and the books that those load | `prop-list`, and the tables of those books |
 | `cased-p`, `cased-ranges` | `cased` | `alphabetic`, and the books that it loads | the same |
 | `code-point-word-break`, `word-break-ranges`; the type `word-break` | `word-break` | `code-points`, `versions`, `ranges`, `range-trees`, `runs`, `word-break-tables` | `word-break-property` |
 | `case-ignorable-p`, `case-ignorable-ranges` | `case-ignorable` | `cased`, `word-break`, and the books that those load | the tables of `cased` and of `word-break` |
@@ -1988,8 +2087,8 @@ of UTS #39, and from two data files of UTS #51:
 
 | UCD file | Generated book | Tables |
 |----------|----------------|--------|
-| `DerivedCoreProperties.txt` | `derived-core-properties` | `XID_Start`, `XID_Continue`, `Default_Ignorable_Code_Point`, `ID_Start`, `ID_Continue`, `Grapheme_Extend`, `Alphabetic`, `Lowercase`, `Uppercase`, `Cased`, `Case_Ignorable`, `Changes_When_Lowercased`, `Changes_When_Uppercased`, `Changes_When_Titlecased`, `Changes_When_Casemapped`, `Changes_When_Casefolded`; the ranges of the three values of `Indic_Conjunct_Break` other than `None` |
-| `PropList.txt` | `prop-list` | `Pattern_White_Space`, `Bidi_Control`, `Join_Control`, `Variation_Selector`, `Noncharacter_Code_Point`, `Deprecated`, `Prepended_Concatenation_Mark`, `Pattern_Syntax`, `Other_ID_Start`, `Other_ID_Continue`, `ID_Compat_Math_Start`, `ID_Compat_Math_Continue`, `Regional_Indicator`, `White_Space`, `Other_Grapheme_Extend`, `Other_Alphabetic`, `Other_Lowercase`, `Other_Uppercase`, `Soft_Dotted`, `Ideographic` |
+| `DerivedCoreProperties.txt` | `derived-core-properties` | `XID_Start`, `XID_Continue`, `Default_Ignorable_Code_Point`, `ID_Start`, `ID_Continue`, `Grapheme_Extend`, `Alphabetic`, `Lowercase`, `Uppercase`, `Cased`, `Case_Ignorable`, `Changes_When_Lowercased`, `Changes_When_Uppercased`, `Changes_When_Titlecased`, `Changes_When_Casemapped`, `Changes_When_Casefolded`, `Math`, `Grapheme_Base`; the ranges of the three values of `Indic_Conjunct_Break` other than `None`.  That is every property of the file except `Grapheme_Link`, which is deprecated |
+| `PropList.txt` | `prop-list` | `Pattern_White_Space`, `Bidi_Control`, `Join_Control`, `Variation_Selector`, `Noncharacter_Code_Point`, `Deprecated`, `Prepended_Concatenation_Mark`, `Pattern_Syntax`, `Other_ID_Start`, `Other_ID_Continue`, `ID_Compat_Math_Start`, `ID_Compat_Math_Continue`, `Regional_Indicator`, `White_Space`, `Other_Grapheme_Extend`, `Other_Alphabetic`, `Other_Lowercase`, `Other_Uppercase`, `Soft_Dotted`, `Ideographic`, `ASCII_Hex_Digit`, `Hex_Digit`, `Dash`, `Hyphen`, `Quotation_Mark`, `Terminal_Punctuation`, `Sentence_Terminal`, `Diacritic`, `Extender`, `Other_Math`, `Other_Default_Ignorable_Code_Point`, `Unified_Ideograph`, `Radical`, `IDS_Unary_Operator`, `IDS_Binary_Operator`, `IDS_Trinary_Operator`, `Logical_Order_Exception`, `Modifier_Combining_Mark`.  That is every property of the file |
 | `extracted/DerivedGeneralCategory.txt` | `derived-general-category` | `General_Category` |
 | `extracted/DerivedCombiningClass.txt` | `derived-combining-class` | `Canonical_Combining_Class` |
 | `UnicodeData.txt` | `unicode-data` | `Decomposition_Mapping` (canonical and compatibility); the values of the decimal digits |
@@ -2037,6 +2136,11 @@ Three more files are read only to interpret or cross-check those:
 line against the numeric type and value of the code point (field 8 can
 be a fraction that is not in lowest terms, such as `2/12`), and the tag
 of field 5 against its decomposition type.
+
+The generator stops if `PropList.txt` or `DerivedCoreProperties.txt`
+has a property that it neither writes nor leaves out on purpose
+(`check_properties`); so a property that a version adds to one of the
+two files is seen when the tables of that version are generated.
 
 The three files of UTS #39 are not in the `ucd/` directory, and they
 moved: they are at `https://www.unicode.org/Public/security/16.0.0/` for
@@ -2298,7 +2402,10 @@ For example 19.0.0:
    `case-detection`, `east-asian-width`, `line-break-ambiguous`,
    `joining-type`, `numeric`, `decomposition-type`, `named-sequences`,
    `soft-dotted`, `ideographic`, `tailored-case-conversions`,
-   `turkic-case-folding`),
+   `turkic-case-folding`, `ideographic-description`, `hex-digits`,
+   `punctuation-properties`, `diacritics-and-extenders`, `math`,
+   `grapheme-base`, `logical-order-exception`,
+   `modifier-combining-marks`),
    add the `include-book` of the new data book and a `:v19.0.0` line to each
    selector; `grep -n v18.0.0 *.lisp` finds every place.  In
    `grapheme-cluster-regexes` and `indic-conjunct-break-derivation`, which
@@ -2485,7 +2592,32 @@ For example 19.0.0:
    - `bidi-mirrored-p-of-later-version` fails if the new version gives
      `Bidi_Mirrored` to a code point that was assigned before, or takes
      it away; the stability policies allow that.  It is the same for
-     `ideographic-p-of-later-version` and `Ideographic`.
+     `ideographic-p-of-later-version` and `Ideographic`, and for the
+     theorems of that form about `Unified_Ideograph`,
+     `Terminal_Punctuation`, `Sentence_Terminal`, `Extender`, `Math`,
+     `Other_Math`, `Grapheme_Base` and `Modifier_Combining_Mark`.
+     `diacritic-p-of-later-version` fails if a code point loses
+     `Diacritic`.
+   - The theorems with names ending in `alt-def` of `hex-digits`,
+     `ideographic-description`, `logical-order-exception` and
+     `punctuation-properties` (for `Hyphen`) list the ranges of a
+     property, and the theorems with names ending in
+     `same-in-all-versions` say that a property is the same in all the
+     versions.  One fails if the new version changes its property; then
+     give the theorem a hypothesis on the version, or the ranges of each
+     version.  Only `Hyphen` is stabilized.
+   - The derivations (`math-p-in-terms-of-other-properties`,
+     `grapheme-base-p-in-terms-of-other-properties`, and
+     `default-ignorable-p-in-terms-of-other-properties` in
+     `property-relations`) fail if `DerivedCoreProperties.txt` derives
+     the property in another way in the new version; read the comment
+     above the property in that file.  The two checks of
+     `property-relations` about the decomposition mappings
+     (`hex-digit-relations`, `ideograph-decompositions`) fail if the new
+     version has a code point of `Hex_Digit` that is not an ASCII one
+     or the `Wide` form of one, a code point of `Unified_Ideograph` with
+     a decomposition mapping, or an ideographic code point whose mapping
+     is not one code point of `Unified_Ideograph`.
    - The checks of `case-conversion-properties`, of
      `string-case-detection-theorems` and of `soft-dotted-theorems` fail
      if the new version has a code point that is not cased and has a
@@ -2992,6 +3124,29 @@ above of every code point were run again on that day.  No differences:
   three versions, from the sets of the two binary properties.  No
   differences.  The other columns of the ICU oracle were compared again
   in the same runs, with no differences.
+- Eighteen more binary properties, for every code point, on 2026-12-10:
+  `ASCII_Hex_Digit`, `Hex_Digit`, `Dash`, `Hyphen`, `Quotation_Mark`,
+  `Terminal_Punctuation`, `Sentence_Terminal`, `Diacritic`, `Extender`,
+  `Unified_Ideograph`, `Radical`, `IDS_Unary_Operator`,
+  `IDS_Binary_Operator`, `IDS_Trinary_Operator`,
+  `Logical_Order_Exception`, `Modifier_Combining_Mark`, `Math` and
+  `Grapheme_Base` (the columns `ahex`, `hex`, `dash`, `hyphen`, `qmark`,
+  `term`, `sterm`, `dia`, `ext`, `uideo`, `radical`, `idsun`, `idsbin`,
+  `idstri`, `loe`, `mcm`, `math` and `gbase`), with ICU 76.1, 78.3 and
+  79.1 for the three versions, from the sets of the binary properties.
+  No differences.  The other columns of the ICU oracle were compared
+  again in the same runs, with no differences.  As a control, the
+  columns of 17.0.0 were compared with ICU 79.1, which has 18.0.0:
+  `Terminal_Punctuation` and `Sentence_Terminal` differ on 2 code
+  points, `Diacritic` on 87, `Extender` and `Unified_Ideograph` on 1,
+  `Modifier_Combining_Mark` on 3, `Math` on 62 and `Grapheme_Base` on
+  12,970, which are the differences of the sizes of the properties in
+  the two versions, and the ten other columns do not differ.
+  ICU has no property named `Other_Math` or
+  `Other_Default_Ignorable_Code_Point` (`u_getPropertyEnum` gives none);
+  those two are compared only through `Math` and
+  `Default_Ignorable_Code_Point`, which the library proves to be
+  derived from them.
 - The named sequences: `validation/dump.lisp` writes the 461 of each
   version, and the Python oracle checks that `unicodedata.lookup` gives
   the sequence of each name; with the same three interpreters, on
@@ -4278,6 +4433,23 @@ UTS #55 is at revision 5, of 2024, which has no proposed update.
   glyphs, replaces U+2224 by U+2AEE and leaves U+2223 U+0338 as it is,
   and the two displayed texts are not canonically equivalent
   (`bidi-mirroring-of-canonical-equivalents-example`).
+- UAX #44, Table 9, and `DerivedCoreProperties.txt` give two derivations
+  of `Default_Ignorable_Code_Point` that differ in one range.  Both take
+  away the format characters of the Egyptian hieroglyphs: the table has
+  U+13430 to U+1343F, in revisions 34, 36 and 38, which are those for
+  16.0.0, 17.0.0 and 18.0.0, and the file has U+13430 to U+13440 in the
+  three versions.  The two give the same set.  U+13440 EGYPTIAN
+  HIEROGLYPH MIRROR HORIZONTALLY has the category `Mn`, is not a
+  variation selector and does not have
+  `Other_Default_Ignorable_Code_Point`, so it is not among the code
+  points from which the range is taken away
+  (`default-ignorable-derivation-of-u+13440`); the library proves the
+  derivation with each range
+  (`default-ignorable-p-in-terms-of-other-properties` and
+  `default-ignorable-p-in-terms-of-other-properties-as-in-uax44` in
+  `property-relations`).  In both, the part that takes `White_Space`
+  away removes nothing in the three versions
+  (`default-ignorable-derivation-without-white-space`).
 
 ### In RFC 5893, which UTS #46 applies
 
@@ -4304,11 +4476,12 @@ rule to each label of a domain name when its option `CheckBidi` is on.
   U+00B0, U+20AC or U+066A in place of `%`, as two different names: see
   "Comparison with independent implementations", above.
 
-### Outside the documents of Unicode: ICU, Python, CPython and Rust crates
+### Outside the documents of Unicode: ICU, Python, Rust crates and OpenJDK
 
 Nothing in this part is in the documents of Unicode, and nothing in it is
-a statement of the Unicode Standard.  ICU, CPython and the Rust crates
-`unicode-security` and `unicode-segmentation` are implementations, and
+a statement of the Unicode Standard.  ICU, CPython, the Rust crates
+`unicode-security` and `unicode-segmentation` and OpenJDK are
+implementations, and
 the Python Language Reference documents the language Python.
 
 - ICU and the levels of the bidirectional algorithm.  ICU 74.2, 76.1,
@@ -4458,6 +4631,20 @@ the Python Language Reference documents the language Python.
   "Comparison with independent implementations", above).
   `WordBreakTest.txt` has one line with U+24C2 after a joiner, and
   nothing after U+24C2.
+- OpenJDK and `Hex_Digit`.  The documentation of the class
+  `java.util.regex.Pattern` lists `Hex_Digit` among the binary
+  properties that a pattern can name.  In OpenJDK 21.0.12, which has
+  Unicode 15.0.0, the pattern `\p{IsHex_Digit}` matches 704 code points,
+  and the property has 44: the pattern also matches the other 660
+  code points that the pattern `\p{IsDigit}` matches, which are the
+  decimal digits, such as U+0660 ARABIC-INDIC DIGIT ZERO.  U+0660 does
+  not have `Hex_Digit` (`hex-digit-p-examples` in `hex-digits`), and the
+  44 code points are the same in the supported versions
+  (`hex-digit-ranges-alt-def`).  This was seen on 2026-12-10 with a
+  program that compiles each pattern and matches it against every
+  scalar value, one at a time; the program is not in this directory.
+  ICU gives the 44 code points for each supported version (see
+  "Comparison with independent implementations", above).
 
 ## Documentation topics
 
@@ -4513,7 +4700,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 2,950 topics.  The books of the
+With this, the library has about 3,030 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -4534,7 +4721,9 @@ for a language, of their casing contexts, of the properties of the
 conversions, of the foldings for Turkic languages, of the comparison by
 the simple case mappings and of the case detection of strings 61, with
 65 more in `special-casing-tables` for the types of the lines with a
-language, the books of `Soft_Dotted` and `Ideographic` 10, and the books of
+language, the books of `Soft_Dotted`, `Ideographic` and
+`Unified_Ideograph` 13, the eight books of the other binary properties
+of `PropList.txt`, of `Math` and of `Grapheme_Base` 68, and the books of
 `East_Asian_Width`, of the class `AI` of `Line_Break` and of the widths of
 characters 66, of which 49 are for the type of the values of
 `East_Asian_Width` and its runs, the books of `Joining_Type` and of the
@@ -4564,7 +4753,9 @@ the tables in execution, in time logarithmic in the length of the table
 `Changes_When_Casemapped`, `Changes_When_Casefolded`, the
 `NF*_Quick_Check` properties,
 `Full_Composition_Exclusion`, `Emoji`, `Emoji_Presentation`,
-`Extended_Pictographic`, `Identifier_Status` and `Grapheme_Extend`, whose
+`Extended_Pictographic`, `Identifier_Status`, `Grapheme_Extend`,
+`Grapheme_Base`, `Math`, `Diacritic`, `Terminal_Punctuation` and
+`Sentence_Terminal`, whose
 lists have from 49 to about 1,600 ranges; the values `Consonant` and
 `Extend` of `Indic_Conjunct_Break`; and the properties with many values:
 `General_Category` (about 4,200 runs), `Script` (1,700),
@@ -4578,8 +4769,9 @@ lookup in the list of runs that defines it; 0.06 seconds for
 `XID_Continue`, and 6 with the list; 0.09 seconds for `NFKC_Quick_Check`,
 and 2.3 with the lists.
 Membership in the lists of the other binary properties takes time linear
-in the number of ranges; they have at most 52 ranges, apart from
-`Other_Alphabetic`, which has up to 260.  The functions
+in the number of ranges; they have at most 52 ranges, apart from two
+of the properties from which others are derived: `Other_Alphabetic`,
+which has up to 260, and `Other_Math`, which has up to 136.  The functions
 that give the ranges of a value of a property with many values, such as
 `general-category-ranges`, go through the whole list of runs.
 The value of a decimal digit is a lookup in a tree map, and so is the
@@ -4652,13 +4844,13 @@ once for each script of the chunk that it blocks with a code point of
 the skeleton, which takes about a third of a second each time.
 
 The tables of the later versions that are written as changes (see "The
-data") are computed when their books are included: computing the 113
-constants of 17.0.0 and 18.0.0 that are written that way takes 0.05
-seconds and allocates 42 MB.  Including `top` takes about 9 seconds, of
+data") are computed when their books are included: computing the 127
+constants of 17.0.0 and 18.0.0 that are written that way takes 0.06
+seconds and allocates 43 MB.  Including `top` takes about 9 seconds, of
 which about 4 go to the data books, and the certificates of the library
 take about 60 MB.
 
-Certifying all the 316 books from scratch, the tests and the generated
+Certifying all the 324 books from scratch, the tests and the generated
 tables included, takes about eleven minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about twenty to thirty-five seconds each:

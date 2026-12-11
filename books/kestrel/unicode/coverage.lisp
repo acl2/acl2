@@ -476,7 +476,11 @@
       @('Deprecated') and @('Prepended_Concatenation_Mark'):
       see @(see default-ignorable), @(see variation-selectors),
       @(see join-controls), @(see noncharacters),
-      @(see deprecated) and @(see prepended-concatenation-marks).")
+      @(see deprecated) and @(see prepended-concatenation-marks).
+      @('Other_Default_Ignorable_Code_Point'),
+      with the proof that @('Default_Ignorable_Code_Point')
+      is what @('DerivedCoreProperties.txt') derives it from:
+      see @(see default-ignorable-derivation).")
     (xdoc::li
      "@('Bidi_Control') and @('Bidi_Class') [UAX #9, Table 4]:
       see @(see bidi-controls), which has the explicit directional
@@ -549,6 +553,8 @@
      "@('Grapheme_Extend'), with @('Other_Grapheme_Extend')
       and the proof that it is what @('DerivedCoreProperties.txt')
       derives it from: see @(see grapheme-extend).
+      @('Grapheme_Base'), with the proof that it is
+      what that file derives it from: see @(see grapheme-base).
       @('Indic_Conjunct_Break'),
       with the proof that it is what [UAX #44] derives it from
       in each supported version:
@@ -577,7 +583,57 @@
       @('Ideographic'), with the proof that, in the supported versions,
       a code point that is assigned keeps or lacks the property
       in the later versions:
-      see @(see ideographic)."))
+      see @(see ideographic).")
+    (xdoc::li
+     "@('Unified_Ideograph'), with the proofs that
+      a character that has it has @('Ideographic')
+      and has no decomposition mapping,
+      and that an ideographic character that has a mapping
+      is mapped to one character that has it:
+      see @(see ideographic) and @(see ideograph-decompositions).
+      @('Radical'), @('IDS_Unary_Operator'), @('IDS_Binary_Operator')
+      and @('IDS_Trinary_Operator'),
+      with the proof that no code point has two of the four,
+      or one of them and @('Ideographic'):
+      see @(see ideographic-description).")
+    (xdoc::li
+     "@('ASCII_Hex_Digit') and @('Hex_Digit'),
+      with the proof that the second is the first
+      and the code points whose @('Decomposition_Type') is @('Wide')
+      and whose mapping is a code point of the first:
+      see @(see hex-digits) and @(see hex-digit-relations).")
+    (xdoc::li
+     "@('Dash'), @('Hyphen'), @('Quotation_Mark'),
+      @('Terminal_Punctuation') and @('Sentence_Terminal'),
+      with the proofs of how they relate
+      to each other and to the @('General_Category'):
+      see @(see punctuation-properties).
+      @('Diacritic') and @('Extender'):
+      see @(see diacritics-and-extenders).")
+    (xdoc::li
+     "@('Math'), with @('Other_Math')
+      and the proof that it is what @('DerivedCoreProperties.txt')
+      derives it from: see @(see math).")
+    (xdoc::li
+     "@('Logical_Order_Exception'),
+      with the proof that its code points are letters of four scripts:
+      see @(see logical-order-exception).
+      @('Modifier_Combining_Mark'),
+      with the proofs that its code points are nonspacing marks
+      whose combining class is 220 or 230
+      and whose script is @('Arabic') or @('Inherited'):
+      see @(see modifier-combining-marks)."))
+   (xdoc::p
+    "With the properties of case, which are listed above,
+     and the emoji properties, which are listed with [UTS #51] below,
+     the library has every binary property of [UAX #44, Table 9],
+     in its revision for Unicode 18.0.0, except eight:
+     @('Composition_Exclusion');
+     @('kEH_NoMirror') and @('kEH_NoRotate'),
+     which are properties of the Egyptian hieroglyphs;
+     and five that are deprecated,
+     @('Grapheme_Link'), @('Expands_On_NFC'), @('Expands_On_NFD'),
+     @('Expands_On_NFKC') and @('Expands_On_NFKD').")
    (xdoc::p
     "From [UTS #39], Unicode Security Mechanisms:")
    (xdoc::ul
@@ -899,6 +955,16 @@
       to the Common Locale Data Repository;
       the properties other than @('Joining_Type')
       that describe how characters join, such as @('Joining_Group');
+      the Ideographic Description Sequences
+      [Unicode, Section 18.2],
+      of which the library has the properties of their characters
+      and not the sequences;
+      the Arabic Mark Transient Reordering Algorithm [UAX #53],
+      of which the library has
+      the property @('Modifier_Combining_Mark');
+      the @('Indic_Positional_Category') property,
+      to which [Unicode, Section 4.3.1] relates
+      @('Logical_Order_Exception');
       and every property that is not named
       under `What is modeled' above.")
     (xdoc::li
@@ -1256,9 +1322,13 @@
       the general categories, the scripts, the blocks,
       the names of the characters,
       the binary properties that the documentation lists,
-      other than @('Hex_Digit'),
       the extended grapheme clusters,
-      and canonical equivalence (see @(tsee canonical-equivalent-p))."))
+      and canonical equivalence (see @(tsee canonical-equivalent-p)).
+      One of those binary properties is named @('Hex_Digit');
+      in OpenJDK 21 a pattern for it matches every decimal digit
+      as well as the characters of the property
+      (see @(tsee hex-digit-p)),
+      as the file @('README.md') describes."))
 
    (xdoc::h4 "Python")
    (xdoc::ul

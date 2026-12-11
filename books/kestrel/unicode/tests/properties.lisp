@@ -2886,3 +2886,270 @@
              '(#x0130 #x0131 #x1FD3 #x1FE3 #xFB05)))
 (test (equal (simple-lowercase-of-uppercase-exceptions *v18*)
              '(#x0130 #x0131 #x1FD3 #x1FE3 #xFB05 #x1DF95)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; ASCII_Hex_Digit and Hex_Digit.
+
+; The letters f and F are hexadecimal digits and the letters g and G
+; are not.  U+FF26 FULLWIDTH LATIN CAPITAL LETTER F has Hex_Digit and
+; not ASCII_Hex_Digit.  U+0669 ARABIC-INDIC DIGIT NINE has neither.
+(test (ascii-hex-digit-p (char-code #\f) *v17*))
+(test (ascii-hex-digit-p (char-code #\F) *v17*))
+(test (ascii-hex-digit-p (char-code #\7) *v17*))
+(test (not (ascii-hex-digit-p (char-code #\g) *v17*)))
+(test (not (ascii-hex-digit-p (char-code #\G) *v17*)))
+(test (hex-digit-p (char-code #\f) *v17*))
+(test (hex-digit-p #xFF26 *v17*))
+(test (not (ascii-hex-digit-p #xFF26 *v17*)))
+(test (not (hex-digit-p #xFF27 *v17*)))
+(test (not (hex-digit-p #x0669 *v17*)))
+
+(test (equal (range-list-size (ascii-hex-digit-ranges *v16*)) 22))
+(test (equal (range-list-size (ascii-hex-digit-ranges *v18*)) 22))
+(test (equal (range-list-size (hex-digit-ranges *v16*)) 44))
+(test (equal (range-list-size (hex-digit-ranges *v18*)) 44))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Dash, Hyphen, Quotation_Mark, Terminal_Punctuation, Sentence_Terminal.
+
+; U+2E3A TWO-EM DASH and U+301C WAVE DASH are dashes and not hyphens;
+; U+2010 HYPHEN and U+FF0D FULLWIDTH HYPHEN-MINUS are both.
+(test (dash-p #x2E3A *v17*))
+(test (not (hyphen-p #x2E3A *v17*)))
+(test (dash-p #x301C *v17*))
+(test (dash-p #x2010 *v17*))
+(test (hyphen-p #x2010 *v17*))
+(test (dash-p #xFF0D *v16*))
+(test (hyphen-p #xFF0D *v16*))
+(test (not (dash-p (char-code #\+) *v17*)))
+
+(test (equal (range-list-size (dash-ranges *v16*)) 31))
+(test (equal (range-list-size (dash-ranges *v18*)) 31))
+(test (equal (range-list-size (hyphen-ranges *v16*)) 11))
+(test (equal (range-list-size (hyphen-ranges *v18*)) 11))
+
+; U+00AB LEFT-POINTING DOUBLE ANGLE QUOTATION MARK,
+; U+201C LEFT DOUBLE QUOTATION MARK and U+300C LEFT CORNER BRACKET
+; are quotation marks; U+0060 GRAVE ACCENT is not.
+(test (quotation-mark-p #x00AB *v17*))
+(test (quotation-mark-p #x201C *v17*))
+(test (quotation-mark-p #x300C *v17*))
+(test (quotation-mark-p (char-code #\") *v17*))
+(test (not (quotation-mark-p #x0060 *v17*)))
+
+(test (equal (range-list-size (quotation-mark-ranges *v16*)) 30))
+(test (equal (range-list-size (quotation-mark-ranges *v18*)) 30))
+
+; The semicolon, the colon and U+061B ARABIC SEMICOLON end a textual
+; unit and not a sentence; the exclamation mark and U+3002 IDEOGRAPHIC
+; FULL STOP end a sentence.
+(test (terminal-punctuation-p (char-code #\;) *v17*))
+(test (not (sentence-terminal-p (char-code #\;) *v17*)))
+(test (terminal-punctuation-p (char-code #\:) *v17*))
+(test (not (sentence-terminal-p (char-code #\:) *v17*)))
+(test (terminal-punctuation-p #x061B *v17*))
+(test (not (sentence-terminal-p #x061B *v17*)))
+(test (terminal-punctuation-p (char-code #\!) *v17*))
+(test (sentence-terminal-p (char-code #\!) *v17*))
+(test (terminal-punctuation-p #x3002 *v17*))
+(test (sentence-terminal-p #x3002 *v17*))
+(test (not (terminal-punctuation-p (char-code #\-) *v17*)))
+
+; U+2E61 INVERTED WIGGLY EXCLAMATION MARK is added in Unicode 18.0.0.
+(test (not (sentence-terminal-p #x2E61 *v17*)))
+(test (sentence-terminal-p #x2E61 *v18*))
+(test (terminal-punctuation-p #x2E61 *v18*))
+
+(test (equal (range-list-size (terminal-punctuation-ranges *v16*)) 291))
+(test (equal (range-list-size (terminal-punctuation-ranges *v17*)) 291))
+(test (equal (range-list-size (terminal-punctuation-ranges *v18*)) 293))
+(test (equal (range-list-size (sentence-terminal-ranges *v16*)) 170))
+(test (equal (range-list-size (sentence-terminal-ranges *v17*)) 170))
+(test (equal (range-list-size (sentence-terminal-ranges *v18*)) 172))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Diacritic and Extender.
+
+; U+00B4 ACUTE ACCENT, U+02B0 MODIFIER LETTER SMALL H,
+; U+0301 COMBINING ACUTE ACCENT and U+0F3E TIBETAN SIGN YAR TSHES
+; are diacritics.  U+3005 IDEOGRAPHIC ITERATION MARK and
+; U+0640 ARABIC TATWEEL are extenders.  U+00B7 MIDDLE DOT and
+; U+02D0 MODIFIER LETTER TRIANGULAR COLON are both.
+(test (diacritic-p #x00B4 *v17*))
+(test (diacritic-p #x02B0 *v17*))
+(test (diacritic-p #x0301 *v17*))
+(test (diacritic-p #x0F3E *v17*))
+(test (not (extender-p #x0301 *v17*)))
+(test (extender-p #x3005 *v17*))
+(test (extender-p #x0640 *v17*))
+(test (not (diacritic-p #x0640 *v17*)))
+(test (diacritic-p #x00B7 *v17*))
+(test (extender-p #x00B7 *v17*))
+(test (diacritic-p #x02D0 *v16*))
+(test (extender-p #x02D0 *v16*))
+(test (not (diacritic-p (char-code #\a) *v17*)))
+(test (not (extender-p (char-code #\a) *v17*)))
+
+; U+05A2 HEBREW ACCENT ATNAH HAFUKH is assigned in the three versions,
+; and it is a diacritic from Unicode 17.0.0 on.
+(test (assigned-p #x05A2 *v16*))
+(test (not (diacritic-p #x05A2 *v16*)))
+(test (diacritic-p #x05A2 *v17*))
+(test (diacritic-p #x05A2 *v18*))
+
+; U+11DD9 TOLONG SIKI SIGN SELA is added in Unicode 17.0.0.
+(test (not (extender-p #x11DD9 *v16*)))
+(test (extender-p #x11DD9 *v17*))
+
+(test (equal (range-list-size (diacritic-ranges *v16*)) 1178))
+(test (equal (range-list-size (diacritic-ranges *v17*)) 1247))
+(test (equal (range-list-size (diacritic-ranges *v18*)) 1334))
+(test (equal (range-list-size (extender-ranges *v16*)) 59))
+(test (equal (range-list-size (extender-ranges *v17*)) 62))
+(test (equal (range-list-size (extender-ranges *v18*)) 63))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Math and Other_Math.
+
+; U+2044 FRACTION SLASH and U+2118 SCRIPT CAPITAL P are mathematical
+; symbols.  U+23B4 TOP SQUARE BRACKET and U+1D7CE MATHEMATICAL BOLD
+; DIGIT ZERO have Other_Math.
+(test (math-p #x2044 *v17*))
+(test (not (other-math-p #x2044 *v17*)))
+(test (math-p #x2118 *v17*))
+(test (other-math-p #x23B4 *v17*))
+(test (math-p #x23B4 *v17*))
+(test (other-math-p #x1D7CE *v17*))
+(test (math-p #x1D7CE *v17*))
+(test (math-p (char-code #\=) *v17*))
+(test (math-p (char-code #\^) *v17*))
+(test (not (math-p (char-code #\x) *v17*)))
+(test (not (math-p (char-code #\%) *v17*)))
+
+(test (equal (range-list-size (math-ranges *v16*)) 2312))
+(test (equal (range-list-size (math-ranges *v17*)) 2322))
+(test (equal (range-list-size (math-ranges *v18*)) 2384))
+(test (equal (range-list-size (other-math-ranges *v16*)) 1362))
+(test (equal (range-list-size (other-math-ranges *v17*)) 1362))
+(test (equal (range-list-size (other-math-ranges *v18*)) 1379))
+
+; The derivation, on some code points.
+(test (equal (math-p #x2044 *v18*)
+             (or (equal (code-point-general-category #x2044 *v18*)
+                        (general-category-math-symbol))
+                 (other-math-p #x2044 *v18*))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Other_Default_Ignorable_Code_Point.
+
+; U+115F HANGUL CHOSEONG FILLER and the unassigned U+2065 have it;
+; U+200D ZERO WIDTH JOINER, a format character, does not,
+; and it has Default_Ignorable_Code_Point.
+(test (other-default-ignorable-p #x115F *v17*))
+(test (other-default-ignorable-p #x2065 *v17*))
+(test (default-ignorable-p #x2065 *v17*))
+(test (not (other-default-ignorable-p #x200D *v17*)))
+(test (default-ignorable-p #x200D *v17*))
+
+(test (equal (range-list-size (other-default-ignorable-ranges *v16*)) 3776))
+(test (equal (range-list-size (other-default-ignorable-ranges *v18*)) 3776))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Grapheme_Base.
+
+; U+1100 HANGUL CHOSEONG KIYEOK, the Hangul syllable U+AC00 and
+; U+1F600 GRINNING FACE have it.  U+200D ZERO WIDTH JOINER,
+; U+0301 COMBINING ACUTE ACCENT, U+2029 PARAGRAPH SEPARATOR,
+; the noncharacter U+FFFF and U+0085, a control, do not.
+(test (grapheme-base-p #x1100 *v17*))
+(test (grapheme-base-p #xAC00 *v17*))
+(test (grapheme-base-p #x1F600 *v17*))
+(test (grapheme-base-p #x3000 *v17*))
+(test (not (grapheme-base-p #x200D *v17*)))
+(test (not (grapheme-base-p #x0301 *v17*)))
+(test (not (grapheme-base-p #x2029 *v17*)))
+(test (not (grapheme-base-p #xFFFF *v17*)))
+(test (not (grapheme-base-p #x0085 *v17*)))
+
+; U+2E60 WIGGLY EXCLAMATION MARK is added in Unicode 18.0.0.
+(test (not (grapheme-base-p #x2E60 *v17*)))
+(test (grapheme-base-p #x2E60 *v18*))
+
+(test (equal (range-list-size (grapheme-base-ranges *v16*)) 152730))
+(test (equal (range-list-size (grapheme-base-ranges *v17*)) 157494))
+(test (equal (range-list-size (grapheme-base-ranges *v18*)) 170464))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Unified_Ideograph, Radical and the IDS operators.
+
+; U+4E00 and U+20000 are unified ideographs.  U+F900 CJK COMPATIBILITY
+; IDEOGRAPH-F900, U+3007 IDEOGRAPHIC NUMBER ZERO and the Tangut
+; character U+17000 are ideographic and not unified.
+; U+FA0E CJK COMPATIBILITY IDEOGRAPH-FA0E is unified.
+(test (unified-ideograph-p #x4E00 *v17*))
+(test (unified-ideograph-p #x20000 *v17*))
+(test (ideographic-p #xF900 *v17*))
+(test (not (unified-ideograph-p #xF900 *v17*)))
+(test (not (unified-ideograph-p #x3007 *v17*)))
+(test (not (unified-ideograph-p #x17000 *v17*)))
+(test (unified-ideograph-p #xFA0E *v17*))
+
+(test (equal (range-list-size (unified-ideograph-ranges *v16*)) 97680))
+(test (equal (range-list-size (unified-ideograph-ranges *v17*)) 101996))
+(test (equal (range-list-size (unified-ideograph-ranges *v18*)) 101997))
+
+; U+2ECF CJK RADICAL CITY and U+2FD5 KANGXI RADICAL FLUTE are radicals.
+(test (radical-p #x2ECF *v17*))
+(test (radical-p #x2FD5 *v17*))
+(test (not (radical-p #x2FD6 *v17*)))
+(test (not (ideographic-p #x2ECF *v17*)))
+
+(test (equal (range-list-size (radical-ranges *v16*)) 329))
+(test (equal (range-list-size (radical-ranges *v18*)) 329))
+
+; The operators: U+2FFF is unary, U+2FF1 and U+2FFB are binary,
+; and U+2FF3 is trinary.
+(test (ids-unary-operator-p #x2FFF *v17*))
+(test (ids-binary-operator-p #x2FF1 *v17*))
+(test (ids-binary-operator-p #x2FFB *v17*))
+(test (ids-trinary-operator-p #x2FF3 *v17*))
+(test (not (ids-binary-operator-p #x2FF3 *v17*)))
+(test (not (ids-trinary-operator-p #x2FF1 *v17*)))
+(test (not (ids-unary-operator-p #x2FF0 *v17*)))
+
+(test (equal (range-list-size (ids-unary-operator-ranges *v18*)) 2))
+(test (equal (range-list-size (ids-binary-operator-ranges *v18*)) 13))
+(test (equal (range-list-size (ids-trinary-operator-ranges *v18*)) 2))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Logical_Order_Exception and Modifier_Combining_Mark.
+
+; U+0E44 THAI CHARACTER SARA AI MAIMALAI and U+AABC TAI VIET VOWEL AY
+; have the first; U+0E45 THAI CHARACTER LAKKHANGYAO does not.
+(test (logical-order-exception-p #x0E44 *v17*))
+(test (logical-order-exception-p #xAABC *v17*))
+(test (not (logical-order-exception-p #x0E45 *v17*)))
+
+(test (equal (range-list-size (logical-order-exception-ranges *v16*)) 19))
+(test (equal (range-list-size (logical-order-exception-ranges *v18*)) 19))
+
+; U+0655 ARABIC HAMZA BELOW and U+08D3 ARABIC SMALL LOW WAW have the
+; second; U+0650 ARABIC KASRA does not.  U+10EF4 ARABIC SMALL LOW NOON
+; WITH FATHA is added in Unicode 18.0.0.
+(test (modifier-combining-mark-p #x0655 *v17*))
+(test (modifier-combining-mark-p #x08D3 *v17*))
+(test (not (modifier-combining-mark-p #x0650 *v17*)))
+(test (not (modifier-combining-mark-p #x10EF4 *v17*)))
+(test (modifier-combining-mark-p #x10EF4 *v18*))
+
+(test (equal (range-list-size (modifier-combining-mark-ranges *v16*)) 14))
+(test (equal (range-list-size (modifier-combining-mark-ranges *v17*)) 14))
+(test (equal (range-list-size (modifier-combining-mark-ranges *v18*)) 17))

@@ -35,6 +35,14 @@
 (include-book "../bidi-mirroring")
 (include-book "../soft-dotted")
 (include-book "../ideographic")
+(include-book "../ideographic-description")
+(include-book "../hex-digits")
+(include-book "../punctuation-properties")
+(include-book "../diacritics-and-extenders")
+(include-book "../math")
+(include-book "../grapheme-base")
+(include-book "../logical-order-exception")
+(include-book "../modifier-combining-marks")
 (include-book "../named-sequences")
 (include-book "../emoji")
 (include-book "../identifier-status")
@@ -173,6 +181,24 @@
 ;   dt      its Decomposition_Type, by its long name, such as Nobreak
 ;   sd      1 if it has Soft_Dotted, 0 otherwise
 ;   ideo    1 if it has Ideographic, 0 otherwise
+;   ahex    1 if it has ASCII_Hex_Digit, 0 otherwise
+;   hex     1 if it has Hex_Digit, 0 otherwise
+;   dash    1 if it has Dash, 0 otherwise
+;   hyphen  1 if it has Hyphen, 0 otherwise
+;   qmark   1 if it has Quotation_Mark, 0 otherwise
+;   term    1 if it has Terminal_Punctuation, 0 otherwise
+;   sterm   1 if it has Sentence_Terminal, 0 otherwise
+;   dia     1 if it has Diacritic, 0 otherwise
+;   ext     1 if it has Extender, 0 otherwise
+;   uideo   1 if it has Unified_Ideograph, 0 otherwise
+;   radical 1 if it has Radical, 0 otherwise
+;   idsun   1 if it has IDS_Unary_Operator, 0 otherwise
+;   idsbin  1 if it has IDS_Binary_Operator, 0 otherwise
+;   idstri  1 if it has IDS_Trinary_Operator, 0 otherwise
+;   loe     1 if it has Logical_Order_Exception, 0 otherwise
+;   mcm     1 if it has Modifier_Combining_Mark, 0 otherwise
+;   math    1 if it has Math, 0 otherwise
+;   gbase   1 if it has Grapheme_Base, 0 otherwise
 ;
 ; Numbers are in decimal; the code points of a sequence, and the items
 ; of a set, are separated by spaces.
@@ -449,7 +475,25 @@
                        (code-point-decomposition-type cp ver))
                       channel state))
        (state (dump-flag (soft-dotted-p cp ver) channel state))
-       (state (dump-flag (ideographic-p cp ver) channel state)))
+       (state (dump-flag (ideographic-p cp ver) channel state))
+       (state (dump-flag (ascii-hex-digit-p cp ver) channel state))
+       (state (dump-flag (hex-digit-p cp ver) channel state))
+       (state (dump-flag (dash-p cp ver) channel state))
+       (state (dump-flag (hyphen-p cp ver) channel state))
+       (state (dump-flag (quotation-mark-p cp ver) channel state))
+       (state (dump-flag (terminal-punctuation-p cp ver) channel state))
+       (state (dump-flag (sentence-terminal-p cp ver) channel state))
+       (state (dump-flag (diacritic-p cp ver) channel state))
+       (state (dump-flag (extender-p cp ver) channel state))
+       (state (dump-flag (unified-ideograph-p cp ver) channel state))
+       (state (dump-flag (radical-p cp ver) channel state))
+       (state (dump-flag (ids-unary-operator-p cp ver) channel state))
+       (state (dump-flag (ids-binary-operator-p cp ver) channel state))
+       (state (dump-flag (ids-trinary-operator-p cp ver) channel state))
+       (state (dump-flag (logical-order-exception-p cp ver) channel state))
+       (state (dump-flag (modifier-combining-mark-p cp ver) channel state))
+       (state (dump-flag (math-p cp ver) channel state))
+       (state (dump-flag (grapheme-base-p cp ver) channel state)))
     (newline channel state)))
 
 (defun dump-code-points (cp ver channel state)
@@ -483,7 +527,11 @@
        (state (princ$ "nfkccf;nfkcscf;cwkcf;" channel state))
        (state (princ$ "pmsc;eaw;lbai;dw;dwea;jt;cj1;cj2;cj3;cj4;cj5;"
                       channel state))
-       (state (princ$ "nt;nv;bidim;dt;sd;ideo" channel state))
+       (state (princ$ "nt;nv;bidim;dt;sd;ideo;" channel state))
+       (state (princ$ "ahex;hex;dash;hyphen;qmark;term;sterm;dia;ext;"
+                      channel state))
+       (state (princ$ "uideo;radical;idsun;idsbin;idstri;loe;mcm;math;gbase"
+                      channel state))
        (state (newline channel state))
        (state (dump-code-points 0 ver channel state)))
     (close-output-channel channel state)))

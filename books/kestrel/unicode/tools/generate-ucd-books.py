@@ -64,6 +64,11 @@ What is read, and how:
     @missing line overrides an earlier one for the range it names.
     Binary properties have no @missing lines; their default is "no".
 
+  * Every property of PropList.txt is written, and every property of
+    DerivedCoreProperties.txt except Grapheme_Link, which is deprecated.
+    The script stops on a property of either file that it does not
+    know, which a later version of Unicode can add.
+
   * In UnicodeData.txt, a pair of lines whose names end in ", First>" and
     ", Last>" stands for a whole range of code points (UAX #44,
     Section 4.2.3).
@@ -487,6 +492,19 @@ def parse_property_file(source):
         lo, hi = parse_cp_range(fields[0], where)
         entries.append((lo, hi, fields[1:]))
     return entries, missing
+
+
+def check_properties(source, parsed, written, skipped):
+    """Stop if a property file has a property that is neither among
+    those that the generator writes nor among those that it leaves out
+    on purpose: a new version of Unicode can add one."""
+    entries, missing = parsed
+    known = set(written) | set(skipped)
+    for _, _, fields in entries + missing:
+        if fields and fields[0] not in known:
+            die("%s: the property %s is new to the generator; write it,"
+                " or add it to the properties that are left out"
+                % (source.relpath, fields[0]))
 
 
 def binary_property(source, parsed, name):
@@ -1443,14 +1461,21 @@ def book_derived_core_properties(version, sources):
                     binary_property(source, parsed,
                                     "Default_Ignorable_Code_Point"),
                     "Default_Ignorable_Code_Point")
-    for name in ["ID_Start", "ID_Continue", "Grapheme_Extend",
-                 "Alphabetic", "Lowercase", "Uppercase", "Cased",
-                 "Case_Ignorable", "Changes_When_Lowercased",
-                 "Changes_When_Uppercased", "Changes_When_Titlecased",
-                 "Changes_When_Casemapped", "Changes_When_Casefolded"]:
+    names = ["ID_Start", "ID_Continue", "Grapheme_Extend",
+             "Alphabetic", "Lowercase", "Uppercase", "Cased",
+             "Case_Ignorable", "Changes_When_Lowercased",
+             "Changes_When_Uppercased", "Changes_When_Titlecased",
+             "Changes_When_Casemapped", "Changes_When_Casefolded",
+             "Math", "Grapheme_Base"]
+    for name in names:
         book.rule()
         book.range_list(name.lower().replace("_", "-"),
                         binary_property(source, parsed, name), name)
+    # Grapheme_Link is deprecated (UAX #44, Table 1) and is not written.
+    check_properties(source, parsed,
+                     ["XID_Start", "XID_Continue",
+                      "Default_Ignorable_Code_Point", "InCB"] + names,
+                     ["Grapheme_Link"])
     incb = enumerated_property(source, parsed, "InCB")
     if set(incb) != {"None", "Linker", "Consonant", "Extend"}:
         die("%s: the values of InCB are not None, Linker, Consonant"
@@ -1476,18 +1501,30 @@ def book_prop_list(version, sources):
     book.range_list("bidi-control",
                    binary_property(source, parsed, "Bidi_Control"),
                    "Bidi_Control")
-    for name in ["Join_Control", "Variation_Selector",
-                 "Noncharacter_Code_Point", "Deprecated",
-                 "Prepended_Concatenation_Mark", "Pattern_Syntax",
-                 "Other_ID_Start", "Other_ID_Continue",
-                 "ID_Compat_Math_Start", "ID_Compat_Math_Continue",
-                 "Regional_Indicator", "White_Space",
-                 "Other_Grapheme_Extend", "Other_Alphabetic",
-                 "Other_Lowercase", "Other_Uppercase",
-                 "Soft_Dotted", "Ideographic"]:
+    names = ["Join_Control", "Variation_Selector",
+             "Noncharacter_Code_Point", "Deprecated",
+             "Prepended_Concatenation_Mark", "Pattern_Syntax",
+             "Other_ID_Start", "Other_ID_Continue",
+             "ID_Compat_Math_Start", "ID_Compat_Math_Continue",
+             "Regional_Indicator", "White_Space",
+             "Other_Grapheme_Extend", "Other_Alphabetic",
+             "Other_Lowercase", "Other_Uppercase",
+             "Soft_Dotted", "Ideographic",
+             "ASCII_Hex_Digit", "Hex_Digit",
+             "Dash", "Hyphen", "Quotation_Mark",
+             "Terminal_Punctuation", "Sentence_Terminal",
+             "Diacritic", "Extender",
+             "Other_Math", "Other_Default_Ignorable_Code_Point",
+             "Unified_Ideograph", "Radical",
+             "IDS_Unary_Operator", "IDS_Binary_Operator",
+             "IDS_Trinary_Operator",
+             "Logical_Order_Exception", "Modifier_Combining_Mark"]
+    for name in names:
         book.rule()
         book.range_list(name.lower().replace("_", "-"),
                         binary_property(source, parsed, name), name)
+    check_properties(source, parsed,
+                     ["Pattern_White_Space", "Bidi_Control"] + names, [])
     return book
 
 

@@ -116,6 +116,14 @@
 (include-book "alphabetic")
 (include-book "soft-dotted")
 (include-book "ideographic")
+(include-book "ideographic-description")
+(include-book "hex-digits")
+(include-book "punctuation-properties")
+(include-book "diacritics-and-extenders")
+(include-book "math")
+(include-book "grapheme-base")
+(include-book "logical-order-exception")
+(include-book "modifier-combining-marks")
 (include-book "cased")
 (include-book "case-ignorable")
 (include-book "case-mappings")
@@ -509,8 +517,40 @@
      "The @('Ideographic') property,
       which says which characters are ideographs
       of Chinese, Japanese, Korean or Vietnamese,
-      or of another writing system related to Chinese:
-      see @(see ideographic).")
+      or of another writing system related to Chinese,
+      and the @('Unified_Ideograph') property,
+      which gives the exact set of the unified ideographs
+      of Chinese, Japanese and Korean:
+      see @(see ideographic).
+      The @('Radical') property and the three properties
+      of the operators of the Ideographic Description Sequences:
+      see @(see ideographic-description).")
+    (xdoc::li
+     "The @('ASCII_Hex_Digit') and @('Hex_Digit') properties,
+      which give the hexadecimal digits:
+      see @(see hex-digits).")
+    (xdoc::li
+     "The @('Dash'), @('Hyphen'), @('Quotation_Mark'),
+      @('Terminal_Punctuation') and @('Sentence_Terminal') properties,
+      which say what a punctuation character is for:
+      see @(see punctuation-properties).")
+    (xdoc::li
+     "The @('Diacritic') and @('Extender') properties:
+      see @(see diacritics-and-extenders).")
+    (xdoc::li
+     "The @('Math') property,
+      which gives the characters of mathematical notation,
+      with the proof of how it is derived:
+      see @(see math).")
+    (xdoc::li
+     "The @('Logical_Order_Exception') property,
+      which gives the vowels of four scripts of Southeast Asia
+      that are stored before the consonant that begins their syllable,
+      and the @('Modifier_Combining_Mark') property,
+      which gives the Arabic combining marks
+      that an algorithm of Unicode Arabic Mark Rendering may reorder:
+      see @(see logical-order-exception)
+      and @(see modifier-combining-marks).")
     (xdoc::li
      "The @('Block') property: see @(see blocks).")
     (xdoc::li
@@ -548,6 +588,9 @@
       from the @('Indic_Syllabic_Category') property:
       see @(see indic-conjunct-break-derivation)
       and @(see indic-syllabic-category-property).
+      The @('Grapheme_Base') property,
+      with the proof of how it is derived:
+      see @(see grapheme-base).
       The clusters of canonically equivalent texts
       are canonically equivalent, except with one character:
       see @(see grapheme-clusters-of-canonical-equivalents).
@@ -797,8 +840,36 @@
       @('kestrel/unicode/word-break'),
       which is the part for @(tsee code-point-word-break).")
     (xdoc::li
-     "@('kestrel/unicode/ideographic') for @(tsee ideographic-p),
-      which loads @('general-category') for its theorem across versions.")
+     "@('kestrel/unicode/ideographic') for @(tsee ideographic-p)
+      and @(tsee unified-ideograph-p),
+      which loads @('general-category') for its theorems,
+      and @('kestrel/unicode/ideographic-description')
+      for @(tsee radical-p), @(tsee ids-unary-operator-p),
+      @(tsee ids-binary-operator-p) and @(tsee ids-trinary-operator-p),
+      which loads @('ideographic').")
+    (xdoc::li
+     "@('kestrel/unicode/hex-digits')
+      for @(tsee hex-digit-p) and @(tsee ascii-hex-digit-p),
+      which loads none of the other books of properties.")
+    (xdoc::li
+     "@('kestrel/unicode/punctuation-properties')
+      for @(tsee dash-p), @(tsee hyphen-p), @(tsee quotation-mark-p),
+      @(tsee terminal-punctuation-p) and @(tsee sentence-terminal-p),
+      @('kestrel/unicode/diacritics-and-extenders')
+      for @(tsee diacritic-p) and @(tsee extender-p),
+      and @('kestrel/unicode/math')
+      for @(tsee math-p) and @(tsee other-math-p).
+      Each loads @('general-category') for its theorems.")
+    (xdoc::li
+     "@('kestrel/unicode/grapheme-base') for @(tsee grapheme-base-p),
+      which loads @('grapheme-extend').")
+    (xdoc::li
+     "@('kestrel/unicode/logical-order-exception')
+      for @(tsee logical-order-exception-p)
+      and @('kestrel/unicode/modifier-combining-marks')
+      for @(tsee modifier-combining-mark-p).
+      Each loads @('general-category') and @('scripts'),
+      and the second also loads @('combining-classes').")
     (xdoc::li
      "@('kestrel/unicode/case-mappings')
       for @(tsee uppercase-mapping), @(tsee lowercase-mapping),
@@ -1107,7 +1178,8 @@
      [UAX #24] is Unicode Script Property,
      [UAX #29] is Unicode Text Segmentation,
      [UAX #31] is Unicode Identifiers and Syntax,
-     and [UAX #44] is the Unicode Character Database.
+     [UAX #44] is the Unicode Character Database
+     and [UAX #53] is Unicode Arabic Mark Rendering.
      [UTS #n] refers to the Unicode Technical Standard with that number:
      [UTS #39] is Unicode Security Mechanisms,
      [UTS #46] is Unicode IDNA Compatibility Processing,

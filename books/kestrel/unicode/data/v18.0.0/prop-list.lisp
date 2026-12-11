@@ -307,3 +307,279 @@
 (assert-event (equal (len *ideographic-v18.0.0*) 24))
 (assert-event (equal (range-list-size *ideographic-v18.0.0*) 123244))
 (assert-event (ranges-normalized-p *ideographic-v18.0.0*))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; ASCII_Hex_Digit: 3 ranges, 22 code points.
+; They are the ranges of Unicode 17.0.0.
+
+(defconst *ascii-hex-digit-v18.0.0*
+  *ascii-hex-digit-v17.0.0*)
+
+(assert-event (equal (len *ascii-hex-digit-v18.0.0*) 3))
+(assert-event (equal (range-list-size *ascii-hex-digit-v18.0.0*) 22))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Hex_Digit: 6 ranges, 44 code points.
+; They are the ranges of Unicode 17.0.0.
+
+(defconst *hex-digit-v18.0.0*
+  *hex-digit-v17.0.0*)
+
+(assert-event (equal (len *hex-digit-v18.0.0*) 6))
+(assert-event (equal (range-list-size *hex-digit-v18.0.0*) 44))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Dash: 24 ranges, 31 code points.
+; They are the ranges of Unicode 17.0.0.
+
+(defconst *dash-v18.0.0*
+  *dash-v17.0.0*)
+
+(assert-event (equal (len *dash-v18.0.0*) 24))
+(assert-event (equal (range-list-size *dash-v18.0.0*) 31))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Hyphen: 10 ranges, 11 code points.
+; They are the ranges of Unicode 17.0.0.
+
+(defconst *hyphen-v18.0.0*
+  *hyphen-v17.0.0*)
+
+(assert-event (equal (len *hyphen-v18.0.0*) 10))
+(assert-event (equal (range-list-size *hyphen-v18.0.0*) 11))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Quotation_Mark: 13 ranges, 30 code points.
+; They are the ranges of Unicode 17.0.0.
+
+(defconst *quotation-mark-v18.0.0*
+  *quotation-mark-v17.0.0*)
+
+(assert-event (equal (len *quotation-mark-v18.0.0*) 13))
+(assert-event (equal (range-list-size *quotation-mark-v18.0.0*) 30))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Terminal_Punctuation: 117 ranges, 293 code points.
+; They are the code points that have it in Unicode 17.0.0,
+; without those that lose it (0 ranges) and with those that gain it
+; (1 range).
+
+(defconsts *terminal-punctuation-gained-v18.0.0*
+  (list (range #x2E60 #x2E61)))
+
+(defconst *terminal-punctuation-v18.0.0*
+  (ranges-change *terminal-punctuation-v17.0.0*
+                 nil
+                 *terminal-punctuation-gained-v18.0.0*))
+
+(assert-event (equal (len *terminal-punctuation-v18.0.0*) 117))
+(assert-event (equal (range-list-size *terminal-punctuation-v18.0.0*) 293))
+(assert-event (ranges-normalized-p *terminal-punctuation-v18.0.0*))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Sentence_Terminal: 89 ranges, 172 code points.
+; They are the code points that have it in Unicode 17.0.0,
+; without those that lose it (0 ranges) and with those that gain it
+; (1 range).
+
+(defconsts *sentence-terminal-gained-v18.0.0*
+  (list (range #x2E60 #x2E61)))
+
+(defconst *sentence-terminal-v18.0.0*
+  (ranges-change *sentence-terminal-v17.0.0*
+                 nil
+                 *sentence-terminal-gained-v18.0.0*))
+
+(assert-event (equal (len *sentence-terminal-v18.0.0*) 89))
+(assert-event (equal (range-list-size *sentence-terminal-v18.0.0*) 172))
+(assert-event (ranges-normalized-p *sentence-terminal-v18.0.0*))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Diacritic: 228 ranges, 1334 code points.
+; They are the code points that have it in Unicode 17.0.0,
+; without those that lose it (0 ranges) and with those that gain it
+; (17 ranges).
+
+(defconsts *diacritic-gained-v18.0.0*
+  (list (range #x0558 #x0558)
+        (range #x058B #x058C)
+        (range #x05C8 #x05C9)
+        (range #x0656 #x0656)
+        (range #x06E2 #x06E2)
+        (range #x08D3 #x08D3)
+        (range #x0B53 #x0B54)
+        (range #x1ADE #x1ADF)
+        (range #x1AEC #x1AF0)
+        (range #x208F #x208F)
+        (range #x10ECB #x10ECF)
+        (range #x10EF0 #x10EF7)
+        (range #x10EF9 #x10EF9)
+        (range #x1D250 #x1D252)
+        (range #x1D25B #x1D25C)
+        (range #x1DFCD #x1DFCF)
+        (range #x1DFD1 #x1DFFF)))
+
+(defconst *diacritic-v18.0.0*
+  (ranges-change *diacritic-v17.0.0*
+                 nil
+                 *diacritic-gained-v18.0.0*))
+
+(assert-event (equal (len *diacritic-v18.0.0*) 228))
+(assert-event (equal (range-list-size *diacritic-v18.0.0*) 1334))
+(assert-event (ranges-normalized-p *diacritic-v18.0.0*))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Extender: 43 ranges, 63 code points.
+; They are the code points that have it in Unicode 17.0.0,
+; without those that lose it (0 ranges) and with those that gain it
+; (1 range).
+
+(defconsts *extender-gained-v18.0.0*
+  (list (range #x0B54 #x0B54)))
+
+(defconst *extender-v18.0.0*
+  (ranges-change *extender-v17.0.0*
+                 nil
+                 *extender-gained-v18.0.0*))
+
+(assert-event (equal (len *extender-v18.0.0*) 43))
+(assert-event (equal (range-list-size *extender-v18.0.0*) 63))
+(assert-event (ranges-normalized-p *extender-v18.0.0*))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Other_Math: 136 ranges, 1379 code points.
+; They are the code points that have it in Unicode 17.0.0,
+; without those that lose it (0 ranges) and with those that gain it
+; (3 ranges).
+
+(defconsts *other-math-gained-v18.0.0*
+  (list (range #x1D6A6 #x1D6A6)
+        (range #x1F7DB #x1F7DB)
+        (range #x1F7F1 #x1F7FF)))
+
+(defconst *other-math-v18.0.0*
+  (ranges-change *other-math-v17.0.0*
+                 nil
+                 *other-math-gained-v18.0.0*))
+
+(assert-event (equal (len *other-math-v18.0.0*) 136))
+(assert-event (equal (range-list-size *other-math-v18.0.0*) 1379))
+(assert-event (ranges-normalized-p *other-math-v18.0.0*))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Other_Default_Ignorable_Code_Point: 11 ranges, 3776 code points.
+; They are the ranges of Unicode 17.0.0.
+
+(defconst *other-default-ignorable-code-point-v18.0.0*
+  *other-default-ignorable-code-point-v17.0.0*)
+
+(assert-event (equal (len *other-default-ignorable-code-point-v18.0.0*) 11))
+(assert-event
+ (equal (range-list-size *other-default-ignorable-code-point-v18.0.0*)
+        3776))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Unified_Ideograph: 16 ranges, 101997 code points.
+; They are the code points that have it in Unicode 17.0.0,
+; without those that lose it (0 ranges) and with those that gain it
+; (1 range).
+
+(defconsts *unified-ideograph-gained-v18.0.0*
+  (list (range #x2B81E #x2B81E)))
+
+(defconst *unified-ideograph-v18.0.0*
+  (ranges-change *unified-ideograph-v17.0.0*
+                 nil
+                 *unified-ideograph-gained-v18.0.0*))
+
+(assert-event (equal (len *unified-ideograph-v18.0.0*) 16))
+(assert-event (equal (range-list-size *unified-ideograph-v18.0.0*) 101997))
+(assert-event (ranges-normalized-p *unified-ideograph-v18.0.0*))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Radical: 3 ranges, 329 code points.
+; They are the ranges of Unicode 17.0.0.
+
+(defconst *radical-v18.0.0*
+  *radical-v17.0.0*)
+
+(assert-event (equal (len *radical-v18.0.0*) 3))
+(assert-event (equal (range-list-size *radical-v18.0.0*) 329))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; IDS_Unary_Operator: 1 ranges, 2 code points.
+; They are the ranges of Unicode 17.0.0.
+
+(defconst *ids-unary-operator-v18.0.0*
+  *ids-unary-operator-v17.0.0*)
+
+(assert-event (equal (len *ids-unary-operator-v18.0.0*) 1))
+(assert-event (equal (range-list-size *ids-unary-operator-v18.0.0*) 2))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; IDS_Binary_Operator: 3 ranges, 13 code points.
+; They are the ranges of Unicode 17.0.0.
+
+(defconst *ids-binary-operator-v18.0.0*
+  *ids-binary-operator-v17.0.0*)
+
+(assert-event (equal (len *ids-binary-operator-v18.0.0*) 3))
+(assert-event (equal (range-list-size *ids-binary-operator-v18.0.0*) 13))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; IDS_Trinary_Operator: 1 ranges, 2 code points.
+; They are the ranges of Unicode 17.0.0.
+
+(defconst *ids-trinary-operator-v18.0.0*
+  *ids-trinary-operator-v17.0.0*)
+
+(assert-event (equal (len *ids-trinary-operator-v18.0.0*) 1))
+(assert-event (equal (range-list-size *ids-trinary-operator-v18.0.0*) 2))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Logical_Order_Exception: 7 ranges, 19 code points.
+; They are the ranges of Unicode 17.0.0.
+
+(defconst *logical-order-exception-v18.0.0*
+  *logical-order-exception-v17.0.0*)
+
+(assert-event (equal (len *logical-order-exception-v18.0.0*) 7))
+(assert-event (equal (range-list-size *logical-order-exception-v18.0.0*) 19))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Modifier_Combining_Mark: 12 ranges, 17 code points.
+; They are the code points that have it in Unicode 17.0.0,
+; without those that lose it (0 ranges) and with those that gain it
+; (3 ranges).
+
+(defconsts *modifier-combining-mark-gained-v18.0.0*
+  (list (range #x10EF4 #x10EF4)
+        (range #x10EF6 #x10EF6)
+        (range #x10EF9 #x10EF9)))
+
+(defconst *modifier-combining-mark-v18.0.0*
+  (ranges-change *modifier-combining-mark-v17.0.0*
+                 nil
+                 *modifier-combining-mark-gained-v18.0.0*))
+
+(assert-event (equal (len *modifier-combining-mark-v18.0.0*) 12))
+(assert-event (equal (range-list-size *modifier-combining-mark-v18.0.0*) 17))
+(assert-event (ranges-normalized-p *modifier-combining-mark-v18.0.0*))
