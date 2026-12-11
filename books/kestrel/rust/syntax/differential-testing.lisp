@@ -21,7 +21,8 @@
 ; The numbers in the section on results are from 2026-11-23,
 ; those of the tokenizer against its specification from 2026-11-25,
 ; those of the kinds of tokens and of the keywords from 2026-12-01,
-; and those of the parser from 2026-12-08:
+; those of the parser from 2026-12-08,
+; and those of the printer from 2026-12-09:
 ; update them, with the versions, when the comparison is run again.
 
 (defxdoc+ differential-testing
@@ -303,6 +304,20 @@
      from the tree's own token trees;
      and the derivation of the tree matches the grammar
      (see @(see abstract-syntax-derivations)).")
+   (xdoc::p
+    "The same inputs test the printers,
+     which are not compared with rustc:
+     what a print is has a definition that can be run
+     (see @(see token-tree-printer) and @(see printer)).
+     The tokens of each input are printed,
+     which checks that the text has them as its tokens;
+     the tokens of each tree that the parser returns are printed,
+     and the parser must return the same tree,
+     modulo node information, from the text;
+     and each crate is printed, which checks that the text
+     is a print of the crate and parses to it.
+     Each source file that parses must be printed as its own bytes,
+     and its text must be a print of its crate.")
    (xdoc::h3 "Oracles")
    (xdoc::p
     "The authority is rustc, at the version that the library follows,
@@ -647,7 +662,21 @@
       have @('gen') as an identifier,
       as two of the source files do,
       or @(''gen') as a lifetime or a label:
-      @('gen') is a keyword in the edition 2024."))
+      @('gen') is a keyword in the edition 2024.")
+    (xdoc::li
+     "The tokens of every input are printed, in each edition:
+      their plain print has them as its tokens.
+      The tokens of every tree that the parser returns are printed,
+      and the parser returns the same tree from the text;
+      every crate without a reserved lifetime or label is printed.")
+    (xdoc::li
+     "Each source file that parses,
+      489 in the edition 2021 and 487 in the edition 2024,
+      is printed as its own bytes:
+      the files have 58,355 lines in all,
+      and 16 of them have carriage returns before their line feeds.
+      The text of each is a print of its crate,
+      and its crate alone is printed as a text that parses to it."))
    (xdoc::h3 "Limits")
    (xdoc::p
     "These tests are evidence, not proof:
