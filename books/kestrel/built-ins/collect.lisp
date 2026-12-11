@@ -357,7 +357,6 @@
     boolean-listp-forward
     boolean-listp-forward-to-symbol-listp
     booleanp-compound-recognizer
-    booleanp-consp
     booleanp-stringp
     booleanp-symbolp))
 
@@ -371,7 +370,8 @@
     default-car
     default-cdr
     cons-car-cdr
-    consp-cons))
+    consp-cons
+    booleanp-consp))
 
 (defconst *builtin-defaxiom/defthm-numbers*
   '(booleanp-acl2-numberp
