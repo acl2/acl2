@@ -378,6 +378,7 @@
     booleanp-complex-rationalp
     booleanp-rationalp
     booleanp-integerp
+    acl2-numberp-definition
     closure
     associativity-of-+
     commutativity-of-+
@@ -457,8 +458,7 @@
     fold-consts-in-+
     distributivity-of-minus-over-+
     pos-listp-forward-to-integer-listp
-    natp-char-code
-    acl2-numberp-definition))
+    natp-char-code))
 
 (defconst *builtin-defaxiom/defthm-dfs*
   '(stringp-df-string
