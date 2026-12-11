@@ -17,12 +17,13 @@
 (include-book "../../parser")
 (include-book "../../reserved-lifetimes")
 (include-book "../../abstract-syntax-derivations")
+(include-book "../../printer")
 
 (include-book "kestrel/file-io-light/read-objects-from-file" :dir :system)
 (include-book "kestrel/file-io-light/write-objects-to-file" :dir :system)
 
 ; The ACL2 side of the differential tests of the input layer, the lexer,
-; the tokenizer, the token-tree builder, and the parser
+; the tokenizer, the token-tree builder, the parser, and the printer
 ; (see the xdoc topic differential-testing, and README.md in this directory).
 ; Each entry point reads a file of test inputs
 ; written by to_acl2.py or by input_format.py,
@@ -43,7 +44,9 @@
                           typep-when-result-not-error
                           generic-paramsp-when-result-not-error
                           where-clausep-when-result-not-error
-                          cratep-when-result-not-error)))
+                          cratep-when-result-not-error
+                          byte-listp-when-result-not-error
+                          parsed-unitp-when-result-not-error)))
 
 (defrulel nat-listp-of-nthcdr
   (implies (nat-listp x)
@@ -705,17 +708,29 @@
 ; in which each test is ("id" place cp1 cp2 ...),
 ; and writes, for each test, ("id" x), where x is one of the following.
 ; - :lex if the lexer or the tokenizer rejects the input.
+; - :print-tokens if the tokens of the input are not printed:
+;   their plain print does not have them as its tokens (see print-tokens).
+;   This should not happen.
 ; - :unbal if the token-tree builder rejects its tokens.
 ; - :parse if the parser returns an error, or does not use all the trees.
-; - :glue, :grammatical, :reparse, or :derivation
+; - :glue, :grammatical, :reparse, :derivation, or :print
 ;   if the parser returns a tree on which that check fails.
-;   The checks are those of the tests in tests/parser.lisp:
-;   the tokens of the tree glue to the input;
+;   The first four checks are those of the tests in tests/parser.lisp:
+;   the tokens of the tree glue to the input,
+;   and the token trees that it holds are those of the input
+;   (see marked-token-tree-list-glues-p);
 ;   the tree is grammatical, followed by what follows it in the probe;
 ;   the parser returns the same tree, modulo node information,
 ;   from the tree's own token trees;
 ;   and the derivation of the tree matches the grammar,
 ;   with the tokens of the tree as its leaves.
+;   The last one is that the token trees of the tree are printed
+;   (see print-token-trees), and that the parser returns the same tree,
+;   modulo node information, from the token trees of the text;
+;   for a crate, it is that the crate is printed (see print-crate),
+;   which checks that the text is a print of the crate and parses to it,
+;   and it comes after the check of reserved lifetimes,
+;   since a crate that has one is not printed.
 ;   This should not happen.
 ; - :reserved if the tree passes those checks and has a lifetime or a label
 ;   whose name is reserved in the edition (see reserved-lifetimes.lisp):
@@ -821,6 +836,21 @@
        (equal (abnf::tree->string tree)
               (rv-token-codes (token-tree-list->tokens trees)))))
 
+; The token trees of the print of token trees:
+; the token trees are printed (see print-token-trees),
+; which checks that the text has their tokens,
+; and the result is the token trees of the text, with their spans in it.
+; The first result is nil if the token trees are not printed.
+
+(define rv-printed-trees ((trees token-tree-listp) (edition rust::editionp))
+  :returns (mv (okp booleanp) (printed token-tree-listp))
+  :parents nil
+  (b* ((text (print-token-trees trees edition))
+       ((when (reserrp text)) (mv nil nil))
+       (printed (text-token-trees text edition))
+       ((when (reserrp printed)) (mv nil nil)))
+    (mv t printed)))
+
 ; The checks of the parsing of each kind of construct.
 
 (define rv-parse-type ((trees token-tree-listp)
@@ -830,8 +860,9 @@
   :parents nil
   (b* (((mv ty & rest) (parse-type allow-plus trees))
        ((when (or (reserrp ty) (consp rest))) :parse)
-       (ty-trees (type-token-trees ty))
-       ((unless (token-tree-list-glues-p ty-trees trees)) :glue)
+       (ty-trees (type-plain-token-trees ty))
+       ((unless (marked-token-tree-list-glues-p (type-token-trees ty) trees))
+        :glue)
        ((unless (type-grammaticalp ty allow-plus follow)) :grammatical)
        ((mv ty2 & rest2) (parse-type allow-plus ty-trees))
        ((unless (and (not (reserrp ty2))
@@ -842,6 +873,13 @@
                                    (if allow-plus "type" "type-no-bounds")
                                    ty-trees))
         :derivation)
+       ((mv okp printed) (rv-printed-trees ty-trees edition))
+       ((unless okp) :print)
+       ((mv ty3 & rest3) (parse-type allow-plus printed))
+       ((unless (and (not (reserrp ty3))
+                     (atom rest3)
+                     (equal (type-erase-info ty3) (type-erase-info ty))))
+        :print)
        ((when (type-reserved-lifetimes ty edition)) :reserved))
     :ok))
 
@@ -850,8 +888,11 @@
   :parents nil
   (b* (((mv params & rest) (parse-generic-params trees))
        ((when (or (reserrp params) (consp rest))) :parse)
-       (params-trees (generic-params-token-trees params))
-       ((unless (token-tree-list-glues-p params-trees trees)) :glue)
+       (params-trees (generic-params-plain-token-trees params))
+       ((unless (marked-token-tree-list-glues-p
+                 (generic-params-token-trees params)
+                 trees))
+        :glue)
        ((unless (generic-params-grammaticalp params)) :grammatical)
        ((mv params2 & rest2) (parse-generic-params params-trees))
        ((unless (and (not (reserrp params2))
@@ -863,6 +904,14 @@
                                    "generic-params"
                                    params-trees))
         :derivation)
+       ((mv okp printed) (rv-printed-trees params-trees edition))
+       ((unless okp) :print)
+       ((mv params3 & rest3) (parse-generic-params printed))
+       ((unless (and (not (reserrp params3))
+                     (atom rest3)
+                     (equal (generic-params-erase-info params3)
+                            (generic-params-erase-info params))))
+        :print)
        ((when (generic-params-reserved-lifetimes params edition)) :reserved))
     :ok))
 
@@ -872,8 +921,11 @@
   :parents nil
   (b* (((mv clause & rest) (parse-where-clause trees))
        ((when (or (reserrp clause) (consp rest))) :parse)
-       (clause-trees (where-clause-token-trees clause))
-       ((unless (token-tree-list-glues-p clause-trees trees)) :glue)
+       (clause-trees (where-clause-plain-token-trees clause))
+       ((unless (marked-token-tree-list-glues-p
+                 (where-clause-token-trees clause)
+                 trees))
+        :glue)
        ((unless (where-clause-grammaticalp clause follow)) :grammatical)
        ((mv clause2 & rest2) (parse-where-clause clause-trees))
        ((unless (and (not (reserrp clause2))
@@ -885,6 +937,14 @@
                                    "where-clause"
                                    clause-trees))
         :derivation)
+       ((mv okp printed) (rv-printed-trees clause-trees edition))
+       ((unless okp) :print)
+       ((mv clause3 & rest3) (parse-where-clause printed))
+       ((unless (and (not (reserrp clause3))
+                     (atom rest3)
+                     (equal (where-clause-erase-info clause3)
+                            (where-clause-erase-info clause))))
+        :print)
        ((when (where-clause-reserved-lifetimes clause edition)) :reserved))
     :ok))
 
@@ -894,8 +954,10 @@
   :parents nil
   (b* (((mv pattern & rest) (parse-pattern trees))
        ((when (or (reserrp pattern) (consp rest))) :parse)
-       (pattern-trees (pattern-token-trees pattern))
-       ((unless (token-tree-list-glues-p pattern-trees trees)) :glue)
+       (pattern-trees (pattern-plain-token-trees pattern))
+       ((unless (marked-token-tree-list-glues-p (pattern-token-trees pattern)
+                                                trees))
+        :glue)
        ((unless (pattern-grammaticalp pattern follow)) :grammatical)
        ((mv pattern2 & rest2) (parse-pattern pattern-trees))
        ((unless (and (not (reserrp pattern2))
@@ -907,6 +969,14 @@
                                    "pattern"
                                    pattern-trees))
         :derivation)
+       ((mv okp printed) (rv-printed-trees pattern-trees edition))
+       ((unless okp) :print)
+       ((mv pattern3 & rest3) (parse-pattern printed))
+       ((unless (and (not (reserrp pattern3))
+                     (atom rest3)
+                     (equal (pattern-erase-info pattern3)
+                            (pattern-erase-info pattern))))
+        :print)
        ((when (pattern-reserved-lifetimes pattern edition)) :reserved))
     :ok))
 
@@ -916,8 +986,11 @@
   :parents nil
   (b* (((mv pattern & rest) (parse-pattern-no-top-alt trees))
        ((when (or (reserrp pattern) (consp rest))) :parse)
-       (pattern-trees (pattern-no-top-alt-token-trees pattern))
-       ((unless (token-tree-list-glues-p pattern-trees trees)) :glue)
+       (pattern-trees (pattern-no-top-alt-plain-token-trees pattern))
+       ((unless (marked-token-tree-list-glues-p
+                 (pattern-no-top-alt-token-trees pattern)
+                 trees))
+        :glue)
        ((unless (pattern-no-top-alt-grammaticalp pattern follow)) :grammatical)
        ((mv pattern2 & rest2) (parse-pattern-no-top-alt pattern-trees))
        ((unless (and (not (reserrp pattern2))
@@ -929,6 +1002,14 @@
                                    "pattern-no-top-alt"
                                    pattern-trees))
         :derivation)
+       ((mv okp printed) (rv-printed-trees pattern-trees edition))
+       ((unless okp) :print)
+       ((mv pattern3 & rest3) (parse-pattern-no-top-alt printed))
+       ((unless (and (not (reserrp pattern3))
+                     (atom rest3)
+                     (equal (pattern-no-top-alt-erase-info pattern3)
+                            (pattern-no-top-alt-erase-info pattern))))
+        :print)
        ((when (pattern-no-top-alt-reserved-lifetimes pattern edition))
         :reserved))
     :ok))
@@ -939,8 +1020,10 @@
   :parents nil
   (b* (((mv expr & rest) (parse-expression trees))
        ((when (or (reserrp expr) (consp rest))) :parse)
-       (expr-trees (expression-token-trees expr))
-       ((unless (token-tree-list-glues-p expr-trees trees)) :glue)
+       (expr-trees (expression-plain-token-trees expr))
+       ((unless (marked-token-tree-list-glues-p (expression-token-trees expr)
+                                                trees))
+        :glue)
        ((unless (expression-grammaticalp expr (top-position) (no-restrictions)
                                          follow))
         :grammatical)
@@ -954,6 +1037,14 @@
                                    "expression"
                                    expr-trees))
         :derivation)
+       ((mv okp printed) (rv-printed-trees expr-trees edition))
+       ((unless okp) :print)
+       ((mv expr3 & rest3) (parse-expression printed))
+       ((unless (and (not (reserrp expr3))
+                     (atom rest3)
+                     (equal (expression-erase-info expr3)
+                            (expression-erase-info expr))))
+        :print)
        ((when (expression-reserved-lifetimes expr edition)) :reserved))
     :ok))
 
@@ -966,8 +1057,11 @@
                                                :close-span (irr-span))))
        ((mv block & rest) (parse-block-expression input))
        ((when (or (reserrp block) (consp rest))) :parse)
-       (block-trees (block-expression-token-trees block))
-       ((unless (token-tree-list-glues-p block-trees input)) :glue)
+       (block-trees (block-expression-plain-token-trees block))
+       ((unless (marked-token-tree-list-glues-p
+                 (block-expression-token-trees block)
+                 input))
+        :glue)
        ((unless (block-expression-grammaticalp block)) :grammatical)
        ((mv block2 & rest2) (parse-block-expression block-trees))
        ((unless (and (not (reserrp block2))
@@ -979,6 +1073,14 @@
                                    "block-expression"
                                    block-trees))
         :derivation)
+       ((mv okp printed) (rv-printed-trees block-trees edition))
+       ((unless okp) :print)
+       ((mv block3 & rest3) (parse-block-expression printed))
+       ((unless (and (not (reserrp block3))
+                     (atom rest3)
+                     (equal (block-expression-erase-info block3)
+                            (block-expression-erase-info block))))
+        :print)
        ((when (block-expression-reserved-lifetimes block edition)) :reserved))
     :ok))
 
@@ -987,8 +1089,10 @@
   :parents nil
   (b* ((crate (parse-crate trees))
        ((when (reserrp crate)) :parse)
-       (crate-trees (crate-token-trees crate))
-       ((unless (token-tree-list-glues-p crate-trees trees)) :glue)
+       (crate-trees (crate-plain-token-trees crate))
+       ((unless (marked-token-tree-list-glues-p (crate-token-trees crate)
+                                                trees))
+        :glue)
        ((unless (crate-grammaticalp crate)) :grammatical)
        (crate2 (parse-crate crate-trees))
        ((unless (and (not (reserrp crate2))
@@ -999,7 +1103,8 @@
                                    "crate"
                                    crate-trees))
         :derivation)
-       ((when (crate-reserved-lifetimes crate edition)) :reserved))
+       ((when (crate-reserved-lifetimes crate edition)) :reserved)
+       ((when (reserrp (print-crate crate edition))) :print))
     :ok))
 
 ; The items of a trait, of an implementation, and of an extern block
@@ -1027,6 +1132,9 @@
   (b* ((nats (rv-normalize nats))
        (toks (tokenize-rust nats edition))
        ((when (reserrp toks)) :lex)
+       ((when (reserrp (print-tokens (token+span-list->token-list toks)
+                                     edition)))
+        :print-tokens)
        (trees (build-token-trees toks))
        ((when (reserrp trees)) :unbal))
     (case place
@@ -1068,3 +1176,61 @@
   (b* (((mv tests state) (rv-read-parse-tests in state))
        (state (rv-write (rv-parse tests edition nil) out state)))
     (mv (len tests) state)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Printing whole files: (rv-go-print-files in edition state) reads
+; the tests that to_acl2.py makes of the whole files of gen_files.py,
+; in which the naturals of a test are the code points of a file, as written,
+; so that the bytes of the file are their encoding in UTF-8.
+; It returns a list of the number of files,
+; the number of those that parse in the edition,
+; and, for each file that parses and on which a check fails,
+; its id with the name of the check.
+; There should be no such ids.
+; The checks, in order, are the following.
+; - :not-print: the text of the file is a print of its crate
+;   and parses to it (see parsed-unit-text-is-print-p).
+; - :bytes: the parsed source unit is printed as the bytes of the file
+;   (see print-parsed-unit-to-bytes).
+; - :plain: the crate alone is printed (see print-crate),
+;   which checks that its plain print is a print of it and parses to it.
+
+(define rv-print-file1 ((nats nat-listp) (edition rust::editionp))
+  :parents nil
+  (b* ((bytes (code-points-to-utf-8-bytes nats))
+       ((when (reserrp bytes)) :utf8)
+       (parsed (parse-bytes bytes edition "t"))
+       ((when (reserrp parsed)) :parse)
+       ((unless (parsed-unit-text-is-print-p parsed)) :not-print)
+       ((unless (equal (print-parsed-unit-to-bytes parsed) bytes)) :bytes)
+       ((when (reserrp (print-crate (parsed-unit->crate parsed) edition)))
+        :plain))
+    :ok))
+
+(define rv-print-files ((tests rv-test-listp)
+                        (edition rust::editionp)
+                        (n natp)
+                        (bad true-listp))
+  :returns (mv (n-parsed natp :hyp (natp n))
+               (bad-ids true-listp :hyp (true-listp bad)))
+  :parents nil
+  (if (endp tests)
+      (mv n (revappend bad nil))
+    (b* ((result (rv-print-file1 (cdar tests) edition)))
+      (cond ((member-eq result '(:utf8 :parse))
+             (rv-print-files (cdr tests) edition n bad))
+            ((eq result :ok)
+             (rv-print-files (cdr tests) edition (1+ n) bad))
+            (t (rv-print-files (cdr tests)
+                               edition
+                               (1+ n)
+                               (cons (list (caar tests) result) bad))))))
+  :guard-hints (("Goal" :in-theory (enable rv-testp))))
+
+(define rv-go-print-files ((in stringp) (edition rust::editionp) state)
+  :returns (mv summary state)
+  :parents nil
+  (b* (((mv tests state) (rv-read-tests in state))
+       ((mv n bad) (rv-print-files tests edition 0 nil)))
+    (mv (list (len tests) n bad) state)))

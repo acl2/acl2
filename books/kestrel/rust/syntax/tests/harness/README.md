@@ -131,8 +131,8 @@ with other scripts and other names in `$DATA`.
 
        python3 to_acl2.py $DATA/parse-tests.lsp $DATA/parse-tests
 
-4. Run them through the ACL2 lexer, tokenizer, token-tree builder, and parser
-   (about half a minute each):
+4. Run them through the ACL2 lexer, tokenizer, token-tree builder, parser,
+   and printers (a little over half a minute each):
 
        (rust$::rv-go-parse "/data/parse-tests.lsp" "/data/parse-acl2-2021.lsp" (rust::edition-2021) state)
        (rust$::rv-go-parse "/data/parse-tests.lsp" "/data/parse-acl2-2024.lsp" (rust::edition-2024) state)
@@ -167,6 +167,23 @@ that it matches; for example, files with float literals:
 
 For each file where the two sides disagree,
 `compare_files.py` shows where the ACL2 lexer stopped.
+
+## Printing whole files
+
+    (rust$::rv-go-print-files "/data/files.lsp" (rust::edition-2021) state)
+    (rust$::rv-go-print-files "/data/files.lsp" (rust::edition-2024) state)
+
+This returns the number of files, the number of those that parse
+in the edition, and, for each file that parses and on which a check fails,
+its id with the name of the check.
+There should be none.
+The checks are that the text of the file is a print of its crate
+and parses to it (`rust$::parsed-unit-text-is-print-p`);
+that the parsed source unit is printed as the bytes of the file
+(`rust$::print-parsed-unit-to-bytes`);
+and that the crate alone is printed (`rust$::print-crate`),
+which checks that its plain print is a print of it and parses to it.
+It takes about seven seconds for each edition.
 
 ## The input layer
 
@@ -537,10 +554,24 @@ as a crate with that item,
 whose group in braces holds the token trees of the input.
 On a tree that the parser returns, it also runs the checks
 of the tests in `tests/parser.lisp`:
-the tokens of the tree glue to the input;
+the tokens of the tree glue to the input,
+and the token trees that the tree holds, such as the argument of a macro
+invocation, are those of the input
+(`rust$::marked-token-tree-list-glues-p`);
 the tree is grammatical, followed by what follows the input in the probe;
 the parser returns the same tree from the tree's own token trees;
 and the derivation of the tree matches the grammar.
+It also runs the printers.
+The tokens of each input that tokenizes are printed
+(`rust$::print-tokens`), which checks that the text has them as its tokens;
+`:print-tokens` says that they are not, which should not happen.
+The token trees of each tree that the parser returns are printed
+(`rust$::print-token-trees`),
+and the parser must return the same tree from the token trees of the text;
+a crate is printed (`rust$::print-crate`),
+which checks that the text is a print of the crate and parses to it,
+unless it has a reserved lifetime or label.
+The name of this check is `:print`.
 It writes `:lex`, `:unbal`, or `:parse` when the lexer and the tokenizer,
 the token-tree builder, or the parser rejects the input;
 the name of a check that fails, which should not happen;
@@ -587,7 +618,7 @@ and, in an extern block, a type.
 | `run_rustc.py` | Runs inputs through rustc |
 | `to_acl2.py` | Converts inputs to code-point lists for ACL2 |
 | `input_format.py` | Whole files for the input layer: generates them, runs them through rustc, and compares |
-| `driver.lisp` | Runs inputs through the ACL2 input layer, lexer, tokenizer, token-tree builder, and parser |
+| `driver.lisp` | Runs inputs through the ACL2 input layer, lexer, tokenizer, token-tree builder, parser, and printers |
 | `compare.py` | Compares the results on short inputs |
 | `gen_parse_tests.py` | Generates the inputs of the parser, by category |
 | `run_rustc_parse.py` | Runs the inputs of the parser through rustc |

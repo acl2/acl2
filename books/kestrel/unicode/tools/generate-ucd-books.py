@@ -170,10 +170,10 @@ What is read, and how:
     as its @missing lines say.  The book also has the property
     Changes_When_NFKC_Casefolded, of the same file.
 
-  * GraphemeBreakTest.txt and WordBreakTest.txt are written with, for
-    each line, the rules that its comment gives for the positions
-    inside its string; the script checks that they agree with the
-    breaks of the line.
+  * GraphemeBreakTest.txt, WordBreakTest.txt and SentenceBreakTest.txt
+    are written with, for each line, the rules that its comment gives
+    for the positions inside its string; the script checks that they
+    agree with the breaks of the line.
   * The lines of NormalizationTest.txt are written in full for the
     lowest version only.  The book of a later version writes each part
     as edits of the lines of the same part of the version before it
@@ -227,6 +227,8 @@ UCD_FILES = {
     "auxiliary/GraphemeBreakTest.txt": True,
     "auxiliary/WordBreakProperty.txt": True,
     "auxiliary/WordBreakTest.txt": True,
+    "auxiliary/SentenceBreakProperty.txt": True,
+    "auxiliary/SentenceBreakTest.txt": True,
     "SpecialCasing.txt": True,
     "CaseFolding.txt": True,
     "HangulSyllableType.txt": True,
@@ -287,6 +289,12 @@ WORD_BREAKS = ["CR", "LF", "Newline", "Extend", "ZWJ", "Regional_Indicator",
                "Format", "Katakana", "Hebrew_Letter", "ALetter",
                "Single_Quote", "Double_Quote", "MidNumLet", "MidLetter",
                "MidNum", "Numeric", "ExtendNumLet", "WSegSpace", "Other"]
+
+# The values of Sentence_Break in the order of UAX #29, Table 4; Other is
+# the default.
+SENTENCE_BREAKS = ["CR", "LF", "Extend", "Sep", "Format", "Sp", "Lower",
+                   "Upper", "OLetter", "Numeric", "ATerm", "SContinue",
+                   "STerm", "Close", "Other"]
 
 # The values of Hangul_Syllable_Type, with the short names that the data
 # lines of HangulSyllableType.txt use; NA (Not_Applicable) is the default.
@@ -365,6 +373,16 @@ WORD_BREAK_RULES = {"3.0": "wb3", "3.1": "wb3a", "3.2": "wb3b",
 
 # The rules that break.
 WORD_BREAKING_RULES = {"wb3a", "wb3b", "wb999"}
+
+# The rules of UAX #29, Section 5.1.1, as numbered in the comments of
+# SentenceBreakTest.txt, for the positions inside a string.
+SENTENCE_BREAK_RULES = {"3.0": "sb3", "4.0": "sb4", "5.0": "sb5",
+                        "6.0": "sb6", "7.0": "sb7", "8.0": "sb8",
+                        "8.1": "sb8a", "9.0": "sb9", "10.0": "sb10",
+                        "11.0": "sb11", "998.0": "sb998"}
+
+# The rules that break.
+SENTENCE_BREAKING_RULES = {"sb4", "sb11"}
 
 GENERAL_CATEGORIES = ["Lu", "Ll", "Lt", "Lm", "Lo",
                       "Mn", "Mc", "Me",
@@ -2694,6 +2712,50 @@ def book_word_break_property(version, sources):
     return book
 
 
+def book_sentence_break_property(version, sources):
+    source = sources["auxiliary/SentenceBreakProperty.txt"]
+    book = Book(version, "sentence-break-property",
+                "Sentence_Break, from auxiliary/SentenceBreakProperty.txt.",
+                [source], ["sentence-break-tables"],
+                ["std/util/defconsts"])
+    value = enumerated_property(source, parse_property_file(source))
+    if set(value) != set(SENTENCE_BREAKS):
+        die("%s: the values are not the fifteen of UAX #29, Table 4"
+            % source.relpath)
+    runs = to_runs(value)
+    count = {v: 0 for v in SENTENCE_BREAKS}
+    for lo, hi, v in runs:
+        count[v] += hi - lo + 1
+    book.comment(
+        "The Sentence_Break of every code point, as a list of runs:\n"
+        "each run is a first code point, a last code point,\n"
+        "and the value that all the code points from the first to the last"
+        " have.\n"
+        "A run is written as a triple, with the name of the value;\n"
+        "the macro sentence-break-run-table makes the list of runs from\n"
+        "the triples.\n"
+        "The runs are maximal and in order, and cover every code point.\n"
+        "The code points that the file does not list have the value"
+        " Other,\nas its @missing line says.\n"
+        "%d runs.  Code points per value:" % len(runs))
+    for v in SENTENCE_BREAKS:
+        book.comment("  %-18s %7d" % (v, count[v]))
+    book.blank()
+    const = book.run_table("sentence-break",
+                           "sentence-break-run-table",
+                           "sentence-break-run-list-covers-p", runs,
+                           lambda v: [v])
+    book.comment("The number of code points that have each value.")
+    book.blank()
+    for v in SENTENCE_BREAKS:
+        book.assert_range_list_size(
+            ["(sentence-break-run-list-ranges",
+             " (sentence-break-%s)" % v.lower(),
+             " %s)" % const],
+            count[v])
+    return book
+
+
 def book_hangul_syllable_type(version, sources):
     source = sources["HangulSyllableType.txt"]
     book = Book(version, "hangul-syllable-type",
@@ -2855,18 +2917,28 @@ def book_joining_type(version, sources):
 def book_line_break(version, sources):
     source = sources["LineBreak.txt"]
     book = Book(version, "line-break",
-                "The code points whose Line_Break is AI, from LineBreak.txt.",
+                "The code points whose Line_Break is AI, NU or QU,"
+                " from LineBreak.txt.",
                 [source], ["ranges"], ["std/util/defconsts"])
     value = enumerated_property(source, parse_property_file(source))
-    if "AI" not in value:
-        die("%s: no code point has the value AI" % source.relpath)
+    for wanted in ("AI", "NU", "QU"):
+        if wanted not in value:
+            die("%s: no code point has the value %s"
+                % (source.relpath, wanted))
     book.comment(
         "The code points whose Line_Break is AI, Ambiguous (Alphabetic or\n"
-        "Ideographic), in the terms of UAX #14.\n"
+        "Ideographic), NU, Numeric, or QU, Quotation, in the terms of"
+        " UAX #14.\n"
         "The other values of Line_Break are not recorded.")
     book.blank()
     book.range_list("line-break-ai", [v == "AI" for v in value],
                     "Line_Break=AI")
+    book.blank()
+    book.range_list("line-break-nu", [v == "NU" for v in value],
+                    "Line_Break=NU")
+    book.blank()
+    book.range_list("line-break-qu", [v == "QU" for v in value],
+                    "Line_Break=QU")
     return book
 
 
@@ -3013,6 +3085,16 @@ def book_word_break_test(version, sources):
         "The test of the word boundaries, auxiliary/WordBreakTest.txt.",
         "4.1.1", WORD_BREAK_RULES, WORD_BREAKING_RULES,
         "WB3a, WB3b and WB999", "WB1 and WB2")
+
+
+def book_sentence_break_test(version, sources):
+    return book_break_test(
+        version, sources["auxiliary/SentenceBreakTest.txt"],
+        "sentence-break-test",
+        "The test of the sentence boundaries,"
+        " auxiliary/SentenceBreakTest.txt.",
+        "5.1.1", SENTENCE_BREAK_RULES, SENTENCE_BREAKING_RULES,
+        "SB4 and SB11", "SB1 and SB2")
 
 
 def normalization_test_edits(old, new):
@@ -4466,6 +4548,8 @@ BOOKS = [book_derived_core_properties,
          book_grapheme_break_test,
          book_word_break_property,
          book_word_break_test,
+         book_sentence_break_property,
+         book_sentence_break_test,
          book_hangul_syllable_type,
          book_indic_syllabic_category,
          book_east_asian_width,

@@ -153,19 +153,31 @@
   :rule-classes :congruence
   :enable subbag-sk-becomes-subbag)
 
-(defthy pick-a-point
-  '(subbag-becomes-subbag-sk
-    subbag-sk))
+(defruled pick-a-point
+  (equal (subbag sub sup)
+         (let ((arbitrary-elem (subbag-sk-witness sub sup)))
+           (<= (count arbitrary-elem sub)
+               (count arbitrary-elem sup))))
+  :parents (subbag)
+  :short "Pick-a-point reasoning for @(tsee subbag)."
+  :long
+  (xdoc::topstring-p
+   "One bag is a subbag of another
+    exactly when every element has a @(tsee count) in the first
+    no greater than its count in the second.
+    Enable this rule to prove a subbag relation that way.
+    The rule @('pick-a-point-polar') does so
+    only for a term that is a conclusion of the goal.")
+  :enable (subbag-becomes-subbag-sk
+           subbag-sk))
 
-(defruled subbag-becomes-subbag-sk-polar
+(defruled pick-a-point-polar
   (implies (syntaxp (acl2::want-to-weaken (subbag sub sup)))
            (equal (subbag sub sup)
-                  (subbag-sk sub sup)))
-  :by subbag-becomes-subbag-sk)
-
-(defthy pick-a-point-polar
-  '(subbag-becomes-subbag-sk-polar
-    subbag-sk))
+                  (let ((arbitrary-elem (subbag-sk-witness sub sup)))
+                    (<= (count arbitrary-elem sub)
+                        (count arbitrary-elem sup)))))
+  :by pick-a-point)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

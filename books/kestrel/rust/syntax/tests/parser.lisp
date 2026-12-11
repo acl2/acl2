@@ -20,7 +20,7 @@
 ; on the token trees of source text.
 ; A test that a construct parses checks that the parser uses all the trees,
 ; that the tokens of the abstract syntax tree glue to the trees
-; (see token-tree-list-glues-p in abstract-syntax-tokens.lisp),
+; (see marked-token-tree-list-glues-p in abstract-syntax-tokens.lisp),
 ; and that the tree is grammatical (see grammaticality.lisp),
 ; which is the soundness that the parser is to be proved to have;
 ; and that the parser returns the same tree, modulo node information,
@@ -92,6 +92,12 @@
     (:block (block-expression-token-trees ast))
     (:crate (crate-token-trees ast))
     (otherwise nil)))
+
+; The plain token trees of an abstract syntax tree:
+; what the parser is given to parse the tokens of the tree again.
+
+(defun kind-plain-token-trees (kind ast)
+  (plain-token-trees (kind-token-trees kind ast)))
 
 (defun kind-grammaticalp (kind ast)
   (case kind
@@ -168,13 +174,13 @@
     (and (derivation-matches-p tree (kind-rule kind))
          (equal (abnf::tree->string tree)
                 (codes-of-tokens (token-tree-list->tokens
-                                  (kind-token-trees kind ast)))))))
+                                  (kind-plain-token-trees kind ast)))))))
 
 ; Whether the parser returns a tree, modulo node information,
 ; from the tree's own token trees, using all of them.
 
 (defun reparses-p (kind ast)
-  (b* (((mv ast2 rest2) (parse-kind kind (kind-token-trees kind ast))))
+  (b* (((mv ast2 rest2) (parse-kind kind (kind-plain-token-trees kind ast))))
     (and (not (eq ast2 :fail))
          (not (reserrp ast2))
          (atom rest2)
@@ -201,7 +207,10 @@
 (defun parse-check (kind string)
   (b* (((mv ast ast-trees trees) (parse-string kind string))
        ((when (eq ast :fail)) (mv :parse nil))
-       ((unless (token-tree-list-glues-p ast-trees trees)) (mv :glue nil))
+       ((unless (and (marked-token-tree-list-glues-p ast-trees trees)
+                     (token-tree-list-glues-p (plain-token-trees ast-trees)
+                                              trees)))
+        (mv :glue nil))
        ((unless (kind-grammaticalp kind ast)) (mv :grammatical nil))
        ((unless (reparses-p kind ast)) (mv :reparse nil))
        ((unless (derivation-ok-p kind ast)) (mv :derivation nil)))
@@ -2827,3 +2836,82 @@ fn f() {}")
 ; The derivation of every grammatical generated type matches the grammar.
 
 (assert-event (null (gen-derivation-failures (gen-types) nil)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Gluing, and the token trees that a tree holds.
+
+; Whether the token trees of the tree that a string parses to
+; glue to the token trees of another string.
+
+(defun glues-to-p (kind string1 string2)
+  (b* (((mv ast ast-trees &) (parse-string kind string1))
+       ((when (eq ast :fail)) :fail)
+       (trees2 (trees string2))
+       ((when (reserrp trees2)) :fail))
+    (marked-token-tree-list-glues-p ast-trees trees2)))
+
+(defmacro test-glues (kind string1 string2)
+  `(assert-event (equal (glues-to-p ,kind ,string1 ,string2) t)))
+
+(defmacro test-not-glues (kind string1 string2)
+  `(assert-event (equal (glues-to-p ,kind ,string1 ,string2) nil)))
+
+; The tokens that the syntax makes glue:
+; the tree is the same whether two of them are written as one token or not.
+
+(test-glues :type "Vec<Vec<u8> >" "Vec<Vec<u8>>")
+(test-glues :type "Vec<Vec<u8>>" "Vec<Vec<u8> >")
+(test-glues :expression "t.0 .1" "t.0.1")
+(test-glues :expression "t.0.1" "t.0 .1")
+(test-glues :expression "(a as Vec<Vec<u8> >)" "(a as Vec<Vec<u8>>)")
+(test-glues :expression "|x| |y| y" "|x|| y| y")
+
+; Other tokens do not.
+
+(test-not-glues :type "Vec<Vec<u8>>" "Vec<Vec<u16>>")
+(test-not-glues :expression "a + b" "a + b + c")
+(test-not-glues :expression "(a)" "[a]")
+
+; The token trees that a tree holds are those of the text:
+; the argument of a macro invocation, in each place of an invocation,
+; the body of a macro definition, and the input of an attribute.
+; In them one token is not two, nor two tokens one.
+
+(test-glues :expression "m!(a >> b)" "m!(a >> b)")
+(test-glues :expression "m!(a > > b)" "m!( a > > b )")
+(test-not-glues :expression "m!(a > > b)" "m!(a >> b)")
+(test-not-glues :expression "m!(a >> b)" "m!(a > > b)")
+(test-not-glues :expression "m!(0 . 1)" "m!(0.1)")
+(test-not-glues :expression "m!(0.1)" "m!(0 . 1)")
+(test-not-glues :expression "m!(a, (b > > c))" "m!(a, (b >> c))")
+(test-not-glues :expression "m!(a | | b)" "m!(a || b)")
+(test-not-glues :type "m![A<B<C> >]" "m![A<B<C>>]")
+(test-not-glues :pattern "m!{a > = b}" "m!{a >= b}")
+(test-not-glues :crate "m!(a > > b);" "m!(a >> b);")
+(test-not-glues :crate "fn f() { m!(a > > b); }" "fn f() { m!(a >> b); }")
+(test-not-glues :crate
+                "macro_rules! m { ($x:expr) => { $x > > 1 }; }"
+                "macro_rules! m { ($x:expr) => { $x >> 1 }; }")
+(test-not-glues :crate
+                "#[a(b > > c)] fn f() {}"
+                "#[a(b >> c)] fn f() {}")
+(test-not-glues :crate
+                "#![a(b > > c)]"
+                "#![a(b >> c)]")
+
+; The other input of an attribute is an expression, which is parsed:
+; its tokens glue.
+
+(test-glues :crate
+            "#[a = b::<Vec<u8> >()] fn f() {}"
+            "#[a = b::<Vec<u8>>()] fn f() {}")
+
+; Next to a held token tree, the tokens that the syntax makes still glue.
+
+(test-glues :crate
+            "type T = Vec<Vec<u8> >; m!(a > > b);"
+            "type T = Vec<Vec<u8>>; m!(a > > b);")
+(test-not-glues :crate
+                "type T = Vec<Vec<u8> >; m!(a > > b);"
+                "type T = Vec<Vec<u8>>; m!(a >> b);")

@@ -14,7 +14,8 @@ characters that the Rust crate `unicode-security` calls
 potential mixed-script confusables, the names of the characters with
 their aliases, the
 encoding forms UTF-16 and UTF-32 and the decoding of UTF-8, the grapheme
-clusters, the word boundaries, the properties of letters and of case,
+clusters, the word boundaries, the sentence boundaries, the properties of
+letters and of case,
 the case mappings and conversions, with those that the Unicode Character
 Database tailors for Lithuanian, Turkish and Azerbaijani, the detection
 of the case of a string, case folding with caseless matching,
@@ -28,7 +29,9 @@ the other binary properties of `PropList.txt` (the hexadecimal digits,
 the dashes and the quotation marks are three), `Math` and
 `Grapheme_Base`, the
 named sequences, and proofs
-of what the stability policies of Unicode promise of all these.  It is a
+of what the stability policies of Unicode promise of all these; and, of
+the regular expressions of UTS #18, the classes of characters, the
+matching without regard to case and the lines of a text.  It is a
 shared library: nothing in it is specific to one language.
 
 The documentation is in XDOC (topic `unicode::unicode`); this file covers
@@ -117,9 +120,24 @@ validated.
   Script Property, UAX #29 is Unicode Text Segmentation, UAX #31 is
   Unicode Identifiers and Syntax, UAX #44 is the Unicode Character
   Database.  UTS: Unicode Technical Standard.
+  UTS #18 is Unicode Regular Expressions,
   UTS #39 is Unicode Security Mechanisms, UTS #46 is Unicode IDNA
   Compatibility Processing, UTS #51 is Unicode Emoji, and UTS #55 is
   Unicode Source Code Handling.
+- POSIX: the Portable Operating System Interface, a standard for
+  operating systems (IEEE Std 1003.1).  Its regular expressions have
+  classes of characters with names such as `alpha`, `digit` and
+  `space`, and its locales say which characters each class has.  The
+  compatibility properties of UTS #18, Annex C, are those classes for
+  Unicode, in two variants: the Standard one, and the POSIX Compatible
+  one, which keeps to what POSIX requires of the classes.  The names
+  are short forms: `alnum` is alphanumeric, `punct` punctuation,
+  `cntrl` control, `xdigit` hexadecimal digit, `graph` graphic.
+  A simple loose match (UTS #18, RL1.5) is a match without regard to
+  case by the simple case folding, which maps a code point to one code
+  point.  A newline sequence (UTS #18, Section 1.6) is what ends a line:
+  one of seven code points, or a carriage return followed by a line
+  feed.
 - A chunk of an identifier is one of the words that its letter case and
   its punctuation make visible: `dromedaryCamel` has the chunks
   `dromedary` and `Camel`, and `snake_case` has `snake`, `_` and `case`
@@ -145,6 +163,19 @@ validated.
 - UAX #29 calls words the pieces into which the word boundaries cut a
   text, also the pieces that are only spaces or punctuation.  Its rules
   for the word boundaries are numbered WB1 to WB999.
+- UAX #29 calls sentences the pieces into which the sentence boundaries
+  cut a text.  Its rules for the sentence boundaries are numbered SB1 to
+  SB998.  In them, `ParaSep` stands for the values `Sep`, `CR` and `LF`
+  of `Sentence_Break`, the paragraph separators, and `SATerm` for `STerm`
+  and `ATerm`, the sentence terminators: `ATerm` is the value of the full
+  stop and of three characters like it, which can also be inside an
+  abbreviation or a number, and `STerm` that of the other terminators.
+  `OLetter` is the value of the letters that are neither `Lower` nor
+  `Upper`, `SContinue` that of punctuation that does not end a sentence,
+  such as a comma, `Sp` that of the spaces, and `Close` that of the
+  opening and closing punctuation and of the quotation marks.  A
+  sentence ender is this library's own name for a code point whose
+  `Sentence_Break` is one of the values of `ParaSep` and `SATerm`.
 - The Hangul script writes a syllable as a block of jamo: a leading
   consonant, a vowel and possibly a trailing consonant, whose values of
   `Hangul_Syllable_Type` are `L`, `V` and `T`.  A precomposed Hangul
@@ -181,7 +212,7 @@ validated.
 | `identifier-syntax` | The identifier syntax of UAX #31 (UAX31-D1) for any three lexical classes `Start`, `Continue` and `Medial`, given as lists of ranges (`identifier-classes`, `identifier-syntax-p`); the proof that the recognizer accepts exactly what the grammar derives (`identifier-continuation-p-is-the-grammar`); and the proof that classes within others have fewer identifiers.  It loads no table. |
 | `identifier-profiles` | The default classes and those of `ID_Start` and `ID_Continue` (`default-identifier-classes`, `id-identifier-classes`), with the proofs that their identifiers are those of `xid-identifier-p` and `id-identifier-p`; profiles as additions to the classes and removals from them (`identifier-classes-add`, `identifier-classes-remove`); the optional characters of UAX #31, Tables 3, 3a and 3b (`optional-characters-profile`); the Mathematical Compatibility Notation Profile and the Default Ignorable Exclusion Profile (Sections 7.1 and 7.3); and the proof that an identifier of each of these three profiles is one in every later version. |
 | `immutable-identifiers` | Immutable identifiers (UAX31-R2-1: `immutable-identifier-p`), with the ranges of their code points; the proofs that they are the same in every supported version and that every `ID` identifier is one; and the numbers of the table of UAX #31, Section 3, which compares them with the default identifiers and with the names of XML (`xml-name-char-ranges`). |
-| `whitespace-and-syntax` | The three classes of the characters of `Pattern_White_Space` (UAX31-R3a-1: `pattern-white-space-class`); the check that the characters of identifiers, of white space and of syntax are disjoint (UAX31-R3b-1: `lexical-sets-disjoint-p`), proved for the default, the `ID` and the immutable identifiers, and for the mathematical profile with its profile for the syntax; and operators as identifiers (UAX31-R3c-1: `operator-identifier-p`). |
+| `whitespace-and-syntax` | The three classes of the characters of `Pattern_White_Space` (UAX31-R3a-1: `pattern-white-space-class`); the check that the characters of identifiers, of white space and of syntax are disjoint (UAX31-R3b-1: `lexical-sets-disjoint-p`), proved for the default, the `ID` and the immutable identifiers, and for the mathematical profile with its profile for the syntax; and operators as identifiers (UAX31-R3c-1: `operator-identifier-p`).  The seven end-of-line characters are the code points that are a newline sequence by themselves in UTS #18 (`end-of-line-character-p-in-terms-of-newline-character-p`). |
 | `scripts` | `Script` (`code-point-script`) and `Script_Extensions` (`code-point-script-extensions`), with the ranges of the code points of a script and of those whose script extensions contain it; the proof that the script extensions contain the script, unless it is `Common` or `Inherited`. |
 | `identifier-status` | `Identifier_Status` (`identifier-allowed-p`) and `Identifier_Type` (`code-point-identifier-types`) of UTS #39, with the proof that a code point is allowed exactly when all its types are `Inclusion` or `Recommended`. |
 | `identifier-status-normalization` | The proof that NFKC changes no allowed code point, and changes every code point that has the type `Not_NFKC`. |
@@ -246,8 +277,13 @@ validated.
 | `word-break` | `Word_Break` (`code-point-word-break`), with the proof that its values `Single_Quote`, `MidLetter` and `MidNumLet` have the code points that UAX #29, Table 3, lists for them. |
 | `word-boundaries` | The rules of UAX #29, Section 4.1.1, for the word boundaries (`word-boundary-rule-at`, `word-boundary-p`), where rule WB4 ignores the code points whose `Word_Break` is `Extend`, `Format` or `ZWJ` except after the start of the text, `CR`, `LF` and `Newline` (`wb4-skip-before`, `wb4-skip-after`), and the words of a list of code points (`words`), with the proofs that no word is empty, that the words put together are the list, and that the words are the pieces between the positions whose rules make a boundary; the sample sentence of UAX #29, Figure 1, as an example. |
 | `word-boundaries-grapheme-clusters` | The proof that a word boundary is a boundary of the legacy grapheme clusters except where rule GB12 or GB13 applies, and of the extended grapheme clusters except where rule GB9a, GB9b, GB9c, GB12 or GB13 applies, with texts that have a word boundary inside a grapheme cluster of each variant, although UAX #29, Section 6.1, says that the word boundaries never fall inside grapheme clusters; and a text with U+21AE whose words are not those of its NFD. |
+| `sentence-break` | `Sentence_Break` (`code-point-sentence-break`), with the ranges of the code points of each value (`sentence-break-ranges`). |
+| `sentence-break-derivation` | The proofs that give the code points of each value of `Sentence_Break` but `Other` in terms of other properties: for eleven values, as UAX #29, Table 4, describes them; for `Format`, `OLetter` and `Numeric`, as the data file has them, which is not as the table describes them (`sentence-break-ranges-of-format` and the like, `sentence-break-and-table-4`). |
+| `sentence-boundaries` | The rules of UAX #29, Section 5.1.1, for the sentence boundaries (`sentence-boundary-rule-at`, `sentence-boundary-p`), where rule SB5 ignores the code points whose `Sentence_Break` is `Extend` or `Format` except after the start of the text and after a paragraph separator (`sb5-skip-before`), and the sentences of a list of code points (`sentences`), with the proofs that no sentence is empty, that the sentences put together are the list, that the sentences are the pieces between the positions whose rules make a boundary, and that a text without paragraph separators and sentence terminators is one sentence (`has-sentence-ender-p`); the texts of UAX #29, Figures 3 and 4, as examples. |
+| `sentence-boundaries-grapheme-clusters` | The proof that a sentence boundary is a boundary of the legacy grapheme clusters except where rule GB9 or GB11 applies, and of the extended grapheme clusters except where rule GB9, GB9a, GB9b or GB11 applies, or rule GB9c in Unicode 18.0.0, with the code points at which the first three exceptions happen and with texts that have a sentence boundary inside a grapheme cluster of each variant, although UAX #29, Section 6.1, says that the sentence boundaries never fall inside grapheme clusters; and a text with a sentence boundary inside a word. |
 | `east-asian-width` | `East_Asian_Width` of UAX #11 (`code-point-east-asian-width`), with the proofs, checked on every code point for each version, that the characters with `Emoji_Presentation` other than the regional indicators are wide (ED4), that the regional indicators are neutral, that the private-use characters and U+FFFD are ambiguous, and that the unassigned code points are wide from U+F900 to U+FAFF, from U+20000 to U+2FFFD and from U+30000 to U+3FFFD, and neutral elsewhere (UAX #11, Sections 4.2 and 6.1). |
-| `line-break-ambiguous` | The code points whose `Line_Break` is `AI` (`line-break-ambiguous-p`).  The other values of `Line_Break`, and line breaking (UAX #14), are not modeled. |
+| `line-break-ambiguous` | The code points whose `Line_Break` is `AI` (`line-break-ambiguous-p`).  Line breaking (UAX #14) is not modeled, and of the other values of `Line_Break` only `NU` and `QU` are. |
+| `line-break-numeric-quotation` | The code points whose `Line_Break` is `NU` or `QU` (`line-break-numeric-p`, `line-break-quotation-p`), with which UAX #29, Table 4, describes two values of `Sentence_Break`. |
 | `display-width` | The width of a character in the columns of a display (`code-point-display-width`), outside and in an East Asian context, by the rules for one character of the Rust crate `unicode-width`, in its versions 0.2.1, 0.2.2 and 0.2.3 for the three versions of Unicode (`display-width-zero-p` and `display-width-ambiguous-p` are two of the rules).  The rules of the crate for strings are not modeled. |
 | `joining-type` | `Joining_Type` (`code-point-joining-type`), from `extracted/DerivedJoiningType.txt`. |
 | `joining-control-contexts` | The conditions A1, A2 and B of UTS #39, Section 3.1.1.1, on the joining controls ZWNJ and ZWJ in identifiers (`zwnj-rule-a1-p`, `zwnj-rule-a2-p`, `zwj-rule-b-p`, and `joining-controls-allowed-p` for a list of code points), with A1 as each revision for a supported version gives it; the rules CONTEXTJ of RFC 5892, Appendix A (`contextj-p`); the proofs that A1 implies them and that, under B, they hold exactly when the code point before the ZWJ has the class Virama; identifiers that satisfy A2 or B and not the rules CONTEXTJ; and the examples of the specification. |
@@ -294,7 +330,7 @@ validated.
 | `noncharacters` | `Noncharacter_Code_Point`, with the proof that the tables are the 66 code points that the standard describes. |
 | `deprecated` | `Deprecated`. |
 | `prepended-concatenation-marks` | `Prepended_Concatenation_Mark`. |
-| `property-relations` | Theorems that relate properties to each other: a code point that is not a starter is a mark; variation selectors are nonspacing marks; bidirectional controls, join controls and variation selectors are default ignorable; noncharacters are unassigned; `Pattern_Syntax` is disjoint from `Pattern_White_Space`, and both are disjoint from `XID_Continue`; `ID_Start` and `ID_Continue` are what UAX #31 derives them from, and the exception of that derivation for `Pattern_Syntax` and `Pattern_White_Space` takes out U+2E2F alone; the script is `Unknown` exactly for the unassigned, private-use and surrogate code points; the decimal digits are the code points of category `Nd`; what the identifier types say about other properties; `Default_Ignorable_Code_Point` is what `DerivedCoreProperties.txt` derives it from (`default-ignorable-p-in-terms-of-other-properties`); `Hex_Digit` is `ASCII_Hex_Digit` and the code points whose `Decomposition_Type` is `Wide` and whose mapping is a code point of `ASCII_Hex_Digit` (`hex-digit-p-in-terms-of-decomposition`); a code point that has `Unified_Ideograph` has no decomposition mapping, and an ideographic code point that has a mapping is mapped to one code point that has `Unified_Ideograph`; and more. |
+| `property-relations` | Theorems that relate properties to each other: a code point that is not a starter is a mark; variation selectors are nonspacing marks; bidirectional controls, join controls and variation selectors are default ignorable; noncharacters are unassigned; `Pattern_Syntax` is disjoint from `Pattern_White_Space`, and both are disjoint from `XID_Continue`; `ID_Start` and `ID_Continue` are what UAX #31 derives them from, and the exception of that derivation for `Pattern_Syntax` and `Pattern_White_Space` takes out U+2E2F alone; the script is `Unknown` exactly for the unassigned, private-use and surrogate code points; the decimal digits are the code points of category `Nd`; what the identifier types say about other properties; `Default_Ignorable_Code_Point` is what `DerivedCoreProperties.txt` derives it from (`default-ignorable-p-in-terms-of-other-properties`); `Hex_Digit` is `ASCII_Hex_Digit` and the code points whose `Decomposition_Type` is `Wide` and whose mapping is a code point of `ASCII_Hex_Digit` (`hex-digit-p-in-terms-of-decomposition`); a code point that has `Unified_Ideograph` has no decomposition mapping, and an ideographic code point that has a mapping is mapped to one code point that has `Unified_Ideograph`; the compatibility property `word` of UTS #18 and `ID_Continue` differ on 162 code points, the same in every supported version (`has-compatibility-property-p-of-word-in-terms-of-id-continue-p`), the standard `digit` is the decimal digits, and `blank` is the code points of `White_Space` that are not a newline sequence; and more. |
 | `hangul` | The arithmetic decomposition and composition of Hangul syllables. |
 | `combining-classes` | `Canonical_Combining_Class`. |
 | `decompositions` | `Decomposition_Mapping`, and the full canonical and compatibility decompositions. |
@@ -313,6 +349,9 @@ validated.
 | `identifier-comparison` | The comparison of identifiers of UAX #31, Section 5: equivalent identifiers under a normalization form and under simple or full case folding (UAX31-R4 and UAX31-R5: `equivalent-normalized-identifiers-p`, `equivalent-case-insensitive-identifiers-p`), and the identifiers that are allowed when the others are filtered out (UAX31-R6 and UAX31-R7: `filtered-normalized-identifier-p`, `filtered-case-insensitive-identifier-p`).  The proofs that the equivalent identifiers under NFC or NFD are the canonical equivalents, and under NFKC or NFKD the compatibility equivalents; that the form of a default identifier is allowed; and that full case folding leaves a list unchanged exactly when the list has no code point with `Changes_When_Casefolded` and none of 24 others (`changes-when-casefolded-exceptions`). |
 | `identifier-case-closure` | The proof that the lowercase, the uppercase and the case folding, full or simple, of an XID identifier are XID identifiers (UAX #31, Section 5.1.3, Figure 6), and that U+0345 is the only code point without `XID_Start` whose uppercase or case folding is an identifier. |
 | `hashtag-identifiers` | Hashtag identifiers (UAX31-D2 and UAX31-R8-1: `hashtag-identifier-p`) and their comparison by toNFKC_Casefold (`hashtag-identifiers-match-p`); the proof that the three code points that start one are those whose NFKD form is the number sign; and a hashtag identifier of 16.0.0 that is not one in 17.0.0. |
+| `compatibility-properties` | The compatibility properties of regular expressions (UTS #18, Annex C): the thirteen classes `alpha`, `lower`, `upper`, `punct`, `digit`, `xdigit`, `alnum`, `space`, `blank`, `cntrl`, `graph`, `print` and `word`, in the Standard and in the POSIX Compatible variants, as a predicate (`has-compatibility-property-p`) and as ranges (`compatibility-property-ranges`), with the proof that the two agree.  The relations that POSIX requires among its classes (`compatibility-properties-exclusive-p`, `compatibility-property-included-p`), proved of both variants; the ASCII characters of each property (`compatibility-property-ascii-ranges`), which in the POSIX Compatible variant are the classes of the POSIX locale; the longer formulation of `blank`; and the class of the word characters of the simple word boundaries (UTS #18, RL1.4: `simple-word-character-p`). |
+| `simple-loose-matches` | The simple loose matches of UTS #18, RL1.5: the code points that match a code point without regard to case (`simple-case-equivalent-p`, `simple-case-equivalents`), at most four in the supported versions; the strings that match (`simple-loose-match-p`); the closure of a set of code points under case (`ranges-simple-case-closure`, `simple-case-closed-p`); and the proofs that eleven of the thirteen compatibility properties are closed in both variants, that `lower` and `upper` are not, and that the example of UTS #18, Section 1.5, a set of 133 code points whose closure has 140, holds in the supported versions. |
+| `line-boundaries` | The newline sequences and the logical lines of UTS #18, Section 1.6: the seven code points that are a newline sequence by themselves (`newline-character-p`), the newline sequence at the start of a text, in which a carriage return followed by a line feed is one sequence (`newline-sequence-length`), their number in a text (`newline-sequence-count`) and the lines between them (`logical-lines`).  It loads no table. |
 | `quick-check` | The `NF*_Quick_Check` properties (the normalization functions do not use them). |
 | `quick-check-theorems` | The proof that the quick check is exact for NFD and NFKD, and that the code points that NFC and NFKC change are those whose quick check value is No. |
 | `quick-check-algorithm` | The quick check of a list of code points, which is the algorithm `quickCheck` of UAX #15, Section 9: it goes through the list once and answers Yes, No or Maybe.  `nfd-quick-check-of-list`, `nfc-quick-check-of-list`, `nfkd-quick-check-of-list`, `nfkc-quick-check-of-list`.  It does not load the normalization functions. |
@@ -336,6 +375,7 @@ validated.
 | `hangul-syllable-type-tables` | The fixtype of the six values of `Hangul_Syllable_Type`, and the runs of that property. |
 | `indic-syllabic-category-tables` | The fixtype of the thirty-seven values of `Indic_Syllabic_Category`, and the runs of that property. |
 | `word-break-tables` | The fixtype of the nineteen values of `Word_Break`, and the runs of that property. |
+| `sentence-break-tables` | The fixtype of the fifteen values of `Sentence_Break`, and the runs of that property. |
 | `east-asian-width-tables` | The fixtype of the six values of `East_Asian_Width`, and the runs of that property. |
 | `joining-type-tables` | The fixtype of the six values of `Joining_Type`, and the runs of that property. |
 | `numeric-type-tables` | The fixtype of the four values of `Numeric_Type`, and the runs of that property. |
@@ -347,14 +387,15 @@ validated.
 | `data/v<version>/` | **Generated** tables, from files of the Unicode Character Database, three data files of UTS #39 and two of UTS #51 (see "The data"). |
 | `data/bidi/` | **Generated**: the two conformance files of the bidirectional algorithm, which are the same for all the supported versions. |
 | `data/names/` | **Generated**: the names of the Hangul syllables as `DerivedName.txt` lists them, which are the same for all the supported versions.  Only a test loads it. |
-| `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt`, `GraphemeBreakTest.txt` and `WordBreakTest.txt`, the sample grapheme clusters of UAX #29, Table 1a, the regular expressions of the grapheme clusters against the rules, examples of emoji sequences and variation sequences, examples of the identifiers of UAX #31, and the examples of the encoding forms and schemes in Chapter 3 of the Standard. |
+| `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt`, `GraphemeBreakTest.txt`, `WordBreakTest.txt` and `SentenceBreakTest.txt`, the sample grapheme clusters of UAX #29, Table 1a, the regular expressions of the grapheme clusters against the rules, examples of emoji sequences and variation sequences, examples of the identifiers of UAX #31, examples of the compatibility properties, of the simple loose matches and of the logical lines of UTS #18, and the examples of the encoding forms and schemes in Chapter 3 of the Standard. |
 | `tools/` | The generator of the data books, and the pinned SHA-256 of its inputs. |
-| `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, to compare the grapheme clusters and the words of random strings with the Rust crate `unicode-segmentation` and with ICU, to compare the conversions of random strings to lowercase and to uppercase with the standard library of Rust, with Python and with ICU, and to titlecase with ICU, to compare the conversions tailored for a language and the case foldings for Turkic languages with ICU, to compare toNFKC_Casefold of random strings with ICU, to compare the RGI emoji sets with ICU, to compare the sets of code points of the identifiers of UAX #31 with ICU and the identifiers of random strings with Python, to compare the encoders and decoders of UTF-16 and UTF-32 with the codecs of Python, and to compare the UTF-8 decoder with Python and with the standard library of Rust. |
+| `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, to compare the grapheme clusters and the words of random strings with the Rust crate `unicode-segmentation` and with ICU, to compare the conversions of random strings to lowercase and to uppercase with the standard library of Rust, with Python and with ICU, and to titlecase with ICU, to compare the conversions tailored for a language and the case foldings for Turkic languages with ICU, to compare toNFKC_Casefold of random strings with ICU, to compare the RGI emoji sets with ICU, to compare the sets of code points of the identifiers of UAX #31 with ICU and the identifiers of random strings with Python, to compare the compatibility properties of UTS #18, the code points that match without regard to case and the lines of random texts with ICU, and three classes of the regular expressions of Python with what they are in terms of the properties, to compare the encoders and decoders of UTF-16 and UTF-32 with the codecs of Python, and to compare the UTF-8 decoder with Python and with the standard library of Rust. |
 
 What is not modeled is listed, specification by specification, in the
 documentation topic `unicode-coverage` (book `coverage`).  Among other
 things: the boundaries of sentences and lines, collation, the processing
-of domain names, and regular expressions.  That topic is also the
+of domain names, and the syntax and the matching of regular expressions.
+That topic is also the
 only place where the library names programming languages: it says, for C,
 Java, Python, Rust, Scheme and Remora, whether the library has all that
 the language takes from Unicode, in three parts: its lexical rules, its
@@ -915,6 +956,69 @@ of identifiers:
   code points of UAX #31, Table 8, the letter `a` followed by the code
   point is not an identifier, and its forms in NFKC and in NFKD are.
 
+About the regular expressions of UTS #18:
+
+- `code-point-in-ranges-p-of-compatibility-property-ranges`: the ranges
+  of a compatibility property have the code points that have the
+  property, in each variant.
+  `not-has-compatibility-property-p-when-exclusive`,
+  `has-compatibility-property-p-when-included`: the classes that POSIX
+  keeps apart, such as `alpha` and `digit` or `cntrl` and `print`, have
+  no code point in common, and the classes that POSIX includes in
+  others, such as `upper` in `alpha` and `graph` in `print`, are
+  included, in both variants.  `compatibility-variants-compared`:
+  `digit`, `xdigit` and `alnum` of the POSIX Compatible variant are
+  within the standard ones, and `punct` is the other way round.
+  `not-compatibility-punct-and-space`: no code point has `punct` and
+  `space`.
+- `compatibility-property-ranges-of-ascii`,
+  `has-compatibility-property-p-when-ascii`: among the ASCII characters
+  each property is a fixed set, `compatibility-property-ascii-ranges`,
+  which depends on the variant for `punct` only: 32 characters in the
+  POSIX Compatible variant, 23 in the standard one.
+  `compatibility-blank-longer-formulation`, `compatibility-print-alt-def`:
+  `blank` is the longer formulation that Annex C gives for older
+  versions, and `print` is `graph` with the space separators.
+  `compatibility-property-ranges-same-in-all-versions`: `space`, `blank`
+  and `cntrl` are the same code points in every supported version.
+- `has-compatibility-property-p-of-word-in-terms-of-id-continue-p`,
+  `compatibility-word-and-id-continue`: `word` is `ID_Continue` without
+  18 code points and with 144 others, the same in every supported
+  version.  The 18 are those of `Other_ID_Start` and
+  `Other_ID_Continue` except U+1885, U+1886, U+200C and U+200D; the 144
+  are the 13 enclosing marks, 130 symbols that have `Alphabetic`, and
+  U+2E2F.  `has-compatibility-property-p-of-digit-in-terms-of-decimal-digit-p`:
+  the standard `digit` is the decimal digits.
+  `has-compatibility-property-p-of-blank-in-terms-of-white-space-p`:
+  `blank` is the code points that have `White_Space` and are not a
+  newline sequence by themselves.
+- `member-equal-of-simple-case-equivalents`: the list
+  `simple-case-equivalents` has exactly the code points with the same
+  simple case folding.  `len-of-simple-case-equivalents-upper-bound`:
+  it has at most four.  `member-equal-of-simple-case-variants`,
+  `len-of-simple-case-variants`: the code points that match another one
+  are 2,938 in 16.0.0, 2,994 in 17.0.0 and 3,035 in 18.0.0.  Checked on
+  every code point, for each version.
+- `code-point-in-ranges-p-of-ranges-simple-case-closure`: the closure of
+  a set under case has the code points that match one of the set.
+  `simple-case-closed-p-of-compatibility-property-ranges`,
+  `has-compatibility-property-p-when-simple-case-equivalent-p`: each
+  compatibility property other than `lower` and `upper` is closed, in
+  both variants.  `simple-case-closure-of-lower-and-upper`: the closure
+  adds 1,459, 1,487 and 1,507 code points to `lower` in the three
+  versions, and 1,450, 1,478 and 1,499 to `upper`.
+  `simple-case-closure-of-ascii-and-marks`: the closure of ASCII adds
+  U+017F and U+212A, and the closure of the marks adds three Greek
+  letters, which match the mark U+0345.
+  `simple-case-closure-of-phonetic-extensions-example`: the example of
+  UTS #18, Section 1.5, with 133 and 140 code points.
+- `len-of-logical-lines`: a text has one more line than it has newline
+  sequences.  `not-newline-character-p-when-member-equal-of-logical-lines`:
+  no line has a code point that is a newline sequence by itself.
+  `logical-lines-when-no-newline-sequence`: a text without a newline
+  sequence is one line.  These three are proved by induction, not by
+  evaluation.
+
 About scripts, bidirectional classes, emoji, digits and blocks:
 
 - `member-equal-of-code-point-script-and-script-extensions`: the script
@@ -1341,6 +1445,78 @@ about the words and the grapheme clusters:
   extended variant, and a text with U+21AE whose words are not those of
   its NFD, although UAX #29, Section 6.1, says otherwise (see "Issues
   found in the specifications and in other software").
+
+About the sentence boundaries (UAX #29).  What says that the rules are
+right is the test `SentenceBreakTest.txt` (see "Validation"); these
+theorems are about the sentences, the property, the grapheme clusters
+and the words:
+
+- `flatten-of-sentences`: the sentences of a list, put together in
+  order, are the list.  `not-member-equal-of-nil-and-sentences`: no
+  sentence is empty.  `consp-of-sentences`: a list has a sentence
+  exactly when it is not empty.  `sentences-in-terms-of-sentence-pieces`:
+  the sentences are the pieces between the positions whose rules make a
+  boundary.
+- `sentences-when-not-has-sentence-ender-p`: a list that is not empty
+  and has no code point whose `Sentence_Break` is `Sep`, `CR`, `LF`,
+  `STerm` or `ATerm` is one sentence.
+  `not-sentence-boundary-p-when-not-has-sentence-ender-p`: there is a
+  sentence boundary at a position inside a list only if such a code
+  point is before the position.
+  `sentence-boundary-p-when-sentence-break-parasep-p`: there is a
+  boundary after `Sep`, `CR` and `LF`, except between `CR` and `LF`.
+  `not-sentence-boundary-p-when-sb5-ignorable-p`: there is none before a
+  code point whose `Sentence_Break` is `Extend` or `Format`, except after
+  `Sep`, `CR` and `LF`.
+  `not-sentence-boundary-p-when-not-after-ender-close-or-sp`: there is
+  none at a position where the nearest code point before it that rule
+  SB5 does not ignore has a `Sentence_Break` other than `Sep`, `CR`,
+  `LF`, `STerm`, `ATerm`, `Close` and `Sp`.
+- `sentence-break-ranges-of-extend` and thirteen more, one for each
+  value of `Sentence_Break` but `Other`: the ranges of the code points
+  of the value, in terms of other properties, in each supported version.
+  For `CR`, `LF`, `Sep`, `Extend`, `Sp`, `Lower`, `Upper`, `ATerm`,
+  `SContinue`, `STerm` and `Close` they are those that the row of
+  UAX #29, Table 4, describes.  For the other three they are not:
+  `Format` is `General_Category=Format` without the code points whose
+  `Sentence_Break` is `Extend` or `Numeric`; `OLetter` is `Alphabetic`
+  and U+05F3, without `Lower`, `Upper` and `Extend`, and so without
+  U+00A0; `Numeric` is `Line_Break=Numeric` and
+  `General_Category=Decimal_Number`.  `sentence-break-and-table-4` has a
+  code point for each difference (see "Issues found in the
+  specifications and in other software").
+- `legacy-grapheme-boundary-p-when-sentence-boundary-p`: a sentence
+  boundary is a boundary of the legacy grapheme clusters, unless the
+  rule of the legacy clusters there is GB9 or GB11.
+  `grapheme-boundary-p-when-sentence-boundary-p`: it is a boundary of
+  the extended grapheme clusters, unless the rule of the extended
+  clusters there is GB9, GB9a, GB9b or GB11, or the version is 18.0.0
+  and the rule is GB9c.  `sentence-boundary-p-inside-grapheme-cluster`:
+  where a sentence boundary is not a boundary of the extended grapheme
+  clusters, the rule of the clusters is GB9 and the code point after the
+  position is an emoji modifier; or it is GB9a and that code point is
+  U+0E33 or U+0EB3; or it is GB9b and the code point before the position
+  is U+070F; or it is GB9c and the version is 18.0.0; or it is GB11.
+  `sentence-break-kind-when-emoji-modifier-p`: the `Sentence_Break` of
+  an emoji modifier is `Other`.
+  The proofs use facts about the data that are checked on every code
+  point: a code point whose `Grapheme_Cluster_Break` is `CR` or `LF` has
+  the same `Sentence_Break`; one where it is `L`, `V`, `T`, `LV` or
+  `LVT` has the `Sentence_Break` `OLetter`; one where it is
+  `Regional_Indicator` has `Other`; one whose `Sentence_Break` is `Sep`,
+  `CR` or `LF` has the `Grapheme_Cluster_Break` `Control`, `CR` or `LF`;
+  one whose `Grapheme_Cluster_Break` is `Extend` or `ZWJ` has the
+  `Sentence_Break` `Extend`, or is an emoji modifier; one where it is
+  `SpacingMark` has `Extend`, or is U+0E33 or U+0EB3; one where it is
+  `Prepend` has `Numeric` or `OLetter`, or is U+070F; one whose
+  `Indic_Conjunct_Break` is `Consonant` has the `Sentence_Break`
+  `OLetter`; and one where it is `Extend` or `Linker` has `Extend`,
+  `Other` or `OLetter`.
+  `sentence-boundaries-and-other-segments-examples`: texts with a
+  sentence boundary inside a grapheme cluster of both variants, or of
+  the extended variant, although UAX #29, Section 6.1, says otherwise
+  (see "Issues found in the specifications and in other software"), and
+  a text with a sentence boundary inside a word.
 
 About letters and case:
 
@@ -2008,7 +2184,7 @@ supported version, and nothing else of this library.
 | `identifier-syntax-p`, `identifier-classes`, `identifier-classes-within-p` | `identifier-syntax` | `code-points`, `ranges` | none |
 | `default-identifier-classes`, `id-identifier-classes`, `identifier-classes-add`, `identifier-classes-remove`, `optional-characters-profile`, `mathematical-compatibility-notation-profile`, `default-ignorable-exclusion-profile` | `identifier-profiles` | `identifier-syntax`, `xid`, `id`, `id-compat-math`, `default-ignorable`, `range-operations`, and the books that those load | `derived-core-properties`, `prop-list` |
 | `immutable-identifier-p`, `immutable-identifier-ranges`, `xml-name-char-ranges` | `immutable-identifiers` | `identifier-profiles`, `pattern-white-space`, `pattern-syntax`, `noncharacters`, `general-category`, and the books that those load | the tables of those books |
-| `pattern-white-space-class`, `lexical-sets-disjoint-p`, `operator-identifier-p` | `whitespace-and-syntax` | `immutable-identifiers`, and the books that it loads | the same |
+| `pattern-white-space-class`, `lexical-sets-disjoint-p`, `operator-identifier-p` | `whitespace-and-syntax` | `immutable-identifiers`, `line-boundaries`, and the books that those load | the same |
 | `hashtag-identifier-p`, `hashtag-identifiers-match-p` | `hashtag-identifiers` | `identifier-syntax`, `xid`, `emoji`, `general-category`, `nfkc-case-folding`, `range-operations`, and the books that those load | the tables of those books |
 | `code-point-script`, `script-ranges`, `code-point-script-extensions`, `script-extensions-ranges`; the type `script` | `scripts` | `code-points`, `versions`, `ranges`, `range-trees`, `runs`, `script-tables` | `scripts`, `script-extensions` |
 | `code-point-bidi-class`, `bidi-class-ranges`; the type `bidi-class` and its predicates such as `bidi-class-right-to-left-p` | `bidi-class` | `bidi-controls`, `range-trees`, `runs`, `bidi-class-tables`, and the books that those load | `derived-bidi-class`, `prop-list` |
@@ -2082,6 +2258,10 @@ supported version, and nothing else of this library.
 | `case-ignorable-p`, `case-ignorable-ranges` | `case-ignorable` | `cased`, `word-break`, and the books that those load | the tables of `cased` and of `word-break` |
 | `words`, `word-boundary-p`, `word-boundary-rule-at`, `word-boundary-rules`, `word-pieces`, `wb4-skip-before`, `wb4-skip-after`; the type `word-boundary-rule` | `word-boundaries` | `word-break`, `emoji`, and the books that those load | the tables of those books |
 | the theorems `legacy-grapheme-boundary-p-when-word-boundary-p` and `grapheme-boundary-p-when-word-boundary-p` | `word-boundaries-grapheme-clusters` | `word-boundaries`, `grapheme-clusters`, `normalization`, and the books that those load | the tables of those books |
+| `code-point-sentence-break`, `sentence-break-ranges`; the type `sentence-break` | `sentence-break` | `code-points`, `versions`, `ranges`, `range-trees`, `runs`, `sentence-break-tables` | `sentence-break-property` |
+| `sentences`, `sentence-boundary-p`, `sentence-boundary-rule-at`, `sentence-boundary-rules`, `sentence-pieces`, `sb5-skip-before`, `sentence-ender-p`, `has-sentence-ender-p`; the type `sentence-boundary-rule` | `sentence-boundaries` | `sentence-break`, and the books that it loads | `sentence-break-property` |
+| the theorems `sentence-break-ranges-of-extend` and the like | `sentence-break-derivation` | `sentence-break`, `general-category`, `grapheme-extend`, `white-space`, `lowercase`, `uppercase`, `alphabetic`, `punctuation-properties`, `line-break-numeric-quotation`, `range-operations`, and the books that those load | the tables of those books |
+| the theorems `legacy-grapheme-boundary-p-when-sentence-boundary-p`, `grapheme-boundary-p-when-sentence-boundary-p` and `sentence-boundary-p-inside-grapheme-cluster` | `sentence-boundaries-grapheme-clusters` | `sentence-boundaries`, `grapheme-clusters`, `word-boundaries`, and the books that those load | the tables of those books |
 | `uppercase-mapping`, `lowercase-mapping`, `titlecase-mapping`, and the three simple case mappings | `case-mappings` | `code-points`, `versions`, `maps` | `case-mappings` |
 | `to-uppercase`, `to-lowercase`, `to-titlecase`, `to-titlecase-word`, `final-sigma-p` | `case-conversions` | `case-mappings`, `case-ignorable`, `word-boundaries`, and the books that those load | `case-mappings`, and the tables of `case-ignorable` and of `word-boundaries` |
 | The theorems `case-mappings-when-not-cased-p`, `to-lowercase-of-to-lowercase` and `to-uppercase-of-to-uppercase` | `case-conversion-properties` | `case-folding`, and the books that it loads | the tables of `case-folding` |
@@ -2097,6 +2277,7 @@ supported version, and nothing else of this library.
 | The theorems that the case foldings, toNFKC_Casefold and the caseless matches of strings of assigned code points are the same in every later version | `case-folding-across-versions` | `caseless-matching`, `normalization-across-versions`, and the books that those load | the tables of those books |
 | `code-point-east-asian-width`, `east-asian-width-ranges`; the type `east-asian-width` | `east-asian-width` | `east-asian-width-tables`, `general-category`, `emoji`, and the books that those load | `east-asian-width`, and the tables of those books |
 | `line-break-ambiguous-p` | `line-break-ambiguous` | `code-points`, `versions`, `ranges`, `range-trees` | `line-break` |
+| `line-break-numeric-p`, `line-break-quotation-p` | `line-break-numeric-quotation` | `code-points`, `versions`, `ranges`, `range-trees` | `line-break` |
 | `code-point-display-width`, `display-width-zero-p`, `display-width-ambiguous-p` | `display-width` | `east-asian-width`, `line-break-ambiguous`, `default-ignorable`, `grapheme-extend`, `hangul-syllable-type`, `prepended-concatenation-marks`, `decompositions`, and the books that those load | the tables of those books |
 | `code-point-joining-type`, `joining-type-ranges`; the type `joining-type` | `joining-type` | `code-points`, `versions`, `ranges`, `range-trees`, `runs`, `joining-type-tables` | `joining-type` |
 | `joining-controls-allowed-p`, `zwnj-rule-a1-p`, `zwnj-rule-a2-p`, `zwj-rule-b-p`, `contextj-p` | `joining-control-contexts` | `joining-type`, `general-category`, `combining-classes`, `indic-syllabic-category`, `scripts`, `normalization`, `identifier-status`, and the books that those load | the tables of those books |
@@ -2117,6 +2298,9 @@ supported version, and nothing else of this library.
 | The theorems that normalizing an identifier gives an identifier, and the derivation of `XID_Start` and `XID_Continue` | `identifier-closure` | `xid`, `id`, `normalization`, and the books that those load | the tables of `xid`, of `id` and of `normalization` |
 | `equivalent-normalized-identifiers-p`, `equivalent-case-insensitive-identifiers-p`, `filtered-normalized-identifier-p`, `filtered-case-insensitive-identifier-p`, `changes-when-casefolded-exceptions` | `identifier-comparison` | `identifier-profiles`, `identifier-closure`, `caseless-matching`, `string-case-detection`, `quick-check-algorithm-theorems`, and the books that those load | the tables of those books |
 | The theorems that the case conversions and the case foldings of an identifier are identifiers | `identifier-case-closure` | `xid`, `case-conversions`, `case-folding`, and the books that those load | the tables of those books |
+| `has-compatibility-property-p`, `compatibility-property-ranges`, `compatibility-property-ascii-ranges`, `simple-word-character-p`; the types `compatibility-property` and `compatibility-variant` | `compatibility-properties` | `alphabetic`, `lowercase`, `uppercase`, `white-space`, `hex-digits`, `join-controls`, `general-category`, `range-operations`, and the books that those load | the tables of those books |
+| `simple-case-equivalent-p`, `simple-case-equivalents`, `simple-loose-match-p`, `ranges-simple-case-closure`, `simple-case-closed-p` | `simple-loose-matches` | `case-folding`, `compatibility-properties`, `blocks`, and the books that those load | the tables of those books |
+| `newline-character-p`, `newline-sequence-length`, `newline-sequence-count`, `logical-lines` | `line-boundaries` | `code-points` | none |
 | The theorems about the bidirectional algorithm on canonically equivalent texts | `bidi-canonical-equivalence` | `bidi-display`, `normalization`, and the books that those load | the tables of those books |
 | `nfc-quick-check` and the other three | `quick-check` | `code-points`, `versions`, `ranges`, `range-trees` | `derived-normalization-props` |
 | The theorems that the quick check is exact for NFD and NFKD, and `nfc-changes-p`, `nfkc-changes-p` | `quick-check-theorems` | `quick-check`, `normalization`, and the books that those load | the tables of `normalization` |
@@ -2149,6 +2333,10 @@ if its text or its literals are made of UTF-16 or UTF-32 code units; and
 `encoding-schemes` if it reads them from bytes.  A front end for a language that
 has escape sequences that denote a character by its name needs `names`,
 or `name-aliases` if an alias can be written for the name.
+A model of the regular expressions of a language typically needs
+`compatibility-properties` for its classes of characters,
+`simple-loose-matches` if it matches without regard to case, and
+`line-boundaries` for the lines of a text.
 A front end for a language that
 defines its identifiers or its white space by general categories needs
 `general-category`.  The predicates on values, such as
@@ -2265,12 +2453,14 @@ of UTS #39, and from two data files of UTS #51:
 | `NormalizationTest.txt` | `normalization-test` | The conformance test vectors |
 | `auxiliary/GraphemeBreakProperty.txt` | `grapheme-break-property` | `Grapheme_Cluster_Break` |
 | `auxiliary/WordBreakProperty.txt` | `word-break-property` | `Word_Break` |
+| `auxiliary/SentenceBreakProperty.txt` | `sentence-break-property` | `Sentence_Break` |
 | `auxiliary/GraphemeBreakTest.txt` | `grapheme-break-test` | The test of the grapheme clusters: for each line, the code points and the rules of its positions |
 | `auxiliary/WordBreakTest.txt` | `word-break-test` | The test of the word boundaries: for each line, the code points and the rules of its positions |
+| `auxiliary/SentenceBreakTest.txt` | `sentence-break-test` | The test of the sentence boundaries: for each line, the code points and the rules of its positions |
 | `HangulSyllableType.txt` | `hangul-syllable-type` | `Hangul_Syllable_Type` |
 | `IndicSyllabicCategory.txt` | `indic-syllabic-category` | `Indic_Syllabic_Category` |
 | `EastAsianWidth.txt` | `east-asian-width` | `East_Asian_Width` |
-| `LineBreak.txt` | `line-break` | The code points whose `Line_Break` is `AI`; the other values are not written |
+| `LineBreak.txt` | `line-break` | The code points whose `Line_Break` is `AI`, those where it is `NU` and those where it is `QU`; the other values are not written |
 | `extracted/DerivedJoiningType.txt` | `joining-type` | `Joining_Type` |
 | `extracted/DerivedNumericType.txt` and `extracted/DerivedNumericValues.txt` | `numeric` | `Numeric_Type`, as runs; `Numeric_Value`, as a map from the code points that have one to rational numbers |
 | `extracted/DerivedDecompositionType.txt` | `decomposition-type` | `Decomposition_Type`, as runs |
@@ -2339,12 +2529,13 @@ How the generator reads the UCD:
   code point**, the defaults included: `Unknown` for the script,
   `No_Block` for the block, `Not_Character` for the identifier type,
   `Other` for `Grapheme_Cluster_Break`.
-- **`GraphemeBreakTest.txt` and `WordBreakTest.txt` are written with
-  their rules.**  For each line, the book has the code points and the
-  rule that the comment of the line gives for each position inside the
-  string; the generator checks that the rules that break are where the
-  line has breaks.  The comments number the start and the end of the
-  string 0.2 and 0.3 up to 17.0.0, and 1.0 and 2.0 from 18.0.0 on.
+- **`GraphemeBreakTest.txt`, `WordBreakTest.txt` and
+  `SentenceBreakTest.txt` are written with their rules.**  For each
+  line, the book has the code points and the rule that the comment of
+  the line gives for each position inside the string; the generator
+  checks that the rules that break are where the line has breaks.  The
+  comments number the start and the end of the string 0.2 and 0.3 up to
+  17.0.0, and 1.0 and 2.0 from 18.0.0 on.
 - **The scripts are checked against the type.**  The book `scripts` of a
   version asserts that every script of `PropertyValueAliases.txt`, with
   its code and its long name, is an entry of `*script-table*`.
@@ -2491,7 +2682,9 @@ supported version, `Scripts.txt`, `ScriptExtensions.txt`, `Blocks.txt`,
 `auxiliary/WordBreakTest.txt` on 2026-12-07;
 `extracted/DerivedNumericType.txt`, `extracted/DerivedNumericValues.txt`,
 `extracted/DerivedBinaryProperties.txt` and `NamedSequences.txt` on
-2026-12-09; and the other files on 2026-11-13.
+2026-12-09; `auxiliary/SentenceBreakProperty.txt` and
+`auxiliary/SentenceBreakTest.txt` on 2026-12-11; and the other files on
+2026-11-13.
 The dates are in Pacific time.
 
 To check the files and the books of a version:
@@ -2544,7 +2737,8 @@ For example 19.0.0:
    `quick-check`, `names`, `name-aliases`, `grapheme-extend`,
    `indic-conjunct-break`, `grapheme-cluster-break`,
    `variation-sequences`, `emoji-sequences`, `hangul-syllable-type`,
-   `indic-syllabic-category`, `word-break`, `lowercase`, `uppercase`,
+   `indic-syllabic-category`, `word-break`, `sentence-break`,
+   `line-break-numeric-quotation`, `lowercase`, `uppercase`,
    `alphabetic`, `cased`, `case-ignorable`, `case-mappings`,
    `case-conversions`, `case-folding`, `nfkc-case-folding`,
    `case-detection`, `east-asian-width`, `line-break-ambiguous`,
@@ -2553,7 +2747,7 @@ For example 19.0.0:
    `turkic-case-folding`, `ideographic-description`, `hex-digits`,
    `punctuation-properties`, `diacritics-and-extenders`, `math`,
    `grapheme-base`, `logical-order-exception`,
-   `modifier-combining-marks`),
+   `modifier-combining-marks`, `simple-loose-matches`),
    add the `include-book` of the new data book and a `:v19.0.0` line to each
    selector; `grep -n v18.0.0 *.lisp` finds every place.  In
    `grapheme-cluster-regexes` and `indic-conjunct-break-derivation`, which
@@ -2587,7 +2781,12 @@ For example 19.0.0:
    `basic-type-ranges-in-terms-of-version-case`.  In
    `potential-mixed-script-confusables`, add a `make-event` form for the
    new version, like the three that are there, and a `:v19.0.0` line to
-   `potential-mixed-script-confusable-ranges`.
+   `potential-mixed-script-confusable-ranges`.  `simple-loose-matches`
+   includes no data book: copy its two constants
+   `*simple-case-folding-sources-v18.0.0*` and
+   `*simple-case-variants-v18.0.0*`, which are computed from the case
+   folding of the version, and add a `:v19.0.0` line to its two selectors
+   and to the theorem `len-of-simple-case-variants`.
 5. Read Section 5.1 of the revision of UTS #39 for the new version.  If
    the rules for the augmented script set have changed, as they did in
    the revision for 18.0.0, change `augment-script-extensions` in
@@ -2606,7 +2805,20 @@ For example 19.0.0:
    position.  Read Section 4.1.1 of the same revision: the rules of
    `word-boundary-rule-at` in `word-boundaries` are the same for the
    supported versions, and a rule that changes needs a condition on the
-   version.  Read the definitions ED-8a to ED-27 of the revision of
+   version.  Read Section 5.1.1 of the same revision: the rules of
+   `sentence-boundary-rule-at` in `sentence-boundaries` are the same
+   for the supported versions too, and a rule that changes needs a
+   condition on the version.  The theorems of `sentence-break-derivation`
+   are proved by computing the ranges of each value of `Sentence_Break`
+   for each version: if one fails for the new version, compare the
+   ranges of that value with the row of UAX #29, Table 4, and with
+   `SentenceBreakProperty.txt`, and give the theorem a condition on the
+   version.  The book `sentence-boundaries-grapheme-clusters` checks on
+   every code point the facts that its theorems rest on; if the check
+   fails for the new version, a code point has a `Sentence_Break` that
+   the facts do not allow for its `Grapheme_Cluster_Break` or its
+   `Indic_Conjunct_Break`, and the theorems need another exception.
+   Read the definitions ED-8a to ED-27 of the revision of
    UTS #51 for the new version, which `emoji-sequences` models, and
    Section 3.6.2 of the core specification, for the variation sequences.
    Read Section 3.13 of the core specification, for the case
@@ -2649,7 +2861,8 @@ For example 19.0.0:
 6. In `tests/`, copy `normalization-test-v18.0.0.lisp` and
    `quick-check-v18.0.0.lisp`, changing the version, and add to
    `bidi-character-test.lisp`, `grapheme-break-test.lisp`,
-   `word-break-test.lisp`, `grapheme-cluster-regexes.lisp` and
+   `word-break-test.lisp`, `sentence-break-test.lisp`,
+   `sentence-boundaries.lisp`, `grapheme-cluster-regexes.lisp` and
    `grapheme-cluster-states.lisp` the assertions for the new version,
    and to `names.lisp`, `name-aliases.lisp` and `code-point-types.lisp`
    the tests of the new version that count code points or aliases.
@@ -2861,6 +3074,30 @@ For example 19.0.0:
      `hashtag-continue-lost-sizes`) name the versions, so they do not
      fail: add the numbers of the new version to them, and compare the
      first two with the table of UAX #31, Section 3, for that version.
+   - In the books about the regular expressions of UTS #18: the theorems
+     of `compatibility-property-relations` fail if two classes that
+     POSIX keeps apart get a code point in common, or a class is no
+     longer within one that includes it; then Annex C of UTS #18 no
+     longer meets what it says it meets, which is to report.
+     `compatibility-property-ranges-same-in-all-versions` fails if the
+     new version adds a code point with `White_Space`, a space separator
+     or a control character, which no stability policy rules out for
+     the first two.  The check of `simple-case-equivalents-theorems`
+     fails if more than four code points of the new version have the
+     same simple case folding; the bound is then raised.
+     `simple-case-closed-p-of-compatibility-property-ranges` fails if a
+     compatibility property other than `lower` and `upper` is no longer
+     closed under case: the theorem is then restated without that
+     property, and the documentation of
+     `simple-case-closed-properties` says which they are.
+     `simple-case-closure-of-lower-and-upper` names the versions: add
+     the numbers of the new version.  `compatibility-word-and-id-continue`,
+     in `property-relations`, fails if the new version has a code point
+     on which `word` and `ID_Continue` differ and that is not among the
+     162, for example a new enclosing mark; it is then added to
+     `compatibility-word-not-id-continue-ranges` or to
+     `id-continue-not-compatibility-word-ranges`.  The sizes of the
+     properties in `tests/regular-expressions` name the versions too.
 
    A failure of any of the others (assigned code points, `XID_Start`,
    `XID_Continue`, `ID_Start`, `ID_Continue`, normalization, Stream-Safe
@@ -2952,6 +3189,23 @@ there is no formal specification to prove that against.  The evidence is:
   which does not ignore a code point at the start of the text or after
   `CR`, `LF` or `Newline`, and of the regional indicators, which rules
   WB15 and WB16 pair over the code points that rule WB4 ignores.
+- `sentence-break-test`: **all of `SentenceBreakTest.txt`**, for each
+  version (512 lines for each): for each position inside the string of a
+  line, the rule of UAX #29 that decides it is the rule that the comment
+  of the line gives, and the sentences of the string are the pieces
+  between its breaks.
+- `sentence-boundaries`: 24 texts that are not in `SentenceBreakTest.txt`,
+  with their sentences and the rules of their positions, in each
+  version: the empty text and a text of one code point; a text of
+  UAX #29, Section 5; texts for each rule from SB3 to SB11, among them
+  line feeds one after the other, a combining mark after a line feed and
+  at the start of a text, ignored code points after a full stop, a full
+  stop before a digit and before a space and a digit, three full stops
+  before a lowercase and before an uppercase letter, and closing
+  punctuation, spaces and a line feed after a full stop; and a text
+  without sentence enders.  For each, the pieces by its rules are its
+  sentences.  Then the boundaries at the ends of a text, and examples of
+  `sentence-ender-p` and `has-sentence-ender-p`.
 - `emoji-sequences`: examples of each kind of emoji sequence, in and out
   of the RGI sets (a flag of two regional indicators that is no region, a
   keycap without U+FE0F, an emoji that is new in 17.0.0), of their
@@ -2966,6 +3220,21 @@ there is no formal specification to prove that against.  The evidence is:
   four normalization forms and the two case foldings, with the
   equivalent and the filtered identifiers; the case conversions of
   identifiers, with U+0345; and an example of UAX #31, Table 8.
+- `regular-expressions`: examples of each function of the books about
+  UTS #18.  The number of code points of each of the thirteen
+  compatibility properties, in both variants and in each version, which
+  were computed from the files of the Unicode Character Database with a
+  script that is not part of the library (for example, 144,667, 149,366
+  and 162,226 for `word`); the ASCII characters of the properties; code
+  points that have and that do not have each property, among them a
+  digit that is not an ASCII digit, a symbol that is punctuation in the
+  POSIX Compatible variant only, a symbol that is alphabetic, a
+  surrogate and an unassigned code point; the code points that match
+  without regard to case, with the classes of four, with U+0130 and
+  U+0131, which match only themselves, and with U+1DF95, which matches
+  U+00DF from 18.0.0; the closure of sets under case; strings that
+  match; and newline sequences and logical lines, with the carriage
+  return and the line feed in both orders.
 - `bidi-confinement`: the theorem that a plain text whose segments are
   guarded is confined, checked by running the algorithm on every text of
   one to four characters over sixteen characters (one for each of the
@@ -3860,6 +4129,73 @@ and then, in ACL2:
 (compare-words (version-v18.0.0) "/tmp/icu-words-18.lsp" state)
 ```
 
+The sentences were compared on 2026-12-11 with the crate
+`unicode-segmentation`, version 1.12.0 for 16.0.0 and version 1.13.3 for
+17.0.0, by the program in `validation/rust-sentences` and the book
+`validation/compare-sentences`.  The program writes six texts, those of
+the theorem `sentence-boundaries-and-other-segments-examples`, which
+have a sentence boundary inside a grapheme cluster or inside a word, and
+then strings of one to sixteen code points that it draws from 66 code
+points: code points of every value of `Sentence_Break`, and ten whose
+`Sentence_Break` is not the same in the three supported versions.  It
+writes each with the lengths of its sentences as the function
+`split_sentence_bounds` of the crate gives them.  On the six texts and
+200,000 strings, for each of the two versions, the sentences of the
+library are those of the crate.  Every rule from SB3 to SB998 decides
+some of the positions.  As a control, the sentences of the crate for
+16.0.0 are not those of the library for 17.0.0 on 9,637 of the strings.
+To repeat this:
+
+```
+cert.pl validation/compare-sentences
+(cd validation/rust-sentences/v16.0.0 && cargo run --release -- 200000 29) \
+  > /tmp/sentences-16.lsp
+(cd validation/rust-sentences/v17.0.0 && cargo run --release -- 200000 29) \
+  > /tmp/sentences-17.lsp
+```
+
+and then, in ACL2:
+
+```
+(include-book "validation/compare-sentences")
+(in-package "UNICODE")
+(compare-sentences (version-v16.0.0) "/tmp/sentences-16.lsp" state)
+(compare-sentences (version-v17.0.0) "/tmp/sentences-17.lsp" state)
+```
+
+The sentences were compared on 2026-12-11 with ICU too: ICU 76.1 and
+77.1 for 16.0.0, 78.3 for 17.0.0 and 79.1 for 18.0.0, by the script
+`validation/icu-sentences.py` and the book
+`validation/compare-sentences`.  The script gives the sentences of the
+sentence break iterator of ICU (`ubrk_open` with `UBRK_SENTENCE`, for
+the root locale), on the texts and the strings that the Rust program
+writes for the same number of strings and the same seed.  On the six
+texts and 200,000 strings, for each of the three versions, the
+sentences of the library are those of ICU.  As a control, the sentences
+of ICU 78.3 are not those of the library for 18.0.0 on 21,741 of the
+strings, and those of ICU 76.1 are not those of the library for 18.0.0
+on 29,899.  To repeat this:
+
+```
+cert.pl validation/compare-sentences
+python3 validation/icu-sentences.py 16.0.0 ICU_77_DIR/lib 200000 29 \
+  > /tmp/icu-sentences-16.lsp
+python3 validation/icu-sentences.py 17.0.0 ICU_78_LIB_DIR 200000 29 \
+  > /tmp/icu-sentences-17.lsp
+python3 validation/icu-sentences.py 18.0.0 ICU_79_LIB_DIR 200000 29 \
+  > /tmp/icu-sentences-18.lsp
+```
+
+and then, in ACL2:
+
+```
+(include-book "validation/compare-sentences")
+(in-package "UNICODE")
+(compare-sentences (version-v16.0.0) "/tmp/icu-sentences-16.lsp" state)
+(compare-sentences (version-v17.0.0) "/tmp/icu-sentences-17.lsp" state)
+(compare-sentences (version-v18.0.0) "/tmp/icu-sentences-18.lsp" state)
+```
+
 The conversions of strings to titlecase were compared on 2026-12-07 with
 ICU 77.1 for 16.0.0, 78.3 for 17.0.0 and 79.1 for 18.0.0, by the script
 `validation/icu-titlecase.py` and the function `compare-titlecase` of
@@ -4258,7 +4594,121 @@ the 288,767 code points that it has as assigned,
 KATAKANA MIDDLE DOT, which have `Other_ID_Continue` from Unicode 15.1.0
 on.
 
-Not compared with another implementation: the identifier syntax with
+The parts of UTS #18 that the library has were compared on 2026-12-10
+with ICU 76.1 (Unicode 16.0.0), 78.3 (17.0.0) and 79.1 (18.0.0), built as
+above, by the script `validation/icu-regular-expressions.py` and the
+book `validation/compare-regular-expressions`.  The script writes
+thirty-four sets of code points, of four kinds:
+
+- Seventeen are the compatibility properties of Annex C: the thirteen of
+  the Standard column and the four that differ in the POSIX Compatible
+  column.  Each is the pattern of its row of the table, which ICU
+  evaluates (`uset_openPattern`) with its own data of the properties
+  and its own operations on sets.
+- Five are the properties that ICU implements for Annex C by functions
+  of its own: `[:alnum:]`, `[:blank:]`, `[:graph:]`, `[:print:]` and
+  `[:xdigit:]`.
+- Six are what the regular expressions of ICU (`uregex`) match: the
+  classes for a word character, a digit, a white space character, a
+  horizontal and a vertical white space character, and the pattern for a
+  newline sequence, each matched against a text of all the code points.
+- Six are closures under simple case folding (`uset_closeOver` with
+  `USET_SIMPLE_CASE_INSENSITIVE`): of `lower`, of `upper`, of `alpha`,
+  of ASCII, of the marks, and of the example of UTS #18, Section 1.5.
+
+For each version, each of the thirty-four sets is the set of the
+library: for example 144,667, 149,366 and 162,226 code points of `word`,
+both from the pattern of Annex C and from the class of the regular
+expressions; 292,447, 297,250 and 310,257 of `graph`, both from the
+pattern and from the function of ICU; 9,239, 9,343 and 9,490 of `punct`
+in the POSIX Compatible variant; and 4,028, 4,082 and 4,247 in the
+closure of `lower`.  The script also writes the closure of each code
+point alone: the code points whose closure has another code point are
+those of `simple-case-variants` (2,938, 2,994 and 3,035), and each
+closure has the code points of `simple-case-equivalents`.  Last, the
+script writes 20,000 random texts of up to twelve code points, over two
+letters, a tab, a space, the seven code points that are a newline
+sequence by themselves and two information separators, with the pieces
+of each text between the matches of the pattern for a newline sequence:
+for every text they are the lines of `logical-lines`.  As a control,
+the files of 16.0.0 and of 17.0.0 were compared with the next version of
+the library: 40 of the 68 sets, and 711 and 2,542 of the closures, are
+then reported as different.
+
+Three classes of the regular expressions of Python (module `re`, for
+patterns that are strings) were compared on the same day with Python
+3.14 (Unicode 16.0.0) and Python 3.15.0b4 (17.0.0), by the script
+`validation/python-regular-expressions.py` and the same book.  Python
+does not define them by UTS #18.  The script writes the code points
+that each class matches, and the book has what they are in terms of the
+properties.  The class for a digit is the standard `digit` (760 and 770
+code points).  The class for a white space character is `White_Space`
+with the four code points from U+001C to U+001F (29 code points).  The
+class for a word character is the letters, the code points whose
+`Numeric_Type` is not `None`, and U+005F LOW LINE (142,940 and 147,597
+code points); it has no marks, so it is not `word`.  To repeat the two
+comparisons:
+
+```
+cert.pl validation/compare-regular-expressions
+python3 validation/icu-regular-expressions.py 16.0.0 ICU_76_LIB_DIR \
+  > /tmp/regex-16.lsp
+python3 validation/icu-regular-expressions.py 17.0.0 ICU_78_LIB_DIR \
+  > /tmp/regex-17.lsp
+python3 validation/icu-regular-expressions.py 18.0.0 ICU_79_LIB_DIR \
+  > /tmp/regex-18.lsp
+python3.14 validation/python-regular-expressions.py 16.0.0 \
+  > /tmp/python-regex-16.lsp
+python3.15 validation/python-regular-expressions.py 17.0.0 \
+  > /tmp/python-regex-17.lsp
+```
+
+and then, in ACL2:
+
+```
+(include-book "validation/compare-regular-expressions")
+(in-package "UNICODE")
+(compare-regular-expressions (version-v16.0.0) "/tmp/regex-16.lsp" state)
+(compare-regular-expressions (version-v17.0.0) "/tmp/regex-17.lsp" state)
+(compare-regular-expressions (version-v18.0.0) "/tmp/regex-18.lsp" state)
+(compare-regular-expressions (version-v16.0.0) "/tmp/python-regex-16.lsp"
+                             state)
+(compare-regular-expressions (version-v17.0.0) "/tmp/python-regex-17.lsp"
+                             state)
+```
+
+The classes of the class `java.util.regex.Pattern` of Java were compared
+once, on 2026-12-10, with a program that is not in this directory, on
+the 288,767 code points that OpenJDK 21.0.12 has as assigned, against
+the properties of 16.0.0.  Its documentation says that, with the flag
+`UNICODE_CHARACTER_CLASS`, the POSIX classes and the classes for a
+digit, a white space character and a word character conform to Annex C.
+With the flag, the twelve POSIX classes that are compatibility
+properties and those three are the
+standard compatibility properties, except that `alpha` and `alnum` do
+not have U+0363 to U+036F and U+1DD3 to U+1DE6, 33 code points that
+have `Other_Alphabetic` from Unicode 16.0.0 on.  Without the flag, each
+is the set of `compatibility-property-ascii-ranges` for the POSIX
+Compatible variant.  The class for a vertical white space character is
+the seven code points of `newline-character-p`, and on 20,000 random
+texts the pieces between the matches of the linebreak matcher are the
+lines of `logical-lines`.  The class for a horizontal white space
+character is `blank` with U+180E MONGOLIAN VOWEL SEPARATOR, which the
+documentation lists.  The matching without regard to case, with the
+flags `CASE_INSENSITIVE` and `UNICODE_CASE`, was compared with
+`simple-case-equivalents` on the 2,888 of those code points that match
+another code point in OpenJDK or in the library.  It is the same for all
+but eleven.  Six of those are U+0390,
+U+03B0, U+1FD3, U+1FE3, U+FB05 and U+FB06, for three lines that the file
+`CaseFolding.txt` has from Unicode 15.1.0 on.  The other five are
+described under "Issues found", below, with what a pattern for
+`Hex_Digit` matches.
+
+Not compared with another implementation: the relations that POSIX
+requires among its classes, which are theorems about the compatibility
+properties, and the class of the simple word characters of UTS #18,
+RL1.4, which is a short definition on top of what is compared; the
+identifier syntax with
 code points in `Medial`, for which what says that the recognizer is
 right is the theorem that it accepts what the grammar derives; the
 name characters of XML, whose ranges are copied from the Recommendation,
@@ -4340,10 +4790,12 @@ software.  They are gathered here.  Each item that the library has
 evidence for says where that evidence is.
 The Unicode documents are the revisions for Unicode 18.0.0, which were the
 current ones when the items were last checked, between 2026-11-30 and
-2026-12-10: UAX #9 revision 52, UAX #15 revision 58, UAX #29 revision
+2026-12-11: UAX #9 revision 52, UAX #15 revision 58, UAX #29 revision
 49, UAX #31 revision 45, UAX #44 revision 38, UTS #39 revision 34 and
 UTS #51 revision 31.
 UTS #55 is at revision 5, of 2024, which has no proposed update.
+UTS #18 is at revision 25, of 2025-01-16, which was the latest one on
+2026-12-10; its items were checked on that day.
 
 ### In the documents and the data of Unicode
 
@@ -4541,6 +4993,53 @@ UTS #55 is at revision 5, of 2024, which has no proposed update.
   77.1, 78.3 and 79.1 give the words of the library for the texts with
   regional indicators, with U+0600 and with U+21AE; they find the words
   of Thai and of Myanmar with dictionaries.
+- The same statement of UAX #29, Section 6.1, does not hold of the
+  sentence boundaries either, in any supported version.  Rule GB9 keeps
+  an emoji modifier with the code point before it, and the
+  `Sentence_Break` of the five emoji modifiers is `Other`, so that rule
+  SB5 does not ignore them: U+0021 EXCLAMATION MARK and U+1F3FB EMOJI
+  MODIFIER FITZPATRICK TYPE-1-2 are one grapheme cluster, of each
+  variant, and two sentences.  Rule GB11 keeps a zero width joiner with
+  the pictographic characters around it, and U+203C DOUBLE EXCLAMATION
+  MARK has `Extended_Pictographic` and the `Sentence_Break` `STerm`:
+  U+203C, U+200D, U+1F600 GRINNING FACE are one grapheme cluster, of
+  each variant, and two sentences.  The extended grapheme clusters also
+  keep together U+0021 and U+0E33 THAI CHARACTER SARA AM, a
+  `SpacingMark` whose `Sentence_Break` is `OLetter`, by rule GB9a;
+  U+070F SYRIAC ABBREVIATION MARK, a `Prepend` whose `Sentence_Break` is
+  `Format`, and the code point after it, by rule GB9b, while in U+0021,
+  U+070F, U+0061 the sentence boundary is after U+070F; and, in 18.0.0,
+  U+0021, U+094D DEVANAGARI SIGN VIRAMA and U+0915 DEVANAGARI LETTER KA,
+  by rule GB9c, while the sentence boundary is after the virama.  The
+  library proves that the statement holds everywhere else, and at which
+  code points the exceptions of GB9, GB9a and GB9b happen
+  (`legacy-grapheme-boundary-p-when-sentence-boundary-p`,
+  `grapheme-boundary-p-when-sentence-boundary-p`,
+  `sentence-boundary-p-inside-grapheme-cluster`; the texts are in
+  `sentence-boundaries-and-other-segments-examples`).  ICU 76.1, 77.1,
+  78.3 and 79.1 and the crate `unicode-segmentation` 1.12.0 and 1.13.3
+  give the sentences of the library for these texts (see "Validation").
+- UAX #29 says that Table 4 summarizes the values of `Sentence_Break`
+  and that its lists of characters are illustrative.  Three of its rows
+  are not what `SentenceBreakProperty.txt` has, in any supported
+  version.  The row of `Format` is `General_Category=Format` without
+  U+200C and U+200D; the file gives `Numeric` to twelve such code
+  points, among them U+0600 ARABIC NUMBER SIGN, and `Extend` to the
+  tag characters from U+E0020 to U+E007F.  The row of `OLetter` lists
+  U+00A0 NO-BREAK SPACE; the file gives it `Sp`, as the row of `Sp`
+  does.  The row of `Numeric` is `Line_Break=Numeric`; the file also
+  gives `Numeric` to the code points whose `General_Category` is
+  `Decimal_Number` and whose `Line_Break` is not `Numeric`, such as
+  U+FF11 FULLWIDTH DIGIT ONE.  The library proves what the file has for
+  each value, in terms of other properties
+  (`sentence-break-ranges-of-format`, `sentence-break-ranges-of-oletter`,
+  `sentence-break-ranges-of-numeric`, and `sentence-break-and-table-4`
+  for the code points named here).
+- UAX #29, Figure 4, divides the text `She said "See spot run." John
+  shook his head.`, whose quotation marks are U+201C and U+201D, before
+  the space that follows the closing quotation mark.  By rule SB9 there
+  is no boundary there: the boundary that the rules make is after that
+  space (`sentence-boundaries-examples`).
 - UTS #51, ED-17, says that all emoji sequences are single grapheme
   clusters.  That holds for the emoji core sequences and the emoji tag
   sequences, which the library proves, and for the RGI emoji ZWJ
@@ -4780,6 +5279,20 @@ UTS #55 is at revision 5, of 2024, which has no proposed update.
   and its uppercase and its case folding are
   (`identifier-case-closure-of-u+0345-example`,
   `xid-start-p-when-xid-identifier-p-of-case-mapping`).
+- UTS #18, Annex C, says that POSIX does not allow more than 20
+  characters to be categorized as digits.  The edition of POSIX that
+  UTS #18 refers to (The Open Group Base Specifications Issue 6, IEEE
+  Std 1003.1, 2004 Edition, Base Definitions, Section 7.3.1) allows
+  ten: for the class `digit` it says that only the digits from zero to
+  nine are specified.  The POSIX Compatible column of the table of
+  Annex C has those ten (`compatibility-property-ascii-ranges` in
+  `compatibility-properties`; the sizes in `tests/regular-expressions`).
+- UTS #18, Section 2.7, lists `ID_Compat_Math_Start` twice in the table
+  of the properties of RL2.7, in the column for identifiers.  The second
+  of the two cells links to `Indic_Conjunct_Break`, which the table also
+  has in its column for shaping and rendering.  This is in the text of
+  the document; the library has both properties (`id-compat-math`,
+  `indic-conjunct-break`).
 
 ### In RFC 5893, which UTS #46 applies
 
@@ -4974,7 +5487,58 @@ the Python Language Reference documents the language Python.
   program that compiles each pattern and matches it against every
   scalar value, one at a time; the program is not in this directory.
   ICU gives the 44 code points for each supported version (see
-  "Comparison with independent implementations", above).
+  "Comparison with independent implementations", above).  What the
+  pattern matches is what the pattern `\p{XDigit}` matches with the
+  flag `UNICODE_CHARACTER_CLASS`, code point for code point: the
+  compatibility property `xdigit` of UTS #18, Annex C, which is the
+  decimal digits and the code points of `Hex_Digit`
+  (`has-compatibility-property-p` in `compatibility-properties`).
+- OpenJDK and the matching without regard to case.  The documentation
+  of the class `java.util.regex.Pattern` says that the class conforms to
+  Level 1 of UTS #18, whose requirement RL1.5 is that two code points
+  match when they have the same simple case folding.  In OpenJDK
+  21.0.12, with the flags `CASE_INSENSITIVE` and `UNICODE_CASE`, the
+  matching differs from that for five code points.  The letters `I` and
+  `i`, U+0130 LATIN CAPITAL LETTER I WITH DOT ABOVE and U+0131 LATIN
+  SMALL LETTER DOTLESS I all match one another; U+0130 and U+0131 are
+  each their own simple case folding, so under RL1.5 each matches only
+  itself.  And the pattern U+00DF LATIN SMALL LETTER SHARP S does not
+  match the text U+1E9E LATIN CAPITAL LETTER SHARP S, although the
+  pattern U+1E9E matches the text U+00DF; the two have the same simple
+  case folding, U+00DF.  Both hold in the supported versions
+  (`simple-loose-match-examples` in `simple-loose-matches`), and the
+  file `CaseFolding.txt` of Unicode 15.0.0, which that OpenJDK has, has
+  the same lines for these code points.  This was seen on 2026-12-10
+  with a program that is not in this directory, for a pattern that is
+  the code point, quoted or not, and for the code point in a character
+  class; see "Comparison with independent implementations", above.
+- ICU and the white space of its regular expressions.  The ICU User
+  Guide, on the page Regular Expressions, defines the class for a white
+  space character as the tab, the line feed, the form feed, the
+  carriage return and the separators (`[\t\n\f\r\p{Z}]`), which is 23
+  code points.  In ICU 76.1, 78.3 and 79.1 the class matches 25: those
+  and U+000B LINE TABULATION and U+0085 NEXT LINE, which are the code
+  points of `White_Space`, the compatibility property `space` of
+  UTS #18, Annex C.  The set that the class matches is the set of the
+  library for each version (the set named "regular expression white
+  space" of the comparison above), and the two code points are control
+  characters that have the property
+  (`white-space-p-in-terms-of-general-category` in
+  `property-relations`).  The page was read on 2026-12-10.
+- ICU and the aliases of the names of characters.  The same page says
+  that the regular expressions of ICU conform to Level 1 of version 19
+  of UTS #18 and also have the Name Properties of Level 2.  Revision 19
+  of UTS #18 says, of that requirement, that the names come from the
+  `Name` and the `Name_Alias` properties, and that both are used in the
+  notation `\N{...}`.  In ICU 76.1, 78.3 and 79.1, a regular expression
+  (`uregex_open`) and a set (`uset_openPattern`) with
+  `\N{CHARACTER TABULATION}` are errors, and so are those with
+  `\N{LINE FEED}`, `\N{NEXT LINE}` and `\N{BYTE ORDER MARK}`; the table
+  of UTS #18, Annex C, writes the property `blank` with the first of
+  them.  U+0009 has no name, and `CHARACTER TABULATION` is an alias of
+  it (`tests/name-aliases`).  The script
+  `validation/icu-regular-expressions.py` writes that code point by its
+  number for this reason.
 
 ## Documentation topics
 
@@ -4984,8 +5548,9 @@ macros that define types also generate topics, and for a type with many
 values those are many topics that say nothing: `fty::deftagsum` generates
 three for each value, which have only the name of the value in them.
 
-Each topic says where its definitions come from: a document of Unicode or
-a Request for Comments, cited as the references of the topic
+Each topic says where its definitions come from: a document of Unicode, a
+Request for Comments, the Recommendation of XML or the chapter of POSIX
+on locales, cited as the references of the topic
 `unicode::unicode` say, such as `[UAX #11]`; one of the Rust crates
 `unicode-width` and `unicode-security`, cited as `[unicode-width]` and
 `[unicode-security]`, for the widths of characters and the potential
@@ -4997,7 +5562,7 @@ source of the topic that it is under.
 The rule of this library: when one form generates more than 50
 documentation topics, and they say nothing that one written topic could
 not say, the form goes inside `xdoc::without-xdoc` (book `xdoc/alter`),
-and one topic is written for it.  Seven types are over the line:
+and one topic is written for it.  Eight types are over the line:
 
 | Type | Values | Generated topics, turned off |
 |---|---|---|
@@ -5008,6 +5573,7 @@ and one topic is written for it.  Seven types are over the line:
 | `word-boundary-rule` | 23 | 75 |
 | `word-break` | 19 | 63 |
 | `decomposition-type` | 18 | 60 |
+| `sentence-break` | 15 | 51 |
 
 The written topic of each of these types lists the values, says how the
 constructors are named, and names the recognizer, the fixer, the
@@ -5022,7 +5588,7 @@ For `script`, the list of the values in the topic is generated from
 
 The rule is about topics without content.  It does not turn off topics
 that show a definition: the functions that `defruns` introduces for each
-table of runs (22 topics for each of fourteen properties) keep theirs, because
+table of runs (22 topics for each of fifteen properties) keep theirs, because
 the macro writes their definitions, and their topics are where those and
 their theorems can be read.  The smaller types of the same kind
 (`identifier-type`, with 12 values and 42 topics; `grapheme-cluster-break`
@@ -5030,7 +5596,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 3,170 topics.  The books of the
+With this, the library has about 3,380 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -5060,7 +5626,10 @@ characters 66, of which 49 are for the type of the values of
 joining controls in identifiers 127, of which 49 are for the type of the
 values of `Joining_Type` and its runs and 72 for the conditions on the
 joining controls and the rules CONTEXTJ, the books of the word
-boundaries 24, the book of the restriction levels 54, of which 24 are
+boundaries 24, the books of the sentence boundaries 101, of which 39
+are for the type of the rules and 27 for the type of the values of
+`Sentence_Break` and its runs, the book of the classes `NU` and `QU` of
+`Line_Break` 7, the book of the restriction levels 54, of which 24 are
 for the type of the levels, the books of `Numeric_Type` and
 `Numeric_Value` 53, of which 43 are for the type of the values of
 `Numeric_Type` and its runs, the books of `Decomposition_Type` 37, of
@@ -5069,7 +5638,9 @@ turned off, the books of the named sequences, of the case pairs, of
 the expansion factors and of the constraints on the decomposition
 mappings 23, the two books of the confusing chunks 40, and the seven
 books of the identifier syntax of UAX #31, of its profiles and of the
-comparison of identifiers 136, of which 66 are for five small types.
+comparison of identifiers 136, of which 66 are for five small types, and
+the three books of the regular expressions of UTS #18 93, of which 57
+are for two small types.
 
 ## Performance
 
@@ -5174,16 +5745,25 @@ decoding three million UTF-8 bytes about a quarter of a second.
 The check `chunk-scripts-blocked-p` goes through all the code points
 once for each script of the chunk that it blocks with a code point of
 the skeleton, which takes about a third of a second each time.
+Whether a code point has a compatibility property of UTS #18 is a few
+lookups of the properties of its definition.  The ranges of a
+compatibility property are computed at each call, with the operations
+on lists of ranges, which takes from 20 to 90 milliseconds.  The code
+points that match a code point without regard to case are a lookup of
+its simple case folding and a lookup in a tree map.  The closure of a
+set under case tests each of the about 3,000 code points that match
+another one against the ranges of the set: for `print` of 18.0.0, which
+has 737 ranges, `simple-case-closed-p` takes about a tenth of a second.
 
 The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 127
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.06
 seconds and allocates 43 MB.  Including `top` takes about 10 seconds, of
 which about 4 go to the data books, and the certificates of the library
-take about 60 MB.
+take about 67 MB.
 
-Certifying all the 333 books from scratch, the tests and the generated
-tables included, takes about twelve minutes with two jobs
+Certifying all the 353 books from scratch, the tests and the generated
+tables included, takes about fourteen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about twenty to thirty-five seconds each:
 `script-tables` (the type of the scripts is a tagged sum with 179 cases),

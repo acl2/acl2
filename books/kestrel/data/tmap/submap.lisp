@@ -367,19 +367,35 @@
   :rule-classes :congruence
   :enable submap-sk-becomes-submap)
 
-(defthy pick-a-point
-  '(submap-becomes-submap-sk
-    submap-sk))
+(defruled pick-a-point
+  (equal (submap x y)
+         (mv-let (arbitrary-key default)
+                 (submap-sk-witness x y)
+           (implies (tset::in arbitrary-key (keys x))
+                    (equal (lookup arbitrary-key x :default default)
+                           (lookup arbitrary-key y :default default)))))
+  :parents (submap)
+  :short "Pick-a-point reasoning for @(tsee submap)."
+  :long
+  (xdoc::topstring-p
+   "One map is a submap of another
+    exactly when every key of the first has the same value in the second.
+    Enable this rule to prove a submap relation that way.
+    The rule @('pick-a-point-polar') does so
+    only for a term that is a conclusion of the goal.")
+  :enable (submap-becomes-submap-sk
+           submap-sk))
 
-(defruled submap-becomes-submap-sk-polar
+(defruled pick-a-point-polar
   (implies (syntaxp (acl2::want-to-weaken (submap x y)))
            (equal (submap x y)
-                  (submap-sk x y)))
-  :by submap-becomes-submap-sk)
-
-(defthy pick-a-point-polar
-  '(submap-becomes-submap-sk-polar
-    submap-sk))
+                  (mv-let (arbitrary-key default)
+                          (submap-sk-witness x y)
+                    (implies (tset::in arbitrary-key (keys x))
+                             (equal (lookup arbitrary-key x :default default)
+                                    (lookup arbitrary-key y
+                                            :default default))))))
+  :by pick-a-point)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

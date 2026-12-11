@@ -34,7 +34,9 @@
      is that of characters that break like letters
      or like ideographs according to the context.
      The line breaking algorithm is not in this library,
-     and neither are the other classes:
+     and neither are the other classes,
+     but for @('NU') and @('QU')
+     (see @(see line-break-numeric-and-quotation)):
      the class @('AI') is here because the widths on a display
      of @(see display-width) use it.
      We take it from the file @('LineBreak.txt')

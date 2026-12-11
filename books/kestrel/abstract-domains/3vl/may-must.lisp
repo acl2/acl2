@@ -14,12 +14,12 @@
 
 (include-book "kestrel/abstract-domains/4vl/may-must-defs" :dir :system)
 
-(include-book "type-defs")
+(include-book "value-defs")
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
 (local (acl2::controlled-configuration :hooks nil :type-prescription :none))
 
-(local (include-book "type"))
+(local (include-book "value"))
 (local (include-book "kestrel/abstract-domains/4vl/may-must" :dir :system))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
