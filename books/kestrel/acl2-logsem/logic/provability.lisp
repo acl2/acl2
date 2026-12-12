@@ -570,7 +570,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defines proof-builtin-axioms
+(defines theoremp/theoremsp-proof-builtin-axioms
   :short "Built-in axioms used in proof trees."
   :long
   (xdoc::topstring
@@ -588,7 +588,7 @@
 
   (define theoremp-proof-builtin-axioms ((proof theoremp-proofp))
     :returns (forms form-setp)
-    :parents (provability proof-builtin-axioms)
+    :parents (provability theoremp/theoremsp-proof-builtin-axioms)
     :short "Built-in axioms used in a proof tree for a formula."
     (theoremp-proof-case
      proof
@@ -618,7 +618,7 @@
 
   (define theoremsp-proof-builtin-axioms ((proof theoremsp-proofp))
     :returns (forms form-setp)
-    :parents (provability proof-builtin-axioms)
+    :parents (provability theoremp/theoremsp-proof-builtin-axioms)
     :short "Built-in axioms used in a proof tree for a list of formulas."
     (theoremsp-proof-case
      proof
@@ -631,4 +631,4 @@
 
   ///
 
-  (fty::deffixequiv-mutual proof-builtin-axioms))
+  (fty::deffixequiv-mutual theoremp/theoremsp-proof-builtin-axioms))

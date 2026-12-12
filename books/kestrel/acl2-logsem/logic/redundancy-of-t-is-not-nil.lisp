@@ -61,7 +61,7 @@
    (xdoc::ul
     (xdoc::li
      "We consider the built-in axioms used in a proof tree
-      (see @(see proof-builtin-axioms)).")
+      (see @(see theoremp/theoremsp-proof-builtin-axioms)).")
     (xdoc::li
      "We build an explicit proof tree
       whose conclusion is @(tsee axiom-t-is-not-nil).
