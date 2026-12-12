@@ -613,15 +613,7 @@
    (xdoc::p
     "These theorems are proved by evaluation:
      the proof tree and the formulas are ground terms,
-     and all the functions involved are executable.")
-   (xdoc::p
-    "It follows that the formula that @(tsee axiom-booleanp-equal) stands for
-     is a theorem for every set of axioms,
-     by monotonicity.
-     That is also a direct consequence of
-     the inference rule @('from-builtin-term-axiom'),
-     but the proof given here does not depend on
-     @(tsee axiom-booleanp-equal) being one of the built-in axioms."))
+     and all the functions involved are executable."))
 
   (defruled theoremp-proof-validp-of-booleanp-equal-proof
     (theoremp-proof-validp (booleanp-equal-proof)
@@ -645,17 +637,4 @@
 
   (defruled axiom-t-is-not-nil-not-used-in-booleanp-equal-proof
     (not (set::in (axiom-t-is-not-nil)
-                  (theoremp-proof-builtin-axioms (booleanp-equal-proof)))))
-
-  (defruled theoremp-of-axiom-booleanp-equal
-    (implies (form-setp axioms)
-             (theoremp axioms (form-term (axiom-booleanp-equal))))
-    :use ((:instance theoremp-when-proof-validp
-                     (proof (booleanp-equal-proof))
-                     (_axioms nil)
-                     (_theorem (form-term (axiom-booleanp-equal))))
-          (:instance theoremp-mono
-                     (axioms1 nil)
-                     (axioms2 axioms)
-                     (form (form-term (axiom-booleanp-equal)))))
-    :enable theoremp-proof-validp-of-booleanp-equal-proof))
+                  (theoremp-proof-builtin-axioms (booleanp-equal-proof))))))
