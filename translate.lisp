@@ -8132,10 +8132,10 @@
 ; and is not mbe1-raw (which is handled directly in ev-rec, to avoid executing
 ; the :exec code).  Moreover, we get here only when the original return-last
 ; form is given a quoted first argument, so that ev-rec evaluation will treat
-; return-last similarly to how it is treated in raw Lisp.  See the comment in
-; ev-rec about how we leave it to the user not to remove a key from
-; return-last-table before passing quotation of that key as the first argument
-; of a return-last call.
+; return-last similarly to how it is treated in raw Lisp.  But since the term
+; and world passed to ev-rec need not come from translate and the current ACL2
+; world, we check below that fn is a key in the current ACL2 world before our
+; raw Lisp code applies fn; see the comment in ev-rec.
 
   (assert$
    (not (eq fn 'mbe1-raw))
@@ -8161,6 +8161,22 @@
 
                t))
      (cond (er (mv er arg2-val latches))
+           #-acl2-loop-only
+           ((not (let ((wrld (w *the-live-state*)))
+                   (or (return-last-lookup fn wrld)
+                       (and (global-val 'boot-strap-flg wrld)
+                            (cdr (assoc-eq fn
+                                           *initial-return-last-table*))))))
+
+; The raw Lisp code below may apply fn, so we insist that fn is a key that
+; translate11 accepts in the current ACL2 world (see chk-return-last-call-1).
+; Otherwise we simply evaluate arg3, which is logically the value of the
+; return-last call.  It is not enough to look fn up in w, since w may be a
+; world supplied by the user (see the comment in ev-rec).
+
+            (ev-rec arg3 alist w user-stobj-alist
+                    (decrement-big-n big-n)
+                    safe-mode gc-off latches hard-error-returns-nilp aok))
            (t (case fn
 
 ; We provide efficient handling for some common primitive cases.  Keep these
@@ -8360,14 +8376,16 @@
             ((and fn (symbolp fn))
 
 ; Translate11 will generally ensure that the value of (return-last-lookup fn w)
-; is not nil.  What happens if the user (with an active trust tag) removes the
-; association of a key in return-last-table with a non-nil value?  The
-; resulting state will be a weird one, in which a direct evaluation of the
-; return-last form in raw Lisp will continue to take effect.  So we match that
-; behavior here, rather than requiring (return-last-lookup fn w) to be non-nil.
-; We leave it to translate11 to enforce this requirement on return-last calls,
-; and we leave it to the user not to remove a key from return-last-table before
-; passing quotation of that key as the first argument of a return-last call.
+; is not nil.  But form need not have been produced by translate11, and w need
+; not be the current ACL2 world: various system functions that users may call
+; pass ev-rec a term or world that the user supplies.  So before applying fn in
+; raw Lisp, ev-rec-return-last checks that fn is a key of return-last-table in
+; the current ACL2 world, whose table guard requires a trust tag for adding
+; keys; otherwise it treats the call as a call of prog2$.  (A consequence is
+; that if the user, with an active trust tag, removes the association of a key
+; in return-last-table, then evaluation here treats return-last calls on that
+; key as calls of prog2$, even though compiled code containing such calls
+; continues to call the corresponding raw Lisp macro.)
 
              (cond
               ((eq fn 'mbe1-raw)

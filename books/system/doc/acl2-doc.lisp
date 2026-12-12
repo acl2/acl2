@@ -111109,6 +111109,14 @@ it."
  @('system/tests/check-sum-inc-invariant-risk.lisp').  Thanks to Eric Smith
  for supplying a fix from AI.</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug in
+ ACL2's evaluator, which could apply an arbitrary raw Lisp function when
+ evaluating a call of @(tsee return-last) whose first argument is the quotation
+ of a symbol that is not a key of @(see return-last-table).  Some system
+ functions that users may call could pass such a call to the evaluator.  For an
+ example, see @(see community-book)
+ @('system/tests/ev-return-last-unregistered-key.lisp').</p>
+
  <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
  allowed user code to call system functions, such as
  @('simple-translate-and-eval') and @('eval-theory-expr'), that check a form in
