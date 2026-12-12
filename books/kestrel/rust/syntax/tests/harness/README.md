@@ -283,6 +283,39 @@ the generated book records them
 (`*rustc-omitted-variants*`, `*rustc-dropped-fields*`),
 and its documentation says how rustc's types and names are rendered.
 
+The tree that the driver writes is turned into a value of these fixtypes
+by the book `rustc-tree-to-ast.lisp`, which the same script generates
+(and which is not edited by hand either):
+
+    python3 gen_rustc_ast.py $COMPILER --conversion > rustc-tree-to-ast.lisp
+
+It has a function for each fixtype, from a tree to a value of it.
+Each checks that the tree has the shape of its type
+(the struct with its fields in rustc's order,
+or the variant with its arguments),
+that each field that the fixtypes leave out
+has the value that it always has,
+and reports a variant that the fixtypes leave out.
+In ACL2 (a few seconds for each edition):
+
+    (rust$::rv-go-rustc-conversion "/data/trees-2021" state)
+    (rust$::rv-go-rustc-conversion "/data/trees-2024" state)
+
+This returns the number of source texts, the number of trees turned
+into values, and, for each tree that is not, the id of its source text
+with the error: the places on the way to what is wrong,
+from the outside in, then what it is.
+In both editions one tree is not:
+`file:286`, a file of the crate smallvec with `default fn`,
+the syntax of the unstable feature specialization,
+which rustc's parser accepts (the feature is checked later)
+and which we reject.
+In the edition 2021 the result is
+
+    (495 494 (("file:286" ("Crate.items" 1 "Item<ItemKind>.kind" "ItemKind::Impl.a0" "Impl.items" 0 "Item<AssocItemKind>.kind" "AssocItemKind::Fn.a0" "Fn.defaultness" :LEFT-OUT-VARIANT "Defaultness" "Default"))))
+
+and in the edition 2024 the same with 492.
+
 `rustc_ast.py` also has a census:
 
     python3 rustc_ast.py census $DATA/files.json --edition 2021 --jobs 8
@@ -741,5 +774,6 @@ and, in an extern block, a type.
 | `rustc-ast-driver/` | Writes the syntax tree of rustc's parser as an S-expression, without rustc's debug code |
 | `rustc_ast.py` | Runs rustc and `rustc-ast-driver` on source texts, and reads the syntax tree that rustc prints; counts the kinds of its nodes over a set of files |
 | `rustc-tree.lisp` | The two outputs of rustc's syntax tree in ACL2: the debug output printed back, and the agreement of the two |
-| `gen_rustc_ast.py` | Generates the fixtypes that mirror rustc's syntax tree from rustc's sources, and compares them with the declarations of `rustc-ast-driver` |
+| `gen_rustc_ast.py` | Generates the fixtypes that mirror rustc's syntax tree from rustc's sources, and the conversion to them; compares them with the declarations of `rustc-ast-driver` |
+| `rustc-tree-to-ast.lisp` | Generated: the conversion of the tree that `rustc-ast-driver` writes into a value of the fixtypes that mirror rustc's syntax tree |
 | `keywords.py` | Compares the keywords of the ACL2 tokenizer with rustc's table of symbols and with rustc |
