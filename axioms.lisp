@@ -4710,10 +4710,6 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
 
   :rule-classes :tau-system)
 
-(defaxiom booleanp-characterp
-  (booleanp (characterp x))
-  :rule-classes nil)
-
 (defaxiom characterp-page
   (characterp #\Page)
   :rule-classes nil)
@@ -31134,6 +31130,9 @@ Lisp definition."
 ; perhaps for the axiom about equal.
 
 (defaxiom booleanp-acl2-numberp
+; we choose to include this axioms since acl2-numberp is a primitive, even
+; though this follows from acl2-numberp-definition,
+; booleanp-complex/complex-rationalp, and booleanp-real/rationalp.
   (booleanp (acl2-numberp x))
   :rule-classes nil)
 
@@ -31141,8 +31140,12 @@ Lisp definition."
   (booleanp (< x y))
   :rule-classes nil)
 
-(defaxiom booleanp-complex-rationalp
-  (booleanp (complex-rationalp x))
+(defaxiom booleanp-characterp
+  (booleanp (characterp x))
+  :rule-classes nil)
+
+(defaxiom booleanp-complex/complex-rationalp
+  (booleanp (complex/complex-rationalp x))
   :rule-classes nil)
 
 (defaxiom booleanp-consp
@@ -31157,8 +31160,8 @@ Lisp definition."
   (booleanp (integerp x))
   :rule-classes nil)
 
-(defaxiom booleanp-rationalp
-  (booleanp (rationalp x))
+(defaxiom booleanp-real/rationalp
+  (booleanp (real/rationalp x))
   :rule-classes nil)
 
 (defaxiom booleanp-stringp
@@ -31191,5 +31194,5 @@ Lisp definition."
 (defaxiom acl2-numberp-definition
 ; This can be proved using :hints (("Goal" :cases ((acl2-numberp x)))).
   (equal (acl2-numberp x)
-         (or (complex-rationalp x) (rationalp x)))
+         (or (complex/complex-rationalp x) (real/rationalp x)))
   :rule-classes nil)
