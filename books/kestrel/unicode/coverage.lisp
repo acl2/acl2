@@ -535,6 +535,13 @@
       the class @('AI') of @('Line_Break') [UAX #14]
       and other properties:
       see @(see display-width) and @(see line-break-ambiguous).
+      The widths of strings, which that library computes
+      with rules of its own for some sequences of characters,
+      such as emoji sequences and the ligatures of seven scripts,
+      and which use the groups @('Alef') and @('Lam')
+      of @('Joining_Group'):
+      see @(see display-width-of-strings)
+      and @(see joining-group-alef-and-lam).
       The classes @('NU') and @('QU') of @('Line_Break'),
       with which [UAX #29, Table 4] describes
       two values of @('Sentence_Break'):
@@ -1257,12 +1264,8 @@
       and the conversions to and from the ASCII form of a label.
       Only its check of the Bidi Rule is modeled.")
     (xdoc::li
-     "The widths of strings in the columns of a display,
-      which the library @('unicode-width') computes
-      with rules of its own for some sequences of characters,
-      such as emoji sequences and some ligatures;
-      the library has the widths of characters
-      (see @(see display-width)).")
+     "The values of @('Joining_Group') other than
+      @('Alef') and @('Lam').")
     (xdoc::li
      "From [UTS #18]:
       the syntax of regular expressions and their matching over text.
@@ -1845,11 +1848,11 @@
       of @('unicode-properties');
       @('unicode-charname') (see @(see names));
       and @('caseless') (see @(see caseless-matching)).
-      It does not have the widths of strings of @('unicode-width'),
-      which that crate computes
-      with rules of its own for some sequences of characters,
-      and by which the formatter @('rustfmt') measures its lines;
-      it has the widths of characters (see @(see display-width)).
+      It has the widths of characters and of strings
+      of @('unicode-width')
+      (see @(see display-width) and @(see display-width-of-strings)),
+      by the second of which the formatter @('rustfmt')
+      measures its lines.
       The crate @('icu') of the project ICU4X
       has normalization, case mappings, properties,
       the segmentation of text and collation;

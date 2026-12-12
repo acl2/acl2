@@ -410,6 +410,26 @@ fn main() {}
             (not (reserrp text))
             (equal (len text) 19560)
             (parses-to-crate-p text crate edition)
-            (equal (print-crate crate (rust::edition-2024)) text))
+            (equal (print-crate crate (rust::edition-2024)) text)
+            (equal (print-crate-to-bytes crate edition) text))
        state))
  state)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The bytes of a file with the print of a crate alone.
+; The functions that write them to a file are not run here:
+; a book that is being certified does not write files.
+
+(assert-event
+ (equal (print-crate-to-bytes (crate-of "fn  f( ) { } // c"
+                                        (rust::edition-2021))
+                              (rust::edition-2021))
+        (code-points "fn f ( ) { }")))
+
+; A crate that is not printed has no bytes.
+
+(assert-event
+ (reserrp (print-crate-to-bytes (crate-of "fn f(gen: u8) {}"
+                                          (rust::edition-2021))
+                                (rust::edition-2024))))
