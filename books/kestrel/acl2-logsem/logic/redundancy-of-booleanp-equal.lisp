@@ -100,11 +100,11 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define rotation-proof ((axioms form-setp)
-                        (form1 formp)
-                        (form2 formp)
-                        (form3 formp)
-                        (proof theoremp-proofp))
+(define theoremp-proof-or-rotation ((axioms form-setp)
+                                    (form1 formp)
+                                    (form2 formp)
+                                    (form3 formp)
+                                    (proof theoremp-proofp))
   :returns (new-proof theoremp-proofp)
   :short "Proof tree for the rotation of a disjunction."
   :long
@@ -133,7 +133,7 @@
 
   ///
 
-  (defret theoremp-proof-validp-of-rotation-proof
+  (defret theoremp-proof-validp-of-theoremp-proof-or-rotation
     (implies (theoremp-proof-validp proof
                                     axioms
                                     (form-or form1 (form-or form2 form3)))
@@ -149,11 +149,11 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define right-expansion-proof ((axioms form-setp)
-                               (form1 formp)
-                               (form2 formp)
-                               (form3 formp)
-                               (proof theoremp-proofp))
+(define theoremp-proof-or-expansion-right ((axioms form-setp)
+                                           (form1 formp)
+                                           (form2 formp)
+                                           (form3 formp)
+                                           (proof theoremp-proofp))
   :returns (new-proof theoremp-proofp)
   :short "Proof tree for the expansion of a disjunction on the right."
   :long
@@ -178,11 +178,11 @@
                                         (form-or form1 form2)
                                         proof)))
     ;; form1 \/ (form2 \/ form3), by rotation:
-    (rotation-proof axioms form3 form1 form2 proof))
+    (theoremp-proof-or-rotation axioms form3 form1 form2 proof))
 
   ///
 
-  (defret theoremp-proof-validp-of-right-expansion-proof
+  (defret theoremp-proof-validp-of-theoremp-proof-or-expansion-right
     (implies (theoremp-proof-validp proof axioms (form-or form1 form2))
              (theoremp-proof-validp new-proof
                                     axioms
@@ -196,7 +196,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define reflexivity-proof ((axioms form-setp) (term ltermp))
+(define theoremp-proof-eq-refl ((axioms form-setp) (term ltermp))
   :returns (proof theoremp-proofp)
   :short "Proof tree for the reflexivity of equality on a term."
   :long
@@ -217,7 +217,7 @@
 
   ///
 
-  (defret theoremp-proof-validp-of-reflexivity-proof
+  (defret theoremp-proof-validp-of-theoremp-proof-eq-refl
     (implies (form-setp axioms)
              (theoremp-proof-validp proof axioms (form-eq term term)))
     :hints
@@ -230,10 +230,10 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define transitivity-proof ((axioms form-setp)
-                            (term1 ltermp)
-                            (term2 ltermp)
-                            (term3 ltermp))
+(define theoremp-proof-eq-trans-imp ((axioms form-setp)
+                                     (term1 ltermp)
+                                     (term2 ltermp)
+                                     (term3 ltermp))
   :returns (proof theoremp-proofp)
   :short "Proof tree for the transitivity of equality on three terms."
   :long
@@ -274,13 +274,13 @@
     (theoremp-proof-modus-ponens axioms
                                  eq11
                                  (form-imp eq23 (form-imp eq12 eq13))
-                                 (reflexivity-proof axioms term1)
+                                 (theoremp-proof-eq-refl axioms term1)
                                  proof))
   :guard-hints (("Goal" :in-theory (enable alistp)))
 
   ///
 
-  (defret theoremp-proof-validp-of-transitivity-proof
+  (defret theoremp-proof-validp-of-theoremp-proof-eq-trans-imp
     (implies (form-setp axioms)
              (theoremp-proof-validp
               proof
@@ -299,11 +299,11 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define non-equality-proof ((axioms form-setp)
-                            (term1 ltermp)
-                            (term2 ltermp)
-                            (term3 ltermp)
-                            (proof theoremp-proofp))
+(define theoremp-proof-eq-neq-trans-imp ((axioms form-setp)
+                                         (term1 ltermp)
+                                         (term2 ltermp)
+                                         (term3 ltermp)
+                                         (proof theoremp-proofp))
   :returns (new-proof theoremp-proofp)
   :short "Proof tree for non-equality from equality and non-equality."
   :long
@@ -377,13 +377,13 @@
     (theoremp-proof-modus-ponens axioms
                                  eq11
                                  (form-or neq12 neq13)
-                                 (reflexivity-proof axioms term1)
+                                 (theoremp-proof-eq-refl axioms term1)
                                  eq-proof))
   :guard-hints (("Goal" :in-theory (enable alistp)))
 
   ///
 
-  (defret theoremp-proof-validp-of-non-equality-proof
+  (defret theoremp-proof-validp-of-theoremp-proof-eq-neq-trans-imp
     (implies (theoremp-proof-validp proof axioms (form-neq term2 term3))
              (theoremp-proof-validp
               new-proof
@@ -511,7 +511,8 @@
          if-def-not-nil-proof))
        ;; E1 = T ==> E1 /= NIL, by non-equality (from T /= NIL):
        (i-when-e1-proof
-        (non-equality-proof axioms e1 (.t) (.nil) t-neq-nil-proof))
+        (theoremp-proof-eq-neq-trans-imp
+         axioms e1 (.t) (.nil) t-neq-nil-proof))
        ;; E1 /= NIL \/ E1 /= T, by commutativity:
        (i-when-e1-proof
         (theoremp-proof-or-comm
@@ -534,13 +535,13 @@
                             if-not-nil-proof))
        ;; I = E2 \/ (I = T \/ E2 /= T), by right expansion:
        (i-proof
-        (right-expansion-proof
+        (theoremp-proof-or-expansion-right
          axioms i-eq-e2 i-eq-t (form-not e2-eq-t) i-proof))
        ;; E2 = T ==> I = E2 ==> I = T, by transitivity:
-       (i-when-e2-proof (transitivity-proof axioms i e2 (.t)))
+       (i-when-e2-proof (theoremp-proof-eq-trans-imp axioms i e2 (.t)))
        ;; I /= E2 \/ (I = T \/ E2 /= T), by rotation:
        (i-when-e2-proof
-        (rotation-proof
+        (theoremp-proof-or-rotation
          axioms (form-not e2-eq-t) (form-not i-eq-e2) i-eq-t i-when-e2-proof))
        ;; (I = T \/ E2 /= T) \/ (I = T \/ E2 /= T), by cut:
        (i-when-e2-proof
@@ -570,7 +571,7 @@
        (i-eq-t-proof (theoremp-proof-contraction axioms i-eq-t i-eq-t-proof))
        ;; I = T ==> I /= NIL, by non-equality (from T /= NIL):
        (i-neq-nil-proof
-        (non-equality-proof axioms i (.t) (.nil) t-neq-nil-proof))
+        (theoremp-proof-eq-neq-trans-imp axioms i (.t) (.nil) t-neq-nil-proof))
        ;; I /= NIL, by modus ponens:
        (i-neq-nil-proof
         (theoremp-proof-modus-ponens
@@ -584,7 +585,7 @@
          booleanp-def-proof))
        ;; B = I ==> B /= NIL, by non-equality (from I /= NIL):
        (b-neq-nil-proof
-        (non-equality-proof axioms b i (.nil) i-neq-nil-proof)))
+        (theoremp-proof-eq-neq-trans-imp axioms b i (.nil) i-neq-nil-proof)))
     ;; B /= NIL, by modus ponens:
     (theoremp-proof-modus-ponens
      axioms b-eq-i (form-not b-eq-nil) b-eq-i-proof b-neq-nil-proof)))
