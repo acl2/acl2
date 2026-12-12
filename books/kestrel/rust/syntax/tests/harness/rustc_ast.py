@@ -31,6 +31,9 @@ As a module, parse(text) returns the tree: a struct is
 with arguments is ('tuple', name, [value, ...]) (the name is '' for a
 plain tuple), a list is ('list', [value, ...]), and anything else is
 ('atom', text): a name, a number, a string, a span, an identifier.
+
+The compiler is the one that `rustup which --toolchain TOOLCHAIN rustc`
+names, unless the environment variable RUSTC gives a path.
 """
 
 import argparse
@@ -42,8 +45,17 @@ import subprocess
 import sys
 import tempfile
 
+TOOLCHAIN = '1.87.0'
+
 OPEN = {'{': 'struct', '(': 'tuple', '[': 'list'}
 CLOSE = {'}': 'struct', ')': 'tuple', ']': 'list'}
+
+
+def find_rustc():
+    if os.environ.get('RUSTC'):
+        return os.environ['RUSTC']
+    return subprocess.run(['rustup', 'which', '--toolchain', TOOLCHAIN, 'rustc'],
+                          capture_output=True, text=True, check=True).stdout.strip()
 
 
 def parse(text):
@@ -81,14 +93,14 @@ def parse(text):
     return value(lines[0])
 
 
-def rustc_ast(source, edition):
+def rustc_ast(source, edition, rustc):
     """rustc's tree of a source text, or None if rustc does not parse it."""
     with tempfile.TemporaryDirectory() as d:
         path = os.path.join(d, 'lib.rs')
         with open(path, 'w', encoding='utf-8', newline='') as f:
             f.write(source)
         env = dict(os.environ, RUSTC_BOOTSTRAP='1')
-        r = subprocess.run(['rustc', '--edition', edition,
+        r = subprocess.run([rustc, '--edition', edition,
                             '-Zunpretty=ast-tree', path],
                            capture_output=True, text=True, env=env)
     if r.returncode != 0 or not r.stdout.startswith('Crate'):
@@ -118,8 +130,8 @@ def census(tree, counts):
 
 
 def census_of(args):
-    source, edition = args
-    tree = rustc_ast(source, edition)
+    source, edition, rustc = args
+    tree = rustc_ast(source, edition, rustc)
     counts = collections.Counter()
     if tree is not None:
         census(tree, counts)
@@ -135,7 +147,8 @@ def main():
     a = ap.parse_args()
 
     tests = json.load(open(a.files))
-    sources = [(t['text'], a.edition) for t in tests]
+    rustc = find_rustc()
+    sources = [(t['text'], a.edition, rustc) for t in tests]
     total = collections.Counter()
     parsed = 0
     with concurrent.futures.ProcessPoolExecutor(a.jobs) as pool:
