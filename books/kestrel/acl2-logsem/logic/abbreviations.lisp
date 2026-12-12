@@ -809,7 +809,11 @@
 (define quote-char ((chr characterp))
   :returns (term ltermp)
   :short "A quoted character."
-  (.code-char (quote-nat (char-code chr))))
+  (.code-char (quote-nat (char-code chr)))
+
+  ///
+
+  (memoize 'quote-char))
 
 ;;;;;;;;;;;;;;;;;;;;
 

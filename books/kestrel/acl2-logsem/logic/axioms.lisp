@@ -2222,4 +2222,6 @@
     (implies (member-equal term (term-axioms))
              (ltermp term)))
 
-  (in-theory (disable (:e term-axioms))))
+  (in-theory (disable (:e term-axioms)))
+
+  (memoize 'term-axioms))
