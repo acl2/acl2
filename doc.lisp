@@ -107574,6 +107574,14 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
   [30m[47msystem/tests/congruence-same-var.lisp[0m[0m.  Thanks to Grant Jurgensen
   for supplying the bug fix.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed a hypothesis of a [30m[47m:[0m[0m[definition] rule to be a call of
+  [30m[47msynp[0m[0m whose term to be evaluated escaped the restrictions on terms
+  in [30m[47m[syntaxp][0m[0m and [30m[47m[bind-free][0m[0m hypotheses.  Calls of [30m[47msynp[0m[0m in such
+  hypotheses are now checked as they are for hypotheses of [rewrite]
+  rules.  For an example, see [community-book]
+  [30m[47msystem/tests/definition-rule-synp-unquoted.lisp[0m[0m.
+
   Fixed a soundness bug in the application of [30m[47m[mfc-relieve-hyp][0m[0m, which
   could cause it to succeed inappropriately when violating the
   documented restriction that the given hypothesis must not have free
@@ -108000,6 +108008,21 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
   [30m[47msystem/tests/check-sum-inc-invariant-risk.lisp[0m[0m.  Thanks to Eric
   Smith for supplying a fix from AI.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  in ACL2's evaluator, which could apply an arbitrary raw Lisp
+  function when evaluating a call of [30m[47m[return-last][0m[0m whose first
+  argument is the quotation of a symbol that is not a key of
+  [return-last-table].  Some system functions that users may call
+  could pass such a call to the evaluator.  For an example, see
+  [community-book] [30m[47msystem/tests/ev-return-last-unregistered-key.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed user code to call system functions, such as
+  [30m[47msimple-translate-and-eval[0m[0m and [30m[47meval-theory-expr[0m[0m, that check a form
+  in a logical [world] supplied by the caller but evaluate it in the
+  current world.  For an example, see [community-book]
+  [30m[47msystem/tests/translate-and-eval-caller-world.lisp[0m[0m.
+
   Fixed soundness bugs from insufficient restrictions on the use of
   [30m[47m[non-exec][0m[0m with [30m[47m[in-logic-mode][0m[0m or [30m[47m[return-last][0m[0m.  See
   [community-books]
@@ -108227,6 +108250,15 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
   ([30m[47m*initial-untouchable-vars*[0m[0m).  This fixes several unsound
   behaviors.  See [community-books] directory
   [30m[47msystem/tests/untouchables/[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  due to permitting the user to call system functions in the rewriter
+  and the [proof-builder], such as [30m[47mrelieve-hyp-synp[0m[0m and
+  [30m[47mpc-relieve-hyp[0m[0m, that evaluate the terms of [30m[47m[syntaxp][0m[0m and
+  [30m[47m[bind-free][0m[0m hypotheses that they are given using the live [state].
+  These functions are now untouchable as well (see
+  [push-untouchable]).  For an example, see [community-book]
+  [30m[47msystem/tests/relieve-hyp-synp-untouchable.lisp[0m[0m.
 
   Fixed a bug in the maintenance of the compiled lambda cache related
   to undoing.  By using a quoted lambda containing an undefined

@@ -110688,6 +110688,14 @@ it."
  @('system/tests/congruence-same-var.lisp').  Thanks to Grant Jurgensen for
  supplying the bug fix.</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed a hypothesis of a @(':')@(see definition) rule to be a call of
+ @('synp') whose term to be evaluated escaped the restrictions on terms in
+ @(tsee syntaxp) and @(tsee bind-free) hypotheses.  Calls of @('synp') in such
+ hypotheses are now checked as they are for hypotheses of @(see rewrite) rules.
+ For an example, see @(see community-book)
+ @('system/tests/definition-rule-synp-unquoted.lisp').</p>
+
  <p>Fixed a soundness bug in the application of @(tsee mfc-relieve-hyp), which
  could cause it to succeed inappropriately when violating the documented
  restriction that the given hypothesis must not have free variables (see @(see
@@ -111101,6 +111109,21 @@ it."
  @('system/tests/check-sum-inc-invariant-risk.lisp').  Thanks to Eric Smith
  for supplying a fix from AI.</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug in
+ ACL2's evaluator, which could apply an arbitrary raw Lisp function when
+ evaluating a call of @(tsee return-last) whose first argument is the quotation
+ of a symbol that is not a key of @(see return-last-table).  Some system
+ functions that users may call could pass such a call to the evaluator.  For an
+ example, see @(see community-book)
+ @('system/tests/ev-return-last-unregistered-key.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed user code to call system functions, such as
+ @('simple-translate-and-eval') and @('eval-theory-expr'), that check a form in
+ a logical @(see world) supplied by the caller but evaluate it in the current
+ world.  For an example, see @(see community-book)
+ @('system/tests/translate-and-eval-caller-world.lisp').</p>
+
  <p>Fixed soundness bugs from insufficient restrictions on the use of @(tsee
  non-exec) with @(tsee in-logic-mode) or @(tsee return-last).  See @(see
  community-books) @('system/tests/non-exec-in-logic-mode-load-time-value.lisp')
@@ -111321,6 +111344,14 @@ it."
  built-in state global variable symbols (@('*initial-untouchable-vars*')).
  This fixes several unsound behaviors.  See @(see community-books) directory
  @('system/tests/untouchables/').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug due to
+ permitting the user to call system functions in the rewriter and the @(see
+ proof-builder), such as @('relieve-hyp-synp') and @('pc-relieve-hyp'), that
+ evaluate the terms of @(tsee syntaxp) and @(tsee bind-free) hypotheses that
+ they are given using the live @(see state).  These functions are now
+ untouchable as well (see @(see push-untouchable)).  For an example, see @(see
+ community-book) @('system/tests/relieve-hyp-synp-untouchable.lisp').</p>
 
  <p>Fixed a bug in the maintenance of the compiled lambda cache related to
  undoing.  By using a quoted lambda containing an undefined function it was

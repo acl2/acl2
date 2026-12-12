@@ -23053,6 +23053,19 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
     ev-fncall-meta
     acl2-raw-eval
     trace$-fn-general
+
+; Ev-synp evaluates a term using the live state, so it must only be applied to
+; a term that has passed the checks made by translate on syntaxp and bind-free
+; hypotheses, for example for calls of untouchable functions and for changes
+; to state.  Each of the functions below applies ev-synp to the term of a synp
+; hypothesis that it is given, directly or in a list of hypotheses.  The first
+; five are in the rewriter and the rest are in the proof-builder.  See
+; community book books/system/tests/relieve-hyp-synp-untouchable.lisp.
+
+    relieve-hyp-synp relieve-hyp relieve-hyps1 relieve-hyps1-unify-subst-lst
+    relieve-hyps
+    pc-relieve-hyp pc-relieve-hyps1 pc-relieve-hyps1-iter pc-relieve-hyps
+    unrelieved-hyps
     ))
 
 (defconst *initial-untouchable-vars*
