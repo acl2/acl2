@@ -1,7 +1,7 @@
 ; Controlled Configuration
 ;
-; Copyright (C) 2025 Kestrel Institute (http://www.kestrel.edu)
-; Copyright (C) 2025 Kestrel Technology LLC (http://kestreltechnology.com)
+; Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+; Copyright (C) 2026 Kestrel Technology LLC (http://kestreltechnology.com)
 ;
 ; License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
 ;
@@ -41,6 +41,13 @@
                                     state)
   (declare (xargs :stobjs state))
   `(progn
+     ;; The following INCLUDE-BOOK creates a cert.pl dependency
+     ;; from this controlled-configuration.lisp file to that disable.lisp file.
+     ;; That is intentional, because any book that
+     ;; includes this controlled-configuration.lisp file,
+     ;; and calls the CONTROLLED-CONFIGURATION macro below,
+     ;; has a certification dependency on disable.lisp,
+     ;; but cert.pl does not see that.
      (local (include-book "kestrel/built-ins/disable" :dir :system))
      (local (acl2::disable-most-builtin-logic-defuns))
      (local (acl2::disable-builtin-rewrite-rules-for-defaults))
