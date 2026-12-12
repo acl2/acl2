@@ -110688,6 +110688,14 @@ it."
  @('system/tests/congruence-same-var.lisp').  Thanks to Grant Jurgensen for
  supplying the bug fix.</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed a hypothesis of a @(':')@(see definition) rule to be a call of
+ @('synp') whose term to be evaluated escaped the restrictions on terms in
+ @(tsee syntaxp) and @(tsee bind-free) hypotheses.  Calls of @('synp') in such
+ hypotheses are now checked as they are for hypotheses of @(see rewrite) rules.
+ For an example, see @(see community-book)
+ @('system/tests/definition-rule-synp-unquoted.lisp').</p>
+
  <p>Fixed a soundness bug in the application of @(tsee mfc-relieve-hyp), which
  could cause it to succeed inappropriately when violating the documented
  restriction that the given hypothesis must not have free variables (see @(see

@@ -7524,10 +7524,10 @@
 ; given :CLIQUE and :CONTROLLER-ALIST.  We know the clique and alist are well
 ; formed.  But to check that during rule class translation, we had to
 ; destructure term with chk-destructure-definition and it must have passed.
-; The only things left to check are the various subsumption-type conditions on
-; rewrite rules, as well as the :install-body argument, passed in as
-; install-body-tail of the form (:install-body value ...) if :install-body was
-; supplied by the user, and as nil otherwise.
+; The only things left to check are the synp hypotheses and the various
+; subsumption-type conditions on rewrite rules, as well as the :install-body
+; argument, passed in as install-body-tail of the form (:install-body value
+; ...) if :install-body was supplied by the user, and as nil otherwise.
 
   (mv-let
    (hyps equiv fn args body ttree)
@@ -7538,6 +7538,19 @@
          "It is illegal to make a definition rule for ~x0, because of the ~
           special role of this function in the ACL2 rewriter."
          'hide))
+    ((bad-synp-hyp-msg hyps (all-vars1-lst args nil) nil wrld)
+
+; The hypotheses of a :definition rule are relieved as for a :rewrite rule,
+; which evaluates the term in each synp hypothesis using the live state (see
+; relieve-hyp-synp).  So we make the check on synp hypotheses that we make for
+; :rewrite rules (see interpret-term-as-rewrite-rule2), with the variables of
+; the left-hand side as bound; in particular, translate11 does not translate
+; that term if an argument of the synp call is not quoted.
+
+     (er soft ctx
+         "A :DEFINITION rule generated from ~x0 is illegal because ~@1"
+         name
+         (bad-synp-hyp-msg hyps (all-vars1-lst args nil) nil wrld)))
     (t
      (let ((rule
             (make rewrite-rule
