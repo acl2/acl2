@@ -1215,6 +1215,40 @@
                    (form3 (form-imp (form-or form1 form2) form3))))
   :enable (form-imp form-setp-and-formp-when-theoremp))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-or-mono-imp
+  :short "Monotonicity of disjunction, as an implication."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Each disjunct of the antecedent implies the consequent,
+     by @(tsee theoremp-imp-trans)
+     with @(tsee theoremp-expansion-right-imp)
+     or @(tsee theoremp-expansion-imp).
+     Then @(tsee theoremp-or-imp-intro) applies."))
+  (implies (and (theoremp axioms (form-imp form1 form3))
+                (theoremp axioms (form-imp form2 form4)))
+           (theoremp axioms (form-imp (form-or form1 form2)
+                                      (form-or form3 form4))))
+  :use ((:instance theoremp-expansion-right-imp
+                   (form1 form3)
+                   (form2 form4))
+        (:instance theoremp-imp-trans
+                   (form1 form1)
+                   (form2 form3)
+                   (form3 (form-or form3 form4)))
+        (:instance theoremp-expansion-imp
+                   (form1 form3)
+                   (form2 form4))
+        (:instance theoremp-imp-trans
+                   (form1 form2)
+                   (form2 form4)
+                   (form3 (form-or form3 form4)))
+        (:instance theoremp-or-imp-intro
+                   (form3 (form-or form3 form4))))
+  :enable form-setp-and-formp-when-theoremp)
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defruled theoremp-de-morgan-not-or-intro
@@ -1510,3 +1544,176 @@
                    (form3 form1))
         (:instance theoremp-iff-intro
                    (form2 form3))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-iff-modus-ponens-left
+  :short "Modus ponens with an equivalence, from left to right."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This follows from @(tsee theoremp-iff-elim-left)
+     and @(tsee theoremp-modus-ponens)."))
+  (implies (and (formp form2)
+                (theoremp axioms form1)
+                (theoremp axioms (form-iff form1 form2)))
+           (theoremp axioms form2))
+  :use (theoremp-iff-elim-left
+        theoremp-modus-ponens))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-iff-modus-ponens-right
+  :short "Modus ponens with an equivalence, from right to left."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This follows from @(tsee theoremp-iff-elim-right)
+     and @(tsee theoremp-modus-ponens)."))
+  (implies (and (formp form1)
+                (theoremp axioms form2)
+                (theoremp axioms (form-iff form1 form2)))
+           (theoremp axioms form1))
+  :use (theoremp-iff-elim-right
+        (:instance theoremp-modus-ponens
+                   (form1 form2)
+                   (form2 form1))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-iff-cong-not
+  :short "Congruence of equivalence with respect to negation."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The two implications,
+     derived via @(tsee theoremp-iff-elim-left)
+     and @(tsee theoremp-iff-elim-right),
+     are contraposed via @(tsee theoremp-contraposition),
+     and recombined via @(tsee theoremp-iff-intro)."))
+  (implies (theoremp axioms (form-iff form1 form2))
+           (theoremp axioms (form-iff (form-not form1) (form-not form2))))
+  :use (theoremp-iff-elim-left
+        theoremp-iff-elim-right
+        theoremp-contraposition
+        (:instance theoremp-contraposition
+                   (form1 form2)
+                   (form2 form1))
+        (:instance theoremp-iff-intro
+                   (form1 (form-not form1))
+                   (form2 (form-not form2)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-iff-cong-or
+  :short "Congruence of equivalence with respect to disjunction."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The implications in the two equivalences,
+     derived via @(tsee theoremp-iff-elim-left)
+     and @(tsee theoremp-iff-elim-right),
+     are combined in each direction via @(tsee theoremp-or-mono-imp),
+     and the results are recombined via @(tsee theoremp-iff-intro)."))
+  (implies (and (theoremp axioms (form-iff form1 form2))
+                (theoremp axioms (form-iff form3 form4)))
+           (theoremp axioms (form-iff (form-or form1 form3)
+                                      (form-or form2 form4))))
+  :use (theoremp-iff-elim-left
+        theoremp-iff-elim-right
+        (:instance theoremp-iff-elim-left
+                   (form1 form3)
+                   (form2 form4))
+        (:instance theoremp-iff-elim-right
+                   (form1 form3)
+                   (form2 form4))
+        (:instance theoremp-or-mono-imp
+                   (form1 form1)
+                   (form2 form3)
+                   (form3 form2)
+                   (form4 form4))
+        (:instance theoremp-or-mono-imp
+                   (form1 form2)
+                   (form2 form4)
+                   (form3 form1)
+                   (form4 form3))
+        (:instance theoremp-iff-intro
+                   (form1 (form-or form1 form3))
+                   (form2 (form-or form2 form4)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-iff-cong-and
+  :short "Congruence of equivalence with respect to conjunction."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This follows from @(tsee theoremp-iff-cong-not)
+     and @(tsee theoremp-iff-cong-or),
+     because a conjunction is
+     the negation of the disjunction of the negated conjuncts."))
+  (implies (and (theoremp axioms (form-iff form1 form2))
+                (theoremp axioms (form-iff form3 form4)))
+           (theoremp axioms (form-iff (form-and form1 form3)
+                                      (form-and form2 form4))))
+  :use (theoremp-iff-cong-not
+        (:instance theoremp-iff-cong-not
+                   (form1 form3)
+                   (form2 form4))
+        (:instance theoremp-iff-cong-or
+                   (form1 (form-not form1))
+                   (form2 (form-not form2))
+                   (form3 (form-not form3))
+                   (form4 (form-not form4)))
+        (:instance theoremp-iff-cong-not
+                   (form1 (form-or (form-not form1) (form-not form3)))
+                   (form2 (form-or (form-not form2) (form-not form4)))))
+  :enable form-and)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-iff-cong-imp
+  :short "Congruence of equivalence with respect to implication."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This follows from @(tsee theoremp-iff-cong-not)
+     and @(tsee theoremp-iff-cong-or),
+     because an implication is
+     the disjunction of the negated antecedent with the consequent."))
+  (implies (and (theoremp axioms (form-iff form1 form2))
+                (theoremp axioms (form-iff form3 form4)))
+           (theoremp axioms (form-iff (form-imp form1 form3)
+                                      (form-imp form2 form4))))
+  :use (theoremp-iff-cong-not
+        (:instance theoremp-iff-cong-or
+                   (form1 (form-not form1))
+                   (form2 (form-not form2))))
+  :enable form-imp)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-iff-cong-iff
+  :short "Congruence of equivalence with respect to equivalence."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This follows from @(tsee theoremp-iff-cong-imp)
+     and @(tsee theoremp-iff-cong-and),
+     because an equivalence is a conjunction of two implications."))
+  (implies (and (theoremp axioms (form-iff form1 form2))
+                (theoremp axioms (form-iff form3 form4)))
+           (theoremp axioms (form-iff (form-iff form1 form3)
+                                      (form-iff form2 form4))))
+  :use (theoremp-iff-cong-imp
+        (:instance theoremp-iff-cong-imp
+                   (form1 form3)
+                   (form2 form4)
+                   (form3 form1)
+                   (form4 form2))
+        (:instance theoremp-iff-cong-and
+                   (form1 (form-imp form1 form3))
+                   (form2 (form-imp form2 form4))
+                   (form3 (form-imp form3 form1))
+                   (form4 (form-imp form4 form2))))
+  :enable form-iff)
