@@ -107805,6 +107805,16 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
   [community-book]
   [30m[47msystem/tests/clause-processor-evaluator-shadow.lisp[0m[0m.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  due to the macros [30m[47mwith-hcomp-bindings[0m[0m, [30m[47mwith-hcomp-ht-bindings[0m[0m,
+  [30m[47mwith-hcomp-bindings-encapsulate[0m[0m, and
+  [30m[47mswitch-hcomp-status-encapsulate[0m[0m, which ACL2 uses for reusing
+  compiled definitions, for example when including books: their use
+  in user code could lead to running compiled code that does not
+  match a function's definition.  These macros are now untouchable
+  (see [defmacro-untouchable]).  For an example, see [community-book]
+  [30m[47msystem/tests/hcomp-macros-untouchable.lisp[0m[0m.
+
   Fixed a bug caused by failure to check, when including a book, that
   only one domain may be associated with a well-founded relation by a
   [well-founded-relation] rule.  See [community-book]
@@ -108250,6 +108260,27 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
   ([30m[47m*initial-untouchable-vars*[0m[0m).  This fixes several unsound
   behaviors.  See [community-books] directory
   [30m[47msystem/tests/untouchables/[0m[0m.
+
+  Applied (and checked) AI-suggested fixes to eliminate soundness bugs
+  that allowed direct calls of certain macros involving
+  [fast-alists], to run arbitrary raw Lisp code, as follows.
+
+    * The macro [30m[47mwith-fast-alist-raw[0m[0m, which implements [30m[47m[with-fast-alist][0m[0m:
+      its first argument was evaluated in raw Lisp without having
+      been checked.  Such a call is now treated like a call of
+      [30m[47m[with-fast-alist][0m[0m.  For an example, see [community-book]
+      [30m[47msystem/tests/with-fast-alist-raw-untranslated.lisp[0m[0m.
+
+    * The macro [30m[47mwith-stolen-alist-raw[0m[0m, which implements
+      [30m[47m[with-stolen-alist][0m[0m: a direct call is now treated like a call
+      of [30m[47m[with-stolen-alist][0m[0m.  For an example, see [community-book]
+      [30m[47msystem/tests/with-stolen-alist-raw-untranslated.lisp[0m[0m.
+
+    * The macro [30m[47mfast-alist-free-on-exit-raw[0m[0m, which implements
+      [30m[47m[fast-alist-free-on-exit][0m[0m: a direct call is now treated like a
+      call of [30m[47m[fast-alist-free-on-exit][0m[0m.  For an example, see
+      [community-book]
+      [30m[47msystem/tests/fast-alist-free-on-exit-raw-untranslated.lisp[0m[0m.
 
   Applied (and checked) AI-suggested fix to eliminate a soundness bug
   due to permitting the user to call system functions in the rewriter
