@@ -155,7 +155,9 @@ validated.
   Section 4.8, that say what the name of a code point is.  UAX44-LM2 is
   the number of the rule of UAX #44, Section 5.9.2, for the loose matching
   of names: the rule that says which differences between two strings do
-  not count when the strings are compared as names.
+  not count when the strings are compared as names.  UAX44-LM3 is the
+  rule of Section 5.9.3 for the loose matching of symbolic values, such
+  as the aliases of the properties and of their values.
 - A grapheme cluster is what a reader takes as one character, such as a
   letter with its accents or a flag made of two regional indicators.
   UAX #29 defines two kinds, the extended grapheme clusters, which it
@@ -334,6 +336,8 @@ validated.
 | `blocks` | `Block` (`code-point-block`), with the proof that a block is one range and that a block of a version is the same block in every later version. |
 | `names` | `Name` (`code-point-name`): the names that are listed one by one, the names of the Hangul syllables, which are made from `Jamo_Short_Name`, and the names that end in the code point.  The code point with a given name (`name-code-point`).  The loose matching of names of UAX #44 (`name-loose-key`, `loose-name-code-point`).  The proofs that the two functions between code points and names undo each other, that no two names match loosely, that a name is made of capital letters, digits, spaces and hyphens, that the code points without a name are those whose `General_Category` is `Cc`, `Cs`, `Co` or `Cn`, and that a name is the same in every later version. |
 | `name-aliases` | `Name_Alias` (`code-point-name-aliases`): the aliases of the names, each with its type, which is one of correction, control, alternate, figment and abbreviation.  The code point of which a string is an alias (`name-alias-code-point`), or the name or an alias (`name-or-alias-code-point`), and the same by loose matching (`loose-name-alias-code-point`, `loose-name-or-alias-code-point`).  The proofs that an alias gives its code point back, that no alias matches a name or another alias loosely, that an alias is written like a name, and that an alias of a version is an alias in every later version. |
+| `property-alias-tables` | The types of the tables of the aliases of the properties and of their values: a line of a file of aliases is a list of strings (`alias-line`, `alias-line-list`). |
+| `property-aliases` | The aliases of the properties and of the values of the enumerated, catalog and binary properties (UAX #44, Section 5.8): the lines of `PropertyAliases.txt` and `PropertyValueAliases.txt` for each version (`property-alias-lines`, `property-value-alias-lines`, `property-values`), with the short and the long name of a value (`property-value-short-name`, `property-value-long-name`).  The loose matching of symbolic values (UAX #44, Section 5.9.3, rule UAX44-LM3): the key of a string without regard to case, white space, underscores, hyphens and an initial `is` (`symbolic-value-loose-key`, `symbolic-values-match-loosely-p`), and the key without the rule for `is` (`symbolic-value-key`).  A property from one of its aliases, exactly or loosely (`property-with-alias`, `property-with-loose-alias`), and a value of a property from one of its aliases, exactly, loosely, or loosely without the rule for `is` (`property-value-with-alias`, `property-value-with-loose-alias`, `property-value-with-alias-key`).  The proofs, checked on every line for each version, that every alias of a property finds that property under the loose matching, and every alias of a value of a property finds that value (`property-with-loose-alias-of-alias`, `property-value-with-loose-alias-of-alias`), which is the uniqueness that UAX #44 states; and that five aliases of values start with `is` (`value-aliases-with-initial-is-of-property-value-alias-lines`). |
 | `named-sequences` | The named sequences of `NamedSequences.txt` (`named-sequence-table`): the sequence with a given name (`named-sequence-code-points`), the same by loose matching (`loose-named-sequence-code-points`), and the name of a sequence (`named-sequence-name`).  The proofs that the functions undo each other, that no name of a sequence matches loosely the name or an alias of a character or the name of another sequence, that a named sequence has at least two code points, which are assigned scalar values, and that a name of a sequence in a version names the same sequence in every later version. |
 | `code-point-types` | The seven basic types of code points of the Unicode Standard (`code-point-basic-type`): graphic, format, control, private-use, surrogate, noncharacter and reserved; and the code points of a type as a list of ranges (`basic-type-ranges`).  The proofs of which code points are the control codes, the private-use code points, the surrogates and the noncharacters, and that a code point that is not reserved has the same type in every later version. |
 | `code-point-labels` | The labels of the code points that have no name, such as `control-0009` (`code-point-label`); a name or a label for every code point (`code-point-name-or-label`); and the code point that has a label (`label-code-point`, `loose-label-code-point`).  The proofs that every code point has a name or a label and not both, that a label gives its code point back, that no label matches a name or an alias loosely, and that no two code points have the same name or label. |
@@ -2146,6 +2150,22 @@ About the bidirectional skeleton:
   code point found for a string has the string as an alias.
 - `code-points-equal-when-aliases-match-loosely`: two code points that
   have aliases that match loosely are the same code point.
+- `property-with-loose-alias-of-alias`,
+  `property-value-with-loose-alias-of-alias`: an alias of a property
+  finds the line of that property by the loose matching of UAX44-LM3,
+  and an alias of a value of a property finds the aliases of that value
+  among those of the property; so no two properties, and no two values
+  of a property, have aliases that match loosely.
+  `symbolic-value-loose-key-when-same-symbolic-value-key`: two strings
+  that are the same without regard to case, white space, underscores and
+  hyphens match loosely.
+  `value-aliases-with-initial-is-of-property-value-alias-lines`: the
+  aliases of values that start with `is` are `IS` of
+  `Canonical_Combining_Class`, `Iso`, `Isolated` and `iso` of
+  `Decomposition_Type`, and `IS` of `Line_Break`.
+  `symbolic-value-loose-key-examples`, `property-alias-examples`: the
+  examples of the rule, and the names for which UAX #44 advises
+  caution.
 - `not-loose-name-code-point-when-member-of-code-point-name-aliases`,
   `not-loose-name-alias-code-point-of-code-point-name`: no alias matches
   a name loosely, and no name matches an alias.  So
@@ -2317,6 +2337,7 @@ supported version, and nothing else of this library.
 | `code-point-block`, `block-ranges`, `block-names` | `blocks` | `code-points`, `versions`, `ranges`, `range-trees`, `runs`, `block-tables` | `blocks` |
 | `code-point-name`, `name-code-point`, `loose-name-code-point`, `name-loose-key`, `jamo-short-name`, `hangul-syllable-name` | `names` | `name-tables`, `hangul`, `general-category`, and the books that those load | `derived-name`, `jamo`, `derived-general-category` |
 | `code-point-name-aliases`, `name-alias-code-point`, `name-or-alias-code-point`, `loose-name-or-alias-code-point`, `find-name-alias`; the types `name-alias` and `name-alias-type` | `name-aliases` | `names`, and the books that it loads | `name-aliases`, and the tables of `names` |
+| `property-with-alias`, `property-with-loose-alias`, `property-values`, `property-value-with-alias`, `property-value-with-loose-alias`, `property-value-with-alias-key`, `symbolic-value-loose-key`, `symbolic-values-match-loosely-p` | `property-aliases` | `property-alias-tables` | `property-aliases` |
 | `code-point-basic-type`, `basic-type-ranges`; the type `basic-type` | `code-point-types` | `general-category`, `noncharacters`, `range-operations`, and the books that those load | `derived-general-category`, `prop-list` |
 | `code-point-label`, `code-point-name-or-label`, `label-code-point`, `loose-label-code-point` | `code-point-labels` | `name-aliases`, `code-point-types`, and the books that those load | the tables of `name-aliases` and of `code-point-types` |
 | `emoji-p`, `emoji-presentation-p`, `emoji-modifier-p`, `emoji-modifier-base-p`, `emoji-component-p`, `extended-pictographic-p`, `regional-indicator-p` | `emoji` | `code-points`, `versions`, `ranges`, `range-trees` | `emoji-data`, `prop-list` |
@@ -2603,11 +2624,16 @@ of UTS #39, and from two data files of UTS #51:
 | `extracted/DerivedNumericType.txt` and `extracted/DerivedNumericValues.txt` | `numeric` | `Numeric_Type`, as runs; `Numeric_Value`, as a map from the code points that have one to rational numbers |
 | `extracted/DerivedDecompositionType.txt` | `decomposition-type` | `Decomposition_Type`, as runs |
 | `NamedSequences.txt` | `named-sequences` | The named sequences: each with its name and its code points, in the order of the file |
+| `PropertyAliases.txt` and `PropertyValueAliases.txt` | `property-aliases` | The lines of the two files, each as a list of strings, in the order of the files |
 
-Three more files are read only to interpret or cross-check those:
-`PropertyValueAliases.txt`, `CompositionExclusions.txt`, and
+Two more files are read only to interpret or cross-check those:
+`CompositionExclusions.txt`, and
 `extracted/DerivedBinaryProperties.txt`, which lists the code points of
-`Bidi_Mirrored`.  The generator also checks the books `numeric` and
+`Bidi_Mirrored`.  `PropertyValueAliases.txt` is also read for the names
+of the values in other books.  The generator stops if a line of
+`PropertyValueAliases.txt` starts with a name that is not the first
+field of a line of `PropertyAliases.txt`.  The generator also checks
+the books `numeric` and
 `decomposition-type` against `UnicodeData.txt`: fields 6 to 8 of each
 line against the numeric type and value of the code point (field 8 can
 be a fraction that is not in lowest terms, such as `2/12`), and the tag
@@ -2895,7 +2921,8 @@ For example 19.0.0:
    `turkic-case-folding`, `ideographic-description`, `hex-digits`,
    `punctuation-properties`, `diacritics-and-extenders`, `math`,
    `grapheme-base`, `logical-order-exception`,
-   `modifier-combining-marks`, `simple-loose-matches`),
+   `modifier-combining-marks`, `simple-loose-matches`,
+   `property-aliases`),
    add the `include-book` of the new data book and a `:v19.0.0` line to each
    selector; `grep -n v18.0.0 *.lisp` finds every place.  In
    `grapheme-cluster-regexes` and `indic-conjunct-break-derivation`, which
@@ -3539,6 +3566,13 @@ there is no formal specification to prove that against.  The evidence is:
   tag and its mapping as `UnicodeData.txt` writes them; a Hangul
   syllable; and, for each version, the number of code points of each of
   the eighteen types, which add up to the number of code points.
+- `property-aliases`: the numbers of lines of the two files of aliases
+  and of the values of four properties, in each version; properties
+  found exactly and loosely, among them one with three aliases and one
+  that is new in 18.0.0; values of enumerated and binary properties,
+  with the lines of `Canonical_Combining_Class`, which start with a
+  number; values that are new in a version; and the rule for an initial
+  `is`, with the two values whose alias is `IS`.
 - `named-sequences`: examples of the three functions on named sequences,
   with strings that are not names and a sequence that is canonically
   equivalent to a named one; the 461 named sequences of each version
@@ -4011,6 +4045,72 @@ crate, version 2.2.0 at first, and then brought to what versions 2.3.0
 and 2.4.0 do where the comparison showed a difference: the titlecase of
 the Dutch IJ, and U+0307 after a capital I that starts a segment in
 Turkish and Azerbaijani.
+
+The names of the values of the properties, and their matching, were
+compared on 2026-12-11 with the crate `icu_properties` of ICU4X
+(versions 2.0.2, 2.3.0 and 2.4.0 for the three versions of Unicode), by
+the program `names` of `validation/icu4x-oracle` and the book
+`validation/compare-property-names`.  The crate has names for the
+values of 16 properties in 2.4.0: `Bidi_Class`, `Block`,
+`East_Asian_Width`, `General_Category`, `Grapheme_Cluster_Break`,
+`Hangul_Syllable_Type`, `Indic_Conjunct_Break`,
+`Indic_Syllabic_Category`, `Joining_Group`, `Joining_Type`,
+`Line_Break`, `Numeric_Type`, `Script`, `Sentence_Break`,
+`Vertical_Orientation` and `Word_Break`; 2.3.0 does not have `Block`,
+and 2.0.2 has neither that nor names for `Indic_Conjunct_Break`,
+`Joining_Group` and `Numeric_Type`.  The book first writes a file of
+names from the tables of the library: every alias of every value of
+those properties, each as it is, as its key, and after `is`, with the
+empty name and the name `is` (5,162, 5,246 and 5,366 names).  The
+program writes the short and the long name of each value of the crate;
+what its parsers find, exactly and loosely, for those names in ten
+forms each and for the names of the file; and whether its parser of
+groups of general categories finds one for the names of the file for
+`General_Category`.
+
+| | 16.0.0 | 17.0.0 | 18.0.0 |
+|---|---|---|---|
+| Properties | 12 | 15 | 16 |
+| Values with names in the crate that are values in the library | 388 | 507 | 874 |
+| Cases compared | 11,027 | 14,255 | 24,178 |
+| Differences | none | none | none |
+| Names that the rule for an initial `is` finds and the crate does not | 2,333 | 3,048 | 5,256 |
+| Codes of scripts with names in the crate that are not in `PropertyValueAliases.txt` | 36 | 37 | 36 |
+
+Every value of those properties in the library has names in the crate,
+and the names are the same.  The exact matching of the crate is
+`property-value-with-alias`, and its loose matching is
+`property-value-with-alias-key`: the crate ignores case, white space,
+underscores and hyphens, and has no rule for an initial `is`, so it
+finds nothing for `isGreek`, which `property-value-with-loose-alias`
+finds by rule UAX44-LM3.  Eight of the lines of `General_Category` are
+groups of values, such as `L`; the crate has them in another type, and
+its parser of groups finds a group or a value for every alias of those
+lines.  The crate also has names for codes of scripts of ISO 15924 that
+are not values of the `Script` property in `PropertyValueAliases.txt`,
+such as `Hans`, `Jpan` and `Zxxx`, each with the code as both of its
+names; the book prints them and counts their cases apart (540, 555 and
+540).  With the library for 17.0.0 and the file of the crate for
+18.0.0, 56 values of the crate are not in the file, among them the new
+scripts and blocks.  To repeat this, in ACL2:
+
+```
+(include-book "validation/compare-property-names")
+(in-package "UNICODE")
+(write-property-value-names (version-v18.0.0) "/tmp/names-in-18.txt" state)
+```
+
+then
+
+```
+(cd validation/icu4x-oracle/v18.0.0 &&
+ cargo run --release --bin names -- 18.0.0 /tmp/names-in-18.txt) \
+  > /tmp/names-18.lsp
+```
+
+and then, in ACL2 again,
+`(compare-property-names (version-v18.0.0) "/tmp/names-18.lsp" state)`;
+and the same for the other two versions.
 
 `Joining_Type` and the rules CONTEXTJ were compared on 2026-12-07 with
 ICU 76.1, 78.3 and 79.1, for every code point (`validation/dump.lisp`
@@ -5581,6 +5681,17 @@ UTS #18 is at revision 25, of 2025-01-16, which was the latest one on
   glyphs, replaces U+2224 by U+2AEE and leaves U+2223 U+0338 as it is,
   and the two displayed texts are not canonically equivalent
   (`bidi-mirroring-of-canonical-equivalents-example`).
+- UAX #44, Section 5.9.3, gives, as the existing cases of note of
+  aliases that start with `is`, `Iso`, of `Decomposition_Type`, and
+  `IS`, of `Line_Break`, and says that the second is the whole alias and
+  must not be taken for an empty value (revision 38, for 18.0.0).
+  `PropertyValueAliases.txt` has a third, in 16.0.0, 17.0.0 and 18.0.0:
+  `IS`, for the value 240, `Iota_Subscript`, of
+  `Canonical_Combining_Class`, which is a whole alias in the same way
+  (`value-aliases-with-initial-is-of-property-value-alias-lines`).  The
+  library removes an initial `is` only when more follows, so that the
+  two aliases `IS` are found and the empty name finds nothing
+  (`symbolic-value-loose-key`, `property-alias-examples`).
 - UAX #44, Table 9, and `DerivedCoreProperties.txt` give two derivations
   of `Default_Ignorable_Code_Point` that differ in one range.  Both take
   away the format characters of the Egyptian hieroglyphs: the table has
@@ -6028,7 +6139,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 3,680 topics.  The books of the
+With this, the library has about 3,710 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -6197,9 +6308,9 @@ data") are computed when their books are included: computing the 135
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.09
 seconds and allocates 61 MB.  Including `top` takes about 10 seconds, of
 which about 4 go to the data books, and the certificates of the library
-take about 72 MB.
+take about 73 MB.
 
-Certifying all the 376 books from scratch, the tests and the generated
+Certifying all the 383 books from scratch, the tests and the generated
 tables included, takes about fourteen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about twenty to thirty-five seconds each:

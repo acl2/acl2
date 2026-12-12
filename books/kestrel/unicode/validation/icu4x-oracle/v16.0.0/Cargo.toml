@@ -16,7 +16,8 @@
 #
 # This version of the crate does not have ID_Compat_Math_Start,
 # ID_Compat_Math_Continue, IDS_Unary_Operator, Modifier_Combining_Mark,
-# Joining_Group, Numeric_Type and Block.
+# Joining_Group, Numeric_Type and Block.  It has no names for the
+# values of Indic_Conjunct_Break.
 
 [package]
 name = "icu4x-oracle-v16-0-0"
@@ -28,12 +29,17 @@ publish = false
 name = "oracle"
 path = "../src/main.rs"
 
+[[bin]]
+name = "names"
+path = "../src/names.rs"
+
 [features]
 default = []
 have-newer-binary-properties = []
 have-joining-group = []
 have-numeric-type = []
 have-block = []
+have-indic-conjunct-break-names = []
 
 [dependencies]
 icu_properties = "=2.0.2"

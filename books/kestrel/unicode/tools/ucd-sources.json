@@ -76,6 +76,10 @@
       "sha256": "53d614508e2a0b2305a8aa21cd60d993de9326cdf65993660dfcce4503548583",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/PropList.txt"
     },
+    "PropertyAliases.txt": {
+      "sha256": "33a9f2266ad6b8e8de05c0ea3dfac411ac62cf8839ff1c94057471e4c5f6a2b3",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/PropertyAliases.txt"
+    },
     "PropertyValueAliases.txt": {
       "sha256": "440fd3e5460b9bfe31da67b6f923992e1989d31fe2ed91e091c4b8f8e2620bf9",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/PropertyValueAliases.txt"
@@ -270,6 +274,10 @@
       "sha256": "130dcddcaadaf071008bdfce1e7743e04fdfbc910886f017d9f9ac931d8c64dd",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/PropList.txt"
     },
+    "PropertyAliases.txt": {
+      "sha256": "4441f573caf952ffece1d7c892e7715bd7136dfc26f96eb6f268bf1e474715fb",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/PropertyAliases.txt"
+    },
     "PropertyValueAliases.txt": {
       "sha256": "64e9a5f76f7a1e8b5a47d6a1f9a26522a251208f5276bdfa1559dac7cf2e827a",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/PropertyValueAliases.txt"
@@ -463,6 +471,10 @@
     "PropList.txt": {
       "sha256": "f438f532e8737bb8a2702126cdf9c4af5e357c58c7acf9d9eb2fc7c1a1d955d6",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/PropList.txt"
+    },
+    "PropertyAliases.txt": {
+      "sha256": "83b8df695f9da543dba02b0be2b8bd72f0b52836ad264be113c6d285021ef025",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/PropertyAliases.txt"
     },
     "PropertyValueAliases.txt": {
       "sha256": "06c4c8eaf7b0bf34abe73b113da1215bd784ac254d4c223600b90267caa4bbbd",

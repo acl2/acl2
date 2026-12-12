@@ -162,6 +162,17 @@
       has the other code points with the same simple case folding:
       see @(see icu-case-conversions).")
     (xdoc::li
+     "The aliases of the properties and of their values,
+      which are the lines of @('PropertyAliases.txt')
+      and @('PropertyValueAliases.txt') [UAX #44, Section 5.8],
+      and the loose matching of symbolic values
+      [UAX #44, Section 5.9.3, rule UAX44-LM3],
+      with the proofs that every alias of a property,
+      and every alias of a value of a property,
+      finds its own line under the loose matching,
+      and that five aliases of values start with @('is'):
+      see @(see property-aliases).")
+    (xdoc::li
      "The simple and full case foldings,
       @('Simple_Case_Folding') and @('Case_Folding'),
       and the case foldings of a string, among them toCasefold
@@ -1911,8 +1922,12 @@
       the Common Locale Data Repository.
       This library has every property
       of its component @('properties'), in its version 2.4.0,
-      and not the names of the values of the properties
-      nor their matching.
+      with the names of the values of the properties
+      and their matching, exact and loose
+      (see @(see property-aliases)).
+      The loose matching of that component has no rule
+      for an initial @('is'): it is
+      @(tsee property-value-with-alias-key).
       It has every operation of its component @('casemap'),
       in its versions 2.3.0 and 2.4.0:
       the conversions of strings to uppercase and to lowercase

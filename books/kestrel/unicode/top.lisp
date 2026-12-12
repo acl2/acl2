@@ -179,6 +179,7 @@
 (include-book "segment-starter")
 (include-book "normalization-form-inert")
 (include-book "icu-case-conversions")
+(include-book "property-aliases")
 (include-book "coverage")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -523,6 +524,18 @@
       exactly when the two are different
       and have the same simple case folding:
       see @(see icu-case-conversions).")
+    (xdoc::li
+     "The aliases of the properties and of the values
+      of the enumerated, catalog and binary properties:
+      their short names, their long names and their other aliases,
+      for each supported version,
+      with the loose matching of symbolic values
+      [UAX #44, Section 5.9.3, rule UAX44-LM3],
+      which ignores case, white space, underscores, hyphens
+      and an initial @('is'),
+      and the proof that under it every alias of a property
+      finds that property, and every alias of a value finds that value:
+      see @(see property-aliases).")
     (xdoc::li
      "The @('Joining_Type') property,
       which says how characters join with their neighbors
@@ -1114,6 +1127,11 @@
       which loads @('tailored-case-conversions'), @('case-folding'),
       @('kestrel/unicode/simple-loose-matches'), @('decompositions'),
       @('scripts') and @('general-category');
+      @('kestrel/unicode/property-aliases')
+      for @(tsee property-with-loose-alias),
+      @(tsee property-value-with-loose-alias)
+      and @(tsee symbolic-value-loose-key),
+      which loads its tables only;
       @('kestrel/unicode/case-folding-by-case-mappings')
       for @(tsee to-simple-lowercase-of-uppercase),
       which loads @('case-folding');
@@ -1444,6 +1462,9 @@
      with those of a Rust crate,
      the case conversions and the case foldings of strings
      with those of the ICU4X library,
+     the names of the values of the properties and their matching
+     with those of the ICU4X library, for the properties
+     whose values have names in it,
      the compatibility properties of regular expressions,
      the code points that match without regard to case
      and the lines of random texts
@@ -1614,6 +1635,7 @@
                     bidirectional-algorithm
                     names
                     name-aliases
+                    property-aliases
                     code-point-labels
                     code-point-types
                     grapheme-cluster-boundaries

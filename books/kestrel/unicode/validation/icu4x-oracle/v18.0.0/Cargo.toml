@@ -24,17 +24,23 @@ publish = false
 name = "oracle"
 path = "../src/main.rs"
 
+[[bin]]
+name = "names"
+path = "../src/names.rs"
+
 [features]
 default = [
     "have-newer-binary-properties",
     "have-joining-group",
     "have-numeric-type",
+    "have-indic-conjunct-break-names",
     "have-block",
 ]
 have-newer-binary-properties = []
 have-joining-group = []
 have-numeric-type = []
 have-block = []
+have-indic-conjunct-break-names = []
 
 [dependencies]
 icu_properties = "=2.4.0"

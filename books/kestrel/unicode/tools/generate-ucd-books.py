@@ -247,7 +247,8 @@ UCD_FILES = {
     "NamedSequences.txt": True,
     "CompositionExclusions.txt": False,
     "extracted/DerivedBinaryProperties.txt": False,
-    "PropertyValueAliases.txt": False,
+    "PropertyAliases.txt": True,
+    "PropertyValueAliases.txt": True,
 }
 
 # Hangul syllables (Unicode Standard, Section 3.12).  Their canonical
@@ -625,6 +626,27 @@ def parse_value_aliases(source):
         for alias in names:
             aliases[(prop, alias)] = names
     return aliases
+
+
+def parse_alias_lines(source):
+    """The lines of PropertyAliases.txt or PropertyValueAliases.txt, each
+    a list of its fields.  A field has letters, digits, underscores,
+    hyphens and full stops only: the generated book writes it as a
+    string of ACL2."""
+    result = []
+    for number, line in enumerate(source.lines, start=1):
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        fields = [f.strip() for f in line.split(";")]
+        if len(fields) < 2:
+            die("%s:%d: fewer than two fields" % (source.relpath, number))
+        for field in fields:
+            if not re.match(r"^[A-Za-z0-9_.-]+$", field):
+                die("%s:%d: unexpected field %r"
+                    % (source.relpath, number, field))
+        result.append(fields)
+    return result
 
 
 def parse_unicode_data(source):
@@ -3585,6 +3607,63 @@ def parse_emoji_sequences(source, types):
     return sequences
 
 
+def book_property_aliases(version, sources):
+    properties_source = sources["PropertyAliases.txt"]
+    values_source = sources["PropertyValueAliases.txt"]
+    book = Book(version, "property-aliases",
+                "The aliases of the properties and of their values,"
+                " from PropertyAliases.txt\n; and PropertyValueAliases.txt.",
+                [properties_source, values_source],
+                ["property-alias-tables"], ["std/util/defconsts"])
+    properties = parse_alias_lines(properties_source)
+    values = parse_alias_lines(values_source)
+    shorts = set(line[0] for line in properties)
+    if len(shorts) != len(properties):
+        die("PropertyAliases.txt: two lines with the same first field")
+    for line in values:
+        if line[0] not in shorts:
+            die("PropertyValueAliases.txt: %s is not the first field of"
+                " a line of PropertyAliases.txt" % line[0])
+        if len(line) < 3:
+            die("PropertyValueAliases.txt: a line of %s with one alias"
+                % line[0])
+
+    def form(line):
+        # A line of the file as a quoted list of strings, on as many
+        # lines of the book as it needs.
+        rows, row = [], "'("
+        for field in line:
+            piece = '"%s"' % field
+            if row != "'(" and len(row) + 1 + len(piece) > 68:
+                rows.append(row)
+                row = "  " + piece
+            else:
+                row += ("" if row == "'(" else " ") + piece
+        rows.append(row + ")")
+        return ("\n" + " " * 8).join(rows)
+
+    book.comment(
+        "The lines of PropertyAliases.txt, in the order of the file:\n"
+        "each is the list of the aliases of a property, its short name\n"
+        "first and its long name second.  %d lines." % len(properties))
+    book.blank()
+    book.form_list("property-aliases", list(map(form, properties)),
+                   "alias-line-listp")
+    book.blank()
+    book.comment(
+        "The lines of PropertyValueAliases.txt, in the order of the\n"
+        "file: each is the short name of a property and then the\n"
+        "aliases of one of its values, the short name of the value\n"
+        "first and its long name second; for ccc the number of the\n"
+        "value comes before them.  The first field of each line is the\n"
+        "first field of a line of PropertyAliases.txt.  %d lines."
+        % len(values))
+    book.blank()
+    book.form_list("property-value-aliases", list(map(form, values)),
+                   "alias-line-listp")
+    return book
+
+
 def book_emoji_sequences(version, sources):
     seq_source = sources["uts51/emoji-sequences.txt"]
     zwj_source = sources["uts51/emoji-zwj-sequences.txt"]
@@ -4791,6 +4870,7 @@ BOOKS = [book_derived_core_properties,
          book_joining_type,
          book_joining_group,
          book_vertical_orientation,
+         book_property_aliases,
          book_emoji_sequences,
          book_variation_sequences]
 
