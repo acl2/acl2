@@ -17,6 +17,7 @@
 (include-book "axioms")
 (include-book "provability")
 (include-book "propositional-rules")
+(include-book "redundancy-of-t-is-not-nil")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -37,4 +38,5 @@
                     common-lisp-symbols
                     axioms
                     provability
-                    propositional-rules))
+                    propositional-rules
+                    redundancy-of-t-is-not-nil))
