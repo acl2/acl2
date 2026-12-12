@@ -221,7 +221,10 @@
      It has no corresponding function definition in [impl],
      where @(tsee acl2-numberp) is a @(see primitive);
      but it has a corresponding axiom @('acl2-numberp-definition') in [impl],
-     which is phrased with @(tsee equal) (i.e. as a term).")
+     which is phrased with @(tsee equal) (i.e. as a term)
+     and using @(tsee real/rationalp) and @(tsee complex/complex-rationalp)
+     (which expand to @(tsee rationalp) and @(tsee complex-rationalp)
+     outside ACL2(r)).")
    (xdoc::p
     "Axiom @('booleanp-acl2-numberp') in [impl]
      should be derivable from this axiom,
@@ -675,7 +678,9 @@
   (xdoc::topstring
    (xdoc::p
     "This is the first conjunct of axiom 10 in [PDL:9.2],
-     and axiom @('booleanp-complex-rationalp') in [impl]."))
+     and essentially axiom @('booleanp-complex/complex-rationalp') in [impl]
+     (except that the latter uses the macro @(tsee complex/complex-rationalp),
+     which expands to @(tsee complex-rationalp) outside ACL2(r))."))
   (.booleanp (.complex-rationalp (?x))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -687,7 +692,9 @@
   (xdoc::topstring
    (xdoc::p
     "This is the second conjunct of axiom 10 in [PDL:9.2],
-     and axiom @('booleanp-rationalp') in [impl]."))
+     and essentially axiom @('booleanp-real/rationalp') in [impl]
+     (except that the latter uses the macro @(tsee real/rationalp),
+     which expands to @(tsee rationalp) outside ACL2(r))."))
   (.booleanp (.rationalp (?x))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
