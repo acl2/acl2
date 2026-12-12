@@ -92,7 +92,7 @@
      but shows that the two axioms are redundant together,
      and not just individually.")
    (xdoc::p
-    "The redundancy of the axiom is already in [PDL],
+    "The axiom is already redundant in [PDL],
      where it is the fourth conjunct of axiom 10 [PDL:9.2]:
      the axioms listed above are
      the equality axiom for equality and reflexivity in [PDL:5],
