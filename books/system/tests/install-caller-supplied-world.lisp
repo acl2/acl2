@@ -102,5 +102,6 @@
 
 (make-event
  (er-progn
-  (chk-acceptable-defuns '((k (x) x)) 'top (w state) state)
+  (chk-acceptable-defuns '((k (x) x)) 'top (w state) state
+                         #+non-standard-analysis nil)
   (value '(value-triple :ok))))
