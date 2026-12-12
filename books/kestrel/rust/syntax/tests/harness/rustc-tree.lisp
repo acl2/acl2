@@ -11,6 +11,7 @@
 (in-package "RUST$")
 
 (include-book "../../input-format")
+(include-book "../../rustc-abstract-syntax-trees")
 
 (include-book "std/strings/decimal" :dir :system)
 
@@ -79,15 +80,10 @@
 
 ; The tree that the driver writes.
 ; Its leaves are typed.
-; A span is the byte offsets of its two ends in the source text
+; A span (rustc-span, in rustc-abstract-syntax-trees.lisp)
+; is the byte offsets of its two ends in the source text
 ; as rustc holds it (without a byte order mark, with LF for CR LF),
 ; or nothing, where rustc has no location.
-
-(fty::deftagsum rustc-span
-  (:none ())
-  (:offsets ((lo nat)
-             (hi nat)))
-  :pred rustc-spanp)
 
 (fty::deftypes rustc-export-trees
   (fty::deftagsum rustc-export-tree

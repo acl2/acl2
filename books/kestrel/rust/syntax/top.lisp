@@ -43,6 +43,7 @@
 (include-book "parser-entry-points")
 (include-book "token-tree-printer")
 (include-book "printer")
+(include-book "rustc-abstract-syntax-trees")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -183,5 +184,12 @@
      and as the bytes of its file.
      A crate alone is printed without layout,
      with a space between two tokens;
-     a printer with layout is future work."))
+     a printer with layout is future work.
+     The tree that rustc's own parser builds has other types
+     than those of the Reference's grammar;
+     fixtypes mirror them
+     (see @(see rustc-abstract-syntax-trees)),
+     so that our trees can be mapped to rustc's shape
+     and compared with the trees that rustc makes;
+     the mapping is future work."))
   :order-subtopics t)
