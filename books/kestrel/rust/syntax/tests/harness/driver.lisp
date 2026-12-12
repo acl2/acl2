@@ -19,6 +19,7 @@
 (include-book "../../abstract-syntax-derivations")
 (include-book "../../printer")
 (include-book "rustc-tree")
+(include-book "rustc-tree-to-ast")
 
 (include-book "kestrel/file-io-light/read-objects-from-file" :dir :system)
 (include-book "kestrel/file-io-light/write-objects-to-file" :dir :system)
@@ -31,8 +32,10 @@
 ; runs the front end on each input,
 ; and writes a file of results, or returns a summary,
 ; for the comparison scripts in this directory.
-; The last entry point checks rustc's syntax tree itself,
-; as two programs give it (see rustc-tree.lisp).
+; The last two entry points check rustc's syntax tree itself,
+; as two programs give it (see rustc-tree.lisp),
+; and turn it into a value of the fixtypes that mirror it
+; (see rustc-tree-to-ast.lisp).
 ; The functions are not in the manual (:parents nil):
 ; they are tools for testing, not part of the library.
 
@@ -1339,4 +1342,78 @@
         (mv :index state))
        (entries (car objects))
        ((mv n bad state) (rv-rustc-trees entries dir 0 nil state)))
+    (mv (list (len entries) n bad) state)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; rustc's syntax tree as a value of the fixtypes that mirror it:
+; (rv-go-rustc-conversion dir state) reads the same directory as
+; rv-go-rustc-trees, and turns the tree that rustc-ast-driver wrote of each
+; source text (export.lsp) into a value of rustc-crate
+; (see rustc-tree-to-ast.lisp).
+; It returns a list of the number of source texts,
+; the number of trees turned into values,
+; and, for each tree that is not, the id of its source text with
+; :export-lsp, if the file is not there or has not the form that it should
+; have, or with the error of the conversion: the places on the way
+; to what is wrong, then a keyword that says what it is.
+; The fixtypes leave out the syntax of unstable features, so a source text
+; that has some gives the error :left-out-variant; there should be no other.
+
+(define rv-rustc-convert1 ((dir stringp) state)
+  :returns (mv result state)
+  :parents nil
+  (b* (((mv erp objects state)
+        (acl2::read-objects-from-file (str::cat (str-fix dir) "/export.lsp")
+                                      state))
+       ((unless (and (not erp) (consp objects) (atom (cdr objects))))
+        (mv :export-lsp state))
+       ((mv okp export) (rustc-export-tree-from-object (car objects)))
+       ((unless okp) (mv :export-lsp state))
+       ((mv erp &) (rustc-crate-from-export-tree export)))
+    (mv erp state)))
+
+(define rv-rustc-conversions ((entries true-listp)
+                              (dir stringp)
+                              (n natp)
+                              (bad true-listp)
+                              state)
+  :returns (mv (n-converted natp :hyp (natp n))
+               (bad-ids true-listp :hyp (true-listp bad))
+               state)
+  :parents nil
+  (b* (((when (endp entries)) (mv n (revappend bad nil) state))
+       (entry (car entries))
+       ((unless (and (consp entry)
+                     (consp (cdr entry))
+                     (stringp (cadr entry))
+                     (consp (cddr entry))))
+        (rv-rustc-conversions (cdr entries)
+                              dir
+                              n
+                              (cons (list entry :entry) bad)
+                              state))
+       (id (car entry))
+       ((unless (member-eq (caddr entry) '(:both :export-only)))
+        (rv-rustc-conversions (cdr entries) dir n bad state))
+       ((mv result state)
+        (rv-rustc-convert1 (str::cat (str-fix dir) "/" (cadr entry)) state)))
+    (rv-rustc-conversions (cdr entries)
+                          dir
+                          (if result n (1+ n))
+                          (if result (cons (list id result) bad) bad)
+                          state)))
+
+(define rv-go-rustc-conversion ((dir stringp) state)
+  :returns (mv summary state)
+  :parents nil
+  (b* (((mv erp objects state)
+        (acl2::read-objects-from-file (str::cat (str-fix dir) "/index.lsp")
+                                      state))
+       ((unless (and (not erp)
+                     (consp objects)
+                     (true-listp (car objects))))
+        (mv :index state))
+       (entries (car objects))
+       ((mv n bad state) (rv-rustc-conversions entries dir 0 nil state)))
     (mv (list (len entries) n bad) state)))

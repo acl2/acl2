@@ -32,18 +32,21 @@ of rustc's types, and prints the differences (there should be none).
 With --schema FILE, the description of every fixtype is also written to
 FILE, as JSON, for other scripts that check the result.
 
-Want to have: the functions that turn a tree of rustc, as
-rustc-ast-driver writes it, into a value of these fixtypes are to be
-written by this script too, one for each fixtype.  A better home for
-them would be a generator in kestrel/fty, the inverse of
-fty::defmake-self: from the definitions of the fixtypes alone, it would
-define the functions that read a value of each fixtype from a
-constructor form such as (make-rustc-expr :kind ... :span ...), with
-the theorem that fty::defmake-self inverts them.  Then this script
-would write only the fixtypes, and any library of fixtypes could read
-its values from data.  The fold generators that exist
-(fty::deffold-map, fty::deffold-reduce) go from a value of the
-fixtypes, not to one.
+    gen_rustc_ast.py COMPILER --conversion > rustc-tree-to-ast.lisp
+
+writes instead the book of the conversion: for each fixtype, the
+function that turns a tree of rustc, as rustc-ast-driver writes it,
+into a value of the fixtype.
+
+Want to have: a better home for the conversion would be a generator in
+kestrel/fty, the inverse of fty::defmake-self: from the definitions of
+the fixtypes alone, it would define the functions that read a value of
+each fixtype from a constructor form such as
+(make-rustc-expr :kind ... :span ...), with the theorem that
+fty::defmake-self inverts them.  Then this script would write only the
+fixtypes, and any library of fixtypes could read its values from data.
+The fold generators that exist (fty::deffold-map, fty::deffold-reduce)
+go from a value of the fixtypes, not to one.
 """
 
 import argparse
@@ -337,21 +340,25 @@ CHECK_WORDS = {'node-id': 'a node id', 'false': 'always false',
                'no': "always @('Recovered::No')"}
 
 # rustc's types that are not structs or enums of the tree.
+# A char and an AttrId are natural numbers too, but the driver writes them
+# as leaves of their own, which the conversion expects.
 LEAVES = {
     'Span': 'span', 'Ident': 'ident', 'Symbol': 'symbol', 'bool': 'bool',
     'u8': 'nat', 'u16': 'nat', 'u32': 'nat', 'usize': 'nat', 'u128': 'nat',
-    'Pu128': 'nat', 'char': 'nat', 'AttrId': 'nat',
+    'Pu128': 'nat', 'char': 'char', 'AttrId': 'attr-id',
 }
 LEAF_FIXTYPE = {'span': 'rustc-span', 'ident': 'rustc-ident',
                 'symbol': 'nat-list', 'bool': 'bool', 'nat': 'nat',
-                'bytes': 'nat-list'}
+                'char': 'nat', 'attr-id': 'nat', 'bytes': 'nat-list'}
 # The name of a leaf in the name of a list or of an option of it.
 LEAF_NAME = {'span': 'rustc-span', 'ident': 'rustc-ident',
              'symbol': 'rustc-symbol', 'bool': 'rustc-bool',
-             'nat': 'rustc-nat', 'bytes': 'rustc-bytes'}
+             'nat': 'rustc-nat', 'char': 'rustc-char',
+             'attr-id': 'rustc-attr-id', 'bytes': 'rustc-bytes'}
 LEAF_WORDS = {'rustc-span': 'spans', 'rustc-ident': 'identifiers',
               'rustc-symbol': 'symbols', 'rustc-bool': 'booleans',
-              'rustc-nat': 'natural numbers', 'rustc-bytes': 'byte strings'}
+              'rustc-nat': 'natural numbers', 'rustc-char': 'characters',
+              'rustc-attr-id': 'attribute ids', 'rustc-bytes': 'byte strings'}
 
 WRAPPERS = {'P', 'Box', 'Arc'}
 LISTS = {'ThinVec', 'Vec'}
@@ -668,15 +675,18 @@ def components(types):
 
 def ranks(comp, types):
     """The second component of the measure of each fixtype of a clique,
-    and the base case of each sum that needs one to be named.
+    the base case of each sum that needs one to be named, and the base
+    case of each sum.
 
     The fixing function of a product, given an atom, fixes each of its
     fields, and that of a sum fixes the fields of its base case, so the
     rank of a type is above the ranks of those; a list fixes nothing.
     A sum needs its base case named when each of its variants has a
-    field in the clique."""
+    field in the clique.  The irrelevant values of the conversion are
+    built in the same way, so in the order of the ranks."""
     members = set(comp)
     base = {}
+    chosen = {}
     edges = {}
     for name in comp:
         entry = types[name]
@@ -693,6 +703,7 @@ def ranks(comp, types):
                 if best is None or key < best[0]:
                     best = (key, v, inside)
             edges[name] = best[2]
+            chosen[name] = best[1]
             if best[2]:
                 base[name] = best[1]
         else:
@@ -714,7 +725,7 @@ def ranks(comp, types):
 
     for name in comp:
         rank_of(name, [])
-    return rank, base
+    return rank, base, chosen
 
 
 ###############################################################################
@@ -1147,6 +1158,846 @@ def emit_tables(types, out):
 
 ###############################################################################
 #
+# Writing the book of the conversion: for each fixtype, a function from
+# a tree that rustc-ast-driver writes (rustc-export-tree, in
+# rustc-tree.lisp) to a value of the fixtype.  The driver writes
+#   a struct                (:s "Name" ("field" VALUE) ...)
+#   a tuple struct          (:t "Name" VALUE ...)
+#   a variant of an enum    (:t "Variant" VALUE ...), or, if its fields
+#                           have names, (:s "Variant" ("field" VALUE) ...)
+#   a list                  (:l VALUE ...)
+#   an option               (:t "None") or (:t "Some" VALUE)
+#   a tuple                 (:t "" VALUE ...)
+# with every field, also those that the mirror leaves out, in rustc's
+# order; a box is its content.  The functions are built as forms (nested
+# lists of strings) and printed by pp.
+
+CONV_LEAF = {'span': 'rv-span-from-export-tree',
+             'ident': 'rv-ident-from-export-tree',
+             'symbol': 'rv-symbol-from-export-tree',
+             'bool': 'rv-bool-from-export-tree',
+             'nat': 'rv-int-from-export-tree',
+             'char': 'rv-char-from-export-tree',
+             'attr-id': 'rv-attr-id-from-export-tree'}
+IRR_LEAF = {'span': ['rustc-span-none'],
+            'ident': ['make-rustc-ident', ':name', 'nil',
+                      ':span', ['rustc-span-none']],
+            'symbol': 'nil', 'bool': 'nil', 'nat': '0', 'char': '0',
+            'attr-id': '0'}
+LEAF_PRED = {'rustc-span': 'rustc-spanp', 'rustc-ident': 'rustc-identp',
+             'nat-list': 'nat-listp', 'bool': 'booleanp', 'nat': 'natp'}
+# How rustc writes the type of a part of a tuple that is left out.
+CHECK_TYPES = {'node-id': 'NodeId', 'false': 'bool', 'none': 'Option',
+               'ok': 'Result', 'no': 'Recovered'}
+# The variables of the functions of structs and enums, which no field may
+# be named like, and the names that are not variables.
+CONV_VARIABLES = {'x', 'erp', 'irr', 'name', 't', 'nil'}
+
+WIDTH = 79
+
+
+class Quote:
+    """A quoted form."""
+    def __init__(self, form):
+        self.form = form
+
+
+def lit(text):
+    """An ACL2 string."""
+    if '"' in text or '\\' in text:
+        raise ValueError('a name with a quote or a backslash: ' + text)
+    return '"%s"' % text
+
+
+def flat(x):
+    if isinstance(x, str):
+        return x
+    if isinstance(x, Quote):
+        return "'" + flat(x.form)
+    return '(' + ' '.join(flat(e) for e in x) + ')'
+
+
+def pp(x, col, trail=0):
+    """The lines of the form x, printed from column col, before trail
+    closing parentheses: the first line without its indentation, the
+    others with theirs."""
+    f = flat(x)
+    if isinstance(x, str) or col + len(f) + trail <= WIDTH:
+        return [f]
+    if isinstance(x, Quote):
+        if x.form and all(isinstance(e, str) for e in x.form):
+            return fill(x.form, col, trail)
+        sub = pp(x.form, col + 1, trail)
+        return ["'" + sub[0]] + sub[1:]
+    head = x[0]
+    if head == 'b*':
+        return pp_bstar(x, col, trail)
+    if head == 'cond':
+        return pp_clauses('(cond ', x[1:], col, trail)
+    if head == 'if':
+        return pp_if(x, col, trail)
+    return pp_call(x, col, trail)
+
+
+def fill(atoms, col, trail):
+    """A quoted list of atoms, from column col, as many on a line as fit."""
+    lines = []
+    line = "'(" + atoms[0]
+    used = col
+    for n, a in enumerate(atoms[1:]):
+        last = n == len(atoms) - 2
+        if used + len(line) + 1 + len(a) + (1 + trail if last else 0) \
+           > WIDTH:
+            lines.append(line)
+            line = ' ' * (col + 2) + a
+            used = 0
+        else:
+            line += ' ' + a
+    lines.append(line + ')')
+    return lines
+
+
+def overflow(lines, col, trail):
+    """How many of the lines, printed from column col before trail
+    closing parentheses, are too long."""
+    n = 0
+    for k, line in enumerate(lines):
+        width = (col if k == 0 else 0) + len(line) \
+            + (trail if k == len(lines) - 1 else 0)
+        n += width > WIDTH
+    return n
+
+
+def pp_call(x, col, trail):
+    """(f a b ...) with the arguments under the first, or under f if that
+    makes fewer lines too long; the arguments of a constructor in pairs."""
+    head = x[0]
+    args = x[1:]
+    if not args:
+        return [flat(x)]
+    if head.startswith('make-') and len(args) > 1:
+        groups = [args[k:k + 2] for k in range(0, len(args), 2)]
+    else:
+        groups = [[a] for a in args]
+
+    def render(acol, alone):
+        lines = ['(' + head] if alone else []
+        for n, g in enumerate(groups):
+            end = trail + 1 if n == len(groups) - 1 else 0
+            prefix = g[0] + ' ' if len(g) == 2 else ''
+            sub = pp(g[-1], acol + len(prefix), end)
+            if not lines:
+                lines = ['(' + head + ' ' + prefix + sub[0]] + sub[1:]
+            else:
+                lines += [' ' * acol + prefix + sub[0]] + sub[1:]
+        lines[-1] += ')'
+        return lines
+
+    beside = render(col + len(head) + 2, False)
+    if not overflow(beside, col, trail):
+        return beside
+    under = render(col + 1, True)
+    if overflow(under, col, trail) < overflow(beside, col, trail):
+        return under
+    return beside
+
+
+def pp_pair(x, col, trail):
+    """A binding of b* or a clause of cond: (a e)."""
+    f = flat(x)
+    if col + len(f) + trail <= WIDTH:
+        return [f]
+    a, e = x
+    sa = pp(a, col + 1)
+    se = pp(e, col + 1, trail + 1)
+    lines = ['(' + sa[0]] + sa[1:] + [' ' * (col + 1) + se[0]] + se[1:]
+    lines[-1] += ')'
+    return lines
+
+
+def pp_clauses(opener, clauses, col, trail):
+    ccol = col + len(opener)
+    lines = []
+    for n, c in enumerate(clauses):
+        end = trail + 1 if n == len(clauses) - 1 else 0
+        sub = pp_pair(c, ccol, end)
+        if not lines:
+            lines = [opener + sub[0]] + sub[1:]
+        else:
+            lines += [' ' * ccol + sub[0]] + sub[1:]
+    lines[-1] += ')'
+    return lines
+
+
+def pp_bstar(x, col, trail):
+    _, binds, body = x
+    lines = pp_clauses('(b* (', binds, col, 0)
+    sub = pp(body, col + 2, trail + 1)
+    lines += [' ' * (col + 2) + sub[0]] + sub[1:]
+    lines[-1] += ')'
+    return lines
+
+
+def pp_if(x, col, trail):
+    _, test, then, other = x
+    st = pp(test, col + 4)
+    s1 = pp(then, col + 4)
+    s2 = pp(other, col + 2, trail + 1)
+    lines = ['(if ' + st[0]] + st[1:]
+    lines += [' ' * (col + 4) + s1[0]] + s1[1:]
+    lines += [' ' * (col + 2) + s2[0]] + s2[1:]
+    lines[-1] += ')'
+    return lines
+
+
+def conv_fn(t):
+    """The function that turns a tree into a value of the mirror type t."""
+    if t[0] == 'leaf':
+        if t[1] not in CONV_LEAF:
+            raise ValueError('no conversion for the leaf ' + t[1])
+        return CONV_LEAF[t[1]]
+    if t[0] == 'tuple1':
+        return type_name(t)[0] + '-from-export-tuple'
+    return type_name(t)[0] + '-from-export-tree'
+
+
+def pred_of(t):
+    name = type_name(t)[0]
+    return LEAF_PRED.get(name, name + 'p')
+
+
+def irr_of(t):
+    """A value of the mirror type t, for the result of an error."""
+    if t[0] == 'leaf':
+        return IRR_LEAF[t[1]]
+    if t[0] == 'tuple1':
+        return irr_of(t[2])
+    if t[0] == 'list':
+        return 'nil'
+    if t[0] == 'option':
+        return [type_name(t)[0] + '-none']
+    return ['irr-' + t[1]]
+
+
+def not_a(what):
+    return ['mv', ['list', ':not-a', lit(what), ['rv-tree-summary', 'x']],
+            'irr']
+
+
+def field_steps(fields, tuple_shape, where):
+    """The bindings of b* that turn the parts of x that the mirror keeps
+    into values and check those that it leaves out, and the arguments of
+    the constructor."""
+    steps = []
+    args = []
+    for i, (rust, t, check) in enumerate(fields):
+        at = lit('%s.%s' % (where, rust))
+        part = ['rv-arg' if tuple_shape else 'rv-field', str(i), 'x']
+        if t is None:
+            steps.append([['unless', ['rv-left-out-p', part, ':' + check]],
+                          ['mv', ['list', at, ':left-out-field-differs',
+                                  ':' + check, ['rv-tree-summary', part]],
+                           'irr']])
+            continue
+        var = rust if tuple_shape else kebab(rust)
+        if var in CONV_VARIABLES:
+            raise ValueError('a field named like a variable: %s.%s'
+                             % (where, rust))
+        steps.append([['mv', 'erp', var], [conv_fn(t), part]])
+        steps.append([['when', 'erp'], ['mv', ['cons', at, 'erp'], 'irr']])
+        args += [':' + var, var]
+    return steps, args
+
+
+def shape_test(name, fields, tuple_shape):
+    if tuple_shape:
+        return ['rv-tuple-shape-p', 'x', lit(name), str(len(fields))]
+    return ['rv-struct-shape-p', 'x', lit(name),
+            Quote([lit(f) for f, _, _ in fields])]
+
+
+def tree_function(name, pred, body):
+    return {'name': name, 'formals': [['x', 'rustc-export-treep']],
+            'returns': ['mv', 'erp', ['value', pred]], 'body': body,
+            'measure': '(rustc-export-tree-count x)', 'recursive': False}
+
+
+def prod_function(entry):
+    name = entry['name']
+    where = entry['written']
+    fields = entry['fields']
+    steps, args = field_steps(fields, entry['tuple'], where)
+    test = shape_test(entry['rust-name'], fields, entry['tuple'])
+    body = ['b*', [['irr', ['irr-' + name]],
+                   [['unless', test], not_a(where)]] + steps,
+            ['mv', 'nil', ['make-' + name] + args]]
+    return tree_function(name + '-from-export-tree', name + 'p', body)
+
+
+def sum_function(entry):
+    name = entry['name']
+    rust = entry['rust-name']
+    clauses = []
+    for v, shape, fields in entry['variants']:
+        where = '%s::%s' % (rust, v)
+        maker = 'make-%s-%s' % (name, kebab(v))
+        if shape == 'unit':
+            body = ['if', ['rv-tuple-shape-p', 'x', lit(v), '0'],
+                    ['mv', 'nil', [maker]], not_a(where)]
+        else:
+            steps, args = field_steps(fields, shape == 'tuple', where)
+            test = shape_test(v, fields, shape == 'tuple')
+            body = ['b*', [[['unless', test], not_a(where)]] + steps,
+                    ['mv', 'nil', [maker] + args]]
+        clauses.append([['equal', 'name', lit(v)], body])
+    omitted = [v for v, _ in entry['omitted']]
+    if omitted:
+        clauses.append([['member-equal', 'name',
+                         Quote([lit(v) for v in omitted])],
+                        ['mv', ['list', ':left-out-variant', lit(rust),
+                                'name'], 'irr']])
+    clauses.append(['t', not_a(rust)])
+    body = ['b*', [['irr', ['irr-' + name]],
+                   ['name', ['rv-tree-name', 'x']]],
+            ['cond'] + clauses]
+    return tree_function(name + '-from-export-tree', name + 'p', body)
+
+
+def list_functions(entry):
+    """For a list: a function from the elements of (:l ...), which counts
+    them for the errors, and a function from the tree."""
+    name = entry['name']
+    trees = name + '-from-export-trees'
+    elements = {
+        'name': trees,
+        'formals': [['xs', 'rustc-export-tree-listp'], ['i', 'natp']],
+        'returns': ['mv', 'erp', ['value', name + 'p']],
+        'body': ['b*', [[['when', ['endp', 'xs']], ['mv', 'nil', 'nil']],
+                        [['mv', 'erp', 'elem'],
+                         [conv_fn(entry['of']), ['car', 'xs']]],
+                        [['when', 'erp'],
+                         ['mv', ['cons', ['lnfix', 'i'], 'erp'], 'nil']],
+                        [['mv', 'erp', 'elems'],
+                         [trees, ['cdr', 'xs'], ['1+', ['lnfix', 'i']]]],
+                        [['when', 'erp'], ['mv', 'erp', 'nil']]],
+                 ['mv', 'nil', ['cons', 'elem', 'elems']]],
+        'measure': '(rustc-export-tree-list-count xs)', 'recursive': True}
+    body = ['if', ['rustc-export-tree-case', 'x', ':seq'],
+            [trees, ['rustc-export-tree-seq->elements', 'x'], '0'],
+            ['mv', ['list', ':not-a', lit('list'), ['rv-tree-summary', 'x']],
+             'nil']]
+    return [elements,
+            tree_function(name + '-from-export-tree', name + 'p', body)]
+
+
+def option_function(entry):
+    name = entry['name']
+    body = ['b*', [['irr', [name + '-none']],
+                   [['when', ['rv-tuple-shape-p', 'x', lit('None'), '0']],
+                    ['mv', 'nil', 'irr']],
+                   [['unless', ['rv-tuple-shape-p', 'x', lit('Some'), '1']],
+                    not_a('Option')],
+                   [['mv', 'erp', 'value'],
+                    [conv_fn(entry['of']), ['rv-arg', '0', 'x']]],
+                   [['when', 'erp'],
+                    ['mv', ['cons', lit('Some'), 'erp'], 'irr']]],
+            ['mv', 'nil', [name + '-some', 'value']]]
+    return tree_function(name + '-from-export-tree', name + 'p', body)
+
+
+def tuple_function(t, types):
+    """For a tuple of which one part is kept: the value of that part."""
+    checks, kept = t[1], t[2]
+    kept_name = type_name(kept)[0]
+    shown = types[kept_name]['written'] if kept[0] == 'adt' else kept_name
+    where = '(%s)' % ', '.join(shown if c is None else CHECK_TYPES[c]
+                               for c in checks)
+    steps = []
+    for i, c in enumerate(checks):
+        at = lit('%s.%d' % (where, i))
+        part = ['rv-arg', str(i), 'x']
+        if c is None:
+            steps.append([['mv', 'erp', 'value'], [conv_fn(kept), part]])
+            steps.append([['when', 'erp'],
+                          ['mv', ['cons', at, 'erp'], 'irr']])
+        else:
+            steps.append([['unless', ['rv-left-out-p', part, ':' + c]],
+                          ['mv', ['list', at, ':left-out-field-differs',
+                                  ':' + c, ['rv-tree-summary', part]],
+                           'irr']])
+    test = ['rv-tuple-shape-p', 'x', lit(''), str(len(checks))]
+    body = ['b*', [['irr', irr_of(kept)],
+                   [['unless', test], not_a(where)]] + steps,
+            ['mv', 'nil', 'value']]
+    return tree_function(conv_fn(t), pred_of(kept), body)
+
+
+def irr_function(entry, variant):
+    """The irrelevant value of a product, or of a sum by the variant."""
+    name = entry['name']
+    if entry['kind'] == 'prod':
+        fields = entry['fields']
+        tuple_shape = entry['tuple']
+        maker = 'make-' + name
+    else:
+        v, shape, fields = next(x for x in entry['variants']
+                                if x[0] == variant)
+        tuple_shape = shape == 'tuple'
+        maker = 'make-%s-%s' % (name, kebab(v))
+    args = []
+    for rust, t, _ in fields:
+        if t is not None:
+            args += [':' + (rust if tuple_shape else kebab(rust)), irr_of(t)]
+    return {'name': 'irr-' + name, 'formals': [],
+            'returns': ['value', name + 'p'], 'body': [maker] + args,
+            'measure': None, 'recursive': False}
+
+
+def define_lines(fn, indent, measure):
+    pad = ' ' * indent
+    head = '%s(define %s %s' % (pad, fn['name'], flat(fn['formals']))
+    if len(head) <= WIDTH:
+        lines = [head]
+    else:
+        lines = ['%s(define %s' % (pad, fn['name']),
+                 '%s  %s' % (pad, flat(fn['formals']))]
+    lines.append('%s  :returns %s' % (pad, flat(fn['returns'])))
+    lines.append('%s  :parents nil' % pad)
+    body = pp(fn['body'], indent + 2, 0 if measure else 1)
+    lines += [pad + '  ' + body[0]] + body[1:]
+    if measure:
+        lines.append('%s  :measure %s' % (pad, fn['measure']))
+    lines[-1] += ')'
+    return lines
+
+
+def type_functions(entry, types, tuples):
+    """The functions of the conversion for a fixtype, after those for the
+    tuples that are its parts."""
+    if entry['kind'] == 'prod':
+        parts = [t for _, t, _ in entry['fields'] if t]
+    elif entry['kind'] == 'sum':
+        parts = [t for _, _, fs in entry['variants'] for _, t, _ in fs if t]
+    else:
+        parts = [entry['of']]
+    fns = []
+    for t in parts:
+        if t[0] == 'tuple1':
+            name = conv_fn(t)
+            if name in tuples:
+                if tuples[name] != t:
+                    raise ValueError('two tuples for ' + name)
+                continue
+            tuples[name] = t
+            fns.append(tuple_function(t, types))
+    if entry['kind'] == 'prod':
+        fns.append(prod_function(entry))
+    elif entry['kind'] == 'sum':
+        fns.append(sum_function(entry))
+    elif entry['kind'] == 'list':
+        fns += list_functions(entry)
+    else:
+        fns.append(option_function(entry))
+    return fns
+
+
+CONV_HEADER = r'''; Rust Library
+;
+; Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+;
+; License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+;
+; Author: Eric McCarthy (bendyarm on GitHub)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; This file is generated from the sources of rustc 1.87.0
+; by the script gen_rustc_ast.py in this directory: it is not edited by hand.
+
+(in-package "RUST$")
+
+(include-book "rustc-tree")
+
+(local (include-book "kestrel/utilities/ordinals" :dir :system))
+
+; The tree that rustc-ast-driver writes of a source file
+; (rustc-export-tree, in rustc-tree.lisp), turned into a value
+; of the fixtypes that mirror the syntax tree of rustc's parser
+; (rustc-abstract-syntax-trees.lisp).
+; For each fixtype there is a function from a tree to a value of it,
+; such as rustc-expr-from-export-tree for rustc-expr.
+; It returns nil and the value, or an error and an irrelevant value.
+; An error is the places on the way to what is wrong, from the outside in
+; (a field, as "Expr.kind", or a position in a list),
+; then a keyword that says what is wrong:
+; :not-a, with what the tree should be and what it is;
+; :left-out-field-differs, for a field that the fixtypes leave out
+; and that does not have the value that it always has
+; (see *rustc-dropped-fields*);
+; or :left-out-variant, for a variant that the fixtypes leave out
+; (see *rustc-omitted-variants*).
+;
+; Want to have: a generator in kestrel/fty, the inverse of fty::defmake-self,
+; that would define such functions from the fixtypes alone,
+; for constructor forms such as (make-rustc-expr :kind ... :span ...),
+; with the theorem that fty::defmake-self inverts them
+; (see the documentation of gen_rustc_ast.py).
+;
+; The functions are not in the manual (:parents nil):
+; they are tools for testing, not part of the library.
+
+(acl2::controlled-configuration :hooks nil)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The shape of a tree: a struct with a name and fields of these names,
+; in this order, or a tuple with a name and this many arguments.
+
+(define rv-tree-name ((x rustc-export-treep))
+  :returns (name stringp)
+  :parents nil
+  (rustc-export-tree-case x
+    :struct x.name
+    :tuple x.name
+    :otherwise ""))
+
+(define rv-field-names-p ((fields rustc-export-field-listp) names)
+  :returns (yes/no booleanp)
+  :parents nil
+  (if (endp fields)
+      (atom names)
+    (and (consp names)
+         (equal (rustc-export-field->name (car fields)) (car names))
+         (rv-field-names-p (cdr fields) (cdr names))))
+  :measure (rustc-export-field-list-count fields))
+
+(define rv-struct-shape-p ((x rustc-export-treep) (name stringp) field-names)
+  :returns (yes/no booleanp)
+  :parents nil
+  (and (rustc-export-tree-case x :struct)
+       (equal (rustc-export-tree-struct->name x) name)
+       (rv-field-names-p (rustc-export-tree-struct->fields x) field-names)))
+
+(define rv-tuple-shape-p ((x rustc-export-treep) (name stringp) (n natp))
+  :returns (yes/no booleanp)
+  :parents nil
+  (and (rustc-export-tree-case x :tuple)
+       (equal (rustc-export-tree-tuple->name x) name)
+       (equal (len (rustc-export-tree-tuple->args x)) n)))
+
+(local
+ (defthm rv-struct-shape-p-forward
+   (implies (rv-struct-shape-p x name field-names)
+            (equal (rustc-export-tree-kind x) :struct))
+   :rule-classes :forward-chaining
+   :hints (("Goal" :in-theory (enable rv-struct-shape-p)))))
+
+(local
+ (defthm rv-tuple-shape-p-forward
+   (implies (rv-tuple-shape-p x name n)
+            (equal (rustc-export-tree-kind x) :tuple))
+   :rule-classes :forward-chaining
+   :hints (("Goal" :in-theory (enable rv-tuple-shape-p)))))
+
+; What a tree is, for the errors: a struct by its name and the names of its
+; fields, a tuple by its name and its number of arguments,
+; a list by its length, a leaf as it is.
+
+(define rv-field-names ((fields rustc-export-field-listp))
+  :parents nil
+  (if (endp fields)
+      nil
+    (cons (rustc-export-field->name (car fields))
+          (rv-field-names (cdr fields))))
+  :measure (rustc-export-field-list-count fields))
+
+(define rv-tree-summary ((x rustc-export-treep))
+  :parents nil
+  (rustc-export-tree-case x
+    :struct (list :struct x.name (rv-field-names x.fields))
+    :tuple (list :tuple x.name (len x.args))
+    :seq (list :seq (len x.elements))
+    :otherwise (rustc-export-tree-fix x)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The parts of a tree: the value of a field of a struct,
+; and an argument of a tuple, by their positions (from 0).
+; Where the tree has no such part, these return a leaf,
+; so that a part of a struct or of a tuple is smaller than it,
+; which the functions of the conversion recur on.
+
+(define rv-nth-field-value ((n natp) (fields rustc-export-field-listp))
+  :returns (value rustc-export-treep)
+  :parents nil
+  (cond ((endp fields) (rustc-export-tree-bool nil))
+        ((zp n) (rustc-export-field->value (car fields)))
+        (t (rv-nth-field-value (1- n) (cdr fields))))
+  :measure (rustc-export-field-list-count fields))
+
+(define rv-nth-tree ((n natp) (trees rustc-export-tree-listp))
+  :returns (tree rustc-export-treep)
+  :parents nil
+  (cond ((endp trees) (rustc-export-tree-bool nil))
+        ((zp n) (rustc-export-tree-fix (car trees)))
+        (t (rv-nth-tree (1- n) (cdr trees))))
+  :measure (rustc-export-tree-list-count trees))
+
+(define rv-field ((n natp) (x rustc-export-treep))
+  :returns (value rustc-export-treep)
+  :parents nil
+  (if (rustc-export-tree-case x :struct)
+      (rv-nth-field-value n (rustc-export-tree-struct->fields x))
+    (rustc-export-tree-bool nil)))
+
+(define rv-arg ((n natp) (x rustc-export-treep))
+  :returns (value rustc-export-treep)
+  :parents nil
+  (if (rustc-export-tree-case x :tuple)
+      (rv-nth-tree n (rustc-export-tree-tuple->args x))
+    (rustc-export-tree-bool nil)))
+
+(local
+ (defthm rv-nth-field-value-count
+   (<= (rustc-export-tree-count (rv-nth-field-value n fields))
+       (rustc-export-field-list-count fields))
+   :rule-classes :linear
+   :hints (("Goal"
+            :induct (rv-nth-field-value n fields)
+            :in-theory (enable rv-nth-field-value)))))
+
+(local
+ (defthm rv-nth-tree-count
+   (<= (rustc-export-tree-count (rv-nth-tree n trees))
+       (rustc-export-tree-list-count trees))
+   :rule-classes :linear
+   :hints (("Goal"
+            :induct (rv-nth-tree n trees)
+            :in-theory (enable rv-nth-tree)))))
+
+(local
+ (defthm rv-field-count
+   (implies (equal (rustc-export-tree-kind x) :struct)
+            (< (rustc-export-tree-count (rv-field n x))
+               (rustc-export-tree-count x)))
+   :rule-classes :linear
+   :hints (("Goal" :in-theory (enable rv-field)))))
+
+(local
+ (defthm rv-arg-count
+   (implies (equal (rustc-export-tree-kind x) :tuple)
+            (< (rustc-export-tree-count (rv-arg n x))
+               (rustc-export-tree-count x)))
+   :rule-classes :linear
+   :hints (("Goal" :in-theory (enable rv-arg)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; A field that the fixtypes leave out has the value that it always has
+; (see *rustc-dropped-fields*): the node id that the parser gives
+; every node, false, None, Ok(()), or Recovered::No.
+
+(define rv-left-out-p ((x rustc-export-treep) check)
+  :returns (yes/no booleanp)
+  :parents nil
+  (case check
+    (:node-id (and (rustc-export-tree-case x :node-id)
+                   (equal (rustc-export-tree-node-id->id x) 4294967040)))
+    (:false (and (rustc-export-tree-case x :bool)
+                 (not (rustc-export-tree-bool->value x))))
+    (:none (rv-tuple-shape-p x "None" 0))
+    (:ok (and (rv-tuple-shape-p x "Ok" 1)
+              (rv-tuple-shape-p (rv-arg 0 x) "" 0)))
+    (:no (rv-tuple-shape-p x "No" 0))
+    (otherwise nil)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The leaves.
+
+(define rv-span-from-export-tree ((x rustc-export-treep))
+  :returns (mv erp (value rustc-spanp))
+  :parents nil
+  (if (rustc-export-tree-case x :span)
+      (mv nil (rustc-export-tree-span->span x))
+    (mv (list :not-a "Span" (rv-tree-summary x)) (rustc-span-none))))
+
+(define rv-ident-from-export-tree ((x rustc-export-treep))
+  :returns (mv erp (value rustc-identp))
+  :parents nil
+  (if (rustc-export-tree-case x :ident)
+      (mv nil (make-rustc-ident :name (rustc-export-tree-ident->name x)
+                                :span (rustc-export-tree-ident->span x)))
+    (mv (list :not-a "Ident" (rv-tree-summary x))
+        (make-rustc-ident :name nil :span (rustc-span-none)))))
+
+(define rv-symbol-from-export-tree ((x rustc-export-treep))
+  :returns (mv erp (value nat-listp))
+  :parents nil
+  (if (rustc-export-tree-case x :sym)
+      (mv nil (rustc-export-tree-sym->text x))
+    (mv (list :not-a "Symbol" (rv-tree-summary x)) nil)))
+
+(define rv-bool-from-export-tree ((x rustc-export-treep))
+  :returns (mv erp (value booleanp))
+  :parents nil
+  (if (rustc-export-tree-case x :bool)
+      (mv nil (rustc-export-tree-bool->value x))
+    (mv (list :not-a "bool" (rv-tree-summary x)) nil)))
+
+(define rv-int-from-export-tree ((x rustc-export-treep))
+  :returns (mv erp (value natp))
+  :parents nil
+  (if (rustc-export-tree-case x :int)
+      (mv nil (rustc-export-tree-int->value x))
+    (mv (list :not-a "integer" (rv-tree-summary x)) 0)))
+
+(define rv-char-from-export-tree ((x rustc-export-treep))
+  :returns (mv erp (value natp))
+  :parents nil
+  (if (rustc-export-tree-case x :char)
+      (mv nil (rustc-export-tree-char->code x))
+    (mv (list :not-a "char" (rv-tree-summary x)) 0)))
+
+(define rv-attr-id-from-export-tree ((x rustc-export-treep))
+  :returns (mv erp (value natp))
+  :parents nil
+  (if (rustc-export-tree-case x :attr-id)
+      (mv nil (rustc-export-tree-attr-id->id x))
+    (mv (list :not-a "AttrId" (rv-tree-summary x)) 0)))
+'''
+
+
+CONV_FOOTER = r'''
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Checks on small trees, written as rustc-ast-driver writes them:
+; the error of the conversion, or nil.
+
+(defmacro rv-conversion-error (fn tree)
+  `(b* (((mv okp tree) (rustc-export-tree-from-object ',tree))
+        ((unless okp) :unreadable)
+        ((mv erp &) (,fn tree)))
+     erp))
+
+; The path segment f of x.f(1).
+(assert-event
+ (null (rv-conversion-error rustc-path-segment-from-export-tree
+                            (:s "PathSegment"
+                             ("ident" (:ident "f" (:span 11 12)))
+                             ("id" (:node-id 4294967040))
+                             ("args" (:t "None"))))))
+
+; A node id other than the one that the parser gives every node.
+(assert-event
+ (equal (rv-conversion-error rustc-path-segment-from-export-tree
+                             (:s "PathSegment"
+                              ("ident" (:ident "f" (:span 11 12)))
+                              ("id" (:node-id 5))
+                              ("args" (:t "None"))))
+        (list "PathSegment.id" :left-out-field-differs
+              :node-id (rustc-export-tree-node-id 5))))
+
+; The fields in another order.
+(assert-event
+ (equal (rv-conversion-error rustc-path-segment-from-export-tree
+                             (:s "PathSegment"
+                              ("id" (:node-id 4294967040))
+                              ("ident" (:ident "f" (:span 11 12)))
+                              ("args" (:t "None"))))
+        '(:not-a "PathSegment"
+                 (:struct "PathSegment" ("id" "ident" "args")))))
+
+; A variant that rustc does not have, and one that the fixtypes leave out.
+(assert-event
+ (equal (rv-conversion-error rustc-expr-kind-from-export-tree (:t "Foo"))
+        '(:not-a "ExprKind" (:tuple "Foo" 0))))
+
+(assert-event
+ (equal (rv-conversion-error rustc-expr-kind-from-export-tree
+                             (:t "TryBlock" (:int 0)))
+        '(:left-out-variant "ExprKind" "TryBlock")))
+
+; An option without its value, and a variant without arguments.
+(assert-event
+ (equal (rv-conversion-error rustc-generic-args-option-from-export-tree
+                             (:t "Some"))
+        '(:not-a "Option" (:tuple "Some" 0))))
+
+(assert-event
+ (null (rv-conversion-error rustc-spacing-from-export-tree (:t "Alone"))))
+
+; Two nested items of a use declaration, each a tuple of a use tree (a glob)
+; and a node id; the second has another node id, which the error places
+; in the second element of the list.
+(assert-event
+ (equal (rv-conversion-error
+         rustc-use-tree-list-from-export-tree
+         (:l (:t "" (:s "UseTree"
+                     ("prefix" (:s "Path"
+                                ("span" (:span 4 5))
+                                ("segments" (:l))
+                                ("tokens" (:t "None"))))
+                     ("kind" (:t "Glob"))
+                     ("span" (:span 4 8)))
+              (:node-id 4294967040))
+             (:t "" (:s "UseTree"
+                     ("prefix" (:s "Path"
+                                ("span" (:span 10 11))
+                                ("segments" (:l))
+                                ("tokens" (:t "None"))))
+                     ("kind" (:t "Glob"))
+                     ("span" (:span 10 14)))
+              (:node-id 7))))
+        (list 1 "(UseTree, NodeId).1" :left-out-field-differs
+              :node-id (rustc-export-tree-node-id 7))))
+'''
+
+
+def emit_conversion(types, out):
+    """The book of the conversion; return the number of its functions."""
+    out.write(CONV_HEADER)
+    tuples = {}
+    n_functions = 0
+    for comp in components(types):
+        members = set(comp)
+        comp = [n for n in types if n in members]    # in order of definition
+        recursive = len(comp) > 1 or comp[0] in types[comp[0]]['deps']
+        if recursive:
+            rank, _, chosen = ranks(comp, types)
+        else:
+            rank, chosen = {comp[0]: 0}, {}
+        fns = []
+        for n in comp:
+            fns += type_functions(types[n], types, tuples)
+        irrs = []
+        for n in sorted(comp, key=lambda n: rank[n]):
+            e = types[n]
+            if e['kind'] == 'prod':
+                irrs.append(irr_function(e, None))
+            elif e['kind'] == 'sum':
+                irrs.append(irr_function(e, chosen.get(n,
+                                                       e['variants'][0][0])))
+        n_functions += len(fns) + len(irrs)
+        out.write('\n' + SEPARATOR + '\n')
+        for f in irrs:
+            out.write('\n' + '\n'.join(define_lines(f, 0, False)) + '\n')
+        if recursive:
+            clique = next(CLIQUE_NAMES[n] for n in comp if n in CLIQUE_NAMES)
+            out.write('\n(defines %s-from-export-trees\n' % clique)
+            for f in fns:
+                out.write('\n' + '\n'.join(define_lines(f, 2, True)) + '\n')
+            out.write('\n  :verify-guards :after-returns)\n')
+        else:
+            for f in fns:
+                out.write('\n' + '\n'.join(define_lines(f, 0, f['recursive']))
+                          + '\n')
+    out.write(CONV_FOOTER)
+    return n_functions
+
+
+###############################################################################
+#
 # Checking the fixtypes against the declarations of rustc-ast-driver.
 #
 # The driver declares each type that it writes with its fields, or its
@@ -1220,7 +2071,8 @@ def check_driver(mirror, path):
     return problems
 
 
-def generate(sources, out, schema_path=None, driver_path=None):
+def generate(sources, out, schema_path=None, driver_path=None,
+             conversion=False):
     mirror = Mirror(sources)
     mirror.resolve(('path', ROOT[1], []), ROOT[0], {})
     for key in mirror.omitted:
@@ -1234,6 +2086,10 @@ def generate(sources, out, schema_path=None, driver_path=None):
         sys.exit(1 if check_driver(mirror, driver_path) else 0)
     types = collect(mirror)
     unique([n + 'p' for n in types] + list(types), 'the fixtypes')
+    if conversion:
+        n = emit_conversion(types, out)
+        sys.stderr.write('%d functions of the conversion\n' % n)
+        return
     out.write(HEADER)
     n_cliques = 0
     for comp in components(types):
@@ -1245,7 +2101,7 @@ def generate(sources, out, schema_path=None, driver_path=None):
             out.write('\n'.join(emit_type(types[comp[0]], 0, None)) + '\n')
             continue
         n_cliques += 1
-        rank, base = ranks(comp, types)
+        rank, base, _ = ranks(comp, types)
         for name, v in base.items():
             types[name]['base'] = v
         clique = next(CLIQUE_NAMES[n] for n in comp if n in CLIQUE_NAMES)
@@ -1277,8 +2133,12 @@ def main():
     ap.add_argument('--check-driver', metavar='MAIN_RS',
                     help="instead of writing the book, compare the fixtypes "
                     "with the declarations of rustc-ast-driver's main.rs")
+    ap.add_argument('--conversion', action='store_true',
+                    help='instead of the book of the fixtypes, write the '
+                    'book of the conversion from the trees of '
+                    'rustc-ast-driver (rustc-tree-to-ast.lisp)')
     a = ap.parse_args()
-    generate(a.compiler, sys.stdout, a.schema, a.check_driver)
+    generate(a.compiler, sys.stdout, a.schema, a.check_driver, a.conversion)
 
 
 if __name__ == '__main__':
