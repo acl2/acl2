@@ -12,8 +12,6 @@
 
 (include-book "provability")
 
-(local (include-book "kestrel/utilities/ordinals" :dir :system))
-
 (acl2::controlled-configuration)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -62,7 +60,8 @@
      So we state and prove the result on proof trees:")
    (xdoc::ul
     (xdoc::li
-     "We define the built-in axioms used in a proof tree.")
+     "We consider the built-in axioms used in a proof tree
+      (see @(see proof-builtin-axioms)).")
     (xdoc::li
      "We build an explicit proof tree
       whose conclusion is @(tsee axiom-t-is-not-nil).
@@ -86,71 +85,6 @@
      and thus @('t') cannot be equal to @('nil')."))
   :order-subtopics t
   :default-parent t)
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(defines proof-builtin-axioms
-  :short "Built-in axioms used in proof trees."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "These are the formulas introduced by the inference rules
-     @('from-builtin-formula-axiom') and @('from-builtin-term-axiom')
-     (see @(tsee provability-definition)).
-     For the latter rule, the formula is
-     the one that the term stands for (see @(tsee form-term)).
-     Since the components of proof trees are untyped,
-     we ignore the ones that are not formulas or terms,
-     which cannot occur in valid proof trees.")
-   (xdoc::p
-    "We return the built-in axioms as a set of formulas."))
-
-  (define theoremp-proof-builtin-axioms ((proof theoremp-proofp))
-    :returns (forms form-setp)
-    :parents (redundancy-of-t-is-not-nil proof-builtin-axioms)
-    :short "Built-in axioms used in a proof tree for a formula."
-    (theoremp-proof-case
-     proof
-     :from-axiom nil
-     :from-builtin-formula-axiom (if (formp proof.form)
-                                     (set::insert proof.form nil)
-                                   nil)
-     :from-builtin-term-axiom (if (ltermp proof.term)
-                                  (set::insert (form-term proof.term) nil)
-                                nil)
-     :propositional nil
-     :expansion (theoremp-proof-builtin-axioms proof.premise1-proof)
-     :contraction (theoremp-proof-builtin-axioms proof.premise1-proof)
-     :associativity (theoremp-proof-builtin-axioms proof.premise1-proof)
-     :cut (set::union (theoremp-proof-builtin-axioms proof.premise1-proof)
-                      (theoremp-proof-builtin-axioms proof.premise2-proof))
-     :instantiation (theoremp-proof-builtin-axioms proof.premise1-proof)
-     :equality-func nil
-     :induction (set::union
-                 (set::union
-                  (theoremp-proof-builtin-axioms proof.premise1-proof)
-                  (theoremsp-proof-builtin-axioms proof.premise2-proof))
-                 (set::union
-                  (theoremp-proof-builtin-axioms proof.premise3-proof)
-                  (theoremsp-proof-builtin-axioms proof.premise4-proof))))
-    :measure (theoremp-proof-count proof))
-
-  (define theoremsp-proof-builtin-axioms ((proof theoremsp-proofp))
-    :returns (forms form-setp)
-    :parents (redundancy-of-t-is-not-nil proof-builtin-axioms)
-    :short "Built-in axioms used in a proof tree for a list of formulas."
-    (theoremsp-proof-case
-     proof
-     :nil nil
-     :cons (set::union (theoremp-proof-builtin-axioms proof.premise1-proof)
-                       (theoremsp-proof-builtin-axioms proof.premise2-proof)))
-    :measure (theoremsp-proof-count proof))
-
-  :verify-guards :after-returns
-
-  ///
-
-  (fty::deffixequiv-mutual proof-builtin-axioms))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
