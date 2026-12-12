@@ -1,5 +1,9 @@
 {
   "16.0.0": {
+    "ArabicShaping.txt": {
+      "sha256": "764f420cedfc8b43d9fec251c957a5d55fc45d40f6573f162990ed1dce7e36e0",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/ArabicShaping.txt"
+    },
     "BidiBrackets.txt": {
       "sha256": "b8f32554c6f658821fb0ee742d21c5b1f2086b9bf13071fed04894b022f93d67",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/BidiBrackets.txt"
@@ -186,6 +190,10 @@
     }
   },
   "17.0.0": {
+    "ArabicShaping.txt": {
+      "sha256": "39afa01e680e27d0fd10b67a9b27be13fbaa3d0efecfb5be45991de9a0d267d0",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/ArabicShaping.txt"
+    },
     "BidiBrackets.txt": {
       "sha256": "dadbaf38a0d0246e5b805bf8725cb81b7c621f93d030595635f5ba2c2f179428",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/BidiBrackets.txt"
@@ -372,6 +380,10 @@
     }
   },
   "18.0.0": {
+    "ArabicShaping.txt": {
+      "sha256": "8ccde4ebd070500a68e8bcb9d5514522fb0bebe57b9ebad3ff925b8e1e669f83",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/ArabicShaping.txt"
+    },
     "BidiBrackets.txt": {
       "sha256": "4b3b62e4a14b84ee752808c810c602534921c09a4a1bf78cfbee566d66c125b3",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/BidiBrackets.txt"

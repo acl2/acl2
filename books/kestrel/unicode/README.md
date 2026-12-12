@@ -20,8 +20,8 @@ the case mappings and conversions, with those that the Unicode Character
 Database tailors for Lithuanian, Turkish and Azerbaijani, the detection
 of the case of a string, case folding with caseless matching,
 `NFKC_Casefold` with the identifier caseless match, `East_Asian_Width`,
-the widths of characters on a display as the Rust crate `unicode-width`
-computes them, `Joining_Type` with the contexts in which an
+the widths of characters and of strings on a display as the Rust crate
+`unicode-width` computes them, `Joining_Type` with the contexts in which an
 identifier may have the joining controls (UTS #39) and the rules CONTEXTJ
 of domain names (RFC 5892), `Numeric_Type` and `Numeric_Value`,
 `Decomposition_Type`, `Bidi_Mirrored`, `Soft_Dotted`, `Ideographic`,
@@ -284,7 +284,9 @@ validated.
 | `east-asian-width` | `East_Asian_Width` of UAX #11 (`code-point-east-asian-width`), with the proofs, checked on every code point for each version, that the characters with `Emoji_Presentation` other than the regional indicators are wide (ED4), that the regional indicators are neutral, that the private-use characters and U+FFFD are ambiguous, and that the unassigned code points are wide from U+F900 to U+FAFF, from U+20000 to U+2FFFD and from U+30000 to U+3FFFD, and neutral elsewhere (UAX #11, Sections 4.2 and 6.1). |
 | `line-break-ambiguous` | The code points whose `Line_Break` is `AI` (`line-break-ambiguous-p`).  Line breaking (UAX #14) is not modeled, and of the other values of `Line_Break` only `NU` and `QU` are. |
 | `line-break-numeric-quotation` | The code points whose `Line_Break` is `NU` or `QU` (`line-break-numeric-p`, `line-break-quotation-p`), with which UAX #29, Table 4, describes two values of `Sentence_Break`. |
-| `display-width` | The width of a character in the columns of a display (`code-point-display-width`), outside and in an East Asian context, by the rules for one character of the Rust crate `unicode-width`, in its versions 0.2.1, 0.2.2 and 0.2.3 for the three versions of Unicode (`display-width-zero-p` and `display-width-ambiguous-p` are two of the rules).  The rules of the crate for strings are not modeled. |
+| `display-width` | The width of a character in the columns of a display (`code-point-display-width`), outside and in an East Asian context, by the rules for one character of the Rust crate `unicode-width`, in its versions 0.2.1, 0.2.2 and 0.2.3 for the three versions of Unicode (`display-width-zero-p` and `display-width-ambiguous-p` are two of the rules). |
+| `string-display-width` | The width of a string in the columns of a display (`string-display-width`), outside and in an East Asian context, as the same versions of the crate compute it: the state machine of their source code, which reads the string from its end (`string-width-step`, with the states of `string-width-info`), and the sets of characters that the crate has as tables, defined from properties (`code-point-width-info`, `emoji-presentation-start-p`, `text-presentation-start-p`, `ligature-transparent-p`, `transparent-zero-width-p`, `solidus-transparent-p`).  The proofs that a string of one code point has the width of `code-point-width-in-string`, that a string without the code points that can end a special sequence has the sum of the widths of its code points, and that an emoji presentation sequence takes two columns; a string for each case of the documentation of the crate, as examples. |
+| `joining-group-alef-lam` | The code points whose `Joining_Group` is `Alef` or `Lam` (`joining-group-alef-p`, `joining-group-lam-p`), which the widths of strings use.  The other values of `Joining_Group` are not modeled. |
 | `joining-type` | `Joining_Type` (`code-point-joining-type`), from `extracted/DerivedJoiningType.txt`. |
 | `joining-control-contexts` | The conditions A1, A2 and B of UTS #39, Section 3.1.1.1, on the joining controls ZWNJ and ZWJ in identifiers (`zwnj-rule-a1-p`, `zwnj-rule-a2-p`, `zwj-rule-b-p`, and `joining-controls-allowed-p` for a list of code points), with A1 as each revision for a supported version gives it; the rules CONTEXTJ of RFC 5892, Appendix A (`contextj-p`); the proofs that A1 implies them and that, under B, they hold exactly when the code point before the ZWJ has the class Virama; identifiers that satisfy A2 or B and not the rules CONTEXTJ; and the examples of the specification. |
 | `bidi-controls` | `Bidi_Control`, and the explicit directional formatting characters with their `Bidi_Class`. |
@@ -1724,6 +1726,26 @@ display:
   a width differs in an East Asian context only for a character of
   `display-width-ambiguous-p`, which takes two columns there and one
   otherwise.
+- `string-display-width-of-one-code-point`: the width of a string of one
+  code point is one column for a code point up to U+00A0, a control
+  character included, and the width of the code point for the others
+  (`code-point-width-in-string`).
+  `string-display-width-when-not-has-display-width-special-p`: the width
+  of a string is the sum of those widths of its code points
+  (`code-point-widths-sum`) when it has no U+000A and no code point above
+  U+00A0 that leaves another state than the default one
+  (`display-width-special-p`); these are the code points that can end a
+  sequence whose width is not that sum.
+  `string-display-width-of-emoji-presentation-sequence`: a code point
+  followed by U+FE0F takes two columns, in both contexts, when the two
+  are a sequence of `emoji-variation-sequences.txt`.
+  `string-display-width-examples`: a string for each case of rule 1 of
+  the documentation of `unicode-width`, with its two widths, in every
+  supported version; in an East Asian context the width of U+2019
+  U+FE02 is 2 in 16.0.0 and 1 from 17.0.0 on.
+  `joining-group-lam-ranges-in-every-version`: the code points whose
+  `Joining_Group` is `Lam` are the same eight in the three versions,
+  those that the crate lists.
 
 About the joining controls in identifiers (UTS #39, Section 3.1.1.1) and
 the rules CONTEXTJ (RFC 5892, Appendix A):
@@ -2279,6 +2301,8 @@ supported version, and nothing else of this library.
 | `line-break-ambiguous-p` | `line-break-ambiguous` | `code-points`, `versions`, `ranges`, `range-trees` | `line-break` |
 | `line-break-numeric-p`, `line-break-quotation-p` | `line-break-numeric-quotation` | `code-points`, `versions`, `ranges`, `range-trees` | `line-break` |
 | `code-point-display-width`, `display-width-zero-p`, `display-width-ambiguous-p` | `display-width` | `east-asian-width`, `line-break-ambiguous`, `default-ignorable`, `grapheme-extend`, `hangul-syllable-type`, `prepended-concatenation-marks`, `decompositions`, and the books that those load | the tables of those books |
+| `string-display-width`, `string-width-step`, `string-width-fold`, `code-point-width-info`, `code-point-width-in-string`, `code-point-widths-sum`, `display-width-special-p`, `solidus-transparent-p` | `string-display-width` | `display-width`, `joining-group-alef-lam`, `joining-type`, `combining-classes`, `emoji`, `variation-sequences`, `blocks`, and the books that those load | the tables of those books |
+| `joining-group-alef-p`, `joining-group-lam-p` | `joining-group-alef-lam` | `code-points`, `versions`, `ranges`, `range-trees` | `joining-group` |
 | `code-point-joining-type`, `joining-type-ranges`; the type `joining-type` | `joining-type` | `code-points`, `versions`, `ranges`, `range-trees`, `runs`, `joining-type-tables` | `joining-type` |
 | `joining-controls-allowed-p`, `zwnj-rule-a1-p`, `zwnj-rule-a2-p`, `zwj-rule-b-p`, `contextj-p` | `joining-control-contexts` | `joining-type`, `general-category`, `combining-classes`, `indic-syllabic-category`, `scripts`, `normalization`, `identifier-status`, and the books that those load | the tables of those books |
 | `pattern-syntax-p` | `pattern-syntax` | `code-points`, `versions`, `ranges` | `prop-list` |
@@ -2462,6 +2486,7 @@ of UTS #39, and from two data files of UTS #51:
 | `EastAsianWidth.txt` | `east-asian-width` | `East_Asian_Width` |
 | `LineBreak.txt` | `line-break` | The code points whose `Line_Break` is `AI`, those where it is `NU` and those where it is `QU`; the other values are not written |
 | `extracted/DerivedJoiningType.txt` | `joining-type` | `Joining_Type` |
+| `ArabicShaping.txt` | `joining-group` | The code points whose `Joining_Group` is `Alef` and those where it is `Lam`; the other values are not written |
 | `extracted/DerivedNumericType.txt` and `extracted/DerivedNumericValues.txt` | `numeric` | `Numeric_Type`, as runs; `Numeric_Value`, as a map from the code points that have one to rational numbers |
 | `extracted/DerivedDecompositionType.txt` | `decomposition-type` | `Decomposition_Type`, as runs |
 | `NamedSequences.txt` | `named-sequences` | The named sequences: each with its name and its code points, in the order of the file |
@@ -2682,9 +2707,9 @@ supported version, `Scripts.txt`, `ScriptExtensions.txt`, `Blocks.txt`,
 `auxiliary/WordBreakTest.txt` on 2026-12-07;
 `extracted/DerivedNumericType.txt`, `extracted/DerivedNumericValues.txt`,
 `extracted/DerivedBinaryProperties.txt` and `NamedSequences.txt` on
-2026-12-09; `auxiliary/SentenceBreakProperty.txt` and
-`auxiliary/SentenceBreakTest.txt` on 2026-12-11; and the other files on
-2026-11-13.
+2026-12-09; `auxiliary/SentenceBreakProperty.txt`,
+`auxiliary/SentenceBreakTest.txt` and `ArabicShaping.txt` on 2026-12-11;
+and the other files on 2026-11-13.
 The dates are in Pacific time.
 
 To check the files and the books of a version:
@@ -2742,7 +2767,8 @@ For example 19.0.0:
    `alphabetic`, `cased`, `case-ignorable`, `case-mappings`,
    `case-conversions`, `case-folding`, `nfkc-case-folding`,
    `case-detection`, `east-asian-width`, `line-break-ambiguous`,
-   `joining-type`, `numeric`, `decomposition-type`, `named-sequences`,
+   `joining-type`, `joining-group-alef-lam`, `numeric`,
+   `decomposition-type`, `named-sequences`,
    `soft-dotted`, `ideographic`, `tailored-case-conversions`,
    `turkic-case-folding`, `ideographic-description`, `hex-digits`,
    `punctuation-properties`, `diacritics-and-extenders`, `math`,
@@ -2857,7 +2883,15 @@ For example 19.0.0:
    for the new version, read the rules for one character in its
    documentation, which `code-point-display-width` follows (they changed
    in 0.2.3, which added U+FF9E and U+FF9F to rule 2.1), and compare the
-   widths with that release.
+   widths with that release.  For the widths of strings, read the
+   function `width_in_str` of its source code and the constants of its
+   states, which `string-width-step` and `string-width-info` follow:
+   the function changed in 0.2.2, which treats U+FE02 like U+FE00 in an
+   East Asian context, and in 0.2.3, which looks at the mark of a
+   variation selector of the quotation marks also when the state has
+   that of U+FE0E; a change needs a condition on the version, as these
+   two have.  Then compare the widths of strings with that release, in
+   both contexts (see "Validation").
 6. In `tests/`, copy `normalization-test-v18.0.0.lisp` and
    `quick-check-v18.0.0.lisp`, changing the version, and add to
    `bidi-character-test.lisp`, `grapheme-break-test.lisp`,
@@ -3220,6 +3254,17 @@ there is no formal specification to prove that against.  The evidence is:
   four normalization forms and the two case foldings, with the
   equivalent and the filtered identifiers; the case conversions of
   identifiers, with U+0345; and an example of UAX #31, Table 8.
+- `string-display-width`: the empty string and 36 strings, with their
+  widths outside an East Asian context and in one, in each version: one
+  for each kind of sequence whose width is not the sum of the widths of
+  its code points (a carriage return and a line feed; emoji
+  presentation, text presentation, modifier, flag, keycap, ZWJ and tag
+  sequences; the quotation marks with the variation selectors 1, 2 and
+  3; the vowel signs of Kirat Rai; the ligatures of the Arabic, Hebrew,
+  Buginese, Khmer, Lisu, Old Turkic and Tifinagh scripts; the signs
+  before U+0338), and a string on which the library follows the
+  documentation of the crate `unicode-width` and not its tables.  The
+  widths are those of the crate, but for that string.
 - `regular-expressions`: examples of each function of the books about
   UTS #18.  The number of code points of each of the thirteen
   compatibility properties, in both variants and in each version, which
@@ -3693,6 +3738,45 @@ VOICED SOUND MARK and U+FF9F HALFWIDTH KATAKANA SEMI-VOICED SOUND MARK one
 column, and the earlier versions none, as their documentation says; the
 library follows each, by version (see the documentation topic
 `display-width`).
+
+The widths of strings were compared on 2026-12-11 with the methods
+`width` and `width_cjk` of `UnicodeWidthStr` of the crate `unicode-width`,
+versions 0.2.1, 0.2.2 and 0.2.3 for the three versions, by the program
+in `validation/rust-string-widths` and the book
+`validation/compare-string-widths`.  The program writes 35 strings, one
+for each kind of sequence whose width is not the sum of the widths of
+its characters; seven strings with one of seven code points between
+U+003C and U+0338; and then strings of one to six pieces, where a piece
+is one of the 35 strings or one of 123 code points that the rules of the
+crate name or that stand for a class of them.  It writes each string
+with its two widths.  On the 35 strings and 200,000 random strings, for
+each of the three versions and in both contexts, the widths of the
+library are those of the crate.  On the seven strings the library gives
+2 in an East Asian context and the crate 3 (see "Issues found in the
+specifications and in other software").  As a control, the widths of
+version 0.2.1 are not those of the library for 17.0.0 on 4,484 of the
+strings, and those of version 0.2.2 are not those of the library for
+18.0.0 on 4,298.  To repeat this:
+
+```
+cert.pl validation/compare-string-widths
+(cd validation/rust-string-widths/v16.0.0 &&
+ cargo run --release -- 200000 31) > /tmp/widths-16.lsp
+(cd validation/rust-string-widths/v17.0.0 &&
+ cargo run --release -- 200000 31) > /tmp/widths-17.lsp
+(cd validation/rust-string-widths/v18.0.0 &&
+ cargo run --release -- 200000 31) > /tmp/widths-18.lsp
+```
+
+and then, in ACL2:
+
+```
+(include-book "validation/compare-string-widths")
+(in-package "UNICODE")
+(compare-string-widths (version-v16.0.0) "/tmp/widths-16.lsp" state)
+(compare-string-widths (version-v17.0.0) "/tmp/widths-17.lsp" state)
+(compare-string-widths (version-v18.0.0) "/tmp/widths-18.lsp" state)
+```
 
 `Joining_Type` and the rules CONTEXTJ were compared on 2026-12-07 with
 ICU 76.1, 78.3 and 79.1, for every code point (`validation/dump.lisp`
@@ -5323,8 +5407,8 @@ rule to each label of a domain name when its option `CheckBidi` is on.
 
 Nothing in this part is in the documents of Unicode, and nothing in it is
 a statement of the Unicode Standard.  ICU, CPython, the Rust crates
-`unicode-security` and `unicode-segmentation` and OpenJDK are
-implementations, and
+`unicode-security`, `unicode-segmentation` and `unicode-width` and
+OpenJDK are implementations, and
 the Python Language Reference documents the language Python.
 
 - ICU and the levels of the bidirectional algorithm.  ICU 74.2, 76.1,
@@ -5454,6 +5538,22 @@ the Python Language Reference documents the language Python.
   that changes no level with the General Security Profile of 17.0.0 or
   18.0.0, which has no Bopomofo character.  See "Comparison with
   independent implementations", above.
+- `unicode-width` and the characters between a sign and U+0338.  In an
+  East Asian context, the crate gives U+003C, U+003D and U+003E two
+  columns before U+0338 COMBINING LONG SOLIDUS OVERLAY, also when other
+  characters are between them; its documentation says which: those
+  whose canonical decomposition has only characters whose
+  `Canonical_Combining_Class` is greater than 1 or that are combining
+  marks with `Default_Ignorable_Code_Point`.  The tables of the versions
+  0.2.1, 0.2.2 and 0.2.3 let seven more code points pass: U+1011B,
+  U+1016B, U+102F5, U+109D4, U+10E74, U+1EC85 and U+1ED15, each a number
+  three hundred of a script, of which the rule does not hold
+  (`not-solidus-transparent-p-of-seven-code-points`).  So U+003C U+1011B
+  U+0338 takes three columns for the crate in an East Asian context; by
+  the rule of the documentation, which the library follows, it takes two
+  (`solidus-transparent-p`; the string is in
+  `string-display-width-examples`, and the comparison with the crate has
+  the seven strings, see "Validation").
 - `unicode-segmentation` and rule WB3c.  The function
   `split_word_bounds` of the Rust crate `unicode-segmentation`, versions
   1.12.0 and 1.13.3, departs from the rules of UAX #29 after a zero width
@@ -5596,7 +5696,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 3,380 topics.  The books of the
+With this, the library has about 3,410 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -5622,7 +5722,9 @@ language, the books of `Soft_Dotted`, `Ideographic` and
 of `PropList.txt`, of `Math` and of `Grapheme_Base` 68, and the books of
 `East_Asian_Width`, of the class `AI` of `Line_Break` and of the widths of
 characters 66, of which 49 are for the type of the values of
-`East_Asian_Width` and its runs, the books of `Joining_Type` and of the
+`East_Asian_Width` and its runs, the book of the widths of strings 33,
+the book of the groups `Alef` and `Lam` of `Joining_Group` 5, the books
+of `Joining_Type` and of the
 joining controls in identifiers 127, of which 49 are for the type of the
 values of `Joining_Type` and its runs and 72 for the conditions on the
 joining controls and the rules CONTEXTJ, the books of the word
@@ -5762,7 +5864,7 @@ seconds and allocates 43 MB.  Including `top` takes about 10 seconds, of
 which about 4 go to the data books, and the certificates of the library
 take about 67 MB.
 
-Certifying all the 353 books from scratch, the tests and the generated
+Certifying all the 360 books from scratch, the tests and the generated
 tables included, takes about fourteen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about twenty to thirty-five seconds each:

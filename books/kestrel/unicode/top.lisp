@@ -163,6 +163,8 @@
 (include-book "east-asian-width")
 (include-book "line-break-ambiguous")
 (include-book "display-width")
+(include-book "joining-group-alef-lam")
+(include-book "string-display-width")
 (include-book "joining-type-tables")
 (include-book "joining-type")
 (include-book "joining-control-contexts")
@@ -454,10 +456,14 @@
     (xdoc::li
      "The @('East_Asian_Width') property of East Asian Width,
       which says how wide characters are in East Asian legacy sets,
-      and the widths of characters in the columns of a display,
+      and the widths of characters and of strings
+      in the columns of a display,
       as [unicode-width] computes them:
-      see @(see east-asian-width-property)
-      and @(see display-width).")
+      see @(see east-asian-width-property),
+      @(see display-width) and @(see display-width-of-strings).
+      The code points whose @('Joining_Group') is @('Alef') or @('Lam'),
+      which the widths of strings use:
+      see @(see joining-group-alef-and-lam).")
     (xdoc::li
      "The @('Joining_Type') property,
       which says how characters join with their neighbors
@@ -926,7 +932,14 @@
       which loads @('east-asian-width'), @('line-break-ambiguous'),
       @('default-ignorable'), @('grapheme-extend'),
       @('hangul-syllable-type'), @('prepended-concatenation-marks')
-      and @('decompositions').")
+      and @('decompositions');
+      @('kestrel/unicode/string-display-width')
+      for @(tsee string-display-width),
+      which loads @('display-width'), @('joining-type'),
+      @('combining-classes'), @('emoji'), @('variation-sequences'),
+      @('blocks') and @('kestrel/unicode/joining-group-alef-lam'),
+      the part for @(tsee joining-group-alef-p)
+      and @(tsee joining-group-lam-p).")
     (xdoc::li
      "@('kestrel/unicode/joining-type')
       for @(tsee code-point-joining-type);
@@ -1330,6 +1343,8 @@
      with those of the ICU library,
      the restriction levels of random strings
      with those of the ICU library and of a Rust crate,
+     the widths of random strings on a display
+     with those of a Rust crate,
      the compatibility properties of regular expressions,
      the code points that match without regard to case
      and the lines of random texts
@@ -1393,8 +1408,8 @@
      The library "
     (xdoc::ahref "https://github.com/unicode-rs/unicode-width"
                  "@('unicode-width')")
-    " gives the width of a character on a display
-     (see @(see display-width)),
+    " gives the width of a character and of a string on a display
+     (see @(see display-width) and @(see display-width-of-strings)),
      in its versions 0.2.1, 0.2.2 and 0.2.3,
      which are for Unicode 16.0.0, 17.0.0 and 18.0.0.
      The library "
@@ -1480,6 +1495,7 @@
                     line-break-ambiguous
                     line-break-numeric-and-quotation
                     display-width
+                    joining-group-alef-and-lam
                     joining-type-property
                     emoji-sequences
                     variation-sequences

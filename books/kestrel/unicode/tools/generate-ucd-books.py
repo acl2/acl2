@@ -236,6 +236,7 @@ UCD_FILES = {
     "EastAsianWidth.txt": True,
     "LineBreak.txt": True,
     "extracted/DerivedJoiningType.txt": True,
+    "ArabicShaping.txt": True,
     "StandardizedVariants.txt": True,
     "emoji/emoji-variation-sequences.txt": True,
     "uts51/emoji-sequences.txt": True,
@@ -2942,6 +2943,40 @@ def book_line_break(version, sources):
     return book
 
 
+def book_joining_group(version, sources):
+    source = sources["ArabicShaping.txt"]
+    book = Book(version, "joining-group",
+                "The code points whose Joining_Group is Alef or Lam,"
+                " from ArabicShaping.txt.",
+                [source], ["ranges"], ["std/util/defconsts"])
+    entries, _ = parse_property_file(source)
+    group = [None] * NUM_CP
+    for lo, hi, fields in entries:
+        if len(fields) != 3:
+            die("%s: a line for %04X does not have four fields"
+                % (source.relpath, lo))
+        for cp in range(lo, hi + 1):
+            if group[cp] is not None:
+                die("%s: %04X is listed twice" % (source.relpath, cp))
+            group[cp] = fields[2]
+    for wanted in ("ALEF", "LAM"):
+        if wanted not in group:
+            die("%s: no code point has the joining group %s"
+                % (source.relpath, wanted))
+    book.comment(
+        "The code points whose Joining_Group is Alef, and those where it"
+        " is Lam.\n"
+        "The file writes these values ALEF and LAM, in its fourth field.\n"
+        "The other values of Joining_Group are not recorded.")
+    book.blank()
+    book.range_list("joining-group-alef", [v == "ALEF" for v in group],
+                    "Joining_Group=Alef")
+    book.blank()
+    book.range_list("joining-group-lam", [v == "LAM" for v in group],
+                    "Joining_Group=Lam")
+    return book
+
+
 def book_indic_syllabic_category(version, sources):
     source = sources["IndicSyllabicCategory.txt"]
     book = Book(version, "indic-syllabic-category",
@@ -4555,6 +4590,7 @@ BOOKS = [book_derived_core_properties,
          book_east_asian_width,
          book_line_break,
          book_joining_type,
+         book_joining_group,
          book_emoji_sequences,
          book_variation_sequences]
 

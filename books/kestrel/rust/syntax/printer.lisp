@@ -13,6 +13,8 @@
 (include-book "token-tree-printer")
 (include-book "parser-entry-points")
 
+(include-book "kestrel/file-io-light/write-bytes-to-file" :dir :system)
+
 (local (include-book "kestrel/typed-lists-light/nat-listp" :dir :system))
 
 ; See lexer.lisp for why :no-function nil (fty::reserrf uses __function__).
@@ -91,7 +93,12 @@
      the result is that text, as it was written,
      with its whitespace and its comments;
      @(tsee print-parsed-unit-to-bytes) then gives the bytes of the file.
-     Otherwise the crate is printed alone."))
+     Otherwise the crate is printed alone.")
+   (xdoc::p
+    "@(tsee print-crate-to-bytes) gives the bytes of a file
+     with the print of a crate alone;
+     @(tsee print-parsed-unit-to-file) and @(tsee print-crate-to-file)
+     write the bytes to a file."))
   :order-subtopics t
   :default-parent t)
 
@@ -485,3 +492,90 @@
            parse-bytes
            parsed-unit-text-is-print-p-of-parse-source-text
            not-reserrp-when-byte-listp))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define print-crate-to-bytes ((crate cratep) (edition rust::editionp))
+  :returns (bytes byte-list-resultp)
+  :short "Print a crate, in an edition, as the bytes of a file."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The crate is printed alone (see @(tsee print-crate)),
+     and the result is the bytes of a file that has that text
+     (see @(tsee text-to-file-bytes)).
+     The text has no line feed after its last token."))
+  (b* ((text (print-crate crate edition))
+       ((when (reserrp text)) (reserrf-push text)))
+    (text-to-file-bytes text)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Printing to a file.
+
+(defruledl unsigned-byte-listp-8-is-byte-listp
+  (equal (acl2::unsigned-byte-listp 8 x)
+         (byte-listp x))
+  :induct t
+  :enable (acl2::unsigned-byte-listp byte-listp bytep))
+
+(define write-file-bytes ((bytes byte-listp) (path stringp) state)
+  :returns (mv (error fty::reserr-optionp) state)
+  :short "Write bytes to a file."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The file is created, or its content is replaced.
+     The result is @('nil'), or an error if the file cannot be written.
+     A relative path is relative to
+     the connected book directory (see @(tsee cbd))."))
+  (b* ((path (str-fix path))
+       ((mv erp state) (acl2::write-bytes-to-file (byte-list-fix bytes)
+                                                  path
+                                                  'write-file-bytes
+                                                  state))
+       ((when erp) (mv (reserrf (list :cannot-write-file path)) state)))
+    (mv nil state))
+  :guard-hints
+  (("Goal" :in-theory (enable unsigned-byte-listp-8-is-byte-listp))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define print-parsed-unit-to-file ((parsed parsed-unitp)
+                                   (path stringp)
+                                   state)
+  :returns (mv (error fty::reserr-optionp) state)
+  :short "Print a parsed source unit to a file."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The bytes that @(tsee print-parsed-unit-to-bytes) returns
+     are written to the file (see @(tsee write-file-bytes)).
+     The result is @('nil'), or an error
+     if the parsed source unit is not printed
+     or the file cannot be written.")
+   (xdoc::p
+    "A parsed source unit that the parser returned of a file,
+     printed to another file, gives a file with the same bytes."))
+  (b* ((bytes (print-parsed-unit-to-bytes parsed))
+       ((when (reserrp bytes)) (mv (reserrf-push bytes) state)))
+    (write-file-bytes bytes path state)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define print-crate-to-file ((crate cratep)
+                             (edition rust::editionp)
+                             (path stringp)
+                             state)
+  :returns (mv (error fty::reserr-optionp) state)
+  :short "Print a crate, in an edition, to a file."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The bytes that @(tsee print-crate-to-bytes) returns
+     are written to the file (see @(tsee write-file-bytes)).
+     The result is @('nil'), or an error
+     if the crate is not printed or the file cannot be written."))
+  (b* ((bytes (print-crate-to-bytes crate edition))
+       ((when (reserrp bytes)) (mv (reserrf-push bytes) state)))
+    (write-file-bytes bytes path state)))
