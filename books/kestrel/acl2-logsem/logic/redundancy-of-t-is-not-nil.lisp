@@ -88,10 +88,10 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define commutativity-proof ((axioms form-setp)
-                             (form1 formp)
-                             (form2 formp)
-                             (proof theoremp-proofp))
+(define theoremp-proof-or-comm ((axioms form-setp)
+                                (form1 formp)
+                                (form2 formp)
+                                (proof theoremp-proofp))
   :returns (new-proof theoremp-proofp)
   :short "Proof tree for the commutativity of disjunction."
   :long
@@ -113,7 +113,7 @@
 
   ///
 
-  (defret theoremp-proof-validp-of-commutativity-proof
+  (defret theoremp-proof-validp-of-theoremp-proof-or-comm
     (implies (theoremp-proof-validp proof axioms (form-or form1 form2))
              (theoremp-proof-validp new-proof axioms (form-or form2 form1)))
     :hints
@@ -125,11 +125,11 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define modus-ponens-proof ((axioms form-setp)
-                            (form1 formp)
-                            (form2 formp)
-                            (proof1 theoremp-proofp)
-                            (proof2 theoremp-proofp))
+(define theoremp-proof-modus-ponens ((axioms form-setp)
+                                     (form1 formp)
+                                     (form2 formp)
+                                     (proof1 theoremp-proofp)
+                                     (proof2 theoremp-proofp))
   :returns (new-proof theoremp-proofp)
   :short "Proof tree for modus ponens."
   :long
@@ -146,7 +146,7 @@
        ;; form2 \/ form1, by expansion:
        (proof (theoremp-proof-expansion axioms form2 form1 proof1))
        ;; form1 \/ form2, by commutativity:
-       (proof (commutativity-proof axioms form2 form1 proof))
+       (proof (theoremp-proof-or-comm axioms form2 form1 proof))
        ;; form2 \/ form2, by cut:
        (proof (theoremp-proof-cut axioms form1 form2 form2 proof proof2)))
     ;; form2, by contraction:
@@ -154,7 +154,7 @@
 
   ///
 
-  (defret theoremp-proof-validp-of-modus-ponens-proof
+  (defret theoremp-proof-validp-of-theoremp-proof-modus-ponens
     (implies (and (formp form2)
                   (theoremp-proof-validp proof1 axioms form1)
                   (theoremp-proof-validp proof2
@@ -176,11 +176,11 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define disjunctive-syllogism-proof ((axioms form-setp)
-                                     (form1 formp)
-                                     (form2 formp)
-                                     (proof1 theoremp-proofp)
-                                     (proof2 theoremp-proofp))
+(define theoremp-proof-disjunctive-syllogism ((axioms form-setp)
+                                              (form1 formp)
+                                              (form2 formp)
+                                              (proof1 theoremp-proofp)
+                                              (proof2 theoremp-proofp))
   :returns (new-proof theoremp-proofp)
   :short "Proof tree for disjunctive syllogism."
   :long
@@ -197,7 +197,7 @@
        ;; form2 \/ ~form1, by expansion:
        (proof2 (theoremp-proof-expansion axioms form2 (form-not form1) proof2))
        ;; ~form1 \/ form2, by commutativity:
-       (proof2 (commutativity-proof axioms form2 (form-not form1) proof2))
+       (proof2 (theoremp-proof-or-comm axioms form2 (form-not form1) proof2))
        ;; form2 \/ form2, by cut:
        (proof (theoremp-proof-cut axioms form1 form2 form2 proof1 proof2)))
     ;; form2, by contraction:
@@ -205,7 +205,7 @@
 
   ///
 
-  (defret theoremp-proof-validp-of-disjunctive-syllogism-proof
+  (defret theoremp-proof-validp-of-theoremp-proof-disjunctive-syllogism
     (implies (and (formp form2)
                   (theoremp-proof-validp proof1 axioms (form-or form1 form2))
                   (theoremp-proof-validp proof2 axioms (form-not form1)))
@@ -265,12 +265,12 @@
                 (cons (acl2-lsym "Y") (?x))))
          equal-proof))
        ;; E = NIL \/ E = T, by commutativity:
-       (e-proof (commutativity-proof axioms e-eq-t e-eq-nil e-proof))
+       (e-proof (theoremp-proof-or-comm axioms e-eq-t e-eq-nil e-proof))
        ;; E /= NIL, which is the axiom CAR-CONS:
        (e-neq-nil-proof (theoremp-proof-from-builtin-term-axiom axioms e))
        ;; E = T, by disjunctive syllogism:
        (e-eq-t-proof
-        (disjunctive-syllogism-proof
+        (theoremp-proof-disjunctive-syllogism
          axioms e-eq-nil e-eq-t e-proof e-neq-nil-proof))
        ;; E = E, by instantiation of reflexivity:
        (e-eq-e-proof
@@ -294,7 +294,7 @@
           axioms (axiom-equality-for-equal))))
        ;; T /= NIL \/ (E /= T \/ E = NIL), by modus ponens:
        (proof
-        (modus-ponens-proof
+        (theoremp-proof-modus-ponens
          axioms
          e-eq-e
          (form-or (form-not t-eq-nil) (form-or (form-not e-eq-t) e-eq-nil))
@@ -306,14 +306,14 @@
          axioms (form-not t-eq-nil) (form-not e-eq-t) e-eq-nil proof))
        ;; E = NIL \/ (T /= NIL \/ E /= T), by commutativity:
        (proof
-        (commutativity-proof
+        (theoremp-proof-or-comm
          axioms
          (form-or (form-not t-eq-nil) (form-not e-eq-t))
          e-eq-nil
          proof))
        ;; T /= NIL \/ E /= T, by disjunctive syllogism:
        (proof
-        (disjunctive-syllogism-proof
+        (theoremp-proof-disjunctive-syllogism
          axioms
          e-eq-nil
          (form-or (form-not t-eq-nil) (form-not e-eq-t))
@@ -321,10 +321,10 @@
          e-neq-nil-proof))
        ;; E /= T \/ T /= NIL, by commutativity:
        (proof
-        (commutativity-proof
+        (theoremp-proof-or-comm
          axioms (form-not t-eq-nil) (form-not e-eq-t) proof)))
     ;; T /= NIL, by modus ponens:
-    (modus-ponens-proof
+    (theoremp-proof-modus-ponens
      axioms e-eq-t (form-not t-eq-nil) e-eq-t-proof proof)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
