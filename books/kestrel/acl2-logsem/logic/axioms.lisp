@@ -713,9 +713,8 @@
     "This is the fourth conjunct of axiom 10 in [PDL:9.2],
      and axiom @('booleanp-equal') in [impl].")
    (xdoc::p
-    "This axiom should be redundant,
-     given @(tsee axiom-equal-def-t) and @(tsee axiom-equal-def-nil);
-     we plan to prove that."))
+    "This axiom is redundant
+     (see @(see redundancy-of-booleanp-equal))."))
   (.booleanp (.equal (?x) (?y))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
