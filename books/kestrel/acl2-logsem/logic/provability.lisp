@@ -516,3 +516,53 @@
                   (theoremsp axioms1 forms))
              (theoremsp axioms2 forms))
     :enable (theoremsp theoremsp-mono-when-theoremsp-proof-validp)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection provability-cons-inversion
+  :short "Inversion of the @('cons') inference rule."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The @('cons') inference rule is the only one
+     that derives @('theoremsp') for a non-empty list of formulas.
+     Thus, if @('theoremsp') holds for a non-empty list of formulas,
+     the premises of that rule hold:
+     the first formula is a theorem,
+     and @('theoremsp') holds for the rest of the list.
+     The latter also holds for the empty list,
+     whose rest is the empty list.")
+   (xdoc::p
+    "The proof is by case analysis on the proof tree."))
+
+  (defruledl cons-inversion-when-theoremsp-proof-validp
+    (implies (and (theoremsp-proof-validp proof axioms theorems)
+                  (consp theorems))
+             (and (theoremp axioms (car theorems))
+                  (theoremsp axioms (cdr theorems))))
+    :expand (theoremsp-proof-validp proof axioms theorems)
+    :enable (theoremsp-nil-validp
+             theoremsp-cons-validp
+             theoremp-when-proof-validp
+             theoremsp-when-proof-validp))
+
+  (defruled theoremp-of-car-when-theoremsp
+    (implies (and (theoremsp axioms forms)
+                  (consp forms))
+             (theoremp axioms (car forms)))
+    :use ((:instance theoremsp-proof-validp-when-theoremsp
+                     (theorems forms))
+          (:instance cons-inversion-when-theoremsp-proof-validp
+                     (proof (theoremsp-proof axioms forms))
+                     (theorems forms))))
+
+  (defruled theoremsp-of-cdr-when-theoremsp
+    (implies (theoremsp axioms forms)
+             (theoremsp axioms (cdr forms)))
+    :use ((:instance theoremsp-proof-validp-when-theoremsp
+                     (theorems forms))
+          (:instance cons-inversion-when-theoremsp-proof-validp
+                     (proof (theoremsp-proof axioms forms))
+                     (theorems forms))
+          form-setp-and-form-listp-when-theoremsp
+          theoremsp-nil)))
