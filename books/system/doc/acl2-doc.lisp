@@ -111362,6 +111362,12 @@ it."
  treated like a call of @(tsee with-fast-alist).  For an example, see @(see
  community-book) @('system/tests/with-fast-alist-raw-untranslated.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate an analogous soundness
+ bug for the macro @('with-stolen-alist-raw'), which implements @(tsee
+ with-stolen-alist): a direct call is now treated like a call of @(tsee
+ with-stolen-alist).  For an example, see @(see community-book)
+ @('system/tests/with-stolen-alist-raw-untranslated.lisp').</p>
+
  <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug due to
  permitting the user to call system functions in the rewriter and the @(see
  proof-builder), such as @('relieve-hyp-synp') and @('pc-relieve-hyp'), that
