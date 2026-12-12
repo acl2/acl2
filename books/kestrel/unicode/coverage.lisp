@@ -149,6 +149,19 @@
       and that the conversions for Azerbaijani are those for Turkish:
       see @(see tailored-case-conversions) and @(see casing-contexts).")
     (xdoc::li
+     "The case conversions of [ICU4X]
+      that are not in the Unicode Standard:
+      the uppercase for Greek, the titlecase of the Dutch IJ,
+      the uppercase and the titlecase for Armenian
+      of U+0587 ARMENIAN SMALL LIGATURE ECH YIWN,
+      the titlecase of one segment of text with its two options,
+      and the case closure of a code point and of a string,
+      with the proofs that the uppercase for Greek
+      of a string without Greek letters is its default uppercase,
+      and that the case closure of a code point
+      has the other code points with the same simple case folding:
+      see @(see icu-case-conversions).")
+    (xdoc::li
      "The simple and full case foldings,
       @('Simple_Case_Folding') and @('Case_Folding'),
       and the case foldings of a string, among them toCasefold
@@ -1900,6 +1913,14 @@
       of its component @('properties'), in its version 2.4.0,
       and not the names of the values of the properties
       nor their matching.
+      It has every operation of its component @('casemap'),
+      in its versions 2.3.0 and 2.4.0:
+      the conversions of strings to uppercase and to lowercase
+      for a language, the titlecase of a segment,
+      the case foldings, the simple case mappings
+      and the case closures
+      (see @(see icu-case-conversions), @(see case-folding)
+      and @(see turkic-case-folding)).
       For the rest, what is said of ICU under C holds of it."))
 
    (xdoc::h4 "Scheme")

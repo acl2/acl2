@@ -200,7 +200,7 @@ validated.
 - ICU: International Components for Unicode, an implementation of
   Unicode in C, C++ and Java.  ICU4X is another implementation by the
   same project, in Rust; its crate `icu_properties` has the properties
-  of characters.
+  of characters, and its crate `icu_casemap` the case conversions.
 - UCD: Unicode Character Database.
 
 ## What is here
@@ -273,6 +273,7 @@ validated.
 | `tailored-case-conversions` | The case conversions tailored for Lithuanian, Turkish and Azerbaijani, which are R1, R2 and R3 of the Standard, Section 3.13.2, with the lines of `SpecialCasing.txt` that have a language: `to-uppercase-for-language`, `to-lowercase-for-language` and `to-titlecase-for-language`, and the mappings of a character in its context (`uppercase-mapping-for-language` and the other two).  The proofs that the code points with a line are seven for Lithuanian and the same four for Turkish and for Azerbaijani (`tailored-code-points-values`), each with one line for its language; that a character that is not one of them has the default mappings, so that a string without them is converted as by default (`to-lowercase-for-language-when-not-tailored` and the other two); and that the conversions for Azerbaijani are those for Turkish (`to-lowercase-for-language-when-azerbaijani` and the other two). |
 | `case-folding` | `Simple_Case_Folding` and `Case_Folding` (`simple-case-folding` and `full-case-folding`), from `CaseFolding.txt`, and the case foldings of a string, `to-casefold` (toCasefold, the Standard, Section 3.13.3, R4) and `to-simple-casefold`.  The proofs, checked on every code point for each version, that the full case folding is the simple one when it is a single code point, that folding a folded string does not change it, that the case folding of the lowercase mapping of a code point is the case folding of the code point, and that so is that of its uppercase and titlecase mappings except for U+0131 LATIN SMALL LETTER DOTLESS I; so `to-lowercase` does not change the case folding of a string, and `to-uppercase` and `to-titlecase-word` do not change that of a string without U+0131. |
 | `turkic-case-folding` | The case foldings for Turkic languages, with the two lines of `CaseFolding.txt` that have the status `T` (`turkic-full-case-folding`, `turkic-simple-case-folding`, `to-turkic-casefold`, `to-turkic-simple-casefold`).  The proofs, checked on every code point for each version, that they are the default foldings but for U+0049 and U+0130, and that folding a folded string does not change it.  U+0130 and its canonical decomposition fold to strings that are not canonically equivalent (`turkic-case-folding-of-u+0130-examples`). |
+| `icu-case-conversions` | The case conversions of ICU4X (the crate `icu_casemap`, versions 2.3.0 and 2.4.0) that the Unicode Standard does not define.  The uppercase for Greek (`to-uppercase-greek`, `greek-uppercase-mapping`), which removes the accents, breathings and length marks of the Greek letters and keeps or adds a dialytika on an iota or an upsilon after a vowel whose accent is removed, with the classes of the Greek letters computed from `Script`, `General_Category` and the canonical decompositions (`code-point-greek-letter-class`).  The uppercase for Armenian (`to-uppercase-armenian`).  The conversions of a string for a language (`icu-to-uppercase`, `icu-to-lowercase`, with the type `icu-case-language`).  The titlecase of one segment of text (`icu-titlecase-segment`), with its two options: where the segment is taken to start (`icu-leading-adjustment`) and whether the rest is made lowercase; with the Dutch IJ (`dutch-ij-length`), the Armenian ligature (`icu-titlecase-mapping`), and U+0307 after a capital I that starts the segment, which ICU4X keeps in Turkish and Azerbaijani (`after-leading-capital-i-p`).  The case closure of a code point and of a string (`icu-case-closure-code-points`, `icu-case-closure-string`, `icu-string-case-closure`).  The proofs that the uppercase for Greek of a string without Greek letters is its default uppercase (`to-uppercase-greek-when-no-greek-letter-p`), that a code point is in the case closure of another exactly when the two are different and have the same `Simple_Case_Folding` (`member-equal-of-icu-case-closure-code-points`), and that the closures have no duplicates.  Examples from the documentation of ICU4X, in every version (`icu-case-conversion-examples`). |
 | `case-folding-by-case-mappings` | The simple lowercase mapping of the simple uppercase mapping of a code point and of each code point of a string (`simple-lowercase-of-uppercase`, `to-simple-lowercase-of-uppercase`), by which some programming languages compare strings without regard to case.  The proofs, checked on every code point for each version, that this and `Simple_Case_Folding` make the same code points equal, and so the same strings, apart from five code points, and six in 18.0.0 (`simple-lowercase-of-uppercase-exceptions`), each of which is shown to be an exception. |
 | `case-detection` | `Changes_When_Lowercased`, `Changes_When_Uppercased`, `Changes_When_Titlecased`, `Changes_When_Casemapped` and `Changes_When_Casefolded` (`changes-when-lowercased-p` and the other four), with the proofs that they are what the Standard, Section 3.13.4, defines with the case conversions and the case folding of the NFD of a code point (D139 to D143), with D141 for both `to-titlecase` and `to-titlecase-word`, and that the NFD of a code point is one word. |
 | `string-case-detection` | The predicates of the Standard, Section 3.13.4, on a string: isLowercase, isUppercase, isTitlecase, isCasefolded and isCased, D139 to D143 (`lowercase-string-p`, `uppercase-string-p`, `titlecase-string-p`, `casefolded-string-p`, `cased-string-p`), with the examples of that section and of its Table 3-18.  The proofs that a string is lowercase exactly when no code point of its NFD has `Changes_When_Lowercased`, the same for uppercase and for case-folded, and that it is cased exactly when some code point of its NFD has `Changes_When_Casemapped`; and, checked on every code point for each version, that the full case mappings and the full case folding are not empty and that a code point that has `Changes_When_Titlecased` has `Changes_When_Lowercased` or `Changes_When_Uppercased`. |
@@ -1650,6 +1651,26 @@ About letters and case:
   `to-turkic-casefold-of-to-turkic-casefold`,
   `to-turkic-simple-casefold-of-to-turkic-simple-casefold`: folding a
   folded string does not change it.
+- `to-uppercase-greek-when-no-greek-letter-p`: the uppercase for Greek
+  of ICU4X is the default uppercase on a string in which no code point
+  is a Greek letter (`no-greek-letter-p`): it removes diacritics only
+  after a Greek letter.
+  `member-equal-of-icu-case-closure-code-points`: a code point is in the
+  case closure of another, as ICU4X defines it, exactly when the two are
+  different and have the same `Simple_Case_Folding`;
+  `icu-case-closure-code-points-symmetric`: so the relation is
+  symmetric; `no-duplicatesp-equal-of-icu-case-closure-code-points`,
+  `no-duplicatesp-equal-of-icu-string-case-closure`: the closures have
+  no duplicates.  `after-i-p-when-after-leading-capital-i-p`: the
+  context in which ICU4X keeps U+0307 in a Turkish titlecase is a case
+  of the casing context `After_I`.  `dutch-ij-length-possibilities`: a
+  Dutch IJ at the start of a segment has two or three code points.
+  `greek-uppercase-examples`, `armenian-ligature-examples`,
+  `icu-titlecase-segment-examples`, `dutch-ij-examples`,
+  `turkish-titlecase-dot-above-examples`, `icu-case-closure-examples`:
+  examples in every supported version, among them those of the
+  documentation of ICU4X; `icu-case-closure-of-sharp-s-by-version`: the
+  case closure of U+00DF has U+1DF95 from 18.0.0 on.
 - `simple-case-folding-of-simple-lowercase-of-uppercase`,
   `simple-lowercase-of-uppercase-of-simple-case-folding`: for a code
   point that is not in the list `simple-lowercase-of-uppercase-exceptions`
@@ -2374,6 +2395,7 @@ supported version, and nothing else of this library.
 | `to-uppercase-for-language`, `to-lowercase-for-language`, `to-titlecase-for-language`, the three mappings for a language, `tailored-code-points` | `tailored-case-conversions` | `casing-contexts`, and the books that it loads | the same |
 | `simple-case-folding`, `full-case-folding`, `to-casefold`, `to-simple-casefold` | `case-folding` | `case-conversions`, and the books that it loads | `case-folding`, and the tables of `case-conversions` |
 | `turkic-full-case-folding`, `turkic-simple-case-folding`, `to-turkic-casefold`, `to-turkic-simple-casefold` | `turkic-case-folding` | `case-folding`, `normalization`, and the books that those load | the tables of those books |
+| `icu-to-uppercase`, `icu-to-lowercase`, `icu-titlecase-segment`, `to-uppercase-greek`, `to-uppercase-armenian`, `icu-case-closure-code-points`, `icu-case-closure-string`, `icu-string-case-closure` | `icu-case-conversions` | `tailored-case-conversions`, `case-folding`, `simple-loose-matches`, `decompositions`, `scripts`, `general-category`, and the books that those load | the tables of those books |
 | `simple-lowercase-of-uppercase`, `to-simple-lowercase-of-uppercase`, `simple-lowercase-of-uppercase-exceptions` | `case-folding-by-case-mappings` | `case-folding`, and the books that it loads | the same |
 | `changes-when-lowercased-p`, `changes-when-uppercased-p`, `changes-when-titlecased-p`, `changes-when-casemapped-p`, `changes-when-casefolded-p`, and their ranges | `case-detection` | `case-folding`, `normalization`, and the books that those load | the tables of `case-folding` and of `normalization` |
 | `lowercase-string-p`, `uppercase-string-p`, `titlecase-string-p`, `casefolded-string-p`, `cased-string-p`, `changes-when-lowercased-free-p` and the other three | `string-case-detection` | `case-detection`, and the books that it loads | the same |
@@ -3249,7 +3271,9 @@ For example 19.0.0:
    `validation/icu4x-oracle/v19.0.0/Cargo.toml` with the version of
    `icu_properties` whose data are for Unicode 19.0.0; in
    `validation/icu4x-oracle/src/main.rs`, add a code point that the new
-   version assigns to the check of the version of the data.
+   version assigns to the check of the version of the data.  Do the
+   same in `validation/icu4x-case-conversions`, with the version of
+   `icu_casemap` and a case mapping that is new in the version.
 
 Nothing else changes: no definition other than the table of the scripts
 and, if the specification changed it, the rule of the augmented script
@@ -3376,6 +3400,17 @@ there is no formal specification to prove that against.  The evidence is:
   before U+0338), and a string on which the library follows the
   documentation of the crate `unicode-width` and not its tables.  The
   widths are those of the crate, but for that string.
+- `icu-case-conversions`: the case conversions of ICU4X, in each
+  version, with the results of `icu_casemap` 2.4.0: the uppercase for
+  Greek and the default uppercase of twenty strings (seven of them
+  examples of the page "Greek Upper" of the design documents of ICU);
+  the uppercase of the Armenian ligature; the titlecase of fourteen
+  segments, each with the six combinations of the two options (examples
+  of the documentation of the crate, the Dutch IJ with and without
+  accents, the Armenian ligature, and the Turkish I with a dot above);
+  and the case closures of code points and of strings, with the two
+  code points U+01C5 and U+10D0, which are not in their own closures
+  and are their own simple titlecase mappings.
 - `regular-expressions`: examples of each function of the books about
   UTS #18.  The number of code points of each of the thirteen
   compatibility properties, in both variants and in each version, which
@@ -3888,6 +3923,94 @@ and then, in ACL2:
 (compare-string-widths (version-v17.0.0) "/tmp/widths-17.lsp" state)
 (compare-string-widths (version-v18.0.0) "/tmp/widths-18.lsp" state)
 ```
+
+The case conversions of ICU4X were compared on 2026-12-11 with the crate
+`icu_casemap`, by the program in `validation/icu4x-case-conversions` and
+the book `validation/compare-icu-case-conversions`: version 2.4.0 of the
+crate for 18.0.0, 2.3.0 for 17.0.0, and 2.0.1 for 16.0.0, which is the
+newest version with data for that version of Unicode.  The crate does
+not say which version of Unicode its data are for; the program checks
+the simple case mappings of U+A7CE and U+0277, which are new in 17.0.0
+and in 18.0.0, and stops if they are not as in the version that it is
+asked for.  It writes, with what the crate gives:
+
+- for every code point except the surrogates, which a string of Rust
+  cannot have: the five simple mappings (`simple_lowercase`,
+  `simple_uppercase`, `simple_titlecase`, `simple_fold` and
+  `simple_fold_turkic`); the uppercase, the lowercase and the titlecase
+  of the string that has that code point alone, in each of seven
+  languages (none, Lithuanian, Turkish, Azerbaijani, Greek, Dutch and
+  Armenian); and its case closure (`add_case_closure_to`);
+- the uppercase for Greek of every string of one to four of 19 code
+  points (Greek vowels and other letters, without and with diacritics,
+  the diacritics themselves, a cased letter, a space and an apostrophe):
+  137,560 strings;
+- the titlecase for Dutch of every string of one to four of 11 code
+  points (the letters I and J, without and with an acute accent, the
+  acute and the grave accent, and three others), with each of the six
+  combinations of the two options: 16,104 strings;
+- every operation (uppercase, lowercase, the six titlecases, `fold` and
+  `fold_turkic`) on every string of one to three of 7 code points, for
+  Armenian and for no language, and of 15 code points, for Lithuanian,
+  Turkish and Azerbaijani: 399 and 3,615 strings;
+- every operation on 20,000 strings of one to eight of 159 code points,
+  drawn at random, each in one of the seven languages;
+- the case closure of 2,813 strings (`add_string_case_closure_to`):
+  every full case folding that has more than one code point, that
+  folding without its last code point, with one more letter, and in
+  uppercase, and the random strings of one and two code points.
+
+That makes 553,427 cases of strings, the simple mappings and the case
+closures of 1,112,064 code points, and 7,784,448 conversions of one code
+point in a language.  The program also checks that the titlecase without
+the data of `General_Category`
+(`titlecase_segment_with_only_case_data`) is the titlecase with the
+adjustment to the first cased character.
+
+For 17.0.0 and for 18.0.0, the library gives what the crate gives in
+every case, with two exceptions in the case closures, which are in
+"Issues found in the specifications and in other software": for 50 code
+points the closure of the crate has the code point itself, and for the
+73 strings that are full case foldings it has the string itself; the
+book counts these apart and compares the rest of each closure.  For
+16.0.0 there are the same exceptions, and 983 of the 113,766 titlecases
+for Dutch are different: `icu_casemap` 2.0.1 leaves the letter J as it
+is when the rest of the segment is not made lowercase (971 cases), and
+takes U+00ED or U+00CD followed by U+0301 for the I of an IJ whose J has
+U+0301 (12 cases).  Version 2.3.0 of the crate changed both (its
+changelog has the first), and the library follows 2.3.0 and 2.4.0;
+versions 2.1.0 and 2.2.0, whose data are for 17.0.0, do as 2.0.1 in the
+first.  As a check that the comparison can fail, the library for 17.0.0
+was compared with the file of the crate for 18.0.0: 6,418 cases of
+strings differ, the simple mappings of 41 code points, 287 conversions
+of one code point, and 43 closures.  To repeat this:
+
+```
+cert.pl validation/compare-icu-case-conversions
+(cd validation/icu4x-case-conversions/v16.0.0 &&
+ cargo run --release -- 16.0.0 20000 20261211) > /tmp/cc-16.lsp
+(cd validation/icu4x-case-conversions/v17.0.0 &&
+ cargo run --release -- 17.0.0 20000 20261211) > /tmp/cc-17.lsp
+(cd validation/icu4x-case-conversions/v18.0.0 &&
+ cargo run --release -- 18.0.0 20000 20261211) > /tmp/cc-18.lsp
+```
+
+and then, in ACL2:
+
+```
+(include-book "validation/compare-icu-case-conversions")
+(in-package "UNICODE")
+(compare-icu-case-conversions (version-v16.0.0) "/tmp/cc-16.lsp" state)
+(compare-icu-case-conversions (version-v17.0.0) "/tmp/cc-17.lsp" state)
+(compare-icu-case-conversions (version-v18.0.0) "/tmp/cc-18.lsp" state)
+```
+
+Each comparison takes about twelve seconds.  The definitions of the
+library were written from the documentation and the source code of the
+crate, version 2.2.0 at first, and then brought to what versions 2.3.0
+and 2.4.0 do where the comparison showed a difference: the titlecase of
+the Dutch IJ, and U+0307 after a capital I that starts a segment in
+Turkish and Azerbaijani.
 
 `Joining_Type` and the rules CONTEXTJ were compared on 2026-12-07 with
 ICU 76.1, 78.3 and 79.1, for every code point (`validation/dump.lisp`
@@ -5575,7 +5698,7 @@ rule to each label of a domain name when its option `CheckBidi` is on.
 ### Outside the documents of Unicode: ICU, Python, Rust crates and OpenJDK
 
 Nothing in this part is in the documents of Unicode, and nothing in it is
-a statement of the Unicode Standard.  ICU, CPython, the Rust crates
+a statement of the Unicode Standard.  ICU, ICU4X, CPython, the Rust crates
 `unicode-security`, `unicode-segmentation` and `unicode-width` and
 OpenJDK are implementations, and
 the Python Language Reference documents the language Python.
@@ -5723,6 +5846,40 @@ the Python Language Reference documents the language Python.
   (`solidus-transparent-p`; the string is in
   `string-display-width-examples`, and the comparison with the crate has
   the seven strings, see "Validation").
+- ICU4X and the case closure of a code point.  The documentation of
+  `add_case_closure_to` of the crate `icu_casemap` (versions 2.0.1,
+  2.3.0 and 2.4.0) says that the character itself is not added to the
+  set.  For 50 code points the crate adds it: U+01C5, U+01C8, U+01CB and
+  U+01F2, which are four digraphs in titlecase, and the Georgian letters
+  U+10D0 to U+10FA and U+10FD to U+10FF.  The closure of the library
+  does not have the code point
+  (`member-equal-of-icu-case-closure-code-points`;
+  `tests/icu-case-conversions` has U+01C5 and U+10D0, each of which is
+  its own simple titlecase mapping; the comparison counts the 50, see
+  "Validation").
+- ICU4X and the case closure of a string.  The documentation of
+  `add_string_case_closure_to` of the same crate says that the string
+  itself is not added to the set.  When the string is the full case
+  folding of some code point, the crate adds it: for the string of the
+  two letters f, the set gets U+FB00 LATIN SMALL LIGATURE FF and that
+  string.  It does so for each of the 73 strings that are full case
+  foldings.  The string comes with the case closure of each code point
+  that folds to it, which has that folding
+  (`icu-case-closure-string`).  A set of code points alone, such as the
+  one of the examples of that documentation, does not keep strings and
+  does not show this.  The closure of the library has code points only
+  (`icu-string-case-closure`).
+- ICU4X and the Turkish titlecase of a capital I with a dot above.  In
+  Turkish and in Azerbaijani, the line of `SpecialCasing.txt` for U+0307
+  COMBINING DOT ABOVE with the condition `After_I` removes it in the
+  conversion to lowercase, and so in the conversion to titlecase of the
+  Unicode Standard, in which every character after the first cased one
+  gets its lowercase mapping: U+0049 U+0307 becomes U+0049
+  (`to-titlecase-for-language`), and ICU 76.1, 77.1, 78.3 and 79.1 give
+  that (`ucasemap_toTitle`).  `icu_casemap` 2.0.1, 2.3.0 and 2.4.0 keep
+  the dot when the U+0049 starts the segment: the source code says that
+  this is meant.  The library has both
+  (`turkish-titlecase-dot-above-examples`).
 - `unicode-segmentation` and rule WB3c.  The function
   `split_word_bounds` of the Rust crate `unicode-segmentation`, versions
   1.12.0 and 1.13.3, departs from the rules of UAX #29 after a zero width
@@ -5871,7 +6028,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 3,580 topics.  The books of the
+With this, the library has about 3,680 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -6040,10 +6197,10 @@ data") are computed when their books are included: computing the 135
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.09
 seconds and allocates 61 MB.  Including `top` takes about 10 seconds, of
 which about 4 go to the data books, and the certificates of the library
-take about 71 MB.
+take about 72 MB.
 
-Certifying all the 373 books from scratch, the tests and the generated
-tables included, takes about thirteen minutes with two jobs
+Certifying all the 376 books from scratch, the tests and the generated
+tables included, takes about fourteen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about twenty to thirty-five seconds each:
 `script-tables` (the type of the scripts is a tagged sum with 179 cases),

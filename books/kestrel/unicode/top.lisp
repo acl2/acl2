@@ -178,6 +178,7 @@
 (include-book "case-sensitive")
 (include-book "segment-starter")
 (include-book "normalization-form-inert")
+(include-book "icu-case-conversions")
 (include-book "coverage")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -504,6 +505,24 @@
       and of how they relate to the inert code points above:
       see @(see case-sensitive), @(see segment-starters)
       and @(see inert-under-normalization-forms).")
+    (xdoc::li
+     "The case conversions that [ICU4X] has
+      and the Unicode Standard does not define:
+      the uppercase for Greek, which removes the accents
+      and keeps or adds a dialytika between two vowels,
+      with the proof that it is the default uppercase
+      on a string without Greek letters;
+      the titlecase of the Dutch IJ;
+      the uppercase and the titlecase for Armenian
+      of the ligature ech yiwn;
+      the titlecase of one segment of text, with its options
+      for where the segment starts
+      and for whether the rest is made lowercase;
+      and the case closure of a code point and of a string,
+      with the proof that a code point is in the closure of another
+      exactly when the two are different
+      and have the same simple case folding:
+      see @(see icu-case-conversions).")
     (xdoc::li
      "The @('Joining_Type') property,
       which says how characters join with their neighbors
@@ -1087,6 +1106,14 @@
       @('kestrel/unicode/turkic-case-folding')
       for @(tsee to-turkic-casefold) and @(tsee to-turkic-simple-casefold),
       which loads @('case-folding') and @('normalization');
+      @('kestrel/unicode/icu-case-conversions')
+      for @(tsee icu-to-uppercase), @(tsee icu-to-lowercase),
+      @(tsee icu-titlecase-segment),
+      @(tsee icu-case-closure-code-points)
+      and @(tsee icu-string-case-closure),
+      which loads @('tailored-case-conversions'), @('case-folding'),
+      @('kestrel/unicode/simple-loose-matches'), @('decompositions'),
+      @('scripts') and @('general-category');
       @('kestrel/unicode/case-folding-by-case-mappings')
       for @(tsee to-simple-lowercase-of-uppercase),
       which loads @('case-folding');
@@ -1396,7 +1423,8 @@
      the Rust crates that the Rust compiler uses,
      the standard library of Rust,
      the standard library of Python, the ICU library,
-     and, for the properties of characters, the ICU4X library.
+     and, for the properties of characters, the simple case mappings
+     and the case closures, the ICU4X library.
      The tools for that are in the @('validation') directory,
      and the file @('README.md') says how to run them
      and what was compared.
@@ -1414,6 +1442,8 @@
      with those of the ICU library and of a Rust crate,
      the widths of random strings on a display
      with those of a Rust crate,
+     the case conversions and the case foldings of strings
+     with those of the ICU4X library,
      the compatibility properties of regular expressions,
      the code points that match without regard to case
      and the lines of random texts
@@ -1508,9 +1538,26 @@
      and @('NFD_Inert'), @('NFC_Inert'), @('NFKD_Inert')
      and @('NFKC_Inert') (see @(see inert-under-normalization-forms)).")
    (xdoc::p
+    "[ICU4X] refers to the component for case mapping of ICU4X,
+     a library of the Unicode Consortium
+     for the Rust programming language: the crate "
+    (xdoc::ahref "https://docs.rs/icu_casemap/2.4.0/icu_casemap/"
+                 "@('icu_casemap')")
+    ", in its versions 2.3.0 and 2.4.0,
+     whose data are for Unicode 17.0.0 and 18.0.0.
+     Its documentation describes its operations
+     and gives examples of them;
+     the rules for Greek, for Dutch and for Armenian
+     are in its source code,
+     which for the uppercase of Greek refers to the page "
+    (xdoc::ahref "https://icu.unicode.org/design/case/greek-upper"
+                 "Greek Upper")
+    " of the design documents of ICU.
+     See @(see icu-case-conversions).")
+   (xdoc::p
     "Each topic of this library says where its definitions come from:
      a document of Unicode, a Request for Comments, [XML], [POSIX],
-     or one of the three libraries above, cited as above;
+     or one of the four libraries above, cited as above;
      or this library itself, for a notion of its own,
      and then the topic says so.
      Where a function, a type, or a section of theorems or examples
@@ -1587,6 +1634,7 @@
                     line-break-property
                     vertical-orientation-property
                     grapheme-link
+                    icu-case-conversions
                     case-sensitive
                     emoji-sequences
                     variation-sequences
