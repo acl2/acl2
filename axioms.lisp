@@ -22926,28 +22926,63 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
 ; are event functions (like encapsulate-fn).  We also include at the functions
 ; that call any in this group of function, etc.  Note that even though ld-fn
 ; isn't an event function, we exclude it because sometimes there is a reason
-; for a user to call ld.  Is that safe?  We hope so!  Also note that even
-; though table-fn1 isn't an event function but calls install-event, it is
-; invoked by calling the macro, theory-invariant; but table-fn1 seems safe for
-; users to call, since it is the essence of table-fn.
+; for a user to call ld.  Is that safe?  We hope so!  Table-fn1 was formerly
+; omitted because it was invoked by calling the macro theory-invariant, but
+; that macro now generates a call of theory-invariant-fn.  We include table-fn1
+; and other functions, such as put-induction-info, that install a world built
+; from one passed to them, since a caller could pass a world in which, say, nil
+; is a theorem.  We omit chk-acceptable-defuns and chk-acceptable-defuns1,
+; which some community books call; instead, chk-acceptable-defuns1 checks that
+; it is given the installed world.  See community book
+; books/system/tests/install-caller-supplied-world.lisp.
 
     install-event
     defuns-fn1
     process-embedded-events
     encapsulate-pass-2
     include-book-fn1
+
+; Eval-clause-processor calls set-w!, but more importantly, it evaluates a term
+; using the live state, relying on the checks made by translate when that term
+; was produced from a :clause-processor hint, for example on changes to
+; untouchable state globals.  The same holds for eval-clause-processor@par
+; (for ACL2(p)).  See community book
+; books/system/tests/eval-clause-processor-untouchable.lisp.
+
+    eval-clause-processor eval-clause-processor@par
+
 ;   defabsstobj-fn1 ; called by defabsstobj-missing-events; seems safe
     maybe-add-command-landmark
     ubt-ubu-fn1
     install-event-defuns      ; calls install-event
     defthm-fn1                ; calls install-event
     defuns-fn0                ; calls defuns-fn1
+    prove-termination-non-recursive ; calls update-w
+    put-induction-info ; calls update-w
+    putprop-type-prescription-lst ; calls update-w
+    guess-and-putprop-type-prescription-lst-for-clique ; calls update-w
+    guess-and-putprop-type-prescription-lst-for-clique-step ; calls update-w
+    put-defattach-props ; calls set-w
+    table-fn1 ; calls install-event
+    include-book-install-event ; calls install-event
+    certify-book-step-3+ ; calls set-w
     ld-read-eval-print        ; calls maybe-add-command-landmark
     ld-read-eval-print-simple ; calls maybe-add-command-landmark
     ld-loop                   ; calls ld-read-eval-print
     ld-loop-simple            ; calls ld-read-eval-print-simple
     ld-fn-body                ; calls ld-loop
     ld-fn0 ld-fn1             ; both call ld-fn-body
+
+; Xtrans-eval calls set-w!, but more importantly, when its trans-flg argument
+; is nil it evaluates a term using the live state without translating that
+; term, so none of the checks made by translate apply, for example on changes
+; to untouchable state globals.  The next two functions (and the @par versions,
+; for ACL2(p)) call xtrans-eval in that way on a term from a hint that they are
+; given.  See community book books/system/tests/xtrans-eval-untouchable.lisp.
+
+    xtrans-eval xtrans-eval-with-ev-w xtrans-eval@par
+    eval-and-translate-hint-expression eval-and-translate-hint-expression@par
+    apply-override-hint1 apply-override-hint1@par
 
 ; End of functions leading to calls of set-w
 

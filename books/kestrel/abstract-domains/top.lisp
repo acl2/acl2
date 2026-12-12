@@ -10,7 +10,7 @@
 
 (include-book "xdoc/constructors" :dir :system)
 
-(include-book "intervals/top")
+(include-book "intervals/doc")
 (include-book "3vl/doc")
 (include-book "4vl/doc")
 

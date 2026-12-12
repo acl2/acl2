@@ -34,6 +34,8 @@
 (include-book "ideographic-description")
 (include-book "decomposition-type")
 (include-book "range-operations")
+(include-book "compatibility-properties")
+(include-book "line-boundaries")
 
 (local (include-book "std/lists/top" :dir :system)) ; for more DEFLIST theorems
 
@@ -160,6 +162,18 @@
       and an ideographic code point that has a mapping
       is mapped to one code point that has @('Unified_Ideograph').
       See @(see ideograph-decompositions)."))
+   (xdoc::p
+    "About the compatibility properties of [UTS #18, Annex C]
+     (see @(see compatibility-properties)):")
+   (xdoc::ul
+    (xdoc::li
+     "The property @('word') and @('ID_Continue')
+      have all but 162 of their code points in common,
+      the same 162 in every supported version.
+      The standard @('digit') is the decimal digits,
+      and @('blank') is the code points that have @('White_Space')
+      and are not a newline sequence of [UTS #18, Section 1.6].
+      See @(see compatibility-properties-and-other-properties)."))
    (xdoc::p
     "These are proved by evaluation on the tables, for each version:
      so adding a version checks them for that version,
@@ -1656,3 +1670,332 @@
     :enable (identifier-allowed-p
              nfkc-quick-check
              not-code-point-in-ranges-p-when-ranges-disjoint-from-ranges-p)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection compatibility-properties-and-other-properties
+  :short "Theorems that relate the compatibility properties
+          of [UTS #18, Annex C] to @('ID_Continue'),
+          to the decimal digits and to the newline sequences."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The compatibility property @('word')
+     (see @(tsee has-compatibility-property-p))
+     is what a regular expression matches with @('\\w'),
+     and @('ID_Continue') (see @(tsee id-continue-p))
+     is the code points that can continue an identifier.
+     The two are close, and they differ on 162 code points,
+     the same in every supported version:")
+   (xdoc::ul
+    (xdoc::li
+     "18 code points have @('ID_Continue') and do not have @('word')
+      (see @(tsee id-continue-not-compatibility-word-ranges)).
+      They are the code points of @('Other_ID_Start')
+      and of @('Other_ID_Continue') except four:
+      U+1885 and U+1886, which are nonspacing marks,
+      and U+200C and U+200D, which are the join controls.
+      Sixteen of the 18 have @('XID_Continue') too;
+      the other two are U+309B and U+309C.")
+    (xdoc::li
+     "144 code points have @('word') and do not have @('ID_Continue')
+      (see @(tsee compatibility-word-not-id-continue-ranges)).
+      They are the 13 enclosing marks,
+      130 letters in circles or in squares, which are symbols
+      that have @('Alphabetic'),
+      and U+2E2F VERTICAL TILDE, a modifier letter
+      that has @('Pattern_Syntax')."))
+   (xdoc::p
+    "So @('word') is given in terms of @('ID_Continue')
+     by the theorem
+     @('has-compatibility-property-p-of-word-in-terms-of-id-continue-p'),
+     in both variants.")
+   (xdoc::p
+    "The standard @('digit') is the decimal digits
+     of @(tsee decimal-digit-p),
+     which come from the numeric fields of the file @('UnicodeData.txt').
+     [UTS #18, RL1.4] says that this is the same
+     as the code points whose @('Numeric_Type') is @('Decimal'):
+     that is the theorem
+     @('decimal-digit-p-in-terms-of-code-point-numeric-type')
+     of the numeric properties.")
+   (xdoc::p
+    "[UTS #18, Annex C] gives a second formulation of @('blank'),
+     as the code points that have @('White_Space') without seven of them.
+     The seven are the code points that are a newline sequence
+     by themselves (see @(tsee newline-character-p)),
+     all of which have @('White_Space').
+     Two of the seven are given by their @('General_Category'):
+     U+2028 is the one code point
+     whose category is @('Line_Separator') (@('Zl')),
+     and U+2029 the one whose category is
+     @('Paragraph_Separator') (@('Zp'))."))
+
+  (define id-continue-not-compatibility-word-ranges ()
+    :returns (ranges range-listp)
+    :short "The 18 code points that have @('ID_Continue')
+            and do not have the compatibility property @('word')."
+    (list (range #x00B7 #x00B7)     ; MIDDLE DOT
+          (range #x0387 #x0387)     ; GREEK ANO TELEIA
+          (range #x1369 #x1371)     ; ETHIOPIC DIGIT ONE to NINE
+          (range #x19DA #x19DA)     ; NEW TAI LUE THAM DIGIT ONE
+          (range #x2118 #x2118)     ; SCRIPT CAPITAL P
+          (range #x212E #x212E)     ; ESTIMATED SYMBOL
+          (range #x309B #x309C)     ; two KATAKANA-HIRAGANA sound marks
+          (range #x30FB #x30FB)     ; KATAKANA MIDDLE DOT
+          (range #xFF65 #xFF65))    ; HALFWIDTH KATAKANA MIDDLE DOT
+    ///
+    (in-theory (disable (:e id-continue-not-compatibility-word-ranges))))
+
+  (define compatibility-word-not-id-continue-ranges ()
+    :returns (ranges range-listp)
+    :short "The 144 code points that have the compatibility property
+            @('word') and do not have @('ID_Continue')."
+    (list (range #x0488 #x0489)     ; two enclosing marks
+          (range #x1ABE #x1ABE)     ; an enclosing mark
+          (range #x20DD #x20E0)     ; four enclosing marks
+          (range #x20E2 #x20E4)     ; three enclosing marks
+          (range #x24B6 #x24E9)     ; 52 letters in circles
+          (range #x2E2F #x2E2F)     ; VERTICAL TILDE
+          (range #xA670 #xA672)     ; three enclosing marks
+          (range #x1F130 #x1F149)   ; 26 letters in squares
+          (range #x1F150 #x1F169)   ; 26 letters in circles
+          (range #x1F170 #x1F189))  ; 26 letters in squares
+    ///
+    (in-theory (disable (:e compatibility-word-not-id-continue-ranges))))
+
+  (defrulel compatibility-word-and-id-continue-at-fixes
+    (b* ((variant (compatibility-variant-fix variant))
+         (ver (version-fix ver))
+         (word (compatibility-property-ranges (compatibility-property-word)
+                                              variant
+                                              ver))
+         (id-continue (id-continue-ranges ver)))
+      (and (equal (ranges-difference id-continue word)
+                  (id-continue-not-compatibility-word-ranges))
+           (equal (ranges-difference word id-continue)
+                  (compatibility-word-not-id-continue-ranges))
+           (equal (range-list-size
+                   (id-continue-not-compatibility-word-ranges))
+                  18)
+           (equal (range-list-size
+                   (compatibility-word-not-id-continue-ranges))
+                  144)
+           (equal (id-continue-not-compatibility-word-ranges)
+                  (ranges-difference
+                   (ranges-union (other-id-start-ranges ver)
+                                 (other-id-continue-ranges ver))
+                   (list (range #x1885 #x1886)
+                         (range #x200C #x200D))))
+           (ranges-within-ranges-p
+            (list (range #x1885 #x1886))
+            (general-category-ranges (general-category-nonspacing-mark)
+                                     ver))
+           (equal (ranges-intersection
+                   (id-continue-not-compatibility-word-ranges)
+                   (id-continue-not-xid-continue-ranges))
+                  (list (range #x309B #x309C)))
+           (equal (compatibility-word-not-id-continue-ranges)
+                  (ranges-union
+                   (general-category-ranges (general-category-enclosing-mark)
+                                            ver)
+                   (list (range #x24B6 #x24E9)
+                         (range #x2E2F #x2E2F)
+                         (range #x1F130 #x1F149)
+                         (range #x1F150 #x1F169)
+                         (range #x1F170 #x1F189))))
+           (equal (range-list-size
+                   (general-category-ranges (general-category-enclosing-mark)
+                                            ver))
+                  13)
+           (ranges-within-ranges-p
+            (list (range #x24B6 #x24E9)
+                  (range #x1F130 #x1F149)
+                  (range #x1F150 #x1F169)
+                  (range #x1F170 #x1F189))
+            (ranges-intersection
+             (general-category-ranges (general-category-other-symbol) ver)
+             (alphabetic-ranges ver)))
+           (ranges-within-ranges-p
+            (list (range #x2E2F #x2E2F))
+            (ranges-intersection
+             (general-category-ranges (general-category-modifier-letter) ver)
+             (pattern-syntax-ranges ver)))))
+    :rule-classes nil
+    :enable (compatibility-variant-fix-in-terms-of-case
+             version-fix-in-terms-of-version-case
+             (:e id-continue-not-compatibility-word-ranges)
+             (:e compatibility-word-not-id-continue-ranges)))
+
+  (defrule compatibility-word-and-id-continue
+    (b* ((word (compatibility-property-ranges (compatibility-property-word)
+                                              variant
+                                              ver))
+         (id-continue (id-continue-ranges ver)))
+      (and (equal (ranges-difference id-continue word)
+                  (id-continue-not-compatibility-word-ranges))
+           (equal (ranges-difference word id-continue)
+                  (compatibility-word-not-id-continue-ranges))
+           (equal (range-list-size
+                   (id-continue-not-compatibility-word-ranges))
+                  18)
+           (equal (range-list-size
+                   (compatibility-word-not-id-continue-ranges))
+                  144)
+           (equal (id-continue-not-compatibility-word-ranges)
+                  (ranges-difference
+                   (ranges-union (other-id-start-ranges ver)
+                                 (other-id-continue-ranges ver))
+                   (list (range #x1885 #x1886)
+                         (range #x200C #x200D))))
+           (ranges-within-ranges-p
+            (list (range #x1885 #x1886))
+            (general-category-ranges (general-category-nonspacing-mark)
+                                     ver))
+           (equal (ranges-intersection
+                   (id-continue-not-compatibility-word-ranges)
+                   (id-continue-not-xid-continue-ranges))
+                  (list (range #x309B #x309C)))
+           (equal (compatibility-word-not-id-continue-ranges)
+                  (ranges-union
+                   (general-category-ranges (general-category-enclosing-mark)
+                                            ver)
+                   (list (range #x24B6 #x24E9)
+                         (range #x2E2F #x2E2F)
+                         (range #x1F130 #x1F149)
+                         (range #x1F150 #x1F169)
+                         (range #x1F170 #x1F189))))
+           (equal (range-list-size
+                   (general-category-ranges (general-category-enclosing-mark)
+                                            ver))
+                  13)
+           (ranges-within-ranges-p
+            (list (range #x24B6 #x24E9)
+                  (range #x1F130 #x1F149)
+                  (range #x1F150 #x1F169)
+                  (range #x1F170 #x1F189))
+            (ranges-intersection
+             (general-category-ranges (general-category-other-symbol) ver)
+             (alphabetic-ranges ver)))
+           (ranges-within-ranges-p
+            (list (range #x2E2F #x2E2F))
+            (ranges-intersection
+             (general-category-ranges (general-category-modifier-letter) ver)
+             (pattern-syntax-ranges ver)))))
+    :rule-classes nil
+    :use compatibility-word-and-id-continue-at-fixes)
+
+  (defrulel compatibility-word-ranges-in-terms-of-id-continue-ranges-at-fixes
+    (b* ((variant (compatibility-variant-fix variant))
+         (ver (version-fix ver)))
+      (equal (compatibility-property-ranges (compatibility-property-word)
+                                            variant
+                                            ver)
+             (ranges-union
+              (ranges-difference
+               (id-continue-ranges ver)
+               (id-continue-not-compatibility-word-ranges))
+              (compatibility-word-not-id-continue-ranges))))
+    :rule-classes nil
+    :enable (compatibility-variant-fix-in-terms-of-case
+             version-fix-in-terms-of-version-case
+             (:e id-continue-not-compatibility-word-ranges)
+             (:e compatibility-word-not-id-continue-ranges)))
+
+  (defrulel code-point-in-ranges-p-when-equal-ranges
+    (implies (equal ranges1 ranges2)
+             (equal (code-point-in-ranges-p cp ranges1)
+                    (code-point-in-ranges-p cp ranges2)))
+    :rule-classes nil)
+
+  (defruled has-compatibility-property-p-of-word-in-terms-of-id-continue-p
+    (equal (has-compatibility-property-p
+            cp (compatibility-property-word) variant ver)
+           (or (and (id-continue-p cp ver)
+                    (not (code-point-in-ranges-p
+                          cp (id-continue-not-compatibility-word-ranges))))
+               (code-point-in-ranges-p
+                cp (compatibility-word-not-id-continue-ranges))))
+    :enable id-continue-p
+    :disable ((:e compatibility-property-word))
+    :use (compatibility-word-ranges-in-terms-of-id-continue-ranges-at-fixes
+          (:instance
+           code-point-in-ranges-p-when-equal-ranges
+           (ranges1 (compatibility-property-ranges
+                     (compatibility-property-word) variant ver))
+           (ranges2 (ranges-union
+                     (ranges-difference
+                      (id-continue-ranges ver)
+                      (id-continue-not-compatibility-word-ranges))
+                     (compatibility-word-not-id-continue-ranges))))))
+
+  (defruled has-compatibility-property-p-of-word-when-xid-continue-p
+    (implies (and (xid-continue-p cp ver)
+                  (not (code-point-in-ranges-p
+                        cp (id-continue-not-compatibility-word-ranges))))
+             (has-compatibility-property-p
+              cp (compatibility-property-word) variant ver))
+    :enable has-compatibility-property-p-of-word-in-terms-of-id-continue-p
+    :disable ((:e compatibility-property-word)))
+
+  (defruled has-compatibility-property-p-of-digit-in-terms-of-decimal-digit-p
+    (equal (has-compatibility-property-p cp
+                                         (compatibility-property-digit)
+                                         (compatibility-variant-standard)
+                                         ver)
+           (decimal-digit-p cp ver))
+    :enable (has-compatibility-property-p
+             decimal-digit-p-in-terms-of-general-category))
+
+  (defrule white-space-p-when-newline-character-p
+    (implies (newline-character-p cp)
+             (white-space-p cp ver))
+    :enable (newline-character-p
+             white-space-p-alt-def)
+    :disable white-space-p)
+
+  (defrulel line-and-paragraph-separator-ranges-at-version-fix
+    (b* ((ver (version-fix ver)))
+      (and (equal (general-category-ranges (general-category-line-separator)
+                                           ver)
+                  (list (range #x2028 #x2028)))
+           (equal (general-category-ranges
+                   (general-category-paragraph-separator) ver)
+                  (list (range #x2029 #x2029)))))
+    :rule-classes nil
+    :enable version-fix-in-terms-of-version-case)
+
+  (defruled general-category-line-separator-in-terms-of-code-point
+    (equal (equal (general-category-kind (code-point-general-category cp ver))
+                  :line-separator)
+           (equal (code-point-fix cp) #x2028))
+    :enable (equal-of-general-category-line-separator
+             code-point-in-ranges-p
+             code-point-in-range-p)
+    :disable ((:e general-category-line-separator))
+    :use (line-and-paragraph-separator-ranges-at-version-fix
+          (:instance code-point-in-general-category-ranges
+                     (gc (general-category-line-separator)))))
+
+  (defruled general-category-paragraph-separator-in-terms-of-code-point
+    (equal (equal (general-category-kind (code-point-general-category cp ver))
+                  :paragraph-separator)
+           (equal (code-point-fix cp) #x2029))
+    :enable (equal-of-general-category-paragraph-separator
+             code-point-in-ranges-p
+             code-point-in-range-p)
+    :disable ((:e general-category-paragraph-separator))
+    :use (line-and-paragraph-separator-ranges-at-version-fix
+          (:instance code-point-in-general-category-ranges
+                     (gc (general-category-paragraph-separator)))))
+
+  (defruled has-compatibility-property-p-of-blank-in-terms-of-white-space-p
+    (equal (has-compatibility-property-p
+            cp (compatibility-property-blank) variant ver)
+           (and (white-space-p cp ver)
+                (not (newline-character-p cp))))
+    :enable (compatibility-blank-longer-formulation
+             newline-character-p
+             general-category-line-separator-in-terms-of-code-point
+             general-category-paragraph-separator-in-terms-of-code-point)
+    :disable ((:e compatibility-property-blank))))

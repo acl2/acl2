@@ -168,7 +168,9 @@
                 (subset y1 y0))
            (subset (diff x0 y0)
                    (diff x1 y1)))
-  :enable pick-a-point)
+  :enable pick-a-point
+  :disable (subset-of-diff
+            subset-of-arg1-and-diff))
 
 ;; The free variable is bound by a subset hypothesis on arg2,
 ;; which cardinality-when-subset-linear cannot use directly.

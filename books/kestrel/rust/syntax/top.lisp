@@ -41,6 +41,8 @@
 (include-book "parser")
 (include-book "reserved-lifetimes")
 (include-book "parser-entry-points")
+(include-book "token-tree-printer")
+(include-book "printer")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -143,6 +145,8 @@
      It is tested against the specification:
      on each test, the tree that it returns is grammatical,
      its token trees glue to the input,
+     with the token trees that it holds, such as the argument
+     of a macro invocation, the same as in the input,
      and the parser returns the tree from its own token trees;
      and on thousands of generated types,
      the predicates hold exactly where the parser returns the type
@@ -163,5 +167,21 @@
      (see @(see abstract-syntax-derivations))
      is checked to match the grammar on each test,
      and on each generated type that is grammatical.
-     Printing is future work."))
+     Printing starts from what a print is:
+     a text is a print of tokens when it has those tokens,
+     and a print of a crate when the crate is grammatical
+     and its tokens glue to those of the text;
+     both predicates can be run
+     (see @(see token-tree-printer) and @(see printer)).
+     The printers return a text only after checking that it is a print
+     and that it parses to what was printed,
+     so their round trips hold by construction:
+     the print of a crate parses to the crate,
+     and the crate that it parses to has the same print;
+     a parsed source unit is printed as its text,
+     with its whitespace and its comments,
+     and as the bytes of its file.
+     A crate alone is printed without layout,
+     with a space between two tokens;
+     a printer with layout is future work."))
   :order-subtopics t)

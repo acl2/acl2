@@ -29,7 +29,7 @@
 
 (local (include-book "std/basic/inductions" :dir :system))
 
-(local (include-book "kestrel/abstract-domains/3vl/type" :dir :system))
+(local (include-book "kestrel/abstract-domains/3vl/value" :dir :system))
 (local (include-book "kestrel/abstract-domains/3vl/may-must" :dir :system))
 (local (include-book "kestrel/abstract-domains/3vl/and" :dir :system))
 (local (include-book "kestrel/abstract-domains/3vl/or" :dir :system))

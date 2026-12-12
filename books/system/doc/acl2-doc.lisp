@@ -110411,6 +110411,16 @@ it."
 
  </ul>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug due to
+ permitting the user to call the system function @('eval-clause-processor'),
+ which evaluates a term using the live @(see state) on the assumption that the
+ term was already checked, as for a @(':')@(tsee clause-processor) hint.  For
+ example, a book could thus turn on raw mode (see @(see set-raw-mode)) during
+ its certification, so that its remaining events were not checked.  This
+ function is now untouchable (see @(see push-untouchable)).  For an example,
+ see @(see community-book)
+ @('system/tests/eval-clause-processor-untouchable.lisp').</p>
+
  <p>An additional restriction was added to @(':')@(tsee elim) rules, namely,
  for the general form @('(implies hyp (equiv lhs x))'), all occurrences of
  @('x') in @('hyp') must be @('equiv')-hittable preserving @('iff').  See @(see
@@ -110539,6 +110549,16 @@ it."
  <li>when the second argument of @(tsee defevaluator) is ill-formed.</li>
 
  </ul>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug due to
+ permitting the user to call the system function @('xtrans-eval'), which can
+ evaluate a term using the live @(see state) on the assumption that the term
+ was already checked, as for @(see computed-hints), as well as two system
+ functions that call it on terms from hints that they are given.  For example,
+ a book could thus turn on raw mode (see @(see set-raw-mode)) during its
+ certification, so that its remaining events were not checked.  These functions
+ are now untouchable (see @(see push-untouchable)).  For an example, see @(see
+ community-book) @('system/tests/xtrans-eval-untouchable.lisp').</p>
 
  <p>Fixed many dozens of typos in comments and error messages.</p>
 
@@ -111195,6 +111215,12 @@ it."
  contradiction but instead returned a tau that was contradictory but not the
  canonical tau contradiction.  See @(see community-book)
  @('system/tests/tau-combine-hard-error.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed user code to call certain system functions, such as ones that
+ implement @(tsee defun) and @(tsee table) events, on a logical @(see world) of
+ its choosing, which those functions then installed.  For an example, see @(see
+ community-book) @('system/tests/install-caller-supplied-world.lisp').</p>
 
  <p>Fixed a @(see tau) soundness bug related to the application of signature
  rules.  When we apply a signature rule we have to check that the tau of the
