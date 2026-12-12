@@ -187,31 +187,29 @@
   (xdoc::topstring
    (xdoc::p
     "This is a derived rule of inference:
-     from @($\\phi_1 \\vee \\phi_2$) and @($\\neg\\phi_2$),
-     derive @($\\phi_1$).
+     from @($\\phi_1 \\vee \\phi_2$) and @($\\neg\\phi_1$),
+     derive @($\\phi_2$).
      Given proof trees for the premises,
      we return a proof tree for the conclusion."))
   (b* ((axioms (form-set-fix axioms))
        (form1 (form-fix form1))
        (form2 (form-fix form2))
-       ;; form2 \/ form1, by commutativity:
-       (proof1 (commutativity-proof axioms form1 form2 proof1))
-       ;; form1 \/ ~form2, by expansion:
-       (proof2 (theoremp-proof-expansion axioms form1 (form-not form2) proof2))
-       ;; ~form2 \/ form1, by commutativity:
-       (proof2 (commutativity-proof axioms form1 (form-not form2) proof2))
-       ;; form1 \/ form1, by cut:
-       (proof (theoremp-proof-cut axioms form2 form1 form1 proof1 proof2)))
-    ;; form1, by contraction:
-    (theoremp-proof-contraction axioms form1 proof))
+       ;; form2 \/ ~form1, by expansion:
+       (proof2 (theoremp-proof-expansion axioms form2 (form-not form1) proof2))
+       ;; ~form1 \/ form2, by commutativity:
+       (proof2 (commutativity-proof axioms form2 (form-not form1) proof2))
+       ;; form2 \/ form2, by cut:
+       (proof (theoremp-proof-cut axioms form1 form2 form2 proof1 proof2)))
+    ;; form2, by contraction:
+    (theoremp-proof-contraction axioms form2 proof))
 
   ///
 
   (defret theoremp-proof-validp-of-disjunctive-syllogism-proof
-    (implies (and (formp form1)
+    (implies (and (formp form2)
                   (theoremp-proof-validp proof1 axioms (form-or form1 form2))
-                  (theoremp-proof-validp proof2 axioms (form-not form2)))
-             (theoremp-proof-validp new-proof axioms form1))
+                  (theoremp-proof-validp proof2 axioms (form-not form1)))
+             (theoremp-proof-validp new-proof axioms form2))
     :hints
     (("Goal"
       :in-theory (enable* provability-definition-validp-defs)
@@ -266,12 +264,14 @@
           (list (cons (acl2-lsym "X") (.car (.cons (?x) (?y))))
                 (cons (acl2-lsym "Y") (?x))))
          equal-proof))
+       ;; E = NIL \/ E = T, by commutativity:
+       (e-proof (commutativity-proof axioms e-eq-t e-eq-nil e-proof))
        ;; E /= NIL, which is the axiom CAR-CONS:
        (e-neq-nil-proof (theoremp-proof-from-builtin-term-axiom axioms e))
        ;; E = T, by disjunctive syllogism:
        (e-eq-t-proof
         (disjunctive-syllogism-proof
-         axioms e-eq-t e-eq-nil e-proof e-neq-nil-proof))
+         axioms e-eq-nil e-eq-t e-proof e-neq-nil-proof))
        ;; E = E, by instantiation of reflexivity:
        (e-eq-e-proof
         (theoremp-proof-instantiation
@@ -304,12 +304,19 @@
        (proof
         (theoremp-proof-associativity
          axioms (form-not t-eq-nil) (form-not e-eq-t) e-eq-nil proof))
+       ;; E = NIL \/ (T /= NIL \/ E /= T), by commutativity:
+       (proof
+        (commutativity-proof
+         axioms
+         (form-or (form-not t-eq-nil) (form-not e-eq-t))
+         e-eq-nil
+         proof))
        ;; T /= NIL \/ E /= T, by disjunctive syllogism:
        (proof
         (disjunctive-syllogism-proof
          axioms
-         (form-or (form-not t-eq-nil) (form-not e-eq-t))
          e-eq-nil
+         (form-or (form-not t-eq-nil) (form-not e-eq-t))
          proof
          e-neq-nil-proof))
        ;; E /= T \/ T /= NIL, by commutativity:
