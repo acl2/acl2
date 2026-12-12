@@ -273,6 +273,8 @@
    (high-ok x)
    :verify-guards nil))
 
+(local (comp t)) ; Compile the checks before running them on a million pairs.
+
 (defrulel high-ok-listp-of-integers-from-to
   (high-ok-listp (integers-from-to #xD800 #xDBFF))
   :enable ((:e integers-from-to)))

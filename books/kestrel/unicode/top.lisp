@@ -168,6 +168,18 @@
 (include-book "joining-type-tables")
 (include-book "joining-type")
 (include-book "joining-control-contexts")
+(include-book "joining-group-tables")
+(include-book "joining-group")
+(include-book "line-break-tables")
+(include-book "line-break")
+(include-book "vertical-orientation-tables")
+(include-book "vertical-orientation")
+(include-book "grapheme-link")
+(include-book "case-sensitive")
+(include-book "segment-starter")
+(include-book "normalization-form-inert")
+(include-book "icu-case-conversions")
+(include-book "property-aliases")
 (include-book "coverage")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -464,6 +476,66 @@
       The code points whose @('Joining_Group') is @('Alef') or @('Lam'),
       which the widths of strings use:
       see @(see joining-group-alef-and-lam).")
+    (xdoc::li
+     "The @('Joining_Group') property,
+      which puts the letters of the Arabic script,
+      and of a few scripts written like it,
+      into groups of letters that join in the same way;
+      the @('Line_Break') property,
+      which gives the classes of the Unicode Line Breaking Algorithm,
+      without the algorithm;
+      the @('Vertical_Orientation') property,
+      which gives the orientation of a character,
+      and of a grapheme cluster, in vertical text;
+      and the @('Grapheme_Link') property, which is deprecated,
+      with the proof that it is a value
+      of @('Canonical_Combining_Class'):
+      see @(see joining-group-property), @(see line-break-property),
+      @(see vertical-orientation-property) and @(see grapheme-link).")
+    (xdoc::li
+     "Six properties that [ICU] defines and Unicode does not:
+      the code points that are case sensitive,
+      with the proof that they are the sources and the targets
+      of the case mappings and case foldings;
+      the segment starters,
+      with the proof that they are the starters
+      that no canonical decomposition has after its first code point;
+      and the code points that are inert
+      under each of the four normalization forms,
+      with the proofs of what each form does around them
+      and of how they relate to the inert code points above:
+      see @(see case-sensitive), @(see segment-starters)
+      and @(see inert-under-normalization-forms).")
+    (xdoc::li
+     "The case conversions that [ICU4X] has
+      and the Unicode Standard does not define:
+      the uppercase for Greek, which removes the accents
+      and keeps or adds a dialytika between two vowels,
+      with the proof that it is the default uppercase
+      on a string without Greek letters;
+      the titlecase of the Dutch IJ;
+      the uppercase and the titlecase for Armenian
+      of the ligature ech yiwn;
+      the titlecase of one segment of text, with its options
+      for where the segment starts
+      and for whether the rest is made lowercase;
+      and the case closure of a code point and of a string,
+      with the proof that a code point is in the closure of another
+      exactly when the two are different
+      and have the same simple case folding:
+      see @(see icu-case-conversions).")
+    (xdoc::li
+     "The aliases of the properties and of the values
+      of the enumerated, catalog and binary properties:
+      their short names, their long names and their other aliases,
+      for each supported version,
+      with the loose matching of symbolic values
+      [UAX #44, Section 5.9.3, rule UAX44-LM3],
+      which ignores case, white space, underscores, hyphens
+      and an initial @('is'),
+      and the proof that under it every alias of a property
+      finds that property, and every alias of a value finds that value:
+      see @(see property-aliases).")
     (xdoc::li
      "The @('Joining_Type') property,
       which says how characters join with their neighbors
@@ -941,6 +1013,34 @@
       the part for @(tsee joining-group-alef-p)
       and @(tsee joining-group-lam-p).")
     (xdoc::li
+     "@('kestrel/unicode/joining-group')
+      for @(tsee code-point-joining-group),
+      which loads @('joining-group-alef-lam') and @('joining-type');
+      @('kestrel/unicode/line-break')
+      for @(tsee code-point-line-break),
+      which loads @('line-break-ambiguous')
+      and @('line-break-numeric-quotation');
+      @('kestrel/unicode/vertical-orientation')
+      for @(tsee code-point-vertical-orientation)
+      and @(tsee vertical-orientation-of-cluster),
+      which loads @('general-category');
+      @('kestrel/unicode/grapheme-link')
+      for @(tsee grapheme-link-p),
+      which loads @('combining-classes').")
+    (xdoc::li
+     "@('kestrel/unicode/case-sensitive')
+      for @(tsee case-sensitive-p),
+      which loads @('case-mappings'), @('case-folding')
+      and @('lowercase');
+      @('kestrel/unicode/segment-starter')
+      for @(tsee segment-starter-p),
+      which loads @('composing-pairs') and @('combining-classes');
+      @('kestrel/unicode/normalization-form-inert')
+      for @(tsee nfd-inert-p), @(tsee nfc-inert-p),
+      @(tsee nfkd-inert-p) and @(tsee nfkc-inert-p),
+      which loads @('normalization-inert'), @('quick-check'),
+      @('quick-check-theorems') and @('quick-check-algorithm-theorems').")
+    (xdoc::li
      "@('kestrel/unicode/joining-type')
       for @(tsee code-point-joining-type);
       @('kestrel/unicode/joining-control-contexts')
@@ -1019,6 +1119,19 @@
       @('kestrel/unicode/turkic-case-folding')
       for @(tsee to-turkic-casefold) and @(tsee to-turkic-simple-casefold),
       which loads @('case-folding') and @('normalization');
+      @('kestrel/unicode/icu-case-conversions')
+      for @(tsee icu-to-uppercase), @(tsee icu-to-lowercase),
+      @(tsee icu-titlecase-segment),
+      @(tsee icu-case-closure-code-points)
+      and @(tsee icu-string-case-closure),
+      which loads @('tailored-case-conversions'), @('case-folding'),
+      @('kestrel/unicode/simple-loose-matches'), @('decompositions'),
+      @('scripts') and @('general-category');
+      @('kestrel/unicode/property-aliases')
+      for @(tsee property-with-loose-alias),
+      @(tsee property-value-with-loose-alias)
+      and @(tsee symbolic-value-loose-key),
+      which loads its tables only;
       @('kestrel/unicode/case-folding-by-case-mappings')
       for @(tsee to-simple-lowercase-of-uppercase),
       which loads @('case-folding');
@@ -1327,7 +1440,9 @@
      independent implementations of the same versions of Unicode:
      the Rust crates that the Rust compiler uses,
      the standard library of Rust,
-     the standard library of Python, and the ICU library.
+     the standard library of Python, the ICU library,
+     and, for the properties of characters, the simple case mappings
+     and the case closures, the ICU4X library.
      The tools for that are in the @('validation') directory,
      and the file @('README.md') says how to run them
      and what was compared.
@@ -1345,6 +1460,11 @@
      with those of the ICU library and of a Rust crate,
      the widths of random strings on a display
      with those of a Rust crate,
+     the case conversions and the case foldings of strings
+     with those of the ICU4X library,
+     the names of the values of the properties and their matching
+     with those of the ICU4X library, for the properties
+     whose values have names in it,
      the compatibility properties of regular expressions,
      the code points that match without regard to case
      and the lines of random texts
@@ -1367,7 +1487,8 @@
      [UAX #24] is Unicode Script Property,
      [UAX #29] is Unicode Text Segmentation,
      [UAX #31] is Unicode Identifiers and Syntax,
-     [UAX #44] is the Unicode Character Database
+     [UAX #44] is the Unicode Character Database,
+     [UAX #50] is Unicode Vertical Text Layout
      and [UAX #53] is Unicode Arabic Mark Rendering.
      [UTS #n] refers to the Unicode Technical Standard with that number:
      [UTS #18] is Unicode Regular Expressions,
@@ -1422,9 +1543,42 @@
      For the programs that use the two libraries,
      see @(see unicode-coverage).")
    (xdoc::p
+    "[ICU] refers to the documentation of the properties of characters
+     of the International Components for Unicode,
+     a library of the Unicode Consortium:
+     the file "
+    (xdoc::ahref
+    "https://unicode-org.github.io/icu-docs/apidoc/released/icu4c/uchar_8h.html"
+    "@('unicode/uchar.h')")
+    " of ICU4C, and the function @('isInert')
+     of the class @('Normalizer2') of ICU4C.
+     Six of the properties that the file describes
+     are not properties of Unicode:
+     @('Case_Sensitive') (see @(see case-sensitive)),
+     @('Segment_Starter') (see @(see segment-starters)),
+     and @('NFD_Inert'), @('NFC_Inert'), @('NFKD_Inert')
+     and @('NFKC_Inert') (see @(see inert-under-normalization-forms)).")
+   (xdoc::p
+    "[ICU4X] refers to the component for case mapping of ICU4X,
+     a library of the Unicode Consortium
+     for the Rust programming language: the crate "
+    (xdoc::ahref "https://docs.rs/icu_casemap/2.4.0/icu_casemap/"
+                 "@('icu_casemap')")
+    ", in its versions 2.3.0 and 2.4.0,
+     whose data are for Unicode 17.0.0 and 18.0.0.
+     Its documentation describes its operations
+     and gives examples of them;
+     the rules for Greek, for Dutch and for Armenian
+     are in its source code,
+     which for the uppercase of Greek refers to the page "
+    (xdoc::ahref "https://icu.unicode.org/design/case/greek-upper"
+                 "Greek Upper")
+    " of the design documents of ICU.
+     See @(see icu-case-conversions).")
+   (xdoc::p
     "Each topic of this library says where its definitions come from:
      a document of Unicode, a Request for Comments, [XML], [POSIX],
-     or one of the two libraries above, cited as above;
+     or one of the four libraries above, cited as above;
      or this library itself, for a notion of its own,
      and then the topic says so.
      Where a function, a type, or a section of theorems or examples
@@ -1481,6 +1635,7 @@
                     bidirectional-algorithm
                     names
                     name-aliases
+                    property-aliases
                     code-point-labels
                     code-point-types
                     grapheme-cluster-boundaries
@@ -1497,6 +1652,12 @@
                     display-width
                     joining-group-alef-and-lam
                     joining-type-property
+                    joining-group-property
+                    line-break-property
+                    vertical-orientation-property
+                    grapheme-link
+                    icu-case-conversions
+                    case-sensitive
                     emoji-sequences
                     variation-sequences
                     tables))
@@ -1617,4 +1778,7 @@
                     indic-syllabic-category-tables
                     east-asian-width-tables
                     joining-type-tables
+                    joining-group-tables
+                    line-break-tables
+                    vertical-orientation-tables
                     name-tables))

@@ -2829,6 +2829,14 @@ fn f() {}")
                 acc)))
       (gen-derivation-failures (cdr types) acc))))
 
+; The two functions above recur once for each generated type.
+; GCL runs the functions of the book that it certifies interpreted
+; until they are compiled, and a recursion of that depth exhausts its stacks:
+; (comp t) compiles them (on the Lisps that compile every definition,
+; it does nothing).
+
+(comp t)
+
 (assert-event (> (len (gen-types)) 15000))
 
 (assert-event (null (gen-mismatches (gen-types) nil)))

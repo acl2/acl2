@@ -149,6 +149,30 @@
       and that the conversions for Azerbaijani are those for Turkish:
       see @(see tailored-case-conversions) and @(see casing-contexts).")
     (xdoc::li
+     "The case conversions of [ICU4X]
+      that are not in the Unicode Standard:
+      the uppercase for Greek, the titlecase of the Dutch IJ,
+      the uppercase and the titlecase for Armenian
+      of U+0587 ARMENIAN SMALL LIGATURE ECH YIWN,
+      the titlecase of one segment of text with its two options,
+      and the case closure of a code point and of a string,
+      with the proofs that the uppercase for Greek
+      of a string without Greek letters is its default uppercase,
+      and that the case closure of a code point
+      has the other code points with the same simple case folding:
+      see @(see icu-case-conversions).")
+    (xdoc::li
+     "The aliases of the properties and of their values,
+      which are the lines of @('PropertyAliases.txt')
+      and @('PropertyValueAliases.txt') [UAX #44, Section 5.8],
+      and the loose matching of symbolic values
+      [UAX #44, Section 5.9.3, rule UAX44-LM3],
+      with the proofs that every alias of a property,
+      and every alias of a value of a property,
+      finds its own line under the loose matching,
+      and that five aliases of values start with @('is'):
+      see @(see property-aliases).")
+    (xdoc::li
      "The simple and full case foldings,
       @('Simple_Case_Folding') and @('Case_Folding'),
       and the case foldings of a string, among them toCasefold
@@ -722,18 +746,63 @@
       with the proofs that its code points are nonspacing marks
       whose combining class is 220 or 230
       and whose script is @('Arabic') or @('Inherited'):
-      see @(see modifier-combining-marks)."))
+      see @(see modifier-combining-marks).")
+    (xdoc::li
+     "@('Joining_Group') [UAX #44, Table 9],
+      with the proof that a code point
+      that is join-causing or transparent is in no joining group:
+      see @(see joining-group-property).")
+    (xdoc::li
+     "@('Line_Break') [UAX #44, Table 9],
+      which gives the classes of [UAX #14], without its algorithm:
+      see @(see line-break-property).")
+    (xdoc::li
+     "@('Vertical_Orientation') [UAX #44, Table 9],
+      with the orientation of a grapheme cluster
+      [UAX #50, Section 3.2.1]:
+      see @(see vertical-orientation-property).")
+    (xdoc::li
+     "@('Grapheme_Link') [UAX #44, Table 9], which is deprecated,
+      with the proof that its code points are those
+      whose @('Canonical_Combining_Class') is 9:
+      see @(see grapheme-link)."))
    (xdoc::p
     "With the properties of case, which are listed above,
      and the emoji properties, which are listed with [UTS #51] below,
      the library has every binary property of [UAX #44, Table 9],
-     in its revision for Unicode 18.0.0, except eight:
+     in its revision for Unicode 18.0.0, except seven:
      @('Composition_Exclusion');
      @('kEH_NoMirror') and @('kEH_NoRotate'),
      which are properties of the Egyptian hieroglyphs;
-     and five that are deprecated,
-     @('Grapheme_Link'), @('Expands_On_NFC'), @('Expands_On_NFD'),
+     and four that are deprecated,
+     @('Expands_On_NFC'), @('Expands_On_NFD'),
      @('Expands_On_NFKC') and @('Expands_On_NFKD').")
+   (xdoc::p
+    "From [ICU], six properties of the ICU library
+     that are not properties of Unicode,
+     each for every supported version:")
+   (xdoc::ul
+    (xdoc::li
+     "@('Case_Sensitive'),
+      with the proof that its code points are those that a case mapping
+      or a case folding changes
+      and those that such a mapping maps a code point to:
+      see @(see case-sensitive).")
+    (xdoc::li
+     "@('Segment_Starter'),
+      with the proof that its code points are the starters
+      that no canonical decomposition has after its first code point,
+      and that none of them composes with a code point before it:
+      see @(see segment-starters).")
+    (xdoc::li
+     "@('NFD_Inert'), @('NFC_Inert'), @('NFKD_Inert') and @('NFKC_Inert'),
+      with the proofs that NFD and NFKD normalize apart
+      what is before and what is after a code point
+      that is inert under them,
+      that NFC and NFKC normalize apart what is before one,
+      and that the code points that are inert under NFKD and NFKC
+      are the inert code points of this library:
+      see @(see inert-under-normalization-forms)."))
    (xdoc::p
     "From [UTS #18], Unicode Regular Expressions,
      the sets of characters and the relations on text
@@ -1131,8 +1200,6 @@
       such as the uppercase of Greek without its accents,
       for which [Unicode, Section 3.13] refers
       to the Common Locale Data Repository;
-      the properties other than @('Joining_Type')
-      that describe how characters join, such as @('Joining_Group');
       the Ideographic Description Sequences
       [Unicode, Section 18.2],
       of which the library has the properties of their characters
@@ -1211,8 +1278,8 @@
       apart from the text whose words are not those of its NFD
       (see @(see word-boundaries-and-grapheme-clusters)).
       Also [UAX #14], line breaking,
-      of which the library has only the classes
-      @('AI'), @('NU') and @('QU') of @('Line_Break').")
+      of which the library has the property @('Line_Break')
+      and not the algorithm.")
     (xdoc::li
      "From [UTS #39]:
       a function that decides whether a string is in
@@ -1264,9 +1331,6 @@
       and the conversions to and from the ASCII form of a label.
       Only its check of the Bidi Rule is modeled.")
     (xdoc::li
-     "The values of @('Joining_Group') other than
-      @('Alef') and @('Lam').")
-    (xdoc::li
      "From [UTS #18]:
       the syntax of regular expressions and their matching over text.
       That is, the notation for code points [UTS #18, RL1.1];
@@ -1283,11 +1347,8 @@
       [UTS #18, Section 2.2.1 and Annex D];
       and the wildcards in the values of properties [UTS #18, RL2.6].
       Of the properties of [UTS #18, RL2.7], the library does not have
-      @('Age'), @('Joining_Group'), @('Vertical_Orientation'),
-      @('Equivalent_Unified_Ideograph')
-      and @('RGI_Emoji_Qualification'),
-      and of @('Line_Break') it has only the classes
-      @('AI'), @('NU') and @('QU').")
+      @('Age'), @('Equivalent_Unified_Ideograph')
+      and @('RGI_Emoji_Qualification').")
     (xdoc::li
      "UTS #10, collation."))
 
@@ -1400,7 +1461,8 @@
       of its checks for strings that look alike [UTS #39],
       the skeleton, the restriction levels
       and the detection of mixed numbers;
-      the properties that are listed under `What is modeled';
+      the properties that are listed under `What is modeled',
+      with the six properties of its own that are listed there;
       and, of its regular expressions,
       the classes for a word character, a digit and a white space
       character, which are the compatibility properties
@@ -1855,8 +1917,26 @@
       measures its lines.
       The crate @('icu') of the project ICU4X
       has normalization, case mappings, properties,
-      the segmentation of text and collation;
-      what is said of ICU under C holds of it."))
+      the segmentation of text and collation,
+      and components that follow
+      the Common Locale Data Repository.
+      This library has every property
+      of its component @('properties'), in its version 2.4.0,
+      with the names of the values of the properties
+      and their matching, exact and loose
+      (see @(see property-aliases)).
+      The loose matching of that component has no rule
+      for an initial @('is'): it is
+      @(tsee property-value-with-alias-key).
+      It has every operation of its component @('casemap'),
+      in its versions 2.3.0 and 2.4.0:
+      the conversions of strings to uppercase and to lowercase
+      for a language, the titlecase of a segment,
+      the case foldings, the simple case mappings
+      and the case closures
+      (see @(see icu-case-conversions), @(see case-folding)
+      and @(see turkic-case-folding)).
+      For the rest, what is said of ICU under C holds of it."))
 
    (xdoc::h4 "Scheme")
    (xdoc::ul

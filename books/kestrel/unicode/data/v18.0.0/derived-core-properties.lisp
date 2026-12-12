@@ -740,6 +740,17 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; Grapheme_Link: 58 ranges, 69 code points.
+; They are the ranges of Unicode 17.0.0.
+
+(defconst *grapheme-link-v18.0.0*
+  *grapheme-link-v17.0.0*)
+
+(assert-event (equal (len *grapheme-link-v18.0.0*) 58))
+(assert-event (equal (range-list-size *grapheme-link-v18.0.0*) 69))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; Indic_Conjunct_Break=Linker: 22 ranges, 23 code points.
 ; They are the code points that have it in Unicode 17.0.0,
 ; without those that lose it (0 ranges) and with those that gain it

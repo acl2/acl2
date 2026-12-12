@@ -76,6 +76,10 @@
       "sha256": "53d614508e2a0b2305a8aa21cd60d993de9326cdf65993660dfcce4503548583",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/PropList.txt"
     },
+    "PropertyAliases.txt": {
+      "sha256": "33a9f2266ad6b8e8de05c0ea3dfac411ac62cf8839ff1c94057471e4c5f6a2b3",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/PropertyAliases.txt"
+    },
     "PropertyValueAliases.txt": {
       "sha256": "440fd3e5460b9bfe31da67b6f923992e1989d31fe2ed91e091c4b8f8e2620bf9",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/PropertyValueAliases.txt"
@@ -99,6 +103,10 @@
     "UnicodeData.txt": {
       "sha256": "ff58e5823bd095166564a006e47d111130813dcf8bf234ef79fa51a870edb48f",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/UnicodeData.txt"
+    },
+    "VerticalOrientation.txt": {
+      "sha256": "24ac1474554eb55c85ace5c16d551535a8c52cdc2f4c13cf68c3839214339bbe",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/VerticalOrientation.txt"
     },
     "auxiliary/GraphemeBreakProperty.txt": {
       "sha256": "c29360bd6f7132811d701d29069541e827eb44bfc4c8fbde8c370d6982689dc1",
@@ -266,6 +274,10 @@
       "sha256": "130dcddcaadaf071008bdfce1e7743e04fdfbc910886f017d9f9ac931d8c64dd",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/PropList.txt"
     },
+    "PropertyAliases.txt": {
+      "sha256": "4441f573caf952ffece1d7c892e7715bd7136dfc26f96eb6f268bf1e474715fb",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/PropertyAliases.txt"
+    },
     "PropertyValueAliases.txt": {
       "sha256": "64e9a5f76f7a1e8b5a47d6a1f9a26522a251208f5276bdfa1559dac7cf2e827a",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/PropertyValueAliases.txt"
@@ -289,6 +301,10 @@
     "UnicodeData.txt": {
       "sha256": "2e1efc1dcb59c575eedf5ccae60f95229f706ee6d031835247d843c11d96470c",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/UnicodeData.txt"
+    },
+    "VerticalOrientation.txt": {
+      "sha256": "dcef09c3fb24d356b042569c328ec341efc5b53447700d799f2fb4834c3cd3cd",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/VerticalOrientation.txt"
     },
     "auxiliary/GraphemeBreakProperty.txt": {
       "sha256": "d6b51d1d2ae5c33b451b7ed994b48f1f4dc62b2272a5831e7fd418514a6bae89",
@@ -456,6 +472,10 @@
       "sha256": "f438f532e8737bb8a2702126cdf9c4af5e357c58c7acf9d9eb2fc7c1a1d955d6",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/PropList.txt"
     },
+    "PropertyAliases.txt": {
+      "sha256": "83b8df695f9da543dba02b0be2b8bd72f0b52836ad264be113c6d285021ef025",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/PropertyAliases.txt"
+    },
     "PropertyValueAliases.txt": {
       "sha256": "06c4c8eaf7b0bf34abe73b113da1215bd784ac254d4c223600b90267caa4bbbd",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/PropertyValueAliases.txt"
@@ -479,6 +499,10 @@
     "UnicodeData.txt": {
       "sha256": "0736451de439ae7baf1425136617da495e09ee5afbe6e394374db7009ea08950",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/UnicodeData.txt"
+    },
+    "VerticalOrientation.txt": {
+      "sha256": "0803e09669d7aa7137de678e55b848bd418c6632694fa1b05f0b40941103c748",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/VerticalOrientation.txt"
     },
     "auxiliary/GraphemeBreakProperty.txt": {
       "sha256": "0839dcb79e4ac639ecd538b1abf7c9d22e3f9dd265b7e182d33627aa4d75b45a",

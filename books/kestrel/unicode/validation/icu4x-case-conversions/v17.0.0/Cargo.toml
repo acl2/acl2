@@ -1,0 +1,30 @@
+# Unicode Library
+#
+# Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+#
+# License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+#
+# Author: Eric McCarthy (bendyarm on GitHub)
+
+# The crate of ICU4X for case mapping, at the version
+# whose data are for Unicode 17.0.0.
+#
+#   icu_casemap 2.3.0   with icu_casemap_data 2.3.0
+#
+# The crate does not say which version of Unicode its data are for;
+# the program checks it (see ../src/main.rs).
+
+[package]
+name = "icu4x-case-conversions-v17-0-0"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "case-conversions"
+path = "../src/main.rs"
+
+[dependencies]
+icu_casemap = "=2.3.0"
+icu_casemap_data = "=2.3.0"
+icu_locale_core = "2"

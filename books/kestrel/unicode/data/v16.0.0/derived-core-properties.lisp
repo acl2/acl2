@@ -9901,6 +9901,73 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; Grapheme_Link: 58 ranges, 69 code points.
+
+(defconsts *grapheme-link-v16.0.0*
+  (list (range #x094D #x094D)
+        (range #x09CD #x09CD)
+        (range #x0A4D #x0A4D)
+        (range #x0ACD #x0ACD)
+        (range #x0B4D #x0B4D)
+        (range #x0BCD #x0BCD)
+        (range #x0C4D #x0C4D)
+        (range #x0CCD #x0CCD)
+        (range #x0D3B #x0D3C)
+        (range #x0D4D #x0D4D)
+        (range #x0DCA #x0DCA)
+        (range #x0E3A #x0E3A)
+        (range #x0EBA #x0EBA)
+        (range #x0F84 #x0F84)
+        (range #x1039 #x103A)
+        (range #x1714 #x1715)
+        (range #x1734 #x1734)
+        (range #x17D2 #x17D2)
+        (range #x1A60 #x1A60)
+        (range #x1B44 #x1B44)
+        (range #x1BAA #x1BAB)
+        (range #x1BF2 #x1BF3)
+        (range #x2D7F #x2D7F)
+        (range #xA806 #xA806)
+        (range #xA82C #xA82C)
+        (range #xA8C4 #xA8C4)
+        (range #xA953 #xA953)
+        (range #xA9C0 #xA9C0)
+        (range #xAAF6 #xAAF6)
+        (range #xABED #xABED)
+        (range #x10A3F #x10A3F)
+        (range #x11046 #x11046)
+        (range #x11070 #x11070)
+        (range #x1107F #x1107F)
+        (range #x110B9 #x110B9)
+        (range #x11133 #x11134)
+        (range #x111C0 #x111C0)
+        (range #x11235 #x11235)
+        (range #x112EA #x112EA)
+        (range #x1134D #x1134D)
+        (range #x113CE #x113D0)
+        (range #x11442 #x11442)
+        (range #x114C2 #x114C2)
+        (range #x115BF #x115BF)
+        (range #x1163F #x1163F)
+        (range #x116B6 #x116B6)
+        (range #x1172B #x1172B)
+        (range #x11839 #x11839)
+        (range #x1193D #x1193E)
+        (range #x119E0 #x119E0)
+        (range #x11A34 #x11A34)
+        (range #x11A47 #x11A47)
+        (range #x11A99 #x11A99)
+        (range #x11C3F #x11C3F)
+        (range #x11D44 #x11D45)
+        (range #x11D97 #x11D97)
+        (range #x11F41 #x11F42)
+        (range #x1612F #x1612F)))
+
+(assert-event (equal (len *grapheme-link-v16.0.0*) 58))
+(assert-event (equal (range-list-size *grapheme-link-v16.0.0*) 69))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; Indic_Conjunct_Break=Linker: 6 ranges, 6 code points.
 
 (defconsts *indic-conjunct-break-linker-v16.0.0*

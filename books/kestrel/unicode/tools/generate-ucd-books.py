@@ -64,9 +64,8 @@ What is read, and how:
     @missing line overrides an earlier one for the range it names.
     Binary properties have no @missing lines; their default is "no".
 
-  * Every property of PropList.txt is written, and every property of
-    DerivedCoreProperties.txt except Grapheme_Link, which is deprecated.
-    The script stops on a property of either file that it does not
+  * Every property of PropList.txt and of DerivedCoreProperties.txt is
+    written.  The script stops on a property of either file that it does not
     know, which a later version of Unicode can add.
 
   * In UnicodeData.txt, a pair of lines whose names end in ", First>" and
@@ -237,6 +236,7 @@ UCD_FILES = {
     "LineBreak.txt": True,
     "extracted/DerivedJoiningType.txt": True,
     "ArabicShaping.txt": True,
+    "VerticalOrientation.txt": True,
     "StandardizedVariants.txt": True,
     "emoji/emoji-variation-sequences.txt": True,
     "uts51/emoji-sequences.txt": True,
@@ -247,7 +247,8 @@ UCD_FILES = {
     "NamedSequences.txt": True,
     "CompositionExclusions.txt": False,
     "extracted/DerivedBinaryProperties.txt": False,
-    "PropertyValueAliases.txt": False,
+    "PropertyAliases.txt": True,
+    "PropertyValueAliases.txt": True,
 }
 
 # Hangul syllables (Unicode Standard, Section 3.12).  Their canonical
@@ -310,6 +311,17 @@ EAST_ASIAN_WIDTHS = ["F", "H", "W", "Na", "A", "N"]
 # constructors of the ACL2 type east-asian-width.
 EAST_ASIAN_WIDTH_NAMES = {"F": "fullwidth", "H": "halfwidth", "W": "wide",
                           "Na": "narrow", "A": "ambiguous", "N": "neutral"}
+
+# The values of Vertical_Orientation, with the short names that
+# VerticalOrientation.txt uses, in the order of the header of that file;
+# R (Rotated) is the default.
+VERTICAL_ORIENTATIONS = ["U", "R", "Tu", "Tr"]
+
+# The long names of those values, in lower case and with hyphens, which name
+# the constructors of the ACL2 type vertical-orientation.
+VERTICAL_ORIENTATION_NAMES = {"U": "upright", "R": "rotated",
+                              "Tu": "transformed-upright",
+                              "Tr": "transformed-rotated"}
 
 # The values of Joining_Type, with the short names that the data lines of
 # extracted/DerivedJoiningType.txt use, in the order of ArabicShaping.txt;
@@ -614,6 +626,27 @@ def parse_value_aliases(source):
         for alias in names:
             aliases[(prop, alias)] = names
     return aliases
+
+
+def parse_alias_lines(source):
+    """The lines of PropertyAliases.txt or PropertyValueAliases.txt, each
+    a list of its fields.  A field has letters, digits, underscores,
+    hyphens and full stops only: the generated book writes it as a
+    string of ACL2."""
+    result = []
+    for number, line in enumerate(source.lines, start=1):
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        fields = [f.strip() for f in line.split(";")]
+        if len(fields) < 2:
+            die("%s:%d: fewer than two fields" % (source.relpath, number))
+        for field in fields:
+            if not re.match(r"^[A-Za-z0-9_.-]+$", field):
+                die("%s:%d: unexpected field %r"
+                    % (source.relpath, number, field))
+        result.append(fields)
+    return result
 
 
 def parse_unicode_data(source):
@@ -1485,16 +1518,15 @@ def book_derived_core_properties(version, sources):
              "Case_Ignorable", "Changes_When_Lowercased",
              "Changes_When_Uppercased", "Changes_When_Titlecased",
              "Changes_When_Casemapped", "Changes_When_Casefolded",
-             "Math", "Grapheme_Base"]
+             "Math", "Grapheme_Base", "Grapheme_Link"]
     for name in names:
         book.rule()
         book.range_list(name.lower().replace("_", "-"),
                         binary_property(source, parsed, name), name)
-    # Grapheme_Link is deprecated (UAX #44, Table 1) and is not written.
     check_properties(source, parsed,
                      ["XID_Start", "XID_Continue",
                       "Default_Ignorable_Code_Point", "InCB"] + names,
-                     ["Grapheme_Link"])
+                     [])
     incb = enumerated_property(source, parsed, "InCB")
     if set(incb) != {"None", "Linker", "Consonant", "Extend"}:
         die("%s: the values of InCB are not None, Linker, Consonant"
@@ -2915,65 +2947,254 @@ def book_joining_type(version, sources):
     return book
 
 
+def value_names(sources, prop):
+    """The values of an enumerated property in PropertyValueAliases.txt:
+    a list of (short name, long name), in file order."""
+    aliases = parse_value_aliases(sources["PropertyValueAliases.txt"])
+    values = []
+    for (p, _), names in aliases.items():
+        if p == prop and (names[0], names[1]) not in values:
+            values.append((names[0], names[1]))
+    if not values:
+        die("PropertyValueAliases.txt: no values of %s" % prop)
+    return values
+
+
+def write_table_agreement(book, predicate, entries):
+    """Emit the check that every entry, a tuple of strings, is in the
+    table from which a type of values is defined."""
+    def row(entry):
+        return "(%s)" % " ".join('"%s"' % s for s in entry)
+    book.lines.append("(assert-event")
+    book.lines.append(" (%s" % predicate)
+    book.lines.append("  '(%s" % row(entries[0]))
+    for entry in entries[1:]:
+        book.lines.append("    %s" % row(entry))
+    book.lines[-1] += ")))"
+    book.blank()
+
+
 def book_line_break(version, sources):
     source = sources["LineBreak.txt"]
+    aliases_source = sources["PropertyValueAliases.txt"]
     book = Book(version, "line-break",
-                "The code points whose Line_Break is AI, NU or QU,"
-                " from LineBreak.txt.",
-                [source], ["ranges"], ["std/util/defconsts"])
+                "Line_Break, from LineBreak.txt.",
+                [source, aliases_source], ["line-break-tables"],
+                ["std/util/defconsts"])
     value = enumerated_property(source, parse_property_file(source))
+    classes = value_names(sources, "lb")
+    long_name = dict(classes)
+    for v in set(value):
+        if v not in long_name:
+            die("%s: unknown line breaking class %r" % (source.relpath, v))
     for wanted in ("AI", "NU", "QU"):
         if wanted not in value:
             die("%s: no code point has the value %s"
                 % (source.relpath, wanted))
     book.comment(
+        "The line breaking classes of this version of Unicode: the short\n"
+        "name and the long name of each value of the Line_Break property,\n"
+        "from PropertyValueAliases.txt.  Each must be an entry of the"
+        " table\n"
+        "from which the type of the line breaking classes is defined.\n"
+        "%d classes." % len(classes))
+    book.blank()
+    write_table_agreement(book, "line-break-table-agrees-p", classes)
+    book.rule()
+    runs = to_runs(value)
+    count = {}
+    for lo, hi, v in runs:
+        count[v] = count.get(v, 0) + hi - lo + 1
+    book.comment(
+        "The Line_Break of every code point, as a list of runs:\n"
+        "each run is a first code point, a last code point,\n"
+        "and the value that all the code points from the first to the last"
+        " have.\n"
+        "A run is written as a triple, with the short name of the class;\n"
+        "the macro line-break-run-table makes the list of runs from\n"
+        "the triples.\n"
+        "The runs are maximal and in order, and cover every code point.\n"
+        "The code points that the file does not list have the value XX\n"
+        "(Unknown), as its @missing line says.\n"
+        "%d runs; %d classes have code points." % (len(runs), len(count)))
+    book.blank()
+    const = book.run_table("line-break", "line-break-run-table",
+                           "line-break-run-list-covers-p", runs,
+                           lambda v: [v])
+    book.comment("The number of code points that have each value.")
+    book.blank()
+    for short, name in classes:
+        book.assert_range_list_size(
+            ["(line-break-run-list-ranges",
+             " (line-break-%s)" % short.lower(),
+             " %s)" % const],
+            count.get(short, 0))
+    book.rule()
+    book.comment(
         "The code points whose Line_Break is AI, Ambiguous (Alphabetic or\n"
         "Ideographic), NU, Numeric, or QU, Quotation, in the terms of"
-        " UAX #14.\n"
-        "The other values of Line_Break are not recorded.")
+        " UAX #14,\n"
+        "as lists of ranges.  Each is checked to be the list of the ranges"
+        "\nof its value in the runs above.")
     book.blank()
-    book.range_list("line-break-ai", [v == "AI" for v in value],
-                    "Line_Break=AI")
-    book.blank()
-    book.range_list("line-break-nu", [v == "NU" for v in value],
-                    "Line_Break=NU")
-    book.blank()
-    book.range_list("line-break-qu", [v == "QU" for v in value],
-                    "Line_Break=QU")
+    for short in ("AI", "NU", "QU"):
+        book.range_list("line-break-" + short.lower(),
+                        [v == short for v in value],
+                        "Line_Break=" + short)
+        book.lines.append("(assert-event")
+        book.lines.append(" (equal (line-break-run-list-ranges")
+        book.lines.append("         (line-break-%s)" % short.lower())
+        book.lines.append("         %s)" % const)
+        book.lines.append("        %s))"
+                          % book.constant("line-break-" + short.lower()))
+        book.blank()
+    del book.lines[-1]
     return book
 
 
 def book_joining_group(version, sources):
     source = sources["ArabicShaping.txt"]
+    aliases_source = sources["PropertyValueAliases.txt"]
     book = Book(version, "joining-group",
-                "The code points whose Joining_Group is Alef or Lam,"
-                " from ArabicShaping.txt.",
-                [source], ["ranges"], ["std/util/defconsts"])
+                "Joining_Group, from ArabicShaping.txt.",
+                [source, aliases_source], ["joining-group-tables"],
+                ["std/util/defconsts"])
+    groups = [name for _, name in value_names(sources, "jg")]
+    if "No_Joining_Group" not in groups:
+        die("PropertyValueAliases.txt: no value No_Joining_Group of jg")
+    # The file writes the names in upper case, with spaces, except
+    # No_Joining_Group.
+    by_file_name = {name.upper().replace("_", " "): name for name in groups}
+    by_file_name["No_Joining_Group"] = "No_Joining_Group"
     entries, _ = parse_property_file(source)
     group = [None] * NUM_CP
     for lo, hi, fields in entries:
         if len(fields) != 3:
             die("%s: a line for %04X does not have four fields"
                 % (source.relpath, lo))
+        if fields[2] not in by_file_name:
+            die("%s: unknown joining group %r at %04X"
+                % (source.relpath, fields[2], lo))
         for cp in range(lo, hi + 1):
             if group[cp] is not None:
                 die("%s: %04X is listed twice" % (source.relpath, cp))
-            group[cp] = fields[2]
-    for wanted in ("ALEF", "LAM"):
+            group[cp] = by_file_name[fields[2]]
+    group = ["No_Joining_Group" if v is None else v for v in group]
+    for wanted in ("Alef", "Lam"):
         if wanted not in group:
             die("%s: no code point has the joining group %s"
                 % (source.relpath, wanted))
     book.comment(
+        "The joining groups of this version of Unicode: the names of the\n"
+        "values of the Joining_Group property, from"
+        " PropertyValueAliases.txt.\n"
+        "Each must be an entry of the table from which the type of the\n"
+        "joining groups is defined.\n"
+        "%d joining groups." % len(groups))
+    book.blank()
+    write_table_agreement(book, "joining-group-table-agrees-p",
+                          [(name,) for name in groups])
+    book.rule()
+    runs = to_runs(group)
+    count = {}
+    for lo, hi, v in runs:
+        count[v] = count.get(v, 0) + hi - lo + 1
+    book.comment(
+        "The Joining_Group of every code point, as a list of runs:\n"
+        "each run is a first code point, a last code point,\n"
+        "and the value that all the code points from the first to the last"
+        " have.\n"
+        "A run is written as a triple, with the name of the joining group\n"
+        "as in PropertyValueAliases.txt; the file writes the names in\n"
+        "upper case and with spaces, in its fourth field.\n"
+        "The macro joining-group-run-table makes the list of runs from\n"
+        "the triples.\n"
+        "The runs are maximal and in order, and cover every code point.\n"
+        "The code points that the file does not list have the value\n"
+        "No_Joining_Group, as the @missing line of"
+        " PropertyValueAliases.txt says.\n"
+        "%d runs; %d joining groups have code points."
+        % (len(runs), len(count)))
+    book.blank()
+    const = book.run_table("joining-group", "joining-group-run-table",
+                           "joining-group-run-list-covers-p", runs,
+                           lambda v: [v])
+    book.comment("The number of code points that have each value.")
+    book.blank()
+    for name in groups:
+        book.assert_range_list_size(
+            ["(joining-group-run-list-ranges",
+             " (joining-group-%s)" % name.lower().replace("_", "-"),
+             " %s)" % const],
+            count.get(name, 0))
+    book.rule()
+    book.comment(
         "The code points whose Joining_Group is Alef, and those where it"
-        " is Lam.\n"
-        "The file writes these values ALEF and LAM, in its fourth field.\n"
-        "The other values of Joining_Group are not recorded.")
+        " is Lam,\n"
+        "as lists of ranges.  Each is checked to be the list of the ranges"
+        "\nof its value in the runs above.")
     book.blank()
-    book.range_list("joining-group-alef", [v == "ALEF" for v in group],
-                    "Joining_Group=Alef")
+    for name in ("Alef", "Lam"):
+        book.range_list("joining-group-" + name.lower(),
+                        [v == name for v in group],
+                        "Joining_Group=" + name)
+        book.lines.append("(assert-event")
+        book.lines.append(" (equal (joining-group-run-list-ranges")
+        book.lines.append("         (joining-group-%s)" % name.lower())
+        book.lines.append("         %s)" % const)
+        book.lines.append("        %s))"
+                          % book.constant("joining-group-" + name.lower()))
+        book.blank()
+    del book.lines[-1]
+    return book
+
+
+def book_vertical_orientation(version, sources):
+    source = sources["VerticalOrientation.txt"]
+    book = Book(version, "vertical-orientation",
+                "Vertical_Orientation, from VerticalOrientation.txt.",
+                [source], ["vertical-orientation-tables"],
+                ["std/util/defconsts"])
+    parsed = parse_property_file(source)
+    if [(lo, hi, fields) for lo, hi, fields in parsed[1]] != \
+       [(0, NUM_CP - 1, ["R"])]:
+        die("%s: the @missing lines are not the one line that gives"
+            " R to every code point" % source.relpath)
+    value = enumerated_property(source, parsed)
+    if set(value) != set(VERTICAL_ORIENTATIONS):
+        die("%s: the values are not the four of UAX #50"
+            % source.relpath)
+    runs = to_runs(value)
+    count = {v: 0 for v in VERTICAL_ORIENTATIONS}
+    for lo, hi, v in runs:
+        count[v] += hi - lo + 1
+    book.comment(
+        "The Vertical_Orientation of every code point, as a list of runs:\n"
+        "each run is a first code point, a last code point,\n"
+        "and the value that all the code points from the first to the last"
+        " have.\n"
+        "A run is written as a triple, with the short name of the value;\n"
+        "the macro vertical-orientation-run-table makes the list of runs"
+        " from\nthe triples.\n"
+        "The runs are maximal and in order, and cover every code point.\n"
+        "The code points that the file does not list have the value R\n"
+        "(Rotated), as its @missing line says.\n"
+        "%d runs.  Code points per value:" % len(runs))
+    for v in VERTICAL_ORIENTATIONS:
+        book.comment("  %-2s %7d" % (v, count[v]))
     book.blank()
-    book.range_list("joining-group-lam", [v == "LAM" for v in group],
-                    "Joining_Group=Lam")
+    const = book.run_table("vertical-orientation",
+                           "vertical-orientation-run-table",
+                           "vertical-orientation-run-list-covers-p", runs,
+                           lambda v: [v])
+    book.comment("The number of code points that have each value.")
+    book.blank()
+    for v in VERTICAL_ORIENTATIONS:
+        book.assert_range_list_size(
+            ["(vertical-orientation-run-list-ranges",
+             " (vertical-orientation-%s)" % VERTICAL_ORIENTATION_NAMES[v],
+             " %s)" % const],
+            count[v])
     return book
 
 
@@ -3384,6 +3605,63 @@ def parse_emoji_sequences(source, types):
         if not sequences[t]:
             die("%s: nothing under %s" % (source.relpath, t))
     return sequences
+
+
+def book_property_aliases(version, sources):
+    properties_source = sources["PropertyAliases.txt"]
+    values_source = sources["PropertyValueAliases.txt"]
+    book = Book(version, "property-aliases",
+                "The aliases of the properties and of their values,"
+                " from PropertyAliases.txt\n; and PropertyValueAliases.txt.",
+                [properties_source, values_source],
+                ["property-alias-tables"], ["std/util/defconsts"])
+    properties = parse_alias_lines(properties_source)
+    values = parse_alias_lines(values_source)
+    shorts = set(line[0] for line in properties)
+    if len(shorts) != len(properties):
+        die("PropertyAliases.txt: two lines with the same first field")
+    for line in values:
+        if line[0] not in shorts:
+            die("PropertyValueAliases.txt: %s is not the first field of"
+                " a line of PropertyAliases.txt" % line[0])
+        if len(line) < 3:
+            die("PropertyValueAliases.txt: a line of %s with one alias"
+                % line[0])
+
+    def form(line):
+        # A line of the file as a quoted list of strings, on as many
+        # lines of the book as it needs.
+        rows, row = [], "'("
+        for field in line:
+            piece = '"%s"' % field
+            if row != "'(" and len(row) + 1 + len(piece) > 68:
+                rows.append(row)
+                row = "  " + piece
+            else:
+                row += ("" if row == "'(" else " ") + piece
+        rows.append(row + ")")
+        return ("\n" + " " * 8).join(rows)
+
+    book.comment(
+        "The lines of PropertyAliases.txt, in the order of the file:\n"
+        "each is the list of the aliases of a property, its short name\n"
+        "first and its long name second.  %d lines." % len(properties))
+    book.blank()
+    book.form_list("property-aliases", list(map(form, properties)),
+                   "alias-line-listp")
+    book.blank()
+    book.comment(
+        "The lines of PropertyValueAliases.txt, in the order of the\n"
+        "file: each is the short name of a property and then the\n"
+        "aliases of one of its values, the short name of the value\n"
+        "first and its long name second; for ccc the number of the\n"
+        "value comes before them.  The first field of each line is the\n"
+        "first field of a line of PropertyAliases.txt.  %d lines."
+        % len(values))
+    book.blank()
+    book.form_list("property-value-aliases", list(map(form, values)),
+                   "alias-line-listp")
+    return book
 
 
 def book_emoji_sequences(version, sources):
@@ -4591,6 +4869,8 @@ BOOKS = [book_derived_core_properties,
          book_line_break,
          book_joining_type,
          book_joining_group,
+         book_vertical_orientation,
+         book_property_aliases,
          book_emoji_sequences,
          book_variation_sequences]
 
