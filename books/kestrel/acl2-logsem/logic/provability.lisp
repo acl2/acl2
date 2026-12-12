@@ -577,7 +577,7 @@
    (xdoc::p
     "These are the formulas introduced by the inference rules
      @('from-builtin-formula-axiom') and @('from-builtin-term-axiom')
-     (see @(tsee provability-definition)).
+     (see @(see provability-definition)).
      For the latter rule, the formula is
      the one that the term stands for (see @(tsee form-term)).
      Since the components of proof trees are untyped,
