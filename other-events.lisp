@@ -8598,7 +8598,23 @@
                               ,form))))))
 
 #+acl2-loop-only
-(defmacro with-hcomp-bindings-encapsulate (bindp form)
+(defmacro-untouchable with-hcomp-bindings-encapsulate (bindp form)
+
+; (The following comment was written by AI.  It seems correct, but it actually
+; seems obvious anyhow that this and related macros should be untouchable,
+; since they mess with raw Lisp variables used by the system.)
+
+; This macro is untouchable, as are switch-hcomp-status-encapsulate,
+; with-hcomp-bindings, and with-hcomp-ht-bindings, because their raw Lisp code
+; binds variables that control the storing and reuse of compiled definitions;
+; see the Essay on Hash Table Support for Compilation.  If these macros were
+; available to user code, then for example, a make-event in a book could store
+; a compiled definition into the hash table used when including that book, and
+; that compiled definition would then be installed for a different definition
+; of the same function later in the book.  By contrast,
+; with-hcomp-bindings-protected-eval only binds these variables to nil, as is
+; done anyway during make-event expansion.
+
   (declare (ignorable bindp)
            (xargs :guard ; see comment in #-acl2-loop-only code
                   (symbolp bindp)))
@@ -8645,7 +8661,12 @@
      ,form))
 
 #+acl2-loop-only
-(defmacro switch-hcomp-status-encapsulate (condition form)
+(defmacro-untouchable switch-hcomp-status-encapsulate (condition form)
+
+; This macro is untouchable; see with-hcomp-bindings-encapsulate.  Note also
+; that condition is evaluated in raw Lisp even though it is ignored here, hence
+; never translated.
+
   (declare (ignorable condition))
   form)
 
@@ -13685,8 +13706,9 @@
 ; Compilation.
 
 #+acl2-loop-only
-(defmacro with-hcomp-bindings (form)
-; For comments, see the #-acl2-loop-only definition of this function.
+(defmacro-untouchable with-hcomp-bindings (form)
+; For comments, see the #-acl2-loop-only definition of this function.  This
+; macro is untouchable; see with-hcomp-bindings-encapsulate.
   form)
 
 #-acl2-loop-only
@@ -13723,7 +13745,10 @@
      ,form))
 
 #+acl2-loop-only
-(defmacro with-hcomp-ht-bindings (form)
+(defmacro-untouchable with-hcomp-ht-bindings (form)
+
+; This macro is untouchable; see with-hcomp-bindings-encapsulate.
+
   form)
 
 #-acl2-loop-only

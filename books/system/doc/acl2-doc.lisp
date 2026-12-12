@@ -110917,6 +110917,16 @@ it."
  clause-processor) rules.  This bug is illustrated in @(see community-book)
  @('system/tests/clause-processor-evaluator-shadow.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug due to
+ the macros @('with-hcomp-bindings'), @('with-hcomp-ht-bindings'),
+ @('with-hcomp-bindings-encapsulate'), and
+ @('switch-hcomp-status-encapsulate'), which ACL2 uses for reusing compiled
+ definitions, for example when including books: their use in user code could
+ lead to running compiled code that does not match a function's definition.
+ These macros are now untouchable (see @(see defmacro-untouchable)).  For an
+ example, see @(see community-book)
+ @('system/tests/hcomp-macros-untouchable.lisp').</p>
+
  <p>Fixed a bug caused by failure to check, when including a book, that only
  one domain may be associated with a well-founded relation by a @(see
  well-founded-relation) rule.  See @(see community-book)
