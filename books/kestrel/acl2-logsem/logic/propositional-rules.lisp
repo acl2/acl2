@@ -232,6 +232,42 @@
         (:instance theoremp-contraction! (form form2)))
   :enable form-imp)
 
+;;;;;;;;;;;;;;;;;;;;
+
+(defruled theoremp-modus-ponens-list
+  :short "Modus ponens with a list of antecedents."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The proof is by induction on the list of antecedents.
+     In the step case,
+     the first antecedent is a theorem
+     and @('theoremsp') holds for the other antecedents,
+     by @(see provability-cons-inversion);
+     thus @(tsee theoremp-modus-ponens) yields
+     the implication from the other antecedents to the consequent,
+     to which the induction hypothesis applies."))
+  (implies (and (formp form)
+                (theoremsp axioms forms)
+                (theoremp axioms (form-imp-list forms form)))
+           (theoremp axioms form))
+  :induct t
+  :enable (form-imp-list
+           theoremsp-of-cdr-when-theoremsp
+           lemma)
+  :prep-lemmas
+  ((defruled lemma
+     (implies (and (consp forms)
+                   (theoremsp axioms forms)
+                   (theoremp axioms
+                             (form-imp (car forms)
+                                       (form-imp-list (cdr forms) form))))
+              (theoremp axioms (form-imp-list (cdr forms) form)))
+     :use (theoremp-of-car-when-theoremsp
+           (:instance theoremp-modus-ponens
+                      (form1 (car forms))
+                      (form2 (form-imp-list (cdr forms) form)))))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defruled theoremp-modus-tollens
