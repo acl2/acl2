@@ -27074,10 +27074,21 @@
                       "The keyword~#0~[~/s~] ~&0 ~#0~[is~/are~] illegal for ~
                        trace specs.  See :DOC trace."
                       bad-keywords)))
-               ((and (not (f-get-global 'retrace-p state))
+               ((and (not (member-equal trace-spec
+                                        (f-get-global 'retrace-p state)))
                      (first-assoc-keyword *trace-keywords-needing-ttag*
                                           (cdr trace-spec))
                      (not (ttag (w state))))
+
+; State global retrace-p is nil except during calls of compile-function and
+; comp-fn, which bind it to the value of state global trace-specs so that the
+; trace specs listed there can be re-installed even if the trust tag that
+; allowed them is no longer active (for example, after using trace!).  We check
+; membership in that list rather than merely that retrace-p is non-nil, because
+; that binding may remain in force after a throw out of the re-tracing (for
+; example, from trace$-def) is caught (for example, by trans-eval); see the
+; Essay on Unwind-Protect.
+
                 (er very-soft ctx
                     "The keyword ~x0 cannot be used in a trace spec unless ~
                      there is an active trust tag.  The trace spec ~x1 is ~

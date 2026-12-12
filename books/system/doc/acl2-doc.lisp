@@ -110575,6 +110575,12 @@ it."
  <p>Fixed a bug (in source function @('tau-like-propositionp') that could
  prevent creation of some @(see tau-system) rules.  Closes PR #2044.</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug
+ allowing @(tsee trace$) options that require a trust tag (see @(see defttag)),
+ such as @(':def'), to be used without a trust tag after a failed attempt by
+ @(tsee comp) to re-install existing traces.  For an example, see @(see
+ community-book) @('system/tests/retrace-trust-tag-check.lisp').</p>
+
  <p>Fixed bugs (missing commas inside backquotes) in an ACL2 source function
  @('info-for-lemmas') that could affect output from utilities @(':')@(tsee pl),
  @(':')@(tsee pr), @(':')@(tsee pr!), and @(':')@(tsee show-bodies).  Closes PR
