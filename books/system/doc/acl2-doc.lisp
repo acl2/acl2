@@ -111345,6 +111345,14 @@ it."
  This fixes several unsound behaviors.  See @(see community-books) directory
  @('system/tests/untouchables/').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug due to
+ permitting the user to call system functions in the rewriter and the @(see
+ proof-builder), such as @('relieve-hyp-synp') and @('pc-relieve-hyp'), that
+ evaluate the terms of @(tsee syntaxp) and @(tsee bind-free) hypotheses that
+ they are given using the live @(see state).  These functions are now
+ untouchable as well (see @(see push-untouchable)).  For an example, see @(see
+ community-book) @('system/tests/relieve-hyp-synp-untouchable.lisp').</p>
+
  <p>Fixed a bug in the maintenance of the compiled lambda cache related to
  undoing.  By using a quoted lambda containing an undefined function it was
  possible to produce a cache line with @(':status :GOOD') even if the lambda
