@@ -9,13 +9,14 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; This file is generated from the sources of rustc 1.87.0
-; by the script gen_rustc_ast.py: it is not edited by hand.
+; by the script tests/harness/gen_rustc_ast.py: it is not edited by hand.
 
 (in-package "RUST$")
 
 (include-book "centaur/fty/top" :dir :system)
 (include-book "std/basic/controlled-configuration" :dir :system)
 (include-book "std/basic/two-nats-measure" :dir :system)
+(include-book "std/util/defval" :dir :system)
 
 (local (include-book "kestrel/arithmetic-light/fix" :dir :system))
 (local (include-book "kestrel/arithmetic-light/plus" :dir :system))
@@ -39,22 +40,37 @@
      the crate @('rustc_ast') of rustc 1.87.0,
      so that a tree of ours can be mapped to rustc's shape in ACL2
      and compared with the tree that rustc itself makes of the same text.")
+   (xdoc::h3 "Names")
    (xdoc::p
     "Each struct of @('rustc_ast') is a product,
-     and each enum a tagged sum,
-     with rustc's name written in lower case with hyphens
-     after @('rustc-'):
+     and each enum a tagged sum.
+     Its name is @('rustc-') and rustc's name,
+     written in lower case with hyphens,
+     as the abstract syntax writes the names of the Reference's rules:
      the struct @('Expr') is @(tsee rustc-expr),
      and the enum @('ExprKind') is @(tsee rustc-expr-kind),
      whose variant @('MethodCall') is the kind @(':method-call').
-     The fields of a struct keep rustc's names and order,
-     and so do the variants of an enum.
-     An argument of a variant has no name in rustc:
+     The fields of a struct keep rustc's names, with hyphens for underscores
+     (@('fn_decl_span') is @('fn-decl-span')), and rustc's order;
+     the variants of an enum keep rustc's order.")
+   (xdoc::p
+    "The fixtypes could instead have rustc's names as rustc spells them,
+     between vertical bars.
+     We keep the lower case, which the functions over these fixtypes
+     are easier to read and write in,
+     and we record rustc's spelling of each type and variant
+     in @(tsee *rustc-fixtype-names*) and @(tsee *rustc-variant-names*),
+     so that nothing depends on the rule that turns one spelling
+     into the other.
+     The generator checks that no two names become the same.")
+   (xdoc::p
+    "An argument of a variant has no name in rustc:
      the arguments are named @('a0'), @('a1'), and so on, by their position.
      The same holds for a struct without field names,
-     such as @('TokenStream').")
-   (xdoc::p
-    "The other types of rustc's tree are rendered as follows.")
+     such as @('TokenStream') or @('BindingMode').
+     These are the names that the declarations of @('rustc-ast-driver'),
+     the program that writes rustc's tree for us, give them.")
+   (xdoc::h3 "The other types of rustc's tree")
    (xdoc::ul
     (xdoc::li
      "A box (@('P<T>'), @('Box<T>'), @('Arc<T>')) is its content.")
@@ -64,48 +80,79 @@
     (xdoc::li
      "An @('Option<T>') is a tagged sum with the kinds
       @(':none') and @(':some'), as rustc has it,
-      whose fixtype has the name of the content's with @('-option').")
+      whose fixtype has the name of the content's with @('-option').
+      It is not made with @(tsee fty::defoption),
+      whose absent value is @('nil'):
+      some of the contents are lists or symbols,
+      of which @('nil') is a value,
+      and one way of writing options is simpler than two.")
     (xdoc::li
      "A @('Span') is a @(tsee rustc-span):
-      the offsets of its two ends in the source text, in bytes.")
+      the offsets of its two ends in the source text, in bytes,
+      as rustc counts them.
+      Our own spans are not used here:
+      turning one into the other is part of the comparison.")
     (xdoc::li
      "A @('Symbol'), an interned string, is the list of its code points.
       An @('Ident') is a @(tsee rustc-ident), a symbol and a span.")
     (xdoc::li
-     "A number is a natural number,
-      and so is a @('char'), by its code point.")
+     "A number is a natural number;
+      so are a @('char'), by its code point,
+      and the @('AttrId') of an attribute, which numbers the attributes
+      of the file in the order in which the parser makes them.")
     (xdoc::li
      "An instance of a generic struct is a product of its own:
       @('Item<AssocItemKind>'), which rustc also calls @('AssocItem'),
-      is @(tsee rustc-assoc-item)."))
+      is @(tsee rustc-assoc-item).")
+    (xdoc::li
+     "A tuple of which one part is left out (see below) is the other part:
+      an element of the nested items of a @('use') declaration,
+      a use tree with a node id, is the use tree."))
+   (xdoc::h3 "What is left out")
    (xdoc::p
     "The mirror is of the trees that rustc's parser makes
      of the syntax that we accept, not of all of @('rustc_ast').
      It leaves out the following;
-     the topic of each fixtype says what it leaves out, if anything.")
+     the topic of each fixtype says what it leaves out, if anything,
+     and two constants list everything:
+     @(tsee *rustc-omitted-variants*) and @(tsee *rustc-dropped-fields*).")
    (xdoc::ul
     (xdoc::li
      "The variants for the syntax of unstable features, which we reject;
       those that the parser makes only while recovering from an error;
-      and those that only macro expansion makes.")
+      those that only macro expansion makes;
+      and three kinds of tokens that are never in a token stream.")
     (xdoc::li
      "The fields that have the same value in every tree
       that the parser makes of what we accept:
       the node ids, which are placeholders until expansion numbers the nodes;
       @('is_placeholder'), which expansion uses;
-      and a few parts for unstable features, which are absent.
+      a few parts for unstable features, which are absent;
+      and the marks that no error was recovered from.
       When a tree of rustc is turned into a value of these fixtypes,
-      each of these fields is checked to have that value.")
+      each of these fields is checked to have that value,
+      so that leaving it out loses nothing.")
     (xdoc::li
      "The types that no remaining field or variant uses."))
    (xdoc::p
-    "This book is generated from rustc's sources by a script,
+    "A variant that is wrongly left out does not go unnoticed:
+     a text that we accept and that has it
+     gives a tree of rustc that is not a value of these fixtypes.")
+   (xdoc::h3 "How this book is made")
+   (xdoc::p
+    "This book is generated from rustc's sources
+     by the script @('tests/harness/gen_rustc_ast.py'),
      which reads the definitions of the types
-     and has tables for what is left out.
+     and has the tables of what is left out, with the reason for each entry.
      The fixtypes are listed in an order in which
      each comes after those that it uses,
      but for the types that use each other,
-     which are defined together."))
+     which are defined together:
+     the token trees, and everything from attributes to items.
+     The result is checked against the declarations of
+     @('rustc-ast-driver'), which the Rust compiler
+     checks against the definitions of rustc's types,
+     and against the trees that rustc makes of a corpus of source files."))
   :order-subtopics t
   :default-parent t)
 
@@ -1261,6 +1308,10 @@
 
   (fty::deftagsum rustc-use-tree-kind
     :short "The enum @('UseTreeKind') of rustc."
+    :long
+    (xdoc::topstring
+     (xdoc::p "Each element of @('items') of @('Nested') is a tuple in rustc:
+      without its part 1 (a node id)."))
     (:simple ((a0 rustc-ident-option)))
     (:nested ((items rustc-use-tree-list)
               (span rustc-span)))
@@ -2033,3 +2084,675 @@
    (items rustc-item-list)
    (spans rustc-mod-spans))
   :pred rustc-cratep)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defval *rustc-fixtype-names*
+  :short "The fixtypes of rustc's structs and enums,
+          each with the type as rustc writes it."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "An instance of a generic type is written with its argument,
+     as in @('Item<AssocItemKind>').
+     The lists and the options are not here:
+     their names are those of their elements and contents,
+     with @('-list') and @('-option')."))
+  '((rustc-crate . "Crate")
+    (rustc-attribute . "Attribute")
+    (rustc-attr-kind . "AttrKind")
+    (rustc-normal-attr . "NormalAttr")
+    (rustc-attr-item . "AttrItem")
+    (rustc-safety . "Safety")
+    (rustc-path . "Path")
+    (rustc-path-segment . "PathSegment")
+    (rustc-generic-args . "GenericArgs")
+    (rustc-angle-bracketed-args . "AngleBracketedArgs")
+    (rustc-angle-bracketed-arg . "AngleBracketedArg")
+    (rustc-generic-arg . "GenericArg")
+    (rustc-lifetime . "Lifetime")
+    (rustc-ty . "Ty")
+    (rustc-ty-kind . "TyKind")
+    (rustc-anon-const . "AnonConst")
+    (rustc-expr . "Expr")
+    (rustc-expr-kind . "ExprKind")
+    (rustc-method-call . "MethodCall")
+    (rustc-bin-op-kind . "BinOpKind")
+    (rustc-bin-op . "Spanned<BinOpKind>")
+    (rustc-un-op . "UnOp")
+    (rustc-lit . "Lit")
+    (rustc-lit-kind . "LitKind")
+    (rustc-pat . "Pat")
+    (rustc-pat-kind . "PatKind")
+    (rustc-binding-mode . "BindingMode")
+    (rustc-by-ref . "ByRef")
+    (rustc-mutability . "Mutability")
+    (rustc-q-self . "QSelf")
+    (rustc-pat-field . "PatField")
+    (rustc-pat-fields-rest . "PatFieldsRest")
+    (rustc-range-end . "RangeEnd")
+    (rustc-range-syntax . "RangeSyntax")
+    (rustc-spanned-range-end . "Spanned<RangeEnd>")
+    (rustc-mac-call . "MacCall")
+    (rustc-delim-args . "DelimArgs")
+    (rustc-delim-span . "DelimSpan")
+    (rustc-delimiter . "Delimiter")
+    (rustc-token-stream . "TokenStream")
+    (rustc-token-tree . "TokenTree")
+    (rustc-token . "Token")
+    (rustc-token-kind . "TokenKind")
+    (rustc-ident-is-raw . "IdentIsRaw")
+    (rustc-comment-kind . "CommentKind")
+    (rustc-attr-style . "AttrStyle")
+    (rustc-spacing . "Spacing")
+    (rustc-delim-spacing . "DelimSpacing")
+    (rustc-lazy-attr-token-stream . "LazyAttrTokenStream")
+    (rustc-attr-token-stream . "AttrTokenStream")
+    (rustc-attr-token-tree . "AttrTokenTree")
+    (rustc-attrs-target . "AttrsTarget")
+    (rustc-block . "Block")
+    (rustc-stmt . "Stmt")
+    (rustc-stmt-kind . "StmtKind")
+    (rustc-local . "Local")
+    (rustc-local-kind . "LocalKind")
+    (rustc-item-kind . "ItemKind")
+    (rustc-use-tree . "UseTree")
+    (rustc-use-tree-kind . "UseTreeKind")
+    (rustc-static-item . "StaticItem")
+    (rustc-const-item . "ConstItem")
+    (rustc-defaultness . "Defaultness")
+    (rustc-generics . "Generics")
+    (rustc-generic-param . "GenericParam")
+    (rustc-generic-bound . "GenericBound")
+    (rustc-poly-trait-ref . "PolyTraitRef")
+    (rustc-trait-bound-modifiers . "TraitBoundModifiers")
+    (rustc-bound-constness . "BoundConstness")
+    (rustc-bound-asyncness . "BoundAsyncness")
+    (rustc-bound-polarity . "BoundPolarity")
+    (rustc-trait-ref . "TraitRef")
+    (rustc-precise-capturing-arg . "PreciseCapturingArg")
+    (rustc-generic-param-kind . "GenericParamKind")
+    (rustc-where-clause . "WhereClause")
+    (rustc-where-predicate . "WherePredicate")
+    (rustc-where-predicate-kind . "WherePredicateKind")
+    (rustc-where-bound-predicate . "WhereBoundPredicate")
+    (rustc-where-region-predicate . "WhereRegionPredicate")
+    (rustc-where-eq-predicate . "WhereEqPredicate")
+    (rustc-fn . "Fn")
+    (rustc-fn-sig . "FnSig")
+    (rustc-fn-header . "FnHeader")
+    (rustc-coroutine-kind . "CoroutineKind")
+    (rustc-const . "Const")
+    (rustc-extern . "Extern")
+    (rustc-str-lit . "StrLit")
+    (rustc-str-style . "StrStyle")
+    (rustc-fn-decl . "FnDecl")
+    (rustc-param . "Param")
+    (rustc-fn-ret-ty . "FnRetTy")
+    (rustc-mod-kind . "ModKind")
+    (rustc-item . "Item<ItemKind>")
+    (rustc-visibility . "Visibility")
+    (rustc-visibility-kind . "VisibilityKind")
+    (rustc-inline . "Inline")
+    (rustc-mod-spans . "ModSpans")
+    (rustc-foreign-mod . "ForeignMod")
+    (rustc-foreign-item-kind . "ForeignItemKind")
+    (rustc-ty-alias . "TyAlias")
+    (rustc-ty-alias-where-clauses . "TyAliasWhereClauses")
+    (rustc-ty-alias-where-clause . "TyAliasWhereClause")
+    (rustc-foreign-item . "Item<ForeignItemKind>")
+    (rustc-enum-def . "EnumDef")
+    (rustc-variant . "Variant")
+    (rustc-variant-data . "VariantData")
+    (rustc-field-def . "FieldDef")
+    (rustc-trait . "Trait")
+    (rustc-is-auto . "IsAuto")
+    (rustc-assoc-item-kind . "AssocItemKind")
+    (rustc-assoc-item . "Item<AssocItemKind>")
+    (rustc-impl . "Impl")
+    (rustc-impl-polarity . "ImplPolarity")
+    (rustc-macro-def . "MacroDef")
+    (rustc-mac-call-stmt . "MacCallStmt")
+    (rustc-mac-stmt-style . "MacStmtStyle")
+    (rustc-block-check-mode . "BlockCheckMode")
+    (rustc-unsafe-source . "UnsafeSource")
+    (rustc-label . "Label")
+    (rustc-for-loop-kind . "ForLoopKind")
+    (rustc-arm . "Arm")
+    (rustc-match-kind . "MatchKind")
+    (rustc-closure . "Closure")
+    (rustc-closure-binder . "ClosureBinder")
+    (rustc-capture-by . "CaptureBy")
+    (rustc-movability . "Movability")
+    (rustc-gen-block-kind . "GenBlockKind")
+    (rustc-range-limits . "RangeLimits")
+    (rustc-borrow-kind . "BorrowKind")
+    (rustc-struct-expr . "StructExpr")
+    (rustc-expr-field . "ExprField")
+    (rustc-struct-rest . "StructRest")
+    (rustc-mut-ty . "MutTy")
+    (rustc-bare-fn-ty . "BareFnTy")
+    (rustc-trait-object-syntax . "TraitObjectSyntax")
+    (rustc-assoc-item-constraint . "AssocItemConstraint")
+    (rustc-assoc-item-constraint-kind . "AssocItemConstraintKind")
+    (rustc-term . "Term")
+    (rustc-parenthesized-args . "ParenthesizedArgs")
+    (rustc-attr-args . "AttrArgs")))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defval *rustc-variant-names*
+  :short "The kinds of the tagged sums of rustc's enums,
+          each with the variant as rustc writes it."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "For each fixtype of an enum, in the order of rustc's definition.
+     The kinds of the options, @(':none') and @(':some'), are not here."))
+  '((rustc-attr-kind
+     (:normal . "Normal")
+     (:doc-comment . "DocComment"))
+    (rustc-safety
+     (:unsafe . "Unsafe")
+     (:safe . "Safe")
+     (:default . "Default"))
+    (rustc-generic-args
+     (:angle-bracketed . "AngleBracketed")
+     (:parenthesized . "Parenthesized"))
+    (rustc-angle-bracketed-arg
+     (:arg . "Arg")
+     (:constraint . "Constraint"))
+    (rustc-generic-arg
+     (:lifetime . "Lifetime")
+     (:type . "Type")
+     (:const . "Const"))
+    (rustc-ty-kind
+     (:slice . "Slice")
+     (:array . "Array")
+     (:ptr . "Ptr")
+     (:ref . "Ref")
+     (:bare-fn . "BareFn")
+     (:never . "Never")
+     (:tup . "Tup")
+     (:path . "Path")
+     (:trait-object . "TraitObject")
+     (:impl-trait . "ImplTrait")
+     (:paren . "Paren")
+     (:typeof . "Typeof")
+     (:infer . "Infer")
+     (:implicit-self . "ImplicitSelf")
+     (:mac-call . "MacCall")
+     (:c-var-args . "CVarArgs"))
+    (rustc-expr-kind
+     (:array . "Array")
+     (:const-block . "ConstBlock")
+     (:call . "Call")
+     (:method-call . "MethodCall")
+     (:tup . "Tup")
+     (:binary . "Binary")
+     (:unary . "Unary")
+     (:lit . "Lit")
+     (:cast . "Cast")
+     (:let . "Let")
+     (:if . "If")
+     (:while . "While")
+     (:for-loop . "ForLoop")
+     (:loop . "Loop")
+     (:match . "Match")
+     (:closure . "Closure")
+     (:block . "Block")
+     (:gen . "Gen")
+     (:await . "Await")
+     (:assign . "Assign")
+     (:assign-op . "AssignOp")
+     (:field . "Field")
+     (:index . "Index")
+     (:range . "Range")
+     (:underscore . "Underscore")
+     (:path . "Path")
+     (:addr-of . "AddrOf")
+     (:break . "Break")
+     (:continue . "Continue")
+     (:ret . "Ret")
+     (:mac-call . "MacCall")
+     (:struct . "Struct")
+     (:repeat . "Repeat")
+     (:paren . "Paren")
+     (:try . "Try"))
+    (rustc-bin-op-kind
+     (:add . "Add")
+     (:sub . "Sub")
+     (:mul . "Mul")
+     (:div . "Div")
+     (:rem . "Rem")
+     (:and . "And")
+     (:or . "Or")
+     (:bit-xor . "BitXor")
+     (:bit-and . "BitAnd")
+     (:bit-or . "BitOr")
+     (:shl . "Shl")
+     (:shr . "Shr")
+     (:eq . "Eq")
+     (:lt . "Lt")
+     (:le . "Le")
+     (:ne . "Ne")
+     (:ge . "Ge")
+     (:gt . "Gt"))
+    (rustc-un-op
+     (:deref . "Deref")
+     (:not . "Not")
+     (:neg . "Neg"))
+    (rustc-lit-kind
+     (:bool . "Bool")
+     (:byte . "Byte")
+     (:char . "Char")
+     (:integer . "Integer")
+     (:float . "Float")
+     (:str . "Str")
+     (:str-raw . "StrRaw")
+     (:byte-str . "ByteStr")
+     (:byte-str-raw . "ByteStrRaw")
+     (:c-str . "CStr")
+     (:c-str-raw . "CStrRaw"))
+    (rustc-pat-kind
+     (:wild . "Wild")
+     (:ident . "Ident")
+     (:struct . "Struct")
+     (:tuple-struct . "TupleStruct")
+     (:or . "Or")
+     (:path . "Path")
+     (:tuple . "Tuple")
+     (:ref . "Ref")
+     (:expr . "Expr")
+     (:range . "Range")
+     (:slice . "Slice")
+     (:rest . "Rest")
+     (:paren . "Paren")
+     (:mac-call . "MacCall"))
+    (rustc-by-ref
+     (:yes . "Yes")
+     (:no . "No"))
+    (rustc-mutability
+     (:not . "Not")
+     (:mut . "Mut"))
+    (rustc-pat-fields-rest
+     (:rest . "Rest")
+     (:none . "None"))
+    (rustc-range-end
+     (:included . "Included")
+     (:excluded . "Excluded"))
+    (rustc-range-syntax
+     (:dot-dot-dot . "DotDotDot")
+     (:dot-dot-eq . "DotDotEq"))
+    (rustc-delimiter
+     (:parenthesis . "Parenthesis")
+     (:brace . "Brace")
+     (:bracket . "Bracket"))
+    (rustc-token-tree
+     (:token . "Token")
+     (:delimited . "Delimited"))
+    (rustc-token-kind
+     (:eq . "Eq")
+     (:lt . "Lt")
+     (:le . "Le")
+     (:eq-eq . "EqEq")
+     (:ne . "Ne")
+     (:ge . "Ge")
+     (:gt . "Gt")
+     (:and-and . "AndAnd")
+     (:or-or . "OrOr")
+     (:bang . "Bang")
+     (:tilde . "Tilde")
+     (:plus . "Plus")
+     (:minus . "Minus")
+     (:star . "Star")
+     (:slash . "Slash")
+     (:percent . "Percent")
+     (:caret . "Caret")
+     (:and . "And")
+     (:or . "Or")
+     (:shl . "Shl")
+     (:shr . "Shr")
+     (:plus-eq . "PlusEq")
+     (:minus-eq . "MinusEq")
+     (:star-eq . "StarEq")
+     (:slash-eq . "SlashEq")
+     (:percent-eq . "PercentEq")
+     (:caret-eq . "CaretEq")
+     (:and-eq . "AndEq")
+     (:or-eq . "OrEq")
+     (:shl-eq . "ShlEq")
+     (:shr-eq . "ShrEq")
+     (:at . "At")
+     (:dot . "Dot")
+     (:dot-dot . "DotDot")
+     (:dot-dot-dot . "DotDotDot")
+     (:dot-dot-eq . "DotDotEq")
+     (:comma . "Comma")
+     (:semi . "Semi")
+     (:colon . "Colon")
+     (:path-sep . "PathSep")
+     (:r-arrow . "RArrow")
+     (:l-arrow . "LArrow")
+     (:fat-arrow . "FatArrow")
+     (:pound . "Pound")
+     (:dollar . "Dollar")
+     (:question . "Question")
+     (:single-quote . "SingleQuote")
+     (:literal . "Literal")
+     (:ident . "Ident")
+     (:lifetime . "Lifetime")
+     (:doc-comment . "DocComment"))
+    (rustc-ident-is-raw
+     (:no . "No")
+     (:yes . "Yes"))
+    (rustc-comment-kind
+     (:line . "Line")
+     (:block . "Block"))
+    (rustc-attr-style
+     (:outer . "Outer")
+     (:inner . "Inner"))
+    (rustc-spacing
+     (:alone . "Alone")
+     (:joint . "Joint")
+     (:joint-hidden . "JointHidden"))
+    (rustc-attr-token-tree
+     (:token . "Token")
+     (:delimited . "Delimited")
+     (:attrs-target . "AttrsTarget"))
+    (rustc-stmt-kind
+     (:let . "Let")
+     (:item . "Item")
+     (:expr . "Expr")
+     (:semi . "Semi")
+     (:empty . "Empty")
+     (:mac-call . "MacCall"))
+    (rustc-local-kind
+     (:decl . "Decl")
+     (:init . "Init")
+     (:init-else . "InitElse"))
+    (rustc-item-kind
+     (:extern-crate . "ExternCrate")
+     (:use . "Use")
+     (:static . "Static")
+     (:const . "Const")
+     (:fn . "Fn")
+     (:mod . "Mod")
+     (:foreign-mod . "ForeignMod")
+     (:ty-alias . "TyAlias")
+     (:enum . "Enum")
+     (:struct . "Struct")
+     (:union . "Union")
+     (:trait . "Trait")
+     (:impl . "Impl")
+     (:mac-call . "MacCall")
+     (:macro-def . "MacroDef"))
+    (rustc-use-tree-kind
+     (:simple . "Simple")
+     (:nested . "Nested")
+     (:glob . "Glob"))
+    (rustc-defaultness
+     (:final . "Final"))
+    (rustc-generic-bound
+     (:trait . "Trait")
+     (:outlives . "Outlives")
+     (:use . "Use"))
+    (rustc-bound-constness
+     (:never . "Never"))
+    (rustc-bound-asyncness
+     (:normal . "Normal"))
+    (rustc-bound-polarity
+     (:positive . "Positive")
+     (:maybe . "Maybe"))
+    (rustc-precise-capturing-arg
+     (:lifetime . "Lifetime")
+     (:arg . "Arg"))
+    (rustc-generic-param-kind
+     (:lifetime . "Lifetime")
+     (:type . "Type")
+     (:const . "Const"))
+    (rustc-where-predicate-kind
+     (:bound-predicate . "BoundPredicate")
+     (:region-predicate . "RegionPredicate")
+     (:eq-predicate . "EqPredicate"))
+    (rustc-coroutine-kind
+     (:async . "Async"))
+    (rustc-const
+     (:yes . "Yes")
+     (:no . "No"))
+    (rustc-extern
+     (:none . "None")
+     (:implicit . "Implicit")
+     (:explicit . "Explicit"))
+    (rustc-str-style
+     (:cooked . "Cooked")
+     (:raw . "Raw"))
+    (rustc-fn-ret-ty
+     (:default . "Default")
+     (:ty . "Ty"))
+    (rustc-mod-kind
+     (:loaded . "Loaded")
+     (:unloaded . "Unloaded"))
+    (rustc-visibility-kind
+     (:public . "Public")
+     (:restricted . "Restricted")
+     (:inherited . "Inherited"))
+    (rustc-inline
+     (:yes . "Yes")
+     (:no . "No"))
+    (rustc-foreign-item-kind
+     (:static . "Static")
+     (:fn . "Fn")
+     (:ty-alias . "TyAlias")
+     (:mac-call . "MacCall"))
+    (rustc-variant-data
+     (:struct . "Struct")
+     (:tuple . "Tuple")
+     (:unit . "Unit"))
+    (rustc-is-auto
+     (:no . "No"))
+    (rustc-assoc-item-kind
+     (:const . "Const")
+     (:fn . "Fn")
+     (:type . "Type")
+     (:mac-call . "MacCall"))
+    (rustc-impl-polarity
+     (:positive . "Positive")
+     (:negative . "Negative"))
+    (rustc-mac-stmt-style
+     (:semicolon . "Semicolon")
+     (:braces . "Braces")
+     (:no-braces . "NoBraces"))
+    (rustc-block-check-mode
+     (:default . "Default")
+     (:unsafe . "Unsafe"))
+    (rustc-unsafe-source
+     (:user-provided . "UserProvided"))
+    (rustc-for-loop-kind
+     (:for . "For"))
+    (rustc-match-kind
+     (:prefix . "Prefix"))
+    (rustc-closure-binder
+     (:not-present . "NotPresent"))
+    (rustc-capture-by
+     (:value . "Value")
+     (:ref . "Ref"))
+    (rustc-movability
+     (:movable . "Movable"))
+    (rustc-gen-block-kind
+     (:async . "Async"))
+    (rustc-range-limits
+     (:half-open . "HalfOpen")
+     (:closed . "Closed"))
+    (rustc-borrow-kind
+     (:ref . "Ref")
+     (:raw . "Raw"))
+    (rustc-struct-rest
+     (:base . "Base")
+     (:rest . "Rest")
+     (:none . "None"))
+    (rustc-trait-object-syntax
+     (:dyn . "Dyn")
+     (:none . "None"))
+    (rustc-assoc-item-constraint-kind
+     (:equality . "Equality")
+     (:bound . "Bound"))
+    (rustc-term
+     (:ty . "Ty")
+     (:const . "Const"))
+    (rustc-attr-args
+     (:empty . "Empty")
+     (:delimited . "Delimited")
+     (:eq . "Eq"))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defval *rustc-omitted-variants*
+  :short "The variants of rustc's enums that the fixtypes leave out."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Each entry is rustc's enum, its variant, and the reason:
+     @(':unstable') for the syntax of an unstable feature,
+     which we reject;
+     @(':recovery') for what the parser makes
+     only while recovering from an error;
+     @(':expansion') for what only macro expansion makes;
+     and @(':not-in-a-stream') for a kind of token
+     that is not in a token stream
+     (a delimiter is a group of the stream,
+     and the end of the file is not one of its tokens)."))
+  '(("GenericArgs" "ParenthesizedElided" :unstable)
+    ("TyKind" "PinnedRef" :unstable)
+    ("TyKind" "UnsafeBinder" :unstable)
+    ("TyKind" "Pat" :unstable)
+    ("TyKind" "Dummy" :recovery)
+    ("TyKind" "Err" :recovery)
+    ("ExprKind" "Type" :expansion)
+    ("ExprKind" "Use" :unstable)
+    ("ExprKind" "TryBlock" :unstable)
+    ("ExprKind" "InlineAsm" :expansion)
+    ("ExprKind" "OffsetOf" :expansion)
+    ("ExprKind" "Yield" :unstable)
+    ("ExprKind" "Yeet" :unstable)
+    ("ExprKind" "Become" :unstable)
+    ("ExprKind" "IncludedBytes" :expansion)
+    ("ExprKind" "FormatArgs" :expansion)
+    ("ExprKind" "UnsafeBinderCast" :unstable)
+    ("ExprKind" "Err" :recovery)
+    ("ExprKind" "Dummy" :recovery)
+    ("LitKind" "Err" :recovery)
+    ("PatKind" "Box" :unstable)
+    ("PatKind" "Deref" :unstable)
+    ("PatKind" "Never" :unstable)
+    ("PatKind" "Guard" :unstable)
+    ("PatKind" "Err" :recovery)
+    ("PatFieldsRest" "Recovered" :recovery)
+    ("Delimiter" "Invisible" :expansion)
+    ("TokenKind" "OpenDelim" :not-in-a-stream)
+    ("TokenKind" "CloseDelim" :not-in-a-stream)
+    ("TokenKind" "NtIdent" :expansion)
+    ("TokenKind" "NtLifetime" :expansion)
+    ("TokenKind" "Interpolated" :expansion)
+    ("TokenKind" "Eof" :not-in-a-stream)
+    ("ItemKind" "GlobalAsm" :expansion)
+    ("ItemKind" "TraitAlias" :unstable)
+    ("ItemKind" "Delegation" :unstable)
+    ("ItemKind" "DelegationMac" :unstable)
+    ("Defaultness" "Default" :unstable)
+    ("BoundConstness" "Always" :unstable)
+    ("BoundConstness" "Maybe" :unstable)
+    ("BoundAsyncness" "Async" :unstable)
+    ("BoundPolarity" "Negative" :unstable)
+    ("CoroutineKind" "Gen" :unstable)
+    ("CoroutineKind" "AsyncGen" :unstable)
+    ("IsAuto" "Yes" :unstable)
+    ("AssocItemKind" "Delegation" :unstable)
+    ("AssocItemKind" "DelegationMac" :unstable)
+    ("UnsafeSource" "CompilerGenerated" :expansion)
+    ("ForLoopKind" "ForAwait" :unstable)
+    ("MatchKind" "Postfix" :unstable)
+    ("ClosureBinder" "For" :unstable)
+    ("CaptureBy" "Use" :unstable)
+    ("Movability" "Static" :unstable)
+    ("GenBlockKind" "Gen" :unstable)
+    ("GenBlockKind" "AsyncGen" :unstable)
+    ("TraitObjectSyntax" "DynStar" :unstable)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defval *rustc-dropped-fields*
+  :short "The fields of rustc's structs and variants
+          that the fixtypes leave out."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Each entry is rustc's struct or enum; the variant, or @('nil')
+     for a field of a struct; the field, or @('a0'), @('a1'), and so on
+     for the arguments of a variant; and the value that the field has
+     in every tree that the parser makes of what we accept:")
+   (xdoc::ul
+    (xdoc::li
+     "@(':node-id'): the node id that the parser gives every node,
+      4294967040, until expansion numbers the nodes.")
+    (xdoc::li
+     "@(':false'): @('is_placeholder'), which expansion uses.")
+    (xdoc::li
+     "@(':none'): @('None'), for a part that belongs to an unstable feature
+      or that expansion fills.")
+    (xdoc::li
+     "@(':ok') and @(':no'): @('Ok(())') and @('Recovered::No'),
+      which say that no error was recovered from."))
+   (xdoc::p
+    "An entry with a fifth component, a number,
+     is for a field whose elements are tuples in rustc:
+     the part of each tuple at that position (from 0) is left out,
+     and the element is the other part."))
+  '(("Crate" nil "id" :node-id)
+    ("Crate" nil "is_placeholder" :false)
+    ("PathSegment" nil "id" :node-id)
+    ("Lifetime" nil "id" :node-id)
+    ("Ty" nil "id" :node-id)
+    ("TyKind" "ImplTrait" "a0" :node-id)
+    ("AnonConst" nil "id" :node-id)
+    ("Expr" nil "id" :node-id)
+    ("ExprKind" "Let" "a3" :no)
+    ("Pat" nil "id" :node-id)
+    ("PatField" nil "id" :node-id)
+    ("PatField" nil "is_placeholder" :false)
+    ("Block" nil "id" :node-id)
+    ("Stmt" nil "id" :node-id)
+    ("Local" nil "id" :node-id)
+    ("UseTreeKind" "Nested" "items" :node-id 1)
+    ("StaticItem" nil "define_opaque" :none)
+    ("ConstItem" nil "define_opaque" :none)
+    ("GenericParam" nil "id" :node-id)
+    ("GenericParam" nil "is_placeholder" :false)
+    ("TraitRef" nil "ref_id" :node-id)
+    ("PreciseCapturingArg" "Arg" "a1" :node-id)
+    ("WherePredicate" nil "id" :node-id)
+    ("WherePredicate" nil "is_placeholder" :false)
+    ("Fn" nil "contract" :none)
+    ("Fn" nil "define_opaque" :none)
+    ("CoroutineKind" "Async" "closure_id" :node-id)
+    ("CoroutineKind" "Async" "return_impl_trait_id" :node-id)
+    ("Param" nil "id" :node-id)
+    ("Param" nil "is_placeholder" :false)
+    ("ModKind" "Loaded" "a3" :ok)
+    ("Item<ItemKind>" nil "id" :node-id)
+    ("VisibilityKind" "Restricted" "id" :node-id)
+    ("Item<ForeignItemKind>" nil "id" :node-id)
+    ("Variant" nil "id" :node-id)
+    ("Variant" nil "is_placeholder" :false)
+    ("VariantData" "Struct" "recovered" :no)
+    ("VariantData" "Tuple" "a1" :node-id)
+    ("VariantData" "Unit" "a0" :node-id)
+    ("FieldDef" nil "id" :node-id)
+    ("FieldDef" nil "default" :none)
+    ("FieldDef" nil "is_placeholder" :false)
+    ("Item<AssocItemKind>" nil "id" :node-id)
+    ("Arm" nil "id" :node-id)
+    ("Arm" nil "is_placeholder" :false)
+    ("ExprField" nil "id" :node-id)
+    ("ExprField" nil "is_placeholder" :false)
+    ("AssocItemConstraint" nil "id" :node-id)))

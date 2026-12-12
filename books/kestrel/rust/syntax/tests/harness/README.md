@@ -261,6 +261,28 @@ the driver is a program of ours.
    do not misreport the tree in the same way,
    and the two ACL2 functions that state the checks.
 
+The fixtypes that mirror rustc's tree,
+in the book `../../rustc-abstract-syntax-trees.lisp`,
+are generated from the definitions of rustc's types in its sources,
+which the component `rustc-dev` installs with the toolchain:
+
+    COMPILER=$(rustup run 1.87.0 rustc --print sysroot)/lib/rustlib/rustc-src/rust/compiler
+    python3 gen_rustc_ast.py $COMPILER > ../../rustc-abstract-syntax-trees.lisp
+    python3 gen_rustc_ast.py $COMPILER --check-driver rustc-ast-driver/src/main.rs
+
+The first command writes the book, which is then certified;
+the book is not edited by hand.
+The second compares the fixtypes with the declarations of the driver,
+which the Rust compiler checks against the definitions of rustc's types:
+it prints
+`136 structs and enums compared with the driver's declarations: 0 problems`.
+The tables of what the fixtypes leave out of rustc's types
+(the variants for unstable syntax, the fields that are the same in every tree)
+are at the start of `gen_rustc_ast.py`, with the reason for each entry;
+the generated book records them
+(`*rustc-omitted-variants*`, `*rustc-dropped-fields*`),
+and its documentation says how rustc's types and names are rendered.
+
 `rustc_ast.py` also has a census:
 
     python3 rustc_ast.py census $DATA/files.json --edition 2021 --jobs 8
@@ -719,4 +741,5 @@ and, in an extern block, a type.
 | `rustc-ast-driver/` | Writes the syntax tree of rustc's parser as an S-expression, without rustc's debug code |
 | `rustc_ast.py` | Runs rustc and `rustc-ast-driver` on source texts, and reads the syntax tree that rustc prints; counts the kinds of its nodes over a set of files |
 | `rustc-tree.lisp` | The two outputs of rustc's syntax tree in ACL2: the debug output printed back, and the agreement of the two |
+| `gen_rustc_ast.py` | Generates the fixtypes that mirror rustc's syntax tree from rustc's sources, and compares them with the declarations of `rustc-ast-driver` |
 | `keywords.py` | Compares the keywords of the ACL2 tokenizer with rustc's table of symbols and with rustc |
