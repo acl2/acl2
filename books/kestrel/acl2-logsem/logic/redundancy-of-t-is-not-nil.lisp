@@ -77,8 +77,9 @@
     "The proof tree has no assumptions besides the built-in axioms,
      i.e. it is valid for the empty set of axioms.")
    (xdoc::p
-    "The redundancy of the axiom is already in [PDL].
-     It arises from the axioms that are expressed as terms [PDL:9.1]:
+    "The axiom is already redundant in [PDL].
+     The redundancy arises from
+     the axioms that are expressed as terms [PDL:9.1]:
      such an axiom says that its term is not equal to @('nil');
      if the term is a call of @(tsee equal),
      then it is equal to @('t') by the defining axioms of @(tsee equal),
