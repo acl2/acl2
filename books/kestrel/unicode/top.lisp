@@ -168,6 +168,16 @@
 (include-book "joining-type-tables")
 (include-book "joining-type")
 (include-book "joining-control-contexts")
+(include-book "joining-group-tables")
+(include-book "joining-group")
+(include-book "line-break-tables")
+(include-book "line-break")
+(include-book "vertical-orientation-tables")
+(include-book "vertical-orientation")
+(include-book "grapheme-link")
+(include-book "case-sensitive")
+(include-book "segment-starter")
+(include-book "normalization-form-inert")
 (include-book "coverage")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -464,6 +474,36 @@
       The code points whose @('Joining_Group') is @('Alef') or @('Lam'),
       which the widths of strings use:
       see @(see joining-group-alef-and-lam).")
+    (xdoc::li
+     "The @('Joining_Group') property,
+      which puts the letters of the Arabic script,
+      and of a few scripts written like it,
+      into groups of letters that join in the same way;
+      the @('Line_Break') property,
+      which gives the classes of the Unicode Line Breaking Algorithm,
+      without the algorithm;
+      the @('Vertical_Orientation') property,
+      which gives the orientation of a character,
+      and of a grapheme cluster, in vertical text;
+      and the @('Grapheme_Link') property, which is deprecated,
+      with the proof that it is a value
+      of @('Canonical_Combining_Class'):
+      see @(see joining-group-property), @(see line-break-property),
+      @(see vertical-orientation-property) and @(see grapheme-link).")
+    (xdoc::li
+     "Six properties that [ICU] defines and Unicode does not:
+      the code points that are case sensitive,
+      with the proof that they are the sources and the targets
+      of the case mappings and case foldings;
+      the segment starters,
+      with the proof that they are the starters
+      that no canonical decomposition has after its first code point;
+      and the code points that are inert
+      under each of the four normalization forms,
+      with the proofs of what each form does around them
+      and of how they relate to the inert code points above:
+      see @(see case-sensitive), @(see segment-starters)
+      and @(see inert-under-normalization-forms).")
     (xdoc::li
      "The @('Joining_Type') property,
       which says how characters join with their neighbors
@@ -941,6 +981,34 @@
       the part for @(tsee joining-group-alef-p)
       and @(tsee joining-group-lam-p).")
     (xdoc::li
+     "@('kestrel/unicode/joining-group')
+      for @(tsee code-point-joining-group),
+      which loads @('joining-group-alef-lam') and @('joining-type');
+      @('kestrel/unicode/line-break')
+      for @(tsee code-point-line-break),
+      which loads @('line-break-ambiguous')
+      and @('line-break-numeric-quotation');
+      @('kestrel/unicode/vertical-orientation')
+      for @(tsee code-point-vertical-orientation)
+      and @(tsee vertical-orientation-of-cluster),
+      which loads @('general-category');
+      @('kestrel/unicode/grapheme-link')
+      for @(tsee grapheme-link-p),
+      which loads @('combining-classes').")
+    (xdoc::li
+     "@('kestrel/unicode/case-sensitive')
+      for @(tsee case-sensitive-p),
+      which loads @('case-mappings'), @('case-folding')
+      and @('lowercase');
+      @('kestrel/unicode/segment-starter')
+      for @(tsee segment-starter-p),
+      which loads @('composing-pairs') and @('combining-classes');
+      @('kestrel/unicode/normalization-form-inert')
+      for @(tsee nfd-inert-p), @(tsee nfc-inert-p),
+      @(tsee nfkd-inert-p) and @(tsee nfkc-inert-p),
+      which loads @('normalization-inert'), @('quick-check'),
+      @('quick-check-theorems') and @('quick-check-algorithm-theorems').")
+    (xdoc::li
      "@('kestrel/unicode/joining-type')
       for @(tsee code-point-joining-type);
       @('kestrel/unicode/joining-control-contexts')
@@ -1327,7 +1395,8 @@
      independent implementations of the same versions of Unicode:
      the Rust crates that the Rust compiler uses,
      the standard library of Rust,
-     the standard library of Python, and the ICU library.
+     the standard library of Python, the ICU library,
+     and, for the properties of characters, the ICU4X library.
      The tools for that are in the @('validation') directory,
      and the file @('README.md') says how to run them
      and what was compared.
@@ -1367,7 +1436,8 @@
      [UAX #24] is Unicode Script Property,
      [UAX #29] is Unicode Text Segmentation,
      [UAX #31] is Unicode Identifiers and Syntax,
-     [UAX #44] is the Unicode Character Database
+     [UAX #44] is the Unicode Character Database,
+     [UAX #50] is Unicode Vertical Text Layout
      and [UAX #53] is Unicode Arabic Mark Rendering.
      [UTS #n] refers to the Unicode Technical Standard with that number:
      [UTS #18] is Unicode Regular Expressions,
@@ -1422,9 +1492,25 @@
      For the programs that use the two libraries,
      see @(see unicode-coverage).")
    (xdoc::p
+    "[ICU] refers to the documentation of the properties of characters
+     of the International Components for Unicode,
+     a library of the Unicode Consortium:
+     the file "
+    (xdoc::ahref
+    "https://unicode-org.github.io/icu-docs/apidoc/released/icu4c/uchar_8h.html"
+    "@('unicode/uchar.h')")
+    " of ICU4C, and the function @('isInert')
+     of the class @('Normalizer2') of ICU4C.
+     Six of the properties that the file describes
+     are not properties of Unicode:
+     @('Case_Sensitive') (see @(see case-sensitive)),
+     @('Segment_Starter') (see @(see segment-starters)),
+     and @('NFD_Inert'), @('NFC_Inert'), @('NFKD_Inert')
+     and @('NFKC_Inert') (see @(see inert-under-normalization-forms)).")
+   (xdoc::p
     "Each topic of this library says where its definitions come from:
      a document of Unicode, a Request for Comments, [XML], [POSIX],
-     or one of the two libraries above, cited as above;
+     or one of the three libraries above, cited as above;
      or this library itself, for a notion of its own,
      and then the topic says so.
      Where a function, a type, or a section of theorems or examples
@@ -1497,6 +1583,11 @@
                     display-width
                     joining-group-alef-and-lam
                     joining-type-property
+                    joining-group-property
+                    line-break-property
+                    vertical-orientation-property
+                    grapheme-link
+                    case-sensitive
                     emoji-sequences
                     variation-sequences
                     tables))
@@ -1617,4 +1708,7 @@
                     indic-syllabic-category-tables
                     east-asian-width-tables
                     joining-type-tables
+                    joining-group-tables
+                    line-break-tables
+                    vertical-orientation-tables
                     name-tables))

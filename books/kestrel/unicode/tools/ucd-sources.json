@@ -100,6 +100,10 @@
       "sha256": "ff58e5823bd095166564a006e47d111130813dcf8bf234ef79fa51a870edb48f",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/UnicodeData.txt"
     },
+    "VerticalOrientation.txt": {
+      "sha256": "24ac1474554eb55c85ace5c16d551535a8c52cdc2f4c13cf68c3839214339bbe",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/VerticalOrientation.txt"
+    },
     "auxiliary/GraphemeBreakProperty.txt": {
       "sha256": "c29360bd6f7132811d701d29069541e827eb44bfc4c8fbde8c370d6982689dc1",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/auxiliary/GraphemeBreakProperty.txt"
@@ -290,6 +294,10 @@
       "sha256": "2e1efc1dcb59c575eedf5ccae60f95229f706ee6d031835247d843c11d96470c",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/UnicodeData.txt"
     },
+    "VerticalOrientation.txt": {
+      "sha256": "dcef09c3fb24d356b042569c328ec341efc5b53447700d799f2fb4834c3cd3cd",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/VerticalOrientation.txt"
+    },
     "auxiliary/GraphemeBreakProperty.txt": {
       "sha256": "d6b51d1d2ae5c33b451b7ed994b48f1f4dc62b2272a5831e7fd418514a6bae89",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/auxiliary/GraphemeBreakProperty.txt"
@@ -479,6 +487,10 @@
     "UnicodeData.txt": {
       "sha256": "0736451de439ae7baf1425136617da495e09ee5afbe6e394374db7009ea08950",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/UnicodeData.txt"
+    },
+    "VerticalOrientation.txt": {
+      "sha256": "0803e09669d7aa7137de678e55b848bd418c6632694fa1b05f0b40941103c748",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/VerticalOrientation.txt"
     },
     "auxiliary/GraphemeBreakProperty.txt": {
       "sha256": "0839dcb79e4ac639ecd538b1abf7c9d22e3f9dd265b7e182d33627aa4d75b45a",

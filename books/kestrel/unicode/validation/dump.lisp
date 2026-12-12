@@ -58,6 +58,20 @@
 (include-book "../case-ignorable")
 (include-book "../case-detection")
 (include-book "../nfkc-case-folding")
+(include-book "../vertical-orientation")
+(include-book "../grapheme-link")
+(include-book "../joining-group")
+(include-book "../line-break")
+(include-book "../case-sensitive")
+(include-book "../segment-starter")
+(include-book "../normalization-form-inert")
+(include-book "../hangul-syllable-type")
+(include-book "../indic-syllabic-category")
+(include-book "../sentence-break")
+(include-book "../id-compat-math")
+(include-book "../bidi-brackets")
+(include-book "../compatibility-properties")
+(include-book "../emoji-sequences")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -199,6 +213,35 @@
 ;   mcm     1 if it has Modifier_Combining_Mark, 0 otherwise
 ;   math    1 if it has Math, 0 otherwise
 ;   gbase   1 if it has Grapheme_Base, 0 otherwise
+;   vo      its Vertical_Orientation, by its short name, such as Tu
+;   glink   1 if it has Grapheme_Link, 0 otherwise
+;   jg      its Joining_Group, by its name in the file
+;           PropertyValueAliases.txt, such as Teh_Marbuta_Goal
+;   lb      its Line_Break, by its short name, such as OP
+;   csens   1 if it has the property Case_Sensitive of ICU, 0 otherwise
+;   segst   1 if it has the property Segment_Starter of ICU, 0 otherwise
+;   nfdi    1 if it has the property NFD_Inert of ICU, 0 otherwise
+;   nfci    1 if it has the property NFC_Inert of ICU, 0 otherwise
+;   nfkdi   1 if it has the property NFKD_Inert of ICU, 0 otherwise
+;   nfkci   1 if it has the property NFKC_Inert of ICU, 0 otherwise
+;   hst     its Hangul_Syllable_Type, by its short name, such as LVT
+;   insc    its Indic_Syllabic_Category, by its name, such as Virama
+;   sb      its Sentence_Break, by its name in the file
+;           SentenceBreakProperty.txt, such as ATerm, or Other
+;   icms    1 if it has ID_Compat_Math_Start, 0 otherwise
+;   icmc    1 if it has ID_Compat_Math_Continue, 0 otherwise
+;   bmg     its Bidi_Mirroring_Glyph, or - if it has none
+;   bpt     its Bidi_Paired_Bracket_Type: o, c or n
+;   alnum   1 if it has the compatibility property alnum
+;           [UTS #18, Annex C] in the standard variant, 0 otherwise
+;   blank   the same for the compatibility property blank
+;   graph   the same for the compatibility property graph
+;   print   the same for the compatibility property print
+;   xdigit  the same for the compatibility property xdigit
+;   bemoji  1 if the code point alone is a basic emoji
+;           (basic-emoji-p), 0 otherwise
+;   bemojivs 1 if the code point followed by U+FE0F VARIATION
+;           SELECTOR-16 is a basic emoji, 0 otherwise
 ;
 ; Numbers are in decimal; the code points of a sequence, and the items
 ; of a set, are separated by spaces.
@@ -493,7 +536,65 @@
        (state (dump-flag (logical-order-exception-p cp ver) channel state))
        (state (dump-flag (modifier-combining-mark-p cp ver) channel state))
        (state (dump-flag (math-p cp ver) channel state))
-       (state (dump-flag (grapheme-base-p cp ver) channel state)))
+       (state (dump-flag (grapheme-base-p cp ver) channel state))
+       (state (princ$ ";" channel state))
+       (state (princ$ (vertical-orientation-name
+                       (code-point-vertical-orientation cp ver))
+                      channel state))
+       (state (dump-flag (grapheme-link-p cp ver) channel state))
+       (state (princ$ ";" channel state))
+       (state (princ$ (joining-group-name (code-point-joining-group cp ver))
+                      channel state))
+       (state (princ$ ";" channel state))
+       (state (princ$ (line-break-name (code-point-line-break cp ver))
+                      channel state))
+       (state (dump-flag (case-sensitive-p cp ver) channel state))
+       (state (dump-flag (segment-starter-p cp ver) channel state))
+       (state (dump-flag (nfd-inert-p cp ver) channel state))
+       (state (dump-flag (nfc-inert-p cp ver) channel state))
+       (state (dump-flag (nfkd-inert-p cp ver) channel state))
+       (state (dump-flag (nfkc-inert-p cp ver) channel state))
+       (state (princ$ ";" channel state))
+       (state (princ$ (hangul-syllable-type-name
+                       (code-point-hangul-syllable-type cp ver))
+                      channel state))
+       (state (princ$ ";" channel state))
+       (state (princ$ (indic-syllabic-category-name
+                       (code-point-indic-syllabic-category cp ver))
+                      channel state))
+       (state (princ$ ";" channel state))
+       (state (princ$ (sentence-break-name
+                       (code-point-sentence-break cp ver))
+                      channel state))
+       (state (dump-flag (id-compat-math-start-p cp ver) channel state))
+       (state (dump-flag (id-compat-math-continue-p cp ver) channel state))
+       (state (princ$ ";" channel state))
+       (state (princ$ (or (code-point-bidi-mirroring-glyph cp ver) "-")
+                      channel state))
+       (bracket? (code-point-bidi-bracket cp ver))
+       (state (princ$ (cond ((not bracket?) ";n")
+                            ((bidi-bracket-case bracket? :open) ";o")
+                            (t ";c"))
+                      channel state))
+       (standard (compatibility-variant-standard))
+       (state (dump-flag (has-compatibility-property-p
+                          cp (compatibility-property-alnum) standard ver)
+                         channel state))
+       (state (dump-flag (has-compatibility-property-p
+                          cp (compatibility-property-blank) standard ver)
+                         channel state))
+       (state (dump-flag (has-compatibility-property-p
+                          cp (compatibility-property-graph) standard ver)
+                         channel state))
+       (state (dump-flag (has-compatibility-property-p
+                          cp (compatibility-property-print) standard ver)
+                         channel state))
+       (state (dump-flag (has-compatibility-property-p
+                          cp (compatibility-property-xdigit) standard ver)
+                         channel state))
+       (state (dump-flag (basic-emoji-p (list cp) ver) channel state))
+       (state (dump-flag (basic-emoji-p (list cp #xFE0F) ver)
+                         channel state)))
     (newline channel state)))
 
 (defun dump-code-points (cp ver channel state)
@@ -530,7 +631,12 @@
        (state (princ$ "nt;nv;bidim;dt;sd;ideo;" channel state))
        (state (princ$ "ahex;hex;dash;hyphen;qmark;term;sterm;dia;ext;"
                       channel state))
-       (state (princ$ "uideo;radical;idsun;idsbin;idstri;loe;mcm;math;gbase"
+       (state (princ$ "uideo;radical;idsun;idsbin;idstri;loe;mcm;math;gbase;"
+                      channel state))
+       (state (princ$ "vo;glink;jg;lb;csens;segst;nfdi;nfci;nfkdi;nfkci;"
+                      channel state))
+       (state (princ$ "hst;insc;sb;icms;icmc;bmg;bpt;" channel state))
+       (state (princ$ "alnum;blank;graph;print;xdigit;bemoji;bemojivs"
                       channel state))
        (state (newline channel state))
        (state (dump-code-points 0 ver channel state)))

@@ -1,0 +1,42 @@
+# Unicode Library
+#
+# Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+#
+# License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+#
+# Author: Eric McCarthy (bendyarm on GitHub)
+
+# The crate of ICU4X for the properties of characters, at the version
+# whose data are for Unicode 17.0.0.
+#
+#   icu_properties 2.3.0   with icu_properties_data 2.3.0
+#
+# The crate does not say which version of Unicode its data are for;
+# the program checks it (see ../src/main.rs).
+#
+# This version of the crate does not have Block.
+
+[package]
+name = "icu4x-oracle-v17-0-0"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "oracle"
+path = "../src/main.rs"
+
+[features]
+default = [
+    "have-newer-binary-properties",
+    "have-joining-group",
+    "have-numeric-type",
+]
+have-newer-binary-properties = []
+have-joining-group = []
+have-numeric-type = []
+have-block = []
+
+[dependencies]
+icu_properties = "=2.3.0"
+icu_properties_data = "=2.3.0"

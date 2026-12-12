@@ -27,7 +27,10 @@ of domain names (RFC 5892), `Numeric_Type` and `Numeric_Value`,
 `Decomposition_Type`, `Bidi_Mirrored`, `Soft_Dotted`, `Ideographic`,
 the other binary properties of `PropList.txt` (the hexadecimal digits,
 the dashes and the quotation marks are three), `Math` and
-`Grapheme_Base`, the
+`Grapheme_Base`, `Joining_Group`, `Line_Break`, `Vertical_Orientation`,
+`Grapheme_Link`, six properties that the ICU library defines and Unicode
+does not (the case sensitive code points, the segment starters and the
+code points that are inert under each normalization form), the
 named sequences, and proofs
 of what the stability policies of Unicode promise of all these; and, of
 the regular expressions of UTS #18, the classes of characters, the
@@ -195,7 +198,9 @@ validated.
   `StandardizedVariants.txt` lists, and the emoji variation sequences
   those of `emoji/emoji-variation-sequences.txt`.
 - ICU: International Components for Unicode, an implementation of
-  Unicode in C, C++ and Java.
+  Unicode in C, C++ and Java.  ICU4X is another implementation by the
+  same project, in Rust; its crate `icu_properties` has the properties
+  of characters.
 - UCD: Unicode Character Database.
 
 ## What is here
@@ -282,12 +287,17 @@ validated.
 | `sentence-boundaries` | The rules of UAX #29, Section 5.1.1, for the sentence boundaries (`sentence-boundary-rule-at`, `sentence-boundary-p`), where rule SB5 ignores the code points whose `Sentence_Break` is `Extend` or `Format` except after the start of the text and after a paragraph separator (`sb5-skip-before`), and the sentences of a list of code points (`sentences`), with the proofs that no sentence is empty, that the sentences put together are the list, that the sentences are the pieces between the positions whose rules make a boundary, and that a text without paragraph separators and sentence terminators is one sentence (`has-sentence-ender-p`); the texts of UAX #29, Figures 3 and 4, as examples. |
 | `sentence-boundaries-grapheme-clusters` | The proof that a sentence boundary is a boundary of the legacy grapheme clusters except where rule GB9 or GB11 applies, and of the extended grapheme clusters except where rule GB9, GB9a, GB9b or GB11 applies, or rule GB9c in Unicode 18.0.0, with the code points at which the first three exceptions happen and with texts that have a sentence boundary inside a grapheme cluster of each variant, although UAX #29, Section 6.1, says that the sentence boundaries never fall inside grapheme clusters; and a text with a sentence boundary inside a word. |
 | `east-asian-width` | `East_Asian_Width` of UAX #11 (`code-point-east-asian-width`), with the proofs, checked on every code point for each version, that the characters with `Emoji_Presentation` other than the regional indicators are wide (ED4), that the regional indicators are neutral, that the private-use characters and U+FFFD are ambiguous, and that the unassigned code points are wide from U+F900 to U+FAFF, from U+20000 to U+2FFFD and from U+30000 to U+3FFFD, and neutral elsewhere (UAX #11, Sections 4.2 and 6.1). |
-| `line-break-ambiguous` | The code points whose `Line_Break` is `AI` (`line-break-ambiguous-p`).  Line breaking (UAX #14) is not modeled, and of the other values of `Line_Break` only `NU` and `QU` are. |
+| `line-break-ambiguous` | The code points whose `Line_Break` is `AI` (`line-break-ambiguous-p`).  The whole property is in `line-break`. |
 | `line-break-numeric-quotation` | The code points whose `Line_Break` is `NU` or `QU` (`line-break-numeric-p`, `line-break-quotation-p`), with which UAX #29, Table 4, describes two values of `Sentence_Break`. |
 | `display-width` | The width of a character in the columns of a display (`code-point-display-width`), outside and in an East Asian context, by the rules for one character of the Rust crate `unicode-width`, in its versions 0.2.1, 0.2.2 and 0.2.3 for the three versions of Unicode (`display-width-zero-p` and `display-width-ambiguous-p` are two of the rules). |
 | `string-display-width` | The width of a string in the columns of a display (`string-display-width`), outside and in an East Asian context, as the same versions of the crate compute it: the state machine of their source code, which reads the string from its end (`string-width-step`, with the states of `string-width-info`), and the sets of characters that the crate has as tables, defined from properties (`code-point-width-info`, `emoji-presentation-start-p`, `text-presentation-start-p`, `ligature-transparent-p`, `transparent-zero-width-p`, `solidus-transparent-p`).  The proofs that a string of one code point has the width of `code-point-width-in-string`, that a string without the code points that can end a special sequence has the sum of the widths of its code points, and that an emoji presentation sequence takes two columns; a string for each case of the documentation of the crate, as examples. |
-| `joining-group-alef-lam` | The code points whose `Joining_Group` is `Alef` or `Lam` (`joining-group-alef-p`, `joining-group-lam-p`), which the widths of strings use.  The other values of `Joining_Group` are not modeled. |
+| `joining-group-alef-lam` | The code points whose `Joining_Group` is `Alef` or `Lam` (`joining-group-alef-p`, `joining-group-lam-p`), which the widths of strings use.  The whole property is in `joining-group`. |
 | `joining-type` | `Joining_Type` (`code-point-joining-type`), from `extracted/DerivedJoiningType.txt`. |
+| `joining-group` | `Joining_Group` (`code-point-joining-group`), from `ArabicShaping.txt`, with all its groups.  The proofs that the predicates of `joining-group-alef-lam` agree with it, and that a code point that is join-causing or transparent is in no joining group. |
+| `line-break` | `Line_Break` (`code-point-line-break`), from `LineBreak.txt`, with all the classes of UAX #14.  The proofs that the predicates of `line-break-ambiguous` and of `line-break-numeric-quotation` agree with it.  The algorithm of UAX #14 is not modeled. |
+| `vertical-orientation` | `Vertical_Orientation` of UAX #50 (`code-point-vertical-orientation`), and the orientation of a grapheme cluster (`vertical-orientation-of-cluster`, UAX #50, Section 3.2.1). |
+| `grapheme-link` | `Grapheme_Link` (`grapheme-link-p`), which is deprecated, with the proof that its code points are those whose `Canonical_Combining_Class` is 9. |
+| `case-sensitive` | The property `Case_Sensitive` of ICU (`case-sensitive-p`): the code points that a case mapping or a case folding changes, and those that are in the mappings of such code points (`case-mapping-changes`).  The set is computed when the book is certified, with a witness for each of its code points (`case-sensitive-witness`); the proofs that it has exactly those code points. |
 | `joining-control-contexts` | The conditions A1, A2 and B of UTS #39, Section 3.1.1.1, on the joining controls ZWNJ and ZWJ in identifiers (`zwnj-rule-a1-p`, `zwnj-rule-a2-p`, `zwj-rule-b-p`, and `joining-controls-allowed-p` for a list of code points), with A1 as each revision for a supported version gives it; the rules CONTEXTJ of RFC 5892, Appendix A (`contextj-p`); the proofs that A1 implies them and that, under B, they hold exactly when the code point before the ZWJ has the class Virama; identifiers that satisfy A2 or B and not the rules CONTEXTJ; and the examples of the specification. |
 | `bidi-controls` | `Bidi_Control`, and the explicit directional formatting characters with their `Bidi_Class`. |
 | `bidi-class` | `Bidi_Class` in full (`code-point-bidi-class`), and the proof that it agrees with the table of the explicit formatting classes of `bidi-controls`. |
@@ -343,6 +353,8 @@ validated.
 | `normalization` | The canonical ordering and composition algorithms; `nfd`, `nfc`, `nfkd`, `nfkc`; `nfd-memberp`, `nfc-memberp`, `nfkd-memberp`, `nfkc-memberp`; `canonical-equivalent-p`, `compatibility-equivalent-p`.  The proof that canonical composition keeps a list in canonical order, so that text in any of the four forms is in canonical order. |
 | `composing-pairs` | The code points that compose with a code point after them (`composes-with-following-p`) and those that compose with a code point before them (`composes-with-previous-p`); the type of sets of code points. |
 | `normalization-inert` | `normalization-inert-p`: a starter with no decomposition that composes with nothing.  The proof that each of the four forms normalizes separately what is before and what is after such a code point, and leaves it as it is.  Which ASCII code points are inert; `Pattern_White_Space` code points are. |
+| `segment-starter` | The property `Segment_Starter` of ICU (`segment-starter-p`): the starters that no canonical decomposition has after its first code point (`decomposition-trailer-p`, with a witness for each such code point, `decomposition-trailer-witness`).  The proofs that the set of those code points is exact, and that a segment starter does not compose with a code point before it. |
+| `normalization-form-inert` | The properties `NFD_Inert`, `NFC_Inert`, `NFKD_Inert` and `NFKC_Inert` of ICU (`nfd-inert-p`, `nfc-inert-p`, `nfkd-inert-p`, `nfkc-inert-p`).  The proofs that NFD and NFKD normalize separately what is before and what is after a code point that is inert under them, and leave it as it is; that NFC and NFKC normalize separately what is before a code point that is inert under them; that NFC does the same as NFD around a code point that is inert under both; and that the code points that are inert under NFKD and NFKC are those of `normalization-inert-p`. |
 | `normalization-members` | Which code points can occur in a normalization form of a list: for an inert ASCII code point, exactly when it occurs in NFD and in NFC; and the proof that NFC brings in no ASCII code point, with three exceptions. |
 | `normalization-substrings` | The proof that every part of a list in one of the four forms is in that form (UAX #15, Section 1.4, calls this closed under substringing): for two lists one after the other, for the first code points of a list (`take`), and for the rest of it (`nthcdr`). |
 | `stream-safe` | The Stream-Safe Text Format (`stream-safe-p`) and the Stream-Safe Text Process (`stream-safe-process`) of UAX #15, with the proof that the process gives text in the format, leaves text in the format unchanged, and keeps text in each of the four normalization forms in its form, and that normalizing does not change whether text is in the format. |
@@ -365,7 +377,7 @@ validated.
 | `encoding-schemes` | The encoding schemes UTF-16BE, UTF-16LE, UTF-32BE and UTF-32LE (`utf-16-serialize`, `utf-16-deserialize`, `utf-32-serialize`, `utf-32-deserialize`, with the type `byte-order`), and the UTF-16 and UTF-32 encoding schemes, which read a byte order mark (`utf-16-scheme-deserialize`, `utf-32-scheme-deserialize`).  The proofs that deserializing undoes serializing, also after a byte order mark of either order, and, without a byte order mark, exactly when the first code unit does not look like one. |
 | `ranges` | The fixtypes of ranges of code points and of lists of ranges, which represent the binary properties. |
 | `range-operations` | Union, intersection, difference and complement of sets of code points given as lists of ranges, each with the theorem that says which code points are in the result; the normal form of a list of ranges; the list of the code points of a list of ranges; the change of a list of ranges by the code points that lose and gain a property (`ranges-change`), with which the tables of later versions are computed. |
-| `maps` | The fixtypes of the tree maps from code points to values, which represent the properties with a default value: combining classes, decompositions, the classes of the explicit formatting characters, the values of the decimal digits, the numeric values, which are rational numbers, the prototypes of confusable characters, the simple case mappings and the simple case folding, the mappings of the lines of `SpecialCasing.txt`, the full case foldings, and the mappings `NFKC_Casefold` and `NFKC_Simple_Casefold`. |
+| `maps` | The fixtypes of the tree maps from code points to values, which represent the properties with a default value: combining classes, decompositions, the classes of the explicit formatting characters, the values of the decimal digits, the numeric values, which are rational numbers, the prototypes of confusable characters, the simple case mappings and the simple case folding, the mappings of the lines of `SpecialCasing.txt`, the full case foldings, and the mappings `NFKC_Casefold` and `NFKC_Simple_Casefold`.  Also the fixtype of the maps of witnesses (`witness-map`), for a few sets of code points that are computed when a book is certified. |
 | `runs` | The macro `defruns`, which introduces, for a property with many values, the fixtype of runs of code points with the same value, the lookup, the ranges of a value (or, when the values are sets, of the code points whose set has an element), the lookup in a search tree of the runs, the change of a list of runs by other runs (`...-run-list-change`), with which the tables of later versions are computed, and the theorems that relate them. |
 | `range-trees` | Search trees of ranges of code points, each with a value, and their lookup, which takes time logarithmic in the number of ranges.  The proof that the lookup in the tree of an ordered list finds the entry that the lookup in the list finds.  The macro `def-range-tree`, which introduces the trees of a table for the supported versions; the functions of the properties with long tables use them in execution. |
 | `general-category-tables` | The fixtype of the thirty values of `General_Category`, the list of the thirty values (`general-category-values`), and the runs of that property. |
@@ -380,6 +392,9 @@ validated.
 | `sentence-break-tables` | The fixtype of the fifteen values of `Sentence_Break`, and the runs of that property. |
 | `east-asian-width-tables` | The fixtype of the six values of `East_Asian_Width`, and the runs of that property. |
 | `joining-type-tables` | The fixtype of the six values of `Joining_Type`, and the runs of that property. |
+| `joining-group-tables` | The fixtype of the joining groups, defined from one table of their names (`*joining-group-table*`); the runs of `Joining_Group`. |
+| `line-break-tables` | The fixtype of the line breaking classes, defined from one table of their short and long names (`*line-break-table*`), with constructors named by the short names, such as `(line-break-op)`; the runs of `Line_Break`. |
+| `vertical-orientation-tables` | The fixtype of the four values of `Vertical_Orientation`, and the runs of that property. |
 | `numeric-type-tables` | The fixtype of the four values of `Numeric_Type`, and the runs of that property. |
 | `decomposition-type-tables` | The fixtype of the eighteen values of `Decomposition_Type`, with the tag of each in `UnicodeData.txt`, such as `<noBreak>` (`decomposition-type-tag`), and the runs of that property. |
 | `special-casing-tables` | The fixtypes of the lines of `SpecialCasing.txt` whose conditions include a language: the three languages (`casing-language`), the five casing contexts of the Standard, Table 3-17 (`casing-context`), a condition, which is a context that may be negated (`casing-condition`), and a line (`language-special-casing`). |
@@ -1747,6 +1762,74 @@ display:
   `Joining_Group` is `Lam` are the same eight in the three versions,
   those that the crate lists.
 
+About four more properties of the Unicode Character Database:
+
+- `joining-group-alef-p-in-terms-of-joining-group`,
+  `joining-group-lam-p-in-terms-of-joining-group`: the predicates of the
+  two groups that the widths of strings use agree with `Joining_Group`.
+  `code-point-joining-group-when-join-causing-or-transparent`: a code
+  point whose `Joining_Type` is `C` or `T` is in no joining group.
+- `line-break-ambiguous-p-in-terms-of-line-break`,
+  `line-break-numeric-p-in-terms-of-line-break`,
+  `line-break-quotation-p-in-terms-of-line-break`: the predicates of the
+  classes `AI`, `NU` and `QU` agree with `Line_Break`.
+  `line-break-examples`: a code point for most of the classes, in every
+  supported version; U+2010 HYPHEN is `BA` in 16.0.0 and `HH` from
+  17.0.0 on.
+- `grapheme-link-p-in-terms-of-canonical-combining-class`: a code point
+  has `Grapheme_Link` exactly when its combining class is 9, which is
+  how `DerivedCoreProperties.txt` says that the property is derived.
+- `vertical-orientation-examples`: code points of the four values of
+  `Vertical_Orientation`, and two grapheme clusters, of which the one
+  with an enclosing mark is upright.
+
+About the six properties of ICU that are not properties of Unicode
+(`Case_Sensitive`, `Segment_Starter` and the four that say that a code
+point is inert under a normalization form):
+
+- `case-sensitive-p-when-member-equal-of-case-mapping-changes`: a code
+  point that a case mapping or a case folding changes, and each code
+  point of its eight mappings, is case sensitive.
+  `member-equal-of-case-mapping-changes-of-case-sensitive-witness`: a
+  case sensitive code point is such a code point, or is in the mappings
+  of one, namely of its witness.  The two say that the set, which is
+  computed when the book is certified, is exactly the one of the
+  definition.
+- `decomposition-trailer-p-when-member-equal-of-cdr-of-decomposition`,
+  `member-equal-of-decomposition-of-decomposition-trailer-witness`: the
+  same two directions for the code points that a canonical decomposition
+  has after its first code point; a segment starter is a starter that is
+  not one of them.
+  `not-composes-with-previous-p-when-segment-starter-p`: a segment
+  starter is not the second code point of a pair that composes.
+- `nfd-of-append-of-cons-when-nfd-inert-p`,
+  `nfkd-of-append-of-cons-when-nfkd-inert-p`: the NFD form of a list,
+  followed by a code point that is inert under NFD, followed by another
+  list, is the NFD form of the first list, the code point, and the NFD
+  form of the second list; and the same for NFKD.
+- `nfc-of-append-of-cons-when-nfc-inert-p`,
+  `nfkc-of-append-of-cons-when-nfkc-inert-p`: the NFC form of a list,
+  followed by a code point that is inert under NFC and by another list,
+  is the NFC form of the first list, followed by the NFC form of the
+  code point and the second list; and the same for NFKC.
+  `nfc-of-append-of-cons-when-nfc-inert-p-and-nfd-inert-p`: when the
+  code point is also inert under NFD, it stays as it is and the second
+  list is normalized separately, as for NFD.  For a code point that is
+  inert under NFC and has a decomposition (a precomposed character, or
+  a Hangul syllable with a trailing consonant), that last part is not
+  proved: the definition says it when one code point follows.
+- `normalization-inert-p-in-terms-of-forms`: the code points that are
+  inert under both NFKD and NFKC are those of `normalization-inert-p`,
+  so that predicate, which is enough for all four forms, is also what
+  the four properties have in common.
+  `nfc-inert-p-when-nfkc-inert-p`, `nfd-inert-p-when-nfkd-inert-p`: the
+  property of a compatibility form implies that of the canonical form.
+  `inert-under-normalization-forms-examples`: code points that are
+  inert under some forms and not under others;
+  `nfc-of-precomposed-and-dot-below`: U+01FA followed by U+0323 has the
+  NFC form U+1EA0 U+030A U+0301, and U+01FA is the first code point of
+  no pair that composes.
+
 About the joining controls in identifiers (UTS #39, Section 3.1.1.1) and
 the rules CONTEXTJ (RFC 5892, Appendix A):
 
@@ -2304,6 +2387,13 @@ supported version, and nothing else of this library.
 | `string-display-width`, `string-width-step`, `string-width-fold`, `code-point-width-info`, `code-point-width-in-string`, `code-point-widths-sum`, `display-width-special-p`, `solidus-transparent-p` | `string-display-width` | `display-width`, `joining-group-alef-lam`, `joining-type`, `combining-classes`, `emoji`, `variation-sequences`, `blocks`, and the books that those load | the tables of those books |
 | `joining-group-alef-p`, `joining-group-lam-p` | `joining-group-alef-lam` | `code-points`, `versions`, `ranges`, `range-trees` | `joining-group` |
 | `code-point-joining-type`, `joining-type-ranges`; the type `joining-type` | `joining-type` | `code-points`, `versions`, `ranges`, `range-trees`, `runs`, `joining-type-tables` | `joining-type` |
+| `code-point-joining-group`, `joining-group-ranges`; the type `joining-group` | `joining-group` | `joining-group-tables`, `joining-group-alef-lam`, `joining-type`, and the books that those load | `joining-group`, `joining-type` |
+| `code-point-line-break`, `line-break-ranges`; the type `line-break` | `line-break` | `line-break-tables`, `line-break-ambiguous`, `line-break-numeric-quotation`, and the books that those load | `line-break` |
+| `code-point-vertical-orientation`, `vertical-orientation-of-cluster`, `vertical-orientation-ranges`; the type `vertical-orientation` | `vertical-orientation` | `vertical-orientation-tables`, `general-category`, and the books that those load | `vertical-orientation`, `derived-general-category` |
+| `grapheme-link-p` | `grapheme-link` | `code-points`, `versions`, `ranges`, `combining-classes` | `derived-core-properties`, `derived-combining-class` |
+| `case-sensitive-p`, `case-sensitive-witness`, `case-mapping-changes` | `case-sensitive` | `case-mappings`, `case-folding`, `lowercase`, and the books that those load | the tables of those books |
+| `segment-starter-p`, `decomposition-trailer-p`, `decomposition-trailer-witness` | `segment-starter` | `combining-classes`, `composing-pairs`, and the books that those load | the tables of those books |
+| `nfd-inert-p`, `nfc-inert-p`, `nfkd-inert-p`, `nfkc-inert-p`, and the theorems about normalization around a code point that is inert under a form | `normalization-form-inert` | `normalization-inert`, `quick-check`, `quick-check-theorems`, `quick-check-algorithm-theorems`, `range-operations`, and the books that those load | the tables of `normalization`, and `prop-list` |
 | `joining-controls-allowed-p`, `zwnj-rule-a1-p`, `zwnj-rule-a2-p`, `zwj-rule-b-p`, `contextj-p` | `joining-control-contexts` | `joining-type`, `general-category`, `combining-classes`, `indic-syllabic-category`, `scripts`, `normalization`, `identifier-status`, and the books that those load | the tables of those books |
 | `pattern-syntax-p` | `pattern-syntax` | `code-points`, `versions`, `ranges` | `prop-list` |
 | `default-ignorable-p`, `remove-default-ignorable` | `default-ignorable` | `code-points`, `versions`, `ranges` | `derived-core-properties` |
@@ -2447,7 +2537,7 @@ of UTS #39, and from two data files of UTS #51:
 
 | UCD file | Generated book | Tables |
 |----------|----------------|--------|
-| `DerivedCoreProperties.txt` | `derived-core-properties` | `XID_Start`, `XID_Continue`, `Default_Ignorable_Code_Point`, `ID_Start`, `ID_Continue`, `Grapheme_Extend`, `Alphabetic`, `Lowercase`, `Uppercase`, `Cased`, `Case_Ignorable`, `Changes_When_Lowercased`, `Changes_When_Uppercased`, `Changes_When_Titlecased`, `Changes_When_Casemapped`, `Changes_When_Casefolded`, `Math`, `Grapheme_Base`; the ranges of the three values of `Indic_Conjunct_Break` other than `None`.  That is every property of the file except `Grapheme_Link`, which is deprecated |
+| `DerivedCoreProperties.txt` | `derived-core-properties` | `XID_Start`, `XID_Continue`, `Default_Ignorable_Code_Point`, `ID_Start`, `ID_Continue`, `Grapheme_Extend`, `Alphabetic`, `Lowercase`, `Uppercase`, `Cased`, `Case_Ignorable`, `Changes_When_Lowercased`, `Changes_When_Uppercased`, `Changes_When_Titlecased`, `Changes_When_Casemapped`, `Changes_When_Casefolded`, `Math`, `Grapheme_Base`, `Grapheme_Link`; the ranges of the three values of `Indic_Conjunct_Break` other than `None`.  That is every property of the file |
 | `PropList.txt` | `prop-list` | `Pattern_White_Space`, `Bidi_Control`, `Join_Control`, `Variation_Selector`, `Noncharacter_Code_Point`, `Deprecated`, `Prepended_Concatenation_Mark`, `Pattern_Syntax`, `Other_ID_Start`, `Other_ID_Continue`, `ID_Compat_Math_Start`, `ID_Compat_Math_Continue`, `Regional_Indicator`, `White_Space`, `Other_Grapheme_Extend`, `Other_Alphabetic`, `Other_Lowercase`, `Other_Uppercase`, `Soft_Dotted`, `Ideographic`, `ASCII_Hex_Digit`, `Hex_Digit`, `Dash`, `Hyphen`, `Quotation_Mark`, `Terminal_Punctuation`, `Sentence_Terminal`, `Diacritic`, `Extender`, `Other_Math`, `Other_Default_Ignorable_Code_Point`, `Unified_Ideograph`, `Radical`, `IDS_Unary_Operator`, `IDS_Binary_Operator`, `IDS_Trinary_Operator`, `Logical_Order_Exception`, `Modifier_Combining_Mark`.  That is every property of the file |
 | `extracted/DerivedGeneralCategory.txt` | `derived-general-category` | `General_Category` |
 | `extracted/DerivedCombiningClass.txt` | `derived-combining-class` | `Canonical_Combining_Class` |
@@ -2484,9 +2574,10 @@ of UTS #39, and from two data files of UTS #51:
 | `HangulSyllableType.txt` | `hangul-syllable-type` | `Hangul_Syllable_Type` |
 | `IndicSyllabicCategory.txt` | `indic-syllabic-category` | `Indic_Syllabic_Category` |
 | `EastAsianWidth.txt` | `east-asian-width` | `East_Asian_Width` |
-| `LineBreak.txt` | `line-break` | The code points whose `Line_Break` is `AI`, those where it is `NU` and those where it is `QU`; the other values are not written |
+| `LineBreak.txt` | `line-break` | `Line_Break`, as runs; and, as lists of ranges that are checked against the runs, the code points whose `Line_Break` is `AI`, those where it is `NU` and those where it is `QU` |
 | `extracted/DerivedJoiningType.txt` | `joining-type` | `Joining_Type` |
-| `ArabicShaping.txt` | `joining-group` | The code points whose `Joining_Group` is `Alef` and those where it is `Lam`; the other values are not written |
+| `ArabicShaping.txt` | `joining-group` | `Joining_Group`, as runs, with the names of the groups as in `PropertyValueAliases.txt`; and, as lists of ranges that are checked against the runs, the code points whose `Joining_Group` is `Alef` and those where it is `Lam` |
+| `VerticalOrientation.txt` | `vertical-orientation` | `Vertical_Orientation`, as runs |
 | `extracted/DerivedNumericType.txt` and `extracted/DerivedNumericValues.txt` | `numeric` | `Numeric_Type`, as runs; `Numeric_Value`, as a map from the code points that have one to rational numbers |
 | `extracted/DerivedDecompositionType.txt` | `decomposition-type` | `Decomposition_Type`, as runs |
 | `NamedSequences.txt` | `named-sequences` | The named sequences: each with its name and its code points, in the order of the file |
@@ -2563,7 +2654,10 @@ How the generator reads the UCD:
   17.0.0, and 1.0 and 2.0 from 18.0.0 on.
 - **The scripts are checked against the type.**  The book `scripts` of a
   version asserts that every script of `PropertyValueAliases.txt`, with
-  its code and its long name, is an entry of `*script-table*`.
+  its code and its long name, is an entry of `*script-table*`.  The
+  books `joining-group` and `line-break` assert the same of the joining
+  groups and of the line breaking classes of that file, with
+  `*joining-group-table*` and `*line-break-table*`.
 - **`First`/`Last` pairs of lines in `UnicodeData.txt` are ranges.**
 - **The names are read from `extracted/DerivedName.txt`**, which has all
   of them: the names that are listed one by one, a pattern such as
@@ -2708,7 +2802,8 @@ supported version, `Scripts.txt`, `ScriptExtensions.txt`, `Blocks.txt`,
 `extracted/DerivedNumericType.txt`, `extracted/DerivedNumericValues.txt`,
 `extracted/DerivedBinaryProperties.txt` and `NamedSequences.txt` on
 2026-12-09; `auxiliary/SentenceBreakProperty.txt`,
-`auxiliary/SentenceBreakTest.txt` and `ArabicShaping.txt` on 2026-12-11;
+`auxiliary/SentenceBreakTest.txt`, `ArabicShaping.txt` and
+`VerticalOrientation.txt` on 2026-12-11;
 and the other files on 2026-11-13.
 The dates are in Pacific time.
 
@@ -2751,6 +2846,10 @@ For example 19.0.0:
    new version adds, with their codes and long names as in
    `PropertyValueAliases.txt`.  (If one is missing, the generated book
    `scripts` of the new version does not certify, and says which.)
+   In the same way, add the new joining groups to
+   `*joining-group-table*` in `joining-group-tables.lisp`, and the new
+   line breaking classes to `*line-break-table*` in
+   `line-break-tables.lisp`.
 4. In each book that selects tables by version (`general-category`, `xid`,
    `id`, `id-compat-math`, `scripts`, `bidi-class`, `blocks`, `emoji`,
    `decimal-digits`, `identifier-status`, `confusables`,
@@ -2767,7 +2866,8 @@ For example 19.0.0:
    `alphabetic`, `cased`, `case-ignorable`, `case-mappings`,
    `case-conversions`, `case-folding`, `nfkc-case-folding`,
    `case-detection`, `east-asian-width`, `line-break-ambiguous`,
-   `joining-type`, `joining-group-alef-lam`, `numeric`,
+   `joining-type`, `joining-group-alef-lam`, `joining-group`,
+   `line-break`, `vertical-orientation`, `grapheme-link`, `numeric`,
    `decomposition-type`, `named-sequences`,
    `soft-dotted`, `ideographic`, `tailored-case-conversions`,
    `turkic-case-folding`, `ideographic-description`, `hex-digits`,
@@ -2790,7 +2890,8 @@ For example 19.0.0:
    version.  In `range-trees`,
    add the new version to `*def-range-tree-versions*`, from which
    `def-range-tree` makes the search trees of each version.  In
-   `decompositions`, `compositions` and `composing-pairs`, also copy the
+   `decompositions`, `compositions`, `composing-pairs`, `case-sensitive`
+   and `segment-starter`, also copy the
    block that defines and checks the computed tables.  In `skeleton`, add a
    `:v19.0.0 nil` line to `internal-skeleton-unstable-code-points`.  In
    `restriction-levels`, add a `:v19.0.0` line to `recommended-scripts`,
@@ -3144,7 +3245,11 @@ For example 19.0.0:
    a table is wrong.
 8. For the comparison with other implementations, add
    `validation/rust-oracle/v19.0.0/Cargo.toml` with the versions of the
-   crates that implement Unicode 19.0.0.
+   crates that implement Unicode 19.0.0, and
+   `validation/icu4x-oracle/v19.0.0/Cargo.toml` with the version of
+   `icu_properties` whose data are for Unicode 19.0.0; in
+   `validation/icu4x-oracle/src/main.rs`, add a code point that the new
+   version assigns to the check of the version of the data.
 
 Nothing else changes: no definition other than the table of the scripts
 and, if the specification changed it, the rule of the augmented script
@@ -3167,7 +3272,13 @@ there is no formal specification to prove that against.  The evidence is:
   properties and `Full_Composition_Exclusion`, which are read from
   `DerivedNormalizationProps.txt`, agree with the normalization functions,
   which are computed from other files.
-- `properties`: examples.  Among them, the number of code points that each
+- `properties`: examples.  Among them, for the properties `Joining_Group`,
+  `Line_Break`, `Vertical_Orientation` and `Grapheme_Link`, the numbers
+  of the code points of some values in each version, as the comments of
+  the generated tables give them; and the numbers of the case sensitive
+  code points, 2,992, 3,048 and 3,089 in the three versions, which are
+  the sizes of the sets of that property of ICU 76.1, 78.3 and 79.1.
+  Also the number of code points that each
   version adds, computed from the tables of `General_Category` with the
   operations on lists of ranges: 4,803 for 17.0.0 and 13,007 for 18.0.0.
   These agree with the counts of the code points whose `Age` is 17.0 and
@@ -3809,6 +3920,64 @@ theorems of `nfkc-case-folding`); and `Changes_When_NFKC_Casefolded`
 with `u_getBinaryPropertySet`.  The comparisons above with ICU were run
 again.  No differences.  Python and the Rust crates above have neither
 mapping.
+
+The properties of the crate `icu_properties` of ICU4X were compared on
+2026-12-11, for every code point, with that crate and with ICU.
+`validation/dump.lisp` writes 24 more columns: `Vertical_Orientation`,
+`Grapheme_Link`, `Joining_Group`, `Line_Break` and the six properties of
+ICU's own (`Case_Sensitive`, `Segment_Starter`, `NFD_Inert`, `NFC_Inert`,
+`NFKD_Inert` and `NFKC_Inert`); and fourteen for properties that the
+library had and did not write for every code point:
+`Hangul_Syllable_Type`, `Indic_Syllabic_Category`, `Sentence_Break`,
+`ID_Compat_Math_Start`, `ID_Compat_Math_Continue`,
+`Bidi_Mirroring_Glyph`, `Bidi_Paired_Bracket_Type`, the five
+compatibility properties of UTS #18 for which ICU has properties
+(`alnum`, `blank`, `graph`, `print` and `xdigit`), and whether the code
+point, alone and followed by U+FE0F, is a basic emoji.
+
+- With ICU4X: the program `validation/icu4x-oracle` writes every binary
+  property and every enumerated property of the module `props` of
+  `icu_properties`, `Script_Extensions` and the set `Basic_Emoji`, in
+  the format of `dump.lisp`, with the names of the values that the crate
+  gives.  For 18.0.0, `icu_properties` 2.4.0: 91 columns.  For 17.0.0,
+  `icu_properties` 2.3.0, which does not have `Block`: 90 columns.  For
+  16.0.0, `icu_properties` 2.0.2 with `icu_properties_data` 2.0.1, which
+  also lacks `Joining_Group`, `Numeric_Type`, `ID_Compat_Math_Start`,
+  `ID_Compat_Math_Continue`, `IDS_Unary_Operator` and
+  `Modifier_Combining_Mark`: 84 columns.  No differences in any column,
+  for the three versions.  The crate does not say which version of
+  Unicode its data are for; the program checks the `General_Category` of
+  U+088F and U+0558, to which Unicode 17.0.0 and 18.0.0 assign
+  characters, and stops if they are not as in the version that it is
+  asked for.  As a check that the comparison can fail, the file of the
+  library for 17.0.0 was compared with the file of ICU4X for 18.0.0: 60
+  of the 91 columns differ, among them the columns of the ten new
+  properties except `Grapheme_Link`, which has the same code points in
+  the two versions.
+- With ICU 76.1 and 77.1 for 16.0.0, 78.3 for 17.0.0 and 79.1 for
+  18.0.0: `validation/icu-oracle.py` writes the 24 columns too, with
+  `u_getBinaryPropertySet`, `u_getIntPropertyValue`, `u_charMirror` and
+  `u_stringHasBinaryProperty`; with the earlier ones that makes 122
+  columns.  No differences in any column.
+
+The documentation of ICU has a sentence for each of its six properties
+(the file `unicode/uchar.h`, and the function `isInert` of the class
+`Normalizer2`), which does not say which code points have them.  The
+definitions of the library were found by comparing candidates, computed
+from the files of the Unicode Character Database, with the sets of ICU
+76.1, 77.1, 78.3 and 79.1, until they agreed on every code point; the
+comparisons above are of the definitions as the library has them.  For
+`Case_Sensitive`, the mappings that count are the simple and the full
+case mappings and case foldings, and not the mappings of
+`SpecialCasing.txt` that have a condition: with those, U+0303 COMBINING
+TILDE would be case sensitive, and it is not in ICU.  ICU4X marks the
+six properties as deprecated in `icu_properties` 2.4.0, with the note
+that they are not properties of the Unicode Character Database.
+
+`validation/compare.py` now reads the file of an oracle line by line:
+with the new columns, the tables of two files no longer fit in the
+memory of a machine with 7 GB.  With the Rust crates for 18.0.0 and
+Python 3.15.0b4 for 17.0.0, it gives the results that it gave before.
 
 The skeletons and the script sets of UTS #39 were compared on 2026-11-20,
 for every code point (`validation/dump.lisp` writes four more columns for
@@ -5654,7 +5823,9 @@ on locales, cited as the references of the topic
 `unicode::unicode` say, such as `[UAX #11]`; one of the Rust crates
 `unicode-width` and `unicode-security`, cited as `[unicode-width]` and
 `[unicode-security]`, for the widths of characters and the potential
-mixed-script confusables, which Unicode does not define; or the library
+mixed-script confusables, which Unicode does not define; the
+documentation of the ICU library, cited as `[ICU]`, for six properties
+that Unicode does not define; or the library
 itself, for a notion of its own, and then the topic says so.  A function,
 a type, or a section of theorems or examples that cites nothing has the
 source of the topic that it is under.
@@ -5662,11 +5833,13 @@ source of the topic that it is under.
 The rule of this library: when one form generates more than 50
 documentation topics, and they say nothing that one written topic could
 not say, the form goes inside `xdoc::without-xdoc` (book `xdoc/alter`),
-and one topic is written for it.  Eight types are over the line:
+and one topic is written for it.  Ten types are over the line:
 
 | Type | Values | Generated topics, turned off |
 |---|---|---|
 | `script` | 179 | 543 |
+| `joining-group` | 116 | 354 |
+| `line-break` | 49 | 153 |
 | `indic-syllabic-category` | 37 | 117 |
 | `general-category` | 30 | 96 |
 | `bidi-class` | 23 | 75 |
@@ -5684,11 +5857,13 @@ exception is the recognizer, which has a topic of one line, so that a
 signature such as `(code-point-script cp ver)` returning a `script-p`
 links to the type.
 For `script`, the list of the values in the topic is generated from
-`*script-table*`, and has the constructor of each value.
+`*script-table*`, and has the constructor of each value; and likewise
+for `joining-group` and `line-break`, from `*joining-group-table*` and
+`*line-break-table*`.
 
 The rule is about topics without content.  It does not turn off topics
 that show a definition: the functions that `defruns` introduces for each
-table of runs (22 topics for each of fifteen properties) keep theirs, because
+table of runs (22 topics for each of eighteen properties) keep theirs, because
 the macro writes their definitions, and their topics are where those and
 their theorems can be read.  The smaller types of the same kind
 (`identifier-type`, with 12 values and 42 topics; `grapheme-cluster-break`
@@ -5696,7 +5871,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 3,410 topics.  The books of the
+With this, the library has about 3,580 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -5724,7 +5899,10 @@ of `PropList.txt`, of `Math` and of `Grapheme_Base` 68, and the books of
 characters 66, of which 49 are for the type of the values of
 `East_Asian_Width` and its runs, the book of the widths of strings 33,
 the book of the groups `Alef` and `Lam` of `Joining_Group` 5, the books
-of `Joining_Type` and of the
+of `Joining_Group`, `Line_Break` and `Vertical_Orientation` 125, of
+which 102 are for the types of their values and their runs, the book of
+`Grapheme_Link` 5, the three books of the six properties of ICU 31, the
+books of `Joining_Type` and of the
 joining controls in identifiers 127, of which 49 are for the type of the
 values of `Joining_Type` and its runs and 72 for the conditions on the
 joining controls and the rules CONTEXTJ, the books of the word
@@ -5858,21 +6036,24 @@ another one against the ranges of the set: for `print` of 18.0.0, which
 has 737 ranges, `simple-case-closed-p` takes about a tenth of a second.
 
 The tables of the later versions that are written as changes (see "The
-data") are computed when their books are included: computing the 127
-constants of 17.0.0 and 18.0.0 that are written that way takes 0.06
-seconds and allocates 43 MB.  Including `top` takes about 10 seconds, of
+data") are computed when their books are included: computing the 135
+constants of 17.0.0 and 18.0.0 that are written that way takes 0.09
+seconds and allocates 61 MB.  Including `top` takes about 10 seconds, of
 which about 4 go to the data books, and the certificates of the library
-take about 67 MB.
+take about 71 MB.
 
-Certifying all the 360 books from scratch, the tests and the generated
-tables included, takes about fourteen minutes with two jobs
+Certifying all the 373 books from scratch, the tests and the generated
+tables included, takes about thirteen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about twenty to thirty-five seconds each:
 `script-tables` (the type of the scripts is a tagged sum with 179 cases),
 `names`, `code-point-labels`, `bidi-rule-display-levels`,
 `quick-check-theorems`, `grapheme-clusters-normalization` and
 `nfkc-case-folding` (which checks the derivations of the two mappings on
-every code point).
+every code point).  `normalization-form-inert` takes about forty-five
+seconds: it checks on every code point how the four inert properties
+relate, and for a Hangul syllable or a precomposed character that takes
+the NFC and NFKC forms of some 130 strings.
 
 ## License
 

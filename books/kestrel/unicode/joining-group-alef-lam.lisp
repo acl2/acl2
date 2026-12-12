@@ -34,12 +34,15 @@
      [Unicode, Section 9.2].
      The letters of the group @('Lam') and those of the group @('Alef')
      form a ligature when one of the second follows one of the first.
-     The other groups are not in this library:
-     these two are here because the widths of strings on a display
+     These two groups have predicates of their own here
+     because the widths of strings on a display
      of @(see display-width-of-strings) use them.
      We take them from the file @('ArabicShaping.txt')
      of the Unicode Character Database, for each supported version.
-     They are the same in the three supported versions."))
+     They are the same in the three supported versions.
+     The whole property, with all its groups,
+     is in @(see joining-group-property),
+     where theorems say that these predicates agree with it."))
   :order-subtopics t
   :default-parent t)
 
