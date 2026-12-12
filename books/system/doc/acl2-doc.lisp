@@ -111101,6 +111101,13 @@ it."
  @('system/tests/check-sum-inc-invariant-risk.lisp').  Thanks to Eric Smith
  for supplying a fix from AI.</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed user code to call system functions, such as
+ @('simple-translate-and-eval') and @('eval-theory-expr'), that check a form in
+ a logical @(see world) supplied by the caller but evaluate it in the current
+ world.  For an example, see @(see community-book)
+ @('system/tests/translate-and-eval-caller-world.lisp').</p>
+
  <p>Fixed soundness bugs from insufficient restrictions on the use of @(tsee
  non-exec) with @(tsee in-logic-mode) or @(tsee return-last).  See @(see
  community-books) @('system/tests/non-exec-in-logic-mode-load-time-value.lisp')

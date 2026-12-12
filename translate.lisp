@@ -28497,16 +28497,32 @@
 
 ; Keep in sync with simple-translate-and-eval-cmp.
 
-  (er-let* ((term (translate x '(nil) nil t ctx wrld state)))
+; Known-stobjs = t in the calls of translate below.  We expect
+; simple-translate-and-eval to be used only when the user is granted full
+; access to the stobjs in state (without modification rights, of course).
 
-; known-stobjs = t.  We expect simple-translate-and-eval to be used
-; only when the user is granted full access to the stobjs in state
-; (without modification rights, of course).
+  (er-let* ((term (translate x '(nil) nil t ctx wrld state))
+            (term0 (if (eq wrld (w state))
+                       (value term)
 
+; We evaluate term below in the installed world, (w state), so we translate x
+; there too and insist on the same result.  Otherwise a caller could supply a
+; world in which translate accepts, for example, a call that modifies an
+; untouchable state global.  We still translate in wrld, since some callers
+; (e.g., defpkg-items-rec) rely on that.
+
+                     (translate x '(nil) nil t ctx (w state) state))))
            (let ((vars (all-vars term))
                  (legal-vars (append (strip-cars alist)
                                      ok-stobj-names)))
-             (cond ((not (subsetp-eq vars legal-vars))
+             (cond ((not (equal term0 term))
+                    (er soft ctx
+                        "~@0 has a different translation in the world ~
+                         supplied to ~x1 than in the current ACL2 world, ~
+                         where it is to be evaluated."
+                        msg
+                        'simple-translate-and-eval))
+                   ((not (subsetp-eq vars legal-vars))
                     (er soft ctx
                         "~@0 may contain ~#1~[no variables~/only the ~
                          variable ~&2~/only the variables ~&2~], but ~
@@ -28610,11 +28626,25 @@
 ; that do not allow modification of state.
 
   (er-let*-cmp
-   ((term (translate-cmp x '(nil) nil t ctx wrld (default-state-vars t))))
+   ((term (translate-cmp x '(nil) nil t ctx wrld (default-state-vars t)))
+    (term0 (if (eq wrld (w state))
+               (value-cmp term)
+
+; See the corresponding comment in simple-translate-and-eval.
+
+             (translate-cmp x '(nil) nil t ctx (w state)
+                            (default-state-vars t)))))
    (let ((vars (all-vars term))
          (legal-vars (append (strip-cars alist)
                              ok-stobj-names)))
-     (cond ((not (subsetp-eq vars legal-vars))
+     (cond ((not (equal term0 term))
+            (er-cmp ctx
+                    "~@0 has a different translation in the world supplied ~
+                     to ~x1 than in the current ACL2 world, where it is to be ~
+                     evaluated."
+                    msg
+                    'simple-translate-and-eval-cmp))
+           ((not (subsetp-eq vars legal-vars))
             (er-cmp ctx
                     "~@0 may contain ~#1~[no variables~/only the variable ~
                      ~&2~/only the variables ~&2~], but ~x3 contains ~&4."
