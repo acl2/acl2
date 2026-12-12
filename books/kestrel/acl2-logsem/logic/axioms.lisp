@@ -95,7 +95,10 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is axiom 1 in [PDL:9.1]."))
+    "This is axiom 1 in [PDL:9.1].")
+   (xdoc::p
+    "This axiom is redundant
+     (see @(see redundancy-of-t-is-not-nil))."))
   (form-neq (.t) (.nil)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
