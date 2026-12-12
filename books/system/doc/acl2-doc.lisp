@@ -111299,6 +111299,12 @@ it."
  @(see community-book) @('system/tests/memoize-partial-table-def.lisp').</p>
 
  <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed the first argument of the macro @('acl2-unwind-protect') (see @(see
+ system-utilities)), which is ignored logically, to supply arbitrary code to
+ run.  That argument is now ignored in raw Lisp as well.  For an example, see
+ @(see community-book) @('system/tests/acl2-unwind-protect-expl.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
  allowed a @(tsee table) event to store a theory invariant (see @(see
  theory-invariant)) that modifies @(see state) when it is evaluated, for
  example by an @(tsee in-theory) event.  The same was possible by calling the

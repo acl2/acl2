@@ -9438,13 +9438,15 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
 ;
 ; Eliminating a test of a variable with a declared type : TEMP [type CONS]
 
-                       (cons ,expl (function (lambda nil ,cleanup1))))))
+                       (cons ',expl (function (lambda nil ,cleanup1))))))
 
 ; FUNCTION captures the binding environment in which cleanup1 would
 ; have been executed.  So by applying the resulting function to no
 ; arguments we evaluate cleanup1 in the current environment.  We save
 ; this cons in temp so we can recognize it below.  If we're not
-; operating on the live state, temp is nil.
+; operating on the live state, temp is nil.  Note that we quote expl:
+; it is not translated, since the logic ignores it, so it must not be
+; evaluated.
 
        (cond (,temp
               (push-car ,temp
@@ -16540,7 +16542,7 @@ evaluated.  See :DOC certify-book, in particular, the discussion about ``Step
 ; push-car), that is, when *acl2-unwind-protect-stack* is non-nil.
 
   (let ((temp (gensym)))
-    `(let* ((,temp (cons ,expl (function (lambda nil ,cleanup)))))
+    `(let* ((,temp (cons ',expl (function (lambda nil ,cleanup)))))
        (unless *acl2-unwind-protect-stack*
          (error "Attempted to execute acl2-unwind-protect-raw in raw Lisp!"))
        (cond (,temp
