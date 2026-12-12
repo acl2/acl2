@@ -111355,18 +111355,29 @@ it."
  This fixes several unsound behaviors.  See @(see community-books) directory
  @('system/tests/untouchables/').</p>
 
- <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
- allowed a direct call of the macro @('with-fast-alist-raw'), which implements
- @(tsee with-fast-alist), to run arbitrary raw Lisp code: its first argument
- was evaluated in raw Lisp without having been checked.  Such a call is now
- treated like a call of @(tsee with-fast-alist).  For an example, see @(see
- community-book) @('system/tests/with-fast-alist-raw-untranslated.lisp').</p>
+ <p>Applied (and checked) AI-suggested fixes to eliminate soundness bugs that
+ allowed direct calls of certain macros involving @(see fast-alists), to run
+ arbitrary raw Lisp code, as follows.</p>
 
- <p>Applied (and checked) AI-suggested fix to eliminate an analogous soundness
- bug for the macro @('with-stolen-alist-raw'), which implements @(tsee
+ <ul>
+
+ <li>The macro @('with-fast-alist-raw'), which implements @(tsee
+ with-fast-alist): its first argument was evaluated in raw Lisp without having
+ been checked.  Such a call is now treated like a call of @(tsee
+ with-fast-alist).  For an example, see @(see community-book)
+ @('system/tests/with-fast-alist-raw-untranslated.lisp').</li>
+
+ <li>The macro @('with-stolen-alist-raw'), which implements @(tsee
  with-stolen-alist): a direct call is now treated like a call of @(tsee
  with-stolen-alist).  For an example, see @(see community-book)
- @('system/tests/with-stolen-alist-raw-untranslated.lisp').</p>
+ @('system/tests/with-stolen-alist-raw-untranslated.lisp').</li>
+
+ <li>The macro @('fast-alist-free-on-exit-raw'), which implements @(tsee
+ fast-alist-free-on-exit): a direct call is now treated like a call of @(tsee
+ fast-alist-free-on-exit).  For an example, see @(see community-book)
+ @('system/tests/fast-alist-free-on-exit-raw-untranslated.lisp').</li>
+
+ </ul>
 
  <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug due to
  permitting the user to call system functions in the rewriter and the @(see

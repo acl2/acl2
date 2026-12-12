@@ -69,8 +69,13 @@
 #+acl2-loop-only
 (defmacro fast-alist-free-on-exit-raw (alist form)
   ;; Has an under-the-hood implementation
-  (declare (ignore alist))
-  form)
+
+; The raw Lisp definition of this macro evaluates alist.  So rather than
+; ignoring alist here, which would allow a direct call of this macro to run
+; untranslated code, we expand to the same call as fast-alist-free-on-exit
+; (which the raw Lisp code implements).
+
+  `(return-last 'fast-alist-free-on-exit-raw ,alist ,form))
 
 #+acl2-loop-only
 (defn fast-alist-free (alist)
