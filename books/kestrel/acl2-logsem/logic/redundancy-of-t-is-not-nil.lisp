@@ -346,15 +346,7 @@
    (xdoc::p
     "These theorems are proved by evaluation:
      the proof tree and the formulas are ground terms,
-     and all the functions involved are executable.")
-   (xdoc::p
-    "It follows that @(tsee axiom-t-is-not-nil)
-     is a theorem for every set of axioms,
-     by monotonicity.
-     That is also a direct consequence of
-     the inference rule @('from-builtin-formula-axiom'),
-     but the proof given here does not depend on
-     @(tsee axiom-t-is-not-nil) being one of the built-in axioms."))
+     and all the functions involved are executable."))
 
   (defruled theoremp-proof-validp-of-t-is-not-nil-proof
     (theoremp-proof-validp (t-is-not-nil-proof) nil (axiom-t-is-not-nil)))
@@ -369,17 +361,4 @@
 
   (defruled axiom-t-is-not-nil-not-used-in-t-is-not-nil-proof
     (not (set::in (axiom-t-is-not-nil)
-                  (theoremp-proof-builtin-axioms (t-is-not-nil-proof)))))
-
-  (defruled theoremp-of-axiom-t-is-not-nil
-    (implies (form-setp axioms)
-             (theoremp axioms (axiom-t-is-not-nil)))
-    :use ((:instance theoremp-when-proof-validp
-                     (proof (t-is-not-nil-proof))
-                     (_axioms nil)
-                     (_theorem (axiom-t-is-not-nil)))
-          (:instance theoremp-mono
-                     (axioms1 nil)
-                     (axioms2 axioms)
-                     (form (axiom-t-is-not-nil))))
-    :enable theoremp-proof-validp-of-t-is-not-nil-proof))
+                  (theoremp-proof-builtin-axioms (t-is-not-nil-proof))))))
