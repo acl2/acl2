@@ -15,6 +15,7 @@
 
 (include-book "std/util/definductive" :dir :system)
 
+(local (include-book "kestrel/utilities/ordinals" :dir :system))
 (local (include-book "std/lists/len" :dir :system))
 
 (acl2::controlled-configuration)
@@ -516,3 +517,118 @@
                   (theoremsp axioms1 forms))
              (theoremsp axioms2 forms))
     :enable (theoremsp theoremsp-mono-when-theoremsp-proof-validp)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection provability-cons-inversion
+  :short "Inversion of the @('cons') inference rule."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The @('cons') inference rule is the only one
+     that derives @('theoremsp') for a non-empty list of formulas.
+     Thus, if @('theoremsp') holds for a non-empty list of formulas,
+     the premises of that rule hold:
+     the first formula is a theorem,
+     and @('theoremsp') holds for the rest of the list.
+     The latter also holds for the empty list,
+     whose rest is the empty list.")
+   (xdoc::p
+    "The proof is by case analysis on the proof tree."))
+
+  (defruledl cons-inversion-when-theoremsp-proof-validp
+    (implies (and (theoremsp-proof-validp proof axioms theorems)
+                  (consp theorems))
+             (and (theoremp axioms (car theorems))
+                  (theoremsp axioms (cdr theorems))))
+    :expand (theoremsp-proof-validp proof axioms theorems)
+    :enable (theoremsp-nil-validp
+             theoremsp-cons-validp
+             theoremp-when-proof-validp
+             theoremsp-when-proof-validp))
+
+  (defruled theoremp-of-car-when-theoremsp
+    (implies (and (theoremsp axioms forms)
+                  (consp forms))
+             (theoremp axioms (car forms)))
+    :use ((:instance theoremsp-proof-validp-when-theoremsp
+                     (theorems forms))
+          (:instance cons-inversion-when-theoremsp-proof-validp
+                     (proof (theoremsp-proof axioms forms))
+                     (theorems forms))))
+
+  (defruled theoremsp-of-cdr-when-theoremsp
+    (implies (theoremsp axioms forms)
+             (theoremsp axioms (cdr forms)))
+    :use ((:instance theoremsp-proof-validp-when-theoremsp
+                     (theorems forms))
+          (:instance cons-inversion-when-theoremsp-proof-validp
+                     (proof (theoremsp-proof axioms forms))
+                     (theorems forms))
+          form-setp-and-form-listp-when-theoremsp
+          theoremsp-nil)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defines theoremp/theoremsp-proof-builtin-axioms
+  :short "Built-in axioms used in proof trees."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These are the formulas introduced by the inference rules
+     @('from-builtin-formula-axiom') and @('from-builtin-term-axiom')
+     (see @(see provability-definition)).
+     For the latter rule, the formula is
+     the one that the term stands for (see @(tsee form-term)).
+     Since the components of proof trees are untyped,
+     we ignore the ones that are not formulas or terms,
+     which cannot occur in valid proof trees.")
+   (xdoc::p
+    "We return the built-in axioms as a set of formulas."))
+
+  (define theoremp-proof-builtin-axioms ((proof theoremp-proofp))
+    :returns (forms form-setp)
+    :parents (provability theoremp/theoremsp-proof-builtin-axioms)
+    :short "Built-in axioms used in a proof tree for a formula."
+    (theoremp-proof-case
+     proof
+     :from-axiom nil
+     :from-builtin-formula-axiom (if (formp proof.form)
+                                     (set::insert proof.form nil)
+                                   nil)
+     :from-builtin-term-axiom (if (ltermp proof.term)
+                                  (set::insert (form-term proof.term) nil)
+                                nil)
+     :propositional nil
+     :expansion (theoremp-proof-builtin-axioms proof.premise1-proof)
+     :contraction (theoremp-proof-builtin-axioms proof.premise1-proof)
+     :associativity (theoremp-proof-builtin-axioms proof.premise1-proof)
+     :cut (set::union (theoremp-proof-builtin-axioms proof.premise1-proof)
+                      (theoremp-proof-builtin-axioms proof.premise2-proof))
+     :instantiation (theoremp-proof-builtin-axioms proof.premise1-proof)
+     :equality-func nil
+     :induction (set::union
+                 (set::union
+                  (theoremp-proof-builtin-axioms proof.premise1-proof)
+                  (theoremsp-proof-builtin-axioms proof.premise2-proof))
+                 (set::union
+                  (theoremp-proof-builtin-axioms proof.premise3-proof)
+                  (theoremsp-proof-builtin-axioms proof.premise4-proof))))
+    :measure (theoremp-proof-count proof))
+
+  (define theoremsp-proof-builtin-axioms ((proof theoremsp-proofp))
+    :returns (forms form-setp)
+    :parents (provability theoremp/theoremsp-proof-builtin-axioms)
+    :short "Built-in axioms used in a proof tree for a list of formulas."
+    (theoremsp-proof-case
+     proof
+     :nil nil
+     :cons (set::union (theoremp-proof-builtin-axioms proof.premise1-proof)
+                       (theoremsp-proof-builtin-axioms proof.premise2-proof)))
+    :measure (theoremsp-proof-count proof))
+
+  :verify-guards :after-returns
+
+  ///
+
+  (fty::deffixequiv-mutual theoremp/theoremsp-proof-builtin-axioms))
