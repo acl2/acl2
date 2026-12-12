@@ -24,7 +24,95 @@
    (xdoc::p
     "We prove some derived inference rules that correspond to
      propositional reasoning patterns.
-     We do that both at the level of formulas and at the level of terms."))
+     We do that at the level of formulas;
+     we plan to do that also at the level of terms.")
+   (xdoc::p
+    "Formulas only have negation and disjunction
+     as propositional connectives (see @(see logic-syntax)),
+     with conjunction, implication, and equivalence
+     defined as abbreviations (see @(see logic-abbreviations)).
+     Accordingly, the defining rules of provability
+     that concern propositional reasoning,
+     namely
+     @('propositional'),
+     @('expansion'),
+     @('contraction'),
+     @('associativity'),
+     and @('cut')
+     (see @(see provability-definition)),
+     are only about negation and disjunction.
+     From these, we derive rules for all five connectives:
+     commutativity and associativity,
+     introduction and elimination,
+     modus ponens and other classical rules,
+     De Morgan's laws,
+     distributivity,
+     and so on.")
+   (xdoc::p
+    "Each derived rule is a theorem saying that,
+     if certain formulas are theorems (the premises of the rule),
+     then a certain formula is a theorem (the conclusion of the rule),
+     with the same axioms.
+     Like the rules in @(see provability-stronger-rules),
+     the derived rules have only the type hypotheses that they need:
+     that a formula variable is a formula
+     when it is the conclusion of the rule,
+     and that the axioms are a set of formulas
+     when the rule has no premises.")
+   (xdoc::p
+    "The documentation of each rule sketches its derivation
+     from the defining rules and from the rules that precede it.
+     In those sketches,
+     words like `cut', `expanded', `contracted', and `associativity'
+     refer to the defining rules
+     @('cut'), @('expansion'), @('contraction'), and @('associativity'),
+     and the `propositional axiom' for a formula
+     is the conclusion of the defining rule @('propositional')
+     for that formula,
+     i.e. the disjunction of the negation of the formula with the formula.")
+   (xdoc::p
+    "The rules are grouped as follows:
+     disjunction;
+     implication;
+     negation;
+     conjunction;
+     distributivity and absorption;
+     implication combined with conjunction and disjunction;
+     De Morgan's laws;
+     contradiction and excluded middle;
+     equivalence.")
+   (xdoc::p
+    "Some rules also have an implication form,
+     named by adding @('-imp') to the name of the rule.
+     The implication form has no premises:
+     the premises of the rule become the antecedents of an implication,
+     nested if there is more than one,
+     whose consequent is the conclusion of the rule.
+     For example, in the notation of @(see provability),
+     @(tsee theoremp-and-elim-left) says that
+     if @($\\Phi \\vdash \\phi_1 \\wedge \\phi_2$)
+     then @($\\Phi \\vdash \\phi_1$),
+     while @(tsee theoremp-and-elim-left-imp) says that
+     @($\\Phi \\vdash (\\phi_1 \\wedge \\phi_2) \\rightarrow \\phi_1$);
+     and @(tsee theoremp-and-intro-imp),
+     whose rule has two premises, says that
+     @($\\Phi \\vdash \\phi_1 \\rightarrow
+        (\\phi_2 \\rightarrow (\\phi_1 \\wedge \\phi_2))$).")
+   (xdoc::p
+    "A rule follows from its implication form
+     via @(tsee theoremp-modus-ponens).
+     An implication form does not follow from its rule,
+     and is derived on its own:
+     the logic has no general deduction theorem,
+     because of the @('instantiation') inference rule
+     (all axioms and theorems are implicitly universally quantified).
+     An implication form can be applied to a part of a theorem,
+     which a rule cannot:
+     for example, @(tsee theoremp-or-mono) applies implications
+     to the disjuncts of a disjunction.
+     In @(tsee theoremp-or-mono-imp),
+     only the disjunction premise of @(tsee theoremp-or-mono)
+     becomes an antecedent."))
   :order-subtopics t
   :default-parent t)
 
