@@ -9,15 +9,16 @@
 
 # Compare the ACL2 library, on EVERY code point, with independent
 # implementations of one version of Unicode: the Rust crates that rustc
-# uses, Python, and ICU.  See the section "Validation" of ../README.md.
+# uses, the crate of ICU4X for the properties, Python, and ICU.  See the
+# section "Validation" of ../README.md.
 #
 # Usage:
 #
 #     run.sh VERSION WORK_DIR [PYTHON...]
 #
 #     VERSION    a Unicode version that the library supports, e.g. 16.0.0
-#     WORK_DIR   a directory for the files that are written (several
-#                hundred megabytes); it is created if it does not exist
+#     WORK_DIR   a directory for the files that are written (about
+#                two gigabytes); it is created if it does not exist
 #     PYTHON...  the command that runs a Python interpreter whose
 #                unicodedata module is for VERSION (Python 3.14 for 16.0.0,
 #                Python 3.15 for 17.0.0), preferably with the `regex`
@@ -48,7 +49,7 @@
 set -euo pipefail
 
 if [ $# -lt 2 ]; then
-    sed -n '10,46p' "$0"
+    sed -n '10,47p' "$0"
     exit 2
 fi
 version=$1
@@ -108,6 +109,13 @@ if grep -q '^    "have-unicode-bidi",' \
     echo "== Rust: the display order of text (this takes a minute)"
     "$oracle" "$version" display-order || status=1
 fi
+
+echo "== ICU4X: building and running the oracle"
+cargo build --release --quiet \
+      --manifest-path "$here/icu4x-oracle/v$version/Cargo.toml"
+"$here/icu4x-oracle/v$version/target/release/oracle" "$version" \
+    > "$work/icu4x-$version.txt"
+files+=("$work/icu4x-$version.txt")
 
 if [ $# -gt 0 ]; then
     echo "== Python: running the oracle"

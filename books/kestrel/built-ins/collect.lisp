@@ -373,8 +373,8 @@
 
 (defconst *builtin-defaxiom/defthm-numbers*
   '(booleanp-acl2-numberp
-    booleanp-complex-rationalp
-    booleanp-rationalp
+    booleanp-complex/complex-rationalp
+    booleanp-real/rationalp
     booleanp-integerp
     acl2-numberp-definition
     closure

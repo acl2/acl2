@@ -423,6 +423,8 @@
                  (versionp ver))
      (variant-ok x ver)))
 
+  (local (comp t)) ; GCL needs compiled recursion for the full list.
+
   (defrulel variant-ok-listp-of-simple-case-variants-at-version-fix
     (b* ((ver (version-fix ver)))
       (variant-ok-listp (simple-case-variants ver) ver))
@@ -843,6 +845,8 @@
      @('simple-case-closure-of-phonetic-extensions-example').")
    (xdoc::p
     "These are proved by evaluation on the ranges, for each version."))
+
+  (local (comp t)) ; GCL needs compiled recursion for the full list.
 
   (defrulel closed-compatibility-properties-at-fixes
     (b* ((property (compatibility-property-fix property))

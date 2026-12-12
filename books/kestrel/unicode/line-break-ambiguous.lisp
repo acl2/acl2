@@ -33,14 +33,15 @@
      The class @('AI'), Ambiguous (Alphabetic or Ideographic),
      is that of characters that break like letters
      or like ideographs according to the context.
-     The line breaking algorithm is not in this library,
-     and neither are the other classes,
-     but for @('NU') and @('QU')
-     (see @(see line-break-numeric-and-quotation)):
-     the class @('AI') is here because the widths on a display
+     The line breaking algorithm is not in this library.
+     The class @('AI') has a predicate of its own here
+     because the widths on a display
      of @(see display-width) use it.
      We take it from the file @('LineBreak.txt')
-     of the Unicode Character Database, for each supported version."))
+     of the Unicode Character Database, for each supported version.
+     The whole property, with all its classes,
+     is in @(see line-break-property),
+     where a theorem says that this predicate agrees with it."))
   :order-subtopics t
   :default-parent t)
 

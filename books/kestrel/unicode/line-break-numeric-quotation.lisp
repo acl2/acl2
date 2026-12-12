@@ -34,14 +34,17 @@
      and of some signs that go with numbers,
      and the class @('QU'), Quotation, is that of the quotation marks
      that can open or close a quotation.
-     The line breaking algorithm is not in this library
-     (see @(see line-break-ambiguous) for the class @('AI')):
-     these two classes are here because [UAX #29, Table 4]
+     The line breaking algorithm is not in this library.
+     These two classes have predicates of their own here
+     because [UAX #29, Table 4]
      describes with them the values @('Numeric') and @('Close')
      of @('Sentence_Break')
      (see @(see sentence-break-derivation)).
      We take them from the file @('LineBreak.txt')
-     of the Unicode Character Database, for each supported version."))
+     of the Unicode Character Database, for each supported version.
+     The whole property, with all its classes,
+     is in @(see line-break-property),
+     where theorems say that these predicates agree with it."))
   :order-subtopics t
   :default-parent t)
 

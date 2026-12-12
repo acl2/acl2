@@ -44,12 +44,24 @@ Where the columns come from:
     idc, emoji, epres, emod, ebase, ecomp, extpict, ri, wspace, gext,
     alpha, lower, upper, cased, ci, cwl, cwu, cwt, cwcm, cwcf, cwkcf,
     bidim, sd, ideo, ahex, hex, dash, hyphen, qmark, term, sterm, dia,
-    ext, uideo, radical, idsun, idsbin, idstri, loe, mcm, math, gbase
+    ext, uideo, radical, idsun, idsbin, idstri, loe, mcm, math, gbase,
+    glink, csens, segst, nfdi, nfci, nfkdi, nfkci, icms, icmc, alnum,
+    blank, graph, print, xdigit
             the set of the code points that have the binary property
-            (u_getBinaryPropertySet)
-    ccc, gc, sc, bc, bidif, blk, idst, gcb, incb, wb, eaw, jt, nt, dt
+            (u_getBinaryPropertySet); csens, segst and the four that
+            end in i are properties of ICU's own, and the last five are
+            its properties for the compatibility properties of UTS #18
+    ccc, gc, sc, bc, bidif, blk, idst, gcb, incb, wb, eaw, jt, nt, dt,
+    vo, jg, lb, hst, insc, sb, bpt
             the value of the property (u_getIntPropertyValue), and for
-            all but ccc and idst its name (u_getPropertyValueName)
+            all but ccc and idst its name (u_getPropertyValueName);
+            for bpt, the first letter of the name, in lower case
+    bmg     u_charMirror, where the code point has Bidi_Mirrored and
+            the result is another code point; - otherwise
+    bemoji, bemojivs
+            u_stringHasBinaryProperty with the property Basic_Emoji, on
+            the code point alone and on the code point followed by
+            U+FE0F VARIATION SELECTOR-16
     lbai    1 if the Line_Break (u_getIntPropertyValue) is AI, 0 if not
     scx     uscript_getScriptExtensions
     idty    u_getIDTypes
@@ -147,6 +159,12 @@ BINARY = [
     ("loe", "Logical_Order_Exception"),
     ("mcm", "Modifier_Combining_Mark"),
     ("math", "Math"), ("gbase", "Grapheme_Base"),
+    ("glink", "Grapheme_Link"), ("csens", "Case_Sensitive"),
+    ("segst", "Segment_Starter"), ("nfdi", "NFD_Inert"),
+    ("nfci", "NFC_Inert"), ("nfkdi", "NFKD_Inert"), ("nfkci", "NFKC_Inert"),
+    ("icms", "ID_Compat_Math_Start"), ("icmc", "ID_Compat_Math_Continue"),
+    ("alnum", "alnum"), ("blank", "blank"), ("graph", "graph"),
+    ("print", "print"), ("xdigit", "xdigit"),
 ]
 
 COLUMNS = ["xids", "xidc", "pws", "bidic", "bidif", "ccc", "fce", "dm",
@@ -162,7 +180,12 @@ COLUMNS = ["xids", "xidc", "pws", "bidic", "bidif", "ccc", "fce", "dm",
            "nt", "nv", "bidim", "dt", "sd", "ideo",
            "ahex", "hex", "dash", "hyphen", "qmark", "term", "sterm",
            "dia", "ext", "uideo", "radical", "idsun", "idsbin", "idstri",
-           "loe", "mcm", "math", "gbase"]
+           "loe", "mcm", "math", "gbase",
+           "vo", "glink", "jg", "lb", "csens", "segst",
+           "nfdi", "nfci", "nfkdi", "nfkci",
+           "hst", "insc", "sb", "icms", "icmc", "bmg", "bpt",
+           "alnum", "blank", "graph", "print", "xdigit",
+           "bemoji", "bemojivs"]
 
 EXPLICIT_FORMATTING = {"LRE", "RLE", "LRO", "RLO", "PDF",
                        "LRI", "RLI", "FSI", "PDI"}
@@ -352,6 +375,16 @@ def main():
     lb_prop = property_enum("Line_Break")
     jt_prop = property_enum("Joining_Type")
     nt_prop = property_enum("Numeric_Type")
+    vo_prop = property_enum("Vertical_Orientation")
+    jg_prop = property_enum("Joining_Group")
+    hst_prop = property_enum("Hangul_Syllable_Type")
+    insc_prop = property_enum("Indic_Syllabic_Category")
+    sb_prop = property_enum("Sentence_Break")
+    bpt_prop = property_enum("Bidi_Paired_Bracket_Type")
+    basic_emoji_prop = property_enum("Basic_Emoji")
+    char_mirror = function("u_charMirror", c_int32, [c_int32])
+    string_has = function("u_stringHasBinaryProperty", ctypes.c_int8,
+                          [c_void_p, c_int32, c_int])
     digit_value = function("u_charDigitValue", c_int32, [c_int32])
     numeric_value = function("u_getNumericValue", ctypes.c_double,
                              [c_int32])
@@ -491,6 +524,27 @@ def main():
         line_break = value_name(lb_prop, get_int(cp, lb_prop),
                                 U_SHORT_PROPERTY_NAME)
         row["lbai"] = "1" if line_break == "AI" else "0"
+        row["lb"] = line_break
+        row["vo"] = value_name(vo_prop, get_int(cp, vo_prop),
+                               U_SHORT_PROPERTY_NAME)
+        row["jg"] = value_name(jg_prop, get_int(cp, jg_prop),
+                               U_LONG_PROPERTY_NAME)
+        row["hst"] = value_name(hst_prop, get_int(cp, hst_prop),
+                                U_SHORT_PROPERTY_NAME)
+        row["insc"] = value_name(insc_prop, get_int(cp, insc_prop),
+                                 U_LONG_PROPERTY_NAME)
+        row["sb"] = value_name(sb_prop, get_int(cp, sb_prop),
+                               U_LONG_PROPERTY_NAME)
+        row["bpt"] = value_name(bpt_prop, get_int(cp, bpt_prop),
+                                U_LONG_PROPERTY_NAME)[0].lower()
+        mirror = char_mirror(cp)
+        row["bmg"] = (str(mirror)
+                      if binary["bidim"][cp] and mirror != cp else "-")
+        for column, cps in (("bemoji", [cp]), ("bemojivs", [cp, 0xFE0F])):
+            length = put(cps)
+            row[column] = ("1" if string_has(source, length,
+                                             basic_emoji_prop)
+                           else "0")
         row["jt"] = value_name(jt_prop, get_int(cp, jt_prop),
                                U_SHORT_PROPERTY_NAME)
         row["cj1"] = contextj([0x0915, cp, 0x200D])

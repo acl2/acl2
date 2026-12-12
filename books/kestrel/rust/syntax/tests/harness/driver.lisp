@@ -18,6 +18,7 @@
 (include-book "../../reserved-lifetimes")
 (include-book "../../abstract-syntax-derivations")
 (include-book "../../printer")
+(include-book "rustc-tree")
 
 (include-book "kestrel/file-io-light/read-objects-from-file" :dir :system)
 (include-book "kestrel/file-io-light/write-objects-to-file" :dir :system)
@@ -30,6 +31,8 @@
 ; runs the front end on each input,
 ; and writes a file of results, or returns a summary,
 ; for the comparison scripts in this directory.
+; The last entry point checks rustc's syntax tree itself,
+; as two programs give it (see rustc-tree.lisp).
 ; The functions are not in the manual (:parents nil):
 ; they are tools for testing, not part of the library.
 
@@ -1234,3 +1237,106 @@
   (b* (((mv tests state) (rv-read-tests in state))
        ((mv n bad) (rv-print-files tests edition 0 nil)))
     (mv (list (len tests) n bad) state)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; rustc's syntax tree: (rv-go-rustc-trees dir state) reads the directory
+; that rustc_ast.py trees writes, in which each source text has a directory
+; with the text (lib.rs), what rustc printed of its syntax tree (debug.txt),
+; the reading of that by rustc_ast.py (debug.lsp),
+; and what rustc-ast-driver wrote of the same tree (export.lsp);
+; index.lsp lists the source texts, each with its id, its directory,
+; and :both if both programs gave a tree.
+; It returns a list of the number of source texts,
+; the number of those with a tree from both programs,
+; and, for each source text on which something is wrong,
+; its id with what is wrong.
+; There should be no such ids.
+; For a source text with both trees, the checks, in order, are the following
+; (see rustc-tree.lisp).
+; - :source, :debug-txt, :debug-lsp, :export-lsp:
+;   the file is there and has the form that it should have.
+; - :print-back: debug.lsp, printed in the format of rustc's debug output,
+;   is debug.txt, byte for byte (see rustc-debug-tree-prints-as).
+; - (:disagree ...): the two trees agree (see rustc-trees-agree-on);
+;   the list says where the first disagreement is, and what it is.
+; A source text that only one program gave a tree for is listed with
+; :debug-only or :export-only.
+
+(define rv-rustc-tree1 ((dir stringp) state)
+  :returns (mv result state)
+  :parents nil
+  (b* ((dir (str-fix dir))
+       ((mv stext state) (source-text-from-file (str::cat dir "/lib.rs") state))
+       ((when (reserrp stext)) (mv :source state))
+       ((mv erp bytes state)
+        (acl2::read-file-into-byte-list (str::cat dir "/debug.txt") state))
+       ((unless (and (not erp) (byte-listp bytes))) (mv :debug-txt state))
+       ((mv erp objects state)
+        (acl2::read-objects-from-file (str::cat dir "/debug.lsp") state))
+       ((unless (and (not erp) (consp objects) (atom (cdr objects))))
+        (mv :debug-lsp state))
+       ((mv okp debug) (rustc-debug-tree-from-object (car objects)))
+       ((unless okp) (mv :debug-lsp state))
+       ((mv erp objects state)
+        (acl2::read-objects-from-file (str::cat dir "/export.lsp") state))
+       ((unless (and (not erp) (consp objects) (atom (cdr objects))))
+        (mv :export-lsp state))
+       ((mv okp export) (rustc-export-tree-from-object (car objects)))
+       ((unless okp) (mv :export-lsp state))
+       ((unless (rustc-debug-tree-prints-as debug bytes))
+        (mv :print-back state))
+       (msg (rustc-trees-agree-on debug
+                                  export
+                                  (source-text->text stext)
+                                  "lib.rs"))
+       ((when msg) (mv (cons :disagree msg) state)))
+    (mv :ok state)))
+
+(define rv-rustc-trees ((entries true-listp)
+                        (dir stringp)
+                        (n natp)
+                        (bad true-listp)
+                        state)
+  :returns (mv (n-both natp :hyp (natp n))
+               (bad-ids true-listp :hyp (true-listp bad))
+               state)
+  :parents nil
+  (b* (((when (endp entries)) (mv n (revappend bad nil) state))
+       (entry (car entries))
+       ((unless (and (consp entry)
+                     (consp (cdr entry))
+                     (stringp (cadr entry))
+                     (consp (cddr entry))))
+        (rv-rustc-trees (cdr entries)
+                        dir
+                        n
+                        (cons (list entry :entry) bad)
+                        state))
+       (id (car entry))
+       (status (caddr entry))
+       ((when (eq status :neither))
+        (rv-rustc-trees (cdr entries) dir n bad state))
+       ((unless (eq status :both))
+        (rv-rustc-trees (cdr entries) dir n (cons (list id status) bad) state))
+       ((mv result state)
+        (rv-rustc-tree1 (str::cat (str-fix dir) "/" (cadr entry)) state)))
+    (rv-rustc-trees (cdr entries)
+                    dir
+                    (1+ n)
+                    (if (eq result :ok) bad (cons (list id result) bad))
+                    state)))
+
+(define rv-go-rustc-trees ((dir stringp) state)
+  :returns (mv summary state)
+  :parents nil
+  (b* (((mv erp objects state)
+        (acl2::read-objects-from-file (str::cat (str-fix dir) "/index.lsp")
+                                      state))
+       ((unless (and (not erp)
+                     (consp objects)
+                     (true-listp (car objects))))
+        (mv :index state))
+       (entries (car objects))
+       ((mv n bad state) (rv-rustc-trees entries dir 0 nil state)))
+    (mv (list (len entries) n bad) state)))

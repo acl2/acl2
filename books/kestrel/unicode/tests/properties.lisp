@@ -3153,3 +3153,204 @@
 (test (equal (range-list-size (modifier-combining-mark-ranges *v16*)) 14))
 (test (equal (range-list-size (modifier-combining-mark-ranges *v17*)) 14))
 (test (equal (range-list-size (modifier-combining-mark-ranges *v18*)) 17))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Joining_Group.
+
+; U+0628 ARABIC LETTER BEH and U+062A ARABIC LETTER TEH are in the
+; group Beh, which has 27 code points in every supported version;
+; U+0640 ARABIC TATWEEL is in no group.
+(test (equal (code-point-joining-group #x0628 *v16*) (joining-group-beh)))
+(test (equal (code-point-joining-group #x062A *v17*) (joining-group-beh)))
+(test (equal (code-point-joining-group #x0640 *v18*)
+             (joining-group-no-joining-group)))
+(test (equal (joining-group-name (code-point-joining-group #x06C3 *v18*))
+             "Teh_Marbuta_Goal"))
+(test (equal (range-list-size (joining-group-ranges (joining-group-beh) *v16*))
+             27))
+(test (equal (range-list-size (joining-group-ranges (joining-group-beh) *v18*))
+             27))
+(test (equal (range-list-size (joining-group-ranges (joining-group-alef) *v17*))
+             29))
+(test (equal (range-list-size (joining-group-ranges (joining-group-lam) *v17*))
+             8))
+
+; The group Thin_Noon has a code point from Unicode 17.0.0 on,
+; and the group Crown_Ain from Unicode 18.0.0 on.
+(test (equal (joining-group-ranges (joining-group-thin-noon) *v16*) nil))
+(test (equal (range-list-size
+              (joining-group-ranges (joining-group-thin-noon) *v17*))
+             1))
+(test (equal (joining-group-ranges (joining-group-crown-ain) *v17*) nil))
+(test (equal (range-list-size
+              (joining-group-ranges (joining-group-crown-ain) *v18*))
+             2))
+
+; The number of the code points that are in no group.
+(test (equal (range-list-size
+              (joining-group-ranges (joining-group-no-joining-group) *v16*))
+             1113759))
+(test (equal (range-list-size
+              (joining-group-ranges (joining-group-no-joining-group) *v17*))
+             1113756))
+(test (equal (range-list-size
+              (joining-group-ranges (joining-group-no-joining-group) *v18*))
+             1113734))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Line_Break.
+
+(test (equal (code-point-line-break (char-code #\a) *v16*) (line-break-al)))
+(test (equal (code-point-line-break (char-code #\() *v17*) (line-break-op)))
+(test (equal (code-point-line-break (char-code #\Space) *v18*)
+             (line-break-sp)))
+(test (equal (line-break-name (code-point-line-break #x000A *v18*)) "LF"))
+(test (equal (line-break-long-name (code-point-line-break #x000A *v18*))
+             "Line_Feed"))
+
+; U+2010 HYPHEN is BA in Unicode 16.0.0; the class HH is new in 17.0.0.
+(test (equal (code-point-line-break #x2010 *v16*) (line-break-ba)))
+(test (equal (code-point-line-break #x2010 *v17*) (line-break-hh)))
+(test (equal (line-break-ranges (line-break-hh) *v16*) nil))
+(test (equal (range-list-size (line-break-ranges (line-break-hh) *v17*)) 11))
+(test (equal (range-list-size (line-break-ranges (line-break-hh) *v18*)) 10))
+
+; The numbers of the code points of three classes.
+(test (equal (range-list-size (line-break-ranges (line-break-al) *v16*))
+             26679))
+(test (equal (range-list-size (line-break-ranges (line-break-al) *v17*))
+             26954))
+(test (equal (range-list-size (line-break-ranges (line-break-al) *v18*))
+             27601))
+(test (equal (range-list-size (line-break-ranges (line-break-id) *v16*))
+             172421))
+(test (equal (range-list-size (line-break-ranges (line-break-id) *v17*))
+             172561))
+(test (equal (range-list-size (line-break-ranges (line-break-id) *v18*))
+             173515))
+(test (equal (range-list-size (line-break-ranges (line-break-xx) *v16*))
+             895121))
+(test (equal (range-list-size (line-break-ranges (line-break-xx) *v17*))
+             894650))
+(test (equal (range-list-size (line-break-ranges (line-break-xx) *v18*))
+             893002))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Vertical_Orientation.
+
+(test (equal (code-point-vertical-orientation (char-code #\a) *v16*)
+             (vertical-orientation-rotated)))
+(test (equal (code-point-vertical-orientation #x3042 *v17*)
+             (vertical-orientation-upright)))
+(test (equal (vertical-orientation-name
+              (code-point-vertical-orientation #x3001 *v18*))
+             "Tu"))
+(test (equal (vertical-orientation-name
+              (code-point-vertical-orientation #x300C *v18*))
+             "Tr"))
+
+; A grapheme cluster with an enclosing mark is upright.
+(test (equal (vertical-orientation-of-cluster (list (char-code #\a) #x20DD)
+                                              *v18*)
+             (vertical-orientation-upright)))
+(test (equal (vertical-orientation-of-cluster (list (char-code #\a) #x0301)
+                                              *v18*)
+             (vertical-orientation-rotated)))
+
+; The numbers of the code points of the four values.
+(test (equal (range-list-size
+              (vertical-orientation-ranges (vertical-orientation-upright)
+                                           *v16*))
+             331308))
+(test (equal (range-list-size
+              (vertical-orientation-ranges (vertical-orientation-upright)
+                                           *v17*))
+             331486))
+(test (equal (range-list-size
+              (vertical-orientation-ranges (vertical-orientation-upright)
+                                           *v18*))
+             332511))
+(test (equal (range-list-size
+              (vertical-orientation-ranges (vertical-orientation-rotated)
+                                           *v18*))
+             781387))
+(test (equal (range-list-size
+              (vertical-orientation-ranges
+               (vertical-orientation-transformed-upright) *v16*))
+             148))
+(test (equal (range-list-size
+              (vertical-orientation-ranges
+               (vertical-orientation-transformed-upright) *v18*))
+             163))
+(test (equal (range-list-size
+              (vertical-orientation-ranges
+               (vertical-orientation-transformed-rotated) *v16*))
+             47))
+(test (equal (range-list-size
+              (vertical-orientation-ranges
+               (vertical-orientation-transformed-rotated) *v18*))
+             51))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Grapheme_Link.
+
+(test (grapheme-link-p #x094D *v16*))
+(test (not (grapheme-link-p #x093C *v16*)))
+(test (equal (range-list-size (grapheme-link-ranges *v16*)) 69))
+(test (equal (range-list-size (grapheme-link-ranges *v17*)) 69))
+(test (equal (range-list-size (grapheme-link-ranges *v18*)) 69))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The properties Case_Sensitive and Segment_Starter of ICU.
+
+; The letter a and U+0307 COMBINING DOT ABOVE are case sensitive;
+; a digit and U+0303 COMBINING TILDE are not.
+(test (case-sensitive-p (char-code #\a) *v16*))
+(test (case-sensitive-p #x0307 *v17*))
+(test (not (case-sensitive-p (char-code #\0) *v18*)))
+(test (not (case-sensitive-p #x0303 *v18*)))
+(test (equal (case-mapping-changes (char-code #\a) *v18*)
+             (list #x61 #x41 #x61 #x41 #x61 #x41 #x61 #x41 #x61)))
+(test (equal (case-mapping-changes #x00DF *v18*)
+             (list #xDF #xDF #xDF #xDF #xDF #x53 #x53 #xDF #x53 #x73
+                   #x73 #x73)))
+
+; The numbers of the case sensitive code points.
+(test (equal (tmap::size (case-sensitive-witness-map *v16*)) 2992))
+(test (equal (tmap::size (case-sensitive-witness-map *v17*)) 3048))
+(test (equal (tmap::size (case-sensitive-witness-map *v18*)) 3089))
+
+; The letter a and the Hangul syllable U+AC00 are segment starters;
+; the Hangul vowel U+1161 and U+0301 COMBINING ACUTE ACCENT are not.
+(test (segment-starter-p (char-code #\a) *v16*))
+(test (segment-starter-p #xAC00 *v17*))
+(test (not (segment-starter-p #x1161 *v18*)))
+(test (not (segment-starter-p #x0301 *v18*)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The properties NFD_Inert, NFC_Inert, NFKD_Inert and NFKC_Inert of ICU.
+
+; The space is inert under the four forms; the letter A composes with a
+; mark after it; U+00A0 NO-BREAK SPACE has a compatibility decomposition;
+; the Hangul syllable U+AC01 has a canonical decomposition, and nothing
+; composes with it.
+(test (and (nfd-inert-p #x20 *v16*) (nfc-inert-p #x20 *v16*)
+           (nfkd-inert-p #x20 *v16*) (nfkc-inert-p #x20 *v16*)))
+(test (and (nfd-inert-p #x41 *v17*) (not (nfc-inert-p #x41 *v17*))
+           (nfkd-inert-p #x41 *v17*) (not (nfkc-inert-p #x41 *v17*))))
+(test (and (nfd-inert-p #xA0 *v18*) (nfc-inert-p #xA0 *v18*)
+           (not (nfkd-inert-p #xA0 *v18*)) (not (nfkc-inert-p #xA0 *v18*))))
+(test (and (not (nfd-inert-p #xAC01 *v18*)) (nfc-inert-p #xAC01 *v18*)
+           (not (nfkd-inert-p #xAC01 *v18*)) (nfkc-inert-p #xAC01 *v18*)))
+
+; The code points whose quick check value is `maybe'.
+(test (equal (len (nfc-quick-check-maybe-code-points *v16*)) 132))
+(test (equal (len (nfc-quick-check-maybe-code-points *v18*)) 132))
+(test (equal (nfc-quick-check-maybe-code-points *v18*)
+             (nfkc-quick-check-maybe-code-points *v18*)))
