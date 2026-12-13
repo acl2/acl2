@@ -11,11 +11,13 @@
 (in-package "RUST$")
 
 (include-book "abstract-syntax-trees")
+(include-book "extra-grammatical-restrictions")
 (include-book "input-format")
 (include-book "rustc-abstract-syntax-operations")
 
 (include-book "std/util/error-value-tuples" :dir :system)
 
+(local (include-book "kestrel/lists-light/len" :dir :system))
 (local (include-book "kestrel/utilities/ordinals" :dir :system))
 
 (acl2::controlled-configuration)
@@ -49,12 +51,30 @@
      a path that starts with @('::') has a first segment @('{{root}}'),
      and a qualified path is a @(tsee rustc-q-self)
      with the segments of the trait before the others;
-     a reference type written with @('&&') is two references;
+     a reference type or pattern written with @('&&') is two references;
      a lifetime's name has its quote;
      a parameter of a function pointer type that has no name
      has the empty identifier as its pattern;
-     and the parameters of @('self') are ordinary parameters
-     whose type is @(':implicit-self') or a reference to it.")
+     the parameters of @('self') are ordinary parameters
+     whose type is @(':implicit-self') or a reference to it;
+     a literal pattern holds an expression, the literal or its negation;
+     a pattern is an or-pattern when it has two or more alternatives,
+     or one with @('|') before it;
+     the final operand of a block is its last statement,
+     an expression statement is one with a semicolon or without,
+     and a macro invocation in braces followed by @(';')
+     is one statement of rustc;
+     @('if let') and @('while let') have the condition @(':let');
+     the kinds of blocks are rustc's block with its rules, its label,
+     or a constant around it,
+     and the inner attributes of a block, a match, or an item
+     go after the outer attributes of the expression or the item;
+     an item has its name and visibility outside its kind,
+     and the generic parameters and the where clause of an item
+     are rustc's generics.
+     The token trees of a macro invocation are rustc's token stream,
+     whose tokens each have their spacing:
+     whether the next token follows at once, and is punctuation.")
    (xdoc::p
     "rustc's tree does not record some of the tokens that ours records:
      a separator after the last element of a list,
@@ -68,18 +88,14 @@
      or @('nil') and the result
      (see @(see acl2::error-value-tuples)).
      An error is a list that starts with a keyword:
-     @(':not-yet') for a construct whose mapping is not written yet,
-     with the family and the kind of the construct;
      @(':ungrammatical') for a value of our fixtypes
      that the grammar does not admit and that rustc's shape cannot hold,
      such as a segment with both generic arguments
-     and the arguments of a function trait;
+     and the arguments of a function trait,
+     or inner attributes in the block of an @('if');
      and @(':not-utf-8') for a string of ours that does not hold UTF-8.
-     The mapping is written family by family:
-     so far types, paths, generic arguments, trait bounds,
-     the generic parameters after @('for'),
-     the parameters of function pointer types,
-     and the expressions and patterns that these hold most often.")
+     The mapping covers the whole abstract syntax,
+     from a crate (see @(tsee crate-to-rustc)) to its tokens.")
    (xdoc::p
     "The span of each node of ours goes into the span of the node of rustc
      that stands for it, with its offsets as they are:
@@ -91,7 +107,10 @@
      of the keyword @('unsafe') of a function pointer type,
      or of the inner reference of @('&&T'),
      is @(':none').
-     The attributes that the mapping makes have the id 0."))
+     The attributes that the mapping makes have the id 0,
+     and the nodes that it makes keep no tokens of their text
+     (see @(see rustc-abstract-syntax-erasure)):
+     our tree does not hold them."))
   :order-subtopics t
   :default-parent t)
 
@@ -99,15 +118,20 @@
 
 ; Leaves: spans, names, literals, qualifiers.
 
-(define node-info-to-rustc ((info node-infop))
-  :returns (span rustc-spanp)
-  :short "Map the node information of a node to the span of rustc's node."
+(define span-to-rustc ((span spanp))
+  :returns (span1 rustc-spanp)
+  :short "Map a span to a span of rustc."
   :long
   (xdoc::topstring
    (xdoc::p
     "The offsets are those of our span, which count code points."))
-  (b* (((span span) (node-info->span info)))
+  (b* (((span span) span))
     (make-rustc-span-offsets :lo span.start :hi span.end)))
+
+(define node-info-to-rustc ((info node-infop))
+  :returns (span rustc-spanp)
+  :short "Map the node information of a node to the span of rustc's node."
+  (span-to-rustc (node-info->span info)))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -375,6 +399,97 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(define skip-ascii-whitespace-codes ((codes nat-listp))
+  :returns (rest nat-listp)
+  :short "The code points after the ASCII whitespace at their start:
+          space, tab, line feed, and carriage return."
+  (cond ((endp codes) nil)
+        ((member (lnfix (car codes)) '(32 9 10 13))
+         (skip-ascii-whitespace-codes (cdr codes)))
+        (t (nat-list-fix codes)))
+  :hooks nil
+  ///
+  (fty::deffixequiv skip-ascii-whitespace-codes
+    :hints (("Goal"
+             :induct t
+             :in-theory (enable skip-ascii-whitespace-codes))))
+
+  (defret len-of-skip-ascii-whitespace-codes
+    (<= (len rest) (len codes))
+    :rule-classes :linear
+    :hints (("Goal"
+             :induct t
+             :in-theory (enable skip-ascii-whitespace-codes)))))
+
+(define unicode-escape-split ((codes nat-listp))
+  :returns (mv (digits nat-listp) (rest nat-listp))
+  :short "The code points of a Unicode escape before its closing brace,
+          and the code points after it."
+  (b* (((when (endp codes)) (mv nil nil))
+       (c (lnfix (car codes)))
+       ((when (eql c 125)) (mv nil (nat-list-fix (cdr codes))))
+       ((mv digits rest) (unicode-escape-split (cdr codes))))
+    (mv (cons c digits) rest))
+  :hooks nil
+  ///
+  (fty::deffixequiv unicode-escape-split
+    :hints (("Goal"
+             :induct t
+             :in-theory (enable unicode-escape-split))))
+
+  (defret len-of-unicode-escape-split.rest
+    (<= (len rest) (len codes))
+    :rule-classes :linear
+    :hints (("Goal"
+             :induct t
+             :in-theory (enable unicode-escape-split)))))
+
+(define unescape-string-codes ((codes nat-listp))
+  :returns (unescaped nat-listp)
+  :short "The code points of the text of a string literal,
+          with the value of each escape in place of the escape."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This follows rustc's @('unescape_str'),
+     for a text whose escapes are valid, as the tokenizer checks:
+     the escapes of quotes, of @('\\'), @('n'), @('r'), @('t'), and @('0'),
+     two hexadecimal digits after @('x'),
+     the digits between braces after @('u'),
+     and @('\\') before a line feed,
+     which skips the ASCII whitespace that follows it,
+     the line feed included."))
+  (b* (((when (endp codes)) nil)
+       (c (lnfix (car codes)))
+       ((unless (eql c 92)) (cons c (unescape-string-codes (cdr codes))))
+       (rest (cdr codes))
+       ((when (endp rest)) nil)
+       (e (lnfix (car rest)))
+       (after (cdr rest)))
+    (case e
+      (10 (unescape-string-codes (skip-ascii-whitespace-codes rest)))
+      (110 (cons 10 (unescape-string-codes after)))
+      (114 (cons 13 (unescape-string-codes after)))
+      (116 (cons 9 (unescape-string-codes after)))
+      (48 (cons 0 (unescape-string-codes after)))
+      (120 (b* (((unless (and (consp after) (consp (cdr after)))) nil))
+             (cons (hex-digits/underscores-value (list (car after)
+                                                       (cadr after))
+                                                 0)
+                   (unescape-string-codes (cddr after)))))
+      (117 (b* (((mv digits after) (unicode-escape-split (cdr after))))
+             (cons (hex-digits/underscores-value digits 0)
+                   (unescape-string-codes after))))
+      (otherwise (cons e (unescape-string-codes after)))))
+  :measure (len codes)
+  :hooks nil
+  ///
+  (fty::deffixequiv unescape-string-codes
+    :hints (("Goal"
+             :induct t
+             :in-theory (enable unescape-string-codes)
+             :expand ((unescape-string-codes (nat-list-fix codes)))))))
+
 (define abi-to-rustc ((x abip))
   :returns (mv erp (lit rustc-str-litp))
   :short "Map an ABI to a string literal of rustc."
@@ -382,10 +497,9 @@
   (xdoc::topstring
    (xdoc::p
     "rustc's string literal has the text as written,
-     and the text without escapes.
-     For a literal with escapes,
-     which no ABI that rustc knows has,
-     the mapping is not written yet."))
+     and the text without escapes
+     (see @(tsee unescape-string-codes)),
+     which is the same for a raw literal."))
   (b* (((reterr) (irr-rustc-str-lit))
        ((abi x) x)
        ((str-lit l) x.literal)
@@ -393,12 +507,12 @@
         (reterr (list :ungrammatical :abi-not-a-string)))
        ((unless (equal l.suffix ""))
         (reterr (list :ungrammatical :abi-with-a-suffix)))
-       ((when (and (not l.raw) (member-equal #\\ (coerce l.text 'list))))
-        (reterr (list :not-yet :abi-with-escapes)))
        ((erp text) (string-to-rustc-symbol l.text)))
     (retok (make-rustc-str-lit :symbol text
                                :suffix (rustc-symbol-option-none)
-                               :symbol-unescaped text
+                               :symbol-unescaped (if l.raw
+                                                     text
+                                                   (unescape-string-codes text))
                                :style (if l.raw
                                           (rustc-str-style-raw l.raw)
                                         (rustc-str-style-cooked))
@@ -475,6 +589,501 @@
        ((erp args) (use-bound-generic-arg-list-to-rustc (cdr x))))
     (retok (cons arg args))))
 
+;;;;;;;;;;;;;;;;;;;;
+
+(define rustc-empty-ident ()
+  :returns (ident rustc-identp)
+  :short "The identifier of rustc's item that has no name."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "rustc's parser gives an item without a name,
+     such as an implementation or a @('use') declaration,
+     the empty name without a span (@('Ident::empty()'))."))
+  (make-rustc-ident :name nil :span (rustc-span-none)))
+
+(define identifier-or-underscore-to-rustc ((x identifier-or-underscorep))
+  :returns (mv erp (ident rustc-identp))
+  :short "Map an identifier or @('_') to an identifier of rustc."
+  (b* (((reterr) (irr-rustc-ident)))
+    (identifier-or-underscore-case
+     x
+     :identifier (identifier-to-rustc x.identifier)
+     :underscore (retok (make-rustc-ident :name (list (char-code #\_))
+                                          :span (node-info-to-rustc x.info))))))
+
+(define identifier-or-underscore-option-to-rustc
+  ((x identifier-or-underscore-optionp))
+  :returns (mv erp (ident rustc-ident-optionp))
+  :short "Map an optional identifier or @('_')
+          to an optional identifier of rustc."
+  (b* (((reterr) (rustc-ident-option-none)))
+    (identifier-or-underscore-option-case
+     x
+     :none (retok (rustc-ident-option-none))
+     :some (b* (((erp ident) (identifier-or-underscore-to-rustc x.val)))
+             (retok (rustc-ident-option-some ident))))))
+
+(define abi-option-to-rustc ((x abi-optionp))
+  :returns (mv erp (lit rustc-str-lit-optionp))
+  :short "Map an optional ABI to an optional string literal of rustc."
+  (b* (((reterr) (rustc-str-lit-option-none)))
+    (abi-option-case
+     x
+     :none (retok (rustc-str-lit-option-none))
+     :some (b* (((erp lit) (abi-to-rustc x.val)))
+             (retok (rustc-str-lit-option-some lit))))))
+
+(define rustc-keyword-path ((name stringp))
+  :returns (path rustc-pathp)
+  :short "rustc's path of one keyword,
+          such as @('crate') in @('pub(crate)')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Its span is that of the keyword, which is not a node of ours."))
+  (rustc-path-of-ident (make-rustc-ident :name (string=>nats (str-fix name))
+                                         :span (rustc-span-none))))
+
+(define rustc-visibility-restricted ((path rustc-pathp)
+                                     (shorthand booleanp)
+                                     (span rustc-spanp))
+  :returns (vis rustc-visibilityp)
+  :short "rustc's restricted visibility of a path."
+  (make-rustc-visibility
+   :kind (make-rustc-visibility-kind-restricted :path path
+                                                :shorthand shorthand)
+   :span span
+   :tokens (rustc-lazy-attr-token-stream-option-none)))
+
+(define visibility-to-rustc ((x visibilityp))
+  :returns (mv erp (vis rustc-visibilityp))
+  :short "Map a visibility to a visibility of rustc."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "@('pub(crate)'), @('pub(self)'), and @('pub(super)')
+     are rustc's restricted visibility with the path of the keyword,
+     which rustc calls shorthand;
+     @('pub(in path)') is the same with the path, not in shorthand.
+     The path of a keyword is not a node of ours."))
+  (b* (((reterr) (irr-rustc-visibility)))
+    (visibility-case
+     x
+     :pub (retok (make-rustc-visibility
+                  :kind (rustc-visibility-kind-public)
+                  :span (node-info-to-rustc x.info)
+                  :tokens (rustc-lazy-attr-token-stream-option-none)))
+     :pub-crate (retok (rustc-visibility-restricted
+                        (rustc-keyword-path "crate")
+                        t
+                        (node-info-to-rustc x.info)))
+     :pub-self (retok (rustc-visibility-restricted
+                       (rustc-keyword-path "self")
+                       t
+                       (node-info-to-rustc x.info)))
+     :pub-super (retok (rustc-visibility-restricted
+                        (rustc-keyword-path "super")
+                        t
+                        (node-info-to-rustc x.info)))
+     :pub-in (b* (((erp path) (simple-path-to-rustc x.path)))
+               (retok (rustc-visibility-restricted
+                       path
+                       nil
+                       (node-info-to-rustc x.info)))))))
+
+(define visibility-option-to-rustc ((x visibility-optionp))
+  :returns (mv erp (vis rustc-visibilityp))
+  :short "Map an optional visibility to a visibility of rustc."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "No visibility is rustc's inherited visibility,
+     with an empty span at the start of the item, not a node of ours."))
+  (b* (((reterr) (irr-rustc-visibility)))
+    (visibility-option-case
+     x
+     :none (retok (make-rustc-visibility
+                   :kind (rustc-visibility-kind-inherited)
+                   :span (rustc-span-none)
+                   :tokens (rustc-lazy-attr-token-stream-option-none)))
+     :some (visibility-to-rustc x.val))))
+
+(define function-qualifiers-to-rustc ((x function-qualifiersp))
+  :returns (mv erp (header rustc-fn-headerp))
+  :short "Map the qualifiers of a function to rustc's header of a function."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "@('const') and @('async') have the spans of their keywords,
+     which are not nodes of ours, as for @('unsafe') and @('extern')
+     (see @(tsee function-type-qualifiers-to-rustc))."))
+  (b* (((reterr) (irr-rustc-fn-header))
+       ((function-qualifiers x) x)
+       ((erp safety ext)
+        (function-type-qualifiers-to-rustc
+         (make-function-type-qualifiers :safety x.safety
+                                        :extern x.extern
+                                        :abi x.abi))))
+    (retok (make-rustc-fn-header
+            :safety safety
+            :coroutine-kind (if x.async
+                                (rustc-coroutine-kind-option-some
+                                 (rustc-coroutine-kind-async (rustc-span-none)))
+                              (rustc-coroutine-kind-option-none))
+            :constness (if x.const
+                           (rustc-const-yes (rustc-span-none))
+                         (rustc-const-no))
+            :ext ext))))
+
+(define use-tree-prefix-to-rustc ((prefix simple-path-optionp)
+                                  (colons booleanp))
+  :returns (mv erp (path rustc-pathp))
+  :short "Map the prefix of a glob or of nested @('use') trees
+          to rustc's prefix path."
+  (b* (((reterr) (irr-rustc-path)))
+    (simple-path-option-case
+     prefix
+     :some (simple-path-to-rustc prefix.val)
+     :none (retok (make-rustc-path
+                   :span (rustc-span-none)
+                   :segments (if colons (list (rustc-path-root-segment)) nil)
+                   :tokens (rustc-lazy-attr-token-stream-option-none))))))
+
+(defines use-trees-to-rustc
+  :short "Mapping of @('use') trees to rustc's @('use') trees."
+
+  (define use-tree-to-rustc ((x use-treep))
+    :returns (mv erp (tree rustc-use-treep))
+    :short "Map a @('use') tree to a @('use') tree of rustc."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "rustc's tree is a prefix path and a kind (note N11):
+       a glob, nested trees, or a simple path with an optional rename.
+       For a glob or nested trees,
+       the prefix is the path before @('::'),
+       the path of @('{{root}}') alone if there is @('::') without a path,
+       and the empty path if there is neither.
+       The span of the nested trees in braces is not that of a node of ours."))
+    (b* (((reterr) (irr-rustc-use-tree)))
+      (use-tree-case
+       x
+       :glob
+       (b* (((erp prefix) (use-tree-prefix-to-rustc x.prefix x.colons)))
+         (retok (make-rustc-use-tree :prefix prefix
+                                     :kind (rustc-use-tree-kind-glob)
+                                     :span (node-info-to-rustc x.info))))
+       :nested
+       (b* (((erp prefix) (use-tree-prefix-to-rustc x.prefix x.colons))
+            ((erp trees) (use-tree-list-to-rustc x.trees)))
+         (retok (make-rustc-use-tree
+                 :prefix prefix
+                 :kind (make-rustc-use-tree-kind-nested :items trees
+                                                        :span (rustc-span-none))
+                 :span (node-info-to-rustc x.info))))
+       :simple
+       (b* (((erp path) (simple-path-to-rustc x.path))
+            ((erp rename) (identifier-or-underscore-option-to-rustc x.rename)))
+         (retok (make-rustc-use-tree :prefix path
+                                     :kind (rustc-use-tree-kind-simple rename)
+                                     :span (node-info-to-rustc x.info))))))
+    :measure (use-tree-count x))
+
+  (define use-tree-list-to-rustc ((x use-tree-listp))
+    :returns (mv erp (trees rustc-use-tree-listp))
+    :short "Map @('use') trees to @('use') trees of rustc."
+    (b* (((reterr) nil)
+         ((when (endp x)) (retok nil))
+         ((erp tree) (use-tree-to-rustc (car x)))
+         ((erp trees) (use-tree-list-to-rustc (cdr x))))
+      (retok (cons tree trees)))
+    :measure (use-tree-list-count x))
+
+  :verify-guards :after-returns
+
+  ///
+
+  (fty::deffixequiv-mutual use-trees-to-rustc))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define tuple-index-to-rustc-ident ((x tuple-indexp))
+  :returns (mv erp (ident rustc-identp))
+  :short "Map a tuple index to an identifier of rustc."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "rustc's parser names a field of a struct pattern
+     that is a tuple index by the text of its integer literal
+     (@('parse_field_name'))."))
+  (b* (((reterr) (irr-rustc-ident))
+       ((tuple-index x) x)
+       ((erp lit) (lit-to-rustc x.literal)))
+    (retok (make-rustc-ident :name (rustc-lit->symbol lit)
+                             :span (node-info-to-rustc x.info)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Token streams: the token trees that the abstract syntax holds,
+; such as the argument of a macro invocation.
+
+(define delim-to-rustc ((x delimp))
+  :returns (delim rustc-delimiterp)
+  :short "Map a delimiter to a delimiter of rustc."
+  (delim-case x
+              :paren (rustc-delimiter-parenthesis)
+              :bracket (rustc-delimiter-bracket)
+              :brace (rustc-delimiter-brace)))
+
+(define rustc-ident-is-raw-of ((raw booleanp))
+  :returns (is-raw rustc-ident-is-rawp)
+  :short "rustc's indication of whether an identifier token is raw."
+  (if raw (rustc-ident-is-raw-yes) (rustc-ident-is-raw-no)))
+
+(define punct-to-rustc-kind ((value stringp))
+  :returns (mv erp (kind rustc-token-kindp))
+  :short "Map a punctuation token to the kind of rustc's token."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Each punctuation token is a kind of token of rustc,
+     but for @('_'), which is an identifier for rustc.
+     rustc's lexer makes a token of each character of punctuation,
+     and joins those that follow each other without space
+     as it builds its token trees (@('Token::glue')),
+     from the left, as long as they make a token:
+     this gives the tokens that maximal munch gives."))
+  (b* (((reterr) (irr-rustc-token-kind))
+       (value (str-fix value)))
+    (cond ((equal value "+") (retok (rustc-token-kind-plus)))
+          ((equal value "-") (retok (rustc-token-kind-minus)))
+          ((equal value "*") (retok (rustc-token-kind-star)))
+          ((equal value "/") (retok (rustc-token-kind-slash)))
+          ((equal value "%") (retok (rustc-token-kind-percent)))
+          ((equal value "^") (retok (rustc-token-kind-caret)))
+          ((equal value "!") (retok (rustc-token-kind-bang)))
+          ((equal value "&") (retok (rustc-token-kind-and)))
+          ((equal value "|") (retok (rustc-token-kind-or)))
+          ((equal value "&&") (retok (rustc-token-kind-and-and)))
+          ((equal value "||") (retok (rustc-token-kind-or-or)))
+          ((equal value "<<") (retok (rustc-token-kind-shl)))
+          ((equal value ">>") (retok (rustc-token-kind-shr)))
+          ((equal value "+=") (retok (rustc-token-kind-plus-eq)))
+          ((equal value "-=") (retok (rustc-token-kind-minus-eq)))
+          ((equal value "*=") (retok (rustc-token-kind-star-eq)))
+          ((equal value "/=") (retok (rustc-token-kind-slash-eq)))
+          ((equal value "%=") (retok (rustc-token-kind-percent-eq)))
+          ((equal value "^=") (retok (rustc-token-kind-caret-eq)))
+          ((equal value "&=") (retok (rustc-token-kind-and-eq)))
+          ((equal value "|=") (retok (rustc-token-kind-or-eq)))
+          ((equal value "<<=") (retok (rustc-token-kind-shl-eq)))
+          ((equal value ">>=") (retok (rustc-token-kind-shr-eq)))
+          ((equal value "=") (retok (rustc-token-kind-eq)))
+          ((equal value "==") (retok (rustc-token-kind-eq-eq)))
+          ((equal value "!=") (retok (rustc-token-kind-ne)))
+          ((equal value ">") (retok (rustc-token-kind-gt)))
+          ((equal value "<") (retok (rustc-token-kind-lt)))
+          ((equal value ">=") (retok (rustc-token-kind-ge)))
+          ((equal value "<=") (retok (rustc-token-kind-le)))
+          ((equal value "@") (retok (rustc-token-kind-at)))
+          ((equal value "_")
+           (retok (rustc-token-kind-ident (list (char-code #\_))
+                                          (rustc-ident-is-raw-no))))
+          ((equal value ".") (retok (rustc-token-kind-dot)))
+          ((equal value "..") (retok (rustc-token-kind-dot-dot)))
+          ((equal value "...") (retok (rustc-token-kind-dot-dot-dot)))
+          ((equal value "..=") (retok (rustc-token-kind-dot-dot-eq)))
+          ((equal value ",") (retok (rustc-token-kind-comma)))
+          ((equal value ";") (retok (rustc-token-kind-semi)))
+          ((equal value ":") (retok (rustc-token-kind-colon)))
+          ((equal value "::") (retok (rustc-token-kind-path-sep)))
+          ((equal value "->") (retok (rustc-token-kind-r-arrow)))
+          ((equal value "=>") (retok (rustc-token-kind-fat-arrow)))
+          ((equal value "<-") (retok (rustc-token-kind-l-arrow)))
+          ((equal value "#") (retok (rustc-token-kind-pound)))
+          ((equal value "$") (retok (rustc-token-kind-dollar)))
+          ((equal value "?") (retok (rustc-token-kind-question)))
+          ((equal value "~") (retok (rustc-token-kind-tilde)))
+          (t (reterr (list :ungrammatical :punctuation value))))))
+
+(define token-to-rustc-kind ((x tokenp))
+  :returns (mv erp (kind rustc-token-kindp))
+  :short "Map a token to the kind of rustc's token."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Identifiers and keywords are identifiers of rustc,
+     which say whether they are raw;
+     in a token stream, @('true') and @('false') are identifiers too.
+     The name of a lifetime has its quote, also when it is raw.
+     A literal is rustc's literal, as in an expression.
+     A doc comment has the kind of comment, its style, and its content.
+     A delimiter is not a token of a token tree:
+     its groups hold the delimiters."))
+  (b* (((reterr) (irr-rustc-token-kind)))
+    (token-case
+     x
+     :ident (b* (((erp name) (string-to-rustc-symbol x.name)))
+              (retok (rustc-token-kind-ident name (rustc-ident-is-raw-of x.raw))))
+     :keyword (b* (((erp name) (string-to-rustc-symbol x.name)))
+                (retok (rustc-token-kind-ident name (rustc-ident-is-raw-no))))
+     :lifetime (b* (((erp name) (string-to-rustc-symbol x.name)))
+                 (retok (rustc-token-kind-lifetime (cons (char-code #\') name)
+                                                   (rustc-ident-is-raw-of x.raw))))
+     :lit (b* (((erp lit) (lit-to-rustc x.lit)))
+            (retok (rustc-token-kind-literal lit)))
+     :punct (punct-to-rustc-kind x.value)
+     :open-delim (reterr (list :ungrammatical :delimiter-token))
+     :close-delim (reterr (list :ungrammatical :delimiter-token))
+     :doc-comment (b* (((erp content) (string-to-rustc-symbol x.content)))
+                    (retok (rustc-token-kind-doc-comment
+                            (if x.block
+                                (rustc-comment-kind-block)
+                              (rustc-comment-kind-line))
+                            (doc-style-case x.style
+                                            :outer (rustc-attr-style-outer)
+                                            :inner (rustc-attr-style-inner))
+                            content))))))
+
+(define token-rustc-punctp ((x tokenp))
+  :returns (yes/no booleanp)
+  :short "Check if a token is punctuation for rustc."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is rustc's @('Token::is_punct') of the token
+     that @(tsee token-to-rustc-kind) gives:
+     all punctuation but @('_'), which is an identifier for rustc."))
+  (token-case x
+              :punct (not (equal x.value "_"))
+              :otherwise nil))
+
+(define rustc-spacing-of ((end natp) (next-start natp) (next-punctp booleanp))
+  :returns (spacing rustc-spacingp)
+  :short "rustc's spacing of a token,
+          from where it ends and from the token after it."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "rustc's lexer gives each token of a token tree its spacing,
+     from the token after it in the text
+     (@('bump') and @('bump_minimal') in @('lexer/tokentrees.rs')):
+     @(':alone') if whitespace or a comment is between them,
+     @(':joint') if the next token follows at once and is punctuation,
+     and @(':joint-hidden') if it follows at once and is not.
+     After the last token of a group comes the closing delimiter,
+     which is not punctuation.
+     Only whitespace and comments can be between two tokens,
+     so the next token follows at once if it starts where this one ends."))
+  (cond ((< (lnfix end) (lnfix next-start)) (rustc-spacing-alone))
+        (next-punctp (rustc-spacing-joint))
+        (t (rustc-spacing-joint-hidden))))
+
+(define token-tree-list-next ((x token-tree-listp) (close-start natp))
+  :returns (mv (start natp) (punctp booleanp))
+  :short "Where the first token of token trees starts,
+          and whether it is punctuation for rustc."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The first token of a group is its opening delimiter.
+     Without token trees, the next token is the closing delimiter
+     that follows them, which starts at @('close-start')."))
+  (b* (((when (endp x)) (mv (lnfix close-start) nil))
+       (tree (car x)))
+    (token-tree-case
+     tree
+     :leaf (mv (span->start (token+span->span tree.token))
+               (token-rustc-punctp (token+span->token tree.token)))
+     :delimited (mv (span->start tree.open-span) nil))))
+
+(defines token-trees-to-rustc
+  :short "Mapping of token trees to rustc's token trees."
+
+  (define token-tree-to-rustc ((x token-treep)
+                               (next-start natp)
+                               (next-punctp booleanp))
+    :returns (mv erp (tree rustc-token-treep))
+    :short "Map a token tree to a token tree of rustc,
+            given where the token after it starts
+            and whether that token is punctuation for rustc."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "A group has the spans of its delimiters, and the spacing of each:
+       that of the opening one comes from the first token in the group,
+       or from the closing one if the group is empty,
+       and that of the closing one from the token after the group."))
+    (b* (((reterr) (irr-rustc-token-tree)))
+      (token-tree-case
+       x
+       :leaf
+       (b* (((token+span tok) x.token)
+            ((erp kind) (token-to-rustc-kind tok.token)))
+         (retok (rustc-token-tree-token
+                 (make-rustc-token :kind kind :span (span-to-rustc tok.span))
+                 (rustc-spacing-of (span->end tok.span) next-start next-punctp))))
+       :delimited
+       (b* ((close-start (span->start x.close-span))
+            ((erp trees) (token-tree-list-to-rustc x.trees close-start))
+            ((mv first-start first-punctp)
+             (token-tree-list-next x.trees close-start)))
+         (retok (rustc-token-tree-delimited
+                 (make-rustc-delim-span :open (span-to-rustc x.open-span)
+                                        :close (span-to-rustc x.close-span))
+                 (make-rustc-delim-spacing
+                  :open (rustc-spacing-of (span->end x.open-span)
+                                          first-start
+                                          first-punctp)
+                  :close (rustc-spacing-of (span->end x.close-span)
+                                           next-start
+                                           next-punctp))
+                 (delim-to-rustc x.delim)
+                 (make-rustc-token-stream :a0 trees))))))
+    :measure (token-tree-count x))
+
+  (define token-tree-list-to-rustc ((x token-tree-listp) (close-start natp))
+    :returns (mv erp (trees rustc-token-tree-listp))
+    :short "Map token trees to token trees of rustc,
+            given where the closing delimiter after them starts."
+    (b* (((reterr) nil)
+         ((when (endp x)) (retok nil))
+         ((mv next-start next-punctp)
+          (token-tree-list-next (cdr x) close-start))
+         ((erp tree) (token-tree-to-rustc (car x) next-start next-punctp))
+         ((erp trees) (token-tree-list-to-rustc (cdr x) close-start)))
+      (retok (cons tree trees)))
+    :measure (token-tree-list-count x))
+
+  :verify-guards :after-returns
+
+  ///
+
+  (fty::deffixequiv-mutual token-trees-to-rustc))
+
+(define delim-token-tree-to-rustc ((x token-treep))
+  :returns (mv erp (args rustc-delim-argsp))
+  :short "Map the delimited token tree of a macro invocation
+          to rustc's delimited arguments."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "rustc keeps the delimiters, their spans, and the tokens between them,
+     but not the spacing of the delimiters."))
+  (b* (((reterr) (irr-rustc-delim-args)))
+    (token-tree-case
+     x
+     :leaf (reterr (list :ungrammatical :macro-argument-without-delimiters))
+     :delimited
+     (b* (((erp trees)
+           (token-tree-list-to-rustc x.trees (span->start x.close-span))))
+       (retok (make-rustc-delim-args
+               :dspan (make-rustc-delim-span :open (span-to-rustc x.open-span)
+                                             :close (span-to-rustc x.close-span))
+               :delim (delim-to-rustc x.delim)
+               :tokens (make-rustc-token-stream :a0 trees)))))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Constructions of rustc's nodes, and the parts of other families
@@ -500,6 +1109,39 @@
 
 (defrulel true-listp-when-rustc-param-listp
   (implies (rustc-param-listp x)
+           (true-listp x)))
+
+(defrulel rustc-attribute-listp-of-append
+  (implies (and (rustc-attribute-listp x)
+                (rustc-attribute-listp y))
+           (rustc-attribute-listp (append x y)))
+  :induct (true-listp x)
+  :enable (rustc-attribute-listp append true-listp))
+
+(defrulel rustc-stmt-listp-of-append
+  (implies (and (rustc-stmt-listp x)
+                (rustc-stmt-listp y))
+           (rustc-stmt-listp (append x y)))
+  :induct (true-listp x)
+  :enable (rustc-stmt-listp append true-listp))
+
+(defrulel true-listp-when-rustc-attribute-listp
+  (implies (rustc-attribute-listp x)
+           (true-listp x)))
+
+(defrulel true-listp-when-rustc-stmt-listp
+  (implies (rustc-stmt-listp x)
+           (true-listp x)))
+
+(defrulel rustc-where-predicate-listp-of-append
+  (implies (and (rustc-where-predicate-listp x)
+                (rustc-where-predicate-listp y))
+           (rustc-where-predicate-listp (append x y)))
+  :induct (true-listp x)
+  :enable (rustc-where-predicate-listp append true-listp))
+
+(defrulel true-listp-when-rustc-where-predicate-listp
+  (implies (rustc-where-predicate-listp x)
            (true-listp x)))
 
 (define rustc-ty-of-kind ((kind rustc-ty-kindp) (span rustc-spanp))
@@ -596,52 +1238,346 @@
    :span (rustc-span-none)
    :tokens (rustc-lazy-attr-token-stream-option-none)))
 
-(define attribute-list-to-rustc ((x attribute-listp))
-  :returns (mv erp (attrs rustc-attribute-listp))
-  :short "Map attributes to attributes of rustc."
+(define rustc-pat-of-kind ((kind rustc-pat-kindp) (span rustc-spanp))
+  :returns (pat rustc-patp)
+  :short "rustc's pattern of a kind, with a span and without tokens."
   :long
   (xdoc::topstring
    (xdoc::p
-    "The mapping of attributes is not written yet:
-     there must be none."))
-  (b* (((reterr) nil)
-       ((when (endp x)) (retok nil)))
-    (reterr (list :not-yet :attribute))))
+    "rustc's parser keeps the tokens of a pattern
+     only when expansion asks for them."))
+  (make-rustc-pat :kind kind
+                  :span span
+                  :tokens (rustc-lazy-attr-token-stream-option-none)))
 
-(define pattern-no-top-alt-to-rustc ((x pattern-no-top-altp))
-  :returns (mv erp (pat rustc-patp))
-  :short "Map a pattern without alternatives to a pattern of rustc."
+(define rustc-expr-of-kind ((kind rustc-expr-kindp) (span rustc-spanp))
+  :returns (expr rustc-exprp)
+  :short "rustc's expression of a kind, with a span,
+          without attributes, and without tokens."
+  (make-rustc-expr :kind kind
+                   :span span
+                   :attrs nil
+                   :tokens (rustc-lazy-attr-token-stream-option-none)))
+
+(define rustc-expr-of ((kind rustc-expr-kindp)
+                       (span rustc-spanp)
+                       (attrs rustc-attribute-listp))
+  :returns (expr rustc-exprp)
+  :short "rustc's expression of a kind, with a span and attributes,
+          and without tokens."
+  (make-rustc-expr :kind kind
+                   :span span
+                   :attrs attrs
+                   :tokens (rustc-lazy-attr-token-stream-option-none)))
+
+(define arithmetic-or-logical-operator-to-rustc
+  ((x arithmetic-or-logical-operatorp))
+  :returns (kind rustc-bin-op-kindp)
+  :short "Map an arithmetic or logical operator to rustc's binary operator."
+  (arithmetic-or-logical-operator-case x
+                                       :add (rustc-bin-op-kind-add)
+                                       :sub (rustc-bin-op-kind-sub)
+                                       :mul (rustc-bin-op-kind-mul)
+                                       :div (rustc-bin-op-kind-div)
+                                       :rem (rustc-bin-op-kind-rem)
+                                       :bit-and (rustc-bin-op-kind-bit-and)
+                                       :bit-or (rustc-bin-op-kind-bit-or)
+                                       :bit-xor (rustc-bin-op-kind-bit-xor)
+                                       :shl (rustc-bin-op-kind-shl)
+                                       :shr (rustc-bin-op-kind-shr)))
+
+(define comparison-operator-to-rustc ((x comparison-operatorp))
+  :returns (kind rustc-bin-op-kindp)
+  :short "Map a comparison operator to rustc's binary operator."
+  (comparison-operator-case x
+                            :eq (rustc-bin-op-kind-eq)
+                            :ne (rustc-bin-op-kind-ne)
+                            :gt (rustc-bin-op-kind-gt)
+                            :lt (rustc-bin-op-kind-lt)
+                            :ge (rustc-bin-op-kind-ge)
+                            :le (rustc-bin-op-kind-le)))
+
+(define lazy-boolean-operator-to-rustc ((x lazy-boolean-operatorp))
+  :returns (kind rustc-bin-op-kindp)
+  :short "Map a lazy boolean operator to rustc's binary operator."
+  (lazy-boolean-operator-case x
+                              :or (rustc-bin-op-kind-or)
+                              :and (rustc-bin-op-kind-and)))
+
+(define rustc-bin-op-of ((kind rustc-bin-op-kindp))
+  :returns (op rustc-bin-opp)
+  :short "rustc's binary operator of a kind."
   :long
   (xdoc::topstring
    (xdoc::p
-    "So far, only the patterns of the parameters
-     of function pointer types:
-     identifiers, without a pattern after @('@'), and @('_').
-     In rustc's binding mode, @('ref mut') is a reference
-     whose mutability is @('mut'),
-     and @('mut') alone is the mutability of the binding."))
-  (b* (((reterr) (irr-rustc-pat)))
-    (pattern-no-top-alt-case
+    "Its span is that of the operator's token, which is not a node of ours."))
+  (make-rustc-bin-op :node kind :span (rustc-span-none)))
+
+(define lifetime-option-to-rustc-label ((x lifetime-optionp))
+  :returns (mv erp (label rustc-label-optionp))
+  :short "Map the optional label of a loop or a block to rustc's label."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A label of rustc is an identifier, whose name has the quote,
+     as the name of a lifetime has."))
+  (b* (((reterr) (rustc-label-option-none)))
+    (lifetime-option-case
      x
-     :identifier-pattern
-     (b* (((when x.subpattern)
-           (reterr (list :not-yet :pattern :identifier-pattern-with-subpattern)))
-          ((erp ident) (identifier-to-rustc x.name))
-          (mode (make-rustc-binding-mode
-                 :a0 (if x.ref
-                         (rustc-by-ref-yes (rustc-mutability-of x.mut))
-                       (rustc-by-ref-no))
-                 :a1 (rustc-mutability-of (and x.mut (not x.ref))))))
-       (retok (make-rustc-pat
-               :kind (rustc-pat-kind-ident mode ident (rustc-pat-option-none))
-               :span (node-info-to-rustc x.info)
-               :tokens (rustc-lazy-attr-token-stream-option-none))))
-     :wildcard-pattern
-     (retok (make-rustc-pat
-             :kind (rustc-pat-kind-wild)
-             :span (node-info-to-rustc x.info)
-             :tokens (rustc-lazy-attr-token-stream-option-none)))
-     :otherwise (reterr (list :not-yet :pattern (pattern-no-top-alt-kind x))))))
+     :none (retok (rustc-label-option-none))
+     :some (b* (((erp lifetime) (lifetime-to-rustc x.val)))
+             (retok (rustc-label-option-some
+                     (make-rustc-label
+                      :ident (rustc-lifetime->ident lifetime))))))))
+
+(define statement-braced-macro-p ((x statementp))
+  :returns (yes/no booleanp)
+  :short "Check if a statement is a macro invocation
+          whose argument is in braces."
+  (and (statement-case x :item)
+       (b* ((item (statement-item->item x)))
+         (and (item-case item :macro-invocation-semi)
+              (b* ((tree (macro-invocation->tree
+                          (macro-invocation-semi->invocation item))))
+                (and (token-tree-case tree :delimited)
+                     (delim-case (token-tree-delimited->delim tree)
+                                 :brace)))))))
+
+(define rustc-item-kind-to-assoc ((kind rustc-item-kindp))
+  :returns (mv erp (assoc-kind rustc-assoc-item-kindp))
+  :short "The kind of rustc's associated item of the kind of an item of rustc."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "An item of a trait or of an implementation is a constant,
+     a function, a type alias, or a macro invocation;
+     rustc's parser reads it as an item and converts its kind."))
+  (b* (((reterr) (irr-rustc-assoc-item-kind)))
+    (rustc-item-kind-case
+     kind
+     :const (retok (rustc-assoc-item-kind-const kind.a0))
+     :fn (retok (rustc-assoc-item-kind-fn kind.a0))
+     :ty-alias (retok (rustc-assoc-item-kind-type kind.a0))
+     :mac-call (retok (rustc-assoc-item-kind-mac-call kind.a0))
+     :otherwise (reterr (list :ungrammatical
+                              :associated-item
+                              (rustc-item-kind-kind kind))))))
+
+(define rustc-item-kind-to-foreign ((kind rustc-item-kindp))
+  :returns (mv erp (foreign-kind rustc-foreign-item-kindp))
+  :short "The kind of rustc's foreign item of the kind of an item of rustc."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "An item of an extern block is a static item,
+     a function, a type alias, or a macro invocation."))
+  (b* (((reterr) (irr-rustc-foreign-item-kind)))
+    (rustc-item-kind-case
+     kind
+     :static (retok (rustc-foreign-item-kind-static kind.a0))
+     :fn (retok (rustc-foreign-item-kind-fn kind.a0))
+     :ty-alias (retok (rustc-foreign-item-kind-ty-alias kind.a0))
+     :mac-call (retok (rustc-foreign-item-kind-mac-call kind.a0))
+     :otherwise (reterr (list :ungrammatical
+                              :foreign-item
+                              (rustc-item-kind-kind kind))))))
+
+(define rustc-item-list-to-assoc ((items rustc-item-listp))
+  :returns (mv erp (assoc-items rustc-assoc-item-listp))
+  :short "rustc's associated items of items of rustc."
+  (b* (((reterr) nil)
+       ((when (endp items)) (retok nil))
+       ((rustc-item item) (car items))
+       ((erp kind) (rustc-item-kind-to-assoc item.kind))
+       ((erp rest) (rustc-item-list-to-assoc (cdr items))))
+    (retok (cons (make-rustc-assoc-item :attrs item.attrs
+                                        :span item.span
+                                        :vis item.vis
+                                        :ident item.ident
+                                        :kind kind
+                                        :tokens item.tokens)
+                 rest))))
+
+(define rustc-item-list-to-foreign ((items rustc-item-listp))
+  :returns (mv erp (foreign-items rustc-foreign-item-listp))
+  :short "rustc's foreign items of items of rustc."
+  (b* (((reterr) nil)
+       ((when (endp items)) (retok nil))
+       ((rustc-item item) (car items))
+       ((erp kind) (rustc-item-kind-to-foreign item.kind))
+       ((erp rest) (rustc-item-list-to-foreign (cdr items))))
+    (retok (cons (make-rustc-foreign-item :attrs item.attrs
+                                          :span item.span
+                                          :vis item.vis
+                                          :ident item.ident
+                                          :kind kind
+                                          :tokens item.tokens)
+                 rest))))
+
+(define rustc-generics-of ((params rustc-generic-param-listp)
+                           (span rustc-spanp)
+                           (where-clause rustc-where-clausep))
+  :returns (generics rustc-genericsp)
+  :short "rustc's generics of generic parameters, their span,
+          and a where clause (note N9)."
+  (make-rustc-generics :params params
+                       :where-clause where-clause
+                       :span span))
+
+(define generic-params-option-span ((x generic-params-optionp))
+  :returns (span rustc-spanp)
+  :short "The span of rustc's generics of optional generic parameters."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Without generic parameters, rustc's generics have an empty span
+     after the name, which is not a node of ours."))
+  (generic-params-option-case
+   x
+   :none (rustc-span-none)
+   :some (node-info-to-rustc (generic-params->info x.val))))
+
+(define rustc-where-clause-none ()
+  :returns (clause rustc-where-clausep)
+  :short "rustc's where clause of an item that has none."
+  (make-rustc-where-clause :has-where-token nil
+                           :predicates nil
+                           :span (rustc-span-none)))
+
+(define rustc-visibility-inherited ()
+  :returns (vis rustc-visibilityp)
+  :short "rustc's visibility of an item without one."
+  (make-rustc-visibility :kind (rustc-visibility-kind-inherited)
+                         :span (rustc-span-none)
+                         :tokens (rustc-lazy-attr-token-stream-option-none)))
+
+(define rustc-item-of ((attrs rustc-attribute-listp)
+                       (span rustc-spanp)
+                       (vis rustc-visibilityp)
+                       (ident rustc-identp)
+                       (kind rustc-item-kindp))
+  :returns (item rustc-itemp)
+  :short "rustc's item of its parts, without tokens."
+  (make-rustc-item :attrs attrs
+                   :span span
+                   :vis vis
+                   :ident ident
+                   :kind kind
+                   :tokens (rustc-lazy-attr-token-stream-option-none)))
+
+(define rustc-ty-alias-of ((params rustc-generic-param-listp)
+                           (span rustc-spanp)
+                           (before rustc-where-clausep)
+                           (after rustc-where-clausep)
+                           (bounds rustc-generic-bound-listp)
+                           (ty rustc-ty-optionp))
+  :returns (alias rustc-ty-aliasp)
+  :short "rustc's type alias of its parts."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A type alias has a where clause before @('=') and one after the type.
+     rustc's parser puts the predicates of both in the generics,
+     the first ones first, with @('where') if either has it,
+     and records the number of the first ones
+     and whether each has @('where'), with its span
+     (@('parse_type_alias'))."))
+  (b* (((rustc-where-clause before) before)
+       ((rustc-where-clause after) after))
+    (make-rustc-ty-alias
+     :defaultness (rustc-defaultness-final)
+     :generics (make-rustc-generics
+                :params params
+                :where-clause (make-rustc-where-clause
+                               :has-where-token (or before.has-where-token
+                                                    after.has-where-token)
+                               :predicates (append before.predicates
+                                                   after.predicates)
+                               :span (rustc-span-none))
+                :span span)
+     :where-clauses (make-rustc-ty-alias-where-clauses
+                     :before (make-rustc-ty-alias-where-clause
+                              :has-where-token before.has-where-token
+                              :span before.span)
+                     :after (make-rustc-ty-alias-where-clause
+                             :has-where-token after.has-where-token
+                             :span after.span)
+                     :split (len before.predicates))
+     :bounds bounds
+     :ty ty)))
+
+(define rustc-stmt-add-semicolon ((stmt rustc-stmtp))
+  :returns (new-stmt rustc-stmtp)
+  :short "rustc's statement with a semicolon after it, for a macro statement."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is what rustc's @('add_trailing_semicolon') does
+     to a macro statement: its style becomes @(':semicolon').
+     Other statements are unchanged."))
+  (b* ((kind (rustc-stmt->kind stmt)))
+    (rustc-stmt-kind-case
+     kind
+     :mac-call (change-rustc-stmt
+                stmt
+                :kind (rustc-stmt-kind-mac-call
+                       (change-rustc-mac-call-stmt
+                        kind.a0
+                        :style (rustc-mac-stmt-style-semicolon))))
+     :otherwise (rustc-stmt-fix stmt))))
+
+(define rustc-binding-mode-of ((ref booleanp) (mut booleanp))
+  :returns (mode rustc-binding-modep)
+  :short "rustc's binding mode of whether @('ref') and @('mut') are written."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "With @('ref'), @('mut') is the mutability of the reference;
+     without it, @('mut') is the mutability of the binding."))
+  (make-rustc-binding-mode :a0 (if ref
+                                   (rustc-by-ref-yes (rustc-mutability-of mut))
+                                 (rustc-by-ref-no))
+                           :a1 (rustc-mutability-of (and mut (not ref)))))
+
+(define rustc-literal-maybe-minus ((negative booleanp)
+                                   (lit rustc-litp)
+                                   (span rustc-spanp))
+  :returns (expr rustc-exprp)
+  :short "rustc's expression of a literal, with @('-') or not."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "rustc's parser makes a literal written with @('-')
+     the negation of the literal (@('parse_literal_maybe_minus')),
+     in a literal pattern and in a bound of a range pattern
+     (note N3 of the table of rules).
+     The span is that of the outer expression;
+     the literal under @('-') is not a node of ours."))
+  (b* ((lit-expr (rustc-expr-of-kind (rustc-expr-kind-lit lit)
+                                     (if negative (rustc-span-none) span))))
+    (if negative
+        (rustc-expr-of-kind (rustc-expr-kind-unary (rustc-un-op-neg) lit-expr)
+                            span)
+      lit-expr)))
+
+(define rustc-range-pat ((lower rustc-expr-optionp)
+                         (upper rustc-expr-optionp)
+                         (end rustc-range-endp)
+                         (span rustc-spanp))
+  :returns (pat rustc-patp)
+  :short "rustc's range pattern of its bounds and of the kind of its end."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The span of the end is that of the token
+     @('..'), @('..='), or @('...'),
+     which is not a node of ours."))
+  (rustc-pat-of-kind
+   (rustc-pat-kind-range lower
+                         upper
+                         (make-rustc-spanned-range-end :node end
+                                                       :span (rustc-span-none)))
+   span))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -651,10 +1587,11 @@
   (xdoc::topstring
    (xdoc::p
     "The fixtypes of types, paths, generic arguments, trait bounds,
-     generic parameters, parameters, and expressions refer to each other,
+     generic parameters, parameters, expressions, patterns, attributes,
+     and macro invocations refer to each other,
      so their functions are defined together.
      The functions for expressions map only what types hold most often
-     so far: literals, paths, and negations."))
+     so far: literals, paths, negations, and macro invocations."))
 
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
   ;; Types.
@@ -769,7 +1706,11 @@
                           :output (rustc-fn-ret-ty-of output))
                    :decl-span (rustc-span-none)))
                  (node-info-to-rustc x.info))))
-       :macro-invocation (reterr (list :not-yet :macro-invocation))
+       :macro-invocation
+       (b* (((erp mac) (macro-invocation-to-rustc x.invocation)))
+         (retok (rustc-ty-of-kind
+                 (rustc-ty-kind-mac-call mac)
+                 (node-info-to-rustc (macro-invocation->info x.invocation)))))
        :typeof-type
        (b* (((erp expr) (expression-to-rustc x.expression)))
          (retok (rustc-ty-of-kind
@@ -1336,44 +2277,504 @@
     :long
     (xdoc::topstring
      (xdoc::p
-      "So far, literal expressions, path expressions,
-       and negation expressions.
-       rustc's parser keeps the tokens of an expression
-       only when its outer attributes need them,
-       and the mapping of attributes is not written yet."))
+      "Where it is more than a renaming (checked in rustc's @('expr.rs')):
+       a borrow written with @('&&') is two borrows (note N2),
+       the outer one a reference without @('mut');
+       the operators of binary expressions and of compound assignments
+       are rustc's binary operators,
+       whose span is that of the token, not a node of ours,
+       as are the spans of @('='), @('await'), and the brackets of an index;
+       a tuple index after @('.') is a field
+       named by the text of its literal (see @(tsee tuple-index-to-rustc-ident));
+       a closure without a type for a parameter has the inferred type;
+       @('if let') and @('while let') have a condition
+       that is the expression @(':let') (note N7),
+       which has the attributes between @('if') or @('while') and @('let');
+       and the kinds of blocks (note N10) are a block of rustc
+       with its rules (@('unsafe')), its label, or a constant around it.")
+     (xdoc::p
+      "rustc's parser puts the inner attributes of a block or a match
+       that is an expression on the expression, after its outer attributes:
+       those of a block expression, @('unsafe'), @('const'), and @('async')
+       blocks, labeled blocks, loops, and match expressions.
+       It rejects inner attributes in the blocks of @('if') and @('else'),
+       so a tree that has them is not grammatical.")
+     (xdoc::p
+      "rustc's parser keeps the tokens of an expression
+       only when its outer attributes need them;
+       they are node information (see @(see rustc-abstract-syntax-erasure)),
+       and the mapping gives none."))
     (b* (((reterr) (irr-rustc-expr)))
       (expression-case
        x
        :literal-expression
        (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
             ((erp lit) (literal-to-rustc x.literal)))
-         (retok (make-rustc-expr
-                 :kind (rustc-expr-kind-lit lit)
-                 :span (node-info-to-rustc x.info)
-                 :attrs attrs
-                 :tokens (rustc-lazy-attr-token-stream-option-none))))
+         (retok (rustc-expr-of (rustc-expr-kind-lit lit)
+                               (node-info-to-rustc x.info)
+                               attrs)))
        :path-expression
        (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
             ((erp qself path) (path-expression-to-rustc x.path)))
-         (retok (make-rustc-expr
-                 :kind (rustc-expr-kind-path qself path)
-                 :span (node-info-to-rustc x.info)
-                 :attrs attrs
-                 :tokens (rustc-lazy-attr-token-stream-option-none))))
+         (retok (rustc-expr-of (rustc-expr-kind-path qself path)
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :borrow-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp operand) (expression-to-rustc x.expression))
+            (kind (rustc-expr-kind-addr-of (if x.raw
+                                               (rustc-borrow-kind-raw)
+                                             (rustc-borrow-kind-ref))
+                                           (rustc-mutability-of x.mut)
+                                           operand))
+            ((unless x.and-and)
+             (retok (rustc-expr-of kind (node-info-to-rustc x.info) attrs))))
+         (retok (rustc-expr-of
+                 (rustc-expr-kind-addr-of (rustc-borrow-kind-ref)
+                                          (rustc-mutability-not)
+                                          (rustc-expr-of-kind kind
+                                                              (rustc-span-none)))
+                 (node-info-to-rustc x.info)
+                 attrs)))
+       :dereference-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp operand) (expression-to-rustc x.expression)))
+         (retok (rustc-expr-of (rustc-expr-kind-unary (rustc-un-op-deref) operand)
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :error-propagation-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp operand) (expression-to-rustc x.expression)))
+         (retok (rustc-expr-of (rustc-expr-kind-try operand)
+                               (node-info-to-rustc x.info)
+                               attrs)))
        :negation-expression
        (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
             ((erp operand) (expression-to-rustc x.expression)))
-         (retok (make-rustc-expr
-                 :kind (rustc-expr-kind-unary
-                        (negation-operator-case x.operator
-                                                :neg (rustc-un-op-neg)
-                                                :not (rustc-un-op-not))
-                        operand)
-                 :span (node-info-to-rustc x.info)
-                 :attrs attrs
-                 :tokens (rustc-lazy-attr-token-stream-option-none))))
-       :otherwise (reterr (list :not-yet :expression (expression-kind x)))))
+         (retok (rustc-expr-of (rustc-expr-kind-unary
+                                (negation-operator-case x.operator
+                                                        :neg (rustc-un-op-neg)
+                                                        :not (rustc-un-op-not))
+                                operand)
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :arithmetic-or-logical-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp left) (expression-to-rustc x.left))
+            ((erp right) (expression-to-rustc x.right)))
+         (retok (rustc-expr-of (rustc-expr-kind-binary
+                                (rustc-bin-op-of
+                                 (arithmetic-or-logical-operator-to-rustc
+                                  x.operator))
+                                left
+                                right)
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :comparison-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp left) (expression-to-rustc x.left))
+            ((erp right) (expression-to-rustc x.right)))
+         (retok (rustc-expr-of (rustc-expr-kind-binary
+                                (rustc-bin-op-of
+                                 (comparison-operator-to-rustc x.operator))
+                                left
+                                right)
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :lazy-boolean-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp left) (expression-to-rustc x.left))
+            ((erp right) (expression-to-rustc x.right)))
+         (retok (rustc-expr-of (rustc-expr-kind-binary
+                                (rustc-bin-op-of
+                                 (lazy-boolean-operator-to-rustc x.operator))
+                                left
+                                right)
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :type-cast-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp operand) (expression-to-rustc x.expression))
+            ((erp ty) (type-to-rustc x.type)))
+         (retok (rustc-expr-of (rustc-expr-kind-cast operand ty)
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :assignment-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp left) (expression-to-rustc x.left))
+            ((erp right) (expression-to-rustc x.right)))
+         (retok (rustc-expr-of (rustc-expr-kind-assign left
+                                                       right
+                                                       (rustc-span-none))
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :compound-assignment-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp left) (expression-to-rustc x.left))
+            ((erp right) (expression-to-rustc x.right)))
+         (retok (rustc-expr-of (rustc-expr-kind-assign-op
+                                (rustc-bin-op-of
+                                 (arithmetic-or-logical-operator-to-rustc
+                                  x.operator))
+                                left
+                                right)
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :grouped-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp operand) (expression-to-rustc x.expression)))
+         (retok (rustc-expr-of (rustc-expr-kind-paren operand)
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :array-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp kind) (array-elements-option-to-rustc x.elements)))
+         (retok (rustc-expr-of kind (node-info-to-rustc x.info) attrs)))
+       :await-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp operand) (expression-to-rustc x.expression)))
+         (retok (rustc-expr-of (rustc-expr-kind-await operand (rustc-span-none))
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :index-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp operand) (expression-to-rustc x.expression))
+            ((erp index) (expression-to-rustc x.index)))
+         (retok (rustc-expr-of (rustc-expr-kind-index operand
+                                                      index
+                                                      (rustc-span-none))
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :tuple-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp elements) (expression-list-to-rustc x.elements)))
+         (retok (rustc-expr-of (rustc-expr-kind-tup elements)
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :tuple-indexing-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp operand) (expression-to-rustc x.expression))
+            ((erp ident) (tuple-index-to-rustc-ident x.index)))
+         (retok (rustc-expr-of (rustc-expr-kind-field operand ident)
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :struct-expr-struct
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp path) (path-in-expression-to-rustc x.path))
+            ((erp fields) (struct-expr-field-list-to-rustc x.fields))
+            ((erp base) (expression-option-to-rustc x.base))
+            (rest (rustc-expr-option-case
+                   base
+                   :some (rustc-struct-rest-base base.value)
+                   :none (if x.et-cetera
+                             (rustc-struct-rest-rest (rustc-span-none))
+                           (rustc-struct-rest-none)))))
+         (retok (rustc-expr-of (rustc-expr-kind-struct
+                                (make-rustc-struct-expr
+                                 :qself (rustc-q-self-option-none)
+                                 :path path
+                                 :fields fields
+                                 :rest rest))
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :call-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp function) (expression-to-rustc x.function))
+            ((erp arguments) (expression-list-to-rustc x.arguments)))
+         (retok (rustc-expr-of (rustc-expr-kind-call function arguments)
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :method-call-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp receiver) (expression-to-rustc x.receiver))
+            ((erp segment) (path-expr-segment-to-rustc x.segment))
+            ((erp arguments) (expression-list-to-rustc x.arguments)))
+         (retok (rustc-expr-of (rustc-expr-kind-method-call
+                                (make-rustc-method-call :seg segment
+                                                        :receiver receiver
+                                                        :args arguments
+                                                        :span (rustc-span-none)))
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :field-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp operand) (expression-to-rustc x.expression))
+            ((erp ident) (path-ident-segment-to-rustc x.name)))
+         (retok (rustc-expr-of (rustc-expr-kind-field operand ident)
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :closure-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp params) (closure-param-list-to-rustc x.parameters))
+            ((erp output) (type-option-to-rustc x.return-type))
+            ((erp body) (expression-to-rustc x.body)))
+         (retok (rustc-expr-of
+                 (rustc-expr-kind-closure
+                  (make-rustc-closure
+                   :binder (rustc-closure-binder-not-present)
+                   :capture-clause (if x.move
+                                       (rustc-capture-by-value (rustc-span-none))
+                                     (rustc-capture-by-ref))
+                   :constness (rustc-const-no)
+                   :coroutine-kind (if x.async
+                                       (rustc-coroutine-kind-option-some
+                                        (rustc-coroutine-kind-async
+                                         (rustc-span-none)))
+                                     (rustc-coroutine-kind-option-none))
+                   :movability (rustc-movability-movable)
+                   :fn-decl (make-rustc-fn-decl
+                             :inputs params
+                             :output (rustc-fn-ret-ty-of output))
+                   :body body
+                   :fn-decl-span (rustc-span-none)
+                   :fn-arg-span (rustc-span-none)))
+                 (node-info-to-rustc x.info)
+                 attrs)))
+       :async-block-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp block inner)
+             (block-expression-to-rustc x.block (rustc-block-check-mode-default))))
+         (retok (rustc-expr-of (rustc-expr-kind-gen
+                                (if x.move
+                                    (rustc-capture-by-value (rustc-span-none))
+                                  (rustc-capture-by-ref))
+                                block
+                                (rustc-gen-block-kind-async)
+                                (rustc-span-none))
+                               (node-info-to-rustc x.info)
+                               (append attrs inner))))
+       :continue-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp label) (lifetime-option-to-rustc-label x.label)))
+         (retok (rustc-expr-of (rustc-expr-kind-continue label)
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :break-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp label) (lifetime-option-to-rustc-label x.label))
+            ((erp operand) (expression-option-to-rustc x.expression)))
+         (retok (rustc-expr-of (rustc-expr-kind-break label operand)
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :range-expr
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp lower) (expression-to-rustc x.lower))
+            ((erp upper) (expression-to-rustc x.upper)))
+         (retok (rustc-expr-of (rustc-expr-kind-range
+                                (rustc-expr-option-some lower)
+                                (rustc-expr-option-some upper)
+                                (rustc-range-limits-half-open))
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :range-from-expr
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp lower) (expression-to-rustc x.lower)))
+         (retok (rustc-expr-of (rustc-expr-kind-range
+                                (rustc-expr-option-some lower)
+                                (rustc-expr-option-none)
+                                (rustc-range-limits-half-open))
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :range-to-expr
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp upper) (expression-to-rustc x.upper)))
+         (retok (rustc-expr-of (rustc-expr-kind-range
+                                (rustc-expr-option-none)
+                                (rustc-expr-option-some upper)
+                                (rustc-range-limits-half-open))
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :range-full-expr
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs)))
+         (retok (rustc-expr-of (rustc-expr-kind-range
+                                (rustc-expr-option-none)
+                                (rustc-expr-option-none)
+                                (rustc-range-limits-half-open))
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :range-inclusive-expr
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp lower) (expression-to-rustc x.lower))
+            ((erp upper) (expression-to-rustc x.upper)))
+         (retok (rustc-expr-of (rustc-expr-kind-range
+                                (rustc-expr-option-some lower)
+                                (rustc-expr-option-some upper)
+                                (rustc-range-limits-closed))
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :range-to-inclusive-expr
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp upper) (expression-to-rustc x.upper)))
+         (retok (rustc-expr-of (rustc-expr-kind-range
+                                (rustc-expr-option-none)
+                                (rustc-expr-option-some upper)
+                                (rustc-range-limits-closed))
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :return-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp operand) (expression-option-to-rustc x.expression)))
+         (retok (rustc-expr-of (rustc-expr-kind-ret operand)
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :underscore-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs)))
+         (retok (rustc-expr-of (rustc-expr-kind-underscore)
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :macro-invocation
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp mac) (macro-invocation-to-rustc x.invocation)))
+         (retok (rustc-expr-of (rustc-expr-kind-mac-call mac)
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :block-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp block inner)
+             (block-expression-to-rustc x.block (rustc-block-check-mode-default))))
+         (retok (rustc-expr-of (rustc-expr-kind-block block
+                                                      (rustc-label-option-none))
+                               (node-info-to-rustc x.info)
+                               (append attrs inner))))
+       :const-block-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp block inner)
+             (block-expression-to-rustc x.block (rustc-block-check-mode-default))))
+         (retok (rustc-expr-of (rustc-expr-kind-const-block
+                                (make-rustc-anon-const
+                                 :value (rustc-expr-of-kind
+                                         (rustc-expr-kind-block
+                                          block
+                                          (rustc-label-option-none))
+                                         (rustc-block->span block))))
+                               (node-info-to-rustc x.info)
+                               (append attrs inner))))
+       :unsafe-block-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp block inner)
+             (block-expression-to-rustc x.block
+                                        (rustc-block-check-mode-unsafe
+                                         (rustc-unsafe-source-user-provided)))))
+         (retok (rustc-expr-of (rustc-expr-kind-block block
+                                                      (rustc-label-option-none))
+                               (node-info-to-rustc x.info)
+                               (append attrs inner))))
+       :infinite-loop-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp label) (lifetime-option-to-rustc-label x.label))
+            ((erp block inner)
+             (block-expression-to-rustc x.block (rustc-block-check-mode-default))))
+         (retok (rustc-expr-of (rustc-expr-kind-loop block label (rustc-span-none))
+                               (node-info-to-rustc x.info)
+                               (append attrs inner))))
+       :predicate-loop-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp label) (lifetime-option-to-rustc-label x.label))
+            ((erp condition) (expression-to-rustc x.condition))
+            ((erp block inner)
+             (block-expression-to-rustc x.block (rustc-block-check-mode-default))))
+         (retok (rustc-expr-of (rustc-expr-kind-while condition block label)
+                               (node-info-to-rustc x.info)
+                               (append attrs inner))))
+       :predicate-pattern-loop-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp label) (lifetime-option-to-rustc-label x.label))
+            ((erp let-attrs) (attribute-list-to-rustc x.let-attrs))
+            ((erp pat) (pattern-to-rustc x.pattern))
+            ((erp scrutinee) (expression-to-rustc x.scrutinee))
+            ((erp block inner)
+             (block-expression-to-rustc x.block (rustc-block-check-mode-default))))
+         (retok (rustc-expr-of (rustc-expr-kind-while
+                                (rustc-expr-of (rustc-expr-kind-let
+                                                pat
+                                                scrutinee
+                                                (rustc-span-none))
+                                               (rustc-span-none)
+                                               let-attrs)
+                                block
+                                label)
+                               (node-info-to-rustc x.info)
+                               (append attrs inner))))
+       :iterator-loop-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp label) (lifetime-option-to-rustc-label x.label))
+            ((erp pat) (pattern-to-rustc x.pattern))
+            ((erp iterator) (expression-to-rustc x.iterator))
+            ((erp block inner)
+             (block-expression-to-rustc x.block (rustc-block-check-mode-default))))
+         (retok (rustc-expr-of (make-rustc-expr-kind-for-loop
+                                :pat pat
+                                :iter iterator
+                                :body block
+                                :label label
+                                :kind (rustc-for-loop-kind-for))
+                               (node-info-to-rustc x.info)
+                               (append attrs inner))))
+       :label-block-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp lifetime) (lifetime-to-rustc x.label))
+            ((erp block inner)
+             (block-expression-to-rustc x.block (rustc-block-check-mode-default))))
+         (retok (rustc-expr-of (rustc-expr-kind-block
+                                block
+                                (rustc-label-option-some
+                                 (make-rustc-label
+                                  :ident (rustc-lifetime->ident lifetime))))
+                               (node-info-to-rustc x.info)
+                               (append attrs inner))))
+       :if-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp condition) (expression-to-rustc x.condition))
+            ((erp block inner)
+             (block-expression-to-rustc x.block (rustc-block-check-mode-default)))
+            ((when inner)
+             (reterr (list :ungrammatical :inner-attributes-in-if)))
+            ((erp else) (expression-option-to-rustc x.else)))
+         (retok (rustc-expr-of (rustc-expr-kind-if condition block else)
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :if-let-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp let-attrs) (attribute-list-to-rustc x.let-attrs))
+            ((erp pat) (pattern-to-rustc x.pattern))
+            ((erp scrutinee) (expression-to-rustc x.scrutinee))
+            ((erp block inner)
+             (block-expression-to-rustc x.block (rustc-block-check-mode-default)))
+            ((when inner)
+             (reterr (list :ungrammatical :inner-attributes-in-if)))
+            ((erp else) (expression-option-to-rustc x.else)))
+         (retok (rustc-expr-of (rustc-expr-kind-if
+                                (rustc-expr-of (rustc-expr-kind-let
+                                                pat
+                                                scrutinee
+                                                (rustc-span-none))
+                                               (rustc-span-none)
+                                               let-attrs)
+                                block
+                                else)
+                               (node-info-to-rustc x.info)
+                               attrs)))
+       :match-expression
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp scrutinee) (expression-to-rustc x.scrutinee))
+            ((erp inner) (attribute-list-to-rustc x.inner-attrs))
+            ((erp arms) (match-arm-list-to-rustc x.arms)))
+         (retok (rustc-expr-of (rustc-expr-kind-match scrutinee
+                                                      arms
+                                                      (rustc-match-kind-prefix))
+                               (node-info-to-rustc x.info)
+                               (append attrs inner))))))
     :measure (expression-count x))
+
+  (define expression-list-to-rustc ((x expression-listp))
+    :returns (mv erp (exprs rustc-expr-listp))
+    :short "Map expressions to expressions of rustc."
+    (b* (((reterr) nil)
+         ((when (endp x)) (retok nil))
+         ((erp expr) (expression-to-rustc (car x)))
+         ((erp exprs) (expression-list-to-rustc (cdr x))))
+      (retok (cons expr exprs)))
+    :measure (expression-list-count x))
 
   (define expression-option-to-rustc ((x expression-optionp))
     :returns (mv erp (expr rustc-expr-optionp))
@@ -1386,8 +2787,1386 @@
                (retok (rustc-expr-option-some expr)))))
     :measure (expression-option-count x))
 
+  (define array-elements-option-to-rustc ((x array-elements-optionp))
+    :returns (mv erp (kind rustc-expr-kindp))
+    :short "Map the optional elements of an array expression
+            to the kind of rustc's expression."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "Elements separated by commas, or none, are an array of rustc;
+       a repeat operand and a length operand are rustc's @(':repeat'),
+       whose length is an anonymous constant."))
+    (b* (((reterr) (irr-rustc-expr-kind)))
+      (array-elements-option-case
+       x
+       :none (retok (rustc-expr-kind-array nil))
+       :some (array-elements-to-rustc x.val)))
+    :measure (array-elements-option-count x))
+
+  (define array-elements-to-rustc ((x array-elementsp))
+    :returns (mv erp (kind rustc-expr-kindp))
+    :short "Map the elements of an array expression
+            to the kind of rustc's expression."
+    (b* (((reterr) (irr-rustc-expr-kind)))
+      (array-elements-case
+       x
+       :list (b* (((erp elements) (expression-list-to-rustc x.elements)))
+               (retok (rustc-expr-kind-array elements)))
+       :repeat (b* (((erp operand) (expression-to-rustc x.repeat-operand))
+                    ((erp length) (expression-to-rustc x.length-operand)))
+                 (retok (rustc-expr-kind-repeat
+                         operand
+                         (make-rustc-anon-const :value length))))))
+    :measure (array-elements-count x))
+
+  (define struct-expr-field-to-rustc ((x struct-expr-fieldp))
+    :returns (mv erp (field rustc-expr-fieldp))
+    :short "Map a field of a struct expression
+            to a field of rustc's struct expression."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "In the shorthand, rustc's field has the path of the name
+       as its expression, with the span of the name.
+       The name of a field that is a tuple index is the text of its literal
+       (see @(tsee tuple-index-to-rustc-ident))."))
+    (b* (((reterr) (irr-rustc-expr-field)))
+      (struct-expr-field-case
+       x
+       :shorthand
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp ident) (identifier-to-rustc x.name)))
+         (retok (make-rustc-expr-field
+                 :attrs attrs
+                 :span (node-info-to-rustc x.info)
+                 :ident ident
+                 :expr (rustc-expr-of-kind
+                        (rustc-expr-kind-path (rustc-q-self-option-none)
+                                              (rustc-path-of-ident ident))
+                        (rustc-ident->span ident))
+                 :is-shorthand t)))
+       :identifier
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp ident) (identifier-to-rustc x.name))
+            ((erp expr) (expression-to-rustc x.expression)))
+         (retok (make-rustc-expr-field :attrs attrs
+                                       :span (node-info-to-rustc x.info)
+                                       :ident ident
+                                       :expr expr
+                                       :is-shorthand nil)))
+       :tuple-index
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp ident) (tuple-index-to-rustc-ident x.index))
+            ((erp expr) (expression-to-rustc x.expression)))
+         (retok (make-rustc-expr-field :attrs attrs
+                                       :span (node-info-to-rustc x.info)
+                                       :ident ident
+                                       :expr expr
+                                       :is-shorthand nil)))))
+    :measure (struct-expr-field-count x))
+
+  (define struct-expr-field-list-to-rustc ((x struct-expr-field-listp))
+    :returns (mv erp (fields rustc-expr-field-listp))
+    :short "Map fields of a struct expression
+            to fields of rustc's struct expression."
+    (b* (((reterr) nil)
+         ((when (endp x)) (retok nil))
+         ((erp field) (struct-expr-field-to-rustc (car x)))
+         ((erp fields) (struct-expr-field-list-to-rustc (cdr x))))
+      (retok (cons field fields)))
+    :measure (struct-expr-field-list-count x))
+
+  (define closure-param-to-rustc ((x closure-paramp))
+    :returns (mv erp (param rustc-paramp))
+    :short "Map a parameter of a closure to a parameter of rustc."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "A parameter without a type has the inferred type in rustc,
+       which is not a node of ours."))
+    (b* (((reterr) (irr-rustc-param))
+         ((closure-param x) x)
+         ((erp attrs) (attribute-list-to-rustc x.attrs))
+         ((erp pat) (pattern-no-top-alt-to-rustc x.pattern))
+         ((erp ty) (type-option-to-rustc x.type)))
+      (retok (make-rustc-param
+              :attrs attrs
+              :ty (rustc-ty-option-case
+                   ty
+                   :none (rustc-ty-of-kind (rustc-ty-kind-infer) (rustc-span-none))
+                   :some ty.value)
+              :pat pat
+              :span (node-info-to-rustc x.info))))
+    :measure (closure-param-count x))
+
+  (define closure-param-list-to-rustc ((x closure-param-listp))
+    :returns (mv erp (params rustc-param-listp))
+    :short "Map parameters of a closure to parameters of rustc."
+    (b* (((reterr) nil)
+         ((when (endp x)) (retok nil))
+         ((erp param) (closure-param-to-rustc (car x)))
+         ((erp params) (closure-param-list-to-rustc (cdr x))))
+      (retok (cons param params)))
+    :measure (closure-param-list-count x))
+
+  (define match-arm-to-rustc ((x match-armp))
+    :returns (mv erp (arm rustc-armp))
+    :short "Map a match arm to an arm of rustc."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "rustc's arm has an optional body,
+       which only an arm with a never pattern, unstable syntax, lacks.
+       rustc does not record the comma after the body."))
+    (b* (((reterr) (irr-rustc-arm))
+         ((match-arm x) x)
+         ((erp attrs) (attribute-list-to-rustc x.attrs))
+         ((erp pat) (pattern-to-rustc x.pattern))
+         ((erp guard) (expression-option-to-rustc x.guard))
+         ((erp body) (expression-to-rustc x.body)))
+      (retok (make-rustc-arm :attrs attrs
+                             :pat pat
+                             :guard guard
+                             :body (rustc-expr-option-some body)
+                             :span (node-info-to-rustc x.info))))
+    :measure (match-arm-count x))
+
+  (define match-arm-list-to-rustc ((x match-arm-listp))
+    :returns (mv erp (arms rustc-arm-listp))
+    :short "Map match arms to arms of rustc."
+    (b* (((reterr) nil)
+         ((when (endp x)) (retok nil))
+         ((erp arm) (match-arm-to-rustc (car x)))
+         ((erp arms) (match-arm-list-to-rustc (cdr x))))
+      (retok (cons arm arms)))
+    :measure (match-arm-list-count x))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Blocks and statements.
+
+  (define block-expression-to-rustc ((x block-expressionp)
+                                     (rules rustc-block-check-modep))
+    :returns (mv erp
+                 (block rustc-blockp)
+                 (inner-attrs rustc-attribute-listp))
+    :short "Map a block expression to a block of rustc,
+            with given rules, and its inner attributes."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "A block of rustc has statements, and no final operand:
+       ours is its last statement, of the kind @(':expr')
+       (note N1 of the table of rules).
+       rustc's block has no inner attributes:
+       the caller puts them where rustc's parser does
+       (see @(tsee expression-to-rustc))."))
+    (b* (((reterr) (irr-rustc-block) nil)
+         ((block-expression x) x)
+         ((erp inner) (attribute-list-to-rustc x.inner-attrs))
+         ((erp stmts) (statement-list-to-rustc x.statements))
+         ((erp final) (expression-option-to-rustc x.final-operand))
+         (stmts (rustc-expr-option-case
+                 final
+                 :none stmts
+                 :some (append stmts
+                               (list (make-rustc-stmt
+                                      :kind (rustc-stmt-kind-expr final.value)
+                                      :span (rustc-expr->span final.value)))))))
+      (retok (make-rustc-block
+              :stmts stmts
+              :rules rules
+              :span (node-info-to-rustc x.info)
+              :tokens (rustc-lazy-attr-token-stream-option-none))
+             inner))
+    :measure (block-expression-count x))
+
+  (define block-expression-option-to-rustc ((x block-expression-optionp))
+    :returns (mv erp (block rustc-block-optionp))
+    :short "Map an optional block expression to an optional block of rustc,
+            for the block of a let statement after @('else')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "rustc's parser rejects inner attributes in that block."))
+    (b* (((reterr) (rustc-block-option-none)))
+      (block-expression-option-case
+       x
+       :none (retok (rustc-block-option-none))
+       :some (b* (((erp block inner)
+                   (block-expression-to-rustc x.val
+                                              (rustc-block-check-mode-default)))
+                  ((when inner)
+                   (reterr (list :ungrammatical :inner-attributes-in-else))))
+               (retok (rustc-block-option-some block)))))
+    :measure (block-expression-option-count x))
+
+  (define statement-to-rustc ((x statementp))
+    :returns (mv erp (stmt rustc-stmtp))
+    :short "Map a statement to a statement of rustc."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "An expression statement is rustc's @(':semi') with its semicolon
+       and @(':expr') without (note N1).
+       A let statement is rustc's local,
+       which records whether a colon is written, that is, a type.
+       A macro invocation that is a statement, which is an item of ours,
+       is rustc's macro statement,
+       whose style says whether its argument is in braces
+       or a semicolon follows it
+       (and see @(tsee statement-list-to-rustc) for @('m! {};')).
+       The mapping of the other items is not written yet."))
+    (b* (((reterr) (irr-rustc-stmt)))
+      (statement-case
+       x
+       :empty
+       (retok (make-rustc-stmt :kind (rustc-stmt-kind-empty)
+                               :span (node-info-to-rustc x.info)))
+       :item
+       (b* ((item x.item)
+            ((unless (item-case item :macro-invocation-semi))
+             (b* (((erp item1) (item-to-rustc item)))
+               (retok (make-rustc-stmt
+                       :kind (rustc-stmt-kind-item item1)
+                       :span (rustc-item->span item1)))))
+            ((erp attrs)
+             (attribute-list-to-rustc (macro-invocation-semi->attrs item)))
+            ((erp mac) (macro-invocation-to-rustc
+                        (macro-invocation-semi->invocation item)))
+            (style (if (rustc-delimiter-case
+                        (rustc-delim-args->delim (rustc-mac-call->args mac))
+                        :brace)
+                       (rustc-mac-stmt-style-braces)
+                     (rustc-mac-stmt-style-semicolon))))
+         (retok (make-rustc-stmt
+                 :kind (rustc-stmt-kind-mac-call
+                        (make-rustc-mac-call-stmt
+                         :mac mac
+                         :style style
+                         :attrs attrs
+                         :tokens (rustc-lazy-attr-token-stream-option-none)))
+                 :span (node-info-to-rustc
+                        (macro-invocation-semi->info item)))))
+       :let-statement
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp pat) (pattern-no-top-alt-to-rustc x.pattern))
+            ((erp ty) (type-option-to-rustc x.type))
+            ((erp init) (expression-option-to-rustc x.expression))
+            ((erp else) (block-expression-option-to-rustc x.else))
+            ((when (and (rustc-expr-option-case init :none)
+                        (rustc-block-option-case else :some)))
+             (reterr (list :ungrammatical :let-else-without-expression)))
+            (kind (rustc-expr-option-case
+                   init
+                   :none (rustc-local-kind-decl)
+                   :some (rustc-block-option-case
+                          else
+                          :none (rustc-local-kind-init init.value)
+                          :some (rustc-local-kind-init-else init.value
+                                                            else.value)))))
+         (retok (make-rustc-stmt
+                 :kind (rustc-stmt-kind-let
+                        (make-rustc-local
+                         :pat pat
+                         :ty ty
+                         :kind kind
+                         :span (node-info-to-rustc x.info)
+                         :colon-sp (rustc-ty-option-case
+                                    ty
+                                    :none (rustc-span-option-none)
+                                    :some (rustc-span-option-some
+                                           (rustc-span-none)))
+                         :attrs attrs
+                         :tokens (rustc-lazy-attr-token-stream-option-none)))
+                 :span (node-info-to-rustc x.info))))
+       :expression-statement
+       (b* (((erp expr) (expression-to-rustc x.expression)))
+         (retok (make-rustc-stmt :kind (if x.semicolon
+                                           (rustc-stmt-kind-semi expr)
+                                         (rustc-stmt-kind-expr expr))
+                                 :span (node-info-to-rustc x.info))))))
+    :measure (statement-count x))
+
+  (define statement-list-to-rustc ((x statement-listp))
+    :returns (mv erp (stmts rustc-stmt-listp))
+    :short "Map statements to statements of rustc."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "A macro invocation in braces that is a statement,
+       followed by an empty statement, as in @('m! {};'),
+       is one statement of rustc,
+       whose style says that a semicolon follows it
+       (point S15 of the table of rules):
+       rustc's parser takes the semicolon into the macro statement
+       (@('add_trailing_semicolon')).
+       Since our empty statement is rustc's empty statement,
+       the mapping looks at the statement of rustc after the macro."))
+    (b* (((reterr) nil)
+         ((when (endp x)) (retok nil))
+         ((erp stmt) (statement-to-rustc (car x)))
+         ((erp stmts) (statement-list-to-rustc (cdr x)))
+         ((when (and (statement-braced-macro-p (car x))
+                     (consp stmts)
+                     (rustc-stmt-kind-case (rustc-stmt->kind (car stmts))
+                                           :empty)))
+          (retok (cons (rustc-stmt-add-semicolon stmt) (cdr stmts)))))
+      (retok (cons stmt stmts)))
+    :measure (statement-list-count x))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Where clauses.
+
+  (define where-clause-to-rustc ((x where-clausep))
+    :returns (mv erp (clause rustc-where-clausep))
+    :short "Map a where clause to a where clause of rustc."
+    (b* (((reterr) (irr-rustc-where-clause))
+         ((where-clause x) x)
+         ((erp predicates) (where-clause-item-list-to-rustc x.items)))
+      (retok (make-rustc-where-clause :has-where-token t
+                                      :predicates predicates
+                                      :span (node-info-to-rustc x.info))))
+    :measure (where-clause-count x))
+
+  (define where-clause-option-to-rustc ((x where-clause-optionp))
+    :returns (mv erp (clause rustc-where-clausep))
+    :short "Map an optional where clause to a where clause of rustc."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "No where clause is rustc's where clause without @('where')
+       and without predicates,
+       whose empty span is not a node of ours."))
+    (b* (((reterr) (irr-rustc-where-clause)))
+      (where-clause-option-case
+       x
+       :none (retok (make-rustc-where-clause :has-where-token nil
+                                             :predicates nil
+                                             :span (rustc-span-none)))
+       :some (where-clause-to-rustc x.val)))
+    :measure (where-clause-option-count x))
+
+  (define where-clause-item-to-rustc ((x where-clause-itemp))
+    :returns (mv erp (predicate rustc-where-predicatep))
+    :short "Map an item of a where clause to a predicate of rustc."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "rustc's parser drops the parameters after @('for')
+       of an equality of types (@('parse_ty_where_predicate_kind')),
+       a predicate that a later check rejects."))
+    (b* (((reterr) (irr-rustc-where-predicate)))
+      (where-clause-item-case
+       x
+       :lifetime-where-clause-item
+       (b* (((erp lifetime) (lifetime-to-rustc x.lifetime))
+            ((erp bounds) (lifetime-list-to-rustc-bounds
+                           (lifetime-bounds->lifetimes x.bounds))))
+         (retok (make-rustc-where-predicate
+                 :attrs nil
+                 :kind (rustc-where-predicate-kind-region-predicate
+                        (make-rustc-where-region-predicate :lifetime lifetime
+                                                           :bounds bounds))
+                 :span (node-info-to-rustc x.info))))
+       :type-bound-where-clause-item
+       (b* (((erp params) (generic-params-option-to-rustc x.for-lifetimes))
+            ((erp ty) (type-to-rustc x.type))
+            ((erp bounds) (type-param-bounds-to-rustc x.bounds)))
+         (retok (make-rustc-where-predicate
+                 :attrs nil
+                 :kind (rustc-where-predicate-kind-bound-predicate
+                        (make-rustc-where-bound-predicate
+                         :bound-generic-params params
+                         :bounded-ty ty
+                         :bounds bounds))
+                 :span (node-info-to-rustc x.info))))
+       :type-equality-where-clause-item
+       (b* (((erp left) (type-to-rustc x.left))
+            ((erp right) (type-to-rustc x.right)))
+         (retok (make-rustc-where-predicate
+                 :attrs nil
+                 :kind (rustc-where-predicate-kind-eq-predicate
+                        (make-rustc-where-eq-predicate :lhs-ty left
+                                                       :rhs-ty right))
+                 :span (node-info-to-rustc x.info))))))
+    :measure (where-clause-item-count x))
+
+  (define where-clause-item-list-to-rustc ((x where-clause-item-listp))
+    :returns (mv erp (predicates rustc-where-predicate-listp))
+    :short "Map items of a where clause to predicates of rustc."
+    (b* (((reterr) nil)
+         ((when (endp x)) (retok nil))
+         ((erp predicate) (where-clause-item-to-rustc (car x)))
+         ((erp predicates) (where-clause-item-list-to-rustc (cdr x))))
+      (retok (cons predicate predicates)))
+    :measure (where-clause-item-list-count x))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Items.
+
+  (define item-to-rustc ((x itemp))
+    :returns (mv erp (item rustc-itemp))
+    :short "Map an item to an item of rustc."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "rustc's item has the outer attributes, the visibility, the name,
+       and the kind of the item (note N6);
+       an item without a name has the empty identifier
+       (see @(tsee rustc-empty-ident)).
+       The inner attributes of a module, a trait, an implementation,
+       an extern block, and the body of a function
+       come after the outer attributes of the item,
+       where rustc's parser puts them.
+       The generic parameters and the where clause of an item
+       are rustc's generics (note N9);
+       a type alias has the predicates of its two where clauses
+       in its generics, and the number of the first ones.
+       A struct with @(';') in place of braces is a unit struct of rustc.
+       An implementation of a trait whose type is written @('..')
+       has rustc's type @(':dummy').
+       The keywords @('unsafe'), @('extern'), and @('!') have spans
+       that are not nodes of ours."))
+    (b* (((reterr) (irr-rustc-item)))
+      (item-case
+       x
+       :module
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp vis) (visibility-option-to-rustc x.vis))
+            ((erp ident) (identifier-to-rustc x.name))
+            ((erp inner) (attribute-list-to-rustc x.inner-attrs))
+            ((erp items) (item-list-to-rustc x.items)))
+         (retok (rustc-item-of
+                 (append attrs inner)
+                 (node-info-to-rustc x.info)
+                 vis
+                 ident
+                 (rustc-item-kind-mod
+                  (if x.unsafe
+                      (rustc-safety-unsafe (rustc-span-none))
+                    (rustc-safety-default))
+                  (if x.semicolon
+                      (rustc-mod-kind-unloaded)
+                    (rustc-mod-kind-loaded
+                     items
+                     (rustc-inline-yes)
+                     (make-rustc-mod-spans :inner-span (rustc-span-none)
+                                           :inject-use-span
+                                           (rustc-span-none))))))))
+       :extern-crate
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp vis) (visibility-option-to-rustc x.vis))
+            ((erp crate) (path-ident-segment-to-rustc x.crate-ref))
+            ((erp rename)
+             (identifier-or-underscore-option-to-rustc x.as-clause)))
+         (retok (rustc-item-of
+                 attrs
+                 (node-info-to-rustc x.info)
+                 vis
+                 (rustc-ident-option-case rename
+                                          :some rename.value
+                                          :none crate)
+                 (rustc-item-kind-extern-crate
+                  (rustc-ident-option-case
+                   rename
+                   :some (rustc-symbol-option-some (rustc-ident->name crate))
+                   :none (rustc-symbol-option-none))))))
+       :use-declaration
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp vis) (visibility-option-to-rustc x.vis))
+            ((erp tree) (use-tree-to-rustc x.tree)))
+         (retok (rustc-item-of attrs
+                               (node-info-to-rustc x.info)
+                               vis
+                               (rustc-empty-ident)
+                               (rustc-item-kind-use tree))))
+       :function
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp vis) (visibility-option-to-rustc x.vis))
+            ((erp header) (function-qualifiers-to-rustc x.qualifiers))
+            ((erp ident) (identifier-to-rustc x.name))
+            ((erp params) (generic-params-option-to-rustc x.generic-params))
+            ((erp self) (self-param-option-to-rustc x.self-param))
+            ((erp inputs) (function-param-list-to-rustc x.parameters))
+            ((erp output) (type-option-to-rustc x.return-type))
+            ((erp where) (where-clause-option-to-rustc x.where-clause))
+            ((erp body inner) (function-body-to-rustc x.body)))
+         (retok (rustc-item-of
+                 (append attrs inner)
+                 (node-info-to-rustc x.info)
+                 vis
+                 ident
+                 (rustc-item-kind-fn
+                  (make-rustc-fn
+                   :defaultness (rustc-defaultness-final)
+                   :generics (rustc-generics-of
+                              params
+                              (generic-params-option-span x.generic-params)
+                              where)
+                   :sig (make-rustc-fn-sig
+                         :header header
+                         :decl (make-rustc-fn-decl
+                                :inputs (append self inputs)
+                                :output (rustc-fn-ret-ty-of output))
+                         :span (rustc-span-none))
+                   :body body)))))
+       :type-alias
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp vis) (visibility-option-to-rustc x.vis))
+            ((erp ident) (identifier-to-rustc x.name))
+            ((erp params) (generic-params-option-to-rustc x.generic-params))
+            ((erp bounds) (type-param-bounds-option-to-rustc x.bounds))
+            ((erp before) (where-clause-option-to-rustc x.where-clause))
+            ((erp ty) (type-option-to-rustc x.type))
+            ((erp after)
+             (where-clause-option-to-rustc x.where-clause-after-type)))
+         (retok (rustc-item-of
+                 attrs
+                 (node-info-to-rustc x.info)
+                 vis
+                 ident
+                 (rustc-item-kind-ty-alias
+                  (rustc-ty-alias-of params
+                                     (generic-params-option-span
+                                      x.generic-params)
+                                     before
+                                     after
+                                     bounds
+                                     ty)))))
+       :struct-struct
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp vis) (visibility-option-to-rustc x.vis))
+            ((erp ident) (identifier-to-rustc x.name))
+            ((erp params) (generic-params-option-to-rustc x.generic-params))
+            ((erp where) (where-clause-option-to-rustc x.where-clause))
+            ((erp fields) (struct-field-list-to-rustc x.fields)))
+         (retok (rustc-item-of
+                 attrs
+                 (node-info-to-rustc x.info)
+                 vis
+                 ident
+                 (rustc-item-kind-struct
+                  (if x.semicolon
+                      (rustc-variant-data-unit)
+                    (rustc-variant-data-struct fields))
+                  (rustc-generics-of params
+                                     (generic-params-option-span
+                                      x.generic-params)
+                                     where)))))
+       :tuple-struct
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp vis) (visibility-option-to-rustc x.vis))
+            ((erp ident) (identifier-to-rustc x.name))
+            ((erp params) (generic-params-option-to-rustc x.generic-params))
+            ((erp fields) (tuple-field-list-to-rustc x.fields))
+            ((erp where) (where-clause-option-to-rustc x.where-clause)))
+         (retok (rustc-item-of
+                 attrs
+                 (node-info-to-rustc x.info)
+                 vis
+                 ident
+                 (rustc-item-kind-struct
+                  (rustc-variant-data-tuple fields)
+                  (rustc-generics-of params
+                                     (generic-params-option-span
+                                      x.generic-params)
+                                     where)))))
+       :enumeration
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp vis) (visibility-option-to-rustc x.vis))
+            ((erp ident) (identifier-to-rustc x.name))
+            ((erp params) (generic-params-option-to-rustc x.generic-params))
+            ((erp where) (where-clause-option-to-rustc x.where-clause))
+            ((erp variants) (enum-item-list-to-rustc x.items)))
+         (retok (rustc-item-of
+                 attrs
+                 (node-info-to-rustc x.info)
+                 vis
+                 ident
+                 (rustc-item-kind-enum
+                  (make-rustc-enum-def :variants variants)
+                  (rustc-generics-of params
+                                     (generic-params-option-span
+                                      x.generic-params)
+                                     where)))))
+       :union
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp vis) (visibility-option-to-rustc x.vis))
+            ((erp ident) (identifier-to-rustc x.name))
+            ((erp params) (generic-params-option-to-rustc x.generic-params))
+            ((erp where) (where-clause-option-to-rustc x.where-clause))
+            ((erp fields) (struct-field-list-to-rustc x.fields)))
+         (retok (rustc-item-of
+                 attrs
+                 (node-info-to-rustc x.info)
+                 vis
+                 ident
+                 (rustc-item-kind-union
+                  (rustc-variant-data-struct fields)
+                  (rustc-generics-of params
+                                     (generic-params-option-span
+                                      x.generic-params)
+                                     where)))))
+       :constant-item
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp vis) (visibility-option-to-rustc x.vis))
+            ((erp ident) (identifier-or-underscore-to-rustc x.name))
+            ((erp ty) (type-to-rustc x.type))
+            ((erp expr) (expression-option-to-rustc x.expression)))
+         (retok (rustc-item-of
+                 attrs
+                 (node-info-to-rustc x.info)
+                 vis
+                 ident
+                 (rustc-item-kind-const
+                  (make-rustc-const-item
+                   :defaultness (rustc-defaultness-final)
+                   :generics (rustc-generics-of nil
+                                                (rustc-span-none)
+                                                (rustc-where-clause-none))
+                   :ty ty
+                   :expr expr)))))
+       :static-item
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp vis) (visibility-option-to-rustc x.vis))
+            ((erp ident) (identifier-to-rustc x.name))
+            ((erp ty) (type-to-rustc x.type))
+            ((erp expr) (expression-option-to-rustc x.expression)))
+         (retok (rustc-item-of
+                 attrs
+                 (node-info-to-rustc x.info)
+                 vis
+                 ident
+                 (rustc-item-kind-static
+                  (make-rustc-static-item
+                   :ty ty
+                   :safety (item-safety-option-to-rustc x.safety)
+                   :mutability (rustc-mutability-of x.mut)
+                   :expr expr)))))
+       :trait
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp vis) (visibility-option-to-rustc x.vis))
+            ((erp ident) (identifier-to-rustc x.name))
+            ((erp params) (generic-params-option-to-rustc x.generic-params))
+            ((erp bounds) (type-param-bounds-option-to-rustc x.bounds))
+            ((erp where) (where-clause-option-to-rustc x.where-clause))
+            ((erp inner) (attribute-list-to-rustc x.inner-attrs))
+            ((erp items) (item-list-to-rustc x.items))
+            ((erp items) (rustc-item-list-to-assoc items)))
+         (retok (rustc-item-of
+                 (append attrs inner)
+                 (node-info-to-rustc x.info)
+                 vis
+                 ident
+                 (rustc-item-kind-trait
+                  (make-rustc-trait
+                   :safety (if x.unsafe
+                               (rustc-safety-unsafe (rustc-span-none))
+                             (rustc-safety-default))
+                   :is-auto (rustc-is-auto-no)
+                   :generics (rustc-generics-of params
+                                                (generic-params-option-span
+                                                 x.generic-params)
+                                                where)
+                   :bounds bounds
+                   :items items)))))
+       :inherent-impl
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp vis) (visibility-option-to-rustc x.vis))
+            ((erp params) (generic-params-option-to-rustc x.generic-params))
+            ((erp ty) (type-to-rustc x.type))
+            ((erp where) (where-clause-option-to-rustc x.where-clause))
+            ((erp inner) (attribute-list-to-rustc x.inner-attrs))
+            ((erp items) (item-list-to-rustc x.items))
+            ((erp items) (rustc-item-list-to-assoc items)))
+         (retok (rustc-item-of
+                 (append attrs inner)
+                 (node-info-to-rustc x.info)
+                 vis
+                 (rustc-empty-ident)
+                 (rustc-item-kind-impl
+                  (make-rustc-impl
+                   :defaultness (rustc-defaultness-final)
+                   :safety (if x.unsafe
+                               (rustc-safety-unsafe (rustc-span-none))
+                             (rustc-safety-default))
+                   :generics (rustc-generics-of params
+                                                (generic-params-option-span
+                                                 x.generic-params)
+                                                where)
+                   :constness (rustc-const-no)
+                   :polarity (if x.negative
+                                 (rustc-impl-polarity-negative
+                                  (rustc-span-none))
+                               (rustc-impl-polarity-positive))
+                   :of-trait (rustc-trait-ref-option-none)
+                   :self-ty ty
+                   :items items)))))
+       :trait-impl
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp vis) (visibility-option-to-rustc x.vis))
+            ((erp params) (generic-params-option-to-rustc x.generic-params))
+            ((erp trait) (type-path-to-rustc x.trait))
+            ((erp ty) (type-option-to-rustc x.type))
+            ((erp where) (where-clause-option-to-rustc x.where-clause))
+            ((erp inner) (attribute-list-to-rustc x.inner-attrs))
+            ((erp items) (item-list-to-rustc x.items))
+            ((erp items) (rustc-item-list-to-assoc items)))
+         (retok (rustc-item-of
+                 (append attrs inner)
+                 (node-info-to-rustc x.info)
+                 vis
+                 (rustc-empty-ident)
+                 (rustc-item-kind-impl
+                  (make-rustc-impl
+                   :defaultness (rustc-defaultness-final)
+                   :safety (if x.unsafe
+                               (rustc-safety-unsafe (rustc-span-none))
+                             (rustc-safety-default))
+                   :generics (rustc-generics-of params
+                                                (generic-params-option-span
+                                                 x.generic-params)
+                                                where)
+                   :constness (rustc-const-no)
+                   :polarity (if x.negative
+                                 (rustc-impl-polarity-negative
+                                  (rustc-span-none))
+                               (rustc-impl-polarity-positive))
+                   :of-trait (rustc-trait-ref-option-some
+                              (make-rustc-trait-ref :path trait))
+                   :self-ty (rustc-ty-option-case
+                             ty
+                             :some ty.value
+                             :none (rustc-ty-of-kind (rustc-ty-kind-dummy)
+                                                     (rustc-span-none)))
+                   :items items)))))
+       :extern-block
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp vis) (visibility-option-to-rustc x.vis))
+            ((erp abi) (abi-option-to-rustc x.abi))
+            ((erp inner) (attribute-list-to-rustc x.inner-attrs))
+            ((erp items) (item-list-to-rustc x.items))
+            ((erp items) (rustc-item-list-to-foreign items)))
+         (retok (rustc-item-of
+                 (append attrs inner)
+                 (node-info-to-rustc x.info)
+                 vis
+                 (rustc-empty-ident)
+                 (rustc-item-kind-foreign-mod
+                  (make-rustc-foreign-mod
+                   :extern-span (rustc-span-none)
+                   :safety (if x.unsafe
+                               (rustc-safety-unsafe (rustc-span-none))
+                             (rustc-safety-default))
+                   :abi abi
+                   :items items)))))
+       :macro-invocation-semi
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp mac) (macro-invocation-to-rustc x.invocation)))
+         (retok (rustc-item-of attrs
+                               (node-info-to-rustc x.info)
+                               (rustc-visibility-inherited)
+                               (rustc-empty-ident)
+                               (rustc-item-kind-mac-call mac))))
+       :macro-rules-definition
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp ident) (identifier-to-rustc x.name))
+            ((erp body) (delim-token-tree-to-rustc x.tree)))
+         (retok (rustc-item-of attrs
+                               (node-info-to-rustc x.info)
+                               (rustc-visibility-inherited)
+                               ident
+                               (rustc-item-kind-macro-def
+                                (make-rustc-macro-def :body body
+                                                      :macro-rules t)))))))
+    :measure (item-count x))
+
+  (define item-list-to-rustc ((x item-listp))
+    :returns (mv erp (items rustc-item-listp))
+    :short "Map items to items of rustc."
+    (b* (((reterr) nil)
+         ((when (endp x)) (retok nil))
+         ((erp item) (item-to-rustc (car x)))
+         ((erp items) (item-list-to-rustc (cdr x))))
+      (retok (cons item items)))
+    :measure (item-list-count x))
+
+  (define function-body-to-rustc ((x block-expression-optionp))
+    :returns (mv erp
+                 (body rustc-block-optionp)
+                 (inner-attrs rustc-attribute-listp))
+    :short "Map the optional body of a function
+            to rustc's optional block and its inner attributes."
+    (b* (((reterr) (rustc-block-option-none) nil))
+      (block-expression-option-case
+       x
+       :none (retok (rustc-block-option-none) nil)
+       :some (b* (((erp block inner)
+                   (block-expression-to-rustc x.val
+                                              (rustc-block-check-mode-default))))
+               (retok (rustc-block-option-some block) inner))))
+    :measure (block-expression-option-count x))
+
+  (define struct-field-to-rustc ((x struct-fieldp))
+    :returns (mv erp (field rustc-field-defp))
+    :short "Map a field of a struct to a field of rustc."
+    (b* (((reterr) (irr-rustc-field-def))
+         ((struct-field x) x)
+         ((erp attrs) (attribute-list-to-rustc x.attrs))
+         ((erp vis) (visibility-option-to-rustc x.vis))
+         ((erp ident) (identifier-to-rustc x.name))
+         ((erp ty) (type-to-rustc x.type)))
+      (retok (make-rustc-field-def :attrs attrs
+                                   :span (node-info-to-rustc x.info)
+                                   :vis vis
+                                   :safety (rustc-safety-default)
+                                   :ident (rustc-ident-option-some ident)
+                                   :ty ty)))
+    :measure (struct-field-count x))
+
+  (define struct-field-list-to-rustc ((x struct-field-listp))
+    :returns (mv erp (fields rustc-field-def-listp))
+    :short "Map fields of a struct to fields of rustc."
+    (b* (((reterr) nil)
+         ((when (endp x)) (retok nil))
+         ((erp field) (struct-field-to-rustc (car x)))
+         ((erp fields) (struct-field-list-to-rustc (cdr x))))
+      (retok (cons field fields)))
+    :measure (struct-field-list-count x))
+
+  (define tuple-field-to-rustc ((x tuple-fieldp))
+    :returns (mv erp (field rustc-field-defp))
+    :short "Map a field of a tuple struct to a field of rustc without a name."
+    (b* (((reterr) (irr-rustc-field-def))
+         ((tuple-field x) x)
+         ((erp attrs) (attribute-list-to-rustc x.attrs))
+         ((erp vis) (visibility-option-to-rustc x.vis))
+         ((erp ty) (type-to-rustc x.type)))
+      (retok (make-rustc-field-def :attrs attrs
+                                   :span (node-info-to-rustc x.info)
+                                   :vis vis
+                                   :safety (rustc-safety-default)
+                                   :ident (rustc-ident-option-none)
+                                   :ty ty)))
+    :measure (tuple-field-count x))
+
+  (define tuple-field-list-to-rustc ((x tuple-field-listp))
+    :returns (mv erp (fields rustc-field-def-listp))
+    :short "Map fields of a tuple struct to fields of rustc."
+    (b* (((reterr) nil)
+         ((when (endp x)) (retok nil))
+         ((erp field) (tuple-field-to-rustc (car x)))
+         ((erp fields) (tuple-field-list-to-rustc (cdr x))))
+      (retok (cons field fields)))
+    :measure (tuple-field-list-count x))
+
+  (define enum-item-to-rustc ((x enum-itemp))
+    :returns (mv erp (variant rustc-variantp))
+    :short "Map an item of an enumeration to a variant of rustc."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "The discriminant is an anonymous constant of rustc."))
+    (b* (((reterr) (irr-rustc-variant))
+         ((enum-item x) x)
+         ((erp attrs) (attribute-list-to-rustc x.attrs))
+         ((erp vis) (visibility-option-to-rustc x.vis))
+         ((erp ident) (identifier-to-rustc x.name))
+         ((erp data) (enum-item-fields-option-to-rustc x.fields))
+         ((erp discriminant) (expression-option-to-rustc x.discriminant)))
+      (retok (make-rustc-variant :attrs attrs
+                                 :span (node-info-to-rustc x.info)
+                                 :vis vis
+                                 :ident ident
+                                 :data data
+                                 :disr-expr (rustc-anon-const-option-of
+                                             discriminant))))
+    :measure (enum-item-count x))
+
+  (define enum-item-list-to-rustc ((x enum-item-listp))
+    :returns (mv erp (variants rustc-variant-listp))
+    :short "Map items of an enumeration to variants of rustc."
+    (b* (((reterr) nil)
+         ((when (endp x)) (retok nil))
+         ((erp variant) (enum-item-to-rustc (car x)))
+         ((erp variants) (enum-item-list-to-rustc (cdr x))))
+      (retok (cons variant variants)))
+    :measure (enum-item-list-count x))
+
+  (define enum-item-fields-option-to-rustc ((x enum-item-fields-optionp))
+    :returns (mv erp (data rustc-variant-datap))
+    :short "Map the optional fields of an item of an enumeration
+            to rustc's data of a variant."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "No fields is rustc's unit variant."))
+    (b* (((reterr) (irr-rustc-variant-data)))
+      (enum-item-fields-option-case
+       x
+       :none (retok (rustc-variant-data-unit))
+       :some (enum-item-fields-to-rustc x.val)))
+    :measure (enum-item-fields-option-count x))
+
+  (define enum-item-fields-to-rustc ((x enum-item-fieldsp))
+    :returns (mv erp (data rustc-variant-datap))
+    :short "Map the fields of an item of an enumeration
+            to rustc's data of a variant."
+    (b* (((reterr) (irr-rustc-variant-data)))
+      (enum-item-fields-case
+       x
+       :enum-item-tuple
+       (b* (((erp fields) (tuple-field-list-to-rustc x.fields)))
+         (retok (rustc-variant-data-tuple fields)))
+       :enum-item-struct
+       (b* (((erp fields) (struct-field-list-to-rustc x.fields)))
+         (retok (rustc-variant-data-struct fields)))))
+    :measure (enum-item-fields-count x))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Patterns.
+
+  (define pattern-to-rustc ((x patternp))
+    :returns (mv erp (pat rustc-patp))
+    :short "Map a pattern to a pattern of rustc."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "rustc's pattern is an or-pattern of the alternatives
+       when there are two or more,
+       and also when there is one with @('|') before it
+       (@('parse_pat_no_top_guard_inner'));
+       otherwise it is the one alternative
+       (note N5 of the table of rules)."))
+    (b* (((reterr) (irr-rustc-pat))
+         ((pattern x) x)
+         ((erp pats) (pattern-no-top-alt-list-to-rustc x.alternatives))
+         ((unless (consp pats))
+          (reterr (list :ungrammatical :pattern-without-alternatives)))
+         ((when (and (not (consp (cdr pats))) (not x.leading-bar)))
+          (retok (rustc-pat-fix (car pats)))))
+      (retok (rustc-pat-of-kind (rustc-pat-kind-or pats)
+                                (node-info-to-rustc x.info))))
+    :measure (pattern-count x))
+
+  (define pattern-list-to-rustc ((x pattern-listp))
+    :returns (mv erp (pats rustc-pat-listp))
+    :short "Map patterns to patterns of rustc."
+    (b* (((reterr) nil)
+         ((when (endp x)) (retok nil))
+         ((erp pat) (pattern-to-rustc (car x)))
+         ((erp pats) (pattern-list-to-rustc (cdr x))))
+      (retok (cons pat pats)))
+    :measure (pattern-list-count x))
+
+  (define pattern-no-top-alt-to-rustc ((x pattern-no-top-altp))
+    :returns (mv erp (pat rustc-patp))
+    :short "Map a pattern without alternatives to a pattern of rustc."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "A literal pattern, and a literal bound of a range pattern,
+       is an expression of rustc: the literal, or its negation
+       (see @(tsee rustc-literal-maybe-minus)).
+       A reference pattern written with @('&&') is two references of rustc:
+       the outer one without @('mut'), the inner one with that of ours.
+       A path pattern has the optional qualified self type of rustc's path.
+       rustc's range pattern has optional bounds and the kind of its end:
+       excluded for @('..'), included for @('..=') and @('...'),
+       which it tells apart."))
+    (b* (((reterr) (irr-rustc-pat)))
+      (pattern-no-top-alt-case
+       x
+       :literal-pattern
+       (b* (((erp lit) (literal-to-rustc x.literal)))
+         (retok (rustc-pat-of-kind
+                 (rustc-pat-kind-expr
+                  (rustc-literal-maybe-minus x.negative lit (rustc-span-none)))
+                 (node-info-to-rustc x.info))))
+       :identifier-pattern
+       (b* (((erp ident) (identifier-to-rustc x.name))
+            ((erp sub) (pattern-no-top-alt-option-to-rustc x.subpattern)))
+         (retok (rustc-pat-of-kind
+                 (rustc-pat-kind-ident (rustc-binding-mode-of x.ref x.mut)
+                                       ident
+                                       sub)
+                 (node-info-to-rustc x.info))))
+       :wildcard-pattern
+       (retok (rustc-pat-of-kind (rustc-pat-kind-wild)
+                                 (node-info-to-rustc x.info)))
+       :rest-pattern
+       (retok (rustc-pat-of-kind (rustc-pat-kind-rest)
+                                 (node-info-to-rustc x.info)))
+       :reference-pattern
+       (b* (((erp pat) (pattern-no-top-alt-to-rustc x.pattern))
+            (span (node-info-to-rustc x.info))
+            (kind (rustc-pat-kind-ref pat (rustc-mutability-of x.mut)))
+            ((unless x.and-and) (retok (rustc-pat-of-kind kind span))))
+         (retok (rustc-pat-of-kind
+                 (rustc-pat-kind-ref (rustc-pat-of-kind kind (rustc-span-none))
+                                     (rustc-mutability-not))
+                 span)))
+       :struct-pattern
+       (b* (((erp path) (path-in-expression-to-rustc x.path))
+            ((erp fields) (struct-pattern-field-list-to-rustc x.fields)))
+         (retok (rustc-pat-of-kind
+                 (rustc-pat-kind-struct (rustc-q-self-option-none)
+                                        path
+                                        fields
+                                        (if x.et-cetera
+                                            (rustc-pat-fields-rest-rest)
+                                          (rustc-pat-fields-rest-none)))
+                 (node-info-to-rustc x.info))))
+       :tuple-struct-pattern
+       (b* (((erp path) (path-in-expression-to-rustc x.path))
+            ((erp pats) (pattern-list-to-rustc x.items)))
+         (retok (rustc-pat-of-kind
+                 (rustc-pat-kind-tuple-struct (rustc-q-self-option-none)
+                                              path
+                                              pats)
+                 (node-info-to-rustc x.info))))
+       :tuple-pattern
+       (b* (((erp pats) (pattern-list-to-rustc x.items)))
+         (retok (rustc-pat-of-kind (rustc-pat-kind-tuple pats)
+                                   (node-info-to-rustc x.info))))
+       :grouped-pattern
+       (b* (((erp pat) (pattern-to-rustc x.pattern)))
+         (retok (rustc-pat-of-kind (rustc-pat-kind-paren pat)
+                                   (node-info-to-rustc x.info))))
+       :slice-pattern
+       (b* (((erp pats) (pattern-list-to-rustc x.items)))
+         (retok (rustc-pat-of-kind (rustc-pat-kind-slice pats)
+                                   (node-info-to-rustc x.info))))
+       :path-pattern
+       (b* (((erp qself path) (path-expression-to-rustc x.path)))
+         (retok (rustc-pat-of-kind (rustc-pat-kind-path qself path)
+                                   (rustc-path->span path))))
+       :macro-invocation
+       (b* (((erp mac) (macro-invocation-to-rustc x.invocation)))
+         (retok (rustc-pat-of-kind
+                 (rustc-pat-kind-mac-call mac)
+                 (node-info-to-rustc (macro-invocation->info x.invocation)))))
+       :range-exclusive-pattern
+       (b* (((erp lower) (range-pattern-bound-to-rustc x.lower))
+            ((erp upper) (range-pattern-bound-to-rustc x.upper)))
+         (retok (rustc-range-pat (rustc-expr-option-some lower)
+                                 (rustc-expr-option-some upper)
+                                 (rustc-range-end-excluded)
+                                 (node-info-to-rustc x.info))))
+       :range-inclusive-pattern
+       (b* (((erp lower) (range-pattern-bound-to-rustc x.lower))
+            ((erp upper) (range-pattern-bound-to-rustc x.upper)))
+         (retok (rustc-range-pat (rustc-expr-option-some lower)
+                                 (rustc-expr-option-some upper)
+                                 (rustc-range-end-included
+                                  (rustc-range-syntax-dot-dot-eq))
+                                 (node-info-to-rustc x.info))))
+       :range-from-pattern
+       (b* (((erp lower) (range-pattern-bound-to-rustc x.lower)))
+         (retok (rustc-range-pat (rustc-expr-option-some lower)
+                                 (rustc-expr-option-none)
+                                 (rustc-range-end-excluded)
+                                 (node-info-to-rustc x.info))))
+       :range-to-exclusive-pattern
+       (b* (((erp upper) (range-pattern-bound-to-rustc x.upper)))
+         (retok (rustc-range-pat (rustc-expr-option-none)
+                                 (rustc-expr-option-some upper)
+                                 (rustc-range-end-excluded)
+                                 (node-info-to-rustc x.info))))
+       :range-to-inclusive-pattern
+       (b* (((erp upper) (range-pattern-bound-to-rustc x.upper)))
+         (retok (rustc-range-pat (rustc-expr-option-none)
+                                 (rustc-expr-option-some upper)
+                                 (rustc-range-end-included
+                                  (rustc-range-syntax-dot-dot-eq))
+                                 (node-info-to-rustc x.info))))
+       :obsolete-range-pattern
+       (b* (((erp lower) (range-pattern-bound-to-rustc x.lower))
+            ((erp upper) (range-pattern-bound-to-rustc x.upper)))
+         (retok (rustc-range-pat (rustc-expr-option-some lower)
+                                 (rustc-expr-option-some upper)
+                                 (rustc-range-end-included
+                                  (rustc-range-syntax-dot-dot-dot))
+                                 (node-info-to-rustc x.info))))))
+    :measure (pattern-no-top-alt-count x))
+
+  (define pattern-no-top-alt-list-to-rustc ((x pattern-no-top-alt-listp))
+    :returns (mv erp (pats rustc-pat-listp))
+    :short "Map patterns without alternatives to patterns of rustc."
+    (b* (((reterr) nil)
+         ((when (endp x)) (retok nil))
+         ((erp pat) (pattern-no-top-alt-to-rustc (car x)))
+         ((erp pats) (pattern-no-top-alt-list-to-rustc (cdr x))))
+      (retok (cons pat pats)))
+    :measure (pattern-no-top-alt-list-count x))
+
+  (define pattern-no-top-alt-option-to-rustc
+    ((x pattern-no-top-alt-optionp))
+    :returns (mv erp (pat rustc-pat-optionp))
+    :short "Map an optional pattern without alternatives
+            to an optional pattern of rustc."
+    (b* (((reterr) (rustc-pat-option-none)))
+      (pattern-no-top-alt-option-case
+       x
+       :none (retok (rustc-pat-option-none))
+       :some (b* (((erp pat) (pattern-no-top-alt-to-rustc x.val)))
+               (retok (rustc-pat-option-some pat)))))
+    :measure (pattern-no-top-alt-option-count x))
+
+  (define range-pattern-bound-to-rustc ((x range-pattern-boundp))
+    :returns (mv erp (expr rustc-exprp))
+    :short "Map a bound of a range pattern to an expression of rustc."
+    (b* (((reterr) (irr-rustc-expr)))
+      (range-pattern-bound-case
+       x
+       :literal
+       (b* (((erp lit) (literal-to-rustc x.literal)))
+         (retok (rustc-literal-maybe-minus x.negative
+                                           lit
+                                           (node-info-to-rustc x.info))))
+       :path-expression
+       (b* (((erp qself path) (path-expression-to-rustc x.path)))
+         (retok (rustc-expr-of-kind (rustc-expr-kind-path qself path)
+                                    (rustc-path->span path))))))
+    :measure (range-pattern-bound-count x))
+
+  (define struct-pattern-field-to-rustc ((x struct-pattern-fieldp))
+    :returns (mv erp (field rustc-pat-fieldp))
+    :short "Map a field of a struct pattern to a field of rustc's pattern."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "The name of a field that is a tuple index
+       is the text of its literal (see @(tsee tuple-index-to-rustc-ident)).
+       In the shorthand, rustc's field has an identifier pattern
+       with the name of the field;
+       that pattern is not a node of ours."))
+    (b* (((reterr) (irr-rustc-pat-field)))
+      (struct-pattern-field-case
+       x
+       :tuple-index
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp ident) (tuple-index-to-rustc-ident x.index))
+            ((erp pat) (pattern-to-rustc x.pattern)))
+         (retok (make-rustc-pat-field :ident ident
+                                      :pat pat
+                                      :is-shorthand nil
+                                      :attrs attrs
+                                      :span (node-info-to-rustc x.info))))
+       :identifier
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp ident) (identifier-to-rustc x.name))
+            ((erp pat) (pattern-to-rustc x.pattern)))
+         (retok (make-rustc-pat-field :ident ident
+                                      :pat pat
+                                      :is-shorthand nil
+                                      :attrs attrs
+                                      :span (node-info-to-rustc x.info))))
+       :shorthand
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp ident) (identifier-to-rustc x.name)))
+         (retok (make-rustc-pat-field
+                 :ident ident
+                 :pat (rustc-pat-of-kind
+                       (rustc-pat-kind-ident (rustc-binding-mode-of x.ref x.mut)
+                                             ident
+                                             (rustc-pat-option-none))
+                       (rustc-span-none))
+                 :is-shorthand t
+                 :attrs attrs
+                 :span (node-info-to-rustc x.info))))
+       :tuple-index-shorthand
+       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+            ((erp ident) (tuple-index-to-rustc-ident x.index)))
+         (retok (make-rustc-pat-field
+                 :ident ident
+                 :pat (rustc-pat-of-kind
+                       (rustc-pat-kind-ident (rustc-binding-mode-of x.ref x.mut)
+                                             ident
+                                             (rustc-pat-option-none))
+                       (rustc-span-none))
+                 :is-shorthand t
+                 :attrs attrs
+                 :span (node-info-to-rustc x.info))))))
+    :measure (struct-pattern-field-count x))
+
+  (define struct-pattern-field-list-to-rustc ((x struct-pattern-field-listp))
+    :returns (mv erp (fields rustc-pat-field-listp))
+    :short "Map fields of a struct pattern to fields of rustc's pattern."
+    (b* (((reterr) nil)
+         ((when (endp x)) (retok nil))
+         ((erp field) (struct-pattern-field-to-rustc (car x)))
+         ((erp fields) (struct-pattern-field-list-to-rustc (cdr x))))
+      (retok (cons field fields)))
+    :measure (struct-pattern-field-list-count x))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Attributes.
+
+  (define attribute-to-rustc ((x attributep))
+    :returns (mv erp (attr rustc-attributep))
+    :short "Map an attribute to an attribute of rustc."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "An attribute of rustc has its kind, its style, its span, and an id,
+       which the mapping makes 0.
+       A doc comment is an attribute of the kind @(':doc-comment'),
+       with the kind of comment and its content;
+       the others are of the kind @(':normal').
+       rustc's parser keeps the tokens of the text of such an attribute,
+       which our tree does not hold (they are node information:
+       see @(see rustc-abstract-syntax-erasure)),
+       so the mapping gives none."))
+    (b* (((reterr) (irr-rustc-attribute)))
+      (attribute-case
+       x
+       :inner-attribute
+       (b* (((erp item) (attr-to-rustc x.attr)))
+         (retok (make-rustc-attribute
+                 :kind (rustc-attr-kind-normal
+                        (make-rustc-normal-attr
+                         :item item
+                         :tokens (rustc-lazy-attr-token-stream-option-none)))
+                 :id 0
+                 :style (rustc-attr-style-inner)
+                 :span (node-info-to-rustc x.info))))
+       :outer-attribute
+       (b* (((erp item) (attr-to-rustc x.attr)))
+         (retok (make-rustc-attribute
+                 :kind (rustc-attr-kind-normal
+                        (make-rustc-normal-attr
+                         :item item
+                         :tokens (rustc-lazy-attr-token-stream-option-none)))
+                 :id 0
+                 :style (rustc-attr-style-outer)
+                 :span (node-info-to-rustc x.info))))
+       :doc-comment
+       (b* (((erp content) (string-to-rustc-symbol x.content)))
+         (retok (make-rustc-attribute
+                 :kind (rustc-attr-kind-doc-comment
+                        (if x.block
+                            (rustc-comment-kind-block)
+                          (rustc-comment-kind-line))
+                        content)
+                 :id 0
+                 :style (doc-style-case x.style
+                                        :outer (rustc-attr-style-outer)
+                                        :inner (rustc-attr-style-inner))
+                 :span (node-info-to-rustc x.info))))))
+    :measure (attribute-count x))
+
+  (define attribute-list-to-rustc ((x attribute-listp))
+    :returns (mv erp (attrs rustc-attribute-listp))
+    :short "Map attributes to attributes of rustc."
+    (b* (((reterr) nil)
+         ((when (endp x)) (retok nil))
+         ((erp attr) (attribute-to-rustc (car x)))
+         ((erp attrs) (attribute-list-to-rustc (cdr x))))
+      (retok (cons attr attrs)))
+    :measure (attribute-list-count x))
+
+  (define attr-to-rustc ((x attrp))
+    :returns (mv erp (item rustc-attr-itemp))
+    :short "Map the contents of an attribute to rustc's attribute item."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "@('unsafe( ... )') is rustc's safety @(':unsafe'),
+       with the span of the keyword, which is not a node of ours.
+       rustc's parser keeps no tokens for the item."))
+    (b* (((reterr) (irr-rustc-attr-item))
+         ((attr x) x)
+         ((erp path) (simple-path-to-rustc x.path))
+         ((erp args) (attr-input-option-to-rustc x.input)))
+      (retok (make-rustc-attr-item
+              :unsafety (if x.unsafe
+                            (rustc-safety-unsafe (rustc-span-none))
+                          (rustc-safety-default))
+              :path path
+              :args args
+              :tokens (rustc-lazy-attr-token-stream-option-none))))
+    :measure (attr-count x))
+
+  (define attr-input-to-rustc ((x attr-inputp))
+    :returns (mv erp (args rustc-attr-argsp))
+    :short "Map the input of an attribute to rustc's arguments of an attribute."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "A delimited token tree is rustc's delimited arguments,
+       as for a macro invocation (see @(tsee delim-token-tree-to-rustc)).
+       @('=') and an expression are rustc's @(':eq'),
+       with the span of @('='), which is not a node of ours."))
+    (b* (((reterr) (irr-rustc-attr-args)))
+      (attr-input-case
+       x
+       :delim-token-tree
+       (b* (((erp args) (delim-token-tree-to-rustc x.tree)))
+         (retok (rustc-attr-args-delimited args)))
+       :expression
+       (b* (((erp expr) (expression-to-rustc x.expression)))
+         (retok (make-rustc-attr-args-eq :eq-span (rustc-span-none)
+                                         :expr expr)))))
+    :measure (attr-input-count x))
+
+  (define attr-input-option-to-rustc ((x attr-input-optionp))
+    :returns (mv erp (args rustc-attr-argsp))
+    :short "Map the optional input of an attribute
+            to rustc's arguments of an attribute."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "No input is rustc's @(':empty')."))
+    (b* (((reterr) (irr-rustc-attr-args)))
+      (attr-input-option-case
+       x
+       :none (retok (rustc-attr-args-empty))
+       :some (attr-input-to-rustc x.val)))
+    :measure (attr-input-option-count x))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  ;; Macro invocations.
+
+  (define macro-invocation-to-rustc ((x macro-invocationp))
+    :returns (mv erp (mac rustc-mac-callp))
+    :short "Map a macro invocation to a macro call of rustc."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "The argument is rustc's token stream of the token trees
+       that the invocation holds (see @(tsee delim-token-tree-to-rustc))."))
+    (b* (((reterr) (irr-rustc-mac-call))
+         ((macro-invocation x) x)
+         ((erp path) (type-path-to-rustc x.path))
+         ((erp args) (delim-token-tree-to-rustc x.tree)))
+      (retok (make-rustc-mac-call :path path :args args)))
+    :measure (macro-invocation-count x))
+
   :verify-guards :after-returns
 
   ///
 
   (fty::deffixequiv-mutual abstract-syntax-to-rustc))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define crate-to-rustc ((x cratep))
+  :returns (mv erp (crate rustc-cratep))
+  :short "Map a crate to a crate of rustc."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "rustc's crate has the inner attributes of the file and its items.
+     Its spans, of the text and of the place where expansion
+     puts the prelude, are not those of nodes of ours."))
+  (b* (((reterr) (irr-rustc-crate))
+       ((crate x) x)
+       ((erp attrs) (attribute-list-to-rustc x.attrs))
+       ((erp items) (item-list-to-rustc x.items)))
+    (retok (make-rustc-crate
+            :attrs attrs
+            :items items
+            :spans (make-rustc-mod-spans :inner-span (rustc-span-none)
+                                         :inject-use-span (rustc-span-none))))))

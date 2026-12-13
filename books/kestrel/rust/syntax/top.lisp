@@ -45,6 +45,7 @@
 (include-book "printer")
 (include-book "rustc-abstract-syntax-trees")
 (include-book "rustc-abstract-syntax-operations")
+(include-book "rustc-abstract-syntax-mapping")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -191,6 +192,12 @@
      fixtypes mirror them
      (see @(see rustc-abstract-syntax-trees)),
      so that our trees can be mapped to rustc's shape
-     and compared with the trees that rustc makes;
-     the mapping is future work."))
+     and compared with the trees that rustc makes.
+     The mapping (see @(see rustc-abstract-syntax-mapping))
+     covers the whole abstract syntax:
+     on every input of the differential tests that both parsers accept,
+     in the editions 2021 and 2024,
+     and on every source file of published crates that we parse,
+     our tree, mapped, is the tree that rustc makes,
+     modulo node information."))
   :order-subtopics t)

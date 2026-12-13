@@ -2166,8 +2166,11 @@
              (if (rv-tuple-shape-p x "CVarArgs" 0)
                  (mv nil (make-rustc-ty-kind-c-var-args))
                (mv (list :not-a "TyKind::CVarArgs" (rv-tree-summary x)) irr)))
-            ((member-equal name
-                           '("PinnedRef" "UnsafeBinder" "Pat" "Dummy" "Err"))
+            ((equal name "Dummy")
+             (if (rv-tuple-shape-p x "Dummy" 0)
+                 (mv nil (make-rustc-ty-kind-dummy))
+               (mv (list :not-a "TyKind::Dummy" (rv-tree-summary x)) irr)))
+            ((member-equal name '("PinnedRef" "UnsafeBinder" "Pat" "Err"))
              (mv (list :left-out-variant "TyKind" name) irr))
             (t (mv (list :not-a "TyKind" (rv-tree-summary x)) irr))))
     :measure (rustc-export-tree-count x))

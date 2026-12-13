@@ -1133,6 +1133,8 @@
           rustc-syntax-trees
           rustc-crate)
   :override ((rustc-span (rustc-span-none))
+             (rustc-lazy-attr-token-stream-option
+              (rustc-lazy-attr-token-stream-option-none))
              (rustc-attribute
               (change-rustc-attribute
                rustc-attribute
@@ -1147,6 +1149,7 @@
   (xdoc::topstring
    (xdoc::p
     "These functions replace every span by @(':none'),
+     the tokens that a node keeps by @(':none'),
      and the id of every attribute by 0,
      leaving the rest unchanged.
      Two values of these fixtypes are equal modulo node information
@@ -1154,12 +1157,24 @@
    (xdoc::p
     "The spans say where the nodes come from,
      as the node information of our abstract syntax does.
+     The tokens that a node keeps (its field @('tokens'))
+     are the tokens of its text, each with its span and its spacing,
+     which rustc's parser keeps for expansion:
+     for every attribute that is not a doc comment,
+     and for the nodes that such an attribute is on
+     when expansion needs their tokens.
+     Like the spans, they say how the node is written:
+     the spacing of the last one depends on the text after the node.
+     The tokens of the argument of a macro or of an attribute,
+     which are the argument itself, are not erased.
      The id of an attribute numbers it in the order in which
      rustc's parser makes the attributes of a file,
      so it depends on what comes before the attribute.
      A tree of ours, mapped to rustc's shape,
      is compared with the tree that rustc makes of the same text
-     modulo both.")
+     modulo all three.")
    (xdoc::p
     "There is a function @('<type>-erase-info') for each fixtype;
-     the function for @(tsee rustc-span) returns @(':none').")))
+     the function for @(tsee rustc-span) returns @(':none'),
+     and so does the function for
+     @(tsee rustc-lazy-attr-token-stream-option).")))

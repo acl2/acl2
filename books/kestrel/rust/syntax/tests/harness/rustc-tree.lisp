@@ -756,9 +756,40 @@
         (equal text (append (rv-codes "r#") plain))))
   :hooks nil)
 
+; The name of a field that is a tuple index, in a struct pattern
+; or a struct expression, is the text of its integer literal
+; without the suffix, whose span has the suffix too.
+; rustc's parser rejects a suffix there but for four,
+; which it warns about (parse_field_name): i32, u32, isize, and usize.
+; This says if the text from the start of the span is the name
+; followed by one of the four, with the length of the span in bytes.
+
+(define rv-suffixed-index-in-source ((name nat-listp) rest length)
+  :returns (yes/no booleanp)
+  :parents nil
+  (b* ((name (true-list-fix (nat-list-fix name)))
+       ((unless (and (consp name)
+                     (<= 48 (car name))
+                     (<= (car name) 57)))
+        nil))
+    (or (rv-text-at-span-p (append name (rv-codes "i32")) rest length)
+        (rv-text-at-span-p (append name (rv-codes "u32")) rest length)
+        (rv-text-at-span-p (append name (rv-codes "isize")) rest length)
+        (rv-text-at-span-p (append name (rv-codes "usize")) rest length)))
+  :prepwork
+  ((define rv-text-at-span-p ((text nat-listp) rest length)
+     :returns (yes/no booleanp)
+     :parents nil
+     (and (rv-prefixp text rest)
+          (eql length (rv-utf-8-list-length text)))
+     :hooks nil))
+  :hooks nil)
+
 ; The debug output does not have the span of an identifier.
 ; It is checked against the source text, which has the name there,
-; perhaps written raw (r#name, or 'r#name for a lifetime).
+; perhaps written raw (r#name, or 'r#name for a lifetime),
+; or, for the name of a field that is a tuple index,
+; with a suffix (see rv-suffixed-index-in-source).
 ; The parser makes three kinds of identifiers that are not in the text:
 ; the empty name without a span, for an item without a name;
 ; the empty name with the span of the type,
@@ -794,6 +825,7 @@
              ((and (rv-prefixp raw rest)
                    (eql length (rv-utf-8-list-length raw)))
               nil)
+             ((rv-suffixed-index-in-source name rest length) nil)
              (t :ident-source)))))
   :hooks nil)
 
@@ -1827,6 +1859,13 @@
                      "::a")))
 (assert-event
  (not (rv-test-agree '(:a "#0") '(:ident "" (:span)) "impl A {}")))
+; A tuple index as the name of a field, with a suffix that rustc's parser
+; only warns about, and with one that it rejects.
+(assert-event
+ (not (rv-test-agree '(:a "0#0") '(:ident "0" (:span 4 8)) "S { 0u32: x }")))
+(assert-event
+ (equal (rv-test-agree '(:a "0#0") '(:ident "0" (:span 4 7)) "S { 0u8: x }")
+        '(:ident-source)))
 
 ; The types whose debug code is written by hand.
 (assert-event
