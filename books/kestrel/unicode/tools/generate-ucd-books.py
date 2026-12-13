@@ -28,16 +28,17 @@ Usage:
                https://www.unicode.org/Public/<VERSION>/ucd/
                (so the extracted/ files are in UCD_DIR/extracted/ and
                emoji-data.txt is in UCD_DIR/emoji/), with the data
-               files of UTS #39 that are read in UCD_DIR/security/ and
+               files of UTS #39 that are read in UCD_DIR/security/,
                the two data files of UTS #51 that are read in
-               UCD_DIR/uts51/.
+               UCD_DIR/uts51/, and the two data files of UTS #46 that
+               are read in UCD_DIR/idna/.
     --fetch    Download into UCD_DIR the needed files that are not
                already there.  The files of the UCD come from --base-url,
                which defaults to
                https://www.unicode.org/Public/<VERSION>/ucd/;
-               the files of UTS #39 and UTS #51 come from where the
-               Unicode Consortium publishes them for that version (see
-               canonical_url below).
+               the files of UTS #39, UTS #51 and UTS #46 come from
+               where the Unicode Consortium publishes them for that
+               version (see canonical_url below).
     --pin      Record the SHA-256 of each file read for this version in
                ucd-sources.json (next to this script).  This is how a new
                Unicode version is added.  Without --pin, the version must
@@ -181,11 +182,28 @@ What is read, and how:
     book of a later version writes each of these three tables as the
     table of the version before it, as edits of it (lines kept, lines
     dropped, lines added) if they change few lines, or in full.
+
   * The lines of NormalizationTest.txt are written in full for the
     lowest version only.  The book of a later version writes each part
     as edits of the lines of the same part of the version before it
     (lines kept, lines dropped, lines added), and this script reads
     those lines back from the generated books.
+
+  * IdnaMappingTable.txt and IdnaTestV2.txt are data files of UTS #46,
+    read in UCD_DIR/idna/.  Of the mapping table, the Status of every
+    code point is written as runs; the fourth field, the IDNA2008
+    Status, which is not normative, is left out.  The Mapping of the
+    code points whose Status is mapped or deviation is not written: the
+    script checks that it is their base mapping of UTS #46, Section 6,
+    Step 1, which the library computes from NFKC_Casefold.  The script
+    stops on a Status that it does not know, on a code point listed
+    twice or not at all, on a Mapping where the file should have none,
+    and on a Mapping that is not the base mapping.  The lines of
+    IdnaTestV2.txt are written with their blank fields, as the file
+    writes them.  The book of the lowest version writes "=" for a field
+    that is the same as that field of the line before; the book of a
+    later version writes the lines as the lines of the version before
+    it, as edits of them if they change few lines, or in full.
 """
 
 import argparse
@@ -259,6 +277,8 @@ UCD_FILES = {
     "extracted/DerivedBinaryProperties.txt": False,
     "PropertyAliases.txt": True,
     "PropertyValueAliases.txt": True,
+    "idna/IdnaMappingTable.txt": True,
+    "idna/IdnaTestV2.txt": True,
 }
 
 # Hangul syllables (Unicode Standard, Section 3.12).  Their canonical
@@ -496,7 +516,9 @@ def canonical_url(version, relpath):
     and from 17.0.0 on in Public/<version>/security/.  The data files of
     UTS #51 that are read in uts51/ moved in the same way: up to Unicode
     16.0.0 they are in Public/emoji/<major>.<minor>/, and from 17.0.0 on
-    in Public/<version>/emoji/.
+    in Public/<version>/emoji/.  The data files of UTS #46, read in
+    idna/, are in Public/idna/<version>/ up to Unicode 16.0.0, and from
+    17.0.0 on in Public/<version>/idna/.
     """
     major = int(version.split(".")[0])
     if relpath.startswith("security/"):
@@ -512,6 +534,13 @@ def canonical_url(version, relpath):
             return ("https://www.unicode.org/Public/emoji/%s/%s"
                     % (".".join(version.split(".")[:2]), name))
         return ("https://www.unicode.org/Public/%s/emoji/%s"
+                % (version, name))
+    if relpath.startswith("idna/"):
+        name = relpath[len("idna/"):]
+        if major <= 16:
+            return ("https://www.unicode.org/Public/idna/%s/%s"
+                    % (version, name))
+        return ("https://www.unicode.org/Public/%s/idna/%s"
                 % (version, name))
     return "https://www.unicode.org/Public/%s/ucd/%s" % (version, relpath)
 
@@ -3517,14 +3546,18 @@ def edits_changes(edits):
                for kind, value in edits if kind != "keep")
 
 
-SEXP_TOKEN_RE = re.compile(r"\s+|;[^\n]*|[()']|[^\s()';]+")
+SEXP_TOKEN_RE = re.compile(r'\s+|;[^\n]*|"[^"\\]*"|[()\']|[^\s()\';"]+')
+
+
+class SexpString(str):
+    """A string literal read by parse_sexp, told apart from a symbol."""
 
 
 def parse_sexp(text):
     """The s-expression TEXT, as this script writes it in the books of
-    the line breaking test, as Python values: a list for a list, a number
-    for a number in hex (#x) or in decimal, ["quote", x] for 'x, and a
-    string for any other atom."""
+    test data, as Python values: a list for a list, a number for a number
+    in hex (#x) or in decimal, ["quote", x] for 'x, a SexpString for a
+    string literal without escapes, and a string for any other atom."""
     tokens = [token for token in SEXP_TOKEN_RE.findall(text)
               if not token.isspace() and not token.startswith(";")]
     at = 0
@@ -3545,6 +3578,8 @@ def parse_sexp(text):
             return ["quote", read()]
         if token == ")":
             die("unbalanced parentheses in a generated book")
+        if token.startswith('"'):
+            return SexpString(token[1:-1])
         if re.fullmatch(r"#x[0-9A-F]+", token):
             return int(token[2:], 16)
         if re.fullmatch(r"[0-9]+", token):
@@ -3572,12 +3607,47 @@ def line_break_test_item(value):
     return value
 
 
-def read_line_break_test_table(version, table):
-    """The table TABLE (one of LINE_BREAK_TEST_TABLES) of the line
-    breaking test of VERSION, as book_line_break_test makes it, read back
-    from its generated book and from those of the versions before it."""
-    text = generated_book_text(version, "line-break-test")
-    const = "*line-break-test-%s-v%s*" % (table, version)
+def mark_repeats(items, first):
+    """The items of a table of test data, each a tuple of fields, with
+    each field from the index FIRST on that is not blank ("-") and is the
+    same as that field of the item before written "=", which the ACL2
+    function test-data-fill-repeats puts back."""
+    marked = []
+    before = ()
+    for item in items:
+        marked.append(tuple(
+            "=" if (at >= first and field != "-" and at < len(before)
+                    and field == before[at]) else field
+            for at, field in enumerate(item)))
+        before = item
+    return marked
+
+
+def fill_repeats(items):
+    """The items of a table of test data with the fields written "="
+    put back, as the ACL2 function test-data-fill-repeats does."""
+    filled = []
+    before = ()
+    for item in items:
+        if any(field == "=" and at >= len(before)
+               for at, field in enumerate(item)):
+            die("a repeated field of test data has no field before it")
+        item = tuple(before[at] if field == "=" else field
+                     for at, field in enumerate(item))
+        filled.append(item)
+        before = item
+    return filled
+
+
+def read_test_data_table(version, name, base, item):
+    """The table *BASE-vVERSION* of the generated book NAME of VERSION,
+    as this script writes the tables of test data: in full, as the table
+    of the version before, or as edits of it (see test_data_edits_lines).
+    It is read back from the book and from those of the versions before
+    it; ITEM turns each item, as parse_sexp gives it, into its Python
+    value."""
+    text = generated_book_text(version, name)
+    const = "*%s-v%s*" % (base, version)
     form = constant_form(text, const) if text is not None else None
     if form is None:
         die("%s is missing: generate the books of Unicode %s first"
@@ -3588,11 +3658,11 @@ def read_line_break_test_table(version, table):
             % (const, version))
 
     def earlier(word):
-        match = (re.fullmatch(r"\*line-break-test-%s-v([0-9.]+)\*" % table,
-                              word) if isinstance(word, str) else None)
+        match = (re.fullmatch(r"\*%s-v([0-9.]+)\*" % re.escape(base), word)
+                 if isinstance(word, str) else None)
         if not match:
             wrong()
-        return read_line_break_test_table(match.group(1), table)
+        return read_test_data_table(match.group(1), name, base, item)
 
     sexp = parse_sexp(form)
     if len(sexp) != 3:
@@ -3601,22 +3671,61 @@ def read_line_break_test_table(version, table):
     if isinstance(value, str):
         return earlier(value)
     if value[0] == "quote":
-        return list(line_break_test_item(item) for item in value[1])
-    if (value[0] != "line-break-test-apply-edits" or len(value) != 3
+        return [item(x) for x in value[1]]
+    if value[0] == "test-data-fill-repeats":
+        if (len(value) != 3 or value[2] != "nil"
+                or not isinstance(value[1], list) or value[1][0] != "quote"):
+            wrong()
+        return fill_repeats([item(x) for x in value[1][1]])
+    if (value[0] != "test-data-apply-edits" or len(value) != 3
             or not isinstance(value[1], list) or value[1][0] != "list"):
         wrong()
     edits = []
     for edit in value[1][1:]:
-        if edit[0] in ("line-break-test-edit-keep",
-                       "line-break-test-edit-drop"):
-            edits.append((edit[0][len("line-break-test-edit-"):], edit[1]))
-        elif (edit[0] == "line-break-test-edit-add"
+        if edit[0] in ("test-data-edit-keep", "test-data-edit-drop"):
+            edits.append((edit[0][len("test-data-edit-"):], edit[1]))
+        elif (edit[0] == "test-data-edit-add"
               and isinstance(edit[1], list) and edit[1][0] == "quote"):
-            edits.append(("add", [line_break_test_item(item)
-                                  for item in edit[1][1]]))
+            edits.append(("add", [item(x) for x in edit[1][1]]))
         else:
             wrong()
     return apply_list_edits(edits, earlier(value[2]))
+
+
+def read_line_break_test_table(version, table):
+    """The table TABLE (one of LINE_BREAK_TEST_TABLES) of the line
+    breaking test of VERSION, as book_line_break_test makes it."""
+    return read_test_data_table(version, "line-break-test",
+                                "line-break-test-" + table,
+                                line_break_test_item)
+
+
+def test_data_edits_lines(const, before_const, edits, item_texts):
+    """The lines of text of the constant CONST as the edits EDITS of the
+    constant BEFORE_CONST, applied by the ACL2 function
+    test-data-apply-edits.  ITEM_TEXTS(item, position, start, close)
+    gives the lines of text of an item that an edit adds: POSITION is
+    where it is in the new table, START begins its first line, and CLOSE
+    ends its last line."""
+    lines = ["(defconst %s" % const, "  (test-data-apply-edits"]
+    position = 0  # in the new table
+    for at, (kind, value) in enumerate(edits):
+        head = "   (list " if at == 0 else "         "
+        last = ")" if at == len(edits) - 1 else ""
+        if kind != "add":
+            lines.append("%s(test-data-edit-%s %d)%s"
+                         % (head, kind, value, last))
+            if kind == "keep":
+                position += value
+            continue
+        lines.append(head + "(test-data-edit-add")
+        for number, item in enumerate(value):
+            start = "          '(" if number == 0 else "            "
+            close = "))" + last if number == len(value) - 1 else ""
+            lines.extend(item_texts(item, position, start, close))
+            position += 1
+    lines.append("   %s))" % before_const)
+    return lines
 
 
 def line_break_test_entry(rules, breaks):
@@ -3709,33 +3818,18 @@ def write_line_break_test_edits(book, version, before, table, edits,
     edits EDITS of the same table of the version BEFORE.  For the lines
     that test pairs, SAMPLES are the samples of VERSION, and a comment
     gives the string of each line that the edits add."""
-    book.lines.append("(defconst *line-break-test-%s-v%s*" % (table, version))
-    book.lines.append("  (line-break-test-apply-edits")
     strings = line_break_test_pair_strings(samples)
-    position = 0  # in the new table
-    for at, (kind, value) in enumerate(edits):
-        head = "   (list " if at == 0 else "         "
-        last = ")" if at == len(edits) - 1 else ""
-        if kind != "add":
-            book.lines.append("%s(line-break-test-edit-%s %d)%s"
-                              % (head, kind, value, last))
-            if kind == "keep":
-                position += value
-            continue
-        book.lines.append(head + "(line-break-test-edit-add")
-        for number, item in enumerate(value):
-            start = "          '(" if number == 0 else "            "
-            close = "))" + last if number == len(value) - 1 else ""
-            if table == "pair-lines":
-                book.lines.append(start + "; " + " ".join(
-                    hexcp(cp) for cp in strings[position]))
-                book.lines.append("            "
-                                  + line_break_test_entry(*item) + close)
-            else:
-                book.lines.extend(line_break_test_line_texts(
-                    item, start, 12, close))
-            position += 1
-    book.lines.append("   *line-break-test-%s-v%s*))" % (table, before))
+
+    def item_texts(item, position, start, close):
+        if table == "pair-lines":
+            return [start + "; " + " ".join(hexcp(cp)
+                                            for cp in strings[position]),
+                    "            " + line_break_test_entry(*item) + close]
+        return line_break_test_line_texts(item, start, 12, close)
+
+    book.lines.extend(test_data_edits_lines(
+        "*line-break-test-%s-v%s*" % (table, version),
+        "*line-break-test-%s-v%s*" % (table, before), edits, item_texts))
 
 
 def book_line_break_test(version, sources):
@@ -3778,7 +3872,7 @@ def book_line_break_test(version, sources):
                            else "full")
     includes = []
     if any(isinstance(way, list) for way in ways.values()):
-        includes.append("tests/line-break-test-edits")
+        includes.append("tests/test-data-edits")
     if any(way != "full" for way in ways.values()):
         includes.append("data/v%s/line-break-test" % before)
     book = Book(version, "line-break-test",
@@ -3827,7 +3921,7 @@ def book_line_break_test(version, sources):
                 " ../v%s/line-break-test, with edits that keep the next"
                 " lines, that drop the next lines and that add lines,"
                 " applied in order by the function"
-                " line-break-test-apply-edits; the lines after the last edit"
+                " test-data-apply-edits; the lines after the last edit"
                 " are kept.  The edits %s."
                 % (what[table], before, before, counts))
     for at, paragraph in enumerate(paragraphs):
@@ -3906,7 +4000,7 @@ def list_edits(old, new):
 
 def apply_list_edits(edits, old):
     """What the ACL2 functions normalization-test-apply-edits and
-    line-break-test-apply-edits do."""
+    test-data-apply-edits do."""
     new = []
     i = 0
     for kind, value in edits:
@@ -5335,6 +5429,368 @@ def book_name_aliases(version, sources):
     return book
 
 
+###############################################################################
+# The data files of UTS #46, Unicode IDNA Compatibility Processing.
+
+# The values of the Status field of IdnaMappingTable.txt, in the order of
+# UTS #46, Section 5.
+IDNA_STATUSES = ["valid", "ignored", "mapped", "deviation", "disallowed"]
+
+IDNA_MAPPING_RE = re.compile(r"^([0-9A-F]{4,6}( [0-9A-F]{4,6})*)?$")
+
+
+def idna_base_mapping(sources):
+    """The base mapping of UTS #46, Section 6, Step 1, as a function from
+    a code point to a list of code points: the label separators U+FF0E,
+    U+3002 and U+FF61 map to U+002E, the code points with Bidi_Control to
+    themselves, U+1E9E to U+00DF, and the other code points to their
+    NFKC_Casefold mapping."""
+    source = sources["DerivedNormalizationProps.txt"]
+    nfkc_cf = mapping_property(source, parse_property_file(source), "NFKC_CF")
+    source = sources["PropList.txt"]
+    bidi_control = binary_property(source, parse_property_file(source),
+                                   "Bidi_Control")
+
+    def base(cp):
+        if cp in (0xFF0E, 0x3002, 0xFF61):
+            return [0x2E]
+        if bidi_control[cp]:
+            return [cp]
+        if cp == 0x1E9E:
+            return [0xDF]
+        return nfkc_cf.get(cp, [cp])
+    return base
+
+
+def book_idna_mapping_table(version, sources):
+    """The book of IdnaMappingTable.txt: the Status of every code point,
+    as runs.  The Mapping of the code points whose Status is mapped or
+    deviation is checked to be their base mapping (idna_base_mapping),
+    which the library computes."""
+    source = sources["idna/IdnaMappingTable.txt"]
+    entries, missing = parse_property_file(source)
+    if missing:
+        die("%s: the file has @missing lines" % source.relpath)
+    status = [None] * NUM_CP
+    mapping = {}
+    for lo, hi, fields in entries:
+        where = "%s at U+%04X" % (source.relpath, lo)
+        if not fields or fields[0] not in IDNA_STATUSES:
+            die("%s: unknown status %r" % (where, fields[:1]))
+        value = fields[0]
+        rest = fields[1:]
+        if value in ("mapped", "deviation"):
+            if not rest or not IDNA_MAPPING_RE.match(rest[0]) \
+               or (value == "mapped" and not rest[0]) or any(rest[1:]):
+                die("%s: bad mapping of a code point that is %s"
+                    % (where, value))
+            cps = [int(word, 16) for word in rest[0].split()]
+            if any(cp > MAX_CP for cp in cps):
+                die("%s: the mapping is not a list of code points" % where)
+        elif value == "valid":
+            # The fourth field, the IDNA2008 Status, is not normative.
+            if len(rest) > 2 or (rest and rest[0]) \
+               or (len(rest) == 2 and rest[1] not in ("NV8", "XV8")):
+                die("%s: bad fields after valid" % where)
+        elif rest:
+            die("%s: fields after %s" % (where, value))
+        for cp in range(lo, hi + 1):
+            if status[cp] is not None:
+                die("%s: U+%04X listed twice" % (source.relpath, cp))
+            status[cp] = value
+            if value in ("mapped", "deviation"):
+                mapping[cp] = cps
+    if None in status:
+        die("%s: U+%04X is not listed" % (source.relpath,
+                                          status.index(None)))
+    base = idna_base_mapping(sources)
+    for cp, cps in sorted(mapping.items()):
+        if cps != base(cp):
+            die("%s: the Mapping of U+%04X is not its base mapping of UTS"
+                " #46, Section 6, Step 1" % (source.relpath, cp))
+    runs = to_runs(status)
+    count = {value: status.count(value) for value in IDNA_STATUSES}
+    book = Book(version, "idna-mapping-table",
+                "The IDNA Mapping Table of UTS #46,"
+                " idna/IdnaMappingTable.txt.",
+                [source], ["idna-status-tables"],
+                ["std/util/defconsts"], derived_from="UTS #46")
+    book.comment(
+        "The Status of every code point, as a list of runs: each run is a\n"
+        "first code point, a last code point, and the Status that all the\n"
+        "code points from the first to the last have: valid, ignored,\n"
+        "mapped, deviation or disallowed.  A run is written as a triple,\n"
+        "with the Status as the file writes it; the macro\n"
+        "idna-status-run-table makes the list of runs from the triples.\n"
+        "The runs are maximal and in order, and cover every code point; the\n"
+        "file lists every code point.  The fourth field of the file, the\n"
+        "IDNA2008 Status (NV8 or XV8), is not normative and is left out.\n"
+        "The file also gives the Mapping of the %d code points whose Status\n"
+        "is mapped or deviation, %d of them empty.  It is not written here:\n"
+        "the Mapping of each of them is its base mapping of UTS #46,\n"
+        "Section 6, Step 1, which the generator checks and the book\n"
+        "../../idna-mapping-table computes from NFKC_Casefold.\n"
+        "%d runs.  Code points per Status:"
+        % (len(mapping), sum(1 for cps in mapping.values() if not cps),
+           len(runs)))
+    for value in IDNA_STATUSES:
+        book.comment("  %-10s %7d" % (value, count[value]))
+    book.blank()
+    const = book.run_table("idna-status", "idna-status-run-table",
+                           "idna-status-run-list-covers-p", runs,
+                           lambda value: [value])
+    book.comment("The number of code points that have each Status.")
+    book.blank()
+    for value in IDNA_STATUSES:
+        book.assert_range_list_size(
+            ["(idna-status-run-list-ranges",
+             " (idna-status-%s)" % value,
+             " %s)" % const],
+            count[value])
+    return book
+
+
+# The status codes of IdnaTestV2.txt, as its header lists their forms.
+IDNA_TEST_CODE_RE = re.compile(r"^[PVUABCX][0-9](_[0-9])?$")
+
+IDNA_TEST_ESCAPE_RE = re.compile(
+    r"\\u([0-9A-F]{4})|\\x\{([0-9A-F]{1,6})\}")
+
+
+def idna_test_string(field, where):
+    """The code points of a string field of IdnaTestV2.txt, which is not
+    blank: "" is the empty string, and the escapes \\uXXXX and \\x{XXXX}
+    are code points."""
+    if field == '""':
+        return ()
+    cps = []
+    at = 0
+    while at < len(field):
+        match = IDNA_TEST_ESCAPE_RE.match(field, at)
+        if match:
+            cps.append(int(match.group(1) or match.group(2), 16))
+            at = match.end()
+        elif field[at] in '\\"':
+            die("%s: unknown escape or quote in %r" % (where, field))
+        else:
+            cps.append(ord(field[at]))
+            at += 1
+    if any(cp > MAX_CP for cp in cps):
+        die("%s: a code point is out of range in %r" % (where, field))
+    return tuple(cps)
+
+
+def idna_test_status(field, where):
+    """The status codes of a status field of IdnaTestV2.txt, which is not
+    blank, as keywords: [] is no code."""
+    if not (field.startswith("[") and field.endswith("]")):
+        die("%s: bad status %r" % (where, field))
+    codes = [code.strip() for code in field[1:-1].split(",")
+             if code.strip()]
+    if not all(IDNA_TEST_CODE_RE.match(code) for code in codes) \
+       or len(set(codes)) != len(codes):
+        die("%s: bad status %r" % (where, field))
+    return tuple(":" + code.lower() for code in codes)
+
+
+def parse_idna_test(source):
+    """The lines of IdnaTestV2.txt, in order: for each line, its seven
+    fields, a blank field being "-": the source and the three results as
+    tuples of code points, and the three statuses as tuples of keywords.
+    The source is never blank."""
+    tests = []
+    for number, line in enumerate(source.lines, start=1):
+        where = "%s:%d" % (source.relpath, number)
+        if not line.strip() or line.startswith("#"):
+            continue
+        fields = [f.strip() for f in line.split("#", 1)[0].split(";")]
+        if len(fields) != 7 or not fields[0]:
+            die("%s: not seven fields with a source" % where)
+        test = []
+        for at, field in enumerate(fields):
+            if not field:
+                test.append("-")
+            elif at in (2, 4, 6):
+                test.append(idna_test_status(field, where))
+            else:
+                test.append(idna_test_string(field, where))
+        tests.append(tuple(test))
+    return tests
+
+
+def idna_test_item(value):
+    """A line of the test of UTS #46, read back from a generated book:
+    the seven fields, with the blank fields that the book leaves out at
+    the end."""
+    def field(at, x):
+        if x in ("-", "="):
+            return x
+        if at in (2, 4, 6):
+            if not all(isinstance(code, str) and code.startswith(":")
+                       for code in x):
+                die("a status of the test of UTS #46 is not keywords")
+            return tuple(x)
+        cps = []
+        for chunk in x:
+            if isinstance(chunk, SexpString):
+                cps.extend(ord(c) for c in chunk)
+            elif isinstance(chunk, int):
+                cps.append(chunk)
+            else:
+                die("a string of the test of UTS #46 is not chunks")
+        return tuple(cps)
+    fields = [field(at, x) for at, x in enumerate(value)]
+    return tuple(fields + ["-"] * (7 - len(fields)))
+
+
+def idna_test_string_words(cps):
+    """The words of the text of a string: the printable ASCII characters
+    other than the double quote and the backslash, in string literals of
+    at most 40 characters, and the other code points in hex."""
+    words = []
+    run = ""
+    for cp in cps:
+        if 0x20 <= cp <= 0x7E and cp not in (0x22, 0x5C):
+            run += chr(cp)
+            if len(run) == 40:
+                words.append('"%s"' % run)
+                run = ""
+        else:
+            if run:
+                words.append('"%s"' % run)
+                run = ""
+            words.append(hexcp(cp))
+    if run:
+        words.append('"%s"' % run)
+    return words
+
+
+def idna_test_line_texts(test, start, indent, close=""):
+    """The lines of text of a line of the test, followed by CLOSE: the
+    first starts with START, the others with INDENT spaces."""
+    fields = list(test)
+    while fields and fields[-1] == "-":
+        fields.pop()
+    words = []
+    for at, field in enumerate(fields):
+        if field in ("-", "="):
+            words.append(field)
+        elif at in (2, 4, 6):
+            words.append("(%s)" % " ".join(field))
+        else:
+            chunk = idna_test_string_words(field)
+            if not chunk:
+                words.append("()")
+            else:
+                chunk[0] = "(" + chunk[0]
+                chunk[-1] += ")"
+                words.extend(chunk)
+    words[0] = "(" + words[0]
+    words[-1] += ")" + close
+    texts = []
+    current = start + words[0]
+    for word in words[1:]:
+        if len(current) + 1 + len(word) > 79:
+            texts.append(current)
+            current = " " * indent + word
+        else:
+            current += " " + word
+    texts.append(current)
+    return texts
+
+
+def book_idna_test(version, sources):
+    """The book of IdnaTestV2.txt: its lines, with its blank fields."""
+    source = sources["idna/IdnaTestV2.txt"]
+    tests = parse_idna_test(source)
+    before = previous_version(version)
+    old = (read_test_data_table(before, "idna-test", "idna-test",
+                                idna_test_item)
+           if before is not None else None)
+    if old is None:
+        way = "full"
+    elif old == tests:
+        way = "same"
+    else:
+        edits = list_edits(old, tests)
+        if apply_list_edits(edits, old) != tests:
+            die("the edits of the test of UTS #46 of Unicode %s do not give"
+                " its lines" % version)
+        way = edits if few_changes(edits_changes(edits), len(tests)) \
+            else "full"
+    includes = []
+    if way != "same":
+        includes.append("tests/test-data-edits")
+    if way != "full":
+        includes.append("data/v%s/idna-test" % before)
+    book = Book(version, "idna-test",
+                "The conformance test of UTS #46, idna/IdnaTestV2.txt.",
+                [source], includes, [], derived_from="UTS #46")
+    paragraphs = [
+        "The lines of the file, in order, with their seven fields: the"
+        " source, the result of toUnicode and its status, the result of"
+        " toASCII without Transitional_Processing and its status, and the"
+        " result of toASCII with Transitional_Processing and its status."
+        "  A blank field is written -, as the file writes it, and means"
+        " what the header of the file says; the blank fields at the end"
+        " of a line are left out.  A string is a list of its code points"
+        " in order, where a run of printable ASCII characters other than"
+        " the double quote and the backslash is written as a string"
+        " literal, and any other code point in hex: () is the empty"
+        " string, which the file writes \"\".  A status is the list of"
+        " its codes, as keywords: () is [].  %d lines.  The book"
+        " ../../tests/idna-test runs the test." % len(tests)]
+    if way == "full":
+        paragraphs.append(
+            "A field other than the source that is the same as that field"
+            " of the line before, and is not blank, is written =; the"
+            " function test-data-fill-repeats puts it back.")
+    if way == "same":
+        paragraphs.append("The lines are those of Unicode %s." % before)
+    elif way != "full":
+        dropped = sum(v for k, v in way if k == "drop")
+        added = sum(len(v) for k, v in way if k == "add")
+        counts = " and ".join(
+            ["drop " + count_of(dropped, "line")] * (dropped > 0)
+            + ["add " + count_of(added, "line")] * (added > 0))
+        paragraphs.append(
+            "The lines are those of Unicode %s, which are in the book"
+            " ../v%s/idna-test, with edits that keep the next lines, that"
+            " drop the next lines and that add lines, applied in order by"
+            " the function test-data-apply-edits; the lines after the last"
+            " edit are kept.  The edits %s." % (before, before, counts))
+    for at, paragraph in enumerate(paragraphs):
+        if at > 0:
+            book.comment()
+        book.comment(textwrap.fill(paragraph, width=75,
+                                   break_long_words=False,
+                                   break_on_hyphens=False))
+    book.blank()
+    const = "*idna-test-v%s*" % version
+    if way == "same":
+        book.same_as(const, "idna-test", before)
+    elif way == "full":
+        book.lines.append("(defconst %s" % const)
+        book.lines.append("  (test-data-fill-repeats")
+        marked = mark_repeats(tests, 1)
+        if fill_repeats(marked) != tests:
+            die("the repeats of the test of UTS #46 of Unicode %s do not"
+                " give its lines" % version)
+        for at, test in enumerate(marked):
+            book.lines.extend(idna_test_line_texts(
+                test, "   '(" if at == 0 else "     ", 6,
+                ")" if at == len(tests) - 1 else ""))
+        book.lines.append("   nil))")
+    else:
+        book.lines.extend(test_data_edits_lines(
+            const, "*idna-test-v%s*" % before, way,
+            lambda test, position, start, close:
+            idna_test_line_texts(test, start, 13, close)))
+    book.blank()
+    book.assert_equal("(len %s)" % const, len(tests))
+    return book
+
+
 BOOKS = [book_derived_core_properties,
          book_prop_list,
          book_derived_combining_class,
@@ -5377,7 +5833,9 @@ BOOKS = [book_derived_core_properties,
          book_vertical_orientation,
          book_property_aliases,
          book_emoji_sequences,
-         book_variation_sequences]
+         book_variation_sequences,
+         book_idna_mapping_table,
+         book_idna_test]
 
 
 ###############################################################################
@@ -5696,8 +6154,8 @@ def fetch(version, ucd_dir, base_url):
         path = ucd_dir / relpath
         if path.exists():
             continue
-        if base_url is None or relpath.startswith(("security/",
-                                                    "uts51/")):
+        if base_url is None or relpath.startswith(("security/", "uts51/",
+                                                    "idna/")):
             url = canonical_url(version, relpath)
         else:
             url = base_url.rstrip("/") + "/" + relpath

@@ -199,6 +199,19 @@ validated.
   17.0.0).  The standardized variation sequences are those that
   `StandardizedVariants.txt` lists, and the emoji variation sequences
   those of `emoji/emoji-variation-sequences.txt`.
+- IDNA: Internationalized Domain Names for Applications, which let the
+  labels of a domain name have characters other than those of ASCII;
+  IDNA2008 is the version of IDNA of RFC 5892 and RFC 5893.  DNS: the
+  Domain Name System.  A label is a part of a domain name between full
+  stops, and the root label is the empty label at the end of a domain
+  name with more than one label.  Punycode (RFC 3492) writes a label with
+  the letters, digits and hyphen of ASCII; the DNS has it after the
+  prefix `xn--`.  ToUnicode and ToASCII are the operations of UTS #46
+  that give a domain name in Unicode and in ASCII.  Transitional
+  Processing maps the characters whose Status in the IDNA Mapping Table
+  is `deviation`, such as U+00DF LATIN SMALL LETTER SHARP S, and
+  Nontransitional Processing keeps them.  The name of the option
+  `UseSTD3ASCIIRules` refers to Internet Standard 3 (STD3).
 - ICU: International Components for Unicode, an implementation of
   Unicode in C, C++ and Java.  ICU4X is another implementation by the
   same project, in Rust; its crate `icu_properties` has the properties
@@ -332,6 +345,9 @@ validated.
 | `bidi-mark-class` | A fact about the data for that proof, checked for each version by computing with lists of ranges: a code point whose class is not `L` is a combining mark for rule L3 exactly when its class is `NSM`. |
 | `bidi-rule-left-to-right-label` | The proof that a left-to-right label that satisfies the strict rule gets level 2 for each of its characters in a paragraph from right to left. |
 | `bidi-rule-display-theorem` | The theorems that the rows above lead to.  In a paragraph from left to right, the algorithm displays a name that satisfies the wide rule as `bidi-name-display` says, and no two such names are displayed alike.  In a paragraph of any direction, the algorithm displays a label that satisfies the strict rule as `bidi-name-display` says, and no two such labels are displayed alike. |
+| `punycode` | Punycode, RFC 3492 (`punycode-encode`, `punycode-decode`), with integers of any size: decoding fails on a value that is not a scalar value, and encoding fails on a surrogate.  The samples (A), (B) and (L) of RFC 3492, Section 7.1, and the labels of the examples of UTS #46, Table 2 (`punycode-examples`). |
+| `idna-mapping-table` | The IDNA Mapping Table of UTS #46, Section 5: the Status of a code point (`code-point-idna-status`), from `IdnaMappingTable.txt`, and its Mapping (`code-point-idna-mapping`), which is the base mapping of Section 6, Step 1, made from `NFKC_Casefold` (`idna-base-mapping`); the generator checks that the Mapping of the file is that.  The proof that only the code points whose Status is `disallowed` change Status or Mapping from one supported version to a later one (`idna-mapping-table-stability`), and the examples of Section 5. |
+| `idna` | Unicode IDNA Compatibility Processing, UTS #46: the options (`idna-options`); the errors, as the status codes of `IdnaTestV2.txt` (`idna-error-p`); the processing of Section 4 (`idna-process`), with the steps Map, Normalize, Break and Convert/Validate and the validity criteria of Section 4.1 (`idna-label-errors`); ToUnicode and ToASCII (`idna-to-unicode`, `idna-to-ascii`).  The proofs that the errors of the rules CONTEXTJ and of the Bidi Rule are recorded exactly when `contextj-p` and `bidi-rule-p` fail, that ToASCII gives a string of ASCII unless it records the error `A3` of Punycode (`idna-theorems`), and that the option `IgnoreInvalidPunycode` changes neither the output nor whether there is an error (`idna-ignore-invalid-punycode`).  The examples of UTS #46, Table 2 (`idna-examples`). |
 | `emoji` | `Emoji`, `Emoji_Presentation`, `Emoji_Modifier`, `Emoji_Modifier_Base`, `Emoji_Component`, `Extended_Pictographic` and `Regional_Indicator`, with how they contain each other. |
 | `decimal-digits` | The decimal digits and their values (`decimal-digit-value`), with the proof that the digits of a system are ten consecutive code points with the values 0 to 9. |
 | `numeric` | `Numeric_Type` (`code-point-numeric-type`) and `Numeric_Value` (`code-point-numeric-value`, a rational number or `nil`), from `extracted/DerivedNumericType.txt` and `extracted/DerivedNumericValues.txt`.  The proofs that a code point has a value exactly when its type is not `None`, that the type is `Decimal` exactly for the decimal digits, with the same value, that the value of a `Digit` is a whole number from 0 to 9, that a code point whose `General_Category` is `Nd`, `Nl` or `No` has a type other than `None`, that the code points of `Digit` are the same in every version, and that a code point whose type is not `None` keeps its type in later versions, and its value but for U+5146. |
@@ -402,24 +418,24 @@ validated.
 | `joining-group-tables` | The fixtype of the joining groups, defined from one table of their names (`*joining-group-table*`); the runs of `Joining_Group`. |
 | `line-break-tables` | The fixtype of the line breaking classes, defined from one table of their short and long names (`*line-break-table*`), with constructors named by the short names, such as `(line-break-op)`; the runs of `Line_Break`. |
 | `vertical-orientation-tables` | The fixtype of the four values of `Vertical_Orientation`, and the runs of that property. |
+| `idna-status-tables` | The fixtype of the five values of the Status of the IDNA Mapping Table, and the runs of that property. |
 | `numeric-type-tables` | The fixtype of the four values of `Numeric_Type`, and the runs of that property. |
 | `decomposition-type-tables` | The fixtype of the eighteen values of `Decomposition_Type`, with the tag of each in `UnicodeData.txt`, such as `<noBreak>` (`decomposition-type-tag`), and the runs of that property. |
 | `special-casing-tables` | The fixtypes of the lines of `SpecialCasing.txt` whose conditions include a language: the three languages (`casing-language`), the five casing contexts of the Standard, Table 3-17 (`casing-context`), a condition, which is a context that may be negated (`casing-condition`), and a line (`language-special-casing`). |
 | `name-tables` | The fixtypes of the tables of the names: the tree maps from code points to names, the patterns of the names that end in the code point, and the tree maps from the keys of loose matching to code points.  The fixtypes of the aliases of the names, of their types, and of the tree maps from code points to lists of aliases.  The fixtype of the named sequences. |
 | `coverage` | Documentation only: what the library models of each Unicode specification, what it does not, and for which programming languages that is enough. |
 | `top` | All of the above, and the overview topics of the documentation. |
-| `data/v<version>/` | **Generated** tables, from files of the Unicode Character Database, three data files of UTS #39 and two of UTS #51 (see "The data"). |
+| `data/v<version>/` | **Generated** tables, from files of the Unicode Character Database, three data files of UTS #39, two of UTS #51 and two of UTS #46 (see "The data"). |
 | `data/bidi/` | **Generated**: the two conformance files of the bidirectional algorithm, which are the same for all the supported versions. |
 | `data/names/` | **Generated**: the names of the Hangul syllables as `DerivedName.txt` lists them, which are the same for all the supported versions.  Only a test loads it. |
-| `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt`, `GraphemeBreakTest.txt`, `WordBreakTest.txt`, `SentenceBreakTest.txt` and `LineBreakTest.txt`, the sample grapheme clusters of UAX #29, Table 1a, the regular expressions of the grapheme clusters against the rules, examples of emoji sequences and variation sequences, examples of the identifiers of UAX #31, examples of the compatibility properties, of the simple loose matches and of the logical lines of UTS #18, and the examples of the encoding forms and schemes in Chapter 3 of the Standard. |
+| `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt`, `GraphemeBreakTest.txt`, `WordBreakTest.txt`, `SentenceBreakTest.txt`, `LineBreakTest.txt` and `IdnaTestV2.txt`, the sample grapheme clusters of UAX #29, Table 1a, the regular expressions of the grapheme clusters against the rules, examples of emoji sequences and variation sequences, examples of the identifiers of UAX #31, examples of the compatibility properties, of the simple loose matches and of the logical lines of UTS #18, and the examples of the encoding forms and schemes in Chapter 3 of the Standard. |
 | `tools/` | The generator of the data books, and the pinned SHA-256 of its inputs. |
-| `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, to compare the grapheme clusters and the words of random strings with the Rust crate `unicode-segmentation` and with ICU, to compare the break opportunities of random strings with ICU4X and with ICU, to compare the conversions of random strings to lowercase and to uppercase with the standard library of Rust, with Python and with ICU, and to titlecase with ICU, to compare the conversions tailored for a language and the case foldings for Turkic languages with ICU, to compare toNFKC_Casefold of random strings with ICU, to compare the RGI emoji sets with ICU, to compare the sets of code points of the identifiers of UAX #31 with ICU and the identifiers of random strings with Python, to compare the compatibility properties of UTS #18, the code points that match without regard to case and the lines of random texts with ICU, and three classes of the regular expressions of Python with what they are in terms of the properties, to compare the encoders and decoders of UTF-16 and UTF-32 with the codecs of Python, and to compare the UTF-8 decoder with Python and with the standard library of Rust. |
+| `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, to compare the grapheme clusters and the words of random strings with the Rust crate `unicode-segmentation` and with ICU, to compare the break opportunities of random strings with ICU4X and with ICU, to compare ToUnicode and ToASCII of random domain names with ICU, to compare the conversions of random strings to lowercase and to uppercase with the standard library of Rust, with Python and with ICU, and to titlecase with ICU, to compare the conversions tailored for a language and the case foldings for Turkic languages with ICU, to compare toNFKC_Casefold of random strings with ICU, to compare the RGI emoji sets with ICU, to compare the sets of code points of the identifiers of UAX #31 with ICU and the identifiers of random strings with Python, to compare the compatibility properties of UTS #18, the code points that match without regard to case and the lines of random texts with ICU, and three classes of the regular expressions of Python with what they are in terms of the properties, to compare the encoders and decoders of UTF-16 and UTF-32 with the codecs of Python, and to compare the UTF-8 decoder with Python and with the standard library of Rust. |
 
 What is not modeled is listed, specification by specification, in the
 documentation topic `unicode-coverage` (book `coverage`).  Among other
-things: the boundaries of sentences and lines, collation, the processing
-of domain names, and the syntax and the matching of regular expressions.
-That topic is also the
+things: collation, and the syntax and the matching of regular
+expressions.  That topic is also the
 only place where the library names programming languages: it says, for C,
 Java, Python, Rust, Scheme and Remora, whether the library has all that
 the language takes from Unicode, in three parts: its lexical rules, its
@@ -2143,6 +2159,32 @@ it:
   its display, the algorithm is proved to give that display, and for the
   strict rule the display is proved to be the same in every direction.
 
+About Unicode IDNA Compatibility Processing (UTS #46).  What says that
+the processing is right is the test `IdnaTestV2.txt` (see "Validation");
+these theorems relate it to the rules that it uses, and to its options:
+
+- `idna-contextj-errors-iff-contextj-p`, `idna-bidi-errors-iff-bidi-rule-p`:
+  a label has the errors `C1` or `C2` exactly when it does not satisfy
+  the rules CONTEXTJ (`contextj-p`), and one of the errors `B1` to `B6`
+  exactly when it does not satisfy the Bidi Rule (`bidi-rule-p`).
+- `punycode-basic-listp-of-idna-to-ascii`: ToASCII gives a string of
+  code points of ASCII, unless it records the error `A3`, which is that
+  a label cannot be written in Punycode.
+- `idna-process-of-ignore-invalid-punycode`,
+  `idna-to-ascii-of-ignore-invalid-punycode`: the option
+  `IgnoreInvalidPunycode` changes neither the string that the processing
+  and ToASCII give nor whether they record an error (see "Issues found in
+  the specifications and in other software").
+- `idna-join-of-idna-break`: joining the labels of a string with full
+  stops gives the string back.
+- `code-point-idna-status-of-later-version`,
+  `code-point-idna-mapping-of-later-version`: a code point whose Status
+  in the IDNA Mapping Table is not `disallowed` has the same Status and
+  the same Mapping in every later supported version, as UTS #46, Section
+  5, says.
+- `idna-examples`: the examples of UTS #46, Table 2;
+  `punycode-examples`: the samples of RFC 3492, Section 7.1.
+
 About the bidirectional skeleton:
 
 - `bidi-skeleton-when-right-to-left-free-p`,
@@ -2404,6 +2446,9 @@ supported version, and nothing else of this library.
 | `bidi-name-display`, `bidi-name-read`, `bidi-clusters`, `bidi-name-levels` | `bidi-rule-display` | `bidi-rule`, `bidi-mirroring`, `bidi-neutral-types`, and the books that those load | the tables of those books |
 | `bidi-clusters-weak-classes`, `bidi-cluster-weak-class` | `bidi-rule-display-weak` | `bidi-rule-display`, `bidi-weak-types`, and the books that those load | the tables of those books |
 | the theorems `bidi-display-when-bidi-rule-wide-p` and `bidi-display-is-one-to-one-when-bidi-rule-wide-p`, and the same two for `bidi-rule-strict-p` | `bidi-rule-display-theorem` | `bidi-rule-display-order`, `bidi-rule-display-levels`, `bidi-rule-left-to-right-label`, and the books that those load, which are the whole algorithm | the tables of those books |
+| `punycode-encode`, `punycode-decode` | `punycode` | `code-points` | none |
+| `code-point-idna-status`, `code-point-idna-mapping`, `idna-base-mapping`; the type `idna-status` | `idna-mapping-table` | `idna-status-tables`, `nfkc-case-folding`, `bidi-controls`, and the books that those load | `idna-mapping-table`, and the tables of those books |
+| `idna-to-unicode`, `idna-to-ascii`, `idna-process`, `idna-label-errors`, `idna-test-options`; the types `idna-options` and `idna-error-p` | `idna` | `idna-mapping-table`, `punycode`, `normalization`, `bidi-rule`, `joining-control-contexts`, and the books that those load | the tables of those books |
 | `single-script-confusable-p`, `mixed-script-confusable-p`, `whole-script-confusable-p` | `confusable-kinds` | `skeleton`, `mixed-scripts`, and the books that those load | the tables of those books |
 | `bidi-single-script-confusable-p`, `bidi-mixed-script-confusable-p`, `bidi-whole-script-confusable-p` | `bidi-confusable-kinds` | `bidi-skeleton`, `confusable-kinds`, and the books that those load | the tables of those books |
 | `code-point-augmented-script-set`, `resolved-script-set`, `single-script-p`, `mixed-script-p`; the types `writing-system` and `script-set` | `mixed-scripts` | `scripts`, and the books that it loads | `scripts`, `script-extensions` |
@@ -2624,7 +2669,8 @@ The books in `data/v<version>/` are written by
 `tools/generate-ucd-books.py` from these files of the Unicode Character
 Database (UCD) of that version, at
 `https://www.unicode.org/Public/<version>/ucd/`, from three data files
-of UTS #39, and from two data files of UTS #51:
+of UTS #39, from two data files of UTS #51, and from two data files of
+UTS #46:
 
 | UCD file | Generated book | Tables |
 |----------|----------------|--------|
@@ -2674,6 +2720,8 @@ of UTS #39, and from two data files of UTS #51:
 | `extracted/DerivedDecompositionType.txt` | `decomposition-type` | `Decomposition_Type`, as runs |
 | `NamedSequences.txt` | `named-sequences` | The named sequences: each with its name and its code points, in the order of the file |
 | `PropertyAliases.txt` and `PropertyValueAliases.txt` | `property-aliases` | The lines of the two files, each as a list of strings, in the order of the files |
+| `IdnaMappingTable.txt` of UTS #46 | `idna-mapping-table` | The Status of every code point, as runs; the fourth field, the IDNA2008 Status, which is not normative, is left out, and the Mapping is checked and not written (see below) |
+| `IdnaTestV2.txt` of UTS #46 | `idna-test` | The conformance test of UTS #46: for each line, its seven fields, with its blank fields |
 
 Two more files are read only to interpret or cross-check those:
 `CompositionExclusions.txt`, and
@@ -2711,6 +2759,24 @@ against the line `# Total elements:` that ends the section, and that no
 sequence is listed twice; for `emoji-variation-sequences.txt`, that each
 `text style` line ends with U+FE0E and each `emoji style` line with
 U+FE0F.
+
+The two files of UTS #46 are not in the `ucd/` directory either, and
+they moved too: they are at `https://www.unicode.org/Public/idna/16.0.0/`
+for 16.0.0, and at `https://www.unicode.org/Public/<version>/idna/` from
+17.0.0 on.  The generator expects them in the subdirectory `idna/` of
+the directory it is given.  For `IdnaMappingTable.txt`, it checks that
+every code point is listed once, that each line has one of the five
+values of the Status, that a line whose Status is `mapped` has a Mapping
+that is not empty and one whose Status is `deviation` a Mapping that may
+be empty, and that the only other field is the IDNA2008 Status, `NV8` or
+`XV8`, of a line whose Status is `valid`.  The Mapping is not written:
+UTS #46, Section 6, Step 1, defines a base mapping of the code points,
+which is `NFKC_Casefold` but for the separators of labels, the code
+points with `Bidi_Control` and U+1E9E LATIN CAPITAL LETTER SHARP S, and
+the generator checks that the Mapping of each code point whose Status is
+`mapped` or `deviation` is its base mapping, which the book
+`idna-mapping-table` computes.  The check holds for the three supported
+versions, where 3 of the about 6,400 Mappings are not `NFKC_Casefold`.
 
 For `confusables.txt` the generator checks that the number of entries is
 the one in the last line of the file, that no code point is listed twice
@@ -2789,10 +2855,10 @@ How the generator reads the UCD:
   tables includes the book of the version before it; the generator reads
   the tables of that version back from the generated books, and checks
   that the changes give the table.  In 17.0.0, 35 tables are the same as
-  in 16.0.0, 46 are written as changes and 5 in full (the values `Linker`
+  in 16.0.0, 47 are written as changes and 5 in full (the values `Linker`
   and `Consonant` of `Indic_Conjunct_Break`, `Extended_Pictographic`,
   `Identifier_Status` and `Identifier_Type`); in 18.0.0, 30 are the same,
-  55 are written as changes and 1 in full (the prototypes of confusable
+  56 are written as changes and 1 in full (the prototypes of confusable
   characters).  Of the eight lists of sequences, five are the same in
   17.0.0 as in 16.0.0, and six are the same in 18.0.0 as in 17.0.0.
   The certificate of a book records the changes, which `defconsts`
@@ -2844,6 +2910,18 @@ How the generator reads the UCD:
   18.0.0, which changes one sample and the rules and the breaks of 8
   lines that test pairs, and drops one other line and adds 9, takes
   14 KB.
+- **The test of UTS #46 is written with its repeated fields marked, and
+  a version as what it changes in the version before it.**  The lines of
+  `IdnaTestV2.txt` come in groups whose results are the same: in the
+  book of 16.0.0, a field of a line, other than the source, that is the
+  same as that field of the line before and is not blank is written `=`,
+  and the function `test-data-fill-repeats` puts it back.  So that book,
+  with its 6,389 lines, takes 665 KB instead of 936 KB.  The books of
+  17.0.0 and 18.0.0 write the lines as edits of the lines of the version
+  before, as for `NormalizationTest.txt`: they drop 15 and 30 lines and
+  add 17 and 35, and take 5 KB and 9 KB.  The generator reads the
+  earlier lines back from the generated books, and checks that the
+  marked fields and the edits it writes give the lines of the file.
 - **The aliases of the names are read from `NameAliases.txt`**, and
   written like the other tables: in full for 16.0.0, as the 4 code points
   with aliases that 17.0.0 adds, and as the table of 17.0.0 for 18.0.0.
@@ -2856,9 +2934,11 @@ How the generator reads the UCD:
 What is computed in ACL2 rather than generated: the full decompositions
 (by expanding the mappings, with a check that the result cannot be expanded
 further), the table of the pairs that compose (from the canonical
-mappings and `Full_Composition_Exclusion`), and the tables from the keys
+mappings and `Full_Composition_Exclusion`), the tables from the keys
 of loose matching to code points (from the tables of the names and of
-their aliases, when `names` and `name-aliases` are certified).  The
+their aliases, when `names` and `name-aliases` are certified), and the
+Mapping of the IDNA Mapping Table (the base mapping of UTS #46, Section
+6, Step 1, which the generator checks against the file).  The
 Hangul syllables are
 handled by the arithmetic of the standard, not by tables, and so are
 their names.
@@ -2903,10 +2983,10 @@ is a `normalization-test-edit` (`fty::deftagsum`, with the kinds `:keep`,
 applies a list of edits to a list of lines, and the function
 `normalization-test-apply-part-edits` applies a list of lists of edits to
 the parts of the test of the version before.  The edits of the tables of
-`LineBreakTest.txt` are values of `line-break-test-edit`, with the same
-kinds (`tests/line-break-test-edits`), and the function
-`line-break-test-apply-edits` applies them; the items of these tables
-are lists, whose form the test checks.
+`LineBreakTest.txt` and of `IdnaTestV2.txt` are values of
+`test-data-edit`, with the same kinds (`tests/test-data-edits`), and the
+function `test-data-apply-edits` applies them; the items of these tables
+are lists, whose form the tests check.
 
 ### Where the bytes came from
 
@@ -2931,8 +3011,8 @@ supported version, `Scripts.txt`, `ScriptExtensions.txt`, `Blocks.txt`,
 `extracted/DerivedBinaryProperties.txt` and `NamedSequences.txt` on
 2026-12-09; `auxiliary/SentenceBreakProperty.txt`,
 `auxiliary/SentenceBreakTest.txt`, `ArabicShaping.txt` and
-`VerticalOrientation.txt` on 2026-12-11; `auxiliary/LineBreakTest.txt` on
-2026-12-12;
+`VerticalOrientation.txt` on 2026-12-11; `auxiliary/LineBreakTest.txt` and
+the two files of UTS #46 on 2026-12-12;
 and the other files on 2026-11-13.
 The dates are in Pacific time.
 
@@ -2953,7 +3033,8 @@ python3 tools/generate-ucd-books.py 16.0.0 UCD_DIR [--fetch]
 ```
 
 where `UCD_DIR` is laid out like `https://www.unicode.org/Public/16.0.0/ucd/`,
-with the three files of UTS #39 in its subdirectory `security/`
+with the three files of UTS #39 in its subdirectory `security/`, the
+two files of UTS #51 in `uts51/` and the two files of UTS #46 in `idna/`
 (`--fetch` downloads into it the files that are missing).  The version must
 be written in full.  The script needs only the Python standard library.
 To regenerate the books of several versions, run it for the earliest
@@ -3003,6 +3084,7 @@ For example 19.0.0:
    `punctuation-properties`, `diacritics-and-extenders`, `math`,
    `grapheme-base`, `logical-order-exception`,
    `modifier-combining-marks`, `simple-loose-matches`,
+   `idna-mapping-table`,
    `property-aliases`),
    add the `include-book` of the new data book and a `:v19.0.0` line to each
    selector; `grep -n v18.0.0 *.lisp` finds every place.  In
@@ -3084,6 +3166,13 @@ For example 19.0.0:
    `LINE_BREAK_RULES` in the generator, which stops on a number that it
    does not know, and also stops if the first lines of the file do not
    test the pairs of a list of samples.
+   Read Section 4 of the revision of UTS #46 for the new version, and
+   its list of modifications: the processing of `idna` follows revisions
+   33, 35 and 36, whose Section 4 is the same, and a step that changes
+   needs a condition on the version.  The generator stops on a line of
+   `IdnaMappingTable.txt` whose Status is not one of the five, and the
+   theorems of `idna-mapping-table-stability` fail if a code point whose
+   Status is not `disallowed` changes Status or Mapping.
    Read the definitions ED-8a to ED-27 of the revision of
    UTS #51 for the new version, which `emoji-sequences` models, and
    Section 3.6.2 of the core specification, for the variation sequences.
@@ -3136,7 +3225,7 @@ For example 19.0.0:
    `quick-check-v18.0.0.lisp`, changing the version, and add to
    `bidi-character-test.lisp`, `grapheme-break-test.lisp`,
    `word-break-test.lisp`, `sentence-break-test.lisp`,
-   `line-break-test.lisp`,
+   `line-break-test.lisp`, `idna-test.lisp` (with its counts of lines),
    `sentence-boundaries.lisp`, `grapheme-cluster-regexes.lisp` and
    `grapheme-cluster-states.lisp` the assertions for the new version,
    and to `names.lisp`, `name-aliases.lisp` and `code-point-types.lisp`
@@ -3499,6 +3588,19 @@ there is no formal specification to prove that against.  The evidence is:
   decides it is the rule that the comment of the line gives, and the
   break opportunities of the string are the breaks of the line and its
   end.
+- `idna-test`: **all of `IdnaTestV2.txt`**, for each version (6,389
+  lines for 16.0.0, 6,391 for 17.0.0 and 6,396 for 18.0.0): ToUnicode,
+  and ToASCII without and with Transitional Processing, with the options
+  of the file (`idna-test-options`), give the three strings of the line,
+  also when there are errors, and the status codes of the line, but
+  `X4_2` and `V4`.  The code `X4_2` is in the status of ToUnicode of
+  exactly the lines whose string for ToUnicode has an empty label that
+  is not its last label after a full stop (`idna-x4_2-p`): 271 lines of
+  each version, 50 of which have no other code; and `V4` is in two
+  lines.  See "Issues found in the specifications and in other
+  software".  Also, for each of the 706, 711 and 720 lines whose
+  ToUnicode records no error, ToUnicode of its string gives the same
+  string, without error.
 - `emoji-sequences`: examples of each kind of emoji sequence, in and out
   of the RGI sets (a flag of two regional indicators that is no region, a
   keycap without U+FE0F, an emoji that is new in 17.0.0), of their
@@ -4857,6 +4959,58 @@ and then, in ACL2:
 (compare-lines (version-v18.0.0) "/tmp/icu-lines-18.lsp" state)
 ```
 
+ToUnicode and ToASCII of UTS #46 were compared on 2026-12-12 with ICU 76.1
+and 77.1 for 16.0.0, 78.3 for 17.0.0 and 79.1 for 18.0.0, by the script
+`validation/icu-idna.py` and the book `validation/compare-idna`.  The
+script calls `uidna_nameToUnicode` and `uidna_nameToASCII` of ICU with the
+options `UIDNA_USE_STD3_RULES`, `UIDNA_CHECK_BIDI` and
+`UIDNA_CHECK_CONTEXTJ`, and with and without the two options of
+Nontransitional Processing; ICU has no options for `CheckHyphens`,
+`VerifyDnsLength` and `IgnoreInvalidPunycode`, and the library takes the
+options of the test file of UTS #46 (`idna-test-options`).  It writes 26
+domain names, which are the examples of UTS #46, Table 2, ten other short
+domain names, and labels and domain names at and over the lengths that the
+DNS allows, and then 200,000 strings of one to sixteen pieces, a piece
+being a code point, the prefix `xn--`, or `xn--` followed by the Punycode
+of one to four code points.  The code points are drawn from 62: code
+points of every Status of the IDNA Mapping Table, the four separators of
+labels, the joining controls and the classes that the rules CONTEXTJ and
+the Bidi Rule look at, and code points whose Status is not the same in the
+three supported versions.  A result is the same if both record an error,
+or if neither does and the strings are the same.  With each of the four
+versions of ICU, the results are the same but for two kinds of strings
+(see "Issues found in the specifications and in other software"):
+ToUnicode of a string with an empty label that is not its last label after
+a full stop, for which ICU records the error `UIDNA_ERROR_EMPTY_LABEL` and
+the library none (2,556 strings with ICU 76.1 and 77.1, 2,683 with 78.3
+and 2,827 with 79.1); and ToASCII of a domain name whose only error is
+that it ends with a full stop, for which the library records `A4_2` and
+ICU no error (874 and 1,089 strings without and with Transitional
+Processing with ICU 76.1 and 77.1, 937 and 1,168 with 78.3, and 1,038 and
+1,304 with 79.1).  The strings are compared when there is no error:
+ToUnicode of 11,832 of the strings has none with ICU 76.1 and 77.1, of
+12,862 with 78.3, and of 14,196 with 79.1.  To repeat this:
+
+```
+cert.pl validation/compare-idna
+python3 validation/icu-idna.py 16.0.0 ICU_77_DIR/lib 200000 20261213 \
+  > /tmp/icu-idna-16.lsp
+python3 validation/icu-idna.py 17.0.0 ICU_78_LIB_DIR 200000 20261213 \
+  > /tmp/icu-idna-17.lsp
+python3 validation/icu-idna.py 18.0.0 ICU_79_LIB_DIR 200000 20261213 \
+  > /tmp/icu-idna-18.lsp
+```
+
+and then, in ACL2:
+
+```
+(include-book "validation/compare-idna")
+(in-package "UNICODE")
+(compare-idna (version-v16.0.0) "/tmp/icu-idna-16.lsp" state)
+(compare-idna (version-v17.0.0) "/tmp/icu-idna-17.lsp" state)
+(compare-idna (version-v18.0.0) "/tmp/icu-idna-18.lsp" state)
+```
+
 The conversions of strings to titlecase were compared on 2026-12-07 with
 ICU 77.1 for 16.0.0, 78.3 for 17.0.0 and 79.1 for 18.0.0, by the script
 `validation/icu-titlecase.py` and the function `compare-titlecase` of
@@ -5453,7 +5607,7 @@ The Unicode documents are the revisions for Unicode 18.0.0, which were the
 current ones when the items were last checked, between 2026-11-30 and
 2026-12-12: UAX #9 revision 52, UAX #14 revision 57, UAX #15 revision 58,
 UAX #29 revision 49, UAX #31 revision 45, UAX #44 revision 38, UTS #39
-revision 34 and UTS #51 revision 31.
+revision 34, UTS #46 revision 36 and UTS #51 revision 31.
 UTS #55 is at revision 5, of 2024, which has no proposed update.
 UTS #18 is at revision 25, of 2025-01-16, which was the latest one on
 2026-12-10; its items were checked on that day.
@@ -5973,13 +6127,64 @@ UTS #18 is at revision 25, of 2025-01-16, which was the latest one on
   chart and the file number them 2.0 and 3.0, after rules LB2 and LB3.
   The generator takes 0.2, 0.3 and 2.0 for the start
   (`book_line_break_test` in `tools/generate-ucd-books.py`).
+- `IdnaTestV2.txt` gives the code `X4_2` to ToUnicode of a domain name
+  whose string for ToUnicode has an empty label that is not its last
+  label after a full stop, such as `a..c`, `.` and the empty string: 271
+  lines of the file of each supported version, 50 of which have no other
+  code for ToUnicode.  So for these 50 lines the file says that
+  ToUnicode fails, and the text of UTS #46 says that it does not: no
+  step of its Section 4 records an error for an empty label, since the
+  validity criteria of Section 4.1 apply to the labels that are not
+  empty.  The header of the file describes the code as an error of
+  ToUnicode for an empty label.  The library follows the text; the test
+  checks that the code is given exactly to these lines
+  (`idna-x4_2-p`, in `tests/idna-test`).  ICU 76.1 to 79.1 agree with
+  the file (see below).
+- `IdnaTestV2.txt` gives the code `V4` to `xn--xn--a--gua.pt` and
+  `xn--xn---epa`, whose labels decode to labels that begin with `xn--`.
+  Criterion 4 of UTS #46, Section 4.1, applies only without the option
+  `CheckHyphens`, and the results of the file are with it (the header
+  lists `V2` and `V3` as the codes to ignore without `CheckHyphens`).
+  The same lines have the code `V2`, which is the error of these labels
+  with `CheckHyphens`, so whether there is an error is the same; the
+  library records `V2` only (`tests/idna-test`).
+- The list of modifications of revision 31 of UTS #46, for Unicode
+  15.1.0, says that the option `IgnoreInvalidPunycode` makes labels such
+  as `xn--a.com` valid.  With the text of Section 4 it does not.  First,
+  `a` is Punycode: it decodes to U+0080, a control character whose Status
+  is `disallowed`, so the label fails criterion 7 with or without the
+  option.  Second, the option only matters for a label that begins with
+  `xn--`, has only code points of ASCII, and whose rest is not Punycode.
+  With the option, the step replaces the label by the results of the
+  conversion, which failed, so that there are none, and the library
+  leaves the label as it is; then the next part of the step records an
+  error for a label with only code points of ASCII.
+  So the option changes neither the string that the processing outputs
+  nor whether it records an error; only the codes of the errors may
+  differ.  The library proves this for any input, for the processing,
+  ToUnicode and ToASCII (`idna-process-of-ignore-invalid-punycode` and
+  `idna-to-ascii-of-ignore-invalid-punycode`), and has the example of
+  `xn--a.com` (`idna-ignore-invalid-punycode-example`).  The code of the
+  npm package `tr46` 7.0.0 reads the step the same way: with the option,
+  a label that is not Punycode is left as it is, and then the check of a
+  label with only code points of ASCII records an error (the function
+  `processing` of its `index.js`).
+- UTS #46, Section 4, says that the processing is idempotent: processing
+  its output again makes no further changes.  It is so on the strings of
+  `IdnaTestV2.txt` whose ToUnicode records no error, which the test
+  checks (706, 711 and 720 lines), but not for an input with an error:
+  ToUnicode of `xn--u-ccb.com` is `u` followed by U+0308 COMBINING
+  DIAERESIS and `.com`, with the error `V1`, and ToUnicode of that is
+  U+00FC LATIN SMALL LETTER U WITH DIAERESIS followed by `.com`, without
+  error (`idna-examples`).
 
 ### In RFC 5893, which UTS #46 applies
 
 RFC 5893 is a document of the IETF (the Internet Engineering Task Force),
 not of Unicode.  Its Bidi Rule is part of IDNA2008 (the 2008 revision of
 Internationalized Domain Names for Applications), and UTS #46 applies the
-rule to each label of a domain name when its option `CheckBidi` is on.
+rule to each label that is not empty of a Bidi domain name when its
+option `CheckBidi` is on.
 
 - RFC 5893, Section 3, says that the rule is meant to give label
   uniqueness: two different labels are not displayed alike in the same
@@ -6006,6 +6211,20 @@ a statement of the Unicode Standard.  ICU, ICU4X, CPython, the Rust crates
 `unicode-security`, `unicode-segmentation` and `unicode-width` and
 OpenJDK are implementations, and
 the Python Language Reference documents the language Python.
+
+- ICU and the empty labels of UTS #46.  ICU 76.1, 77.1, 78.3 and 79.1
+  record the error `UIDNA_ERROR_EMPTY_LABEL` for ToUnicode of a domain
+  name with an empty label that is not its last label after a full
+  stop, as `IdnaTestV2.txt` does with its code `X4_2`, and the text of
+  UTS #46 does not (see above).  For ToASCII, they record no error for a
+  domain name whose only error is that it ends with a full stop: they
+  allow the empty root label of the DNS.  UTS #46, Section 4.2, says
+  that with `VerifyDnsLength` the empty root label is not allowed, and
+  `IdnaTestV2.txt` gives these domain names the code `A4_2`.  ICU has no
+  option `VerifyDnsLength`, and it checks the other lengths as that
+  option does.  On the 200,026 strings of the comparison, these are the
+  only differences between ICU and the library (see "Comparison with
+  independent implementations").
 
 - ICU and the levels of the bidirectional algorithm.  ICU 74.2, 76.1,
   78.3 and 79.1, called as the comparison of the displayed text calls
@@ -6448,8 +6667,9 @@ lists have from 49 to about 1,600 ranges; the values `Consonant` and
 `General_Category` (about 4,200 runs), `Script` (1,700),
 `Script_Extensions` (1,900), `Grapheme_Cluster_Break` (1,700),
 `Word_Break` (1,900), `Indic_Syllabic_Category` (1,200),
-`Hangul_Syllable_Type` (800), `Bidi_Class` (1,300), `Block` (400) and
-`Identifier_Type` (2,400 in 16.0.0, and 5,200 in the later versions).
+`Hangul_Syllable_Type` (800), `Bidi_Class` (1,300), `Block` (400),
+`Identifier_Type` (2,400 in 16.0.0, and 5,200 in the later versions) and
+the Status of the IDNA Mapping Table (2,900).
 For example, going through every code point in 18.0.0 takes about a
 tenth of a second for `General_Category`, and about 28 seconds with the
 lookup in the list of runs that defines it; 0.06 seconds for
@@ -6562,7 +6782,8 @@ the NFC and NFKC forms of some 130 strings.
 ## License
 
 The books and tools are under the 3-clause BSD license of ACL2.  The tables
-in `data/` are derived from the Unicode Character Database and from data
+in `data/` are derived from the Unicode Character Database, from data files
+of UTS #46, and from data
 files of UTS #39 and UTS #51, which are Copyright © Unicode, Inc. and are
 distributed under the Unicode License V3 (`Unicode-3.0`), a permissive
 license that requires its notice to accompany copies of the data; the
