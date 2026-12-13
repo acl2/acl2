@@ -296,15 +296,24 @@ or the variant with its arguments),
 that each field that the fixtypes leave out
 has the value that it always has,
 and reports a variant that the fixtypes leave out.
+Each value is then checked against the tree that it was made from,
+by `rustc-make-self-agrees-on` in `rustc-tree.lisp`:
+`fty::defmake-self` writes the value as the constructor forms
+that build it, such as `(make-rustc-expr-kind-method-call :a0 ...)`,
+and these have, name for name, the structs, fields, and variants
+of the tree, through the tables of rustc's spelling of the names.
+That check does not use the functions of the conversion,
+which the same script generates.
 In ACL2 (a few seconds for each edition):
 
     (rust$::rv-go-rustc-conversion "/data/trees-2021" state)
     (rust$::rv-go-rustc-conversion "/data/trees-2024" state)
 
 This returns the number of source texts, the number of trees turned
-into values, and, for each tree that is not, the id of its source text
-with the error: the places on the way to what is wrong,
-from the outside in, then what it is.
+into values that pass the check, and, for each tree that does not,
+the id of its source text with the error: the places on the way
+to what is wrong, from the outside in, then what it is
+(after `:make-self` for a value that differs from its tree).
 In both editions one tree is not:
 `file:286`, a file of the crate smallvec with `default fn`,
 the syntax of the unstable feature specialization,
@@ -773,7 +782,7 @@ and, in an extern block, a type.
 | `compare_kinds.py` | Compares the kinds and the boundaries of the ACL2 lexemes with those of the tokens of rustc's lexer |
 | `rustc-ast-driver/` | Writes the syntax tree of rustc's parser as an S-expression, without rustc's debug code |
 | `rustc_ast.py` | Runs rustc and `rustc-ast-driver` on source texts, and reads the syntax tree that rustc prints; counts the kinds of its nodes over a set of files |
-| `rustc-tree.lisp` | The two outputs of rustc's syntax tree in ACL2: the debug output printed back, and the agreement of the two |
+| `rustc-tree.lisp` | The two outputs of rustc's syntax tree in ACL2: the debug output printed back, and the agreement of the two; and the check of the conversion with `fty::defmake-self` |
 | `gen_rustc_ast.py` | Generates the fixtypes that mirror rustc's syntax tree from rustc's sources, and the conversion to them; compares them with the declarations of `rustc-ast-driver` |
 | `rustc-tree-to-ast.lisp` | Generated: the conversion of the tree that `rustc-ast-driver` writes into a value of the fixtypes that mirror rustc's syntax tree |
 | `keywords.py` | Compares the keywords of the ACL2 tokenizer with rustc's table of symbols and with rustc |

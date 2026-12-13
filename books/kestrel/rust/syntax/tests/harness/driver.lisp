@@ -1351,12 +1351,17 @@
 ; rv-go-rustc-trees, and turns the tree that rustc-ast-driver wrote of each
 ; source text (export.lsp) into a value of rustc-crate
 ; (see rustc-tree-to-ast.lisp).
+; Each value is then checked against the tree, name for name,
+; as fty::defmake-self writes it (see rustc-make-self-agrees-on,
+; in rustc-tree.lisp).
 ; It returns a list of the number of source texts,
-; the number of trees turned into values,
-; and, for each tree that is not, the id of its source text with
+; the number of trees turned into values that pass the check,
+; and, for each tree that does not, the id of its source text with
 ; :export-lsp, if the file is not there or has not the form that it should
-; have, or with the error of the conversion: the places on the way
-; to what is wrong, then a keyword that says what it is.
+; have; with the error of the conversion: the places on the way
+; to what is wrong, then a keyword that says what it is;
+; or with :make-self and the first place where the value and the tree
+; differ.
 ; The fixtypes leave out the syntax of unstable features, so a source text
 ; that has some gives the error :left-out-variant; there should be no other.
 
@@ -1370,8 +1375,11 @@
         (mv :export-lsp state))
        ((mv okp export) (rustc-export-tree-from-object (car objects)))
        ((unless okp) (mv :export-lsp state))
-       ((mv erp &) (rustc-crate-from-export-tree export)))
-    (mv erp state)))
+       ((mv erp crate) (rustc-crate-from-export-tree export))
+       ((when erp) (mv erp state))
+       (msg (rustc-make-self-agrees-on crate export))
+       ((when msg) (mv (cons :make-self msg) state)))
+    (mv nil state)))
 
 (define rv-rustc-conversions ((entries true-listp)
                               (dir stringp)
