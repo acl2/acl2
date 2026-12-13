@@ -221,7 +221,10 @@
      It has no corresponding function definition in [impl],
      where @(tsee acl2-numberp) is a @(see primitive);
      but it has a corresponding axiom @('acl2-numberp-definition') in [impl],
-     which is phrased with @(tsee equal) (i.e. as a term).")
+     which is phrased with @(tsee equal) (i.e. as a term)
+     and using @(tsee real/rationalp) and @(tsee complex/complex-rationalp)
+     (which expand to @(tsee rationalp) and @(tsee complex-rationalp)
+     outside ACL2(r)).")
    (xdoc::p
     "Axiom @('booleanp-acl2-numberp') in [impl]
      should be derivable from this axiom,
@@ -522,7 +525,7 @@
      the definition of @(tsee acl2-count) in [impl]
      (except that the latter uses
      the macro @(tsee complex/complex-rationalp),
-     which abbreviates @(tsee complex-rationalp) outside ACL2(r))."))
+     which expands to @(tsee complex-rationalp) outside ACL2(r))."))
   (form-eq (.acl2-count (?x))
            (.if (.consp (?x))
                 (.add$ (.one)
@@ -675,7 +678,9 @@
   (xdoc::topstring
    (xdoc::p
     "This is the first conjunct of axiom 10 in [PDL:9.2],
-     and axiom @('booleanp-complex-rationalp') in [impl]."))
+     and essentially axiom @('booleanp-complex/complex-rationalp') in [impl]
+     (except that the latter uses the macro @(tsee complex/complex-rationalp),
+     which expands to @(tsee complex-rationalp) outside ACL2(r))."))
   (.booleanp (.complex-rationalp (?x))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -687,7 +692,9 @@
   (xdoc::topstring
    (xdoc::p
     "This is the second conjunct of axiom 10 in [PDL:9.2],
-     and axiom @('booleanp-rationalp') in [impl]."))
+     and essentially axiom @('booleanp-real/rationalp') in [impl]
+     (except that the latter uses the macro @(tsee real/rationalp),
+     which expands to @(tsee rationalp) outside ACL2(r))."))
   (.booleanp (.rationalp (?x))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -713,9 +720,8 @@
     "This is the fourth conjunct of axiom 10 in [PDL:9.2],
      and axiom @('booleanp-equal') in [impl].")
    (xdoc::p
-    "This axiom should be redundant,
-     given @(tsee axiom-equal-def-t) and @(tsee axiom-equal-def-nil);
-     we plan to prove that."))
+    "This axiom is redundant
+     (see @(see redundancy-of-booleanp-equal))."))
   (.booleanp (.equal (?x) (?y))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1028,7 +1034,7 @@
     "This is axiom 29 in [PDL:9.4],
      and essentially axiom @('positive') in [impl]
      (except that the latter uses the macro @(tsee real/rationalp),
-     which abbreviates @(tsee rationalp) outside ACL2(r))."))
+     which expands to @(tsee rationalp) outside ACL2(r))."))
   (.and$ (.implies (.and$ (.< (.zero) (?x))
                           (.< (.zero) (?y)))
                    (.< (.zero) (.add$ (?x) (?y))))
@@ -1079,7 +1085,7 @@
     "This is axiom 32 in [PDL:9.4],
      and essentially axiom @('complex-implies1') in [impl]
      (except that the latter uses the macro @(tsee real/rationalp),
-     which abbreviates @(tsee rationalp) outside ACL2(r))."))
+     which expands to @(tsee rationalp) outside ACL2(r))."))
   (.and$ (.rationalp (.realpart (?x)))
          (.rationalp (.imagpart (?x)))))
 
@@ -1094,7 +1100,7 @@
     "This is axiom 33 in [PDL:9.4],
      and essentially axiom @('complex-definition') in [impl]
      (except that the latter uses the macro @(tsee real/rationalp),
-     which abbreviates @(tsee rationalp) outside ACL2(r))."))
+     which expands to @(tsee rationalp) outside ACL2(r))."))
   (.implies (.and$ (.rationalp (?x))
                    (.rationalp (?y)))
             (.equal (.complex (?x) (?y))
@@ -1126,7 +1132,7 @@
      and essentially axiom @('nonzero-imagpart') in [impl]
      (except that the latter uses
      the macro @(tsee complex/complex-rationalp),
-     which abbreviates @(tsee complex-rationalp) outside ACL2(r))."))
+     which expands to @(tsee complex-rationalp) outside ACL2(r))."))
   (.implies (.complex-rationalp (?x))
             (.not (.equal (.zero) (.imagpart (?x))))))
 
@@ -1154,7 +1160,7 @@
     "This is axiom 37 in [PDL:9.4],
      and essentially axiom @('realpart-complex') in [impl]
      (except that the latter uses the macro @(tsee real/rationalp),
-     which abbreviates @(tsee rationalp) outside ACL2(r))."))
+     which expands to @(tsee rationalp) outside ACL2(r))."))
   (.implies (.and$ (.rationalp (?x))
                    (.rationalp (?y)))
             (.equal (.realpart (.complex (?x) (?y)))
@@ -1171,7 +1177,7 @@
     "This is axiom 38 in [PDL:9.4],
      and essentially axiom @('imagpart-complex') in [impl]
      (except that the latter uses the macro @(tsee real/rationalp),
-     which abbreviates @(tsee rationalp) outside ACL2(r))."))
+     which expands to @(tsee rationalp) outside ACL2(r))."))
   (.implies (.and$ (.rationalp (?x))
                    (.rationalp (?y)))
             (.equal (.imagpart (.complex (?x) (?y)))
@@ -1189,7 +1195,7 @@
      while axiom @('nonnegative-product') in [impl]
      also has the conjunct @('(real/rationalp (* x x))') in the conclusion
      (and uses the macro @(tsee real/rationalp),
-     which abbreviates @(tsee rationalp) outside ACL2(r))."))
+     which expands to @(tsee rationalp) outside ACL2(r))."))
   (.implies (.rationalp (?x))
             (.<= (.zero) (.mul$ (?x) (?x)))))
 
@@ -1766,7 +1772,7 @@
     "This is axiom 75 in [PDL:9.8],
      and essentially axiom @('completion-of-<') in [impl]
      (except that the latter uses the macro @(tsee real/rationalp),
-     which abbreviates @(tsee rationalp) outside ACL2(r))."))
+     which expands to @(tsee rationalp) outside ACL2(r))."))
   (.equal (.< (?x) (?y))
           (.if (.and$ (.rationalp (?x))
                       (.rationalp (?y)))
@@ -1858,7 +1864,7 @@
     "This is axiom 80 in [PDL:9.8],
      and essentially axiom @('completion-of-complex') in [impl]
      (except that the latter uses the macro @(tsee real/rationalp),
-     which abbreviates @(tsee rationalp) outside ACL2(r))."))
+     which expands to @(tsee rationalp) outside ACL2(r))."))
   (.equal (.complex (?x) (?y))
           (.complex (.if (.rationalp (?x)) (?x) (.zero))
                     (.if (.rationalp (?y)) (?y) (.zero)))))
