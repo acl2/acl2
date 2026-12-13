@@ -107459,6 +107459,12 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
   Fixed a bug (in source function [30m[47mtau-like-propositionp[0m[0m that could
   prevent creation of some [tau-system] rules.  Closes PR #2044.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  allowing [30m[47m[trace$][0m[0m options that require a trust tag (see [defttag]),
+  such as [30m[47m:def[0m[0m, to be used without a trust tag after a failed attempt
+  by [30m[47m[comp][0m[0m to re-install existing traces.  For an example, see
+  [community-book] [30m[47msystem/tests/retrace-trust-tag-check.lisp[0m[0m.
+
   Fixed bugs (missing commas inside backquotes) in an ACL2 source
   function [30m[47minfo-for-lemmas[0m[0m that could affect output from utilities
   [30m[47m:[0m[0m[30m[47m[pl][0m[0m, [30m[47m:[0m[0m[30m[47m[pr][0m[0m, [30m[47m:[0m[0m[30m[47m[pr!][0m[0m, and [30m[47m:[0m[0m[30m[47m[show-bodies][0m[0m.  Closes PR #2045.
@@ -108201,6 +108207,13 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
   [30m[47m[memoize-partial][0m[0m (or with the [30m[47m:total[0m[0m argument of [30m[47m[memoize][0m[0m).  For
   an example, see [community-book]
   [30m[47msystem/tests/memoize-partial-table-def.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed the first argument of the macro [30m[47macl2-unwind-protect[0m[0m
+  (see [system-utilities]), which is ignored logically, to supply
+  arbitrary code to run.  That argument is now ignored in raw Lisp as
+  well.  For an example, see [community-book]
+  [30m[47msystem/tests/acl2-unwind-protect-expl.lisp[0m[0m.
 
   Applied (and checked) AI-suggested fix to eliminate a soundness bug
   that allowed a [30m[47m[table][0m[0m event to store a theory invariant (see
