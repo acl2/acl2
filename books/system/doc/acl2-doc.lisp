@@ -32997,6 +32997,12 @@ ld) and @(tsee include-book)"
  ACL2 !>
  })
 
+ <p>However, such an encapsulate is stored as an event that introduces no names
+ if its first pass uses @(tsee skip-proofs) or a trust tag (see @(see
+ defttag)), or includes a book that was not already included, so that this
+ information is not lost (for example, from the @(see certificate) of a book
+ that contains the encapsulate).</p>
+
  <p>On the other hand, non-trivial encapsulations provide a way to introduce
  axioms about new function symbols, without introducing inconsistency and
  without introducing complete definitions.  The following example illustrates
@@ -110437,6 +110443,14 @@ it."
  @('system/tests/refine.lisp'),
  @('system/tests/compound-recognizer-pass-2.lisp'), and
  @('system/tests/tsi-pass2.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ could omit from a book's @(see certificate) a use of @(tsee skip-proofs) or of
+ a trust tag (see @(see defttag)), when that use is inside an @(tsee
+ encapsulate) event whose sub-events are all @(see local).  Such an event is
+ now stored, rather than treated as a no-op, when that is needed to record such
+ information.  For an example, see @(see community-book)
+ @('system/tests/all-local-encapsulate-skip-proofs.lisp').</p>
 
  <p>The @(see functional-instantiation) code was modified to correct a
  soundness bug caused by our failure to completely avoid variable capture when
