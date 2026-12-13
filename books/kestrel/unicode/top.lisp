@@ -172,6 +172,8 @@
 (include-book "joining-group")
 (include-book "line-break-tables")
 (include-book "line-break")
+(include-book "line-breaking")
+(include-book "line-breaking-grapheme-clusters")
 (include-book "vertical-orientation-tables")
 (include-book "vertical-orientation")
 (include-book "grapheme-link")
@@ -482,8 +484,7 @@
       and of a few scripts written like it,
       into groups of letters that join in the same way;
       the @('Line_Break') property,
-      which gives the classes of the Unicode Line Breaking Algorithm,
-      without the algorithm;
+      which gives the classes of the Unicode Line Breaking Algorithm;
       the @('Vertical_Orientation') property,
       which gives the orientation of a character,
       and of a grapheme cluster, in vertical text;
@@ -492,6 +493,19 @@
       of @('Canonical_Combining_Class'):
       see @(see joining-group-property), @(see line-break-property),
       @(see vertical-orientation-property) and @(see grapheme-link).")
+    (xdoc::li
+     "The Unicode Line Breaking Algorithm [UAX #14], without tailoring:
+      the break opportunities and the mandatory breaks of a text,
+      with the rules of each supported version;
+      the theorems that the mandatory breaks inside a text
+      are after the hard line breaks,
+      that no break is allowed after @('WJ'), @('GL') and @('ZWJ'),
+      nor before @('SP') and @('ZW') except after a hard line break,
+      and that the rules treat the combining marks
+      as rules LB9 and LB10 say;
+      and texts with a break opportunity inside a grapheme cluster:
+      see @(see line-breaking)
+      and @(see line-breaks-and-grapheme-clusters).")
     (xdoc::li
      "Six properties that [ICU] defines and Unicode does not:
       the code points that are case sensitive,
@@ -1028,6 +1042,13 @@
       for @(tsee code-point-line-break),
       which loads @('line-break-ambiguous')
       and @('line-break-numeric-quotation');
+      @('kestrel/unicode/line-breaking')
+      for @(tsee line-break-opportunities)
+      and @(tsee mandatory-line-breaks),
+      which loads @('line-break') and @('east-asian-width');
+      @('kestrel/unicode/line-breaking-grapheme-clusters')
+      for the texts with a break opportunity inside a grapheme cluster,
+      which loads @('line-breaking') and @('grapheme-clusters');
       @('kestrel/unicode/vertical-orientation')
       for @(tsee code-point-vertical-orientation)
       and @(tsee vertical-orientation-of-cluster),
@@ -1440,8 +1461,8 @@
      the whole normalization conformance test
      of the Unicode Character Database,
      the conformance tests of the bidirectional algorithm,
-     and the tests of the grapheme clusters, of the word boundaries
-     and of the sentence boundaries,
+     and the tests of the grapheme clusters, of the word boundaries,
+     of the sentence boundaries and of the line breaking algorithm,
      for each supported version.
      In addition, the results of the functions of this library
      on every code point have been compared with those of
@@ -1477,6 +1498,8 @@
      the code points that match without regard to case
      and the lines of random texts
      with those of the ICU library,
+     the break opportunities of random strings
+     with those of the ICU library and of the ICU4X library,
      three classes of the regular expressions of Python
      with what they are in terms of the properties,
      and the encoders and decoders of UTF-16 and UTF-32
@@ -1662,6 +1685,7 @@
                     joining-type-property
                     joining-group-property
                     line-break-property
+                    line-breaking
                     vertical-orientation-property
                     grapheme-link
                     icu-case-conversions

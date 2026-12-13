@@ -14,8 +14,8 @@ characters that the Rust crate `unicode-security` calls
 potential mixed-script confusables, the names of the characters with
 their aliases, the
 encoding forms UTF-16 and UTF-32 and the decoding of UTF-8, the grapheme
-clusters, the word boundaries, the sentence boundaries, the properties of
-letters and of case,
+clusters, the word boundaries, the sentence boundaries, the line break
+opportunities of UAX #14, the properties of letters and of case,
 the case mappings and conversions, with those that the Unicode Character
 Database tailors for Lithuanian, Turkish and Azerbaijani, the detection
 of the case of a string, case folding with caseless matching,
@@ -297,7 +297,9 @@ validated.
 | `joining-group-alef-lam` | The code points whose `Joining_Group` is `Alef` or `Lam` (`joining-group-alef-p`, `joining-group-lam-p`), which the widths of strings use.  The whole property is in `joining-group`. |
 | `joining-type` | `Joining_Type` (`code-point-joining-type`), from `extracted/DerivedJoiningType.txt`. |
 | `joining-group` | `Joining_Group` (`code-point-joining-group`), from `ArabicShaping.txt`, with all its groups.  The proofs that the predicates of `joining-group-alef-lam` agree with it, and that a code point that is join-causing or transparent is in no joining group. |
-| `line-break` | `Line_Break` (`code-point-line-break`), from `LineBreak.txt`, with all the classes of UAX #14.  The proofs that the predicates of `line-break-ambiguous` and of `line-break-numeric-quotation` agree with it.  The algorithm of UAX #14 is not modeled. |
+| `line-break` | `Line_Break` (`code-point-line-break`), from `LineBreak.txt`, with all the classes of UAX #14.  The proofs that the predicates of `line-break-ambiguous` and of `line-break-numeric-quotation` agree with it.  The algorithm of UAX #14 is in `line-breaking`. |
+| `line-breaking` | The Unicode Line Breaking Algorithm of UAX #14, without tailoring: the classes as rule LB1 resolves them (`line-break-resolved-class`); the units of rules LB9 and LB10, which are a code point with the combining marks and zero width joiners after it, or such marks alone, treated as U+0041 (`line-break-units-before`, `line-break-units-after`); the rules LB4 to LB31, with one predicate for each rule after LB9 (`lb11-p` to `lb30b-p`), in the form of each supported version, where LB12a, LB20a, LB21 and LB21a change; the decision at a position, which is its rule and whether the rule makes a mandatory break, allows a break or allows none (`line-break-decision-at`); and the break opportunities and the mandatory breaks of a text (`line-break-opportunities`, `mandatory-line-breaks`).  The proofs that the mandatory breaks inside a text are after the hard line breaks (`mandatory-line-break-p-inside`), that the combining marks are treated as rules LB9 and LB10 say (`line-break-marks-theorems`), and that no break is allowed before `SP` and `ZW` except after a hard line break, before `WJ` except after a hard line break or after `ZW SP*`, and after `WJ`, `GL` and `ZWJ` (`line-break-required-theorems`).  Examples from UAX #14, and texts that are broken differently in different versions (`line-breaking-examples`). |
+| `line-breaking-grapheme-clusters` | Texts of two code points that are one grapheme cluster and that the rules of UAX #14 allow to break: a space and a combining mark (UAX #14, Section 8.2, Example 6), an ideograph and U+0E33, and the letter `a` and an emoji modifier (`line-breaks-and-grapheme-clusters-examples`). |
 | `vertical-orientation` | `Vertical_Orientation` of UAX #50 (`code-point-vertical-orientation`), and the orientation of a grapheme cluster (`vertical-orientation-of-cluster`, UAX #50, Section 3.2.1). |
 | `grapheme-link` | `Grapheme_Link` (`grapheme-link-p`), which is deprecated, with the proof that its code points are those whose `Canonical_Combining_Class` is 9. |
 | `case-sensitive` | The property `Case_Sensitive` of ICU (`case-sensitive-p`): the code points that a case mapping or a case folding changes, and those that are in the mappings of such code points (`case-mapping-changes`).  The set is computed when the book is certified, with a witness for each of its code points (`case-sensitive-witness`); the proofs that it has exactly those code points. |
@@ -409,9 +411,9 @@ validated.
 | `data/v<version>/` | **Generated** tables, from files of the Unicode Character Database, three data files of UTS #39 and two of UTS #51 (see "The data"). |
 | `data/bidi/` | **Generated**: the two conformance files of the bidirectional algorithm, which are the same for all the supported versions. |
 | `data/names/` | **Generated**: the names of the Hangul syllables as `DerivedName.txt` lists them, which are the same for all the supported versions.  Only a test loads it. |
-| `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt`, `GraphemeBreakTest.txt`, `WordBreakTest.txt` and `SentenceBreakTest.txt`, the sample grapheme clusters of UAX #29, Table 1a, the regular expressions of the grapheme clusters against the rules, examples of emoji sequences and variation sequences, examples of the identifiers of UAX #31, examples of the compatibility properties, of the simple loose matches and of the logical lines of UTS #18, and the examples of the encoding forms and schemes in Chapter 3 of the Standard. |
+| `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt`, `GraphemeBreakTest.txt`, `WordBreakTest.txt`, `SentenceBreakTest.txt` and `LineBreakTest.txt`, the sample grapheme clusters of UAX #29, Table 1a, the regular expressions of the grapheme clusters against the rules, examples of emoji sequences and variation sequences, examples of the identifiers of UAX #31, examples of the compatibility properties, of the simple loose matches and of the logical lines of UTS #18, and the examples of the encoding forms and schemes in Chapter 3 of the Standard. |
 | `tools/` | The generator of the data books, and the pinned SHA-256 of its inputs. |
-| `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, to compare the grapheme clusters and the words of random strings with the Rust crate `unicode-segmentation` and with ICU, to compare the conversions of random strings to lowercase and to uppercase with the standard library of Rust, with Python and with ICU, and to titlecase with ICU, to compare the conversions tailored for a language and the case foldings for Turkic languages with ICU, to compare toNFKC_Casefold of random strings with ICU, to compare the RGI emoji sets with ICU, to compare the sets of code points of the identifiers of UAX #31 with ICU and the identifiers of random strings with Python, to compare the compatibility properties of UTS #18, the code points that match without regard to case and the lines of random texts with ICU, and three classes of the regular expressions of Python with what they are in terms of the properties, to compare the encoders and decoders of UTF-16 and UTF-32 with the codecs of Python, and to compare the UTF-8 decoder with Python and with the standard library of Rust. |
+| `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, to compare the grapheme clusters and the words of random strings with the Rust crate `unicode-segmentation` and with ICU, to compare the break opportunities of random strings with ICU4X and with ICU, to compare the conversions of random strings to lowercase and to uppercase with the standard library of Rust, with Python and with ICU, and to titlecase with ICU, to compare the conversions tailored for a language and the case foldings for Turkic languages with ICU, to compare toNFKC_Casefold of random strings with ICU, to compare the RGI emoji sets with ICU, to compare the sets of code points of the identifiers of UAX #31 with ICU and the identifiers of random strings with Python, to compare the compatibility properties of UTS #18, the code points that match without regard to case and the lines of random texts with ICU, and three classes of the regular expressions of Python with what they are in terms of the properties, to compare the encoders and decoders of UTF-16 and UTF-32 with the codecs of Python, and to compare the UTF-8 decoder with Python and with the standard library of Rust. |
 
 What is not modeled is listed, specification by specification, in the
 documentation topic `unicode-coverage` (book `coverage`).  Among other
@@ -1540,6 +1542,42 @@ and the words:
   (see "Issues found in the specifications and in other software"), and
   a text with a sentence boundary inside a word.
 
+About line breaking (UAX #14).  What says that the rules are right is
+the test `LineBreakTest.txt` (see "Validation"); these theorems are about
+the positions that the rules required of all implementations decide, and
+about the marks:
+
+- `mandatory-line-break-p-inside`: inside a text, a line must end
+  exactly after `BK`, after `CR` that is not followed by `LF`, after
+  `LF` and after `NL`, the hard line breaks of rules LB4 and LB5.
+- `line-break-decision-at-before-joined-mark`: no break before a
+  combining mark or a zero width joiner that follows a code point that
+  is not `BK`, `CR`, `LF`, `NL`, `SP` or `ZW` (rule LB9).
+  `line-break-decision-at-of-combining-mark-before` and
+  `line-break-decision-at-of-mark-after`: a combining mark after such a
+  code point, just before a position or after the code point just after
+  it, does not change the decision there, as rule LB9 says that the
+  rules after it treat the code point and its marks as the code point.
+  `line-break-decision-at-of-lone-mark`: a mark after `BK`, `CR`, `LF`,
+  `NL`, `SP` or `ZW` is decided as U+0041 would be (rule LB10).
+- `not-line-break-opportunity-p-before-space`,
+  `not-line-break-opportunity-p-before-word-joiner`,
+  `not-line-break-opportunity-p-after-word-joiner`,
+  `not-line-break-opportunity-p-after-glue` and
+  `not-line-break-opportunity-p-after-zero-width-joiner`: no break
+  before `SP` and `ZW` except after a hard line break, before `WJ`
+  except after a hard line break or after `ZW SP*`, and after `WJ`, `GL`
+  and `ZWJ`; UAX #14, Section 6.1, requires these rules of all
+  implementations.
+- `line-breaking-examples`: the numbers of rule LB25 and `person(s)` of
+  rule LB30, which are not broken; the Japanese text of rule LB30,
+  broken before its corner bracket; a hyphen after a no-break space and
+  a combining mark, which rule LB20a keeps with the letter after it; and
+  texts broken differently in Unicode 16.0.0, 17.0.0 and 18.0.0: U+2013
+  EN DASH and U+00A0 NO-BREAK SPACE, and a hyphen at the start of a word
+  before a Hebrew letter.  `line-breaks-and-grapheme-clusters-examples`:
+  texts with a break opportunity inside a grapheme cluster.
+
 About letters and case:
 
 - `lowercase-p-in-terms-of-other-properties`,
@@ -2440,6 +2478,8 @@ supported version, and nothing else of this library.
 | `code-point-joining-type`, `joining-type-ranges`; the type `joining-type` | `joining-type` | `code-points`, `versions`, `ranges`, `range-trees`, `runs`, `joining-type-tables` | `joining-type` |
 | `code-point-joining-group`, `joining-group-ranges`; the type `joining-group` | `joining-group` | `joining-group-tables`, `joining-group-alef-lam`, `joining-type`, and the books that those load | `joining-group`, `joining-type` |
 | `code-point-line-break`, `line-break-ranges`; the type `line-break` | `line-break` | `line-break-tables`, `line-break-ambiguous`, `line-break-numeric-quotation`, and the books that those load | `line-break` |
+| `line-break-opportunities`, `mandatory-line-breaks`, `line-break-opportunity-p`, `mandatory-line-break-p`, `line-break-decisions`, `line-break-decision-at`, `line-break-resolved-class`; the types `line-break-rule`, `line-break-action` and `line-break-decision` | `line-breaking` | `line-break`, `east-asian-width`, and the books that those load | the tables of those books |
+| the theorem `line-breaks-and-grapheme-clusters-examples` | `line-breaking-grapheme-clusters` | `line-breaking`, `grapheme-clusters`, and the books that those load | the tables of those books |
 | `code-point-vertical-orientation`, `vertical-orientation-of-cluster`, `vertical-orientation-ranges`; the type `vertical-orientation` | `vertical-orientation` | `vertical-orientation-tables`, `general-category`, and the books that those load | `vertical-orientation`, `derived-general-category` |
 | `grapheme-link-p` | `grapheme-link` | `code-points`, `versions`, `ranges`, `combining-classes` | `derived-core-properties`, `derived-combining-class` |
 | `case-sensitive-p`, `case-sensitive-witness`, `case-mapping-changes` | `case-sensitive` | `case-mappings`, `case-folding`, `lowercase`, and the books that those load | the tables of those books |
@@ -2622,6 +2662,7 @@ of UTS #39, and from two data files of UTS #51:
 | `auxiliary/GraphemeBreakTest.txt` | `grapheme-break-test` | The test of the grapheme clusters: for each line, the code points and the rules of its positions |
 | `auxiliary/WordBreakTest.txt` | `word-break-test` | The test of the word boundaries: for each line, the code points and the rules of its positions |
 | `auxiliary/SentenceBreakTest.txt` | `sentence-break-test` | The test of the sentence boundaries: for each line, the code points and the rules of its positions |
+| `auxiliary/LineBreakTest.txt` | `line-break-test` | The test of the line breaking algorithm: the samples whose pairs its first lines test, and for each line, the rules of its positions and the positions where it breaks, with the code points of the lines after those |
 | `HangulSyllableType.txt` | `hangul-syllable-type` | `Hangul_Syllable_Type` |
 | `IndicSyllabicCategory.txt` | `indic-syllabic-category` | `Indic_Syllabic_Category` |
 | `EastAsianWidth.txt` | `east-asian-width` | `East_Asian_Width` |
@@ -2707,7 +2748,12 @@ How the generator reads the UCD:
   the line gives for each position inside the string; the generator
   checks that the rules that break are where the line has breaks.  The
   comments number the start and the end of the string 0.2 and 0.3 up to
-  17.0.0, and 1.0 and 2.0 from 18.0.0 on.
+  17.0.0, and 1.0 and 2.0 from 18.0.0 on.  `LineBreakTest.txt` is written
+  with its rules and also with its breaks, because rules LB5 and LB30a
+  break or not; the generator checks that the other rules agree with the
+  breaks.  Its comments number the start and the end of the string 0.3
+  and 0.3 up to 17.0.0, and 2.0 and 3.0 from 18.0.0 on, and the last
+  rule, LB31, 999.0 up to 17.0.0 and 31.01 from 18.0.0 on.
 - **The scripts are checked against the type.**  The book `scripts` of a
   version asserts that every script of `PropertyValueAliases.txt`, with
   its code and its long name, is an entry of `*script-table*`.  The
@@ -2776,6 +2822,28 @@ How the generator reads the UCD:
   17.0.0 and 18.0.0 add 69 and 137 lines and drop none, and take 22 KB and
   29 KB.  The generator reads the earlier lines back from the generated
   books, and checks that the edits it writes give the lines of the file.
+- **The test of line breaking is written by its samples, and a version
+  as what it changes in the version before it.**  The first lines of
+  `LineBreakTest.txt` test the pairs of a list of samples: for each
+  sample X and each sample Y, the strings X Y, X SP Y, X U+0308 Y and
+  X U+0308 SP Y.  These are 16,384 of the 16,672 lines of 16.0.0, for 64
+  samples, and 19,044 of the 19,338 and 19,346 lines of 17.0.0 and
+  18.0.0, for 69 samples.  The book `line-break-test` writes the samples,
+  each with the name and the properties that the file gives it, the
+  rules and the breaks of these lines, and the other lines in full; the
+  generator checks that the strings of the first lines are those of the
+  samples, and the test makes them.  The book of a later version writes
+  a table that is the same as in the version before it as that table.
+  Otherwise it writes the samples in full, and each of the other two
+  tables as edits of the table of the version before it, as for
+  `NormalizationTest.txt`, if the edits drop and add fewer than half as
+  many lines as the table has and if, for the lines that test the pairs,
+  the version before it has as many samples; else in full.  The book of
+  16.0.0 takes 378 KB, and the book of 17.0.0, which has 69 samples
+  instead of 64 and adds 6 other lines, takes 384 KB.  The book of
+  18.0.0, which changes one sample and the rules and the breaks of 8
+  lines that test pairs, and drops one other line and adds 9, takes
+  14 KB.
 - **The aliases of the names are read from `NameAliases.txt`**, and
   written like the other tables: in full for 16.0.0, as the 4 code points
   with aliases that 17.0.0 adds, and as the table of 17.0.0 for 18.0.0.
@@ -2834,7 +2902,11 @@ is a `normalization-test-edit` (`fty::deftagsum`, with the kinds `:keep`,
 `:drop` and `:add`), the function `normalization-test-apply-edits`
 applies a list of edits to a list of lines, and the function
 `normalization-test-apply-part-edits` applies a list of lists of edits to
-the parts of the test of the version before.
+the parts of the test of the version before.  The edits of the tables of
+`LineBreakTest.txt` are values of `line-break-test-edit`, with the same
+kinds (`tests/line-break-test-edits`), and the function
+`line-break-test-apply-edits` applies them; the items of these tables
+are lists, whose form the test checks.
 
 ### Where the bytes came from
 
@@ -2859,7 +2931,8 @@ supported version, `Scripts.txt`, `ScriptExtensions.txt`, `Blocks.txt`,
 `extracted/DerivedBinaryProperties.txt` and `NamedSequences.txt` on
 2026-12-09; `auxiliary/SentenceBreakProperty.txt`,
 `auxiliary/SentenceBreakTest.txt`, `ArabicShaping.txt` and
-`VerticalOrientation.txt` on 2026-12-11;
+`VerticalOrientation.txt` on 2026-12-11; `auxiliary/LineBreakTest.txt` on
+2026-12-12;
 and the other files on 2026-11-13.
 The dates are in Pacific time.
 
@@ -3002,6 +3075,15 @@ For example 19.0.0:
    fails for the new version, a code point has a `Sentence_Break` that
    the facts do not allow for its `Grapheme_Cluster_Break` or its
    `Indic_Conjunct_Break`, and the theorems need another exception.
+   Read Section 6 of the revision of UAX #14 for the new version, and
+   its list of modifications: in `line-breaking`, the predicates of the
+   rules LB12a, LB20a, LB21 and LB21a have a `version-case` on the
+   version, which needs a case for the new version, and a rule that
+   changes otherwise needs the same.  The numbers of the rules in the
+   comments of `LineBreakTest.txt` are mapped to the rules by
+   `LINE_BREAK_RULES` in the generator, which stops on a number that it
+   does not know, and also stops if the first lines of the file do not
+   test the pairs of a list of samples.
    Read the definitions ED-8a to ED-27 of the revision of
    UTS #51 for the new version, which `emoji-sequences` models, and
    Section 3.6.2 of the core specification, for the variation sequences.
@@ -3054,6 +3136,7 @@ For example 19.0.0:
    `quick-check-v18.0.0.lisp`, changing the version, and add to
    `bidi-character-test.lisp`, `grapheme-break-test.lisp`,
    `word-break-test.lisp`, `sentence-break-test.lisp`,
+   `line-break-test.lisp`,
    `sentence-boundaries.lisp`, `grapheme-cluster-regexes.lisp` and
    `grapheme-cluster-states.lisp` the assertions for the new version,
    and to `names.lisp`, `name-aliases.lisp` and `code-point-types.lisp`
@@ -3410,6 +3493,12 @@ there is no formal specification to prove that against.  The evidence is:
   without sentence enders.  For each, the pieces by its rules are its
   sentences.  Then the boundaries at the ends of a text, and examples of
   `sentence-ender-p` and `has-sentence-ender-p`.
+- `line-break-test`: **all of `LineBreakTest.txt`**, for each version
+  (16,672 lines for 16.0.0, 19,338 for 17.0.0 and 19,346 for 18.0.0): for
+  each position inside the string of a line, the rule of UAX #14 that
+  decides it is the rule that the comment of the line gives, and the
+  break opportunities of the string are the breaks of the line and its
+  end.
 - `emoji-sequences`: examples of each kind of emoji sequence, in and out
   of the RGI sets (a flag of two regional indicators that is no region, a
   keycap without U+FE0F, an emoji that is new in 17.0.0), of their
@@ -4681,6 +4770,93 @@ and then, in ACL2:
 (compare-sentences (version-v18.0.0) "/tmp/icu-sentences-18.lsp" state)
 ```
 
+The break opportunities were compared on 2026-12-12 with the line
+segmenter of the crate `icu_segmenter` of ICU4X, version 2.3.0 for
+17.0.0 and version 2.4.0 for 18.0.0, by the program in
+`validation/icu4x-lines` and the book `validation/compare-lines`.  The
+program uses the constructor `new_neo_for_non_complex_scripts` of the
+feature `unstable` of the crate, which follows the rules of UAX #14 for
+the version of Unicode of the data of the crate, and it checks that
+version on two texts that are broken differently in 16.0.0, 17.0.0 and
+18.0.0.  None of the versions 2.0.1, 2.3.0 and 2.4.0 of the crate has
+the rules of 16.0.0: the constructors of its line segmenter outside the
+feature `unstable` follow those of 15.1.0, as the documentation of the
+versions 2.3.0 and 2.4.0 says, and with its constructor `new_dictionary`
+the version 2.0.1 breaks 8,738 of the strings otherwise than the library
+for 16.0.0.  The program writes 19 texts, those of the theorems
+`line-breaking-examples` and
+`line-breaks-and-grapheme-clusters-examples`, and then strings of one to
+twelve code points that it draws from 103 code points: code points of
+every class of `Line_Break` but `SA` and `SG`, those that rules LB15a to
+LB30b look at for other properties (quotation marks of the general
+categories `Pi` and `Pf`, East Asian brackets and an East Asian space,
+U+25CC DOTTED CIRCLE, and an unassigned code point that is
+`Extended_Pictographic`), and the code points whose class is not the
+same in the three supported versions.  The scripts of the class `SA`,
+such as Thai, are left out: the crate breaks them with models and
+dictionaries, and the rules of ICU hand them to a dictionary.  It writes
+each string with its break opportunities as the segmenter gives them.
+On the 19 texts and 200,000 strings, for each of the two versions, the
+break opportunities of the library are those of the crate.  Every rule
+from LB4 to LB31 decides some of the positions.  As a control, the
+default constructor of the version 2.4.0, with the rules of 15.1.0,
+gives break opportunities that are not those of the library for 18.0.0
+on 35,979 of the strings.  To repeat this:
+
+```
+cert.pl validation/compare-lines
+(cd validation/icu4x-lines/v17.0.0 \
+   && cargo run --release -- 17.0.0 200000 20261212) > /tmp/lines-17.lsp
+(cd validation/icu4x-lines/v18.0.0 \
+   && cargo run --release -- 18.0.0 200000 20261212) > /tmp/lines-18.lsp
+```
+
+and then, in ACL2:
+
+```
+(include-book "validation/compare-lines")
+(in-package "UNICODE")
+(compare-lines (version-v17.0.0) "/tmp/lines-17.lsp" state)
+(compare-lines (version-v18.0.0) "/tmp/lines-18.lsp" state)
+```
+
+The break opportunities and the mandatory breaks were compared on
+2026-12-12 with ICU too: ICU 76.1 and 77.1 for 16.0.0, 78.3 for 17.0.0
+and 79.1 for 18.0.0, by the script `validation/icu-lines.py` and the
+book `validation/compare-lines`.  The script gives the boundaries of the
+line break iterator of ICU (`ubrk_open` with `UBRK_LINE`, for the root
+locale), and takes as mandatory the boundaries whose rule status is that
+of a hard break, on the texts and the strings that the Rust program
+writes for the same number of strings and the same seed.  On the 19
+texts and 200,000 strings, the break opportunities and the mandatory
+breaks of the library are those of ICU 77.1, 78.3 and 79.1 for their
+versions, and those of ICU 76.1 on all the strings but two (see "Issues
+found in the specifications and in other software").  The end of a
+string is left out of the comparison of the mandatory breaks: ICU 76.1,
+77.1 and 78.3 give it the status of a break that is not mandatory,
+unless the string ends with a hard line break (see the same section).
+To repeat this:
+
+```
+cert.pl validation/compare-lines
+python3 validation/icu-lines.py 16.0.0 ICU_77_DIR/lib 200000 20261212 \
+  > /tmp/icu-lines-16.lsp
+python3 validation/icu-lines.py 17.0.0 ICU_78_LIB_DIR 200000 20261212 \
+  > /tmp/icu-lines-17.lsp
+python3 validation/icu-lines.py 18.0.0 ICU_79_LIB_DIR 200000 20261212 \
+  > /tmp/icu-lines-18.lsp
+```
+
+and then, in ACL2:
+
+```
+(include-book "validation/compare-lines")
+(in-package "UNICODE")
+(compare-lines (version-v16.0.0) "/tmp/icu-lines-16.lsp" state)
+(compare-lines (version-v17.0.0) "/tmp/icu-lines-17.lsp" state)
+(compare-lines (version-v18.0.0) "/tmp/icu-lines-18.lsp" state)
+```
+
 The conversions of strings to titlecase were compared on 2026-12-07 with
 ICU 77.1 for 16.0.0, 78.3 for 17.0.0 and 79.1 for 18.0.0, by the script
 `validation/icu-titlecase.py` and the function `compare-titlecase` of
@@ -5275,9 +5451,9 @@ software.  They are gathered here.  Each item that the library has
 evidence for says where that evidence is.
 The Unicode documents are the revisions for Unicode 18.0.0, which were the
 current ones when the items were last checked, between 2026-11-30 and
-2026-12-11: UAX #9 revision 52, UAX #15 revision 58, UAX #29 revision
-49, UAX #31 revision 45, UAX #44 revision 38, UTS #39 revision 34 and
-UTS #51 revision 31.
+2026-12-12: UAX #9 revision 52, UAX #14 revision 57, UAX #15 revision 58,
+UAX #29 revision 49, UAX #31 revision 45, UAX #44 revision 38, UTS #39
+revision 34 and UTS #51 revision 31.
 UTS #55 is at revision 5, of 2024, which has no proposed update.
 UTS #18 is at revision 25, of 2025-01-16, which was the latest one on
 2026-12-10; its items were checked on that day.
@@ -5789,6 +5965,14 @@ UTS #18 is at revision 25, of 2025-01-16, which was the latest one on
   has in its column for shaping and rendering.  This is in the text of
   the document; the library has both properties (`id-compat-math`,
   `indic-conjunct-break`).
+- The numbers of the start of the text in `LineBreakTest.txt`.  In
+  16.0.0 and 17.0.0, the chart of the test, `LineBreakTest.html`, lists
+  the rule for the start of the text, which never breaks, as 0.2, and
+  the rule for the end, which always breaks, as 0.3; the comment of
+  every line of `LineBreakTest.txt` gives 0.3 to both.  In 18.0.0 the
+  chart and the file number them 2.0 and 3.0, after rules LB2 and LB3.
+  The generator takes 0.2, 0.3 and 2.0 for the start
+  (`book_line_break_test` in `tools/generate-ucd-books.py`).
 
 ### In RFC 5893, which UTS #46 applies
 
@@ -6105,6 +6289,28 @@ the Python Language Reference documents the language Python.
   it (`tests/name-aliases`).  The script
   `validation/icu-regular-expressions.py` writes that code point by its
   number for this reason.
+- ICU 76.1 and a hyphen after a no-break space with a combining mark.
+  On U+00A0 NO-BREAK SPACE, U+0301 COMBINING ACUTE ACCENT, U+002D
+  HYPHEN-MINUS and `A`, the line break iterator of ICU 76.1 allows a
+  break between the hyphen and the letter, and that of ICU 77.1 does
+  not.  Rule LB9 of UAX #14 makes the space and the accent one unit of
+  the class `GL` of the space, and rule LB20a, which is new in 16.0.0,
+  keeps a hyphen after `GL` with the letter that follows it.  Without
+  the accent, ICU 76.1 does not break there either.  The library does
+  not break there (`line-breaking-examples`).  The comparison of the
+  break opportunities finds this on two strings: that text, and one of
+  the 200,000 strings, with U+034F COMBINING GRAPHEME JOINER, whose
+  class is also `GL`, in place of the space (see "Comparison with
+  independent implementations", above).
+- ICU and the mandatory break at the end of a text.  Rule LB3 of UAX #14
+  makes the break at the end of a text mandatory.  The line break
+  iterator of ICU 76.1, 77.1 and 78.3 gives that break the rule status
+  of a break that is not mandatory (`UBRK_LINE_SOFT`), unless the text
+  ends with a hard line break, after which rules LB4 and LB5 make a
+  mandatory break anyway; the iterator of ICU 79.1 gives it the status
+  of a mandatory break (`UBRK_LINE_HARD`) on every string of the
+  comparison of the break opportunities.  The library has it mandatory
+  (`mandatory-line-breaks`, `line-breaking-examples`).
 
 ## Documentation topics
 
@@ -6130,13 +6336,14 @@ source of the topic that it is under.
 The rule of this library: when one form generates more than 50
 documentation topics, and they say nothing that one written topic could
 not say, the form goes inside `xdoc::without-xdoc` (book `xdoc/alter`),
-and one topic is written for it.  Ten types are over the line:
+and one topic is written for it.  Eleven types are over the line:
 
 | Type | Values | Generated topics, turned off |
 |---|---|---|
 | `script` | 179 | 543 |
 | `joining-group` | 116 | 354 |
 | `line-break` | 49 | 153 |
+| `line-break-rule` | 40 | 126 |
 | `indic-syllabic-category` | 37 | 117 |
 | `general-category` | 30 | 96 |
 | `bidi-class` | 23 | 75 |

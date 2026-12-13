@@ -484,6 +484,24 @@
       which a note of [UAX #29, Section 5.1.1] says can happen:
       see @(see sentence-boundaries-and-other-segments).")
     (xdoc::li
+     "The rules of the Unicode Line Breaking Algorithm
+      [UAX #14, Section 6], LB1 to LB31, without tailoring,
+      in the form of each supported version,
+      and the break opportunities and the mandatory breaks of a text,
+      with the proofs that the mandatory breaks inside a text
+      are after the hard line breaks,
+      that the rules treat the combining marks
+      as rules LB9 and LB10 say,
+      and that, as [UAX #14, Section 6.1] requires of all implementations,
+      no break is allowed after @('WJ'), @('GL') and @('ZWJ'),
+      nor before @('SP') and @('ZW') except after a hard line break:
+      see @(see line-breaking).
+      The texts of [UAX #14, rules LB25 and LB30] are examples,
+      and so are texts with a break opportunity
+      inside a grapheme cluster,
+      which [UAX #14, Section 8.2, Example 6] says the rules allow:
+      see @(see line-breaks-and-grapheme-clusters).")
+    (xdoc::li
      "The @('Grapheme_Cluster_Break') property [UAX #29, Table 2],
       checked against the descriptions of that table,
       including those that use @('Hangul_Syllable_Type')
@@ -756,8 +774,9 @@
       see @(see joining-group-property).")
     (xdoc::li
      "@('Line_Break') [UAX #44, Table 9],
-      which gives the classes of [UAX #14], without its algorithm:
-      see @(see line-break-property).")
+      which gives the classes of [UAX #14]:
+      see @(see line-break-property),
+      and @(see line-breaking) for the algorithm.")
     (xdoc::li
      "@('Vertical_Orientation') [UAX #44, Table 9],
       with the orientation of a grapheme cluster
@@ -1278,10 +1297,15 @@
       and how the words and the sentences
       of canonically equivalent texts correspond,
       apart from the text whose words are not those of its NFD
-      (see @(see word-boundaries-and-grapheme-clusters)).
-      Also [UAX #14], line breaking,
-      of which the library has the property @('Line_Break')
-      and not the algorithm.")
+      (see @(see word-boundaries-and-grapheme-clusters)).")
+    (xdoc::li
+     "From [UAX #14]:
+      the tailorings of the line breaking rules
+      that [UAX #14, Section 8] describes;
+      and the criteria that rule LB1 leaves to the implementation,
+      such as the dictionaries that break the lines
+      of the scripts of the class @('SA'), such as Thai,
+      which are broken here as rule LB1 says without such criteria.")
     (xdoc::li
      "From [UTS #39]:
       a function that decides whether a string is in
@@ -1458,6 +1482,10 @@
       and @(see turkic-case-folding));
       the bidirectional algorithm;
       the grapheme clusters, the words and the sentences of [UAX #29];
+      the break opportunities of [UAX #14]
+      that its line break iterator gives for the root locale,
+      apart from the scripts of the class @('SA'),
+      whose characters the rules of ICU hand to a dictionary;
       the names of the characters and their aliases;
       the three encoding forms;
       of its checks for strings that look alike [UTS #39],
@@ -1954,6 +1982,16 @@
       and @(see turkic-case-folding)).
       Its conversion to titlecase differs from that of ICU
       in Turkish and Azerbaijani, as said under C.
+      The constructors of its line segmenter that its feature
+      @('unstable') provides give the break opportunities
+      of [UAX #14] for the version of Unicode of its data,
+      17.0.0 in its version 2.3.0 and 18.0.0 in its version 2.4.0,
+      apart from the scripts of the class @('SA'),
+      for which it has dictionaries and models;
+      this library has them (see @(see line-breaking)).
+      Its other constructors follow the rules
+      of the revision of [UAX #14] for Unicode 15.1.0,
+      as its documentation says.
       For the rest, what is said of ICU under C holds of it."))
 
    (xdoc::h4 "Scheme")

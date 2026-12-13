@@ -47,8 +47,8 @@
      The algorithm of [UAX #14] first resolves the classes
      @('AI'), @('CB'), @('CJ'), @('SA'), @('SG') and @('XX')
      into other classes, by criteria that it does not give
-     [UAX #14, rule LB1];
-     that algorithm is not in this library.")
+     [UAX #14, rule LB1]:
+     see @(see line-breaking) for the algorithm.")
    (xdoc::p
     "The code points of the classes @('AI'), @('NU') and @('QU')
      also have predicates of their own,

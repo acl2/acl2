@@ -116,6 +116,10 @@
       "sha256": "ee2b9354d270ac061b29f09662cafea06341d77e704b8cc6bd72aaeeda363cb5",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/auxiliary/GraphemeBreakTest.txt"
     },
+    "auxiliary/LineBreakTest.txt": {
+      "sha256": "910759a611a479f37df4f535d2e64d7589be3c5ac5f7491cf1fb4fa4cdb211e9",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/auxiliary/LineBreakTest.txt"
+    },
     "auxiliary/SentenceBreakProperty.txt": {
       "sha256": "20aab5eca3842c7a27cc6756d74488a4a5f744c8dca2948ec1128f26a60d1f79",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/auxiliary/SentenceBreakProperty.txt"
@@ -314,6 +318,10 @@
       "sha256": "e2d134d2c52919bace503ebb6a551c1855fe1a1faec18478c78fff254a1793ec",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/auxiliary/GraphemeBreakTest.txt"
     },
+    "auxiliary/LineBreakTest.txt": {
+      "sha256": "e69884e0dde6a8724873f885d68c52dc14518abf9ae4ca9e2283b8773db3b752",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/auxiliary/LineBreakTest.txt"
+    },
     "auxiliary/SentenceBreakProperty.txt": {
       "sha256": "871c0c985ad95125e25b302414065a10839d068970bceb383ecec138f22a0a18",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/auxiliary/SentenceBreakProperty.txt"
@@ -511,6 +519,10 @@
     "auxiliary/GraphemeBreakTest.txt": {
       "sha256": "b0cf047ee94485bbdc846de2b902f5f8a815f6b674f9d04223cddadd91c9df31",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/auxiliary/GraphemeBreakTest.txt"
+    },
+    "auxiliary/LineBreakTest.txt": {
+      "sha256": "fd9ff9eca411080085b41471bba79ae19d9db2e16924f9770b8509f1affd3f95",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/auxiliary/LineBreakTest.txt"
     },
     "auxiliary/SentenceBreakProperty.txt": {
       "sha256": "0ac10c9d6dca3b33ac695ff0968f26356465a51626950c463b3dce8fa07e61cc",

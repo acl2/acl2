@@ -172,7 +172,15 @@ What is read, and how:
   * GraphemeBreakTest.txt, WordBreakTest.txt and SentenceBreakTest.txt
     are written with, for each line, the rules that its comment gives
     for the positions inside its string; the script checks that they
-    agree with the breaks of the line.
+    agree with the breaks of the line.  LineBreakTest.txt is written
+    with the rules and also with the breaks, because two rules of UAX
+    #14 can break or not; the script checks that the other rules agree
+    with the breaks.  Its first lines test the pairs of a list of
+    samples in four forms: the book writes the samples and the rules
+    and the breaks of those lines, and the other lines in full.  The
+    book of a later version writes each of these three tables as the
+    table of the version before it, as edits of it (lines kept, lines
+    dropped, lines added) if they change few lines, or in full.
   * The lines of NormalizationTest.txt are written in full for the
     lowest version only.  The book of a later version writes each part
     as edits of the lines of the same part of the version before it
@@ -186,6 +194,7 @@ import json
 import math
 import re
 import sys
+import textwrap
 import urllib.request
 from pathlib import Path
 
@@ -228,6 +237,7 @@ UCD_FILES = {
     "auxiliary/WordBreakTest.txt": True,
     "auxiliary/SentenceBreakProperty.txt": True,
     "auxiliary/SentenceBreakTest.txt": True,
+    "auxiliary/LineBreakTest.txt": True,
     "SpecialCasing.txt": True,
     "CaseFolding.txt": True,
     "HangulSyllableType.txt": True,
@@ -396,6 +406,58 @@ SENTENCE_BREAK_RULES = {"3.0": "sb3", "4.0": "sb4", "5.0": "sb5",
 
 # The rules that break.
 SENTENCE_BREAKING_RULES = {"sb4", "sb11"}
+
+# The rules of UAX #14, Section 6, as numbered in the comments of
+# LineBreakTest.txt, for the positions inside a string: the tenths give
+# the letter of a rule, so that 21.1 is LB21a, and the hundredths the
+# lines of a rule, so that 21.01 to 21.05 are lines of LB21.  The lines
+# of LB25 go up to 25.15.  In 16.0.0, LB12a has three lines, numbered
+# 12.1, 12.2 and 12.3; 30.13 is the line of LB30a that allows a break;
+# and the last rule, LB31, is 999.0 up to 17.0.0 and 31.01 or 31.02 from
+# 18.0.0 on.
+LINE_BREAK_RULES = {
+    "4.0": "lb4",
+    "5.01": "lb5", "5.02": "lb5", "5.03": "lb5", "5.04": "lb5",
+    "6.0": "lb6",
+    "7.01": "lb7", "7.02": "lb7",
+    "8.0": "lb8", "8.1": "lb8a",
+    "9.0": "lb9",
+    "11.01": "lb11", "11.02": "lb11",
+    "12.0": "lb12", "12.1": "lb12a", "12.2": "lb12a", "12.3": "lb12a",
+    "13.01": "lb13", "13.02": "lb13", "13.03": "lb13", "13.04": "lb13",
+    "14.0": "lb14",
+    "15.11": "lb15a", "15.21": "lb15b", "15.3": "lb15c", "15.4": "lb15d",
+    "16.0": "lb16",
+    "17.0": "lb17",
+    "18.0": "lb18",
+    "19.01": "lb19", "19.02": "lb19",
+    "19.1": "lb19a", "19.11": "lb19a", "19.12": "lb19a", "19.13": "lb19a",
+    "20.01": "lb20", "20.02": "lb20", "20.1": "lb20a",
+    "21.01": "lb21", "21.02": "lb21", "21.03": "lb21", "21.04": "lb21",
+    "21.05": "lb21", "21.1": "lb21a", "21.2": "lb21b",
+    "22.0": "lb22",
+    "23.02": "lb23", "23.03": "lb23", "23.12": "lb23a", "23.13": "lb23a",
+    "24.02": "lb24", "24.03": "lb24",
+    "25.01": "lb25", "25.02": "lb25", "25.03": "lb25", "25.04": "lb25",
+    "25.05": "lb25", "25.06": "lb25", "25.07": "lb25", "25.08": "lb25",
+    "25.09": "lb25", "25.1": "lb25", "25.11": "lb25", "25.12": "lb25",
+    "25.13": "lb25", "25.14": "lb25", "25.15": "lb25",
+    "26.01": "lb26", "26.02": "lb26", "26.03": "lb26",
+    "27.01": "lb27", "27.02": "lb27",
+    "28.0": "lb28",
+    "28.11": "lb28a", "28.12": "lb28a", "28.13": "lb28a", "28.14": "lb28a",
+    "29.0": "lb29",
+    "30.01": "lb30", "30.02": "lb30",
+    "30.11": "lb30a", "30.12": "lb30a", "30.13": "lb30a",
+    "30.21": "lb30b", "30.22": "lb30b",
+    "999.0": "lb31", "31.01": "lb31", "31.02": "lb31"}
+
+# The rules that always allow a break or make a mandatory one, and those
+# that may or may not: LB5 makes a mandatory break, except between CR and
+# LF, and LB30a allows a break after an even number of RI.  The other
+# rules never break.
+LINE_BREAKING_RULES = {"lb4", "lb8", "lb15c", "lb18", "lb20", "lb31"}
+LINE_BREAKING_OR_NOT_RULES = {"lb5", "lb30a"}
 
 GENERAL_CATEGORIES = ["Lu", "Ll", "Lt", "Lm", "Lo",
                       "Mn", "Mc", "Me",
@@ -3353,18 +3415,459 @@ def book_sentence_break_test(version, sources):
         "SB4 and SB11", "SB1 and SB2")
 
 
-def normalization_test_edits(old, new):
-    """The edits that turn the list OLD of test lines into the list NEW,
-    in the order in which they are applied: ("keep", n) and ("drop", n)
-    for the next n lines of OLD, and ("add", lines).  The lines of OLD
-    that are left after the last edit are kept.
+def parse_line_break_test(source):
+    """The lines of LineBreakTest.txt, in order: for each line, the code
+    points of its string, the rules that its comment gives for the
+    positions inside the string, the positions inside the string where
+    the line breaks, and what the comment gives for its first code point:
+    its name and, in parentheses, its properties."""
+    tests = []
+    for number, line in enumerate(source.lines, start=1):
+        where = "%s:%d" % (source.relpath, number)
+        if not line.strip() or line.startswith("#"):
+            continue
+        if "#" not in line:
+            die("%s: no comment with the rules" % where)
+        data, comment = line.split("#", 1)
+        tokens = data.split()
+        if len(tokens) < 3 or len(tokens) % 2 == 0 \
+           or tokens[0] != "\u00d7" or tokens[-1] != "\u00f7":
+            die("%s: not a string between no break and a break" % where)
+        cps = tuple(int(t, 16) for t in tokens[1::2])
+        marks = tokens[2:-1:2]
+        numbers = re.findall(r"\[([0-9.]+)\]", comment)
+        # The start and the end of the string are [0.3] and [0.3] up to
+        # Unicode 17.0.0, and [2.0] and [3.0] from 18.0.0 on.
+        if len(numbers) != len(cps) + 1 \
+           or numbers[0] not in ("0.2", "0.3", "2.0") \
+           or numbers[-1] not in ("0.3", "3.0"):
+            die("%s: the rules in the comment do not fit the string"
+                % where)
+        rules = []
+        breaks = []
+        for position, (mark, n) in enumerate(zip(marks, numbers[1:-1]),
+                                             start=1):
+            if n not in LINE_BREAK_RULES or mark not in "\u00f7\u00d7":
+                die("%s: unknown rule %s or mark %s" % (where, n, mark))
+            rule = LINE_BREAK_RULES[n]
+            if rule not in LINE_BREAKING_OR_NOT_RULES \
+               and (mark == "\u00f7") != (rule in LINE_BREAKING_RULES):
+                die("%s: the mark does not fit rule %s" % (where, n))
+            rules.append(rule)
+            if mark == "\u00f7":
+                breaks.append(position)
+        first = re.match(r"\s*\u00d7 \[[0-9.]+\] ([^\u00d7\u00f7]+?)"
+                         r" [\u00d7\u00f7] \[", comment)
+        if not first or not first.group(1).isascii():
+            die("%s: the comment does not name the first code point"
+                % where)
+        tests.append((cps, tuple(rules), tuple(breaks), first.group(1)))
+    return tests
 
-    The lists are walked together.  Where the next lines are the same,
-    the line is kept.  Otherwise the next line of OLD is dropped if it
-    does not come later in NEW, or else the next line of NEW is added
-    if it does not come later in OLD, or else the line of OLD is dropped.
+
+def line_break_test_pair_strings(samples):
+    """The strings of the lines of LineBreakTest.txt that test the pairs
+    of SAMPLES, in file order: for each sample X and each sample Y, in the
+    order of SAMPLES, X Y, X SP Y, X U+0308 Y and X U+0308 SP Y."""
+    return [string for x in samples for y in samples
+            for string in ((x, y), (x, 0x20, y), (x, 0x308, y),
+                           (x, 0x308, 0x20, y))]
+
+
+def line_break_test_samples(tests, where):
+    """The samples whose pairs the first lines of LineBreakTest.txt
+    test, as line_break_test_pair_strings says."""
+    count = 0
+    while count < len(tests) and tests[count][0][0] == tests[0][0][0]:
+        count += 1
+    samples = tuple(tests[at][0][1] for at in range(0, count, 4))
+    n = len(samples)
+    if (count != 4 * n or len(set(samples)) != n or 4 * n * n > len(tests)
+            or line_break_test_pair_strings(samples)
+            != [test[0] for test in tests[:4 * n * n]]):
+        die("%s: the first lines do not test the pairs of samples" % where)
+    return samples
+
+
+def positional_edits(old, new):
+    """The edits, as list_edits gives them, that turn the list OLD into
+    the list NEW of the same length: each run of items that differ is
+    dropped, and the items of NEW are added in its place."""
+    edits = []
+    at = 0
+    while at < len(new):
+        end = at
+        while end < len(new) and old[end] == new[end]:
+            end += 1
+        if end > at and end < len(new):
+            edits.append(("keep", end - at))
+        at = end
+        while end < len(new) and old[end] != new[end]:
+            end += 1
+        if end > at:
+            edits.append(("drop", end - at))
+            edits.append(("add", list(new[at:end])))
+        at = end
+    return edits
+
+
+def edits_changes(edits):
+    """How many items the edits EDITS drop and add."""
+    return sum(value if kind == "drop" else len(value)
+               for kind, value in edits if kind != "keep")
+
+
+SEXP_TOKEN_RE = re.compile(r"\s+|;[^\n]*|[()']|[^\s()';]+")
+
+
+def parse_sexp(text):
+    """The s-expression TEXT, as this script writes it in the books of
+    the line breaking test, as Python values: a list for a list, a number
+    for a number in hex (#x) or in decimal, ["quote", x] for 'x, and a
+    string for any other atom."""
+    tokens = [token for token in SEXP_TOKEN_RE.findall(text)
+              if not token.isspace() and not token.startswith(";")]
+    at = 0
+
+    def read():
+        nonlocal at
+        if at == len(tokens):
+            die("unbalanced parentheses in a generated book")
+        token = tokens[at]
+        at += 1
+        if token == "(":
+            items = []
+            while at < len(tokens) and tokens[at] != ")":
+                items.append(read())
+            at += 1
+            return items
+        if token == "'":
+            return ["quote", read()]
+        if token == ")":
+            die("unbalanced parentheses in a generated book")
+        if re.fullmatch(r"#x[0-9A-F]+", token):
+            return int(token[2:], 16)
+        if re.fullmatch(r"[0-9]+", token):
+            return int(token)
+        return token
+
+    value = read()
+    if at != len(tokens):
+        die("unbalanced parentheses in a generated book")
+    return value
+
+
+LINE_BREAK_TEST_TABLES = ("samples", "pair-lines", "other-lines")
+
+
+def line_break_test_item(value):
+    """An item of a table of the line breaking test, read back: a tuple
+    for a list, and a rule without its colon."""
+    if isinstance(value, list):
+        return tuple(line_break_test_item(item) for item in value)
+    if isinstance(value, str):
+        if not re.fullmatch(r":lb[0-9]+[a-d]?", value):
+            die("%s is not a rule of the line breaking test" % value)
+        return value[1:]
+    return value
+
+
+def read_line_break_test_table(version, table):
+    """The table TABLE (one of LINE_BREAK_TEST_TABLES) of the line
+    breaking test of VERSION, as book_line_break_test makes it, read back
+    from its generated book and from those of the versions before it."""
+    text = generated_book_text(version, "line-break-test")
+    const = "*line-break-test-%s-v%s*" % (table, version)
+    form = constant_form(text, const) if text is not None else None
+    if form is None:
+        die("%s is missing: generate the books of Unicode %s first"
+            % (const, version))
+
+    def wrong():
+        die("%s of Unicode %s is not as this script writes it"
+            % (const, version))
+
+    def earlier(word):
+        match = (re.fullmatch(r"\*line-break-test-%s-v([0-9.]+)\*" % table,
+                              word) if isinstance(word, str) else None)
+        if not match:
+            wrong()
+        return read_line_break_test_table(match.group(1), table)
+
+    sexp = parse_sexp(form)
+    if len(sexp) != 3:
+        wrong()
+    value = sexp[2]
+    if isinstance(value, str):
+        return earlier(value)
+    if value[0] == "quote":
+        return list(line_break_test_item(item) for item in value[1])
+    if (value[0] != "line-break-test-apply-edits" or len(value) != 3
+            or not isinstance(value[1], list) or value[1][0] != "list"):
+        wrong()
+    edits = []
+    for edit in value[1][1:]:
+        if edit[0] in ("line-break-test-edit-keep",
+                       "line-break-test-edit-drop"):
+            edits.append((edit[0][len("line-break-test-edit-"):], edit[1]))
+        elif (edit[0] == "line-break-test-edit-add"
+              and isinstance(edit[1], list) and edit[1][0] == "quote"):
+            edits.append(("add", [line_break_test_item(item)
+                                  for item in edit[1][1]]))
+        else:
+            wrong()
+    return apply_list_edits(edits, earlier(value[2]))
+
+
+def line_break_test_entry(rules, breaks):
+    """The text of the rules and the breaks of a line."""
+    return "((%s) (%s))" % (" ".join(":" + r for r in rules),
+                             " ".join(str(b) for b in breaks))
+
+
+def line_break_test_line_texts(line, head, indent, close=""):
+    """The lines of text of a line of the test, followed by CLOSE, the
+    first one starting with HEAD and the others with INDENT spaces: the
+    code points, the rules and the breaks, each on as many lines as they
+    take, unless the whole line fits on one."""
+    cps, rules, breaks = line
+    text = "(%s)" % " ".join(hexcp(cp) for cp in cps)
+    whole = (head + "(" + text + " " + line_break_test_entry(rules, breaks)[1:]
+             + close)
+    if len(whole) <= 79:
+        return [whole]
+    texts = []
+    for words, start, end in [
+            ([hexcp(cp) for cp in cps], head + "((", ")"),
+            ([":" + r for r in rules], " " * indent + " (", ")"),
+            ([str(b) for b in breaks] or [""], " " * indent + " (",
+             "))" + close)]:
+        current = start + words[0]
+        for word in words[1:]:
+            if len(current) + 1 + len(word) + len(end) > 79:
+                texts.append(current)
+                current = " " * len(start) + word
+            else:
+                current += " " + word
+        texts.append(current + end)
+    return texts
+
+
+def wrapped_words(indent, words):
+    """WORDS separated by spaces on lines of at most 79 characters that
+    start with INDENT."""
+    texts = []
+    current = indent + words[0]
+    for word in words[1:]:
+        if len(current) + 1 + len(word) > 79:
+            texts.append(current)
+            current = indent + word
+        else:
+            current += " " + word
+    texts.append(current)
+    return texts
+
+
+def write_line_break_test_table(book, version, table, items, samples,
+                                names):
+    """Emit the table TABLE of the line breaking test of VERSION in full:
+    the quoted list of ITEMS.  SAMPLES and NAMES are the samples of the
+    version and what the file gives for them."""
+    book.lines.append("(defconst *line-break-test-%s-v%s*" % (table, version))
+    if table == "samples":
+        for at, (cp, name) in enumerate(zip(samples, names)):
+            head = "  '(" if at == 0 else "    "
+            item = hexcp(cp) + ("))" if at == len(samples) - 1 else "")
+            line = "%s%s ; %s" % (head, item, name)
+            if len(line) > 79:
+                if len(head + "; " + name) > 79:
+                    die("the name of sample %s is too long" % hexcp(cp))
+                book.lines.append(" " * len(head) + "; " + name)
+                line = head + item
+            book.lines.append(line)
+    elif table == "pair-lines":
+        n = len(samples)
+        for i, x in enumerate(samples):
+            book.lines.append(("  '(" if i == 0 else "    ")
+                              + "; X = " + hexcp(x))
+            for j in range(n):
+                words = [line_break_test_entry(*items[4 * (n * i + j) + k])
+                         for k in range(4)]
+                if i == j == n - 1:
+                    words[-1] += "))"
+                book.lines.extend(wrapped_words("    ", words))
+    else:
+        for at, line in enumerate(items):
+            book.lines.extend(line_break_test_line_texts(
+                line, "  '(" if at == 0 else "    ", 4,
+                "))" if at == len(items) - 1 else ""))
+
+
+def write_line_break_test_edits(book, version, before, table, edits,
+                                samples):
+    """Emit the table TABLE of the line breaking test of VERSION as the
+    edits EDITS of the same table of the version BEFORE.  For the lines
+    that test pairs, SAMPLES are the samples of VERSION, and a comment
+    gives the string of each line that the edits add."""
+    book.lines.append("(defconst *line-break-test-%s-v%s*" % (table, version))
+    book.lines.append("  (line-break-test-apply-edits")
+    strings = line_break_test_pair_strings(samples)
+    position = 0  # in the new table
+    for at, (kind, value) in enumerate(edits):
+        head = "   (list " if at == 0 else "         "
+        last = ")" if at == len(edits) - 1 else ""
+        if kind != "add":
+            book.lines.append("%s(line-break-test-edit-%s %d)%s"
+                              % (head, kind, value, last))
+            if kind == "keep":
+                position += value
+            continue
+        book.lines.append(head + "(line-break-test-edit-add")
+        for number, item in enumerate(value):
+            start = "          '(" if number == 0 else "            "
+            close = "))" + last if number == len(value) - 1 else ""
+            if table == "pair-lines":
+                book.lines.append(start + "; " + " ".join(
+                    hexcp(cp) for cp in strings[position]))
+                book.lines.append("            "
+                                  + line_break_test_entry(*item) + close)
+            else:
+                book.lines.extend(line_break_test_line_texts(
+                    item, start, 12, close))
+            position += 1
+    book.lines.append("   *line-break-test-%s-v%s*))" % (table, before))
+
+
+def book_line_break_test(version, sources):
+    """The book of LineBreakTest.txt: the samples whose pairs its first
+    lines test, the rules and the breaks of those lines, and its other
+    lines in full."""
+    source = sources["auxiliary/LineBreakTest.txt"]
+    tests = parse_line_break_test(source)
+    samples = line_break_test_samples(tests, source.relpath)
+    n = len(samples)
+    names = [tests[4 * n * i][3] for i in range(n)]
+    new = {"samples": list(samples),
+           "pair-lines": [(rules, breaks)
+                          for _, rules, breaks, _ in tests[:4 * n * n]],
+           "other-lines": [(cps, rules, breaks)
+                           for cps, rules, breaks, _ in tests[4 * n * n:]]}
+    before = previous_version(version)
+    ways = {}  # for each table: "full", "same", or a list of edits
+    for table in LINE_BREAK_TEST_TABLES:
+        old = (read_line_break_test_table(before, table)
+               if before is not None else None)
+        if old is None:
+            ways[table] = "full"
+        elif old == new[table]:
+            ways[table] = "same"
+        elif table == "samples" or (
+                table == "pair-lines"
+                and len(read_line_break_test_table(before, "samples")) != n):
+            ways[table] = "full"
+        else:
+            edits = (positional_edits(old, new[table])
+                     if table == "pair-lines"
+                     else list_edits(old, new[table]))
+            if apply_list_edits(edits, old) != new[table]:
+                die("the edits of the %s of Unicode %s do not give them"
+                    % (table, version))
+            ways[table] = (edits
+                           if few_changes(edits_changes(edits),
+                                          len(new[table]))
+                           else "full")
+    includes = []
+    if any(isinstance(way, list) for way in ways.values()):
+        includes.append("tests/line-break-test-edits")
+    if any(way != "full" for way in ways.values()):
+        includes.append("data/v%s/line-break-test" % before)
+    book = Book(version, "line-break-test",
+                "The test of the line breaking algorithm,"
+                " auxiliary/LineBreakTest.txt.",
+                [source], includes, [])
+    paragraphs = [
+        "The lines of the file, in order.  Each line has the code points of"
+        " a string, the rules of UAX~#14, Section~6, that its comment gives"
+        " for the positions inside the string, from left to right, and the"
+        " positions inside the string where the line breaks, each given by"
+        " the number of code points before it.  The rules LB4, LB8, LB15c,"
+        " LB18, LB20 and LB31 break, LB5 and LB30a break or not, and the"
+        " others do not; this script checks it.  The string of a line is"
+        " never empty; it has no break at its start and a break at its end"
+        " (rules LB2 and LB3).  %d lines in all." % len(tests),
+        "The first %d lines test the pairs of %d samples: for each sample X"
+        " and each sample Y, in the order of the samples, the strings"
+        " X~Y, X~SP~Y, X~U+0308~Y and X~U+0308~SP~Y, in this order, where SP"
+        " is U+0020~SPACE.  The constants below give the samples, the rules"
+        " and the breaks of these lines, in file order, and the %d lines after"
+        " them in full.  The book ../../tests/line-break-test runs the test."
+        % (4 * n * n, n, len(new["other-lines"]))]
+    if ways["samples"] == "full":
+        paragraphs.append(
+            "In the list of the samples, the comment of each sample is what"
+            " the file gives for it: its name and, in parentheses, its"
+            " Line_Break value and other properties.")
+    what = {"samples": "The samples",
+            "pair-lines": "The rules and the breaks of the lines that test"
+                          " the pairs",
+            "other-lines": "The other lines"}
+    for table in LINE_BREAK_TEST_TABLES:
+        way = ways[table]
+        if way == "same":
+            paragraphs.append("%s are those of Unicode %s."
+                              % (what[table], before))
+        elif way != "full":
+            dropped = sum(v for k, v in way if k == "drop")
+            added = sum(len(v) for k, v in way if k == "add")
+            counts = " and ".join(
+                ["drop " + count_of(dropped, "line")] * (dropped > 0)
+                + ["add " + count_of(added, "line")] * (added > 0))
+            paragraphs.append(
+                "%s are those of Unicode %s, which are in the book"
+                " ../v%s/line-break-test, with edits that keep the next"
+                " lines, that drop the next lines and that add lines,"
+                " applied in order by the function"
+                " line-break-test-apply-edits; the lines after the last edit"
+                " are kept.  The edits %s."
+                % (what[table], before, before, counts))
+    for at, paragraph in enumerate(paragraphs):
+        if at > 0:
+            book.comment()
+        # A tilde is a space at which a line does not end.
+        book.comment(textwrap.fill(paragraph, width=75,
+                                   break_long_words=False,
+                                   break_on_hyphens=False).replace("~", " "))
+    book.blank()
+    for table in LINE_BREAK_TEST_TABLES:
+        way = ways[table]
+        if way == "same":
+            book.same_as("*line-break-test-%s-v%s*" % (table, version),
+                         "line-break-test-" + table, before)
+        elif way == "full":
+            write_line_break_test_table(book, version, table, new[table],
+                                        samples, names)
+        else:
+            write_line_break_test_edits(book, version, before, table, way,
+                                        samples)
+        book.blank()
+    for table in LINE_BREAK_TEST_TABLES:
+        book.assert_equal("(len *line-break-test-%s-v%s*)" % (table, version),
+                          len(new[table]))
+    return book
+
+
+def list_edits(old, new):
+    """The edits that turn the list OLD into the list NEW, in the order
+    in which they are applied: ("keep", n) and ("drop", n) for the next
+    n items of OLD, and ("add", items).  The items of OLD that are left
+    after the last edit are kept.
+
+    The lists are walked together.  Where the next items are the same,
+    the item is kept.  Otherwise the next item of OLD is dropped if it
+    does not come later in NEW, or else the next item of NEW is added
+    if it does not come later in OLD, or else the item of OLD is dropped.
     """
-    left_old, left_new = {}, {}  # how many times a line is still to come
+    left_old, left_new = {}, {}  # how many times an item is still to come
     for line in old:
         left_old[line] = left_old.get(line, 0) + 1
     for line in new:
@@ -3401,8 +3904,9 @@ def normalization_test_edits(old, new):
     return edits
 
 
-def apply_normalization_test_edits(edits, old):
-    """What the ACL2 function normalization-test-apply-edits does."""
+def apply_list_edits(edits, old):
+    """What the ACL2 functions normalization-test-apply-edits and
+    line-break-test-apply-edits do."""
     new = []
     i = 0
     for kind, value in edits:
@@ -3487,7 +3991,7 @@ def read_normalization_test(version):
                in read_normalization_test(before.group(1))]
         for number, edits in enumerate(
                 normalization_test_edit_lists(edits_form)):
-            result.append((number, apply_normalization_test_edits(
+            result.append((number, apply_list_edits(
                 edits, old[number] if number < len(old) else [])))
     # the book asserts the number of lines of each part
     counts = re.findall(
@@ -3788,10 +4292,10 @@ def book_normalization_test(version, sources):
             die("the parts of NormalizationTest.txt are not numbered"
                 " 0, 1, 2 and so on")
         old = dict(old_parts)
-        edits = {number: normalization_test_edits(old.get(number, []), tests)
+        edits = {number: list_edits(old.get(number, []), tests)
                  for number, tests in parts}
         for number, tests in parts:
-            if apply_normalization_test_edits(
+            if apply_list_edits(
                     edits[number], old.get(number, [])) != tests:
                 die("the edits of part %d do not give its lines" % number)
     book = Book(version, "normalization-test",
@@ -4863,6 +5367,7 @@ BOOKS = [book_derived_core_properties,
          book_word_break_test,
          book_sentence_break_property,
          book_sentence_break_test,
+         book_line_break_test,
          book_hangul_syllable_type,
          book_indic_syllabic_category,
          book_east_asian_width,
