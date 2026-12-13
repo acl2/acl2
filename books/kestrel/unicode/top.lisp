@@ -174,6 +174,10 @@
 (include-book "line-break")
 (include-book "line-breaking")
 (include-book "line-breaking-grapheme-clusters")
+(include-book "idna-status-tables")
+(include-book "idna-mapping-table")
+(include-book "punycode")
+(include-book "idna")
 (include-book "vertical-orientation-tables")
 (include-book "vertical-orientation")
 (include-book "grapheme-link")
@@ -668,6 +672,20 @@
       and two rules derived from it:
       see @(see bidi-rule).")
     (xdoc::li
+     "Unicode IDNA Compatibility Processing [UTS #46],
+      which maps and checks domain names:
+      the IDNA Mapping Table, Punycode [RFC 3492],
+      the processing of [UTS #46, Section 4] with its validity criteria,
+      ToUnicode and ToASCII,
+      checked against the whole test file of [UTS #46];
+      with the proofs that the errors of the rules CONTEXTJ
+      and of the Bidi Rule are recorded exactly when these rules fail,
+      that ToASCII gives a string of ASCII
+      unless it records the error of Punycode,
+      and that the option @('IgnoreInvalidPunycode') changes neither
+      the output nor whether there is an error:
+      see @(see idna).")
+    (xdoc::li
      "The emoji properties and the regional indicators:
       see @(see emoji).")
     (xdoc::li
@@ -1078,6 +1096,19 @@
       @('combining-classes'), @('indic-syllabic-category'),
       @('scripts'), @('normalization') and @('identifier-status').")
     (xdoc::li
+     "@('kestrel/unicode/punycode')
+      for @(tsee punycode-encode) and @(tsee punycode-decode),
+      which loads only @('code-points') of this library;
+      @('kestrel/unicode/idna-mapping-table')
+      for @(tsee code-point-idna-status)
+      and @(tsee code-point-idna-mapping),
+      which loads @('nfkc-case-folding') and @('bidi-controls');
+      @('kestrel/unicode/idna')
+      for @(tsee idna-to-unicode) and @(tsee idna-to-ascii),
+      which loads @('idna-mapping-table'), @('punycode'),
+      @('normalization'), @('bidi-rule')
+      and @('joining-control-contexts').")
+    (xdoc::li
      "@('kestrel/unicode/lowercase'), @('kestrel/unicode/uppercase'),
       @('kestrel/unicode/alphabetic'), @('kestrel/unicode/cased')
       and @('kestrel/unicode/case-ignorable')
@@ -1462,7 +1493,8 @@
      of the Unicode Character Database,
      the conformance tests of the bidirectional algorithm,
      and the tests of the grapheme clusters, of the word boundaries,
-     of the sentence boundaries and of the line breaking algorithm,
+     of the sentence boundaries, of the line breaking algorithm
+     and of Unicode IDNA Compatibility Processing,
      for each supported version.
      In addition, the results of the functions of this library
      on every code point have been compared with those of
@@ -1500,6 +1532,8 @@
      with those of the ICU library,
      the break opportunities of random strings
      with those of the ICU library and of the ICU4X library,
+     ToUnicode and ToASCII of random domain names
+     with those of the ICU library,
      three classes of the regular expressions of Python
      with what they are in terms of the properties,
      and the encoders and decoders of UTF-16 and UTF-32
@@ -1529,6 +1563,8 @@
      and [UTS #55] is Unicode Source Code Handling.
      [RFC n] refers to the Request for Comments with that number,
      of the Internet Engineering Task Force:
+     [RFC 3492] is Punycode: A Bootstring encoding of Unicode
+     for Internationalized Domain Names in Applications (IDNA),
      [RFC 5892] is The Unicode Code Points
      and Internationalized Domain Names for Applications (IDNA),
      and [RFC 5893] is Right-to-Left Scripts
@@ -1641,6 +1677,7 @@
                     restriction-level-detection
                     potential-mixed-script-confusables
                     joining-control-contexts
+                    idna
                     identifier-word-boundaries
                     scripts
                     pattern-white-space
@@ -1729,8 +1766,9 @@
       @(see sentence-break-tables),
       @(see hangul-syllable-type-tables),
       @(see indic-syllabic-category-tables),
-      @(see east-asian-width-tables)
-      and @(see joining-type-tables)."))
+      @(see east-asian-width-tables),
+      @(see joining-type-tables)
+      and @(see idna-status-tables)."))
    (xdoc::p
     "The emoji sequences and the variation sequences
      are lists of lists of code points:
@@ -1813,4 +1851,5 @@
                     joining-group-tables
                     line-break-tables
                     vertical-orientation-tables
+                    idna-status-tables
                     name-tables))

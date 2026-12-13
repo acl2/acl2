@@ -180,6 +180,14 @@
       "sha256": "00b43cc5c9b86a834f82389c4537f103e652821387daa556f0bd220f6c23007e",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/extracted/DerivedNumericValues.txt"
     },
+    "idna/IdnaMappingTable.txt": {
+      "sha256": "6db2ef4ed35f3b3de74ebc2e00404a9607f76d499f576b8d4043cf14f1ed175c",
+      "url": "https://www.unicode.org/Public/idna/16.0.0/IdnaMappingTable.txt"
+    },
+    "idna/IdnaTestV2.txt": {
+      "sha256": "ffcf59f6e97d765caa5ac8315e9511ba3b42955a554cbc431e4c016f20d25ca9",
+      "url": "https://www.unicode.org/Public/idna/16.0.0/IdnaTestV2.txt"
+    },
     "security/IdentifierStatus.txt": {
       "sha256": "c6108ca140e054b55a5b0378e7ebed8b1ef0e846251f6195361bc9af8ffc61b1",
       "url": "https://www.unicode.org/Public/security/16.0.0/IdentifierStatus.txt"
@@ -382,6 +390,14 @@
       "sha256": "139b976bdc288be01c80f018523da769cf2845109b5a7f0f8a432db64bfedcfa",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/extracted/DerivedNumericValues.txt"
     },
+    "idna/IdnaMappingTable.txt": {
+      "sha256": "87f05505dc026fdb2bff16132bdc68a8014675836882a9a2b1844540ad3be382",
+      "url": "https://www.unicode.org/Public/17.0.0/idna/IdnaMappingTable.txt"
+    },
+    "idna/IdnaTestV2.txt": {
+      "sha256": "beb5d0be20e896189b03209a82fdc34f06351502bbd4b8e2523583fc2954d9cf",
+      "url": "https://www.unicode.org/Public/17.0.0/idna/IdnaTestV2.txt"
+    },
     "security/IdentifierStatus.txt": {
       "sha256": "617228a16da13850bf8af28b6cd08f5e9b6595d2eb60404fe6eee2c85b4e4a35",
       "url": "https://www.unicode.org/Public/17.0.0/security/IdentifierStatus.txt"
@@ -583,6 +599,14 @@
     "extracted/DerivedNumericValues.txt": {
       "sha256": "c84f084f83ec6852e1db6e7ef15f340a3af2df8cf0c386ac0d076c2cebd189e6",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/extracted/DerivedNumericValues.txt"
+    },
+    "idna/IdnaMappingTable.txt": {
+      "sha256": "a03b1eb38032268c696406a83f0972d6a815acd2c8d4151d42ec0fda70ffced1",
+      "url": "https://www.unicode.org/Public/18.0.0/idna/IdnaMappingTable.txt"
+    },
+    "idna/IdnaTestV2.txt": {
+      "sha256": "0236b75c5b20dfd857b3b5cf75509887959d6ab00d6c7bda9b7dc3df518c1fde",
+      "url": "https://www.unicode.org/Public/18.0.0/idna/IdnaTestV2.txt"
     },
     "security/IdentifierStatus.txt": {
       "sha256": "5863c7d99ca18f213c41c7318aa5528bebfb6d32ec0f1d5944e37192c119aebd",
