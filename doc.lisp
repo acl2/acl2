@@ -108065,6 +108065,15 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
   [30m[47msystem/tests/clausify-tautology-subsumption.lisp[0m[0m and
   [30m[47msystem/tests/guard-theorem-nontheorem.lisp[0m[0m.
 
+  Fixed a soundness bug in the translation of [30m[47m[loop$][0m[0m expressions where
+  the target of an [30m[47mAS[0m[0m clause, for example [30m[47m(f x)[0m[0m in [30m[47m(loop$ for x in
+  lst as y in (f x) ...)[0m[0m, used the iteration variable of another
+  clause, (here, [30m[47mx[0m[0m) instead of the variable of that name outside the
+  [30m[47mloop$[0m[0m.  The system now causes an error at translation time because
+  ACL2's semantics for such situations differs from CLTL's.  For an
+  example, see [community-book]
+  [30m[47msystem/tests/loop-as-target-scope.lisp[0m[0m.
+
   Fixed a soundness bug by eliminating tautologies and cleaning up
   double negations and duplicate literals.  For more details see
   [community-book] [30m[47msystem/tests/clean-clause-set-by-hint.lisp[0m[0m; also

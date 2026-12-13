@@ -24642,6 +24642,80 @@
                                                 See :DOC do-loop$."
                                                msg)))))))))))
 
+(defun all-vars-from-untranslated-term (x stobjs-out bindings
+                                          known-stobjs known-dfs flet-alist
+                                          cform ctx wrld state-vars)
+
+; This function just translates x and returns the free vars of the translation.
+; See chk-ivar-range-dependence for the motivation for this function.
+
+  (trans-er-let*
+   ((tterm (translate11 x nil stobjs-out bindings
+                        known-stobjs known-dfs flet-alist
+                        cform ctx wrld state-vars)))
+   (trans-value (all-vars tterm))))
+
+(defun chk-ivar-range-dependence (tvsts ivars x
+                                        stobjs-out bindings
+                                        known-stobjs known-dfs flet-alist
+                                        cform ctx wrld state-vars)
+
+; Tvsts is a list of 4-tuples, (vi type-spec type-guard target-thing), and go
+; read the comment in translate-vsts for a precise description!  But in this
+; code we're only interested in the iteration variable, vi, of each 4-tuple and
+; the corresponding target-thing, which is of one of the forms (IN ...), (ON
+; ...), or (FROM-TO-BY ...).  The elipses are untranslated terms and we need to
+; compute their free-variables.  We do that by translating them and applying
+; all-vars, as shown in all-vars-from-untranslated-term.  Note that we do not
+; keep the translation and instead just cause an error if we find the free vars
+; of any tvst target involves any iteration variables.  Otherwise, we just
+; return nil.  Thus, the translated targets are re-translated later when we
+; convert the loop$ to a loop$ scion call.  We decided it was cleaner to do it
+; this way than to try to save and re-use the translation.  The problem is that
+; by the time we do the second translation we have lost the correspondence
+; between the names of the iteration variables and the targets.  Besides, we do
+; not think AS clauses are that common and we only call this function if there
+; are AS clauses.
+
+
+  (cond
+   ((endp tvsts)
+    (trans-value nil))
+   (t (let* ((target (nth 3 (car tvsts)))
+
+; Range-term is an untranslated term!  We must translate it to find
+; its vars.
+             (range-term (case (car target)
+                           (IN (cadr target)) ; (IN x)
+                           (ON (cadr target)) ; (ON x)
+                           (& ; (FROM-TO-BY i j k) is actually a term
+                            target))))
+        (trans-er-let*
+         ((range-vars (all-vars-from-untranslated-term
+                       range-term
+                       stobjs-out bindings
+                       known-stobjs known-dfs flet-alist
+                       cform ctx wrld state-vars)))
+         (let ((int (intersection-eq (remove1-eq (car (car tvsts)) ivars)
+                                     range-vars)))
+           (cond
+            (int
+             (let* ((var1 (car int)) ; first ivar mentioned in other range
+                    (var2 (car (car tvsts))))
+               (trans-er+? cform x ctx
+                           "In the loop$ statement ~X01, the range of the ~
+                            iteration variable ~x2 depends on the iteration ~
+                            variable ~x3.  But ACL2 does not support this ~
+                            kind of dependency between iteration variables."
+                           x
+                           nil
+                           var2
+                           var1)))
+            (t (chk-ivar-range-dependence (cdr tvsts) ivars x
+                                          stobjs-out bindings
+                                          known-stobjs known-dfs flet-alist
+                                          cform ctx wrld state-vars)))))))))
+
 (defun translate11-loop$ (x stobjs-out bindings known-stobjs known-dfs
                             flet-alist cform ctx wrld state-vars)
 
@@ -24769,7 +24843,10 @@
 
 ; Recall that tvsts is a list of 4-tuples, (vi type-spec
 ; type-guard-wrt-LOOP$-IVARS target-thing), and go read the comment in
-; translate-vsts for a precise description!
+; translate-vsts for a precise description!  But of special note is that the
+; target-things contain UNtranslated forms and we will have to translate them
+; to find all the vars in them.  See the call of chk-ivar-range-dependence
+; below for that.
 
                 (df-vars ; ignored -- only error-checking here
                  (let ((vars (vars-of-type-double-float-in-var-tuples tvsts)))
@@ -24852,7 +24929,20 @@
                                   known-dfs
                                   nil ; flet-alist
                                   cform ctx wrld state-vars)
-                     (trans-value *nil*))))
+                     (trans-value *nil*)))
+                (temp
+                 (if (cdr tvsts) ; there is at least 1 AS clause
+                     (chk-ivar-range-dependence
+                      tvsts
+                      (strip-cars tvsts) ; iteration vars
+                      x ; original loop$ stmt
+                      stobjs-out-simple
+                      nil ; bindings
+                      nil ; known-stobjs
+                      known-dfs
+                      nil ; flet-alist
+                      cform ctx wrld state-vars)
+                     (trans-value nil))))
 
 ; Each of the calls of translate11 above uses bindings nil, so they're not
 ; sensitive to the input value of bindings.  If the xargs :loop$-recursion is t

@@ -111164,6 +111164,14 @@ it."
  @('system/tests/clausify-tautology-subsumption.lisp') and
  @('system/tests/guard-theorem-nontheorem.lisp').</p>
 
+ <p>Fixed a soundness bug in the translation of @(tsee loop$) expressions where
+ the target of an @('AS') clause, for example @('(f x)') in @('(loop$ for x in
+ lst as y in (f x) ...)'), used the iteration variable of another clause,
+ (here, @('x')) instead of the variable of that name outside the @('loop$').
+ The system now causes an error at translation time because ACL2's semantics
+ for such situations differs from CLTL's.  For an example, see @(see
+ community-book) @('system/tests/loop-as-target-scope.lisp').</p>
+
  <p>Fixed a soundness bug by eliminating tautologies and cleaning up double
  negations and duplicate literals.  For more details see @(see community-book)
  @('system/tests/clean-clause-set-by-hint.lisp'); also see
