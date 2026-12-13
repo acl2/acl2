@@ -518,7 +518,15 @@
       of the ligature ech yiwn;
       the titlecase of one segment of text, with its options
       for where the segment starts
-      and for whether the rest is made lowercase;
+      and for whether the rest is made lowercase,
+      which in Turkish and Azerbaijani keeps the dot above
+      a capital I at the start of the segment
+      where the rule of [Unicode] removes it,
+      with an example theorem on the two spellings
+      of the Turkish name of Istanbul,
+      which are canonically equivalent:
+      their titlecases of a segment are too,
+      and their titlecases by the rule of [Unicode] are not;
       and the case closure of a code point and of a string,
       with the proof that a code point is in the closure of another
       exactly when the two are different
@@ -1126,7 +1134,7 @@
       and @(tsee icu-string-case-closure),
       which loads @('tailored-case-conversions'), @('case-folding'),
       @('kestrel/unicode/simple-loose-matches'), @('decompositions'),
-      @('scripts') and @('general-category');
+      @('normalization'), @('scripts') and @('general-category');
       @('kestrel/unicode/property-aliases')
       for @(tsee property-with-loose-alias),
       @(tsee property-value-with-loose-alias)

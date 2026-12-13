@@ -450,7 +450,18 @@
     "Only F gets a titlecase mapping, and F is cased.
      So the titlecase mappings of the lines
      for U+0307 COMBINING DOT ABOVE, which is not cased, are not used:
-     see @(see tailored-case-conversion-examples)."))
+     see @(see tailored-case-conversion-examples).")
+   (xdoc::p
+    "In Turkish and Azerbaijani, the lowercase mapping
+     of U+0307 COMBINING DOT ABOVE after a capital I is empty.
+     So a word that starts with U+0049 LATIN CAPITAL LETTER I and U+0307
+     loses the dot, and starts with the capital I without a dot,
+     while the same word written with
+     U+0130 LATIN CAPITAL LETTER I WITH DOT ABOVE,
+     which is canonically equivalent, keeps its first letter.
+     The titlecase of a segment of [ICU4X]
+     keeps the dot after a capital I that starts the segment:
+     see @(see icu-case-conversions)."))
   (to-titlecase-for-language-from nil cps nil language ver)
   :hooks (:fix))
 

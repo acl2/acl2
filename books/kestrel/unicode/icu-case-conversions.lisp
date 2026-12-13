@@ -14,6 +14,7 @@
 (include-book "case-folding")
 (include-book "simple-loose-matches")
 (include-book "decompositions")
+(include-book "normalization")
 (include-book "combining-classes")
 (include-book "scripts")
 (include-book "general-category")
@@ -79,6 +80,28 @@
    (xdoc::p
     "The conversions to uppercase and to lowercase for a language
      are @(tsee icu-to-uppercase) and @(tsee icu-to-lowercase).")
+   (xdoc::p
+    "In Turkish and Azerbaijani, the titlecase of a segment
+     differs from the conversion to titlecase
+     of [Unicode, Section 3.13.2]
+     when the segment starts with U+0049 LATIN CAPITAL LETTER I
+     and U+0307 COMBINING DOT ABOVE,
+     which together are canonically equivalent to
+     U+0130 LATIN CAPITAL LETTER I WITH DOT ABOVE.
+     The rule of [Unicode] maps each character of a word
+     after the first cased one to its lowercase mapping,
+     and in these languages the lowercase mapping of U+0307
+     after a capital I is empty:
+     the dot is removed, and the word starts with
+     the capital I without a dot,
+     while the same word written with U+0130 keeps its first letter.
+     [ICU4X] keeps the dot after a capital I that starts the segment
+     (see @(tsee icu-title-lowercase-mapping)).
+     The theorem @('turkish-titlecase-canonical-equivalence-examples')
+     in @(see icu-case-conversion-examples)
+     shows both on the Turkish name of Istanbul.
+     For the implementations that follow each,
+     see @(see unicode-coverage).")
    (xdoc::p
     "The rules are those of the versions 2.3.0 and 2.4.0 of [ICU4X],
      whose data are for Unicode 17.0.0 and 18.0.0.
@@ -1426,6 +1449,23 @@
      tailored for Turkish (see @(tsee to-titlecase-for-language)),
      removes the dot of U+0049 and U+0307.")
    (xdoc::p
+    "The Turkish name of the city of Istanbul starts with
+     U+0130 LATIN CAPITAL LETTER I WITH DOT ABOVE,
+     whose canonical decomposition is U+0049 and U+0307,
+     so the name can be written in two ways
+     that are canonically equivalent.
+     The conversion to titlecase of [Unicode],
+     tailored for Turkish or for Azerbaijani,
+     leaves the name written with U+0130 as it is,
+     and turns the name written with U+0049 and U+0307
+     into a word that starts with U+0049 without the dot,
+     which is not canonically equivalent to the first:
+     its Turkish lowercase starts with
+     U+0131 LATIN SMALL LETTER DOTLESS I,
+     where that of the name starts with @('i').
+     The titlecase of a segment of [ICU4X]
+     leaves both spellings as they are.")
+   (xdoc::p
     "The case closure.
      The closure of the letter s has the letter S
      and U+017F LATIN SMALL LETTER LONG S;
@@ -1699,6 +1739,87 @@
                   '(#x0049))))
     :rule-classes nil
     :use turkish-titlecase-dot-above-examples-at-version-fix)
+
+  (defrulel turkish-titlecase-canonical-equivalence-examples-at-version-fix
+    (b* ((ver (version-fix ver))
+         (precomposed
+          '(#x0130 #x0073 #x0074 #x0061 #x006E #x0062 #x0075 #x006C))
+         (decomposed
+          '(#x0049 #x0307 #x0073 #x0074 #x0061 #x006E #x0062 #x0075 #x006C))
+         (dotless '(#x0049 #x0073 #x0074 #x0061 #x006E #x0062 #x0075 #x006C))
+         (turkish (casing-language-turkish))
+         (azerbaijani (casing-language-azerbaijani))
+         (icu-turkish (icu-case-language-special-casing turkish))
+         (icu-azerbaijani (icu-case-language-special-casing azerbaijani))
+         (auto (icu-leading-adjustment-auto)))
+      (and (canonical-equivalent-p precomposed decomposed ver)
+           (not (canonical-equivalent-p precomposed dotless ver))
+           (equal (to-titlecase-for-language precomposed turkish ver)
+                  precomposed)
+           (equal (to-titlecase-for-language decomposed turkish ver)
+                  dotless)
+           (equal (to-titlecase-for-language precomposed azerbaijani ver)
+                  precomposed)
+           (equal (to-titlecase-for-language decomposed azerbaijani ver)
+                  dotless)
+           (equal (icu-titlecase-segment precomposed icu-turkish auto t ver)
+                  precomposed)
+           (equal (icu-titlecase-segment decomposed icu-turkish auto t ver)
+                  decomposed)
+           (equal (icu-titlecase-segment
+                   precomposed icu-azerbaijani auto t ver)
+                  precomposed)
+           (equal (icu-titlecase-segment
+                   decomposed icu-azerbaijani auto t ver)
+                  decomposed)
+           (equal (to-lowercase-for-language precomposed turkish ver)
+                  '(#x0069 #x0073 #x0074 #x0061 #x006E #x0062 #x0075 #x006C))
+           (equal (to-lowercase-for-language decomposed turkish ver)
+                  '(#x0069 #x0073 #x0074 #x0061 #x006E #x0062 #x0075 #x006C))
+           (equal (to-lowercase-for-language dotless turkish ver)
+                  '(#x0131 #x0073 #x0074 #x0061 #x006E #x0062 #x0075 #x006C))))
+    :rule-classes nil
+    :enable version-fix-in-terms-of-version-case)
+
+  (defrule turkish-titlecase-canonical-equivalence-examples
+    (b* ((precomposed
+          '(#x0130 #x0073 #x0074 #x0061 #x006E #x0062 #x0075 #x006C))
+         (decomposed
+          '(#x0049 #x0307 #x0073 #x0074 #x0061 #x006E #x0062 #x0075 #x006C))
+         (dotless '(#x0049 #x0073 #x0074 #x0061 #x006E #x0062 #x0075 #x006C))
+         (turkish (casing-language-turkish))
+         (azerbaijani (casing-language-azerbaijani))
+         (icu-turkish (icu-case-language-special-casing turkish))
+         (icu-azerbaijani (icu-case-language-special-casing azerbaijani))
+         (auto (icu-leading-adjustment-auto)))
+      (and (canonical-equivalent-p precomposed decomposed ver)
+           (not (canonical-equivalent-p precomposed dotless ver))
+           (equal (to-titlecase-for-language precomposed turkish ver)
+                  precomposed)
+           (equal (to-titlecase-for-language decomposed turkish ver)
+                  dotless)
+           (equal (to-titlecase-for-language precomposed azerbaijani ver)
+                  precomposed)
+           (equal (to-titlecase-for-language decomposed azerbaijani ver)
+                  dotless)
+           (equal (icu-titlecase-segment precomposed icu-turkish auto t ver)
+                  precomposed)
+           (equal (icu-titlecase-segment decomposed icu-turkish auto t ver)
+                  decomposed)
+           (equal (icu-titlecase-segment
+                   precomposed icu-azerbaijani auto t ver)
+                  precomposed)
+           (equal (icu-titlecase-segment
+                   decomposed icu-azerbaijani auto t ver)
+                  decomposed)
+           (equal (to-lowercase-for-language precomposed turkish ver)
+                  '(#x0069 #x0073 #x0074 #x0061 #x006E #x0062 #x0075 #x006C))
+           (equal (to-lowercase-for-language decomposed turkish ver)
+                  '(#x0069 #x0073 #x0074 #x0061 #x006E #x0062 #x0075 #x006C))
+           (equal (to-lowercase-for-language dotless turkish ver)
+                  '(#x0131 #x0073 #x0074 #x0061 #x006E #x0062 #x0075 #x006C))))
+    :rule-classes nil
+    :use turkish-titlecase-canonical-equivalence-examples-at-version-fix)
 
   (defrulel icu-case-closure-examples-at-version-fix
     (b* ((ver (version-fix ver)))

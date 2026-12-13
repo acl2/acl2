@@ -275,7 +275,7 @@ validated.
 | `tailored-case-conversions` | The case conversions tailored for Lithuanian, Turkish and Azerbaijani, which are R1, R2 and R3 of the Standard, Section 3.13.2, with the lines of `SpecialCasing.txt` that have a language: `to-uppercase-for-language`, `to-lowercase-for-language` and `to-titlecase-for-language`, and the mappings of a character in its context (`uppercase-mapping-for-language` and the other two).  The proofs that the code points with a line are seven for Lithuanian and the same four for Turkish and for Azerbaijani (`tailored-code-points-values`), each with one line for its language; that a character that is not one of them has the default mappings, so that a string without them is converted as by default (`to-lowercase-for-language-when-not-tailored` and the other two); and that the conversions for Azerbaijani are those for Turkish (`to-lowercase-for-language-when-azerbaijani` and the other two). |
 | `case-folding` | `Simple_Case_Folding` and `Case_Folding` (`simple-case-folding` and `full-case-folding`), from `CaseFolding.txt`, and the case foldings of a string, `to-casefold` (toCasefold, the Standard, Section 3.13.3, R4) and `to-simple-casefold`.  The proofs, checked on every code point for each version, that the full case folding is the simple one when it is a single code point, that folding a folded string does not change it, that the case folding of the lowercase mapping of a code point is the case folding of the code point, and that so is that of its uppercase and titlecase mappings except for U+0131 LATIN SMALL LETTER DOTLESS I; so `to-lowercase` does not change the case folding of a string, and `to-uppercase` and `to-titlecase-word` do not change that of a string without U+0131. |
 | `turkic-case-folding` | The case foldings for Turkic languages, with the two lines of `CaseFolding.txt` that have the status `T` (`turkic-full-case-folding`, `turkic-simple-case-folding`, `to-turkic-casefold`, `to-turkic-simple-casefold`).  The proofs, checked on every code point for each version, that they are the default foldings but for U+0049 and U+0130, and that folding a folded string does not change it.  U+0130 and its canonical decomposition fold to strings that are not canonically equivalent (`turkic-case-folding-of-u+0130-examples`). |
-| `icu-case-conversions` | The case conversions of ICU4X (the crate `icu_casemap`, versions 2.3.0 and 2.4.0) that the Unicode Standard does not define.  The uppercase for Greek (`to-uppercase-greek`, `greek-uppercase-mapping`), which removes the accents, breathings and length marks of the Greek letters and keeps or adds a dialytika on an iota or an upsilon after a vowel whose accent is removed, with the classes of the Greek letters computed from `Script`, `General_Category` and the canonical decompositions (`code-point-greek-letter-class`).  The uppercase for Armenian (`to-uppercase-armenian`).  The conversions of a string for a language (`icu-to-uppercase`, `icu-to-lowercase`, with the type `icu-case-language`).  The titlecase of one segment of text (`icu-titlecase-segment`), with its two options: where the segment is taken to start (`icu-leading-adjustment`) and whether the rest is made lowercase; with the Dutch IJ (`dutch-ij-length`), the Armenian ligature (`icu-titlecase-mapping`), and U+0307 after a capital I that starts the segment, which ICU4X keeps in Turkish and Azerbaijani (`after-leading-capital-i-p`).  The case closure of a code point and of a string (`icu-case-closure-code-points`, `icu-case-closure-string`, `icu-string-case-closure`).  The proofs that the uppercase for Greek of a string without Greek letters is its default uppercase (`to-uppercase-greek-when-no-greek-letter-p`), that a code point is in the case closure of another exactly when the two are different and have the same `Simple_Case_Folding` (`member-equal-of-icu-case-closure-code-points`), and that the closures have no duplicates.  Examples from the documentation of ICU4X, in every version (`icu-case-conversion-examples`). |
+| `icu-case-conversions` | The case conversions of ICU4X (the crate `icu_casemap`, versions 2.3.0 and 2.4.0) that the Unicode Standard does not define.  The uppercase for Greek (`to-uppercase-greek`, `greek-uppercase-mapping`), which removes the accents, breathings and length marks of the Greek letters and keeps or adds a dialytika on an iota or an upsilon after a vowel whose accent is removed, with the classes of the Greek letters computed from `Script`, `General_Category` and the canonical decompositions (`code-point-greek-letter-class`).  The uppercase for Armenian (`to-uppercase-armenian`).  The conversions of a string for a language (`icu-to-uppercase`, `icu-to-lowercase`, with the type `icu-case-language`).  The titlecase of one segment of text (`icu-titlecase-segment`), with its two options: where the segment is taken to start (`icu-leading-adjustment`) and whether the rest is made lowercase; with the Dutch IJ (`dutch-ij-length`), the Armenian ligature (`icu-titlecase-mapping`), and U+0307 after a capital I that starts the segment, which ICU4X keeps in Turkish and Azerbaijani (`after-leading-capital-i-p`) and the conversion to titlecase of the Unicode Standard removes; on the two spellings of the Turkish name of Istanbul, which are canonically equivalent, the titlecases of ICU4X are canonically equivalent and those of the Unicode Standard are not (`turkish-titlecase-canonical-equivalence-examples`).  The case closure of a code point and of a string (`icu-case-closure-code-points`, `icu-case-closure-string`, `icu-string-case-closure`).  The proofs that the uppercase for Greek of a string without Greek letters is its default uppercase (`to-uppercase-greek-when-no-greek-letter-p`), that a code point is in the case closure of another exactly when the two are different and have the same `Simple_Case_Folding` (`member-equal-of-icu-case-closure-code-points`), and that the closures have no duplicates.  Examples from the documentation of ICU4X, in every version (`icu-case-conversion-examples`). |
 | `case-folding-by-case-mappings` | The simple lowercase mapping of the simple uppercase mapping of a code point and of each code point of a string (`simple-lowercase-of-uppercase`, `to-simple-lowercase-of-uppercase`), by which some programming languages compare strings without regard to case.  The proofs, checked on every code point for each version, that this and `Simple_Case_Folding` make the same code points equal, and so the same strings, apart from five code points, and six in 18.0.0 (`simple-lowercase-of-uppercase-exceptions`), each of which is shown to be an exception. |
 | `case-detection` | `Changes_When_Lowercased`, `Changes_When_Uppercased`, `Changes_When_Titlecased`, `Changes_When_Casemapped` and `Changes_When_Casefolded` (`changes-when-lowercased-p` and the other four), with the proofs that they are what the Standard, Section 3.13.4, defines with the case conversions and the case folding of the NFD of a code point (D139 to D143), with D141 for both `to-titlecase` and `to-titlecase-word`, and that the NFD of a code point is one word. |
 | `string-case-detection` | The predicates of the Standard, Section 3.13.4, on a string: isLowercase, isUppercase, isTitlecase, isCasefolded and isCased, D139 to D143 (`lowercase-string-p`, `uppercase-string-p`, `titlecase-string-p`, `casefolded-string-p`, `cased-string-p`), with the examples of that section and of its Table 3-18.  The proofs that a string is lowercase exactly when no code point of its NFD has `Changes_When_Lowercased`, the same for uppercase and for case-folded, and that it is cased exactly when some code point of its NFD has `Changes_When_Casemapped`; and, checked on every code point for each version, that the full case mappings and the full case folding are not empty and that a code point that has `Changes_When_Titlecased` has `Changes_When_Lowercased` or `Changes_When_Uppercased`. |
@@ -1673,8 +1673,16 @@ About letters and case:
   `icu-titlecase-segment-examples`, `dutch-ij-examples`,
   `turkish-titlecase-dot-above-examples`, `icu-case-closure-examples`:
   examples in every supported version, among them those of the
-  documentation of ICU4X; `icu-case-closure-of-sharp-s-by-version`: the
-  case closure of U+00DF has U+1DF95 from 18.0.0 on.
+  documentation of ICU4X;
+  `turkish-titlecase-canonical-equivalence-examples`: the two spellings
+  of the Turkish name of Istanbul, with U+0130 and with U+0049 U+0307,
+  are canonically equivalent; in Turkish and in Azerbaijani, the
+  titlecase of a segment leaves both as they are, while the conversion
+  to titlecase of the Unicode Standard turns the second into a word that
+  starts with U+0049 without the dot, which is not canonically
+  equivalent to the first and whose Turkish lowercase starts with
+  U+0131; `icu-case-closure-of-sharp-s-by-version`: the case closure of
+  U+00DF has U+1DF95 from 18.0.0 on.
 - `simple-case-folding-of-simple-lowercase-of-uppercase`,
   `simple-lowercase-of-uppercase-of-simple-case-folding`: for a code
   point that is not in the list `simple-lowercase-of-uppercase-exceptions`
@@ -2416,7 +2424,7 @@ supported version, and nothing else of this library.
 | `to-uppercase-for-language`, `to-lowercase-for-language`, `to-titlecase-for-language`, the three mappings for a language, `tailored-code-points` | `tailored-case-conversions` | `casing-contexts`, and the books that it loads | the same |
 | `simple-case-folding`, `full-case-folding`, `to-casefold`, `to-simple-casefold` | `case-folding` | `case-conversions`, and the books that it loads | `case-folding`, and the tables of `case-conversions` |
 | `turkic-full-case-folding`, `turkic-simple-case-folding`, `to-turkic-casefold`, `to-turkic-simple-casefold` | `turkic-case-folding` | `case-folding`, `normalization`, and the books that those load | the tables of those books |
-| `icu-to-uppercase`, `icu-to-lowercase`, `icu-titlecase-segment`, `to-uppercase-greek`, `to-uppercase-armenian`, `icu-case-closure-code-points`, `icu-case-closure-string`, `icu-string-case-closure` | `icu-case-conversions` | `tailored-case-conversions`, `case-folding`, `simple-loose-matches`, `decompositions`, `scripts`, `general-category`, and the books that those load | the tables of those books |
+| `icu-to-uppercase`, `icu-to-lowercase`, `icu-titlecase-segment`, `to-uppercase-greek`, `to-uppercase-armenian`, `icu-case-closure-code-points`, `icu-case-closure-string`, `icu-string-case-closure` | `icu-case-conversions` | `tailored-case-conversions`, `case-folding`, `simple-loose-matches`, `decompositions`, `normalization`, `scripts`, `general-category`, and the books that those load | the tables of those books |
 | `simple-lowercase-of-uppercase`, `to-simple-lowercase-of-uppercase`, `simple-lowercase-of-uppercase-exceptions` | `case-folding-by-case-mappings` | `case-folding`, and the books that it loads | the same |
 | `changes-when-lowercased-p`, `changes-when-uppercased-p`, `changes-when-titlecased-p`, `changes-when-casemapped-p`, `changes-when-casefolded-p`, and their ranges | `case-detection` | `case-folding`, `normalization`, and the books that those load | the tables of `case-folding` and of `normalization` |
 | `lowercase-string-p`, `uppercase-string-p`, `titlecase-string-p`, `casefolded-string-p`, `cased-string-p`, `changes-when-lowercased-free-p` and the other three | `string-case-detection` | `case-detection`, and the books that it loads | the same |
@@ -3435,9 +3443,10 @@ there is no formal specification to prove that against.  The evidence is:
   segments, each with the six combinations of the two options (examples
   of the documentation of the crate, the Dutch IJ with and without
   accents, the Armenian ligature, and the Turkish I with a dot above);
-  and the case closures of code points and of strings, with the two
-  code points U+01C5 and U+10D0, which are not in their own closures
-  and are their own simple titlecase mappings.
+  the titlecase of the two spellings of the Turkish name of Istanbul, in
+  Turkish and in Azerbaijani; and the case closures of code points and
+  of strings, with the two code points U+01C5 and U+10D0, which are not
+  in their own closures and are their own simple titlecase mappings.
 - `regular-expressions`: examples of each function of the books about
   UTS #18.  The number of code points of each of the thirteen
   compatibility properties, in both variants and in each version, which
@@ -5980,17 +5989,37 @@ the Python Language Reference documents the language Python.
   one of the examples of that documentation, does not keep strings and
   does not show this.  The closure of the library has code points only
   (`icu-string-case-closure`).
-- ICU4X and the Turkish titlecase of a capital I with a dot above.  In
-  Turkish and in Azerbaijani, the line of `SpecialCasing.txt` for U+0307
-  COMBINING DOT ABOVE with the condition `After_I` removes it in the
-  conversion to lowercase, and so in the conversion to titlecase of the
-  Unicode Standard, in which every character after the first cased one
-  gets its lowercase mapping: U+0049 U+0307 becomes U+0049
-  (`to-titlecase-for-language`), and ICU 76.1, 77.1, 78.3 and 79.1 give
+- ICU and ICU4X differ on the Turkish titlecase of a capital I with a
+  dot above.  U+0130 LATIN CAPITAL LETTER I WITH DOT ABOVE is
+  canonically equivalent to U+0049 LATIN CAPITAL LETTER I followed by
+  U+0307 COMBINING DOT ABOVE, so the Turkish name of Istanbul can be
+  written either way.  In Turkish and in Azerbaijani, the line of
+  `SpecialCasing.txt` for U+0307 with the condition `After_I` removes
+  the dot in the conversion to lowercase, and so in the conversion to
+  titlecase of the Unicode Standard, in which each character of a word
+  after the first cased one gets its lowercase mapping; the titlecase
+  field of that line is not used, since U+0307 is not cased.  That
+  conversion leaves the name written with U+0130 as it is, and turns the
+  other spelling into a word that starts with U+0049 without the dot,
+  which in Turkish is the capital of U+0131 LATIN SMALL LETTER DOTLESS
+  I: the two results are not canonically equivalent
+  (`to-titlecase-for-language`).  ICU 76.1, 77.1, 78.3 and 79.1 give
   that (`ucasemap_toTitle`).  `icu_casemap` 2.0.1, 2.3.0 and 2.4.0 keep
-  the dot when the U+0049 starts the segment: the source code says that
-  this is meant.  The library has both
-  (`turkish-titlecase-dot-above-examples`).
+  the dot when the U+0049 starts the segment, and so leave both
+  spellings as they are; their source code says that this is meant, and
+  their documentation does not say it.  The Go package
+  `golang.org/x/text/cases` keeps the dot too, by its tests: one of them
+  expects the Turkish and Azerbaijani titlecase of a word that starts
+  with U+0049 U+0307 to start with them too (`map_test.go`), and its
+  comparison with ICU skips this case, with a comment that ICU seems to
+  remove the dot by mistake, also where the I is not made lowercase
+  (`icu_test.go`; the package was not run here).  Section 5.18 of the
+  Unicode Standard notes that its case operations do not always keep a
+  string in a normalization form, and that the Turkic case foldings do
+  not keep canonical equivalence; it does not discuss this case.  The
+  library has both (`turkish-titlecase-dot-above-examples`,
+  `turkish-titlecase-canonical-equivalence-examples`; the two spellings
+  are in `tests/icu-case-conversions`).
 - `unicode-segmentation` and rule WB3c.  The function
   `split_word_bounds` of the Rust crate `unicode-segmentation`, versions
   1.12.0 and 1.13.3, departs from the rules of UAX #29 after a zero width

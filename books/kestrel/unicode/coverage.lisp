@@ -155,6 +155,8 @@
       the uppercase and the titlecase for Armenian
       of U+0587 ARMENIAN SMALL LIGATURE ECH YIWN,
       the titlecase of one segment of text with its two options,
+      which in Turkish and Azerbaijani keeps the dot above a capital I
+      at the start of the segment where the Unicode Standard removes it,
       and the case closure of a code point and of a string,
       with the proofs that the uppercase for Greek
       of a string without Greek letters is its default uppercase,
@@ -1481,6 +1483,20 @@
       the case conversions that ICU tailors for other languages
       (ICU 78.3 does for Greek, Dutch and Armenian),
       nor the other properties.
+      ICU and ICU4X differ on the conversion to titlecase,
+      in Turkish and Azerbaijani, of a word that starts with
+      U+0049 LATIN CAPITAL LETTER I and U+0307 COMBINING DOT ABOVE,
+      which is canonically equivalent to the same word written with
+      U+0130 LATIN CAPITAL LETTER I WITH DOT ABOVE:
+      ICU 76.1, 77.1, 78.3 and 79.1 remove the dot,
+      as the rule of [Unicode, Section 3.13.2] does
+      (see @(tsee to-titlecase-for-language)),
+      and ICU4X keeps it (see @(tsee icu-titlecase-segment)).
+      This library has both.
+      On the Turkish name of Istanbul,
+      the titlecases of the two spellings are canonically equivalent
+      by the rule of ICU4X and not by that of [Unicode]
+      (see @(see icu-case-conversion-examples)).
       ICU takes its rules for boundaries, and much else,
       such as the formats of dates and of numbers,
       from the Common Locale Data Repository
@@ -1936,6 +1952,8 @@
       and the case closures
       (see @(see icu-case-conversions), @(see case-folding)
       and @(see turkic-case-folding)).
+      Its conversion to titlecase differs from that of ICU
+      in Turkish and Azerbaijani, as said under C.
       For the rest, what is said of ICU under C holds of it."))
 
    (xdoc::h4 "Scheme")

@@ -512,6 +512,33 @@
 (test (equal (icu-to-lowercase '(#x0049 #x0307) *root* ver)
              '(#x0069 #x0307)))
 
+; The Turkish name of Istanbul, which starts with
+; U+0130 LATIN CAPITAL LETTER I WITH DOT ABOVE,
+; or with U+0049 U+0307, which is canonically equivalent.
+; The titlecase keeps both spellings, in Turkish and in Azerbaijani.
+
+(defconst *istanbul-precomposed*
+  '(#x0130 #x0073 #x0074 #x0061 #x006E #x0062 #x0075 #x006C))
+
+(defconst *istanbul-decomposed*
+  '(#x0049 #x0307 #x0073 #x0074 #x0061 #x006E #x0062 #x0075 #x006C))
+
+(defconst *azerbaijani*
+  (icu-case-language-special-casing (casing-language-azerbaijani)))
+
+(test (equal (icu-titlecase-segment *istanbul-precomposed* *turkish* *auto* t
+                                    ver)
+             *istanbul-precomposed*))
+(test (equal (icu-titlecase-segment *istanbul-decomposed* *turkish* *auto* t
+                                    ver)
+             *istanbul-decomposed*))
+(test (equal (icu-titlecase-segment *istanbul-precomposed* *azerbaijani*
+                                    *auto* t ver)
+             *istanbul-precomposed*))
+(test (equal (icu-titlecase-segment *istanbul-decomposed* *azerbaijani*
+                                    *auto* t ver)
+             *istanbul-decomposed*))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; The case closure.  The code points are compared as sets.
