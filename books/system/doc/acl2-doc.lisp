@@ -110616,6 +110616,13 @@ it."
  check in raw Lisp; see @(see community-book)
  @('system/tests/compress2-order-bug.lisp').</p>
 
+ <p>(For host Lisps SBCL, CMUCL, and LispWorks) Applied (and checked)
+ AI-suggested fix to eliminate a soundness bug in @(tsee memoize), which
+ evaluated a call of @('old-trace') in raw Lisp, thus running a user-defined
+ macro of that name in host Lisps (such as SBCL) for which ACL2 does not define
+ it.  For an example, see @(see community-book)
+ @('system/tests/memoize-old-trace-user-macro.lisp').</p>
+
  <p>Fixed a soundness bug due to careless generation of a fresh variable, in
  particular when supporting the processing of a @(':')@(tsee
  compound-recognizer) rule.  Thanks to Eric McCarthy and Jim McDonald for an

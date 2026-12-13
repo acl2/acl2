@@ -2631,6 +2631,12 @@
      (error "~%; Memoize-fn: Please unadvise ~s before calling memoize-fn on ~
              it." fn))
 
+; ACL2 defines the raw Lisp macros old-trace and old-untrace only in the host
+; Lisps below (see the *-acl2-trace.lisp files).  In other Lisps the user may
+; define these names, so evaluating calls of them here would run user code in
+; raw Lisp, which was a soundness bug.
+
+   #+(or ccl gcl allegro)
    (when (and (fboundp 'old-trace)
               (member fn (eval '(old-trace))))
      (observation 'memoize
