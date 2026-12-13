@@ -44,6 +44,7 @@
 (include-book "token-tree-printer")
 (include-book "printer")
 (include-book "rustc-abstract-syntax-trees")
+(include-book "rustc-abstract-syntax-operations")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

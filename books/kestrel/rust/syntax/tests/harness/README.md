@@ -272,7 +272,14 @@ which the component `rustc-dev` installs with the toolchain:
 
 The first command writes the book, which is then certified;
 the book is not edited by hand.
-The second compares the fixtypes with the declarations of the driver,
+The same script writes the book of the operations on these fixtypes,
+a witness of each product and sum, and the erasure of spans,
+modulo which our trees, mapped to rustc's shape, are compared with rustc's:
+
+    python3 gen_rustc_ast.py $COMPILER --operations > ../../rustc-abstract-syntax-operations.lisp
+
+The second command above compares the fixtypes
+with the declarations of the driver,
 which the Rust compiler checks against the definitions of rustc's types:
 it prints
 `136 structs and enums compared with the driver's declarations: 0 problems`.
@@ -783,6 +790,6 @@ and, in an extern block, a type.
 | `rustc-ast-driver/` | Writes the syntax tree of rustc's parser as an S-expression, without rustc's debug code |
 | `rustc_ast.py` | Runs rustc and `rustc-ast-driver` on source texts, and reads the syntax tree that rustc prints; counts the kinds of its nodes over a set of files |
 | `rustc-tree.lisp` | The two outputs of rustc's syntax tree in ACL2: the debug output printed back, and the agreement of the two; and the check of the conversion with `fty::defmake-self` |
-| `gen_rustc_ast.py` | Generates the fixtypes that mirror rustc's syntax tree from rustc's sources, and the conversion to them; compares them with the declarations of `rustc-ast-driver` |
+| `gen_rustc_ast.py` | Generates the fixtypes that mirror rustc's syntax tree from rustc's sources, the operations on them (witnesses, erasure of spans), and the conversion to them; compares them with the declarations of `rustc-ast-driver` |
 | `rustc-tree-to-ast.lisp` | Generated: the conversion of the tree that `rustc-ast-driver` writes into a value of the fixtypes that mirror rustc's syntax tree |
 | `keywords.py` | Compares the keywords of the ACL2 tokenizer with rustc's table of symbols and with rustc |
