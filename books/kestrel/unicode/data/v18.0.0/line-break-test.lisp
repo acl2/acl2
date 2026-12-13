@@ -25,7 +25,7 @@
 
 (in-package "UNICODE")
 
-(include-book "../../tests/line-break-test-edits")
+(include-book "../../tests/test-data-edits")
 (include-book "../../data/v17.0.0/line-break-test")
 
 ; The lines of the file, in order.  Each line has the code points of a
@@ -51,15 +51,14 @@
 ; The rules and the breaks of the lines that test the pairs are those of
 ; Unicode 17.0.0, which are in the book ../v17.0.0/line-break-test, with
 ; edits that keep the next lines, that drop the next lines and that add
-; lines, applied in order by the function line-break-test-apply-edits; the
-; lines after the last edit are kept.  The edits drop 8 lines and add 8
-; lines.
+; lines, applied in order by the function test-data-apply-edits; the lines
+; after the last edit are kept.  The edits drop 8 lines and add 8 lines.
 ;
 ; The other lines are those of Unicode 17.0.0, which are in the book
 ; ../v17.0.0/line-break-test, with edits that keep the next lines, that drop
 ; the next lines and that add lines, applied in order by the function
-; line-break-test-apply-edits; the lines after the last edit are kept.  The
-; edits drop 1 line and add 9 lines.
+; test-data-apply-edits; the lines after the last edit are kept.  The edits
+; drop 1 line and add 9 lines.
 
 (defconst *line-break-test-samples-v18.0.0*
   '(#x2757 ; HEAVY EXCLAMATION MARK SYMBOL (AI_EastAsian)
@@ -133,54 +132,54 @@
     #x200D)) ; ZERO WIDTH JOINER (ZWJ)
 
 (defconst *line-break-test-pair-lines-v18.0.0*
-  (line-break-test-apply-edits
-   (list (line-break-test-edit-keep 2572)
-         (line-break-test-edit-drop 1)
-         (line-break-test-edit-add
+  (test-data-apply-edits
+   (list (test-data-edit-keep 2572)
+         (test-data-edit-drop 1)
+         (test-data-edit-add
           '(; #x3000 #x16FE4
             ((:lb12a) ())))
-         (line-break-test-edit-keep 1)
-         (line-break-test-edit-drop 1)
-         (line-break-test-edit-add
+         (test-data-edit-keep 1)
+         (test-data-edit-drop 1)
+         (test-data-edit-add
           '(; #x3000 #x0308 #x16FE4
             ((:lb9 :lb12a) ())))
-         (line-break-test-edit-keep 1)
-         (line-break-test-edit-drop 1)
-         (line-break-test-edit-add
+         (test-data-edit-keep 1)
+         (test-data-edit-drop 1)
+         (test-data-edit-add
           '(; #x3000 #x00A0
             ((:lb12a) ())))
-         (line-break-test-edit-keep 1)
-         (line-break-test-edit-drop 1)
-         (line-break-test-edit-add
+         (test-data-edit-keep 1)
+         (test-data-edit-drop 1)
+         (test-data-edit-add
           '(; #x3000 #x0308 #x00A0
             ((:lb9 :lb12a) ())))
-         (line-break-test-edit-keep 269)
-         (line-break-test-edit-drop 1)
-         (line-break-test-edit-add
+         (test-data-edit-keep 269)
+         (test-data-edit-drop 1)
+         (test-data-edit-add
           '(; #x0009 #x16FE4
             ((:lb12a) ())))
-         (line-break-test-edit-keep 1)
-         (line-break-test-edit-drop 1)
-         (line-break-test-edit-add
+         (test-data-edit-keep 1)
+         (test-data-edit-drop 1)
+         (test-data-edit-add
           '(; #x0009 #x0308 #x16FE4
             ((:lb9 :lb12a) ())))
-         (line-break-test-edit-keep 1)
-         (line-break-test-edit-drop 1)
-         (line-break-test-edit-add
+         (test-data-edit-keep 1)
+         (test-data-edit-drop 1)
+         (test-data-edit-add
           '(; #x0009 #x00A0
             ((:lb12a) ())))
-         (line-break-test-edit-keep 1)
-         (line-break-test-edit-drop 1)
-         (line-break-test-edit-add
+         (test-data-edit-keep 1)
+         (test-data-edit-drop 1)
+         (test-data-edit-add
           '(; #x0009 #x0308 #x00A0
             ((:lb9 :lb12a) ()))))
    *line-break-test-pair-lines-v17.0.0*))
 
 (defconst *line-break-test-other-lines-v18.0.0*
-  (line-break-test-apply-edits
-   (list (line-break-test-edit-keep 282)
-         (line-break-test-edit-drop 1)
-         (line-break-test-edit-add
+  (test-data-apply-edits
+   (list (test-data-edit-keep 282)
+         (test-data-edit-drop 1)
+         (test-data-edit-add
           '(((#x005A #x002D #x0031 #x201C #x83B1 #x8D1D #x96F7 #x5E0C #x7279
               #x00B7 #x9A6C #x65AF #x201D #x53F7 #x662F #x5FB7 #x56FD #x56FD
               #x5BB6 #x6D77 #x519B #x66A8 #x6218 #x4E89 #x6D77 #x519B #x4E8E
@@ -191,8 +190,8 @@
               :lb31 :lb31)
              (5 6 7 8 10 11 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 31
               32))))
-         (line-break-test-edit-keep 9)
-         (line-break-test-edit-add
+         (test-data-edit-keep 9)
+         (test-data-edit-add
           '(((#x0055 #x006E #x0065 #x0020 #x006E #x0075 #x0069 #x0074 #x002C
               #x0020 #x2014 #x00A0 #x0063 #x2019 #x0065 #x0073 #x0074 #x0020
               #x0074 #x006F #x0075 #x006A #x006F #x0075 #x0072 #x0073 #x0020

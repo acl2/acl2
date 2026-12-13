@@ -997,8 +997,33 @@
       see @(see emoji-sequences)."))
    (xdoc::p
     "From [UTS #46], Unicode IDNA Compatibility Processing,
-     and from [RFC 5892] and [RFC 5893], to which it refers:")
+     and from [RFC 3492], [RFC 5892] and [RFC 5893], to which it refers:")
    (xdoc::ul
+    (xdoc::li
+     "The IDNA Mapping Table [UTS #46, Section 5],
+      whose Mapping is the base mapping of [UTS #46, Section 6, Step 1],
+      which the generator of the data books checks on the data files,
+      with the proof that only the code points
+      whose Status is @('disallowed')
+      change Status or Mapping from one supported version to a later one:
+      see @(see idna-mapping-table).")
+    (xdoc::li
+     "Punycode [RFC 3492], with integers of any size:
+      see @(see punycode).")
+    (xdoc::li
+     "The processing of [UTS #46, Section 4],
+      with all its options and its validity criteria [Section 4.1],
+      ToASCII [Section 4.2] and ToUnicode [Section 4.3],
+      which Section 4.4 also makes the preprocessing for IDNA2008,
+      the version of IDNA of [RFC 5892] and [RFC 5893],
+      checked against every line of the test file @('IdnaTestV2.txt')
+      of each supported version, but two codes of some lines,
+      which Section 4 does not give them
+      (see @(see idna-test-file)),
+      with the proof that the option @('IgnoreInvalidPunycode')
+      changes neither the output nor whether there is an error
+      (see @(see idna-ignore-invalid-punycode)):
+      see @(see idna-processing).")
     (xdoc::li
      "The Bidi Rule for a label of a domain name
       [RFC 5893, Section 2],
@@ -1314,8 +1339,7 @@
       the library has the definition, which has a quantifier,
       and three conditions that are each enough
       (see @(tsee general-security-profile-p));
-      the security profile for email addresses [UTS #39, Section 3.3],
-      whose part for the domain needs [UTS #46];
+      the security profile for email addresses [UTS #39, Section 3.3];
       whether a string has a whole-script confusable,
       which scripts its whole-script confusables are in,
       and whether it has a mixed-script confusable
@@ -1352,10 +1376,14 @@
       and the emoji that are qualified and unqualified
       [UTS #51, ED-17a to ED-19].")
     (xdoc::li
-     "From [UTS #46]: the mapping of the characters of a domain name,
-      the other validity criteria,
-      and the conversions to and from the ASCII form of a label.
-      Only its check of the Bidi Rule is modeled.")
+     "From [UTS #46]: the derivation of the Status
+      in the IDNA Mapping Table [UTS #46, Section 6, Steps 2 to 7],
+      which the library takes from its data file,
+      and the IDNA2008 Status of that file, which is not normative.
+      From [RFC 5892]: the rules CONTEXTO, which [UTS #46] does not use,
+      and the categories of the code points for IDNA2008,
+      which the directory of the data of [UTS #46] has
+      in the file @('Idna2008.txt') from 17.0.0 on.")
     (xdoc::li
      "From [UTS #18]:
       the syntax of regular expressions and their matching over text.
@@ -1487,6 +1515,15 @@
       apart from the scripts of the class @('SA'),
       whose characters the rules of ICU hand to a dictionary;
       the names of the characters and their aliases;
+      ToUnicode and ToASCII of [UTS #46],
+      with the options of its test file,
+      except that ICU records an error for ToUnicode
+      of a domain name with an empty label
+      that is not its last label after a full stop,
+      as the test file does (see @(tsee idna-x4_2-p)),
+      and none for ToASCII of a domain name
+      whose only error is that it ends with a full stop,
+      for which the test file records one;
       the three encoding forms;
       of its checks for strings that look alike [UTS #39],
       the skeleton, the restriction levels
@@ -1505,8 +1542,6 @@
       (see @(see compatibility-properties),
       @(see line-boundaries) and @(tsee ranges-simple-case-closure)).
       It does not have collation [UTS #10],
-      the boundaries of lines,
-      the processing of domain names [UTS #46],
       the syntax and the matching of regular expressions [UTS #18],
       the case conversions that ICU tailors for other languages
       (ICU 78.3 does for Greek, Dutch and Armenian),

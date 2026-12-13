@@ -25,7 +25,7 @@
 
 (in-package "UNICODE")
 
-(include-book "../../tests/line-break-test-edits")
+(include-book "../../tests/test-data-edits")
 (include-book "../../data/v16.0.0/line-break-test")
 
 ; The lines of the file, in order.  Each line has the code points of a
@@ -51,8 +51,8 @@
 ; The other lines are those of Unicode 16.0.0, which are in the book
 ; ../v16.0.0/line-break-test, with edits that keep the next lines, that drop
 ; the next lines and that add lines, applied in order by the function
-; line-break-test-apply-edits; the lines after the last edit are kept.  The
-; edits add 6 lines.
+; test-data-apply-edits; the lines after the last edit are kept.  The edits
+; add 6 lines.
 
 (defconst *line-break-test-samples-v17.0.0*
   '(#x2757 ; HEAVY EXCLAMATION MARK SYMBOL (AI_EastAsian)
@@ -5289,9 +5289,9 @@
     ((:lb8a :lb7 :lb18) (3))))
 
 (defconst *line-break-test-other-lines-v17.0.0*
-  (line-break-test-apply-edits
-   (list (line-break-test-edit-keep 286)
-         (line-break-test-edit-add
+  (test-data-apply-edits
+   (list (test-data-edit-keep 286)
+         (test-data-edit-add
           '(((#x0074 #x0068 #x0065 #x0020 #x0041 #x006B #x006B #x0061 #x0064
               #x0069 #x0061 #x006E #x0020 #x0073 #x0075 #x0066 #x0066 #x0069
               #x0078 #x0020 #x002D #x0069 #x0304)
