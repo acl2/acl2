@@ -164077,7 +164077,7 @@ introduction-to-the-tau-system) for more information about Tau.</dd>
  <p>Every quoted @('LAMBDA') object (including those created by @(tsee
  lambda$)) in the guard or body of @('name') must be well-formed.  See @(tsee
  well-formed-lambda-objectp).  The guard conditions for all those quoted lambda
- objects will be among the guard conditions generated for @('name')</p>
+ objects will be among the guard conditions generated for @('name').</p>
 
  <p>Roughly speaking, the guard conditions for a well-formed @('LAMBDA') object
  are exactly those that would be generated for a separately defined

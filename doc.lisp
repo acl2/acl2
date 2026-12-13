@@ -163544,7 +163544,7 @@ Remarks
   the guard or body of [30m[47mname[0m[0m must be well-formed.  See
   [30m[47m[well-formed-lambda-objectp][0m[0m.  The guard conditions for all those
   quoted lambda objects will be among the guard conditions generated
-  for [30m[47mname[0m[0m
+  for [30m[47mname[0m[0m.
 
   Roughly speaking, the guard conditions for a well-formed [30m[47mLAMBDA[0m[0m
   object are exactly those that would be generated for a separately
