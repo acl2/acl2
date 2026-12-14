@@ -187,3 +187,35 @@
           (types-comp types ctypes))
          (types-comp (cons type types)
                      (cons ctype ctypes)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection type-completion-holds-only-on-types
+  :short "The completion of types and lists of types
+          holds only on types and lists of types."
+
+  (defthm-type-comp-proof-validp-clique-flag
+    (defthmd typep-when-type-comp-proof-validp
+      (implies (type-comp-proof-validp proof _type _ctype)
+               (and (typep _type)
+                    (typep _ctype)))
+      :flag type-comp-proof-validp)
+    (defthmd type-listp-when-types-comp-proof-validp
+      (implies (types-comp-proof-validp proof _types _ctypes)
+               (and (type-listp _types)
+                    (type-listp _ctypes)))
+      :flag types-comp-proof-validp)
+    :hints
+    (("Goal" :in-theory (enable* type-completion-definition-validp-defs))))
+
+  (defruled typep-when-type-comp
+    (implies (type-comp type ctype)
+             (and (typep type)
+                  (typep ctype)))
+    :enable (type-comp typep-when-type-comp-proof-validp))
+
+  (defruled type-listp-when-types-comp
+    (implies (types-comp types ctypes)
+             (and (type-listp types)
+                  (type-listp ctypes)))
+    :enable (types-comp type-listp-when-types-comp-proof-validp)))
