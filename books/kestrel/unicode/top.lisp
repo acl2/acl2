@@ -178,6 +178,9 @@
 (include-book "idna-mapping-table")
 (include-book "punycode")
 (include-book "idna")
+(include-book "collation-element-tables")
+(include-book "ducet")
+(include-book "collation")
 (include-book "vertical-orientation-tables")
 (include-book "vertical-orientation")
 (include-book "grapheme-link")
@@ -686,6 +689,20 @@
       the output nor whether there is an error:
       see @(see idna).")
     (xdoc::li
+     "The Unicode Collation Algorithm [UTS #10],
+      which orders strings,
+      with the Default Unicode Collation Element Table (DUCET):
+      the collation elements of a string,
+      with its contractions and its implicit weights,
+      the options for the variable collation elements,
+      the sort keys up to the identical level and their comparison,
+      checked against every line of the conformance test of [UTS #10];
+      with the proofs that the comparison of sort keys is a total order,
+      that canonical equivalents compare as equal,
+      and that with the identical level only they do,
+      and the checks of the conditions of well-formedness of the DUCET:
+      see @(see collation).")
+    (xdoc::li
      "The emoji properties and the regional indicators:
       see @(see emoji).")
     (xdoc::li
@@ -1109,6 +1126,11 @@
       @('normalization'), @('bidi-rule')
       and @('joining-control-contexts').")
     (xdoc::li
+     "@('kestrel/unicode/collation')
+      for @(tsee collation-sort-key) and @(tsee collation-compare),
+      which loads @('ducet'), @('normalization'),
+      @('general-category'), @('ideographic') and @('blocks').")
+    (xdoc::li
      "@('kestrel/unicode/lowercase'), @('kestrel/unicode/uppercase'),
       @('kestrel/unicode/alphabetic'), @('kestrel/unicode/cased')
       and @('kestrel/unicode/case-ignorable')
@@ -1468,12 +1490,17 @@
      See the file @('README.md') for how to regenerate the tables
      and how to add a version.")
    (xdoc::p
-    "Three of the generated books are not from that database:
+    "Some of the generated books are not from that database,
+     but from data files of Unicode Technical Standards
+     that are published for each version of Unicode:
      the tables of @('Identifier_Status') and @('Identifier_Type')
-     and the table of the prototypes of confusable characters
-     are generated from three data files
-     of Unicode Technical Standard #39,
-     which are published for each version of Unicode.")
+     and the table of the prototypes of confusable characters,
+     from three files of [UTS #39];
+     the emoji sequences, from two files of [UTS #51];
+     the IDNA Mapping Table and the test of [UTS #46],
+     from its two files;
+     and the DUCET, from a file of [UTS #10],
+     whose conformance test is in an archive next to it.")
    (xdoc::p
     "The tables are lists of ranges of code points,
      tree maps from code points to values,
@@ -1493,8 +1520,9 @@
      of the Unicode Character Database,
      the conformance tests of the bidirectional algorithm,
      and the tests of the grapheme clusters, of the word boundaries,
-     of the sentence boundaries, of the line breaking algorithm
-     and of Unicode IDNA Compatibility Processing,
+     of the sentence boundaries, of the line breaking algorithm,
+     of Unicode IDNA Compatibility Processing
+     and of the Unicode Collation Algorithm,
      for each supported version.
      In addition, the results of the functions of this library
      on every code point have been compared with those of
@@ -1556,6 +1584,7 @@
      [UAX #50] is Unicode Vertical Text Layout
      and [UAX #53] is Unicode Arabic Mark Rendering.
      [UTS #n] refers to the Unicode Technical Standard with that number:
+     [UTS #10] is the Unicode Collation Algorithm,
      [UTS #18] is Unicode Regular Expressions,
      [UTS #39] is Unicode Security Mechanisms,
      [UTS #46] is Unicode IDNA Compatibility Processing,
@@ -1678,6 +1707,7 @@
                     potential-mixed-script-confusables
                     joining-control-contexts
                     idna
+                    collation
                     identifier-word-boundaries
                     scripts
                     pattern-white-space
@@ -1740,7 +1770,7 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "The data of this library is in tables of three kinds:")
+    "Most of the data of this library is in tables of three kinds:")
    (xdoc::ul
     (xdoc::li
      "Lists of ranges of code points, for the binary properties:
@@ -1769,6 +1799,11 @@
       @(see east-asian-width-tables),
       @(see joining-type-tables)
       and @(see idna-status-tables)."))
+   (xdoc::p
+    "The collation element tables of the Unicode Collation Algorithm
+     are tree maps from sequences of code points
+     to sequences of collation elements:
+     see @(see collation-element-tables).")
    (xdoc::p
     "The emoji sequences and the variation sequences
      are lists of lists of code points:
@@ -1852,4 +1887,5 @@
                     line-break-tables
                     vertical-orientation-tables
                     idna-status-tables
+                    collation-element-tables
                     name-tables))

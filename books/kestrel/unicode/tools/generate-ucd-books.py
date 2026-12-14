@@ -30,14 +30,15 @@ Usage:
                emoji-data.txt is in UCD_DIR/emoji/), with the data
                files of UTS #39 that are read in UCD_DIR/security/,
                the two data files of UTS #51 that are read in
-               UCD_DIR/uts51/, and the two data files of UTS #46 that
-               are read in UCD_DIR/idna/.
+               UCD_DIR/uts51/, the two data files of UTS #46 that are
+               read in UCD_DIR/idna/, and the two data files of UTS #10
+               that are read in UCD_DIR/uca/.
     --fetch    Download into UCD_DIR the needed files that are not
                already there.  The files of the UCD come from --base-url,
                which defaults to
                https://www.unicode.org/Public/<VERSION>/ucd/;
-               the files of UTS #39, UTS #51 and UTS #46 come from
-               where the Unicode Consortium publishes them for that
+               the files of UTS #39, UTS #51, UTS #46 and UTS #10 come
+               from where the Unicode Consortium publishes them for that
                version (see canonical_url below).
     --pin      Record the SHA-256 of each file read for this version in
                ucd-sources.json (next to this script).  This is how a new
@@ -47,7 +48,8 @@ Usage:
                last: a run that stops with an error leaves it, and the
                books, as they were.
     --check    Do not write anything; exit with status 1 if any generated
-               book differs from the one in the tree.
+               book differs from the one in the tree, or any generated
+               archive has other files or other bytes in its files.
 
 The UCD files are not checked into the repository.
 
@@ -204,16 +206,41 @@ What is read, and how:
     that is the same as that field of the line before; the book of a
     later version writes the lines as the lines of the version before
     it, as edits of them if they change few lines, or in full.
+
+  * allkeys.txt and CollationTest.zip are data files of UTS #10, the
+    Unicode Collation Algorithm, read in UCD_DIR/uca/.  allkeys.txt is
+    the Default Unicode Collation Element Table (DUCET); its
+    @implicitweights lines and its entries are written in the order of
+    the file.  The script stops on a line that it cannot read, on an
+    entry listed twice, and if the @version line is not the version.
+    From one version to the next, the DUCET moves most of its weights so
+    that the new characters fit in; the book of a later version writes,
+    for each level, the shifts that move the weights of the version
+    before it, and the entries that the shifts do not give, and this
+    script reads the entries of the version before it back from the
+    generated books and checks that the changes give the entries of the
+    file.  Of CollationTest.zip, the two SHORT files are written as they
+    are in the archive data/v<VERSION>/collation-test.tar.xz, a tar file
+    compressed with xz, which the tests unpack when they are certified.
+    The script checks that the header of each names the version and that
+    its other lines are lists of code points.  An archive whose files
+    have the bytes and the times of the SHORT files is not written
+    again.
 """
 
 import argparse
+import calendar
 import hashlib
+import io
 import json
+import lzma
 import math
 import re
 import sys
+import tarfile
 import textwrap
 import urllib.request
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -279,6 +306,8 @@ UCD_FILES = {
     "PropertyValueAliases.txt": True,
     "idna/IdnaMappingTable.txt": True,
     "idna/IdnaTestV2.txt": True,
+    "uca/allkeys.txt": True,
+    "uca/CollationTest.zip": True,
 }
 
 # Hangul syllables (Unicode Standard, Section 3.12).  Their canonical
@@ -503,6 +532,10 @@ class Source:
         self.url = canonical_url(version, relpath)
         self.data = (ucd_dir / relpath).read_bytes()
         self.sha256 = hashlib.sha256(self.data).hexdigest()
+        if relpath.endswith(".zip"):
+            self.text = None
+            self.lines = []
+            return
         self.text = self.data.decode("utf-8")
         self.lines = self.text.split("\n")
         check_header_version(version, relpath, self.lines)
@@ -518,7 +551,9 @@ def canonical_url(version, relpath):
     16.0.0 they are in Public/emoji/<major>.<minor>/, and from 17.0.0 on
     in Public/<version>/emoji/.  The data files of UTS #46, read in
     idna/, are in Public/idna/<version>/ up to Unicode 16.0.0, and from
-    17.0.0 on in Public/<version>/idna/.
+    17.0.0 on in Public/<version>/idna/.  The data files of UTS #10,
+    read in uca/, are in Public/UCA/<version>/ up to Unicode 16.0.0, and
+    from 17.0.0 on in Public/<version>/uca/.
     """
     major = int(version.split(".")[0])
     if relpath.startswith("security/"):
@@ -541,6 +576,13 @@ def canonical_url(version, relpath):
             return ("https://www.unicode.org/Public/idna/%s/%s"
                     % (version, name))
         return ("https://www.unicode.org/Public/%s/idna/%s"
+                % (version, name))
+    if relpath.startswith("uca/"):
+        name = relpath[len("uca/"):]
+        if major <= 16:
+            return ("https://www.unicode.org/Public/UCA/%s/%s"
+                    % (version, name))
+        return ("https://www.unicode.org/Public/%s/uca/%s"
                 % (version, name))
     return "https://www.unicode.org/Public/%s/ucd/%s" % (version, relpath)
 
@@ -5791,6 +5833,489 @@ def book_idna_test(version, sources):
     return book
 
 
+###############################################################################
+# The data files of UTS #10, the Unicode Collation Algorithm.
+#
+# allkeys.txt is the Default Unicode Collation Element Table (DUCET); the
+# book allkeys has its @implicitweights lines and its entries.  From one
+# version to the next, the DUCET gives new weights to almost all of its
+# collation elements, so that the new characters fit in; but the new
+# weights of each level are the old ones moved up or down by amounts that
+# change at a few weights only.  So the book of a later version writes
+# those moves, as lists of shifts, and the entries that the moves do not
+# give.
+#
+# CollationTest.zip has the conformance tests; its two SHORT files are
+# written, compressed, in data/v<version>/collation-test.tar.xz, which the
+# tests unpack when they are certified.
+
+ALLKEYS_CE_RE = re.compile(
+    r"\[([.*])([0-9A-F]{4})\.([0-9A-F]{4})\.([0-9A-F]{4})\]")
+ALLKEYS_CP_RE = re.compile(r"^[0-9A-F]{4,6}$")
+
+
+def parse_allkeys(source, version):
+    """The @implicitweights lines of allkeys.txt, as triples (first, last,
+    lead), and its entries in the order of the file, as pairs (key, ces):
+    the tuple of the code points and the tuple of the collation elements,
+    each a tuple (variable, primary, secondary, tertiary)."""
+    seen_version = False
+    implicit = []
+    entries = []
+    keys = set()
+    for number, line in enumerate(source.lines, 1):
+        text = re.split(r"[#%]", line, maxsplit=1)[0].strip()
+        if not text:
+            continue
+        where = "%s, line %d" % (source.relpath, number)
+        if text.startswith("@version"):
+            match = re.fullmatch(r"@version\s+(\d+\.\d+\.\d+)", text)
+            if not match or seen_version or entries or implicit:
+                die("%s: unexpected @version line" % where)
+            if match.group(1) != version:
+                die("%s: the version is %s, not %s"
+                    % (where, match.group(1), version))
+            seen_version = True
+            continue
+        if text.startswith("@implicitweights"):
+            match = re.fullmatch(r"@implicitweights\s+([0-9A-F]{4,6})\.\."
+                                 r"([0-9A-F]{4,6})\s*;\s*([0-9A-F]{4})", text)
+            if not match or not seen_version or entries:
+                die("%s: unexpected @implicitweights line" % where)
+            first, last, lead = (int(x, 16) for x in match.groups())
+            if not first <= last <= MAX_CP:
+                die("%s: not a range of code points" % where)
+            implicit.append((first, last, lead))
+            continue
+        if not seen_version:
+            die("%s: an entry before the @version line" % where)
+        left, semicolon, right = text.partition(";")
+        words = left.split()
+        if (not semicolon or not words
+                or not all(ALLKEYS_CP_RE.match(w) for w in words)):
+            die("%s: not an entry: %r" % (where, line))
+        key = tuple(int(w, 16) for w in words)
+        if max(key) > MAX_CP:
+            die("%s: not a code point" % where)
+        if ALLKEYS_CE_RE.sub("", right).strip():
+            die("%s: not a list of collation elements: %r" % (where, line))
+        ces = tuple((v == "*", int(p, 16), int(s, 16), int(t, 16))
+                    for v, p, s, t in ALLKEYS_CE_RE.findall(right))
+        if not ces:
+            die("%s: no collation element" % where)
+        if key in keys:
+            die("%s: the entry of %s is listed twice"
+                % (where, " ".join(words)))
+        keys.add(key)
+        entries.append((key, ces))
+    if not seen_version:
+        die("%s: no @version line" % source.relpath)
+    return implicit, entries
+
+
+def allkeys_ce_text(ce):
+    """A collation element as a row of a generated table writes it."""
+    variable, primary, secondary, tertiary = ce
+    if (secondary, tertiary) == (0x20, 2):
+        return "(* %s)" % hexcp(primary) if variable else hexcp(primary)
+    return "(%s%s %s %s)" % ("* " if variable else "", hexcp(primary),
+                             hexcp(secondary), hexcp(tertiary))
+
+
+def allkeys_row_lines(key, ces, indent):
+    """The lines of the row of an entry, the first one without the
+    indentation, which is INDENT spaces."""
+    head = "(" + (hexcp(key[0]) if len(key) == 1
+                  else "(" + " ".join(hexcp(c) for c in key) + ")")
+    lines = [head]
+    texts = [allkeys_ce_text(ce) for ce in ces]
+    for at, text in enumerate(texts):
+        text += ")" if at == len(texts) - 1 else ""
+        if indent + len(lines[-1]) + 1 + len(text) + 2 > 79:
+            lines.append(" " + text)
+        else:
+            lines[-1] += " " + text
+    return [lines[0]] + [" " * indent + line for line in lines[1:]]
+
+
+def allkeys_rows_form(lines, function, entries, indent=3):
+    """Append to LINES the call of FUNCTION on the quoted rows of
+    ENTRIES, indented by INDENT spaces."""
+    lines.append(" " * (indent - 1) + "(" + function)
+    if not entries:
+        lines[-1] += " nil)"
+        return
+    for at, (key, ces) in enumerate(entries):
+        row = allkeys_row_lines(key, ces, indent + 3)
+        start = " " * indent + "'(" if at == 0 else " " * (indent + 2)
+        row[0] = start + row[0]
+        lines.extend(row)
+    lines[-1] += "))"
+
+
+def allkeys_row(value):
+    """An entry from a row of a generated table, as parse_sexp gives it."""
+    def ce(item):
+        if isinstance(item, int):
+            return (False, item, 0x20, 2)
+        variable = item[0] == "*"
+        weights = item[1:] if variable else item
+        if len(weights) == 1:
+            return (variable, weights[0], 0x20, 2)
+        return (variable,) + tuple(weights)
+    key = value[0]
+    key = tuple(key) if isinstance(key, list) else (key,)
+    return key, tuple(ce(item) for item in value[1:])
+
+
+def lisp_integer(token):
+    """An integer that parse_sexp read, possibly as a string."""
+    if isinstance(token, int):
+        return token
+    if isinstance(token, str) and re.fullmatch(r"-?[0-9]+", token):
+        return int(token)
+    die("%r is not an integer in a generated book" % (token,))
+
+
+def read_allkeys(version):
+    """The entries of the DUCET of VERSION, as a dict, read back from the
+    generated book allkeys of VERSION and from those of the versions
+    before it."""
+    text = generated_book_text(version, "allkeys")
+    const = "*allkeys-v%s*" % version
+    form = constant_form(text, const) if text is not None else None
+    if form is None:
+        die("%s is missing: generate the books of Unicode %s first"
+            % (const, version))
+
+    def wrong():
+        die("%s of Unicode %s is not as this script writes it"
+            % (const, version))
+
+    def constant(name):
+        form = constant_form(text, name)
+        if form is None:
+            wrong()
+        return parse_sexp(form)[2]
+
+    def rows(value):
+        if value == "nil":
+            return []
+        if (not isinstance(value, list) or len(value) != 2
+                or value[0] != "collation-element-mappings-from-rows"):
+            wrong()
+        if value[1] == "nil":
+            return []
+        if not isinstance(value[1], list) or value[1][0] != "quote":
+            wrong()
+        return [allkeys_row(row) for row in value[1][1]]
+
+    def shifts(value):
+        if value == "nil":
+            return []
+        if not isinstance(value, list) or value[0] != "list":
+            wrong()
+        return [(item[1], lisp_integer(item[2])) for item in value[1:]]
+
+    value = parse_sexp(form)[2]
+    if isinstance(value, str):
+        match = re.fullmatch(r"\*allkeys-v([0-9.]+)\*", value)
+        if not match:
+            wrong()
+        return read_allkeys(match.group(1))
+    if value[0] == "collation-element-mappings-from-rows":
+        return dict(rows(value))
+    if value[0] != "collation-element-mappings-change" or len(value) != 7:
+        wrong()
+    removed = constant(value[1])
+    removed = [] if removed == "nil" else [
+        tuple(key) for key in removed[1]]
+    match = re.fullmatch(r"\*allkeys-v([0-9.]+)\*", value[6])
+    if not match:
+        wrong()
+    return allkeys_change(read_allkeys(match.group(1)), removed,
+                          rows(constant(value[2])),
+                          [shifts(constant(name)) for name in value[3:6]])
+
+
+def renumber_weight(weight, shifts):
+    """WEIGHT moved by the last shift of SHIFTS whose first weight is at
+    most WEIGHT; 0 stays 0."""
+    if weight == 0:
+        return 0
+    move = 0
+    for first, shift in shifts:
+        if first > weight:
+            break
+        move = shift
+    return weight + move
+
+
+def renumber_ces(ces, level_shifts):
+    return tuple((v,) + tuple(renumber_weight(w, s)
+                              for w, s in zip((p, q, r), level_shifts))
+                 for v, p, q, r in ces)
+
+
+def allkeys_change(old, removed, rows, level_shifts):
+    """The entries that the changes give: those of OLD, but those whose
+    keys are REMOVED or are keys of ROWS, with their weights moved by
+    LEVEL_SHIFTS; and ROWS.  As the ACL2 function
+    collation-element-mappings-change computes them."""
+    new = {}
+    replaced = set(removed) | set(key for key, ces in rows)
+    for key, ces in old.items():
+        if key not in replaced:
+            new[key] = renumber_ces(ces, level_shifts)
+    for key, ces in rows:
+        new[key] = ces
+    return new
+
+
+def level_shifts_of(old, new):
+    """For each level, the shifts that move the weights of OLD to those
+    of NEW, as most entries that are in both move them."""
+    level_shifts = []
+    for level in (1, 2, 3):
+        moves = {}
+        for key, ces in old.items():
+            if key not in new or len(new[key]) != len(ces):
+                continue
+            for a, b in zip(ces, new[key]):
+                if a[0] == b[0] and a[level] != 0 and b[level] != 0:
+                    moves.setdefault(a[level], {}).setdefault(b[level], 0)
+                    moves[a[level]][b[level]] += 1
+        shifts = []
+        current = 0
+        for weight in sorted(moves):
+            counts = moves[weight]
+            target = max(sorted(counts), key=lambda w: counts[w])
+            if target - weight != current:
+                current = target - weight
+                shifts.append((weight, current))
+        level_shifts.append(shifts)
+    return level_shifts
+
+
+def write_shifts(book, const, shifts):
+    book.lines.append("(defconsts %s" % const)
+    if not shifts:
+        book.lines.append("  nil)")
+        return
+    items = ["(collation-weight-shift %s %d)" % (hexcp(w), s)
+             for w, s in shifts]
+    book.lines.append("  (list %s" % items[0])
+    for item in items[1:]:
+        book.lines.append("        %s" % item)
+    book.lines[-1] += "))"
+
+
+def book_allkeys(version, sources):
+    """The book of allkeys.txt: the DUCET."""
+    source = sources["uca/allkeys.txt"]
+    implicit, entries = parse_allkeys(source, version)
+    table = dict(entries)
+    before = previous_version(version)
+    old = read_allkeys(before) if before is not None else None
+    includes = ["collation-element-tables"]
+    if old is not None:
+        includes.append("data/v%s/allkeys" % before)
+    book = Book(version, "allkeys",
+                "The Default Unicode Collation Element Table of UTS #10,"
+                " uca/allkeys.txt.",
+                [source], includes,
+                ["std/util/defconsts"] if old is not None and old != table
+                else [], derived_from="UTS #10")
+    lengths = [len(key) for key, ces in entries]
+    contractions = len(entries) - lengths.count(1)
+    by_length = ", ".join("%d of %d code points" % (lengths.count(n), n)
+                          for n in sorted(set(lengths)) if n > 1)
+    book.comment(textwrap.fill(
+        "The file has the line @version %s, %s and %s:"
+        " %d of one code point and %d contractions (%s)."
+        % (version, "%d lines @implicitweights" % len(implicit),
+           entries_of(len(entries)), lengths.count(1), contractions,
+           by_length), width=75))
+    book.blank()
+    book.rule()
+    book.comment(textwrap.fill(
+        "The lines @implicitweights, in the order of the file: each gives"
+        " a range of code points and the lead weight of their implicit"
+        " weights.", width=75))
+    book.blank()
+    const = "*allkeys-implicit-weights-v%s*" % version
+    items = ["(implicit-weights-range %s %s %s)"
+             % (hexcp(a), hexcp(b), hexcp(c)) for a, b, c in implicit]
+    book.lines.append("(defconst %s" % const)
+    book.lines.append("  (list %s" % items[0])
+    for item in items[1:]:
+        book.lines.append("        %s" % item)
+    book.lines[-1] += "))"
+    book.blank()
+    book.rule()
+    const = "*allkeys-v%s*" % version
+    if old == table:
+        book.comment("The entries are those of Unicode %s." % before)
+        book.blank()
+        book.same_as(const, "allkeys", before)
+    elif old is None:
+        book.comment(textwrap.fill(
+            "The entries, in the order of the file.  Each is written as a"
+            " row: its code point, or the list of the code points of a"
+            " contraction, then its collation elements, of which #xP"
+            " stands for [.P.0020.0002], (* #xP) for [*P.0020.0002],"
+            " (#xP #xS #xT) for [.P.S.T] and (* #xP #xS #xT) for"
+            " [*P.S.T].  The function collation-element-mappings-from-rows"
+            " checks the rows, with its guard, and turns them into a list"
+            " of collation element mappings when the book is included.",
+            width=75))
+        book.blank()
+        book.lines.append("(defconst %s" % const)
+        allkeys_rows_form(book.lines, "collation-element-mappings-from-rows",
+                          entries)
+        book.lines[-1] += ")"
+    else:
+        level_shifts = level_shifts_of(old, table)
+        renumbered = allkeys_change(old, [], [], level_shifts)
+        removed = sorted(key for key in old if key not in table)
+        rows = [(key, ces) for key, ces in entries
+                if renumbered.get(key) != ces]
+        if allkeys_change(old, removed, rows, level_shifts) != table:
+            die("the changes of the DUCET of Unicode %s do not give its"
+                " entries" % version)
+        added = sum(1 for key, ces in rows if key not in old)
+        counts = [count_of(len(shifts), "shift")
+                  for shifts in level_shifts]
+        book.comment(textwrap.fill(
+            "The entries are those of Unicode %s, which are in the book"
+            " ../v%s/allkeys, with their weights moved, with %s added and"
+            " %s changed, and with %s removed.  A weight other than 0"
+            " moves by the last shift of its level whose first weight is"
+            " at most the weight, if there is one: there are %s of the"
+            " primary weights, %s of the secondary weights and %s of the"
+            " tertiary weights.  The added and the changed entries are"
+            " written as rows, in the order of the file: the code point,"
+            " or the list of the code points of a contraction, then the"
+            " collation elements, of which #xP stands for [.P.0020.0002],"
+            " (* #xP) for [*P.0020.0002], (#xP #xS #xT) for [.P.S.T] and"
+            " (* #xP #xS #xT) for [*P.S.T].  The function"
+            " collation-element-mappings-change applies the changes when the"
+            " book is included."
+            % (before, before, entries_of(added),
+               entries_of(len(rows) - added), entries_of(len(removed)),
+               counts[0], counts[1], counts[2]), width=75))
+        book.blank()
+        for name, shifts in zip(("primary", "secondary", "tertiary"),
+                                level_shifts):
+            write_shifts(book, "*allkeys-%s-shifts-v%s*" % (name, version),
+                         shifts)
+            book.blank()
+        book.lines.append("(defconsts *allkeys-removed-v%s*" % version)
+        if removed:
+            book.lines.append("  '(" + " ".join(
+                "(" + " ".join(hexcp(c) for c in key) + ")"
+                for key in removed) + "))")
+        else:
+            book.lines.append("  nil)")
+        book.blank()
+        book.lines.append("(defconsts *allkeys-changes-v%s*" % version)
+        allkeys_rows_form(book.lines, "collation-element-mappings-from-rows",
+                          rows)
+        book.lines[-1] += ")"
+        book.blank()
+        book.lines.append("(defconst %s" % const)
+        head = "  (collation-element-mappings-change "
+        book.lines.append(head + "*allkeys-removed-v%s*" % version)
+        for name in ("changes", "primary-shifts", "secondary-shifts",
+                     "tertiary-shifts"):
+            book.lines.append(" " * len(head)
+                              + "*allkeys-%s-v%s*" % (name, version))
+        book.lines.append(" " * len(head) + "*allkeys-v%s*))" % before)
+    book.blank()
+    book.assert_equal("(len %s)" % const, len(entries))
+    return book
+
+
+COLLATION_TEST_FILES = ("CollationTest_NON_IGNORABLE_SHORT.txt",
+                        "CollationTest_SHIFTED_SHORT.txt")
+COLLATION_TEST_LINE_RE = re.compile(r"^[0-9A-F]{4,6}( [0-9A-F]{4,6})*$")
+
+
+class Archive:
+    """A generated archive: files in a tar file compressed with xz, each
+    with the time that the zip file it comes from gives it."""
+
+    def __init__(self, name, members):
+        self.name = name
+        self.members = members
+
+    def data(self):
+        """The bytes of the archive.  They depend only on the members,
+        and on the version of the xz library of Python."""
+        out = io.BytesIO()
+        with tarfile.open(fileobj=out, mode="w",
+                          format=tarfile.USTAR_FORMAT) as tar:
+            for name, data, date_time in self.members:
+                info = tarfile.TarInfo(name)
+                info.size = len(data)
+                info.mode = 0o644
+                info.mtime = calendar.timegm(date_time + (0, 0, 0))
+                info.uid = info.gid = 0
+                info.uname = info.gname = ""
+                tar.addfile(info, io.BytesIO(data))
+        return lzma.compress(out.getvalue(), format=lzma.FORMAT_XZ,
+                             check=lzma.CHECK_CRC64,
+                             preset=9 | lzma.PRESET_EXTREME)
+
+    def same_as(self, path):
+        """Whether the archive at PATH has the same members, with the same
+        bytes and times, in the same order."""
+        if not path.exists():
+            return False
+        try:
+            data = lzma.decompress(path.read_bytes())
+            with tarfile.open(fileobj=io.BytesIO(data), mode="r") as tar:
+                members = [(m.name, tar.extractfile(m).read(), m.mtime)
+                           for m in tar.getmembers()]
+        except (lzma.LZMAError, tarfile.TarError, AttributeError):
+            return False
+        return members == [(name, data,
+                            calendar.timegm(date_time + (0, 0, 0)))
+                           for name, data, date_time in self.members]
+
+
+def archive_collation_test(version, sources):
+    """The archive of the two SHORT files of CollationTest.zip."""
+    source = sources["uca/CollationTest.zip"]
+    with zipfile.ZipFile(io.BytesIO(source.data)) as archive:
+        names = archive.namelist()
+        members = []
+        for name in COLLATION_TEST_FILES:
+            path = "CollationTest/" + name
+            if path not in names:
+                die("%s has no %s" % (source.relpath, path))
+            data = archive.read(path)
+            lines = data.decode("utf-8").split("\n")
+            if lines[0] != "# " + name:
+                die("%s: %s does not start with its name" % (
+                    source.relpath, name))
+            for header in ("# UCA Version: " + version,
+                           "# UCD Version: " + version):
+                if header not in lines[:12]:
+                    die("%s: %s does not have the line %r"
+                        % (source.relpath, name, header))
+            for number, line in enumerate(lines, 1):
+                if line and not line.startswith("#") and \
+                        not COLLATION_TEST_LINE_RE.match(line):
+                    die("%s: %s, line %d: not a list of code points"
+                        % (source.relpath, name, number))
+            members.append((name, data, archive.getinfo(path).date_time))
+    return Archive("collation-test.tar.xz", members)
+
+
+ARCHIVES = [archive_collation_test]
+
+
 BOOKS = [book_derived_core_properties,
          book_prop_list,
          book_derived_combining_class,
@@ -5835,7 +6360,8 @@ BOOKS = [book_derived_core_properties,
          book_emoji_sequences,
          book_variation_sequences,
          book_idna_mapping_table,
-         book_idna_test]
+         book_idna_test,
+         book_allkeys]
 
 
 ###############################################################################
@@ -6155,7 +6681,7 @@ def fetch(version, ucd_dir, base_url):
         if path.exists():
             continue
         if base_url is None or relpath.startswith(("security/", "uts51/",
-                                                    "idna/")):
+                                                    "idna/", "uca/")):
             url = canonical_url(version, relpath)
         else:
             url = base_url.rstrip("/") + "/" + relpath
@@ -6226,18 +6752,28 @@ def main():
         outputs[shared_dir / "cert.acl2"] = CERT_ACL2
         book = make(version, sources, manifest)
         outputs[shared_dir / (book.name + ".lisp")] = book.text()
+    for make in ARCHIVES:
+        archive = make(version, sources)
+        outputs[out_dir / archive.name] = archive
 
     different = 0
     for path, text in outputs.items():
-        old = path.read_text() if path.exists() else None
-        if old == text:
-            continue
+        if isinstance(text, Archive):
+            if text.same_as(path):
+                continue
+        else:
+            old = path.read_text() if path.exists() else None
+            if old == text:
+                continue
         different += 1
         if args.check:
             print("differs: %s" % path)
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text)
+            if isinstance(text, Archive):
+                path.write_bytes(text.data())
+            else:
+                path.write_text(text)
             print("wrote %s" % path)
     if args.pin:
         MANIFEST.write_text(json.dumps(manifest, indent=2, sort_keys=True)

@@ -31,7 +31,9 @@ the dashes and the quotation marks are three), `Math` and
 `Grapheme_Link`, six properties that the ICU library defines and Unicode
 does not (the case sensitive code points, the segment starters and the
 code points that are inert under each normalization form), the
-named sequences, and proofs
+named sequences, Unicode IDNA Compatibility Processing (UTS #46) with
+Punycode, the Unicode Collation Algorithm (UTS #10) with its Default
+Unicode Collation Element Table, and proofs
 of what the stability policies of Unicode promise of all these; and, of
 the regular expressions of UTS #18, the classes of characters, the
 matching without regard to case and the lines of a text.  It is a
@@ -123,6 +125,7 @@ validated.
   Script Property, UAX #29 is Unicode Text Segmentation, UAX #31 is
   Unicode Identifiers and Syntax, UAX #44 is the Unicode Character
   Database.  UTS: Unicode Technical Standard.
+  UTS #10 is the Unicode Collation Algorithm,
   UTS #18 is Unicode Regular Expressions,
   UTS #39 is Unicode Security Mechanisms, UTS #46 is Unicode IDNA
   Compatibility Processing, UTS #51 is Unicode Emoji, and UTS #55 is
@@ -212,6 +215,19 @@ validated.
   is `deviation`, such as U+00DF LATIN SMALL LETTER SHARP S, and
   Nontransitional Processing keeps them.  The name of the option
   `UseSTD3ASCIIRules` refers to Internet Standard 3 (STD3).
+- UCA: the Unicode Collation Algorithm of UTS #10, which orders strings.
+  DUCET: its Default Unicode Collation Element Table, the file
+  `allkeys.txt`.  A collation element has a weight for each level:
+  primary, which tells the base characters apart, secondary, for the
+  accents, tertiary, for case and variants, and, with the option
+  Shifted, quaternary.  A sort key is the list of the weights of a
+  string, level by level, and the identical level adds the code points of
+  its NFD.  A contraction is a mapping of the table from more than one
+  code point.  The options Non-ignorable, Blanked and Shifted treat the
+  variable collation elements in different ways; in the DUCET, these are
+  those of the spaces, the punctuation and most symbols, but not the
+  currency signs.  CLDR: the Common Locale Data
+  Repository, whose root collation is a tailoring of the DUCET.
 - ICU: International Components for Unicode, an implementation of
   Unicode in C, C++ and Java.  ICU4X is another implementation by the
   same project, in Rust; its crate `icu_properties` has the properties
@@ -348,6 +364,8 @@ validated.
 | `punycode` | Punycode, RFC 3492 (`punycode-encode`, `punycode-decode`), with integers of any size: decoding fails on a value that is not a scalar value, and encoding fails on a surrogate.  The samples (A), (B) and (L) of RFC 3492, Section 7.1, and the labels of the examples of UTS #46, Table 2 (`punycode-examples`). |
 | `idna-mapping-table` | The IDNA Mapping Table of UTS #46, Section 5: the Status of a code point (`code-point-idna-status`), from `IdnaMappingTable.txt`, and its Mapping (`code-point-idna-mapping`), which is the base mapping of Section 6, Step 1, made from `NFKC_Casefold` (`idna-base-mapping`); the generator checks that the Mapping of the file is that.  The proof that only the code points whose Status is `disallowed` change Status or Mapping from one supported version to a later one (`idna-mapping-table-stability`), and the examples of Section 5. |
 | `idna` | Unicode IDNA Compatibility Processing, UTS #46: the options (`idna-options`); the errors, as the status codes of `IdnaTestV2.txt` (`idna-error-p`); the processing of Section 4 (`idna-process`), with the steps Map, Normalize, Break and Convert/Validate and the validity criteria of Section 4.1 (`idna-label-errors`); ToUnicode and ToASCII (`idna-to-unicode`, `idna-to-ascii`).  The proofs that the errors of the rules CONTEXTJ and of the Bidi Rule are recorded exactly when `contextj-p` and `bidi-rule-p` fail, that ToASCII gives a string of ASCII unless it records the error `A3` of Punycode (`idna-theorems`), and that the option `IgnoreInvalidPunycode` changes neither the output nor whether there is an error (`idna-ignore-invalid-punycode`).  The examples of UTS #46, Table 2 (`idna-examples`). |
+| `ducet` | The Default Unicode Collation Element Table of UTS #10, for each supported version: its mappings (`ducet-mappings`), as a table (`ducet-table`), and its lines `@implicitweights` (`ducet-implicit-weights`).  The well-formedness conditions WF1 to WF5 of UTS #10, Section 5, checked by evaluation (`ducet-wf1` to `ducet-wf5`): WF1 holds but for the exception of Section 9.2, and WF5 from 18.0.0 on (`ducet-well-formedness`). |
+| `collation` | The Unicode Collation Algorithm, UTS #10: the options (`collation-options`); the collation elements of a string in NFD, with the longest contiguous and the discontiguous matches of the contractions (`collation-element-array`) and the implicit weights (`implicit-collation-elements`); the options for the variable collation elements (`collation-element-weights`); the sort keys, with a maximum level, the backward secondary weights and the identical level (`collation-sort-key`); and their comparison (`sort-key-compare`, `collation-compare`).  The proofs that the comparison of sort keys is a total order, that canonical equivalents compare as equal and that with the identical level only they do (`collation-theorems`), and the check that each mapping of the DUCET whose code points are not in NFD has the collation elements of their NFD (`ducet-consistent-with-nfd`).  The examples of UTS #10, Figure 3 and Tables 5 and 12, and the backward secondary weights of strings with U+FFFE, which UCA 18.0 changed (`collation-examples`). |
 | `emoji` | `Emoji`, `Emoji_Presentation`, `Emoji_Modifier`, `Emoji_Modifier_Base`, `Emoji_Component`, `Extended_Pictographic` and `Regional_Indicator`, with how they contain each other. |
 | `decimal-digits` | The decimal digits and their values (`decimal-digit-value`), with the proof that the digits of a system are ten consecutive code points with the values 0 to 9. |
 | `numeric` | `Numeric_Type` (`code-point-numeric-type`) and `Numeric_Value` (`code-point-numeric-value`, a rational number or `nil`), from `extracted/DerivedNumericType.txt` and `extracted/DerivedNumericValues.txt`.  The proofs that a code point has a value exactly when its type is not `None`, that the type is `Decimal` exactly for the decimal digits, with the same value, that the value of a `Digit` is a whole number from 0 to 9, that a code point whose `General_Category` is `Nd`, `Nl` or `No` has a type other than `None`, that the code points of `Digit` are the same in every version, and that a code point whose type is not `None` keeps its type in later versions, and its value but for U+5146. |
@@ -419,6 +437,7 @@ validated.
 | `line-break-tables` | The fixtype of the line breaking classes, defined from one table of their short and long names (`*line-break-table*`), with constructors named by the short names, such as `(line-break-op)`; the runs of `Line_Break`. |
 | `vertical-orientation-tables` | The fixtype of the four values of `Vertical_Orientation`, and the runs of that property. |
 | `idna-status-tables` | The fixtype of the five values of the Status of the IDNA Mapping Table, and the runs of that property. |
+| `collation-element-tables` | The fixtypes of the collation elements, of the mappings and of the collation element tables, which are tree maps from lists of code points to lists of collation elements (`collation-element-table-lookup`), and of the lines `@implicitweights` of `allkeys.txt`.  The rows in which the generated books write the DUCET (`collation-element-mappings-from-rows`, `collation-element-rows`), and the shifts of the weights from a version to the next (`collation-element-mappings-change`, `collation-element-table-changes`). |
 | `numeric-type-tables` | The fixtype of the four values of `Numeric_Type`, and the runs of that property. |
 | `decomposition-type-tables` | The fixtype of the eighteen values of `Decomposition_Type`, with the tag of each in `UnicodeData.txt`, such as `<noBreak>` (`decomposition-type-tag`), and the runs of that property. |
 | `special-casing-tables` | The fixtypes of the lines of `SpecialCasing.txt` whose conditions include a language: the three languages (`casing-language`), the five casing contexts of the Standard, Table 3-17 (`casing-context`), a condition, which is a context that may be negated (`casing-condition`), and a line (`language-special-casing`). |
@@ -2185,6 +2204,44 @@ these theorems relate it to the rules that it uses, and to its options:
 - `idna-examples`: the examples of UTS #46, Table 2;
   `punycode-examples`: the samples of RFC 3492, Section 7.1.
 
+About the Unicode Collation Algorithm (UTS #10).  The conformance test
+checks the algorithm (see "Validation"); these theorems are about the
+comparison and about the DUCET:
+
+- `sort-key-compare-of-same`, `sort-key-compare-when-swapped` (disabled,
+  since it would loop), `sort-key-compare-transitive` and
+  `sort-key-compare-is-equal`: the comparison of sort keys is a total
+  order, in which two keys compare as equal exactly when they are the
+  same list.
+- `collation-sort-key-of-nfd`, `collation-compare-when-canonical-equivalent-p`:
+  a sort key depends only on the NFD of the string, so canonical
+  equivalents compare as equal, as UTS #10, UTS10-C1, requires.
+- `collation-compare-with-identical-strength`: with the strength
+  `:identical`, two strings compare as equal exactly when they are
+  canonical equivalents.
+- `ducet-wf1` to `ducet-wf5`: the well-formedness conditions of UTS #10,
+  Section 5, on the DUCET of each supported version.  WF1 holds for every
+  collation element but those that come after the first half of an
+  implicit weight, such as the second collation element of U+2F00
+  KANGXI RADICAL ONE, `[.FB40.0020.0004][.CE00.0000.0000]`, which
+  Section 9.2 allows.  WF5 holds from 18.0.0 on; in
+  16.0.0 and 17.0.0 it fails for the contractions U+0FB2 U+0F71 U+0F80
+  and U+0FB3 U+0F71 U+0F80, since there are no mappings of their first
+  two code points, which Section 6.7 says the DUCET lacks before UCA
+  18.0.
+- `ducet-consistent-with-nfd`: each mapping of the DUCET whose code points
+  are not in NFD, which the algorithm never uses, has the collation
+  elements that the algorithm gives to their NFD.
+- `size-of-ducet-table`: no two mappings of the DUCET have the same code
+  points.  `ducet-max-length-value`: the longest mappings have three code
+  points.  `ducet-mappings-with-other-elements-in-17.0.0`: 36,394 of the
+  39,407 mappings of the DUCET of 16.0.0 have other collation elements in
+  17.0.0.
+- `collation-examples`: the orders of UTS #10, Figure 3 and Tables 5 and
+  12, the backward secondary weights of strings with U+FFFE, which UCA
+  18.0 changed, the implicit weights of U+4E00, and a discontiguous
+  match.
+
 About the bidirectional skeleton:
 
 - `bidi-skeleton-when-right-to-left-free-p`,
@@ -2449,6 +2506,8 @@ supported version, and nothing else of this library.
 | `punycode-encode`, `punycode-decode` | `punycode` | `code-points` | none |
 | `code-point-idna-status`, `code-point-idna-mapping`, `idna-base-mapping`; the type `idna-status` | `idna-mapping-table` | `idna-status-tables`, `nfkc-case-folding`, `bidi-controls`, and the books that those load | `idna-mapping-table`, and the tables of those books |
 | `idna-to-unicode`, `idna-to-ascii`, `idna-process`, `idna-label-errors`, `idna-test-options`; the types `idna-options` and `idna-error-p` | `idna` | `idna-mapping-table`, `punycode`, `normalization`, `bidi-rule`, `joining-control-contexts`, and the books that those load | the tables of those books |
+| `ducet-mappings`, `ducet-table`, `ducet-implicit-weights`; the types `collation-element`, `collation-element-mapping` and `collation-element-table` | `ducet` | `collation-element-tables`, `combining-classes`, and the books that those load | `allkeys`, `derived-combining-class` |
+| `collation-sort-key`, `collation-compare`, `collation-element-array`, `implicit-collation-elements`, `sort-key-compare`; the types `collation-options`, `collation-variable-weighting` and `collation-strength` | `collation` | `ducet`, `normalization`, `general-category`, `ideographic`, `blocks`, and the books that those load | `allkeys`, and the tables of those books |
 | `single-script-confusable-p`, `mixed-script-confusable-p`, `whole-script-confusable-p` | `confusable-kinds` | `skeleton`, `mixed-scripts`, and the books that those load | the tables of those books |
 | `bidi-single-script-confusable-p`, `bidi-mixed-script-confusable-p`, `bidi-whole-script-confusable-p` | `bidi-confusable-kinds` | `bidi-skeleton`, `confusable-kinds`, and the books that those load | the tables of those books |
 | `code-point-augmented-script-set`, `resolved-script-set`, `single-script-p`, `mixed-script-p`; the types `writing-system` and `script-set` | `mixed-scripts` | `scripts`, and the books that it loads | `scripts`, `script-extensions` |
@@ -2669,8 +2728,8 @@ The books in `data/v<version>/` are written by
 `tools/generate-ucd-books.py` from these files of the Unicode Character
 Database (UCD) of that version, at
 `https://www.unicode.org/Public/<version>/ucd/`, from three data files
-of UTS #39, from two data files of UTS #51, and from two data files of
-UTS #46:
+of UTS #39, from two data files of UTS #51, from two data files of
+UTS #46, and from two data files of UTS #10:
 
 | UCD file | Generated book | Tables |
 |----------|----------------|--------|
@@ -2722,6 +2781,8 @@ UTS #46:
 | `PropertyAliases.txt` and `PropertyValueAliases.txt` | `property-aliases` | The lines of the two files, each as a list of strings, in the order of the files |
 | `IdnaMappingTable.txt` of UTS #46 | `idna-mapping-table` | The Status of every code point, as runs; the fourth field, the IDNA2008 Status, which is not normative, is left out, and the Mapping is checked and not written (see below) |
 | `IdnaTestV2.txt` of UTS #46 | `idna-test` | The conformance test of UTS #46: for each line, its seven fields, with its blank fields |
+| `allkeys.txt` of UTS #10 | `allkeys` | The Default Unicode Collation Element Table: its lines `@implicitweights`, and its mappings, as rows, in the order of the file for 16.0.0, and for a later version as the shifts of the weights of the version before and the mappings that the shifts do not give (see below) |
+| `CollationTest.zip` of UTS #10 | `collation-test.tar.xz`, an archive and not a book | Its two SHORT files, unchanged, compressed with xz; the conformance test unpacks them when it is certified (see below) |
 
 Two more files are read only to interpret or cross-check those:
 `CompositionExclusions.txt`, and
@@ -2777,6 +2838,28 @@ the generator checks that the Mapping of each code point whose Status is
 `mapped` or `deviation` is its base mapping, which the book
 `idna-mapping-table` computes.  The check holds for the three supported
 versions, where 3 of the about 6,400 Mappings are not `NFKC_Casefold`.
+
+The two files of UTS #10 are not in the `ucd/` directory either: they
+are at `https://www.unicode.org/Public/UCA/16.0.0/` for 16.0.0, and at
+`https://www.unicode.org/Public/<version>/uca/` from 17.0.0 on.  The
+generator expects them in the subdirectory `uca/` of the directory it is
+given.  For `allkeys.txt`, it checks that the line `@version` is the
+version, that each other line is either a line `@implicitweights`, with
+a range of code points and a weight, or a mapping, with its code points
+and its collation elements of three weights of four hex digits, and that
+no two mappings have the same code points.  `CollationTest.zip` has four
+files: two whose lines give each string with its name and its sort key
+in a comment, and two SHORT ones with the strings only, which take 14 MB
+for the three supported versions.  The generator writes
+the two SHORT files as they are in the archive
+`data/v<version>/collation-test.tar.xz`, a tar file compressed with xz,
+of 167 KB to 215 KB, with the times that the zip gives them; it checks
+that the header of each names the version and that its other lines are
+lists of code points.  It writes an archive again only if its files
+differ from those of the zip, in their bytes or in their times, so that
+regenerating with another version of liblzma, which may compress
+differently, does not change it.  The book `tests/collation-test`
+unpacks the archives when it is certified (see "Validation").
 
 For `confusables.txt` the generator checks that the number of entries is
 the one in the last line of the file, that no code point is listed twice
@@ -2922,6 +3005,28 @@ How the generator reads the UCD:
   add 17 and 35, and take 5 KB and 9 KB.  The generator reads the
   earlier lines back from the generated books, and checks that the
   marked fields and the edits it writes give the lines of the file.
+- **The DUCET of a later version is written as the shifts of its
+  weights.**  From one version to the next, the DUCET gives new weights
+  to most of its collation elements, so that the characters that
+  the version adds fit in: 36,394 of the 39,407 mappings of 16.0.0 have
+  other collation elements in 17.0.0
+  (`ducet-mappings-with-other-elements-in-17.0.0`).  But at each level
+  the new weights are the old ones moved by amounts that change at a few
+  weights only.  The book
+  of a later version writes, for each level, the list of the shifts that
+  move the weights of the mappings that are in both versions
+  (`collation-weight-shift`): 27 shifts of the primary weights and one
+  of the secondary weights in 17.0.0, and 75 of the primary weights in
+  18.0.0.  It also writes the mappings that the shifts do not give, which
+  are the 342 and 718 mappings that 17.0.0 and 18.0.0 add; none changes
+  in another way, and none is removed.  The function
+  `collation-element-mappings-change` applies the changes when the book is
+  included.  The generator reads the mappings of the version before back
+  from the generated books, and checks that the changes give the
+  mappings of the file.  The book of 16.0.0 writes its 39,407 mappings as
+  rows, in which a collation element `[.P.0020.0002]` is written `#xP`
+  (see the topic `collation-element-rows`), and takes 1.1 MB; those of
+  17.0.0 and 18.0.0 take 14 KB and 28 KB.
 - **The aliases of the names are read from `NameAliases.txt`**, and
   written like the other tables: in full for 16.0.0, as the 4 code points
   with aliases that 17.0.0 adds, and as the table of 17.0.0 for 18.0.0.
@@ -2938,7 +3043,10 @@ mappings and `Full_Composition_Exclusion`), the tables from the keys
 of loose matching to code points (from the tables of the names and of
 their aliases, when `names` and `name-aliases` are certified), and the
 Mapping of the IDNA Mapping Table (the base mapping of UTS #46, Section
-6, Step 1, which the generator checks against the file).  The
+6, Step 1, which the generator checks against the file), the mappings of
+the DUCET of 17.0.0 and 18.0.0 (from those of the version before and the
+shifts of the weights, in their data books), and the tables of the DUCET
+(tree maps, from its mappings, in `ducet`).  The
 Hangul syllables are
 handled by the arithmetic of the standard, not by tables, and so are
 their names.
@@ -2990,7 +3098,9 @@ are lists, whose form the tests check.
 
 ### Where the bytes came from
 
-The UCD files are not in the repository.  The data books are generated
+The files of Unicode are not in the repository, except the two SHORT
+files of the conformance test of UTS #10, which are in the archives
+`data/v<version>/collation-test.tar.xz`.  The data books are generated
 from the files of `www.unicode.org`, at the URLs recorded in the books, and
 `tools/ucd-sources.json` has the SHA-256 of each file.  For every
 supported version, `Scripts.txt`, `ScriptExtensions.txt`, `Blocks.txt`,
@@ -3011,8 +3121,9 @@ supported version, `Scripts.txt`, `ScriptExtensions.txt`, `Blocks.txt`,
 `extracted/DerivedBinaryProperties.txt` and `NamedSequences.txt` on
 2026-12-09; `auxiliary/SentenceBreakProperty.txt`,
 `auxiliary/SentenceBreakTest.txt`, `ArabicShaping.txt` and
-`VerticalOrientation.txt` on 2026-12-11; `auxiliary/LineBreakTest.txt` and
-the two files of UTS #46 on 2026-12-12;
+`VerticalOrientation.txt` on 2026-12-11; `auxiliary/LineBreakTest.txt`,
+the two files of UTS #46, and the two files of UTS #10 of 16.0.0 on
+2026-12-12; the two files of UTS #10 of 17.0.0 and 18.0.0 on 2026-12-13;
 and the other files on 2026-11-13.
 The dates are in Pacific time.
 
@@ -3034,7 +3145,8 @@ python3 tools/generate-ucd-books.py 16.0.0 UCD_DIR [--fetch]
 
 where `UCD_DIR` is laid out like `https://www.unicode.org/Public/16.0.0/ucd/`,
 with the three files of UTS #39 in its subdirectory `security/`, the
-two files of UTS #51 in `uts51/` and the two files of UTS #46 in `idna/`
+two files of UTS #51 in `uts51/`, the two files of UTS #46 in `idna/`
+and the two files of UTS #10 in `uca/`
 (`--fetch` downloads into it the files that are missing).  The version must
 be written in full.  The script needs only the Python standard library.
 To regenerate the books of several versions, run it for the earliest
@@ -3084,7 +3196,7 @@ For example 19.0.0:
    `punctuation-properties`, `diacritics-and-extenders`, `math`,
    `grapheme-base`, `logical-order-exception`,
    `modifier-combining-marks`, `simple-loose-matches`,
-   `idna-mapping-table`,
+   `idna-mapping-table`, `ducet`,
    `property-aliases`),
    add the `include-book` of the new data book and a `:v19.0.0` line to each
    selector; `grep -n v18.0.0 *.lisp` finds every place.  In
@@ -3120,8 +3232,10 @@ For example 19.0.0:
    `basic-type-ranges-in-terms-of-version-case`.  In
    `potential-mixed-script-confusables`, add a `make-event` form for the
    new version, like the three that are there, and a `:v19.0.0` line to
-   `potential-mixed-script-confusable-ranges`.  `simple-loose-matches`
-   includes no data book: copy its two constants
+   `potential-mixed-script-confusable-ranges`.  In `ducet`, copy the
+   constants `*ducet-table-v18.0.0*` and `*ducet-max-length-v18.0.0*`
+   for the new version, and add it to their selectors.
+   `simple-loose-matches` includes no data book: copy its two constants
    `*simple-case-folding-sources-v18.0.0*` and
    `*simple-case-variants-v18.0.0*`, which are computed from the case
    folding of the version, and add a `:v19.0.0` line to its two selectors
@@ -3173,6 +3287,17 @@ For example 19.0.0:
    `IdnaMappingTable.txt` whose Status is not one of the five, and the
    theorems of `idna-mapping-table-stability` fail if a code point whose
    Status is not `disallowed` changes Status or Mapping.
+   Read Sections 4, 5, 7 and 10.1 of the revision of UTS #10 for the new
+   version, and its list of modifications: `collation` follows revisions
+   51, 53 and 55, and the rules that UCA 18.0 added for U+FFFE, for the
+   backward secondary weights and the identical level, apply from 18.0.0
+   on; a step that changes needs a condition on the version.  The lead
+   weights of the siniform ideographic scripts of Table 16 come from the
+   lines `@implicitweights` of `allkeys.txt`, and the rows for the Han
+   ideographs are in `implicit-collation-elements`.  The theorems
+   `ducet-wf1` to `ducet-wf5` check the conditions of well-formedness on
+   the new DUCET, and the generator stops if the shifts and the mappings
+   that it writes do not give the mappings of the file.
    Read the definitions ED-8a to ED-27 of the revision of
    UTS #51 for the new version, which `emoji-sequences` models, and
    Section 3.6.2 of the core specification, for the variation sequences.
@@ -3226,6 +3351,7 @@ For example 19.0.0:
    `bidi-character-test.lisp`, `grapheme-break-test.lisp`,
    `word-break-test.lisp`, `sentence-break-test.lisp`,
    `line-break-test.lisp`, `idna-test.lisp` (with its counts of lines),
+   `collation-test.lisp` (the version, with its counts of lines),
    `sentence-boundaries.lisp`, `grapheme-cluster-regexes.lisp` and
    `grapheme-cluster-states.lisp` the assertions for the new version,
    and to `names.lisp`, `name-aliases.lisp` and `code-point-types.lisp`
@@ -3601,6 +3727,26 @@ there is no formal specification to prove that against.  The evidence is:
   software".  Also, for each of the 706, 711 and 720 lines whose
   ToUnicode records no error, ToUnicode of its string gives the same
   string, without error.
+- `collation-test`: **all of the two SHORT files of `CollationTest.zip`**
+  of UTS #10, for each version (206,316 and 227,831 lines for 16.0.0,
+  208,070 and 229,860 for 17.0.0, and 212,066 and 212,066 for 18.0.0):
+  each line sorts at or above the line before it, compared with the
+  strength `:identical` and the option `:non-ignorable` or `:shifted`
+  (`collation-test-options`).  The book unpacks the files of the archives
+  `data/v<version>/collation-test.tar.xz` with `tar -xf` when it is
+  certified, so it has a trust tag, `:unicode-collation-test`, which its
+  file `collation-test.acl2` allows, and it depends on the archives
+  (`depends-on`).  Certifying it needs a tar that reads files compressed
+  with xz, such as the tar of macOS, or GNU tar with the program `xz`.
+  The unpacked files stay next to the archives, and `data/.gitignore`
+  keeps them out of git.  The test also counts the lines that sort below
+  the line before them in two variants of the comparison: with the
+  weight that U+FFFE has before 18.0.0 at the identical level, four lines
+  of each file of 18.0.0 and none of the other versions; and without a
+  level separator before the identical level, 4,737, 4,814 and 58 lines
+  of the files for `:shifted` of 16.0.0, 17.0.0 and 18.0.0, and none of
+  the files for `:non-ignorable` (see "Issues found in the specifications
+  and in other software").
 - `emoji-sequences`: examples of each kind of emoji sequence, in and out
   of the RGI sets (a flag of two regional indicators that is no region, a
   keycap without U+FE0F, an emoji that is new in 17.0.0), of their
@@ -6177,6 +6323,15 @@ UTS #18 is at revision 25, of 2025-01-16, which was the latest one on
   DIAERESIS and `.com`, with the error `V1`, and ToUnicode of that is
   U+00FC LATIN SMALL LETTER U WITH DIAERESIS followed by `.com`, without
   error (`idna-examples`).
+- UTS #10, Section 7.3, says to append the identical level, which is the
+  NFD of the string, after the weights of the other levels (S3.10), and
+  does not say to put a level separator before it, as S3.2 does before
+  each level of weights after the first.  The conformance test needs one:
+  without it, 4,737 lines of `CollationTest_SHIFTED_SHORT.txt` of 16.0.0
+  sort below the line before them, 4,814 of 17.0.0 and 58 of 18.0.0,
+  while no line of the files for the option Non-ignorable does
+  (`tests/collation-test`).  The library puts the level separator 0
+  before the identical level (`collation-sort-key`).
 
 ### In RFC 5893, which UTS #46 applies
 
@@ -6594,7 +6749,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 3,710 topics.  The books of the
+With this, the library has about 4,130 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -6696,6 +6851,13 @@ and normalizes the result.  The conversions of a list of code points to
 uppercase and to lowercase go through the list once, and for a capital
 sigma the conversion to lowercase looks back and forward past the
 case-ignorable characters; they are not tail recursive.
+The sort key of a string with the Unicode Collation Algorithm puts the
+string in NFD; then, where each match starts, it looks up the tree map of
+the DUCET once for each length of a mapping, up to three code points, and
+once more for each non-starter that follows, up to the next starter.  The
+conformance test computes the sort keys of its 1,296,209 lines three
+times, for the comparison and its two variants, in about 7.5 seconds with
+the unpacking of the archives.
 The operations on lists of ranges take time proportional to the product of
 the lengths of the two lists; `general-category-changes`, which uses them
 on the ranges of each of the thirty values, takes well under a second.
@@ -6783,8 +6945,10 @@ the NFC and NFKC forms of some 130 strings.
 
 The books and tools are under the 3-clause BSD license of ACL2.  The tables
 in `data/` are derived from the Unicode Character Database, from data files
-of UTS #46, and from data
+of UTS #46 and UTS #10, and from data
 files of UTS #39 and UTS #51, which are Copyright © Unicode, Inc. and are
 distributed under the Unicode License V3 (`Unicode-3.0`), a permissive
 license that requires its notice to accompany copies of the data; the
-notice is in the file `LICENSE-UNICODE`.
+notice is in the file `LICENSE-UNICODE`.  The archives
+`data/v<version>/collation-test.tar.xz` hold copies of two data files of
+UTS #10, under the same license.

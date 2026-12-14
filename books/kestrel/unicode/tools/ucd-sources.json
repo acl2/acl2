@@ -200,6 +200,14 @@
       "sha256": "95bd0aad6dced5ebc63436f459c06ab21a8d107cd842fb57f5c3a1e91bca8611",
       "url": "https://www.unicode.org/Public/security/16.0.0/confusables.txt"
     },
+    "uca/CollationTest.zip": {
+      "sha256": "f5fbccf67524737471b6c35c6f795e4f6de49c8c6101444c48bd57bd560bb817",
+      "url": "https://www.unicode.org/Public/UCA/16.0.0/CollationTest.zip"
+    },
+    "uca/allkeys.txt": {
+      "sha256": "7b47769f4a95615ada83b6812dea1d2a76d74580b1e4d7af48d383eb902017f0",
+      "url": "https://www.unicode.org/Public/UCA/16.0.0/allkeys.txt"
+    },
     "uts51/emoji-sequences.txt": {
       "sha256": "3fe3c77e72e8f26df302dc7d99b106c5d08fd808ef7246fb5d4502d659fe659c",
       "url": "https://www.unicode.org/Public/emoji/16.0/emoji-sequences.txt"
@@ -410,6 +418,14 @@
       "sha256": "091c7f82fc39ef208faf8f94d29c244de99254675e09de163160c810d13ef22a",
       "url": "https://www.unicode.org/Public/17.0.0/security/confusables.txt"
     },
+    "uca/CollationTest.zip": {
+      "sha256": "9ba92cb7627c2d09ba537dc2035d006f44f0cafb4e2198f147897fdd9d71bb10",
+      "url": "https://www.unicode.org/Public/17.0.0/uca/CollationTest.zip"
+    },
+    "uca/allkeys.txt": {
+      "sha256": "2503d09367c2639a4fb8fd55e81aaacb0d9fb4ea26600333329bd12456b99ecd",
+      "url": "https://www.unicode.org/Public/17.0.0/uca/allkeys.txt"
+    },
     "uts51/emoji-sequences.txt": {
       "sha256": "12cc8267dc33cbd11ed32bcf6fc5dc2ad9c7a77bae1bdfba2f41b1b9b3ead8dd",
       "url": "https://www.unicode.org/Public/17.0.0/emoji/emoji-sequences.txt"
@@ -619,6 +635,14 @@
     "security/confusables.txt": {
       "sha256": "6ed3ee967c9dfdf6677d563c9985182fbc50a2efb7d6059cd57b2e2ce18f5b92",
       "url": "https://www.unicode.org/Public/18.0.0/security/confusables.txt"
+    },
+    "uca/CollationTest.zip": {
+      "sha256": "02af87f32b787fef873eaa9a279420f41c6ea58caa15ed95821e911fc91bf662",
+      "url": "https://www.unicode.org/Public/18.0.0/uca/CollationTest.zip"
+    },
+    "uca/allkeys.txt": {
+      "sha256": "9b7539f54715e9b9f6686eee87fd846185e689eef7f182ac23fd5eae1eca5814",
+      "url": "https://www.unicode.org/Public/18.0.0/uca/allkeys.txt"
     },
     "uts51/emoji-sequences.txt": {
       "sha256": "1823dce71f3dd9cb0ad1976797baee4ffbdc1909756f43af8ce4c57f732843a4",

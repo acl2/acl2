@@ -1052,6 +1052,34 @@
       [RFC 5892, Appendix A.1 and A.2]:
       see @(see contextj)."))
    (xdoc::p
+    "From [UTS #10], the Unicode Collation Algorithm:")
+   (xdoc::ul
+    (xdoc::li
+     "The Default Unicode Collation Element Table (DUCET)
+      [UTS #10, Sections 6 and 12.1],
+      with the checks of the well-formedness conditions
+      of [UTS #10, Section 5] on it,
+      and of its consistency with canonical equivalence:
+      see @(see ducet).")
+    (xdoc::li
+     "The main algorithm [UTS #10, Section 7]:
+      the collation elements of a string,
+      with the longest contiguous and the discontiguous matches
+      of the contractions [UTS #10, Section 7.2]
+      and the implicit weights [UTS #10, Section 10.1];
+      the options Non-ignorable, Blanked and Shifted
+      for the variable collation elements [UTS #10, Section 4];
+      the sort keys, with a maximum level,
+      the identical level [UTS #10, Section 7.3, S3.10]
+      and the backward secondary weights [UTS #10, Section 3.8.1];
+      and the comparison of sort keys [UTS #10, Section 7.4];
+      checked against every line of the conformance test
+      of each supported version [UTS #10, Section 12.2],
+      with the proofs that the comparison of sort keys is a total order,
+      that canonical equivalents compare as equal,
+      and that with the identical level only they do:
+      see @(see collation)."))
+   (xdoc::p
     "Relations between these properties
      are proved in @(see property-relations).")
    (xdoc::p
@@ -1404,7 +1432,14 @@
       @('Age'), @('Equivalent_Unified_Ideograph')
       and @('RGI_Emoji_Qualification').")
     (xdoc::li
-     "UTS #10, collation."))
+     "From [UTS #10]: tailoring [UTS #10, Section 8],
+      which includes the root collation
+      of the Common Locale Data Repository,
+      on which ICU and ICU4X build their collation;
+      searching and matching [UTS #10, Section 11];
+      the option Shift-Trimmed, which UCA 18.0 removed;
+      and the data file @('decomps.txt'),
+      which lists the decompositions from which the DUCET is built."))
 
    (xdoc::h3 "Programming languages")
    (xdoc::p
@@ -1541,7 +1576,12 @@
       under simple case folding
       (see @(see compatibility-properties),
       @(see line-boundaries) and @(tsee ranges-simple-case-closure)).
-      It does not have collation [UTS #10],
+      It does not have the collation of ICU,
+      which is the root collation of the Common Locale Data Repository,
+      a tailoring of the DUCET [UTS #10, Section 6.5],
+      with the tailorings of the locales
+      (the library has the Unicode Collation Algorithm with the DUCET:
+      see @(see collation)),
       the syntax and the matching of regular expressions [UTS #18],
       the case conversions that ICU tailors for other languages
       (ICU 78.3 does for Greek, Dutch and Armenian),
@@ -1666,7 +1706,7 @@
     (xdoc::li
      (xdoc::b "Unicode library: sufficient for normalization,
                for grapheme clusters and for the bidirectional algorithm;
-               not for collation, for domain names
+               not for the collation of a locale, for domain names
                and for regular expressions.")
      " The platform has classes for some algorithms of Unicode
       [Java SE 25 API Specification].
@@ -1685,8 +1725,10 @@
       it gives the levels of the characters of a paragraph,
       and reorders by levels
       (see @(tsee bidi-levels) and @(tsee bidi-display-order)).
-      The class @('java.text.Collator') compares strings for a locale,
-      and collation is not modeled.
+      The class @('java.text.Collator') compares strings
+      by the rules of a locale, which are not modeled;
+      the library has the Unicode Collation Algorithm with the DUCET
+      (see @(see collation)).
       The class @('java.net.IDN') converts domain names
       by RFC 3490 on Unicode 3.2,
       which is neither modeled nor a supported version.
