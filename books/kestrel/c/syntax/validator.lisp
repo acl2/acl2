@@ -513,14 +513,14 @@
 
 (define vstate-add-built-in-vars ((vars built-in-var-listp) (vstate vstatep))
   :returns (new-vstate vstatep)
-  :short "Add ordinary identifiers, that refer to the built-in functions,
+  :short "Add ordinary identifiers, that refer to the built-in variables,
           to the file scope of a validation table."
   :long
   (xdoc::topstring
    (xdoc::p
     "These are added to the file scope.")
    (xdoc::p
-    "Built-in functions have external linkage and are fully defined."))
+    "Built-in variables have external linkage and are fully defined."))
   (b* ((vars (built-in-var-list-fix vars))
        ((when (endp vars)) (vstate-fix vstate))
        ((built-in-var var) (car vars))
@@ -5488,7 +5488,7 @@
                         nil
                         (vstate-fix vstate))
         :otherwise (retmsg$ "Designator ~x0 cannot be applied to ~
-                              non-member, non-union type ~x1."
+                              non-struct, non-union type ~x1."
                             (designor-fix designor)
                             (type-fix target-type)))))
     :measure (acl2::two-nats-measure (designor-count designor) 0)
@@ -7628,9 +7628,11 @@
        is an expression statement,
        the statement expression has the type of that expression;
        otherwise, it has type @('void').
-       Accordingly, if the statement is a statement expression,
-       @('last-expr-type?') is the type of the statement expression.
-       Otherwise, it is @('nil').")
+       Accordingly, for an expression statement @('E;'),
+       @('last-expr-type?') is the type of @('E').
+       For the null statement @(';'),
+       and for every statement other than an expression statement,
+       it is @('nil').")
      (xdoc::p
       "To validate a labeled statement,
        we validate its label, and then the enclosed statement.
