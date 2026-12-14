@@ -1865,42 +1865,44 @@
           (mv (make-stmt-switch :target target
                                 :body body)
               env))
-        ;; TODO: for now, we give up on loops
-        :while (b* (((mv test - env)
-                     (const-prop-expr stmt.test env))
-                    ((mv body ?env)
-                     (const-prop-stmt stmt.body env)))
+        ;; The test, body, and next expression of a loop may run after any
+        ;; number of iterations, so they are analyzed with a nullified
+        ;; environment, as is the code after the loop.
+        :while (b* (((mv test - -)
+                     (const-prop-expr stmt.test nil))
+                    ((mv body -)
+                     (const-prop-stmt stmt.body nil)))
                  (mv (make-stmt-while :test test
                                       :body body)
                      nil))
-        :dowhile (b* (((mv body env)
-                       (const-prop-stmt stmt.body env))
-                      ((mv test - ?env)
-                       (const-prop-expr stmt.test env)))
+        :dowhile (b* (((mv body -)
+                       (const-prop-stmt stmt.body nil))
+                      ((mv test - -)
+                       (const-prop-expr stmt.test nil)))
                    (mv (make-stmt-dowhile :body body
                                           :test test)
                        nil))
-        :for-expr (b* (((mv init - env)
+        :for-expr (b* (((mv init - -)
                         (const-prop-expr-option stmt.init env))
-                       ((mv test - env)
-                        (const-prop-expr-option stmt.test env))
-                       ((mv next - env)
-                        (const-prop-expr-option stmt.next env))
-                       ((mv body ?env)
-                        (const-prop-stmt stmt.body env)))
+                       ((mv test - -)
+                        (const-prop-expr-option stmt.test nil))
+                       ((mv next - -)
+                        (const-prop-expr-option stmt.next nil))
+                       ((mv body -)
+                        (const-prop-stmt stmt.body nil)))
                     (mv (make-stmt-for-expr :init init
                                             :test test
                                             :next next
                                             :body body)
                         nil))
-        :for-declon (b* (((mv init env)
+        :for-declon (b* (((mv init -)
                           (const-prop-declon stmt.init env))
-                         ((mv test - env)
-                          (const-prop-expr-option stmt.test env))
-                         ((mv next - env)
-                          (const-prop-expr-option stmt.next env))
-                         ((mv body ?env)
-                          (const-prop-stmt stmt.body env)))
+                         ((mv test - -)
+                          (const-prop-expr-option stmt.test nil))
+                         ((mv next - -)
+                          (const-prop-expr-option stmt.next nil))
+                         ((mv body -)
+                          (const-prop-stmt stmt.body nil)))
                       (mv (make-stmt-for-declon :init init
                                                 :test test
                                                 :next next

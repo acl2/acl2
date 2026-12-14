@@ -122,3 +122,46 @@
 ")
 
   :with-output-off nil)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; Values from before a loop are not used inside the loop.
+
+(acl2::must-succeed*
+  (c$::input-files :files '("test5.c")
+                   :const *old*)
+
+  (defconst *new*
+    (const-prop-code-ensemble *old*))
+
+  (c$::output-files :const *new*
+                    :base-dir "new")
+
+  (assert-file-contents
+    :file "new/test5.c"
+    :content "int foo(void) {
+  int i = 0;
+  while (i < 3) {
+    i++;
+  }
+  return i;
+}
+
+int bar(void) {
+  int n = 0;
+  for (int j = 0; j < 3; j++) {
+    n = n + 1;
+  }
+  return n;
+}
+
+int baz(void) {
+  int k = 0;
+  do {
+    k = k + 1;
+  } while (k < 3);
+  return k;
+}
+")
+
+  :with-output-off nil)
