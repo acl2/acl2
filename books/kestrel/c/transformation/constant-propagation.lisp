@@ -37,10 +37,47 @@
   :long
   (xdoc::topstring
     (xdoc::p
-      "This is a very preliminary transformation to propagate constants at the
-       function level.")
+      "This transformation is an incomplete proof of concept,
+       and it is not used.
+       It is known to change the behavior of some programs,
+       in the cases listed below,
+       so it should not be relied on to preserve the meaning of a program.")
     (xdoc::p
-      "The transformation currently only folds integer constants."))
+      "The transformation propagates constants within each function.
+       It tracks the values of local variables
+       (not of parameters or global variables),
+       and it only folds integer constants.")
+    (xdoc::p
+      "Known cases in which the transformed code
+       may behave differently from the original:")
+    (xdoc::ul
+      (xdoc::li
+        "A variable with a known value is replaced by that value
+         even as the operand of an operator such as
+         @('&'), @('++'), @('--') or @('sizeof'):
+         for instance, @('&x') becomes @('&1').")
+      (xdoc::li
+        "Side effects in the second or third operand of @('?:'),
+         or in the second operand of @('&&') or @('||'),
+         are assumed to take place
+         whether or not that operand is evaluated.")
+      (xdoc::li
+        "A value is not converted to the type of the variable it is assigned to:
+         for instance, after @('unsigned int y = -1;'),
+         @('y') is taken to hold the @('int') value -1.")
+      (xdoc::li
+        "A constant that replaces an expression may have a different type:
+         values of types smaller than @('int')
+         become @('int') or @('unsigned int') constants,
+         and the least value of a signed type, such as @('INT_MIN'),
+         becomes the negation of a constant that does not fit in that type.")
+      (xdoc::li
+        "Local variables declared @('static'), @('extern'),
+         @('_Thread_local') or @('volatile')
+         are treated like ordinary automatic variables.")
+      (xdoc::li
+        "A function call is assumed not to change any local variable,
+         even one whose address is passed to it.")))
   :order-subtopics t
   :default-parent t)
 
