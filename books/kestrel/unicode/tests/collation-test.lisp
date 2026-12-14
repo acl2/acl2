@@ -20,29 +20,21 @@
 ; identical level, and without the level separator before the identical
 ; level, which [UTS #10, Section 7.3] does not say to append (S3.10).
 ;
-; The two files of a version are in ../data/v<version>/collation-test.tar.xz,
-; which this book unpacks with tar into the same directory when it is
-; certified: that is why it has a trust tag.  The unpacked files are not part
-; of the library (see ../data/.gitignore).  Certifying this book needs a tar
-; that reads files compressed with xz, such as the tar of macOS, or GNU tar
-; with the program xz.
+; The book reads the two files of each version from
+; ../data/tests/collation-test.tar.xz (see the book test-archives).
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (in-package "UNICODE")
 
 (include-book "../collation")
+(include-book "test-archives")
 
-(include-book "std/strings/hex" :dir :system)
-(include-book "std/strings/strtok" :dir :system)
+(local (include-book "std/typed-lists/string-listp" :dir :system))
 
 (acl2::controlled-configuration)
 
-(defttag :unicode-collation-test)
-
-; (depends-on "../data/v16.0.0/collation-test.tar.xz")
-; (depends-on "../data/v17.0.0/collation-test.tar.xz")
-; (depends-on "../data/v18.0.0/collation-test.tar.xz")
+; (depends-on "../data/tests/collation-test.tar.xz")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -58,45 +50,20 @@
    :backward-secondary nil)
   :hooks nil)
 
-; The code points of the words of a line, each of four to six hex digits;
-; the first result is t if a word is not one.
+; The lists of code points of LINES, lines with data of a file, after those
+; of CPSS, which are in reverse order.  The first result is the first line
+; that is not a list of code points; nil if there is none.
 
-(define collation-test-code-points ((words string-listp))
-  :returns (mv (erp booleanp)
-               (cps code-point-listp
-                    :hints (("Goal" :induct t
-                             :in-theory (enable code-point-p)))))
-  (b* (((when (endp words)) (mv nil nil))
-       (word (car words))
-       (value (str::strval16 word))
-       ((unless (and value
-                     (<= 4 (length word))
-                     (<= (length word) 6)
-                     (<= value #x10FFFF)))
-        (mv t nil))
-       ((mv erp cps) (collation-test-code-points (cdr words))))
-    (mv erp (cons value cps)))
-  :guard-hints (("Goal" :in-theory (enable code-point-p string-listp)))
-  :hooks nil)
-
-; The lists of code points of the lines of a file, without the lines of
-; comments, which start with #; the first result is t if a line is not a
-; list of code points.
-
-(define collation-test-lines ((lines string-listp))
-  :returns (mv (erp booleanp)
-               (cpss code-point-list-listp))
-  (b* (((when (endp lines)) (mv nil nil))
-       (line (car lines))
-       ((when (and (< 0 (length line))
-                   (eql (char line 0) #\#)))
-        (collation-test-lines (cdr lines)))
-       ((mv erp cps) (collation-test-code-points
-                      (str::strtok line (list #\Space))))
-       ((when (or erp (atom cps))) (mv t nil))
-       ((mv erp cpss) (collation-test-lines (cdr lines))))
-    (mv erp (cons cps cpss)))
-  :guard-hints (("Goal" :in-theory (enable string-listp)))
+(define collation-test-lines ((lines string-listp)
+                              (cpss code-point-list-listp))
+  :returns (mv (bad-line (or (null bad-line) (stringp bad-line))
+                         :rule-classes :type-prescription)
+               (all-cpss code-point-list-listp :hyp :guard))
+  (b* (((when (endp lines)) (mv nil (rev cpss)))
+       (line (acl2::str-fix (car lines)))
+       ((mv erp cps) (test-file-code-points (test-file-words line)))
+       ((when (or erp (atom cps))) (mv line nil)))
+    (collation-test-lines (cdr lines) (cons cps cpss)))
   :hooks nil)
 
 ; The sort key of a list of code points with the options of the test, if
@@ -156,38 +123,19 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; Unpack the archive of the files of a version in the directory DIR, which is
-; where the archive is.
+; The number of lines of a file of the test, given as its name and its text,
+; the lines that sort below the line before them, and the numbers of those
+; that do so in the two variants of the comparison.  The first result is nil,
+; or a message.
 
-(defun collation-test-unpack (dir state)
-  (declare (xargs :mode :program :stobjs state))
-  (b* ((archive (concatenate 'string dir "collation-test.tar.xz"))
-       ((mv erp & state)
-        (sys-call+ "tar" (list "-xf" archive "-C" dir) state)))
-    (mv (and erp
-             (msg "Unpacking ~s0 with tar failed (exit status ~x1).  ~
-                   Certifying this book needs a tar that reads files ~
-                   compressed with xz, such as the tar of macOS, or GNU ~
-                   tar with the program xz."
-                  archive erp))
-        state)))
-
-; The number of lines of a file of the test in the directory DIR, the lines
-; that sort below the line before them, and the numbers of those that do so in
-; the two variants of the comparison.
-
-(defun collation-test-file (dir name ver shifted state)
-  (declare (xargs :mode :program :stobjs state))
-  (b* ((path (concatenate 'string dir name))
-       (text (read-file-into-string path))
-       ((unless (stringp text))
-        (mv (msg "Cannot read ~s0." path) nil state))
-       ((mv erp cpss)
-        (collation-test-lines (str::strtok text (list #\Newline))))
-       ((when erp)
-        (mv (msg "~s0 has a line that is not a list of code points." path)
-            nil
-            state)))
+(defun collation-test-file (name text ver shifted)
+  (declare (xargs :mode :program))
+  (b* (((mv bad-line cpss)
+        (collation-test-lines (test-file-data-lines text) nil))
+       ((when bad-line)
+        (mv (msg "~s0 has a line that is not a list of code points: ~x1."
+                 name bad-line)
+            nil)))
     (mv nil
         (list (len cpss)
               (collation-test-out-of-order cpss nil nil ver shifted
@@ -195,26 +143,27 @@
               (len (collation-test-out-of-order cpss nil nil ver shifted
                                                 :fffe nil))
               (len (collation-test-out-of-order cpss nil nil ver shifted
-                                                :no-separator nil)))
-        state)))
+                                                :no-separator nil))))))
 
-; For each version, given as its string and its value, unpack the archive and
-; test the two files.
+; For each version, given as its string and its value, read the two files
+; from the archive and test them.
 
 (defun collation-test-run (versions state)
   (declare (xargs :mode :program :stobjs state))
   (b* (((when (endp versions)) (mv nil nil state))
        ((cons string ver) (car versions))
-       (dir (concatenate 'string (cbd) "../data/v" string "/"))
-       ((mv erp state) (collation-test-unpack dir state))
+       (names (list (concatenate 'string string
+                                 "/CollationTest_NON_IGNORABLE_SHORT.txt")
+                    (concatenate 'string string
+                                 "/CollationTest_SHIFTED_SHORT.txt")))
+       ((mv erp texts state)
+        (test-archive-files "collation-test.tar.xz" names state))
        ((when erp) (mv erp nil state))
-       ((mv erp non-ignorable state)
-        (collation-test-file dir "CollationTest_NON_IGNORABLE_SHORT.txt"
-                             ver nil state))
+       ((mv erp non-ignorable)
+        (collation-test-file (first names) (first texts) ver nil))
        ((when erp) (mv erp nil state))
-       ((mv erp shifted state)
-        (collation-test-file dir "CollationTest_SHIFTED_SHORT.txt"
-                             ver t state))
+       ((mv erp shifted)
+        (collation-test-file (second names) (second texts) ver t))
        ((when erp) (mv erp nil state))
        ((mv erp rest state) (collation-test-run (cdr versions) state)))
     (mv erp

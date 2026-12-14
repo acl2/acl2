@@ -1345,10 +1345,11 @@
      and 212,066 and 212,066 in 18.0.0;
      no line sorts below the line before it.")
    (xdoc::p
-    "The files are in the archives @('data/v<version>/collation-test.tar.xz'),
-     which the test unpacks when it is certified,
-     so that the library does not hold the 14 MB of the files:
-     see the file @('README.md') of the library.")
+    "The files are in the archive @('data/tests/collation-test.tar.xz'),
+     which holds the 14 MB of the files of the three versions in 235 KB,
+     compressed with @('xz');
+     the test reads them from it when it is certified
+     (see the file @('README.md') of the library).")
    (xdoc::p
     "Since each line only has to be at or above the line before it,
      a comparison that finds two lines equal passes.
