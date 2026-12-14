@@ -110830,6 +110830,20 @@ it."
  @('system/tests/do-mv-capture.lisp').</p>
 
  <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed user-written calls of functions such as @('ersatz-return'), which ACL2
+ uses internally to represent @('return') and similar operators, in the body of
+ a @('DO') @('loop$') (see @(see do-loop$)), where the logic and raw Lisp gave
+ such calls different meanings.  For an example, see @(see community-book)
+ @('system/tests/do-loop-ersatz-call.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug in
+ guard verification for @(see do-loop$) expressions, which ignored the guard
+ obligations of an expression whose value is not used, for example the
+ expression bound to an ignored variable of a @(tsee let), even though that
+ expression is evaluated.  For an example, see @(see community-book)
+ @('system/tests/do-loop-unused-binding.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
  allowed a function @('f') defined with @(see loop$-recursion) to call itself
  through @(tsee apply$) or @(tsee ev$), as in @('(apply$ 'f (list x))'),
  although no measure conjecture was generated for such a call.  For an example,
@@ -110848,6 +110862,15 @@ it."
  inadvertent application of a substitution to a formula to which that
  substitution had already been applied, caused the termination conditions for
  some loop$-recursive functions to be incomplete or bogus.</p>
+
+ <p>Fixed a soundness bug that allowed the initial value form of a @('WITH')
+ clause of a @('DO') @(tsee loop$) expression (see @(see do-loop$)) to call a
+ function being defined, for example recursively, which was assumed to return
+ a single ordinary value even if it returns multiple values (see @(tsee mv)) or
+ a @(see df).  Such a call is now checked against the function's output
+ signature, and is illegal if that signature is not yet known.  For an
+ example, see @(see community-book)
+ @('system/tests/do-loop-with-init-recursive-call.lisp').</p>
 
  <p>Fixed a soundness bug caused by removal of @(tsee guard-holders) before
  compiling @(see lambda) objects for the compiled lambda cache (see @(see
@@ -110881,6 +110904,12 @@ it."
  analogous to the one discussed immediately above for @(tsee lambda) objects
  but instead pertaining to @(tsee loop$) expressions.  See @(see
  community-book) @('system/tests/loop-alist-stripped-holders.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug in
+ induction suggested by @('do$') terms, which built induction schemes from the
+ bodies of quoted @(see lambda) objects without checking that those bodies are
+ well-formed terms.  For an example, see @(see community-book)
+ @('system/tests/do-induction-non-term-bodies.lisp').</p>
 
  <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug in the
  induction schemes suggested by @('do$') terms, which mishandled alist keys
@@ -110990,11 +111019,24 @@ it."
  arguments into the code that applies form 2 signature rules.  See
  @('system/tests/tau-form2-sig-actuals.lisp').</p>
 
+ <p>Fixed a soundness bug in the logical translation of a @(tsee loop$)
+ expression using @('DO') (see @(see do-loop$)), where a variable in an
+ argument of @(tsee progn) could get the value of a variable of the same name
+ bound by a @(tsee let) or @(tsee mv-let) in an earlier argument.  For an
+ example, see @(see community-book)
+ @('system/tests/do-loop-lifted-let-capture.lisp').</p>
+
  <p>A soundness bug was fixed in @('convert-term-to-pairs'), which is used in
  the @(see tau-system).  That code included code to transform an @('IF')-term
  into a set of rules for linking tau-like hypotheses to tau conclusions and the
  transformation could inadventently drop a hypothesis and thus produce an
  invalid rule.  See @('system/tests/tau-ancestor-literals.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed a @(tsee loop$) expression using @('FOR') (see @(see for-loop$)),
+ which returns a single value, to be used where multiple values, a @(see df),
+ or a @(see stobj) was expected.  For an example, see @(see community-book)
+ @('system/tests/loop-for-signature.lisp').</p>
 
  <p>A bug in the storage of tau rules, @('tau-put'), could lead to a Lisp error
  if a complex rational was passed into a function expecting a rational.  The
@@ -111223,6 +111265,15 @@ it."
  @(see community-books) files @('system/tests/verify-fn-pc-macro-book.lsp') and
  @('system/tests/pc-macro-retrieve-fn-error-save.lsp').</p>
 
+ <p>Fixed a soundness bug that allowed @(tsee apply$) to evaluate a quoted
+ @(see lambda) object in a definition using compiled code that disagreed with
+ its logical meaning, when the object was written to look like the translation
+ of an illegal @(tsee lambda$) expression, or was generated for the body of a
+ @(see do-loop$) expression that calls a function returning multiple values.
+ For examples, see @(see community-books)
+ @('system/tests/lambda-dollar-counterfeit-mv.lisp') and
+ @('system/tests/do-loop-multiple-value-body.lisp').</p>
+
  <p>An infinite loop was possible when the compiled lambda cache (see @(tsee
  print-cl-cache)) is full.  This bug (which was in source function
  @('invalidate-some-cl-cache-lines')) has been fixed.  See @(see
@@ -111353,11 +111404,24 @@ it."
  @('system/tests/fake-warrant-defpkg.lisp') and
  @('system/tests/fake-warrant-name-import.lisp').</p>
 
+ <p>Fixed a soundness bug that allowed a @(tsee table) event to remove the
+ badges introduced by @(tsee defbadge) and @(tsee defwarrant), after which
+ @(tsee verify-guards) could skip guard obligations for a @(tsee loop$)
+ statement in a function defined earlier.  For an example, see @(see
+ community-book) @('system/tests/badge-table-reset.lisp').</p>
+
  <p>Fixed a @(see tau) bug leading to a proof of @('nil') manifested when a
  singleton tau interval is derived that includes one of the constants known not
  to be in the tau.  See @(see community-books)
  @('system/tests/tau-singleton-ignores-neg-evgs-signature.lisp') and
  @('system/tests/tau-singleton-ignores-neg-evgs.lisp').</p>
+
+ <p>Applied (and checked, and slightly enhanced) AI-suggested fix to eliminate
+ a bug that allowed the body of a function to contain a direct call of @('do$')
+ returning multiple values, as in the translation of a @(see do-loop$)
+ expression; the executable code returned a list instead.  For an example, see
+ @(see community-book)
+ @('system/tests/direct-do-call-multiple-values.lisp').</p>
 
  <p>Fixed a @(see tau) bug leading to a proof of @('nil') manifested when
  @('(booleanp (not x))') is proved as rule, tricking tau into classifying

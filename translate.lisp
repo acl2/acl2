@@ -10726,6 +10726,35 @@
                                    (caar alist)))
                        (list t (list 'er-let*-cmp (cdr alist) body)))))))
 
+(defun prog2$-dropped-actuals (formals actuals vars term)
+
+; Formals and actuals are in one-one correspondence.  We wrap term in a prog2$
+; call for each member of actuals that is not a variable or constant and whose
+; formal is not in vars.
+
+  (cond ((endp formals) term)
+        (t (let ((term (prog2$-dropped-actuals (cdr formals) (cdr actuals)
+                                               vars term))
+                 (actual (car actuals)))
+             (cond ((or (member-eq (car formals) vars)
+                        (variablep actual)
+                        (fquotep actual))
+                    term)
+                   (t (prog2$-call actual term)))))))
+
+(defun cmp-do-body-lambda-application (formals body actuals)
+
+; This variant of make-lambda-application is used for compiling DO loop$ bodies
+; (see cmp-do-body).  Make-lambda-application drops each formal that does not
+; occur in body, together with its actual.  But the raw Lisp LOOP evaluates
+; every actual, so guard verification needs to see each of them.  So we keep
+; each dropped actual (other than a variable or constant) in a prog2$ call.
+; Without that we could prove nil; see community book
+; books/system/tests/do-loop-unused-binding.lisp.
+
+  (prog2$-dropped-actuals formals actuals (all-vars body)
+                          (make-lambda-application formals body actuals)))
+
 (defun cmp-do-body-setq (x twvts term)
 
 ; X is of the form (setq var val).
@@ -10739,7 +10768,7 @@
          (term+ (if guardian
                     (prog2$-call guardian term)
                   term)))
-    (make-lambda-application
+    (cmp-do-body-lambda-application
      (list var)
      term+
      (list val))))
@@ -10786,7 +10815,7 @@
          (term+ (if guardian
                     (prog2$-call guardian term)
                   term)))
-    (make-lambda-application
+    (cmp-do-body-lambda-application
      (list mv-var)
      (make-lambda-term mvars
                        (translated-mv-nth-calls mv-var 0 (length mvars))
@@ -10817,6 +10846,19 @@
                  (collect-nontrivial-formals-in-set (cdr formals)
                                                     (cdr actuals)
                                                     vars)))))
+
+(defun cmp-do-body-rename-alist (vars avoid-vars)
+
+; Return an alist that maps each variable in vars to a new variable that is not
+; in avoid-vars, where distinct variables in vars get distinct new variables.
+
+  (cond ((endp vars) nil)
+        (t (let ((new (genvar (car vars) (symbol-name (car vars)) 0
+                              avoid-vars)))
+             (acons (car vars)
+                    new
+                    (cmp-do-body-rename-alist (cdr vars)
+                                              (cons new avoid-vars)))))))
 
 (defun cmp-do-body-1 (x twvts aterm vars genvar-avoid-vars wrld)
 
@@ -10867,7 +10909,7 @@
                                                  twvts aterm
                                                  vars genvar-avoid-vars
                                                  wrld)))
-                     (value-cmp (make-lambda-application
+                     (value-cmp (cmp-do-body-lambda-application
                                  (lambda-formals (ffn-symb x))
                                  val
                                  (fargs x))))))))
@@ -10950,21 +10992,43 @@
                 ((ersatz-symbols t body)
 
 ; We lift the lambda above the ersatz-prog2.  This may seem dangerous, because
-; of the possibility of capturing its variables in x2.  However, that cannot
-; happen, because of the check we make above that any lambda formal bound to
-; other than itself must not be in vars, which includes all free variables of
-; the enclosing DO body.  Of course we might be lifting lambdas as well out of
-; x2, leaving a new x2 in which those lambda formals are free in x2 -- but
-; those variables would be bound immediately above by the lambda formal that
-; had been in x2, hence not subject to the bound variables lifted from x1.
+; of the possibility of capturing its variables in x2.  The check we make above
+; (when the lifted lambda is processed) disallows a lambda formal that is bound
+; to other than itself and is in vars, which includes all free variables of the
+; enclosing DO body.  But such a formal not in vars can occur free in x2, bound
+; by an enclosing lambda of the DO body, from a LET or from the translation of
+; an MV-LET (which binds MV).  For example, in (let ((v 1)) (progn (let ((v 2))
+; (setq x v)) (setq y v))) the second v is 1 in Common Lisp, but it would be 2
+; after lifting.  So we rename such formals apart, to variables not occurring
+; in the DO loop$ expression, which we add to genvar-avoid-vars so that they
+; are avoided by later renaming and by cmp-do-body-mv-setq.  Of course we might
+; be lifting lambdas as well out of x2, leaving a new x2 in which those lambda
+; formals are free in x2 -- but those variables would be bound immediately
+; above by the lambda formal that had been in x2, hence not subject to the
+; bound variables lifted from x1.
 
-                 (cmp-do-body-1 (make-lambda-term
-                                 (lambda-formals (ffn-symb x1))
-                                 (fargs x1)
-                                 (fcons-term* 'ersatz-prog2 body x2))
-                                twvts aterm
-                                vars genvar-avoid-vars
-                                wrld))
+                 (let* ((formals (lambda-formals (ffn-symb x1)))
+                        (alist (cmp-do-body-rename-alist
+                                (set-difference-eq
+                                 (collect-nontrivial-formals-in-set
+                                  formals (fargs x1) (all-vars x2))
+                                 vars)
+                                genvar-avoid-vars)))
+                   (cmp-do-body-1 (make-lambda-term
+                                   (if alist
+                                       (sublis-var-lst alist formals)
+                                     formals)
+                                   (fargs x1)
+                                   (fcons-term* 'ersatz-prog2
+                                                (if alist
+                                                    (sublis-var alist body)
+                                                  body)
+                                                x2))
+                                  twvts aterm
+                                  vars
+                                  (append (strip-cdrs alist)
+                                          genvar-avoid-vars)
+                                  wrld)))
                 (t
                  (er-let*-cmp ((arg2 (cmp-do-body-1 x2 twvts aterm
                                                     vars genvar-avoid-vars
@@ -15450,6 +15514,19 @@
 
   (and (not (eq x t))
        (atom (translate-deref x bindings))))
+
+(defun translate-unbound-fns (fns bindings)
+
+; Return the members of the list fns of function symbols that are bound in
+; bindings but are unbound in the sense of translate-unbound, i.e., whose
+; output signatures are not yet known.
+
+  (cond ((endp fns) nil)
+        ((and (assoc-eq (car fns) bindings)
+              (translate-unbound (car fns) bindings))
+         (cons (car fns)
+               (translate-unbound-fns (cdr fns) bindings)))
+        (t (translate-unbound-fns (cdr fns) bindings))))
 
 (defun listlis (l1 l2)
 
@@ -24529,7 +24606,19 @@
 
 ; except the guard term is fully translated.
 
-; Bindings is here just so we can return with trans-value.
+; Bindings is the value of bindings for the context of the loop$ expression,
+; which we return unchanged.  We translate each init-form using bindings, so
+; that a call in it of a function being defined (for example, a recursive call)
+; is checked against the output signature recorded for that function in
+; bindings.  (The DO body is translated with bindings nil, but it is in a
+; LAMBDA object, where such a call is ruled out because the function has no
+; badge; init-forms are not in LAMBDA objects.)  If that signature is not yet
+; known, then we cause an error, since we do not return the bindings that
+; would record the signature deduced from the call.  Formerly the init-forms
+; were translated with bindings nil, so a call returning multiple values was
+; taken to return a single value, while raw Lisp binds the variable to the
+; first of those values; see community book
+; books/system/tests/do-loop-with-init-recursive-call.lisp.
 
   (cond
    ((endp tuples) (trans-value nil))
@@ -24544,7 +24633,8 @@
                                     t
                                   (if (eq spec 'double-float)
                                       '(:df)
-                                    '(nil)))))
+                                    '(nil))))
+             (bindings0 bindings))
         (cond
          ((not (legal-variablep var))
           (trans-er+? cform var ctx "~x0 is not a legal variable name." var))
@@ -24563,7 +24653,7 @@
              ((init-term (translate11 init-form
                                       nil ; ilk
                                       stobjs-out-simple
-                                      nil ; bindings
+                                      bindings
                                       known-stobjs
                                       known-dfs
                                       nil ; flet-alist
@@ -24589,10 +24679,25 @@
                                        cform ctx wrld state-vars))
               (rest (translate-with-var-tuples
                      (cdr tuples)
-                     stobjs-out bindings known-stobjs known-dfs
+                     stobjs-out bindings0 known-stobjs known-dfs
                      cform ctx wrld state-vars)))
-             (trans-value
-              (cons (list var spec guard-term init-term) rest)))))))))
+             (let ((fns (and (not (eq stobjs-out t))
+                             (translate-unbound-fns (all-fnnames init-term)
+                                                    bindings0))))
+               (cond
+                (fns
+                 (trans-er+? cform init-form ctx
+                             "The form ~x0, which supplies the initial value ~
+                              of the variable ~x1 in a WITH clause of a DO ~
+                              loop$ expression, is illegal because it calls ~
+                              ~&2, which ~#2~[is~/are~] being defined, before ~
+                              ~#2~[its output signature has~/their output ~
+                              signatures have~] been determined.  See :DOC ~
+                              do-loop$."
+                             init-form var fns))
+                (t (trans-value
+                    (cons (list var spec guard-term init-term) rest)
+                    bindings0)))))))))))
 
 (defun translate11-do-finally (form stobjs-out known-stobjs known-dfs cform ctx
                                     wrld do-state-vars settable-vars)
@@ -24832,6 +24937,19 @@
                            an ALWAYS or THEREIS accumulator, so ~x0 is ~
                            illegal."
                           x))
+             ((and (consp stobjs-out)
+                   (not (equal stobjs-out '(nil))))
+
+; A FOR loop$ returns a single ordinary value.  The translate11 call below,
+; which is passed stobjs-out, would also catch this error, but here we give a
+; more helpful error message.
+
+              (trans-er+? cform x ctx
+                          "A FOR loop$ expression returns a single ordinary ~
+                           value, but ~x0 occurs where the expected shape of ~
+                           the return values is ~x1."
+                          x
+                          (prettyify-stobjs-out stobjs-out)))
              (t
               (trans-er-let*
                ((tvsts (translate-vsts vsts 'LOOP$-IVARS nil cform ctx wrld))
@@ -25065,7 +25183,15 @@
                       op
                       lobodyc lobody-free-vars))))
                   nil
-                  stobjs-out-simple ; only DO returns stobj or multiple values
+
+; Only DO returns stobj or multiple values.  We pass stobjs-out, not
+; stobjs-out-simple, so that the single ordinary value returned by the loop$
+; scion call above is checked against stobjs-out; and if stobjs-out is still
+; unknown (e.g., it is the name of a function being defined), then it is thus
+; bound to (nil).  Otherwise we could prove nil; see community book
+; books/system/tests/loop-for-signature.lisp.
+
+                  stobjs-out
                   bindings known-stobjs saved-known-dfs flet-alist
                   cform ctx wrld state-vars)))))))
          (t ; (eq (car parse) 'DO)
@@ -25124,12 +25250,13 @@
                (t
                 (trans-er-let*
                  ((twvts (translate-with-var-tuples wvts stobjs-out-simple
-                                                    nil known-stobjs known-dfs
+                                                    bindings0 known-stobjs
+                                                    known-dfs
                                                     cform ctx wrld state-vars))
 
-; The nil above in the call of translate-with-var-tuples is a value for
-; bindings which is passed in only so that the signature of that function is
-; the same as that for the translate11 calls below.
+; We pass bindings0 above, rather than nil as for the translate11 calls below,
+; because the init-forms of the WITH clauses are not in LAMBDA objects; see
+; translate-with-var-tuples.
 
                   (known-dfs
                    (trans-value
@@ -25840,23 +25967,27 @@
                     (zero-one-or-more (length (cdr x)))
                     (length (cdr x))
                     (formals ersatz-fn wrld))))))
-   ((and (not (access state-vars state-vars :do-expressionp))
-         (ersatz-functionp (car x)))
+   ((ersatz-functionp (car x))
 
-; If we are not processing a DO loop$ but translating a term, we cause an error
-; if the user attempts to use these ersatz function symbols.  There should be
-; no logical problem with use of these symbols -- they are legitimate
-; unconstrained function symbols in the world -- but it is almost certainly a
-; mistake on the part of the user.  Note that this still allows the user to
-; write these symbols in quoted constants, of course, since we don't translate
-; them.
+; We cause an error if the user attempts to use these ersatz function symbols.
+; Outside DO loop$ expressions there should be no logical problem with use of
+; these symbols -- they are legitimate unconstrained function symbols in the
+; world -- but it is almost certainly a mistake on the part of the user.  But
+; in a DO or FINALLY clause of a loop$, a call of an ersatz function written by
+; the user would be indistinguishable from the translation of the corresponding
+; CLTL form (e.g., ERSATZ-RETURN for RETURN), which is given special meaning by
+; cmp-do-body, while in raw Lisp it would be an ordinary call of the ersatz
+; function, which might even have an attachment.  So we cause an error in that
+; case too.  Note that this still allows the user to write these symbols in
+; quoted constants, of course, since we don't translate them.
 
     (trans-er ctx
               "The symbol ~x0, as in ~x1, is not allowed as a ``function ~
-               symbol'' except in the context of the DO or FINALLY clause of ~
-               a loop$ statement."
+               symbol''.  It is reserved for the translation of ~x2 in the ~
+               DO and FINALLY clauses of loop$ statements."
               (car x)
-              x))
+              x
+              (car (ersatz-functionp (car x)))))
    ((eq (car x) 'lambda$)
     (cond ((not (or (eq ilk :FN)
                     (eq ilk :FN?)))
@@ -27254,6 +27385,29 @@
                                     (if erp
                                         "fails"
                                       (msg "is ~x0" trans)))))))
+                ((and (or (cdr (do$-stobjs-out (fargs x)))
+                          (car (do$-stobjs-out (fargs x))))
+                      (not (top-level-bindings-p bindings)))
+
+; The Common Lisp code for x, e.g., in the raw Lisp or *1* definition of a
+; function whose body contains x, is a call of the do$ function, which returns
+; the list of the values of the loop (as in the logic) rather than multiple
+; values.  The corresponding loop$ expression does not have this problem, since
+; raw Lisp executes it using the loop$ macro, whose expansion returns multiple
+; values.  Note that x may be the last argument of a tagged loop$ term (see
+; tag-loop$) supplied by the user, which is executed simply as x.  We allow x
+; at the top level, where the translation is evaluated (see for example "Test
+; direct execution of do$" in community book
+; books/projects/apply/loop-tests.lisp).
+
+                 (trans-er ctx
+                           "It is illegal to call ~x0 directly in code to be ~
+                            executed by Common Lisp, such as the body of a ~
+                            function, when that call returns multiple ~
+                            values or a stobj.  Instead, use the ~
+                            corresponding expression, ~x1.  See :DOC loop$."
+                           'do$
+                           untrans-do-loop$))
                 (t (trans-value x))))))
           ((eq (getpropc (car x) 'non-executablep nil wrld)
                t)

@@ -2122,10 +2122,23 @@
   (cond
    ((null new-lst)
 
-; It is legal simply to abandon all userfn badges and warrants!  But generally
-; this is only done during bootstrapping to initialize the table.
+; We allow the value nil only when it is already nil, as when the table is
+; initialized during the boot-strap.  It was formerly legal simply to abandon
+; all userfn badges and warrants, but that is unsound.  Verify-guards generates
+; guard obligations, including the special conjectures for loop$, only for
+; quoted LAMBDA objects that are well-formed in the current world (see
+; special-loop$-scion-callp and collect-well-formed-lambda-objects).  But the
+; raw Lisp code for a loop$ statement, laid down when its LAMBDA objects were
+; well-formed, runs their bodies directly.  So removing badges could allow
+; verify-guards to skip obligations for such code.  See also chk-table-guards
+; for the :clear operation, and see community book
+; books/system/tests/badge-table-reset.lisp.
 
-    t)
+    (or (null old-lst)
+        (er hard 'badge-table-guard
+            "~@0badges may not be removed, but the proposed new value is ~
+             NIL."
+            *badge-table-guard-msg*)))
    (t (mv-let (op tuple)
         (recognize-badge-userfn-structure-op new-lst old-lst)
         (let ((fn (car tuple))

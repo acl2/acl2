@@ -107719,6 +107719,21 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
   [community-book] [30m[47msystem/tests/do-mv-capture.lisp[0m[0m.
 
   Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed user-written calls of functions such as [30m[47mersatz-return[0m[0m,
+  which ACL2 uses internally to represent [30m[47mreturn[0m[0m and similar
+  operators, in the body of a [30m[47mDO[0m[0m [30m[47mloop$[0m[0m (see [do-loop$]), where the
+  logic and raw Lisp gave such calls different meanings.  For an
+  example, see [community-book]
+  [30m[47msystem/tests/do-loop-ersatz-call.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  in guard verification for [do-loop$] expressions, which ignored the
+  guard obligations of an expression whose value is not used, for
+  example the expression bound to an ignored variable of a [30m[47m[let][0m[0m,
+  even though that expression is evaluated.  For an example, see
+  [community-book] [30m[47msystem/tests/do-loop-unused-binding.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
   that allowed a function [30m[47mf[0m[0m defined with [loop$-recursion] to call
   itself through [30m[47m[apply$][0m[0m or [30m[47m[ev$][0m[0m, as in [30m[47m(apply$ 'f (list x))[0m[0m,
   although no measure conjecture was generated for such a call.  For
@@ -107738,6 +107753,15 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
   that substitution had already been applied, caused the termination
   conditions for some loop$-recursive functions to be incomplete or
   bogus.
+
+  Fixed a soundness bug that allowed the initial value form of a [30m[47mWITH[0m[0m
+  clause of a [30m[47mDO[0m[0m [30m[47m[loop$][0m[0m expression (see [do-loop$]) to call a
+  function being defined, for example recursively, which was assumed
+  to return a single ordinary value even if it returns multiple
+  values (see [30m[47m[mv][0m[0m) or a [df].  Such a call is now checked against
+  the function's output signature, and is illegal if that signature
+  is not yet known.  For an example, see [community-book]
+  [30m[47msystem/tests/do-loop-with-init-recursive-call.lisp[0m[0m.
 
   Fixed a soundness bug caused by removal of [30m[47m[guard-holders][0m[0m before
   compiling [lambda] objects for the compiled lambda cache (see
@@ -107768,6 +107792,12 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
   analogous to the one discussed immediately above for [30m[47m[lambda][0m[0m
   objects but instead pertaining to [30m[47m[loop$][0m[0m expressions.  See
   [community-book] [30m[47msystem/tests/loop-alist-stripped-holders.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  in induction suggested by [30m[47mdo$[0m[0m terms, which built induction schemes
+  from the bodies of quoted [lambda] objects without checking that
+  those bodies are well-formed terms.  For an example, see
+  [community-book] [30m[47msystem/tests/do-induction-non-term-bodies.lisp[0m[0m.
 
   Applied (and checked) AI-suggested fix to eliminate a soundness bug
   in the induction schemes suggested by [30m[47mdo$[0m[0m terms, which mishandled
@@ -107880,12 +107910,25 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
   arguments into the code that applies form 2 signature rules.  See
   [30m[47msystem/tests/tau-form2-sig-actuals.lisp[0m[0m.
 
+  Fixed a soundness bug in the logical translation of a [30m[47m[loop$][0m[0m
+  expression using [30m[47mDO[0m[0m (see [do-loop$]), where a variable in an
+  argument of [30m[47m[progn][0m[0m could get the value of a variable of the same
+  name bound by a [30m[47m[let][0m[0m or [30m[47m[mv-let][0m[0m in an earlier argument.  For an
+  example, see [community-book]
+  [30m[47msystem/tests/do-loop-lifted-let-capture.lisp[0m[0m.
+
   A soundness bug was fixed in [30m[47mconvert-term-to-pairs[0m[0m, which is used in
   the [tau-system].  That code included code to transform an [30m[47mIF[0m[0m-term
   into a set of rules for linking tau-like hypotheses to tau
   conclusions and the transformation could inadventently drop a
   hypothesis and thus produce an invalid rule.  See
   [30m[47msystem/tests/tau-ancestor-literals.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed a [30m[47m[loop$][0m[0m expression using [30m[47mFOR[0m[0m (see [for-loop$]),
+  which returns a single value, to be used where multiple values, a
+  [df], or a [stobj] was expected.  For an example, see
+  [community-book] [30m[47msystem/tests/loop-for-signature.lisp[0m[0m.
 
   A bug in the storage of tau rules, [30m[47mtau-put[0m[0m, could lead to a Lisp
   error if a complex rational was passed into a function expecting a
@@ -108128,6 +108171,15 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
   [30m[47msystem/tests/verify-fn-pc-macro-book.lsp[0m[0m and
   [30m[47msystem/tests/pc-macro-retrieve-fn-error-save.lsp[0m[0m.
 
+  Fixed a soundness bug that allowed [30m[47m[apply$][0m[0m to evaluate a quoted
+  [lambda] object in a definition using compiled code that disagreed
+  with its logical meaning, when the object was written to look like
+  the translation of an illegal [30m[47m[lambda$][0m[0m expression, or was
+  generated for the body of a [do-loop$] expression that calls a
+  function returning multiple values.  For examples, see
+  [community-books] [30m[47msystem/tests/lambda-dollar-counterfeit-mv.lisp[0m[0m
+  and [30m[47msystem/tests/do-loop-multiple-value-body.lisp[0m[0m.
+
   An infinite loop was possible when the compiled lambda cache (see
   [30m[47m[print-cl-cache][0m[0m) is full.  This bug (which was in source function
   [30m[47minvalidate-some-cl-cache-lines[0m[0m) has been fixed.  See
@@ -108260,11 +108312,24 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
   [30m[47msystem/tests/fake-warrant-defpkg.lisp[0m[0m and
   [30m[47msystem/tests/fake-warrant-name-import.lisp[0m[0m.
 
+  Fixed a soundness bug that allowed a [30m[47m[table][0m[0m event to remove the
+  badges introduced by [30m[47m[defbadge][0m[0m and [30m[47m[defwarrant][0m[0m, after which
+  [30m[47m[verify-guards][0m[0m could skip guard obligations for a [30m[47m[loop$][0m[0m
+  statement in a function defined earlier.  For an example, see
+  [community-book] [30m[47msystem/tests/badge-table-reset.lisp[0m[0m.
+
   Fixed a [tau] bug leading to a proof of [30m[47mnil[0m[0m manifested when a
   singleton tau interval is derived that includes one of the
   constants known not to be in the tau.  See [community-books]
   [30m[47msystem/tests/tau-singleton-ignores-neg-evgs-signature.lisp[0m[0m and
   [30m[47msystem/tests/tau-singleton-ignores-neg-evgs.lisp[0m[0m.
+
+  Applied (and checked, and slightly enhanced) AI-suggested fix to
+  eliminate a bug that allowed the body of a function to contain a
+  direct call of [30m[47mdo$[0m[0m returning multiple values, as in the translation
+  of a [do-loop$] expression; the executable code returned a list
+  instead.  For an example, see [community-book]
+  [30m[47msystem/tests/direct-do-call-multiple-values.lisp[0m[0m.
 
   Fixed a [tau] bug leading to a proof of [30m[47mnil[0m[0m manifested when [30m[47m(booleanp
   (not x))[0m[0m is proved as rule, tricking tau into classifying [30m[47mnot[0m[0m as a
