@@ -37,7 +37,8 @@
    (xdoc::p
     "Not every @(tsee type) has a source-level representation as a type name.
      The collective enumeration type (@(':enum')) carries no tag,
-     and the various @('unknown') types are artifacts of our approximation.
+     and the various @('unknown') types are artifacts of our approximation,
+     as is the contradiction type.
      For these, @(tsee type-to-tyname) returns an error.")
    (xdoc::p
     "When a type is representable,
@@ -268,7 +269,8 @@
      that correspond to a fixed sequence of type specifiers.
      The derived types (pointers, arrays, functions),
      the structure and union types,
-     and the unrepresentable types (enumerations and the unknown types)
+     and the unrepresentable types
+     (enumerations, the unknown types, and the contradiction type)
      are handled elsewhere; for them this returns an error."))
   (b* (((reterr) nil)
        (tyspecs
@@ -491,7 +493,8 @@
      for array sizes; see @(tsee pos-to-size-expr).")
    (xdoc::p
     "If the type has no source-level representation as a type name
-     (i.e. it is an enumeration type or one of the unknown types,
+     (i.e. it is an enumeration type, one of the unknown types,
+     or the contradiction type,
      possibly nested inside a derived or aggregate type),
      this returns an error.
      This includes complete array types whose size expression

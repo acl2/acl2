@@ -365,7 +365,7 @@
   ((tunits trans-ensemblep)
    (blacklist ident-setp)
    (ienv c$::ienvp)
-   (strict-merge booleanp))
+   (strict-types booleanp))
   :guard (c$::trans-ensemble-annop tunits)
   :returns (mv (er? maybe-msgp)
                (blacklist$ ident-setp)
@@ -374,7 +374,7 @@
    tunits
    blacklist
    ienv
-   strict-merge
+   strict-types
    (acl2::the-fixnat (- (expt 2 acl2::*fixnat-bits*) 1)))
 
   :prepwork
@@ -382,7 +382,7 @@
      ((tunits trans-ensemblep)
       (blacklist ident-setp)
       (ienv c$::ienvp)
-      (strict-merge booleanp)
+      (strict-types booleanp)
       (steps :type #.acl2::*fixnat-type*))
      :guard (c$::trans-ensemble-annop tunits)
      :returns (mv (er? maybe-msgp)
@@ -406,14 +406,14 @@
           ((erp tunits$)
            (c$::dimb-trans-ensemble tunits$ ienv nil))
           ((erp tunits$)
-           (c$::valid-trans-ensemble tunits$ ienv strict-merge nil))
+           (c$::valid-trans-ensemble tunits$ ienv strict-types nil))
           ;; TODO: c$::valid-trans-ensemble should return an annop
           ((unless (c$::trans-ensemble-annop tunits$))
            (retmsg$ "Invalid translation ensemble.")))
        (trans-ensemble-split-all-gso0 tunits$
                                           blacklist
                                           ienv
-                                          strict-merge
+                                          strict-types
                                           (- steps 1)))
      :measure (nfix steps)
      :hints (("Goal" :in-theory (enable o< o-finp nfix)))
@@ -432,7 +432,7 @@
         (trans-ensemble-split-all-gso code.trans-units
                                           blacklist
                                           code.ienv
-                                          code.strict-merge)))
+                                          code.strict-types)))
     (retok blacklist (change-code-ensemble code :trans-units tunits)))
   :guard-hints (("Goal" :in-theory (enable* c$::abstract-syntax-annop-rules))))
 
