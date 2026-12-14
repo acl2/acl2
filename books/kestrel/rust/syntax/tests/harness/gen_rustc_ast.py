@@ -2018,6 +2018,7 @@ OPS_HEADER = r'''; Rust Library
 (include-book "rustc-abstract-syntax-trees")
 
 (include-book "kestrel/fty/deffold-map" :dir :system)
+(include-book "kestrel/fty/deffold-reduce" :dir :system)
 (include-book "std/util/defirrelevant" :dir :system)
 
 (acl2::controlled-configuration)
@@ -2031,10 +2032,12 @@ OPS_HEADER = r'''; Rust Library
   (xdoc::topstring
    (xdoc::p
     "We define a witness of each fixtype of the
-     @(see rustc-abstract-syntax-trees) that is a product or a sum,
-     and the erasure of node information,
+     @(see rustc-abstract-syntax-trees) that is a product or a sum;
+     the erasure of node information,
      modulo which a tree of ours, mapped to rustc's shape,
-     is compared with the tree that rustc makes of the same text."))
+     is compared with the tree that rustc makes of the same text;
+     and the spans of a tree in order,
+     with which the spans of the two trees are compared."))
   :order-subtopics t
   :default-parent t)
 
@@ -2115,6 +2118,40 @@ OPS_ERASURE = r'''
      @(tsee rustc-lazy-attr-token-stream-option).")))
 '''
 
+OPS_SPANS = r'''
+(fty::deflist rustc-span-list
+  :short "Fixtype of lists of spans of rustc's syntax tree."
+  :elt-type rustc-span
+  :true-listp t
+  :elementp-of-nil nil
+  :pred rustc-span-listp)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(fty::deffold-reduce collect-spans
+  :types %s
+  :result rustc-span-listp
+  :default nil
+  :combine append
+  :override ((rustc-span (list (rustc-span-fix rustc-span)))
+             (rustc-lazy-attr-token-stream nil))
+  :name rustc-abstract-syntax-span-collection
+  :parents (rustc-abstract-syntax-operations)
+  :short "The spans of a value, in order."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These functions list the spans of a value,
+     in the order of its fields and of its lists,
+     but for the spans in the tokens that a node keeps
+     (its field @('tokens')), which are left out,
+     as the erasure of node information erases them
+     (see @(see rustc-abstract-syntax-erasure)).
+     Two values that are equal modulo node information
+     have spans in the same places,
+     so their lists of spans can be compared one by one.")))
+'''
+
 
 def witness_lines(entry, variant):
     """The witness of a product, or of a sum by the variant."""
@@ -2133,6 +2170,26 @@ def emit_operations(types, out):
     """The book of the operations; return the number of witnesses."""
     out.write(OPS_HEADER)
     folded = ['rustc-span', 'rustc-ident']
+    # The fixtypes that hold spans, in their fields or in their parts:
+    # the folds over spans cover only these, and leave the others as they are.
+    def part_types(e):
+        """The names of the types of the parts of an entry, leaves too."""
+        if e['kind'] == 'prod':
+            ts = [t for _, t, _ in e['fields'] if t]
+        elif e['kind'] == 'sum':
+            ts = [t for _, _, fs in e['variants'] for _, t, _ in fs if t]
+        else:
+            ts = [e['of']]
+        return {type_name(t)[0] for t in ts}
+    spanful = {'rustc-span', 'rustc-ident'}
+    changed = True
+    while changed:
+        changed = False
+        for n in types:
+            if n not in spanful and spanful & part_types(types[n]):
+                spanful.add(n)
+                changed = True
+    folded_spanful = ['rustc-span', 'rustc-ident']
     n_witnesses = 2
     for comp in components(types):
         members = set(comp)
@@ -2145,6 +2202,8 @@ def emit_operations(types, out):
         else:
             rank, chosen = {comp[0]: 0}, {}
             folded.append(comp[0])
+        if members & spanful:
+            folded_spanful.append(folded[-1])
         witnesses = []
         for n in sorted(comp, key=lambda n: rank[n]):
             e = types[n]
@@ -2162,6 +2221,14 @@ def emit_operations(types, out):
     out.write('(fty::deffold-map erase-info\n')
     out.write('  :types (' + ('\n' + ' ' * 10).join(folded) + ')')
     out.write(OPS_ERASURE)
+    out.write('\n' + SEPARATOR + '\n\n')
+    out.write('; The fixtypes, and the cliques of fixtypes, that hold spans,\n'
+              '; in their fields or in their parts:\n'
+              '; the folds over the spans of a tree cover these.\n\n')
+    out.write('(defconst *rustc-abstract-syntax-span-types*\n')
+    out.write("  '(" + ('\n' + ' ' * 4).join(folded_spanful) + '))\n')
+    out.write('\n' + SEPARATOR + '\n')
+    out.write(OPS_SPANS % ('(' + ('\n' + ' ' * 10).join(folded_spanful) + ')'))
     return n_witnesses
 
 

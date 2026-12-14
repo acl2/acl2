@@ -31,6 +31,7 @@
 (include-book "token-tree-builder")
 (include-book "input-format")
 (include-book "source-units")
+(include-book "token-positions")
 (include-book "text-direction-check")
 (include-book "differential-testing")
 (include-book "abstract-syntax-trees")
@@ -46,6 +47,7 @@
 (include-book "rustc-abstract-syntax-trees")
 (include-book "rustc-abstract-syntax-operations")
 (include-book "rustc-abstract-syntax-mapping")
+(include-book "rustc-abstract-syntax-spans")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -199,5 +201,12 @@
      in the editions 2021 and 2024,
      and on every source file of published crates that we parse,
      our tree, mapped, is the tree that rustc makes,
-     modulo node information."))
+     modulo node information.
+     With the positions of the tokens of a source unit
+     (see @(see token-positions)),
+     the spans of rustc's tree are computed too
+     (see @(see rustc-abstract-syntax-spans)):
+     on those files, every span that we compute
+     is the span that rustc gives,
+     and the spans not yet computed are left out."))
   :order-subtopics t)

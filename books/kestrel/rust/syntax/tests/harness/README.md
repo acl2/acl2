@@ -403,6 +403,30 @@ where rustc rejects two of the files;
 `(rust$::rv-rustc-file-crates "/data/trees-2021/DIR" (rust::edition-2021) state)`
 gives the two crates of the file in the directory `DIR`.
 
+The spans of the whole files are compared too,
+on the same directories:
+
+    (rust$::rv-go-rustc-spans "/data/trees-2021" (rust::edition-2021) state)
+
+For each file whose two crates are the same modulo node information,
+this maps our crate to rustc's shape with the spans that rustc's parser
+gives it (see `../../rustc-abstract-syntax-spans.lisp`),
+lists the spans of each crate in order
+(see `../../rustc-abstract-syntax-operations.lisp`),
+turns rustc's offsets of bytes into offsets of code points,
+and compares the spans one by one.
+It returns the number of files, the number compared,
+the number of rustc's spans that ours has the same,
+the number that ours has otherwise,
+the number where ours is `:none` (not computed yet),
+and each file where a span differs, or that is not compared.
+An empty span at the very start of a file is rustc's dummy span,
+which rustc-ast-driver writes as no span;
+the comparison takes ours there as no span too.
+The results, in the edition 2021 and 2024:
+`(495 494 310343 0 13985 (("file:286" :PARSE)))`
+and `(495 492 308657 0 13929 (("file:286" :PARSE)))`.
+
 `(rust$::rv-rustc-probe-trees "/data/probes-type-2021" "ID" (rust::edition-2021) state)`
 gives the two trees of the input with the id `ID`, to see how they differ.
 

@@ -16,6 +16,7 @@
 (include-book "rustc-abstract-syntax-trees")
 
 (include-book "kestrel/fty/deffold-map" :dir :system)
+(include-book "kestrel/fty/deffold-reduce" :dir :system)
 (include-book "std/util/defirrelevant" :dir :system)
 
 (acl2::controlled-configuration)
@@ -29,10 +30,12 @@
   (xdoc::topstring
    (xdoc::p
     "We define a witness of each fixtype of the
-     @(see rustc-abstract-syntax-trees) that is a product or a sum,
-     and the erasure of node information,
+     @(see rustc-abstract-syntax-trees) that is a product or a sum;
+     the erasure of node information,
      modulo which a tree of ours, mapped to rustc's shape,
-     is compared with the tree that rustc makes of the same text."))
+     is compared with the tree that rustc makes of the same text;
+     and the spans of a tree in order,
+     with which the spans of the two trees are compared."))
   :order-subtopics t
   :default-parent t)
 
@@ -1178,3 +1181,108 @@
      the function for @(tsee rustc-span) returns @(':none'),
      and so does the function for
      @(tsee rustc-lazy-attr-token-stream-option).")))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The fixtypes, and the cliques of fixtypes, that hold spans,
+; in their fields or in their parts:
+; the folds over the spans of a tree cover these.
+
+(defconst *rustc-abstract-syntax-span-types*
+  '(rustc-span
+    rustc-ident
+    rustc-safety
+    rustc-lifetime
+    rustc-bin-op
+    rustc-spanned-range-end
+    rustc-delim-span
+    rustc-token
+    rustc-token-trees
+    rustc-delim-args
+    rustc-span-option
+    rustc-ident-option
+    rustc-bound-polarity
+    rustc-trait-bound-modifiers
+    rustc-coroutine-kind
+    rustc-coroutine-kind-option
+    rustc-const
+    rustc-str-lit
+    rustc-extern
+    rustc-fn-header
+    rustc-mod-spans
+    rustc-str-lit-option
+    rustc-ty-alias-where-clause
+    rustc-ty-alias-where-clauses
+    rustc-impl-polarity
+    rustc-macro-def
+    rustc-label
+    rustc-label-option
+    rustc-capture-by
+    rustc-lifetime-option
+    rustc-syntax-trees
+    rustc-crate))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(fty::deflist rustc-span-list
+  :short "Fixtype of lists of spans of rustc's syntax tree."
+  :elt-type rustc-span
+  :true-listp t
+  :elementp-of-nil nil
+  :pred rustc-span-listp)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(fty::deffold-reduce collect-spans
+  :types (rustc-span
+          rustc-ident
+          rustc-safety
+          rustc-lifetime
+          rustc-bin-op
+          rustc-spanned-range-end
+          rustc-delim-span
+          rustc-token
+          rustc-token-trees
+          rustc-delim-args
+          rustc-span-option
+          rustc-ident-option
+          rustc-bound-polarity
+          rustc-trait-bound-modifiers
+          rustc-coroutine-kind
+          rustc-coroutine-kind-option
+          rustc-const
+          rustc-str-lit
+          rustc-extern
+          rustc-fn-header
+          rustc-mod-spans
+          rustc-str-lit-option
+          rustc-ty-alias-where-clause
+          rustc-ty-alias-where-clauses
+          rustc-impl-polarity
+          rustc-macro-def
+          rustc-label
+          rustc-label-option
+          rustc-capture-by
+          rustc-lifetime-option
+          rustc-syntax-trees
+          rustc-crate)
+  :result rustc-span-listp
+  :default nil
+  :combine append
+  :override ((rustc-span (list (rustc-span-fix rustc-span)))
+             (rustc-lazy-attr-token-stream nil))
+  :name rustc-abstract-syntax-span-collection
+  :parents (rustc-abstract-syntax-operations)
+  :short "The spans of a value, in order."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These functions list the spans of a value,
+     in the order of its fields and of its lists,
+     but for the spans in the tokens that a node keeps
+     (its field @('tokens')), which are left out,
+     as the erasure of node information erases them
+     (see @(see rustc-abstract-syntax-erasure)).
+     Two values that are equal modulo node information
+     have spans in the same places,
+     so their lists of spans can be compared one by one.")))
