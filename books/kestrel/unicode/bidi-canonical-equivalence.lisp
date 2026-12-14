@@ -72,7 +72,10 @@
      it mirrors each of the six symbols and not its decomposition.
      Nor does it when it replaces a character
      by its @('Bidi_Mirroring_Glyph') as @(tsee bidi-display) does:
-     see @(see bidi-mirroring-of-canonical-equivalents-example)."))
+     see @(see bidi-mirroring-of-canonical-equivalents-example).
+     That replacement and canonical decomposition commute
+     on every code point but nine:
+     see @(see bidi-mirroring-glyph-of-canonical-decomposition)."))
   :order-subtopics t
   :default-parent t)
 
@@ -403,6 +406,125 @@
          (not (bidi-mirrored-p #x0338 ver)))
     :rule-classes nil
     :use bidi-mirrored-of-negated-symbols-at-version-fix))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection bidi-mirroring-glyph-of-canonical-decomposition
+  :short "Rule L4 and canonical decomposition commute
+          on every code point but nine."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "At a right-to-left level, @(tsee bidi-display) puts
+     the mirroring glyph of a code point in its place, if it has one
+     [UAX #9, rule L4]: see @(tsee bidi-mirror-code-point).
+     For every code point but nine,
+     the canonical decomposition of the code point put in its place
+     is the canonical decomposition of the code point
+     with each of its code points put in that way
+     (see @(tsee decomposition)).
+     This is checked on every code point, for each version.")
+   (xdoc::p
+    "Two of the nine have a mirroring glyph:
+     U+2224 DOES NOT DIVIDE and its mirroring glyph,
+     U+2AEE DOES NOT DIVIDE WITH REVERSED NEGATION SLASH,
+     which has no decomposition
+     (see @(see bidi-mirroring-of-canonical-equivalents-example)).
+     The other seven have none,
+     and the first code point of their decompositions has one:
+     U+2241 NOT TILDE,
+     U+2244 NOT ASYMPTOTICALLY EQUAL TO,
+     U+2247 NEITHER APPROXIMATELY NOR ACTUALLY EQUAL TO,
+     U+22AC DOES NOT PROVE,
+     U+22AD NOT TRUE,
+     U+22AE DOES NOT FORCE
+     and U+22AF NEGATED DOUBLE VERTICAL BAR DOUBLE RIGHT TURNSTILE.
+     For example, U+2241 is canonically equivalent to
+     U+223C TILDE OPERATOR followed by
+     U+0338 COMBINING LONG SOLIDUS OVERLAY,
+     and the mirroring glyph of U+223C is U+223D REVERSED TILDE:
+     rule L4 leaves U+2241 as it is,
+     and changes its decomposition to U+223D followed by U+0338."))
+
+  (local
+   (define glyph-ok ((cp code-point-p) (ver versionp))
+     :returns (yes/no booleanp)
+     (b* ((cp (code-point-fix cp)))
+       (cond ((member-equal cp '(#x2224 #x2AEE))
+              (and (code-point-bidi-mirroring-glyph cp ver) t))
+             ((member-equal cp '(#x2241 #x2244 #x2247
+                                 #x22AC #x22AD #x22AE #x22AF))
+              (and (not (code-point-bidi-mirroring-glyph cp ver))
+                   (code-point-bidi-mirroring-glyph
+                    (car (decomposition cp nil ver)) ver)
+                   t))
+             (t (equal (decomposition (bidi-mirror-code-point cp ver)
+                                      nil
+                                      ver)
+                       (bidi-mirror-code-points (decomposition cp nil ver)
+                                                ver)))))
+     :hooks (:fix)))
+
+  (local
+   (std::deflist glyph-ok-listp (x ver)
+     :guard (and (code-point-listp x)
+                 (versionp ver))
+     (glyph-ok x ver)))
+
+  (local (comp t)) ; GCL needs compiled recursion for the full code-point list.
+
+  (defrulel glyph-ok-listp-of-all-code-points
+    (glyph-ok-listp (all-code-points) (version-fix ver))
+    :enable (version-fix-in-terms-of-version-case
+             (:e all-code-points))
+    :disable glyph-ok-listp-of-cons)
+
+  (defrulel glyph-ok-holds
+    (glyph-ok cp ver)
+    :rule-classes nil
+    :use (:instance glyph-ok-when-member-equal-of-glyph-ok-listp
+                    (acl2::a (code-point-fix cp))
+                    (x (all-code-points))
+                    (ver (version-fix ver))))
+
+  (defrule decomposition-of-bidi-mirror-code-point
+    (implies (not (member-equal (code-point-fix cp)
+                                '(#x2224 #x2AEE
+                                  #x2241 #x2244 #x2247
+                                  #x22AC #x22AD #x22AE #x22AF)))
+             (equal (decomposition (bidi-mirror-code-point cp ver) nil ver)
+                    (bidi-mirror-code-points (decomposition cp nil ver)
+                                             ver)))
+    :enable glyph-ok
+    :use glyph-ok-holds)
+
+  (defrule code-point-bidi-mirroring-glyph-of-car-of-decomposition
+    (implies (member-equal (code-point-fix cp)
+                           '(#x2241 #x2244 #x2247
+                             #x22AC #x22AD #x22AE #x22AF))
+             (and (not (code-point-bidi-mirroring-glyph cp ver))
+                  (code-point-bidi-mirroring-glyph
+                   (car (decomposition cp nil ver)) ver)))
+    :rule-classes nil
+    :enable glyph-ok
+    :use glyph-ok-holds)
+
+  (defrulel bidi-mirror-code-points-of-not-tilde-at-version-fix
+    (b* ((ver (version-fix ver)))
+      (and (equal (decomposition #x2241 nil ver) '(#x223C #x0338))
+           (equal (bidi-mirror-code-point #x2241 ver) #x2241)
+           (equal (bidi-mirror-code-points '(#x223C #x0338) ver)
+                  '(#x223D #x0338))))
+    :rule-classes nil
+    :enable version-fix-in-terms-of-version-case)
+
+  (defrule bidi-mirror-code-points-of-not-tilde
+    (and (equal (decomposition #x2241 nil ver) '(#x223C #x0338))
+         (equal (bidi-mirror-code-point #x2241 ver) #x2241)
+         (equal (bidi-mirror-code-points '(#x223C #x0338) ver)
+                '(#x223D #x0338)))
+    :rule-classes nil
+    :use bidi-mirror-code-points-of-not-tilde-at-version-fix))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

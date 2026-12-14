@@ -212,6 +212,10 @@
       "sha256": "3fe3c77e72e8f26df302dc7d99b106c5d08fd808ef7246fb5d4502d659fe659c",
       "url": "https://www.unicode.org/Public/emoji/16.0/emoji-sequences.txt"
     },
+    "uts51/emoji-test.txt": {
+      "sha256": "24f0c534e86cf142e2496953e8f0e46a3e702392911eddcd29c6cced85139697",
+      "url": "https://www.unicode.org/Public/emoji/16.0/emoji-test.txt"
+    },
     "uts51/emoji-zwj-sequences.txt": {
       "sha256": "9423ec235474356f970a696506737e2d5d65453a67f45df66b8bbe920c3fab83",
       "url": "https://www.unicode.org/Public/emoji/16.0/emoji-zwj-sequences.txt"
@@ -430,6 +434,10 @@
       "sha256": "12cc8267dc33cbd11ed32bcf6fc5dc2ad9c7a77bae1bdfba2f41b1b9b3ead8dd",
       "url": "https://www.unicode.org/Public/17.0.0/emoji/emoji-sequences.txt"
     },
+    "uts51/emoji-test.txt": {
+      "sha256": "1d8a944f88d7952f7ef7c5167fef3c67995bcae24543949710231b03a201acda",
+      "url": "https://www.unicode.org/Public/17.0.0/emoji/emoji-test.txt"
+    },
     "uts51/emoji-zwj-sequences.txt": {
       "sha256": "5b25441daed2322b068c5e70cda522946a4f0274df864445a1965a92e5fc5cad",
       "url": "https://www.unicode.org/Public/17.0.0/emoji/emoji-zwj-sequences.txt"
@@ -647,6 +655,10 @@
     "uts51/emoji-sequences.txt": {
       "sha256": "1823dce71f3dd9cb0ad1976797baee4ffbdc1909756f43af8ce4c57f732843a4",
       "url": "https://www.unicode.org/Public/18.0.0/emoji/emoji-sequences.txt"
+    },
+    "uts51/emoji-test.txt": {
+      "sha256": "8f3735cda1f92a779d78af67cf86066bb1f07143dc22f2ac29394d9bc57ab21a",
+      "url": "https://www.unicode.org/Public/18.0.0/emoji/emoji-test.txt"
     },
     "uts51/emoji-zwj-sequences.txt": {
       "sha256": "f61b5213bdf85a57741a9f903cb38d0f39a3d13be6ff4aca3b39857e859a9191",

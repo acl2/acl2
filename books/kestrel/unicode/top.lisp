@@ -52,6 +52,7 @@
 (include-book "decomposition-type-tables")
 (include-book "decomposition-type")
 (include-book "compositions")
+(include-book "composition-exclusions")
 (include-book "normalization")
 (include-book "composing-pairs")
 (include-book "normalization-inert")
@@ -75,6 +76,7 @@
 (include-book "utf-16")
 (include-book "utf-32")
 (include-book "encoding-schemes")
+(include-book "binary-order")
 (include-book "property-relations")
 (include-book "identifier-status-normalization")
 (include-book "confusables")
@@ -90,6 +92,8 @@
 (include-book "identifier-chunks")
 (include-book "confusing-chunks")
 (include-book "visibly-mixed-script-chunks")
+(include-book "source-code-security-profile")
+(include-book "block-comments")
 (include-book "name-tables")
 (include-book "names")
 (include-book "name-aliases")
@@ -159,6 +163,7 @@
 (include-book "line-boundaries")
 (include-book "variation-sequences")
 (include-book "emoji-sequences")
+(include-book "emoji-qualification")
 (include-book "east-asian-width-tables")
 (include-book "east-asian-width")
 (include-book "line-break-ambiguous")
@@ -236,6 +241,12 @@
       and the encoding schemes that write their code units as bytes,
       with the byte order marks:
       see @(see utf-16), @(see utf-32) and @(see encoding-schemes).")
+    (xdoc::li
+     "The binary order of strings:
+      the proof that UTF-8 and UTF-32 order strings
+      as their code points are ordered,
+      and that UTF-16 does not:
+      see @(see binary-order).")
     (xdoc::li
      "A decoder of UTF-8
       that replaces what is not well-formed by U+FFFD
@@ -341,12 +352,25 @@
       that the specification gives as visibly mixed-script are so:
       see @(see visibly-mixed-script-chunks).")
     (xdoc::li
+     "The General Security Profile for the identifiers of source code,
+      which allows the join controls where their contexts allow them,
+      with the proof that it has every identifier
+      of the General Security Profile,
+      and the check of the extent of block comments,
+      of Unicode Source Code Handling:
+      see @(see source-code-security-profile)
+      and @(see block-comment-extent).")
+    (xdoc::li
      "The four normalization forms, which are
       Normalization Forms D, C, KD and KC (NFD, NFC, NFKD and NFKC),
       with what they are made of:
       decompositions, combining classes, composition exclusions,
       and the algorithms for Hangul syllables:
       see @(see normalization).
+      The @('Composition_Exclusion') property,
+      with the proof that @('Full_Composition_Exclusion')
+      is derived from it as the Unicode Character Database says:
+      see @(see composition-exclusions).
       The @('Decomposition_Type') property,
       which says of what kind a decomposition mapping is:
       see @(see decomposition-type-property).
@@ -666,7 +690,10 @@
       and the proof of how far @('Bidi_Class') and @('Bidi_Mirrored')
       agree with canonical equivalence,
       with six symbols that are mirrored
-      and whose canonical decompositions are not:
+      and whose canonical decompositions are not,
+      and the proof that replacing a code point by its mirroring glyph
+      commutes with canonical decomposition,
+      but for nine code points:
       see @(see bidirectional-algorithm)
       and @(see bidi-canonical-equivalence).")
     (xdoc::li
@@ -850,9 +877,12 @@
     (xdoc::li
      "The emoji sequences, such as flags, keycaps, skin tones and families,
       with the sets of them that are recommended for general interchange,
+      the emoji that are fully qualified, minimally qualified
+      and unqualified,
       and the variation sequences,
       which ask for a particular form of a character:
-      see @(see emoji-sequences) and @(see variation-sequences).")
+      see @(see emoji-sequences), @(see emoji-qualification)
+      and @(see variation-sequences).")
     (xdoc::li
      "Six more properties of characters
       that a lexer may have to reject, report or treat specially:
@@ -983,7 +1013,15 @@
       and @('scripts');
       @('kestrel/unicode/identifier-chunks')
       for @(tsee identifier-chunks),
-      which loads @('general-category') and @('scripts').")
+      which loads @('general-category') and @('scripts');
+      @('kestrel/unicode/source-code-security-profile')
+      for @(tsee source-code-security-profile-p),
+      which loads @('visibly-mixed-script-chunks'),
+      @('joining-control-contexts') and @('join-controls');
+      @('kestrel/unicode/block-comments')
+      for @(tsee block-comment-warning-p),
+      which loads @('bidi-skeleton'), @('line-boundaries')
+      and @('line-break').")
     (xdoc::li
      "@('kestrel/unicode/grapheme-clusters')
       for @(tsee grapheme-clusters) and @(tsee grapheme-boundary-p),
@@ -1049,7 +1087,12 @@
       @('kestrel/unicode/emoji-sequences')
       for @(tsee rgi-emoji-p), @(tsee emoji-sequence-p)
       and the predicates of the kinds of emoji sequences,
-      which loads @('variation-sequences').")
+      which loads @('variation-sequences');
+      @('kestrel/unicode/emoji-qualification')
+      for @(tsee fully-qualified-emoji-p),
+      @(tsee minimally-qualified-emoji-p)
+      and @(tsee unqualified-emoji-p),
+      which loads @('emoji-sequences').")
     (xdoc::li
      "@('kestrel/unicode/east-asian-width')
       for @(tsee code-point-east-asian-width),
@@ -1305,6 +1348,10 @@
      "@('kestrel/unicode/composing-pairs')
       for @(tsee composes-with-following-p)
       and @(tsee composes-with-previous-p);
+      @('kestrel/unicode/composition-exclusions')
+      for @(tsee composition-exclusion-p)
+      and the derivation of @('Full_Composition_Exclusion'),
+      which loads @('compositions') and @('combining-classes');
       @('kestrel/unicode/normalization-inert')
       for @(tsee normalization-inert-p) and the theorems
       that each form normalizes separately
@@ -1424,7 +1471,10 @@
       for the encoding forms UTF-16 and UTF-32,
       and @('kestrel/unicode/encoding-schemes')
       for their encoding schemes; it loads the other two.
-      None of the three loads a table.")
+      None of the three loads a table.
+      @('kestrel/unicode/binary-order')
+      for the theorems about the order of encoded strings,
+      which loads @('utf-8'), @('utf-16') and @('utf-32').")
     (xdoc::li
      "@('kestrel/unicode/property-relations') for the theorems
       that relate properties to each other.
@@ -1692,6 +1742,7 @@
                     utf-16
                     utf-32
                     encoding-schemes
+                    binary-order
                     versions
                     xid
                     id-properties
@@ -1715,6 +1766,8 @@
                     idna
                     collation
                     identifier-word-boundaries
+                    source-code-security-profile
+                    block-comment-extent
                     scripts
                     pattern-white-space
                     white-space
