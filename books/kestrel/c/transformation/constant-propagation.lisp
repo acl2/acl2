@@ -712,12 +712,18 @@
                       (const-prop-expr expr.arg2 env))
                      ((unless (pure-binopp expr.op))
                       (b* (((unless arg2-value?)
-                            (mv (make-expr-binary :op expr.op
-                                                  :arg1 expr.arg1
-                                                  :arg2 arg2
-                                                  :info expr.info)
-                                nil
-                                env))
+                            ;; The assigned variable becomes unknown. If the
+                            ;; left operand is not a variable, the environment
+                            ;; is nullified.
+                            (b* ((ident? (expr-to-ident expr.arg1)))
+                              (mv (make-expr-binary :op expr.op
+                                                    :arg1 expr.arg1
+                                                    :arg2 arg2
+                                                    :info expr.info)
+                                  nil
+                                  (if ident?
+                                      (write-env ident? nil env)
+                                    nil))))
                            ((mv value? env)
                             (const-prop-eval-impure-binop-expr expr.op
                                                                expr.arg1

@@ -95,3 +95,30 @@
 ")
 
   :with-output-off nil)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; An assignment of an unknown value makes the variable unknown.
+
+(acl2::must-succeed*
+  (c$::input-files :files '("test4.c")
+                   :const *old*)
+
+  (defconst *new*
+    (const-prop-code-ensemble *old*))
+
+  (c$::output-files :const *new*
+                    :base-dir "new")
+
+  (assert-file-contents
+    :file "new/test4.c"
+    :content "int foo(int y) {
+  int x = 1;
+  x = y;
+  int z = 1;
+  z += y;
+  return x + z;
+}
+")
+
+  :with-output-off nil)
