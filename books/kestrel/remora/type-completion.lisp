@@ -317,12 +317,15 @@
     :enable typep-when-type-comp)
 
   (defruled type-comp-foralln!
-    (implies (and (>= (len params) 2)
-                  (type-comp type ctype))
+    (implies (type-comp type ctype)
              (type-comp (type-foralln params type)
                         (type-foralln params ctype)))
-    :use (:instance type-comp-foralln (params (type-var-list-fix params)))
-    :enable typep-when-type-comp)
+    :use (:instance type-comp-foralln
+                    (params (if (>= (len params) 2)
+                                (type-var-list-fix params)
+                              (list (type-var-fix nil)
+                                    (type-var-fix nil)))))
+    :enable (typep-when-type-comp type-foralln))
 
   (defruled type-comp-pi!
     (implies (type-comp type ctype)
@@ -332,12 +335,15 @@
     :enable typep-when-type-comp)
 
   (defruled type-comp-pin!
-    (implies (and (>= (len params) 2)
-                  (type-comp type ctype))
+    (implies (type-comp type ctype)
              (type-comp (type-pin params type)
                         (type-pin params ctype)))
-    :use (:instance type-comp-pin (params (ispace-var-list-fix params)))
-    :enable typep-when-type-comp)
+    :use (:instance type-comp-pin
+                    (params (if (>= (len params) 2)
+                                (ispace-var-list-fix params)
+                              (list (ispace-var-fix nil)
+                                    (ispace-var-fix nil)))))
+    :enable (typep-when-type-comp type-pin))
 
   (defruled type-comp-sigma!
     (implies (type-comp type ctype)
@@ -347,12 +353,15 @@
     :enable typep-when-type-comp)
 
   (defruled type-comp-sigman!
-    (implies (and (>= (len params) 2)
-                  (type-comp type ctype))
+    (implies (type-comp type ctype)
              (type-comp (type-sigman params type)
                         (type-sigman params ctype)))
-    :use (:instance type-comp-sigman (params (ispace-var-list-fix params)))
-    :enable typep-when-type-comp)
+    :use (:instance type-comp-sigman
+                    (params (if (>= (len params) 2)
+                                (ispace-var-list-fix params)
+                              (list (ispace-var-fix nil)
+                                    (ispace-var-fix nil)))))
+    :enable (typep-when-type-comp type-sigman))
 
   ;; lists of types:
 
