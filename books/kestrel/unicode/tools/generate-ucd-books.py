@@ -16,6 +16,8 @@ Unicode Character Database (UCD) and writes the ACL2 books in
 
 Each generated book corresponds to one UCD file and records, in its
 header, the URL of that file and the SHA-256 of the bytes that were read.
+It also writes the files of the conformance tests that the tests read as
+they are, in archives in ../data/tests/ (see below).
 
 Usage:
 
@@ -51,7 +53,8 @@ Usage:
                book differs from the one in the tree, or any generated
                archive has other files or other bytes in its files.
 
-The UCD files are not checked into the repository.
+The UCD files are not checked into the repository, but for the files of
+the conformance tests in the archives of ../data/tests/.
 
 What is read, and how:
 
@@ -185,12 +188,6 @@ What is read, and how:
     table of the version before it, as edits of it (lines kept, lines
     dropped, lines added) if they change few lines, or in full.
 
-  * The lines of NormalizationTest.txt are written in full for the
-    lowest version only.  The book of a later version writes each part
-    as edits of the lines of the same part of the version before it
-    (lines kept, lines dropped, lines added), and this script reads
-    those lines back from the generated books.
-
   * IdnaMappingTable.txt and IdnaTestV2.txt are data files of UTS #46,
     read in UCD_DIR/idna/.  Of the mapping table, the Status of every
     code point is written as runs; the fourth field, the IDNA2008
@@ -219,13 +216,20 @@ What is read, and how:
     before it, and the entries that the shifts do not give, and this
     script reads the entries of the version before it back from the
     generated books and checks that the changes give the entries of the
-    file.  Of CollationTest.zip, the two SHORT files are written as they
-    are in the archive data/v<VERSION>/collation-test.tar.xz, a tar file
-    compressed with xz, which the tests unpack when they are certified.
-    The script checks that the header of each names the version and that
-    its other lines are lists of code points.  An archive whose files
-    have the bytes and the times of the SHORT files is not written
-    again.
+    file.  Of CollationTest.zip, the two SHORT files are written in an
+    archive, as the next item says; the script checks that the header of
+    each names the version and that its other lines are lists of code
+    points.
+
+  * NormalizationTest.txt, BidiTest.txt, BidiCharacterTest.txt and the
+    two SHORT files of CollationTest.zip are not written as books.  Each
+    is written as it is in an archive data/tests/<TEST>.tar.xz, a tar
+    file compressed with xz, which has the file of every version that
+    this script has been run for, under <VERSION>/, with the time that
+    the line '# Date:' of its header gives.  A run writes the files of
+    its version and keeps those of the other versions, and does not
+    write an archive again if its files have the same names, bytes and
+    times.  The tests read the files when they are certified.
 """
 
 import argparse
@@ -251,8 +255,9 @@ MAX_CP = 0x10FFFF
 NUM_CP = MAX_CP + 1
 
 # The UCD files this script reads, relative to the ucd/ directory of a
-# version.  The ones marked True yield a generated book; the others are
-# used only to interpret or cross-check those.
+# version.  The ones marked True yield a generated book or a file of a
+# generated archive; the others are used only to interpret or cross-check
+# those.
 UCD_FILES = {
     "DerivedCoreProperties.txt": True,
     "PropList.txt": True,
@@ -856,39 +861,6 @@ def parse_unicode_data(source):
     if first is not None:
         die("%s: First without Last at the end" % source.relpath)
     return ccc, decomposition, listed, category
-
-
-def parse_normalization_test(source):
-    """Parse NormalizationTest.txt into a list of (part number, tests).
-
-    Each test is a list of the five columns, each a list of code points.
-    """
-    parts = []
-    for number, line in enumerate(source.lines, start=1):
-        where = "%s:%d" % (source.relpath, number)
-        line = line.split("#", 1)[0].strip()
-        if not line:
-            continue
-        m = re.match(r"^@Part(\d+)$", line)
-        if m:
-            if int(m.group(1)) != len(parts):
-                die("%s: parts out of order" % where)
-            parts.append((len(parts), []))
-            continue
-        fields = line.split(";")
-        # each line ends with a semicolon, so there is an empty sixth field
-        if len(fields) != 6 or fields[5].strip() or not parts:
-            die("%s: bad test line" % where)
-        columns = []
-        for field in fields[:5]:
-            cps = [int(x, 16) for x in field.split()]
-            if not cps or not all(0 <= cp <= MAX_CP for cp in cps):
-                die("%s: bad column" % where)
-            columns.append(cps)
-        parts[-1][1].append(columns)
-    if not parts:
-        die("%s: no tests" % source.relpath)
-    return parts
 
 
 ###############################################################################
@@ -4041,8 +4013,7 @@ def list_edits(old, new):
 
 
 def apply_list_edits(edits, old):
-    """What the ACL2 functions normalization-test-apply-edits and
-    test-data-apply-edits do."""
+    """What the ACL2 function test-data-apply-edits does."""
     new = []
     i = 0
     for kind, value in edits:
@@ -4054,89 +4025,6 @@ def apply_list_edits(edits, old):
         else:
             new.extend(value)
     return new + old[i:]
-
-
-NORMALIZATION_TEST_LINE_RE = re.compile(
-    r"^ +\(normalization-test-line((?: '\((?:#x[0-9A-F]+ ?)+\)){5})\)+$")
-
-
-def normalization_test_columns(test):
-    """The columns of a line of the test, from a match of
-    NORMALIZATION_TEST_LINE_RE."""
-    return tuple(tuple(int(x[2:], 16) for x in column.split())
-                 for column in re.findall(r"'\(([^()]*)\)", test.group(1)))
-
-
-def normalization_test_edit_lists(form):
-    """The lists of edits of the parts of the test, from the DEFCONSTS
-    form of the edits of a version."""
-    at = form.index("(list") + len("(list")
-    edit_lists = []
-    while True:
-        while form[at].isspace():
-            at += 1
-        if form[at] == ")":
-            return edit_lists
-        if form.startswith("nil", at):
-            edit_lists.append([])
-            at += len("nil")
-            continue
-        end = sexp_end(form, at)
-        edits = []
-        for line in form[at:end].split("\n"):
-            edit = re.match(
-                r"^ +\(normalization-test-edit-(keep|drop) (\d+)\)+$", line)
-            test = NORMALIZATION_TEST_LINE_RE.match(line)
-            if re.match(r"^ +\(normalization-test-edit-add$", line):
-                edits.append(("add", []))
-            elif edit:
-                edits.append((edit.group(1), int(edit.group(2))))
-            elif test:
-                edits[-1][1].append(normalization_test_columns(test))
-        edit_lists.append(edits)
-        at = end
-
-
-def read_normalization_test(version):
-    """The parts of the normalization test of an earlier version, as
-    parse_normalization_test gives them but with each line a tuple of
-    tuples, read back from its generated book and from those of the
-    versions before it."""
-    path = LIBRARY / "data" / ("v" + version) / "normalization-test.lisp"
-    if not path.exists():
-        die("%s is missing: generate the books of Unicode %s first"
-            % (path, version))
-    text = path.read_text()
-    before = re.search(
-        r'^\(include-book "\.\./\.\./data/v([0-9.]+)/normalization-test"\)$',
-        text, re.M)
-    edits_form = constant_form(
-        text, "*normalization-test-edits-v%s*" % version)
-    result = []
-    if edits_form is None:
-        # the parts are written in full
-        lines = text.split("\n")
-        for at, line in enumerate(lines):
-            test = NORMALIZATION_TEST_LINE_RE.match(line)
-            if re.match(r"^ +\(normalization-test-part$", line):
-                result.append((int(lines[at + 1]), []))
-            elif test and result:
-                result[-1][1].append(normalization_test_columns(test))
-    elif before:
-        old = [tests for number, tests
-               in read_normalization_test(before.group(1))]
-        for number, edits in enumerate(
-                normalization_test_edit_lists(edits_form)):
-            result.append((number, apply_list_edits(
-                edits, old[number] if number < len(old) else [])))
-    # the book asserts the number of lines of each part
-    counts = re.findall(
-        r"\(nth (\d+) %s\)\)\)\n +(\d+)\)\)"
-        % re.escape("*normalization-test-v%s*" % version), text)
-    if (not result or [(str(number), str(len(tests)))
-                       for number, tests in result] != counts):
-        die("%s is not as this script writes it" % path)
-    return result
 
 
 def write_sequence_list(book, name, sequences, what):
@@ -4410,132 +4298,6 @@ def book_variation_sequences(version, sources):
     book.rule()
     write_sequence_list(book, "emoji-variation-sequences", emoji,
                         "emoji-variation-sequences.txt")
-    return book
-
-
-def book_normalization_test(version, sources):
-    source = sources["NormalizationTest.txt"]
-    parts = [(number, [tuple(map(tuple, columns)) for columns in tests])
-             for number, tests in parse_normalization_test(source)]
-    before = previous_version(version)
-    includes = ["tests/normalization-test-types"]
-    if before is not None:
-        includes.append("data/v%s/normalization-test" % before)
-        old_parts = read_normalization_test(before)
-        if ([number for number, tests in parts] != list(range(len(parts)))
-                or [number for number, tests in old_parts]
-                != list(range(len(old_parts)))):
-            die("the parts of NormalizationTest.txt are not numbered"
-                " 0, 1, 2 and so on")
-        old = dict(old_parts)
-        edits = {number: list_edits(old.get(number, []), tests)
-                 for number, tests in parts}
-        for number, tests in parts:
-            if apply_list_edits(
-                    edits[number], old.get(number, [])) != tests:
-                die("the edits of part %d do not give its lines" % number)
-    book = Book(version, "normalization-test",
-                "The normalization conformance test, NormalizationTest.txt.",
-                [source], includes, ["std/util/defconsts"])
-    book.comment(
-        "The value of the constant below is the list of the parts of the\n"
-        "test file, in file order.  Each part has its number and its\n"
-        "lines, in file order.  Each line has the five columns of a line\n"
-        "of the file (source, NFC, NFD, NFKC, NFKD), each column being a\n"
-        "list of code points.\n"
-        "The book ../../tests/normalization-test-v%s runs the tests."
-        % version)
-    if before is None:
-        book.comment("\n".join("Part %d: %d lines." % (n, len(tests))
-                               for n, tests in parts))
-        book.comment()
-        book.comment(
-            "The constant is introduced with DEFCONSTS, which evaluates the\n"
-            "form when this book is certified and records the value, so"
-            " that\nthe thousands of calls below are not compiled.")
-    else:
-        book.comment()
-        book.comment(
-            "The lines of each part are written as edits of the lines of\n"
-            "the same part of Unicode %s, which are in the book\n"
-            "../v%s/normalization-test: edits that keep the next lines,\n"
-            "that drop the next lines, and that add lines, applied in\n"
-            "order by the function normalization-test-apply-edits.\n"
-            "The lines after the last edit are kept.  The parts are\n"
-            "numbered 0, 1, 2 and so on, in order, and the function\n"
-            "normalization-test-apply-part-edits applies the edits of each\n"
-            "part to the part of Unicode %s with the same number.\n"
-            "For each part, the number of its lines, and how many lines\n"
-            "of Unicode %s the edits drop and how many lines they add:"
-            % (before, before, before, before))
-        for number, tests in parts:
-            dropped = sum(value for kind, value in edits[number]
-                          if kind == "drop")
-            added = sum(len(value) for kind, value in edits[number]
-                        if kind == "add")
-            book.comment("Part %d: %d lines (%d dropped, %d added)."
-                         % (number, len(tests), dropped, added))
-        book.comment()
-        book.comment(
-            "The edits are introduced with DEFCONSTS, which evaluates the\n"
-            "form when this book is certified and records the value; the\n"
-            "test is computed from them and from the test of Unicode %s\n"
-            "when this book is included." % before)
-    book.blank()
-    const = book.constant("normalization-test")
-
-    def line_form(columns):
-        return "(normalization-test-line %s)" % " ".join(
-            "'(%s)" % " ".join(hexcp(cp) for cp in column)
-            for column in columns)
-
-    lines = book.lines
-    if before is None:
-        lines.append("(defconsts %s" % const)
-        lines.append("  (list")
-        for number, tests in parts:
-            lines.append("   (normalization-test-part")
-            lines.append("    %d" % number)
-            lines.append("    (normalization-test-lines")
-            for columns in tests:
-                lines.append("     " + line_form(columns))
-            lines[-1] += "))"
-        lines[-1] += "))"
-    else:
-        edits_const = book.constant("normalization-test-edits")
-        lines.append("(defconsts %s" % edits_const)
-        lines.append("  (list")
-        for number, tests in parts:
-            if not edits[number]:
-                lines.append("   nil")
-                continue
-            lines.append("   (list")
-            for kind, value in edits[number]:
-                if kind == "add":
-                    lines.append("    (normalization-test-edit-add")
-                    lines.append("     (normalization-test-lines")
-                    for columns in value:
-                        lines.append("      " + line_form(columns))
-                    lines[-1] += "))"
-                else:
-                    lines.append("    (normalization-test-edit-%s %d)"
-                                 % (kind, value))
-            lines[-1] += ")"
-        lines[-1] += "))"
-        lines.append("")
-        lines.append("(defconst %s" % const)
-        lines.append("  (normalization-test-apply-part-edits 0")
-        lines.append("                                       %s"
-                     % edits_const)
-        lines.append("                                       "
-                     "*normalization-test-v%s*))" % before)
-    lines.append("")
-    book.assert_equal("(len %s)" % const, len(parts))
-    for number, tests in parts:
-        lines.append("(assert-event")
-        lines.append(" (equal (len (normalization-test-part->lines")
-        lines.append("              (nth %d %s)))" % (number, const))
-        lines.append("        %d))" % len(tests))
     return book
 
 
@@ -5844,10 +5606,6 @@ def book_idna_test(version, sources):
 # change at a few weights only.  So the book of a later version writes
 # those moves, as lists of shifts, and the entries that the moves do not
 # give.
-#
-# CollationTest.zip has the conformance tests; its two SHORT files are
-# written, compressed, in data/v<version>/collation-test.tar.xz, which the
-# tests unpack when they are certified.
 
 ALLKEYS_CE_RE = re.compile(
     r"\[([.*])([0-9A-F]{4})\.([0-9A-F]{4})\.([0-9A-F]{4})\]")
@@ -6236,17 +5994,86 @@ def book_allkeys(version, sources):
     return book
 
 
+###############################################################################
+# The files of the conformance tests that the tests read from archives.
+#
+# NormalizationTest.txt, BidiTest.txt and BidiCharacterTest.txt of the UCD
+# and the two SHORT files of CollationTest.zip of UTS #10 are not written
+# as books: each is written as it is, under <version>/, in an archive
+# data/tests/<test>.tar.xz, a tar file compressed with xz, which has the
+# file of every version that this script has been run for.  The tests
+# read them when they are certified.
+
 COLLATION_TEST_FILES = ("CollationTest_NON_IGNORABLE_SHORT.txt",
                         "CollationTest_SHIFTED_SHORT.txt")
 COLLATION_TEST_LINE_RE = re.compile(r"^[0-9A-F]{4,6}( [0-9A-F]{4,6})*$")
+DATE_LINE_RE = re.compile(
+    r"^# Date: (\d{4})-(\d\d)-(\d\d)(?:, (\d\d):(\d\d):(\d\d) GMT)?$")
+
+
+def header_time(where, lines):
+    """The time that the line '# Date:' of the header of a file gives, in
+    seconds since 1970, as a tar file records it."""
+    for line in lines[:5]:
+        match = DATE_LINE_RE.match(line)
+        if match:
+            fields = tuple(int(field or 0) for field in match.groups())
+            return calendar.timegm(fields + (0, 0, 0))
+    die("%s: no line '# Date:' at the start" % where)
+
+
+def ucd_test_file(relpath):
+    """The function that gives the file RELPATH of the UCD, as it is, for
+    an archive."""
+    def files(version, sources):
+        source = sources[relpath]
+        return [(Path(relpath).name, source.data,
+                 header_time(source.relpath, source.lines))]
+    return files
+
+
+def collation_test_files(version, sources):
+    """The two SHORT files of CollationTest.zip, as they are."""
+    source = sources["uca/CollationTest.zip"]
+    files = []
+    with zipfile.ZipFile(io.BytesIO(source.data)) as archive:
+        names = archive.namelist()
+        for name in COLLATION_TEST_FILES:
+            path = "CollationTest/" + name
+            where = "%s, %s" % (source.relpath, path)
+            if path not in names:
+                die("%s has no %s" % (source.relpath, path))
+            data = archive.read(path)
+            lines = data.decode("utf-8").split("\n")
+            if lines[0] != "# " + name:
+                die("%s: the file does not start with its name" % where)
+            for header in ("# UCA Version: " + version,
+                           "# UCD Version: " + version):
+                if header not in lines[:12]:
+                    die("%s: no line %r" % (where, header))
+            for number, line in enumerate(lines, 1):
+                if line and not line.startswith("#") and \
+                        not COLLATION_TEST_LINE_RE.match(line):
+                    die("%s, line %d: not a list of code points"
+                        % (where, number))
+            files.append((name, data, header_time(where, lines)))
+    return files
+
+
+# The archives, each with the function that gives its files of a version.
+TEST_ARCHIVES = [
+    ("normalization-test.tar.xz", ucd_test_file("NormalizationTest.txt")),
+    ("bidi-test.tar.xz", ucd_test_file("BidiTest.txt")),
+    ("bidi-character-test.tar.xz", ucd_test_file("BidiCharacterTest.txt")),
+    ("collation-test.tar.xz", collation_test_files)]
 
 
 class Archive:
     """A generated archive: files in a tar file compressed with xz, each
-    with the time that the zip file it comes from gives it."""
+    a tuple (name, bytes, time)."""
 
-    def __init__(self, name, members):
-        self.name = name
+    def __init__(self, path, members):
+        self.path = path
         self.members = members
 
     def data(self):
@@ -6255,11 +6082,11 @@ class Archive:
         out = io.BytesIO()
         with tarfile.open(fileobj=out, mode="w",
                           format=tarfile.USTAR_FORMAT) as tar:
-            for name, data, date_time in self.members:
+            for name, data, mtime in self.members:
                 info = tarfile.TarInfo(name)
                 info.size = len(data)
                 info.mode = 0o644
-                info.mtime = calendar.timegm(date_time + (0, 0, 0))
+                info.mtime = mtime
                 info.uid = info.gid = 0
                 info.uname = info.gname = ""
                 tar.addfile(info, io.BytesIO(data))
@@ -6270,50 +6097,41 @@ class Archive:
     def same_as(self, path):
         """Whether the archive at PATH has the same members, with the same
         bytes and times, in the same order."""
-        if not path.exists():
-            return False
-        try:
-            data = lzma.decompress(path.read_bytes())
-            with tarfile.open(fileobj=io.BytesIO(data), mode="r") as tar:
-                members = [(m.name, tar.extractfile(m).read(), m.mtime)
-                           for m in tar.getmembers()]
-        except (lzma.LZMAError, tarfile.TarError, AttributeError):
-            return False
-        return members == [(name, data,
-                            calendar.timegm(date_time + (0, 0, 0)))
-                           for name, data, date_time in self.members]
+        return path.exists() and read_archive(path) == self.members
 
 
-def archive_collation_test(version, sources):
-    """The archive of the two SHORT files of CollationTest.zip."""
-    source = sources["uca/CollationTest.zip"]
-    with zipfile.ZipFile(io.BytesIO(source.data)) as archive:
-        names = archive.namelist()
-        members = []
-        for name in COLLATION_TEST_FILES:
-            path = "CollationTest/" + name
-            if path not in names:
-                die("%s has no %s" % (source.relpath, path))
-            data = archive.read(path)
-            lines = data.decode("utf-8").split("\n")
-            if lines[0] != "# " + name:
-                die("%s: %s does not start with its name" % (
-                    source.relpath, name))
-            for header in ("# UCA Version: " + version,
-                           "# UCD Version: " + version):
-                if header not in lines[:12]:
-                    die("%s: %s does not have the line %r"
-                        % (source.relpath, name, header))
-            for number, line in enumerate(lines, 1):
-                if line and not line.startswith("#") and \
-                        not COLLATION_TEST_LINE_RE.match(line):
-                    die("%s: %s, line %d: not a list of code points"
-                        % (source.relpath, name, number))
-            members.append((name, data, archive.getinfo(path).date_time))
-    return Archive("collation-test.tar.xz", members)
+def read_archive(path):
+    """The members of the archive at PATH, as tuples (name, bytes, time)."""
+    try:
+        data = lzma.decompress(path.read_bytes())
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r") as tar:
+            return [(m.name, tar.extractfile(m).read(), m.mtime)
+                    for m in tar.getmembers()]
+    except (lzma.LZMAError, tarfile.TarError, AttributeError):
+        die("%s is not a tar file compressed with xz" % path)
 
 
-ARCHIVES = [archive_collation_test]
+def test_archive(name, files, version, sources):
+    """The archive NAME, in data/tests/, with the files of VERSION that the
+    function FILES gives and the files of the other versions that it has
+    already; the files are in the order of the versions, and for each
+    version in the order of FILES."""
+    path = LIBRARY / "data" / "tests" / name
+    new = files(version, sources)
+    order = [file for file, data, mtime in new]
+    members = [(version + "/" + file, data, mtime)
+               for file, data, mtime in new]
+    for member in (read_archive(path) if path.exists() else []):
+        other, _, file = member[0].partition("/")
+        if not re.match(r"^\d+\.\d+\.\d+$", other) or file not in order:
+            die("%s has the file %s, which is not one of %s under a"
+                " version" % (path, member[0], ", ".join(order)))
+        if other != version:
+            members.append(member)
+    members.sort(key=lambda member: (
+        version_key(member[0].partition("/")[0]),
+        order.index(member[0].partition("/")[2])))
+    return Archive(path, members)
 
 
 BOOKS = [book_derived_core_properties,
@@ -6341,7 +6159,6 @@ BOOKS = [book_derived_core_properties,
          book_jamo,
          book_derived_name,
          book_name_aliases,
-         book_normalization_test,
          book_grapheme_break_property,
          book_grapheme_break_test,
          book_word_break_property,
@@ -6365,33 +6182,9 @@ BOOKS = [book_derived_core_properties,
 
 
 ###############################################################################
-# The conformance tests of the Unicode Bidirectional Algorithm.
-#
-# BidiTest.txt and BidiCharacterTest.txt have the same test cases in all
-# the versions that this script has been run for; only their comments
-# differ.  So their books are written once, in data/bidi/, and not once
-# per version.  The script writes them from the files of the version it
-# is run for: if a version changes a test case, --check fails for the
-# other versions, and the two books have to be made per version.
+# The books of the data that is the same in every version, in data/names/.
 
-# One character for each value of Bidi_Class, in the test books.
-BIDI_CLASS_LETTERS = {
-    "L": "L", "R": "R", "AL": "A", "EN": "E", "ES": "s", "ET": "t",
-    "AN": "N", "CS": "c", "NSM": "M", "BN": "b", "B": "B", "S": "S",
-    "WS": "W", "ON": "O", "LRE": "e", "LRO": "o", "RLE": "f", "RLO": "p",
-    "PDF": "d", "LRI": "i", "RLI": "j", "FSI": "k", "PDI": "q"}
-
-# The characters that stand for the code points of BidiCharacterTest.txt
-# in its test book, in the order of the code points.
-BIDI_TEST_ALPHABET = ("0123456789"
-                      "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-                      "abcdefghijklmnopqrstuvwxyz"
-                      "!#$%&()*+,-./:;<=>?@[]^_{}~")
-
-
-def shared_book(name, title, relpath, manifest, includes,
-                same=("; The file has the same test cases in each of them;",
-                      "; its comments differ.")):
+def shared_book(name, title, relpath, manifest, includes, same):
     """A book for a file that is the same in every version, or that has
     a part that is; SAME has the comment lines that say so."""
     versions = sorted(v for v in manifest if relpath in manifest[v])
@@ -6407,12 +6200,6 @@ def shared_book(name, title, relpath, manifest, includes,
     return book
 
 
-def wrap_strings(text, indent, width=68):
-    """TEXT as Lisp strings of at most WIDTH characters, one per line."""
-    pieces = [text[i:i + width] for i in range(0, len(text), width)]
-    return ("\n" + " " * indent).join('"%s"' % p for p in pieces)
-
-
 def lisp_list(items, indent=4):
     """A quoted list of ITEMS, on several lines if it is long; the
     lines after the first are indented by INDENT and two more."""
@@ -6423,201 +6210,6 @@ def lisp_list(items, indent=4):
             rows.append(" " * (indent + 2))
         rows[-1] += item + " "
     return "\n".join(rows).rstrip() + ")"
-
-
-def emit_group(lines, head, inputs):
-    """Emit one group of test cases: HEAD, then the inputs as strings."""
-    lines.append("   (%s" % head)
-    text = "'(" + wrap_strings("".join(inputs), 6) + "))"
-    for piece in text.split("\n"):
-        lines.append("    " + piece.lstrip(" ") if piece.startswith("'")
-                     else piece)
-
-
-def book_bidi_test(version, sources, manifest):
-    source = sources["BidiTest.txt"]
-    book = shared_book("bidi-test",
-                       "The conformance test of the Unicode Bidirectional"
-                       " Algorithm on\n; bidirectional classes,"
-                       " BidiTest.txt.",
-                       "BidiTest.txt", manifest, ["tests/bidi-test-types"])
-    groups = {}
-    levels = order = None
-    count = runs = 0
-    for number, line in enumerate(source.lines, start=1):
-        where = "%s:%d" % (source.relpath, number)
-        line = line.split("#", 1)[0].strip()
-        if not line:
-            continue
-        if line.startswith("@Levels:"):
-            levels = tuple(line[len("@Levels:"):].split())
-            continue
-        if line.startswith("@Reorder:"):
-            order = tuple(line[len("@Reorder:"):].split())
-            continue
-        if line.startswith("@"):
-            die("%s: unknown line" % where)
-        fields = [f.strip() for f in line.split(";")]
-        if len(fields) != 2 or levels is None or order is None:
-            die("%s: not 'classes; bitset'" % where)
-        classes = fields[0].split()
-        bitset = int(fields[1])
-        if not classes or len(classes) != len(levels) \
-           or not 1 <= bitset <= 7:
-            die("%s: bad test case" % where)
-        for c in classes:
-            if c not in BIDI_CLASS_LETTERS:
-                die("%s: unknown class %s" % (where, c))
-        for x in levels:
-            if x != "x" and not x.isdigit():
-                die("%s: bad level" % where)
-        if sorted(int(x) for x in order) != \
-           [i for i, x in enumerate(levels) if x != "x"]:
-            die("%s: the order is not that of the characters with levels"
-                % where)
-        groups.setdefault((levels, order, bitset), []).append(
-            "".join(BIDI_CLASS_LETTERS[c] for c in classes))
-        count += 1
-        runs += bin(bitset).count("1")
-    book.comment(
-        "Each line of the file is a list of bidirectional classes and a\n"
-        "set of paragraph directions, under two lines that give the\n"
-        "expected levels and the expected order of display.  Here the\n"
-        "lines with the same expected levels, the same expected order and\n"
-        "the same set of directions are put together in a group:\n"
-        "\n"
-        "  (bidi-test-group LEVELS ORDER DIRECTIONS INPUTS)\n"
-        "\n"
-        "LEVELS has a level, or nil for a character that rule X9 removes,\n"
-        "for each character.  ORDER is the list of the positions of the\n"
-        "characters from left to right.  DIRECTIONS is the number of the\n"
-        "file: 1 for the direction found by rules P2 and P3, plus 2 for\n"
-        "left to right, plus 4 for right to left.  INPUTS is a list of\n"
-        "strings which, put end to end, are the inputs of the group, one\n"
-        "after the other; each input has as many characters as LEVELS\n"
-        "has elements, one for each class:")
-    for name, letter in BIDI_CLASS_LETTERS.items():
-        book.comment("  %s  %s" % (letter, name))
-    book.comment(
-        "The book ../../tests/bidi-test runs the tests.\n"
-        "%d lines of the file, in %d groups; %d tests, counting each\n"
-        "direction of each line."
-        % (count, len(groups), runs))
-    book.blank()
-    lines = book.lines
-    lines.append("(defconsts *bidi-test*")
-    lines.append("  (list")
-    for (levels, order, bitset), inputs in groups.items():
-        emit_group(lines,
-                   "bidi-test-group\n    %s\n    %s\n    %d"
-                   % (lisp_list("nil" if x == "x" else x for x in levels),
-                      lisp_list(order), bitset),
-                   inputs)
-    lines[-1] += "))"
-    lines.append("")
-    book.assert_equal("(len *bidi-test*)", len(groups))
-    return book
-
-
-def book_bidi_character_test(version, sources, manifest):
-    source = sources["BidiCharacterTest.txt"]
-    book = shared_book("bidi-character-test",
-                       "The conformance test of the Unicode Bidirectional"
-                       " Algorithm on\n; characters,"
-                       " BidiCharacterTest.txt.",
-                       "BidiCharacterTest.txt", manifest,
-                       ["tests/bidi-test-types"])
-    cases = []
-    used = set()
-    for number, line in enumerate(source.lines, start=1):
-        where = "%s:%d" % (source.relpath, number)
-        line = line.split("#", 1)[0].strip()
-        if not line:
-            continue
-        fields = [f.strip() for f in line.split(";")]
-        if len(fields) != 5:
-            die("%s: not five fields" % where)
-        cps = [parse_cp_range(f, where)[0] for f in fields[0].split()]
-        direction = int(fields[1])
-        level = int(fields[2])
-        levels = tuple(fields[3].split())
-        order = tuple(fields[4].split())
-        if not cps or len(cps) != len(levels) \
-           or direction not in (0, 1, 2) or level not in (0, 1):
-            die("%s: bad test case" % where)
-        for x in levels:
-            if x != "x" and not x.isdigit():
-                die("%s: bad level" % where)
-        if sorted(int(x) for x in order) != \
-           [i for i, x in enumerate(levels) if x != "x"]:
-            die("%s: the order is not that of the characters with levels"
-                % where)
-        used.update(cps)
-        cases.append((cps, direction, level, levels, order))
-    alphabet = sorted(used)
-    if len(alphabet) > len(BIDI_TEST_ALPHABET):
-        die("%s: %d different code points, more than this script has"
-            " characters for" % (source.relpath, len(alphabet)))
-    letter = {cp: BIDI_TEST_ALPHABET[i] for i, cp in enumerate(alphabet)}
-    groups = {}
-    for cps, direction, level, levels, order in cases:
-        groups.setdefault((direction, level, levels, order), []).append(
-            "".join(letter[cp] for cp in cps))
-    book.comment(
-        "Each line of the file is a list of code points, a paragraph\n"
-        "direction, and the expected paragraph embedding level, levels\n"
-        "and order of display.  Here the lines with the same direction\n"
-        "and the same expected results are put together in a group:\n"
-        "\n"
-        "  (bidi-character-test-group DIRECTION PARAGRAPH-LEVEL LEVELS\n"
-        "                             ORDER INPUTS)\n"
-        "\n"
-        "DIRECTION is the number of the file: 0 for left to right, 1 for\n"
-        "right to left, 2 for the direction found by rules P2 and P3.\n"
-        "LEVELS has a level, or nil for a character that rule X9 removes,\n"
-        "for each character.  ORDER is the list of the positions of the\n"
-        "characters from left to right.  INPUTS is a list of strings\n"
-        "which, put end to end, are the inputs of the group, one after\n"
-        "the other; each input has as many characters as LEVELS has\n"
-        "elements.  A character of an input stands for a code point: the\n"
-        "first constant below has the characters, and the second has\n"
-        "their code points, in the same order.\n"
-        "The book ../../tests/bidi-character-test runs the tests.\n"
-        "%d lines of the file, in %d groups, with %d different code\n"
-        "points."
-        % (len(cases), len(groups), len(alphabet)))
-    book.blank()
-    lines = book.lines
-    lines.append("(defconst *bidi-character-test-characters*")
-    lines.append("  (concatenate")
-    lines.append("   'string")
-    lines.append("   " + wrap_strings(BIDI_TEST_ALPHABET[:len(alphabet)],
-                                     3, 62)
-                 + "))")
-    lines.append("")
-    lines.append("(defconst *bidi-character-test-code-points*")
-    row = "  '("
-    for i, cp in enumerate(alphabet):
-        item = hexcp(cp)
-        if len(row) + len(item) + 1 > 76:
-            lines.append(row.rstrip())
-            row = "    "
-        row += item + " "
-    lines.append(row.rstrip() + "))")
-    lines.append("")
-    lines.append("(defconsts *bidi-character-test*")
-    lines.append("  (list")
-    for (direction, level, levels, order), inputs in groups.items():
-        emit_group(lines,
-                   "bidi-character-test-group %d %d\n    %s\n    %s"
-                   % (direction, level,
-                      lisp_list("nil" if x == "x" else x for x in levels),
-                      lisp_list(order)),
-                   inputs)
-    lines[-1] += "))"
-    lines.append("")
-    book.assert_equal("(len *bidi-character-test*)", len(groups))
-    return book
 
 
 def book_hangul_syllable_names(version, sources, manifest):
@@ -6648,9 +6240,7 @@ def book_hangul_syllable_names(version, sources, manifest):
 
 
 # The shared books, each with its directory under data/.
-SHARED_BOOKS = [("bidi", book_bidi_test),
-                ("bidi", book_bidi_character_test),
-                ("names", book_hangul_syllable_names)]
+SHARED_BOOKS = [("names", book_hangul_syllable_names)]
 
 
 CERT_ACL2 = """\
@@ -6752,9 +6342,9 @@ def main():
         outputs[shared_dir / "cert.acl2"] = CERT_ACL2
         book = make(version, sources, manifest)
         outputs[shared_dir / (book.name + ".lisp")] = book.text()
-    for make in ARCHIVES:
-        archive = make(version, sources)
-        outputs[out_dir / archive.name] = archive
+    for name, files in TEST_ARCHIVES:
+        archive = test_archive(name, files, version, sources)
+        outputs[archive.path] = archive
 
     different = 0
     for path, text in outputs.items():

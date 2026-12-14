@@ -444,10 +444,10 @@ validated.
 | `name-tables` | The fixtypes of the tables of the names: the tree maps from code points to names, the patterns of the names that end in the code point, and the tree maps from the keys of loose matching to code points.  The fixtypes of the aliases of the names, of their types, and of the tree maps from code points to lists of aliases.  The fixtype of the named sequences. |
 | `coverage` | Documentation only: what the library models of each Unicode specification, what it does not, and for which programming languages that is enough. |
 | `top` | All of the above, and the overview topics of the documentation. |
-| `data/v<version>/` | **Generated** tables, from files of the Unicode Character Database, three data files of UTS #39, two of UTS #51 and two of UTS #46 (see "The data"). |
-| `data/bidi/` | **Generated**: the two conformance files of the bidirectional algorithm, which are the same for all the supported versions. |
+| `data/v<version>/` | **Generated** tables, from files of the Unicode Character Database, three data files of UTS #39, two of UTS #51, two of UTS #46 and one of UTS #10 (see "The data"). |
+| `data/tests/` | **Generated**: the files of four conformance tests of every supported version, as Unicode publishes them, in tar files compressed with xz, which the tests read when they are certified: `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt`, and the two SHORT files of `CollationTest.zip` of UTS #10. |
 | `data/names/` | **Generated**: the names of the Hangul syllables as `DerivedName.txt` lists them, which are the same for all the supported versions.  Only a test loads it. |
-| `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt`, `GraphemeBreakTest.txt`, `WordBreakTest.txt`, `SentenceBreakTest.txt`, `LineBreakTest.txt` and `IdnaTestV2.txt`, the sample grapheme clusters of UAX #29, Table 1a, the regular expressions of the grapheme clusters against the rules, examples of emoji sequences and variation sequences, examples of the identifiers of UAX #31, examples of the compatibility properties, of the simple loose matches and of the logical lines of UTS #18, and the examples of the encoding forms and schemes in Chapter 3 of the Standard. |
+| `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt`, `GraphemeBreakTest.txt`, `WordBreakTest.txt`, `SentenceBreakTest.txt`, `LineBreakTest.txt`, `IdnaTestV2.txt` and the two SHORT files of `CollationTest.zip`, the sample grapheme clusters of UAX #29, Table 1a, the regular expressions of the grapheme clusters against the rules, examples of emoji sequences and variation sequences, examples of the identifiers of UAX #31, examples of the compatibility properties, of the simple loose matches and of the logical lines of UTS #18, and the examples of the encoding forms and schemes in Chapter 3 of the Standard. |
 | `tools/` | The generator of the data books, and the pinned SHA-256 of its inputs. |
 | `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, to compare the grapheme clusters and the words of random strings with the Rust crate `unicode-segmentation` and with ICU, to compare the break opportunities of random strings with ICU4X and with ICU, to compare ToUnicode and ToASCII of random domain names with ICU, to compare the conversions of random strings to lowercase and to uppercase with the standard library of Rust, with Python and with ICU, and to titlecase with ICU, to compare the conversions tailored for a language and the case foldings for Turkic languages with ICU, to compare toNFKC_Casefold of random strings with ICU, to compare the RGI emoji sets with ICU, to compare the sets of code points of the identifiers of UAX #31 with ICU and the identifiers of random strings with Python, to compare the compatibility properties of UTS #18, the code points that match without regard to case and the lines of random texts with ICU, and three classes of the regular expressions of Python with what they are in terms of the properties, to compare the encoders and decoders of UTF-16 and UTF-32 with the codecs of Python, and to compare the UTF-8 decoder with Python and with the standard library of Rust. |
 
@@ -2758,9 +2758,9 @@ UTS #46, and from two data files of UTS #10:
 | `StandardizedVariants.txt` and `emoji/emoji-variation-sequences.txt` | `variation-sequences` | The standardized and the emoji variation sequences, without the descriptions of the appearance that they ask for |
 | `emoji-sequences.txt` and `emoji-zwj-sequences.txt` of UTS #51 | `emoji-sequences` | The RGI emoji sets: the basic emoji, as a list of ranges of single code points and a list of sequences, the keycap sequences, and the RGI modifier, flag, tag and ZWJ sequences, each set in the order of its file |
 | `extracted/DerivedName.txt` | `hangul-syllable-names`, in `data/names/` | The names of the Hangul syllables, once for all versions, for a test |
-| `BidiTest.txt` | `bidi-test`, in `data/bidi/` | The conformance test vectors on bidirectional classes, once for all versions |
-| `BidiCharacterTest.txt` | `bidi-character-test`, in `data/bidi/` | The conformance test vectors on code points, once for all versions |
-| `NormalizationTest.txt` | `normalization-test` | The conformance test vectors |
+| `BidiTest.txt` | `bidi-test.tar.xz`, in `data/tests/`, an archive and not a book | The file, unchanged, for every version, compressed with xz (see below) |
+| `BidiCharacterTest.txt` | `bidi-character-test.tar.xz`, in `data/tests/`, an archive and not a book | The file, unchanged, for every version, compressed with xz (see below) |
+| `NormalizationTest.txt` | `normalization-test.tar.xz`, in `data/tests/`, an archive and not a book | The file, unchanged, for every version, compressed with xz (see below) |
 | `auxiliary/GraphemeBreakProperty.txt` | `grapheme-break-property` | `Grapheme_Cluster_Break` |
 | `auxiliary/WordBreakProperty.txt` | `word-break-property` | `Word_Break` |
 | `auxiliary/SentenceBreakProperty.txt` | `sentence-break-property` | `Sentence_Break` |
@@ -2782,7 +2782,7 @@ UTS #46, and from two data files of UTS #10:
 | `IdnaMappingTable.txt` of UTS #46 | `idna-mapping-table` | The Status of every code point, as runs; the fourth field, the IDNA2008 Status, which is not normative, is left out, and the Mapping is checked and not written (see below) |
 | `IdnaTestV2.txt` of UTS #46 | `idna-test` | The conformance test of UTS #46: for each line, its seven fields, with its blank fields |
 | `allkeys.txt` of UTS #10 | `allkeys` | The Default Unicode Collation Element Table: its lines `@implicitweights`, and its mappings, as rows, in the order of the file for 16.0.0, and for a later version as the shifts of the weights of the version before and the mappings that the shifts do not give (see below) |
-| `CollationTest.zip` of UTS #10 | `collation-test.tar.xz`, an archive and not a book | Its two SHORT files, unchanged, compressed with xz; the conformance test unpacks them when it is certified (see below) |
+| `CollationTest.zip` of UTS #10 | `collation-test.tar.xz`, in `data/tests/`, an archive and not a book | Its two SHORT files, unchanged, for every version, compressed with xz (see below) |
 
 Two more files are read only to interpret or cross-check those:
 `CompositionExclusions.txt`, and
@@ -2850,16 +2850,30 @@ and its collation elements of three weights of four hex digits, and that
 no two mappings have the same code points.  `CollationTest.zip` has four
 files: two whose lines give each string with its name and its sort key
 in a comment, and two SHORT ones with the strings only, which take 14 MB
-for the three supported versions.  The generator writes
-the two SHORT files as they are in the archive
-`data/v<version>/collation-test.tar.xz`, a tar file compressed with xz,
-of 167 KB to 215 KB, with the times that the zip gives them; it checks
-that the header of each names the version and that its other lines are
-lists of code points.  It writes an archive again only if its files
-differ from those of the zip, in their bytes or in their times, so that
+for the three supported versions.  The generator writes the two SHORT
+files in an archive, as the next paragraph says; it checks that the
+header of each names the version and that its other lines are lists of
+code points.
+
+The files of four conformance tests are not written as books:
+`NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt` and the
+two SHORT files of `CollationTest.zip`.  Each is written as it is, under
+`<version>/`, in an archive of `data/tests/`: `normalization-test.tar.xz`,
+`bidi-test.tar.xz`, `bidi-character-test.tar.xz` and
+`collation-test.tar.xz`.  An archive is a tar file compressed with xz,
+with the files of every version that the generator has been run for.
+The files of the three supported versions take 67 MB, and the four
+archives 0.99 MB: 207 KB, 433 KB, 113 KB and 235 KB.  xz finds the text
+that the versions share, so that an archive takes little more than the
+files of one version would: 433 KB for the three files `BidiTest.txt`,
+of 8.0 MB each.  A run of the generator writes the files of its version
+and keeps those of the other versions, each with the time that the line
+`# Date:` of its header gives.  It writes an archive again only if its
+files differ, in their names, their bytes or their times, so that
 regenerating with another version of liblzma, which may compress
-differently, does not change it.  The book `tests/collation-test`
-unpacks the archives when it is certified (see "Validation").
+differently, does not change it.  The files of the UCD in the archives
+have the SHA-256 that `tools/ucd-sources.json` records.  The tests read
+the files when they are certified (see "Validation").
 
 For `confusables.txt` the generator checks that the number of entries is
 the one in the last line of the file, that no code point is listed twice
@@ -2958,19 +2972,6 @@ How the generator reads the UCD:
   earlier names back from the generated books, and stops if the new
   version changes or removes a name, or takes a code point out of a range
   with a pattern.  So the versions are generated from the earliest up.
-- **The conformance test of normalization of a version is written as
-  what it changes in the version before it.**  The book
-  `normalization-test` of 16.0.0 has all the lines of
-  `NormalizationTest.txt`, and takes 2.4 MB.  The book of a later version
-  includes the book of the version before it, and writes each part of the
-  file as a list of edits of the lines of the same part of that version:
-  edits that keep the next lines, that drop the next lines, and that add
-  lines.  The edits are written with `defconsts`, and the constant of the
-  test is computed from them by `normalization-test-apply-part-edits`; it
-  has the same value as if the lines were all written out.  The books of
-  17.0.0 and 18.0.0 add 69 and 137 lines and drop none, and take 22 KB and
-  29 KB.  The generator reads the earlier lines back from the generated
-  books, and checks that the edits it writes give the lines of the file.
 - **The test of line breaking is written by its samples, and a version
   as what it changes in the version before it.**  The first lines of
   `LineBreakTest.txt` test the pairs of a list of samples: for each
@@ -2984,10 +2985,11 @@ How the generator reads the UCD:
   samples, and the test makes them.  The book of a later version writes
   a table that is the same as in the version before it as that table.
   Otherwise it writes the samples in full, and each of the other two
-  tables as edits of the table of the version before it, as for
-  `NormalizationTest.txt`, if the edits drop and add fewer than half as
-  many lines as the table has and if, for the lines that test the pairs,
-  the version before it has as many samples; else in full.  The book of
+  tables as edits of the table of the version before it (edits that keep
+  the next lines, that drop the next lines, and that add lines, which
+  `test-data-apply-edits` applies), if the edits drop and add fewer than
+  half as many lines as the table has and if, for the lines that test the
+  pairs, the version before it has as many samples; else in full.  The book of
   16.0.0 takes 378 KB, and the book of 17.0.0, which has 69 samples
   instead of 64 and adds 6 other lines, takes 384 KB.  The book of
   18.0.0, which changes one sample and the rules and the breaks of 8
@@ -3001,7 +3003,7 @@ How the generator reads the UCD:
   and the function `test-data-fill-repeats` puts it back.  So that book,
   with its 6,389 lines, takes 665 KB instead of 936 KB.  The books of
   17.0.0 and 18.0.0 write the lines as edits of the lines of the version
-  before, as for `NormalizationTest.txt`: they drop 15 and 30 lines and
+  before, as for the test of line breaking: they drop 15 and 30 lines and
   add 17 and 35, and take 5 KB and 9 KB.  The generator reads the
   earlier lines back from the generated books, and checks that the
   marked fields and the edits it writes give the lines of the file.
@@ -3082,28 +3084,25 @@ An alias is a product of a string and a type (`fty::defprod name-alias`,
 `fty::deftagsum name-alias-type`), and the table of the aliases is a
 tree map from code points to lists of aliases; the generated books
 build the aliases with the typed constructors.
-The conformance test vectors are typed too: a line of
-`NormalizationTest.txt` is a `normalization-test-line`, a product with one
-field per column (`tests/normalization-test-types`), and the generated
-books build the lines with its constructor.  An edit of a list of lines
-is a `normalization-test-edit` (`fty::deftagsum`, with the kinds `:keep`,
-`:drop` and `:add`), the function `normalization-test-apply-edits`
-applies a list of edits to a list of lines, and the function
-`normalization-test-apply-part-edits` applies a list of lists of edits to
-the parts of the test of the version before.  The edits of the tables of
+The conformance test vectors are typed too: the tests read the lines of
+`NormalizationTest.txt` into values of `normalization-test-line`, a
+product with one field per column (`tests/normalization-test-types`), and
+those of `BidiTest.txt` and `BidiCharacterTest.txt` into values of the
+types of `tests/bidi-test-types`.  The edits of the tables of
 `LineBreakTest.txt` and of `IdnaTestV2.txt` are values of
-`test-data-edit`, with the same kinds (`tests/test-data-edits`), and the
-function `test-data-apply-edits` applies them; the items of these tables
-are lists, whose form the tests check.
+`test-data-edit` (`fty::deftagsum`, with the kinds `:keep`, `:drop` and
+`:add`, in `tests/test-data-edits`), and the function
+`test-data-apply-edits` applies them; the items of these tables are
+lists, whose form the tests check.
 
 ### Where the bytes came from
 
-The files of Unicode are not in the repository, except the two SHORT
-files of the conformance test of UTS #10, which are in the archives
-`data/v<version>/collation-test.tar.xz`.  The data books are generated
-from the files of `www.unicode.org`, at the URLs recorded in the books, and
-`tools/ucd-sources.json` has the SHA-256 of each file.  For every
-supported version, `Scripts.txt`, `ScriptExtensions.txt`, `Blocks.txt`,
+The files of Unicode are not in the repository, except the files of four
+conformance tests, which are in the archives of `data/tests/`.  The data
+books are generated from the files of `www.unicode.org`, at the URLs
+recorded in the books, and `tools/ucd-sources.json` has the SHA-256 of
+each file.  For every supported version, `Scripts.txt`,
+`ScriptExtensions.txt`, `Blocks.txt`,
 `emoji/emoji-data.txt` and two files of UTS #39 were downloaded on
 2026-11-19, with `extracted/DerivedGeneralCategory.txt` of 18.0.0;
 `confusables.txt`, `BidiBrackets.txt`, `BidiMirroring.txt`,
@@ -3347,11 +3346,13 @@ For example 19.0.0:
    two have.  Then compare the widths of strings with that release, in
    both contexts (see "Validation").
 6. In `tests/`, copy `normalization-test-v18.0.0.lisp` and
-   `quick-check-v18.0.0.lisp`, changing the version, and add to
-   `bidi-character-test.lisp`, `grapheme-break-test.lisp`,
+   `quick-check-v18.0.0.lisp`, changing the version (and the counts of
+   the lines and of the parts of `NormalizationTest.txt`), and add to
+   `bidi-test.lisp` (the comparison of the file of the new version with
+   that of 16.0.0), `bidi-character-test.lisp` and `collation-test.lisp`
+   (the version, with its counts of lines), `grapheme-break-test.lisp`,
    `word-break-test.lisp`, `sentence-break-test.lisp`,
    `line-break-test.lisp`, `idna-test.lisp` (with its counts of lines),
-   `collation-test.lisp` (the version, with its counts of lines),
    `sentence-boundaries.lisp`, `grapheme-cluster-regexes.lisp` and
    `grapheme-cluster-states.lisp` the assertions for the new version,
    and to `names.lisp`, `name-aliases.lisp` and `code-point-types.lisp`
@@ -3364,13 +3365,12 @@ For example 19.0.0:
    `emoji-sequences.lisp`, add a line for the new version to the macro
    `assert-in-all-versions`.  Then run the generator with `--check` for
    each of the older versions.
-   If it says that a book of `data/bidi/` differs, the new version has
-   changed a test case of `BidiTest.txt` or `BidiCharacterTest.txt`:
-   the two books then have to be written per version (the functions
-   `book_bidi_test` and `book_bidi_character_test` of the generator),
-   and the revision of UAX #9 for the new version has to be read for
-   the rule that changed.  Read its list of modifications in any case:
-   the algorithm of this library is the one of revisions 50 to 52.
+   If `bidi-test` finds that `BidiTest.txt` of the new version does not
+   have the lines of 16.0.0, the new version has changed a test case:
+   run the lines of each version, and read the revision of UAX #9 for
+   the new version for the rule that changed.  Read its list of
+   modifications in any case: the algorithm of this library is the one
+   of revisions 50 to 52.
 7. Certify `top` and `tests/*`.  This checks the invariants of the new
    tables, re-proves for the new version the theorems listed above (if one
    fails, that is a real change in Unicode to look at), and runs the
@@ -3619,9 +3619,24 @@ there is no formal specification to prove that against.  The evidence is:
 
 ### Tests that run when the books are certified (`tests/`)
 
+The tests `normalization-test-v<version>`, `bidi-test`,
+`bidi-character-test` and `collation-test` read the files of the
+conformance tests from the archives of `data/tests/` (see "The data"),
+and depend on them (`depends-on`).  The book `tests/test-archives`
+extracts the files that a test asks for with `tar -xf` into a new
+directory that `mktemp -d` makes, reads them with
+`read-file-into-string`, and removes the directory, so that nothing is
+left in the tree.  Running these programs needs a trust tag,
+`:unicode-test-archives`, which `tests/cert.acl2` allows, and certifying
+these tests needs a tar that reads files compressed with xz, such as the
+tar of macOS, or GNU tar with the program `xz`.  The files are not read
+from the standard output of tar, because in GCL `sys-call+` reads the
+output of a command line by line, concatenating each line to the text
+before it, which takes time quadratic in the length of the text.
+
 - `normalization-test-v<version>`: **all of `NormalizationTest.txt`**, for
   each version: all the invariants for NFC, NFD, NFKC and NFKD on every line
-  of every part (19,965 lines for 16.0.0, 20,034 for 17.0.0, 20,171 for
+  of its six parts (19,965 lines for 16.0.0, 20,034 for 17.0.0, 20,171 for
   18.0.0), and the
   requirement that every code point not listed in Part 1 is unchanged by the
   four forms, checked for all the code points, assigned or not.
@@ -3647,13 +3662,13 @@ there is no formal specification to prove that against.  The evidence is:
   the one, two or three paragraph directions that it asks for, which
   makes 770,241 tests of the resolved levels and of the order of display.
   The file covers every sequence of up to four classes, and some longer
-  ones.  It has no code points, and it is the same for the three
-  versions, so it is run once.
+  ones.  It has no code points, and the files of the three versions have
+  the same lines, which the test checks, so the lines are run once.
 - `bidi-character-test`: **all of `BidiCharacterTest.txt`**, the
   conformance test on code points, which is the one that has paired
-  brackets: 91,707 lines, each checked for the paragraph embedding level,
-  the resolved levels and the order of display, in each of the three
-  versions.
+  brackets: the 91,707 lines of the file of each of the three versions,
+  each checked for the paragraph embedding level, the resolved levels and
+  the order of display, with the properties of that version.
 - `grapheme-break-test`: **all of `GraphemeBreakTest.txt`**, for each
   version (1,093 lines for 16.0.0, 766 for 17.0.0, 853 for 18.0.0): for
   each position inside the string of a line, the rule of UAX #29 that
@@ -3732,15 +3747,8 @@ there is no formal specification to prove that against.  The evidence is:
   208,070 and 229,860 for 17.0.0, and 212,066 and 212,066 for 18.0.0):
   each line sorts at or above the line before it, compared with the
   strength `:identical` and the option `:non-ignorable` or `:shifted`
-  (`collation-test-options`).  The book unpacks the files of the archives
-  `data/v<version>/collation-test.tar.xz` with `tar -xf` when it is
-  certified, so it has a trust tag, `:unicode-collation-test`, which its
-  file `collation-test.acl2` allows, and it depends on the archives
-  (`depends-on`).  Certifying it needs a tar that reads files compressed
-  with xz, such as the tar of macOS, or GNU tar with the program `xz`.
-  The unpacked files stay next to the archives, and `data/.gitignore`
-  keeps them out of git.  The test also counts the lines that sort below
-  the line before them in two variants of the comparison: with the
+  (`collation-test-options`).  The test also counts the lines that sort
+  below the line before them in two variants of the comparison: with the
   weight that U+FFFE has before 18.0.0 at the identical level, four lines
   of each file of 18.0.0 and none of the other versions; and without a
   level separator before the identical level, 4,737, 4,814 and 58 lines
@@ -3951,22 +3959,20 @@ there is no formal specification to prove that against.  The evidence is:
   and Section 3.9.5, and of Tables 3-8 to 3-11, the examples of U+FFFD
   Substitution of Maximal Subparts.
 
-The conformance test of normalization takes about ten seconds per
-version, and the quick-check test about twenty.  The two conformance
-tests of the bidirectional algorithm take about two seconds and about
-ten seconds, the confinement test about ten seconds, the test of
-self-contained segments about fifteen, the test of the Bidi Rule about
-forty and the test of the display of names about thirty.
+Certifying the conformance test of normalization takes about four
+seconds per version, and the quick-check test about three and a half.
+The two conformance tests of the bidirectional algorithm take about
+fourteen seconds and about ten, most of the first to read and parse the
+three files `BidiTest.txt` of 8.0 MB each, the confinement test about
+seven seconds, the test of self-contained segments about nine and a half,
+the test of the Bidi Rule about fourteen and the test of the display of
+names about thirteen.
 
-The two conformance files of the bidirectional algorithm have the same
-test cases in Unicode 16.0.0, 17.0.0 and 18.0.0; only their comments
-differ.  So the generator writes them once, in `data/bidi/`, in a compact
-form: the lines with the same expected results are grouped, and each
-bidirectional class or code point is one character of a string.  The
-two books take 3.2 MB.  The rules of UAX #9 are also the same in the
-three versions (revisions 50, 51 and 52 of UAX #9 differ in their
-explanations), so the algorithm is defined once, and a version comes in
-only through the properties of the code points.
+The lines of the test cases of `BidiTest.txt` are the same in Unicode
+16.0.0, 17.0.0 and 18.0.0, which `bidi-test` checks.  The rules of UAX #9
+are also the same in the three versions (revisions 50, 51 and 52 of
+UAX #9 differ in their explanations), so the algorithm is defined once,
+and a version comes in only through the properties of the code points.
 
 ### Comparison with independent implementations (`validation/`)
 
@@ -6856,8 +6862,8 @@ string in NFD; then, where each match starts, it looks up the tree map of
 the DUCET once for each length of a mapping, up to three code points, and
 once more for each non-starter that follows, up to the next starter.  The
 conformance test computes the sort keys of its 1,296,209 lines three
-times, for the comparison and its two variants, in about 7.5 seconds with
-the unpacking of the archives.
+times, for the comparison and its two variants, in about eight seconds
+with the reading of its files from the archive.
 The operations on lists of ranges take time proportional to the product of
 the lengths of the two lists; `general-category-changes`, which uses them
 on the ranges of each of the thirty values, takes well under a second.
@@ -6925,21 +6931,21 @@ The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 135
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.09
 seconds and allocates 61 MB.  Including `top` takes about 10 seconds, of
-which about 4 go to the data books, and the certificates of the library
-take about 73 MB.
+which about 4 go to the data books, and the certificates of the 406 books
+of the library, the tests included, take about 72 MB.
 
-Certifying all the 383 books from scratch, the tests and the generated
-tables included, takes about fourteen minutes with two jobs
+Certifying all the 406 books from scratch, the tests and the generated
+tables included, takes about twelve minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
-about twenty to thirty-five seconds each:
+about fifteen to thirty seconds each: `nfkc-case-folding` (which checks
+the derivations of the two mappings on every code point),
 `script-tables` (the type of the scripts is a tagged sum with 179 cases),
-`names`, `code-point-labels`, `bidi-rule-display-levels`,
-`quick-check-theorems`, `grapheme-clusters-normalization` and
-`nfkc-case-folding` (which checks the derivations of the two mappings on
-every code point).  `normalization-form-inert` takes about forty-five
-seconds: it checks on every code point how the four inert properties
-relate, and for a Hangul syllable or a precomposed character that takes
-the NFC and NFKC forms of some 130 strings.
+`code-point-labels`, `names`, `quick-check-theorems`,
+`bidi-rule-display-levels`, `string-display-width` and
+`grapheme-clusters-normalization`.  `normalization-form-inert` takes
+about thirty-five seconds: it checks on every code point how the four
+inert properties relate, and for a Hangul syllable or a precomposed
+character that takes the NFC and NFKC forms of some 130 strings.
 
 ## License
 
@@ -6949,6 +6955,6 @@ of UTS #46 and UTS #10, and from data
 files of UTS #39 and UTS #51, which are Copyright © Unicode, Inc. and are
 distributed under the Unicode License V3 (`Unicode-3.0`), a permissive
 license that requires its notice to accompany copies of the data; the
-notice is in the file `LICENSE-UNICODE`.  The archives
-`data/v<version>/collation-test.tar.xz` hold copies of two data files of
-UTS #10, under the same license.
+notice is in the file `LICENSE-UNICODE`.  The archives of `data/tests/`
+hold copies of three files of the Unicode Character Database and of two
+data files of UTS #10, under the same license.

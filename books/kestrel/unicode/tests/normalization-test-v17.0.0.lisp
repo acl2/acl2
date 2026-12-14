@@ -11,30 +11,23 @@
 (in-package "UNICODE")
 
 (include-book "normalization-test")
-(include-book "../data/v17.0.0/normalization-test")
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; (depends-on "../data/tests/normalization-test.tar.xz")
 
-; Run all of the normalization conformance test of Unicode 17.0.0
-; (NormalizationTest.txt), as described in the book normalization-test.
-; If an assertion fails, evaluate its call
-; to see the lines or the code points that fail.
 
-; Requirement 1: no line fails.
+; Run all of the normalization conformance test of Unicode 17.0.0,
+; NormalizationTest.txt, as the book normalization-test describes, on the
+; file of ../data/tests/normalization-test.tar.xz.  The results are the
+; numbers of the parts of the file, its number of lines, the lines that fail
+; requirement 1, and the code points that Part 1 does not list and that fail
+; requirement 2; there must be no failures.
 
-(assert-event
- (equal (normalization-test-failures *normalization-test-v17.0.0*
-                                     (version-v17.0.0))
-        nil))
-
-; Requirement 2: no code point that Part 1 does not list fails.
-
-(assert-event
- (equal (normalization-test-unlisted-failures *normalization-test-v17.0.0*
-                                              (version-v17.0.0))
-        nil))
-
-; The number of lines, so that an empty test does not pass unnoticed.
+(make-event
+ (b* (((mv erp results state)
+       (normalization-test-run "17.0.0" (version-v17.0.0) state))
+      ((when erp) (er soft 'normalization-test "~@0" erp)))
+   (value `(defconst *normalization-test-results-v17.0.0* ',results))))
 
 (assert-event
- (< 19000 (normalization-test-line-count *normalization-test-v17.0.0*)))
+ (equal *normalization-test-results-v17.0.0*
+        '((0 1 2 3 4 5) 20034 nil nil)))

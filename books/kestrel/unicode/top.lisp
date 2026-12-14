@@ -1499,8 +1499,14 @@
      the emoji sequences, from two files of [UTS #51];
      the IDNA Mapping Table and the test of [UTS #46],
      from its two files;
-     and the DUCET, from a file of [UTS #10],
-     whose conformance test is in an archive next to it.")
+     and the DUCET, from a file of [UTS #10].
+     The files of four conformance tests, those of normalization,
+     of the bidirectional algorithm on classes and on characters,
+     and of the Unicode Collation Algorithm,
+     are not written as books:
+     the directory @('data/tests') has them as Unicode publishes them,
+     in archives compressed with @('xz'),
+     which the tests read when they are certified.")
    (xdoc::p
     "The tables are lists of ranges of code points,
      tree maps from code points to values,
@@ -1846,10 +1852,8 @@
      and recorded when the book is certified,
      and the table is computed from them when the book is included,
      so the certificates do not record the tables of the later versions.
-     The names of the characters and the normalization conformance test
-     are written in the same way:
-     as the names that each version adds,
-     and as edits of the lines of the test.
+     The names of the characters are written in the same way:
+     as the names that each version adds.
      A list of emoji sequences or of variation sequences
      is written as the list of the version before it,
      if the two are the same,

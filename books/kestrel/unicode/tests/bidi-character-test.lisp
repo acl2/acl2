@@ -9,202 +9,179 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; The conformance test of the Unicode Bidirectional Algorithm
-; on characters, BidiCharacterTest.txt: every line of the file,
-; for each supported version of Unicode.
-; The file is the same for the three versions,
-; but the properties of its code points are looked up in each version.
+; on characters, BidiCharacterTest.txt: every line of the file
+; of each supported version, with the properties of its code points
+; in that version.  The book reads the files
+; from ../data/tests/bidi-character-test.tar.xz (see the book test-archives).
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (in-package "UNICODE")
 
 (include-book "bidi-test-types")
+(include-book "test-archives")
 (include-book "../bidi-reordering")
-(include-book "../data/bidi/bidi-character-test")
 
 (local (include-book "std/lists/top" :dir :system)) ; for more DEFLIST theorems
-(local (include-book "arithmetic/top" :dir :system))
+(local (include-book "std/typed-lists/string-listp" :dir :system))
+(local (include-book "std/typed-lists/nat-listp" :dir :system))
 
 (acl2::controlled-configuration)
 
-(local (in-theory (enable nfix natp character-listp)))
+(local (in-theory (enable nfix natp)))
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; (depends-on "../data/tests/bidi-character-test.tar.xz")
 
-; The code point that a character of the test data stands for:
-; the code point at the place that the character has
-; in the list of characters.
 
-(define bidi-character-test-code-point ((char characterp)
-                                        (chars character-listp)
-                                        (cps code-point-listp))
-  :returns (cp code-point-p :hints (("Goal" :induct t)))
-  (cond ((or (endp chars)
-             (endp cps))
-         0)
-        ((eql char (car chars)) (code-point-fix (car cps)))
-        (t (bidi-character-test-code-point char (cdr chars) (cdr cps))))
+; Reading the file.
+
+; The line of the test that a line of the file is, or nil if it is not one:
+; the code points, the direction of the paragraph, the paragraph embedding
+; level, the levels and the order of display, separated by semicolons.
+
+(define bidi-character-test-parse-line ((line stringp))
+  :returns (test-line? (implies test-line?
+                                (bidi-character-test-line-p test-line?)))
+  (b* ((fields (test-file-fields line))
+       ((unless (equal (len fields) 5)) nil)
+       ((mv erp1 cps) (test-file-code-points (test-file-words (nth 0 fields))))
+       ((mv erp2 directions)
+        (test-file-naturals (test-file-words (nth 1 fields))))
+       ((mv erp3 paragraph-levels)
+        (test-file-naturals (test-file-words (nth 2 fields))))
+       ((mv erp4 levels) (bidi-test-levels (test-file-words (nth 3 fields))))
+       ((mv erp5 order) (test-file-naturals (test-file-words (nth 4 fields))))
+       (direction (and (consp directions)
+                       (atom (cdr directions))
+                       (first directions)))
+       (paragraph-level (and (consp paragraph-levels)
+                             (atom (cdr paragraph-levels))
+                             (first paragraph-levels)))
+       ((unless (and (not erp1) (not erp2) (not erp3) (not erp4) (not erp5)
+                     (consp cps)
+                     (natp direction)
+                     (<= direction 2)
+                     (natp paragraph-level)
+                     (equal (len levels) (len cps))))
+        nil))
+    (bidi-character-test-line cps direction paragraph-level levels order))
   :hooks nil)
 
-; The characters of the strings of a group, one string after the other.
+; The lines of the test that LINES, lines with data of the file, are, after
+; those of TEST-LINES, which are in reverse order.  The first result is the
+; first line that is not a line of the test; nil if there is none.
 
-(define bidi-character-test-input-chars ((inputs bidi-test-input-listp))
-  :returns (chars character-listp :hints (("Goal" :induct t)))
-  (if (endp inputs)
-      nil
-    (append (coerce (acl2::str-fix (car inputs)) 'list)
-            (bidi-character-test-input-chars (cdr inputs))))
+(define bidi-character-test-parse-lines
+  ((lines string-listp)
+   (test-lines bidi-character-test-line-listp))
+  :returns (mv (bad-line (or (null bad-line) (stringp bad-line))
+                         :rule-classes :type-prescription)
+               (all-test-lines bidi-character-test-line-listp
+                               :hyp :guard))
+  (b* (((when (endp lines)) (mv nil (rev test-lines)))
+       (line (acl2::str-fix (car lines)))
+       (test-line (bidi-character-test-parse-line line))
+       ((unless test-line) (mv line nil)))
+    (bidi-character-test-parse-lines (cdr lines) (cons test-line test-lines)))
   :hooks nil)
 
-; The code points of the next input, which has N characters,
-; and the characters after it.
+; The lines of the test that the text of the file has, in order.  The first
+; result is nil, or the first line of the text that is not a line of the
+; test.
 
-(define bidi-character-test-take ((n natp) (chars character-listp))
-  :returns (mv (cps code-point-listp :hints (("Goal" :induct t)))
-               (rest character-listp
-                     :hyp (character-listp chars)
-                     :hints (("Goal" :induct t))))
-  (b* (((when (or (zp n)
-                  (endp chars)))
-        (mv nil chars))
-       ((mv cps rest) (bidi-character-test-take (- n 1) (cdr chars))))
-    (mv (cons (bidi-character-test-code-point
-               (car chars)
-               (coerce *bidi-character-test-characters* 'list)
-               *bidi-character-test-code-points*)
-              cps)
-        rest))
+(define bidi-character-test-parse ((text stringp))
+  :returns (mv (bad-line (or (null bad-line) (stringp bad-line))
+                         :rule-classes :type-prescription)
+               (test-lines bidi-character-test-line-listp))
+  (bidi-character-test-parse-lines (test-file-data-lines text) nil)
   :hooks nil)
 
-; Check one input: the paragraph embedding level,
+
+; Running the test.
+
+; Check one line: the paragraph embedding level,
 ; the levels and the order of display.
 ; The direction of the paragraph is given as in the file:
 ; 0 for left to right, 1 for right to left,
 ; 2 for the direction that rules P2 and P3 find.
 
-(define bidi-character-test-passes-p ((cps code-point-listp)
-                                      (group bidi-character-test-group-p)
+(define bidi-character-test-passes-p ((test-line bidi-character-test-line-p)
                                       (ver versionp))
   :returns (yes/no booleanp)
-  (b* (((bidi-character-test-group group))
-       (direction (case group.direction
+  (b* (((bidi-character-test-line line) test-line)
+       (direction (case line.direction
                     (0 (paragraph-direction-left-to-right))
                     (1 (paragraph-direction-right-to-left))
                     (otherwise (paragraph-direction-first-strong)))))
     (and (equal (bidi-paragraph-embedding-level
-                 (code-points-to-bidi-chars cps ver)
+                 (code-points-to-bidi-chars line.code-points ver)
                  direction)
-                group.paragraph-level)
-         (equal (bidi-levels cps direction ver) group.levels)
-         (equal (bidi-display-order cps direction ver) group.order)))
+                line.paragraph-level)
+         (equal (bidi-levels line.code-points direction ver) line.levels)
+         (equal (bidi-display-order line.code-points direction ver)
+                line.order)))
   :hooks nil)
 
-; The number of failures among the next COUNT inputs of a group,
-; added to FAILURES.
+; The number of the lines of a list that fail, added to FAILURES.
 
-(define bidi-character-test-inputs-failures
-  ((count natp)
-   (chars character-listp)
-   (group bidi-character-test-group-p)
+(define bidi-character-test-failures
+  ((test-lines bidi-character-test-line-listp)
    (ver versionp)
    (failures natp))
   :returns (new-failures natp :rule-classes (:rewrite :type-prescription)
                          :hints (("Goal" :induct t)))
-  (b* (((when (zp count)) (lnfix failures))
-       ((mv cps rest)
-        (bidi-character-test-take
-         (len (bidi-character-test-group->levels group))
-         chars)))
-    (bidi-character-test-inputs-failures
-     (- count 1)
-     rest
-     group
+  (if (endp test-lines)
+      (lnfix failures)
+    (bidi-character-test-failures
+     (cdr test-lines)
      ver
-     (if (bidi-character-test-passes-p cps group ver)
+     (if (bidi-character-test-passes-p (car test-lines) ver)
          (lnfix failures)
        (+ 1 (lnfix failures)))))
   :hooks nil)
 
-; The number of inputs of a group.
+; For each version, given as its string and its value, read its file from
+; the archive and run the test on it: the version, the number of lines and
+; the number of lines that fail.  The first result is nil, or a message.
 
-(define bidi-character-test-group-input-count
-  ((group bidi-character-test-group-p))
-  :returns (count natp :rule-classes (:rewrite :type-prescription))
-  (b* (((bidi-character-test-group group))
-       (length (len group.levels))
-       ((when (equal length 0)) 0))
-    (nfix (floor (len (bidi-character-test-input-chars group.inputs))
-                 length)))
-  :hooks nil)
+(defun bidi-character-test-run (versions state)
+  (declare (xargs :mode :program :stobjs state))
+  (b* (((when (endp versions)) (mv nil nil state))
+       ((cons version ver) (car versions))
+       (name (concatenate 'string version "/BidiCharacterTest.txt"))
+       ((mv erp texts state)
+        (test-archive-files "bidi-character-test.tar.xz" (list name) state))
+       ((when erp) (mv erp nil state))
+       ((mv bad-line test-lines) (bidi-character-test-parse (car texts)))
+       ((when bad-line)
+        (mv (msg "~s0 has a line that is not a line of the test: ~x1."
+                 name bad-line)
+            nil
+            state))
+       ((mv erp results state)
+        (bidi-character-test-run (cdr versions) state)))
+    (mv erp
+        (cons (list version
+                    (len test-lines)
+                    (bidi-character-test-failures test-lines ver 0))
+              results)
+        state)))
 
-; The number of failures of a list of groups, added to FAILURES.
 
-(define bidi-character-test-failures
-  ((groups bidi-character-test-group-listp)
-   (ver versionp)
-   (failures natp))
-  :returns (new-failures natp :rule-classes (:rewrite :type-prescription)
-                         :hints (("Goal" :induct t)))
-  (b* (((when (endp groups)) (lnfix failures))
-       (group (car groups)))
-    (bidi-character-test-failures
-     (cdr groups)
-     ver
-     (bidi-character-test-inputs-failures
-      (bidi-character-test-group-input-count group)
-      (bidi-character-test-input-chars
-       (bidi-character-test-group->inputs group))
-      group
-      ver
-      failures)))
-  :hooks nil)
+(local (comp t)) ; GCL needs compiled recursion for the full list.
 
-; The number of lines of the file in a list of groups, added to LINES.
+(make-event
+ (b* (((mv erp results state)
+       (bidi-character-test-run (list (cons "16.0.0" (version-v16.0.0))
+                                      (cons "17.0.0" (version-v17.0.0))
+                                      (cons "18.0.0" (version-v18.0.0)))
+                                state))
+      ((when erp) (er soft 'bidi-character-test "~@0" erp)))
+   (value `(defconst *bidi-character-test-results* ',results))))
 
-(define bidi-character-test-count
-  ((groups bidi-character-test-group-listp)
-   (lines natp))
-  :returns (new-lines natp :rule-classes (:rewrite :type-prescription)
-                      :hints (("Goal" :induct t)))
-  (if (endp groups)
-      (lnfix lines)
-    (bidi-character-test-count
-     (cdr groups)
-     (+ (lnfix lines)
-        (bidi-character-test-group-input-count (car groups)))))
-  :hooks nil)
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-; There is a character for each code point.
+; The file of each version has 91,707 lines, and no line fails.
 
 (assert-event
- (equal (length *bidi-character-test-characters*)
-        (len *bidi-character-test-code-points*)))
-
-; The file has 91,707 lines.
-
-(local (comp t))
-
-(assert-event
- (equal (bidi-character-test-count *bidi-character-test* 0) 91707))
-
-; No line fails, in any of the three versions.
-
-(assert-event
- (equal (bidi-character-test-failures *bidi-character-test*
-                                      (version-v16.0.0)
-                                      0)
-        0))
-
-(assert-event
- (equal (bidi-character-test-failures *bidi-character-test*
-                                      (version-v17.0.0)
-                                      0)
-        0))
-
-(assert-event
- (equal (bidi-character-test-failures *bidi-character-test*
-                                      (version-v18.0.0)
-                                      0)
-        0))
+ (equal *bidi-character-test-results*
+        '(("16.0.0" 91707 0)
+          ("17.0.0" 91707 0)
+          ("18.0.0" 91707 0))))
