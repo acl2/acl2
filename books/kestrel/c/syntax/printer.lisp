@@ -117,9 +117,9 @@
       nested in other conditional expressions
       should be parenthesized or not.
       For instance, whether the expression"
-     (xdoc::codeblock "a ? b ? c : d : e ? f g")
+     (xdoc::codeblock "a ? b ? c : d : e ? f : g")
      "should be printed as"
-     (xdoc::codeblock "a ? (b ? c : e) : (e ? f : g)")
+     (xdoc::codeblock "a ? (b ? c : d) : (e ? f : g)")
      "The two expressions are equivalent due to the precedence rules of C,
       but the second one is more readable.
       If the flag is @('t'), the printer adds the parentheses."))
@@ -1952,7 +1952,7 @@
        which also define the left vs. right associativity
        of binary operators.
        For instance, the rules in [C17:6.5.5] and [C17:6.5.6] tell us that
-       (i) @('+') binds tighter than @('*') and
+       (i) @('*') binds tighter than @('+') and
        (ii) @('+') is left-associative:")
      (xdoc::ul
       (xdoc::li
@@ -2076,7 +2076,7 @@
        On the other hand, when printing the right subexpression @('z'),
        the expected priority is <i>cast-expression</i>:
        since the actual priority of @('z') is <i>primary-expression</i>,
-       which is less than the expected priority,
+       which is greater than the expected priority,
        no parentheses are printed.")
      (xdoc::p
       "The total order on expression priority only considers,
