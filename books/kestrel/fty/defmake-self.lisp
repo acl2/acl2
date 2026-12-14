@@ -535,7 +535,7 @@
        (body
          `(let ((list (,type-make-self-loop ,type)))
             (if list
-                (cons 'list (,type-make-self-loop ,type))
+                (cons 'list list)
               'nil))))
     `((define ,type-make-self-loop ((,type ,recog))
         :parents (,topic-name)
