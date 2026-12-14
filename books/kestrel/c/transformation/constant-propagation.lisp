@@ -214,17 +214,15 @@
     (b* ((ident (ident-fix (omap::head-key x)))
          (value? (c::value-option-fix (omap::head-val x)))
          (y-lookup (omap::assoc ident y)))
-      (if (and y-lookup
-               (equal value?
-                      (cdr y-lookup)))
-          ;; TODO: cons would be more efficient, but would need to prove its an omap
-          (omap::update ident
+      ;; TODO: cons would be more efficient, but would need to prove its an omap
+      (omap::update ident
+                    (if (and y-lookup
+                             (equal value?
+                                    (cdr y-lookup)))
                         value?
-                        (union-env-block (omap::tail x)
-                                         y))
-
-        (union-env-block (omap::tail x)
-                         y))))
+                      nil)
+                    (union-env-block (omap::tail x)
+                                     y))))
   :verify-guards :after-returns)
 
 (define union-env
