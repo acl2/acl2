@@ -1461,7 +1461,7 @@
      or line feed followed by carriage return)."))
   (b* ((code (h-char->code hchar))
        ((unless (and (grammar-character-p code)
-                     (not (= code (char-code #\<))) ; <
+                     (not (= code (char-code #\>))) ; >
                      (not (= code 10))              ; LF
                      (not (= code 13))))            ; CR
         (raise "Misusage error: ~
@@ -2961,6 +2961,7 @@
            (raise "Misusage error: ~
                    empty list of type qualifiers.")
            pstate)
+          (pstate (print-astring "[" pstate))
           (pstate (print-typequal/attribspec-list dirdeclor.qualspecs pstate))
           (pstate (print-astring " static " pstate))
           (pstate (print-expr dirdeclor.size (expr-priority-asg) pstate))
@@ -3107,6 +3108,7 @@
            (raise "Misusage error: ~
                    empty list of type qualifiers.")
            (pristate-fix pstate))
+          (pstate (print-astring "[" pstate))
           (pstate (print-typequal/attribspec-list dirabsdeclor.qualspecs pstate))
           (pstate (print-astring " static " pstate))
           (pstate (print-expr dirabsdeclor.size (expr-priority-asg) pstate))
@@ -4582,7 +4584,7 @@
    :minus (b* ((pstate (print-astring "-" pstate))
                (pstate (print-hash-if/elif-expr expr.arg pstate)))
             pstate)
-   :bitnot (b* ((pstate (print-astring "!" pstate))
+   :bitnot (b* ((pstate (print-astring "~" pstate))
                 (pstate (print-hash-if/elif-expr expr.arg pstate)))
              pstate)
    :lognot (b* ((pstate (print-astring "!" pstate))

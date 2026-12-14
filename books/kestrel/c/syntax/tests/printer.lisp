@@ -147,3 +147,64 @@
    :arg (make-expr-comma :first *printer-test-ident*
                          :next *printer-test-ident*)))
  "__builtin_bit_cast(int, x, x)")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Render the output of FORM, which prints into the variable PSTATE,
+; using the C17 dialect and the default printing options.
+
+(defmacro printer-test-render (form)
+  `(b* ((dialect (c::make-dialect :std (c::standard-c17)))
+        (pstate (init-pristate (default-priopt) dialect))
+        (pstate ,form))
+     (acl2::nats=>string (rev (pristate->bytes-rev pstate)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Bitwise negation in #if and #elif conditions is printed as ~.
+
+(acl2::assert-equal
+ (printer-test-render
+  (print-hash-if/elif-expr
+   (hash-if/elif-expr-bitnot
+    (hash-if/elif-expr-number
+     (make-iconst :core (dec/oct/hex-const-dec 1))))
+   pstate))
+ "~1")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; A header name between angle brackets may contain <.
+
+(acl2::assert-equal
+ (printer-test-render
+  (print-header-name
+   (header-name-angles (list (h-char (char-code #\a))
+                             (h-char (char-code #\<))
+                             (h-char (char-code #\b))))
+   pstate))
+ "<a<b>")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; An array declarator with qualifiers before static has an opening bracket.
+
+(acl2::assert-equal
+ (printer-test-render
+  (print-dirdeclor
+   (make-dirdeclor-array-static2
+    :declor (dirdeclor-ident (ident "a"))
+    :qualspecs (list (typequal/attribspec-type (type-qual-const)))
+    :size *printer-test-ident*)
+   pstate))
+ "a[const static x]")
+
+(acl2::assert-equal
+ (printer-test-render
+  (print-dirabsdeclor
+   (make-dirabsdeclor-array-static2
+    :declor? nil
+    :qualspecs (list (typequal/attribspec-type (type-qual-const)))
+    :size *printer-test-ident*)
+   pstate))
+ "[const static x]")
