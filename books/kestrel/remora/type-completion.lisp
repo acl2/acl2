@@ -14,6 +14,8 @@
 
 (include-book "std/util/definductive" :dir :system)
 
+(local (include-book "std/lists/len" :dir :system))
+
 (acl2::controlled-configuration)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -219,3 +221,33 @@
              (and (type-listp types)
                   (type-listp ctypes)))
     :enable (types-comp type-listp-when-types-comp-proof-validp)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection type-list-completion-same-length
+  :short "The completion of lists of types
+          holds only on lists of the same length."
+
+  (defthm-type-comp-proof-validp-clique-flag
+    (defthmd same-len-when-types-comp-proof-validp
+      (implies (types-comp-proof-validp proof _types _ctypes)
+               (equal (len _types)
+                      (len _ctypes)))
+      :flag types-comp-proof-validp)
+    :skip-others t
+    :hints
+    (("Goal" :in-theory (enable* type-completion-definition-validp-defs))))
+
+  (defruled same-len-when-types-comp
+    (implies (types-comp types ctypes)
+             (equal (len types)
+                    (len ctypes)))
+    :enable (types-comp same-len-when-types-comp-proof-validp))
+
+  (defruled consp-when-types-comp-proof-validp
+    (implies (types-comp-proof-validp proof _types _ctypes)
+             (equal (consp _ctypes)
+                    (consp _types)))
+    :use same-len-when-types-comp-proof-validp
+    :expand ((len _types)
+             (len _ctypes))))
