@@ -208,3 +208,26 @@
     :size *printer-test-ident*)
    pstate))
  "[const static x]")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; If the `then' branch of an if-else ends with an if without else,
+; it is printed between braces, so that the else is not parsed as
+; belonging to the inner if.
+
+(acl2::assert-equal
+ (printer-test-render
+  (print-stmt
+   (make-stmt-ifelse
+    :test (make-expr-ident :ident (ident "a") :info nil)
+    :then (make-stmt-if
+           :test (make-expr-ident :ident (ident "b") :info nil)
+           :then (make-stmt-expr :expr? *printer-test-ident* :info nil))
+    :else (make-stmt-expr :expr? *printer-test-ident* :info nil))
+   pstate))
+ "if (a) {
+  if (b)
+    x;
+} else
+  x;
+")

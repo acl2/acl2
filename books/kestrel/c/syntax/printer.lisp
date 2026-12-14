@@ -3971,7 +3971,14 @@
        because for compound sub-statements we print
        the open curly brace at the end of the line,
        and additionally the closed curly brace may be followed
-       by more code on the same line (e.g. for an @('else'))."))
+       by more code on the same line (e.g. for an @('else')).")
+     (xdoc::p
+      "If the `then' branch of an @('if')-@('else')
+       ends with an @('if') without @('else')
+       (see @(tsee stmt-ends-with-if-without-else-p)),
+       we print it between curly braces,
+       because otherwise the @('else') would be parsed as
+       belonging to that inner @('if') [C17:6.8.4.1/3]."))
     (stmt-case
      stmt
      :labeled
@@ -4032,21 +4039,29 @@
           (pstate (print-astring "if (" pstate))
           (pstate (print-expr stmt.test (expr-priority-expr) pstate))
           (pstate (print-astring ")" pstate))
-          (pstate (if (stmt-case stmt.then :compound)
-                      (b* ((pstate (print-astring " " pstate))
-                           (pstate
-                            (print-comp-stmt (stmt-compound->stmt stmt.then)
-                                             pstate))
-                           (pstate (print-astring " " pstate)))
-                        pstate)
-                    (b* ((pstate (print-new-line pstate))
+          (pstate
+           (cond ((stmt-case stmt.then :compound)
+                  (b* ((pstate (print-astring " " pstate))
+                       (pstate
+                        (print-comp-stmt (stmt-compound->stmt stmt.then)
+                                         pstate))
+                       (pstate (print-astring " " pstate)))
+                    pstate))
+                 ((stmt-ends-with-if-without-else-p stmt.then)
+                  (b* ((pstate (print-astring " {" pstate))
+                       (pstate (print-new-line pstate))
+                       (pstate (inc-pristate-indent pstate))
+                       (pstate (print-stmt stmt.then pstate))
+                       (pstate (dec-pristate-indent pstate))
+                       (pstate (print-indent pstate))
+                       (pstate (print-astring "} " pstate)))
+                    pstate))
+                 (t (b* ((pstate (print-new-line pstate))
                          (pstate (inc-pristate-indent pstate))
                          (pstate (print-stmt stmt.then pstate))
-                         (pstate (dec-pristate-indent pstate)))
-                      pstate)))
-          (pstate (if (stmt-case stmt.then :compound)
-                      pstate
-                    (print-indent pstate)))
+                         (pstate (dec-pristate-indent pstate))
+                         (pstate (print-indent pstate)))
+                      pstate))))
           (pstate (print-astring "else" pstate))
           (pstate (if (stmt-case stmt.else :compound)
                       (b* ((pstate (print-astring " " pstate))
