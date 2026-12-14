@@ -1,0 +1,189 @@
+; Remora Library
+;
+; Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+;
+; License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+;
+; Author: Alessandro Coglio (www.alessandrocoglio.info)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(in-package "REMORA")
+
+(include-book "abstract-syntax-structurals")
+
+(include-book "std/util/definductive" :dir :system)
+
+(acl2::controlled-configuration)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defxdoc+ type-completion
+  :parents (static-semantics)
+  :short "Completion of types."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Remora allows atom-kinded types where array-kinded types are expected,
+     by auto-lifting them to scalar (i.e. zero-ranked) array types.
+     That is, the types in Remora code may be ``incomplete'' in this sense,
+     but they get automatically ``completed'',
+     so that they are properly structured between atom and array kinds,
+     as indeed required by our formalized notion of "
+    (xdoc::seetopic "type-validity" "type validity")
+    ".")
+   (xdoc::p
+    "Here we formalize this notion of type completion,
+     via inference rules that non-deterministically let
+     any atom-kinded type be lifted to an array-kinded type,
+     using the scalar type in our ASTs
+     (whose purpose is to track this auto-lifting).
+     As part of our static semantics,
+     we will combine type completion with type validity:
+     types in Remora code must be such that
+     they can be completed in a way that satisfies type validity."))
+  :order-subtopics t
+  :default-parent t)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(definductive type-completion-definition
+  :short "Inference rules that define type completion."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This has no counterpart in [thesis] [arxiv] [esop],
+     which already assume that types are completed
+     in the sense defined here.")
+   (xdoc::p
+    "We define type completion as a binary predicate
+     from the original type to the completed type,
+     which may be the same as the original type or not.
+     We have a rule to leave the type as is,
+     a rule to lift it to a scalar,
+     and rules to turn completions of types that are part of larger types
+     into completions of those larger types.
+     Note that the @('lift') rule has a premise
+     that allows types inside @('type') to be completed
+     in addition to completing @('type') itself
+     by wrapping it into the scalar type constructor.")
+   (xdoc::p
+    "We also have a companion predicate, with its own rules,
+     for lists of types."))
+
+  :preds ((type-comp type ctype)
+          (types-comp types ctypes))
+
+  :irules
+
+  (;; allow any type to be left unchanged:
+
+   (nolift ((typep type))
+           (type-comp type type))
+
+   ;; allow any atom type to be turned into a scalar type:
+
+   (lift ((typep type)
+          (typep ctype)
+          (type-comp type ctype)
+          (type-atom-kindp ctype))
+         (type-comp type (type-scalar ctype)))
+
+   ;; turn completions of types into completions of types containing them:
+
+   (scalar ((typep type)
+            (typep ctype)
+            (type-comp type ctype))
+           (type-comp (type-scalar type)
+                      (type-scalar ctype)))
+
+   (array ((typep type)
+           (typep ctype)
+           (ispacep ispace)
+           (type-comp type ctype))
+          (type-comp (type-array type ispace)
+                     (type-array ctype ispace)))
+
+   (bracket ((typep type)
+             (typep ctype)
+             (ispace-listp ispaces)
+             (type-comp type ctype))
+            (type-comp (type-bracket type ispaces)
+                       (type-bracket ctype ispaces)))
+
+   (fun ((typep type-in)
+         (typep ctype-in)
+         (typep type-out)
+         (typep ctype-out)
+         (type-comp type-in ctype-in)
+         (type-comp type-out ctype-out))
+        (type-comp (type-fun type-in type-out)
+                   (type-fun ctype-in ctype-out)))
+
+   (funn ((type-listp types-in)
+          (type-listp ctypes-in)
+          (typep type-out)
+          (typep ctype-out)
+          (types-comp types-in ctypes-in)
+          (type-comp type-out ctype-out))
+         (type-comp (type-funn types-in type-out)
+                    (type-funn ctypes-in ctype-out)))
+
+   (forall ((type-varp param)
+            (typep type)
+            (typep ctype)
+            (type-comp type ctype))
+           (type-comp (type-forall param type)
+                      (type-forall param ctype)))
+
+   (foralln ((type-var-listp params)
+             (>= (len params) 2)
+             (typep type)
+             (typep ctype)
+             (type-comp type ctype))
+            (type-comp (type-foralln params type)
+                       (type-foralln params ctype)))
+
+   (pi ((ispace-varp param)
+        (typep type)
+        (typep ctype)
+        (type-comp type ctype))
+       (type-comp (type-pi param type)
+                  (type-pi param ctype)))
+
+   (pin ((ispace-var-listp params)
+         (>= (len params) 2)
+         (typep type)
+         (typep ctype)
+         (type-comp type ctype))
+        (type-comp (type-pin params type)
+                   (type-pin params ctype)))
+
+   (sigma ((ispace-varp param)
+           (typep type)
+           (typep ctype)
+           (type-comp type ctype))
+          (type-comp (type-sigma param type)
+                     (type-sigma param ctype)))
+
+   (sigman ((ispace-var-listp params)
+            (>= (len params) 2)
+            (typep type)
+            (typep ctype)
+            (type-comp type ctype))
+           (type-comp (type-sigman params type)
+                      (type-sigman params ctype)))
+
+   ;; lists of types:
+
+   (nil ()
+        (types-comp nil nil))
+
+   (cons ((typep type)
+          (typep ctype)
+          (type-listp types)
+          (type-listp ctypes)
+          (type-comp type ctype)
+          (types-comp types ctypes))
+         (types-comp (cons type types)
+                     (cons ctype ctypes)))))
