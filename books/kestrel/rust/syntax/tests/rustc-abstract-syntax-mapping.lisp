@@ -1292,3 +1292,40 @@
  (equal (unescape-string-codes
          (list 97 92 110 92 10 32 32 99 92 117 123 52 49 125 92 120 52 50))
         (list 97 10 99 65 66)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Spans. The span of a node of ours leaves out its outer attributes
+; (see node-info), and so does the span of rustc's node,
+; but for the parameters of functions and of closures other than self,
+; whose spans start at their first outer attribute
+; (see param-span-to-rustc).
+; The spans below are those that rustc 1.87.0 gives.
+
+(defun param-spans (params)
+  (if (atom params)
+      nil
+    (cons (rustc-param->span (car params)) (param-spans (cdr params)))))
+
+(assert-event
+ (b* ((crate (parse-crate (trees "fn f(#[a] &self, #[b] x: u8) {}")))
+      ((mv erp crate) (crate-to-rustc crate))
+      (kind (rustc-item->kind (car (rustc-crate->items crate)))))
+   (and (not erp)
+        (rustc-item-kind-case kind :fn)
+        (equal (param-spans (rustc-fn-decl->inputs
+                             (rustc-fn-sig->decl
+                              (rustc-fn->sig (rustc-item-kind-fn->a0 kind)))))
+               (list (rustc-span-offsets 10 15)
+                     (rustc-span-offsets 17 27))))))
+
+(assert-event
+ (b* (((mv ast & &) (parse-expression (trees "|#[a] x| x")))
+      ((mv erp expr) (expression-to-rustc ast))
+      (kind (rustc-expr->kind expr)))
+   (and (not erp)
+        (rustc-expr-kind-case kind :closure)
+        (equal (param-spans (rustc-fn-decl->inputs
+                             (rustc-closure->fn-decl
+                              (rustc-expr-kind-closure->a0 kind))))
+               (list (rustc-span-offsets 1 7))))))

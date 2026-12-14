@@ -102,6 +102,8 @@
      they count code points, where rustc's count bytes,
      so they are comparable with rustc's after a conversion
      that knows the text.
+     Neither covers the outer attributes of the node,
+     but for the parameters that @(tsee param-span-to-rustc) maps.
      A span of rustc's tree that no node of ours stands for,
      such as the span of the @('?') of @('?Sized'),
      of the keyword @('unsafe') of a function pointer type,
@@ -132,6 +134,31 @@
   :returns (span rustc-spanp)
   :short "Map the node information of a node to the span of rustc's node."
   (span-to-rustc (node-info->span info)))
+
+(define param-span-to-rustc ((attrs attribute-listp) (info node-infop))
+  :returns (span rustc-spanp)
+  :short "Map the node information of a parameter
+          to the span of rustc's parameter."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The span of a node of ours does not cover its outer attributes,
+     and neither does the span of rustc's node,
+     but for the parameters of functions, of function pointer types,
+     and of closures, other than @('self'):
+     rustc's parser takes the start of their spans
+     before their outer attributes
+     (@('parse_param_general') and @('parse_fn_block_param')).
+     So the span of rustc's parameter starts
+     at its first outer attribute, if it has one."))
+  (b* ((span (node-info->span info))
+       ((when (endp attrs)) (span-to-rustc span))
+       (attr (car attrs))
+       (attr-info (attribute-case attr
+                                  :inner-attribute attr.info
+                                  :outer-attribute attr.info
+                                  :doc-comment attr.info)))
+    (span-to-rustc (span-join (node-info->span attr-info) span))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -2185,20 +2212,21 @@
                                            :none c-var-args
                                            :some ty.value)
                  :pat pat
-                 :span (node-info-to-rustc x.info))))
+                 :span (param-span-to-rustc x.attrs x.info))))
        :variadic
        (b* (((erp attrs) (attribute-list-to-rustc x.attrs)))
          (retok (make-rustc-param :attrs attrs
                                   :ty c-var-args
                                   :pat (rustc-unnamed-param-pat)
-                                  :span (node-info-to-rustc x.info))))
+                                  :span (param-span-to-rustc x.attrs x.info))))
        :type
        (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
             ((erp ty) (type-to-rustc x.type)))
-         (retok (make-rustc-param :attrs attrs
-                                  :ty ty
-                                  :pat (rustc-unnamed-param-pat)
-                                  :span (node-info-to-rustc x.info))))))
+         (retok (make-rustc-param
+                 :attrs attrs
+                 :ty ty
+                 :pat (rustc-unnamed-param-pat)
+                 :span (param-span-to-rustc x.attrs x.info))))))
     :measure (function-param-count x))
 
   (define function-param-list-to-rustc ((x function-param-listp))
@@ -2897,7 +2925,7 @@
                    :none (rustc-ty-of-kind (rustc-ty-kind-infer) (rustc-span-none))
                    :some ty.value)
               :pat pat
-              :span (node-info-to-rustc x.info))))
+              :span (param-span-to-rustc x.attrs x.info))))
     :measure (closure-param-count x))
 
   (define closure-param-list-to-rustc ((x closure-param-listp))
