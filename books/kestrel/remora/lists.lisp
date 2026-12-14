@@ -43,7 +43,7 @@
 
 (defruled car/cdr-when-equal-cons
   :short "Derive equalities for @(tsee car) and @(tsee cdr)
-          from an equality to a @(tsee cons).."
+          from an equality to a @(tsee cons)."
   :long
   (xdoc::topstring
    (xdoc::p
