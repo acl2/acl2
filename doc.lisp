@@ -36339,6 +36339,12 @@ Miscellaneous efficiency ideas
                0:x(EXIT-BOOT-STRAP-MODE)
     ACL2 !>
 
+  However, such an encapsulate is stored as an event that introduces no
+  names if its first pass uses [30m[47m[skip-proofs][0m[0m or a trust tag (see
+  [defttag]), or includes a book that was not already included, so
+  that this information is not lost (for example, from the
+  [certificate] of a book that contains the encapsulate).
+
   On the other hand, non-trivial encapsulations provide a way to
   introduce axioms about new function symbols, without introducing
   inconsistency and without introducing complete definitions.  The
@@ -107326,6 +107332,15 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
   [30m[47msystem/tests/compound-recognizer-pass-2.lisp[0m[0m, and
   [30m[47msystem/tests/tsi-pass2.lisp[0m[0m.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that could omit from a book's [certificate] a use of [30m[47m[skip-proofs][0m[0m
+  or of a trust tag (see [defttag]), when that use is inside an
+  [30m[47m[encapsulate][0m[0m event whose sub-events are all [local].  Such an
+  event is now stored, rather than treated as a no-op, when that is
+  needed to record such information.  For an example, see
+  [community-book]
+  [30m[47msystem/tests/all-local-encapsulate-skip-proofs.lisp[0m[0m.
+
   The [functional-instantiation] code was modified to correct a
   soundness bug caused by our failure to completely avoid variable
   capture when instantiating the constraints.  See the comment in
@@ -107498,6 +107513,13 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
   Fixed a soundness bug in [30m[47m[compress2][0m[0m due to an inadequate ordering
   check in raw Lisp; see [community-book]
   [30m[47msystem/tests/compress2-order-bug.lisp[0m[0m.
+
+  (For host Lisps SBCL, CMUCL, and LispWorks) Applied (and checked)
+  AI-suggested fix to eliminate a soundness bug in [30m[47m[memoize][0m[0m, which
+  evaluated a call of [30m[47mold-trace[0m[0m in raw Lisp, thus running a
+  user-defined macro of that name in host Lisps (such as SBCL) for
+  which ACL2 does not define it.  For an example, see
+  [community-book] [30m[47msystem/tests/memoize-old-trace-user-macro.lisp[0m[0m.
 
   Fixed a soundness bug due to careless generation of a fresh variable,
   in particular when supporting the processing of a
@@ -108064,6 +108086,15 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
   negations to a set of [clause]s.  See
   [30m[47msystem/tests/clausify-tautology-subsumption.lisp[0m[0m and
   [30m[47msystem/tests/guard-theorem-nontheorem.lisp[0m[0m.
+
+  Fixed a soundness bug in the translation of [30m[47m[loop$][0m[0m expressions where
+  the target of an [30m[47mAS[0m[0m clause, for example [30m[47m(f x)[0m[0m in [30m[47m(loop$ for x in
+  lst as y in (f x) ...)[0m[0m, used the iteration variable of another
+  clause, (here, [30m[47mx[0m[0m) instead of the variable of that name outside the
+  [30m[47mloop$[0m[0m.  The system now causes an error at translation time because
+  ACL2's semantics for such situations differs from CLTL's.  For an
+  example, see [community-book]
+  [30m[47msystem/tests/loop-as-target-scope.lisp[0m[0m.
 
   Fixed a soundness bug by eliminating tautologies and cleaning up
   double negations and duplicate literals.  For more details see
@@ -163535,7 +163566,7 @@ Remarks
   the guard or body of [30m[47mname[0m[0m must be well-formed.  See
   [30m[47m[well-formed-lambda-objectp][0m[0m.  The guard conditions for all those
   quoted lambda objects will be among the guard conditions generated
-  for [30m[47mname[0m[0m
+  for [30m[47mname[0m[0m.
 
   Roughly speaking, the guard conditions for a well-formed [30m[47mLAMBDA[0m[0m
   object are exactly those that would be generated for a separately

@@ -8349,6 +8349,31 @@
                         world unchanged.  See :DOC encapsulate.")
           (value :empty-encapsulate)))
 
+(defun encapsulate-pass-1-records-p (ttags-seen skip-proofs-seen
+                                     include-book-alist-all pcert-books
+                                     known-package-alist wrld)
+
+; Wrld is the world just before the first pass of an encapsulate, which is
+; restored when the second pass introduces no events, and the other arguments
+; are the values of the world globals of the same names after the first pass.
+; We return true when the non-empty case of encapsulate-fn would install at
+; least one of those values, which record trust tags, skip-proofs, included
+; books, and packages (see the Essay on Hidden Packages) used in the first
+; pass.  We then install the encapsulate as an event, to keep these records,
+; even if all of its events are local: effects of the first pass can persist
+; in raw Lisp, for example a raw definition installed under a trust tag, or a
+; value stored in a live stobj or memo table by a function whose guards were
+; verified using skip-proofs.
+
+  (not (and (equal ttags-seen (global-val 'ttags-seen wrld))
+            (or (null skip-proofs-seen)
+                (global-val 'skip-proofs-seen wrld))
+            (equal include-book-alist-all
+                   (global-val 'include-book-alist-all wrld))
+            (equal pcert-books (global-val 'pcert-books wrld))
+            (equal known-package-alist
+                   (global-val 'known-package-alist wrld)))))
+
 (defun cert-data-tp-from-runic-type-prescription (fn wrld)
   (let ((lst (getpropc fn 'type-prescriptions nil wrld)))
     (and lst
@@ -8974,10 +8999,26 @@
                                              new-event-form
                                              state)
                                (cond
-                                ((eq (car temp) :empty-encapsulate)
+                                ((and (eq (car temp) :empty-encapsulate)
+                                      (not (encapsulate-pass-1-records-p
+                                            post-pass-1-ttags-seen
+                                            post-pass-1-skip-proofs-seen
+                                            post-pass-1-include-book-alist-all
+                                            post-pass-1-pcert-books
+                                            pass1-kpa
+                                            wrld1)))
                                  (empty-encapsulate ctx state))
                                 (t
-                                 (let* ((wrld3 (w state))
+                                 (let* ((temp
+
+; If temp is (:empty-encapsulate . expansion-alist), then since we are here,
+; the first pass left records to install below, so we proceed as for a trivial
+; encapsulate that introduces no names.
+
+                                         (if (eq (car temp) :empty-encapsulate)
+                                             nil
+                                           temp))
+                                        (wrld3 (w state))
                                         (constrained-fns (nth 0 temp))
                                         (retval (nth 1 temp))
                                         (constraints-introduced (nth 2 temp))

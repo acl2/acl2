@@ -32997,6 +32997,12 @@ ld) and @(tsee include-book)"
  ACL2 !>
  })
 
+ <p>However, such an encapsulate is stored as an event that introduces no names
+ if its first pass uses @(tsee skip-proofs) or a trust tag (see @(see
+ defttag)), or includes a book that was not already included, so that this
+ information is not lost (for example, from the @(see certificate) of a book
+ that contains the encapsulate).</p>
+
  <p>On the other hand, non-trivial encapsulations provide a way to introduce
  axioms about new function symbols, without introducing inconsistency and
  without introducing complete definitions.  The following example illustrates
@@ -110438,6 +110444,14 @@ it."
  @('system/tests/compound-recognizer-pass-2.lisp'), and
  @('system/tests/tsi-pass2.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ could omit from a book's @(see certificate) a use of @(tsee skip-proofs) or of
+ a trust tag (see @(see defttag)), when that use is inside an @(tsee
+ encapsulate) event whose sub-events are all @(see local).  Such an event is
+ now stored, rather than treated as a no-op, when that is needed to record such
+ information.  For an example, see @(see community-book)
+ @('system/tests/all-local-encapsulate-skip-proofs.lisp').</p>
+
  <p>The @(see functional-instantiation) code was modified to correct a
  soundness bug caused by our failure to completely avoid variable capture when
  instantiating the constraints.  See the comment in
@@ -110615,6 +110629,13 @@ it."
  <p>Fixed a soundness bug in @(tsee compress2) due to an inadequate ordering
  check in raw Lisp; see @(see community-book)
  @('system/tests/compress2-order-bug.lisp').</p>
+
+ <p>(For host Lisps SBCL, CMUCL, and LispWorks) Applied (and checked)
+ AI-suggested fix to eliminate a soundness bug in @(tsee memoize), which
+ evaluated a call of @('old-trace') in raw Lisp, thus running a user-defined
+ macro of that name in host Lisps (such as SBCL) for which ACL2 does not define
+ it.  For an example, see @(see community-book)
+ @('system/tests/memoize-old-trace-user-macro.lisp').</p>
 
  <p>Fixed a soundness bug due to careless generation of a fresh variable, in
  particular when supporting the processing of a @(':')@(tsee
@@ -111163,6 +111184,14 @@ it."
  negations to a set of @(see clause)s.  See
  @('system/tests/clausify-tautology-subsumption.lisp') and
  @('system/tests/guard-theorem-nontheorem.lisp').</p>
+
+ <p>Fixed a soundness bug in the translation of @(tsee loop$) expressions where
+ the target of an @('AS') clause, for example @('(f x)') in @('(loop$ for x in
+ lst as y in (f x) ...)'), used the iteration variable of another clause,
+ (here, @('x')) instead of the variable of that name outside the @('loop$').
+ The system now causes an error at translation time because ACL2's semantics
+ for such situations differs from CLTL's.  For an example, see @(see
+ community-book) @('system/tests/loop-as-target-scope.lisp').</p>
 
  <p>Fixed a soundness bug by eliminating tautologies and cleaning up double
  negations and duplicate literals.  For more details see @(see community-book)
@@ -164069,7 +164098,7 @@ introduction-to-the-tau-system) for more information about Tau.</dd>
  <p>Every quoted @('LAMBDA') object (including those created by @(tsee
  lambda$)) in the guard or body of @('name') must be well-formed.  See @(tsee
  well-formed-lambda-objectp).  The guard conditions for all those quoted lambda
- objects will be among the guard conditions generated for @('name')</p>
+ objects will be among the guard conditions generated for @('name').</p>
 
  <p>Roughly speaking, the guard conditions for a well-formed @('LAMBDA') object
  are exactly those that would be generated for a separately defined
