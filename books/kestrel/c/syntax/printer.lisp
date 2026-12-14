@@ -3002,7 +3002,8 @@
                       (print-param-declon-list dirdeclor.params pstate)
                     pstate))
           (pstate (if dirdeclor.ellipsis
-                      (print-astring ", ...)" pstate)
+                      (print-astring (if dirdeclor.params ", ...)" "...)")
+                                     pstate)
                     (print-astring ")" pstate))))
        pstate)
      :function-names
@@ -3138,14 +3139,12 @@
                     pstate))
           (pstate (print-astring "(" pstate))
           (pstate (if dirabsdeclor.params
-                      (b* ((pstate
-                            (print-param-declon-list dirabsdeclor.params pstate))
-                           (pstate (if dirabsdeclor.ellipsis
-                                       (print-astring ", ..." pstate)
-                                     pstate)))
-                        pstate)
+                      (print-param-declon-list dirabsdeclor.params pstate)
                     pstate))
-          (pstate (print-astring ")" pstate)))
+          (pstate (if dirabsdeclor.ellipsis
+                      (print-astring (if dirabsdeclor.params ", ...)" "...)")
+                                     pstate)
+                    (print-astring ")" pstate))))
        pstate))
     :measure (dirabsdeclor-count dirabsdeclor))
 

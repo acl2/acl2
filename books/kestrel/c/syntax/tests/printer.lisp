@@ -250,3 +250,38 @@
 } else
   x;
 ")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; An ellipsis is preceded by a comma only if there are parameters.
+
+(defconst *printer-test-int-param*
+  (make-param-declon :specs (list (decl-spec-typespec (type-spec-int)))
+                     :declor (make-param-declor-none :info nil)))
+
+(acl2::assert-equal
+ (printer-test-render
+  (print-dirdeclor
+   (make-dirdeclor-function-params :declor (dirdeclor-ident (ident "f"))
+                                   :params nil
+                                   :ellipsis t)
+   pstate))
+ "f(...)")
+
+(acl2::assert-equal
+ (printer-test-render
+  (print-dirabsdeclor
+   (make-dirabsdeclor-function :declor? nil
+                               :params nil
+                               :ellipsis t)
+   pstate))
+ "(...)")
+
+(acl2::assert-equal
+ (printer-test-render
+  (print-dirabsdeclor
+   (make-dirabsdeclor-function :declor? nil
+                               :params (list *printer-test-int-param*)
+                               :ellipsis t)
+   pstate))
+ "(int, ...)")
