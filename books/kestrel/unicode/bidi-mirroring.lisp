@@ -131,6 +131,41 @@
   (mirroring-map-lookup cp (bidi-mirroring-glyphs ver))
   :hooks (:fix))
 
+;;;;;;;;;;;;;;;;;;;;
+
+(define bidi-mirror-code-point ((cp code-point-p) (ver versionp))
+  :returns (mirror code-point-p)
+  :short "The code point that is displayed for a code point
+          at a level from right to left, in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the mirroring glyph of the code point if it has one
+     (see @(see bidi-mirroring)), and the code point itself otherwise
+     [UAX #9, rule L4]."))
+  (b* ((glyph? (code-point-bidi-mirroring-glyph cp ver)))
+    (if glyph?
+        (code-point-fix glyph?)
+      (code-point-fix cp)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define bidi-mirror-code-points ((cps code-point-listp) (ver versionp))
+  :returns (mirrors code-point-listp)
+  :short "The code points that are displayed for the code points of a list
+          at a level from right to left, in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See @(tsee bidi-mirror-code-point).
+     The order of the list is kept."))
+  (if (endp cps)
+      nil
+    (cons (bidi-mirror-code-point (car cps) ver)
+          (bidi-mirror-code-points (cdr cps) ver)))
+  :hooks (:fix))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defsection bidi-mirroring-theorems

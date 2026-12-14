@@ -264,6 +264,8 @@ validated.
 | `identifier-chunks` | The identifier word boundaries of UTS #55 (`identifier-word-boundary-p`) and the chunks of an identifier (`identifier-chunks`), with the proofs that the chunks put together are the identifier and that no chunk is empty. |
 | `confusing-chunks` | The confusing and the visibly mixed-script identifier chunks of UTS #55, Section 5.1.2.2 (`confusing-chunk-p`, `visibly-mixed-script-chunk-p`, `identifier-has-confusing-chunk-p`), and the General Security Profile of UTS #39 for a string, in which canonical equivalence applies (`general-security-profile-p`).  These predicates have a quantifier and are not executable.  The conditions on a string that are executable (`chunk-script-witness-p`), with the proofs that a string that satisfies them and is in the profile makes a chunk confusing, that such a string has only scripts in its resolved script set, and so, from 18.0.0 on, not Latin; and that the three chunks that UTS #55 gives as confusing are confusing, one of them in 16.0.0 and 17.0.0 only.  No function decides these predicates. |
 | `visibly-mixed-script-chunks` | A condition on an identifier chunk that is executable (`chunk-scripts-blocked-p`) and that is proved to be enough for no string to satisfy the conditions of UTS #55, Section 5.1.2.2, for the chunk, so that the chunk is visibly mixed-script if its restriction level is above Highly Restrictive.  For each script of the chunk, either the script comes with a writing system that uses several scripts, or a check on every code point shows that some code point of the skeleton of the chunk is in the skeleton of no string that is in the General Security Profile and whose resolved script set has the script.  With it, the three chunks that UTS #55 gives as visibly mixed-script are proved to be so in each version, and `micro` followed by U+15AF, which UTS #55 gives as confusing, is proved to be visibly mixed-script from 18.0.0 on.  A condition that every string in the General Security Profile satisfies (`allowed-decomposition-listp` of its NFD form), and the proof that a code point is in the internal skeleton of two lists put together exactly when it is in that of one of them. |
+| `source-code-security-profile` | The General Security Profile for the identifiers of source code of UTS #55, Section 5.1.3 (`source-code-security-profile-p`): the General Security Profile with U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER allowed (`source-code-allowed-p`, `security-profile-with-join-controls-p`), and the conditions of UTS #39, Section 3.1.1, on their contexts in the NFC form.  The first part has a quantifier and is not executable.  The proofs of two conditions that can be evaluated and are enough (`source-code-security-profile-p-when-allowed`, `source-code-security-profile-p-when-nfc-is-allowed`), that two canonically equivalent strings are both in the profile or both out of it, that every string in the General Security Profile is in this profile, and that a string whose NFD form has no join control is in the General Security Profile exactly when it is in that profile with the join controls allowed; and the examples of UTS #55: a Persian word with a ZWNJ that is in the profile, two strings with a ZWNJ where it has no effect, and U+01C3 LATIN LETTER RETROFLEX CLICK, which are not. |
+| `block-comments` | The check of the extent of block comments of UTS #55, Section 5.1.5 (`block-comment-warning-p`): whether, for some comment content atom of the text of a comment, the skeleton of the end delimiter of the comment is a contiguous part of the bidirectional skeleton of the atom, in the direction of its first strong character.  The atoms are the parts of the text between its hard line breaks, which are the code points whose `Line_Break` is `BK`, `CR`, `LF` or `NL`; the proof that these are the code points that are a newline sequence by themselves in UTS #18 (`newline-character-p-in-terms-of-line-break`), so that the atoms are the lines of `logical-lines`; and the two examples of UTS #55. |
 | `grapheme-clusters` | The rules of UAX #29, Section 3.1.1, for the boundaries of grapheme clusters (`grapheme-boundary-rule-at`, `grapheme-boundary-p`), with the form of rule GB9c of each version, and the extended grapheme clusters of a list of code points (`grapheme-clusters`), with the proofs that no cluster is empty, that the clusters put together are the list, and that the clusters are the pieces between the positions whose rules make a boundary (`grapheme-pieces`).  The legacy grapheme clusters (`legacy-grapheme-boundary-p`, `legacy-grapheme-clusters`), whose rules leave out GB9a, GB9b and GB9c, with the proof that every boundary of the extended clusters is a boundary of the legacy ones. |
 | `grapheme-clusters-normalization` | The grapheme clusters of canonically equivalent lists (UAX #29, Section 3): the proof that for a list without U+21AE the clusters of its NFD form are the NFD forms of its clusters, for the extended clusters (`grapheme-clusters-of-nfd`) and the legacy ones (`legacy-grapheme-clusters-of-nfd`), so that canonical equivalents without U+21AE have clusters that are canonical equivalents one by one, and a list with U+21AE for which that fails.  The features of UAX #29, Section 6.1: no boundary between two nonspacing marks, nor between a base character and a nonspacing mark after it, in both variants. |
 | `grapheme-cluster-regexes` | The regular expressions of the grapheme clusters of UAX #29, Tables 1b and 1c, for each version (`legacy-grapheme-cluster-regex`, `extended-grapheme-cluster-regex`), as values of a type of regular expressions over sets of code points (`regex`, `regex-set`), with their matches in the order in which a backtracking matcher tries them (`regex-match-lengths`), so that the first match is the first, and the clusters that a regular expression determines (`regex-clusters`).  That these are the clusters of the rules is proved in `grapheme-cluster-regex-equivalence`. |
@@ -279,6 +281,7 @@ validated.
 | `indic-conjunct-break` | `Indic_Conjunct_Break` (`code-point-indic-conjunct-break`), with the proof that its three lists of ranges have no code point in common.  Its derivation is in `indic-conjunct-break-derivation`. |
 | `variation-sequences` | The variation sequences (`variation-sequence-p`), with their first code points (`variation-base-p`), and the standardized and emoji variation sequences that the UCD lists (`standardized-variation-sequence-p`, `emoji-variation-sequence-p`).  The proofs that each listed sequence is a variation sequence, that a standardized one uses a Mongolian free variation selector exactly when its first code point is Mongolian, that an emoji one is an emoji character with U+FE0E or U+FE0F and that the other of the two is listed with it, that no sequence is listed as both, and that every variation sequence is one extended grapheme cluster. |
 | `emoji-sequences` | The emoji sequences of UTS #51 (`emoji-sequence-p`), with a predicate for each kind (presentation, modifier, flag, tag, keycap, core and ZWJ sequences), and the RGI emoji sets (`basic-emoji-p`, the lists of the keycap sequences, `rgi-emoji-modifier-sequence-p`, `rgi-emoji-flag-sequence-p`, `rgi-emoji-tag-sequence-p`, `rgi-emoji-zwj-sequence-p`, and their union `rgi-emoji-p`).  The proofs that the sets are what UTS #51 describes, that each RGI sequence is of its kind, that every RGI emoji, every emoji core sequence and every emoji tag sequence is one extended grapheme cluster, and that some emoji ZWJ sequences are two. |
+| `emoji-qualification` | The emoji that are fully qualified, minimally qualified and unqualified, of UTS #51, ED-17a to ED-19 (`fully-qualified-emoji-p`, `minimally-qualified-emoji-p`, `unqualified-emoji-p`), with the qualified emoji characters (`qualified-emoji-character-p`).  The proofs that every emoji sequence is of exactly one of the three kinds (`emoji-sequence-of-one-kind`), that it is unqualified exactly when its first code point is not a qualified emoji character (`unqualified-emoji-p-alt-def`), and that every RGI emoji is fully qualified (`fully-qualified-emoji-p-when-rgi-emoji-p`); and examples of each kind. |
 | `pattern-white-space` | `Pattern_White_Space`. |
 | `white-space` | `White_Space` (`white-space-p`): the spaces and line separators of ordinary text, which is another set than `Pattern_White_Space`. |
 | `pattern-syntax` | `Pattern_Syntax`. |
@@ -336,7 +339,7 @@ validated.
 | `bidi-controls` | `Bidi_Control`, and the explicit directional formatting characters with their `Bidi_Class`. |
 | `bidi-class` | `Bidi_Class` in full (`code-point-bidi-class`), and the proof that it agrees with the table of the explicit formatting classes of `bidi-controls`. |
 | `bidi-brackets` | `Bidi_Paired_Bracket_Type` and `Bidi_Paired_Bracket` (`code-point-bidi-bracket`), with the proof that each paired bracket is the partner of its partner. |
-| `bidi-mirroring` | `Bidi_Mirrored` (`bidi-mirrored-p`) and `Bidi_Mirroring_Glyph` (`code-point-bidi-mirroring-glyph`), with the proofs that the mirroring glyph of a mirroring glyph is the first code point, that the partner of a paired bracket is its mirroring glyph, that a mirroring glyph is a scalar value, that a code point with a mirroring glyph, its mirroring glyph and every paired bracket have `Bidi_Mirrored`, that a code point with `Bidi_Mirrored` has the bidirectional class `ON` and is assigned, and that an assigned code point has `Bidi_Mirrored` in a later version exactly when it has it in the earlier one. |
+| `bidi-mirroring` | `Bidi_Mirrored` (`bidi-mirrored-p`) and `Bidi_Mirroring_Glyph` (`code-point-bidi-mirroring-glyph`), and the replacement of a code point by its mirroring glyph, if it has one, which is how `bidi-display` applies rule L4 of UAX #9 (`bidi-mirror-code-point`, `bidi-mirror-code-points`), with the proofs that the mirroring glyph of a mirroring glyph is the first code point, that the partner of a paired bracket is its mirroring glyph, that a mirroring glyph is a scalar value, that a code point with a mirroring glyph, its mirroring glyph and every paired bracket have `Bidi_Mirrored`, that a code point with `Bidi_Mirrored` has the bidirectional class `ON` and is assigned, and that an assigned code point has `Bidi_Mirrored` in a later version exactly when it has it in the earlier one. |
 | `bidirectional-algorithm` | The Unicode Bidirectional Algorithm of UAX #9: the resolved levels of a list of code points (`bidi-levels`), the order in which it is displayed (`bidi-display-order`), and the whole text as it is displayed (`bidi-display`).  It loads the seven books of the rules and the five books of theorems, below. |
 | `bidi-characters` | What the algorithm looks at in a character (the type `bidi-char`), the direction of a paragraph, and rules P2 and P3.  The proof that every paired bracket has the class `ON`. |
 | `bidi-explicit-levels` | Rules X1 to X8: the levels and the overrides that the explicit formatting characters give. |
@@ -351,7 +354,7 @@ validated.
 | `bidi-confinement` | Confinement: a clean cut of a text (`bidi-clean-cut-p`), a text cut into segments whose cuts are all clean (`bidi-confined-p`), and the proofs that such a text is displayed segment by segment and that the two parts of a paragraph joined at a clean cut are each put in the order that they have with their own levels.  Conditions on the segments, on the bidirectional classes and the bracket pairs only, under which a plain text is confined (`bidi-guarded-segments-p`, `bidi-plain-p`). |
 | `bidi-guarded-theorem` | The proof that those conditions are enough: a plain text whose segments are guarded is confined (`bidi-confined-p-when-bidi-guarded-segments-p`). |
 | `bidi-self-contained` | Two more conditions, on the bracket pairs of the text, under which each segment of a plain text is displayed as it is alone (`bidi-self-contained-segments-p`), and the proof: in a paragraph from left to right, the levels are those of each segment alone, and the display is the display of each segment, one after the other. |
-| `bidi-canonical-equivalence` | The algorithm on canonically equivalent texts.  A code point has the bidirectional class of the first code point of its canonical decomposition, and the other code points of the decomposition have the class `NSM` or that class: for every code point from 18.0.0 on, and for all but three Balinese vowel signs before (`code-point-bidi-class-of-car-of-canonical-decomposition`, `bidi-class-of-balinese-vowel-signs`).  A code point has `Bidi_Mirrored` exactly when the first code point of its canonical decomposition has it, but for six symbols, and no other code point of the decomposition has it (`bidi-mirrored-p-of-car-of-canonical-decomposition`, `bidi-mirrored-of-negated-symbols`).  Two canonically equivalent texts whose displayed texts are not canonically equivalent (`bidi-display-of-canonical-equivalents-example`), and two of which rule L4 changes one and not the other (`bidi-mirroring-of-canonical-equivalents-example`). |
+| `bidi-canonical-equivalence` | The algorithm on canonically equivalent texts.  A code point has the bidirectional class of the first code point of its canonical decomposition, and the other code points of the decomposition have the class `NSM` or that class: for every code point from 18.0.0 on, and for all but three Balinese vowel signs before (`code-point-bidi-class-of-car-of-canonical-decomposition`, `bidi-class-of-balinese-vowel-signs`).  A code point has `Bidi_Mirrored` exactly when the first code point of its canonical decomposition has it, but for six symbols, and no other code point of the decomposition has it (`bidi-mirrored-p-of-car-of-canonical-decomposition`, `bidi-mirrored-of-negated-symbols`).  Two canonically equivalent texts whose displayed texts are not canonically equivalent (`bidi-display-of-canonical-equivalents-example`), and two of which rule L4 changes one and not the other (`bidi-mirroring-of-canonical-equivalents-example`).  Replacing a code point by its mirroring glyph commutes with canonical decomposition for every code point but nine (`decomposition-of-bidi-mirror-code-point`): U+2224 and its mirroring glyph U+2AEE, and seven code points that have no mirroring glyph while the first code point of their canonical decomposition has one, such as U+2241 NOT TILDE (`code-point-bidi-mirroring-glyph-of-car-of-decomposition`, `bidi-mirror-code-points-of-not-tilde`). |
 | `bidi-guarded-plain`, `bidi-guarded-weak`, `bidi-guarded-brackets`, `bidi-guarded-neutral` | The steps of those two proofs, which `bidi-guarded-theorem` and `bidi-self-contained` include locally: a plain text is one isolating run sequence, at any paragraph embedding level, and what rule L1 does in it; the invariant of the first proof and rules W1 to W7; facts about the bracket pairs; rules N0 to N2, I1 and I2; and, for the second proof, that each rule does in a stretch of a text what it does to the stretch alone.  Their definitions are for the proofs only; they have comments and no documentation topics, and `top` does not load them. |
 | `bidi-rule` | The Bidi Rule for a label of a domain name (RFC 5893, Section 2, which UTS #46 applies with its option `CheckBidi`), as it is written: `bidi-rule-p` for a label and `bidi-rule-domain-name-p` for a domain name.  And two rules derived from it, which are of this library and not of a specification: a strict one (`bidi-rule-strict-p`), and a wide one for names that may begin or end with punctuation (`bidi-rule-wide-p`).  The predicates look only at `Bidi_Class` and `Bidi_Paired_Bracket_Type`, and the book does not load the algorithm.  With the proofs that the two ways in which the RFC says what a right-to-left label is agree under the rule, that a left-to-right label or name has no right-to-left character, and that the wide rule extends the strict one.  That the wide rule keeps two names from being displayed alike in a paragraph from left to right, and that the strict rule does in paragraphs of any direction, are proved in the books of the next rows. |
 | `bidi-rule-display` | How a name that satisfies the wide rule is displayed in a paragraph from left to right, computed without the rules of the algorithm (`bidi-name-display`): the name has three parts, the middle one goes from its first right-to-left letter to its last letter, digit or closing bracket of a pair with a letter or digit inside, and its clusters (a character with the marks after it) are displayed from right to left except that each number keeps its order.  And the way back from a display to the name (`bidi-name-read`), with the proof that it undoes the first function for every name that satisfies the wide rule, so that this display is different for different names.  The book also has the levels of such a name, computed in the same way (`bidi-name-levels`).  It loads the rules of the algorithm up to the bracket pairs, not the rest. |
@@ -391,6 +394,7 @@ validated.
 | `decomposition-constraints` | The proofs of four rows of the table of Property Value Stability: the decomposition mappings and the full decompositions are in canonical order; a canonical mapping has one or two code points; the second of two has no canonical mapping; the first of two is a starter, but for U+0344, U+0F73, U+0F75 and U+0F81; and a code point whose combining class is not 0 has the `General_Category` `Mn` or `Mc`. |
 | `expansion-factors` | The number of code units of a code point and of a list in UTF-8 and in UTF-16 (`utf-8-length`, `utf-8-list-length`, `utf-16-length`, `utf-16-list-length`), proved to be the lengths of what the encoders give.  The proof that case folding makes no list more than three times as long, in code points, in UTF-8 and in UTF-16.  The proof, for each code point alone, of how much longer each normalization form can make it: 3 times for NFC in the three encoding forms; for NFD, 4 code points, 3 times in UTF-8 and 4 times in UTF-16; for NFKC and NFKD, 18 code points, 11 times in UTF-8 and 18 times in UTF-16; with a code point that reaches each factor. |
 | `compositions` | `Full_Composition_Exclusion`, and the pairs that compose. |
+| `composition-exclusions` | `Composition_Exclusion` (`composition-exclusion-p`), from `CompositionExclusions.txt`, and the proof that `Full_Composition_Exclusion` is what UAX #44, Section 5.1, derives it from: the code points of `Composition_Exclusion`, the singleton decompositions (`singleton-decomposition-p`) and the non-starter decompositions (`non-starter-decomposition-p`) (`full-composition-exclusion-p-in-terms-of-composition-exclusion-p`).  The non-starter decompositions are those of U+0344, U+0F73, U+0F75 and U+0F81, and a code point of `Composition_Exclusion` is a starter whose canonical decomposition mapping has two code points, the first of which is a starter.  Checked on every code point, for each version. |
 | `normalization` | The canonical ordering and composition algorithms; `nfd`, `nfc`, `nfkd`, `nfkc`; `nfd-memberp`, `nfc-memberp`, `nfkd-memberp`, `nfkc-memberp`; `canonical-equivalent-p`, `compatibility-equivalent-p`.  The proof that canonical composition keeps a list in canonical order, so that text in any of the four forms is in canonical order. |
 | `composing-pairs` | The code points that compose with a code point after them (`composes-with-following-p`) and those that compose with a code point before them (`composes-with-previous-p`); the type of sets of code points. |
 | `normalization-inert` | `normalization-inert-p`: a starter with no decomposition that composes with nothing.  The proof that each of the four forms normalizes separately what is before and what is after such a code point, and leaves it as it is.  Which ASCII code points are inert; `Pattern_White_Space` code points are. |
@@ -416,6 +420,7 @@ validated.
 | `utf-16` | The encoding form UTF-16: the code units of a scalar value as Table 3-5 of the Standard gives their bits (`utf-16-encode-scalar-value`, with `utf-16-high-surrogate` and `utf-16-low-surrogate`), with faster executable code proved equal to it; `utf-16-encode`, `utf-16-decode` and `utf-16-well-formed-p`, with tail-recursive executable code.  The proofs that a sequence of code units is well-formed exactly when it is the encoding of a list of scalar values (`utf-16-encoded-p`, defined with a quantifier), that decoding undoes encoding and encoding undoes the decoding of a well-formed sequence, so that the encoding is one-to-one, and that the decoder, which puts U+FFFD for each isolated surrogate, does the U+FFFD Substitution of Maximal Subparts of Section 3.9.6 of the Standard, whose definitions are formalized with quantifiers. |
 | `utf-32` | The encoding form UTF-32, with the same functions and theorems as `utf-16`; a code unit that is not a scalar value is ill-formed, and the decoder puts U+FFFD for it. |
 | `encoding-schemes` | The encoding schemes UTF-16BE, UTF-16LE, UTF-32BE and UTF-32LE (`utf-16-serialize`, `utf-16-deserialize`, `utf-32-serialize`, `utf-32-deserialize`, with the type `byte-order`), and the UTF-16 and UTF-32 encoding schemes, which read a byte order mark (`utf-16-scheme-deserialize`, `utf-32-scheme-deserialize`).  The proofs that deserializing undoes serializing, also after a byte order mark of either order, and, without a byte order mark, exactly when the first code unit does not look like one. |
+| `binary-order` | The binary order of strings of the Standard, Section 5.17, which is `lexorder` on their code units: the proofs that UTF-8 (`acl2::ustring=>utf8`) and UTF-32 put lists of scalar values in the order of the lists (`lexorder-of-ustring=>utf8`, `lexorder-of-utf-32-encode`), and that UTF-16 does for lists with no code point above U+FFFF (`lexorder-of-utf-16-encode-when-below-10000`), with two lists that it puts in the other order (`lexorder-of-utf-16-encode-example`).  It loads no table. |
 | `ranges` | The fixtypes of ranges of code points and of lists of ranges, which represent the binary properties. |
 | `range-operations` | Union, intersection, difference and complement of sets of code points given as lists of ranges, each with the theorem that says which code points are in the result; the normal form of a list of ranges; the list of the code points of a list of ranges; the change of a list of ranges by the code points that lose and gain a property (`ranges-change`), with which the tables of later versions are computed. |
 | `maps` | The fixtypes of the tree maps from code points to values, which represent the properties with a default value: combining classes, decompositions, the classes of the explicit formatting characters, the values of the decimal digits, the numeric values, which are rational numbers, the prototypes of confusable characters, the simple case mappings and the simple case folding, the mappings of the lines of `SpecialCasing.txt`, the full case foldings, and the mappings `NFKC_Casefold` and `NFKC_Simple_Casefold`.  Also the fixtype of the maps of witnesses (`witness-map`), for a few sets of code points that are computed when a book is certified. |
@@ -520,6 +525,15 @@ over the tables, and so re-checked whenever a version is added:
   taking the canonical decomposition mapping of a code point are inverses
   of each other, on the pairs that compose and on the primary composites
   and precomposed Hangul syllables.
+- `full-composition-exclusion-p-in-terms-of-composition-exclusion-p`:
+  `Full_Composition_Exclusion` is `Composition_Exclusion`, the singleton
+  decompositions and the non-starter decompositions, as UAX #44,
+  Section 5.1, derives it.
+  `non-starter-decomposition-p-in-terms-of-code-points`: the non-starter
+  decompositions are those of U+0344, U+0F73, U+0F75 and U+0F81.
+  `decomposition-mapping-when-composition-exclusion-p`: a code point of
+  `Composition_Exclusion` is a starter whose canonical decomposition
+  mapping has two code points, the first of which is a starter.
 - `undecomposable-listp-of-nfd`, `canonically-ordered-p-of-nfd`: the result
   of `nfd` is fully decomposed and in canonical order; the same for `nfkd`.
 - `nfd-when-undecomposable-listp-and-canonically-ordered-p`, and the same
@@ -1114,6 +1128,12 @@ About scripts, bidirectional classes, emoji, digits and blocks:
   a pictograph or an emoji component.  `emoji-modifier-p-alt-def`,
   `regional-indicator-p-alt-def`, `emoji-component-ranges-alt-def`: these
   three are the same code points in every supported version.
+- `emoji-sequence-of-one-kind`: an emoji sequence is fully qualified,
+  minimally qualified or unqualified, and only one of the three.
+  `unqualified-emoji-p-alt-def`: it is unqualified exactly when its first
+  code point is not a qualified emoji character.
+  `fully-qualified-emoji-p-when-rgi-emoji-p`: every RGI emoji is fully
+  qualified.
 - `decimal-digit-value-of-decimal-digit-zero-plus`: the decimal digits of a
   system are ten consecutive code points with the values 0 to 9; so
   `decimal-digit-zero`, the code point of a digit less its value, tells the
@@ -1385,6 +1405,30 @@ About the chunks of an identifier (UTS #55):
   it.  `general-security-profile-examples`: in 17.0.0, U+0114 followed
   by the jamo U+1100 and U+1161 is in the profile, and neither its NFC
   form nor its NFD form has only allowed code points.
+- `source-code-security-profile-p-when-allowed`,
+  `source-code-security-profile-p-when-nfc-is-allowed`: a string is in the
+  General Security Profile for the identifiers of source code of UTS #55
+  if its join controls, in its NFC form, satisfy the conditions on their
+  contexts, and its code points, or those of its NFC form, are allowed or
+  are join controls.
+  `source-code-security-profile-p-when-canonical-equivalent-p`: two
+  canonically equivalent strings are both in the profile or both out of
+  it.  `source-code-security-profile-p-when-general-security-profile-p`:
+  every string in the General Security Profile is in the profile for
+  source code.
+  `security-profile-with-join-controls-p-when-no-join-controls`: a string
+  whose NFD form has no join control is in the General Security Profile
+  exactly when it is in that profile with the join controls allowed.
+  `source-code-security-profile-examples`: the examples of UTS #55,
+  Section 5.1.3.
+- `newline-character-p-in-terms-of-line-break`: the seven code points
+  that are a newline sequence by themselves in UTS #18 are the code points
+  whose `Line_Break` is `BK`, `CR`, `LF` or `NL`, the hard line breaks of
+  UAX #14; so the comment content atoms of UTS #55 are the lines of
+  `logical-lines`.  `block-comment-warning-examples`: the check of the
+  extent of block comments of UTS #55, Section 5.1.5, warns about its two
+  examples, and not about the second without its asterisk operator and
+  its two solidi.
 
 About grapheme clusters (UAX #29).  What says that the rules are right is
 the test `GraphemeBreakTest.txt` (see "Validation"); these theorems are
@@ -2092,6 +2136,14 @@ theorems are about what the algorithm does:
   rule L4 replaces U+2224 by U+2AEE at an odd level and leaves its
   canonical equivalent U+2223 U+0338 as it is.  See "Issues found",
   below.
+- `decomposition-of-bidi-mirror-code-point`: replacing a code point by
+  its mirroring glyph, if it has one, which is how `bidi-display` applies
+  rule L4 (`bidi-mirror-code-point`), commutes with canonical
+  decomposition, for every code point but nine: U+2224 and its mirroring
+  glyph U+2AEE, and seven code points that have no mirroring glyph while
+  the first code point of their canonical decomposition has one
+  (`code-point-bidi-mirroring-glyph-of-car-of-decomposition`).  Checked on
+  every code point, for each version.
 
 About the Bidi Rule (RFC 5893, Section 2) and the two rules derived from
 it:
@@ -2405,6 +2457,13 @@ check them against the definitions:
   is unconvertible where the bytes do not start with a whole row of Table
   3-7, and the maximal subpart there is made of the bytes that match the
   start of a row, or of the first byte if none does.
+- `lexorder-of-ustring=>utf8`, `lexorder-of-utf-32-encode`: the UTF-8 and
+  UTF-32 encodings of two lists of scalar values are in the order
+  `lexorder` exactly when the lists are, which is the binary order of the
+  Standard, Section 5.17.  `lexorder-of-utf-16-encode-when-below-10000`:
+  so are the UTF-16 encodings of lists with no code point above U+FFFF.
+  `lexorder-of-utf-16-encode-example`: U+FF61 comes before U+10000, and
+  in UTF-16 after it, because U+10000 is encoded as `#xD800` `#xDC00`.
 - `utf-16-deserialize-of-utf-16-serialize`,
   `utf-16-serialize-of-utf-16-deserialize`, and the same for UTF-32:
   deserializing undoes serializing, and serializing undoes deserializing
@@ -2517,6 +2576,8 @@ supported version, and nothing else of this library.
 | `identifier-word-boundary-p`, `identifier-chunks` | `identifier-chunks` | `general-category`, `scripts`, `range-operations`, and the books that those load | `derived-general-category`, `scripts`, `script-extensions` |
 | `confusing-chunk-p`, `visibly-mixed-script-chunk-p`, `identifier-has-confusing-chunk-p`, `chunk-script-witness-p`, `general-security-profile-p` | `confusing-chunks` | `identifier-chunks`, `restriction-levels`, `bidi-skeleton`, `potential-mixed-script-confusables`, and the books that those load | the tables of those books |
 | `chunk-scripts-blocked-p`, `allowed-decomposition-listp`, `script-with-writing-system-p` | `visibly-mixed-script-chunks` | `confusing-chunks`, and the books that it loads | the tables of those books |
+| `source-code-allowed-p`, `security-profile-with-join-controls-p`, `source-code-security-profile-p` | `source-code-security-profile` | `visibly-mixed-script-chunks`, `joining-control-contexts`, `join-controls`, and the books that those load | the tables of those books |
+| `block-comment-warning-p`, `block-comment-atom-warning-p` | `block-comments` | `bidi-skeleton`, `line-boundaries`, `line-break`, and the books that those load | the tables of those books |
 | `grapheme-extend-p`, `other-grapheme-extend-p` | `grapheme-extend` | `general-category`, `range-operations`, `range-trees`, and the books that those load | `derived-core-properties`, `prop-list`, `derived-general-category` |
 | `code-point-indic-conjunct-break`; the type `indic-conjunct-break` | `indic-conjunct-break` | `code-points`, `versions`, `ranges`, `range-trees`, `range-operations` | `derived-core-properties` |
 | `code-point-grapheme-cluster-break`, `grapheme-cluster-break-ranges`; the type `grapheme-cluster-break` | `grapheme-cluster-break` | `grapheme-cluster-break-tables`, `grapheme-extend`, `emoji`, `default-ignorable`, `prepended-concatenation-marks`, `hangul`, and the books that those load | `grapheme-break-property`, and the tables of those books |
@@ -2531,6 +2592,7 @@ supported version, and nothing else of this library.
 | `hangul-syllable-break-p`, `hangul-syllables`, `standard-korean-syllable-block-p`, `standard-korean-syllable-form-p`, `hangul-standard-syllables` | `hangul-syllable-boundaries` | `hangul-syllable-type`, `grapheme-clusters`, `normalization`, and the books that those load | the tables of those books |
 | `variation-base-p`, `variation-sequence-p`, `standardized-variation-sequence-p`, `emoji-variation-sequence-p`, `mongolian-free-variation-selector-p` | `variation-sequences` | `grapheme-clusters`, `variation-selectors`, `code-point-types`, `combining-classes`, `quick-check`, `scripts`, and the books that those load | `variation-sequences`, and the tables of those books |
 | `emoji-sequence-p` and the predicates of its kinds, `zwj-split`, `basic-emoji-p`, `rgi-emoji-p` and the predicates and lists of the RGI sets | `emoji-sequences` | `emoji`, `variation-sequences`, and the books that those load | `emoji-sequences`, and the tables of those books |
+| `qualified-emoji-character-p`, `fully-qualified-emoji-p`, `minimally-qualified-emoji-p`, `unqualified-emoji-p` | `emoji-qualification` | `emoji-sequences`, and the books that it loads | the tables of `emoji-sequences` |
 | `code-point-general-category`, `general-category-ranges`, `assigned-p`; the type `general-category` and its predicates such as `general-category-letter-p` | `general-category` | `code-points`, `versions`, `ranges`, `range-trees`, `general-category-tables` | `derived-general-category` |
 | `general-category-changes`, `general-category-changes-of-assigned`, and the theorem that the `General_Category` of an assigned code point stays the same, with one exception | `general-category-changes` | `general-category`, `range-operations`, and the books that those load | `derived-general-category` |
 | `ranges-union`, `ranges-intersection`, `ranges-difference`, `ranges-complement`, `ranges-normalize`, `range-list-code-points`, `ranges-change` | `range-operations` | `code-points`, `ranges` | none |
@@ -2595,10 +2657,11 @@ supported version, and nothing else of this library.
 | `variation-selector-p`, `join-control-p`, `noncharacter-p`, `deprecated-p`, `prepended-concatenation-mark-p` | `variation-selectors`, `join-controls`, `noncharacters`, `deprecated`, `prepended-concatenation-marks` (one book each) | `code-points`, `versions`, `ranges` | `prop-list` |
 | `bidi-control-p`, `bidi-explicit-formatting-p`, `bidi-explicit-formatting-class` | `bidi-controls` | `code-points`, `versions`, `ranges`, `maps` | `prop-list`, `derived-bidi-class` |
 | `code-point-bidi-bracket`; the type `bidi-bracket` | `bidi-brackets` | `versions`, `maps` | `bidi-brackets` |
-| `bidi-mirrored-p`, `bidi-mirrored-ranges`, `code-point-bidi-mirroring-glyph` | `bidi-mirroring` | `bidi-brackets`, `bidi-class`, `general-category`, `range-trees`, and the books that those load | `bidi-brackets`, `bidi-mirroring`, and the tables of `bidi-class` and of `general-category` |
+| `bidi-mirrored-p`, `bidi-mirrored-ranges`, `code-point-bidi-mirroring-glyph`, `bidi-mirror-code-point`, `bidi-mirror-code-points` | `bidi-mirroring` | `bidi-brackets`, `bidi-class`, `general-category`, `range-trees`, and the books that those load | `bidi-brackets`, `bidi-mirroring`, and the tables of `bidi-class` and of `general-category` |
 | `bidi-levels`, `bidi-display-order`, `bidi-display`, `bidi-arrange`, `bidi-paragraph-levels`, `bidi-paragraph-embedding-level`; the types `bidi-char`, `paragraph-direction` and `bidi-shown-char`; `bidi-confined-p`, `bidi-guarded-segments-p`, `bidi-self-contained-segments-p`; the theorems about the algorithm | `bidirectional-algorithm` | `bidi-display` and the six other books of the rules, `bidi-rearrangement`, `right-to-left-free`, `bidi-left-to-right`, `bidi-confinement`, `bidi-guarded-theorem`, `bidi-self-contained`, `bidi-class`, `bidi-brackets`, `bidi-mirroring`, `decompositions`, `general-category`, `kestrel/lists-light/perm`, `std/lists/flatten`, and the books that those load | `derived-bidi-class`, `bidi-brackets`, `bidi-mirroring`, `unicode-data`, `derived-general-category` |
 | `nfd`, `nfc`, `nfkd`, `nfkc`; `nfd-memberp` and the other three; `canonical-equivalent-p`, `compatibility-equivalent-p` | `normalization` | `code-points`, `versions`, `ranges`, `range-trees`, `maps`, `hangul`, `combining-classes`, `decompositions`, `compositions` | `unicode-data`, `derived-combining-class`, `derived-normalization-props` |
 | `composes-with-following-p`, `composes-with-previous-p`; the type `code-point-set` | `composing-pairs` | `compositions`, and the books that it loads | `unicode-data`, `derived-normalization-props` |
+| `composition-exclusion-p`, `composition-exclusion-ranges`, `singleton-decomposition-p`, `non-starter-decomposition-p` | `composition-exclusions` | `compositions`, `combining-classes`, and the books that those load | `composition-exclusions`, `unicode-data`, `derived-normalization-props`, `derived-combining-class` |
 | `normalization-inert-p`, and the theorems about normalization around an inert code point | `normalization-inert` | `composing-pairs`, `normalization`, `pattern-white-space`, and the books that those load | the tables of `normalization`, and `prop-list` |
 | The theorems about the code points that occur in a normalization form | `normalization-members` | `normalization-inert`, and the books that it loads | the same |
 | The theorems that every part of a list in a normalization form is in that form | `normalization-substrings` | `normalization`, and the books that it loads | the tables of `normalization` |
@@ -2620,6 +2683,7 @@ supported version, and nothing else of this library.
 | `utf-16-encode-scalar-value`, `utf-16-encode`, `utf-16-decode`, `utf-16-well-formed-p`, `utf-16-encoded-p`, and the definitions of Section 3.9.6 for UTF-16 | `utf-16` | `code-points` | none |
 | The same for UTF-32 | `utf-32` | `code-points` | none |
 | `utf-16-serialize`, `utf-16-deserialize`, `utf-16-scheme-deserialize`, the same for UTF-32; the type `byte-order` | `encoding-schemes` | `utf-16`, `utf-32` | none |
+| The theorems about the binary order of the encodings | `binary-order` | `utf-8`, `utf-16`, `utf-32` | none (`utf-8` loads the decoder of `[books]/unicode`) |
 | Theorems that relate properties to each other | `property-relations` | the books of all the properties that it relates, which are most of the library except normalization | the tables of those books |
 
 A front end for a language whose identifiers follow UAX #31 typically needs
@@ -2728,7 +2792,7 @@ The books in `data/v<version>/` are written by
 `tools/generate-ucd-books.py` from these files of the Unicode Character
 Database (UCD) of that version, at
 `https://www.unicode.org/Public/<version>/ucd/`, from three data files
-of UTS #39, from two data files of UTS #51, from two data files of
+of UTS #39, from three data files of UTS #51, from two data files of
 UTS #46, and from two data files of UTS #10:
 
 | UCD file | Generated book | Tables |
@@ -2741,6 +2805,7 @@ UTS #46, and from two data files of UTS #10:
 | `UnicodeData.txt` and `SpecialCasing.txt` | `case-mappings` | `Simple_Uppercase_Mapping`, `Simple_Lowercase_Mapping` and `Simple_Titlecase_Mapping`, each as the map of the code points whose field is not empty; the lines of `SpecialCasing.txt` without conditions, and those whose condition is `Final_Sigma`, each as a map from code points to the three mappings of the line; the lines with a language, as a list, each with its code point, its language, its other conditions and its three mappings, in the order of the file |
 | `CaseFolding.txt` | `case-folding` | `Simple_Case_Folding`, as the map of the code points of the lines with the status `C` or `S`; the full case foldings of the lines with the status `F`, as a map from code points to their two or three code points; the lines with the status `T`, for Turkic languages, as a map from code points to the one code point of each |
 | `DerivedNormalizationProps.txt` | `derived-normalization-props` | `Full_Composition_Exclusion`, `NF*_Quick_Check` |
+| `CompositionExclusions.txt` | `composition-exclusions` | `Composition_Exclusion` |
 | `DerivedNormalizationProps.txt` | `nfkc-casefold` | `NFKC_Casefold` and `NFKC_Simple_Casefold`, each as a map from the code points that the file lists to their mappings, which may be empty; `Changes_When_NFKC_Casefolded` |
 | `extracted/DerivedBidiClass.txt` | `derived-bidi-class` | `Bidi_Class`: a map for the nine explicit formatting classes, and the runs of the whole property |
 | `Scripts.txt` | `scripts` | `Script` |
@@ -2757,6 +2822,7 @@ UTS #46, and from two data files of UTS #10:
 | `NameAliases.txt` | `name-aliases` | `Name_Alias`: for each code point that has aliases, the list of them, each with its type, in the order of the file |
 | `StandardizedVariants.txt` and `emoji/emoji-variation-sequences.txt` | `variation-sequences` | The standardized and the emoji variation sequences, without the descriptions of the appearance that they ask for |
 | `emoji-sequences.txt` and `emoji-zwj-sequences.txt` of UTS #51 | `emoji-sequences` | The RGI emoji sets: the basic emoji, as a list of ranges of single code points and a list of sequences, the keycap sequences, and the RGI modifier, flag, tag and ZWJ sequences, each set in the order of its file |
+| `emoji-test.txt` of UTS #51 | `emoji-test.tar.xz`, in `data/tests/`, an archive and not a book | The file, unchanged, for every version, compressed with xz (see below) |
 | `extracted/DerivedName.txt` | `hangul-syllable-names`, in `data/names/` | The names of the Hangul syllables, once for all versions, for a test |
 | `BidiTest.txt` | `bidi-test.tar.xz`, in `data/tests/`, an archive and not a book | The file, unchanged, for every version, compressed with xz (see below) |
 | `BidiCharacterTest.txt` | `bidi-character-test.tar.xz`, in `data/tests/`, an archive and not a book | The file, unchanged, for every version, compressed with xz (see below) |
@@ -2784,8 +2850,7 @@ UTS #46, and from two data files of UTS #10:
 | `allkeys.txt` of UTS #10 | `allkeys` | The Default Unicode Collation Element Table: its lines `@implicitweights`, and its mappings, as rows, in the order of the file for 16.0.0, and for a later version as the shifts of the weights of the version before and the mappings that the shifts do not give (see below) |
 | `CollationTest.zip` of UTS #10 | `collation-test.tar.xz`, in `data/tests/`, an archive and not a book | Its two SHORT files, unchanged, for every version, compressed with xz (see below) |
 
-Two more files are read only to interpret or cross-check those:
-`CompositionExclusions.txt`, and
+One more file is read only to cross-check those:
 `extracted/DerivedBinaryProperties.txt`, which lists the code points of
 `Bidi_Mirrored`.  `PropertyValueAliases.txt` is also read for the names
 of the values in other books.  The generator stops if a line of
@@ -2809,13 +2874,16 @@ moved: they are at `https://www.unicode.org/Public/security/16.0.0/` for
 the three files in the subdirectory `security/` of the directory it is
 given.
 
-The two files of UTS #51 are not in the `ucd/` directory either, and they
-moved too: they are at `https://www.unicode.org/Public/emoji/16.0/` for
-16.0.0, and at `https://www.unicode.org/Public/<version>/emoji/` from
-17.0.0 on.  The generator expects them in the subdirectory `uts51/` of the
-directory it is given, because `emoji/` there is the directory of the UCD
-that has `emoji-data.txt` and `emoji-variation-sequences.txt`.  For them,
-the generator checks the number of sequences of each section of a file
+The three files of UTS #51, `emoji-sequences.txt`,
+`emoji-zwj-sequences.txt` and `emoji-test.txt`, are not in the `ucd/`
+directory either, and they moved too: they are at
+`https://www.unicode.org/Public/emoji/16.0/` for 16.0.0, and at
+`https://www.unicode.org/Public/<version>/emoji/` from 17.0.0 on.  The
+generator expects them in the subdirectory `uts51/` of the directory it is
+given, because `emoji/` there is the directory of the UCD that has
+`emoji-data.txt` and `emoji-variation-sequences.txt`.  It writes
+`emoji-test.txt` in an archive, as below.  For the other two, the
+generator checks the number of sequences of each section of a file
 against the line `# Total elements:` that ends the section, and that no
 sequence is listed twice; for `emoji-variation-sequences.txt`, that each
 `text style` line ends with U+FE0E and each `emoji style` line with
@@ -2855,15 +2923,17 @@ files in an archive, as the next paragraph says; it checks that the
 header of each names the version and that its other lines are lists of
 code points.
 
-The files of four conformance tests are not written as books:
-`NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt` and the
-two SHORT files of `CollationTest.zip`.  Each is written as it is, under
-`<version>/`, in an archive of `data/tests/`: `normalization-test.tar.xz`,
-`bidi-test.tar.xz`, `bidi-character-test.tar.xz` and
-`collation-test.tar.xz`.  An archive is a tar file compressed with xz,
-with the files of every version that the generator has been run for.
-The files of the three supported versions take 67 MB, and the four
-archives 0.99 MB: 207 KB, 433 KB, 113 KB and 235 KB.  xz finds the text
+The files of four conformance tests, and the test file of UTS #51, are
+not written as books: `NormalizationTest.txt`, `BidiTest.txt`,
+`BidiCharacterTest.txt`, the two SHORT files of `CollationTest.zip`, and
+`emoji-test.txt`.  Each is written as it is, under `<version>/`, in an
+archive of `data/tests/`: `normalization-test.tar.xz`,
+`bidi-test.tar.xz`, `bidi-character-test.tar.xz`,
+`collation-test.tar.xz` and `emoji-test.tar.xz`.  An archive is a tar
+file compressed with xz, with the files of every version that the
+generator has been run for.  The files of the three supported versions
+take 69 MB, and the five archives 1.03 MB: 207 KB, 433 KB, 113 KB,
+235 KB and 40 KB.  xz finds the text
 that the versions share, so that an archive takes little more than the
 files of one version would: 433 KB for the three files `BidiTest.txt`,
 of 8.0 MB each.  A run of the generator writes the files of its version
@@ -2871,8 +2941,8 @@ and keeps those of the other versions, each with the time that the line
 `# Date:` of its header gives.  It writes an archive again only if its
 files differ, in their names, their bytes or their times, so that
 regenerating with another version of liblzma, which may compress
-differently, does not change it.  The files of the UCD in the archives
-have the SHA-256 that `tools/ucd-sources.json` records.  The tests read
+differently, does not change it.  The files of the UCD and of UTS #51 in the
+archives have the SHA-256 that `tools/ucd-sources.json` records.  The tests read
 the files when they are certified (see "Validation").
 
 For `confusables.txt` the generator checks that the number of entries is
@@ -3098,7 +3168,8 @@ lists, whose form the tests check.
 ### Where the bytes came from
 
 The files of Unicode are not in the repository, except the files of four
-conformance tests, which are in the archives of `data/tests/`.  The data
+conformance tests and the test file of UTS #51, which are in the archives
+of `data/tests/`.  The data
 books are generated from the files of `www.unicode.org`, at the URLs
 recorded in the books, and `tools/ucd-sources.json` has the SHA-256 of
 each file.  For every supported version, `Scripts.txt`,
@@ -3110,20 +3181,21 @@ each file.  For every supported version, `Scripts.txt`,
 `extracted/DerivedName.txt`, `Jamo.txt` and `NameAliases.txt` on
 2026-11-26; `auxiliary/GraphemeBreakProperty.txt`,
 `auxiliary/GraphemeBreakTest.txt`, `StandardizedVariants.txt`,
-`emoji/emoji-variation-sequences.txt` and the two files of UTS #51 on
-2026-12-01; `HangulSyllableType.txt` and `IndicSyllabicCategory.txt` on
-2026-12-03; `auxiliary/WordBreakProperty.txt` on 2026-12-04;
-`SpecialCasing.txt`, `CaseFolding.txt`, `EastAsianWidth.txt` and
-`LineBreak.txt` on 2026-12-06; `extracted/DerivedJoiningType.txt` and
-`auxiliary/WordBreakTest.txt` on 2026-12-07;
-`extracted/DerivedNumericType.txt`, `extracted/DerivedNumericValues.txt`,
+`emoji/emoji-variation-sequences.txt`, `emoji-sequences.txt` and
+`emoji-zwj-sequences.txt` of UTS #51 on 2026-12-01; `HangulSyllableType.txt`
+and `IndicSyllabicCategory.txt` on 2026-12-03;
+`auxiliary/WordBreakProperty.txt` on 2026-12-04; `SpecialCasing.txt`,
+`CaseFolding.txt`, `EastAsianWidth.txt` and `LineBreak.txt` on 2026-12-06;
+`extracted/DerivedJoiningType.txt` and `auxiliary/WordBreakTest.txt` on
+2026-12-07; `extracted/DerivedNumericType.txt`,
+`extracted/DerivedNumericValues.txt`,
 `extracted/DerivedBinaryProperties.txt` and `NamedSequences.txt` on
 2026-12-09; `auxiliary/SentenceBreakProperty.txt`,
 `auxiliary/SentenceBreakTest.txt`, `ArabicShaping.txt` and
-`VerticalOrientation.txt` on 2026-12-11; `auxiliary/LineBreakTest.txt`,
-the two files of UTS #46, and the two files of UTS #10 of 16.0.0 on
-2026-12-12; the two files of UTS #10 of 17.0.0 and 18.0.0 on 2026-12-13;
-and the other files on 2026-11-13.
+`VerticalOrientation.txt` on 2026-12-11; `auxiliary/LineBreakTest.txt`, the
+two files of UTS #46, and the two files of UTS #10 of 16.0.0 on 2026-12-12;
+the two files of UTS #10 of 17.0.0 and 18.0.0, and `emoji-test.txt` of
+UTS #51, on 2026-12-13; and the other files on 2026-11-13.
 The dates are in Pacific time.
 
 To check the files and the books of a version:
@@ -3144,7 +3216,7 @@ python3 tools/generate-ucd-books.py 16.0.0 UCD_DIR [--fetch]
 
 where `UCD_DIR` is laid out like `https://www.unicode.org/Public/16.0.0/ucd/`,
 with the three files of UTS #39 in its subdirectory `security/`, the
-two files of UTS #51 in `uts51/`, the two files of UTS #46 in `idna/`
+three files of UTS #51 in `uts51/`, the two files of UTS #46 in `idna/`
 and the two files of UTS #10 in `uca/`
 (`--fetch` downloads into it the files that are missing).  The version must
 be written in full.  The script needs only the Python standard library.
@@ -3178,7 +3250,8 @@ For example 19.0.0:
    `bidi-controls`, `bidi-brackets`, `bidi-mirroring`,
    `default-ignorable`, `variation-selectors`, `join-controls`,
    `noncharacters`, `deprecated`, `prepended-concatenation-marks`,
-   `combining-classes`, `decompositions`, `compositions`, `composing-pairs`,
+   `combining-classes`, `decompositions`, `compositions`,
+   `composition-exclusions`, `composing-pairs`,
    `quick-check`, `names`, `name-aliases`, `grapheme-extend`,
    `indic-conjunct-break`, `grapheme-cluster-break`,
    `variation-sequences`, `emoji-sequences`, `hangul-syllable-type`,
@@ -3297,8 +3370,9 @@ For example 19.0.0:
    `ducet-wf1` to `ducet-wf5` check the conditions of well-formedness on
    the new DUCET, and the generator stops if the shifts and the mappings
    that it writes do not give the mappings of the file.
-   Read the definitions ED-8a to ED-27 of the revision of
-   UTS #51 for the new version, which `emoji-sequences` models, and
+   Read the definitions ED-8a to ED-28 of the revision of
+   UTS #51 for the new version, which `emoji-sequences` and
+   `emoji-qualification` model, and
    Section 3.6.2 of the core specification, for the variation sequences.
    Read Section 3.13 of the core specification, for the case
    algorithms: the generator stops if `SpecialCasing.txt` has a line
@@ -3363,14 +3437,14 @@ For example 19.0.0:
    decomposition type, and the named sequences; and in
    `properties.lisp`, the number of the code points of `Bidi_Mirrored`.  In
    `emoji-sequences.lisp`, add a line for the new version to the macro
-   `assert-in-all-versions`.  Then run the generator with `--check` for
-   each of the older versions.
-   If `bidi-test` finds that `BidiTest.txt` of the new version does not
-   have the lines of 16.0.0, the new version has changed a test case:
-   run the lines of each version, and read the revision of UAX #9 for
-   the new version for the rule that changed.  Read its list of
-   modifications in any case: the algorithm of this library is the one
-   of revisions 50 to 52.
+   `assert-in-all-versions`; in `emoji-test.lisp`, add the version to the
+   call of `emoji-test-run` and its counts of lines to the assertion.  Then
+   run the generator with `--check` for each of the older versions.  If
+   `bidi-test` finds that `BidiTest.txt` of the new version does not have
+   the lines of 16.0.0, the new version has changed a test case: run the
+   lines of each version, and read the revision of UAX #9 for the new
+   version for the rule that changed.  Read its list of modifications in any
+   case: the algorithm of this library is the one of revisions 50 to 52.
 7. Certify `top` and `tests/*`.  This checks the invariants of the new
    tables, re-proves for the new version the theorems listed above (if one
    fails, that is a real change in Unicode to look at), and runs the
@@ -3525,6 +3599,29 @@ For example 19.0.0:
      issues below.  The two examples of that book fail if the new version
      changes the classes, the combining classes or the mirroring glyphs
      of their characters.
+   - The check in the section `full-composition-exclusion-derivation` of
+     `composition-exclusions` fails if `Full_Composition_Exclusion` of the
+     new version is not what UAX #44, Section 5.1, derives it from, if a
+     code point other than the four of
+     `non-starter-decomposition-p-in-terms-of-code-points` has a
+     non-starter decomposition, or if a code point of
+     `Composition_Exclusion` is not a starter whose canonical decomposition
+     mapping has two code points, the first of which is a starter.  The
+     Standard does not promise the last two; a theorem that fails then has
+     to be restated.
+   - The check in the section
+     `bidi-mirroring-glyph-of-canonical-decomposition` of
+     `bidi-canonical-equivalence` fails if, for a code point of the new
+     version other than the nine of
+     `decomposition-of-bidi-mirror-code-point`, replacing it by its
+     mirroring glyph does not commute with its canonical decomposition.
+     The code point is then added to the list, and to the issues below.
+   - `newline-character-p-in-terms-of-line-break`, in `block-comments`,
+     fails if the new version gives the `Line_Break` `BK`, `CR`, `LF` or
+     `NL` to another code point.  The comment content atoms of UTS #55
+     are then not the lines of `logical-lines`, and
+     `block-comment-warning-p` has to cut the text at the hard line breaks
+     itself.
    - `full-case-folding-of-later-version`,
      `simple-case-folding-of-later-version`,
      `nfkc-casefold-of-later-version` and
@@ -3620,19 +3717,19 @@ there is no formal specification to prove that against.  The evidence is:
 ### Tests that run when the books are certified (`tests/`)
 
 The tests `normalization-test-v<version>`, `bidi-test`,
-`bidi-character-test` and `collation-test` read the files of the
-conformance tests from the archives of `data/tests/` (see "The data"),
-and depend on them (`depends-on`).  The book `tests/test-archives`
-extracts the files that a test asks for with `tar -xf` into a new
-directory that `mktemp -d` makes, reads them with
-`read-file-into-string`, and removes the directory, so that nothing is
-left in the tree.  Running these programs needs a trust tag,
+`bidi-character-test`, `collation-test` and `emoji-test` read the files
+of the conformance tests, and the test file of UTS #51, from the archives
+of `data/tests/` (see "The data"), and depend on them (`depends-on`).  The
+book `tests/test-archives` extracts the files that a test asks for with
+`tar -xf` into a new directory that `mktemp -d` makes, reads them with
+`read-file-into-string`, and removes the directory, so that nothing is left
+in the tree.  Running these programs needs a trust tag,
 `:unicode-test-archives`, which `tests/cert.acl2` allows, and certifying
-these tests needs a tar that reads files compressed with xz, such as the
-tar of macOS, or GNU tar with the program `xz`.  The files are not read
-from the standard output of tar, because in GCL `sys-call+` reads the
-output of a command line by line, concatenating each line to the text
-before it, which takes time quadratic in the length of the text.
+these tests needs a tar that reads files compressed with xz, such as the tar
+of macOS, or GNU tar with the program `xz`.  The files are not read from the
+standard output of tar, because in GCL `sys-call+` reads the output of a
+command line by line, concatenating each line to the text before it, which
+takes time quadratic in the length of the text.
 
 - `normalization-test-v<version>`: **all of `NormalizationTest.txt`**, for
   each version: all the invariants for NFC, NFD, NFKC and NFKD on every line
@@ -3759,6 +3856,22 @@ before it, which takes time quadratic in the length of the text.
   of the RGI sets (a flag of two regional indicators that is no region, a
   keycap without U+FE0F, an emoji that is new in 17.0.0), of their
   grapheme clusters, and of variation sequences, assigned and not.
+- `emoji-test`: **all of `emoji-test.txt`** of UTS #51, for each version
+  (5,042 lines for 16.0.0, 5,225 for 17.0.0 and 5,244 for 18.0.0).  The
+  status of each line, fully-qualified, minimally-qualified or
+  unqualified, is the kind that the library gives to its emoji, but for
+  the twelve emoji keycap sequences without U+FE0F, which the file lists
+  as unqualified and which are not emoji sequences (see "Issues found in
+  the specifications and in other software"); and the lines with the
+  status component are the code points with `Emoji_Component` and
+  `Emoji`, but for the regional indicators and the ASCII code points, as
+  the header of the file says.  As the header also says, the
+  fully-qualified lines and the components are the RGI emoji, and the
+  minimally-qualified and unqualified lines are the RGI emoji with one or
+  more of their U+FE0F taken out, all of them.  The numbers of
+  fully-qualified, minimally-qualified, unqualified and component lines
+  are 3,781, 1,009, 243 and 9 for 16.0.0, 3,944, 1,029, 243 and 9 for
+  17.0.0, and 3,963, 1,029, 243 and 9 for 18.0.0.
 - `identifiers`: examples of each function of the books about the
   identifiers of UAX #31: the identifier syntax with a hyphen as
   `Medial` (`a-b-c` is an identifier, and `a-`, `-a` and `a--b` are
@@ -3966,7 +4079,8 @@ fourteen seconds and about ten, most of the first to read and parse the
 three files `BidiTest.txt` of 8.0 MB each, the confinement test about
 seven seconds, the test of self-contained segments about nine and a half,
 the test of the Bidi Rule about fourteen and the test of the display of
-names about thirteen.
+names about thirteen.  The test of `emoji-test.txt` takes about five
+seconds.
 
 The lines of the test cases of `BidiTest.txt` are the same in Unicode
 16.0.0, 17.0.0 and 18.0.0, which `bidi-test` checks.  The rules of UAX #9
@@ -4681,6 +4795,47 @@ and then, in ACL2, for each version:
 (compare-display (version-v16.0.0) "/tmp/icu-kept.lsp" state)
 (compare-display (version-v16.0.0) "/tmp/icu-all.lsp" state)
 ```
+
+The paragraph embedding level, the levels and the order of display were
+compared on 2026-12-13 with the Rust crate `unicode-bidi` 0.3.18, which
+has Unicode 16.0.0, by the program of `validation/rust-oracle` (its form
+`bidi-cases`) and the book `validation/compare-bidi-levels`.  The strings
+are random, made of the 35 characters of the comparison with ICU, each in
+a paragraph from left to right, from right to left, or with the direction
+of its first strong character.  The crate gives the paragraph embedding
+level, the levels of the characters after rule L1
+(`reordered_levels_per_char`), and, from the levels of the characters
+that rule X9 does not remove, their order of display (`reorder_visual`,
+which is rule L2).  For each of the three supported versions, all of
+these are what `bidi-paragraph-embedding-level`, `bidi-levels` and
+`bidi-display-order` give, on:
+
+- 30,000 strings of one to eight characters with none of the characters
+  that rule X9 removes, and 300,000 of one to twelve;
+- 20,000 strings of one to eight characters that can have those
+  characters, and 300,000 of one to twelve.
+
+To repeat the comparison (it needs `acl2` and `cargo`):
+
+```
+cert.pl validation/compare-bidi-levels
+(cd validation/rust-oracle/v16.0.0 && \
+ cargo run --release -- 16.0.0 bidi-cases 11 30000 8 kept) > /tmp/bidi-kept.lsp
+(cd validation/rust-oracle/v16.0.0 && \
+ cargo run --release -- 16.0.0 bidi-cases 7 20000 8) > /tmp/bidi-all.lsp
+```
+
+and then, in ACL2, for each version:
+
+```
+(include-book "validation/compare-bidi-levels")
+(in-package "UNICODE")
+(compare-bidi-levels (version-v16.0.0) "/tmp/bidi-kept.lsp" state)
+(compare-bidi-levels (version-v16.0.0) "/tmp/bidi-all.lsp" state)
+```
+
+The 300,000 strings of each kind are those of the seeds 23 and 29 with
+the length 12, with `kept` for the first.
 
 The two labels of the tests that satisfy the Bidi Rule and are displayed
 alike, U+05D0, `1`, `-`, `%`, `1` and U+05D0, `%`, `1`, `-`, `1`, were
@@ -6019,6 +6174,19 @@ UTS #18 is at revision 25, of 2025-01-16, which was the latest one on
   emoji ZWJ sequences of two grapheme clusters each, in 16.0.0, 17.0.0
   and 18.0.0 (`emoji-zwj-sequences-of-two-grapheme-clusters`).  The note
   is the same in the revisions of UTS #51 for the three versions.
+- `emoji-test.txt` of UTS #51 gives the status `unqualified` to the
+  twelve emoji keycap sequences without U+FE0F, such as U+0031 U+20E3, in
+  16.0.0, 17.0.0 and 18.0.0.  ED-19 defines an unqualified emoji as an
+  emoji that is neither fully qualified nor minimally qualified, and in
+  text an emoji is an emoji character or an emoji sequence (ED-1).  These
+  twelve are neither: an emoji keycap sequence has U+FE0F (ED-14c).  ED-28
+  defines the property `RGI_Emoji_Qualification` by the file, as a value
+  for each RGI emoji and for the related sequences without some variation
+  selectors, which takes the twelve in, and says that the value
+  `Unqualified` is ED-19.  `unqualified-emoji-p` follows ED-19 and does
+  not hold of them; the test `emoji-test` checks the other lines of the
+  file against the definitions (see "Tests").  The definitions are the
+  same in the revisions of UTS #51 for the three versions.
 - UAX #29, Section 8.2, Figure 6, gives the rules that insert the
   fillers into a syllable of jamo, such as the one by which `L [^V]`
   becomes `L Vf [^V]`, where `[^V]` is a character that is not `V`, or
@@ -6171,7 +6339,19 @@ UTS #18 is at revision 25, of 2025-01-16, which was the latest one on
   an odd level `bidi-display`, which applies rule L4 with the mirroring
   glyphs, replaces U+2224 by U+2AEE and leaves U+2223 U+0338 as it is,
   and the two displayed texts are not canonically equivalent
-  (`bidi-mirroring-of-canonical-equivalents-example`).
+  (`bidi-mirroring-of-canonical-equivalents-example`).  Seven more code
+  points have no mirroring glyph while the first code point of their
+  canonical decomposition has one, so that rule L4 with the mirroring glyphs
+  leaves each of them as it is and changes its decomposition: U+2241 NOT
+  TILDE, U+2244 NOT ASYMPTOTICALLY EQUAL TO, U+2247 NEITHER APPROXIMATELY
+  NOR ACTUALLY EQUAL TO, U+22AC DOES NOT PROVE, U+22AD NOT TRUE, U+22AE DOES
+  NOT FORCE and U+22AF NEGATED DOUBLE VERTICAL BAR DOUBLE RIGHT TURNSTILE
+  (`code-point-bidi-mirroring-glyph-of-car-of-decomposition`).  For example,
+  U+2241 is canonically equivalent to U+223C TILDE OPERATOR followed by
+  U+0338, and the mirroring glyph of U+223C is U+223D REVERSED TILDE
+  (`bidi-mirror-code-points-of-not-tilde`).  For every other code point,
+  replacing it by its mirroring glyph commutes with canonical decomposition
+  (`decomposition-of-bidi-mirror-code-point`).
 - UAX #44, Section 5.9.3, gives, as the existing cases of note of
   aliases that start with `is`, `Iso`, of `Decomposition_Type`, and
   `IS`, of `Line_Break`, and says that the second is the whole alias and
@@ -6395,7 +6575,11 @@ the Python Language Reference documents the language Python.
   removes, and for 64 of 20,000 random strings that can have such
   characters.  For example, for line 86 of `BidiCharacterTest.txt`,
   `05D0 0028 05D1 0029 0331` in a paragraph from left to right, ICU gives
-  the levels 1 1 1 1 0, and the file has 1 1 1 1 1.  The same section
+  the levels 1 1 1 1 0, and the file has 1 1 1 1 1.  The Rust crate
+  `unicode-bidi` 0.3.18 gives the levels of the files for this string and
+  for the other example of that section, and the levels of the library
+  for 650,000 random strings (see "Comparison with independent
+  implementations").  The same section
   describes two other differences: ICU puts each character that rule X9
   removes at the level of the character after it, where UAX #9 says that
   the place of those characters is not specified; and ICU orders a text
@@ -6755,7 +6939,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 4,130 topics.  The books of the
+With this, the library has about 4,160 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -6765,7 +6949,8 @@ the Hangul syllables and of the five properties that they use 461 (94 of
 them for the regular expressions, whose two types have constructors with
 fields, and 61 for the state machine and for the proof about the regular
 expressions), the books of the emoji
-sequences and of the variation sequences 39, the books of UTF-8,
+sequences, of their qualification and of the variation sequences 47,
+the books of UTF-8,
 UTF-16, UTF-32 and the encoding schemes 83, the books of `Alphabetic`,
 `Lowercase`, `Uppercase`, `Cased`, `Case_Ignorable` and `Word_Break` 72,
 and the books of the case mappings, of the case conversions, of case
@@ -6802,9 +6987,11 @@ turned off, the books of the named sequences, of the case pairs, of
 the expansion factors and of the constraints on the decomposition
 mappings 23, the two books of the confusing chunks 40, and the seven
 books of the identifier syntax of UAX #31, of its profiles and of the
-comparison of identifiers 136, of which 66 are for five small types, and
+comparison of identifiers 136, of which 66 are for five small types,
 the three books of the regular expressions of UTS #18 93, of which 57
-are for two small types.
+are for two small types, and the four books of the composition
+exclusions, of the binary order and of the two diagnostics of UTS #55
+22.
 
 ## Performance
 
@@ -6931,11 +7118,11 @@ The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 135
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.09
 seconds and allocates 61 MB.  Including `top` takes about 10 seconds, of
-which about 4 go to the data books, and the certificates of the 406 books
-of the library, the tests included, take about 72 MB.
+which about 4 go to the data books, and the certificates of the 416 books
+of the library, the tests included, take about 73 MB.
 
-Certifying all the 406 books from scratch, the tests and the generated
-tables included, takes about twelve minutes with two jobs
+Certifying all the 416 books from scratch, the tests and the generated
+tables included, takes about fourteen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about fifteen to thirty seconds each: `nfkc-case-folding` (which checks
 the derivations of the two mappings on every code point),

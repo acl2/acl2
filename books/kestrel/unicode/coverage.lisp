@@ -43,7 +43,7 @@
 
    (xdoc::h3 "What is modeled")
    (xdoc::p
-    "From [Unicode], Chapters 2 and 3:")
+    "From [Unicode], Chapters 2, 3 and 5:")
    (xdoc::ul
     (xdoc::li
      "Code points, surrogates and scalar values
@@ -100,6 +100,13 @@
       whose decoder fails on ill-formed byte sequences;
       the book @('utf-8') connects the code points of this library
       to that library: see @(see utf-8).")
+    (xdoc::li
+     "Binary order [Unicode, Section 5.17]:
+      the proofs that UTF-8 and UTF-32 order strings
+      as their code points are ordered,
+      and that UTF-16 does so for strings with no code point
+      above U+FFFF, with two strings that it orders otherwise:
+      see @(see binary-order).")
     (xdoc::li
      "The cased characters [Unicode, D135]
       and the case-ignorable characters [Unicode, D136],
@@ -322,7 +329,10 @@
       proved for all but six code points;
       and two pairs of canonically equivalent texts
       that are not displayed in canonically equivalent ways,
-      one by the levels and one by rule L4:
+      one by the levels and one by rule L4;
+      and the proof that the replacement of a code point
+      by its @('Bidi_Mirroring_Glyph') commutes with
+      canonical decomposition, but for nine code points:
       see @(see bidi-canonical-equivalence)."))
    (xdoc::p
     "From [UAX #31], Unicode Identifiers and Syntax:")
@@ -607,6 +617,11 @@
       and the four quick check properties,
       which are part of @(see normalization) and @(see quick-check).")
     (xdoc::li
+     "@('Composition_Exclusion') [UAX #44, Table 9],
+      with the proof that @('Full_Composition_Exclusion')
+      is derived from it as [UAX #44, Section 5.1] says:
+      see @(see composition-exclusions).")
+    (xdoc::li
      "@('Decomposition_Type') [UAX #44, Table 14],
       with its eighteen values,
       of which sixteen are the kinds of compatibility mapping.
@@ -791,8 +806,7 @@
     "With the properties of case, which are listed above,
      and the emoji properties, which are listed with [UTS #51] below,
      the library has every binary property of [UAX #44, Table 9],
-     in its revision for Unicode 18.0.0, except seven:
-     @('Composition_Exclusion');
+     in its revision for Unicode 18.0.0, except six:
      @('kEH_NoMirror') and @('kEH_NoRotate'),
      which are properties of the Egyptian hieroglyphs;
      and four that are deprecated,
@@ -891,7 +905,7 @@
       and the named sequences, with the loose matching of names
       [UTS #18, RL2.5]
       (see @(see names), @(see name-aliases) and @(see named-sequences));
-      and the properties of [UTS #18, RL2.7] except seven,
+      and the properties of [UTS #18, RL2.7] except three,
       which are listed under `What is not modeled' below."))
    (xdoc::p
     "From [UTS #39], Unicode Security Mechanisms:")
@@ -977,7 +991,23 @@
       is proved to be enough for a chunk to be visibly mixed-script,
       and the three chunks that the specification gives
       as visibly mixed-script are proved to be so:
-      see @(see visibly-mixed-script-chunks)."))
+      see @(see visibly-mixed-script-chunks).")
+    (xdoc::li
+     "The General Security Profile for the identifiers of source code
+      [UTS #55, Section 5.1.3],
+      which allows the join controls where the conditions of
+      [UTS #39, Section 3.1.1] allow them.
+      It is a predicate with a quantifier, which is not executable,
+      with conditions that can be evaluated and are enough,
+      the proof that it has every string
+      of the General Security Profile for Identifiers,
+      and the examples of the specification:
+      see @(see source-code-security-profile).")
+    (xdoc::li
+     "The check of the extent of block comments
+      [UTS #55, Section 5.1.5],
+      with the two examples of the specification:
+      see @(see block-comment-extent)."))
    (xdoc::p
     "From [UTS #51], Unicode Emoji:")
    (xdoc::ul
@@ -994,7 +1024,14 @@
       with the proofs that every emoji core sequence,
       every emoji tag sequence and every RGI emoji
       is one extended grapheme cluster:
-      see @(see emoji-sequences)."))
+      see @(see emoji-sequences).")
+    (xdoc::li
+     "The emoji that are fully qualified, minimally qualified
+      and unqualified [UTS #51, ED-17a to ED-19],
+      with the proof that every RGI emoji is fully qualified,
+      checked against every line of the file @('emoji-test.txt')
+      of each supported version:
+      see @(see emoji-qualification)."))
    (xdoc::p
     "From [UTS #46], Unicode IDNA Compatibility Processing,
      and from [RFC 3492], [RFC 5892] and [RFC 5893], to which it refers:")
@@ -1291,6 +1328,13 @@
       the conversion between two encoding forms
       directly from code units to code units [Unicode, D93].")
     (xdoc::li
+     "From [Unicode], Chapter 5:
+      the two routines of [Unicode, Sections 5.17.1 and 5.17.2],
+      which compare UTF-8 strings in the order of UTF-16
+      and UTF-16 strings in the order of the code points,
+      and which encoding schemes sort byte by byte
+      in the order of the code points [Unicode, Section 5.17].")
+    (xdoc::li
      "From [UAX #15]:
       the sets of the code points that are stable under each form
       [UAX #15, Section 9.1],
@@ -1394,15 +1438,17 @@
       and the conversion to plain text [UTS #55, Section 5.2],
       both of which are algorithms over the atoms
       into which a language cuts its text;
-      the other diagnostics [UTS #55, Sections 5.1.3 to 5.1.6];
+      the other diagnostics [UTS #55, Sections 5.1.4 and 5.1.6];
       and the rest of that specification,
       which is guidance for the design of programming languages
       and of the tools that show their source code.")
     (xdoc::li
      "From [UTS #51]: the emoji presentation of text
-      [UTS #51, Section 4], beyond the sequences that ask for it,
-      and the emoji that are qualified and unqualified
-      [UTS #51, ED-17a to ED-19].")
+      [UTS #51, Section 4], beyond the sequences that ask for it;
+      and the property @('RGI_Emoji_Qualification') [UTS #51, ED-28],
+      which the file @('emoji-test.txt') defines,
+      and whose values a test of the library checks
+      against the definitions of @(see emoji-qualification).")
     (xdoc::li
      "From [UTS #46]: the derivation of the Status
       in the IDNA Mapping Table [UTS #46, Section 6, Steps 2 to 7],

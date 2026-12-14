@@ -31,7 +31,7 @@ Usage:
                (so the extracted/ files are in UCD_DIR/extracted/ and
                emoji-data.txt is in UCD_DIR/emoji/), with the data
                files of UTS #39 that are read in UCD_DIR/security/,
-               the two data files of UTS #51 that are read in
+               the three data files of UTS #51 that are read in
                UCD_DIR/uts51/, the two data files of UTS #46 that are
                read in UCD_DIR/idna/, and the two data files of UTS #10
                that are read in UCD_DIR/uca/.
@@ -126,7 +126,13 @@ What is read, and how:
     code points, in the order of the file.  A range X..Y of
     Basic_Emoji stands for the code points X to Y, each one alone;
     those are written as a list of ranges.  The "# Total elements:"
-    line at the end of each section is checked.
+    line at the end of each section is checked.  emoji-test.txt, the
+    third file of UTS #51 that is read in UCD_DIR/uts51/, is written in
+    an archive, as the last item says.
+
+  * Of CompositionExclusions.txt, whose lines list code points and
+    nothing else, the property Composition_Exclusion is written, as a
+    list of ranges.
 
   * Of StandardizedVariants.txt and emoji/emoji-variation-sequences.txt
     only the sequences are written, not the descriptions of the
@@ -221,15 +227,16 @@ What is read, and how:
     each names the version and that its other lines are lists of code
     points.
 
-  * NormalizationTest.txt, BidiTest.txt, BidiCharacterTest.txt and the
-    two SHORT files of CollationTest.zip are not written as books.  Each
-    is written as it is in an archive data/tests/<TEST>.tar.xz, a tar
-    file compressed with xz, which has the file of every version that
-    this script has been run for, under <VERSION>/, with the time that
-    the line '# Date:' of its header gives.  A run writes the files of
-    its version and keeps those of the other versions, and does not
-    write an archive again if its files have the same names, bytes and
-    times.  The tests read the files when they are certified.
+  * NormalizationTest.txt, BidiTest.txt, BidiCharacterTest.txt, the
+    two SHORT files of CollationTest.zip and emoji-test.txt are not
+    written as books.  Each is written as it is in an archive
+    data/tests/<TEST>.tar.xz, a tar file compressed with xz, which has
+    the file of every version that this script has been run for, under
+    <VERSION>/, with the time that the line '# Date:' of its header
+    gives.  A run writes the files of its version and keeps those of
+    the other versions, and does not write an archive again if its
+    files have the same names, bytes and times.  The tests read the
+    files when they are certified.
 """
 
 import argparse
@@ -301,11 +308,12 @@ UCD_FILES = {
     "emoji/emoji-variation-sequences.txt": True,
     "uts51/emoji-sequences.txt": True,
     "uts51/emoji-zwj-sequences.txt": True,
+    "uts51/emoji-test.txt": True,
     "extracted/DerivedDecompositionType.txt": True,
     "extracted/DerivedNumericType.txt": True,
     "extracted/DerivedNumericValues.txt": True,
     "NamedSequences.txt": True,
-    "CompositionExclusions.txt": False,
+    "CompositionExclusions.txt": True,
     "extracted/DerivedBinaryProperties.txt": False,
     "PropertyAliases.txt": True,
     "PropertyValueAliases.txt": True,
@@ -2175,12 +2183,9 @@ def book_case_folding(version, sources):
     return book
 
 
-def full_composition_exclusion_from_primary_data(sources):
-    """Full_Composition_Exclusion computed from CompositionExclusions.txt
-    and UnicodeData.txt, as UAX #15 defines it.  Used only to cross-check
-    DerivedNormalizationProps.txt."""
-    ccc, decomposition, _, _ = parse_unicode_data(sources["UnicodeData.txt"])
-    source = sources["CompositionExclusions.txt"]
+def composition_exclusion(source):
+    """Composition_Exclusion: the code points that the lines of
+    CompositionExclusions.txt list, which have no other field."""
     entries, _ = parse_property_file(source)
     excluded = [False] * NUM_CP
     for lo, hi, fields in entries:
@@ -2188,6 +2193,25 @@ def full_composition_exclusion_from_primary_data(sources):
             die("%s: unexpected fields" % source.relpath)
         for cp in range(lo, hi + 1):
             excluded[cp] = True
+    return excluded
+
+
+def book_composition_exclusions(version, sources):
+    source = sources["CompositionExclusions.txt"]
+    book = Book(version, "composition-exclusions",
+                "Composition_Exclusion, from CompositionExclusions.txt.",
+                [source], ["ranges"], ["std/util/defconsts"])
+    book.range_list("composition-exclusion", composition_exclusion(source),
+                    "Composition_Exclusion")
+    return book
+
+
+def full_composition_exclusion_from_primary_data(sources):
+    """Full_Composition_Exclusion computed from CompositionExclusions.txt
+    and UnicodeData.txt, as UAX #15 defines it.  Used only to cross-check
+    DerivedNormalizationProps.txt."""
+    ccc, decomposition, _, _ = parse_unicode_data(sources["UnicodeData.txt"])
+    excluded = composition_exclusion(sources["CompositionExclusions.txt"])
     for cp in range(NUM_CP):
         d = decomposition[cp]
         if d is None or d[0] is not None:
@@ -5997,12 +6021,12 @@ def book_allkeys(version, sources):
 ###############################################################################
 # The files of the conformance tests that the tests read from archives.
 #
-# NormalizationTest.txt, BidiTest.txt and BidiCharacterTest.txt of the UCD
-# and the two SHORT files of CollationTest.zip of UTS #10 are not written
-# as books: each is written as it is, under <version>/, in an archive
-# data/tests/<test>.tar.xz, a tar file compressed with xz, which has the
-# file of every version that this script has been run for.  The tests
-# read them when they are certified.
+# NormalizationTest.txt, BidiTest.txt and BidiCharacterTest.txt of the UCD,
+# the two SHORT files of CollationTest.zip of UTS #10 and emoji-test.txt of
+# UTS #51 are not written as books: each is written as it is, under
+# <version>/, in an archive data/tests/<test>.tar.xz, a tar file compressed
+# with xz, which has the file of every version that this script has been
+# run for.  The tests read them when they are certified.
 
 COLLATION_TEST_FILES = ("CollationTest_NON_IGNORABLE_SHORT.txt",
                         "CollationTest_SHIFTED_SHORT.txt")
@@ -6065,7 +6089,8 @@ TEST_ARCHIVES = [
     ("normalization-test.tar.xz", ucd_test_file("NormalizationTest.txt")),
     ("bidi-test.tar.xz", ucd_test_file("BidiTest.txt")),
     ("bidi-character-test.tar.xz", ucd_test_file("BidiCharacterTest.txt")),
-    ("collation-test.tar.xz", collation_test_files)]
+    ("collation-test.tar.xz", collation_test_files),
+    ("emoji-test.tar.xz", ucd_test_file("uts51/emoji-test.txt"))]
 
 
 class Archive:
@@ -6141,6 +6166,7 @@ BOOKS = [book_derived_core_properties,
          book_case_mappings,
          book_case_folding,
          book_derived_normalization_props,
+         book_composition_exclusions,
          book_nfkc_casefold,
          book_derived_bidi_class,
          book_derived_general_category,
