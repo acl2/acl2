@@ -251,3 +251,115 @@
     :use same-len-when-types-comp-proof-validp
     :expand ((len _types)
              (len _ctypes))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection type-completion-stronger-rules
+  :short "Stronger versions of some of the defining rules of type completion."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These are analogous to @(see dim-validity-stronger-rules)."))
+
+  ;; allow any atom type to be turned into a scalar type:
+
+  (defruled type-comp-lift!
+    (implies (and (type-comp type ctype)
+                  (type-atom-kindp ctype))
+             (type-comp type (type-scalar ctype)))
+    :use type-comp-lift
+    :enable typep-when-type-comp)
+
+  ;; turn completions of types into completions of types containing them:
+
+  (defruled type-comp-scalar!
+    (implies (type-comp type ctype)
+             (type-comp (type-scalar type)
+                        (type-scalar ctype)))
+    :use type-comp-scalar
+    :enable typep-when-type-comp)
+
+  (defruled type-comp-array!
+    (implies (type-comp type ctype)
+             (type-comp (type-array type ispace)
+                        (type-array ctype ispace)))
+    :use (:instance type-comp-array (ispace (ispace-fix ispace)))
+    :enable typep-when-type-comp)
+
+  (defruled type-comp-bracket!
+    (implies (type-comp type ctype)
+             (type-comp (type-bracket type ispaces)
+                        (type-bracket ctype ispaces)))
+    :use (:instance type-comp-bracket (ispaces (ispace-list-fix ispaces)))
+    :enable typep-when-type-comp)
+
+  (defruled type-comp-fun!
+    (implies (and (type-comp type-in ctype-in)
+                  (type-comp type-out ctype-out))
+             (type-comp (type-fun type-in type-out)
+                        (type-fun ctype-in ctype-out)))
+    :use type-comp-fun
+    :enable typep-when-type-comp)
+
+  (defruled type-comp-funn!
+    (implies (and (types-comp types-in ctypes-in)
+                  (type-comp type-out ctype-out))
+             (type-comp (type-funn types-in type-out)
+                        (type-funn ctypes-in ctype-out)))
+    :use type-comp-funn
+    :enable (typep-when-type-comp type-listp-when-types-comp))
+
+  (defruled type-comp-forall!
+    (implies (type-comp type ctype)
+             (type-comp (type-forall param type)
+                        (type-forall param ctype)))
+    :use (:instance type-comp-forall (param (type-var-fix param)))
+    :enable typep-when-type-comp)
+
+  (defruled type-comp-foralln!
+    (implies (and (>= (len params) 2)
+                  (type-comp type ctype))
+             (type-comp (type-foralln params type)
+                        (type-foralln params ctype)))
+    :use (:instance type-comp-foralln (params (type-var-list-fix params)))
+    :enable typep-when-type-comp)
+
+  (defruled type-comp-pi!
+    (implies (type-comp type ctype)
+             (type-comp (type-pi param type)
+                        (type-pi param ctype)))
+    :use (:instance type-comp-pi (param (ispace-var-fix param)))
+    :enable typep-when-type-comp)
+
+  (defruled type-comp-pin!
+    (implies (and (>= (len params) 2)
+                  (type-comp type ctype))
+             (type-comp (type-pin params type)
+                        (type-pin params ctype)))
+    :use (:instance type-comp-pin (params (ispace-var-list-fix params)))
+    :enable typep-when-type-comp)
+
+  (defruled type-comp-sigma!
+    (implies (type-comp type ctype)
+             (type-comp (type-sigma param type)
+                        (type-sigma param ctype)))
+    :use (:instance type-comp-sigma (param (ispace-var-fix param)))
+    :enable typep-when-type-comp)
+
+  (defruled type-comp-sigman!
+    (implies (and (>= (len params) 2)
+                  (type-comp type ctype))
+             (type-comp (type-sigman params type)
+                        (type-sigman params ctype)))
+    :use (:instance type-comp-sigman (params (ispace-var-list-fix params)))
+    :enable typep-when-type-comp)
+
+  ;; lists of types:
+
+  (defruled types-comp-cons!
+    (implies (and (type-comp type ctype)
+                  (types-comp types ctypes))
+             (types-comp (cons type types)
+                         (cons ctype ctypes)))
+    :use types-comp-cons
+    :enable (typep-when-type-comp type-listp-when-types-comp)))
