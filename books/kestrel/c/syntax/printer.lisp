@@ -2203,6 +2203,9 @@
                   ;; - After - if the argument starts with -,
                   ;;   otherwise - - would be lexed as --,
                   ;;   or - -- would be lexed as -- -.
+                  ;; - After & if the argument starts with &,
+                  ;;   otherwise & & would be lexed as &&,
+                  ;;   or & && would be lexed as && &.
                   (spacep (or (and (or (unop-case expr.op :sizeof)
                                        (unop-case expr.op :alignof))
                                    (not (expr-case expr.arg :paren)))
@@ -2213,7 +2216,12 @@
                               (and (unop-case expr.op :minus)
                                    (expr-case expr.arg :unary)
                                    (unop-case (expr-unary->op expr.arg)
-                                              '(:minus :predec)))))
+                                              '(:minus :predec)))
+                              (and (unop-case expr.op :address)
+                                   (or (and (expr-case expr.arg :unary)
+                                            (unop-case (expr-unary->op expr.arg)
+                                                       :address))
+                                       (expr-case expr.arg :label-addr)))))
                   (pstate (if spacep
                               (print-astring " " pstate)
                             pstate))

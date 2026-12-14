@@ -73,6 +73,25 @@
    :info nil))
  "- --x")
 
+(acl2::assert-equal
+ (printer-test-render-expr
+  (make-expr-unary
+   :op (unop-address)
+   :arg (make-expr-unary
+         :op (unop-address)
+         :arg *printer-test-ident*
+         :info nil)
+   :info nil))
+ "& &x")
+
+(acl2::assert-equal
+ (printer-test-render-expr
+  (make-expr-unary
+   :op (unop-address)
+   :arg (expr-label-addr (ident "l"))
+   :info nil))
+ "& &&l")
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; __extension__ has unary priority and takes a cast expression as operand.
