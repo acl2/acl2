@@ -110,7 +110,10 @@
      which a rule cannot:
      for example, @(tsee theoremp-or-mono) applies implications
      to the disjuncts of a disjunction.
-     In @(tsee theoremp-or-mono-imp),
+     When only the first premise of a rule becomes an antecedent,
+     and the other premises remain,
+     the name has @('-as-imp') instead:
+     in @(tsee theoremp-or-mono-as-imp),
      only the disjunction premise of @(tsee theoremp-or-mono)
      becomes an antecedent."))
   :order-subtopics t
@@ -1341,7 +1344,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defruled theoremp-or-mono-imp
+(defruled theoremp-or-mono-as-imp
   :short "Monotonicity of disjunction, as an implication."
   :long
   (xdoc::topstring
@@ -1737,7 +1740,7 @@
     "The implications in the two equivalences,
      derived via @(tsee theoremp-iff-elim-left)
      and @(tsee theoremp-iff-elim-right),
-     are combined in each direction via @(tsee theoremp-or-mono-imp),
+     are combined in each direction via @(tsee theoremp-or-mono-as-imp),
      and the results are recombined via @(tsee theoremp-iff-intro)."))
   (implies (and (theoremp axioms (form-iff form1 form2))
                 (theoremp axioms (form-iff form3 form4)))
@@ -1751,12 +1754,12 @@
         (:instance theoremp-iff-elim-right
                    (form1 form3)
                    (form2 form4))
-        (:instance theoremp-or-mono-imp
+        (:instance theoremp-or-mono-as-imp
                    (form1 form1)
                    (form2 form3)
                    (form3 form2)
                    (form4 form4))
-        (:instance theoremp-or-mono-imp
+        (:instance theoremp-or-mono-as-imp
                    (form1 form2)
                    (form2 form4)
                    (form3 form1)

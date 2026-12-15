@@ -301,11 +301,11 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define theoremp-proof-eq-neq-trans-imp ((axioms form-setp)
-                                         (term1 ltermp)
-                                         (term2 ltermp)
-                                         (term3 ltermp)
-                                         (proof theoremp-proofp))
+(define theoremp-proof-eq-neq-trans-as-imp ((axioms form-setp)
+                                            (term1 ltermp)
+                                            (term2 ltermp)
+                                            (term3 ltermp)
+                                            (proof theoremp-proofp))
   :returns (new-proof theoremp-proofp)
   :short "Proof tree for non-equality from equality and non-equality."
   :long
@@ -385,7 +385,7 @@
 
   ///
 
-  (defret theoremp-proof-validp-of-theoremp-proof-eq-neq-trans-imp
+  (defret theoremp-proof-validp-of-theoremp-proof-eq-neq-trans-as-imp
     (implies (theoremp-proof-validp proof axioms (form-neq term2 term3))
              (theoremp-proof-validp
               new-proof
@@ -513,7 +513,7 @@
          if-def-not-nil-proof))
        ;; E1 = T ==> E1 /= NIL, by non-equality (from T /= NIL):
        (i-when-e1-proof
-        (theoremp-proof-eq-neq-trans-imp
+        (theoremp-proof-eq-neq-trans-as-imp
          axioms e1 (.t) (.nil) t-neq-nil-proof))
        ;; E1 /= NIL \/ E1 /= T, by commutativity:
        (i-when-e1-proof
@@ -573,7 +573,8 @@
        (i-eq-t-proof (theoremp-proof-contraction axioms i-eq-t i-eq-t-proof))
        ;; I = T ==> I /= NIL, by non-equality (from T /= NIL):
        (i-neq-nil-proof
-        (theoremp-proof-eq-neq-trans-imp axioms i (.t) (.nil) t-neq-nil-proof))
+        (theoremp-proof-eq-neq-trans-as-imp
+         axioms i (.t) (.nil) t-neq-nil-proof))
        ;; I /= NIL, by modus ponens:
        (i-neq-nil-proof
         (theoremp-proof-modus-ponens
@@ -587,7 +588,8 @@
          booleanp-def-proof))
        ;; B = I ==> B /= NIL, by non-equality (from I /= NIL):
        (b-neq-nil-proof
-        (theoremp-proof-eq-neq-trans-imp axioms b i (.nil) i-neq-nil-proof)))
+        (theoremp-proof-eq-neq-trans-as-imp
+         axioms b i (.nil) i-neq-nil-proof)))
     ;; B /= NIL, by modus ponens:
     (theoremp-proof-modus-ponens
      axioms b-eq-i (form-not b-eq-nil) b-eq-i-proof b-neq-nil-proof)))
