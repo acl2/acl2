@@ -95,33 +95,33 @@
                           :some (span-to-rustc (token+span->span token.val))
                           :none (rustc-span-none)))
 
-(define rustc-token-after ((span rustc-spanp) (tp token-positionsp))
+(define rustc-token-after ((span rustc-spanp) (tp token-position-tablesp))
   :returns (token-span rustc-spanp)
   :short "The span of the first token at the end of a span or after it."
   (rustc-span-case span
                    :none (rustc-span-none)
                    :offsets (token-to-rustc-span (token-after span.hi tp))))
 
-(define rustc-token-before ((span rustc-spanp) (tp token-positionsp))
+(define rustc-token-before ((span rustc-spanp) (tp token-position-tablesp))
   :returns (token-span rustc-spanp)
   :short "The span of the last token at the start of a span or before it."
   (rustc-span-case span
                    :none (rustc-span-none)
                    :offsets (token-to-rustc-span (token-before span.lo tp))))
 
-(define rustc-token-at-start ((span rustc-spanp) (tp token-positionsp))
+(define rustc-token-at-start ((span rustc-spanp) (tp token-position-tablesp))
   :returns (token token+span-optionp)
   :short "The token that starts where a span starts, if any."
   (rustc-span-case span
                    :none (token+span-option-none)
                    :offsets (token-starting-at span.lo tp)))
 
-(define rustc-first-token ((span rustc-spanp) (tp token-positionsp))
+(define rustc-first-token ((span rustc-spanp) (tp token-position-tablesp))
   :returns (token-span rustc-spanp)
   :short "The span of the first token of a span."
   (rustc-token-after (rustc-span-start-point span) tp))
 
-(define rustc-last-token ((span rustc-spanp) (tp token-positionsp))
+(define rustc-last-token ((span rustc-spanp) (tp token-position-tablesp))
   :returns (token-span rustc-spanp)
   :short "The span of the last token of a span."
   (rustc-token-before (rustc-span-end-point span) tp))
@@ -145,7 +145,7 @@
   :short "The span of the character at an offset."
   (make-rustc-span-offsets :lo offset :hi (1+ (lnfix offset))))
 
-(define rustc-type-last-token ((span rustc-spanp) (tp token-positionsp))
+(define rustc-type-last-token ((span rustc-spanp) (tp token-position-tablesp))
   :returns (token-span rustc-spanp)
   :short "The span of the last token of a type, as rustc's parser reads it."
   :long
@@ -224,7 +224,7 @@
                               (coroutine-kind rustc-coroutine-kind-optionp)
                               (constness rustc-constp)
                               (next rustc-spanp)
-                              (tp token-positionsp))
+                              (tp token-position-tablesp))
   :returns (mv (new-ext rustc-externp)
                (new-safety rustc-safetyp)
                (new-coroutine-kind rustc-coroutine-kind-optionp)
@@ -283,7 +283,7 @@
 
 (define fill-fn-header ((header rustc-fn-headerp)
                         (fn-keyword rustc-spanp)
-                        (tp token-positionsp))
+                        (tp token-position-tablesp))
   :returns (new-header rustc-fn-headerp)
   :short "The spans of the qualifiers of a function,
           from the keyword @('fn')."
@@ -347,7 +347,7 @@
 (define fill-fn ((fn rustc-fnp)
                  (item-span rustc-spanp)
                  (ident rustc-identp)
-                 (tp token-positionsp))
+                 (tp token-position-tablesp))
   :returns (new-fn rustc-fnp)
   :short "The spans of a function, from those of its item."
   :long
@@ -403,7 +403,7 @@
            :span (rustc-span-fill sig.span
                                   (rustc-span-join item-span sig-hi))))))
 
-(define impl-keyword-span ((item-span rustc-spanp) (tp token-positionsp))
+(define impl-keyword-span ((item-span rustc-spanp) (tp token-position-tablesp))
   :returns (span rustc-spanp)
   :short "The span of the keyword @('impl') of an implementation:
           the first token of the item, or the next if that is @('unsafe')."
@@ -417,7 +417,7 @@
 
 (define fill-impl ((impl rustc-implp)
                    (item-span rustc-spanp)
-                   (tp token-positionsp))
+                   (tp token-position-tablesp))
   :returns (new-impl rustc-implp)
   :short "The spans of an implementation."
   :long
@@ -470,7 +470,7 @@
 
 (define fill-trait ((trait rustc-traitp)
                     (ident rustc-identp)
-                    (tp token-positionsp))
+                    (tp token-position-tablesp))
   :returns (new-trait rustc-traitp)
   :short "The spans of a trait."
   :long
@@ -501,7 +501,7 @@
 (define fill-ty-alias ((alias rustc-ty-aliasp)
                        (item-span rustc-spanp)
                        (ident rustc-identp)
-                       (tp token-positionsp))
+                       (tp token-position-tablesp))
   :returns (new-alias rustc-ty-aliasp)
   :short "The spans of a type alias."
   :long
@@ -563,7 +563,7 @@
 
 (define fill-static ((static rustc-static-itemp)
                      (ident rustc-identp)
-                     (tp token-positionsp))
+                     (tp token-position-tablesp))
   :returns (new-static rustc-static-itemp)
   :short "The span of the @('unsafe') or @('safe') of a static item:
           the token before @('static'),
@@ -581,7 +581,7 @@
 
 (define fill-foreign-mod ((mod rustc-foreign-modp)
                           (item-span rustc-spanp)
-                          (tp token-positionsp))
+                          (tp token-position-tablesp))
   :returns (new-mod rustc-foreign-modp)
   :short "The spans of the keywords of a block of @('extern'):
           its @('unsafe') is the first token of its item,
@@ -601,7 +601,7 @@
                        (attrs rustc-attribute-listp)
                        (ident rustc-identp)
                        (item-span rustc-spanp)
-                       (tp token-positionsp))
+                       (tp token-position-tablesp))
   :returns (new-kind rustc-mod-kindp)
   :short "The spans of a module written in its item."
   :long
@@ -638,7 +638,7 @@
                         (item-span rustc-spanp)
                         (ident rustc-identp)
                         (attrs rustc-attribute-listp)
-                        (tp token-positionsp))
+                        (tp token-position-tablesp))
   :returns (new-kind rustc-item-kindp)
   :short "The spans of the kind of an item, from those of the item."
   (b* ((name (rustc-ident->span ident)))
@@ -679,7 +679,7 @@
 (define fill-assoc-item-kind ((kind rustc-assoc-item-kindp)
                               (item-span rustc-spanp)
                               (ident rustc-identp)
-                              (tp token-positionsp))
+                              (tp token-position-tablesp))
   :returns (new-kind rustc-assoc-item-kindp)
   :short "The spans of the kind of an associated item."
   (rustc-assoc-item-kind-case
@@ -693,7 +693,7 @@
 (define fill-foreign-item-kind ((kind rustc-foreign-item-kindp)
                                 (item-span rustc-spanp)
                                 (ident rustc-identp)
-                                (tp token-positionsp))
+                                (tp token-position-tablesp))
   :returns (new-kind rustc-foreign-item-kindp)
   :short "The spans of the kind of a foreign item."
   (rustc-foreign-item-kind-case
@@ -711,7 +711,7 @@
 (define fill-crate-spans ((spans rustc-mod-spansp)
                           (attrs rustc-attribute-listp)
                           (items rustc-item-listp)
-                          (tp token-positionsp))
+                          (tp token-position-tablesp))
   :returns (new-spans rustc-mod-spansp)
   :short "The spans of the crate."
   :long
@@ -799,7 +799,7 @@
              :span (rustc-span-fill ty.span span)))
      :otherwise (rustc-ty-fix ty))))
 
-(define fill-self-param ((param rustc-paramp) (tp token-positionsp))
+(define fill-self-param ((param rustc-paramp) (tp token-position-tablesp))
   :returns (new-param rustc-paramp)
   :short "The spans of a @('self') parameter."
   :long
@@ -841,7 +841,7 @@
                       :pat (change-rustc-pat pat :kind new-pat-kind :span span)
                       :span span)))
 
-(define fill-unnamed-param ((param rustc-paramp) (tp token-positionsp))
+(define fill-unnamed-param ((param rustc-paramp) (tp token-position-tablesp))
   :returns (new-param rustc-paramp)
   :short "The spans of the pattern of a parameter without a name."
   :long
@@ -905,7 +905,7 @@
 
 (define fill-closure ((closure rustc-closurep)
                       (span rustc-spanp)
-                      (tp token-positionsp))
+                      (tp token-position-tablesp))
   :returns (new-closure rustc-closurep)
   :short "The spans of a closure, from the span of its expression."
   :long
@@ -972,7 +972,7 @@
      :fn-arg-span (rustc-span-fill closure.fn-arg-span
                                    (rustc-span-join next last)))))
 
-(define rustc-let-span ((kind rustc-expr-kindp) (tp token-positionsp))
+(define rustc-let-span ((kind rustc-expr-kindp) (tp token-position-tablesp))
   :returns (span rustc-spanp)
   :short "The span of @('let') in a condition, from the kind of its expression,
           or @(':none') for another kind."
@@ -989,7 +989,7 @@
 
 (define fill-expr-kind ((kind rustc-expr-kindp)
                         (span rustc-spanp)
-                        (tp token-positionsp))
+                        (tp token-position-tablesp))
   :returns (new-kind rustc-expr-kindp)
   :short "The spans of the kind of an expression,
           from the span of the expression."
@@ -1098,7 +1098,7 @@
 
 (define fill-segment-args ((args rustc-generic-args-optionp)
                            (name rustc-spanp)
-                           (tp token-positionsp))
+                           (tp token-position-tablesp))
   :returns (new-args rustc-generic-args-optionp)
   :short "The spans of parenthesized generic arguments."
   :long
@@ -1165,7 +1165,7 @@
 
 (define fill-restricted-visibility ((kind rustc-visibility-kindp)
                                     (span rustc-spanp)
-                                    (tp token-positionsp))
+                                    (tp token-position-tablesp))
   :returns (new-kind rustc-visibility-kindp)
   :short "The spans of the path of @('pub(crate)'), @('pub(self)'),
           or @('pub(super)'): that of the keyword,
@@ -1182,7 +1182,7 @@
                  (rustc-visibility-kind-fix kind))
    :otherwise (rustc-visibility-kind-fix kind)))
 
-(define fill-path-root ((path rustc-pathp) (tp token-positionsp))
+(define fill-path-root ((path rustc-pathp) (tp token-position-tablesp))
   :returns (new-path rustc-pathp)
   :short "The span of the segment @('{{root}}') of a path
           that starts with @('::')."
@@ -1217,7 +1217,7 @@
                               :span (rustc-span-start-point colons)))
                      (cdr segments)))))
 
-(define qself-close-span ((ty rustc-spanp) (tp token-positionsp))
+(define qself-close-span ((ty rustc-spanp) (tp token-position-tablesp))
   :returns (span rustc-spanp)
   :short "The span of the @('>') of a qualified self type without @('as')
           (rustc's @('parse_qpath'))."
@@ -1237,7 +1237,7 @@
                       (span->start (token+span->span after.val)))
                :none (rustc-span-of-character ty.hi)))))
 
-(define fill-use-tree ((tree rustc-use-treep) (tp token-positionsp))
+(define fill-use-tree ((tree rustc-use-treep) (tp token-position-tablesp))
   :returns (new-tree rustc-use-treep)
   :short "The spans of a @('use') tree."
   :long
@@ -1282,7 +1282,7 @@
 
 (define fill-bare-fn ((bare-fn rustc-bare-fn-typ)
                       (span rustc-spanp)
-                      (tp token-positionsp))
+                      (tp token-position-tablesp))
   :returns (new-bare-fn rustc-bare-fn-typ)
   :short "The spans of a function type, from the span of the type."
   :long
@@ -1334,7 +1334,7 @@
 
 (define fill-ty-kind ((kind rustc-ty-kindp)
                       (span rustc-spanp)
-                      (tp token-positionsp))
+                      (tp token-position-tablesp))
   :returns (new-kind rustc-ty-kindp)
   :short "The spans of the kind of a type, from the span of the type."
   :long
@@ -1361,7 +1361,7 @@
 
 (define fill-pat-kind ((kind rustc-pat-kindp)
                        (span rustc-spanp)
-                       (tp token-positionsp))
+                       (tp token-position-tablesp))
   :returns (new-kind rustc-pat-kindp)
   :short "The spans of the kind of a pattern, from the span of the pattern."
   :long
@@ -1409,7 +1409,7 @@
 ; Generic parameters, bounds, statements, and attributes.
 
 (define fill-generic-param ((param rustc-generic-paramp)
-                            (tp token-positionsp))
+                            (tp token-position-tablesp))
   :returns (new-param rustc-generic-paramp)
   :short "The spans of a generic parameter."
   :long
@@ -1439,7 +1439,7 @@
     (change-rustc-generic-param param :colon-span colon :kind kind)))
 
 (define fill-poly-trait-ref ((ref rustc-poly-trait-refp)
-                             (tp token-positionsp))
+                             (tp token-position-tablesp))
   :returns (new-ref rustc-poly-trait-refp)
   :short "The span of the @('?') of a bound:
           the token before its path
@@ -1464,7 +1464,7 @@
 
 (define fill-local-colon ((colon rustc-span-optionp)
                           (ty rustc-ty-optionp)
-                          (tp token-positionsp))
+                          (tp token-position-tablesp))
   :returns (new-colon rustc-span-optionp)
   :short "The span of the @(':') of a @('let') statement:
           the token before its type (rustc's @('parse_local'))."
@@ -1479,7 +1479,7 @@
           :none (rustc-span-option-fix colon))
    :none (rustc-span-option-none)))
 
-(define fill-attr-item ((item rustc-attr-itemp) (tp token-positionsp))
+(define fill-attr-item ((item rustc-attr-itemp) (tp token-position-tablesp))
   :returns (new-item rustc-attr-itemp)
   :short "The spans of the keyword @('unsafe') and of @('=') of an attribute."
   :long
@@ -1510,7 +1510,7 @@
 (make-event
  `(fty::deffold-map fill-spans
     :types ,*rustc-abstract-syntax-span-types*
-    :extra-args ((tp token-positionsp))
+    :extra-args ((tp token-position-tablesp))
     :override
     ((rustc-item
       (b* (((rustc-item x) rustc-item)

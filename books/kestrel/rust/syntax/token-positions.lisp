@@ -74,26 +74,26 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(fty::defprod token-positions
+(fty::defprod token-position-tables
   :short "Fixtype of the tables of the positions of the tokens
           of a source unit."
   ((at-start token+span-offset-alist)
    (at-end token+span-offset-alist)
    (after-end token+span-offset-alist)
    (before-start token+span-offset-alist))
-  :pred token-positionsp)
+  :pred token-position-tablesp)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define token-positions-add ((tokens token+span-listp)
                              (prev token+span-optionp)
-                             (tp token-positionsp))
-  :returns (new-tp token-positionsp)
+                             (tp token-position-tablesp))
+  :returns (new-tp token-position-tablesp)
   :short "Add tokens to the tables, after a token or none."
-  (b* (((when (endp tokens)) (token-positions-fix tp))
+  (b* (((when (endp tokens)) (token-position-tables-fix tp))
        (token (token+span-fix (car tokens)))
        (span (token+span->span token))
-       ((token-positions tp) tp)
+       ((token-position-tables tp) tp)
        (at-start (hons-acons (span->start span) token tp.at-start))
        (at-end (hons-acons (span->end span) token tp.at-end))
        ((mv after-end before-start)
@@ -106,34 +106,35 @@
          :none (mv tp.after-end tp.before-start))))
     (token-positions-add (cdr tokens)
                          (token+span-option-some token)
-                         (make-token-positions :at-start at-start
-                                               :at-end at-end
-                                               :after-end after-end
-                                               :before-start before-start))))
+                         (make-token-position-tables
+                          :at-start at-start
+                          :at-end at-end
+                          :after-end after-end
+                          :before-start before-start))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
 (define source-unit-token-positions ((unit source-unitp))
-  :returns (tp token-positionsp)
+  :returns (tp token-position-tablesp)
   :short "The tables of the positions of the tokens of a source unit."
   (token-positions-add (source-unit-tokens unit)
                        (token+span-option-none)
-                       (make-token-positions :at-start nil
-                                             :at-end nil
-                                             :after-end nil
-                                             :before-start nil)))
+                       (make-token-position-tables :at-start nil
+                                                   :at-end nil
+                                                   :after-end nil
+                                                   :before-start nil)))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define token-positions-free ((tp token-positionsp))
-  :returns (same-tp token-positionsp)
+(define token-positions-free ((tp token-position-tablesp))
+  :returns (same-tp token-position-tablesp)
   :short "Free the fast alists of the tables."
-  (b* (((token-positions tp) tp))
+  (b* (((token-position-tables tp) tp))
     (progn$ (fast-alist-free tp.at-start)
             (fast-alist-free tp.at-end)
             (fast-alist-free tp.after-end)
             (fast-alist-free tp.before-start)
-            (token-positions-fix tp))))
+            (token-position-tables-fix tp))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -149,17 +150,17 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define token-starting-at ((offset natp) (tp token-positionsp))
+(define token-starting-at ((offset natp) (tp token-position-tablesp))
   :returns (token token+span-optionp)
   :short "The token that starts at an offset, if any."
-  (token-positions-lookup offset (token-positions->at-start tp)))
+  (token-positions-lookup offset (token-position-tables->at-start tp)))
 
-(define token-ending-at ((offset natp) (tp token-positionsp))
+(define token-ending-at ((offset natp) (tp token-position-tablesp))
   :returns (token token+span-optionp)
   :short "The token that ends at an offset, if any."
-  (token-positions-lookup offset (token-positions->at-end tp)))
+  (token-positions-lookup offset (token-position-tables->at-end tp)))
 
-(define token-after ((offset natp) (tp token-positionsp))
+(define token-after ((offset natp) (tp token-position-tablesp))
   :returns (token token+span-optionp)
   :short "The first token that starts at an offset or after it,
           where the offset is the start or the end of a token."
@@ -168,9 +169,9 @@
      token
      :some token
      :none (token-positions-lookup offset
-                                   (token-positions->after-end tp)))))
+                                   (token-position-tables->after-end tp)))))
 
-(define token-before ((offset natp) (tp token-positionsp))
+(define token-before ((offset natp) (tp token-position-tablesp))
   :returns (token token+span-optionp)
   :short "The last token that ends at an offset or before it,
           where the offset is the start or the end of a token."
@@ -179,4 +180,4 @@
      token
      :some token
      :none (token-positions-lookup offset
-                                   (token-positions->before-start tp)))))
+                                   (token-position-tables->before-start tp)))))
