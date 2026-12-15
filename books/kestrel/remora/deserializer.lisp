@@ -86,7 +86,7 @@
     (xdoc::li
      "@(':unique') selects
       @('ProgBase TypeExp TypeParam NoInfo VName')
-      (aliased as @('UniqueProg').
+      (aliased as @('UniqueProg')).
       This AST instantiation is produced by [impl]'s uniquifier.
       Types are still source-level and type annotations are still empty,
       but type parameters are always atom type parameters,
