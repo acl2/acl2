@@ -3502,7 +3502,7 @@
                        nil ; rev-lexemes
                        0 ; paren-level
                        nil ; no-expandp
-                       nil ; directivep
+                       t ; directivep
                        ppstate
                        1000000000)) ; limit
        (lexemes (rev rev-lexemes))
