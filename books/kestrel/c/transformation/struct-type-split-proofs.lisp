@@ -745,23 +745,7 @@
           objdesign-of-var-when-stsp-compustate-splitp
           (:instance c::objdesign-kind-of-objdesign-of-var
                      (c::var var)
-                     (c::compst new-compst))))
-
-  (defruled compustate-has-var-with-type-p-when-stsp-compustate-splitp
-    (b* (((stsp-mapping mapping)))
-      (implies (and (stsp-compustate-splitp old-compst new-compst mapping)
-                    (not (equal (c::ident-fix var) mapping.old-name))
-                    (not (equal (c::ident-fix var) mapping.newl-name))
-                    (not (equal (c::ident-fix var) mapping.newr-name)))
-               (equal (c::compustate-has-var-with-type-p var type new-compst)
-                      (c::compustate-has-var-with-type-p var type old-compst))))
-    :enable c::compustate-has-var-with-type-p
-    :use (objdesign-of-var-when-stsp-compustate-splitp
-          (:instance read-object-when-stsp-compustate-splitp
-                     (type (c::type-of-value
-                            (c::read-object
-                             (c::objdesign-of-var var old-compst)
-                             old-compst)))))))
+                     (c::compst new-compst)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
