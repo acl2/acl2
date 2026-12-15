@@ -1005,7 +1005,7 @@
                    ;; # define name ( 1stparam , ... )
                    (reterr-msg :where (span->start span3)
                                :expected "a right parenthesis"
-                               :found (plexeme?-to-msg token2))))
+                               :found (plexeme?-to-msg token3))))
                (retok nil t ppstate)))
             ((plexeme?-identp token2) ; # define name ( 1stparam , param
              (b* ((param (plexeme-ident->ident token2))
@@ -4852,7 +4852,7 @@
                        (plexeme-case newline? :newline)))
           (reterr-msg :where (span->start span)
                       :expected "a new line"
-                      :found (plexeme?-to-msg ident?)))
+                      :found (plexeme?-to-msg newline?)))
          (info? (macro-lookup ident (ppstate->macros ppstate)))
          (condp (if ifdefp
                     (and info? t)
