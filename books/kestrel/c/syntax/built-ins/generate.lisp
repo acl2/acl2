@@ -763,8 +763,8 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "The types of built-ins are never
-     structures, unions, enumerations, arrays, or functions."))
+    "The types of built-ins are
+     the void, arithmetic, pointer, and unknown types listed here."))
   (type-case
    type
    :void "(type-void)"
@@ -786,17 +786,13 @@
    :doublec "(type-doublec)"
    :ldoublec "(type-ldoublec)"
    :bool "(type-bool)"
-   :struct (prog2$ (er hard? 'type-to-string "Unexpected ~x0." type) "")
-   :union (prog2$ (er hard? 'type-to-string "Unexpected ~x0." type) "")
-   :enum (prog2$ (er hard? 'type-to-string "Unexpected ~x0." type) "")
-   :array (prog2$ (er hard? 'type-to-string "Unexpected ~x0." type) "")
    :pointer (concatenate 'string
                          "(type-pointer " (type-to-string type.to) ")")
-   :function (prog2$ (er hard? 'type-to-string "Unexpected ~x0." type) "")
    :unknown "(type-unknown)"
    :unknown-builtin "(type-unknown-builtin)"
    :unknown-scalar "(type-unknown-scalar)"
-   :unknown-arithmetic "(type-unknown-arithmetic)"))
+   :unknown-arithmetic "(type-unknown-arithmetic)"
+   :otherwise (prog2$ (er hard? 'type-to-string "Unexpected ~x0." type) "")))
 
 (define types-to-strings ((types type-listp))
   :returns (strings string-listp)
