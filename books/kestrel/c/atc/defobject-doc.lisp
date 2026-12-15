@@ -61,7 +61,7 @@
       that returns the initial value of the object.")
 
     (xdoc::p
-     "Currently this macro only supports objects of integer array types,
+     "Currently this macro supports only integer and integer array types,
       but we plan to extend support to more types."))
 
    ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
