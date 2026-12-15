@@ -4582,7 +4582,7 @@
    :minus (b* ((pstate (print-astring "-" pstate))
                (pstate (print-hash-if/elif-expr expr.arg pstate)))
             pstate)
-   :bitnot (b* ((pstate (print-astring "!" pstate))
+   :bitnot (b* ((pstate (print-astring "~" pstate))
                 (pstate (print-hash-if/elif-expr expr.arg pstate)))
              pstate)
    :lognot (b* ((pstate (print-astring "!" pstate))
