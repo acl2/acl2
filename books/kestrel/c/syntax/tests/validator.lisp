@@ -3357,3 +3357,30 @@ void f(void) { a = (__intcap) p; p = (int *) e; c = a & 0xf; }
  "__intcap a;
 "
  :dialect (c::make-dialect :std (c::standard-c17) :clang t))
+
+;; The built-in functions that the CHERI fork of Clang adds,
+;; including ones whose names do not start with __builtin_.
+(test-valid
+ "void *f(void * __capability p, __intcap *q) {
+  __sync_fetch_and_add_cap(q, 1);
+  p = __builtin_cheri_bounds_set(p, 8);
+  return __builtin_cheri_global_data_get();
+}
+"
+ :dialect (c::make-dialect :std (c::standard-c17) :clang t :cheri t))
+
+;; Without CHERI extensions, they are not built-ins.
+(test-valid-fail
+ "void f(long *q) {
+  __sync_fetch_and_add_cap(q, 1);
+}
+"
+ :dialect (c::make-dialect :std (c::standard-c17) :clang t))
+
+;; Their arguments are checked against their prototypes, if any.
+(test-valid-fail
+ "void *f(void) {
+  return __builtin_cheri_global_data_get(0);
+}
+"
+ :dialect (c::make-dialect :std (c::standard-c17) :clang t :cheri t))

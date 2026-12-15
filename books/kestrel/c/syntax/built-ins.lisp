@@ -14,6 +14,7 @@
 (include-book "types")
 (include-book "built-ins/fixtypes")
 (include-book "built-ins/clang")
+(include-book "built-ins/cheri")
 
 ;; The generated book built-ins/gcc.lisp is licensed under the GPL,
 ;; unlike the rest of this library (see that book).
@@ -66,8 +67,19 @@
      and an unknown return type
      unless the compiler's table gives it reliably.")
    (xdoc::p
-    "To regenerate these books, e.g. to add a compiler release,
-     list the release in the script @('built-ins/prepare.sh') and run it:
+    "For CHERI, the built-in functions that the CHERI fork of Clang
+     adds to those of Clang are listed in @('*cheri-built-in-functions*'),
+     defined in the book @('built-ins/cheri.lisp').
+     This book is generated in the same way,
+     from the fork's tables at the commit listed at the start of the book.
+     In the types of these built-ins,
+     capability pointers are pointers,
+     and @('__intcap') is an unknown arithmetic type.")
+   (xdoc::p
+    "To regenerate these books,
+     e.g. to add a compiler release or to change the fork's commit,
+     list the release or the commit in the script @('built-ins/prepare.sh')
+     and run it:
      it fetches the compilers' tables
      and writes them as text files into a cache directory,
      as described in the comments of the script.
@@ -152,118 +164,6 @@
                  (built-in-var-list->name *gcc/clang-built-in-vars*))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(defval *cheri-built-in-functions*
-  :short "The list of functions built-in to CHERI."
-  :long
-  (xdoc::topstring-p
-   "This list contains all functions listed in [CHERI:Table 4.2],
-    correcting two apparent typos in that table:
-    the cause register functions are listed as
-    @('__builtin_cheri_cause.get') and @('__builtin_cheri_cause.set'),
-    which are not identifiers,
-    and @('__builtin_cheri_kernel_cap1_get') is listed twice,
-    where the second entry, for register @('$c28'),
-    must be @('__builtin_cheri_kernel_cap2_get').")
-  (list (built-in-fun "__builtin_memcap_length_set"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_memcap_length_get"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_memcap_bounds_set"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_memcap_base_increment"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_memcap_base_get"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_memcap_perms_and"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_memcap_perms_get"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_memcap_type_set"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_memcap_type_get"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_memcap_tag_get"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_memcap_sealed_get"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_memcap_tag_clear"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_memcap_seal"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_memcap_unseal"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_memcap_perms_check"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_memcap_type_check"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_memcap_offset_increment"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_memcap_offset_set"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_memcap_offset_get"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_memcap_program_counter_get"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_memcap_global_data_get"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_memcap_stack_get"
-                      (type-unknown)
-                      (type-params-unspecified))
-        ;; Listed as __builtin_cheri_cause.get in [CHERI:Table 4.2].
-        (built-in-fun "__builtin_cheri_cause_get"
-                      (type-unknown)
-                      (type-params-unspecified))
-        ;; Listed as __builtin_cheri_cause.set in [CHERI:Table 4.2].
-        (built-in-fun "__builtin_cheri_cause_set"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_cheri_invoke_data_cap_get"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_cheri_kernel_cap1_get"
-                      (type-unknown)
-                      (type-params-unspecified))
-        ;; Listed as __builtin_cheri_kernel_cap1_get in [CHERI:Table 4.2].
-        (built-in-fun "__builtin_cheri_kernel_cap2_get"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_cheri_kernel_code_cap_get"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_cheri_kernel_data_cap_get"
-                      (type-unknown)
-                      (type-params-unspecified))
-        (built-in-fun "__builtin_cheri_exception_program_counter_cap_get"
-                      (type-unknown)
-                      (type-params-unspecified)))
-  ///
-  (assert-event (built-in-fun-listp *cheri-built-in-functions*))
-  (assert-event (no-duplicatesp-equal
-                 (built-in-fun-list->name *cheri-built-in-functions*))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defval *gcc/clang-built-in-typedefs*
   :short "A partial list of @('typedef') names built-in to both GCC and Clang."
