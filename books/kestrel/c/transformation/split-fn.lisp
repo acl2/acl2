@@ -379,6 +379,7 @@
    (pointers typequal/attribspec-list-listp)
    (decls ident-param-declon-mapp)
    (by-value ident-setp)
+   (voidp booleanp)
    (split-point natp))
   :short "Transform a list of block items."
   :long
@@ -390,11 +391,15 @@
       compatible with their original declaration. When the split point is
       reached, @(tsee abstract-fn) is invoked to generate the new function with
       parameters derived from this parameter declaration map. The previous
-      function is truncated at this point, and a return statement added calling
-      the newly split-out function.")
+      function is truncated at this point, and a statement added calling the
+      newly split-out function.")
    (xdoc::p
      "The variables in @('by-value') are passed to the new function by value,
-      and the others by address."))
+      and the others by address.")
+   (xdoc::p
+     "The flag @('voidp') says whether the function returns @('void'). If it
+      does, the call is an expression statement, after which the function
+      returns. Otherwise, the call is in a @('return') statement."))
   :returns (mv (er? maybe-msgp)
                (new-fn fundefp)
                (truncated-items block-item-listp))
@@ -402,17 +407,16 @@
        ((reterr) (c$::irr-fundef) items)
        ((when (zp split-point))
         (b* (((mv idents new-fn)
-              (abstract-fn new-fn-name specs pointers items decls by-value)))
+              (abstract-fn new-fn-name specs pointers items decls by-value))
+             (call (make-expr-funcall
+                     :fun (make-expr-ident :ident new-fn-name :info nil)
+                     :args (split-fn-call-args idents by-value))))
           (retok new-fn
                  (list
                    (make-block-item-stmt
-                    :stmt
-                     (make-stmt-return
-                      :expr?
-                       (make-expr-funcall
-                         :fun (make-expr-ident :ident new-fn-name :info nil)
-                         :args (split-fn-call-args idents by-value))
-                      :info nil)
+                    :stmt (if voidp
+                              (make-stmt-expr :expr? call :info nil)
+                            (make-stmt-return :expr? call :info nil))
                     :info nil)))))
        ((when (endp items))
         (retmsg$ "Bad split point specifier"))
@@ -430,6 +434,7 @@
                                   pointers
                                   decls
                                   by-value
+                                  voidp
                                   (- split-point 1))))
     (retok new-fn
            (cons (first items)
@@ -482,13 +487,7 @@
       such as @('va_list') parameters,
       whose type may be an array type.
       We check the declared type, before adjustment,
-      as recorded by the validator.")
-   (xdoc::p
-     "A parameter without validation information
-      is not passed by value.
-      The input of @(tsee split-fn) is validated,
-      and the parameters that it generates
-      without validation information have pointer types."))
+      as recorded by the validator."))
   (b* (((param-declon param) param))
     (param-declor-case
      param.declor
@@ -567,6 +566,11 @@
    (split-point natp))
   :short "Transform a function definition, splitting it if matches the target
           identifier, or else leaving it untouched."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+     "The function definition to split must have validation information, from
+      which we find whether the function returns @('void')."))
   :returns (mv (er? maybe-msgp)
                (fundef1 fundefp)
                (fundef2 fundef-optionp))
@@ -588,6 +592,13 @@
        ((unless (and well-formedp
                      (equal target-fn fundef-name)))
         (retok (fundef-fix fundef) nil))
+       ((unless (type+uid-vinfop fundef.info))
+        (retmsg$ "The definition of ~x0 has no validation information."
+                 (ident->unwrap target-fn)))
+       (type (type+uid-vinfo->type fundef.info))
+       (voidp (and (type-case type :function)
+                   (b* ((ret (c$::type-function->ret type)))
+                     (type-case ret :void))))
        (by-value (split-fn-by-value-params params))
        ((erp new-fn truncated-items)
         (split-fn-block-item-list
@@ -597,6 +608,7 @@
          fundef.declor.pointers
          (param-declon-list-to-ident-param-declon-map params)
          by-value
+         voidp
          split-point))
        (er? (split-fn-check-by-value-params params truncated-items))
        ((when er?)

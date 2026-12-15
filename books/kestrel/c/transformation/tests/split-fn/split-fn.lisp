@@ -330,3 +330,39 @@ long last(long arr[], long n) {
 ")
 
   :with-output-off nil)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; A void function ends with a call of the new function, not a return of it.
+
+(acl2::must-succeed*
+  (c$::input-files :files '("test10.c")
+                   :const *old*)
+
+  (split-fn *old*
+            *new*
+            :target "show"
+            :new-fn "show_0"
+            :split-point 1)
+
+  (c$::output-files :const *new*
+                    :base-dir "new")
+
+  (assert-file-contents
+    :file "new/test10.c"
+    :content "void print(int);
+
+void show_0(int *i, int *n) {
+  while ((*i) < (*n)) {
+    print((*i));
+    (*i)++;
+  }
+}
+
+void show(int n) {
+  int i = 0;
+  show_0(&i, &n);
+}
+")
+
+  :with-output-off nil)

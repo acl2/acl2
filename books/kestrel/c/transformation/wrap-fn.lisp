@@ -278,7 +278,8 @@
    (target-name identp)
    (wrapper-name? ident-optionp)
    (blacklist ident-setp)
-   (specs decl-spec-listp))
+   (specs decl-spec-listp)
+   (type typep))
   :returns (mv (er? maybe-msgp)
                (foundp booleanp :rule-classes :type-prescription)
                (wrapper? fundef-optionp)
@@ -290,7 +291,12 @@
    (xdoc::p
      "If the @('foundp') return value is @('t') but @('wrapper?') is @('nil'),
       that means the declarator matched the target, but some aspect of it is
-      unsupported by the current implementation."))
+      unsupported by the current implementation.")
+   (xdoc::p
+     "The @('type') input is the type of the declared identifier, from the
+      validation information. The body of the wrapper calls the target
+      function. If the function returns @('void'), the call is an expression
+      statement; otherwise, it is in a @('return') statement."))
   (b* (((reterr) nil nil nil)
        ((unless (c$::ident-equiv (declor->ident declor) target-name))
         (retok nil nil nil))
@@ -320,17 +326,19 @@
         (retok nil nil nil))
        ((unless can-create-wrapperp)
         (retok t nil nil))
+       (call (make-expr-funcall
+               :fun (make-expr-ident :ident target-name)
+               :args (c$::ident-list-map-expr-ident idents)))
        (wrapper-body
          (make-comp-stmt
            :items
            (list
              (make-block-item-stmt
-               :stmt (make-stmt-return
-                       :expr? (make-expr-funcall
-                                :fun (make-expr-ident
-                                       :ident target-name)
-                                :args (c$::ident-list-map-expr-ident idents))))
-             ))))
+               :stmt (if (and (type-case type :function)
+                              (b* ((ret (c$::type-function->ret type)))
+                                (type-case ret :void)))
+                         (make-stmt-expr :expr? call)
+                       (make-stmt-return :expr? call)))))))
     (retok t
            (make-fundef
              :specs (c$::declor-spec-list-make-static specs)
@@ -375,11 +383,13 @@
         (retok nil nil nil))
        (declor (init-declor->declor (first init)))
        ((erp foundp wrapper? wrapper-name?$)
-        (declor-wrap-fn-add-wrapper-def declor
-                                         target-name
-                                         wrapper-name?
-                                         blacklist
-                                         specs))
+        (declor-wrap-fn-add-wrapper-def
+          declor
+          target-name
+          wrapper-name?
+          blacklist
+          specs
+          (c$::init-declor-vinfo->type (c$::init-declor->info (first init)))))
        ((unless foundp)
         (init-declor-list-wrap-fn-add-wrapper-def (rest init)
                                                 target-name
@@ -476,7 +486,8 @@
                                         target-name
                                         wrapper-name?
                                         blacklist
-                                        fundef.specs))
+                                        fundef.specs
+                                        (type+uid-vinfo->type fundef.info)))
        ((erp uid?)
         (b* (((reterr) nil)
              ((unless foundp)
@@ -489,6 +500,7 @@
     (retok uid?
            wrapper?
            wrapper-name?))
+  :guard-hints (("Goal" :in-theory (enable* c$::abstract-syntax-annop-rules)))
   ///
 
   (defret fundefp-of-fundef-wrap-fn-add-wrapper-def.wrapper?-under-iff
