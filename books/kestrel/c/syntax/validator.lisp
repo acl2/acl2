@@ -1413,20 +1413,24 @@
        (type1 (type-apconvert type-arg1))
        (type2 (type-apconvert type-arg2))
        ((when (and (type-case type1 :pointer)
-                   (4vl::may (type-integer-4p type2))))
+                   (or (type-some-unknownp type2)
+                       (4vl::must (type-integer-4p type2)))))
         (retok (type-pointer->to type1)))
        ((when (and (type-case type2 :pointer)
-                   (4vl::may (type-integer-4p type1))))
+                   (or (type-some-unknownp type1)
+                       (4vl::must (type-integer-4p type1)))))
         (retok (type-pointer->to type2)))
        ((when (and (or (type-case type1 :unknown-scalar) ; type1 could be
                        (type-case type1 :unknown)        ; pointer
                        (type-case type1 :unknown-builtin))
-                   (4vl::may (type-integer-4p type2))))
+                   (or (type-some-unknownp type2)
+                       (4vl::must (type-integer-4p type2)))))
         (retok (type-unknown)))
        ((when (and (or (type-case type2 :unknown-scalar) ; type2 could be
                        (type-case type2 :unknown)        ; pointer
                        (type-case type2 :unknown-builtin))
-                   (4vl::may (type-integer-4p type1))))
+                   (or (type-some-unknownp type1)
+                       (4vl::must (type-integer-4p type1)))))
         (retok (type-unknown))))
     (retmsg$ "In the array subscripting expression ~x0, ~
               the first sub-expression has type ~x1, ~
@@ -4585,7 +4589,8 @@
        :alignas-expr
        (b* (((erp new-expr type types vstate)
              (valid-const-expr align.expr vstate))
-            ((unless (4vl::may (type-integer-4p type)))
+            ((unless (or (type-some-unknownp type)
+                         (4vl::must (type-integer-4p type))))
              (retmsg$ "In the alignment specifier ~x0, ~
                        the argument has type ~x1."
                       (align-spec-fix align) type)))
@@ -5361,13 +5366,15 @@
              (valid-const-expr designor.index vstate))
             ((erp new-range? range?-type? range?-types vstate)
              (valid-const-expr-option designor.range? vstate))
-            ((unless (4vl::may (type-integer-4p index-type)))
+            ((unless (or (type-some-unknownp index-type)
+                         (4vl::must (type-integer-4p index-type))))
              (retmsg$ "The first or only index of the designator ~x0 ~
                        has type ~x1."
                       (designor-fix designor)
                       index-type))
             ((unless (or (not range?-type?)
-                         (4vl::may (type-integer-4p range?-type?))))
+                         (type-some-unknownp range?-type?)
+                         (4vl::must (type-integer-4p range?-type?))))
              (retmsg$ "The second index of the designator ~x0 ~
                        has type ~x1."
                       (designor-fix designor)
@@ -5820,7 +5827,8 @@
             ((erp new-expr? index-type? more-types vstate)
              (valid-expr-option dirdeclor.size? vstate))
             ((when (and index-type?
-                        (not (4vl::may (type-integer-4p index-type?)))))
+                        (not (or (type-some-unknownp index-type?)
+                                 (4vl::must (type-integer-4p index-type?))))))
              (retmsg$ "The index expression ~
                        of the direct declarator ~x0 ~
                        has type ~x1."
@@ -5857,7 +5865,8 @@
              (valid-dirdeclor dirdeclor.declor fundef-params-p type vstate))
             ((erp new-expr index-type more-types vstate)
              (valid-expr dirdeclor.size vstate))
-            ((unless (4vl::may (type-integer-4p index-type)))
+            ((unless (or (type-some-unknownp index-type)
+                         (4vl::must (type-integer-4p index-type))))
              (retmsg$ "The index expression ~
                        of the direct declarator ~x0 ~
                        has type ~x1."
@@ -5886,7 +5895,8 @@
              (valid-dirdeclor dirdeclor.declor fundef-params-p type vstate))
             ((erp new-expr index-type more-types vstate)
              (valid-expr dirdeclor.size vstate))
-            ((unless (4vl::may (type-integer-4p index-type)))
+            ((unless (or (type-some-unknownp index-type)
+                         (4vl::must (type-integer-4p index-type))))
              (retmsg$ "The index expression ~
                        of the direct declarator ~x0 ~
                        has type ~x1."
@@ -6132,7 +6142,8 @@
             ((erp new-size? index-type? more-types vstate)
              (valid-expr-option dirabsdeclor.size? vstate))
             ((when (and index-type?
-                        (not (4vl::may (type-integer-4p index-type?)))))
+                        (not (or (type-some-unknownp index-type?)
+                                 (4vl::must (type-integer-4p index-type?))))))
              (retmsg$ "The index expression ~
                        of the direct abstract declarator ~x0 ~
                        has type ~x1."
@@ -6170,7 +6181,8 @@
              (valid-dirabsdeclor-option dirabsdeclor.declor? type vstate))
             ((erp new-size index-type more-types vstate)
              (valid-expr dirabsdeclor.size vstate))
-            ((unless (4vl::may (type-integer-4p index-type)))
+            ((unless (or (type-some-unknownp index-type)
+                         (4vl::must (type-integer-4p index-type))))
              (retmsg$ "The index expression ~
                        of the direct abstract declarator ~x0 ~
                        has type ~x1."
@@ -6199,7 +6211,8 @@
              (valid-dirabsdeclor-option dirabsdeclor.declor? type vstate))
             ((erp new-size index-type more-types vstate)
              (valid-expr dirabsdeclor.size vstate))
-            ((unless (4vl::may (type-integer-4p index-type)))
+            ((unless (or (type-some-unknownp index-type)
+                         (4vl::must (type-integer-4p index-type))))
              (retmsg$ "The index expression ~
                        of the direct abstract declarator ~x0 ~
                        has type ~x1."
@@ -6831,7 +6844,8 @@
          ((erp new-expr? width-type? more-types vstate)
           (valid-const-expr-option structdeclor.expr? vstate))
          ((when (and width-type?
-                     (not (4vl::may (type-integer-4p width-type?)))))
+                     (not (or (type-some-unknownp width-type?)
+                              (4vl::must (type-integer-4p width-type?))))))
           (retmsg$ "The structure declarator ~x0 ~
                     has a width of type ~x1."
                    (struct-declor-fix structdeclor)
@@ -6981,7 +6995,8 @@
          ((erp new-value? type? types vstate)
           (valid-const-expr-option enumer.value? vstate))
          ((when (and type?
-                     (not (4vl::may (type-integer-4p type?)))))
+                     (not (or (type-some-unknownp type?)
+                              (4vl::must (type-integer-4p type?))))))
           (retmsg$ "The value of the numerator ~x0 has type ~x1."
                    (enumer-fix enumer) type?)))
       (retok (make-enumer :name enumer.name :value? new-value?) types vstate))
@@ -7033,7 +7048,8 @@
          ((statassert statassert) statassert)
          ((erp new-test type types vstate)
           (valid-const-expr statassert.test vstate))
-         ((unless (4vl::may (type-integer-4p type)))
+         ((unless (or (type-some-unknownp type)
+                      (4vl::must (type-integer-4p type))))
           (retmsg$ "The expression in the static assertion declaration ~x0 ~
                     has type ~x1."
                    (statassert-fix statassert)
@@ -7573,14 +7589,16 @@
        :casexpr
        (b* (((erp new-expr type types vstate)
              (valid-const-expr label.expr vstate))
-            ((unless (4vl::may (type-integer-4p type)))
+            ((unless (or (type-some-unknownp type)
+                         (4vl::must (type-integer-4p type))))
              (retmsg$ "The first or only 'case' expression ~
                        in the label ~x0 has type ~x1."
                       (label-fix label) type))
             ((erp new-range? type? more-types vstate)
              (valid-const-expr-option label.range? vstate))
             ((when (and type?
-                        (not (4vl::may (type-integer-4p type?)))))
+                        (not (or (type-some-unknownp type?)
+                                 (4vl::must (type-integer-4p type?))))))
              (retmsg$ "The second 'case' expression ~
                        in the label ~x0 has type ~x1."
                       (label-fix label) type?)))
@@ -7754,7 +7772,8 @@
        (b* ((vstate (vstate-push-scope vstate))
             ((erp new-target target-type target-types vstate)
              (valid-expr stmt.target vstate))
-            ((unless (4vl::may (type-integer-4p target-type)))
+            ((unless (or (type-some-unknownp target-type)
+                         (4vl::must (type-integer-4p target-type))))
              (retmsg$ "The target of the statement ~x0 has type ~x1."
                       (stmt-fix stmt) target-type))
             (vstate (vstate-push-scope vstate))
