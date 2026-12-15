@@ -1906,7 +1906,7 @@
     "This is similar to @(tsee gen-expr-thm),
      but it relaxes the equality of the initial computation states
      (which is a single @('compst') variable in that function)
-     to equivalent computation states.
+     to computation states related by @(tsee stsp-compustate-splitp).
      We plan to generalize @(tsee gen-expr-thm)
      so that it can be used for STS proof generation as well."))
   (b* ((old (expr-fix old))
@@ -1993,7 +1993,7 @@
     "This is similar to @(tsee gen-stmt-thm),
      but it relaxes the equality of the initial computation states
      (which is a single @('compst') variable in that function)
-     to equivalent computation states.
+     to computation states related by @(tsee stsp-compustate-splitp).
      We plan to generalize @(tsee gen-stmt-thm)
      so that it can be used for STS proof generation as well."))
   (b* ((old (stmt-fix old))
@@ -2073,7 +2073,7 @@
     "This is similar to @(tsee gen-block-item-thm),
      but it relaxes the equality of the initial computation states
      (which is a single @('compst') variable in that function)
-     to equivalent computation states.
+     to computation states related by @(tsee stsp-compustate-splitp).
      We plan to generalize @(tsee gen-block-item-thm)
      so that it can be used for STS proof generation as well."))
   (b* ((old (block-item-fix old))
@@ -2154,7 +2154,7 @@
     "This is similar to @(tsee gen-block-item-list-thm),
      but it relaxes the equality of the initial computation states
      (which is a single @('compst') variable in that function)
-     to equivalent computation states.
+     to computation states related by @(tsee stsp-compustate-splitp).
      We plan to generalize @(tsee gen-block-item-list-thm)
      so that it can be used for STS proof generation as well."))
   (b* ((old (block-item-list-fix old))
