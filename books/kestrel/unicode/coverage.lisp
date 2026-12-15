@@ -43,7 +43,7 @@
 
    (xdoc::h3 "What is modeled")
    (xdoc::p
-    "From [Unicode], Chapters 2 and 3:")
+    "From [Unicode], Chapters 2, 3 and 5:")
    (xdoc::ul
     (xdoc::li
      "Code points, surrogates and scalar values
@@ -101,6 +101,13 @@
       the book @('utf-8') connects the code points of this library
       to that library: see @(see utf-8).")
     (xdoc::li
+     "Binary order [Unicode, Section 5.17]:
+      the proofs that UTF-8 and UTF-32 order strings
+      as their code points are ordered,
+      and that UTF-16 does so for strings with no code point
+      above U+FFFF, with two strings that it orders otherwise:
+      see @(see binary-order).")
+    (xdoc::li
      "The cased characters [Unicode, D135]
       and the case-ignorable characters [Unicode, D136],
       with the proofs that the properties @('Cased') and @('Case_Ignorable')
@@ -118,12 +125,62 @@
       and toTitlecase of a string, at its word boundaries
       [Unicode, Section 3.13.2, R1 to R3, and Table 3-17]:
       see @(see case-conversions).
+      The proofs that the case mappings and foldings
+      change only cased characters,
+      and that toLowercase and toUppercase do not change their results,
+      with a string that toTitlecase changes twice:
+      see @(see case-conversion-properties).
       The properties @('Changes_When_Lowercased'),
       @('Changes_When_Uppercased'), @('Changes_When_Titlecased')
       and @('Changes_When_Casemapped'),
       with the proofs that they are what
       [Unicode, Section 3.13.4, D139 to D141 and D143] defines:
-      see @(see case-detection).")
+      see @(see case-detection).
+      The predicates isLowercase, isUppercase, isTitlecase,
+      isCasefolded and isCased of a string
+      [Unicode, Section 3.13.4, D139 to D143],
+      with the examples of [Unicode, Table 3-18]
+      and the proofs of how those properties decide them:
+      see @(see string-case-detection).")
+    (xdoc::li
+     "The case conversions of a string
+      tailored for Lithuanian, Turkish and Azerbaijani,
+      which are the lines of @('SpecialCasing.txt') with a language,
+      and the four casing contexts of those lines,
+      @('After_Soft_Dotted'), @('More_Above'),
+      @('Before_Dot') and @('After_I')
+      [Unicode, Section 3.13, and Table 3-17],
+      with the proofs that each conversion is the default one
+      on a string without the code points
+      that have a line for the language,
+      and that the conversions for Azerbaijani are those for Turkish:
+      see @(see tailored-case-conversions) and @(see casing-contexts).")
+    (xdoc::li
+     "The case conversions of [ICU4X]
+      that are not in the Unicode Standard:
+      the uppercase for Greek, the titlecase of the Dutch IJ,
+      the uppercase and the titlecase for Armenian
+      of U+0587 ARMENIAN SMALL LIGATURE ECH YIWN,
+      the titlecase of one segment of text with its two options,
+      which in Turkish and Azerbaijani keeps the dot above a capital I
+      at the start of the segment where the Unicode Standard removes it,
+      and the case closure of a code point and of a string,
+      with the proofs that the uppercase for Greek
+      of a string without Greek letters is its default uppercase,
+      and that the case closure of a code point
+      has the other code points with the same simple case folding:
+      see @(see icu-case-conversions).")
+    (xdoc::li
+     "The aliases of the properties and of their values,
+      which are the lines of @('PropertyAliases.txt')
+      and @('PropertyValueAliases.txt') [UAX #44, Section 5.8],
+      and the loose matching of symbolic values
+      [UAX #44, Section 5.9.3, rule UAX44-LM3],
+      with the proofs that every alias of a property,
+      and every alias of a value of a property,
+      finds its own line under the loose matching,
+      and that five aliases of values start with @('is'):
+      see @(see property-aliases).")
     (xdoc::li
      "The simple and full case foldings,
       @('Simple_Case_Folding') and @('Case_Folding'),
@@ -134,6 +191,20 @@
       and that the case mappings of a character fold as the character does,
       except for U+0131:
       see @(see case-folding).
+      The case foldings for Turkic languages,
+      which are the lines of @('CaseFolding.txt') with the status @('T'),
+      with the proofs that they are the default ones
+      but for U+0049 and U+0130,
+      and that folding a folded string does not change it:
+      see @(see turkic-case-folding).
+      The comparison of strings by the simple uppercase mapping
+      followed by the simple lowercase mapping,
+      which is not in the Unicode Standard,
+      with the proof that it makes the same strings equal
+      as the simple case folding
+      when the strings have none of five code points,
+      or of six in Unicode 18.0.0:
+      see @(see case-folding-by-case-mappings).
       The property @('Changes_When_Casefolded'),
       with the proof that it is what
       [Unicode, Section 3.13.4, D142] defines:
@@ -258,7 +329,10 @@
       proved for all but six code points;
       and two pairs of canonically equivalent texts
       that are not displayed in canonically equivalent ways,
-      one by the levels and one by rule L4:
+      one by the levels and one by rule L4;
+      and the proof that the replacement of a code point
+      by its @('Bidi_Mirroring_Glyph') commutes with
+      canonical decomposition, but for nine code points:
       see @(see bidi-canonical-equivalence)."))
    (xdoc::p
     "From [UAX #31], Unicode Identifiers and Syntax:")
@@ -296,6 +370,60 @@
      "The @('Pattern_White_Space') and @('Pattern_Syntax') properties:
       see @(see pattern-white-space) and @(see pattern-syntax).")
     (xdoc::li
+     "The identifier syntax with its three lexical classes,
+      @('Start'), @('Continue') and @('Medial') [UAX #31, UAX31-D1],
+      for any classes,
+      with the proof that the recognizer accepts
+      exactly what the grammar derives;
+      the default classes and those of
+      @('ID_Start') and @('ID_Continue'),
+      with the identifiers that these two properties define;
+      profiles as additions to the classes and removals from them
+      [UAX #31, UAX31-R1-1 and UAX31-R1-2];
+      the optional characters [UAX #31, Tables 3, 3a and 3b];
+      the Mathematical Compatibility Notation Profile
+      and the Default Ignorable Exclusion Profile
+      [UAX #31, Sections 7.1 and 7.3]:
+      see @(see identifier-syntax) and @(see identifier-profiles).")
+    (xdoc::li
+     "Immutable identifiers [UAX #31, UAX31-R2-1],
+      with the proof that they are the same in every supported version,
+      and the numbers of the table of [UAX #31, Section 3]
+      that compares them with the default identifiers
+      and with the names of XML:
+      see @(see immutable-identifiers).")
+    (xdoc::li
+     "The three classes of the characters of white space
+      [UAX #31, UAX31-R3a-1];
+      the check that the characters of identifiers, of white space
+      and of syntax are disjoint [UAX #31, UAX31-R3b-1],
+      with the profile for the syntax
+      that goes with the mathematical profile;
+      and operators as identifiers [UAX #31, UAX31-R3c-1]:
+      see @(see whitespace-and-syntax).")
+    (xdoc::li
+     "The comparison of identifiers:
+      equivalent identifiers under a normalization form
+      and under case folding [UAX #31, UAX31-R4 and UAX31-R5],
+      and the identifiers that are allowed
+      when the others are filtered out
+      [UAX #31, UAX31-R6 and UAX31-R7],
+      with what the notes of the last two requirements
+      give and do not give:
+      see @(see identifier-comparison).")
+    (xdoc::li
+     "The closure of the default identifiers under the case operations
+      [UAX #31, Section 5.1.3, Figure 6],
+      and the examples of code points for which
+      the reverse of the closure under normalization fails
+      [UAX #31, Section 5.1.3, Figure 7 and Table 8]:
+      see @(see identifier-case-closure)
+      and @(see reverse-normalization-closure).")
+    (xdoc::li
+     "Hashtag identifiers and their comparison
+      [UAX #31, UAX31-D2 and UAX31-R8-1]:
+      see @(see hashtag-identifiers).")
+    (xdoc::li
      "The Recommended scripts [UAX #31, Table 5],
       which the restriction levels of [UTS #39] use:
       see @(tsee recommended-scripts)."))
@@ -330,6 +458,59 @@
       with texts where it does not hold;
       and a text whose words are not those of its NFD:
       see @(see word-boundaries-and-grapheme-clusters).")
+    (xdoc::li
+     "The @('Sentence_Break') property [UAX #29, Table 4],
+      with the proofs that give the code points of each of its values
+      in terms of other properties:
+      for eleven values, as the table describes them;
+      for @('Format'), @('OLetter') and @('Numeric'),
+      with the differences from the table that the file
+      of the Unicode Character Database has:
+      see @(see sentence-break-property)
+      and @(see sentence-break-derivation).")
+    (xdoc::li
+     "The rules for the sentence boundaries [UAX #29, Section 5.1.1],
+      and the sentences of a text,
+      with the proofs that no sentence is empty,
+      that the sentences put together are the text,
+      that the sentences are the pieces
+      between the positions whose rules make a boundary,
+      and that a text without paragraph separators
+      and sentence terminators is one sentence:
+      see @(see sentence-boundaries).
+      The texts of [UAX #29, Figures 3 and 4] are examples.")
+    (xdoc::li
+     "The statement of [UAX #29, Section 6.1]
+      that the other default boundary specifications
+      never break within grapheme clusters,
+      for the sentence boundaries:
+      proved for the legacy grapheme clusters
+      except where rule GB9 or GB11 applies,
+      and for the extended ones
+      except where rule GB9, GB9a, GB9b or GB11 applies,
+      or rule GB9c in Unicode 18.0.0,
+      with texts where it does not hold;
+      and a text with a sentence boundary inside a word,
+      which a note of [UAX #29, Section 5.1.1] says can happen:
+      see @(see sentence-boundaries-and-other-segments).")
+    (xdoc::li
+     "The rules of the Unicode Line Breaking Algorithm
+      [UAX #14, Section 6], LB1 to LB31, without tailoring,
+      in the form of each supported version,
+      and the break opportunities and the mandatory breaks of a text,
+      with the proofs that the mandatory breaks inside a text
+      are after the hard line breaks,
+      that the rules treat the combining marks
+      as rules LB9 and LB10 say,
+      and that, as [UAX #14, Section 6.1] requires of all implementations,
+      no break is allowed after @('WJ'), @('GL') and @('ZWJ'),
+      nor before @('SP') and @('ZW') except after a hard line break:
+      see @(see line-breaking).
+      The texts of [UAX #14, rules LB25 and LB30] are examples,
+      and so are texts with a break opportunity
+      inside a grapheme cluster,
+      which [UAX #14, Section 8.2, Example 6] says the rules allow:
+      see @(see line-breaks-and-grapheme-clusters).")
     (xdoc::li
      "The @('Grapheme_Cluster_Break') property [UAX #29, Table 2],
       checked against the descriptions of that table,
@@ -407,7 +588,18 @@
       from @('East_Asian_Width'),
       the class @('AI') of @('Line_Break') [UAX #14]
       and other properties:
-      see @(see display-width) and @(see line-break-ambiguous)."))
+      see @(see display-width) and @(see line-break-ambiguous).
+      The widths of strings, which that library computes
+      with rules of its own for some sequences of characters,
+      such as emoji sequences and the ligatures of seven scripts,
+      and which use the groups @('Alef') and @('Lam')
+      of @('Joining_Group'):
+      see @(see display-width-of-strings)
+      and @(see joining-group-alef-and-lam).
+      The classes @('NU') and @('QU') of @('Line_Break'),
+      with which [UAX #29, Table 4] describes
+      two values of @('Sentence_Break'):
+      see @(see line-break-numeric-and-quotation)."))
    (xdoc::p
     "From [UAX #44], the Unicode Character Database,
      the following properties, each for every supported version:")
@@ -425,6 +617,11 @@
       and the four quick check properties,
       which are part of @(see normalization) and @(see quick-check).")
     (xdoc::li
+     "@('Composition_Exclusion') [UAX #44, Table 9],
+      with the proof that @('Full_Composition_Exclusion')
+      is derived from it as [UAX #44, Section 5.1] says:
+      see @(see composition-exclusions).")
+    (xdoc::li
      "@('Decomposition_Type') [UAX #44, Table 14],
       with its eighteen values,
       of which sixteen are the kinds of compatibility mapping.
@@ -438,7 +635,11 @@
       @('Deprecated') and @('Prepended_Concatenation_Mark'):
       see @(see default-ignorable), @(see variation-selectors),
       @(see join-controls), @(see noncharacters),
-      @(see deprecated) and @(see prepended-concatenation-marks).")
+      @(see deprecated) and @(see prepended-concatenation-marks).
+      @('Other_Default_Ignorable_Code_Point'),
+      with the proof that @('Default_Ignorable_Code_Point')
+      is what @('DerivedCoreProperties.txt') derives it from:
+      see @(see default-ignorable-derivation).")
     (xdoc::li
      "@('Bidi_Control') and @('Bidi_Class') [UAX #9, Table 4]:
       see @(see bidi-controls), which has the explicit directional
@@ -511,6 +712,8 @@
      "@('Grapheme_Extend'), with @('Other_Grapheme_Extend')
       and the proof that it is what @('DerivedCoreProperties.txt')
       derives it from: see @(see grapheme-extend).
+      @('Grapheme_Base'), with the proof that it is
+      what that file derives it from: see @(see grapheme-base).
       @('Indic_Conjunct_Break'),
       with the proof that it is what [UAX #44] derives it from
       in each supported version:
@@ -529,7 +732,181 @@
       that no code point is both lowercase and uppercase,
       and that every cased character is alphabetic:
       see @(see alphabetic), @(see lowercase) and @(see uppercase).
-      @('Cased') and @('Case_Ignorable'), as said above."))
+      @('Cased') and @('Case_Ignorable'), as said above.")
+    (xdoc::li
+     "@('Soft_Dotted'), which the casing context
+      @('After_Soft_Dotted') uses,
+      with the proofs that a character that has it
+      has the combining class 0 and has @('Lowercase'):
+      see @(see soft-dotted).
+      @('Ideographic'), with the proof that, in the supported versions,
+      a code point that is assigned keeps or lacks the property
+      in the later versions:
+      see @(see ideographic).")
+    (xdoc::li
+     "@('Unified_Ideograph'), with the proofs that
+      a character that has it has @('Ideographic')
+      and has no decomposition mapping,
+      and that an ideographic character that has a mapping
+      is mapped to one character that has it:
+      see @(see ideographic) and @(see ideograph-decompositions).
+      @('Radical'), @('IDS_Unary_Operator'), @('IDS_Binary_Operator')
+      and @('IDS_Trinary_Operator'),
+      with the proof that no code point has two of the four,
+      or one of them and @('Ideographic'):
+      see @(see ideographic-description).")
+    (xdoc::li
+     "@('ASCII_Hex_Digit') and @('Hex_Digit'),
+      with the proof that the second is the first
+      and the code points whose @('Decomposition_Type') is @('Wide')
+      and whose mapping is a code point of the first:
+      see @(see hex-digits) and @(see hex-digit-relations).")
+    (xdoc::li
+     "@('Dash'), @('Hyphen'), @('Quotation_Mark'),
+      @('Terminal_Punctuation') and @('Sentence_Terminal'),
+      with the proofs of how they relate
+      to each other and to the @('General_Category'):
+      see @(see punctuation-properties).
+      @('Diacritic') and @('Extender'):
+      see @(see diacritics-and-extenders).")
+    (xdoc::li
+     "@('Math'), with @('Other_Math')
+      and the proof that it is what @('DerivedCoreProperties.txt')
+      derives it from: see @(see math).")
+    (xdoc::li
+     "@('Logical_Order_Exception'),
+      with the proof that its code points are letters of four scripts:
+      see @(see logical-order-exception).
+      @('Modifier_Combining_Mark'),
+      with the proofs that its code points are nonspacing marks
+      whose combining class is 220 or 230
+      and whose script is @('Arabic') or @('Inherited'):
+      see @(see modifier-combining-marks).")
+    (xdoc::li
+     "@('Joining_Group') [UAX #44, Table 9],
+      with the proof that a code point
+      that is join-causing or transparent is in no joining group:
+      see @(see joining-group-property).")
+    (xdoc::li
+     "@('Line_Break') [UAX #44, Table 9],
+      which gives the classes of [UAX #14]:
+      see @(see line-break-property),
+      and @(see line-breaking) for the algorithm.")
+    (xdoc::li
+     "@('Vertical_Orientation') [UAX #44, Table 9],
+      with the orientation of a grapheme cluster
+      [UAX #50, Section 3.2.1]:
+      see @(see vertical-orientation-property).")
+    (xdoc::li
+     "@('Grapheme_Link') [UAX #44, Table 9], which is deprecated,
+      with the proof that its code points are those
+      whose @('Canonical_Combining_Class') is 9:
+      see @(see grapheme-link)."))
+   (xdoc::p
+    "With the properties of case, which are listed above,
+     and the emoji properties, which are listed with [UTS #51] below,
+     the library has every binary property of [UAX #44, Table 9],
+     in its revision for Unicode 18.0.0, except six:
+     @('kEH_NoMirror') and @('kEH_NoRotate'),
+     which are properties of the Egyptian hieroglyphs;
+     and four that are deprecated,
+     @('Expands_On_NFC'), @('Expands_On_NFD'),
+     @('Expands_On_NFKC') and @('Expands_On_NFKD').")
+   (xdoc::p
+    "From [ICU], six properties of the ICU library
+     that are not properties of Unicode,
+     each for every supported version:")
+   (xdoc::ul
+    (xdoc::li
+     "@('Case_Sensitive'),
+      with the proof that its code points are those that a case mapping
+      or a case folding changes
+      and those that such a mapping maps a code point to:
+      see @(see case-sensitive).")
+    (xdoc::li
+     "@('Segment_Starter'),
+      with the proof that its code points are the starters
+      that no canonical decomposition has after its first code point,
+      and that none of them composes with a code point before it:
+      see @(see segment-starters).")
+    (xdoc::li
+     "@('NFD_Inert'), @('NFC_Inert'), @('NFKD_Inert') and @('NFKC_Inert'),
+      with the proofs that NFD and NFKD normalize apart
+      what is before and what is after a code point
+      that is inert under them,
+      that NFC and NFKC normalize apart what is before one,
+      and that the code points that are inert under NFKD and NFKC
+      are the inert code points of this library:
+      see @(see inert-under-normalization-forms)."))
+   (xdoc::p
+    "From [UTS #18], Unicode Regular Expressions,
+     the sets of characters and the relations on text
+     that its requirements are about,
+     and not the syntax of regular expressions nor their matching:")
+   (xdoc::ul
+    (xdoc::li
+     "The properties that [UTS #18, RL1.2] asks for at least.
+      The @('General_Category'), @('Script'), @('Script_Extensions'),
+      @('Alphabetic'), @('Uppercase'), @('Lowercase'), @('White_Space'),
+      @('Noncharacter_Code_Point')
+      and @('Default_Ignorable_Code_Point') properties
+      are properties of this library.
+      Of the three that [UTS #18, Section 1.2.5] defines,
+      @('Assigned') is @(tsee assigned-p),
+      @('Any') is every code point,
+      and @('ASCII') is the code points from U+0000 to U+007F.")
+    (xdoc::li
+     "The compatibility properties [UTS #18, RL1.2a and Annex C],
+      in the Standard and in the POSIX Compatible variants,
+      with the proofs that both variants have the relations
+      that [POSIX] requires among its classes,
+      and that among the ASCII characters the second variant
+      is the classes of the POSIX locale:
+      see @(see compatibility-properties),
+      @(see compatibility-property-relations)
+      and @(tsee compatibility-property-ascii-ranges).
+      How the property @('word') differs from @('ID_Continue'):
+      see @(see compatibility-properties-and-other-properties).")
+    (xdoc::li
+     "The union, the intersection and the difference
+      of sets of code points [UTS #18, RL1.3],
+      and the complement:
+      see @(see range-operations).")
+    (xdoc::li
+     "The class of the word characters
+      of the simple word boundaries [UTS #18, RL1.4]:
+      see @(tsee simple-word-character-p).")
+    (xdoc::li
+     "The simple loose matches [UTS #18, RL1.5]:
+      the code points that match a code point without regard to case,
+      the strings that match, the closure of a set under case,
+      and which of the compatibility properties are closed:
+      see @(see simple-loose-matches)
+      and @(see simple-case-closed-properties).
+      The example of [UTS #18, Section 1.5],
+      a set of 133 code points whose closure has 140,
+      is a theorem for the supported versions.")
+    (xdoc::li
+     "The newline sequences and the logical lines
+      [UTS #18, Section 1.6]:
+      see @(see line-boundaries).")
+    (xdoc::li
+     "What the requirements of Level 2 refer to in the Unicode Standard:
+      canonical equivalence [UTS #18, RL2.1]
+      (see @(tsee canonical-equivalent-p));
+      the extended grapheme clusters and their boundaries
+      [UTS #18, RL2.2]
+      (see @(see grapheme-cluster-boundaries));
+      the default word boundaries [UTS #18, RL2.3]
+      (see @(see word-boundaries));
+      the full default case folding [UTS #18, RL2.4]
+      (see @(tsee to-casefold));
+      the names of the characters, their aliases
+      and the named sequences, with the loose matching of names
+      [UTS #18, RL2.5]
+      (see @(see names), @(see name-aliases) and @(see named-sequences));
+      and the properties of [UTS #18, RL2.7] except three,
+      which are listed under `What is not modeled' below."))
    (xdoc::p
     "From [UTS #39], Unicode Security Mechanisms:")
    (xdoc::ul
@@ -614,7 +991,23 @@
       is proved to be enough for a chunk to be visibly mixed-script,
       and the three chunks that the specification gives
       as visibly mixed-script are proved to be so:
-      see @(see visibly-mixed-script-chunks)."))
+      see @(see visibly-mixed-script-chunks).")
+    (xdoc::li
+     "The General Security Profile for the identifiers of source code
+      [UTS #55, Section 5.1.3],
+      which allows the join controls where the conditions of
+      [UTS #39, Section 3.1.1] allow them.
+      It is a predicate with a quantifier, which is not executable,
+      with conditions that can be evaluated and are enough,
+      the proof that it has every string
+      of the General Security Profile for Identifiers,
+      and the examples of the specification:
+      see @(see source-code-security-profile).")
+    (xdoc::li
+     "The check of the extent of block comments
+      [UTS #55, Section 5.1.5],
+      with the two examples of the specification:
+      see @(see block-comment-extent)."))
    (xdoc::p
     "From [UTS #51], Unicode Emoji:")
    (xdoc::ul
@@ -631,11 +1024,43 @@
       with the proofs that every emoji core sequence,
       every emoji tag sequence and every RGI emoji
       is one extended grapheme cluster:
-      see @(see emoji-sequences)."))
+      see @(see emoji-sequences).")
+    (xdoc::li
+     "The emoji that are fully qualified, minimally qualified
+      and unqualified [UTS #51, ED-17a to ED-19],
+      with the proof that every RGI emoji is fully qualified,
+      checked against every line of the file @('emoji-test.txt')
+      of each supported version:
+      see @(see emoji-qualification)."))
    (xdoc::p
     "From [UTS #46], Unicode IDNA Compatibility Processing,
-     and from [RFC 5892] and [RFC 5893], to which it refers:")
+     and from [RFC 3492], [RFC 5892] and [RFC 5893], to which it refers:")
    (xdoc::ul
+    (xdoc::li
+     "The IDNA Mapping Table [UTS #46, Section 5],
+      whose Mapping is the base mapping of [UTS #46, Section 6, Step 1],
+      which the generator of the data books checks on the data files,
+      with the proof that only the code points
+      whose Status is @('disallowed')
+      change Status or Mapping from one supported version to a later one:
+      see @(see idna-mapping-table).")
+    (xdoc::li
+     "Punycode [RFC 3492], with integers of any size:
+      see @(see punycode).")
+    (xdoc::li
+     "The processing of [UTS #46, Section 4],
+      with all its options and its validity criteria [Section 4.1],
+      ToASCII [Section 4.2] and ToUnicode [Section 4.3],
+      which Section 4.4 also makes the preprocessing for IDNA2008,
+      the version of IDNA of [RFC 5892] and [RFC 5893],
+      checked against every line of the test file @('IdnaTestV2.txt')
+      of each supported version, but two codes of some lines,
+      which Section 4 does not give them
+      (see @(see idna-test-file)),
+      with the proof that the option @('IgnoreInvalidPunycode')
+      changes neither the output nor whether there is an error
+      (see @(see idna-ignore-invalid-punycode)):
+      see @(see idna-processing).")
     (xdoc::li
      "The Bidi Rule for a label of a domain name
       [RFC 5893, Section 2],
@@ -663,6 +1088,34 @@
      "The rules CONTEXTJ for the joining controls in a label
       [RFC 5892, Appendix A.1 and A.2]:
       see @(see contextj)."))
+   (xdoc::p
+    "From [UTS #10], the Unicode Collation Algorithm:")
+   (xdoc::ul
+    (xdoc::li
+     "The Default Unicode Collation Element Table (DUCET)
+      [UTS #10, Sections 6 and 12.1],
+      with the checks of the well-formedness conditions
+      of [UTS #10, Section 5] on it,
+      and of its consistency with canonical equivalence:
+      see @(see ducet).")
+    (xdoc::li
+     "The main algorithm [UTS #10, Section 7]:
+      the collation elements of a string,
+      with the longest contiguous and the discontiguous matches
+      of the contractions [UTS #10, Section 7.2]
+      and the implicit weights [UTS #10, Section 10.1];
+      the options Non-ignorable, Blanked and Shifted
+      for the variable collation elements [UTS #10, Section 4];
+      the sort keys, with a maximum level,
+      the identical level [UTS #10, Section 7.3, S3.10]
+      and the backward secondary weights [UTS #10, Section 3.8.1];
+      and the comparison of sort keys [UTS #10, Section 7.4];
+      checked against every line of the conformance test
+      of each supported version [UTS #10, Section 12.2],
+      with the proofs that the comparison of sort keys is a total order,
+      that canonical equivalents compare as equal,
+      and that with the identical level only they do:
+      see @(see collation)."))
    (xdoc::p
     "Relations between these properties
      are proved in @(see property-relations).")
@@ -763,7 +1216,16 @@
       (see @(see bidi-mirrored-of-canonical-decomposition)).")
     (xdoc::li
      "Identifier Stability, for the identifiers of @(see xid):
-      an identifier of a version is an identifier of every later version.")
+      an identifier of a version is an identifier of every later version.
+      The same is proved for the identifiers of
+      @('ID_Start') and @('ID_Continue') (see @(tsee id-identifier-p)),
+      for those of three profiles
+      (see @(see identifier-profiles-across-versions))
+      and for the operators (see @(see operator-identifier-theorems));
+      immutable identifiers are the same in every supported version
+      (see @(see immutable-identifiers-across-versions)).
+      It does not hold for hashtag identifiers:
+      see @(see hashtag-identifiers-across-versions).")
     (xdoc::li
      "Case Folding Stability:
       toCasefold of the NFKC form of a string of assigned characters,
@@ -844,14 +1306,21 @@
      "From [Unicode] and [UAX #44]:
       the named sequences whose names are provisional
       (file @('NamedSequencesProv.txt'));
-      the case foldings for Turkic languages,
-      which are the lines of @('CaseFolding.txt') with the status @('T');
-      the predicates on strings of [Unicode, Section 3.13.4],
-      of which the library has the properties of code points;
-      the case mappings tailored for a language,
-      which are the lines of @('SpecialCasing.txt') with a language;
-      the properties other than @('Joining_Type')
-      that describe how characters join, such as @('Joining_Group');
+      the tailorings of the case conversions
+      that are not in @('SpecialCasing.txt'),
+      such as the uppercase of Greek without its accents,
+      for which [Unicode, Section 3.13] refers
+      to the Common Locale Data Repository;
+      the Ideographic Description Sequences
+      [Unicode, Section 18.2],
+      of which the library has the properties of their characters
+      and not the sequences;
+      the Arabic Mark Transient Reordering Algorithm [UAX #53],
+      of which the library has
+      the property @('Modifier_Combining_Mark');
+      the @('Indic_Positional_Category') property,
+      to which [Unicode, Section 4.3.1] relates
+      @('Logical_Order_Exception');
       and every property that is not named
       under `What is modeled' above.")
     (xdoc::li
@@ -859,19 +1328,43 @@
       the conversion between two encoding forms
       directly from code units to code units [Unicode, D93].")
     (xdoc::li
+     "From [Unicode], Chapter 5:
+      the two routines of [Unicode, Sections 5.17.1 and 5.17.2],
+      which compare UTF-8 strings in the order of UTF-16
+      and UTF-16 strings in the order of the code points,
+      and which encoding schemes sort byte by byte
+      in the order of the code points [Unicode, Section 5.17].")
+    (xdoc::li
      "From [UAX #15]:
       the sets of the code points that are stable under each form
       [UAX #15, Section 9.1],
       of which the library has a subset that is common to the four.")
     (xdoc::li
      "From [UAX #31]:
-      predicates for the identifiers
-      that @('ID_Start') and @('ID_Continue') define,
-      and for those of the profile for mathematical notation:
-      the library has the properties,
-      and a predicate only for the identifiers
-      of @('XID_Start') and @('XID_Continue');
-      and the other profiles and requirements of that annex.")
+      the Emoji Profile [UAX #31, Section 7.2],
+      whose classes have sequences of code points
+      where the classes of this library have code points
+      (the library has the set of emoji that the profile adds:
+      see @(tsee rgi-emoji-p));
+      the places where a language should allow
+      the ignorable format controls
+      [UAX #31, Section 4.1.3, UAX31-I1 to UAX31-I3]
+      and the advice on required spaces [UAX #31, Section 4.1.2],
+      which are about the syntax of a language;
+      the syntax of patterns [UAX #31, Section 4.3];
+      the test that tells variables from atoms by the case
+      of the first character [UAX #31, Section 5.2];
+      the recognition of hashtags in running text [UAX #31, Section 6];
+      the Excluded and Limited Use scripts as tables
+      [UAX #31, Tables 4 and 7]
+      (the library has the identifier types of [UTS #39]
+      that are made from them: see @(see identifier-status));
+      and the requirements whose content
+      is a profile that a language declares,
+      which are UAX31-R1-2, UAX31-R2-2, UAX31-R3a-2, UAX31-R3b-2,
+      UAX31-R3c-2 and UAX31-R8-2:
+      the library has the operations on the classes
+      with which such a profile is written.")
     (xdoc::li
      "From [Stability]:
       the policies about the names and aliases of properties,
@@ -894,16 +1387,22 @@
       other than giving the direction of a paragraph.")
     (xdoc::li
      "From [UAX #29]:
-      the boundaries of sentences,
-      with what [UAX #29, Section 6.1] says of them;
       the tailorings of the word boundaries
-      that [UAX #29, Section 4.2] describes, such as rule WB5a;
-      and how the words of canonically equivalent texts correspond,
+      that [UAX #29, Section 4.2] describes, such as rule WB5a,
+      and those of the sentence boundaries,
+      which [UAX #29, Section 5] allows;
+      and how the words and the sentences
+      of canonically equivalent texts correspond,
       apart from the text whose words are not those of its NFD
-      (see @(see word-boundaries-and-grapheme-clusters)).
-      Also [UAX #14], line breaking,
-      of which the library has only the class @('AI')
-      of @('Line_Break').")
+      (see @(see word-boundaries-and-grapheme-clusters)).")
+    (xdoc::li
+     "From [UAX #14]:
+      the tailorings of the line breaking rules
+      that [UAX #14, Section 8] describes;
+      and the criteria that rule LB1 leaves to the implementation,
+      such as the dictionaries that break the lines
+      of the scripts of the class @('SA'), such as Thai,
+      which are broken here as rule LB1 says without such criteria.")
     (xdoc::li
      "From [UTS #39]:
       a function that decides whether a string is in
@@ -912,8 +1411,7 @@
       the library has the definition, which has a quantifier,
       and three conditions that are each enough
       (see @(tsee general-security-profile-p));
-      the security profile for email addresses [UTS #39, Section 3.3],
-      whose part for the domain needs [UTS #46];
+      the security profile for email addresses [UTS #39, Section 3.3];
       whether a string has a whole-script confusable,
       which scripts its whole-script confusables are in,
       and whether it has a mixed-script confusable
@@ -940,29 +1438,54 @@
       and the conversion to plain text [UTS #55, Section 5.2],
       both of which are algorithms over the atoms
       into which a language cuts its text;
-      the other diagnostics [UTS #55, Sections 5.1.3 to 5.1.6];
+      the other diagnostics [UTS #55, Sections 5.1.4 and 5.1.6];
       and the rest of that specification,
       which is guidance for the design of programming languages
       and of the tools that show their source code.")
     (xdoc::li
      "From [UTS #51]: the emoji presentation of text
-      [UTS #51, Section 4], beyond the sequences that ask for it,
-      and the emoji that are qualified and unqualified
-      [UTS #51, ED-17a to ED-19].")
+      [UTS #51, Section 4], beyond the sequences that ask for it;
+      and the property @('RGI_Emoji_Qualification') [UTS #51, ED-28],
+      which the file @('emoji-test.txt') defines,
+      and whose values a test of the library checks
+      against the definitions of @(see emoji-qualification).")
     (xdoc::li
-     "From [UTS #46]: the mapping of the characters of a domain name,
-      the other validity criteria,
-      and the conversions to and from the ASCII form of a label.
-      Only its check of the Bidi Rule is modeled.")
+     "From [UTS #46]: the derivation of the Status
+      in the IDNA Mapping Table [UTS #46, Section 6, Steps 2 to 7],
+      which the library takes from its data file,
+      and the IDNA2008 Status of that file, which is not normative.
+      From [RFC 5892]: the rules CONTEXTO, which [UTS #46] does not use,
+      and the categories of the code points for IDNA2008,
+      which the directory of the data of [UTS #46] has
+      in the file @('Idna2008.txt') from 17.0.0 on.")
     (xdoc::li
-     "The widths of strings in the columns of a display,
-      which the library @('unicode-width') computes
-      with rules of its own for some sequences of characters,
-      such as emoji sequences and some ligatures;
-      the library has the widths of characters
-      (see @(see display-width)).")
+     "From [UTS #18]:
+      the syntax of regular expressions and their matching over text.
+      That is, the notation for code points [UTS #18, RL1.1];
+      the syntax of properties and of the operations on sets,
+      with the matching of the names of properties and of their values
+      [UTS #18, Sections 1.2.4 and 1.3];
+      the simple word boundaries [UTS #18, RL1.4],
+      for which the specification gives the class of the word characters
+      and no rules;
+      the patterns for the start and the end of a line
+      [UTS #18, Section 1.6];
+      the matching of canonically equivalent texts [UTS #18, RL2.1];
+      the character classes with strings
+      [UTS #18, Section 2.2.1 and Annex D];
+      and the wildcards in the values of properties [UTS #18, RL2.6].
+      Of the properties of [UTS #18, RL2.7], the library does not have
+      @('Age'), @('Equivalent_Unified_Ideograph')
+      and @('RGI_Emoji_Qualification').")
     (xdoc::li
-     "UTS #10, collation; UTS #18, regular expressions."))
+     "From [UTS #10]: tailoring [UTS #10, Section 8],
+      which includes the root collation
+      of the Common Locale Data Repository,
+      on which ICU and ICU4X build their collation;
+      searching and matching [UTS #10, Section 11];
+      the option Shift-Trimmed, which UCA 18.0 removed;
+      and the data file @('decomps.txt'),
+      which lists the decompositions from which the DUCET is built."))
 
    (xdoc::h3 "Programming languages")
    (xdoc::p
@@ -1013,6 +1536,11 @@
       is left to the implementation.
       See @(tsee xid-start-p), @(tsee xid-continue-p),
       @(tsee optional-start-p) and @(tsee nfc-memberp).
+      These are the identifiers that are allowed
+      under requirement UAX31-R6 of [UAX #31] with that form,
+      for the default classes with the underscore added to @('Start'):
+      see @(tsee filtered-normalized-identifier-p)
+      and @(tsee identifier-classes-add).
       The character constants and string literals
       with the prefix @('u') are made of code units of type @('char16_t'),
       encoded in UTF-16,
@@ -1056,22 +1584,68 @@
       whose part for C and C++ is called ICU4C.
       Of what ICU takes from the Unicode specifications, this library has
       the four normalization forms and @('NFKC_Casefold');
-      the case mappings, case conversions and case foldings
-      that are not tailored for a language;
+      the case mappings, case conversions and case foldings,
+      with those that the Unicode Character Database
+      tailors for Lithuanian, Turkish and Azerbaijani
+      (see @(see tailored-case-conversions)
+      and @(see turkic-case-folding));
       the bidirectional algorithm;
-      the grapheme clusters and the words of [UAX #29];
+      the grapheme clusters, the words and the sentences of [UAX #29];
+      the break opportunities of [UAX #14]
+      that its line break iterator gives for the root locale,
+      apart from the scripts of the class @('SA'),
+      whose characters the rules of ICU hand to a dictionary;
       the names of the characters and their aliases;
+      ToUnicode and ToASCII of [UTS #46],
+      with the options of its test file,
+      except that ICU records an error for ToUnicode
+      of a domain name with an empty label
+      that is not its last label after a full stop,
+      as the test file does (see @(tsee idna-x4_2-p)),
+      and none for ToASCII of a domain name
+      whose only error is that it ends with a full stop,
+      for which the test file records one;
       the three encoding forms;
       of its checks for strings that look alike [UTS #39],
       the skeleton, the restriction levels
       and the detection of mixed numbers;
-      and the properties that are listed under `What is modeled'.
-      It does not have collation [UTS #10],
-      the boundaries of sentences and of lines,
-      the processing of domain names [UTS #46],
-      regular expressions [UTS #18],
-      the case mappings and case foldings tailored for a language,
+      the properties that are listed under `What is modeled',
+      with the six properties of its own that are listed there;
+      and, of its regular expressions,
+      the classes for a word character, a digit and a white space
+      character, which are the compatibility properties
+      @('word'), @('digit') and @('space') of [UTS #18, Annex C],
+      the class for a horizontal white space character,
+      which is @('blank'),
+      the newline sequences of [UTS #18, Section 1.6],
+      and the closure of a set of characters
+      under simple case folding
+      (see @(see compatibility-properties),
+      @(see line-boundaries) and @(tsee ranges-simple-case-closure)).
+      It does not have the collation of ICU,
+      which is the root collation of the Common Locale Data Repository,
+      a tailoring of the DUCET [UTS #10, Section 6.5],
+      with the tailorings of the locales
+      (the library has the Unicode Collation Algorithm with the DUCET:
+      see @(see collation)),
+      the syntax and the matching of regular expressions [UTS #18],
+      the case conversions that ICU tailors for other languages
+      (ICU 78.3 does for Greek, Dutch and Armenian),
       nor the other properties.
+      ICU and ICU4X differ on the conversion to titlecase,
+      in Turkish and Azerbaijani, of a word that starts with
+      U+0049 LATIN CAPITAL LETTER I and U+0307 COMBINING DOT ABOVE,
+      which is canonically equivalent to the same word written with
+      U+0130 LATIN CAPITAL LETTER I WITH DOT ABOVE:
+      ICU 76.1, 77.1, 78.3 and 79.1 remove the dot,
+      as the rule of [Unicode, Section 3.13.2] does
+      (see @(tsee to-titlecase-for-language)),
+      and ICU4X keeps it (see @(tsee icu-titlecase-segment)).
+      This library has both.
+      On the Turkish name of Istanbul,
+      the titlecases of the two spellings are canonically equivalent
+      by the rule of ICU4X and not by that of [Unicode]
+      (see @(see icu-case-conversion-examples)).
       ICU takes its rules for boundaries, and much else,
       such as the formats of dates and of numbers,
       from the Common Locale Data Repository
@@ -1106,9 +1680,7 @@
       Identifiers are not normalized.
       See @(tsee code-point-general-category).")
     (xdoc::li
-     (xdoc::b "Operations: sufficient, but for one method
-               of the class @('Character') and for the conversions
-               of the case of a string in some languages.")
+     (xdoc::b "Operations: sufficient.")
      " The classes @('Character') and @('String')
       of the package @('java.lang')
       [Java SE 25 API Specification]
@@ -1127,9 +1699,13 @@
       by its general category with the properties
       @('Other_ID_Start') and @('Other_ID_Continue')
       (@('isUnicodeIdentifierStart') and @('isUnicodeIdentifierPart'),
-      whose documentation says that they take U+2E2F VERTICAL TILDE,
-      which @('ID_Start') leaves out:
-      see @(see id-relations));
+      whose documentation gives them as a profile of [UAX #31]:
+      @('Start') is @('ID_Start') with U+2E2F VERTICAL TILDE,
+      which @('ID_Start') leaves out (see @(see id-relations)),
+      and @('Continue') is that, @('ID_Continue')
+      and the characters that @('isIdentifierIgnorable') takes;
+      see @(tsee id-identifier-classes)
+      and @(tsee identifier-classes-add));
       and by the six emoji properties.
       See @(tsee code-point-general-category),
       @(see lowercase), @(see uppercase), @(see alphabetic),
@@ -1142,7 +1718,11 @@
       and two strings are equal ignoring case
       (@('equalsIgnoreCase')) when their code points are equal
       after the simple uppercase mapping
-      followed by the simple lowercase mapping.
+      followed by the simple lowercase mapping:
+      see @(tsee to-simple-lowercase-of-uppercase),
+      and @(see case-folding-by-case-mappings-theorems)
+      for the strings on which that is
+      the simple caseless match of Unicode.
       Other methods give the general category, the bidirectional class,
       the script and the block of a character,
       its name, the value of a decimal digit,
@@ -1155,18 +1735,24 @@
       (see @(tsee code-point-numeric-value)),
       and values of its own, from 10 to 35,
       to the Latin letters and to their fullwidth forms.
-      One method uses a property that is not modeled:
-      @('isIdeographic') (@('Ideographic')).
+      The method @('isIdeographic') gives the property @('Ideographic')
+      (see @(tsee ideographic-p)).
       The conversions of a string to upper and to lower case
-      follow the rules of a locale.
+      follow the rules of a locale,
+      and the documentation says that the case mapping
+      is based on the Unicode Standard;
+      it gives examples for Turkish.
       The library has the conversions that are not tailored
-      (see @(tsee to-uppercase) and @(tsee to-lowercase));
-      it does not have those of a language that has its own,
-      such as Turkish, of which the documentation gives examples.")
+      (see @(tsee to-uppercase) and @(tsee to-lowercase))
+      and those of the three languages
+      for which the Unicode Character Database has rules,
+      Lithuanian, Turkish and Azerbaijani
+      (see @(tsee to-uppercase-for-language)
+      and @(tsee to-lowercase-for-language)).")
     (xdoc::li
      (xdoc::b "Unicode library: sufficient for normalization,
                for grapheme clusters and for the bidirectional algorithm;
-               not for collation, for domain names
+               not for the collation of a locale, for domain names
                and for regular expressions.")
      " The platform has classes for some algorithms of Unicode
       [Java SE 25 API Specification].
@@ -1185,8 +1771,10 @@
       it gives the levels of the characters of a paragraph,
       and reorders by levels
       (see @(tsee bidi-levels) and @(tsee bidi-display-order)).
-      The class @('java.text.Collator') compares strings for a locale,
-      and collation is not modeled.
+      The class @('java.text.Collator') compares strings
+      by the rules of a locale, which are not modeled;
+      the library has the Unicode Collation Algorithm with the DUCET
+      (see @(see collation)).
       The class @('java.net.IDN') converts domain names
       by RFC 3490 on Unicode 3.2,
       which is neither modeled nor a supported version.
@@ -1197,9 +1785,37 @@
       the general categories, the scripts, the blocks,
       the names of the characters,
       the binary properties that the documentation lists,
-      other than @('Ideographic') and @('Hex_Digit'),
       the extended grapheme clusters,
-      and canonical equivalence (see @(tsee canonical-equivalent-p))."))
+      and canonical equivalence (see @(tsee canonical-equivalent-p)).
+      It also has the classes of characters of the patterns.
+      With the flag @('UNICODE_CHARACTER_CLASS'),
+      the documentation defines the POSIX classes
+      and the classes for a digit, a white space character
+      and a word character
+      as the compatibility properties of [UTS #18, Annex C],
+      in the Standard variant
+      (see @(tsee has-compatibility-property-p));
+      without the flag, they are the ASCII characters
+      of the POSIX Compatible variant
+      (see @(tsee compatibility-property-ascii-ranges)).
+      The linebreak matcher matches
+      the newline sequences of [UTS #18, Section 1.6]
+      (see @(tsee newline-sequence-length)).
+      The class for a horizontal white space character
+      is @('blank') with U+180E MONGOLIAN VOWEL SEPARATOR.
+      One of the binary properties is named @('Hex_Digit');
+      in OpenJDK 21 a pattern for it matches every decimal digit
+      as well as the characters of the property
+      (see @(tsee hex-digit-p)):
+      what it matches is the compatibility property @('xdigit').
+      And in OpenJDK 21 the matching without regard to case,
+      with the flags @('CASE_INSENSITIVE') and @('UNICODE_CASE'),
+      is not that of [UTS #18, RL1.5]
+      (see @(tsee simple-case-equivalent-p)) for six code points:
+      the letters I and i match U+0130 and U+0131,
+      and the pattern U+00DF does not match U+1E9E,
+      although the pattern U+1E9E matches U+00DF.
+      The file @('README.md') describes both."))
 
    (xdoc::h4 "Python")
    (xdoc::ul
@@ -1212,6 +1828,11 @@
       names are converted to Normalization Form KC
       and compared in that form.
       See @(tsee xid-start-p), @(tsee xid-continue-p) and @(tsee nfkc).
+      The names are the identifiers of [UAX #31]
+      for the default classes with the underscore added to @('Start')
+      (see @(tsee identifier-syntax-p) and @(tsee identifier-classes-add)),
+      and their comparison is requirement UAX31-R4 with that form
+      (see @(tsee equivalent-normalized-identifiers-p)).
       The reference also gives formulas for the two sets:
       from the letters, the letter numbers
       and the characters of @('Other_ID_Start'),
@@ -1277,7 +1898,23 @@
       and @('isnumeric') takes those two and @('Numeric');
       @('isalnum') is defined from them,
       from @('isalpha') and from @('isdecimal').
-      See @(tsee code-point-numeric-type).")
+      See @(tsee code-point-numeric-type).
+      The module @('re') has three classes of characters
+      for the patterns that are strings.
+      The class for a digit matches the decimal digits,
+      which are the compatibility property @('digit')
+      of [UTS #18, Annex C] in its Standard variant
+      (see @(tsee has-compatibility-property-p)).
+      The class for a white space character
+      matches the characters of @('isspace'),
+      which are those that have @('White_Space')
+      and the four from U+001C to U+001F.
+      The class for a word character
+      matches the characters of @('isalnum') and the underscore:
+      the letters and the characters
+      whose @('Numeric_Type') is not @('None').
+      It is not the compatibility property @('word'),
+      which has the marks.")
     (xdoc::li
      (xdoc::b "Unicode library: sufficient,
                but for the database of an earlier version.")
@@ -1338,6 +1975,13 @@
       See @(tsee xid-start-p), @(tsee xid-continue-p),
       @(tsee join-control-p), @(tsee nfc)
       and @(tsee pattern-white-space-p).
+      The reference states the profile of [UAX #31]
+      that adds the underscore to @('Start');
+      that profile and the removal of the two join controls
+      are written with @(tsee identifier-classes-add)
+      and @(tsee identifier-classes-remove),
+      and the comparison is requirement UAX31-R4 with that form
+      (see @(tsee equivalent-normalized-identifiers-p)).
       The warnings of the Rust compiler
       about uncommon characters in identifiers
       and about identifiers that can be confused with each other
@@ -1423,26 +2067,55 @@
       The library has what these take from Unicode:
       @('unicode-normalization') [UAX #15]
       (see @(see normalization) and @(see stream-safe));
-      the grapheme clusters and the words of
+      the grapheme clusters, the words and the sentences of
       @('unicode-segmentation') [UAX #29]
-      (see @(tsee grapheme-clusters) and @(tsee words));
+      (see @(tsee grapheme-clusters), @(tsee words)
+      and @(tsee sentences));
       @('unicode-xid'); @('unicode-script') (see @(see scripts));
       @('unicode-security') [UTS #39], with the remarks above;
       the general category and the emoji properties
       of @('unicode-properties');
       @('unicode-charname') (see @(see names));
       and @('caseless') (see @(see caseless-matching)).
-      It does not have the boundaries of sentences
-      of @('unicode-segmentation'),
-      nor the widths of strings of @('unicode-width'),
-      which that crate computes
-      with rules of its own for some sequences of characters,
-      and by which the formatter @('rustfmt') measures its lines;
-      it has the widths of characters (see @(see display-width)).
+      It has the widths of characters and of strings
+      of @('unicode-width')
+      (see @(see display-width) and @(see display-width-of-strings)),
+      by the second of which the formatter @('rustfmt')
+      measures its lines.
       The crate @('icu') of the project ICU4X
       has normalization, case mappings, properties,
-      the segmentation of text and collation;
-      what is said of ICU under C holds of it."))
+      the segmentation of text and collation,
+      and components that follow
+      the Common Locale Data Repository.
+      This library has every property
+      of its component @('properties'), in its version 2.4.0,
+      with the names of the values of the properties
+      and their matching, exact and loose
+      (see @(see property-aliases)).
+      The loose matching of that component has no rule
+      for an initial @('is'): it is
+      @(tsee property-value-with-alias-key).
+      It has every operation of its component @('casemap'),
+      in its versions 2.3.0 and 2.4.0:
+      the conversions of strings to uppercase and to lowercase
+      for a language, the titlecase of a segment,
+      the case foldings, the simple case mappings
+      and the case closures
+      (see @(see icu-case-conversions), @(see case-folding)
+      and @(see turkic-case-folding)).
+      Its conversion to titlecase differs from that of ICU
+      in Turkish and Azerbaijani, as said under C.
+      The constructors of its line segmenter that its feature
+      @('unstable') provides give the break opportunities
+      of [UAX #14] for the version of Unicode of its data,
+      17.0.0 in its version 2.3.0 and 18.0.0 in its version 2.4.0,
+      apart from the scripts of the class @('SA'),
+      for which it has dictionaries and models;
+      this library has them (see @(see line-breaking)).
+      Its other constructors follow the rules
+      of the revision of [UAX #14] for Unicode 15.1.0,
+      as its documentation says.
+      For the rest, what is said of ICU under C holds of it."))
 
    (xdoc::h4 "Scheme")
    (xdoc::ul
@@ -1471,8 +2144,13 @@
       and folds it by the simple uppercase mapping
       followed by the simple lowercase mapping,
       except for U+0130 and U+0131, which it leaves as they are:
-      see @(tsee simple-uppercase-mapping)
-      and @(tsee simple-lowercase-mapping).
+      see @(tsee simple-uppercase-mapping),
+      @(tsee simple-lowercase-mapping)
+      and @(tsee simple-lowercase-of-uppercase).
+      Those two code points are the first two
+      of the code points on which the two mappings in a row
+      and the simple case folding do not agree:
+      see @(tsee simple-lowercase-of-uppercase-exceptions).
       Its tests of a character are the properties
       @('Alphabetic'), @('White_Space'),
       @('Uppercase') and @('Lowercase'),

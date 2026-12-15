@@ -10,4 +10,7 @@
 
 (include-book "../portcullis")
 
-; cert-flags: ? t
+; The tests that read the archives of ../data/tests/ include the book
+; test-archives, whose trust tag lets it run tar.
+
+; cert-flags: ? t :ttags (:unicode-test-archives)

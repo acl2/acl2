@@ -8,7 +8,7 @@
 
 (in-package "3VL")
 
-(include-book "type-defs")
+(include-book "value-defs")
 (include-book "may-must-defs")
 (include-book "not-defs")
 (include-book "and-defs")

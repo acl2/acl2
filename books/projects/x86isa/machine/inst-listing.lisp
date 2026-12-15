@@ -519,7 +519,7 @@
           '((:UD (UD-LOCK-USED))))
     (INST "PUSH"
           (OP :OP #x54 :SUPERSCRIPTS '(:D64))
-          (ARG :OP1 '(:RSP/R11))
+          (ARG :OP1 '(:RSP/R12))
           '(X86-PUSH-GENERAL-REGISTER)
           '((:UD (UD-LOCK-USED))))
     (INST "PUSH"
@@ -559,7 +559,7 @@
           '((:UD (UD-LOCK-USED))))
     (INST "POP"
           (OP :OP #x5C :SUPERSCRIPTS '(:D64))
-          (ARG :OP1 '(:RSP/R11))
+          (ARG :OP1 '(:RSP/R12))
           '(X86-POP-GENERAL-REGISTER)
           '((:UD (UD-LOCK-USED))))
     (INST "POP"
@@ -8350,7 +8350,7 @@
                :OP3 '(I B))
           '(X86-PSLL-IMM-SSE)
           '((:EX (CHK-EXC :TYPE-7 (:SSE2)))))
-    (INST "VPSLLD"
+    (INST "VPSRLD"
           (OP :OP #xF72
               :VEX '(:0F :NDD :128 :66 :WIG)
               :FEAT '(:AVX)
@@ -8359,7 +8359,7 @@
                :OP2 '(H X)
                :OP3 '(I B))
           NIL '((:EX (CHK-EXC :TYPE-7 (:AVX)))))
-    (INST "VPSLLD"
+    (INST "VPSRLD"
           (OP :OP #xF72
               :VEX '(:0F :NDD :256 :66 :WIG)
               :FEAT '(:AVX2)
@@ -8368,7 +8368,7 @@
                :OP2 '(H X)
                :OP3 '(I B))
           NIL '((:EX (CHK-EXC :TYPE-7 (:AVX2)))))
-    (INST "VPSRAW"
+    (INST "VPSRAD"
           (OP :OP #xF72
               :VEX '(:0F :NDD :128 :66 :WIG)
               :FEAT '(:AVX)
@@ -8377,7 +8377,7 @@
                :OP2 '(H X)
                :OP3 '(I B))
           NIL '((:EX (CHK-EXC :TYPE-7 (:AVX)))))
-    (INST "VPSRAW"
+    (INST "VPSRAD"
           (OP :OP #xF72
               :VEX '(:0F :NDD :256 :66 :WIG)
               :FEAT '(:AVX2)
@@ -8386,7 +8386,7 @@
                :OP2 '(H X)
                :OP3 '(I B))
           NIL '((:EX (CHK-EXC :TYPE-7 (:AVX2)))))
-    (INST "VPSLLW"
+    (INST "VPSLLD"
           (OP :OP #xF72
               :VEX '(:0F :NDD :128 :66 :WIG)
               :FEAT '(:AVX)
@@ -8395,7 +8395,7 @@
                :OP2 '(H X)
                :OP3 '(I B))
           NIL '((:EX (CHK-EXC :TYPE-7 (:AVX)))))
-    (INST "VPSLLW"
+    (INST "VPSLLD"
           (OP :OP #xF72
               :VEX '(:0F :NDD :256 :66 :WIG)
               :FEAT '(:AVX2)
@@ -8970,7 +8970,7 @@
               :FEAT '(:AVX))
           NIL
           '(x86-vzeroupper) '((:EX (CHK-EXC :TYPE-8 (:AVX)))))
-    (INST "MREAD" (OP :OP #xF78)
+    (INST "VMREAD" (OP :OP #xF78)
           (ARG :OP1 '(E Y) :OP2 '(G Y))
           'NIL
           '((:UD (UD-LOCK-USED))
@@ -9071,8 +9071,8 @@
               :FEAT '(:AVX512F))
           NIL NIL
           '((:EX (CHK-EXC :TYPE-E3NF (:AVX512F)))))
-    (INST "MWRITE" (OP :OP #xF79)
-          (ARG :OP1 '(E Y) :OP2 '(G Y))
+    (INST "VMWRITE" (OP :OP #xF79)
+          (ARG :OP1 '(G Y) :OP2 '(E Y))
           'NIL
           '((:UD (UD-LOCK-USED))
             (:GP (GP-CPL-NOT-0))))
@@ -10298,7 +10298,7 @@
               :REG #x5
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-8))
-          (ARG :OP1 '(E B) :OP2 '(I B))
+          (ARG :OP1 '(E V) :OP2 '(I B))
           '(X86-BT/BTS/BTR/BTC-0F-BA)
           '((:UD (UD-LOCK-USED-DEST-NOT-MEMORY-OP))))
     (INST "BTR"
@@ -10306,7 +10306,7 @@
               :REG #x6
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-8))
-          (ARG :OP1 '(E B) :OP2 '(I B))
+          (ARG :OP1 '(E V) :OP2 '(I B))
           '(X86-BT/BTS/BTR/BTC-0F-BA)
           '((:UD (UD-LOCK-USED-DEST-NOT-MEMORY-OP))))
     (INST "BTC"
@@ -10314,7 +10314,7 @@
               :REG #x7
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-8))
-          (ARG :OP1 '(E B) :OP2 '(I B))
+          (ARG :OP1 '(E V) :OP2 '(I B))
           '(X86-BT/BTS/BTR/BTC-0F-BA)
           '((:UD (UD-LOCK-USED-DEST-NOT-MEMORY-OP))))
     (INST "BTC" (OP :OP #xFBB)
@@ -10726,7 +10726,7 @@
           '((:UD (UD-LOCK-USED))
             ;; BOZO Rob -- following GP only if executed outside VMX operation!
             (:GP (GP-CPL-NOT-0))))
-    (INST "VMPTRLD"
+    (INST "VMPTRST"
           (OP :OP #xFC7
               :REG #x7
               :MOD :MEM
@@ -19801,7 +19801,7 @@
                :OP3 '(W DQ))
           NIL
           '((:EX (CHK-EXC :TYPE-4 (:AES :AVX)))))
-    (INST "AESENCAST"
+    (INST "AESENCLAST"
           (OP :OP #xF38DD
               :PFX :66
               :FEAT '(:AES))

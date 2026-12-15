@@ -1355,57 +1355,60 @@
 (define final-plus ((flag booleanp))
   :returns (trees token-tree-listp)
   :short "The token trees of an optional @('+') after the last bound."
-  (if flag (punct "+") nil))
+  (if flag (plain-punct "+") nil))
 
-(define bounds-tail-token-trees ((more type-param-bound-listp)
-                                 (flag booleanp))
+(define bounds-tail-plain-token-trees ((more type-param-bound-listp)
+                                       (flag booleanp))
   :returns (trees token-tree-listp)
   :short "The token trees after the first of some bounds:
           @('+') and the other bounds, if there are any,
           and the final @('+'), if there is one."
   (append (if (consp more)
-              (append (punct "+") (type-param-bound-list-token-trees more))
+              (append (plain-punct "+")
+                      (type-param-bound-list-plain-token-trees more))
             nil)
           (final-plus flag)))
 
-(define as-trait-token-trees ((trait type-path-optionp))
+(define as-trait-plain-token-trees ((trait type-path-optionp))
   :returns (trees token-tree-listp)
   :short "The token trees of the optional @('as') and trait
           of a qualified path type."
   (type-path-option-case trait
-                         :some (append (kw "as")
-                                       (type-path-token-trees trait.val))
+                         :some (append (plain-kw "as")
+                                       (type-path-plain-token-trees trait.val))
                          :none nil))
 
-(define default-type-token-trees ((default type-optionp))
+(define default-type-plain-token-trees ((default type-optionp))
   :returns (trees token-tree-listp)
   :short "The token trees of the optional @('=') and default type
           of a type parameter."
   (type-option-case default
-                    :some (append (punct "=") (type-token-trees default.val))
+                    :some (append (plain-punct "=")
+                                  (type-plain-token-trees default.val))
                     :none nil))
 
-(define default-expression-token-trees ((default expression-optionp))
+(define default-expression-plain-token-trees ((default expression-optionp))
   :returns (trees token-tree-listp)
   :short "The token trees of the optional @('=') and default
           of a const parameter."
-  (expression-option-case default
-                          :some (append (punct "=")
-                                        (expression-token-trees default.val))
-                          :none nil))
+  (expression-option-case
+   default
+   :some (append (plain-punct "=")
+                 (expression-plain-token-trees default.val))
+   :none nil))
 
-(define eq-token-trees ((eq-eq booleanp))
+(define eq-plain-token-trees ((eq-eq booleanp))
   :returns (trees token-tree-listp)
   :short "The token trees of the @('=') or @('==') of a type equality."
-  (punct (if eq-eq "==" "=")))
+  (plain-punct (if eq-eq "==" "=")))
 
-(define param-type-token-trees ((type type-optionp))
+(define param-type-plain-token-trees ((type type-optionp))
   :returns (trees token-tree-listp)
   :short "The token trees after the colon of a parameter with a pattern:
           its type, or @('...')."
   (type-option-case type
-                    :some (type-token-trees type.val)
-                    :none (punct "...")))
+                    :some (type-plain-token-trees type.val)
+                    :none (plain-punct "...")))
 
 (define trait-bound-path-follow ((paren booleanp) (follow token-tree-listp))
   :returns (follow1 token-tree-listp)
@@ -1417,36 +1420,36 @@
      otherwise what follows the path is what follows the bound."))
   (if paren nil (token-tree-list-fix follow)))
 
-(define generic-param-after-attrs-token-trees ((x generic-paramp))
+(define generic-param-after-attrs-plain-token-trees ((x generic-paramp))
   :returns (trees token-tree-listp)
   :short "The token trees of a generic parameter after its outer attributes."
-  (generic-param-token-trees
+  (generic-param-plain-token-trees
    (generic-param-case x
                        :lifetime-param (change-lifetime-param x :attrs nil)
                        :type-param (change-type-param x :attrs nil)
                        :const-param (change-const-param x :attrs nil))))
 
-(define function-param-after-attrs-token-trees ((x function-paramp))
+(define function-param-after-attrs-plain-token-trees ((x function-paramp))
   :returns (trees token-tree-listp)
   :short "The token trees of a function parameter after its outer attributes."
-  (function-param-token-trees
+  (function-param-plain-token-trees
    (function-param-case
     x
     :function-param-pattern (change-function-param-pattern x :attrs nil)
     :variadic (change-function-param-variadic x :attrs nil)
     :type (change-function-param-type x :attrs nil))))
 
-(define self-param-after-attrs-token-trees ((x self-paramp))
+(define self-param-after-attrs-plain-token-trees ((x self-paramp))
   :returns (trees token-tree-listp)
   :short "The token trees of a self parameter after its outer attributes."
-  (self-param-token-trees
+  (self-param-plain-token-trees
    (self-param-case x
                     :shorthand-self (change-shorthand-self x :attrs nil)
                     :typed-self (change-typed-self x :attrs nil))))
 
-(define struct-pattern-end-token-trees ((nonempty booleanp)
-                                        (final-comma booleanp)
-                                        (et-cetera booleanp))
+(define struct-pattern-end-plain-token-trees ((nonempty booleanp)
+                                              (final-comma booleanp)
+                                              (et-cetera booleanp))
   :returns (trees token-tree-listp)
   :short "The token trees after the fields of a struct pattern,
           within its braces."
@@ -1457,15 +1460,15 @@
      Otherwise: the comma after the last field, or nothing.
      @('nonempty') says that there are fields."))
   (if et-cetera
-      (append (comma-if nonempty) (punct ".."))
-    (final-comma final-comma)))
+      (append (plain-comma-if nonempty) (plain-punct ".."))
+    (plain-final-comma final-comma)))
 
-(define struct-pattern-field-after-attrs-token-trees
+(define struct-pattern-field-after-attrs-plain-token-trees
   ((x struct-pattern-fieldp))
   :returns (trees token-tree-listp)
   :short "The token trees of a field of a struct pattern
           after its outer attributes."
-  (struct-pattern-field-token-trees
+  (struct-pattern-field-plain-token-trees
    (struct-pattern-field-case
     x
     :tuple-index (change-struct-pattern-field-tuple-index x :attrs nil)
@@ -1478,51 +1481,56 @@
   :returns (trees token-tree-listp)
   :short "The token trees of a semicolon that is written when a condition holds,
           as after an expression statement."
-  (if flag (punct ";") nil))
+  (if flag (plain-punct ";") nil))
 
-(define colon-type-token-trees ((type type-optionp))
+(define colon-type-plain-token-trees ((type type-optionp))
   :returns (trees token-tree-listp)
   :short "The token trees of the optional @(':') and type of a let statement."
   (type-option-case type
-                    :some (append (punct ":") (type-token-trees type.val))
+                    :some (append (plain-punct ":")
+                                  (type-plain-token-trees type.val))
                     :none nil))
 
-(define else-block-token-trees ((else block-expression-optionp))
+(define else-block-plain-token-trees ((else block-expression-optionp))
   :returns (trees token-tree-listp)
   :short "The token trees of the optional @('else') and block
           of a let statement."
   (block-expression-option-case
    else
-   :some (append (kw "else") (block-expression-token-trees else.val))
+   :some (append (plain-kw "else")
+                 (block-expression-plain-token-trees else.val))
    :none nil))
 
-(define let-init-token-trees ((expression expression-optionp)
-                              (else block-expression-optionp))
+(define let-init-plain-token-trees ((expression expression-optionp)
+                                    (else block-expression-optionp))
   :returns (trees token-tree-listp)
   :short "The token trees of the optional @('=') and expression
           of a let statement, with the @('else') and block after them."
-  (expression-option-case expression
-                          :some (append (punct "=")
-                                        (expression-token-trees expression.val)
-                                        (else-block-token-trees else))
-                          :none nil))
+  (expression-option-case
+   expression
+   :some (append (plain-punct "=")
+                 (expression-plain-token-trees expression.val)
+                 (else-block-plain-token-trees else))
+   :none nil))
 
-(define else-token-trees ((else expression-optionp))
+(define else-plain-token-trees ((else expression-optionp))
   :returns (trees token-tree-listp)
   :short "The token trees of the optional @('else') and branch
           of an if or if let expression."
-  (expression-option-case else
-                          :some (append (kw "else")
-                                        (expression-token-trees else.val))
-                          :none nil))
+  (expression-option-case
+   else
+   :some (append (plain-kw "else")
+                 (expression-plain-token-trees else.val))
+   :none nil))
 
-(define guard-token-trees ((guard expression-optionp))
+(define guard-plain-token-trees ((guard expression-optionp))
   :returns (trees token-tree-listp)
   :short "The token trees of the optional @('if') and guard of a match arm."
-  (expression-option-case guard
-                          :some (append (kw "if")
-                                        (expression-token-trees guard.val))
-                          :none nil))
+  (expression-option-case
+   guard
+   :some (append (plain-kw "if")
+                 (expression-plain-token-trees guard.val))
+   :none nil))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1725,7 +1733,7 @@
      the type after @('&') does not start with a lifetime."))
   (or (and lifetime t)
       (and mut t)
-      (not (next-lifetime-p (type-token-trees type)))))
+      (not (next-lifetime-p (type-plain-token-trees type)))))
 
 (define reference-pattern-mut-okp ((mut booleanp)
                                    (pattern pattern-no-top-altp))
@@ -1737,7 +1745,8 @@
    (xdoc::p
     "Without @('mut'), the pattern after @('&') does not start with it."))
   (or (and mut t)
-      (not (next-keyword-p "mut" (pattern-no-top-alt-token-trees pattern)))))
+      (not (next-keyword-p "mut"
+                           (pattern-no-top-alt-plain-token-trees pattern)))))
 
 (define reference-pattern-operand-okp ((pattern pattern-no-top-altp))
   :returns (yes/no booleanp)
@@ -1913,7 +1922,7 @@
    (xdoc::p
     "Without @('ForLifetimes'), the type does not start with @('for')."))
   (or (and for-lifetimes t)
-      (not (next-keyword-p "for" (type-token-trees type)))))
+      (not (next-keyword-p "for" (type-plain-token-trees type)))))
 
 (define type-path-single-segment-p ((x typep))
   :returns (yes/no booleanp)
@@ -1939,7 +1948,7 @@
      Only a trait object type without @('dyn')
      whose first bound is a use bound, as in @('use<'a> + Send'),
      starts otherwise."))
-  (next-type-start-p (type-token-trees type)))
+  (next-type-start-p (type-plain-token-trees type)))
 
 (define generic-arg-type-okp ((type typep) (follow token-tree-listp))
   :returns (yes/no booleanp)
@@ -2290,7 +2299,7 @@
     "A comma comes after the last field only if there is a field
      and no @('..') follows it;
      the comma before @('..') goes with @('..')
-     (see @(tsee struct-pattern-end-token-trees))."))
+     (see @(tsee struct-pattern-end-plain-token-trees))."))
   (and (not (and et-cetera final-comma))
        (or (consp fields) (not final-comma))))
 
@@ -2596,79 +2605,90 @@
     (expression-case
      x
      :error-propagation-expression
-     (expression-leftmost-follow x.expression (append (punct "?") follow))
+     (expression-leftmost-follow x.expression
+                                 (append (plain-punct "?") follow))
      :arithmetic-or-logical-expression
      (expression-leftmost-follow
       x.left
-      (append (arithmetic-or-logical-operator-token-trees x.operator)
-              (expression-token-trees x.right)
+      (append (arithmetic-or-logical-operator-plain-token-trees x.operator)
+              (expression-plain-token-trees x.right)
               follow))
      :comparison-expression
      (expression-leftmost-follow
       x.left
-      (append (comparison-operator-token-trees x.operator)
-              (expression-token-trees x.right)
+      (append (comparison-operator-plain-token-trees x.operator)
+              (expression-plain-token-trees x.right)
               follow))
      :lazy-boolean-expression
      (expression-leftmost-follow
       x.left
-      (append (lazy-boolean-operator-token-trees x.operator)
-              (expression-token-trees x.right)
+      (append (lazy-boolean-operator-plain-token-trees x.operator)
+              (expression-plain-token-trees x.right)
               follow))
      :type-cast-expression
      (expression-leftmost-follow
       x.expression
-      (append (kw "as") (type-token-trees x.type) follow))
+      (append (plain-kw "as") (type-plain-token-trees x.type) follow))
      :assignment-expression
      (expression-leftmost-follow
       x.left
-      (append (punct "=") (expression-token-trees x.right) follow))
+      (append (plain-punct "=") (expression-plain-token-trees x.right) follow))
      :compound-assignment-expression
      (expression-leftmost-follow
       x.left
-      (append (compound-assignment-operator-token-trees x.operator)
-              (expression-token-trees x.right)
+      (append (compound-assignment-operator-plain-token-trees x.operator)
+              (expression-plain-token-trees x.right)
               follow))
      :await-expression
      (expression-leftmost-follow
       x.expression
-      (append (punct ".") (kw "await") follow))
+      (append (plain-punct ".") (plain-kw "await") follow))
      :index-expression
      (expression-leftmost-follow
       x.expression
-      (append (brackets (expression-token-trees x.index)) follow))
+      (append (plain-brackets (expression-plain-token-trees x.index)) follow))
      :tuple-indexing-expression
      (expression-leftmost-follow
       x.expression
-      (append (punct ".") (tuple-index-token-trees x.index) follow))
+      (append (plain-punct ".")
+              (tuple-index-plain-token-trees x.index)
+              follow))
      :call-expression
      (expression-leftmost-follow
       x.function
-      (append (parens (append (expression-list-token-trees x.arguments)
-                              (final-comma x.final-comma)))
+      (append (plain-parens
+               (append (expression-list-plain-token-trees x.arguments)
+                       (plain-final-comma x.final-comma)))
               follow))
      :method-call-expression
      (expression-leftmost-follow
       x.receiver
-      (append (punct ".")
-              (path-expr-segment-token-trees x.segment)
-              (parens (append (expression-list-token-trees x.arguments)
-                              (final-comma x.final-comma)))
+      (append (plain-punct ".")
+              (path-expr-segment-plain-token-trees x.segment)
+              (plain-parens
+               (append (expression-list-plain-token-trees x.arguments)
+                       (plain-final-comma x.final-comma)))
               follow))
      :field-expression
      (expression-leftmost-follow
       x.expression
-      (append (punct ".") (path-ident-segment-token-trees x.name) follow))
+      (append (plain-punct ".")
+              (path-ident-segment-plain-token-trees x.name)
+              follow))
      :range-expr
      (expression-leftmost-follow
       x.lower
-      (append (punct "..") (expression-token-trees x.upper) follow))
+      (append (plain-punct "..")
+              (expression-plain-token-trees x.upper)
+              follow))
      :range-from-expr
-     (expression-leftmost-follow x.lower (append (punct "..") follow))
+     (expression-leftmost-follow x.lower (append (plain-punct "..") follow))
      :range-inclusive-expr
      (expression-leftmost-follow
       x.lower
-      (append (punct "..=") (expression-token-trees x.upper) follow))
+      (append (plain-punct "..=")
+              (expression-plain-token-trees x.upper)
+              follow))
      :otherwise follow))
   :measure (expression-count x))
 
@@ -2910,7 +2930,7 @@
   :induct (nthcdr n x)
   :enable nthcdr)
 
-(define expression-after-attrs-token-trees ((x expressionp))
+(define expression-after-attrs-plain-token-trees ((x expressionp))
   :returns (trees token-tree-listp)
   :short "Token trees of an expression after its outer attributes."
   :long
@@ -2918,9 +2938,9 @@
    (xdoc::p
     "The token trees of every expression
      start with those of its outer attributes
-     (see @(tsee expression-token-trees))."))
-  (nthcdr (len (attribute-list-token-trees (expression-attrs x)))
-          (expression-token-trees x)))
+     (see @(tsee expression-plain-token-trees))."))
+  (nthcdr (len (attribute-list-plain-token-trees (expression-attrs x)))
+          (expression-plain-token-trees x)))
 
 (define prefix-end-okp ((x expressionp)
                         (stmt booleanp)
@@ -3190,7 +3210,7 @@
              :macro-invocation-semi nil
              :macro-rules-definition nil))
 
-(define item-after-attrs-token-trees ((x itemp))
+(define item-after-attrs-plain-token-trees ((x itemp))
   :returns (trees token-tree-listp)
   :short "Token trees of an item after its outer attributes."
   :long
@@ -3198,9 +3218,9 @@
    (xdoc::p
     "The token trees of every item
      start with those of its outer attributes
-     (see @(tsee item-token-trees))."))
-  (nthcdr (len (attribute-list-token-trees (item-attrs x)))
-          (item-token-trees x)))
+     (see @(tsee item-plain-token-trees))."))
+  (nthcdr (len (attribute-list-plain-token-trees (item-attrs x)))
+          (item-plain-token-trees x)))
 
 (define item-kind-place-okp (kind (place item-placep))
   :returns (yes/no booleanp)
@@ -3456,43 +3476,44 @@
   (or (and generic-params t)
       (not (generics-over-qpath-p after))))
 
-(define function-body-token-trees ((body block-expression-optionp))
+(define function-body-plain-token-trees ((body block-expression-optionp))
   :returns (trees token-tree-listp)
   :short "The token trees of the body of a function: a block, or @(';')."
-  (block-expression-option-case body
-                                :some (block-expression-token-trees body.val)
-                                :none (punct ";")))
+  (block-expression-option-case
+   body
+   :some (block-expression-plain-token-trees body.val)
+   :none (plain-punct ";")))
 
-(define negative-token-trees ((negative booleanp))
+(define negative-plain-token-trees ((negative booleanp))
   :returns (trees token-tree-listp)
   :short "The token trees of an optional @('!')."
-  (if negative (punct "!") nil))
+  (if negative (plain-punct "!") nil))
 
-(define for-type-token-trees ((type type-optionp))
+(define for-type-plain-token-trees ((type type-optionp))
   :returns (trees token-tree-listp)
   :short "The token trees of the type after @('for') in a trait implementation:
           a type, or @('..')."
   (type-option-case type
-                    :some (type-token-trees type.val)
-                    :none (punct "..")))
+                    :some (type-plain-token-trees type.val)
+                    :none (plain-punct "..")))
 
-(define item-list-body-token-trees ((inner-attrs attribute-listp)
-                                    (items item-listp))
+(define item-list-body-plain-token-trees ((inner-attrs attribute-listp)
+                                          (items item-listp))
   :returns (trees token-tree-listp)
   :short "The token trees of inner attributes and items in braces."
-  (braces (append (attribute-list-token-trees inner-attrs)
-                  (item-list-token-trees items))))
+  (plain-braces (append (attribute-list-plain-token-trees inner-attrs)
+                        (item-list-plain-token-trees items))))
 
-(define struct-struct-body-token-trees ((semicolon booleanp)
-                                        (fields struct-field-listp)
-                                        (final-comma booleanp))
+(define struct-struct-body-plain-token-trees ((semicolon booleanp)
+                                              (fields struct-field-listp)
+                                              (final-comma booleanp))
   :returns (trees token-tree-listp)
   :short "The token trees of the body of a struct struct:
           @(';'), or its fields in braces."
   (if semicolon
-      (punct ";")
-    (braces (append (struct-field-list-token-trees fields)
-                    (final-comma final-comma)))))
+      (plain-punct ";")
+    (plain-braces (append (struct-field-list-plain-token-trees fields)
+                          (plain-final-comma final-comma)))))
 
 (define simple-path-option-grammaticalp ((x simple-path-optionp)
                                          (follow token-tree-listp))
@@ -3503,13 +3524,15 @@
                            :some (simple-path-grammaticalp x.val follow)
                            :none t))
 
-(define use-rename-token-trees ((rename identifier-or-underscore-optionp))
+(define use-rename-plain-token-trees
+  ((rename identifier-or-underscore-optionp))
   :returns (trees token-tree-listp)
   :short "The token trees of the optional @('as') and name
           of a simple use tree."
   (identifier-or-underscore-option-case
    rename
-   :some (append (kw "as") (identifier-or-underscore-token-trees rename.val))
+   :some (append (plain-kw "as")
+                 (identifier-or-underscore-plain-token-trees rename.val))
    :none nil))
 
 (defines use-tree-grammaticality
@@ -3529,17 +3552,18 @@
     (use-tree-case
      x
      :glob (and (simple-path-option-grammaticalp x.prefix
-                                                 (append (punct "::")
-                                                         (punct "*")))
+                                                 (append (plain-punct "::")
+                                                         (plain-punct "*")))
                 (or (not x.prefix) x.colons))
      :nested (and (use-tree-list-grammaticalp x.trees)
                   (simple-path-option-grammaticalp x.prefix
-                                                   (append (punct "::")
-                                                           (braces nil)))
+                                                   (append (plain-punct "::")
+                                                           (plain-braces nil)))
                   (or (not x.prefix) x.colons)
                   (sep-after-element-okp (consp x.trees) x.final-comma))
-     :simple (simple-path-grammaticalp x.path
-                                       (use-rename-token-trees x.rename)))
+     :simple (simple-path-grammaticalp
+              x.path
+              (use-rename-plain-token-trees x.rename)))
     :measure (use-tree-count x))
 
   (define use-tree-list-grammaticalp ((x use-tree-listp))
@@ -3713,7 +3737,7 @@
            (attribute-list-grammaticalp
             attrs
             (doc-style-outer)
-            (append (expression-after-attrs-token-trees x) follow)))
+            (append (expression-after-attrs-plain-token-trees x) follow)))
        (expression-case
         x
         :literal-expression t
@@ -3733,7 +3757,7 @@
                                        x.expression
                                        (expression-position-postfix-operand)
                                        res
-                                       (append (punct "?") follow))
+                                       (append (plain-punct "?") follow))
         :negation-expression (expression-grammaticalp
                               x.expression
                               (expression-position-unary-operand)
@@ -3744,8 +3768,9 @@
               x.left
               left-pos
               res
-              (append (arithmetic-or-logical-operator-token-trees x.operator)
-                      (expression-token-trees x.right)
+              (append (arithmetic-or-logical-operator-plain-token-trees
+                       x.operator)
+                      (expression-plain-token-trees x.right)
                       follow))
              (expression-grammaticalp
               x.right
@@ -3757,8 +3782,8 @@
               x.left
               left-pos
               res
-              (append (comparison-operator-token-trees x.operator)
-                      (expression-token-trees x.right)
+              (append (comparison-operator-plain-token-trees x.operator)
+                      (expression-plain-token-trees x.right)
                       follow))
              (expression-grammaticalp x.right
                                       (expression-position-operand 7)
@@ -3770,8 +3795,8 @@
               x.left
               left-pos
               res
-              (append (lazy-boolean-operator-token-trees x.operator)
-                      (expression-token-trees x.right)
+              (append (lazy-boolean-operator-plain-token-trees x.operator)
+                      (expression-plain-token-trees x.right)
                       follow))
              (expression-grammaticalp
               x.right
@@ -3782,17 +3807,18 @@
         (and (expression-grammaticalp x.expression
                                       left-pos
                                       res
-                                      (append (kw "as")
-                                              (type-token-trees x.type)
+                                      (append (plain-kw "as")
+                                              (type-plain-token-trees x.type)
                                               follow))
              (type-grammaticalp x.type nil follow))
         :assignment-expression
-        (and (expression-grammaticalp x.left
-                                      left-pos
-                                      res
-                                      (append (punct "=")
-                                              (expression-token-trees x.right)
-                                              follow))
+        (and (expression-grammaticalp
+              x.left
+              left-pos
+              res
+              (append (plain-punct "=")
+                      (expression-plain-token-trees x.right)
+                      follow))
              (expression-grammaticalp x.right
                                       (expression-position-operand 2)
                                       assign-res
@@ -3802,8 +3828,9 @@
               x.left
               left-pos
               res
-              (append (compound-assignment-operator-token-trees x.operator)
-                      (expression-token-trees x.right)
+              (append (compound-assignment-operator-plain-token-trees
+                       x.operator)
+                      (expression-plain-token-trees x.right)
                       follow))
              (expression-grammaticalp x.right
                                       (expression-position-operand 2)
@@ -3818,41 +3845,48 @@
                                 x.expression
                                 (expression-position-postfix-operand)
                                 res
-                                (append (punct ".") (kw "await") follow))
+                                (append (plain-punct ".")
+                                        (plain-kw "await")
+                                        follow))
                                (not (empty-paren-group-next-p follow)))
         :index-expression
         (and (expression-grammaticalp
               x.expression
               (expression-position-postfix-operand)
               res
-              (append (brackets (expression-token-trees x.index)) follow))
+              (append (plain-brackets (expression-plain-token-trees x.index))
+                      follow))
              (expression-grammaticalp x.index (top-position) none nil)
              (not (and stmt (expression-complete-p x.expression))))
         :tuple-expression
         (and (expression-list-grammaticalp x.elements
                                            (group-restrictions res)
-                                           (final-comma x.final-comma))
+                                           (plain-final-comma x.final-comma))
              (tuple-expression-elements-okp x.elements x.final-comma))
         :tuple-indexing-expression
         (and (expression-grammaticalp
               x.expression
               (expression-position-postfix-operand)
               res
-              (append (punct ".") (tuple-index-token-trees x.index) follow))
+              (append (plain-punct ".")
+                      (tuple-index-plain-token-trees x.index)
+                      follow))
              (tuple-index-after-dot-okp x.index))
         :struct-expr-struct
         (b* ((rest (cond (x.base
-                          (append (comma-if (consp x.fields))
-                                  (punct "..")
-                                  (expression-option-token-trees x.base)))
+                          (append
+                           (plain-comma-if (consp x.fields))
+                           (plain-punct "..")
+                           (expression-option-plain-token-trees x.base)))
                          (x.et-cetera
-                          (append (comma-if (consp x.fields))
-                                  (punct "..")))
-                         (t (final-comma x.final-comma)))))
+                          (append (plain-comma-if (consp x.fields))
+                                  (plain-punct "..")))
+                         (t (plain-final-comma x.final-comma)))))
           (and (path-in-expression-grammaticalp
                 x.path
-                (append (braces
-                         (append (struct-expr-field-list-token-trees x.fields)
+                (append (plain-braces
+                         (append (struct-expr-field-list-plain-token-trees
+                                  x.fields)
                                  rest))
                         follow))
                (struct-expr-field-list-grammaticalp x.fields rest)
@@ -3863,29 +3897,31 @@
                                             x.final-comma)
                (not no-struct)))
         :call-expression
-        (b* ((end (final-comma x.final-comma)))
+        (b* ((end (plain-final-comma x.final-comma)))
           (and (expression-grammaticalp
                 x.function
                 (expression-position-postfix-operand)
                 res
-                (append (parens (append (expression-list-token-trees
-                                         x.arguments)
-                                        end))
+                (append (plain-parens
+                         (append (expression-list-plain-token-trees
+                                  x.arguments)
+                                 end))
                         follow))
                (expression-list-grammaticalp x.arguments none end)
                (sep-after-element-okp (consp x.arguments) x.final-comma)
                (not (expression-case x.function :field-expression))
                (not (and stmt (expression-complete-p x.function)))))
         :method-call-expression
-        (b* ((end (final-comma x.final-comma))
-             (args (parens (append (expression-list-token-trees x.arguments)
-                                   end))))
+        (b* ((end (plain-final-comma x.final-comma))
+             (args (plain-parens
+                    (append (expression-list-plain-token-trees x.arguments)
+                            end))))
           (and (expression-grammaticalp
                 x.receiver
                 (expression-position-postfix-operand)
                 res
-                (append (punct ".")
-                        (path-expr-segment-token-trees x.segment)
+                (append (plain-punct ".")
+                        (path-expr-segment-plain-token-trees x.segment)
                         args
                         follow))
                (path-expr-segment-grammaticalp x.segment (append args follow))
@@ -3896,23 +3932,26 @@
               x.expression
               (expression-position-postfix-operand)
               res
-              (append (punct ".")
-                      (path-ident-segment-token-trees x.name)
+              (append (plain-punct ".")
+                      (path-ident-segment-plain-token-trees x.name)
                       follow))
              (path-ident-segment-grammaticalp x.name)
              (expr-segment-args-absent-okp nil nil follow))
         :closure-expression
-        (b* ((body (expression-token-trees x.body))
+        (b* ((body (expression-plain-token-trees x.body))
              (after-params
               (append (if x.return-type
-                          (append (punct "->")
-                                  (type-option-token-trees x.return-type))
+                          (append
+                           (plain-punct "->")
+                           (type-option-plain-token-trees x.return-type))
                         nil)
                       body
                       follow)))
           (and (closure-param-list-grammaticalp
                 x.parameters
-                (append (final-comma x.final-comma) (punct "|") after-params))
+                (append (plain-final-comma x.final-comma)
+                        (plain-punct "|")
+                        after-params))
                (closure-params-okp x.or-or x.parameters x.final-comma)
                (if x.return-type
                    (and (type-option-grammaticalp x.return-type
@@ -3942,7 +3981,7 @@
                              (next-group-p (delim-brace) follow)))
                     (or (not x.label)
                         (not (next-punct-p ":" follow))))
-         :some (b* ((tokens (expression-token-trees x.expression.val)))
+         :some (b* ((tokens (expression-plain-token-trees x.expression.val)))
                  (and (label-okp x.label)
                       (expression-grammaticalp x.expression.val
                                                (top-position)
@@ -3956,36 +3995,42 @@
                       (not (and (break-label-recovery-p x.expression.val)
                                 (expression-start-p follow))))))
         :range-expr
-        (and (expression-grammaticalp x.lower
-                                      left-pos
-                                      res
-                                      (append (punct "..")
-                                              (expression-token-trees x.upper)
-                                              follow))
+        (and (expression-grammaticalp
+              x.lower
+              left-pos
+              res
+              (append (plain-punct "..")
+                      (expression-plain-token-trees x.upper)
+                      follow))
              (expression-grammaticalp x.upper upper-pos res follow)
-             (range-rhs-start-p (expression-token-trees x.upper) no-struct))
+             (range-rhs-start-p (expression-plain-token-trees x.upper)
+                                no-struct))
         :range-from-expr
         (and (expression-grammaticalp x.lower
                                       left-pos
                                       res
-                                      (append (punct "..") follow))
+                                      (append (plain-punct "..") follow))
              (not (range-rhs-start-p follow no-struct)))
         :range-to-expr
         (and (expression-grammaticalp x.upper upper-pos res follow)
-             (range-rhs-start-p (expression-token-trees x.upper) no-struct))
+             (range-rhs-start-p (expression-plain-token-trees x.upper)
+                                no-struct))
         :range-full-expr (not (range-rhs-start-p follow no-struct))
         :range-inclusive-expr
-        (and (expression-grammaticalp x.lower
-                                      left-pos
-                                      res
-                                      (append (punct "..=")
-                                              (expression-token-trees x.upper)
-                                              follow))
+        (and (expression-grammaticalp
+              x.lower
+              left-pos
+              res
+              (append (plain-punct "..=")
+                      (expression-plain-token-trees x.upper)
+                      follow))
              (expression-grammaticalp x.upper upper-pos res follow)
-             (range-rhs-start-p (expression-token-trees x.upper) no-struct))
+             (range-rhs-start-p (expression-plain-token-trees x.upper)
+                                no-struct))
         :range-to-inclusive-expr
         (and (expression-grammaticalp x.upper upper-pos res follow)
-             (range-rhs-start-p (expression-token-trees x.upper) no-struct))
+             (range-rhs-start-p (expression-plain-token-trees x.upper)
+                                no-struct))
         :return-expression
         (expression-option-case
          x.expression
@@ -3995,7 +4040,7 @@
                                              none
                                              follow)
                     (expression-start-p
-                     (expression-token-trees x.expression.val))))
+                     (expression-plain-token-trees x.expression.val))))
         :underscore-expression t
         :macro-invocation (macro-invocation-grammaticalp x.invocation t)
         :block-expression (block-expression-grammaticalp x.block)
@@ -4005,39 +4050,43 @@
                                        (block-expression-grammaticalp x.block))
         :predicate-loop-expression
         (and (label-okp x.label)
-             (expression-grammaticalp x.condition
-                                      (top-position)
-                                      (condition-restrictions)
-                                      (append (block-expression-token-trees
-                                               x.block)
-                                              follow))
+             (expression-grammaticalp
+              x.condition
+              (top-position)
+              (condition-restrictions)
+              (append (block-expression-plain-token-trees x.block)
+                      follow))
              (block-expression-grammaticalp x.block))
         :predicate-pattern-loop-expression
-        (b* ((block (append (block-expression-token-trees x.block) follow))
-             (scrutinee (expression-token-trees x.scrutinee)))
+        (b* ((block (append (block-expression-plain-token-trees x.block)
+                            follow))
+             (scrutinee (expression-plain-token-trees x.scrutinee)))
           (and (label-okp x.label)
                (attribute-list-grammaticalp
                 x.let-attrs
                 (doc-style-outer)
-                (append (kw "let")
-                        (pattern-token-trees x.pattern)
-                        (punct "=")
+                (append (plain-kw "let")
+                        (pattern-plain-token-trees x.pattern)
+                        (plain-punct "=")
                         scrutinee
                         block))
-               (pattern-grammaticalp x.pattern
-                                     (append (punct "=") scrutinee block))
+               (pattern-grammaticalp
+                x.pattern
+                (append (plain-punct "=") scrutinee block))
                (expression-grammaticalp x.scrutinee
                                         (expression-position-operand 6)
                                         (no-struct-restrictions)
                                         block)
                (block-expression-grammaticalp x.block)))
         :iterator-loop-expression
-        (b* ((block (append (block-expression-token-trees x.block) follow)))
+        (b* ((block (append (block-expression-plain-token-trees x.block)
+                            follow)))
           (and (label-okp x.label)
-               (pattern-grammaticalp x.pattern
-                                     (append (kw "in")
-                                             (expression-token-trees x.iterator)
-                                             block))
+               (pattern-grammaticalp
+                x.pattern
+                (append (plain-kw "in")
+                        (expression-plain-token-trees x.iterator)
+                        block))
                (expression-grammaticalp x.iterator
                                         (top-position)
                                         (no-struct-restrictions)
@@ -4045,35 +4094,36 @@
                (block-expression-grammaticalp x.block)
                (or (and x.label t)
                    (not (generics-over-qpath-p
-                         (pattern-token-trees x.pattern))))))
+                         (pattern-plain-token-trees x.pattern))))))
         :label-block-expression (and (label-okp x.label)
                                      (block-expression-grammaticalp x.block))
         :if-expression
-        (and (expression-grammaticalp x.condition
-                                      (top-position)
-                                      (condition-restrictions)
-                                      (append (block-expression-token-trees
-                                               x.block)
-                                              (else-token-trees x.else)
-                                              follow))
+        (and (expression-grammaticalp
+              x.condition
+              (top-position)
+              (condition-restrictions)
+              (append (block-expression-plain-token-trees x.block)
+                      (else-plain-token-trees x.else)
+                      follow))
              (block-expression-grammaticalp x.block)
              (else-grammaticalp x.else follow)
              (endp (block-expression->inner-attrs x.block)))
         :if-let-expression
-        (b* ((block (append (block-expression-token-trees x.block)
-                            (else-token-trees x.else)
+        (b* ((block (append (block-expression-plain-token-trees x.block)
+                            (else-plain-token-trees x.else)
                             follow))
-             (scrutinee (expression-token-trees x.scrutinee)))
+             (scrutinee (expression-plain-token-trees x.scrutinee)))
           (and (attribute-list-grammaticalp
                 x.let-attrs
                 (doc-style-outer)
-                (append (kw "let")
-                        (pattern-token-trees x.pattern)
-                        (punct "=")
+                (append (plain-kw "let")
+                        (pattern-plain-token-trees x.pattern)
+                        (plain-punct "=")
                         scrutinee
                         block))
-               (pattern-grammaticalp x.pattern
-                                     (append (punct "=") scrutinee block))
+               (pattern-grammaticalp
+                x.pattern
+                (append (plain-punct "=") scrutinee block))
                (expression-grammaticalp x.scrutinee
                                         (expression-position-operand 6)
                                         (no-struct-restrictions)
@@ -4082,14 +4132,15 @@
                (else-grammaticalp x.else follow)
                (endp (block-expression->inner-attrs x.block))))
         :match-expression
-        (b* ((arms (match-arm-list-token-trees x.arms)))
+        (b* ((arms (match-arm-list-plain-token-trees x.arms)))
           (and (expression-grammaticalp
                 x.scrutinee
                 (top-position)
                 (no-struct-restrictions)
-                (append (braces (append (attribute-list-token-trees
-                                         x.inner-attrs)
-                                        arms))
+                (append (plain-braces
+                         (append (attribute-list-plain-token-trees
+                                  x.inner-attrs)
+                                 arms))
                         follow))
                (attribute-list-grammaticalp x.inner-attrs
                                             (doc-style-inner)
@@ -4111,8 +4162,8 @@
                 (car x)
                 (top-position)
                 res
-                (follow-in-list (punct ",")
-                                (expression-list-token-trees (cdr x))
+                (follow-in-list (plain-punct ",")
+                                (expression-list-plain-token-trees (cdr x))
                                 follow))
                (expression-list-grammaticalp (cdr x) res follow))))
     :measure (expression-list-count x))
@@ -4184,17 +4235,18 @@
        without elements, an array expression has none."))
     (array-elements-case
      x
-     :list (and (expression-list-grammaticalp x.elements
-                                              (no-restrictions)
-                                              (final-comma x.final-comma))
+     :list (and (expression-list-grammaticalp
+                 x.elements
+                 (no-restrictions)
+                 (plain-final-comma x.final-comma))
                 (consp x.elements)
                 (sep-after-element-okp (consp x.elements) x.final-comma))
      :repeat (and (expression-grammaticalp
                    x.repeat-operand
                    (top-position)
                    (no-restrictions)
-                   (append (punct ";")
-                           (expression-token-trees x.length-operand)))
+                   (append (plain-punct ";")
+                           (expression-plain-token-trees x.length-operand)))
                   (expression-grammaticalp x.length-operand
                                            (top-position)
                                            (no-restrictions)
@@ -4231,13 +4283,13 @@
        :shorthand (attribute-list-grammaticalp
                    x.attrs
                    (doc-style-outer)
-                   (append (identifier-token-trees x.name) follow))
+                   (append (identifier-plain-token-trees x.name) follow))
        :identifier (and (attribute-list-grammaticalp
                          x.attrs
                          (doc-style-outer)
-                         (append (identifier-token-trees x.name)
-                                 (punct ":")
-                                 (expression-token-trees x.expression)
+                         (append (identifier-plain-token-trees x.name)
+                                 (plain-punct ":")
+                                 (expression-plain-token-trees x.expression)
                                  follow))
                         (expression-grammaticalp x.expression
                                                  (top-position)
@@ -4246,9 +4298,9 @@
        :tuple-index (and (attribute-list-grammaticalp
                           x.attrs
                           (doc-style-outer)
-                          (append (tuple-index-token-trees x.index)
-                                  (punct ":")
-                                  (expression-token-trees x.expression)
+                          (append (tuple-index-plain-token-trees x.index)
+                                  (plain-punct ":")
+                                  (expression-plain-token-trees x.expression)
                                   follow))
                          (expression-grammaticalp x.expression
                                                   (top-position)
@@ -4266,9 +4318,10 @@
       (or (endp x)
           (and (struct-expr-field-grammaticalp
                 (car x)
-                (follow-in-list (punct ",")
-                                (struct-expr-field-list-token-trees (cdr x))
-                                follow))
+                (follow-in-list
+                 (plain-punct ",")
+                 (struct-expr-field-list-plain-token-trees (cdr x))
+                 follow))
                (struct-expr-field-list-grammaticalp (cdr x) follow))))
     :measure (struct-expr-field-list-count x))
 
@@ -4285,15 +4338,17 @@
        Its type may have bounds."))
     (b* ((follow (token-tree-list-fix follow))
          ((closure-param x) x)
-         (after-pattern (append (if x.type
-                                    (append (punct ":")
-                                            (type-option-token-trees x.type))
-                                  nil)
-                                follow)))
+         (after-pattern
+          (append (if x.type
+                      (append (plain-punct ":")
+                              (type-option-plain-token-trees x.type))
+                    nil)
+                  follow)))
       (and (attribute-list-grammaticalp
             x.attrs
             (doc-style-outer)
-            (append (pattern-no-top-alt-token-trees x.pattern) after-pattern))
+            (append (pattern-no-top-alt-plain-token-trees x.pattern)
+                    after-pattern))
            (pattern-no-top-alt-grammaticalp x.pattern after-pattern)
            (type-option-grammaticalp x.type t follow)))
     :measure (closure-param-count x))
@@ -4307,8 +4362,8 @@
       (or (endp x)
           (and (closure-param-grammaticalp
                 (car x)
-                (follow-in-list (punct ",")
-                                (closure-param-list-token-trees (cdr x))
+                (follow-in-list (plain-punct ",")
+                                (closure-param-list-plain-token-trees (cdr x))
                                 follow))
                (closure-param-list-grammaticalp (cdr x) follow))))
     :measure (closure-param-list-count x))
@@ -4337,15 +4392,16 @@
        as rustc's @('parse_arm') requires."))
     (b* ((follow (token-tree-list-fix follow))
          ((match-arm x) x)
-         (after-body (append (comma-if x.comma) follow))
-         (after-guard (append (punct "=>")
-                              (expression-token-trees x.body)
+         (after-body (append (plain-comma-if x.comma) follow))
+         (after-guard (append (plain-punct "=>")
+                              (expression-plain-token-trees x.body)
                               after-body))
-         (after-pattern (append (guard-token-trees x.guard) after-guard)))
+         (after-pattern (append (guard-plain-token-trees x.guard)
+                                after-guard)))
       (and (attribute-list-grammaticalp
             x.attrs
             (doc-style-outer)
-            (append (pattern-token-trees x.pattern) after-pattern))
+            (append (pattern-plain-token-trees x.pattern) after-pattern))
            (pattern-grammaticalp x.pattern after-pattern)
            (expression-option-grammaticalp x.guard
                                            (top-position)
@@ -4364,8 +4420,9 @@
     :returns (yes/no booleanp)
     :short "Check if the arms of a match expression are grammatical."
     (or (endp x)
-        (and (match-arm-grammaticalp (car x)
-                                     (match-arm-list-token-trees (cdr x)))
+        (and (match-arm-grammaticalp
+              (car x)
+              (match-arm-list-plain-token-trees (cdr x)))
              (match-arm-list-grammaticalp (cdr x))))
     :measure (match-arm-list-count x))
 
@@ -4394,11 +4451,11 @@
        nor, after its outer attributes, as an item
        (see @(tsee path-start-item-p))."))
     (b* (((block-expression x) x)
-         (final (expression-option-token-trees x.final-operand)))
+         (final (expression-option-plain-token-trees x.final-operand)))
       (and (attribute-list-grammaticalp
             x.inner-attrs
             (doc-style-inner)
-            (append (statement-list-token-trees x.statements) final))
+            (append (statement-list-plain-token-trees x.statements) final))
            (statement-list-grammaticalp x.statements final)
            (expression-option-grammaticalp x.final-operand
                                            (top-position)
@@ -4464,15 +4521,15 @@
        :empty t
        :item (item-grammaticalp x.item (item-place-statement) follow)
        :let-statement
-       (b* ((type (colon-type-token-trees x.type))
-            (else (else-block-token-trees x.else))
-            (init (let-init-token-trees x.expression x.else))
-            (end (punct ";")))
+       (b* ((type (colon-type-plain-token-trees x.type))
+            (else (else-block-plain-token-trees x.else))
+            (init (let-init-plain-token-trees x.expression x.else))
+            (end (plain-punct ";")))
          (and (attribute-list-grammaticalp
                x.attrs
                (doc-style-outer)
-               (append (kw "let")
-                       (pattern-no-top-alt-token-trees x.pattern)
+               (append (plain-kw "let")
+                       (pattern-no-top-alt-plain-token-trees x.pattern)
                        type
                        init
                        end))
@@ -4498,7 +4555,7 @@
               (not (statement-macro-p x.expression after))
               (not (path-start-item-p
                     (skip-outer-attributes
-                     (expression-token-trees x.expression))))))))
+                     (expression-plain-token-trees x.expression))))))))
     :measure (statement-count x))
 
   (define statement-list-grammaticalp ((x statement-listp)
@@ -4510,7 +4567,7 @@
       (or (endp x)
           (and (statement-grammaticalp
                 (car x)
-                (append (statement-list-token-trees (cdr x)) follow))
+                (append (statement-list-plain-token-trees (cdr x)) follow))
                (statement-list-grammaticalp (cdr x) follow))))
     :measure (statement-list-count x))
 
@@ -4560,32 +4617,33 @@
        The token tree of a @('macro_rules!') definition is a delimited group,
        and is well-formed."))
     (b* ((follow (token-tree-list-fix follow))
-         (after-attrs (item-after-attrs-token-trees x)))
+         (after-attrs (item-after-attrs-plain-token-trees x)))
       (and (attribute-list-grammaticalp (item-attrs x)
                                         (doc-style-outer)
                                         after-attrs)
            (item-case
             x
             :module
-            (and (attribute-list-grammaticalp x.inner-attrs
-                                              (doc-style-inner)
-                                              (item-list-token-trees x.items))
+            (and (attribute-list-grammaticalp
+                  x.inner-attrs
+                  (doc-style-inner)
+                  (item-list-plain-token-trees x.items))
                  (item-list-grammaticalp x.items (item-place-module) nil)
                  (module-body-okp x.semicolon x.inner-attrs x.items))
             :extern-crate (crate-ref-okp x.crate-ref)
             :use-declaration (use-tree-grammaticalp x.tree)
             :function
-            (b* ((self (self-param-option-token-trees x.self-param))
-                 (params (function-param-list-token-trees x.parameters))
-                 (end (final-comma x.final-comma))
-                 (body (function-body-token-trees x.body))
-                 (after-return (append (where-clause-option-token-trees
+            (b* ((self (self-param-option-plain-token-trees x.self-param))
+                 (params (function-param-list-plain-token-trees x.parameters))
+                 (end (plain-final-comma x.final-comma))
+                 (body (function-body-plain-token-trees x.body))
+                 (after-return (append (where-clause-option-plain-token-trees
                                         x.where-clause)
                                        body)))
               (and (generic-params-option-grammaticalp x.generic-params)
                    (self-param-option-grammaticalp
                     x.self-param
-                    (append (comma-between self params) params end))
+                    (append (plain-comma-between self params) params end))
                    (function-param-list-grammaticalp x.parameters nil end)
                    (type-option-grammaticalp x.return-type t after-return)
                    (where-clause-option-grammaticalp x.where-clause body)
@@ -4596,20 +4654,21 @@
                                                  x.parameters
                                                  x.final-comma)))
             :type-alias
-            (b* ((where-after (append (where-clause-option-token-trees
+            (b* ((where-after (append (where-clause-option-plain-token-trees
                                        x.where-clause-after-type)
-                                      (punct ";")))
-                 (after-where (append (default-type-token-trees x.type)
+                                      (plain-punct ";")))
+                 (after-where (append (default-type-plain-token-trees x.type)
                                       where-after)))
               (and (generic-params-option-grammaticalp x.generic-params)
                    (type-param-bounds-option-grammaticalp
                     x.bounds
-                    (append (where-clause-option-token-trees x.where-clause)
+                    (append (where-clause-option-plain-token-trees
+                             x.where-clause)
                             after-where))
                    (where-clause-option-grammaticalp x.where-clause after-where)
                    (type-option-grammaticalp x.type t where-after)
                    (where-clause-option-grammaticalp x.where-clause-after-type
-                                                     (punct ";"))
+                                                     (plain-punct ";"))
                    (type-alias-where-okp x.where-clause
                                          x.type
                                          x.where-clause-after-type)))
@@ -4617,118 +4676,132 @@
             (and (generic-params-option-grammaticalp x.generic-params)
                  (where-clause-option-grammaticalp
                   x.where-clause
-                  (struct-struct-body-token-trees x.semicolon
-                                                  x.fields
-                                                  x.final-comma))
-                 (struct-field-list-grammaticalp x.fields
-                                                 (final-comma x.final-comma))
+                  (struct-struct-body-plain-token-trees x.semicolon
+                                                        x.fields
+                                                        x.final-comma))
+                 (struct-field-list-grammaticalp
+                  x.fields
+                  (plain-final-comma x.final-comma))
                  (struct-struct-body-okp x.semicolon x.fields x.final-comma))
             :tuple-struct
             (and (generic-params-option-grammaticalp x.generic-params)
-                 (tuple-field-list-grammaticalp x.fields
-                                                (final-comma x.final-comma))
-                 (where-clause-option-grammaticalp x.where-clause (punct ";"))
+                 (tuple-field-list-grammaticalp
+                  x.fields
+                  (plain-final-comma x.final-comma))
+                 (where-clause-option-grammaticalp x.where-clause
+                                                   (plain-punct ";"))
                  (sep-after-element-okp (consp x.fields) x.final-comma))
             :enumeration
             (and (generic-params-option-grammaticalp x.generic-params)
                  (where-clause-option-grammaticalp
                   x.where-clause
-                  (braces (append (enum-item-list-token-trees x.items)
-                                  (final-comma x.final-comma))))
-                 (enum-item-list-grammaticalp x.items
-                                              (final-comma x.final-comma))
+                  (plain-braces
+                   (append (enum-item-list-plain-token-trees x.items)
+                           (plain-final-comma x.final-comma))))
+                 (enum-item-list-grammaticalp
+                  x.items
+                  (plain-final-comma x.final-comma))
                  (sep-after-element-okp (consp x.items) x.final-comma))
             :union
             (and (generic-params-option-grammaticalp x.generic-params)
                  (where-clause-option-grammaticalp
                   x.where-clause
-                  (braces (append (struct-field-list-token-trees x.fields)
-                                  (final-comma x.final-comma))))
-                 (struct-field-list-grammaticalp x.fields
-                                                 (final-comma x.final-comma))
+                  (plain-braces
+                   (append (struct-field-list-plain-token-trees x.fields)
+                           (plain-final-comma x.final-comma))))
+                 (struct-field-list-grammaticalp
+                  x.fields
+                  (plain-final-comma x.final-comma))
                  (sep-after-element-okp (consp x.fields) x.final-comma))
             :constant-item
             (and (type-grammaticalp
                   x.type
                   t
-                  (append (default-expression-token-trees x.expression)
-                          (punct ";")))
+                  (append (default-expression-plain-token-trees x.expression)
+                          (plain-punct ";")))
                  (expression-option-grammaticalp x.expression
                                                  (top-position)
                                                  (no-restrictions)
-                                                 (punct ";")))
+                                                 (plain-punct ";")))
             :static-item
             (and (type-grammaticalp
                   x.type
                   t
-                  (append (default-expression-token-trees x.expression)
-                          (punct ";")))
+                  (append (default-expression-plain-token-trees x.expression)
+                          (plain-punct ";")))
                  (expression-option-grammaticalp x.expression
                                                  (top-position)
                                                  (no-restrictions)
-                                                 (punct ";")))
+                                                 (plain-punct ";")))
             :trait
-            (b* ((body (item-list-body-token-trees x.inner-attrs x.items)))
+            (b* ((body (item-list-body-plain-token-trees x.inner-attrs
+                                                         x.items)))
               (and (generic-params-option-grammaticalp x.generic-params)
                    (type-param-bounds-option-grammaticalp
                     x.bounds
-                    (append (where-clause-option-token-trees x.where-clause)
+                    (append (where-clause-option-plain-token-trees
+                             x.where-clause)
                             body))
                    (where-clause-option-grammaticalp x.where-clause body)
                    (attribute-list-grammaticalp x.inner-attrs
                                                 (doc-style-inner)
-                                                (item-list-token-trees
+                                                (item-list-plain-token-trees
                                                  x.items))
                    (item-list-grammaticalp x.items
                                            (item-place-associated)
                                            nil)))
             :inherent-impl
-            (b* ((body (item-list-body-token-trees x.inner-attrs x.items)))
+            (b* ((body (item-list-body-plain-token-trees x.inner-attrs
+                                                         x.items)))
               (and (generic-params-option-grammaticalp x.generic-params)
                    (type-grammaticalp
                     x.type
                     t
-                    (append (where-clause-option-token-trees x.where-clause)
+                    (append (where-clause-option-plain-token-trees
+                             x.where-clause)
                             body))
                    (where-clause-option-grammaticalp x.where-clause body)
                    (attribute-list-grammaticalp x.inner-attrs
                                                 (doc-style-inner)
-                                                (item-list-token-trees
+                                                (item-list-plain-token-trees
                                                  x.items))
                    (item-list-grammaticalp x.items
                                            (item-place-associated)
                                            nil)
-                   (impl-generics-okp x.generic-params
-                                      (append (negative-token-trees x.negative)
-                                              (type-token-trees x.type)))))
+                   (impl-generics-okp
+                    x.generic-params
+                    (append (negative-plain-token-trees x.negative)
+                            (type-plain-token-trees x.type)))))
             :trait-impl
-            (b* ((body (item-list-body-token-trees x.inner-attrs x.items))
-                 (after-type (append (where-clause-option-token-trees
+            (b* ((body (item-list-body-plain-token-trees x.inner-attrs
+                                                         x.items))
+                 (after-type (append (where-clause-option-plain-token-trees
                                       x.where-clause)
                                      body)))
               (and (generic-params-option-grammaticalp x.generic-params)
                    (type-path-grammaticalp
                     x.trait
-                    (append (kw "for")
-                            (for-type-token-trees x.type)
+                    (append (plain-kw "for")
+                            (for-type-plain-token-trees x.type)
                             after-type))
                    (type-option-grammaticalp x.type t after-type)
                    (where-clause-option-grammaticalp x.where-clause body)
                    (attribute-list-grammaticalp x.inner-attrs
                                                 (doc-style-inner)
-                                                (item-list-token-trees
+                                                (item-list-plain-token-trees
                                                  x.items))
                    (item-list-grammaticalp x.items
                                            (item-place-associated)
                                            nil)
-                   (impl-generics-okp x.generic-params
-                                      (append (negative-token-trees x.negative)
-                                              (type-path-token-trees
-                                               x.trait)))))
+                   (impl-generics-okp
+                    x.generic-params
+                    (append (negative-plain-token-trees x.negative)
+                            (type-path-plain-token-trees x.trait)))))
             :extern-block
-            (and (attribute-list-grammaticalp x.inner-attrs
-                                              (doc-style-inner)
-                                              (item-list-token-trees x.items))
+            (and (attribute-list-grammaticalp
+                  x.inner-attrs
+                  (doc-style-inner)
+                  (item-list-plain-token-trees x.items))
                  (item-list-grammaticalp x.items (item-place-external) nil)
                  (abi-option-plain-p x.abi))
             :macro-invocation-semi
@@ -4755,7 +4828,7 @@
       (or (endp x)
           (and (item-grammaticalp (car x)
                                   place
-                                  (append (item-list-token-trees (cdr x))
+                                  (append (item-list-plain-token-trees (cdr x))
                                           follow))
                (item-list-grammaticalp (cdr x) place follow))))
     :measure (item-list-count x))
@@ -4775,7 +4848,7 @@
          (follow (token-tree-list-fix follow)))
       (and (attribute-list-grammaticalp x.attrs
                                         (doc-style-outer)
-                                        (struct-field-token-trees
+                                        (struct-field-plain-token-trees
                                          (change-struct-field x :attrs nil)))
            (type-grammaticalp x.type t follow)
            (visibility-option-grammaticalp x.vis)))
@@ -4790,8 +4863,8 @@
       (or (endp x)
           (and (struct-field-grammaticalp
                 (car x)
-                (follow-in-list (punct ",")
-                                (struct-field-list-token-trees (cdr x))
+                (follow-in-list (plain-punct ",")
+                                (struct-field-list-plain-token-trees (cdr x))
                                 follow))
                (struct-field-list-grammaticalp (cdr x) follow))))
     :measure (struct-field-list-count x))
@@ -4814,11 +4887,11 @@
          (follow (token-tree-list-fix follow)))
       (and (attribute-list-grammaticalp x.attrs
                                         (doc-style-outer)
-                                        (tuple-field-token-trees
+                                        (tuple-field-plain-token-trees
                                          (change-tuple-field x :attrs nil)))
            (type-grammaticalp x.type t follow)
            (visibility-option-grammaticalp x.vis)
-           (pub-before-type-okp x.vis (type-token-trees x.type))))
+           (pub-before-type-okp x.vis (type-plain-token-trees x.type))))
     :measure (tuple-field-count x))
 
   (define tuple-field-list-grammaticalp ((x tuple-field-listp)
@@ -4830,8 +4903,8 @@
       (or (endp x)
           (and (tuple-field-grammaticalp
                 (car x)
-                (follow-in-list (punct ",")
-                                (tuple-field-list-token-trees (cdr x))
+                (follow-in-list (plain-punct ",")
+                                (tuple-field-list-plain-token-trees (cdr x))
                                 follow))
                (tuple-field-list-grammaticalp (cdr x) follow))))
     :measure (tuple-field-list-count x))
@@ -4850,7 +4923,7 @@
          (follow (token-tree-list-fix follow)))
       (and (attribute-list-grammaticalp x.attrs
                                         (doc-style-outer)
-                                        (enum-item-token-trees
+                                        (enum-item-plain-token-trees
                                          (change-enum-item x :attrs nil)))
            (enum-item-fields-option-grammaticalp x.fields)
            (expression-option-grammaticalp x.discriminant
@@ -4869,8 +4942,8 @@
       (or (endp x)
           (and (enum-item-grammaticalp
                 (car x)
-                (follow-in-list (punct ",")
-                                (enum-item-list-token-trees (cdr x))
+                (follow-in-list (plain-punct ",")
+                                (enum-item-list-plain-token-trees (cdr x))
                                 follow))
                (enum-item-list-grammaticalp (cdr x) follow))))
     :measure (enum-item-list-count x))
@@ -4886,12 +4959,12 @@
      x
      :enum-item-tuple (and (tuple-field-list-grammaticalp
                             x.fields
-                            (final-comma x.final-comma))
+                            (plain-final-comma x.final-comma))
                            (sep-after-element-okp (consp x.fields)
                                                   x.final-comma))
      :enum-item-struct (and (struct-field-list-grammaticalp
                              x.fields
-                             (final-comma x.final-comma))
+                             (plain-final-comma x.final-comma))
                             (sep-after-element-okp (consp x.fields)
                                                    x.final-comma)))
     :measure (enum-item-fields-count x))
@@ -4937,7 +5010,7 @@
        Its outer attributes are not followed
        by the start of another one [SC17]."))
     (b* ((follow (token-tree-list-fix follow))
-         (after-attrs (append (function-param-after-attrs-token-trees x)
+         (after-attrs (append (function-param-after-attrs-plain-token-trees x)
                               follow)))
       (and (function-param-case
             x
@@ -4947,7 +5020,9 @@
                                               after-attrs)
                  (pattern-no-top-alt-grammaticalp
                   x.pattern
-                  (append (punct ":") (param-type-token-trees x.type) follow))
+                  (append (plain-punct ":")
+                          (param-type-plain-token-trees x.type)
+                          follow))
                  (type-option-grammaticalp x.type t follow)
                  (or (not fn-pointer)
                      (named-param-start-p after-attrs)))
@@ -4974,8 +5049,8 @@
           (and (function-param-grammaticalp
                 (car x)
                 fn-pointer
-                (follow-in-list (punct ",")
-                                (function-param-list-token-trees (cdr x))
+                (follow-in-list (plain-punct ",")
+                                (function-param-list-plain-token-trees (cdr x))
                                 follow))
                (function-param-list-grammaticalp (cdr x) fn-pointer follow))))
     :measure (function-param-list-count x))
@@ -4991,7 +5066,8 @@
        Its outer attributes are not followed
        by the start of another one [SC17]."))
     (b* ((follow (token-tree-list-fix follow))
-         (after-attrs (append (self-param-after-attrs-token-trees x) follow)))
+         (after-attrs (append (self-param-after-attrs-plain-token-trees x)
+                              follow)))
       (self-param-case
        x
        :shorthand-self (and (attribute-list-grammaticalp x.attrs
@@ -5023,7 +5099,7 @@
     (b* (((generic-params x) x))
       (and (generic-param-list-grammaticalp
             x.params
-            (append (final-comma x.final-comma) (punct ">")))
+            (append (plain-final-comma x.final-comma) (plain-punct ">")))
            (sep-after-element-okp (consp x.params) x.final-comma)))
     :measure (generic-params-count x))
 
@@ -5051,7 +5127,7 @@
        The default of a const parameter is restricted
        (see @(tsee const-param-default-okp))."))
     (b* ((follow (token-tree-list-fix follow))
-         (after-attrs (append (generic-param-after-attrs-token-trees x)
+         (after-attrs (append (generic-param-after-attrs-plain-token-trees x)
                               follow)))
       (generic-param-case
        x
@@ -5059,7 +5135,7 @@
        (and (attribute-list-grammaticalp x.attrs (doc-style-outer) after-attrs)
             (lifetime-bounds-option-grammaticalp x.bounds follow))
        :type-param
-       (b* ((after-bounds (append (default-type-token-trees x.default)
+       (b* ((after-bounds (append (default-type-plain-token-trees x.default)
                                   follow)))
          (and (attribute-list-grammaticalp x.attrs
                                            (doc-style-outer)
@@ -5069,8 +5145,9 @@
               (absent-or-not-followed-by-p x.bounds ":" after-bounds)
               (absent-or-not-followed-by-p x.default "=" follow)))
        :const-param
-       (b* ((after-type (append (default-expression-token-trees x.default)
-                                follow)))
+       (b* ((after-type
+             (append (default-expression-plain-token-trees x.default)
+                     follow)))
          (and (attribute-list-grammaticalp x.attrs
                                            (doc-style-outer)
                                            after-attrs)
@@ -5092,8 +5169,8 @@
       (or (endp x)
           (and (generic-param-grammaticalp
                 (car x)
-                (follow-in-list (punct ",")
-                                (generic-param-list-token-trees (cdr x))
+                (follow-in-list (plain-punct ",")
+                                (generic-param-list-plain-token-trees (cdr x))
                                 follow))
                (generic-param-list-grammaticalp (cdr x) follow))))
     :measure (generic-param-list-count x))
@@ -5113,11 +5190,11 @@
        (see @(tsee where-clause-end-okp))."))
     (b* ((follow (token-tree-list-fix follow))
          ((where-clause x) x)
-         (after-items (append (final-comma x.final-comma) follow)))
+         (after-items (append (plain-final-comma x.final-comma) follow)))
       (and (where-clause-item-list-grammaticalp x.items after-items)
            (sep-after-element-okp (consp x.items) x.final-comma)
            (not (generics-over-qpath-p
-                 (append (where-clause-item-list-token-trees x.items)
+                 (append (where-clause-item-list-plain-token-trees x.items)
                          after-items)))
            (where-clause-end-okp x.items x.final-comma follow)))
     :measure (where-clause-count x))
@@ -5151,11 +5228,12 @@
                                                                  follow)
        :type-bound-where-clause-item
        (and (generic-params-option-grammaticalp x.for-lifetimes)
-            (type-grammaticalp x.type
-                               t
-                               (append (punct ":")
-                                       (type-param-bounds-token-trees x.bounds)
-                                       follow))
+            (type-grammaticalp
+             x.type
+             t
+             (append (plain-punct ":")
+                     (type-param-bounds-plain-token-trees x.bounds)
+                     follow))
             (type-param-bounds-grammaticalp x.bounds follow)
             (for-lifetimes-okp x.for-lifetimes x.type)
             (where-clause-item-type-okp x.for-lifetimes x.type))
@@ -5163,8 +5241,8 @@
        (and (generic-params-option-grammaticalp x.for-lifetimes)
             (type-grammaticalp x.left
                                t
-                               (append (eq-token-trees x.eq-eq)
-                                       (type-token-trees x.right)
+                               (append (eq-plain-token-trees x.eq-eq)
+                                       (type-plain-token-trees x.right)
                                        follow))
             (type-grammaticalp x.right t follow)
             (for-lifetimes-okp x.for-lifetimes x.left)
@@ -5180,9 +5258,10 @@
       (or (endp x)
           (and (where-clause-item-grammaticalp
                 (car x)
-                (follow-in-list (punct ",")
-                                (where-clause-item-list-token-trees (cdr x))
-                                follow))
+                (follow-in-list
+                 (plain-punct ",")
+                 (where-clause-item-list-plain-token-trees (cdr x))
+                 follow))
                (where-clause-item-list-grammaticalp (cdr x) follow))))
     :measure (where-clause-item-list-count x))
 
@@ -5259,9 +5338,10 @@
           (and (type-param-bound-grammaticalp
                 (car x)
                 nil
-                (follow-in-list (punct "+")
-                                (type-param-bound-list-token-trees (cdr x))
-                                follow))
+                (follow-in-list
+                 (plain-punct "+")
+                 (type-param-bound-list-plain-token-trees (cdr x))
+                 follow))
                (type-param-bound-list-grammaticalp (cdr x) follow))))
     :measure (type-param-bound-list-count x))
 
@@ -5285,7 +5365,7 @@
       (and (type-param-bound-grammaticalp
             first
             t
-            (append (bounds-tail-token-trees more x.final-plus) follow))
+            (append (bounds-tail-plain-token-trees more x.final-plus) follow))
            (type-param-bound-list-grammaticalp
             more
             (append (final-plus x.final-plus) follow))
@@ -5321,8 +5401,8 @@
       (or (endp x)
           (and (pattern-grammaticalp
                 (car x)
-                (follow-in-list (punct ",")
-                                (pattern-list-token-trees (cdr x))
+                (follow-in-list (plain-punct ",")
+                                (pattern-list-plain-token-trees (cdr x))
                                 follow))
                (pattern-list-grammaticalp (cdr x) follow))))
     :measure (pattern-list-count x))
@@ -5376,36 +5456,40 @@
             (reference-pattern-mut-okp x.mut x.pattern)
             (reference-pattern-operand-okp x.pattern))
        :struct-pattern
-       (b* ((end (struct-pattern-end-token-trees (consp x.fields)
-                                                 x.final-comma
-                                                 x.et-cetera)))
+       (b* ((end (struct-pattern-end-plain-token-trees (consp x.fields)
+                                                       x.final-comma
+                                                       x.et-cetera)))
          (and (path-in-expression-grammaticalp
                x.path
-               (append (braces (append (struct-pattern-field-list-token-trees
-                                        x.fields)
-                                       end))
+               (append (plain-braces
+                        (append (struct-pattern-field-list-plain-token-trees
+                                 x.fields)
+                                end))
                        follow))
               (struct-pattern-field-list-grammaticalp x.fields end)
               (struct-pattern-elements-okp x.fields
                                            x.final-comma
                                            x.et-cetera)))
        :tuple-struct-pattern
-       (b* ((end (final-comma x.final-comma)))
+       (b* ((end (plain-final-comma x.final-comma)))
          (and (path-in-expression-grammaticalp
                x.path
-               (append (parens (append (pattern-list-token-trees x.items)
-                                       end))
+               (append (plain-parens
+                        (append (pattern-list-plain-token-trees x.items)
+                                end))
                        follow))
               (pattern-list-grammaticalp x.items end)
               (sep-after-element-okp (consp x.items) x.final-comma)))
        :tuple-pattern
-       (and (pattern-list-grammaticalp x.items (final-comma x.final-comma))
+       (and (pattern-list-grammaticalp x.items
+                                       (plain-final-comma x.final-comma))
             (tuple-pattern-items-okp x.items x.final-comma))
        :grouped-pattern
        (and (pattern-grammaticalp x.pattern nil)
             (not (rest-pattern-alone-p x.pattern)))
        :slice-pattern
-       (and (pattern-list-grammaticalp x.items (final-comma x.final-comma))
+       (and (pattern-list-grammaticalp x.items
+                                       (plain-final-comma x.final-comma))
             (sep-after-element-okp (consp x.items) x.final-comma))
        :path-pattern
        (and (path-expression-grammaticalp x.path follow)
@@ -5415,22 +5499,23 @@
        :range-exclusive-pattern
        (and (range-pattern-bound-grammaticalp
              x.lower
-             (append (punct "..")
-                     (range-pattern-bound-token-trees x.upper)
+             (append (plain-punct "..")
+                     (range-pattern-bound-plain-token-trees x.upper)
                      follow))
             (range-pattern-bound-grammaticalp x.upper follow)
             (range-lower-bound-okp x.lower))
        :range-inclusive-pattern
        (and (range-pattern-bound-grammaticalp
              x.lower
-             (append (punct "..=")
-                     (range-pattern-bound-token-trees x.upper)
+             (append (plain-punct "..=")
+                     (range-pattern-bound-plain-token-trees x.upper)
                      follow))
             (range-pattern-bound-grammaticalp x.upper follow)
             (range-lower-bound-okp x.lower))
        :range-from-pattern
-       (and (range-pattern-bound-grammaticalp x.lower
-                                              (append (punct "..") follow))
+       (and (range-pattern-bound-grammaticalp
+             x.lower
+             (append (plain-punct "..") follow))
             (range-lower-bound-okp x.lower)
             (not (range-end-start-p follow)))
        :range-to-exclusive-pattern
@@ -5440,8 +5525,8 @@
        :obsolete-range-pattern
        (and (range-pattern-bound-grammaticalp
              x.lower
-             (append (punct "...")
-                     (range-pattern-bound-token-trees x.upper)
+             (append (plain-punct "...")
+                     (range-pattern-bound-plain-token-trees x.upper)
                      follow))
             (range-pattern-bound-grammaticalp x.upper follow)
             (range-lower-bound-okp x.lower))))
@@ -5457,9 +5542,10 @@
       (or (endp x)
           (and (pattern-no-top-alt-grammaticalp
                 (car x)
-                (follow-in-list (punct "|")
-                                (pattern-no-top-alt-list-token-trees (cdr x))
-                                follow))
+                (follow-in-list
+                 (plain-punct "|")
+                 (pattern-no-top-alt-list-plain-token-trees (cdr x))
+                 follow))
                (pattern-no-top-alt-list-grammaticalp (cdr x) follow))))
     :measure (pattern-no-top-alt-list-count x))
 
@@ -5506,8 +5592,9 @@
        The outer attributes are not followed
        by the start of another one [SC17]."))
     (b* ((follow (token-tree-list-fix follow))
-         (after-attrs (append (struct-pattern-field-after-attrs-token-trees x)
-                              follow)))
+         (after-attrs
+          (append (struct-pattern-field-after-attrs-plain-token-trees x)
+                  follow)))
       (struct-pattern-field-case
        x
        :tuple-index (and (attribute-list-grammaticalp x.attrs
@@ -5540,9 +5627,10 @@
       (or (endp x)
           (and (struct-pattern-field-grammaticalp
                 (car x)
-                (follow-in-list (punct ",")
-                                (struct-pattern-field-list-token-trees (cdr x))
-                                follow))
+                (follow-in-list
+                 (plain-punct ",")
+                 (struct-pattern-field-list-plain-token-trees (cdr x))
+                 follow))
                (struct-pattern-field-list-grammaticalp (cdr x) follow))))
     :measure (struct-pattern-field-list-count x))
 
@@ -5599,7 +5687,8 @@
                         (not (next-punct-p "!" follow))
                         (not (and allow-plus (next-plus-like-p follow))))
         :tuple-type
-        (and (type-list-grammaticalp x.elements (final-comma x.final-comma))
+        (and (type-list-grammaticalp x.elements
+                                     (plain-final-comma x.final-comma))
              (tuple-type-elements-okp x.elements x.final-comma))
         :never-type t
         :raw-pointer-type (type-grammaticalp x.type nil follow)
@@ -5607,10 +5696,11 @@
         (and (type-grammaticalp x.type nil follow)
              (reference-type-lifetime-okp x.lifetime x.mut x.type))
         :array-type
-        (and (type-grammaticalp x.type
-                                t
-                                (append (punct ";")
-                                        (expression-token-trees x.length)))
+        (and (type-grammaticalp
+              x.type
+              t
+              (append (plain-punct ";")
+                      (expression-plain-token-trees x.length)))
              (expression-grammaticalp x.length
                                       (top-position)
                                       (no-restrictions)
@@ -5620,19 +5710,19 @@
         :qualified-path-in-type
         (and (qualified-path-type-grammaticalp
               x.qualified-path-type
-              (append (punct "::")
-                      (type-path-segment-list-token-trees x.segments)
+              (append (plain-punct "::")
+                      (type-path-segment-list-plain-token-trees x.segments)
                       follow))
              (type-path-segment-list-grammaticalp x.segments follow)
              (consp x.segments))
         :bare-function-type
-        (b* ((self (self-param-option-token-trees x.self-param))
-             (params (function-param-list-token-trees x.parameters))
-             (end (final-comma x.final-comma)))
+        (b* ((self (self-param-option-plain-token-trees x.self-param))
+             (params (function-param-list-plain-token-trees x.parameters))
+             (end (plain-final-comma x.final-comma)))
           (and (generic-params-option-grammaticalp x.for-lifetimes)
                (self-param-option-grammaticalp
                 x.self-param
-                (append (comma-between self params) params end))
+                (append (plain-comma-between self params) params end))
                (function-param-list-grammaticalp x.parameters t end)
                (type-option-grammaticalp x.return-type nil follow)
                (function-type-qualifiers-okp x.qualifiers)
@@ -5661,8 +5751,8 @@
       (or (endp x)
           (and (type-grammaticalp (car x)
                                   t
-                                  (follow-in-list (punct ",")
-                                                  (type-list-token-trees
+                                  (follow-in-list (plain-punct ",")
+                                                  (type-list-plain-token-trees
                                                    (cdr x))
                                                   follow))
                (type-list-grammaticalp (cdr x) follow))))
@@ -5730,9 +5820,10 @@
           (not (path-continues-p follow))
         (and (path-expr-segment-grammaticalp
               (car x)
-              (follow-in-list (punct "::")
-                              (path-expr-segment-list-token-trees (cdr x))
-                              follow))
+              (follow-in-list
+               (plain-punct "::")
+               (path-expr-segment-list-plain-token-trees (cdr x))
+               follow))
              (path-expr-segment-list-grammaticalp (cdr x) follow))))
     :measure (path-expr-segment-list-count x))
 
@@ -5748,8 +5839,8 @@
        :qualified-path-in-expression
        (and (qualified-path-type-grammaticalp
              x.qualified-path-type
-             (append (punct "::")
-                     (path-expr-segment-list-token-trees x.segments)
+             (append (plain-punct "::")
+                     (path-expr-segment-list-plain-token-trees x.segments)
                      follow))
             (path-expr-segment-list-grammaticalp x.segments follow)
             (consp x.segments))))
@@ -5766,10 +5857,11 @@
       "Its type may have bounds."))
     (b* ((follow (token-tree-list-fix follow))
          ((qualified-path-type x) x)
-         (close (append (punct ">") follow)))
-      (and (type-grammaticalp x.type
-                              t
-                              (append (as-trait-token-trees x.trait) close))
+         (close (append (plain-punct ">") follow)))
+      (and (type-grammaticalp
+            x.type
+            t
+            (append (as-trait-plain-token-trees x.trait) close))
            (type-path-option-grammaticalp x.trait close)))
     :measure (qualified-path-type-count x))
 
@@ -5828,9 +5920,10 @@
           (not (path-continues-p follow))
         (and (type-path-segment-grammaticalp
               (car x)
-              (follow-in-list (punct "::")
-                              (type-path-segment-list-token-trees (cdr x))
-                              follow))
+              (follow-in-list
+               (plain-punct "::")
+               (type-path-segment-list-plain-token-trees (cdr x))
+               follow))
              (type-path-segment-list-grammaticalp (cdr x) follow))))
     :measure (type-path-segment-list-count x))
 
@@ -5850,7 +5943,7 @@
        is not followed by @('::') [SC23] (see @(tsee fn-output-okp))."))
     (b* ((follow (token-tree-list-fix follow))
          ((type-path-fn x) x))
-      (and (type-list-grammaticalp x.inputs (final-comma x.final-comma))
+      (and (type-list-grammaticalp x.inputs (plain-final-comma x.final-comma))
            (type-option-grammaticalp x.output nil follow)
            (sep-after-element-okp (consp x.inputs) x.final-comma)
            (absent-or-not-followed-by-p x.output "->" follow)
@@ -5883,7 +5976,8 @@
        as rustc's parser reads it there.
        Its token tree is a delimited group, and is well-formed."))
     (b* (((macro-invocation x) x))
-      (and (type-path-grammaticalp x.path (append (punct "!") (list x.tree)))
+      (and (type-path-grammaticalp x.path
+                                   (append (plain-punct "!") (list x.tree)))
            (or (not expression-style)
                (type-path-expression-style-p x.path))
            (token-tree-case x.tree :delimited)
@@ -5896,7 +5990,7 @@
     (b* (((generic-args x) x))
       (and (generic-arg-list-grammaticalp
             x.args
-            (append (final-comma x.final-comma) (punct ">")))
+            (append (plain-final-comma x.final-comma) (plain-punct ">")))
            (sep-after-element-okp (consp x.args) x.final-comma)))
     :measure (generic-args-count x))
 
@@ -5938,14 +6032,14 @@
        :generic-args-binding
        (and (type-path-segment-grammaticalp
              x.segment
-             (append (punct "=") (type-token-trees x.type) follow))
+             (append (plain-punct "=") (type-plain-token-trees x.type) follow))
             (type-grammaticalp x.type t follow)
             (type-starts-as-types-do-p x.type))
        :generic-args-bounds
        (and (type-path-segment-grammaticalp
              x.segment
-             (append (punct ":")
-                     (type-param-bounds-token-trees x.bounds)
+             (append (plain-punct ":")
+                     (type-param-bounds-plain-token-trees x.bounds)
                      follow))
             (type-param-bounds-grammaticalp x.bounds follow))))
     :measure (generic-arg-count x))
@@ -5959,8 +6053,8 @@
       (or (endp x)
           (and (generic-arg-grammaticalp
                 (car x)
-                (follow-in-list (punct ",")
-                                (generic-arg-list-token-trees (cdr x))
+                (follow-in-list (plain-punct ",")
+                                (generic-arg-list-plain-token-trees (cdr x))
                                 follow))
                (generic-arg-list-grammaticalp (cdr x) follow))))
     :measure (generic-arg-list-count x))
@@ -6017,8 +6111,9 @@
        The path is followed by the input."))
     (b* (((attr x) x))
       (and (attr-input-option-grammaticalp x.input)
-           (simple-path-grammaticalp x.path
-                                     (attr-input-option-token-trees x.input))))
+           (simple-path-grammaticalp
+            x.path
+            (attr-input-option-plain-token-trees x.input))))
     :measure (attr-count x))
 
   (define attr-input-grammaticalp ((x attr-inputp))
@@ -6066,5 +6161,5 @@
   (b* (((crate x) x))
     (and (attribute-list-grammaticalp x.attrs
                                       (doc-style-inner)
-                                      (item-list-token-trees x.items))
+                                      (item-list-plain-token-trees x.items))
          (item-list-grammaticalp x.items (item-place-module) nil))))

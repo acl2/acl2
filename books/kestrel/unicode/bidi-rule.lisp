@@ -572,15 +572,17 @@
     "The rule applies to the labels of Bidi domain names
      [RFC 5893, Section 2]:
      if the domain name is a Bidi domain name,
-     each of its labels must satisfy the rule
-     [UTS #46, Section 4.1];
+     each of its labels must satisfy the rule;
      see @(tsee bidi-domain-name-p) and @(tsee bidi-rule-p).
      A domain name that is not a Bidi domain name
-     passes the check whatever its labels are.")
+     passes the check whatever its labels are.
+     Every label of the list is checked,
+     and an empty label does not satisfy the rule.")
    (xdoc::p
-    "This is only the check that goes with the option @('CheckBidi').
-     The other validity criteria of [UTS #46],
-     and its mapping of the characters, are not modeled."))
+    "[UTS #46, Section 4.1] makes the rule a validity criterion,
+     with the option @('CheckBidi'),
+     and checks it only on the labels that are not empty:
+     see @(see idna-validity-criteria)."))
   (or (not (bidi-domain-name-p labels ver))
       (bidi-rule-labels-p labels ver))
   :hooks (:fix))

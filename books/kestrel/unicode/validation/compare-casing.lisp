@@ -11,6 +11,8 @@
 (in-package "UNICODE")
 
 (include-book "../case-conversions")
+(include-book "../tailored-case-conversions")
+(include-book "../turkic-case-folding")
 (include-book "std/io/read-file-objects" :dir :system)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -40,6 +42,22 @@
 ; in a file of the same kind, whose cases have the form
 ;
 ;   (code-points titlecase).
+;
+; The book also defines a function that compares
+; the case conversions tailored for a language of this library
+; (the functions to-lowercase-for-language, to-uppercase-for-language
+; and to-titlecase-for-language),
+; for Lithuanian, Turkish and Azerbaijani,
+; and its case foldings for Turkic languages
+; (the functions to-turkic-casefold and to-turkic-simple-casefold),
+; with those of ICU, which the script icu-tailored-casing.py writes,
+; in a file of the same kind, whose cases have the form
+;
+;   (code-points
+;    lt-lower lt-upper lt-title
+;    tr-lower tr-upper tr-title
+;    az-lower az-upper az-title
+;    turkic-fold turkic-simple-fold).
 
 (program)
 
@@ -105,6 +123,56 @@
                 state))
        ((mv same different)
         (compare-titlecase-cases (car objects) ver 0 0)))
+    (prog2$ (cw "~x0 cases: ~x1 the same, ~x2 different.~%"
+                (+ same different) same different)
+            state)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defun tailored-casing-here (cps ver)
+  (b* ((lithuanian (casing-language-lithuanian))
+       (turkish (casing-language-turkish))
+       (azerbaijani (casing-language-azerbaijani)))
+    (list (to-lowercase-for-language cps lithuanian ver)
+          (to-uppercase-for-language cps lithuanian ver)
+          (to-titlecase-for-language cps lithuanian ver)
+          (to-lowercase-for-language cps turkish ver)
+          (to-uppercase-for-language cps turkish ver)
+          (to-titlecase-for-language cps turkish ver)
+          (to-lowercase-for-language cps azerbaijani ver)
+          (to-uppercase-for-language cps azerbaijani ver)
+          (to-titlecase-for-language cps azerbaijani ver)
+          (to-turkic-casefold cps ver)
+          (to-turkic-simple-casefold cps ver))))
+
+(defun compare-tailored-casing-cases (cases ver same different)
+  (cond ((endp cases) (mv same different))
+        (t (b* ((case (car cases))
+                (cps (first case))
+                (here (tailored-casing-here cps ver)))
+             (if (equal here (cdr case))
+                 (compare-tailored-casing-cases (cdr cases) ver
+                                                (+ 1 same) different)
+               (prog2$
+                (and (< different 10)
+                     (cw "Different: ~x0~%  here ~x1,~%  there ~x2~%"
+                         cps here (cdr case)))
+                (compare-tailored-casing-cases (cdr cases) ver
+                                               same (+ 1 different))))))))
+
+; Compare the cases of a file.  For example:
+;   (compare-tailored-casing (version-v18.0.0) "/tmp/tailored-18.lsp" state)
+
+(defun compare-tailored-casing (ver filename state)
+  (declare (xargs :stobjs state))
+  (b* (((mv objects state) (acl2::read-file-objects filename state))
+       ((unless (and (consp objects)
+                     (true-listp (car objects))))
+        (prog2$ (er hard? 'compare-tailored-casing
+                    "Cannot read ~x0." filename)
+                state))
+       ((mv same different)
+        (compare-tailored-casing-cases (car objects) ver 0 0)))
     (prog2$ (cw "~x0 cases: ~x1 the same, ~x2 different.~%"
                 (+ same different) same different)
             state)))

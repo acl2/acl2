@@ -28,6 +28,7 @@
 (in-package "UNICODE")
 
 (include-book "../../maps")
+(include-book "../../special-casing-tables")
 (include-book "../../data/v16.0.0/case-mappings")
 
 (include-book "std/util/defconsts" :dir :system)
@@ -38,9 +39,11 @@
 ; are the lines of SpecialCasing.txt: each table maps a code point
 ; to its lowercase, titlecase and uppercase mappings, each a list
 ; of code points.  One table has the lines without a condition
-; list, and the other the lines whose condition list is
+; list, and another the lines whose condition list is
 ; Final_Sigma.  The other 15 lines have a condition list with a
-; language ID; they are not recorded here.
+; language ID; they are a list, in the order of the file, each
+; with its code point, its language, its other conditions, which
+; are casing contexts, and its three mappings.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -201,3 +204,17 @@
 
 (assert-event (special-casing-mapp *final-sigma-special-casing-v17.0.0*))
 (assert-event (equal (tmap::size *final-sigma-special-casing-v17.0.0*) 1))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The lines of SpecialCasing.txt whose condition list has a language ID:
+; 15 entries.
+
+; The entries are those of Unicode 16.0.0.
+
+(defconst *language-special-casing-v17.0.0*
+  *language-special-casing-v16.0.0*)
+
+(assert-event
+ (language-special-casing-listp *language-special-casing-v17.0.0*))
+(assert-event (equal (len *language-special-casing-v17.0.0*) 15))

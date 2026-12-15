@@ -191,9 +191,9 @@
 
   :long
   "<code>
-  NP 0F 60 /r    PUNPCKHBW mm, mm/m64
-  NP 0F 61 /r    PUNPCKHWD mm, mm/m64
-  NP 0F 62 /r    PUNPCKHDQ mm, mm/m64
+  NP 0F 68 /r    PUNPCKHBW mm, mm/m64
+  NP 0F 69 /r    PUNPCKHWD mm, mm/m64
+  NP 0F 6A /r    PUNPCKHDQ mm, mm/m64
   </code>"
 
   :modr/m t

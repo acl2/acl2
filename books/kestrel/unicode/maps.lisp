@@ -395,6 +395,66 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(fty::deftmap witness-map
+  :short "Fixtype of maps from code points to code points,
+          for the sets of code points that have witnesses."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the type of a few tables that are not generated:
+     they are computed from the generated tables
+     when a book of this library is certified.
+     Such a table is for a set of code points
+     that is defined by the existence of another code point:
+     for example, the code points that are in a case mapping
+     of some code point (see @(see case-sensitive)).
+     The map has the code points of the set,
+     each with one code point that shows that it is in the set,
+     which we call its witness.
+     This representation is this library's own."))
+  :key-type code-point
+  :val-type code-point
+  :pred witness-mapp)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define witness-map-lookup ((cp code-point-p)
+                            (map witness-mapp))
+  :returns (witness? code-point-option-p)
+  :short "Look up a code point in a map of witnesses."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The result is @('nil') if the code point is not in the map."))
+  (b* (((mv in? witness) (tmap::lookup? (code-point-fix cp)
+                                           (witness-map-fix map))))
+    (if in? witness nil))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define witness-map-add ((cps code-point-listp)
+                         (witness code-point-p)
+                         (map witness-mapp))
+  :returns (new-map witness-mapp :hints (("Goal" :induct t)))
+  :short "Add to a map of witnesses the code points of a list
+          that are not in it, with the given witness."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A code point that is already in the map keeps its witness."))
+  (b* ((map (witness-map-fix map))
+       ((when (endp cps)) map)
+       (cp (code-point-fix (car cps)))
+       (map (if (witness-map-lookup cp map)
+                map
+              (tmap::update cp (code-point-fix witness) map))))
+    (witness-map-add (cdr cps) witness map))
+  :hooks nil
+  :verify-guards :after-returns)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defrulel rfix-when-rationalp
   (implies (rationalp x)
            (equal (rfix x) x))

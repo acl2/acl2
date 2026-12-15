@@ -1907,12 +1907,19 @@
 (mutual-recursion
 
 (defun eliminate-cdr-assoc-eq-safe (term)
+
+; We replace each (CDR (ASSOC-EQ-SAFE 'x ALIST)) in term by x, but only when x
+; is a legal variable.  Otherwise the result might not be a term: for example,
+; x might be the string "S", which would then be treated as a variable even
+; though two copies of it can be equal but not eq, or x might be (QUOTE 5 6).
+
   (cond ((variablep term) term)
         ((fquotep term) term)
         ((and (eq (ffn-symb term) 'cdr)
               (consp (fargn term 1))
               (eq (ffn-symb (fargn term 1)) 'assoc-eq-safe)
               (quotep (fargn (fargn term 1) 1))
+              (legal-variablep (unquote (fargn (fargn term 1) 1)))
               (equal (fargn (fargn term 1) 2) 'alist))
          (unquote (fargn (fargn term 1) 1)))
         (t (cons (ffn-symb term)
@@ -1933,7 +1940,9 @@
 ; Else we return (mv nil nil).  We actually expect each vali to be a term in
 ; the single variable ALIST and we expect all the 'x to be quoted variable
 ; names.  So we convert a term in the single variable ALIST to a term in the
-; various x's.  But we do not actually check these expectations!
+; various x's.  But we do not actually check these expectations here, though
+; eliminate-cdr-assoc-eq-safe only introduces legal variables and decompile-do$
+; checks that the keys are distinct legal variables.
 
   (cond
    ((variablep term) (mv nil nil))
@@ -2039,6 +2048,12 @@
                    (call (cons *do$-induction-fn* (strip-cdrs alist))))
               (cond
                ((null flg) nil)
+               ((not (arglistp formals))
+
+; The keys serve as the formals of the induction function, so like the formals
+; of a defun they must be distinct legal variables.
+
+                nil)
                (t (mv-let (flg formal-body)
                     (quoted-lambda-to-body (fargn cleaned-term 3))
                     (cond
@@ -2048,10 +2063,26 @@
                           (cond
                            ((null flg) nil)
                            (t (let ((mterm (eliminate-cdr-assoc-eq-safe formal-mterm)))
-                                (list formals
-                                      call
-                                      mterm
-                                      body)))))))))))))))))
+
+; The measure and body come from quoted LAMBDA objects, whose bodies have not
+; been checked to be terms.  Since we build an induction scheme from them, we
+; insist that the measure, the actuals of call, and the tests and actuals of
+; the recursive calls in body be logic-mode terms; the latter are all subterms
+; of the third term checked below.  Otherwise the scheme could contain, for
+; example, a malformed quote such as (QUOTE 5 6), which parts of the prover
+; read differently, or a LAMBDA application whose body has a free variable
+; that the induction substitution does not reach, and a false formula could be
+; proved.
+
+                                (and (logic-termp mterm wrld)
+                                     (logic-term-listp (fargs call) wrld)
+                                     (logic-termp (eliminate-cdr-assoc-eq-safe
+                                                   formal-body)
+                                                  wrld)
+                                     (list formals
+                                           call
+                                           mterm
+                                           body))))))))))))))))))
 
 (defun intrinsic-suggested-induction-cand1
   (induction-rune term formals quick-block-info justification machine xterm

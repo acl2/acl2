@@ -26464,7 +26464,9 @@ of @('term'). This can be retrieved with @(tsee getpropc).</p>
  guard)'' for @('fn') be the term @('g') and the ``measure'' be the term
  @('m').  The notion of ``measure'' is crucial to ACL2's definitional
  principle.  The notion of ``guard'' is not, and is discussed elsewhere; see
- @(see verify-guards) and see @(see set-verify-guards-eagerness).  Note that a
+ @(see verify-guards) and see @(see set-verify-guards-eagerness); but generally
+ speaking, if a guard is provided in a @('defun') @('verify-guards') is called
+ by @('defun') to generate and prove the guard conditions.  Note that a
  @(':measure') is not allowed for a non-recursive definition unless it is part
  of a @(tsee mutual-recursion) (exception: a measure of @('nil') is treated as
  though the @('measure') was omitted); moreover, if a @(':measure') is
@@ -32994,6 +32996,12 @@ ld) and @(tsee include-book)"
             0:x(EXIT-BOOT-STRAP-MODE)
  ACL2 !>
  })
+
+ <p>However, such an encapsulate is stored as an event that introduces no names
+ if its first pass uses @(tsee skip-proofs) or a trust tag (see @(see
+ defttag)), or includes a book that was not already included, so that this
+ information is not lost (for example, from the @(see certificate) of a book
+ that contains the encapsulate).</p>
 
  <p>On the other hand, non-trivial encapsulations provide a way to introduce
  axioms about new function symbols, without introducing inconsistency and
@@ -70571,6 +70579,11 @@ forms allowed for a @('let') form are  @('ignore'), @('ignorable'), and
   <li>every quoted @('lambda') object in the body of <i>fn</i> that calls
   <i>fn</i> recursively must occur as the first argument of a @('loop$') scion
   and <i>not</i> in some arbitrary scion,</li>
+
+  <li>apart from such calls in quoted @('lambda') objects, <i>fn</i> must not
+  be called by way of @(tsee apply$) or @(tsee ev$), for example by
+  @('(apply$ 'fn (list x))') or @('(ev$ '(fn x) alist)'), since such calls
+  generate no measure conjectures,</li>
 
   <li>there is at least one recursive call of <i>fn</i> inside a quoted
   @('lambda') object which means that the @('loop$-recursion t') declaration
@@ -110365,7 +110378,7 @@ it."
  This may slow down provisional certification for large collections of large
  books.</p>
 
- <h3>Bug Fixes From AI via Eric Smith</h3>
+ <h3>Fixes for Bugs That Were Passed Along from AI by Eric Smith</h3>
 
  <p><i>The bugs described in this section were all reported by Eric Smith, who
  used AI to find the bugs.  We thank Eric for his persistence and skilled
@@ -110404,6 +110417,16 @@ it."
 
  </ul>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug due to
+ permitting the user to call the system function @('eval-clause-processor'),
+ which evaluates a term using the live @(see state) on the assumption that the
+ term was already checked, as for a @(':')@(tsee clause-processor) hint.  For
+ example, a book could thus turn on raw mode (see @(see set-raw-mode)) during
+ its certification, so that its remaining events were not checked.  This
+ function is now untouchable (see @(see push-untouchable)).  For an example,
+ see @(see community-book)
+ @('system/tests/eval-clause-processor-untouchable.lisp').</p>
+
  <p>An additional restriction was added to @(':')@(tsee elim) rules, namely,
  for the general form @('(implies hyp (equiv lhs x))'), all occurrences of
  @('x') in @('hyp') must be @('equiv')-hittable preserving @('iff').  See @(see
@@ -110420,6 +110443,14 @@ it."
  @('system/tests/refine.lisp'),
  @('system/tests/compound-recognizer-pass-2.lisp'), and
  @('system/tests/tsi-pass2.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ could omit from a book's @(see certificate) a use of @(tsee skip-proofs) or of
+ a trust tag (see @(see defttag)), when that use is inside an @(tsee
+ encapsulate) event whose sub-events are all @(see local).  Such an event is
+ now stored, rather than treated as a no-op, when that is needed to record such
+ information.  For an example, see @(see community-book)
+ @('system/tests/all-local-encapsulate-skip-proofs.lisp').</p>
 
  <p>The @(see functional-instantiation) code was modified to correct a
  soundness bug caused by our failure to completely avoid variable capture when
@@ -110533,6 +110564,16 @@ it."
 
  </ul>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug due to
+ permitting the user to call the system function @('xtrans-eval'), which can
+ evaluate a term using the live @(see state) on the assumption that the term
+ was already checked, as for @(see computed-hints), as well as two system
+ functions that call it on terms from hints that they are given.  For example,
+ a book could thus turn on raw mode (see @(see set-raw-mode)) during its
+ certification, so that its remaining events were not checked.  These functions
+ are now untouchable (see @(see push-untouchable)).  For an example, see @(see
+ community-book) @('system/tests/xtrans-eval-untouchable.lisp').</p>
+
  <p>Fixed many dozens of typos in comments and error messages.</p>
 
  <p>Applied fixes from AI for bugs in the raw Lisp definitions supporting
@@ -110547,6 +110588,12 @@ it."
 
  <p>Fixed a bug (in source function @('tau-like-propositionp') that could
  prevent creation of some @(see tau-system) rules.  Closes PR #2044.</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug
+ allowing @(tsee trace$) options that require a trust tag (see @(see defttag)),
+ such as @(':def'), to be used without a trust tag after a failed attempt by
+ @(tsee comp) to re-install existing traces.  For an example, see @(see
+ community-book) @('system/tests/retrace-trust-tag-check.lisp').</p>
 
  <p>Fixed bugs (missing commas inside backquotes) in an ACL2 source function
  @('info-for-lemmas') that could affect output from utilities @(':')@(tsee pl),
@@ -110582,6 +110629,13 @@ it."
  <p>Fixed a soundness bug in @(tsee compress2) due to an inadequate ordering
  check in raw Lisp; see @(see community-book)
  @('system/tests/compress2-order-bug.lisp').</p>
+
+ <p>(For host Lisps SBCL, CMUCL, and LispWorks) Applied (and checked)
+ AI-suggested fix to eliminate a soundness bug in @(tsee memoize), which
+ evaluated a call of @('old-trace') in raw Lisp, thus running a user-defined
+ macro of that name in host Lisps (such as SBCL) for which ACL2 does not define
+ it.  For an example, see @(see community-book)
+ @('system/tests/memoize-old-trace-user-macro.lisp').</p>
 
  <p>Fixed a soundness bug due to careless generation of a fresh variable, in
  particular when supporting the processing of a @(':')@(tsee
@@ -110661,6 +110715,14 @@ it."
  @('system/tests/congruence-same-var.lisp').  Thanks to Grant Jurgensen for
  supplying the bug fix.</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed a hypothesis of a @(':')@(see definition) rule to be a call of
+ @('synp') whose term to be evaluated escaped the restrictions on terms in
+ @(tsee syntaxp) and @(tsee bind-free) hypotheses.  Calls of @('synp') in such
+ hypotheses are now checked as they are for hypotheses of @(see rewrite) rules.
+ For an example, see @(see community-book)
+ @('system/tests/definition-rule-synp-unquoted.lisp').</p>
+
  <p>Fixed a soundness bug in the application of @(tsee mfc-relieve-hyp), which
  could cause it to succeed inappropriately when violating the documented
  restriction that the given hypothesis must not have free variables (see @(see
@@ -110691,6 +110753,13 @@ it."
  to a non-Boolean.  For an example, see @(see community-book)
  @('system/tests/implies-not-nil.lisp').  Thanks to Grant Jurgensen for
  supplying the bug fix.</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug in the
+ rewriting of quoted @(tsee lambda) objects (see @(see rewrite-lambda-object)):
+ a @(see force)d or @(tsee case-split) hypothesis about a formal of the
+ @('lambda') object could be treated as a hypothesis about a variable of the
+ same name in the goal.  For an example, see @(see community-book)
+ @('system/tests/quoted-lambda-forced-hyp.lisp').</p>
 
  <p>Fixed a @(see proof-builder) soundness bug that failed to require @(see
  force)d hypotheses to be proved when an application of the @(':s') command
@@ -110760,6 +110829,27 @@ it."
  using a metafunction.  See @(see community-book)
  @('system/tests/do-mv-capture.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed user-written calls of functions such as @('ersatz-return'), which ACL2
+ uses internally to represent @('return') and similar operators, in the body of
+ a @('DO') @('loop$') (see @(see do-loop$)), where the logic and raw Lisp gave
+ such calls different meanings.  For an example, see @(see community-book)
+ @('system/tests/do-loop-ersatz-call.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug in
+ guard verification for @(see do-loop$) expressions, which ignored the guard
+ obligations of an expression whose value is not used, for example the
+ expression bound to an ignored variable of a @(tsee let), even though that
+ expression is evaluated.  For an example, see @(see community-book)
+ @('system/tests/do-loop-unused-binding.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed a function @('f') defined with @(see loop$-recursion) to call itself
+ through @(tsee apply$) or @(tsee ev$), as in @('(apply$ 'f (list x))'),
+ although no measure conjecture was generated for such a call.  For an example,
+ see @(see community-book)
+ @('system/tests/loop-recursion-quoted-self.lisp').</p>
+
  <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug for
  @(tsee loop$) expressions of the form @('(loop$ ... when test collect
  it)') (or similarly with @('sum') or @('append')).  Logically @('it') is an
@@ -110772,6 +110862,15 @@ it."
  inadvertent application of a substitution to a formula to which that
  substitution had already been applied, caused the termination conditions for
  some loop$-recursive functions to be incomplete or bogus.</p>
+
+ <p>Fixed a soundness bug that allowed the initial value form of a @('WITH')
+ clause of a @('DO') @(tsee loop$) expression (see @(see do-loop$)) to call a
+ function being defined, for example recursively, which was assumed to return
+ a single ordinary value even if it returns multiple values (see @(tsee mv)) or
+ a @(see df).  Such a call is now checked against the function's output
+ signature, and is illegal if that signature is not yet known.  For an
+ example, see @(see community-book)
+ @('system/tests/do-loop-with-init-recursive-call.lisp').</p>
 
  <p>Fixed a soundness bug caused by removal of @(tsee guard-holders) before
  compiling @(see lambda) objects for the compiled lambda cache (see @(see
@@ -110805,6 +110904,17 @@ it."
  analogous to the one discussed immediately above for @(tsee lambda) objects
  but instead pertaining to @(tsee loop$) expressions.  See @(see
  community-book) @('system/tests/loop-alist-stripped-holders.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug in
+ induction suggested by @('do$') terms, which built induction schemes from the
+ bodies of quoted @(see lambda) objects without checking that those bodies are
+ well-formed terms.  For an example, see @(see community-book)
+ @('system/tests/do-induction-non-term-bodies.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug in the
+ induction schemes suggested by @('do$') terms, which mishandled alist keys
+ that are not legal variables, such as strings.  For an example, see @(see
+ community-book) @('system/tests/do-induction-non-variable-keys.lisp').</p>
 
  <p>Fixed an error that could be inappropriately caused by running @(tsee
  apply$) on a @(tsee lambda$) expression from within a @(':')@(tsee
@@ -110863,6 +110973,16 @@ it."
  clause-processor) rules.  This bug is illustrated in @(see community-book)
  @('system/tests/clause-processor-evaluator-shadow.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug due to
+ the macros @('with-hcomp-bindings'), @('with-hcomp-ht-bindings'),
+ @('with-hcomp-bindings-encapsulate'), and
+ @('switch-hcomp-status-encapsulate'), which ACL2 uses for reusing compiled
+ definitions, for example when including books: their use in user code could
+ lead to running compiled code that does not match a function's definition.
+ These macros are now untouchable (see @(see defmacro-untouchable)).  For an
+ example, see @(see community-book)
+ @('system/tests/hcomp-macros-untouchable.lisp').</p>
+
  <p>Fixed a bug caused by failure to check, when including a book, that only
  one domain may be associated with a well-founded relation by a @(see
  well-founded-relation) rule.  See @(see community-book)
@@ -110899,11 +111019,24 @@ it."
  arguments into the code that applies form 2 signature rules.  See
  @('system/tests/tau-form2-sig-actuals.lisp').</p>
 
+ <p>Fixed a soundness bug in the logical translation of a @(tsee loop$)
+ expression using @('DO') (see @(see do-loop$)), where a variable in an
+ argument of @(tsee progn) could get the value of a variable of the same name
+ bound by a @(tsee let) or @(tsee mv-let) in an earlier argument.  For an
+ example, see @(see community-book)
+ @('system/tests/do-loop-lifted-let-capture.lisp').</p>
+
  <p>A soundness bug was fixed in @('convert-term-to-pairs'), which is used in
  the @(see tau-system).  That code included code to transform an @('IF')-term
  into a set of rules for linking tau-like hypotheses to tau conclusions and the
  transformation could inadventently drop a hypothesis and thus produce an
  invalid rule.  See @('system/tests/tau-ancestor-literals.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed a @(tsee loop$) expression using @('FOR') (see @(see for-loop$)),
+ which returns a single value, to be used where multiple values, a @(see df),
+ or a @(see stobj) was expected.  For an example, see @(see community-book)
+ @('system/tests/loop-for-signature.lisp').</p>
 
  <p>A bug in the storage of tau rules, @('tau-put'), could lead to a Lisp error
  if a complex rational was passed into a function expecting a rational.  The
@@ -111055,6 +111188,21 @@ it."
  @('system/tests/check-sum-inc-invariant-risk.lisp').  Thanks to Eric Smith
  for supplying a fix from AI.</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug in
+ ACL2's evaluator, which could apply an arbitrary raw Lisp function when
+ evaluating a call of @(tsee return-last) whose first argument is the quotation
+ of a symbol that is not a key of @(see return-last-table).  Some system
+ functions that users may call could pass such a call to the evaluator.  For an
+ example, see @(see community-book)
+ @('system/tests/ev-return-last-unregistered-key.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed user code to call system functions, such as
+ @('simple-translate-and-eval') and @('eval-theory-expr'), that check a form in
+ a logical @(see world) supplied by the caller but evaluate it in the current
+ world.  For an example, see @(see community-book)
+ @('system/tests/translate-and-eval-caller-world.lisp').</p>
+
  <p>Fixed soundness bugs from insufficient restrictions on the use of @(tsee
  non-exec) with @(tsee in-logic-mode) or @(tsee return-last).  See @(see
  community-books) @('system/tests/non-exec-in-logic-mode-load-time-value.lisp')
@@ -111078,6 +111226,14 @@ it."
  negations to a set of @(see clause)s.  See
  @('system/tests/clausify-tautology-subsumption.lisp') and
  @('system/tests/guard-theorem-nontheorem.lisp').</p>
+
+ <p>Fixed a soundness bug in the translation of @(tsee loop$) expressions where
+ the target of an @('AS') clause, for example @('(f x)') in @('(loop$ for x in
+ lst as y in (f x) ...)'), used the iteration variable of another clause,
+ (here, @('x')) instead of the variable of that name outside the @('loop$').
+ The system now causes an error at translation time because ACL2's semantics
+ for such situations differs from CLTL's.  For an example, see @(see
+ community-book) @('system/tests/loop-as-target-scope.lisp').</p>
 
  <p>Fixed a soundness bug by eliminating tautologies and cleaning up double
  negations and duplicate literals.  For more details see @(see community-book)
@@ -111108,6 +111264,15 @@ it."
  @('nil') were possible due to the lack of those restrictions.  See for example
  @(see community-books) files @('system/tests/verify-fn-pc-macro-book.lsp') and
  @('system/tests/pc-macro-retrieve-fn-error-save.lsp').</p>
+
+ <p>Fixed a soundness bug that allowed @(tsee apply$) to evaluate a quoted
+ @(see lambda) object in a definition using compiled code that disagreed with
+ its logical meaning, when the object was written to look like the translation
+ of an illegal @(tsee lambda$) expression, or was generated for the body of a
+ @(see do-loop$) expression that calls a function returning multiple values.
+ For examples, see @(see community-books)
+ @('system/tests/lambda-dollar-counterfeit-mv.lisp') and
+ @('system/tests/do-loop-multiple-value-body.lisp').</p>
 
  <p>An infinite loop was possible when the compiled lambda cache (see @(tsee
  print-cl-cache)) is full.  This bug (which was in source function
@@ -111170,6 +111335,12 @@ it."
  canonical tau contradiction.  See @(see community-book)
  @('system/tests/tau-combine-hard-error.lisp').</p>
 
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed user code to call certain system functions, such as ones that
+ implement @(tsee defun) and @(tsee table) events, on a logical @(see world) of
+ its choosing, which those functions then installed.  For an example, see @(see
+ community-book) @('system/tests/install-caller-supplied-world.lisp').</p>
+
  <p>Fixed a @(see tau) soundness bug related to the application of signature
  rules.  When we apply a signature rule we have to check that the tau of the
  instance of each variable implies the tau of the hypothesis about that
@@ -111214,6 +111385,12 @@ it."
  @(see community-book) @('system/tests/memoize-partial-table-def.lisp').</p>
 
  <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
+ allowed the first argument of the macro @('acl2-unwind-protect') (see @(see
+ system-utilities)), which is ignored logically, to supply arbitrary code to
+ run.  That argument is now ignored in raw Lisp as well.  For an example, see
+ @(see community-book) @('system/tests/acl2-unwind-protect-expl.lisp').</p>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
  allowed a @(tsee table) event to store a theory invariant (see @(see
  theory-invariant)) that modifies @(see state) when it is evaluated, for
  example by an @(tsee in-theory) event.  The same was possible by calling the
@@ -111227,11 +111404,24 @@ it."
  @('system/tests/fake-warrant-defpkg.lisp') and
  @('system/tests/fake-warrant-name-import.lisp').</p>
 
+ <p>Fixed a soundness bug that allowed a @(tsee table) event to remove the
+ badges introduced by @(tsee defbadge) and @(tsee defwarrant), after which
+ @(tsee verify-guards) could skip guard obligations for a @(tsee loop$)
+ statement in a function defined earlier.  For an example, see @(see
+ community-book) @('system/tests/badge-table-reset.lisp').</p>
+
  <p>Fixed a @(see tau) bug leading to a proof of @('nil') manifested when a
  singleton tau interval is derived that includes one of the constants known not
  to be in the tau.  See @(see community-books)
  @('system/tests/tau-singleton-ignores-neg-evgs-signature.lisp') and
  @('system/tests/tau-singleton-ignores-neg-evgs.lisp').</p>
+
+ <p>Applied (and checked, and slightly enhanced) AI-suggested fix to eliminate
+ a bug that allowed the body of a function to contain a direct call of @('do$')
+ returning multiple values, as in the translation of a @(see do-loop$)
+ expression; the executable code returned a list instead.  For an example, see
+ @(see community-book)
+ @('system/tests/direct-do-call-multiple-values.lisp').</p>
 
  <p>Fixed a @(see tau) bug leading to a proof of @('nil') manifested when
  @('(booleanp (not x))') is proved as rule, tricking tau into classifying
@@ -111270,6 +111460,38 @@ it."
  This fixes several unsound behaviors.  See @(see community-books) directory
  @('system/tests/untouchables/').</p>
 
+ <p>Applied (and checked) AI-suggested fixes to eliminate soundness bugs that
+ allowed direct calls of certain macros involving @(see fast-alists), to run
+ arbitrary raw Lisp code, as follows.</p>
+
+ <ul>
+
+ <li>The macro @('with-fast-alist-raw'), which implements @(tsee
+ with-fast-alist): its first argument was evaluated in raw Lisp without having
+ been checked.  Such a call is now treated like a call of @(tsee
+ with-fast-alist).  For an example, see @(see community-book)
+ @('system/tests/with-fast-alist-raw-untranslated.lisp').</li>
+
+ <li>The macro @('with-stolen-alist-raw'), which implements @(tsee
+ with-stolen-alist): a direct call is now treated like a call of @(tsee
+ with-stolen-alist).  For an example, see @(see community-book)
+ @('system/tests/with-stolen-alist-raw-untranslated.lisp').</li>
+
+ <li>The macro @('fast-alist-free-on-exit-raw'), which implements @(tsee
+ fast-alist-free-on-exit): a direct call is now treated like a call of @(tsee
+ fast-alist-free-on-exit).  For an example, see @(see community-book)
+ @('system/tests/fast-alist-free-on-exit-raw-untranslated.lisp').</li>
+
+ </ul>
+
+ <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug due to
+ permitting the user to call system functions in the rewriter and the @(see
+ proof-builder), such as @('relieve-hyp-synp') and @('pc-relieve-hyp'), that
+ evaluate the terms of @(tsee syntaxp) and @(tsee bind-free) hypotheses that
+ they are given using the live @(see state).  These functions are now
+ untouchable as well (see @(see push-untouchable)).  For an example, see @(see
+ community-book) @('system/tests/relieve-hyp-synp-untouchable.lisp').</p>
+
  <p>Fixed a bug in the maintenance of the compiled lambda cache related to
  undoing.  By using a quoted lambda containing an undefined function it was
  possible to produce a cache line with @(':status :GOOD') even if the lambda
@@ -111283,6 +111505,11 @@ it."
  @('system/tests/cl-cache-failed-defun-good-line.lisp'),
  @('system/tests/cl-cache-local-defun-good-line.lisp'), and
  @('system/tests/cl-cache-make-event-expansion-good-line.lisp').</p>
+
+ <p>Fixed a soundness bug by changing @(tsee verify-guards) to require that all
+ quoted @('LAMBDA') objects in a @(tsee defun) are well-formed.  See @(see
+ community-books) @('system/tests/guard-theorem-late-well-formed-lambda.lisp')
+ and @('system/tests/guard-theorem-loop-special-conjecture.lisp').</p>
 
  <p>Fixed a soundness bug due to a failure to track @(see invariant-risk) after
  the use of @(tsee defattach).  See @(see community-books)
@@ -133350,22 +133577,27 @@ work on <tt>(q x)</tt>.</p>
   rewritten body, @('(lambda(')<i>v1...vn</i>@(')')<i>b'</i>@(')'), or to
   ignore the rewrite and return the original (unrewritten) object.  ACL2
   ignores the rewrite and returns the original @('lambda') object if any of the
-  following three cases obtains:</p>
+  following four cases obtains:</p>
 
   <ul>
   <li>(a) <i>b'</i> contains variables other than
   the @('lambda') formals <i>v1,...,vn</i>,</li>
 
-  <li>(b) <i>b'</i> is not tame, or</li>
+  <li>(b) <i>b'</i> is not tame,</li>
 
   <li>(c) some function symbol appearing in <i>b'</i> has no warrant
-  hypothesis in the goal clause but forcing is disabled (see @(tsee force)).</li>
+  hypothesis in the goal clause but forcing is disabled (see @(tsee force)),
+  or</li>
+
+  <li>(d) producing <i>b'</i> required forcing a hypothesis (see @(tsee force)
+  and @(tsee case-split)) that mentions a variable, either directly or in the
+  context in which it was forced.</li>
   </ul>
 
   <p>In all cases, the rewriter prints a @('\"rewrite-lambda-object\"') warning
   when the rewritten body is different from the original one but the rewrite is
   rejected.  The warning message displays the before and after @('lambda')
-  objects, lists the rewrite rules used, and explains which of the three
+  objects, lists the rewrite rules used, and explains which of the four
   conditions above was violated.  However, this message is only printed once
   per @('lambda') object per proof attempt because otherwise the presence of a
   @('lambda') object that rewrites inappropriately will litter the output with
@@ -133380,7 +133612,10 @@ work on <tt>(q x)</tt>.</p>
   latter response is perhaps better because it means all the ``usual''
   rewriting is done, normalizing terms as expected.  Condition (c) can be
   addressed by using @('defwarrant') to issue a warrant for the offending
-  function symbol and enabling forcing (see @(tsee force)).</p>
+  function symbol and enabling forcing (see @(tsee force)).  Condition (d)
+  prevents a forced hypothesis about the @('lambda') formals from being treated
+  as a hypothesis about variables of the goal that have the same names;
+  disabling the rule with the forced hypothesis is recommended.</p>
 
   <p>The warning message noted above can become annoying.  You may turn these
   warnings off with @('(')@(tsee toggle-inhibit-warning)
@@ -163924,19 +164159,22 @@ introduction-to-the-tau-system) for more information about Tau.</dd>
  (verify-guards oddlp :hints nil)
  })
 
- <p>If the guard or body of @('name') include any quoted well-formed
- @('LAMBDA') objects, @('verify-guards') include their proof obligations in
- those generated for @('name').  Roughly speaking, the guard obligations for a
- well-formed @('LAMBDA') object are exactly those that would be generated for a
- separately defined non-recursive function with the formals, guard, and body of
- the @('LAMBDA') object.  We discuss this further in the ``Remarks on
- @('LAMBDA') objects in defined functions'' below.  As a non-logical
- side-effect of the successful verification of all the proof obligations, all
- well-formed @('LAMBDA') objects in the guard or body of @('name') (including
- @('name') itself if it is a @('lambda$') expression or @('LAMBDA') object) are
- added to the compiled lambda cache.  This will speed up the execution of
- @('name') in the evaluation theory when those well-formed @('LAMBDA') objects
- are @('apply$')d.  See @(tsee print-cl-cache).</p>
+ <p>Every quoted @('LAMBDA') object (including those created by @(tsee
+ lambda$)) in the guard or body of @('name') must be well-formed.  See @(tsee
+ well-formed-lambda-objectp).  The guard conditions for all those quoted lambda
+ objects will be among the guard conditions generated for @('name').</p>
+
+ <p>Roughly speaking, the guard conditions for a well-formed @('LAMBDA') object
+ are exactly those that would be generated for a separately defined
+ non-recursive function with the formals, guard, and body of the @('LAMBDA')
+ object.  We discuss this further in the ``Remarks on @('LAMBDA') objects in
+ defined functions'' below.  As a non-logical side-effect of the successful
+ verification of all the proof obligations, all well-formed @('LAMBDA') objects
+ in the guard or body of @('name') (including @('name') itself if it is a
+ @('lambda$') expression or @('LAMBDA') object) are added to the compiled
+ lambda cache.  This will speed up the execution of @('name') in the evaluation
+ theory when those well-formed @('LAMBDA') objects are @('apply$')d.  See
+ @(tsee print-cl-cache).</p>
 
  <p>If @('name') is a theorem or axiom name, @('verify-guards') verifies the
  guards of the associated formula.  When a theorem has had its guards verified
@@ -164089,37 +164327,62 @@ introduction-to-the-tau-system) for more information about Tau.</dd>
  necessary for the user to formulate the inductively provable properties before
  @(see guard) verification is attempted.</p>
 
- <p><b>Remarks on @('LAMBDA') objects in defined functions</b>.  The guard
- obligations of a function, @('name'), include the guard obligations of every
- quoted well-formed @('LAMBDA') object occurring in either the guard or body of
- @('name').  We point this out because quoted well-formed @('LAMBDA') objects
- are, after all, just quoted constants and no other quoted constant generates
- guard obligations!  Note also that we collect <i>all</i> quoted well-formed
- @('LAMBDA') objects, not just the translations of @(tsee lambda$) expressions
- and not just objects in slots of @(see ilk) @(':FN').  (We do not actually
- expect the user to write quoted well-formed @('LAMBDA') objects in
- non-@(':FN') slots -- it can't be done with @('lambda$') expressions -- but we
- collect them all anyway.  If such a quoted constant is not guard verifiable,
- you could always use so-called Bypass 1 of @(see
- gratuitous-lambda-object-restrictions) and avoid quoting it.)  We assume that
- when calls of @('name') are executed some of those @('LAMBDA') objects may
- reach @('apply$') and be applied.  Those applications will be faster if the
- guards for the @('LAMBDA')s are verified too.  The guard obligations of a
- quoted well-formed @('LAMBDA') object are just those obligations that would be
- generated by a defined function with the same formals, guard, and body as the
- @('LAMBDA') object.  Those obligations are unioned with the rest of the
- obligations generated for @('name') and all must be proved for
- @('(verify-guards name)') to be successful.  If the guards of some @('LAMBDA')
- object requires hints to prove, the hints may be supplied to
- @('verify-guards') as you would for any other failing guard obligation in
- @('name').  When successful, the @('LAMBDA') objects thus verified are added,
- behind the scenes, to the compiled lambda cache (see @(tsee print-cl-cache))
- to speed up @('apply$') in the evaluation theory.</p>
+ <p><b>Remarks on @('LAMBDA') objects in defined functions</b>.  When the
+ guards conditions for a defined function, @('name') are verified, they will
+ include the guard conditions for every quoted @('LAMBDA') object occurring in
+ either the guard or body of @('name').  All such objects must be
+ well-formed.</p>
 
- <p>Since, in general, @('LAMBDA') objects can be passed around or re-used in
- different contexts, the guard obligations generated for a quoted well-formed
- @('LAMBDA') object occurring in @('name') are entirely independent of the
- guard on the @('name') itself.  This is best explained by example.</p>
+ <p>We make a point of mentioning quoted @('LAMBDA') objects because they are,
+ after all, just quoted constants and no other quoted constant generates
+ guard obligations!  But quoted @('LAMBDA') objects do!</p>
+
+ <p>Note also that we collect <i>all</i> quoted well-formed @('LAMBDA')
+ objects, not just the translations of @(tsee lambda$) expressions and not just
+ objects in slots of @(see ilk) @(':FN').  We do not actually expect the user
+ to write quoted @('LAMBDA') objects in non-@(':FN') slots &mdash; it can't be
+ done with @('lambda$') expressions &mdash; but we collect them all anyway.</p>
+
+ <p>We assume that when calls of @('name') are executed some of those
+ @('LAMBDA') objects may reach @('apply$') and be applied.  Those applications
+ will be faster if the guards for the @('LAMBDA')s are verified too.  The guard
+ obligations of a quoted well-formed @('LAMBDA') object are just those
+ obligations that would be generated by a defined function with the same
+ formals, guard, and body as the @('LAMBDA') object.  Those obligations are
+ unioned with the rest of the obligations generated for @('name') and all must
+ be proved for @('(verify-guards name)') to be successful.  If the guards of
+ some @('LAMBDA') object requires hints to prove, the hints may be supplied to
+ @('verify-guards') as you would for any other failing guard obligation in
+ @('name').  Once the guards of a well-formed @('LAMBDA') object are verified
+ the object is compiled and stored in the compiled lambda cache (see @(tsee
+ print-cl-cache)) to speed up @('apply$') in the evaluation theory.</p>
+
+ <p>Ordinary list constants, like @(''(lambda mu nu xi omicron)'), can be
+ mistaken for lambda objects!  So you need to know how to write them so as not
+ to fool @('verify-guards') into trying to generate and prove guards for them.
+ You might also wish experiment with @(tsee apply$) by mentioning quoted
+ @('lambda')-like constants that are not well-formed (e.g., perhaps one
+ references an undefined function) or are well-formed but not guard verifiable.
+ To do so in a function that is guard verifiable, use Bypass 1 of @(see
+ gratuitous-lambda-object-restrictions) to avoid quoting the object.  Since the
+ object is no longer recognizeable as a quoted lambda expression, its guard
+ conditions are not considered by @('verify-guards').  However, if the object
+ eventually reaches @(tsee apply$) and is well-formed by the time it is
+ applied (e.g., the missing definition has been admitted) its guard conditions
+ will be generated and a feeble attempt will be made to prove them with @(see
+ tau-system) reasoning.  When successful, the @('LAMBDA') object thus verified
+ are added, behind the scenes, to the compiled lambda cache (see @(tsee
+ print-cl-cache)).  However, those verified guard conditions are not part of
+ the @(tsee guard-theorem) of @('name') because they were not proved during the
+ verification of @('name')'s guards.  If @('apply$') is given an ill-formed
+ @('lambda') object its application is handled axiomatically.</p>
+
+ <p>We now return to the subject of the guard conditions generated for a
+ well-formed @('LAMBDA') object.  Since, in general, @('LAMBDA') objects can be
+ passed around or re-used in different contexts, the guard obligations
+ generated for a quoted well-formed @('LAMBDA') object occurring in @('name')
+ are entirely independent of the guard on the @('name') itself.  This is best
+ explained by example.</p>
 
  <p>In the @('defun') below, which contains a @('lambda$') expression in its
  body, we assume each function has the guard shown below:</p>

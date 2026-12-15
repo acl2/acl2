@@ -12,14 +12,14 @@
 (include-book "std/util/defrule" :dir :system)
 (include-book "xdoc/constructors" :dir :system)
 
-(include-book "type-defs")
+(include-book "value-defs")
 (include-book "may-must-defs")
 (include-book "not-defs")
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
 (local (acl2::controlled-configuration :hooks nil :type-prescription :none))
 
-(local (include-book "type"))
+(local (include-book "value"))
 (local (include-book "may-must"))
 (local (include-book "not"))
 

@@ -15,12 +15,12 @@
 (include-book "kestrel/booleans/bool-fix" :dir :system)
 (include-book "kestrel/utilities/polarity" :dir :system)
 
-(include-book "type-defs")
+(include-book "value-defs")
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
 (local (acl2::controlled-configuration :hooks nil :type-prescription :none))
 
-(local (include-book "type"))
+(local (include-book "value"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

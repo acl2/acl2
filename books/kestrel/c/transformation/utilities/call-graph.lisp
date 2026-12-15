@@ -43,7 +43,7 @@
 
 (local (include-book "kestrel/utilities/ordinals" :dir :system))
 
-(local (include-book "kestrel/abstract-domains/3vl/type" :dir :system))
+(local (include-book "kestrel/abstract-domains/3vl/value" :dir :system))
 (local (include-book "kestrel/data/graph/add-edge" :dir :system))
 (local (include-book "kestrel/data/graph/add-node" :dir :system))
 (local (include-book "kestrel/data/graph/graph" :dir :system))

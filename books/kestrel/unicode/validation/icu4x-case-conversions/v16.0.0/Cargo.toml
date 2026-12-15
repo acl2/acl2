@@ -1,0 +1,35 @@
+# Unicode Library
+#
+# Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+#
+# License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+#
+# Author: Eric McCarthy (bendyarm on GitHub)
+
+# The crate of ICU4X for case mapping, at the version
+# whose data are for Unicode 16.0.0.
+#
+#   icu_casemap 2.0.1   with icu_casemap_data 2.0.0
+#
+# The crate does not say which version of Unicode its data are for;
+# the program checks it (see ../src/main.rs).
+#
+# This is the last version of the crate with data for Unicode 16.0.0.
+# Version 2.3.0 changed the titlecase of the Dutch IJ, and the ACL2
+# library follows that version: see the section "Validation" of
+# ../../../README.md.
+
+[package]
+name = "icu4x-case-conversions-v16-0-0"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "case-conversions"
+path = "../src/main.rs"
+
+[dependencies]
+icu_casemap = "=2.0.1"
+icu_casemap_data = "=2.0.0"
+icu_locale_core = "2"

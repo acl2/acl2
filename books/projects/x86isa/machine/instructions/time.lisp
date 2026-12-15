@@ -48,7 +48,7 @@
           ;; Op/En: ZO
           ;; 0F 31
 
-          :parents (one-byte-opcodes)
+          :parents (two-byte-opcodes)
 
           :guard-hints (("Goal" :in-theory (e/d () ())))
 

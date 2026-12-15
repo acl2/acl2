@@ -81,12 +81,12 @@
   this predicate discriminates between
   64-bit mode and the other two modes (collectively, 32-bit mode).
   Based on Intel manual, Mar'17, Vol. 3A, Sec. 2.2 (near Fig. 2-3),
-  the discrimination is based on the IA32_EFER.LME and CS.L bits:
+  the discrimination is based on the IA32_EFER.LMA and CS.L bits:
   if they are both 1, we are in 64-bit mode,
   otherwise we are in 32-bit mode
-  (protected mode if IA32_EFER.LME is 0,
-             compatibility mode if IA32_EFER.LME is 1 and CS.L is 0;
-             note that when IA32_EFER.LME is 0, CS.L should be 0,
+  (protected mode if IA32_EFER.LMA is 0,
+             compatibility mode if IA32_EFER.LMA is 1 and CS.L is 0;
+             note that when IA32_EFER.LMA is 0, CS.L should be 0,
              according to Intel manual, Mar'17, Vol. 3A, Sec. 3.4.5).
   </p>
   <p>

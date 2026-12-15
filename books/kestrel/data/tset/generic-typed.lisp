@@ -151,19 +151,21 @@
   :use (set-all-genericp-sk-when-set-all-genericp
         set-all-genericp-when-set-all-genericp-sk))
 
-(defthy set-all-genericp-pick-a-point
-  '(set-all-genericp-becomes-set-all-genericp-sk
-    set-all-genericp-sk))
+(defruled set-all-genericp-pick-a-point
+  (equal (set-all-genericp set)
+         (let ((arbitrary-elem (set-all-genericp-sk-witness set)))
+           (implies (in arbitrary-elem set)
+                    (genericp arbitrary-elem))))
+  :enable (set-all-genericp-becomes-set-all-genericp-sk
+           set-all-genericp-sk))
 
-(defruled set-all-genericp-becomes-set-all-genericp-sk-polar
+(defruled set-all-genericp-pick-a-point-polar
   (implies (syntaxp (acl2::want-to-weaken (set-all-genericp set)))
            (equal (set-all-genericp set)
-                  (set-all-genericp-sk set)))
-  :by set-all-genericp-becomes-set-all-genericp-sk)
-
-(defthy set-all-genericp-pick-a-point-polar
-  '(set-all-genericp-becomes-set-all-genericp-sk-polar
-    set-all-genericp-sk))
+                  (let ((arbitrary-elem (set-all-genericp-sk-witness set)))
+                    (implies (in arbitrary-elem set)
+                             (genericp arbitrary-elem)))))
+  :by set-all-genericp-pick-a-point)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

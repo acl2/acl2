@@ -274,19 +274,30 @@
   :rule-classes :congruence
   :enable subset-sk-becomes-subset)
 
-(defthy pick-a-point
-  '(subset-becomes-subset-sk
-    subset-sk))
+(defruled pick-a-point
+  (equal (subset x y)
+         (let ((arbitrary-elem (subset-sk-witness x y)))
+           (implies (in arbitrary-elem x)
+                    (in arbitrary-elem y))))
+  :parents (subset)
+  :short "Pick-a-point reasoning for @(tsee subset)."
+  :long
+  (xdoc::topstring-p
+   "One set is a subset of another
+    exactly when every element of the first is in the second.
+    Enable this rule to prove a subset relation that way.
+    The rule @('pick-a-point-polar') does so
+    only for a term that is a conclusion of the goal.")
+  :enable (subset-becomes-subset-sk
+           subset-sk))
 
-(defruled subset-becomes-subset-sk-polar
+(defruled pick-a-point-polar
   (implies (syntaxp (acl2::want-to-weaken (subset x y)))
            (equal (subset x y)
-                  (subset-sk x y)))
-  :by subset-becomes-subset-sk)
-
-(defthy pick-a-point-polar
-  '(subset-becomes-subset-sk-polar
-    subset-sk))
+                  (let ((arbitrary-elem (subset-sk-witness x y)))
+                    (implies (in arbitrary-elem x)
+                             (in arbitrary-elem y)))))
+  :by pick-a-point)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

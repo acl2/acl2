@@ -83,9 +83,9 @@
      whose only condition is the casing context @('Final_Sigma'):
      see @(see case-conversions).
      The lines whose conditions include a language,
-     such as Lithuanian or Turkish,
-     tailor the case mappings for that language;
-     they are not in this library.")
+     which is Lithuanian, Turkish or Azerbaijani,
+     tailor the case mappings for that language:
+     see @(see tailored-case-conversions).")
    (xdoc::p
     "We take the mappings from the files
      @('UnicodeData.txt') and @('SpecialCasing.txt')

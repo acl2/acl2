@@ -96,7 +96,7 @@
 
   :parents (one-byte-opcodes)
 
-  :short "AAA: ASCII Adjust After Subtraction."
+  :short "AAS: ASCII Adjust After Subtraction."
 
   :long
   (xdoc::topstring

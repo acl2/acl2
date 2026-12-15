@@ -69,8 +69,13 @@
 #+acl2-loop-only
 (defmacro fast-alist-free-on-exit-raw (alist form)
   ;; Has an under-the-hood implementation
-  (declare (ignore alist))
-  form)
+
+; The raw Lisp definition of this macro evaluates alist.  So rather than
+; ignoring alist here, which would allow a direct call of this macro to run
+; untranslated code, we expand to the same call as fast-alist-free-on-exit
+; (which the raw Lisp code implements).
+
+  `(return-last 'fast-alist-free-on-exit-raw ,alist ,form))
 
 #+acl2-loop-only
 (defn fast-alist-free (alist)
@@ -227,8 +232,13 @@
 #+acl2-loop-only
 (defmacro with-fast-alist-raw (alist form)
   ;; Has an under-the-hood implementation
-  (declare (ignore alist))
-  form)
+
+; The raw Lisp definition of this macro evaluates alist.  So rather than
+; ignoring alist here, which would allow a direct call of this macro to run
+; untranslated code, we expand to the same call as with-fast-alist (which the
+; raw Lisp code implements).
+
+  `(return-last 'with-fast-alist-raw ,alist ,form))
 
 (defmacro with-fast-alist (alist form)
   `(return-last 'with-fast-alist-raw ,alist ,form))
@@ -236,8 +246,13 @@
 #+acl2-loop-only
 (defmacro with-stolen-alist-raw (alist form)
   ;; Has an under-the-hood implementation
-  (declare (ignore alist))
-  form)
+
+; The raw Lisp definition of this macro evaluates alist.  So rather than
+; ignoring alist here, which would allow a direct call of this macro to run
+; untranslated code, we expand to the same call as with-stolen-alist (which the
+; raw Lisp code implements).
+
+  `(return-last 'with-stolen-alist-raw ,alist ,form))
 
 (defmacro with-stolen-alist (alist form)
   `(return-last 'with-stolen-alist-raw ,alist ,form))

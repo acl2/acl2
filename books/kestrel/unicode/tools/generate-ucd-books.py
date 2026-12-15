@@ -16,6 +16,8 @@ Unicode Character Database (UCD) and writes the ACL2 books in
 
 Each generated book corresponds to one UCD file and records, in its
 header, the URL of that file and the SHA-256 of the bytes that were read.
+It also writes the files of the conformance tests that the tests read as
+they are, in archives in ../data/tests/ (see below).
 
 Usage:
 
@@ -28,16 +30,18 @@ Usage:
                https://www.unicode.org/Public/<VERSION>/ucd/
                (so the extracted/ files are in UCD_DIR/extracted/ and
                emoji-data.txt is in UCD_DIR/emoji/), with the data
-               files of UTS #39 that are read in UCD_DIR/security/ and
-               the two data files of UTS #51 that are read in
-               UCD_DIR/uts51/.
+               files of UTS #39 that are read in UCD_DIR/security/,
+               the three data files of UTS #51 that are read in
+               UCD_DIR/uts51/, the two data files of UTS #46 that are
+               read in UCD_DIR/idna/, and the two data files of UTS #10
+               that are read in UCD_DIR/uca/.
     --fetch    Download into UCD_DIR the needed files that are not
                already there.  The files of the UCD come from --base-url,
                which defaults to
                https://www.unicode.org/Public/<VERSION>/ucd/;
-               the files of UTS #39 and UTS #51 come from where the
-               Unicode Consortium publishes them for that version (see
-               canonical_url below).
+               the files of UTS #39, UTS #51, UTS #46 and UTS #10 come
+               from where the Unicode Consortium publishes them for that
+               version (see canonical_url below).
     --pin      Record the SHA-256 of each file read for this version in
                ucd-sources.json (next to this script).  This is how a new
                Unicode version is added.  Without --pin, the version must
@@ -46,9 +50,11 @@ Usage:
                last: a run that stops with an error leaves it, and the
                books, as they were.
     --check    Do not write anything; exit with status 1 if any generated
-               book differs from the one in the tree.
+               book differs from the one in the tree, or any generated
+               archive has other files or other bytes in its files.
 
-The UCD files are not checked into the repository.
+The UCD files are not checked into the repository, but for the files of
+the conformance tests in the archives of ../data/tests/.
 
 What is read, and how:
 
@@ -63,6 +69,10 @@ What is read, and how:
     by the file's "# @missing:" lines (UAX #44, Section 4.2.10); a later
     @missing line overrides an earlier one for the range it names.
     Binary properties have no @missing lines; their default is "no".
+
+  * Every property of PropList.txt and of DerivedCoreProperties.txt is
+    written.  The script stops on a property of either file that it does not
+    know, which a later version of Unicode can add.
 
   * In UnicodeData.txt, a pair of lines whose names end in ", First>" and
     ", Last>" stands for a whole range of code points (UAX #44,
@@ -116,7 +126,13 @@ What is read, and how:
     code points, in the order of the file.  A range X..Y of
     Basic_Emoji stands for the code points X to Y, each one alone;
     those are written as a list of ranges.  The "# Total elements:"
-    line at the end of each section is checked.
+    line at the end of each section is checked.  emoji-test.txt, the
+    third file of UTS #51 that is read in UCD_DIR/uts51/, is written in
+    an archive, as the last item says.
+
+  * Of CompositionExclusions.txt, whose lines list code points and
+    nothing else, the property Composition_Exclusion is written, as a
+    list of ranges.
 
   * Of StandardizedVariants.txt and emoji/emoji-variation-sequences.txt
     only the sequences are written, not the descriptions of the
@@ -141,19 +157,22 @@ What is read, and how:
     not empty.  Of SpecialCasing.txt, the lines without a condition
     list are written as one map, and the lines whose condition list is
     Final_Sigma alone as another.  A condition is a casing context of
-    the Unicode Standard, possibly preceded by Not_, or a language ID;
-    the lines with a language ID are counted and not written, and the
-    script stops on a line whose conditions are casing contexts other
-    than Final_Sigma alone.
+    the Unicode Standard, possibly preceded by Not_, or a language ID.
+    The lines with a language ID are written as a list, each with its
+    code point, its language, its other conditions and its mappings.
+    The script stops on a line whose conditions are casing contexts
+    other than Final_Sigma alone, on a line with two language IDs or
+    with one that is not lt, tr or az, and on a second line for the
+    same code point and language.
 
   * Of CaseFolding.txt, the lines with the status C or S are written
     as one map, of the simple case folding, and those with the status
     F as another, of the full case foldings that differ from it; the
-    lines with the status T, for Turkic languages, are counted and not
-    written.  The script stops if a code point has two lines of the
+    lines with the status T, for Turkic languages, are written as a
+    third map.  The script stops if a code point has two lines of the
     same status, lines of the statuses C and S or C and F, or an S
-    line and no F line, or if a mapping of the status C or S has more
-    than one code point, or one of the status F fewer than two.
+    line and no F line, or if a mapping of the status C, S or T has
+    more than one code point, or one of the status F fewer than two.
 
   * Of DerivedNormalizationProps.txt, the mappings NFKC_Casefold and
     NFKC_Simple_Casefold are written, in a book of their own, as maps
@@ -162,24 +181,77 @@ What is read, and how:
     as its @missing lines say.  The book also has the property
     Changes_When_NFKC_Casefolded, of the same file.
 
-  * GraphemeBreakTest.txt and WordBreakTest.txt are written with, for
-    each line, the rules that its comment gives for the positions
-    inside its string; the script checks that they agree with the
-    breaks of the line.
-  * The lines of NormalizationTest.txt are written in full for the
-    lowest version only.  The book of a later version writes each part
-    as edits of the lines of the same part of the version before it
-    (lines kept, lines dropped, lines added), and this script reads
-    those lines back from the generated books.
+  * GraphemeBreakTest.txt, WordBreakTest.txt and SentenceBreakTest.txt
+    are written with, for each line, the rules that its comment gives
+    for the positions inside its string; the script checks that they
+    agree with the breaks of the line.  LineBreakTest.txt is written
+    with the rules and also with the breaks, because two rules of UAX
+    #14 can break or not; the script checks that the other rules agree
+    with the breaks.  Its first lines test the pairs of a list of
+    samples in four forms: the book writes the samples and the rules
+    and the breaks of those lines, and the other lines in full.  The
+    book of a later version writes each of these three tables as the
+    table of the version before it, as edits of it (lines kept, lines
+    dropped, lines added) if they change few lines, or in full.
+
+  * IdnaMappingTable.txt and IdnaTestV2.txt are data files of UTS #46,
+    read in UCD_DIR/idna/.  Of the mapping table, the Status of every
+    code point is written as runs; the fourth field, the IDNA2008
+    Status, which is not normative, is left out.  The Mapping of the
+    code points whose Status is mapped or deviation is not written: the
+    script checks that it is their base mapping of UTS #46, Section 6,
+    Step 1, which the library computes from NFKC_Casefold.  The script
+    stops on a Status that it does not know, on a code point listed
+    twice or not at all, on a Mapping where the file should have none,
+    and on a Mapping that is not the base mapping.  The lines of
+    IdnaTestV2.txt are written with their blank fields, as the file
+    writes them.  The book of the lowest version writes "=" for a field
+    that is the same as that field of the line before; the book of a
+    later version writes the lines as the lines of the version before
+    it, as edits of them if they change few lines, or in full.
+
+  * allkeys.txt and CollationTest.zip are data files of UTS #10, the
+    Unicode Collation Algorithm, read in UCD_DIR/uca/.  allkeys.txt is
+    the Default Unicode Collation Element Table (DUCET); its
+    @implicitweights lines and its entries are written in the order of
+    the file.  The script stops on a line that it cannot read, on an
+    entry listed twice, and if the @version line is not the version.
+    From one version to the next, the DUCET moves most of its weights so
+    that the new characters fit in; the book of a later version writes,
+    for each level, the shifts that move the weights of the version
+    before it, and the entries that the shifts do not give, and this
+    script reads the entries of the version before it back from the
+    generated books and checks that the changes give the entries of the
+    file.  Of CollationTest.zip, the two SHORT files are written in an
+    archive, as the next item says; the script checks that the header of
+    each names the version and that its other lines are lists of code
+    points.
+
+  * NormalizationTest.txt, BidiTest.txt, BidiCharacterTest.txt, the
+    two SHORT files of CollationTest.zip and emoji-test.txt are not
+    written as books.  Each is written as it is in an archive
+    data/tests/<TEST>.tar.xz, a tar file compressed with xz, which has
+    the file of every version that this script has been run for, under
+    <VERSION>/, with the time that the line '# Date:' of its header
+    gives.  A run writes the files of its version and keeps those of
+    the other versions, and does not write an archive again if its
+    files have the same names, bytes and times.  The tests read the
+    files when they are certified.
 """
 
 import argparse
+import calendar
 import hashlib
+import io
 import json
+import lzma
 import math
 import re
 import sys
+import tarfile
+import textwrap
 import urllib.request
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -190,8 +262,9 @@ MAX_CP = 0x10FFFF
 NUM_CP = MAX_CP + 1
 
 # The UCD files this script reads, relative to the ucd/ directory of a
-# version.  The ones marked True yield a generated book; the others are
-# used only to interpret or cross-check those.
+# version.  The ones marked True yield a generated book or a file of a
+# generated archive; the others are used only to interpret or cross-check
+# those.
 UCD_FILES = {
     "DerivedCoreProperties.txt": True,
     "PropList.txt": True,
@@ -219,6 +292,9 @@ UCD_FILES = {
     "auxiliary/GraphemeBreakTest.txt": True,
     "auxiliary/WordBreakProperty.txt": True,
     "auxiliary/WordBreakTest.txt": True,
+    "auxiliary/SentenceBreakProperty.txt": True,
+    "auxiliary/SentenceBreakTest.txt": True,
+    "auxiliary/LineBreakTest.txt": True,
     "SpecialCasing.txt": True,
     "CaseFolding.txt": True,
     "HangulSyllableType.txt": True,
@@ -226,17 +302,25 @@ UCD_FILES = {
     "EastAsianWidth.txt": True,
     "LineBreak.txt": True,
     "extracted/DerivedJoiningType.txt": True,
+    "ArabicShaping.txt": True,
+    "VerticalOrientation.txt": True,
     "StandardizedVariants.txt": True,
     "emoji/emoji-variation-sequences.txt": True,
     "uts51/emoji-sequences.txt": True,
     "uts51/emoji-zwj-sequences.txt": True,
+    "uts51/emoji-test.txt": True,
     "extracted/DerivedDecompositionType.txt": True,
     "extracted/DerivedNumericType.txt": True,
     "extracted/DerivedNumericValues.txt": True,
     "NamedSequences.txt": True,
-    "CompositionExclusions.txt": False,
+    "CompositionExclusions.txt": True,
     "extracted/DerivedBinaryProperties.txt": False,
-    "PropertyValueAliases.txt": False,
+    "PropertyAliases.txt": True,
+    "PropertyValueAliases.txt": True,
+    "idna/IdnaMappingTable.txt": True,
+    "idna/IdnaTestV2.txt": True,
+    "uca/allkeys.txt": True,
+    "uca/CollationTest.zip": True,
 }
 
 # Hangul syllables (Unicode Standard, Section 3.12).  Their canonical
@@ -280,6 +364,12 @@ WORD_BREAKS = ["CR", "LF", "Newline", "Extend", "ZWJ", "Regional_Indicator",
                "Single_Quote", "Double_Quote", "MidNumLet", "MidLetter",
                "MidNum", "Numeric", "ExtendNumLet", "WSegSpace", "Other"]
 
+# The values of Sentence_Break in the order of UAX #29, Table 4; Other is
+# the default.
+SENTENCE_BREAKS = ["CR", "LF", "Extend", "Sep", "Format", "Sp", "Lower",
+                   "Upper", "OLetter", "Numeric", "ATerm", "SContinue",
+                   "STerm", "Close", "Other"]
+
 # The values of Hangul_Syllable_Type, with the short names that the data
 # lines of HangulSyllableType.txt use; NA (Not_Applicable) is the default.
 HANGUL_SYLLABLE_TYPES = ["L", "V", "T", "LV", "LVT", "NA"]
@@ -293,6 +383,17 @@ EAST_ASIAN_WIDTHS = ["F", "H", "W", "Na", "A", "N"]
 # constructors of the ACL2 type east-asian-width.
 EAST_ASIAN_WIDTH_NAMES = {"F": "fullwidth", "H": "halfwidth", "W": "wide",
                           "Na": "narrow", "A": "ambiguous", "N": "neutral"}
+
+# The values of Vertical_Orientation, with the short names that
+# VerticalOrientation.txt uses, in the order of the header of that file;
+# R (Rotated) is the default.
+VERTICAL_ORIENTATIONS = ["U", "R", "Tu", "Tr"]
+
+# The long names of those values, in lower case and with hyphens, which name
+# the constructors of the ACL2 type vertical-orientation.
+VERTICAL_ORIENTATION_NAMES = {"U": "upright", "R": "rotated",
+                              "Tu": "transformed-upright",
+                              "Tr": "transformed-rotated"}
 
 # The values of Joining_Type, with the short names that the data lines of
 # extracted/DerivedJoiningType.txt use, in the order of ArabicShaping.txt;
@@ -358,6 +459,68 @@ WORD_BREAK_RULES = {"3.0": "wb3", "3.1": "wb3a", "3.2": "wb3b",
 # The rules that break.
 WORD_BREAKING_RULES = {"wb3a", "wb3b", "wb999"}
 
+# The rules of UAX #29, Section 5.1.1, as numbered in the comments of
+# SentenceBreakTest.txt, for the positions inside a string.
+SENTENCE_BREAK_RULES = {"3.0": "sb3", "4.0": "sb4", "5.0": "sb5",
+                        "6.0": "sb6", "7.0": "sb7", "8.0": "sb8",
+                        "8.1": "sb8a", "9.0": "sb9", "10.0": "sb10",
+                        "11.0": "sb11", "998.0": "sb998"}
+
+# The rules that break.
+SENTENCE_BREAKING_RULES = {"sb4", "sb11"}
+
+# The rules of UAX #14, Section 6, as numbered in the comments of
+# LineBreakTest.txt, for the positions inside a string: the tenths give
+# the letter of a rule, so that 21.1 is LB21a, and the hundredths the
+# lines of a rule, so that 21.01 to 21.05 are lines of LB21.  The lines
+# of LB25 go up to 25.15.  In 16.0.0, LB12a has three lines, numbered
+# 12.1, 12.2 and 12.3; 30.13 is the line of LB30a that allows a break;
+# and the last rule, LB31, is 999.0 up to 17.0.0 and 31.01 or 31.02 from
+# 18.0.0 on.
+LINE_BREAK_RULES = {
+    "4.0": "lb4",
+    "5.01": "lb5", "5.02": "lb5", "5.03": "lb5", "5.04": "lb5",
+    "6.0": "lb6",
+    "7.01": "lb7", "7.02": "lb7",
+    "8.0": "lb8", "8.1": "lb8a",
+    "9.0": "lb9",
+    "11.01": "lb11", "11.02": "lb11",
+    "12.0": "lb12", "12.1": "lb12a", "12.2": "lb12a", "12.3": "lb12a",
+    "13.01": "lb13", "13.02": "lb13", "13.03": "lb13", "13.04": "lb13",
+    "14.0": "lb14",
+    "15.11": "lb15a", "15.21": "lb15b", "15.3": "lb15c", "15.4": "lb15d",
+    "16.0": "lb16",
+    "17.0": "lb17",
+    "18.0": "lb18",
+    "19.01": "lb19", "19.02": "lb19",
+    "19.1": "lb19a", "19.11": "lb19a", "19.12": "lb19a", "19.13": "lb19a",
+    "20.01": "lb20", "20.02": "lb20", "20.1": "lb20a",
+    "21.01": "lb21", "21.02": "lb21", "21.03": "lb21", "21.04": "lb21",
+    "21.05": "lb21", "21.1": "lb21a", "21.2": "lb21b",
+    "22.0": "lb22",
+    "23.02": "lb23", "23.03": "lb23", "23.12": "lb23a", "23.13": "lb23a",
+    "24.02": "lb24", "24.03": "lb24",
+    "25.01": "lb25", "25.02": "lb25", "25.03": "lb25", "25.04": "lb25",
+    "25.05": "lb25", "25.06": "lb25", "25.07": "lb25", "25.08": "lb25",
+    "25.09": "lb25", "25.1": "lb25", "25.11": "lb25", "25.12": "lb25",
+    "25.13": "lb25", "25.14": "lb25", "25.15": "lb25",
+    "26.01": "lb26", "26.02": "lb26", "26.03": "lb26",
+    "27.01": "lb27", "27.02": "lb27",
+    "28.0": "lb28",
+    "28.11": "lb28a", "28.12": "lb28a", "28.13": "lb28a", "28.14": "lb28a",
+    "29.0": "lb29",
+    "30.01": "lb30", "30.02": "lb30",
+    "30.11": "lb30a", "30.12": "lb30a", "30.13": "lb30a",
+    "30.21": "lb30b", "30.22": "lb30b",
+    "999.0": "lb31", "31.01": "lb31", "31.02": "lb31"}
+
+# The rules that always allow a break or make a mandatory one, and those
+# that may or may not: LB5 makes a mandatory break, except between CR and
+# LF, and LB30a allows a break after an even number of RI.  The other
+# rules never break.
+LINE_BREAKING_RULES = {"lb4", "lb8", "lb15c", "lb18", "lb20", "lb31"}
+LINE_BREAKING_OR_NOT_RULES = {"lb5", "lb30a"}
+
 GENERAL_CATEGORIES = ["Lu", "Ll", "Lt", "Lm", "Lo",
                       "Mn", "Mc", "Me",
                       "Nd", "Nl", "No",
@@ -382,6 +545,10 @@ class Source:
         self.url = canonical_url(version, relpath)
         self.data = (ucd_dir / relpath).read_bytes()
         self.sha256 = hashlib.sha256(self.data).hexdigest()
+        if relpath.endswith(".zip"):
+            self.text = None
+            self.lines = []
+            return
         self.text = self.data.decode("utf-8")
         self.lines = self.text.split("\n")
         check_header_version(version, relpath, self.lines)
@@ -395,7 +562,11 @@ def canonical_url(version, relpath):
     and from 17.0.0 on in Public/<version>/security/.  The data files of
     UTS #51 that are read in uts51/ moved in the same way: up to Unicode
     16.0.0 they are in Public/emoji/<major>.<minor>/, and from 17.0.0 on
-    in Public/<version>/emoji/.
+    in Public/<version>/emoji/.  The data files of UTS #46, read in
+    idna/, are in Public/idna/<version>/ up to Unicode 16.0.0, and from
+    17.0.0 on in Public/<version>/idna/.  The data files of UTS #10,
+    read in uca/, are in Public/UCA/<version>/ up to Unicode 16.0.0, and
+    from 17.0.0 on in Public/<version>/uca/.
     """
     major = int(version.split(".")[0])
     if relpath.startswith("security/"):
@@ -411,6 +582,20 @@ def canonical_url(version, relpath):
             return ("https://www.unicode.org/Public/emoji/%s/%s"
                     % (".".join(version.split(".")[:2]), name))
         return ("https://www.unicode.org/Public/%s/emoji/%s"
+                % (version, name))
+    if relpath.startswith("idna/"):
+        name = relpath[len("idna/"):]
+        if major <= 16:
+            return ("https://www.unicode.org/Public/idna/%s/%s"
+                    % (version, name))
+        return ("https://www.unicode.org/Public/%s/idna/%s"
+                % (version, name))
+    if relpath.startswith("uca/"):
+        name = relpath[len("uca/"):]
+        if major <= 16:
+            return ("https://www.unicode.org/Public/UCA/%s/%s"
+                    % (version, name))
+        return ("https://www.unicode.org/Public/%s/uca/%s"
                 % (version, name))
     return "https://www.unicode.org/Public/%s/ucd/%s" % (version, relpath)
 
@@ -484,6 +669,19 @@ def parse_property_file(source):
         lo, hi = parse_cp_range(fields[0], where)
         entries.append((lo, hi, fields[1:]))
     return entries, missing
+
+
+def check_properties(source, parsed, written, skipped):
+    """Stop if a property file has a property that is neither among
+    those that the generator writes nor among those that it leaves out
+    on purpose: a new version of Unicode can add one."""
+    entries, missing = parsed
+    known = set(written) | set(skipped)
+    for _, _, fields in entries + missing:
+        if fields and fields[0] not in known:
+            die("%s: the property %s is new to the generator; write it,"
+                " or add it to the properties that are left out"
+                % (source.relpath, fields[0]))
 
 
 def binary_property(source, parsed, name):
@@ -576,6 +774,27 @@ def parse_value_aliases(source):
     return aliases
 
 
+def parse_alias_lines(source):
+    """The lines of PropertyAliases.txt or PropertyValueAliases.txt, each
+    a list of its fields.  A field has letters, digits, underscores,
+    hyphens and full stops only: the generated book writes it as a
+    string of ACL2."""
+    result = []
+    for number, line in enumerate(source.lines, start=1):
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        fields = [f.strip() for f in line.split(";")]
+        if len(fields) < 2:
+            die("%s:%d: fewer than two fields" % (source.relpath, number))
+        for field in fields:
+            if not re.match(r"^[A-Za-z0-9_.-]+$", field):
+                die("%s:%d: unexpected field %r"
+                    % (source.relpath, number, field))
+        result.append(fields)
+    return result
+
+
 def parse_unicode_data(source):
     """Parse UnicodeData.txt.
 
@@ -650,39 +869,6 @@ def parse_unicode_data(source):
     if first is not None:
         die("%s: First without Last at the end" % source.relpath)
     return ccc, decomposition, listed, category
-
-
-def parse_normalization_test(source):
-    """Parse NormalizationTest.txt into a list of (part number, tests).
-
-    Each test is a list of the five columns, each a list of code points.
-    """
-    parts = []
-    for number, line in enumerate(source.lines, start=1):
-        where = "%s:%d" % (source.relpath, number)
-        line = line.split("#", 1)[0].strip()
-        if not line:
-            continue
-        m = re.match(r"^@Part(\d+)$", line)
-        if m:
-            if int(m.group(1)) != len(parts):
-                die("%s: parts out of order" % where)
-            parts.append((len(parts), []))
-            continue
-        fields = line.split(";")
-        # each line ends with a semicolon, so there is an empty sixth field
-        if len(fields) != 6 or fields[5].strip() or not parts:
-            die("%s: bad test line" % where)
-        columns = []
-        for field in fields[:5]:
-            cps = [int(x, 16) for x in field.split()]
-            if not cps or not all(0 <= cp <= MAX_CP for cp in cps):
-                die("%s: bad column" % where)
-            columns.append(cps)
-        parts[-1][1].append(columns)
-    if not parts:
-        die("%s: no tests" % source.relpath)
-    return parts
 
 
 ###############################################################################
@@ -990,6 +1176,39 @@ def read_table(version, name, base, kind):
         return table
     die("%s of Unicode %s is not as this script writes it"
         % (const, version))
+
+
+def read_form_list(version, name, base):
+    """The list BASE of VERSION that Book.form_list wrote, as the list
+    of the normalized texts of its forms, read back from the generated
+    book NAME of VERSION and, if it is not written in full there, from
+    those of the versions before it.  None if the book or the list is
+    not there."""
+    text = generated_book_text(version, name)
+    const = "*%s-v%s*" % (base, version)
+    form = constant_form(text, const) if text is not None else None
+    if form is None:
+        return None
+    if not form.startswith("(defconsts "):
+        word = normalized(form[len("(defconst " + const):-1])
+        match = re.fullmatch(r"\*%s-v([0-9.]+)\*" % re.escape(base), word)
+        if not match:
+            die("%s of Unicode %s is not as this script writes it"
+                % (const, version))
+        return read_form_list(match.group(1), name, base)
+    body = form[len("(defconsts " + const):-1].strip()
+    if body == "nil":
+        return []
+    if not body.startswith("(list "):
+        die("%s of Unicode %s is not as this script writes it"
+            % (const, version))
+    items = []
+    at = body.find("(", 1)
+    while at != -1:
+        end = sexp_end(body, at)
+        items.append(normalized(body[at:end]))
+        at = body.find("(", end)
+    return items
 
 
 ###############################################################################
@@ -1343,6 +1562,31 @@ class Book:
         self.assert_equal("(tmap::size %s)" % const, len(entries))
         return const
 
+    def form_list(self, name, items, recognizer):
+        """Emit a constant whose value is the list of the values of the
+        forms ITEMS: the constant of the version before this one if
+        that has the same forms, and otherwise the list in full."""
+        const = self.constant(name)
+        before = previous_version(self.version)
+        old = read_form_list(before, self.name, name) if before else None
+        if old is not None and old == [normalized(item) for item in items]:
+            self.comment("The entries are those of Unicode %s." % before)
+            self.blank()
+            self.same_as(const, name, before)
+        else:
+            self.lines.append("(defconsts %s" % const)
+            if not items:
+                self.lines.append("  nil)")
+            else:
+                self.lines.append("  (list %s" % items[0])
+                for item in items[1:]:
+                    self.lines.append("        %s" % item)
+                self.lines[-1] += "))"
+        self.blank()
+        self.assert_holds("(%s %s)" % (recognizer, const))
+        self.assert_equal("(len %s)" % const, len(items))
+        return const
+
     def assert_holds(self, form):
         """Emit an assertion that FORM is true."""
         line = "(assert-event %s)" % form
@@ -1382,14 +1626,20 @@ def book_derived_core_properties(version, sources):
                     binary_property(source, parsed,
                                     "Default_Ignorable_Code_Point"),
                     "Default_Ignorable_Code_Point")
-    for name in ["ID_Start", "ID_Continue", "Grapheme_Extend",
-                 "Alphabetic", "Lowercase", "Uppercase", "Cased",
-                 "Case_Ignorable", "Changes_When_Lowercased",
-                 "Changes_When_Uppercased", "Changes_When_Titlecased",
-                 "Changes_When_Casemapped", "Changes_When_Casefolded"]:
+    names = ["ID_Start", "ID_Continue", "Grapheme_Extend",
+             "Alphabetic", "Lowercase", "Uppercase", "Cased",
+             "Case_Ignorable", "Changes_When_Lowercased",
+             "Changes_When_Uppercased", "Changes_When_Titlecased",
+             "Changes_When_Casemapped", "Changes_When_Casefolded",
+             "Math", "Grapheme_Base", "Grapheme_Link"]
+    for name in names:
         book.rule()
         book.range_list(name.lower().replace("_", "-"),
                         binary_property(source, parsed, name), name)
+    check_properties(source, parsed,
+                     ["XID_Start", "XID_Continue",
+                      "Default_Ignorable_Code_Point", "InCB"] + names,
+                     [])
     incb = enumerated_property(source, parsed, "InCB")
     if set(incb) != {"None", "Linker", "Consonant", "Extend"}:
         die("%s: the values of InCB are not None, Linker, Consonant"
@@ -1415,17 +1665,30 @@ def book_prop_list(version, sources):
     book.range_list("bidi-control",
                    binary_property(source, parsed, "Bidi_Control"),
                    "Bidi_Control")
-    for name in ["Join_Control", "Variation_Selector",
-                 "Noncharacter_Code_Point", "Deprecated",
-                 "Prepended_Concatenation_Mark", "Pattern_Syntax",
-                 "Other_ID_Start", "Other_ID_Continue",
-                 "ID_Compat_Math_Start", "ID_Compat_Math_Continue",
-                 "Regional_Indicator", "White_Space",
-                 "Other_Grapheme_Extend", "Other_Alphabetic",
-                 "Other_Lowercase", "Other_Uppercase"]:
+    names = ["Join_Control", "Variation_Selector",
+             "Noncharacter_Code_Point", "Deprecated",
+             "Prepended_Concatenation_Mark", "Pattern_Syntax",
+             "Other_ID_Start", "Other_ID_Continue",
+             "ID_Compat_Math_Start", "ID_Compat_Math_Continue",
+             "Regional_Indicator", "White_Space",
+             "Other_Grapheme_Extend", "Other_Alphabetic",
+             "Other_Lowercase", "Other_Uppercase",
+             "Soft_Dotted", "Ideographic",
+             "ASCII_Hex_Digit", "Hex_Digit",
+             "Dash", "Hyphen", "Quotation_Mark",
+             "Terminal_Punctuation", "Sentence_Terminal",
+             "Diacritic", "Extender",
+             "Other_Math", "Other_Default_Ignorable_Code_Point",
+             "Unified_Ideograph", "Radical",
+             "IDS_Unary_Operator", "IDS_Binary_Operator",
+             "IDS_Trinary_Operator",
+             "Logical_Order_Exception", "Modifier_Combining_Mark"]
+    for name in names:
         book.rule()
         book.range_list(name.lower().replace("_", "-"),
                         binary_property(source, parsed, name), name)
+    check_properties(source, parsed,
+                     ["Pattern_White_Space", "Bidi_Control"] + names, [])
     return book
 
 
@@ -1653,19 +1916,28 @@ def parse_simple_case_mappings(source):
     return upper, lower, title
 
 
+# The languages of the lines of SpecialCasing.txt, with the names of the
+# values of the type casing-language of ../special-casing-tables.lisp.
+LANGUAGES = {"lt": "lithuanian", "tr": "turkish", "az": "azerbaijani"}
+
+
 def parse_special_casing(source):
     """SpecialCasing.txt: (unconditional, final_sigma, others), where
     unconditional is a dict from the code points of the lines without a
     condition list to their (lower, title, upper) mappings, each a list
     of code points; final_sigma is the same for the lines whose condition
-    list is Final_Sigma alone; and others is the number of the other
-    lines, whose condition lists have a language ID.  A condition is a
-    casing context of the Unicode Standard (Section 3.13, Table 3-17),
-    possibly preceded by Not_, or else a language ID; case distinctions
-    in the condition list are not significant (as the file says)."""
+    list is Final_Sigma alone; and others is the list of the other
+    lines, whose condition lists have a language ID, in the order of the
+    file: each is (code point, language, contexts, mappings), where
+    language is one of LANGUAGES and contexts is the list of the other
+    conditions, each a pair of a casing context and whether it is
+    preceded by Not_.  A condition is a casing context of the Unicode
+    Standard (Section 3.13, Table 3-17), possibly preceded by Not_, or
+    else a language ID; case distinctions in the condition list are not
+    significant (as the file says)."""
     contexts = {"final_sigma", "after_soft_dotted", "more_above",
                 "before_dot", "after_i"}
-    unconditional, final_sigma, others = {}, {}, 0
+    unconditional, final_sigma, others, seen = {}, {}, [], set()
     for number, line in enumerate(source.lines, start=1):
         where = "%s:%d" % (source.relpath, number)
         line = line.split("#")[0].strip()
@@ -1690,18 +1962,28 @@ def parse_special_casing(source):
             unconditional[cp] = mapping
             continue
         conditions = fields[4].lower().split()
-        language = False
+        languages, line_contexts = [], []
         for condition in conditions:
-            context = condition[4:] if condition.startswith("not_") \
-                else condition
+            negated = condition.startswith("not_")
+            context = condition[4:] if negated else condition
             if context in contexts:
+                line_contexts.append((context, negated))
                 continue
             if not re.match(r"^[a-z]{2,3}([-_][a-z0-9]+)*$", condition):
                 die("%s: %s is neither a casing context nor a language ID"
                     % (where, condition))
-            language = True
-        if language:
-            others += 1
+            languages.append(condition)
+        if languages:
+            if len(languages) != 1:
+                die("%s: a condition list with two language IDs" % where)
+            if languages[0] not in LANGUAGES:
+                die("%s: the language %s is not one of %s"
+                    % (where, languages[0], ", ".join(sorted(LANGUAGES))))
+            if (cp, languages[0]) in seen:
+                die("%s: second mapping of U+%04X for the language %s"
+                    % (where, cp, languages[0]))
+            seen.add((cp, languages[0]))
+            others.append((cp, languages[0], line_contexts, mapping))
         elif conditions == ["final_sigma"]:
             if cp in final_sigma:
                 die("%s: second Final_Sigma mapping of U+%04X" % (where, cp))
@@ -1717,7 +1999,7 @@ def book_case_mappings(version, sources):
     special = sources["SpecialCasing.txt"]
     book = Book(version, "case-mappings",
                 "Case mappings, from UnicodeData.txt and SpecialCasing.txt.",
-                [unicode_data, special], ["maps"],
+                [unicode_data, special], ["maps", "special-casing-tables"],
                 ["std/util/defconsts"])
     upper, lower, title = parse_simple_case_mappings(unicode_data)
     unconditional, final_sigma, others = parse_special_casing(special)
@@ -1728,9 +2010,11 @@ def book_case_mappings(version, sources):
         "are the lines of SpecialCasing.txt: each table maps a code point\n"
         "to its lowercase, titlecase and uppercase mappings, each a list\n"
         "of code points.  One table has the lines without a condition\n"
-        "list, and the other the lines whose condition list is\n"
+        "list, and another the lines whose condition list is\n"
         "Final_Sigma.  The other %d lines have a condition list with a\n"
-        "language ID; they are not recorded here." % others)
+        "language ID; they are a list, in the order of the file, each\n"
+        "with its code point, its language, its other conditions, which\n"
+        "are casing contexts, and its three mappings." % len(others))
     for name, table, field, what in (
             ("simple-uppercase-mapping", upper, 12,
              "Simple_Uppercase_Mapping"),
@@ -1768,6 +2052,29 @@ def book_case_mappings(version, sources):
     book.blank()
     book.tree_map("final-sigma-special-casing", entries(final_sigma), False,
                   "special-casing-mapp")
+    book.blank()
+    book.rule()
+    book.comment("The lines of SpecialCasing.txt whose condition list has a"
+                 " language ID:\n%s." % entries_of(len(others)))
+    book.blank()
+
+    def line_form(line):
+        cp, language, line_contexts, mapping = line
+        conditions = " ".join(
+            "(casing-condition (casing-context-%s) %s)"
+            % (context.replace("_", "-"), "t" if negated else "nil")
+            for context, negated in line_contexts)
+        return ("(language-special-casing\n"
+                "         %s (casing-language-%s)\n"
+                "         %s\n"
+                "         (special-casing %s))"
+                % (hexcp(cp), LANGUAGES[language],
+                   "(list %s)" % conditions if conditions else "nil",
+                   " ".join("'(%s)" % " ".join(map(hexcp, cps))
+                            for cps in mapping)))
+
+    book.form_list("language-special-casing", list(map(line_form, others)),
+                   "language-special-casing-listp")
     return book
 
 
@@ -1776,13 +2083,14 @@ def parse_case_folding(source):
     from the code points of the lines with the status C or S to their
     mappings, each a code point; full is a dict from the code points of
     the lines with the status F to their mappings, each a list of two or
-    more code points; and turkic is the number of the lines with the
-    status T.  The checks are those that make the simple case folding
+    more code points; and turkic is a dict from the code points of the
+    lines with the status T to their mappings, each a code point.
+    The checks are those that make the simple case folding
     the mappings C and S, and the full case folding the mappings C and
     F (Unicode Standard, Section 3.13.3): a code point has at most one
     line of each status, a code point with a C line has no S or F line,
     and one with an S line has an F line."""
-    simple, full, statuses, turkic = {}, {}, {}, 0
+    simple, full, statuses, turkic = {}, {}, {}, {}
     for number, line in enumerate(source.lines, start=1):
         where = "%s:%d" % (source.relpath, number)
         line = line.split("#")[0].strip()
@@ -1805,7 +2113,10 @@ def parse_case_folding(source):
                 % (where, status, cp))
         statuses[cp].add(status)
         if status == "T":
-            turkic += 1
+            if len(cps) != 1:
+                die("%s: a mapping of status T with more than one code"
+                    " point" % where)
+            turkic[cp] = cps[0]
         elif status == "F":
             if len(cps) < 2:
                 die("%s: a mapping of status F with one code point" % where)
@@ -1839,7 +2150,9 @@ def book_case_folding(version, sources):
         "to itself in the simple case folding, and one without a line of\n"
         "status F has its simple case folding as its full case folding.\n"
         "The %d lines with the status T are the foldings for Turkic\n"
-        "languages; they are not recorded here." % turkic)
+        "languages, each a code point; a folding for those languages\n"
+        "uses them in place of the other lines of their code points."
+        % len(turkic))
     book.blank()
     book.rule()
     book.comment("Simple_Case_Folding (the lines with the status C or S):"
@@ -1858,6 +2171,38 @@ def book_case_folding(version, sources):
                   ["(%s %s)" % (hexcp(cp), " ".join(map(hexcp, mapping)))
                    for cp, mapping in sorted(full.items())],
                   True, "case-folding-mapp")
+    book.blank()
+    book.rule()
+    book.comment("The case foldings for Turkic languages (the lines with"
+                 " the status T):\n%s." % entries_of(len(turkic)))
+    book.blank()
+    book.tree_map("turkic-case-folding",
+                  ["(%s . %s)" % (hexcp(cp), hexcp(mapping))
+                   for cp, mapping in sorted(turkic.items())],
+                  True, "simple-case-mapping-mapp")
+    return book
+
+
+def composition_exclusion(source):
+    """Composition_Exclusion: the code points that the lines of
+    CompositionExclusions.txt list, which have no other field."""
+    entries, _ = parse_property_file(source)
+    excluded = [False] * NUM_CP
+    for lo, hi, fields in entries:
+        if fields:
+            die("%s: unexpected fields" % source.relpath)
+        for cp in range(lo, hi + 1):
+            excluded[cp] = True
+    return excluded
+
+
+def book_composition_exclusions(version, sources):
+    source = sources["CompositionExclusions.txt"]
+    book = Book(version, "composition-exclusions",
+                "Composition_Exclusion, from CompositionExclusions.txt.",
+                [source], ["ranges"], ["std/util/defconsts"])
+    book.range_list("composition-exclusion", composition_exclusion(source),
+                    "Composition_Exclusion")
     return book
 
 
@@ -1866,14 +2211,7 @@ def full_composition_exclusion_from_primary_data(sources):
     and UnicodeData.txt, as UAX #15 defines it.  Used only to cross-check
     DerivedNormalizationProps.txt."""
     ccc, decomposition, _, _ = parse_unicode_data(sources["UnicodeData.txt"])
-    source = sources["CompositionExclusions.txt"]
-    entries, _ = parse_property_file(source)
-    excluded = [False] * NUM_CP
-    for lo, hi, fields in entries:
-        if fields:
-            die("%s: unexpected fields" % source.relpath)
-        for cp in range(lo, hi + 1):
-            excluded[cp] = True
+    excluded = composition_exclusion(sources["CompositionExclusions.txt"])
     for cp in range(NUM_CP):
         d = decomposition[cp]
         if d is None or d[0] is not None:
@@ -2536,6 +2874,50 @@ def book_word_break_property(version, sources):
     return book
 
 
+def book_sentence_break_property(version, sources):
+    source = sources["auxiliary/SentenceBreakProperty.txt"]
+    book = Book(version, "sentence-break-property",
+                "Sentence_Break, from auxiliary/SentenceBreakProperty.txt.",
+                [source], ["sentence-break-tables"],
+                ["std/util/defconsts"])
+    value = enumerated_property(source, parse_property_file(source))
+    if set(value) != set(SENTENCE_BREAKS):
+        die("%s: the values are not the fifteen of UAX #29, Table 4"
+            % source.relpath)
+    runs = to_runs(value)
+    count = {v: 0 for v in SENTENCE_BREAKS}
+    for lo, hi, v in runs:
+        count[v] += hi - lo + 1
+    book.comment(
+        "The Sentence_Break of every code point, as a list of runs:\n"
+        "each run is a first code point, a last code point,\n"
+        "and the value that all the code points from the first to the last"
+        " have.\n"
+        "A run is written as a triple, with the name of the value;\n"
+        "the macro sentence-break-run-table makes the list of runs from\n"
+        "the triples.\n"
+        "The runs are maximal and in order, and cover every code point.\n"
+        "The code points that the file does not list have the value"
+        " Other,\nas its @missing line says.\n"
+        "%d runs.  Code points per value:" % len(runs))
+    for v in SENTENCE_BREAKS:
+        book.comment("  %-18s %7d" % (v, count[v]))
+    book.blank()
+    const = book.run_table("sentence-break",
+                           "sentence-break-run-table",
+                           "sentence-break-run-list-covers-p", runs,
+                           lambda v: [v])
+    book.comment("The number of code points that have each value.")
+    book.blank()
+    for v in SENTENCE_BREAKS:
+        book.assert_range_list_size(
+            ["(sentence-break-run-list-ranges",
+             " (sentence-break-%s)" % v.lower(),
+             " %s)" % const],
+            count[v])
+    return book
+
+
 def book_hangul_syllable_type(version, sources):
     source = sources["HangulSyllableType.txt"]
     book = Book(version, "hangul-syllable-type",
@@ -2694,21 +3076,254 @@ def book_joining_type(version, sources):
     return book
 
 
+def value_names(sources, prop):
+    """The values of an enumerated property in PropertyValueAliases.txt:
+    a list of (short name, long name), in file order."""
+    aliases = parse_value_aliases(sources["PropertyValueAliases.txt"])
+    values = []
+    for (p, _), names in aliases.items():
+        if p == prop and (names[0], names[1]) not in values:
+            values.append((names[0], names[1]))
+    if not values:
+        die("PropertyValueAliases.txt: no values of %s" % prop)
+    return values
+
+
+def write_table_agreement(book, predicate, entries):
+    """Emit the check that every entry, a tuple of strings, is in the
+    table from which a type of values is defined."""
+    def row(entry):
+        return "(%s)" % " ".join('"%s"' % s for s in entry)
+    book.lines.append("(assert-event")
+    book.lines.append(" (%s" % predicate)
+    book.lines.append("  '(%s" % row(entries[0]))
+    for entry in entries[1:]:
+        book.lines.append("    %s" % row(entry))
+    book.lines[-1] += ")))"
+    book.blank()
+
+
 def book_line_break(version, sources):
     source = sources["LineBreak.txt"]
+    aliases_source = sources["PropertyValueAliases.txt"]
     book = Book(version, "line-break",
-                "The code points whose Line_Break is AI, from LineBreak.txt.",
-                [source], ["ranges"], ["std/util/defconsts"])
+                "Line_Break, from LineBreak.txt.",
+                [source, aliases_source], ["line-break-tables"],
+                ["std/util/defconsts"])
     value = enumerated_property(source, parse_property_file(source))
-    if "AI" not in value:
-        die("%s: no code point has the value AI" % source.relpath)
+    classes = value_names(sources, "lb")
+    long_name = dict(classes)
+    for v in set(value):
+        if v not in long_name:
+            die("%s: unknown line breaking class %r" % (source.relpath, v))
+    for wanted in ("AI", "NU", "QU"):
+        if wanted not in value:
+            die("%s: no code point has the value %s"
+                % (source.relpath, wanted))
+    book.comment(
+        "The line breaking classes of this version of Unicode: the short\n"
+        "name and the long name of each value of the Line_Break property,\n"
+        "from PropertyValueAliases.txt.  Each must be an entry of the"
+        " table\n"
+        "from which the type of the line breaking classes is defined.\n"
+        "%d classes." % len(classes))
+    book.blank()
+    write_table_agreement(book, "line-break-table-agrees-p", classes)
+    book.rule()
+    runs = to_runs(value)
+    count = {}
+    for lo, hi, v in runs:
+        count[v] = count.get(v, 0) + hi - lo + 1
+    book.comment(
+        "The Line_Break of every code point, as a list of runs:\n"
+        "each run is a first code point, a last code point,\n"
+        "and the value that all the code points from the first to the last"
+        " have.\n"
+        "A run is written as a triple, with the short name of the class;\n"
+        "the macro line-break-run-table makes the list of runs from\n"
+        "the triples.\n"
+        "The runs are maximal and in order, and cover every code point.\n"
+        "The code points that the file does not list have the value XX\n"
+        "(Unknown), as its @missing line says.\n"
+        "%d runs; %d classes have code points." % (len(runs), len(count)))
+    book.blank()
+    const = book.run_table("line-break", "line-break-run-table",
+                           "line-break-run-list-covers-p", runs,
+                           lambda v: [v])
+    book.comment("The number of code points that have each value.")
+    book.blank()
+    for short, name in classes:
+        book.assert_range_list_size(
+            ["(line-break-run-list-ranges",
+             " (line-break-%s)" % short.lower(),
+             " %s)" % const],
+            count.get(short, 0))
+    book.rule()
     book.comment(
         "The code points whose Line_Break is AI, Ambiguous (Alphabetic or\n"
-        "Ideographic), in the terms of UAX #14.\n"
-        "The other values of Line_Break are not recorded.")
+        "Ideographic), NU, Numeric, or QU, Quotation, in the terms of"
+        " UAX #14,\n"
+        "as lists of ranges.  Each is checked to be the list of the ranges"
+        "\nof its value in the runs above.")
     book.blank()
-    book.range_list("line-break-ai", [v == "AI" for v in value],
-                    "Line_Break=AI")
+    for short in ("AI", "NU", "QU"):
+        book.range_list("line-break-" + short.lower(),
+                        [v == short for v in value],
+                        "Line_Break=" + short)
+        book.lines.append("(assert-event")
+        book.lines.append(" (equal (line-break-run-list-ranges")
+        book.lines.append("         (line-break-%s)" % short.lower())
+        book.lines.append("         %s)" % const)
+        book.lines.append("        %s))"
+                          % book.constant("line-break-" + short.lower()))
+        book.blank()
+    del book.lines[-1]
+    return book
+
+
+def book_joining_group(version, sources):
+    source = sources["ArabicShaping.txt"]
+    aliases_source = sources["PropertyValueAliases.txt"]
+    book = Book(version, "joining-group",
+                "Joining_Group, from ArabicShaping.txt.",
+                [source, aliases_source], ["joining-group-tables"],
+                ["std/util/defconsts"])
+    groups = [name for _, name in value_names(sources, "jg")]
+    if "No_Joining_Group" not in groups:
+        die("PropertyValueAliases.txt: no value No_Joining_Group of jg")
+    # The file writes the names in upper case, with spaces, except
+    # No_Joining_Group.
+    by_file_name = {name.upper().replace("_", " "): name for name in groups}
+    by_file_name["No_Joining_Group"] = "No_Joining_Group"
+    entries, _ = parse_property_file(source)
+    group = [None] * NUM_CP
+    for lo, hi, fields in entries:
+        if len(fields) != 3:
+            die("%s: a line for %04X does not have four fields"
+                % (source.relpath, lo))
+        if fields[2] not in by_file_name:
+            die("%s: unknown joining group %r at %04X"
+                % (source.relpath, fields[2], lo))
+        for cp in range(lo, hi + 1):
+            if group[cp] is not None:
+                die("%s: %04X is listed twice" % (source.relpath, cp))
+            group[cp] = by_file_name[fields[2]]
+    group = ["No_Joining_Group" if v is None else v for v in group]
+    for wanted in ("Alef", "Lam"):
+        if wanted not in group:
+            die("%s: no code point has the joining group %s"
+                % (source.relpath, wanted))
+    book.comment(
+        "The joining groups of this version of Unicode: the names of the\n"
+        "values of the Joining_Group property, from"
+        " PropertyValueAliases.txt.\n"
+        "Each must be an entry of the table from which the type of the\n"
+        "joining groups is defined.\n"
+        "%d joining groups." % len(groups))
+    book.blank()
+    write_table_agreement(book, "joining-group-table-agrees-p",
+                          [(name,) for name in groups])
+    book.rule()
+    runs = to_runs(group)
+    count = {}
+    for lo, hi, v in runs:
+        count[v] = count.get(v, 0) + hi - lo + 1
+    book.comment(
+        "The Joining_Group of every code point, as a list of runs:\n"
+        "each run is a first code point, a last code point,\n"
+        "and the value that all the code points from the first to the last"
+        " have.\n"
+        "A run is written as a triple, with the name of the joining group\n"
+        "as in PropertyValueAliases.txt; the file writes the names in\n"
+        "upper case and with spaces, in its fourth field.\n"
+        "The macro joining-group-run-table makes the list of runs from\n"
+        "the triples.\n"
+        "The runs are maximal and in order, and cover every code point.\n"
+        "The code points that the file does not list have the value\n"
+        "No_Joining_Group, as the @missing line of"
+        " PropertyValueAliases.txt says.\n"
+        "%d runs; %d joining groups have code points."
+        % (len(runs), len(count)))
+    book.blank()
+    const = book.run_table("joining-group", "joining-group-run-table",
+                           "joining-group-run-list-covers-p", runs,
+                           lambda v: [v])
+    book.comment("The number of code points that have each value.")
+    book.blank()
+    for name in groups:
+        book.assert_range_list_size(
+            ["(joining-group-run-list-ranges",
+             " (joining-group-%s)" % name.lower().replace("_", "-"),
+             " %s)" % const],
+            count.get(name, 0))
+    book.rule()
+    book.comment(
+        "The code points whose Joining_Group is Alef, and those where it"
+        " is Lam,\n"
+        "as lists of ranges.  Each is checked to be the list of the ranges"
+        "\nof its value in the runs above.")
+    book.blank()
+    for name in ("Alef", "Lam"):
+        book.range_list("joining-group-" + name.lower(),
+                        [v == name for v in group],
+                        "Joining_Group=" + name)
+        book.lines.append("(assert-event")
+        book.lines.append(" (equal (joining-group-run-list-ranges")
+        book.lines.append("         (joining-group-%s)" % name.lower())
+        book.lines.append("         %s)" % const)
+        book.lines.append("        %s))"
+                          % book.constant("joining-group-" + name.lower()))
+        book.blank()
+    del book.lines[-1]
+    return book
+
+
+def book_vertical_orientation(version, sources):
+    source = sources["VerticalOrientation.txt"]
+    book = Book(version, "vertical-orientation",
+                "Vertical_Orientation, from VerticalOrientation.txt.",
+                [source], ["vertical-orientation-tables"],
+                ["std/util/defconsts"])
+    parsed = parse_property_file(source)
+    if [(lo, hi, fields) for lo, hi, fields in parsed[1]] != \
+       [(0, NUM_CP - 1, ["R"])]:
+        die("%s: the @missing lines are not the one line that gives"
+            " R to every code point" % source.relpath)
+    value = enumerated_property(source, parsed)
+    if set(value) != set(VERTICAL_ORIENTATIONS):
+        die("%s: the values are not the four of UAX #50"
+            % source.relpath)
+    runs = to_runs(value)
+    count = {v: 0 for v in VERTICAL_ORIENTATIONS}
+    for lo, hi, v in runs:
+        count[v] += hi - lo + 1
+    book.comment(
+        "The Vertical_Orientation of every code point, as a list of runs:\n"
+        "each run is a first code point, a last code point,\n"
+        "and the value that all the code points from the first to the last"
+        " have.\n"
+        "A run is written as a triple, with the short name of the value;\n"
+        "the macro vertical-orientation-run-table makes the list of runs"
+        " from\nthe triples.\n"
+        "The runs are maximal and in order, and cover every code point.\n"
+        "The code points that the file does not list have the value R\n"
+        "(Rotated), as its @missing line says.\n"
+        "%d runs.  Code points per value:" % len(runs))
+    for v in VERTICAL_ORIENTATIONS:
+        book.comment("  %-2s %7d" % (v, count[v]))
+    book.blank()
+    const = book.run_table("vertical-orientation",
+                           "vertical-orientation-run-table",
+                           "vertical-orientation-run-list-covers-p", runs,
+                           lambda v: [v])
+    book.comment("The number of code points that have each value.")
+    book.blank()
+    for v in VERTICAL_ORIENTATIONS:
+        book.assert_range_list_size(
+            ["(vertical-orientation-run-list-ranges",
+             " (vertical-orientation-%s)" % VERTICAL_ORIENTATION_NAMES[v],
+             " %s)" % const],
+            count[v])
     return book
 
 
@@ -2857,18 +3472,534 @@ def book_word_break_test(version, sources):
         "WB3a, WB3b and WB999", "WB1 and WB2")
 
 
-def normalization_test_edits(old, new):
-    """The edits that turn the list OLD of test lines into the list NEW,
-    in the order in which they are applied: ("keep", n) and ("drop", n)
-    for the next n lines of OLD, and ("add", lines).  The lines of OLD
-    that are left after the last edit are kept.
+def book_sentence_break_test(version, sources):
+    return book_break_test(
+        version, sources["auxiliary/SentenceBreakTest.txt"],
+        "sentence-break-test",
+        "The test of the sentence boundaries,"
+        " auxiliary/SentenceBreakTest.txt.",
+        "5.1.1", SENTENCE_BREAK_RULES, SENTENCE_BREAKING_RULES,
+        "SB4 and SB11", "SB1 and SB2")
 
-    The lists are walked together.  Where the next lines are the same,
-    the line is kept.  Otherwise the next line of OLD is dropped if it
-    does not come later in NEW, or else the next line of NEW is added
-    if it does not come later in OLD, or else the line of OLD is dropped.
+
+def parse_line_break_test(source):
+    """The lines of LineBreakTest.txt, in order: for each line, the code
+    points of its string, the rules that its comment gives for the
+    positions inside the string, the positions inside the string where
+    the line breaks, and what the comment gives for its first code point:
+    its name and, in parentheses, its properties."""
+    tests = []
+    for number, line in enumerate(source.lines, start=1):
+        where = "%s:%d" % (source.relpath, number)
+        if not line.strip() or line.startswith("#"):
+            continue
+        if "#" not in line:
+            die("%s: no comment with the rules" % where)
+        data, comment = line.split("#", 1)
+        tokens = data.split()
+        if len(tokens) < 3 or len(tokens) % 2 == 0 \
+           or tokens[0] != "\u00d7" or tokens[-1] != "\u00f7":
+            die("%s: not a string between no break and a break" % where)
+        cps = tuple(int(t, 16) for t in tokens[1::2])
+        marks = tokens[2:-1:2]
+        numbers = re.findall(r"\[([0-9.]+)\]", comment)
+        # The start and the end of the string are [0.3] and [0.3] up to
+        # Unicode 17.0.0, and [2.0] and [3.0] from 18.0.0 on.
+        if len(numbers) != len(cps) + 1 \
+           or numbers[0] not in ("0.2", "0.3", "2.0") \
+           or numbers[-1] not in ("0.3", "3.0"):
+            die("%s: the rules in the comment do not fit the string"
+                % where)
+        rules = []
+        breaks = []
+        for position, (mark, n) in enumerate(zip(marks, numbers[1:-1]),
+                                             start=1):
+            if n not in LINE_BREAK_RULES or mark not in "\u00f7\u00d7":
+                die("%s: unknown rule %s or mark %s" % (where, n, mark))
+            rule = LINE_BREAK_RULES[n]
+            if rule not in LINE_BREAKING_OR_NOT_RULES \
+               and (mark == "\u00f7") != (rule in LINE_BREAKING_RULES):
+                die("%s: the mark does not fit rule %s" % (where, n))
+            rules.append(rule)
+            if mark == "\u00f7":
+                breaks.append(position)
+        first = re.match(r"\s*\u00d7 \[[0-9.]+\] ([^\u00d7\u00f7]+?)"
+                         r" [\u00d7\u00f7] \[", comment)
+        if not first or not first.group(1).isascii():
+            die("%s: the comment does not name the first code point"
+                % where)
+        tests.append((cps, tuple(rules), tuple(breaks), first.group(1)))
+    return tests
+
+
+def line_break_test_pair_strings(samples):
+    """The strings of the lines of LineBreakTest.txt that test the pairs
+    of SAMPLES, in file order: for each sample X and each sample Y, in the
+    order of SAMPLES, X Y, X SP Y, X U+0308 Y and X U+0308 SP Y."""
+    return [string for x in samples for y in samples
+            for string in ((x, y), (x, 0x20, y), (x, 0x308, y),
+                           (x, 0x308, 0x20, y))]
+
+
+def line_break_test_samples(tests, where):
+    """The samples whose pairs the first lines of LineBreakTest.txt
+    test, as line_break_test_pair_strings says."""
+    count = 0
+    while count < len(tests) and tests[count][0][0] == tests[0][0][0]:
+        count += 1
+    samples = tuple(tests[at][0][1] for at in range(0, count, 4))
+    n = len(samples)
+    if (count != 4 * n or len(set(samples)) != n or 4 * n * n > len(tests)
+            or line_break_test_pair_strings(samples)
+            != [test[0] for test in tests[:4 * n * n]]):
+        die("%s: the first lines do not test the pairs of samples" % where)
+    return samples
+
+
+def positional_edits(old, new):
+    """The edits, as list_edits gives them, that turn the list OLD into
+    the list NEW of the same length: each run of items that differ is
+    dropped, and the items of NEW are added in its place."""
+    edits = []
+    at = 0
+    while at < len(new):
+        end = at
+        while end < len(new) and old[end] == new[end]:
+            end += 1
+        if end > at and end < len(new):
+            edits.append(("keep", end - at))
+        at = end
+        while end < len(new) and old[end] != new[end]:
+            end += 1
+        if end > at:
+            edits.append(("drop", end - at))
+            edits.append(("add", list(new[at:end])))
+        at = end
+    return edits
+
+
+def edits_changes(edits):
+    """How many items the edits EDITS drop and add."""
+    return sum(value if kind == "drop" else len(value)
+               for kind, value in edits if kind != "keep")
+
+
+SEXP_TOKEN_RE = re.compile(r'\s+|;[^\n]*|"[^"\\]*"|[()\']|[^\s()\';"]+')
+
+
+class SexpString(str):
+    """A string literal read by parse_sexp, told apart from a symbol."""
+
+
+def parse_sexp(text):
+    """The s-expression TEXT, as this script writes it in the books of
+    test data, as Python values: a list for a list, a number for a number
+    in hex (#x) or in decimal, ["quote", x] for 'x, a SexpString for a
+    string literal without escapes, and a string for any other atom."""
+    tokens = [token for token in SEXP_TOKEN_RE.findall(text)
+              if not token.isspace() and not token.startswith(";")]
+    at = 0
+
+    def read():
+        nonlocal at
+        if at == len(tokens):
+            die("unbalanced parentheses in a generated book")
+        token = tokens[at]
+        at += 1
+        if token == "(":
+            items = []
+            while at < len(tokens) and tokens[at] != ")":
+                items.append(read())
+            at += 1
+            return items
+        if token == "'":
+            return ["quote", read()]
+        if token == ")":
+            die("unbalanced parentheses in a generated book")
+        if token.startswith('"'):
+            return SexpString(token[1:-1])
+        if re.fullmatch(r"#x[0-9A-F]+", token):
+            return int(token[2:], 16)
+        if re.fullmatch(r"[0-9]+", token):
+            return int(token)
+        return token
+
+    value = read()
+    if at != len(tokens):
+        die("unbalanced parentheses in a generated book")
+    return value
+
+
+LINE_BREAK_TEST_TABLES = ("samples", "pair-lines", "other-lines")
+
+
+def line_break_test_item(value):
+    """An item of a table of the line breaking test, read back: a tuple
+    for a list, and a rule without its colon."""
+    if isinstance(value, list):
+        return tuple(line_break_test_item(item) for item in value)
+    if isinstance(value, str):
+        if not re.fullmatch(r":lb[0-9]+[a-d]?", value):
+            die("%s is not a rule of the line breaking test" % value)
+        return value[1:]
+    return value
+
+
+def mark_repeats(items, first):
+    """The items of a table of test data, each a tuple of fields, with
+    each field from the index FIRST on that is not blank ("-") and is the
+    same as that field of the item before written "=", which the ACL2
+    function test-data-fill-repeats puts back."""
+    marked = []
+    before = ()
+    for item in items:
+        marked.append(tuple(
+            "=" if (at >= first and field != "-" and at < len(before)
+                    and field == before[at]) else field
+            for at, field in enumerate(item)))
+        before = item
+    return marked
+
+
+def fill_repeats(items):
+    """The items of a table of test data with the fields written "="
+    put back, as the ACL2 function test-data-fill-repeats does."""
+    filled = []
+    before = ()
+    for item in items:
+        if any(field == "=" and at >= len(before)
+               for at, field in enumerate(item)):
+            die("a repeated field of test data has no field before it")
+        item = tuple(before[at] if field == "=" else field
+                     for at, field in enumerate(item))
+        filled.append(item)
+        before = item
+    return filled
+
+
+def read_test_data_table(version, name, base, item):
+    """The table *BASE-vVERSION* of the generated book NAME of VERSION,
+    as this script writes the tables of test data: in full, as the table
+    of the version before, or as edits of it (see test_data_edits_lines).
+    It is read back from the book and from those of the versions before
+    it; ITEM turns each item, as parse_sexp gives it, into its Python
+    value."""
+    text = generated_book_text(version, name)
+    const = "*%s-v%s*" % (base, version)
+    form = constant_form(text, const) if text is not None else None
+    if form is None:
+        die("%s is missing: generate the books of Unicode %s first"
+            % (const, version))
+
+    def wrong():
+        die("%s of Unicode %s is not as this script writes it"
+            % (const, version))
+
+    def earlier(word):
+        match = (re.fullmatch(r"\*%s-v([0-9.]+)\*" % re.escape(base), word)
+                 if isinstance(word, str) else None)
+        if not match:
+            wrong()
+        return read_test_data_table(match.group(1), name, base, item)
+
+    sexp = parse_sexp(form)
+    if len(sexp) != 3:
+        wrong()
+    value = sexp[2]
+    if isinstance(value, str):
+        return earlier(value)
+    if value[0] == "quote":
+        return [item(x) for x in value[1]]
+    if value[0] == "test-data-fill-repeats":
+        if (len(value) != 3 or value[2] != "nil"
+                or not isinstance(value[1], list) or value[1][0] != "quote"):
+            wrong()
+        return fill_repeats([item(x) for x in value[1][1]])
+    if (value[0] != "test-data-apply-edits" or len(value) != 3
+            or not isinstance(value[1], list) or value[1][0] != "list"):
+        wrong()
+    edits = []
+    for edit in value[1][1:]:
+        if edit[0] in ("test-data-edit-keep", "test-data-edit-drop"):
+            edits.append((edit[0][len("test-data-edit-"):], edit[1]))
+        elif (edit[0] == "test-data-edit-add"
+              and isinstance(edit[1], list) and edit[1][0] == "quote"):
+            edits.append(("add", [item(x) for x in edit[1][1]]))
+        else:
+            wrong()
+    return apply_list_edits(edits, earlier(value[2]))
+
+
+def read_line_break_test_table(version, table):
+    """The table TABLE (one of LINE_BREAK_TEST_TABLES) of the line
+    breaking test of VERSION, as book_line_break_test makes it."""
+    return read_test_data_table(version, "line-break-test",
+                                "line-break-test-" + table,
+                                line_break_test_item)
+
+
+def test_data_edits_lines(const, before_const, edits, item_texts):
+    """The lines of text of the constant CONST as the edits EDITS of the
+    constant BEFORE_CONST, applied by the ACL2 function
+    test-data-apply-edits.  ITEM_TEXTS(item, position, start, close)
+    gives the lines of text of an item that an edit adds: POSITION is
+    where it is in the new table, START begins its first line, and CLOSE
+    ends its last line."""
+    lines = ["(defconst %s" % const, "  (test-data-apply-edits"]
+    position = 0  # in the new table
+    for at, (kind, value) in enumerate(edits):
+        head = "   (list " if at == 0 else "         "
+        last = ")" if at == len(edits) - 1 else ""
+        if kind != "add":
+            lines.append("%s(test-data-edit-%s %d)%s"
+                         % (head, kind, value, last))
+            if kind == "keep":
+                position += value
+            continue
+        lines.append(head + "(test-data-edit-add")
+        for number, item in enumerate(value):
+            start = "          '(" if number == 0 else "            "
+            close = "))" + last if number == len(value) - 1 else ""
+            lines.extend(item_texts(item, position, start, close))
+            position += 1
+    lines.append("   %s))" % before_const)
+    return lines
+
+
+def line_break_test_entry(rules, breaks):
+    """The text of the rules and the breaks of a line."""
+    return "((%s) (%s))" % (" ".join(":" + r for r in rules),
+                             " ".join(str(b) for b in breaks))
+
+
+def line_break_test_line_texts(line, head, indent, close=""):
+    """The lines of text of a line of the test, followed by CLOSE, the
+    first one starting with HEAD and the others with INDENT spaces: the
+    code points, the rules and the breaks, each on as many lines as they
+    take, unless the whole line fits on one."""
+    cps, rules, breaks = line
+    text = "(%s)" % " ".join(hexcp(cp) for cp in cps)
+    whole = (head + "(" + text + " " + line_break_test_entry(rules, breaks)[1:]
+             + close)
+    if len(whole) <= 79:
+        return [whole]
+    texts = []
+    for words, start, end in [
+            ([hexcp(cp) for cp in cps], head + "((", ")"),
+            ([":" + r for r in rules], " " * indent + " (", ")"),
+            ([str(b) for b in breaks] or [""], " " * indent + " (",
+             "))" + close)]:
+        current = start + words[0]
+        for word in words[1:]:
+            if len(current) + 1 + len(word) + len(end) > 79:
+                texts.append(current)
+                current = " " * len(start) + word
+            else:
+                current += " " + word
+        texts.append(current + end)
+    return texts
+
+
+def wrapped_words(indent, words):
+    """WORDS separated by spaces on lines of at most 79 characters that
+    start with INDENT."""
+    texts = []
+    current = indent + words[0]
+    for word in words[1:]:
+        if len(current) + 1 + len(word) > 79:
+            texts.append(current)
+            current = indent + word
+        else:
+            current += " " + word
+    texts.append(current)
+    return texts
+
+
+def write_line_break_test_table(book, version, table, items, samples,
+                                names):
+    """Emit the table TABLE of the line breaking test of VERSION in full:
+    the quoted list of ITEMS.  SAMPLES and NAMES are the samples of the
+    version and what the file gives for them."""
+    book.lines.append("(defconst *line-break-test-%s-v%s*" % (table, version))
+    if table == "samples":
+        for at, (cp, name) in enumerate(zip(samples, names)):
+            head = "  '(" if at == 0 else "    "
+            item = hexcp(cp) + ("))" if at == len(samples) - 1 else "")
+            line = "%s%s ; %s" % (head, item, name)
+            if len(line) > 79:
+                if len(head + "; " + name) > 79:
+                    die("the name of sample %s is too long" % hexcp(cp))
+                book.lines.append(" " * len(head) + "; " + name)
+                line = head + item
+            book.lines.append(line)
+    elif table == "pair-lines":
+        n = len(samples)
+        for i, x in enumerate(samples):
+            book.lines.append(("  '(" if i == 0 else "    ")
+                              + "; X = " + hexcp(x))
+            for j in range(n):
+                words = [line_break_test_entry(*items[4 * (n * i + j) + k])
+                         for k in range(4)]
+                if i == j == n - 1:
+                    words[-1] += "))"
+                book.lines.extend(wrapped_words("    ", words))
+    else:
+        for at, line in enumerate(items):
+            book.lines.extend(line_break_test_line_texts(
+                line, "  '(" if at == 0 else "    ", 4,
+                "))" if at == len(items) - 1 else ""))
+
+
+def write_line_break_test_edits(book, version, before, table, edits,
+                                samples):
+    """Emit the table TABLE of the line breaking test of VERSION as the
+    edits EDITS of the same table of the version BEFORE.  For the lines
+    that test pairs, SAMPLES are the samples of VERSION, and a comment
+    gives the string of each line that the edits add."""
+    strings = line_break_test_pair_strings(samples)
+
+    def item_texts(item, position, start, close):
+        if table == "pair-lines":
+            return [start + "; " + " ".join(hexcp(cp)
+                                            for cp in strings[position]),
+                    "            " + line_break_test_entry(*item) + close]
+        return line_break_test_line_texts(item, start, 12, close)
+
+    book.lines.extend(test_data_edits_lines(
+        "*line-break-test-%s-v%s*" % (table, version),
+        "*line-break-test-%s-v%s*" % (table, before), edits, item_texts))
+
+
+def book_line_break_test(version, sources):
+    """The book of LineBreakTest.txt: the samples whose pairs its first
+    lines test, the rules and the breaks of those lines, and its other
+    lines in full."""
+    source = sources["auxiliary/LineBreakTest.txt"]
+    tests = parse_line_break_test(source)
+    samples = line_break_test_samples(tests, source.relpath)
+    n = len(samples)
+    names = [tests[4 * n * i][3] for i in range(n)]
+    new = {"samples": list(samples),
+           "pair-lines": [(rules, breaks)
+                          for _, rules, breaks, _ in tests[:4 * n * n]],
+           "other-lines": [(cps, rules, breaks)
+                           for cps, rules, breaks, _ in tests[4 * n * n:]]}
+    before = previous_version(version)
+    ways = {}  # for each table: "full", "same", or a list of edits
+    for table in LINE_BREAK_TEST_TABLES:
+        old = (read_line_break_test_table(before, table)
+               if before is not None else None)
+        if old is None:
+            ways[table] = "full"
+        elif old == new[table]:
+            ways[table] = "same"
+        elif table == "samples" or (
+                table == "pair-lines"
+                and len(read_line_break_test_table(before, "samples")) != n):
+            ways[table] = "full"
+        else:
+            edits = (positional_edits(old, new[table])
+                     if table == "pair-lines"
+                     else list_edits(old, new[table]))
+            if apply_list_edits(edits, old) != new[table]:
+                die("the edits of the %s of Unicode %s do not give them"
+                    % (table, version))
+            ways[table] = (edits
+                           if few_changes(edits_changes(edits),
+                                          len(new[table]))
+                           else "full")
+    includes = []
+    if any(isinstance(way, list) for way in ways.values()):
+        includes.append("tests/test-data-edits")
+    if any(way != "full" for way in ways.values()):
+        includes.append("data/v%s/line-break-test" % before)
+    book = Book(version, "line-break-test",
+                "The test of the line breaking algorithm,"
+                " auxiliary/LineBreakTest.txt.",
+                [source], includes, [])
+    paragraphs = [
+        "The lines of the file, in order.  Each line has the code points of"
+        " a string, the rules of UAX~#14, Section~6, that its comment gives"
+        " for the positions inside the string, from left to right, and the"
+        " positions inside the string where the line breaks, each given by"
+        " the number of code points before it.  The rules LB4, LB8, LB15c,"
+        " LB18, LB20 and LB31 break, LB5 and LB30a break or not, and the"
+        " others do not; this script checks it.  The string of a line is"
+        " never empty; it has no break at its start and a break at its end"
+        " (rules LB2 and LB3).  %d lines in all." % len(tests),
+        "The first %d lines test the pairs of %d samples: for each sample X"
+        " and each sample Y, in the order of the samples, the strings"
+        " X~Y, X~SP~Y, X~U+0308~Y and X~U+0308~SP~Y, in this order, where SP"
+        " is U+0020~SPACE.  The constants below give the samples, the rules"
+        " and the breaks of these lines, in file order, and the %d lines after"
+        " them in full.  The book ../../tests/line-break-test runs the test."
+        % (4 * n * n, n, len(new["other-lines"]))]
+    if ways["samples"] == "full":
+        paragraphs.append(
+            "In the list of the samples, the comment of each sample is what"
+            " the file gives for it: its name and, in parentheses, its"
+            " Line_Break value and other properties.")
+    what = {"samples": "The samples",
+            "pair-lines": "The rules and the breaks of the lines that test"
+                          " the pairs",
+            "other-lines": "The other lines"}
+    for table in LINE_BREAK_TEST_TABLES:
+        way = ways[table]
+        if way == "same":
+            paragraphs.append("%s are those of Unicode %s."
+                              % (what[table], before))
+        elif way != "full":
+            dropped = sum(v for k, v in way if k == "drop")
+            added = sum(len(v) for k, v in way if k == "add")
+            counts = " and ".join(
+                ["drop " + count_of(dropped, "line")] * (dropped > 0)
+                + ["add " + count_of(added, "line")] * (added > 0))
+            paragraphs.append(
+                "%s are those of Unicode %s, which are in the book"
+                " ../v%s/line-break-test, with edits that keep the next"
+                " lines, that drop the next lines and that add lines,"
+                " applied in order by the function"
+                " test-data-apply-edits; the lines after the last edit"
+                " are kept.  The edits %s."
+                % (what[table], before, before, counts))
+    for at, paragraph in enumerate(paragraphs):
+        if at > 0:
+            book.comment()
+        # A tilde is a space at which a line does not end.
+        book.comment(textwrap.fill(paragraph, width=75,
+                                   break_long_words=False,
+                                   break_on_hyphens=False).replace("~", " "))
+    book.blank()
+    for table in LINE_BREAK_TEST_TABLES:
+        way = ways[table]
+        if way == "same":
+            book.same_as("*line-break-test-%s-v%s*" % (table, version),
+                         "line-break-test-" + table, before)
+        elif way == "full":
+            write_line_break_test_table(book, version, table, new[table],
+                                        samples, names)
+        else:
+            write_line_break_test_edits(book, version, before, table, way,
+                                        samples)
+        book.blank()
+    for table in LINE_BREAK_TEST_TABLES:
+        book.assert_equal("(len *line-break-test-%s-v%s*)" % (table, version),
+                          len(new[table]))
+    return book
+
+
+def list_edits(old, new):
+    """The edits that turn the list OLD into the list NEW, in the order
+    in which they are applied: ("keep", n) and ("drop", n) for the next
+    n items of OLD, and ("add", items).  The items of OLD that are left
+    after the last edit are kept.
+
+    The lists are walked together.  Where the next items are the same,
+    the item is kept.  Otherwise the next item of OLD is dropped if it
+    does not come later in NEW, or else the next item of NEW is added
+    if it does not come later in OLD, or else the item of OLD is dropped.
     """
-    left_old, left_new = {}, {}  # how many times a line is still to come
+    left_old, left_new = {}, {}  # how many times an item is still to come
     for line in old:
         left_old[line] = left_old.get(line, 0) + 1
     for line in new:
@@ -2905,8 +4036,8 @@ def normalization_test_edits(old, new):
     return edits
 
 
-def apply_normalization_test_edits(edits, old):
-    """What the ACL2 function normalization-test-apply-edits does."""
+def apply_list_edits(edits, old):
+    """What the ACL2 function test-data-apply-edits does."""
     new = []
     i = 0
     for kind, value in edits:
@@ -2918,89 +4049,6 @@ def apply_normalization_test_edits(edits, old):
         else:
             new.extend(value)
     return new + old[i:]
-
-
-NORMALIZATION_TEST_LINE_RE = re.compile(
-    r"^ +\(normalization-test-line((?: '\((?:#x[0-9A-F]+ ?)+\)){5})\)+$")
-
-
-def normalization_test_columns(test):
-    """The columns of a line of the test, from a match of
-    NORMALIZATION_TEST_LINE_RE."""
-    return tuple(tuple(int(x[2:], 16) for x in column.split())
-                 for column in re.findall(r"'\(([^()]*)\)", test.group(1)))
-
-
-def normalization_test_edit_lists(form):
-    """The lists of edits of the parts of the test, from the DEFCONSTS
-    form of the edits of a version."""
-    at = form.index("(list") + len("(list")
-    edit_lists = []
-    while True:
-        while form[at].isspace():
-            at += 1
-        if form[at] == ")":
-            return edit_lists
-        if form.startswith("nil", at):
-            edit_lists.append([])
-            at += len("nil")
-            continue
-        end = sexp_end(form, at)
-        edits = []
-        for line in form[at:end].split("\n"):
-            edit = re.match(
-                r"^ +\(normalization-test-edit-(keep|drop) (\d+)\)+$", line)
-            test = NORMALIZATION_TEST_LINE_RE.match(line)
-            if re.match(r"^ +\(normalization-test-edit-add$", line):
-                edits.append(("add", []))
-            elif edit:
-                edits.append((edit.group(1), int(edit.group(2))))
-            elif test:
-                edits[-1][1].append(normalization_test_columns(test))
-        edit_lists.append(edits)
-        at = end
-
-
-def read_normalization_test(version):
-    """The parts of the normalization test of an earlier version, as
-    parse_normalization_test gives them but with each line a tuple of
-    tuples, read back from its generated book and from those of the
-    versions before it."""
-    path = LIBRARY / "data" / ("v" + version) / "normalization-test.lisp"
-    if not path.exists():
-        die("%s is missing: generate the books of Unicode %s first"
-            % (path, version))
-    text = path.read_text()
-    before = re.search(
-        r'^\(include-book "\.\./\.\./data/v([0-9.]+)/normalization-test"\)$',
-        text, re.M)
-    edits_form = constant_form(
-        text, "*normalization-test-edits-v%s*" % version)
-    result = []
-    if edits_form is None:
-        # the parts are written in full
-        lines = text.split("\n")
-        for at, line in enumerate(lines):
-            test = NORMALIZATION_TEST_LINE_RE.match(line)
-            if re.match(r"^ +\(normalization-test-part$", line):
-                result.append((int(lines[at + 1]), []))
-            elif test and result:
-                result[-1][1].append(normalization_test_columns(test))
-    elif before:
-        old = [tests for number, tests
-               in read_normalization_test(before.group(1))]
-        for number, edits in enumerate(
-                normalization_test_edit_lists(edits_form)):
-            result.append((number, apply_normalization_test_edits(
-                edits, old[number] if number < len(old) else [])))
-    # the book asserts the number of lines of each part
-    counts = re.findall(
-        r"\(nth (\d+) %s\)\)\)\n +(\d+)\)\)"
-        % re.escape("*normalization-test-v%s*" % version), text)
-    if (not result or [(str(number), str(len(tests)))
-                       for number, tests in result] != counts):
-        die("%s is not as this script writes it" % path)
-    return result
 
 
 def write_sequence_list(book, name, sequences, what):
@@ -3111,6 +4159,63 @@ def parse_emoji_sequences(source, types):
     return sequences
 
 
+def book_property_aliases(version, sources):
+    properties_source = sources["PropertyAliases.txt"]
+    values_source = sources["PropertyValueAliases.txt"]
+    book = Book(version, "property-aliases",
+                "The aliases of the properties and of their values,"
+                " from PropertyAliases.txt\n; and PropertyValueAliases.txt.",
+                [properties_source, values_source],
+                ["property-alias-tables"], ["std/util/defconsts"])
+    properties = parse_alias_lines(properties_source)
+    values = parse_alias_lines(values_source)
+    shorts = set(line[0] for line in properties)
+    if len(shorts) != len(properties):
+        die("PropertyAliases.txt: two lines with the same first field")
+    for line in values:
+        if line[0] not in shorts:
+            die("PropertyValueAliases.txt: %s is not the first field of"
+                " a line of PropertyAliases.txt" % line[0])
+        if len(line) < 3:
+            die("PropertyValueAliases.txt: a line of %s with one alias"
+                % line[0])
+
+    def form(line):
+        # A line of the file as a quoted list of strings, on as many
+        # lines of the book as it needs.
+        rows, row = [], "'("
+        for field in line:
+            piece = '"%s"' % field
+            if row != "'(" and len(row) + 1 + len(piece) > 68:
+                rows.append(row)
+                row = "  " + piece
+            else:
+                row += ("" if row == "'(" else " ") + piece
+        rows.append(row + ")")
+        return ("\n" + " " * 8).join(rows)
+
+    book.comment(
+        "The lines of PropertyAliases.txt, in the order of the file:\n"
+        "each is the list of the aliases of a property, its short name\n"
+        "first and its long name second.  %d lines." % len(properties))
+    book.blank()
+    book.form_list("property-aliases", list(map(form, properties)),
+                   "alias-line-listp")
+    book.blank()
+    book.comment(
+        "The lines of PropertyValueAliases.txt, in the order of the\n"
+        "file: each is the short name of a property and then the\n"
+        "aliases of one of its values, the short name of the value\n"
+        "first and its long name second; for ccc the number of the\n"
+        "value comes before them.  The first field of each line is the\n"
+        "first field of a line of PropertyAliases.txt.  %d lines."
+        % len(values))
+    book.blank()
+    book.form_list("property-value-aliases", list(map(form, values)),
+                   "alias-line-listp")
+    return book
+
+
 def book_emoji_sequences(version, sources):
     seq_source = sources["uts51/emoji-sequences.txt"]
     zwj_source = sources["uts51/emoji-zwj-sequences.txt"]
@@ -3217,132 +4322,6 @@ def book_variation_sequences(version, sources):
     book.rule()
     write_sequence_list(book, "emoji-variation-sequences", emoji,
                         "emoji-variation-sequences.txt")
-    return book
-
-
-def book_normalization_test(version, sources):
-    source = sources["NormalizationTest.txt"]
-    parts = [(number, [tuple(map(tuple, columns)) for columns in tests])
-             for number, tests in parse_normalization_test(source)]
-    before = previous_version(version)
-    includes = ["tests/normalization-test-types"]
-    if before is not None:
-        includes.append("data/v%s/normalization-test" % before)
-        old_parts = read_normalization_test(before)
-        if ([number for number, tests in parts] != list(range(len(parts)))
-                or [number for number, tests in old_parts]
-                != list(range(len(old_parts)))):
-            die("the parts of NormalizationTest.txt are not numbered"
-                " 0, 1, 2 and so on")
-        old = dict(old_parts)
-        edits = {number: normalization_test_edits(old.get(number, []), tests)
-                 for number, tests in parts}
-        for number, tests in parts:
-            if apply_normalization_test_edits(
-                    edits[number], old.get(number, [])) != tests:
-                die("the edits of part %d do not give its lines" % number)
-    book = Book(version, "normalization-test",
-                "The normalization conformance test, NormalizationTest.txt.",
-                [source], includes, ["std/util/defconsts"])
-    book.comment(
-        "The value of the constant below is the list of the parts of the\n"
-        "test file, in file order.  Each part has its number and its\n"
-        "lines, in file order.  Each line has the five columns of a line\n"
-        "of the file (source, NFC, NFD, NFKC, NFKD), each column being a\n"
-        "list of code points.\n"
-        "The book ../../tests/normalization-test-v%s runs the tests."
-        % version)
-    if before is None:
-        book.comment("\n".join("Part %d: %d lines." % (n, len(tests))
-                               for n, tests in parts))
-        book.comment()
-        book.comment(
-            "The constant is introduced with DEFCONSTS, which evaluates the\n"
-            "form when this book is certified and records the value, so"
-            " that\nthe thousands of calls below are not compiled.")
-    else:
-        book.comment()
-        book.comment(
-            "The lines of each part are written as edits of the lines of\n"
-            "the same part of Unicode %s, which are in the book\n"
-            "../v%s/normalization-test: edits that keep the next lines,\n"
-            "that drop the next lines, and that add lines, applied in\n"
-            "order by the function normalization-test-apply-edits.\n"
-            "The lines after the last edit are kept.  The parts are\n"
-            "numbered 0, 1, 2 and so on, in order, and the function\n"
-            "normalization-test-apply-part-edits applies the edits of each\n"
-            "part to the part of Unicode %s with the same number.\n"
-            "For each part, the number of its lines, and how many lines\n"
-            "of Unicode %s the edits drop and how many lines they add:"
-            % (before, before, before, before))
-        for number, tests in parts:
-            dropped = sum(value for kind, value in edits[number]
-                          if kind == "drop")
-            added = sum(len(value) for kind, value in edits[number]
-                        if kind == "add")
-            book.comment("Part %d: %d lines (%d dropped, %d added)."
-                         % (number, len(tests), dropped, added))
-        book.comment()
-        book.comment(
-            "The edits are introduced with DEFCONSTS, which evaluates the\n"
-            "form when this book is certified and records the value; the\n"
-            "test is computed from them and from the test of Unicode %s\n"
-            "when this book is included." % before)
-    book.blank()
-    const = book.constant("normalization-test")
-
-    def line_form(columns):
-        return "(normalization-test-line %s)" % " ".join(
-            "'(%s)" % " ".join(hexcp(cp) for cp in column)
-            for column in columns)
-
-    lines = book.lines
-    if before is None:
-        lines.append("(defconsts %s" % const)
-        lines.append("  (list")
-        for number, tests in parts:
-            lines.append("   (normalization-test-part")
-            lines.append("    %d" % number)
-            lines.append("    (normalization-test-lines")
-            for columns in tests:
-                lines.append("     " + line_form(columns))
-            lines[-1] += "))"
-        lines[-1] += "))"
-    else:
-        edits_const = book.constant("normalization-test-edits")
-        lines.append("(defconsts %s" % edits_const)
-        lines.append("  (list")
-        for number, tests in parts:
-            if not edits[number]:
-                lines.append("   nil")
-                continue
-            lines.append("   (list")
-            for kind, value in edits[number]:
-                if kind == "add":
-                    lines.append("    (normalization-test-edit-add")
-                    lines.append("     (normalization-test-lines")
-                    for columns in value:
-                        lines.append("      " + line_form(columns))
-                    lines[-1] += "))"
-                else:
-                    lines.append("    (normalization-test-edit-%s %d)"
-                                 % (kind, value))
-            lines[-1] += ")"
-        lines[-1] += "))"
-        lines.append("")
-        lines.append("(defconst %s" % const)
-        lines.append("  (normalization-test-apply-part-edits 0")
-        lines.append("                                       %s"
-                     % edits_const)
-        lines.append("                                       "
-                     "*normalization-test-v%s*))" % before)
-    lines.append("")
-    book.assert_equal("(len %s)" % const, len(parts))
-    for number, tests in parts:
-        lines.append("(assert-event")
-        lines.append(" (equal (len (normalization-test-part->lines")
-        lines.append("              (nth %d %s)))" % (number, const))
-        lines.append("        %d))" % len(tests))
     return book
 
 
@@ -4278,6 +5257,908 @@ def book_name_aliases(version, sources):
     return book
 
 
+###############################################################################
+# The data files of UTS #46, Unicode IDNA Compatibility Processing.
+
+# The values of the Status field of IdnaMappingTable.txt, in the order of
+# UTS #46, Section 5.
+IDNA_STATUSES = ["valid", "ignored", "mapped", "deviation", "disallowed"]
+
+IDNA_MAPPING_RE = re.compile(r"^([0-9A-F]{4,6}( [0-9A-F]{4,6})*)?$")
+
+
+def idna_base_mapping(sources):
+    """The base mapping of UTS #46, Section 6, Step 1, as a function from
+    a code point to a list of code points: the label separators U+FF0E,
+    U+3002 and U+FF61 map to U+002E, the code points with Bidi_Control to
+    themselves, U+1E9E to U+00DF, and the other code points to their
+    NFKC_Casefold mapping."""
+    source = sources["DerivedNormalizationProps.txt"]
+    nfkc_cf = mapping_property(source, parse_property_file(source), "NFKC_CF")
+    source = sources["PropList.txt"]
+    bidi_control = binary_property(source, parse_property_file(source),
+                                   "Bidi_Control")
+
+    def base(cp):
+        if cp in (0xFF0E, 0x3002, 0xFF61):
+            return [0x2E]
+        if bidi_control[cp]:
+            return [cp]
+        if cp == 0x1E9E:
+            return [0xDF]
+        return nfkc_cf.get(cp, [cp])
+    return base
+
+
+def book_idna_mapping_table(version, sources):
+    """The book of IdnaMappingTable.txt: the Status of every code point,
+    as runs.  The Mapping of the code points whose Status is mapped or
+    deviation is checked to be their base mapping (idna_base_mapping),
+    which the library computes."""
+    source = sources["idna/IdnaMappingTable.txt"]
+    entries, missing = parse_property_file(source)
+    if missing:
+        die("%s: the file has @missing lines" % source.relpath)
+    status = [None] * NUM_CP
+    mapping = {}
+    for lo, hi, fields in entries:
+        where = "%s at U+%04X" % (source.relpath, lo)
+        if not fields or fields[0] not in IDNA_STATUSES:
+            die("%s: unknown status %r" % (where, fields[:1]))
+        value = fields[0]
+        rest = fields[1:]
+        if value in ("mapped", "deviation"):
+            if not rest or not IDNA_MAPPING_RE.match(rest[0]) \
+               or (value == "mapped" and not rest[0]) or any(rest[1:]):
+                die("%s: bad mapping of a code point that is %s"
+                    % (where, value))
+            cps = [int(word, 16) for word in rest[0].split()]
+            if any(cp > MAX_CP for cp in cps):
+                die("%s: the mapping is not a list of code points" % where)
+        elif value == "valid":
+            # The fourth field, the IDNA2008 Status, is not normative.
+            if len(rest) > 2 or (rest and rest[0]) \
+               or (len(rest) == 2 and rest[1] not in ("NV8", "XV8")):
+                die("%s: bad fields after valid" % where)
+        elif rest:
+            die("%s: fields after %s" % (where, value))
+        for cp in range(lo, hi + 1):
+            if status[cp] is not None:
+                die("%s: U+%04X listed twice" % (source.relpath, cp))
+            status[cp] = value
+            if value in ("mapped", "deviation"):
+                mapping[cp] = cps
+    if None in status:
+        die("%s: U+%04X is not listed" % (source.relpath,
+                                          status.index(None)))
+    base = idna_base_mapping(sources)
+    for cp, cps in sorted(mapping.items()):
+        if cps != base(cp):
+            die("%s: the Mapping of U+%04X is not its base mapping of UTS"
+                " #46, Section 6, Step 1" % (source.relpath, cp))
+    runs = to_runs(status)
+    count = {value: status.count(value) for value in IDNA_STATUSES}
+    book = Book(version, "idna-mapping-table",
+                "The IDNA Mapping Table of UTS #46,"
+                " idna/IdnaMappingTable.txt.",
+                [source], ["idna-status-tables"],
+                ["std/util/defconsts"], derived_from="UTS #46")
+    book.comment(
+        "The Status of every code point, as a list of runs: each run is a\n"
+        "first code point, a last code point, and the Status that all the\n"
+        "code points from the first to the last have: valid, ignored,\n"
+        "mapped, deviation or disallowed.  A run is written as a triple,\n"
+        "with the Status as the file writes it; the macro\n"
+        "idna-status-run-table makes the list of runs from the triples.\n"
+        "The runs are maximal and in order, and cover every code point; the\n"
+        "file lists every code point.  The fourth field of the file, the\n"
+        "IDNA2008 Status (NV8 or XV8), is not normative and is left out.\n"
+        "The file also gives the Mapping of the %d code points whose Status\n"
+        "is mapped or deviation, %d of them empty.  It is not written here:\n"
+        "the Mapping of each of them is its base mapping of UTS #46,\n"
+        "Section 6, Step 1, which the generator checks and the book\n"
+        "../../idna-mapping-table computes from NFKC_Casefold.\n"
+        "%d runs.  Code points per Status:"
+        % (len(mapping), sum(1 for cps in mapping.values() if not cps),
+           len(runs)))
+    for value in IDNA_STATUSES:
+        book.comment("  %-10s %7d" % (value, count[value]))
+    book.blank()
+    const = book.run_table("idna-status", "idna-status-run-table",
+                           "idna-status-run-list-covers-p", runs,
+                           lambda value: [value])
+    book.comment("The number of code points that have each Status.")
+    book.blank()
+    for value in IDNA_STATUSES:
+        book.assert_range_list_size(
+            ["(idna-status-run-list-ranges",
+             " (idna-status-%s)" % value,
+             " %s)" % const],
+            count[value])
+    return book
+
+
+# The status codes of IdnaTestV2.txt, as its header lists their forms.
+IDNA_TEST_CODE_RE = re.compile(r"^[PVUABCX][0-9](_[0-9])?$")
+
+IDNA_TEST_ESCAPE_RE = re.compile(
+    r"\\u([0-9A-F]{4})|\\x\{([0-9A-F]{1,6})\}")
+
+
+def idna_test_string(field, where):
+    """The code points of a string field of IdnaTestV2.txt, which is not
+    blank: "" is the empty string, and the escapes \\uXXXX and \\x{XXXX}
+    are code points."""
+    if field == '""':
+        return ()
+    cps = []
+    at = 0
+    while at < len(field):
+        match = IDNA_TEST_ESCAPE_RE.match(field, at)
+        if match:
+            cps.append(int(match.group(1) or match.group(2), 16))
+            at = match.end()
+        elif field[at] in '\\"':
+            die("%s: unknown escape or quote in %r" % (where, field))
+        else:
+            cps.append(ord(field[at]))
+            at += 1
+    if any(cp > MAX_CP for cp in cps):
+        die("%s: a code point is out of range in %r" % (where, field))
+    return tuple(cps)
+
+
+def idna_test_status(field, where):
+    """The status codes of a status field of IdnaTestV2.txt, which is not
+    blank, as keywords: [] is no code."""
+    if not (field.startswith("[") and field.endswith("]")):
+        die("%s: bad status %r" % (where, field))
+    codes = [code.strip() for code in field[1:-1].split(",")
+             if code.strip()]
+    if not all(IDNA_TEST_CODE_RE.match(code) for code in codes) \
+       or len(set(codes)) != len(codes):
+        die("%s: bad status %r" % (where, field))
+    return tuple(":" + code.lower() for code in codes)
+
+
+def parse_idna_test(source):
+    """The lines of IdnaTestV2.txt, in order: for each line, its seven
+    fields, a blank field being "-": the source and the three results as
+    tuples of code points, and the three statuses as tuples of keywords.
+    The source is never blank."""
+    tests = []
+    for number, line in enumerate(source.lines, start=1):
+        where = "%s:%d" % (source.relpath, number)
+        if not line.strip() or line.startswith("#"):
+            continue
+        fields = [f.strip() for f in line.split("#", 1)[0].split(";")]
+        if len(fields) != 7 or not fields[0]:
+            die("%s: not seven fields with a source" % where)
+        test = []
+        for at, field in enumerate(fields):
+            if not field:
+                test.append("-")
+            elif at in (2, 4, 6):
+                test.append(idna_test_status(field, where))
+            else:
+                test.append(idna_test_string(field, where))
+        tests.append(tuple(test))
+    return tests
+
+
+def idna_test_item(value):
+    """A line of the test of UTS #46, read back from a generated book:
+    the seven fields, with the blank fields that the book leaves out at
+    the end."""
+    def field(at, x):
+        if x in ("-", "="):
+            return x
+        if at in (2, 4, 6):
+            if not all(isinstance(code, str) and code.startswith(":")
+                       for code in x):
+                die("a status of the test of UTS #46 is not keywords")
+            return tuple(x)
+        cps = []
+        for chunk in x:
+            if isinstance(chunk, SexpString):
+                cps.extend(ord(c) for c in chunk)
+            elif isinstance(chunk, int):
+                cps.append(chunk)
+            else:
+                die("a string of the test of UTS #46 is not chunks")
+        return tuple(cps)
+    fields = [field(at, x) for at, x in enumerate(value)]
+    return tuple(fields + ["-"] * (7 - len(fields)))
+
+
+def idna_test_string_words(cps):
+    """The words of the text of a string: the printable ASCII characters
+    other than the double quote and the backslash, in string literals of
+    at most 40 characters, and the other code points in hex."""
+    words = []
+    run = ""
+    for cp in cps:
+        if 0x20 <= cp <= 0x7E and cp not in (0x22, 0x5C):
+            run += chr(cp)
+            if len(run) == 40:
+                words.append('"%s"' % run)
+                run = ""
+        else:
+            if run:
+                words.append('"%s"' % run)
+                run = ""
+            words.append(hexcp(cp))
+    if run:
+        words.append('"%s"' % run)
+    return words
+
+
+def idna_test_line_texts(test, start, indent, close=""):
+    """The lines of text of a line of the test, followed by CLOSE: the
+    first starts with START, the others with INDENT spaces."""
+    fields = list(test)
+    while fields and fields[-1] == "-":
+        fields.pop()
+    words = []
+    for at, field in enumerate(fields):
+        if field in ("-", "="):
+            words.append(field)
+        elif at in (2, 4, 6):
+            words.append("(%s)" % " ".join(field))
+        else:
+            chunk = idna_test_string_words(field)
+            if not chunk:
+                words.append("()")
+            else:
+                chunk[0] = "(" + chunk[0]
+                chunk[-1] += ")"
+                words.extend(chunk)
+    words[0] = "(" + words[0]
+    words[-1] += ")" + close
+    texts = []
+    current = start + words[0]
+    for word in words[1:]:
+        if len(current) + 1 + len(word) > 79:
+            texts.append(current)
+            current = " " * indent + word
+        else:
+            current += " " + word
+    texts.append(current)
+    return texts
+
+
+def book_idna_test(version, sources):
+    """The book of IdnaTestV2.txt: its lines, with its blank fields."""
+    source = sources["idna/IdnaTestV2.txt"]
+    tests = parse_idna_test(source)
+    before = previous_version(version)
+    old = (read_test_data_table(before, "idna-test", "idna-test",
+                                idna_test_item)
+           if before is not None else None)
+    if old is None:
+        way = "full"
+    elif old == tests:
+        way = "same"
+    else:
+        edits = list_edits(old, tests)
+        if apply_list_edits(edits, old) != tests:
+            die("the edits of the test of UTS #46 of Unicode %s do not give"
+                " its lines" % version)
+        way = edits if few_changes(edits_changes(edits), len(tests)) \
+            else "full"
+    includes = []
+    if way != "same":
+        includes.append("tests/test-data-edits")
+    if way != "full":
+        includes.append("data/v%s/idna-test" % before)
+    book = Book(version, "idna-test",
+                "The conformance test of UTS #46, idna/IdnaTestV2.txt.",
+                [source], includes, [], derived_from="UTS #46")
+    paragraphs = [
+        "The lines of the file, in order, with their seven fields: the"
+        " source, the result of toUnicode and its status, the result of"
+        " toASCII without Transitional_Processing and its status, and the"
+        " result of toASCII with Transitional_Processing and its status."
+        "  A blank field is written -, as the file writes it, and means"
+        " what the header of the file says; the blank fields at the end"
+        " of a line are left out.  A string is a list of its code points"
+        " in order, where a run of printable ASCII characters other than"
+        " the double quote and the backslash is written as a string"
+        " literal, and any other code point in hex: () is the empty"
+        " string, which the file writes \"\".  A status is the list of"
+        " its codes, as keywords: () is [].  %d lines.  The book"
+        " ../../tests/idna-test runs the test." % len(tests)]
+    if way == "full":
+        paragraphs.append(
+            "A field other than the source that is the same as that field"
+            " of the line before, and is not blank, is written =; the"
+            " function test-data-fill-repeats puts it back.")
+    if way == "same":
+        paragraphs.append("The lines are those of Unicode %s." % before)
+    elif way != "full":
+        dropped = sum(v for k, v in way if k == "drop")
+        added = sum(len(v) for k, v in way if k == "add")
+        counts = " and ".join(
+            ["drop " + count_of(dropped, "line")] * (dropped > 0)
+            + ["add " + count_of(added, "line")] * (added > 0))
+        paragraphs.append(
+            "The lines are those of Unicode %s, which are in the book"
+            " ../v%s/idna-test, with edits that keep the next lines, that"
+            " drop the next lines and that add lines, applied in order by"
+            " the function test-data-apply-edits; the lines after the last"
+            " edit are kept.  The edits %s." % (before, before, counts))
+    for at, paragraph in enumerate(paragraphs):
+        if at > 0:
+            book.comment()
+        book.comment(textwrap.fill(paragraph, width=75,
+                                   break_long_words=False,
+                                   break_on_hyphens=False))
+    book.blank()
+    const = "*idna-test-v%s*" % version
+    if way == "same":
+        book.same_as(const, "idna-test", before)
+    elif way == "full":
+        book.lines.append("(defconst %s" % const)
+        book.lines.append("  (test-data-fill-repeats")
+        marked = mark_repeats(tests, 1)
+        if fill_repeats(marked) != tests:
+            die("the repeats of the test of UTS #46 of Unicode %s do not"
+                " give its lines" % version)
+        for at, test in enumerate(marked):
+            book.lines.extend(idna_test_line_texts(
+                test, "   '(" if at == 0 else "     ", 6,
+                ")" if at == len(tests) - 1 else ""))
+        book.lines.append("   nil))")
+    else:
+        book.lines.extend(test_data_edits_lines(
+            const, "*idna-test-v%s*" % before, way,
+            lambda test, position, start, close:
+            idna_test_line_texts(test, start, 13, close)))
+    book.blank()
+    book.assert_equal("(len %s)" % const, len(tests))
+    return book
+
+
+###############################################################################
+# The data files of UTS #10, the Unicode Collation Algorithm.
+#
+# allkeys.txt is the Default Unicode Collation Element Table (DUCET); the
+# book allkeys has its @implicitweights lines and its entries.  From one
+# version to the next, the DUCET gives new weights to almost all of its
+# collation elements, so that the new characters fit in; but the new
+# weights of each level are the old ones moved up or down by amounts that
+# change at a few weights only.  So the book of a later version writes
+# those moves, as lists of shifts, and the entries that the moves do not
+# give.
+
+ALLKEYS_CE_RE = re.compile(
+    r"\[([.*])([0-9A-F]{4})\.([0-9A-F]{4})\.([0-9A-F]{4})\]")
+ALLKEYS_CP_RE = re.compile(r"^[0-9A-F]{4,6}$")
+
+
+def parse_allkeys(source, version):
+    """The @implicitweights lines of allkeys.txt, as triples (first, last,
+    lead), and its entries in the order of the file, as pairs (key, ces):
+    the tuple of the code points and the tuple of the collation elements,
+    each a tuple (variable, primary, secondary, tertiary)."""
+    seen_version = False
+    implicit = []
+    entries = []
+    keys = set()
+    for number, line in enumerate(source.lines, 1):
+        text = re.split(r"[#%]", line, maxsplit=1)[0].strip()
+        if not text:
+            continue
+        where = "%s, line %d" % (source.relpath, number)
+        if text.startswith("@version"):
+            match = re.fullmatch(r"@version\s+(\d+\.\d+\.\d+)", text)
+            if not match or seen_version or entries or implicit:
+                die("%s: unexpected @version line" % where)
+            if match.group(1) != version:
+                die("%s: the version is %s, not %s"
+                    % (where, match.group(1), version))
+            seen_version = True
+            continue
+        if text.startswith("@implicitweights"):
+            match = re.fullmatch(r"@implicitweights\s+([0-9A-F]{4,6})\.\."
+                                 r"([0-9A-F]{4,6})\s*;\s*([0-9A-F]{4})", text)
+            if not match or not seen_version or entries:
+                die("%s: unexpected @implicitweights line" % where)
+            first, last, lead = (int(x, 16) for x in match.groups())
+            if not first <= last <= MAX_CP:
+                die("%s: not a range of code points" % where)
+            implicit.append((first, last, lead))
+            continue
+        if not seen_version:
+            die("%s: an entry before the @version line" % where)
+        left, semicolon, right = text.partition(";")
+        words = left.split()
+        if (not semicolon or not words
+                or not all(ALLKEYS_CP_RE.match(w) for w in words)):
+            die("%s: not an entry: %r" % (where, line))
+        key = tuple(int(w, 16) for w in words)
+        if max(key) > MAX_CP:
+            die("%s: not a code point" % where)
+        if ALLKEYS_CE_RE.sub("", right).strip():
+            die("%s: not a list of collation elements: %r" % (where, line))
+        ces = tuple((v == "*", int(p, 16), int(s, 16), int(t, 16))
+                    for v, p, s, t in ALLKEYS_CE_RE.findall(right))
+        if not ces:
+            die("%s: no collation element" % where)
+        if key in keys:
+            die("%s: the entry of %s is listed twice"
+                % (where, " ".join(words)))
+        keys.add(key)
+        entries.append((key, ces))
+    if not seen_version:
+        die("%s: no @version line" % source.relpath)
+    return implicit, entries
+
+
+def allkeys_ce_text(ce):
+    """A collation element as a row of a generated table writes it."""
+    variable, primary, secondary, tertiary = ce
+    if (secondary, tertiary) == (0x20, 2):
+        return "(* %s)" % hexcp(primary) if variable else hexcp(primary)
+    return "(%s%s %s %s)" % ("* " if variable else "", hexcp(primary),
+                             hexcp(secondary), hexcp(tertiary))
+
+
+def allkeys_row_lines(key, ces, indent):
+    """The lines of the row of an entry, the first one without the
+    indentation, which is INDENT spaces."""
+    head = "(" + (hexcp(key[0]) if len(key) == 1
+                  else "(" + " ".join(hexcp(c) for c in key) + ")")
+    lines = [head]
+    texts = [allkeys_ce_text(ce) for ce in ces]
+    for at, text in enumerate(texts):
+        text += ")" if at == len(texts) - 1 else ""
+        if indent + len(lines[-1]) + 1 + len(text) + 2 > 79:
+            lines.append(" " + text)
+        else:
+            lines[-1] += " " + text
+    return [lines[0]] + [" " * indent + line for line in lines[1:]]
+
+
+def allkeys_rows_form(lines, function, entries, indent=3):
+    """Append to LINES the call of FUNCTION on the quoted rows of
+    ENTRIES, indented by INDENT spaces."""
+    lines.append(" " * (indent - 1) + "(" + function)
+    if not entries:
+        lines[-1] += " nil)"
+        return
+    for at, (key, ces) in enumerate(entries):
+        row = allkeys_row_lines(key, ces, indent + 3)
+        start = " " * indent + "'(" if at == 0 else " " * (indent + 2)
+        row[0] = start + row[0]
+        lines.extend(row)
+    lines[-1] += "))"
+
+
+def allkeys_row(value):
+    """An entry from a row of a generated table, as parse_sexp gives it."""
+    def ce(item):
+        if isinstance(item, int):
+            return (False, item, 0x20, 2)
+        variable = item[0] == "*"
+        weights = item[1:] if variable else item
+        if len(weights) == 1:
+            return (variable, weights[0], 0x20, 2)
+        return (variable,) + tuple(weights)
+    key = value[0]
+    key = tuple(key) if isinstance(key, list) else (key,)
+    return key, tuple(ce(item) for item in value[1:])
+
+
+def lisp_integer(token):
+    """An integer that parse_sexp read, possibly as a string."""
+    if isinstance(token, int):
+        return token
+    if isinstance(token, str) and re.fullmatch(r"-?[0-9]+", token):
+        return int(token)
+    die("%r is not an integer in a generated book" % (token,))
+
+
+def read_allkeys(version):
+    """The entries of the DUCET of VERSION, as a dict, read back from the
+    generated book allkeys of VERSION and from those of the versions
+    before it."""
+    text = generated_book_text(version, "allkeys")
+    const = "*allkeys-v%s*" % version
+    form = constant_form(text, const) if text is not None else None
+    if form is None:
+        die("%s is missing: generate the books of Unicode %s first"
+            % (const, version))
+
+    def wrong():
+        die("%s of Unicode %s is not as this script writes it"
+            % (const, version))
+
+    def constant(name):
+        form = constant_form(text, name)
+        if form is None:
+            wrong()
+        return parse_sexp(form)[2]
+
+    def rows(value):
+        if value == "nil":
+            return []
+        if (not isinstance(value, list) or len(value) != 2
+                or value[0] != "collation-element-mappings-from-rows"):
+            wrong()
+        if value[1] == "nil":
+            return []
+        if not isinstance(value[1], list) or value[1][0] != "quote":
+            wrong()
+        return [allkeys_row(row) for row in value[1][1]]
+
+    def shifts(value):
+        if value == "nil":
+            return []
+        if not isinstance(value, list) or value[0] != "list":
+            wrong()
+        return [(item[1], lisp_integer(item[2])) for item in value[1:]]
+
+    value = parse_sexp(form)[2]
+    if isinstance(value, str):
+        match = re.fullmatch(r"\*allkeys-v([0-9.]+)\*", value)
+        if not match:
+            wrong()
+        return read_allkeys(match.group(1))
+    if value[0] == "collation-element-mappings-from-rows":
+        return dict(rows(value))
+    if value[0] != "collation-element-mappings-change" or len(value) != 7:
+        wrong()
+    removed = constant(value[1])
+    removed = [] if removed == "nil" else [
+        tuple(key) for key in removed[1]]
+    match = re.fullmatch(r"\*allkeys-v([0-9.]+)\*", value[6])
+    if not match:
+        wrong()
+    return allkeys_change(read_allkeys(match.group(1)), removed,
+                          rows(constant(value[2])),
+                          [shifts(constant(name)) for name in value[3:6]])
+
+
+def renumber_weight(weight, shifts):
+    """WEIGHT moved by the last shift of SHIFTS whose first weight is at
+    most WEIGHT; 0 stays 0."""
+    if weight == 0:
+        return 0
+    move = 0
+    for first, shift in shifts:
+        if first > weight:
+            break
+        move = shift
+    return weight + move
+
+
+def renumber_ces(ces, level_shifts):
+    return tuple((v,) + tuple(renumber_weight(w, s)
+                              for w, s in zip((p, q, r), level_shifts))
+                 for v, p, q, r in ces)
+
+
+def allkeys_change(old, removed, rows, level_shifts):
+    """The entries that the changes give: those of OLD, but those whose
+    keys are REMOVED or are keys of ROWS, with their weights moved by
+    LEVEL_SHIFTS; and ROWS.  As the ACL2 function
+    collation-element-mappings-change computes them."""
+    new = {}
+    replaced = set(removed) | set(key for key, ces in rows)
+    for key, ces in old.items():
+        if key not in replaced:
+            new[key] = renumber_ces(ces, level_shifts)
+    for key, ces in rows:
+        new[key] = ces
+    return new
+
+
+def level_shifts_of(old, new):
+    """For each level, the shifts that move the weights of OLD to those
+    of NEW, as most entries that are in both move them."""
+    level_shifts = []
+    for level in (1, 2, 3):
+        moves = {}
+        for key, ces in old.items():
+            if key not in new or len(new[key]) != len(ces):
+                continue
+            for a, b in zip(ces, new[key]):
+                if a[0] == b[0] and a[level] != 0 and b[level] != 0:
+                    moves.setdefault(a[level], {}).setdefault(b[level], 0)
+                    moves[a[level]][b[level]] += 1
+        shifts = []
+        current = 0
+        for weight in sorted(moves):
+            counts = moves[weight]
+            target = max(sorted(counts), key=lambda w: counts[w])
+            if target - weight != current:
+                current = target - weight
+                shifts.append((weight, current))
+        level_shifts.append(shifts)
+    return level_shifts
+
+
+def write_shifts(book, const, shifts):
+    book.lines.append("(defconsts %s" % const)
+    if not shifts:
+        book.lines.append("  nil)")
+        return
+    items = ["(collation-weight-shift %s %d)" % (hexcp(w), s)
+             for w, s in shifts]
+    book.lines.append("  (list %s" % items[0])
+    for item in items[1:]:
+        book.lines.append("        %s" % item)
+    book.lines[-1] += "))"
+
+
+def book_allkeys(version, sources):
+    """The book of allkeys.txt: the DUCET."""
+    source = sources["uca/allkeys.txt"]
+    implicit, entries = parse_allkeys(source, version)
+    table = dict(entries)
+    before = previous_version(version)
+    old = read_allkeys(before) if before is not None else None
+    includes = ["collation-element-tables"]
+    if old is not None:
+        includes.append("data/v%s/allkeys" % before)
+    book = Book(version, "allkeys",
+                "The Default Unicode Collation Element Table of UTS #10,"
+                " uca/allkeys.txt.",
+                [source], includes,
+                ["std/util/defconsts"] if old is not None and old != table
+                else [], derived_from="UTS #10")
+    lengths = [len(key) for key, ces in entries]
+    contractions = len(entries) - lengths.count(1)
+    by_length = ", ".join("%d of %d code points" % (lengths.count(n), n)
+                          for n in sorted(set(lengths)) if n > 1)
+    book.comment(textwrap.fill(
+        "The file has the line @version %s, %s and %s:"
+        " %d of one code point and %d contractions (%s)."
+        % (version, "%d lines @implicitweights" % len(implicit),
+           entries_of(len(entries)), lengths.count(1), contractions,
+           by_length), width=75))
+    book.blank()
+    book.rule()
+    book.comment(textwrap.fill(
+        "The lines @implicitweights, in the order of the file: each gives"
+        " a range of code points and the lead weight of their implicit"
+        " weights.", width=75))
+    book.blank()
+    const = "*allkeys-implicit-weights-v%s*" % version
+    items = ["(implicit-weights-range %s %s %s)"
+             % (hexcp(a), hexcp(b), hexcp(c)) for a, b, c in implicit]
+    book.lines.append("(defconst %s" % const)
+    book.lines.append("  (list %s" % items[0])
+    for item in items[1:]:
+        book.lines.append("        %s" % item)
+    book.lines[-1] += "))"
+    book.blank()
+    book.rule()
+    const = "*allkeys-v%s*" % version
+    if old == table:
+        book.comment("The entries are those of Unicode %s." % before)
+        book.blank()
+        book.same_as(const, "allkeys", before)
+    elif old is None:
+        book.comment(textwrap.fill(
+            "The entries, in the order of the file.  Each is written as a"
+            " row: its code point, or the list of the code points of a"
+            " contraction, then its collation elements, of which #xP"
+            " stands for [.P.0020.0002], (* #xP) for [*P.0020.0002],"
+            " (#xP #xS #xT) for [.P.S.T] and (* #xP #xS #xT) for"
+            " [*P.S.T].  The function collation-element-mappings-from-rows"
+            " checks the rows, with its guard, and turns them into a list"
+            " of collation element mappings when the book is included.",
+            width=75))
+        book.blank()
+        book.lines.append("(defconst %s" % const)
+        allkeys_rows_form(book.lines, "collation-element-mappings-from-rows",
+                          entries)
+        book.lines[-1] += ")"
+    else:
+        level_shifts = level_shifts_of(old, table)
+        renumbered = allkeys_change(old, [], [], level_shifts)
+        removed = sorted(key for key in old if key not in table)
+        rows = [(key, ces) for key, ces in entries
+                if renumbered.get(key) != ces]
+        if allkeys_change(old, removed, rows, level_shifts) != table:
+            die("the changes of the DUCET of Unicode %s do not give its"
+                " entries" % version)
+        added = sum(1 for key, ces in rows if key not in old)
+        counts = [count_of(len(shifts), "shift")
+                  for shifts in level_shifts]
+        book.comment(textwrap.fill(
+            "The entries are those of Unicode %s, which are in the book"
+            " ../v%s/allkeys, with their weights moved, with %s added and"
+            " %s changed, and with %s removed.  A weight other than 0"
+            " moves by the last shift of its level whose first weight is"
+            " at most the weight, if there is one: there are %s of the"
+            " primary weights, %s of the secondary weights and %s of the"
+            " tertiary weights.  The added and the changed entries are"
+            " written as rows, in the order of the file: the code point,"
+            " or the list of the code points of a contraction, then the"
+            " collation elements, of which #xP stands for [.P.0020.0002],"
+            " (* #xP) for [*P.0020.0002], (#xP #xS #xT) for [.P.S.T] and"
+            " (* #xP #xS #xT) for [*P.S.T].  The function"
+            " collation-element-mappings-change applies the changes when the"
+            " book is included."
+            % (before, before, entries_of(added),
+               entries_of(len(rows) - added), entries_of(len(removed)),
+               counts[0], counts[1], counts[2]), width=75))
+        book.blank()
+        for name, shifts in zip(("primary", "secondary", "tertiary"),
+                                level_shifts):
+            write_shifts(book, "*allkeys-%s-shifts-v%s*" % (name, version),
+                         shifts)
+            book.blank()
+        book.lines.append("(defconsts *allkeys-removed-v%s*" % version)
+        if removed:
+            book.lines.append("  '(" + " ".join(
+                "(" + " ".join(hexcp(c) for c in key) + ")"
+                for key in removed) + "))")
+        else:
+            book.lines.append("  nil)")
+        book.blank()
+        book.lines.append("(defconsts *allkeys-changes-v%s*" % version)
+        allkeys_rows_form(book.lines, "collation-element-mappings-from-rows",
+                          rows)
+        book.lines[-1] += ")"
+        book.blank()
+        book.lines.append("(defconst %s" % const)
+        head = "  (collation-element-mappings-change "
+        book.lines.append(head + "*allkeys-removed-v%s*" % version)
+        for name in ("changes", "primary-shifts", "secondary-shifts",
+                     "tertiary-shifts"):
+            book.lines.append(" " * len(head)
+                              + "*allkeys-%s-v%s*" % (name, version))
+        book.lines.append(" " * len(head) + "*allkeys-v%s*))" % before)
+    book.blank()
+    book.assert_equal("(len %s)" % const, len(entries))
+    return book
+
+
+###############################################################################
+# The files of the conformance tests that the tests read from archives.
+#
+# NormalizationTest.txt, BidiTest.txt and BidiCharacterTest.txt of the UCD,
+# the two SHORT files of CollationTest.zip of UTS #10 and emoji-test.txt of
+# UTS #51 are not written as books: each is written as it is, under
+# <version>/, in an archive data/tests/<test>.tar.xz, a tar file compressed
+# with xz, which has the file of every version that this script has been
+# run for.  The tests read them when they are certified.
+
+COLLATION_TEST_FILES = ("CollationTest_NON_IGNORABLE_SHORT.txt",
+                        "CollationTest_SHIFTED_SHORT.txt")
+COLLATION_TEST_LINE_RE = re.compile(r"^[0-9A-F]{4,6}( [0-9A-F]{4,6})*$")
+DATE_LINE_RE = re.compile(
+    r"^# Date: (\d{4})-(\d\d)-(\d\d)(?:, (\d\d):(\d\d):(\d\d) GMT)?$")
+
+
+def header_time(where, lines):
+    """The time that the line '# Date:' of the header of a file gives, in
+    seconds since 1970, as a tar file records it."""
+    for line in lines[:5]:
+        match = DATE_LINE_RE.match(line)
+        if match:
+            fields = tuple(int(field or 0) for field in match.groups())
+            return calendar.timegm(fields + (0, 0, 0))
+    die("%s: no line '# Date:' at the start" % where)
+
+
+def ucd_test_file(relpath):
+    """The function that gives the file RELPATH of the UCD, as it is, for
+    an archive."""
+    def files(version, sources):
+        source = sources[relpath]
+        return [(Path(relpath).name, source.data,
+                 header_time(source.relpath, source.lines))]
+    return files
+
+
+def collation_test_files(version, sources):
+    """The two SHORT files of CollationTest.zip, as they are."""
+    source = sources["uca/CollationTest.zip"]
+    files = []
+    with zipfile.ZipFile(io.BytesIO(source.data)) as archive:
+        names = archive.namelist()
+        for name in COLLATION_TEST_FILES:
+            path = "CollationTest/" + name
+            where = "%s, %s" % (source.relpath, path)
+            if path not in names:
+                die("%s has no %s" % (source.relpath, path))
+            data = archive.read(path)
+            lines = data.decode("utf-8").split("\n")
+            if lines[0] != "# " + name:
+                die("%s: the file does not start with its name" % where)
+            for header in ("# UCA Version: " + version,
+                           "# UCD Version: " + version):
+                if header not in lines[:12]:
+                    die("%s: no line %r" % (where, header))
+            for number, line in enumerate(lines, 1):
+                if line and not line.startswith("#") and \
+                        not COLLATION_TEST_LINE_RE.match(line):
+                    die("%s, line %d: not a list of code points"
+                        % (where, number))
+            files.append((name, data, header_time(where, lines)))
+    return files
+
+
+# The archives, each with the function that gives its files of a version.
+TEST_ARCHIVES = [
+    ("normalization-test.tar.xz", ucd_test_file("NormalizationTest.txt")),
+    ("bidi-test.tar.xz", ucd_test_file("BidiTest.txt")),
+    ("bidi-character-test.tar.xz", ucd_test_file("BidiCharacterTest.txt")),
+    ("collation-test.tar.xz", collation_test_files),
+    ("emoji-test.tar.xz", ucd_test_file("uts51/emoji-test.txt"))]
+
+
+class Archive:
+    """A generated archive: files in a tar file compressed with xz, each
+    a tuple (name, bytes, time)."""
+
+    def __init__(self, path, members):
+        self.path = path
+        self.members = members
+
+    def data(self):
+        """The bytes of the archive.  They depend only on the members,
+        and on the version of the xz library of Python."""
+        out = io.BytesIO()
+        with tarfile.open(fileobj=out, mode="w",
+                          format=tarfile.USTAR_FORMAT) as tar:
+            for name, data, mtime in self.members:
+                info = tarfile.TarInfo(name)
+                info.size = len(data)
+                info.mode = 0o644
+                info.mtime = mtime
+                info.uid = info.gid = 0
+                info.uname = info.gname = ""
+                tar.addfile(info, io.BytesIO(data))
+        return lzma.compress(out.getvalue(), format=lzma.FORMAT_XZ,
+                             check=lzma.CHECK_CRC64,
+                             preset=9 | lzma.PRESET_EXTREME)
+
+    def same_as(self, path):
+        """Whether the archive at PATH has the same members, with the same
+        bytes and times, in the same order."""
+        return path.exists() and read_archive(path) == self.members
+
+
+def read_archive(path):
+    """The members of the archive at PATH, as tuples (name, bytes, time)."""
+    try:
+        data = lzma.decompress(path.read_bytes())
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r") as tar:
+            return [(m.name, tar.extractfile(m).read(), m.mtime)
+                    for m in tar.getmembers()]
+    except (lzma.LZMAError, tarfile.TarError, AttributeError):
+        die("%s is not a tar file compressed with xz" % path)
+
+
+def test_archive(name, files, version, sources):
+    """The archive NAME, in data/tests/, with the files of VERSION that the
+    function FILES gives and the files of the other versions that it has
+    already; the files are in the order of the versions, and for each
+    version in the order of FILES."""
+    path = LIBRARY / "data" / "tests" / name
+    new = files(version, sources)
+    order = [file for file, data, mtime in new]
+    members = [(version + "/" + file, data, mtime)
+               for file, data, mtime in new]
+    for member in (read_archive(path) if path.exists() else []):
+        other, _, file = member[0].partition("/")
+        if not re.match(r"^\d+\.\d+\.\d+$", other) or file not in order:
+            die("%s has the file %s, which is not one of %s under a"
+                " version" % (path, member[0], ", ".join(order)))
+        if other != version:
+            members.append(member)
+    members.sort(key=lambda member: (
+        version_key(member[0].partition("/")[0]),
+        order.index(member[0].partition("/")[2])))
+    return Archive(path, members)
+
+
 BOOKS = [book_derived_core_properties,
          book_prop_list,
          book_derived_combining_class,
@@ -4285,6 +6166,7 @@ BOOKS = [book_derived_core_properties,
          book_case_mappings,
          book_case_folding,
          book_derived_normalization_props,
+         book_composition_exclusions,
          book_nfkc_casefold,
          book_derived_bidi_class,
          book_derived_general_category,
@@ -4303,48 +6185,32 @@ BOOKS = [book_derived_core_properties,
          book_jamo,
          book_derived_name,
          book_name_aliases,
-         book_normalization_test,
          book_grapheme_break_property,
          book_grapheme_break_test,
          book_word_break_property,
          book_word_break_test,
+         book_sentence_break_property,
+         book_sentence_break_test,
+         book_line_break_test,
          book_hangul_syllable_type,
          book_indic_syllabic_category,
          book_east_asian_width,
          book_line_break,
          book_joining_type,
+         book_joining_group,
+         book_vertical_orientation,
+         book_property_aliases,
          book_emoji_sequences,
-         book_variation_sequences]
+         book_variation_sequences,
+         book_idna_mapping_table,
+         book_idna_test,
+         book_allkeys]
 
 
 ###############################################################################
-# The conformance tests of the Unicode Bidirectional Algorithm.
-#
-# BidiTest.txt and BidiCharacterTest.txt have the same test cases in all
-# the versions that this script has been run for; only their comments
-# differ.  So their books are written once, in data/bidi/, and not once
-# per version.  The script writes them from the files of the version it
-# is run for: if a version changes a test case, --check fails for the
-# other versions, and the two books have to be made per version.
+# The books of the data that is the same in every version, in data/names/.
 
-# One character for each value of Bidi_Class, in the test books.
-BIDI_CLASS_LETTERS = {
-    "L": "L", "R": "R", "AL": "A", "EN": "E", "ES": "s", "ET": "t",
-    "AN": "N", "CS": "c", "NSM": "M", "BN": "b", "B": "B", "S": "S",
-    "WS": "W", "ON": "O", "LRE": "e", "LRO": "o", "RLE": "f", "RLO": "p",
-    "PDF": "d", "LRI": "i", "RLI": "j", "FSI": "k", "PDI": "q"}
-
-# The characters that stand for the code points of BidiCharacterTest.txt
-# in its test book, in the order of the code points.
-BIDI_TEST_ALPHABET = ("0123456789"
-                      "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-                      "abcdefghijklmnopqrstuvwxyz"
-                      "!#$%&()*+,-./:;<=>?@[]^_{}~")
-
-
-def shared_book(name, title, relpath, manifest, includes,
-                same=("; The file has the same test cases in each of them;",
-                      "; its comments differ.")):
+def shared_book(name, title, relpath, manifest, includes, same):
     """A book for a file that is the same in every version, or that has
     a part that is; SAME has the comment lines that say so."""
     versions = sorted(v for v in manifest if relpath in manifest[v])
@@ -4360,12 +6226,6 @@ def shared_book(name, title, relpath, manifest, includes,
     return book
 
 
-def wrap_strings(text, indent, width=68):
-    """TEXT as Lisp strings of at most WIDTH characters, one per line."""
-    pieces = [text[i:i + width] for i in range(0, len(text), width)]
-    return ("\n" + " " * indent).join('"%s"' % p for p in pieces)
-
-
 def lisp_list(items, indent=4):
     """A quoted list of ITEMS, on several lines if it is long; the
     lines after the first are indented by INDENT and two more."""
@@ -4376,201 +6236,6 @@ def lisp_list(items, indent=4):
             rows.append(" " * (indent + 2))
         rows[-1] += item + " "
     return "\n".join(rows).rstrip() + ")"
-
-
-def emit_group(lines, head, inputs):
-    """Emit one group of test cases: HEAD, then the inputs as strings."""
-    lines.append("   (%s" % head)
-    text = "'(" + wrap_strings("".join(inputs), 6) + "))"
-    for piece in text.split("\n"):
-        lines.append("    " + piece.lstrip(" ") if piece.startswith("'")
-                     else piece)
-
-
-def book_bidi_test(version, sources, manifest):
-    source = sources["BidiTest.txt"]
-    book = shared_book("bidi-test",
-                       "The conformance test of the Unicode Bidirectional"
-                       " Algorithm on\n; bidirectional classes,"
-                       " BidiTest.txt.",
-                       "BidiTest.txt", manifest, ["tests/bidi-test-types"])
-    groups = {}
-    levels = order = None
-    count = runs = 0
-    for number, line in enumerate(source.lines, start=1):
-        where = "%s:%d" % (source.relpath, number)
-        line = line.split("#", 1)[0].strip()
-        if not line:
-            continue
-        if line.startswith("@Levels:"):
-            levels = tuple(line[len("@Levels:"):].split())
-            continue
-        if line.startswith("@Reorder:"):
-            order = tuple(line[len("@Reorder:"):].split())
-            continue
-        if line.startswith("@"):
-            die("%s: unknown line" % where)
-        fields = [f.strip() for f in line.split(";")]
-        if len(fields) != 2 or levels is None or order is None:
-            die("%s: not 'classes; bitset'" % where)
-        classes = fields[0].split()
-        bitset = int(fields[1])
-        if not classes or len(classes) != len(levels) \
-           or not 1 <= bitset <= 7:
-            die("%s: bad test case" % where)
-        for c in classes:
-            if c not in BIDI_CLASS_LETTERS:
-                die("%s: unknown class %s" % (where, c))
-        for x in levels:
-            if x != "x" and not x.isdigit():
-                die("%s: bad level" % where)
-        if sorted(int(x) for x in order) != \
-           [i for i, x in enumerate(levels) if x != "x"]:
-            die("%s: the order is not that of the characters with levels"
-                % where)
-        groups.setdefault((levels, order, bitset), []).append(
-            "".join(BIDI_CLASS_LETTERS[c] for c in classes))
-        count += 1
-        runs += bin(bitset).count("1")
-    book.comment(
-        "Each line of the file is a list of bidirectional classes and a\n"
-        "set of paragraph directions, under two lines that give the\n"
-        "expected levels and the expected order of display.  Here the\n"
-        "lines with the same expected levels, the same expected order and\n"
-        "the same set of directions are put together in a group:\n"
-        "\n"
-        "  (bidi-test-group LEVELS ORDER DIRECTIONS INPUTS)\n"
-        "\n"
-        "LEVELS has a level, or nil for a character that rule X9 removes,\n"
-        "for each character.  ORDER is the list of the positions of the\n"
-        "characters from left to right.  DIRECTIONS is the number of the\n"
-        "file: 1 for the direction found by rules P2 and P3, plus 2 for\n"
-        "left to right, plus 4 for right to left.  INPUTS is a list of\n"
-        "strings which, put end to end, are the inputs of the group, one\n"
-        "after the other; each input has as many characters as LEVELS\n"
-        "has elements, one for each class:")
-    for name, letter in BIDI_CLASS_LETTERS.items():
-        book.comment("  %s  %s" % (letter, name))
-    book.comment(
-        "The book ../../tests/bidi-test runs the tests.\n"
-        "%d lines of the file, in %d groups; %d tests, counting each\n"
-        "direction of each line."
-        % (count, len(groups), runs))
-    book.blank()
-    lines = book.lines
-    lines.append("(defconsts *bidi-test*")
-    lines.append("  (list")
-    for (levels, order, bitset), inputs in groups.items():
-        emit_group(lines,
-                   "bidi-test-group\n    %s\n    %s\n    %d"
-                   % (lisp_list("nil" if x == "x" else x for x in levels),
-                      lisp_list(order), bitset),
-                   inputs)
-    lines[-1] += "))"
-    lines.append("")
-    book.assert_equal("(len *bidi-test*)", len(groups))
-    return book
-
-
-def book_bidi_character_test(version, sources, manifest):
-    source = sources["BidiCharacterTest.txt"]
-    book = shared_book("bidi-character-test",
-                       "The conformance test of the Unicode Bidirectional"
-                       " Algorithm on\n; characters,"
-                       " BidiCharacterTest.txt.",
-                       "BidiCharacterTest.txt", manifest,
-                       ["tests/bidi-test-types"])
-    cases = []
-    used = set()
-    for number, line in enumerate(source.lines, start=1):
-        where = "%s:%d" % (source.relpath, number)
-        line = line.split("#", 1)[0].strip()
-        if not line:
-            continue
-        fields = [f.strip() for f in line.split(";")]
-        if len(fields) != 5:
-            die("%s: not five fields" % where)
-        cps = [parse_cp_range(f, where)[0] for f in fields[0].split()]
-        direction = int(fields[1])
-        level = int(fields[2])
-        levels = tuple(fields[3].split())
-        order = tuple(fields[4].split())
-        if not cps or len(cps) != len(levels) \
-           or direction not in (0, 1, 2) or level not in (0, 1):
-            die("%s: bad test case" % where)
-        for x in levels:
-            if x != "x" and not x.isdigit():
-                die("%s: bad level" % where)
-        if sorted(int(x) for x in order) != \
-           [i for i, x in enumerate(levels) if x != "x"]:
-            die("%s: the order is not that of the characters with levels"
-                % where)
-        used.update(cps)
-        cases.append((cps, direction, level, levels, order))
-    alphabet = sorted(used)
-    if len(alphabet) > len(BIDI_TEST_ALPHABET):
-        die("%s: %d different code points, more than this script has"
-            " characters for" % (source.relpath, len(alphabet)))
-    letter = {cp: BIDI_TEST_ALPHABET[i] for i, cp in enumerate(alphabet)}
-    groups = {}
-    for cps, direction, level, levels, order in cases:
-        groups.setdefault((direction, level, levels, order), []).append(
-            "".join(letter[cp] for cp in cps))
-    book.comment(
-        "Each line of the file is a list of code points, a paragraph\n"
-        "direction, and the expected paragraph embedding level, levels\n"
-        "and order of display.  Here the lines with the same direction\n"
-        "and the same expected results are put together in a group:\n"
-        "\n"
-        "  (bidi-character-test-group DIRECTION PARAGRAPH-LEVEL LEVELS\n"
-        "                             ORDER INPUTS)\n"
-        "\n"
-        "DIRECTION is the number of the file: 0 for left to right, 1 for\n"
-        "right to left, 2 for the direction found by rules P2 and P3.\n"
-        "LEVELS has a level, or nil for a character that rule X9 removes,\n"
-        "for each character.  ORDER is the list of the positions of the\n"
-        "characters from left to right.  INPUTS is a list of strings\n"
-        "which, put end to end, are the inputs of the group, one after\n"
-        "the other; each input has as many characters as LEVELS has\n"
-        "elements.  A character of an input stands for a code point: the\n"
-        "first constant below has the characters, and the second has\n"
-        "their code points, in the same order.\n"
-        "The book ../../tests/bidi-character-test runs the tests.\n"
-        "%d lines of the file, in %d groups, with %d different code\n"
-        "points."
-        % (len(cases), len(groups), len(alphabet)))
-    book.blank()
-    lines = book.lines
-    lines.append("(defconst *bidi-character-test-characters*")
-    lines.append("  (concatenate")
-    lines.append("   'string")
-    lines.append("   " + wrap_strings(BIDI_TEST_ALPHABET[:len(alphabet)],
-                                     3, 62)
-                 + "))")
-    lines.append("")
-    lines.append("(defconst *bidi-character-test-code-points*")
-    row = "  '("
-    for i, cp in enumerate(alphabet):
-        item = hexcp(cp)
-        if len(row) + len(item) + 1 > 76:
-            lines.append(row.rstrip())
-            row = "    "
-        row += item + " "
-    lines.append(row.rstrip() + "))")
-    lines.append("")
-    lines.append("(defconsts *bidi-character-test*")
-    lines.append("  (list")
-    for (direction, level, levels, order), inputs in groups.items():
-        emit_group(lines,
-                   "bidi-character-test-group %d %d\n    %s\n    %s"
-                   % (direction, level,
-                      lisp_list("nil" if x == "x" else x for x in levels),
-                      lisp_list(order)),
-                   inputs)
-    lines[-1] += "))"
-    lines.append("")
-    book.assert_equal("(len *bidi-character-test*)", len(groups))
-    return book
 
 
 def book_hangul_syllable_names(version, sources, manifest):
@@ -4601,9 +6266,7 @@ def book_hangul_syllable_names(version, sources, manifest):
 
 
 # The shared books, each with its directory under data/.
-SHARED_BOOKS = [("bidi", book_bidi_test),
-                ("bidi", book_bidi_character_test),
-                ("names", book_hangul_syllable_names)]
+SHARED_BOOKS = [("names", book_hangul_syllable_names)]
 
 
 CERT_ACL2 = """\
@@ -4633,8 +6296,8 @@ def fetch(version, ucd_dir, base_url):
         path = ucd_dir / relpath
         if path.exists():
             continue
-        if base_url is None or relpath.startswith(("security/",
-                                                    "uts51/")):
+        if base_url is None or relpath.startswith(("security/", "uts51/",
+                                                    "idna/", "uca/")):
             url = canonical_url(version, relpath)
         else:
             url = base_url.rstrip("/") + "/" + relpath
@@ -4705,18 +6368,28 @@ def main():
         outputs[shared_dir / "cert.acl2"] = CERT_ACL2
         book = make(version, sources, manifest)
         outputs[shared_dir / (book.name + ".lisp")] = book.text()
+    for name, files in TEST_ARCHIVES:
+        archive = test_archive(name, files, version, sources)
+        outputs[archive.path] = archive
 
     different = 0
     for path, text in outputs.items():
-        old = path.read_text() if path.exists() else None
-        if old == text:
-            continue
+        if isinstance(text, Archive):
+            if text.same_as(path):
+                continue
+        else:
+            old = path.read_text() if path.exists() else None
+            if old == text:
+                continue
         different += 1
         if args.check:
             print("differs: %s" % path)
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text)
+            if isinstance(text, Archive):
+                path.write_bytes(text.data())
+            else:
+                path.write_text(text)
             print("wrote %s" % path)
     if args.pin:
         MANIFEST.write_text(json.dumps(manifest, indent=2, sort_keys=True)

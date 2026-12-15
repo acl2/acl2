@@ -8349,6 +8349,31 @@
                         world unchanged.  See :DOC encapsulate.")
           (value :empty-encapsulate)))
 
+(defun encapsulate-pass-1-records-p (ttags-seen skip-proofs-seen
+                                     include-book-alist-all pcert-books
+                                     known-package-alist wrld)
+
+; Wrld is the world just before the first pass of an encapsulate, which is
+; restored when the second pass introduces no events, and the other arguments
+; are the values of the world globals of the same names after the first pass.
+; We return true when the non-empty case of encapsulate-fn would install at
+; least one of those values, which record trust tags, skip-proofs, included
+; books, and packages (see the Essay on Hidden Packages) used in the first
+; pass.  We then install the encapsulate as an event, to keep these records,
+; even if all of its events are local: effects of the first pass can persist
+; in raw Lisp, for example a raw definition installed under a trust tag, or a
+; value stored in a live stobj or memo table by a function whose guards were
+; verified using skip-proofs.
+
+  (not (and (equal ttags-seen (global-val 'ttags-seen wrld))
+            (or (null skip-proofs-seen)
+                (global-val 'skip-proofs-seen wrld))
+            (equal include-book-alist-all
+                   (global-val 'include-book-alist-all wrld))
+            (equal pcert-books (global-val 'pcert-books wrld))
+            (equal known-package-alist
+                   (global-val 'known-package-alist wrld)))))
+
 (defun cert-data-tp-from-runic-type-prescription (fn wrld)
   (let ((lst (getpropc fn 'type-prescriptions nil wrld)))
     (and lst
@@ -8598,7 +8623,23 @@
                               ,form))))))
 
 #+acl2-loop-only
-(defmacro with-hcomp-bindings-encapsulate (bindp form)
+(defmacro-untouchable with-hcomp-bindings-encapsulate (bindp form)
+
+; (The following comment was written by AI.  It seems correct, but it actually
+; seems obvious anyhow that this and related macros should be untouchable,
+; since they mess with raw Lisp variables used by the system.)
+
+; This macro is untouchable, as are switch-hcomp-status-encapsulate,
+; with-hcomp-bindings, and with-hcomp-ht-bindings, because their raw Lisp code
+; binds variables that control the storing and reuse of compiled definitions;
+; see the Essay on Hash Table Support for Compilation.  If these macros were
+; available to user code, then for example, a make-event in a book could store
+; a compiled definition into the hash table used when including that book, and
+; that compiled definition would then be installed for a different definition
+; of the same function later in the book.  By contrast,
+; with-hcomp-bindings-protected-eval only binds these variables to nil, as is
+; done anyway during make-event expansion.
+
   (declare (ignorable bindp)
            (xargs :guard ; see comment in #-acl2-loop-only code
                   (symbolp bindp)))
@@ -8645,7 +8686,12 @@
      ,form))
 
 #+acl2-loop-only
-(defmacro switch-hcomp-status-encapsulate (condition form)
+(defmacro-untouchable switch-hcomp-status-encapsulate (condition form)
+
+; This macro is untouchable; see with-hcomp-bindings-encapsulate.  Note also
+; that condition is evaluated in raw Lisp even though it is ignored here, hence
+; never translated.
+
   (declare (ignorable condition))
   form)
 
@@ -8953,10 +8999,26 @@
                                              new-event-form
                                              state)
                                (cond
-                                ((eq (car temp) :empty-encapsulate)
+                                ((and (eq (car temp) :empty-encapsulate)
+                                      (not (encapsulate-pass-1-records-p
+                                            post-pass-1-ttags-seen
+                                            post-pass-1-skip-proofs-seen
+                                            post-pass-1-include-book-alist-all
+                                            post-pass-1-pcert-books
+                                            pass1-kpa
+                                            wrld1)))
                                  (empty-encapsulate ctx state))
                                 (t
-                                 (let* ((wrld3 (w state))
+                                 (let* ((temp
+
+; If temp is (:empty-encapsulate . expansion-alist), then since we are here,
+; the first pass left records to install below, so we proceed as for a trivial
+; encapsulate that introduces no names.
+
+                                         (if (eq (car temp) :empty-encapsulate)
+                                             nil
+                                           temp))
+                                        (wrld3 (w state))
                                         (constrained-fns (nth 0 temp))
                                         (retval (nth 1 temp))
                                         (constraints-introduced (nth 2 temp))
@@ -13685,8 +13747,9 @@
 ; Compilation.
 
 #+acl2-loop-only
-(defmacro with-hcomp-bindings (form)
-; For comments, see the #-acl2-loop-only definition of this function.
+(defmacro-untouchable with-hcomp-bindings (form)
+; For comments, see the #-acl2-loop-only definition of this function.  This
+; macro is untouchable; see with-hcomp-bindings-encapsulate.
   form)
 
 #-acl2-loop-only
@@ -13723,7 +13786,10 @@
      ,form))
 
 #+acl2-loop-only
-(defmacro with-hcomp-ht-bindings (form)
+(defmacro-untouchable with-hcomp-ht-bindings (form)
+
+; This macro is untouchable; see with-hcomp-bindings-encapsulate.
+
   form)
 
 #-acl2-loop-only
@@ -27049,10 +27115,21 @@
                       "The keyword~#0~[~/s~] ~&0 ~#0~[is~/are~] illegal for ~
                        trace specs.  See :DOC trace."
                       bad-keywords)))
-               ((and (not (f-get-global 'retrace-p state))
+               ((and (not (member-equal trace-spec
+                                        (f-get-global 'retrace-p state)))
                      (first-assoc-keyword *trace-keywords-needing-ttag*
                                           (cdr trace-spec))
                      (not (ttag (w state))))
+
+; State global retrace-p is nil except during calls of compile-function and
+; comp-fn, which bind it to the value of state global trace-specs so that the
+; trace specs listed there can be re-installed even if the trust tag that
+; allowed them is no longer active (for example, after using trace!).  We check
+; membership in that list rather than merely that retrace-p is non-nil, because
+; that binding may remain in force after a throw out of the re-tracing (for
+; example, from trace$-def) is caught (for example, by trans-eval); see the
+; Essay on Unwind-Protect.
+
                 (er very-soft ctx
                     "The keyword ~x0 cannot be used in a trace spec unless ~
                      there is an active trust tag.  The trace spec ~x1 is ~

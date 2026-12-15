@@ -1,0 +1,21 @@
+# Rust Library
+#
+# Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+#
+# License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+#
+# Author: Eric McCarthy (bendyarm on GitHub)
+
+[package]
+name = "rustc-ast-driver"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# No dependencies: the program links with the libraries of the compiler
+# that builds it, which rustup installs as the component rustc-dev
+# (rustup component add rustc-dev --toolchain 1.87.0).
+# Those libraries are not a stable interface,
+# so the build needs RUSTC_BOOTSTRAP=1 (see the README).
+
+[workspace]

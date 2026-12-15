@@ -39,7 +39,8 @@
      It also says that, for the two canonical forms, the reverse holds:
      if the form of a string
      in Normalization Form D (NFD) or in Normalization Form C (NFC)
-     is an identifier, so is the string.")
+     is an identifier, so is the string;
+     and that for the two compatibility forms the reverse does not hold.")
    (xdoc::p
     "Here we prove both statements,
      for the @('XID') identifiers of @(tsee xid-identifier-p)
@@ -63,6 +64,11 @@
      The second layer follows the definitions of the normalization forms:
      see @(see identifier-closure-under-decomposition)
      and @(see identifier-closure-under-composition).")
+   (xdoc::p
+    "The examples that [UAX #31] gives
+     of strings that are not identifiers
+     and whose compatibility forms are identifiers
+     are in @(see reverse-normalization-closure).")
    (xdoc::p
     "Two consequences follow.
      A canonical equivalent of an identifier is an identifier:
@@ -560,6 +566,158 @@
     :use ((:instance xid-identifier-p-of-nfd (cps cps1))
           (:instance xid-identifier-p-of-nfd (cps cps2)))
     :disable xid-identifier-p-of-nfd))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define reverse-closure-example-ranges ()
+  :returns (ranges range-listp)
+  :short "The examples of code points that are not in identifiers
+          and whose compatibility equivalents are letters or decimal digits
+          [UAX #31, Section 5.1.3, Table 8], as a list of ranges."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "They are 193 code points:
+     symbols, and numbers that are not decimal digits.
+     See @(see reverse-normalization-closure)."))
+  (list (range #x2070 #x2070)   ; SUPERSCRIPT ZERO
+        (range #x20A8 #x20A8)   ; RUPEE SIGN
+        (range #x2116 #x2116)   ; NUMERO SIGN
+        (range #x2120 #x2122)   ; SERVICE MARK to TRADE MARK SIGN
+        (range #x2460 #x2473)   ; CIRCLED DIGIT ONE to CIRCLED NUMBER TWENTY
+        (range #x3300 #x33A6))  ; SQUARE APAATO to SQUARE KM CUBED
+
+  ///
+
+  (in-theory (disable (:e reverse-closure-example-ranges))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defsection reverse-normalization-closure
+  :short "The two compatibility normalization forms
+          take strings that are not identifiers to identifiers
+          [UAX #31, Section 5.1.3, Figure 7]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "[UAX #31, Section 5.1.3, Figure 7] has two statements.
+     If the form of a string
+     in Normalization Form D (NFD) or in Normalization Form C (NFC)
+     is an identifier, the string is an identifier:
+     these are the theorems
+     @('xid-identifier-p-of-nfd') and @('xid-identifier-p-of-nfc'),
+     which are equalities.
+     For Normalization Forms KD (NFKD) and KC (NFKC) that fails,
+     and Table 8 there gives examples of code points
+     (see @(tsee reverse-closure-example-ranges)).")
+   (xdoc::p
+    "Here we prove that the examples are what the table says,
+     in every supported version of Unicode.
+     None of the code points of the table has @('XID_Continue'),
+     so none can be in an identifier;
+     the form of each in NFKD and in NFKC
+     consists of code points that have @('XID_Continue').
+     So the letter a followed by one of them is not an identifier,
+     and its forms in NFKD and in NFKC are identifiers.
+     For example, the form of the letter a followed by
+     U+2122 TRADE MARK SIGN is @('aTM').
+     An identifier is an @('XID') identifier
+     (see @(tsee xid-identifier-p)).")
+   (xdoc::p
+    "This is checked on every code point of the table, for each version."))
+
+  (local
+   (define reverse-ok ((cp code-point-p) (ver versionp))
+     :returns (yes/no booleanp)
+     (or (not (code-point-in-ranges-p cp (reverse-closure-example-ranges)))
+         (b* ((cps (list #x0061 (code-point-fix cp))))
+           (and (not (xid-continue-p cp ver))
+                (xid-continue-listp (nfkd (list cp) ver) ver)
+                (xid-continue-listp (nfkc (list cp) ver) ver)
+                (xid-identifier-p (nfkd cps ver) ver)
+                (xid-identifier-p (nfkc cps ver) ver))))
+     :hooks nil))
+
+  (local
+   (std::deflist reverse-ok-listp (x ver)
+     :guard (and (code-point-listp x)
+                 (versionp ver))
+     (reverse-ok x ver)))
+
+  (local (comp t)) ; GCL needs compiled recursion for the full code-point list.
+
+  (defrulel reverse-ok-listp-of-all-code-points
+    (reverse-ok-listp (all-code-points) (version-fix ver))
+    :enable (version-fix-in-terms-of-version-case
+             (:e all-code-points)
+             (:e reverse-closure-example-ranges))
+    :disable reverse-ok-listp-of-cons)
+
+  (defrulel reverse-ok-holds
+    (implies (code-point-p cp)
+             (reverse-ok cp ver))
+    :rule-classes nil
+    :use (:instance reverse-ok-when-member-equal-of-reverse-ok-listp
+                    (acl2::a cp)
+                    (x (all-code-points))
+                    (ver (version-fix ver)))
+    :enable reverse-ok)
+
+  (defrulel reverse-closure-example-when-code-point-p
+    (implies (and (code-point-p cp)
+                  (code-point-in-ranges-p cp
+                                          (reverse-closure-example-ranges)))
+             (b* ((cps (list #x0061 cp)))
+               (and (not (xid-continue-p cp ver))
+                    (xid-continue-listp (nfkd (list cp) ver) ver)
+                    (xid-continue-listp (nfkc (list cp) ver) ver)
+                    (xid-identifier-p (nfkd cps ver) ver)
+                    (xid-identifier-p (nfkc cps ver) ver))))
+    :rule-classes nil
+    :enable reverse-ok
+    :use reverse-ok-holds)
+
+  (defrule not-xid-continue-p-when-reverse-closure-example
+    (implies (code-point-in-ranges-p cp (reverse-closure-example-ranges))
+             (not (xid-continue-p cp ver)))
+    :use (:instance reverse-closure-example-when-code-point-p
+                    (cp (code-point-fix cp))))
+
+  (defrule xid-continue-listp-of-compatibility-forms-of-reverse-closure-example
+    (implies (code-point-in-ranges-p cp (reverse-closure-example-ranges))
+             (and (xid-continue-listp (nfkd (list cp) ver) ver)
+                  (xid-continue-listp (nfkc (list cp) ver) ver)))
+    :use (:instance reverse-closure-example-when-code-point-p
+                    (cp (code-point-fix cp))))
+
+  (defrule reverse-closure-fails-for-compatibility-forms
+    (implies (code-point-in-ranges-p cp (reverse-closure-example-ranges))
+             (b* ((cps (list #x0061 cp)))
+               (and (not (xid-identifier-p cps ver))
+                    (xid-identifier-p (nfkd cps ver) ver)
+                    (xid-identifier-p (nfkc cps ver) ver))))
+    :enable xid-identifier-p
+    :use (:instance reverse-closure-example-when-code-point-p
+                    (cp (code-point-fix cp))))
+
+  (defrulel reverse-closure-of-trade-mark-sign-example-at-version-fix
+    (b* ((ver (version-fix ver)))
+      (and (not (xid-identifier-p '(#x0061 #x2122) ver))
+           (equal (nfkd '(#x0061 #x2122) ver) '(#x0061 #x0054 #x004D))
+           (equal (nfkc '(#x0061 #x2122) ver) '(#x0061 #x0054 #x004D))
+           (equal (nfd '(#x0061 #x2122) ver) '(#x0061 #x2122))
+           (equal (nfc '(#x0061 #x2122) ver) '(#x0061 #x2122))))
+    :rule-classes nil
+    :enable version-fix-in-terms-of-version-case)
+
+  (defrule reverse-closure-of-trade-mark-sign-example
+    (and (not (xid-identifier-p '(#x0061 #x2122) ver))
+         (equal (nfkd '(#x0061 #x2122) ver) '(#x0061 #x0054 #x004D))
+         (equal (nfkc '(#x0061 #x2122) ver) '(#x0061 #x0054 #x004D))
+         (equal (nfd '(#x0061 #x2122) ver) '(#x0061 #x2122))
+         (equal (nfc '(#x0061 #x2122) ver) '(#x0061 #x2122)))
+    :rule-classes nil
+    :use reverse-closure-of-trade-mark-sign-example-at-version-fix))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

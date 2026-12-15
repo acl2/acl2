@@ -394,7 +394,7 @@ the most-significant bit of the result.</p>"
 is not a part of the result, but the CF flag receives a copy of the
 bit that was shifted from one end to the other. ... The OF flag is
 defined only for the 1-bit rotates; it is undefined in all other cases
-\(except ROL and RCR instructions only: a zero-bit rotate does
+\(except RCL and RCR instructions only: a zero-bit rotate does
 nothing, that is affects no flags\). For left rotates, the OF flag is
 set to the exclusive OR of the CF bit \(after the rotate\) and the
 most-significant bit of the result.</p>"

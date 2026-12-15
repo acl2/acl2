@@ -98,7 +98,7 @@
      such as emoji sequences, some ligatures,
      and a carriage return followed by a line feed;
      a control character counts there as one column.
-     Those rules are not here.")
+     Those rules are in @(see display-width-of-strings).")
    (xdoc::p
     "For the programs that use these widths,
      see @(see unicode-coverage)."))

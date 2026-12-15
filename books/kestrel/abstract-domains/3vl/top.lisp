@@ -9,7 +9,7 @@
 (in-package "3VL")
 
 (include-book "defs")
-(include-book "type")
+(include-book "value")
 (include-book "may-must")
 (include-book "not")
 (include-book "and")

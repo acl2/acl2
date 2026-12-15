@@ -3062,7 +3062,7 @@
      (t
       (state-global-let*
        ((trace-specs (f-get-global 'trace-specs state))
-        (retrace-p t))
+        (retrace-p (f-get-global 'trace-specs state))) ; see trace$-fn
        (prog2$
         #+acl2-loop-only
         nil
@@ -3175,7 +3175,7 @@
         (value t)
         #-acl2-loop-only
         (state-global-let*
-         ((retrace-p t))
+         ((retrace-p (f-get-global 'trace-specs state))) ; see trace$-fn
          (let ((*package* *package*)
                (dir (or (f-get-global 'tmp-dir state)
                         (f-get-global 'connected-book-directory state)

@@ -122,7 +122,7 @@
      Intel Manual Volume 2 Figure 4-13 (Feb 2026).")
    (xdoc::p
     "The @('total-size') must be a multiple of @('chunk-size').
-     For instance, for the MMX form of PMULLW,
+     For instance, for the MMX form of PMULHW,
      @('total-size') is 64 and @('chunk-size') is 16."))
   (b* (((when (zp total-size)) 0)
        ((unless (mbt (posp chunk-size))) 0)

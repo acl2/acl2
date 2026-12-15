@@ -29789,8 +29789,10 @@ Subtopics
   The notion of ``measure'' is crucial to ACL2's definitional
   principle.  The notion of ``guard'' is not, and is discussed
   elsewhere; see [verify-guards] and see
-  [set-verify-guards-eagerness].  Note that a [30m[47m:measure[0m[0m is not allowed
-  for a non-recursive definition unless it is part of a
+  [set-verify-guards-eagerness]; but generally speaking, if a guard
+  is provided in a [30m[47mdefun[0m[0m [30m[47mverify-guards[0m[0m is called by [30m[47mdefun[0m[0m to generate
+  and prove the guard conditions.  Note that a [30m[47m:measure[0m[0m is not
+  allowed for a non-recursive definition unless it is part of a
   [30m[47m[mutual-recursion][0m[0m (exception: a measure of [30m[47mnil[0m[0m is treated as
   though the [30m[47mmeasure[0m[0m was omitted); moreover, if a [30m[47m:measure[0m[0m is
   supplied, then it must be a legal term.  Apart from these
@@ -36336,6 +36338,12 @@ Miscellaneous efficiency ideas
     ACL2 !>:pbt 0
                0:x(EXIT-BOOT-STRAP-MODE)
     ACL2 !>
+
+  However, such an encapsulate is stored as an event that introduces no
+  names if its first pass uses [30m[47m[skip-proofs][0m[0m or a trust tag (see
+  [defttag]), or includes a book that was not already included, so
+  that this information is not lost (for example, from the
+  [certificate] of a book that contains the encapsulate).
 
   On the other hand, non-trivial encapsulations provide a way to
   introduce axioms about new function symbols, without introducing
@@ -70158,6 +70166,11 @@ Restrictions
     * every quoted [30m[47mlambda[0m[0m object in the body of [3mfn[0m that calls [3mfn[0m
       recursively must occur as the first argument of a [30m[47mloop$[0m[0m scion
       and [3mnot[0m in some arbitrary scion,
+
+    * apart from such calls in quoted [30m[47mlambda[0m[0m objects, [3mfn[0m must not be called
+      by way of [30m[47m[apply$][0m[0m or [30m[47m[ev$][0m[0m, for example by [30m[47m(apply$ 'fn (list
+      x))[0m[0m or [30m[47m(ev$ '(fn x) alist)[0m[0m, since such calls generate no
+      measure conjectures,
 
     * there is at least one recursive call of [3mfn[0m inside a quoted [30m[47mlambda[0m[0m
       object which means that the [30m[47mloop$-recursion t[0m[0m declaration was
@@ -107254,7 +107267,7 @@ Heuristic and Efficiency Changes
   collections of large books.
 
 
-Bug Fixes From AI via Eric Smith
+Fixes for Bugs That Were Passed Along from AI by Eric Smith
 
   [3mThe bugs described in this section were all reported by Eric Smith,
   who used AI to find the bugs.  We thank Eric for his persistence
@@ -107291,6 +107304,17 @@ Bug Fixes From AI via Eric Smith
       [30m[47mbooks/system/tests/abs-complex-float.lisp[0m[0m, and
       [30m[47mbooks/system/tests/signum-complex-float.lisp[0m[0m.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  due to permitting the user to call the system function
+  [30m[47meval-clause-processor[0m[0m, which evaluates a term using the live
+  [state] on the assumption that the term was already checked, as for
+  a [30m[47m:[0m[0m[30m[47m[clause-processor][0m[0m hint.  For example, a book could thus turn on
+  raw mode (see [set-raw-mode]) during its certification, so that its
+  remaining events were not checked.  This function is now
+  untouchable (see [push-untouchable]).  For an example, see
+  [community-book]
+  [30m[47msystem/tests/eval-clause-processor-untouchable.lisp[0m[0m.
+
   An additional restriction was added to [30m[47m:[0m[0m[30m[47m[elim][0m[0m rules, namely, for the
   general form [30m[47m(implies hyp (equiv lhs x))[0m[0m, all occurrences of [30m[47mx[0m[0m in
   [30m[47mhyp[0m[0m must be [30m[47mequiv[0m[0m-hittable preserving [30m[47miff[0m[0m.  See [elim].  This
@@ -107307,6 +107331,15 @@ Bug Fixes From AI via Eric Smith
   that we have fixed; see [community-books] [30m[47msystem/tests/refine.lisp[0m[0m,
   [30m[47msystem/tests/compound-recognizer-pass-2.lisp[0m[0m, and
   [30m[47msystem/tests/tsi-pass2.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that could omit from a book's [certificate] a use of [30m[47m[skip-proofs][0m[0m
+  or of a trust tag (see [defttag]), when that use is inside an
+  [30m[47m[encapsulate][0m[0m event whose sub-events are all [local].  Such an
+  event is now stored, rather than treated as a no-op, when that is
+  needed to record such information.  For an example, see
+  [community-book]
+  [30m[47msystem/tests/all-local-encapsulate-skip-proofs.lisp[0m[0m.
 
   The [functional-instantiation] code was modified to correct a
   soundness bug caused by our failure to completely avoid variable
@@ -107415,6 +107448,17 @@ Bug Fixes From AI via Eric Smith
 
     * when the second argument of [30m[47m[defevaluator][0m[0m is ill-formed.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  due to permitting the user to call the system function [30m[47mxtrans-eval[0m[0m,
+  which can evaluate a term using the live [state] on the assumption
+  that the term was already checked, as for [computed-hints], as well
+  as two system functions that call it on terms from hints that they
+  are given.  For example, a book could thus turn on raw mode (see
+  [set-raw-mode]) during its certification, so that its remaining
+  events were not checked.  These functions are now untouchable (see
+  [push-untouchable]).  For an example, see [community-book]
+  [30m[47msystem/tests/xtrans-eval-untouchable.lisp[0m[0m.
+
   Fixed many dozens of typos in comments and error messages.
 
   Applied fixes from AI for bugs in the raw Lisp definitions supporting
@@ -107429,6 +107473,12 @@ Bug Fixes From AI via Eric Smith
 
   Fixed a bug (in source function [30m[47mtau-like-propositionp[0m[0m that could
   prevent creation of some [tau-system] rules.  Closes PR #2044.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  allowing [30m[47m[trace$][0m[0m options that require a trust tag (see [defttag]),
+  such as [30m[47m:def[0m[0m, to be used without a trust tag after a failed attempt
+  by [30m[47m[comp][0m[0m to re-install existing traces.  For an example, see
+  [community-book] [30m[47msystem/tests/retrace-trust-tag-check.lisp[0m[0m.
 
   Fixed bugs (missing commas inside backquotes) in an ACL2 source
   function [30m[47minfo-for-lemmas[0m[0m that could affect output from utilities
@@ -107463,6 +107513,13 @@ Bug Fixes From AI via Eric Smith
   Fixed a soundness bug in [30m[47m[compress2][0m[0m due to an inadequate ordering
   check in raw Lisp; see [community-book]
   [30m[47msystem/tests/compress2-order-bug.lisp[0m[0m.
+
+  (For host Lisps SBCL, CMUCL, and LispWorks) Applied (and checked)
+  AI-suggested fix to eliminate a soundness bug in [30m[47m[memoize][0m[0m, which
+  evaluated a call of [30m[47mold-trace[0m[0m in raw Lisp, thus running a
+  user-defined macro of that name in host Lisps (such as SBCL) for
+  which ACL2 does not define it.  For an example, see
+  [community-book] [30m[47msystem/tests/memoize-old-trace-user-macro.lisp[0m[0m.
 
   Fixed a soundness bug due to careless generation of a fresh variable,
   in particular when supporting the processing of a
@@ -107545,6 +107602,14 @@ Bug Fixes From AI via Eric Smith
   [30m[47msystem/tests/congruence-same-var.lisp[0m[0m.  Thanks to Grant Jurgensen
   for supplying the bug fix.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed a hypothesis of a [30m[47m:[0m[0m[definition] rule to be a call of
+  [30m[47msynp[0m[0m whose term to be evaluated escaped the restrictions on terms
+  in [30m[47m[syntaxp][0m[0m and [30m[47m[bind-free][0m[0m hypotheses.  Calls of [30m[47msynp[0m[0m in such
+  hypotheses are now checked as they are for hypotheses of [rewrite]
+  rules.  For an example, see [community-book]
+  [30m[47msystem/tests/definition-rule-synp-unquoted.lisp[0m[0m.
+
   Fixed a soundness bug in the application of [30m[47m[mfc-relieve-hyp][0m[0m, which
   could cause it to succeed inappropriately when violating the
   documented restriction that the given hypothesis must not have free
@@ -107573,6 +107638,14 @@ Bug Fixes From AI via Eric Smith
   be rewritten to a non-Boolean.  For an example, see
   [community-book] [30m[47msystem/tests/implies-not-nil.lisp[0m[0m.  Thanks to
   Grant Jurgensen for supplying the bug fix.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  in the rewriting of quoted [30m[47m[lambda][0m[0m objects (see
+  [rewrite-lambda-object]): a [force]d or [30m[47m[case-split][0m[0m hypothesis
+  about a formal of the [30m[47mlambda[0m[0m object could be treated as a
+  hypothesis about a variable of the same name in the goal.  For an
+  example, see [community-book]
+  [30m[47msystem/tests/quoted-lambda-forced-hyp.lisp[0m[0m.
 
   Fixed a [proof-builder] soundness bug that failed to require [force]d
   hypotheses to be proved when an application of the [30m[47m:s[0m[0m command found
@@ -107646,6 +107719,28 @@ Bug Fixes From AI via Eric Smith
   [community-book] [30m[47msystem/tests/do-mv-capture.lisp[0m[0m.
 
   Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed user-written calls of functions such as [30m[47mersatz-return[0m[0m,
+  which ACL2 uses internally to represent [30m[47mreturn[0m[0m and similar
+  operators, in the body of a [30m[47mDO[0m[0m [30m[47mloop$[0m[0m (see [do-loop$]), where the
+  logic and raw Lisp gave such calls different meanings.  For an
+  example, see [community-book]
+  [30m[47msystem/tests/do-loop-ersatz-call.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  in guard verification for [do-loop$] expressions, which ignored the
+  guard obligations of an expression whose value is not used, for
+  example the expression bound to an ignored variable of a [30m[47m[let][0m[0m,
+  even though that expression is evaluated.  For an example, see
+  [community-book] [30m[47msystem/tests/do-loop-unused-binding.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed a function [30m[47mf[0m[0m defined with [loop$-recursion] to call
+  itself through [30m[47m[apply$][0m[0m or [30m[47m[ev$][0m[0m, as in [30m[47m(apply$ 'f (list x))[0m[0m,
+  although no measure conjecture was generated for such a call.  For
+  an example, see [community-book]
+  [30m[47msystem/tests/loop-recursion-quoted-self.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
   for [30m[47m[loop$][0m[0m expressions of the form [30m[47m(loop$ ... when test collect
   it)[0m[0m (or similarly with [30m[47msum[0m[0m or [30m[47mappend[0m[0m).  Logically [30m[47mit[0m[0m is an ordinary
   variable there, but evaluation used the value of [30m[47mtest[0m[0m for [30m[47mit[0m[0m, as in
@@ -107658,6 +107753,15 @@ Bug Fixes From AI via Eric Smith
   that substitution had already been applied, caused the termination
   conditions for some loop$-recursive functions to be incomplete or
   bogus.
+
+  Fixed a soundness bug that allowed the initial value form of a [30m[47mWITH[0m[0m
+  clause of a [30m[47mDO[0m[0m [30m[47m[loop$][0m[0m expression (see [do-loop$]) to call a
+  function being defined, for example recursively, which was assumed
+  to return a single ordinary value even if it returns multiple
+  values (see [30m[47m[mv][0m[0m) or a [df].  Such a call is now checked against
+  the function's output signature, and is illegal if that signature
+  is not yet known.  For an example, see [community-book]
+  [30m[47msystem/tests/do-loop-with-init-recursive-call.lisp[0m[0m.
 
   Fixed a soundness bug caused by removal of [30m[47m[guard-holders][0m[0m before
   compiling [lambda] objects for the compiled lambda cache (see
@@ -107688,6 +107792,18 @@ Bug Fixes From AI via Eric Smith
   analogous to the one discussed immediately above for [30m[47m[lambda][0m[0m
   objects but instead pertaining to [30m[47m[loop$][0m[0m expressions.  See
   [community-book] [30m[47msystem/tests/loop-alist-stripped-holders.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  in induction suggested by [30m[47mdo$[0m[0m terms, which built induction schemes
+  from the bodies of quoted [lambda] objects without checking that
+  those bodies are well-formed terms.  For an example, see
+  [community-book] [30m[47msystem/tests/do-induction-non-term-bodies.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  in the induction schemes suggested by [30m[47mdo$[0m[0m terms, which mishandled
+  alist keys that are not legal variables, such as strings.  For an
+  example, see [community-book]
+  [30m[47msystem/tests/do-induction-non-variable-keys.lisp[0m[0m.
 
   Fixed an error that could be inappropriately caused by running
   [30m[47m[apply$][0m[0m on a [30m[47m[lambda$][0m[0m expression from within a [30m[47m:[0m[0m[30m[47m[program][0m[0m-mode
@@ -107747,6 +107863,16 @@ Bug Fixes From AI via Eric Smith
   [community-book]
   [30m[47msystem/tests/clause-processor-evaluator-shadow.lisp[0m[0m.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  due to the macros [30m[47mwith-hcomp-bindings[0m[0m, [30m[47mwith-hcomp-ht-bindings[0m[0m,
+  [30m[47mwith-hcomp-bindings-encapsulate[0m[0m, and
+  [30m[47mswitch-hcomp-status-encapsulate[0m[0m, which ACL2 uses for reusing
+  compiled definitions, for example when including books: their use
+  in user code could lead to running compiled code that does not
+  match a function's definition.  These macros are now untouchable
+  (see [defmacro-untouchable]).  For an example, see [community-book]
+  [30m[47msystem/tests/hcomp-macros-untouchable.lisp[0m[0m.
+
   Fixed a bug caused by failure to check, when including a book, that
   only one domain may be associated with a well-founded relation by a
   [well-founded-relation] rule.  See [community-book]
@@ -107784,12 +107910,25 @@ Bug Fixes From AI via Eric Smith
   arguments into the code that applies form 2 signature rules.  See
   [30m[47msystem/tests/tau-form2-sig-actuals.lisp[0m[0m.
 
+  Fixed a soundness bug in the logical translation of a [30m[47m[loop$][0m[0m
+  expression using [30m[47mDO[0m[0m (see [do-loop$]), where a variable in an
+  argument of [30m[47m[progn][0m[0m could get the value of a variable of the same
+  name bound by a [30m[47m[let][0m[0m or [30m[47m[mv-let][0m[0m in an earlier argument.  For an
+  example, see [community-book]
+  [30m[47msystem/tests/do-loop-lifted-let-capture.lisp[0m[0m.
+
   A soundness bug was fixed in [30m[47mconvert-term-to-pairs[0m[0m, which is used in
   the [tau-system].  That code included code to transform an [30m[47mIF[0m[0m-term
   into a set of rules for linking tau-like hypotheses to tau
   conclusions and the transformation could inadventently drop a
   hypothesis and thus produce an invalid rule.  See
   [30m[47msystem/tests/tau-ancestor-literals.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed a [30m[47m[loop$][0m[0m expression using [30m[47mFOR[0m[0m (see [for-loop$]),
+  which returns a single value, to be used where multiple values, a
+  [df], or a [stobj] was expected.  For an example, see
+  [community-book] [30m[47msystem/tests/loop-for-signature.lisp[0m[0m.
 
   A bug in the storage of tau rules, [30m[47mtau-put[0m[0m, could lead to a Lisp
   error if a complex rational was passed into a function expecting a
@@ -107950,6 +108089,21 @@ Bug Fixes From AI via Eric Smith
   [30m[47msystem/tests/check-sum-inc-invariant-risk.lisp[0m[0m.  Thanks to Eric
   Smith for supplying a fix from AI.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  in ACL2's evaluator, which could apply an arbitrary raw Lisp
+  function when evaluating a call of [30m[47m[return-last][0m[0m whose first
+  argument is the quotation of a symbol that is not a key of
+  [return-last-table].  Some system functions that users may call
+  could pass such a call to the evaluator.  For an example, see
+  [community-book] [30m[47msystem/tests/ev-return-last-unregistered-key.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed user code to call system functions, such as
+  [30m[47msimple-translate-and-eval[0m[0m and [30m[47meval-theory-expr[0m[0m, that check a form
+  in a logical [world] supplied by the caller but evaluate it in the
+  current world.  For an example, see [community-book]
+  [30m[47msystem/tests/translate-and-eval-caller-world.lisp[0m[0m.
+
   Fixed soundness bugs from insufficient restrictions on the use of
   [30m[47m[non-exec][0m[0m with [30m[47m[in-logic-mode][0m[0m or [30m[47m[return-last][0m[0m.  See
   [community-books]
@@ -107975,6 +108129,15 @@ Bug Fixes From AI via Eric Smith
   negations to a set of [clause]s.  See
   [30m[47msystem/tests/clausify-tautology-subsumption.lisp[0m[0m and
   [30m[47msystem/tests/guard-theorem-nontheorem.lisp[0m[0m.
+
+  Fixed a soundness bug in the translation of [30m[47m[loop$][0m[0m expressions where
+  the target of an [30m[47mAS[0m[0m clause, for example [30m[47m(f x)[0m[0m in [30m[47m(loop$ for x in
+  lst as y in (f x) ...)[0m[0m, used the iteration variable of another
+  clause, (here, [30m[47mx[0m[0m) instead of the variable of that name outside the
+  [30m[47mloop$[0m[0m.  The system now causes an error at translation time because
+  ACL2's semantics for such situations differs from CLTL's.  For an
+  example, see [community-book]
+  [30m[47msystem/tests/loop-as-target-scope.lisp[0m[0m.
 
   Fixed a soundness bug by eliminating tautologies and cleaning up
   double negations and duplicate literals.  For more details see
@@ -108007,6 +108170,15 @@ Bug Fixes From AI via Eric Smith
   example [community-books] files
   [30m[47msystem/tests/verify-fn-pc-macro-book.lsp[0m[0m and
   [30m[47msystem/tests/pc-macro-retrieve-fn-error-save.lsp[0m[0m.
+
+  Fixed a soundness bug that allowed [30m[47m[apply$][0m[0m to evaluate a quoted
+  [lambda] object in a definition using compiled code that disagreed
+  with its logical meaning, when the object was written to look like
+  the translation of an illegal [30m[47m[lambda$][0m[0m expression, or was
+  generated for the body of a [do-loop$] expression that calls a
+  function returning multiple values.  For examples, see
+  [community-books] [30m[47msystem/tests/lambda-dollar-counterfeit-mv.lisp[0m[0m
+  and [30m[47msystem/tests/do-loop-multiple-value-body.lisp[0m[0m.
 
   An infinite loop was possible when the compiled lambda cache (see
   [30m[47m[print-cl-cache][0m[0m) is full.  This bug (which was in source function
@@ -108071,6 +108243,13 @@ Bug Fixes From AI via Eric Smith
   contradictory but not the canonical tau contradiction.  See
   [community-book] [30m[47msystem/tests/tau-combine-hard-error.lisp[0m[0m.
 
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed user code to call certain system functions, such as
+  ones that implement [30m[47m[defun][0m[0m and [30m[47m[table][0m[0m events, on a logical
+  [world] of its choosing, which those functions then installed.  For
+  an example, see [community-book]
+  [30m[47msystem/tests/install-caller-supplied-world.lisp[0m[0m.
+
   Fixed a [tau] soundness bug related to the application of signature
   rules.  When we apply a signature rule we have to check that the
   tau of the instance of each variable implies the tau of the
@@ -108113,6 +108292,13 @@ Bug Fixes From AI via Eric Smith
   [30m[47msystem/tests/memoize-partial-table-def.lisp[0m[0m.
 
   Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  that allowed the first argument of the macro [30m[47macl2-unwind-protect[0m[0m
+  (see [system-utilities]), which is ignored logically, to supply
+  arbitrary code to run.  That argument is now ignored in raw Lisp as
+  well.  For an example, see [community-book]
+  [30m[47msystem/tests/acl2-unwind-protect-expl.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
   that allowed a [30m[47m[table][0m[0m event to store a theory invariant (see
   [theory-invariant]) that modifies [state] when it is evaluated, for
   example by an [30m[47m[in-theory][0m[0m event.  The same was possible by calling
@@ -108126,11 +108312,24 @@ Bug Fixes From AI via Eric Smith
   [30m[47msystem/tests/fake-warrant-defpkg.lisp[0m[0m and
   [30m[47msystem/tests/fake-warrant-name-import.lisp[0m[0m.
 
+  Fixed a soundness bug that allowed a [30m[47m[table][0m[0m event to remove the
+  badges introduced by [30m[47m[defbadge][0m[0m and [30m[47m[defwarrant][0m[0m, after which
+  [30m[47m[verify-guards][0m[0m could skip guard obligations for a [30m[47m[loop$][0m[0m
+  statement in a function defined earlier.  For an example, see
+  [community-book] [30m[47msystem/tests/badge-table-reset.lisp[0m[0m.
+
   Fixed a [tau] bug leading to a proof of [30m[47mnil[0m[0m manifested when a
   singleton tau interval is derived that includes one of the
   constants known not to be in the tau.  See [community-books]
   [30m[47msystem/tests/tau-singleton-ignores-neg-evgs-signature.lisp[0m[0m and
   [30m[47msystem/tests/tau-singleton-ignores-neg-evgs.lisp[0m[0m.
+
+  Applied (and checked, and slightly enhanced) AI-suggested fix to
+  eliminate a bug that allowed the body of a function to contain a
+  direct call of [30m[47mdo$[0m[0m returning multiple values, as in the translation
+  of a [do-loop$] expression; the executable code returned a list
+  instead.  For an example, see [community-book]
+  [30m[47msystem/tests/direct-do-call-multiple-values.lisp[0m[0m.
 
   Fixed a [tau] bug leading to a proof of [30m[47mnil[0m[0m manifested when [30m[47m(booleanp
   (not x))[0m[0m is proved as rule, tricking tau into classifying [30m[47mnot[0m[0m as a
@@ -108171,6 +108370,36 @@ Bug Fixes From AI via Eric Smith
   behaviors.  See [community-books] directory
   [30m[47msystem/tests/untouchables/[0m[0m.
 
+  Applied (and checked) AI-suggested fixes to eliminate soundness bugs
+  that allowed direct calls of certain macros involving
+  [fast-alists], to run arbitrary raw Lisp code, as follows.
+
+    * The macro [30m[47mwith-fast-alist-raw[0m[0m, which implements [30m[47m[with-fast-alist][0m[0m:
+      its first argument was evaluated in raw Lisp without having
+      been checked.  Such a call is now treated like a call of
+      [30m[47m[with-fast-alist][0m[0m.  For an example, see [community-book]
+      [30m[47msystem/tests/with-fast-alist-raw-untranslated.lisp[0m[0m.
+
+    * The macro [30m[47mwith-stolen-alist-raw[0m[0m, which implements
+      [30m[47m[with-stolen-alist][0m[0m: a direct call is now treated like a call
+      of [30m[47m[with-stolen-alist][0m[0m.  For an example, see [community-book]
+      [30m[47msystem/tests/with-stolen-alist-raw-untranslated.lisp[0m[0m.
+
+    * The macro [30m[47mfast-alist-free-on-exit-raw[0m[0m, which implements
+      [30m[47m[fast-alist-free-on-exit][0m[0m: a direct call is now treated like a
+      call of [30m[47m[fast-alist-free-on-exit][0m[0m.  For an example, see
+      [community-book]
+      [30m[47msystem/tests/fast-alist-free-on-exit-raw-untranslated.lisp[0m[0m.
+
+  Applied (and checked) AI-suggested fix to eliminate a soundness bug
+  due to permitting the user to call system functions in the rewriter
+  and the [proof-builder], such as [30m[47mrelieve-hyp-synp[0m[0m and
+  [30m[47mpc-relieve-hyp[0m[0m, that evaluate the terms of [30m[47m[syntaxp][0m[0m and
+  [30m[47m[bind-free][0m[0m hypotheses that they are given using the live [state].
+  These functions are now untouchable as well (see
+  [push-untouchable]).  For an example, see [community-book]
+  [30m[47msystem/tests/relieve-hyp-synp-untouchable.lisp[0m[0m.
+
   Fixed a bug in the maintenance of the compiled lambda cache related
   to undoing.  By using a quoted lambda containing an undefined
   function it was possible to produce a cache line with [30m[47m:status :GOOD[0m[0m
@@ -108186,6 +108415,12 @@ Bug Fixes From AI via Eric Smith
   [30m[47msystem/tests/cl-cache-failed-defun-good-line.lisp[0m[0m,
   [30m[47msystem/tests/cl-cache-local-defun-good-line.lisp[0m[0m, and
   [30m[47msystem/tests/cl-cache-make-event-expansion-good-line.lisp[0m[0m.
+
+  Fixed a soundness bug by changing [30m[47m[verify-guards][0m[0m to require that all
+  quoted [30m[47mLAMBDA[0m[0m objects in a [30m[47m[defun][0m[0m are well-formed.  See
+  [community-books]
+  [30m[47msystem/tests/guard-theorem-late-well-formed-lambda.lisp[0m[0m and
+  [30m[47msystem/tests/guard-theorem-loop-special-conjecture.lisp[0m[0m.
 
   Fixed a soundness bug due to a failure to track [invariant-risk]
   after the use of [30m[47m[defattach][0m[0m.  See [community-books]
@@ -133156,20 +133391,24 @@ What Happens After Rewriting a [30m[47mLambda[0m[0m Body
   [30m[47mlambda[0m[0m with the rewritten body, [30m[47m(lambda([0m[0m[3mv1...vn[0m[30m[47m)[0m[0m[3mb'[0m[30m[47m)[0m[0m, or to ignore
   the rewrite and return the original (unrewritten) object.  ACL2
   ignores the rewrite and returns the original [30m[47mlambda[0m[0m object if any
-  of the following three cases obtains:
+  of the following four cases obtains:
 
     * (a) [3mb'[0m contains variables other than the [30m[47mlambda[0m[0m formals [3mv1,...,vn[0m,
 
-    * (b) [3mb'[0m is not tame, or
+    * (b) [3mb'[0m is not tame,
 
     * (c) some function symbol appearing in [3mb'[0m has no warrant hypothesis in
-      the goal clause but forcing is disabled (see [30m[47m[force][0m[0m).
+      the goal clause but forcing is disabled (see [30m[47m[force][0m[0m), or
+
+    * (d) producing [3mb'[0m required forcing a hypothesis (see [30m[47m[force][0m[0m and
+      [30m[47m[case-split][0m[0m) that mentions a variable, either directly or in
+      the context in which it was forced.
 
   In all cases, the rewriter prints a [30m[47m\"rewrite-lambda-object\"[0m[0m warning
   when the rewritten body is different from the original one but the
   rewrite is rejected.  The warning message displays the before and
   after [30m[47mlambda[0m[0m objects, lists the rewrite rules used, and explains
-  which of the three conditions above was violated.  However, this
+  which of the four conditions above was violated.  However, this
   message is only printed once per [30m[47mlambda[0m[0m object per proof attempt
   because otherwise the presence of a [30m[47mlambda[0m[0m object that rewrites
   inappropriately will litter the output with repeated warnings.
@@ -133184,7 +133423,11 @@ What Happens After Rewriting a [30m[47mLambda[0m[0m Body
   perhaps better because it means all the ``usual'' rewriting is
   done, normalizing terms as expected.  Condition (c) can be
   addressed by using [30m[47mdefwarrant[0m[0m to issue a warrant for the offending
-  function symbol and enabling forcing (see [30m[47m[force][0m[0m).
+  function symbol and enabling forcing (see [30m[47m[force][0m[0m).  Condition (d)
+  prevents a forced hypothesis about the [30m[47mlambda[0m[0m formals from being
+  treated as a hypothesis about variables of the goal that have the
+  same names; disabling the rule with the forced hypothesis is
+  recommended.
 
   The warning message noted above can become annoying.  You may turn
   these warnings off with [30m[47m([0m[0m[30m[47m[toggle-inhibit-warning][0m[0m
@@ -163384,20 +163627,23 @@ Remarks
     ; explicitly (even though :hints is nil, which is the default).
     (verify-guards oddlp :hints nil)
 
-  If the guard or body of [30m[47mname[0m[0m include any quoted well-formed [30m[47mLAMBDA[0m[0m
-  objects, [30m[47mverify-guards[0m[0m include their proof obligations in those
-  generated for [30m[47mname[0m[0m.  Roughly speaking, the guard obligations for a
-  well-formed [30m[47mLAMBDA[0m[0m object are exactly those that would be generated
-  for a separately defined non-recursive function with the formals,
-  guard, and body of the [30m[47mLAMBDA[0m[0m object.  We discuss this further in
-  the ``Remarks on [30m[47mLAMBDA[0m[0m objects in defined functions'' below.  As a
-  non-logical side-effect of the successful verification of all the
-  proof obligations, all well-formed [30m[47mLAMBDA[0m[0m objects in the guard or
-  body of [30m[47mname[0m[0m (including [30m[47mname[0m[0m itself if it is a [30m[47mlambda$[0m[0m expression
-  or [30m[47mLAMBDA[0m[0m object) are added to the compiled lambda cache.  This
-  will speed up the execution of [30m[47mname[0m[0m in the evaluation theory when
-  those well-formed [30m[47mLAMBDA[0m[0m objects are [30m[47mapply$[0m[0md.  See
-  [30m[47m[print-cl-cache][0m[0m.
+  Every quoted [30m[47mLAMBDA[0m[0m object (including those created by [30m[47m[lambda$][0m[0m) in
+  the guard or body of [30m[47mname[0m[0m must be well-formed.  See
+  [30m[47m[well-formed-lambda-objectp][0m[0m.  The guard conditions for all those
+  quoted lambda objects will be among the guard conditions generated
+  for [30m[47mname[0m[0m.
+
+  Roughly speaking, the guard conditions for a well-formed [30m[47mLAMBDA[0m[0m
+  object are exactly those that would be generated for a separately
+  defined non-recursive function with the formals, guard, and body of
+  the [30m[47mLAMBDA[0m[0m object.  We discuss this further in the ``Remarks on
+  [30m[47mLAMBDA[0m[0m objects in defined functions'' below.  As a non-logical
+  side-effect of the successful verification of all the proof
+  obligations, all well-formed [30m[47mLAMBDA[0m[0m objects in the guard or body of
+  [30m[47mname[0m[0m (including [30m[47mname[0m[0m itself if it is a [30m[47mlambda$[0m[0m expression or [30m[47mLAMBDA[0m[0m
+  object) are added to the compiled lambda cache.  This will speed up
+  the execution of [30m[47mname[0m[0m in the evaluation theory when those
+  well-formed [30m[47mLAMBDA[0m[0m objects are [30m[47mapply$[0m[0md.  See [30m[47m[print-cl-cache][0m[0m.
 
   If [30m[47mname[0m[0m is a theorem or axiom name, [30m[47mverify-guards[0m[0m verifies the guards
   of the associated formula.  When a theorem has had its guards
@@ -163536,21 +163782,23 @@ Remarks
   functions it is necessary for the user to formulate the inductively
   provable properties before [guard] verification is attempted.
 
-  [31;1mRemarks on [30m[47mLAMBDA[0m[0m[31;1m objects in defined functions[0m.  The guard
-  obligations of a function, [30m[47mname[0m[0m, include the guard obligations of
-  every quoted well-formed [30m[47mLAMBDA[0m[0m object occurring in either the
-  guard or body of [30m[47mname[0m[0m.  We point this out because quoted
-  well-formed [30m[47mLAMBDA[0m[0m objects are, after all, just quoted constants
-  and no other quoted constant generates guard obligations!  Note
-  also that we collect [3mall[0m quoted well-formed [30m[47mLAMBDA[0m[0m objects, not
+  [31;1mRemarks on [30m[47mLAMBDA[0m[0m[31;1m objects in defined functions[0m.  When the guards
+  conditions for a defined function, [30m[47mname[0m[0m are verified, they will
+  include the guard conditions for every quoted [30m[47mLAMBDA[0m[0m object
+  occurring in either the guard or body of [30m[47mname[0m[0m.  All such objects
+  must be well-formed.
+
+  We make a point of mentioning quoted [30m[47mLAMBDA[0m[0m objects because they are,
+  after all, just quoted constants and no other quoted constant
+  generates guard obligations!  But quoted [30m[47mLAMBDA[0m[0m objects do!
+
+  Note also that we collect [3mall[0m quoted well-formed [30m[47mLAMBDA[0m[0m objects, not
   just the translations of [30m[47m[lambda$][0m[0m expressions and not just objects
-  in slots of [ilk] [30m[47m:FN[0m[0m.  (We do not actually expect the user to
-  write quoted well-formed [30m[47mLAMBDA[0m[0m objects in non-[30m[47m:FN[0m[0m slots -- it
-  can't be done with [30m[47mlambda$[0m[0m expressions -- but we collect them all
-  anyway.  If such a quoted constant is not guard verifiable, you
-  could always use so-called Bypass 1 of
-  [gratuitous-lambda-object-restrictions] and avoid quoting it.)  We
-  assume that when calls of [30m[47mname[0m[0m are executed some of those [30m[47mLAMBDA[0m[0m
+  in slots of [ilk] [30m[47m:FN[0m[0m.  We do not actually expect the user to write
+  quoted [30m[47mLAMBDA[0m[0m objects in non-[30m[47m:FN[0m[0m slots --- it can't be done with
+  [30m[47mlambda$[0m[0m expressions --- but we collect them all anyway.
+
+  We assume that when calls of [30m[47mname[0m[0m are executed some of those [30m[47mLAMBDA[0m[0m
   objects may reach [30m[47mapply$[0m[0m and be applied.  Those applications will
   be faster if the guards for the [30m[47mLAMBDA[0m[0ms are verified too.  The
   guard obligations of a quoted well-formed [30m[47mLAMBDA[0m[0m object are just
@@ -163560,16 +163808,40 @@ Remarks
   for [30m[47mname[0m[0m and all must be proved for [30m[47m(verify-guards name)[0m[0m to be
   successful.  If the guards of some [30m[47mLAMBDA[0m[0m object requires hints to
   prove, the hints may be supplied to [30m[47mverify-guards[0m[0m as you would for
-  any other failing guard obligation in [30m[47mname[0m[0m.  When successful, the
-  [30m[47mLAMBDA[0m[0m objects thus verified are added, behind the scenes, to the
-  compiled lambda cache (see [30m[47m[print-cl-cache][0m[0m) to speed up [30m[47mapply$[0m[0m in
-  the evaluation theory.
+  any other failing guard obligation in [30m[47mname[0m[0m.  Once the guards of a
+  well-formed [30m[47mLAMBDA[0m[0m object are verified the object is compiled and
+  stored in the compiled lambda cache (see [30m[47m[print-cl-cache][0m[0m) to speed
+  up [30m[47mapply$[0m[0m in the evaluation theory.
 
-  Since, in general, [30m[47mLAMBDA[0m[0m objects can be passed around or re-used in
-  different contexts, the guard obligations generated for a quoted
-  well-formed [30m[47mLAMBDA[0m[0m object occurring in [30m[47mname[0m[0m are entirely
-  independent of the guard on the [30m[47mname[0m[0m itself.  This is best
-  explained by example.
+  Ordinary list constants, like [30m[47m'(lambda mu nu xi omicron)[0m[0m, can be
+  mistaken for lambda objects!  So you need to know how to write them
+  so as not to fool [30m[47mverify-guards[0m[0m into trying to generate and prove
+  guards for them.  You might also wish experiment with [30m[47m[apply$][0m[0m by
+  mentioning quoted [30m[47mlambda[0m[0m-like constants that are not well-formed
+  (e.g., perhaps one references an undefined function) or are
+  well-formed but not guard verifiable.  To do so in a function that
+  is guard verifiable, use Bypass 1 of
+  [gratuitous-lambda-object-restrictions] to avoid quoting the
+  object.  Since the object is no longer recognizeable as a quoted
+  lambda expression, its guard conditions are not considered by
+  [30m[47mverify-guards[0m[0m.  However, if the object eventually reaches [30m[47m[apply$][0m[0m
+  and is well-formed by the time it is applied (e.g., the missing
+  definition has been admitted) its guard conditions will be
+  generated and a feeble attempt will be made to prove them with
+  [tau-system] reasoning.  When successful, the [30m[47mLAMBDA[0m[0m object thus
+  verified are added, behind the scenes, to the compiled lambda cache
+  (see [30m[47m[print-cl-cache][0m[0m).  However, those verified guard conditions
+  are not part of the [30m[47m[guard-theorem][0m[0m of [30m[47mname[0m[0m because they were not
+  proved during the verification of [30m[47mname[0m[0m's guards.  If [30m[47mapply$[0m[0m is
+  given an ill-formed [30m[47mlambda[0m[0m object its application is handled
+  axiomatically.
+
+  We now return to the subject of the guard conditions generated for a
+  well-formed [30m[47mLAMBDA[0m[0m object.  Since, in general, [30m[47mLAMBDA[0m[0m objects can
+  be passed around or re-used in different contexts, the guard
+  obligations generated for a quoted well-formed [30m[47mLAMBDA[0m[0m object
+  occurring in [30m[47mname[0m[0m are entirely independent of the guard on the [30m[47mname[0m[0m
+  itself.  This is best explained by example.
 
   In the [30m[47mdefun[0m[0m below, which contains a [30m[47mlambda$[0m[0m expression in its body,
   we assume each function has the guard shown below:

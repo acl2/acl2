@@ -1,5 +1,9 @@
 {
   "16.0.0": {
+    "ArabicShaping.txt": {
+      "sha256": "764f420cedfc8b43d9fec251c957a5d55fc45d40f6573f162990ed1dce7e36e0",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/ArabicShaping.txt"
+    },
     "BidiBrackets.txt": {
       "sha256": "b8f32554c6f658821fb0ee742d21c5b1f2086b9bf13071fed04894b022f93d67",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/BidiBrackets.txt"
@@ -72,6 +76,10 @@
       "sha256": "53d614508e2a0b2305a8aa21cd60d993de9326cdf65993660dfcce4503548583",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/PropList.txt"
     },
+    "PropertyAliases.txt": {
+      "sha256": "33a9f2266ad6b8e8de05c0ea3dfac411ac62cf8839ff1c94057471e4c5f6a2b3",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/PropertyAliases.txt"
+    },
     "PropertyValueAliases.txt": {
       "sha256": "440fd3e5460b9bfe31da67b6f923992e1989d31fe2ed91e091c4b8f8e2620bf9",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/PropertyValueAliases.txt"
@@ -96,6 +104,10 @@
       "sha256": "ff58e5823bd095166564a006e47d111130813dcf8bf234ef79fa51a870edb48f",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/UnicodeData.txt"
     },
+    "VerticalOrientation.txt": {
+      "sha256": "24ac1474554eb55c85ace5c16d551535a8c52cdc2f4c13cf68c3839214339bbe",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/VerticalOrientation.txt"
+    },
     "auxiliary/GraphemeBreakProperty.txt": {
       "sha256": "c29360bd6f7132811d701d29069541e827eb44bfc4c8fbde8c370d6982689dc1",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/auxiliary/GraphemeBreakProperty.txt"
@@ -103,6 +115,18 @@
     "auxiliary/GraphemeBreakTest.txt": {
       "sha256": "ee2b9354d270ac061b29f09662cafea06341d77e704b8cc6bd72aaeeda363cb5",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/auxiliary/GraphemeBreakTest.txt"
+    },
+    "auxiliary/LineBreakTest.txt": {
+      "sha256": "910759a611a479f37df4f535d2e64d7589be3c5ac5f7491cf1fb4fa4cdb211e9",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/auxiliary/LineBreakTest.txt"
+    },
+    "auxiliary/SentenceBreakProperty.txt": {
+      "sha256": "20aab5eca3842c7a27cc6756d74488a4a5f744c8dca2948ec1128f26a60d1f79",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/auxiliary/SentenceBreakProperty.txt"
+    },
+    "auxiliary/SentenceBreakTest.txt": {
+      "sha256": "0aef84034ee1789eb71021454fac384e83080b05922272d63cf297f4bf08150e",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/auxiliary/SentenceBreakTest.txt"
     },
     "auxiliary/WordBreakProperty.txt": {
       "sha256": "476464e71a4b7b779b8ba7c5671f4338fea77da8e6b6b05fb82b3fdd14603779",
@@ -156,6 +180,14 @@
       "sha256": "00b43cc5c9b86a834f82389c4537f103e652821387daa556f0bd220f6c23007e",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/extracted/DerivedNumericValues.txt"
     },
+    "idna/IdnaMappingTable.txt": {
+      "sha256": "6db2ef4ed35f3b3de74ebc2e00404a9607f76d499f576b8d4043cf14f1ed175c",
+      "url": "https://www.unicode.org/Public/idna/16.0.0/IdnaMappingTable.txt"
+    },
+    "idna/IdnaTestV2.txt": {
+      "sha256": "ffcf59f6e97d765caa5ac8315e9511ba3b42955a554cbc431e4c016f20d25ca9",
+      "url": "https://www.unicode.org/Public/idna/16.0.0/IdnaTestV2.txt"
+    },
     "security/IdentifierStatus.txt": {
       "sha256": "c6108ca140e054b55a5b0378e7ebed8b1ef0e846251f6195361bc9af8ffc61b1",
       "url": "https://www.unicode.org/Public/security/16.0.0/IdentifierStatus.txt"
@@ -168,9 +200,21 @@
       "sha256": "95bd0aad6dced5ebc63436f459c06ab21a8d107cd842fb57f5c3a1e91bca8611",
       "url": "https://www.unicode.org/Public/security/16.0.0/confusables.txt"
     },
+    "uca/CollationTest.zip": {
+      "sha256": "f5fbccf67524737471b6c35c6f795e4f6de49c8c6101444c48bd57bd560bb817",
+      "url": "https://www.unicode.org/Public/UCA/16.0.0/CollationTest.zip"
+    },
+    "uca/allkeys.txt": {
+      "sha256": "7b47769f4a95615ada83b6812dea1d2a76d74580b1e4d7af48d383eb902017f0",
+      "url": "https://www.unicode.org/Public/UCA/16.0.0/allkeys.txt"
+    },
     "uts51/emoji-sequences.txt": {
       "sha256": "3fe3c77e72e8f26df302dc7d99b106c5d08fd808ef7246fb5d4502d659fe659c",
       "url": "https://www.unicode.org/Public/emoji/16.0/emoji-sequences.txt"
+    },
+    "uts51/emoji-test.txt": {
+      "sha256": "24f0c534e86cf142e2496953e8f0e46a3e702392911eddcd29c6cced85139697",
+      "url": "https://www.unicode.org/Public/emoji/16.0/emoji-test.txt"
     },
     "uts51/emoji-zwj-sequences.txt": {
       "sha256": "9423ec235474356f970a696506737e2d5d65453a67f45df66b8bbe920c3fab83",
@@ -178,6 +222,10 @@
     }
   },
   "17.0.0": {
+    "ArabicShaping.txt": {
+      "sha256": "39afa01e680e27d0fd10b67a9b27be13fbaa3d0efecfb5be45991de9a0d267d0",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/ArabicShaping.txt"
+    },
     "BidiBrackets.txt": {
       "sha256": "dadbaf38a0d0246e5b805bf8725cb81b7c621f93d030595635f5ba2c2f179428",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/BidiBrackets.txt"
@@ -250,6 +298,10 @@
       "sha256": "130dcddcaadaf071008bdfce1e7743e04fdfbc910886f017d9f9ac931d8c64dd",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/PropList.txt"
     },
+    "PropertyAliases.txt": {
+      "sha256": "4441f573caf952ffece1d7c892e7715bd7136dfc26f96eb6f268bf1e474715fb",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/PropertyAliases.txt"
+    },
     "PropertyValueAliases.txt": {
       "sha256": "64e9a5f76f7a1e8b5a47d6a1f9a26522a251208f5276bdfa1559dac7cf2e827a",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/PropertyValueAliases.txt"
@@ -274,6 +326,10 @@
       "sha256": "2e1efc1dcb59c575eedf5ccae60f95229f706ee6d031835247d843c11d96470c",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/UnicodeData.txt"
     },
+    "VerticalOrientation.txt": {
+      "sha256": "dcef09c3fb24d356b042569c328ec341efc5b53447700d799f2fb4834c3cd3cd",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/VerticalOrientation.txt"
+    },
     "auxiliary/GraphemeBreakProperty.txt": {
       "sha256": "d6b51d1d2ae5c33b451b7ed994b48f1f4dc62b2272a5831e7fd418514a6bae89",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/auxiliary/GraphemeBreakProperty.txt"
@@ -281,6 +337,18 @@
     "auxiliary/GraphemeBreakTest.txt": {
       "sha256": "e2d134d2c52919bace503ebb6a551c1855fe1a1faec18478c78fff254a1793ec",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/auxiliary/GraphemeBreakTest.txt"
+    },
+    "auxiliary/LineBreakTest.txt": {
+      "sha256": "e69884e0dde6a8724873f885d68c52dc14518abf9ae4ca9e2283b8773db3b752",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/auxiliary/LineBreakTest.txt"
+    },
+    "auxiliary/SentenceBreakProperty.txt": {
+      "sha256": "871c0c985ad95125e25b302414065a10839d068970bceb383ecec138f22a0a18",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/auxiliary/SentenceBreakProperty.txt"
+    },
+    "auxiliary/SentenceBreakTest.txt": {
+      "sha256": "12cb47d028ded0c1cb8a28558f95479cbcd24559c46977015c82f3b50a1cc6e4",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/auxiliary/SentenceBreakTest.txt"
     },
     "auxiliary/WordBreakProperty.txt": {
       "sha256": "72274cac1e6b919507db35655c3e175aa27274668a1ece95c28d2069f2ad9852",
@@ -334,6 +402,14 @@
       "sha256": "139b976bdc288be01c80f018523da769cf2845109b5a7f0f8a432db64bfedcfa",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/extracted/DerivedNumericValues.txt"
     },
+    "idna/IdnaMappingTable.txt": {
+      "sha256": "87f05505dc026fdb2bff16132bdc68a8014675836882a9a2b1844540ad3be382",
+      "url": "https://www.unicode.org/Public/17.0.0/idna/IdnaMappingTable.txt"
+    },
+    "idna/IdnaTestV2.txt": {
+      "sha256": "beb5d0be20e896189b03209a82fdc34f06351502bbd4b8e2523583fc2954d9cf",
+      "url": "https://www.unicode.org/Public/17.0.0/idna/IdnaTestV2.txt"
+    },
     "security/IdentifierStatus.txt": {
       "sha256": "617228a16da13850bf8af28b6cd08f5e9b6595d2eb60404fe6eee2c85b4e4a35",
       "url": "https://www.unicode.org/Public/17.0.0/security/IdentifierStatus.txt"
@@ -346,9 +422,21 @@
       "sha256": "091c7f82fc39ef208faf8f94d29c244de99254675e09de163160c810d13ef22a",
       "url": "https://www.unicode.org/Public/17.0.0/security/confusables.txt"
     },
+    "uca/CollationTest.zip": {
+      "sha256": "9ba92cb7627c2d09ba537dc2035d006f44f0cafb4e2198f147897fdd9d71bb10",
+      "url": "https://www.unicode.org/Public/17.0.0/uca/CollationTest.zip"
+    },
+    "uca/allkeys.txt": {
+      "sha256": "2503d09367c2639a4fb8fd55e81aaacb0d9fb4ea26600333329bd12456b99ecd",
+      "url": "https://www.unicode.org/Public/17.0.0/uca/allkeys.txt"
+    },
     "uts51/emoji-sequences.txt": {
       "sha256": "12cc8267dc33cbd11ed32bcf6fc5dc2ad9c7a77bae1bdfba2f41b1b9b3ead8dd",
       "url": "https://www.unicode.org/Public/17.0.0/emoji/emoji-sequences.txt"
+    },
+    "uts51/emoji-test.txt": {
+      "sha256": "1d8a944f88d7952f7ef7c5167fef3c67995bcae24543949710231b03a201acda",
+      "url": "https://www.unicode.org/Public/17.0.0/emoji/emoji-test.txt"
     },
     "uts51/emoji-zwj-sequences.txt": {
       "sha256": "5b25441daed2322b068c5e70cda522946a4f0274df864445a1965a92e5fc5cad",
@@ -356,6 +444,10 @@
     }
   },
   "18.0.0": {
+    "ArabicShaping.txt": {
+      "sha256": "8ccde4ebd070500a68e8bcb9d5514522fb0bebe57b9ebad3ff925b8e1e669f83",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/ArabicShaping.txt"
+    },
     "BidiBrackets.txt": {
       "sha256": "4b3b62e4a14b84ee752808c810c602534921c09a4a1bf78cfbee566d66c125b3",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/BidiBrackets.txt"
@@ -428,6 +520,10 @@
       "sha256": "f438f532e8737bb8a2702126cdf9c4af5e357c58c7acf9d9eb2fc7c1a1d955d6",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/PropList.txt"
     },
+    "PropertyAliases.txt": {
+      "sha256": "83b8df695f9da543dba02b0be2b8bd72f0b52836ad264be113c6d285021ef025",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/PropertyAliases.txt"
+    },
     "PropertyValueAliases.txt": {
       "sha256": "06c4c8eaf7b0bf34abe73b113da1215bd784ac254d4c223600b90267caa4bbbd",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/PropertyValueAliases.txt"
@@ -452,6 +548,10 @@
       "sha256": "0736451de439ae7baf1425136617da495e09ee5afbe6e394374db7009ea08950",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/UnicodeData.txt"
     },
+    "VerticalOrientation.txt": {
+      "sha256": "0803e09669d7aa7137de678e55b848bd418c6632694fa1b05f0b40941103c748",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/VerticalOrientation.txt"
+    },
     "auxiliary/GraphemeBreakProperty.txt": {
       "sha256": "0839dcb79e4ac639ecd538b1abf7c9d22e3f9dd265b7e182d33627aa4d75b45a",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/auxiliary/GraphemeBreakProperty.txt"
@@ -459,6 +559,18 @@
     "auxiliary/GraphemeBreakTest.txt": {
       "sha256": "b0cf047ee94485bbdc846de2b902f5f8a815f6b674f9d04223cddadd91c9df31",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/auxiliary/GraphemeBreakTest.txt"
+    },
+    "auxiliary/LineBreakTest.txt": {
+      "sha256": "fd9ff9eca411080085b41471bba79ae19d9db2e16924f9770b8509f1affd3f95",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/auxiliary/LineBreakTest.txt"
+    },
+    "auxiliary/SentenceBreakProperty.txt": {
+      "sha256": "0ac10c9d6dca3b33ac695ff0968f26356465a51626950c463b3dce8fa07e61cc",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/auxiliary/SentenceBreakProperty.txt"
+    },
+    "auxiliary/SentenceBreakTest.txt": {
+      "sha256": "84ca7516e7bd1203ab7e8d888ae77f0a0af0a254d10e09a2847000588848885c",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/auxiliary/SentenceBreakTest.txt"
     },
     "auxiliary/WordBreakProperty.txt": {
       "sha256": "8dbfa17063e11084201f33c3e76d485d3b9166930c71db8e39ed1c9234171aec",
@@ -512,6 +624,14 @@
       "sha256": "c84f084f83ec6852e1db6e7ef15f340a3af2df8cf0c386ac0d076c2cebd189e6",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/extracted/DerivedNumericValues.txt"
     },
+    "idna/IdnaMappingTable.txt": {
+      "sha256": "a03b1eb38032268c696406a83f0972d6a815acd2c8d4151d42ec0fda70ffced1",
+      "url": "https://www.unicode.org/Public/18.0.0/idna/IdnaMappingTable.txt"
+    },
+    "idna/IdnaTestV2.txt": {
+      "sha256": "0236b75c5b20dfd857b3b5cf75509887959d6ab00d6c7bda9b7dc3df518c1fde",
+      "url": "https://www.unicode.org/Public/18.0.0/idna/IdnaTestV2.txt"
+    },
     "security/IdentifierStatus.txt": {
       "sha256": "5863c7d99ca18f213c41c7318aa5528bebfb6d32ec0f1d5944e37192c119aebd",
       "url": "https://www.unicode.org/Public/18.0.0/security/IdentifierStatus.txt"
@@ -524,9 +644,21 @@
       "sha256": "6ed3ee967c9dfdf6677d563c9985182fbc50a2efb7d6059cd57b2e2ce18f5b92",
       "url": "https://www.unicode.org/Public/18.0.0/security/confusables.txt"
     },
+    "uca/CollationTest.zip": {
+      "sha256": "02af87f32b787fef873eaa9a279420f41c6ea58caa15ed95821e911fc91bf662",
+      "url": "https://www.unicode.org/Public/18.0.0/uca/CollationTest.zip"
+    },
+    "uca/allkeys.txt": {
+      "sha256": "9b7539f54715e9b9f6686eee87fd846185e689eef7f182ac23fd5eae1eca5814",
+      "url": "https://www.unicode.org/Public/18.0.0/uca/allkeys.txt"
+    },
     "uts51/emoji-sequences.txt": {
       "sha256": "1823dce71f3dd9cb0ad1976797baee4ffbdc1909756f43af8ce4c57f732843a4",
       "url": "https://www.unicode.org/Public/18.0.0/emoji/emoji-sequences.txt"
+    },
+    "uts51/emoji-test.txt": {
+      "sha256": "8f3735cda1f92a779d78af67cf86066bb1f07143dc22f2ac29394d9bc57ab21a",
+      "url": "https://www.unicode.org/Public/18.0.0/emoji/emoji-test.txt"
     },
     "uts51/emoji-zwj-sequences.txt": {
       "sha256": "f61b5213bdf85a57741a9f903cb38d0f39a3d13be6ff4aca3b39857e859a9191",

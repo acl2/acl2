@@ -284,7 +284,7 @@
   ;; The real one byte nop opcode is encoded 0x90, which is
   ;; XCHG eax, eax. This is used for nopping out opcodes in inst-listing.lisp
 
-  :parents (two-byte-opcodes)
+  :parents (one-byte-opcodes)
 
   :guard-hints (("Goal" :in-theory (e/d (riml08 riml32) ())))
 

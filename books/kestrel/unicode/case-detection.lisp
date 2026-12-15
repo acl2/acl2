@@ -51,7 +51,8 @@
      [Unicode, Section 3.13.4, D142].
      The definitions use the NFD
      because converting the case of a string in NFD
-     character by character gives a string in NFD.")
+     character by character gives a string in NFD.
+     These predicates of strings are in @(see string-case-detection).")
    (xdoc::p
     "For each definition there is a property of code points.
      @('Changes_When_Lowercased') holds for a code point C

@@ -24,8 +24,8 @@
 ;; LONG-BYTES is the number of bytes of longs (default 8).
 ;; LLONG-BYTES is the number of bytes of long longs (default 8).
 ;; PLAIN-CHAR-SIGNEDP is T if plain chars are signed, else NIL (the default).
-;; STRICT-MERGE is NIL to accept identifiers with external linkage
-;; declared with incompatible types in different units, else T (the default).
+;; STRICT-TYPES is NIL to accept incompatible types
+;; where a composite type is constructed, else T (the default).
 ;; KEEP-GOING is T to continue past a failing unit, else NIL (the default).
 ;; Optional COND may be over variables AST.
 
@@ -36,7 +36,7 @@
     :long-bytes
     :llong-bytes
     :plain-char-signedp
-    :strict-merge
+    :strict-types
     :keep-going
     :cond))
 
@@ -47,7 +47,7 @@
     :long-bytes
     :llong-bytes
     :plain-char-signedp
-    :strict-merge
+    :strict-types
     :cond))
 
 (define make-dummy-filepath-filedata-map ((filepath-names string-listp) input)
@@ -88,7 +88,7 @@
        (plain-char-signedp (cdr (assoc-eq :plain-char-signedp options)))
        (dialect (or (cdr (assoc-eq :dialect options))
                     '(c::make-dialect :std (c::standard-c17))))
-       (strict-merge (b* ((option (assoc-eq :strict-merge options)))
+       (strict-types (b* ((option (assoc-eq :strict-types options)))
                        (if option (cdr option) t)))
        (keep-going (cdr (assoc-eq :keep-going options)))
        (cond (cdr (assoc-eq :cond options)))
@@ -113,7 +113,7 @@
             ((mv erp1 ast) (parse-fileset ',fileset ,dialect t ,keep-going))
             ((mv erp2 ast) (dimb-trans-ensemble ast ienv ,keep-going))
             ((mv erp3 ?ast)
-             (valid-trans-ensemble ast ienv ,strict-merge ,keep-going)))
+             (valid-trans-ensemble ast ienv ,strict-types ,keep-going)))
          (cond (erp1 (cw "~%PARSER ERROR: ~@0~%" erp1))
                (erp2 (cw "~%DISAMBIGUATOR ERROR: ~@0~%" erp2))
                (erp3 (cw "~%VALIDATOR ERROR: ~@0~%" erp3))
@@ -135,7 +135,7 @@
        (plain-char-signedp (cdr (assoc-eq :plain-char-signedp options)))
        (dialect (or (cdr (assoc-eq :dialect options))
                     '(c::make-dialect :std (c::standard-c17))))
-       (strict-merge (b* ((option (assoc-eq :strict-merge options)))
+       (strict-types (b* ((option (assoc-eq :strict-types options)))
                        (if option (cdr option) t)))
        (bool-bytes 1)
        (float-bytes 4)
@@ -158,7 +158,7 @@
             ((mv erp1 ast) (parse-fileset ',fileset ,dialect t nil))
             ((mv erp2 ast) (dimb-trans-ensemble ast ienv nil))
             ((mv erp3 ?ast)
-             (valid-trans-ensemble ast ienv ,strict-merge nil)))
+             (valid-trans-ensemble ast ienv ,strict-types nil)))
          (cond (erp1 (not (cw "~%PARSER ERROR: ~@0~%" erp1)))
                (erp2 (not (cw "~%DISAMBIGUATOR ERROR: ~@0~%" erp2)))
                (erp3 (not (cw "~%VALIDATOR ERROR: ~@0~%" erp3)))
@@ -2952,7 +2952,7 @@ extern struct s x;
 extern struct s x;
 ")
 
-;; Without a strict merge,
+;; Without strict types,
 ;; incompatible types across translation units are accepted.
 (test-valid
  "struct s { int a; int *p; };
@@ -2961,9 +2961,9 @@ extern struct s x;
  "struct s { int a; float *p; };
 extern struct s x;
 "
- :strict-merge nil)
+ :strict-types nil)
 
-;; With a strict merge, they are rejected.
+;; With strict types, they are rejected.
 (test-valid-fail
  "struct s { int a; int *p; };
 extern struct s x;
@@ -2972,12 +2972,107 @@ extern struct s x;
 extern struct s x;
 ")
 
-;; Conflicts within a translation unit are still rejected.
-(test-valid-fail
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; Incompatible types within a translation unit.
+
+;; Without strict types,
+;; incompatible types are accepted where a composite type is constructed.
+;; With strict types, they are rejected.
+
+;; Redeclaration in the same scope [C17:6.7/4].
+(test-valid
  "extern int a[10];
 extern int a[20];
 "
- :strict-merge nil)
+ :strict-types nil)
+
+(test-valid-fail
+ "extern int a[10];
+extern int a[20];
+")
+
+;; Redeclaration of an identifier declared in a block [C17:6.2.7/2].
+(test-valid
+ "void f(void) {
+  extern int x;
+}
+float x;
+"
+ :strict-types nil)
+
+(test-valid-fail
+ "void f(void) {
+  extern int x;
+}
+float x;
+")
+
+;; Definition of a function declared before [C17:6.7/4].
+(test-valid
+ "int f(int);
+int f(float a) { return 0; }
+"
+ :strict-types nil)
+
+(test-valid-fail
+ "int f(int);
+int f(float a) { return 0; }
+")
+
+;; Structure operands of a conditional expression [C17:6.5.15/3].
+(test-valid
+ "struct s { int a; };
+struct t { int a; };
+void f(int c, struct s x, struct t y) {
+  c ? x : y;
+}
+"
+ :strict-types nil)
+
+(test-valid-fail
+ "struct s { int a; };
+struct t { int a; };
+void f(int c, struct s x, struct t y) {
+  c ? x : y;
+}
+")
+
+;; Pointer operands of a conditional expression [C17:6.5.15/3].
+(test-valid
+ "void f(int c, int *p, float *q) {
+  c ? p : q;
+}
+"
+ :strict-types nil)
+
+(test-valid-fail
+ "void f(int c, int *p, float *q) {
+  c ? p : q;
+}
+")
+
+;; Without strict types, a conflicting part is accepted
+;; where its type must have a property, such as being arithmetic,
+;; which the contradiction type has vacuously,
+;; but rejected where its type must be compatible with another type.
+(test-valid
+ "int x;
+float x;
+void f(void) {
+  x + 1;
+}
+"
+ :strict-types nil)
+
+(test-valid-fail
+ "int x;
+float x;
+void f(void) {
+  int *p = &x;
+}
+"
+ :strict-types nil)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

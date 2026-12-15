@@ -19,8 +19,10 @@ edition (the driver writes :ok, or the name of a check that fails);
 it rejects it when the driver writes :lex, :unbal, :parse, or
 :reserved.
 An input on which the parser returns a tree that fails a check of the
-specification (:glue, :grammatical, :reparse, or :derivation) is
-reported whatever rustc does: there should be none.
+specification (:glue, :grammatical, :reparse, or :derivation),
+or that the printers do not print (:print, or :print-tokens for the
+tokens of the input), is reported whatever rustc does: there should be
+none.
 Prints the totals, then the disagreements grouped by kind, known gap,
 and rustc's first error, with a few examples each; --out also writes
 all of them as JSON.
@@ -65,7 +67,8 @@ def known_gaps(place, text):
 
 
 REJECTED = (':LEX', ':UNBAL', ':PARSE', ':RESERVED')
-CHECKS = (':GLUE', ':GRAMMATICAL', ':REPARSE', ':DERIVATION')
+CHECKS = (':GLUE', ':GRAMMATICAL', ':REPARSE', ':DERIVATION',
+          ':PRINT', ':PRINT-TOKENS')
 
 
 def compare(ours, r):

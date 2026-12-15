@@ -1,0 +1,34 @@
+# Unicode Library
+#
+# Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+#
+# License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+#
+# Author: Eric McCarthy (bendyarm on GitHub)
+
+# The crate of ICU4X for segmentation, at the version
+# whose data are for Unicode 17.0.0.
+#
+#   icu_segmenter 2.3.0   with icu_segmenter_data 2.3.0
+#
+# The feature unstable gives the constructor of the line segmenter
+# that follows the rules of the version of Unicode of the data.
+# The program checks which version that is (see ../src/main.rs).
+
+[package]
+name = "icu4x-lines-v17-0-0"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "lines"
+path = "../src/main.rs"
+
+[dependencies]
+icu_segmenter = { version = "=2.3.0", features = ["unstable"] }
+icu_segmenter_data = "=2.3.0"
+
+[profile.release]
+debug-assertions = true
+overflow-checks = true

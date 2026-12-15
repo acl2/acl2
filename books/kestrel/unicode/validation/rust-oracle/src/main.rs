@@ -67,6 +67,29 @@
 //! ../../../right-to-left-free.lisp recognizes is displayed, in a
 //! paragraph from left to right, in the order in which it is stored.
 //! See the function display_order.
+//!
+//! The sixth form, which needs unicode-bidi, writes how that crate
+//! resolves random strings, for comparison with the functions
+//! BIDI-PARAGRAPH-EMBEDDING-LEVEL, BIDI-LEVELS and BIDI-DISPLAY-ORDER of the
+//! ACL2 library by ../compare-bidi-levels.lisp:
+//!
+//!     oracle VERSION bidi-cases SEED COUNT MAX-LENGTH [kept] > FILE
+//!
+//! SEED is the seed of the random numbers, COUNT the number of strings,
+//! and MAX-LENGTH the greatest length of a string.  The strings are made of
+//! the 35 characters of the alphabet of ../icu-display.py; with `kept`,
+//! they have none of the characters that rule X9 removes.  Each string is
+//! in a paragraph from left to right, from right to left, or with the
+//! direction of its first strong character.  The output is one Lisp
+//! object, a list of cases
+//!
+//!     (DIRECTION (CODE-POINT ...) PARAGRAPH-LEVEL (LEVEL ...) (POSITION ...))
+//!
+//! where DIRECTION is :ltr, :rtl or :fs, the levels are those of
+//! reordered_levels_per_char, which applies rule L1, with nil for the
+//! characters that rule X9 removes, and the positions are the order of
+//! display of the other characters, which reorder_visual (rule L2) gives
+//! from their levels.
 
 use std::io::{self, BufRead, BufWriter, Write};
 use unicode_normalization::char::{canonical_combining_class, compose};
@@ -79,7 +102,8 @@ const USAGE: &str = "usage: oracle VERSION code-points \
                      | oracle VERSION pairs FILE \
                      | oracle VERSION stream-safe FILE \
                      | oracle VERSION quick-check FILE \
-                     | oracle VERSION display-order";
+                     | oracle VERSION display-order \
+                     | oracle VERSION bidi-cases SEED COUNT MAX-LENGTH [kept]";
 
 fn die(message: &str) -> ! {
     eprintln!("oracle: error: {message}");
@@ -755,6 +779,126 @@ fn display_order() -> bool {
     ok
 }
 
+/// The characters of the strings of the sixth form: those of the alphabet
+/// of ../icu-display.py, characters of the classes that the algorithm
+/// tells apart, whose properties are the same in the versions of Unicode
+/// since 6.3.
+#[cfg(feature = "have-unicode-bidi")]
+const BIDI_CASES_ALPHABET: [char; 35] = [
+    'a', 'b', // L
+    '1', '2', // EN
+    ' ', // WS
+    '(', ')', '[', ']', // ON, paired brackets
+    '<', '>', '\u{AB}', // ON, mirrored, not brackets
+    '!', // ON
+    ',', '+', '$', // CS, ES, ET
+    '\t', // S
+    '\u{5D0}', '\u{5D1}', // R
+    '\u{627}', // AL
+    '\u{661}', // AN
+    '\u{301}', '\u{5B0}', // NSM
+    '\u{202A}', '\u{202B}', '\u{202C}', // LRE RLE PDF
+    '\u{202D}', '\u{202E}', // LRO RLO
+    '\u{2066}', '\u{2067}', '\u{2068}', '\u{2069}', // LRI RLI FSI PDI
+    '\u{200E}', '\u{200F}', // L and R: the two marks
+    '\u{200D}', // BN
+];
+
+/// The random numbers of the sixth form: SplitMix64, which gives the same
+/// numbers for the same seed on every machine.
+#[cfg(feature = "have-unicode-bidi")]
+struct SplitMix64(u64);
+
+#[cfg(feature = "have-unicode-bidi")]
+impl SplitMix64 {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+
+    /// A number from 0 to N - 1.
+    fn below(&mut self, n: usize) -> usize {
+        (self.next() % n as u64) as usize
+    }
+}
+
+/// Write how unicode-bidi resolves random short strings, as test cases
+/// for the functions bidi-paragraph-embedding-level, bidi-levels and
+/// bidi-display-order of the ACL2 library: see the top of this file.
+#[cfg(feature = "have-unicode-bidi")]
+fn bidi_cases(
+    out: &mut impl Write,
+    seed: u64,
+    count: u64,
+    max_length: usize,
+    kept: bool,
+) -> io::Result<()> {
+    use unicode_bidi::BidiClass::*;
+    use unicode_bidi::{Level, ParagraphBidiInfo};
+    // The characters that rule X9 removes.
+    let removed = |c: char| {
+        matches!(
+            unicode_bidi::bidi_class(c),
+            RLE | LRE | RLO | LRO | PDF | BN
+        )
+    };
+    let alphabet: Vec<char> = BIDI_CASES_ALPHABET
+        .iter()
+        .copied()
+        .filter(|&c| !(kept && removed(c)))
+        .collect();
+    let directions = [
+        (Some(Level::ltr()), ":ltr"),
+        (Some(Level::rtl()), ":rtl"),
+        (None, ":fs"),
+    ];
+    let mut random = SplitMix64(seed);
+    writeln!(out, "(")?;
+    for _ in 0..count {
+        let length = 1 + random.below(max_length);
+        let chars: Vec<char> = (0..length)
+            .map(|_| alphabet[random.below(alphabet.len())])
+            .collect();
+        let (level, direction) = directions[random.below(directions.len())];
+        let text: String = chars.iter().collect();
+        let info = ParagraphBidiInfo::new(&text, level);
+        let levels = info.reordered_levels_per_char(0..text.len());
+        let positions: Vec<usize> =
+            (0..chars.len()).filter(|&i| !removed(chars[i])).collect();
+        let kept_levels: Vec<Level> =
+            positions.iter().map(|&i| levels[i]).collect();
+        let order: Vec<usize> = ParagraphBidiInfo::reorder_visual(&kept_levels)
+            .into_iter()
+            .map(|k| positions[k])
+            .collect();
+        let show_levels: Vec<String> = (0..chars.len())
+            .map(|i| {
+                if removed(chars[i]) {
+                    "nil".to_string()
+                } else {
+                    levels[i].number().to_string()
+                }
+            })
+            .collect();
+        writeln!(
+            out,
+            "({direction} ({}) {} ({}) ({}))",
+            join(chars.iter().copied()),
+            info.paragraph_level.number(),
+            show_levels.join(" "),
+            order
+                .iter()
+                .map(|p| p.to_string())
+                .collect::<Vec<_>>()
+                .join(" ")
+        )?;
+    }
+    writeln!(out, ")")
+}
+
 fn main() -> io::Result<()> {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 3 {
@@ -834,6 +978,30 @@ fn main() -> io::Result<()> {
                 std::process::exit(1);
             }
             Ok(())
+        }
+        #[cfg(feature = "have-unicode-bidi")]
+        ("bidi-cases", 6) | ("bidi-cases", 7) => {
+            let number =
+                |s: &str| -> u64 { s.parse().unwrap_or_else(|_| die(USAGE)) };
+            let kept = match args.get(6).map(String::as_str) {
+                None => false,
+                Some("kept") => true,
+                Some(_) => die(USAGE),
+            };
+            let max_length = number(&args[5]) as usize;
+            if max_length == 0 {
+                die(USAGE);
+            }
+            let stdout = io::stdout();
+            let mut out = BufWriter::new(stdout.lock());
+            bidi_cases(
+                &mut out,
+                number(&args[3]),
+                number(&args[4]),
+                max_length,
+                kept,
+            )?;
+            out.flush()
         }
         _ => die(USAGE),
     }

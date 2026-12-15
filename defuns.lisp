@@ -4282,25 +4282,50 @@
 ; about how not all names have been defined in wrld.
 
   (cond ((null names) (value-cmp nil))
-        (t (let* ((fns (set-difference-eq
-                        (all-fnnames1-exec
-                         t ; list of terms (all-fnnames-exec (car terms))
-                         (cons (car terms)
-                               (if (global-val 'boot-strap-flg wrld)
-                                   nil
-                                   (collect-guards-and-bodies
-                                    (collect-certain-lambda-objects
-                                     :well-formed
-                                     (car terms)
-                                     wrld
-                                     nil))))
-                         (if (global-val 'boot-strap-flg wrld)
-                             nil
-                             (all-fnnames! nil :inside nil
-                                           (car terms)
-                                           nil wrld nil)))
-                        names0))
-                  (bad (collect-non-common-lisp-compliants fns wrld)))
+        (t (let* ((all-lambdas
+                   (collect-certain-lambda-objects
+                    :all
+                    (car terms)
+                    wrld
+                    nil))
+                  (well-formed-lambdas
+                   (collect-certain-lambda-objects
+                    :well-formed
+                    (car terms)
+                    wrld
+                    nil))
+                  (bad-lambdas
+                   (if (global-val 'boot-strap-flg wrld)
+                       nil
+                       (set-difference-equal all-lambdas
+                                             well-formed-lambdas))))
+             (cond
+              (bad-lambdas
+               (er-cmp ctx
+                       "The ~@0 for ~x1 contains one or more ill-formed ~
+                        lambdas, namely, ~&2.  Guard verification requires ~
+                        that all lambda objects be well-formed.  See :DOC ~
+                        verify-guards."
+                       str (car names) bad-lambdas))
+              (t
+
+; We now know that all-lambdas are well-formed.
+
+               (let*
+                   ((fns (set-difference-eq
+                          (all-fnnames1-exec
+                           t ; list of terms (all-fnnames-exec (car terms))
+                           (cons (car terms)
+                                 (if (global-val 'boot-strap-flg wrld)
+                                     nil
+                                     (collect-guards-and-bodies all-lambdas)))
+                           (if (global-val 'boot-strap-flg wrld)
+                               nil
+                               (all-fnnames! nil :inside nil
+                                             (car terms)
+                                             nil wrld nil)))
+                          names0))
+                    (bad (collect-non-common-lisp-compliants fns wrld)))
              (cond
               (bad
                (er-cmp ctx "The ~@0 for ~x1 calls the function~#2~[ ~&2~/s ~
@@ -4327,7 +4352,7 @@
                              str (car names) unwarranteds))
                     (t (chk-common-lisp-compliant-subfunctions-cmp
                         names0 (cdr names) (cdr terms)
-                        wrld str ctx))))))))))
+                        wrld str ctx)))))))))))))
 
 (defun chk-common-lisp-compliant-subfunctions (names0 names terms wrld str ctx
                                                       state)
@@ -9178,15 +9203,51 @@
                        (car lst))
                  (raw-lambda$s-to-lambdas (cdr lst))))))
 
+(defun lambda$-translates-for-execution-p (key val wrld state)
+
+; Key is a lambda$ expression and val is a lambda object.  We return t when key
+; translates to val for execution, i.e., with stobjs-out (nil), as for a
+; lambda$ in the body of an executable defun and as checked by
+; authenticate-tagged-lambda$ for a lambda object not on lambda$-alist.
+
+  (mv-let (erp tkey bindings)
+    (translate11-lambda-object key
+                               '(nil) ; stobjs-out
+                               nil    ; bindings
+                               nil    ; known-stobjs
+                               nil    ; flet-alist
+                               nil    ; cform
+                               'lambda$-translates-for-execution-p
+                               wrld
+                               (default-state-vars t)
+                               nil)
+    (declare (ignore bindings))
+    (and (null erp)
+         (equal (unquote tkey) val))))
+
 (defun chk-acceptable-lambda$-translations1 (new-pairs ctx wrld state)
+
+; We return the list of those pairs in new-pairs that may be added to
+; lambda$-alist, as explained below, or cause an error if some pair is an
+; imperfect counterfeit.
+
   (cond
    ((null new-pairs) (value nil))
    (t (let* ((key (car (car new-pairs)))
              (val (cdr (car new-pairs))))
         (mv-let (erp tkey bindings)
 
-; Below we are setting stobjs-out = t and known-stobjs = t, since the more
-; restrictive translation has already been made, if necessary.
+; Below we are setting stobjs-out = t and known-stobjs = t, since tagged lambda
+; objects need not come from translation for execution: a user can supply one
+; as a quoted lambda object, and the lambda$ generated for a DO loop$ body is
+; translated with stobjs-out = t (see translate11-do-clause).  But the cdr of
+; every pair on lambda$-alist is trusted by authenticate-tagged-lambda$, which
+; allows the compiled lambda cache to run its car as raw Lisp code.  So we only
+; return pairs that pass the stricter test of
+; lambda$-translates-for-execution-p.  Otherwise a tagged lambda object with
+; body (cons y (cons y 'nil)) and tag (lambda$ (y) (mv y y)) could be evaluated
+; using (mv y y) in raw Lisp, which returns only y; see community book
+; books/system/tests/lambda-dollar-counterfeit-mv.lisp.
 
           (translate11-lambda-object key
                                      t   ; stobjs-out
@@ -9210,7 +9271,12 @@
                     tkey ; (really, a msg)
                     key))
            ((equal (unquote tkey) val)
-            (chk-acceptable-lambda$-translations1 (cdr new-pairs) ctx wrld state))
+            (er-let* ((rest (chk-acceptable-lambda$-translations1
+                             (cdr new-pairs) ctx wrld state)))
+              (value (if (lambda$-translates-for-execution-p key val wrld
+                                                             state)
+                         (cons (car new-pairs) rest)
+                       rest))))
            (t (er soft ctx
                   "Imperfect counterfeit translated lambda$, ~x0.  Unless you ~
                    knowingly tried to construct a translated lambda$ (instead ~
@@ -9331,12 +9397,14 @@
              (append guards bodies)
              wrld
              nil))))
-      (er-progn
-       (chk-acceptable-lambda$-translations1 new-pairs ctx wrld state)
-       (chk-acceptable-lambda$-translations2 new-pairs
-                                             (global-val 'lambda$-alist wrld)
-                                             ctx state)
-       (value new-pairs))))
+      (er-let* ((new-pairs
+                 (chk-acceptable-lambda$-translations1 new-pairs ctx wrld
+                                                       state)))
+        (er-progn
+         (chk-acceptable-lambda$-translations2 new-pairs
+                                               (global-val 'lambda$-alist wrld)
+                                               ctx state)
+         (value new-pairs)))))
    (t (value nil))))
 
 (defrec loop$-alist-entry
@@ -10841,7 +10909,18 @@
                                          (all-programp names wrld)))
         (state-vars (default-state-vars t)))
     (er-let*
-        ((wrld1 (chk-just-new-names names 'function rc ctx wrld state))
+        ((wrld1 (if (equal wrld (w state)) ; normally eq
+
+; Since we install worlds extending wrld (see update-w below), wrld must be the
+; installed world; otherwise, for example, a caller could pass a world in which
+; nil is a theorem.  This function is not untouchable, since some community
+; books call it or chk-acceptable-defuns (e.g., acl2s/ccg/ccg.lisp and
+; centaur/misc/tailrec.lisp).
+
+                    (chk-just-new-names names 'function rc ctx wrld state)
+                  (er soft ctx
+                      "The world passed to ~x0 is not the installed world."
+                      'chk-acceptable-defuns1)))
          (wrld2 (update-w
                  big-mutrec
                  (store-stobjs-ins

@@ -485,8 +485,7 @@ float-integer are implemented as are scalar and packed float-float.</p>")
   :features :sse4.2)
 
 (def-sdm-instruction-section "5.12 Intel(R) AES-NI And PCLMULQDQ"
-  :mnemonics '(AESDEC AESDECLAST AESENC AESENCAST AESIMC AESKEYGENASSIST PCLMULQDQ)
-  :doc "<p>AESENCLAST is misspelled AESENCAST</p>")
+  :mnemonics '(AESDEC AESDECLAST AESENC AESENCLAST AESIMC AESKEYGENASSIST PCLMULQDQ))
 
 (def-sdm-instruction-section "5.13 Intel(R) Advanced Vector Extensions (Intel(R) AVX)"
   :doc "<p>The SDM doesn't have separate Chapter 5 sections for AVX instructions, but
@@ -1027,10 +1026,10 @@ think we basically need two new opcode maps for these.</p>")
 (def-sdm-instruction-section "5.22 Virtual-Machine Extensions"
   :mnemonics '(
 VMPTRLD
-;; VMPTRST
+VMPTRST
 VMCLEAR
-MREAD ;; VMREAD
-MWRITE ;; VMWRITE
+VMREAD
+VMWRITE
 VMLAUNCH
 VMRESUME
 VMXOFF VMXON
@@ -1038,11 +1037,7 @@ INVEPT
 INVVPID
 VMCALL
 VMFUNC
-)
-  :doc "<ul>
-<li>VMPTRST (0x0F_C7 /7) is missing from the opcode map</li>
-<li>VMREAD and VMWRITE (0x0F_78 and 0x0F_79) are listed with mnemonics MREAD and MWRITE</li>
-</ul>")
+))
 
 (def-sdm-instruction-section "5.23 Safer Mode Extensions"
   :mnemonics '(GETSEC))

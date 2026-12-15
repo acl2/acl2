@@ -16,9 +16,6 @@
   (append '(define-sk
             defxdoc
             defxdoc+
-            maybe-rational-equiv
-            maybe-rational-fix
-            maybe-rationalp
             number-equiv
             rational-equiv
             rational-fix
@@ -28,14 +25,23 @@
             #!STD'(*
                    +
                    -
+                   /
+                   associativity-of-*
                    associativity-of-+
                    binary-*
                    binary-+
+                   boundp
+                   ceiling
+                   commutativity-of-*
                    commutativity-of-+
                    emptyp
                    fix
+                   floor
                    get
+                   in
                    intersect
-                   max
-                   min
+                   open
+                   truncate
+                   unary--
+                   unary-/
                    ))))
