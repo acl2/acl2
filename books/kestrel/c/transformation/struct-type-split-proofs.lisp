@@ -836,11 +836,8 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "This says that
-     the static stores are related by @(tsee stsp-static-splitp)
-     (to which we pass the mapping),
-     the frame stacks are the same,
-     and the heaps are the same."))
+    "This is a wrapper of @(tsee stsp-compustate-splitp),
+     to which it passes the mapping."))
   (b* ((mapping (stsp-mapping-fix mapping))
        ((stsp-mapping mapping) mapping)
        (obj-hyps (stsp-object-hyps mapping 'old-compst 'new-compst))
@@ -851,29 +848,19 @@
                             :hints
                             (("Goal"
                               :in-theory
-                              '(booleanp-compound-recognizer
+                              '(booleanp-of-stsp-compustate-splitp
                                 compustate-equivp))))
-           (and (stsp-static-splitp (c::compustate->static old-compst)
-                                    (c::compustate->static new-compst)
-                                    ',mapping)
-                (equal (c::compustate->frames old-compst)
-                       (c::compustate->frames new-compst))
-                (equal (c::compustate->heap old-compst)
-                       (c::compustate->heap new-compst)))
+           (stsp-compustate-splitp old-compst new-compst ',mapping)
            :guard-simplify :limited
-           :guard-hints
-           (("Goal"
-             :in-theory '(c::scopep-of-compustate->static
-                          (:e stsp-mappingp))))
+           :guard-hints (("Goal" :in-theory '((:e stsp-mappingp))))
            :hooks
            ((:fix
              :hints
              (("Goal"
                :in-theory
                '(compustate-equivp
-                 c::compustate->static$inline-of-compustate-fix-x
-                 c::compustate->frames$inline-of-compustate-fix-x
-                 c::compustate->heap$inline-of-compustate-fix-x)))))
+                 stsp-compustate-splitp-of-compustate-fix-old-compst
+                 stsp-compustate-splitp-of-compustate-fix-new-compst)))))
            ///
            (defruled compustate-equivp-of-push-frame
              (equal (compustate-equivp (c::push-frame frame old-compst)
@@ -883,6 +870,7 @@
              '(stsp-static-splitp-scope-equiv-congruence-on-new-static
                stsp-static-splitp-scope-equiv-congruence-on-old-static
                compustate-equivp
+               stsp-compustate-splitp
                c::push-frame
                c::compustate->frames-of-compustate
                c::compustate->heap-of-compustate
@@ -902,6 +890,7 @@
              '(stsp-static-splitp-scope-equiv-congruence-on-new-static
                stsp-static-splitp-scope-equiv-congruence-on-old-static
                compustate-equivp
+               stsp-compustate-splitp
                c::pop-frame
                c::compustate->frames-of-compustate
                c::compustate->heap-of-compustate
@@ -953,6 +942,7 @@
                     (mapping ',mapping)))
              :in-theory
              '(compustate-equivp
+               stsp-compustate-splitp
                c::scopep-of-compustate->static
                c::assoc-static-when-compustate-has-static-var-with-type-p
                (:e c::ident-fix)
@@ -979,6 +969,7 @@
                              (new-static (c::compustate->static new-compst))
                              (mapping ',mapping))
              :in-theory '(compustate-equivp
+                          stsp-compustate-splitp
                           c::objdesign-of-var
                           c::top-frame
                           c::compustate-frames-number
@@ -1010,6 +1001,7 @@
                               (c::var var)
                               (c::compst new-compst)))
              :in-theory '(compustate-equivp
+                          stsp-compustate-splitp
                           c::compustate-has-var-with-type-p
                           c::read-object
                           c::scopep-of-compustate->static
