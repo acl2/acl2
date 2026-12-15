@@ -211,9 +211,7 @@
     (implies (xid-identifier-p cps ver)
              (xid-identifier-p (to-casefold cps ver) ver))
     :enable xid-identifier-p
-    :expand (to-casefold cps ver)
-    :disable xid-identifier-p-of-case-mappings
-    :use (:instance xid-identifier-p-of-case-mappings (cp (car cps))))
+    :expand (to-casefold cps ver))
 
   (defrule xid-continue-listp-of-to-simple-casefold
     (implies (xid-continue-listp cps ver)

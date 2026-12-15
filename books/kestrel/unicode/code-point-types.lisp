@@ -373,13 +373,10 @@
              (equal (code-point-basic-type cp ver)
                     (basic-type-noncharacter)))
     :enable (equal-of-code-point-basic-type
-             noncharacter-p)
+             noncharacter-p
+             code-point-in-ranges-p-when-ranges-within-ranges-p)
     :disable ((:e basic-type-noncharacter)
-              basic-type-ranges)
-    :use (:instance code-point-in-ranges-p-when-ranges-within-ranges-p
-                    (subs (noncharacter-ranges ver))
-                    (sups (basic-type-ranges (basic-type-noncharacter)
-                                             ver))))
+              basic-type-ranges))
 
   (defrulel noncharacter-p-when-code-point-basic-type-is-noncharacter
     (implies (equal (code-point-basic-type cp ver)

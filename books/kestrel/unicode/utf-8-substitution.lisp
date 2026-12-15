@@ -1133,3 +1133,144 @@
 
 (verify-guards utf-8-substitute-maximal-subparts
   :hints (("Goal" :in-theory (enable nfix uchar?-is-scalar-value-p))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(local
+ (defun nthcdr-of-take-induct (n m x)
+   (if (or (zp n) (zp m))
+       (list n m x)
+     (nthcdr-of-take-induct (- n 1) (- m 1) (cdr x)))))
+
+(defruledl nthcdr-of-take
+  (equal (nthcdr n (take m x))
+         (take (- (nfix m) (nfix n)) (nthcdr n x)))
+  :induct (nthcdr-of-take-induct n m x)
+  :enable (nthcdr take nfix fix))
+
+(defrulel len-of-nthcdr-linear
+  (implies (and (natp n)
+                (<= n (len x)))
+           (equal (len (nthcdr n x))
+                  (- (len x) n)))
+  :rule-classes :linear
+  :enable nfix)
+
+(defrulel utf-8-well-formed-p-of-take-when-utf-8-complete-p
+  (implies (and (acl2::ubyte8-listp bytes)
+                (utf-8-complete-p bytes)
+                (natp k)
+                (<= (utf-8-matched-length bytes) k)
+                (<= k (len bytes)))
+           (equal (utf-8-well-formed-p (take k bytes))
+                  (utf-8-well-formed-p
+                   (take (- k (utf-8-matched-length bytes))
+                         (nthcdr (utf-8-matched-length bytes) bytes)))))
+  :expand ((utf-8-well-formed-p (take k bytes)))
+  :enable (nthcdr-of-take nfix min posp))
+
+(defrulel utf-8-well-formed-p-of-take-of-plus-when-utf-8-complete-p
+  (implies (and (acl2::ubyte8-listp bytes)
+                (utf-8-complete-p bytes)
+                (natp m)
+                (<= m (len (nthcdr (utf-8-matched-length bytes) bytes))))
+           (equal (utf-8-well-formed-p
+                   (take (+ (utf-8-matched-length bytes) m) bytes))
+                  (utf-8-well-formed-p
+                   (take m (nthcdr (utf-8-matched-length bytes) bytes)))))
+  :expand ((utf-8-well-formed-p
+            (take (+ m (utf-8-matched-length bytes)) bytes))
+           (utf-8-well-formed-p
+            (take (+ (utf-8-matched-length bytes) m) bytes)))
+  :enable (nthcdr-of-take nfix fix min posp)
+  :disable utf-8-well-formed-p-of-take-when-utf-8-complete-p)
+
+(local
+ (defun utf-8-error-offset-induct (bytes k)
+   (declare (xargs :measure (len bytes)
+                   :hints (("Goal" :in-theory (enable len nfix
+                                                      o-p o-finp o<)))
+                   :verify-guards nil))
+   (b* ((bytes (acl2::ubyte8-list-fix bytes))
+        ((unless (utf-8-complete-p bytes)) (list bytes k))
+        (n (utf-8-matched-length bytes)))
+     (utf-8-error-offset-induct (nthcdr n bytes) (- k n)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define utf-8-error-offset ((bytes acl2::ubyte8-listp))
+  :returns (offset natp :rule-classes (:rewrite :type-prescription))
+  :short "The offset of the first error in a UTF-8 byte sequence,
+          or its length if there is none."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A conversion that treats ill-formed bytes as an error
+     [Unicode, D93, C10]
+     goes from one row of Table 3-7 of [Unicode] to the next,
+     as @(tsee utf-8-well-formed-p) does,
+     and stops at the first offset where no whole row starts,
+     which is unconvertible [Unicode, D93a]
+     (see @(see utf-8-substitution-theorems)).
+     This is that offset.
+     If the bytes are well-formed, it is their length,
+     which this library counts as unconvertible too.")
+   (xdoc::p
+    "The theorems below say what the offset is
+     without reference to how it is computed:
+     the bytes before it are well-formed,
+     and no longer prefix of the bytes is.
+     The other theorems say
+     that the offset is the length of the bytes
+     exactly when they are well-formed,
+     and that it is unconvertible.
+     The maximal subpart there,
+     which the conversion of @(tsee utf-8-decode) replaces by U+FFFD,
+     has the length that the theorem
+     @('utf-8-maximal-subpart-length-when-unconvertible-p')
+     in @(see utf-8-substitution-theorems) gives."))
+  (b* ((bytes (acl2::ubyte8-list-fix bytes))
+       ((unless (utf-8-complete-p bytes)) 0)
+       (n (utf-8-matched-length bytes)))
+    (+ n (utf-8-error-offset (nthcdr n bytes))))
+  :measure (len bytes)
+  :hints (("Goal" :in-theory (enable len nfix o-p o-finp o<)))
+  :hooks (:fix)
+
+  ///
+
+  (defrule utf-8-error-offset-upper-bound
+    (<= (utf-8-error-offset bytes) (len bytes))
+    :rule-classes :linear
+    :induct (utf-8-error-offset bytes)
+    :enable nfix)
+
+  (defrule utf-8-well-formed-p-of-take-of-utf-8-error-offset
+    (implies (acl2::ubyte8-listp bytes)
+             (utf-8-well-formed-p (take (utf-8-error-offset bytes) bytes)))
+    :induct (utf-8-error-offset bytes)
+    :enable nfix
+    :disable utf-8-well-formed-p-of-take-when-utf-8-complete-p)
+
+  (defrule utf-8-well-formed-p-of-take-past-utf-8-error-offset
+    (implies (and (acl2::ubyte8-listp bytes)
+                  (natp k)
+                  (< (utf-8-error-offset bytes) k)
+                  (<= k (len bytes)))
+             (not (utf-8-well-formed-p (take k bytes))))
+    :induct (utf-8-error-offset-induct bytes k)
+    :enable (nfix nthcdr-of-take posp natp min fix)
+    :expand ((utf-8-well-formed-p (take k bytes))))
+
+  (defrule equal-of-utf-8-error-offset-and-len
+    (equal (equal (utf-8-error-offset bytes) (len bytes))
+           (utf-8-well-formed-p bytes))
+    :induct (utf-8-error-offset bytes)
+    :enable (utf-8-well-formed-p nfix fix len))
+
+  (defrule utf-8-unconvertible-p-of-nthcdr-of-utf-8-error-offset
+    (implies (acl2::ubyte8-listp bytes)
+             (utf-8-unconvertible-p (nthcdr (utf-8-error-offset bytes) bytes)))
+    :induct (utf-8-error-offset bytes)
+    :enable nfix)
+)

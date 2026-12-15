@@ -844,8 +844,8 @@
                                   (eq b-kind :t)))))))
   :enable (hangul-syllable-break-p
            hangul-syllable-no-break-pair-p
-           hangul-character-p)
-  :use (:instance hangul-facts (cp b)))
+           hangul-character-p
+           hangul-facts))
 
 (defrulel std-run-3-of-t-syllable
   (implies (and (consp s)
@@ -881,7 +881,7 @@
                            (code-point-hangul-syllable-type (cadr s) ver))
                           :t))
               (equal (std-run 3 (cddr s) ver) 3))
-     :use (:instance std-run-3-of-t-syllable (s (cdr s))))))
+     :enable std-run-3-of-t-syllable)))
 
 (defrulel last-of-v-or-t-syllable
   (implies (and (consp s)
@@ -928,7 +928,7 @@
                            (code-point-hangul-syllable-type (car (last (cdr s)))
                                                             ver))
                           :l)))
-     :use (:instance last-of-v-or-t-syllable (s (cdr s))))
+     :enable last-of-v-or-t-syllable)
    (defrule std-run-2-of-v-syllable-cdr
      (implies (and (consp (cdr s))
                    (no-syllable-break-p (cdr s) ver)
@@ -979,7 +979,7 @@
                            (code-point-hangul-syllable-type (car (last (cdr s)))
                                                             ver))
                           :l)))
-     :use (:instance last-of-v-or-t-syllable (s (cdr s))))))
+     :enable last-of-v-or-t-syllable)))
 
 (defrulel kind-of-car-when-hangul-jamo-listp-cases
   (implies (and (hangul-jamo-listp s ver)
@@ -1432,9 +1432,7 @@
          (equal (equal type '(:v)) (equal kind :v))
          (equal (equal type '(:t)) (equal kind :t))
          (equal (equal type '(:lv)) (equal kind :lv))
-         (equal (equal type '(:lvt)) (equal kind :lvt))))
-  :use code-point-hangul-syllable-type-when-kind
-  :disable code-point-hangul-syllable-type-when-kind)
+         (equal (equal type '(:lvt)) (equal kind :lvt)))))
 
 (defruledl standard-korean-syllable-form-p-in-terms-of-form-run
   (equal (standard-korean-syllable-form-p cps ver)

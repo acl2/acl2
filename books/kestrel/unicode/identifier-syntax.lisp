@@ -323,15 +323,11 @@
                   (not (code-points-in-ranges-p cps continue)))
              (identifier-continuation-ends-with-group-p cps continue medial))
     :cases ((consp cps))
-    :disable (identifier-continuation-ends-with-group-p-suff
-              split-when-identifier-continuation-p
-              append-of-split)
-    :use ((:instance identifier-continuation-ends-with-group-p-suff
-                     (before (mv-nth 0 (split cps continue)))
-                     (m (mv-nth 1 (split cps continue)))
-                     (after (mv-nth 2 (split cps continue))))
-          split-when-identifier-continuation-p
-          append-of-split))
+    :disable identifier-continuation-ends-with-group-p-suff
+    :use (:instance identifier-continuation-ends-with-group-p-suff
+                    (before (mv-nth 0 (split cps continue)))
+                    (m (mv-nth 1 (split cps continue)))
+                    (after (mv-nth 2 (split cps continue)))))
 
   (defrulel identifier-continuation-p-when-ends-with-group
     (implies (identifier-continuation-ends-with-group-p cps continue medial)
