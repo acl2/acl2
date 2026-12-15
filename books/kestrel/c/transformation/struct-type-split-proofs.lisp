@@ -95,10 +95,9 @@
      we generate a theorem saying that,
      given the same inputs, the old and new functions return the same outputs,
      under conditions including the fact that
-     old and new computation states are equivalent
-     in the precise sense of @(tsee stsp-compustate-splitp),
-     applied to a mapping that is calculated
-     from the struct type and variables declared in (1) and (2) above."))
+     old and new computation states are the same
+     except that certain struct values are split, as determined from
+     struct types and variables declared in (1) and (2) above."))
   :order-subtopics t
   :default-parent t)
 
