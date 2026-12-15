@@ -627,6 +627,42 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define stsp-compustate-objectsp ((old-compst c::compustatep)
+                                  (new-compst c::compustatep)
+                                  (mapping stsp-mappingp))
+  :returns (yes/no booleanp)
+  :short "Check if the old and new computation states
+          contain the struct objects in the mapping."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The old computation state must contain the old struct object,
+     and the new computation state must contain the new struct objects.
+     These objects must be in static storage,
+     and have the struct types specified by the mapping.")
+   (xdoc::p
+    "This complements @(tsee stsp-compustate-splitp),
+     which relates the old and new struct objects if they are present,
+     but does not require them to be present.
+     Furthermore, since we use @(tsee c::compustate-has-static-var-with-type-p),
+     the names of the struct objects must actually refer to those objects,
+     i.e. they must not be hidden by local variables with the same names."))
+  (b* (((stsp-mapping mapping)))
+    (and (c::compustate-has-static-var-with-type-p
+          mapping.old-name
+          (c::type-struct mapping.old-tag)
+          old-compst)
+         (c::compustate-has-static-var-with-type-p
+          mapping.newl-name
+          (c::type-struct mapping.newl-tag)
+          new-compst)
+         (c::compustate-has-static-var-with-type-p
+          mapping.newr-name
+          (c::type-struct mapping.newr-tag)
+          new-compst))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define stsp-compustate-splitp ((old-compst c::compustatep)
                                 (new-compst c::compustatep)
                                 (mapping stsp-mappingp))
@@ -683,18 +719,7 @@
           (c::read-object (c::objdesign-of-var mapping.newr-name new-compst)
                           new-compst)))
       (implies (and (stsp-compustate-splitp old-compst new-compst mapping)
-                    (c::compustate-has-static-var-with-type-p
-                     mapping.old-name
-                     (c::type-struct mapping.old-tag)
-                     old-compst)
-                    (c::compustate-has-static-var-with-type-p
-                     mapping.newl-name
-                     (c::type-struct mapping.newl-tag)
-                     new-compst)
-                    (c::compustate-has-static-var-with-type-p
-                     mapping.newr-name
-                     (c::type-struct mapping.newr-tag)
-                     new-compst))
+                    (stsp-compustate-objectsp old-compst new-compst mapping))
                (stsp-value-splitp old-val
                                   newl-val
                                   newr-val
@@ -704,7 +729,8 @@
                                   mapping.old-memtypes
                                   mapping.newl-memtypes
                                   mapping.newr-memtypes)))
-    :enable (struct-value-splitp-when-stsp-static-splitp
+    :enable (stsp-compustate-objectsp
+             struct-value-splitp-when-stsp-static-splitp
              c::assoc-static-when-compustate-has-static-var-with-type-p
              c::read-object-when-compustate-has-static-var-with-type-p))
 
@@ -758,7 +784,8 @@
      but they relax the equality of the old and new computation states,
      using @(tsee stsp-compustate-splitp) instead.
      They also have hypotheses, and corresponding conclusions, saying that
-     the struct objects in the mapping are in the computation states.")
+     the struct objects in the mapping are in the computation states,
+     via @(tsee stsp-compustate-objectsp).")
    (xdoc::p
     "The theorem for variables has additional hypotheses saying that
      the variable is not one of the struct objects in the mapping."))
@@ -779,35 +806,13 @@
                     (not (equal (c::ident-fix var) mapping.newr-name))
                     (not (c::errorp old-eval))
                     (stsp-compustate-splitp old-compst new-compst mapping)
-                    (c::compustate-has-static-var-with-type-p
-                     mapping.old-name
-                     (c::type-struct mapping.old-tag)
-                     old-compst)
-                    (c::compustate-has-static-var-with-type-p
-                     mapping.newl-name
-                     (c::type-struct mapping.newl-tag)
-                     new-compst)
-                    (c::compustate-has-static-var-with-type-p
-                     mapping.newr-name
-                     (c::type-struct mapping.newr-tag)
-                     new-compst)
+                    (stsp-compustate-objectsp old-compst new-compst mapping)
                     (c::compustate-has-var-with-type-p var type old-compst))
                (and (not (c::errorp new-eval))
                     (iff old-eval new-eval)
                     (equal old-val new-val)
                     (stsp-compustate-splitp old-compst1 new-compst1 mapping)
-                    (c::compustate-has-static-var-with-type-p
-                     mapping.old-name
-                     (c::type-struct mapping.old-tag)
-                     old-compst1)
-                    (c::compustate-has-static-var-with-type-p
-                     mapping.newl-name
-                     (c::type-struct mapping.newl-tag)
-                     new-compst1)
-                    (c::compustate-has-static-var-with-type-p
-                     mapping.newr-name
-                     (c::type-struct mapping.newr-tag)
-                     new-compst1)
+                    (stsp-compustate-objectsp old-compst1 new-compst1 mapping)
                     old-eval
                     (equal (c::type-of-value old-val)
                            (c::type-fix type)))))
@@ -1569,6 +1574,7 @@
              c::value-struct-read-of-value-fix-struct
              c::value-fix-when-valuep
              c::type-of-value-of-value-fix-val
+             stsp-compustate-objectsp
              stsp-compustate-splitp-of-compustate-fix-old-compst
              stsp-compustate-splitp-of-compustate-fix-new-compst
              c::compustate-has-static-var-with-type-p-of-compustate-fix-compst
@@ -2318,6 +2324,7 @@
                               (:e stsp-mapping->old-name)
                               (:e stsp-mapping->newl-name)
                               (:e stsp-mapping->newr-name)
+                              stsp-compustate-objectsp
                               expr-compustate-vars)
                  :use (:instance expr-ident-congruence-under-compustate-splitp
                                  (var ',cvar)
