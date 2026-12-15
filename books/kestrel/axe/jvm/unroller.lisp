@@ -816,6 +816,7 @@
        ((when erp) (mv erp nil nil nil nil state))
        (- (and (print-level-at-least-tp print)
                (cw "(Simplified assumptions:~%~X01)" all-assumptions nil)))
+
        ;; Convert the term into a dag for passing to repeatedly-run:
        ((mv erp dag-to-simulate) (make-term-into-dag-basic term-to-run-with-output-extractor nil))
        ((when erp) (mv erp nil nil nil nil state))
@@ -846,9 +847,13 @@
        (- (maybe-print-hits hits))
        ((when (quotep dag)) ; todo: test this case
         (mv (erp-nil) dag all-assumptions term-to-run-with-output-extractor parameter-names state))
+
+       ;; TODO: Analyze and count good and bad branches here.
+
        ;;; Prune irrelevant branches, if instructed:
        ;; TODO: Consider calling prune-dag-approximately here:
        ;; TODO: Consider making this final pruning a separate option
+       ;; TODO: Consider only pruning top-level IFs, not IFs in state components
        ((mv erp dag state)
         (maybe-prune-dag-precisely prune-precise
                                    dag
