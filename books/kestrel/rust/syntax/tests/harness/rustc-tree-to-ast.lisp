@@ -14,6 +14,7 @@
 (in-package "RUST$")
 
 (include-book "rustc-tree")
+(include-book "../../rustc-abstract-syntax-operations")
 
 (local (include-book "kestrel/utilities/ordinals" :dir :system))
 
@@ -23,7 +24,8 @@
 ; (rustc-abstract-syntax-trees.lisp).
 ; For each fixtype there is a function from a tree to a value of it,
 ; such as rustc-expr-from-export-tree for rustc-expr.
-; It returns nil and the value, or an error and an irrelevant value.
+; It returns nil and the value, or an error and an irrelevant value
+; (a witness of rustc-abstract-syntax-operations.lisp).
 ; An error is the places on the way to what is wrong, from the outside in
 ; (a field, as "Expr.kind", or a position in a list),
 ; then a keyword that says what is wrong:
@@ -265,11 +267,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-safety ()
-  :returns (value rustc-safetyp)
-  :parents nil
-  (make-rustc-safety-unsafe :a0 (rustc-span-none)))
-
 (define rustc-safety-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-safetyp))
   :parents nil
@@ -295,12 +292,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-lifetime ()
-  :returns (value rustc-lifetimep)
-  :parents nil
-  (make-rustc-lifetime :ident (make-rustc-ident :name nil
-                                                :span (rustc-span-none))))
-
 (define rustc-lifetime-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-lifetimep))
   :parents nil
@@ -318,11 +309,6 @@
     (mv nil (make-rustc-lifetime :ident ident))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-bin-op-kind ()
-  :returns (value rustc-bin-op-kindp)
-  :parents nil
-  (make-rustc-bin-op-kind-add))
 
 (define rustc-bin-op-kind-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-bin-op-kindp))
@@ -405,11 +391,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-bin-op ()
-  :returns (value rustc-bin-opp)
-  :parents nil
-  (make-rustc-bin-op :node (irr-rustc-bin-op-kind) :span (rustc-span-none)))
-
 (define rustc-bin-op-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-bin-opp))
   :parents nil
@@ -423,11 +404,6 @@
     (mv nil (make-rustc-bin-op :node node :span span))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-un-op ()
-  :returns (value rustc-un-opp)
-  :parents nil
-  (make-rustc-un-op-deref))
 
 (define rustc-un-op-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-un-opp))
@@ -449,11 +425,6 @@
           (t (mv (list :not-a "UnOp" (rv-tree-summary x)) irr)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-lit-kind ()
-  :returns (value rustc-lit-kindp)
-  :parents nil
-  (make-rustc-lit-kind-bool))
 
 (define rustc-lit-kind-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-lit-kindp))
@@ -530,13 +501,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-lit ()
-  :returns (value rustc-litp)
-  :parents nil
-  (make-rustc-lit :kind (irr-rustc-lit-kind)
-                  :symbol nil
-                  :suffix (rustc-symbol-option-none)))
-
 (define rustc-lit-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-litp))
   :parents nil
@@ -552,11 +516,6 @@
     (mv nil (make-rustc-lit :kind kind :symbol symbol :suffix suffix))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-mutability ()
-  :returns (value rustc-mutabilityp)
-  :parents nil
-  (make-rustc-mutability-not))
 
 (define rustc-mutability-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-mutabilityp))
@@ -574,11 +533,6 @@
           (t (mv (list :not-a "Mutability" (rv-tree-summary x)) irr)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-by-ref ()
-  :returns (value rustc-by-refp)
-  :parents nil
-  (make-rustc-by-ref-yes :a0 (irr-rustc-mutability)))
 
 (define rustc-by-ref-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-by-refp))
@@ -599,11 +553,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-binding-mode ()
-  :returns (value rustc-binding-modep)
-  :parents nil
-  (make-rustc-binding-mode :a0 (irr-rustc-by-ref) :a1 (irr-rustc-mutability)))
-
 (define rustc-binding-mode-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-binding-modep))
   :parents nil
@@ -617,11 +566,6 @@
     (mv nil (make-rustc-binding-mode :a0 a0 :a1 a1))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-pat-fields-rest ()
-  :returns (value rustc-pat-fields-restp)
-  :parents nil
-  (make-rustc-pat-fields-rest-rest))
 
 (define rustc-pat-fields-rest-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-pat-fields-restp))
@@ -642,11 +586,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-range-syntax ()
-  :returns (value rustc-range-syntaxp)
-  :parents nil
-  (make-rustc-range-syntax-dot-dot-dot))
-
 (define rustc-range-syntax-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-range-syntaxp))
   :parents nil
@@ -665,11 +604,6 @@
           (t (mv (list :not-a "RangeSyntax" (rv-tree-summary x)) irr)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-range-end ()
-  :returns (value rustc-range-endp)
-  :parents nil
-  (make-rustc-range-end-included :a0 (irr-rustc-range-syntax)))
 
 (define rustc-range-end-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-range-endp))
@@ -692,12 +626,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-spanned-range-end ()
-  :returns (value rustc-spanned-range-endp)
-  :parents nil
-  (make-rustc-spanned-range-end :node (irr-rustc-range-end)
-                                :span (rustc-span-none)))
-
 (define rustc-spanned-range-end-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-spanned-range-endp))
   :parents nil
@@ -712,11 +640,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-delim-span ()
-  :returns (value rustc-delim-spanp)
-  :parents nil
-  (make-rustc-delim-span :open (rustc-span-none) :close (rustc-span-none)))
-
 (define rustc-delim-span-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-delim-spanp))
   :parents nil
@@ -730,11 +653,6 @@
     (mv nil (make-rustc-delim-span :open open :close close))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-delimiter ()
-  :returns (value rustc-delimiterp)
-  :parents nil
-  (make-rustc-delimiter-parenthesis))
 
 (define rustc-delimiter-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-delimiterp))
@@ -760,11 +678,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-ident-is-raw ()
-  :returns (value rustc-ident-is-rawp)
-  :parents nil
-  (make-rustc-ident-is-raw-no))
-
 (define rustc-ident-is-raw-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-ident-is-rawp))
   :parents nil
@@ -781,11 +694,6 @@
           (t (mv (list :not-a "IdentIsRaw" (rv-tree-summary x)) irr)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-comment-kind ()
-  :returns (value rustc-comment-kindp)
-  :parents nil
-  (make-rustc-comment-kind-line))
 
 (define rustc-comment-kind-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-comment-kindp))
@@ -804,11 +712,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-attr-style ()
-  :returns (value rustc-attr-stylep)
-  :parents nil
-  (make-rustc-attr-style-outer))
-
 (define rustc-attr-style-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-attr-stylep))
   :parents nil
@@ -825,11 +728,6 @@
           (t (mv (list :not-a "AttrStyle" (rv-tree-summary x)) irr)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-token-kind ()
-  :returns (value rustc-token-kindp)
-  :parents nil
-  (make-rustc-token-kind-eq))
 
 (define rustc-token-kind-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-token-kindp))
@@ -1074,11 +972,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-token ()
-  :returns (value rustc-tokenp)
-  :parents nil
-  (make-rustc-token :kind (irr-rustc-token-kind) :span (rustc-span-none)))
-
 (define rustc-token-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-tokenp))
   :parents nil
@@ -1092,11 +985,6 @@
     (mv nil (make-rustc-token :kind kind :span span))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-spacing ()
-  :returns (value rustc-spacingp)
-  :parents nil
-  (make-rustc-spacing-alone))
 
 (define rustc-spacing-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-spacingp))
@@ -1120,12 +1008,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-delim-spacing ()
-  :returns (value rustc-delim-spacingp)
-  :parents nil
-  (make-rustc-delim-spacing :open (irr-rustc-spacing)
-                            :close (irr-rustc-spacing)))
-
 (define rustc-delim-spacing-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-delim-spacingp))
   :parents nil
@@ -1139,16 +1021,6 @@
     (mv nil (make-rustc-delim-spacing :open open :close close))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-token-stream ()
-  :returns (value rustc-token-streamp)
-  :parents nil
-  (make-rustc-token-stream :a0 nil))
-
-(define irr-rustc-token-tree ()
-  :returns (value rustc-token-treep)
-  :parents nil
-  (make-rustc-token-tree-token :a0 (irr-rustc-token) :a1 (irr-rustc-spacing)))
 
 (defines rustc-token-trees-from-export-trees
 
@@ -1227,13 +1099,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-delim-args ()
-  :returns (value rustc-delim-argsp)
-  :parents nil
-  (make-rustc-delim-args :dspan (irr-rustc-delim-span)
-                         :delim (irr-rustc-delimiter)
-                         :tokens (irr-rustc-token-stream)))
-
 (define rustc-delim-args-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-delim-argsp))
   :parents nil
@@ -1276,11 +1141,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-defaultness ()
-  :returns (value rustc-defaultnessp)
-  :parents nil
-  (make-rustc-defaultness-final))
-
 (define rustc-defaultness-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-defaultnessp))
   :parents nil
@@ -1295,11 +1155,6 @@
           (t (mv (list :not-a "Defaultness" (rv-tree-summary x)) irr)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-bound-constness ()
-  :returns (value rustc-bound-constnessp)
-  :parents nil
-  (make-rustc-bound-constness-never))
 
 (define rustc-bound-constness-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-bound-constnessp))
@@ -1317,11 +1172,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-bound-asyncness ()
-  :returns (value rustc-bound-asyncnessp)
-  :parents nil
-  (make-rustc-bound-asyncness-normal))
-
 (define rustc-bound-asyncness-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-bound-asyncnessp))
   :parents nil
@@ -1337,11 +1187,6 @@
           (t (mv (list :not-a "BoundAsyncness" (rv-tree-summary x)) irr)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-bound-polarity ()
-  :returns (value rustc-bound-polarityp)
-  :parents nil
-  (make-rustc-bound-polarity-positive))
 
 (define rustc-bound-polarity-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-bound-polarityp))
@@ -1366,13 +1211,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-trait-bound-modifiers ()
-  :returns (value rustc-trait-bound-modifiersp)
-  :parents nil
-  (make-rustc-trait-bound-modifiers :constness (irr-rustc-bound-constness)
-                                    :asyncness (irr-rustc-bound-asyncness)
-                                    :polarity (irr-rustc-bound-polarity)))
-
 (define rustc-trait-bound-modifiers-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-trait-bound-modifiersp))
   :parents nil
@@ -1396,11 +1234,6 @@
                                           :polarity polarity))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-coroutine-kind ()
-  :returns (value rustc-coroutine-kindp)
-  :parents nil
-  (make-rustc-coroutine-kind-async :span (rustc-span-none)))
 
 (define rustc-coroutine-kind-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-coroutine-kindp))
@@ -1448,11 +1281,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-const ()
-  :returns (value rustc-constp)
-  :parents nil
-  (make-rustc-const-yes :a0 (rustc-span-none)))
-
 (define rustc-const-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-constp))
   :parents nil
@@ -1472,11 +1300,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-str-style ()
-  :returns (value rustc-str-stylep)
-  :parents nil
-  (make-rustc-str-style-cooked))
-
 (define rustc-str-style-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-str-stylep))
   :parents nil
@@ -1495,15 +1318,6 @@
           (t (mv (list :not-a "StrStyle" (rv-tree-summary x)) irr)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-str-lit ()
-  :returns (value rustc-str-litp)
-  :parents nil
-  (make-rustc-str-lit :symbol nil
-                      :suffix (rustc-symbol-option-none)
-                      :symbol-unescaped nil
-                      :style (irr-rustc-str-style)
-                      :span (rustc-span-none)))
 
 (define rustc-str-lit-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-str-litp))
@@ -1533,11 +1347,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-extern ()
-  :returns (value rustc-externp)
-  :parents nil
-  (make-rustc-extern-none))
-
 (define rustc-extern-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-externp))
   :parents nil
@@ -1565,14 +1374,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-fn-header ()
-  :returns (value rustc-fn-headerp)
-  :parents nil
-  (make-rustc-fn-header :safety (irr-rustc-safety)
-                        :coroutine-kind (rustc-coroutine-kind-option-none)
-                        :constness (irr-rustc-const)
-                        :ext (irr-rustc-extern)))
-
 (define rustc-fn-header-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-fn-headerp))
   :parents nil
@@ -1599,11 +1400,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-inline ()
-  :returns (value rustc-inlinep)
-  :parents nil
-  (make-rustc-inline-yes))
-
 (define rustc-inline-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-inlinep))
   :parents nil
@@ -1620,12 +1416,6 @@
           (t (mv (list :not-a "Inline" (rv-tree-summary x)) irr)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-mod-spans ()
-  :returns (value rustc-mod-spansp)
-  :parents nil
-  (make-rustc-mod-spans :inner-span (rustc-span-none)
-                        :inject-use-span (rustc-span-none)))
 
 (define rustc-mod-spans-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-mod-spansp))
@@ -1658,12 +1448,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-ty-alias-where-clause ()
-  :returns (value rustc-ty-alias-where-clausep)
-  :parents nil
-  (make-rustc-ty-alias-where-clause :has-where-token nil
-                                    :span (rustc-span-none)))
-
 (define rustc-ty-alias-where-clause-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-ty-alias-where-clausep))
   :parents nil
@@ -1681,13 +1465,6 @@
                                           :span span))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-ty-alias-where-clauses ()
-  :returns (value rustc-ty-alias-where-clausesp)
-  :parents nil
-  (make-rustc-ty-alias-where-clauses :before (irr-rustc-ty-alias-where-clause)
-                                     :after (irr-rustc-ty-alias-where-clause)
-                                     :split 0))
 
 (define rustc-ty-alias-where-clauses-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-ty-alias-where-clausesp))
@@ -1712,11 +1489,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-is-auto ()
-  :returns (value rustc-is-autop)
-  :parents nil
-  (make-rustc-is-auto-no))
-
 (define rustc-is-auto-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-is-autop))
   :parents nil
@@ -1731,11 +1503,6 @@
           (t (mv (list :not-a "IsAuto" (rv-tree-summary x)) irr)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-impl-polarity ()
-  :returns (value rustc-impl-polarityp)
-  :parents nil
-  (make-rustc-impl-polarity-positive))
 
 (define rustc-impl-polarity-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-impl-polarityp))
@@ -1758,11 +1525,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-macro-def ()
-  :returns (value rustc-macro-defp)
-  :parents nil
-  (make-rustc-macro-def :body (irr-rustc-delim-args) :macro-rules nil))
-
 (define rustc-macro-def-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-macro-defp))
   :parents nil
@@ -1776,11 +1538,6 @@
     (mv nil (make-rustc-macro-def :body body :macro-rules macro-rules))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-mac-stmt-style ()
-  :returns (value rustc-mac-stmt-stylep)
-  :parents nil
-  (make-rustc-mac-stmt-style-semicolon))
 
 (define rustc-mac-stmt-style-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-mac-stmt-stylep))
@@ -1806,11 +1563,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-unsafe-source ()
-  :returns (value rustc-unsafe-sourcep)
-  :parents nil
-  (make-rustc-unsafe-source-user-provided))
-
 (define rustc-unsafe-source-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-unsafe-sourcep))
   :parents nil
@@ -1826,11 +1578,6 @@
           (t (mv (list :not-a "UnsafeSource" (rv-tree-summary x)) irr)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-block-check-mode ()
-  :returns (value rustc-block-check-modep)
-  :parents nil
-  (make-rustc-block-check-mode-default))
 
 (define rustc-block-check-mode-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-block-check-modep))
@@ -1853,12 +1600,6 @@
           (t (mv (list :not-a "BlockCheckMode" (rv-tree-summary x)) irr)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-label ()
-  :returns (value rustc-labelp)
-  :parents nil
-  (make-rustc-label :ident (make-rustc-ident :name nil
-                                             :span (rustc-span-none))))
 
 (define rustc-label-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-labelp))
@@ -1885,11 +1626,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-for-loop-kind ()
-  :returns (value rustc-for-loop-kindp)
-  :parents nil
-  (make-rustc-for-loop-kind-for))
-
 (define rustc-for-loop-kind-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-for-loop-kindp))
   :parents nil
@@ -1904,11 +1640,6 @@
           (t (mv (list :not-a "ForLoopKind" (rv-tree-summary x)) irr)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-match-kind ()
-  :returns (value rustc-match-kindp)
-  :parents nil
-  (make-rustc-match-kind-prefix))
 
 (define rustc-match-kind-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-match-kindp))
@@ -1925,11 +1656,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-closure-binder ()
-  :returns (value rustc-closure-binderp)
-  :parents nil
-  (make-rustc-closure-binder-not-present))
-
 (define rustc-closure-binder-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-closure-binderp))
   :parents nil
@@ -1945,11 +1671,6 @@
           (t (mv (list :not-a "ClosureBinder" (rv-tree-summary x)) irr)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-capture-by ()
-  :returns (value rustc-capture-byp)
-  :parents nil
-  (make-rustc-capture-by-value :move-kw (rustc-span-none)))
 
 (define rustc-capture-by-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-capture-byp))
@@ -1972,11 +1693,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-movability ()
-  :returns (value rustc-movabilityp)
-  :parents nil
-  (make-rustc-movability-movable))
-
 (define rustc-movability-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-movabilityp))
   :parents nil
@@ -1992,11 +1708,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-gen-block-kind ()
-  :returns (value rustc-gen-block-kindp)
-  :parents nil
-  (make-rustc-gen-block-kind-async))
-
 (define rustc-gen-block-kind-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-gen-block-kindp))
   :parents nil
@@ -2011,11 +1722,6 @@
           (t (mv (list :not-a "GenBlockKind" (rv-tree-summary x)) irr)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-range-limits ()
-  :returns (value rustc-range-limitsp)
-  :parents nil
-  (make-rustc-range-limits-half-open))
 
 (define rustc-range-limits-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-range-limitsp))
@@ -2034,11 +1740,6 @@
           (t (mv (list :not-a "RangeLimits" (rv-tree-summary x)) irr)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-borrow-kind ()
-  :returns (value rustc-borrow-kindp)
-  :parents nil
-  (make-rustc-borrow-kind-ref))
 
 (define rustc-borrow-kind-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-borrow-kindp))
@@ -2070,11 +1771,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define irr-rustc-trait-object-syntax ()
-  :returns (value rustc-trait-object-syntaxp)
-  :parents nil
-  (make-rustc-trait-object-syntax-dyn))
-
 (define rustc-trait-object-syntax-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-trait-object-syntaxp))
   :parents nil
@@ -2095,574 +1791,6 @@
           (t (mv (list :not-a "TraitObjectSyntax" (rv-tree-summary x)) irr)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-attr-kind ()
-  :returns (value rustc-attr-kindp)
-  :parents nil
-  (make-rustc-attr-kind-doc-comment :a0 (irr-rustc-comment-kind) :a1 nil))
-
-(define irr-rustc-angle-bracketed-args ()
-  :returns (value rustc-angle-bracketed-argsp)
-  :parents nil
-  (make-rustc-angle-bracketed-args :span (rustc-span-none) :args nil))
-
-(define irr-rustc-generic-arg ()
-  :returns (value rustc-generic-argp)
-  :parents nil
-  (make-rustc-generic-arg-lifetime :a0 (irr-rustc-lifetime)))
-
-(define irr-rustc-ty-kind ()
-  :returns (value rustc-ty-kindp)
-  :parents nil
-  (make-rustc-ty-kind-never))
-
-(define irr-rustc-expr-kind ()
-  :returns (value rustc-expr-kindp)
-  :parents nil
-  (make-rustc-expr-kind-lit :a0 (irr-rustc-lit)))
-
-(define irr-rustc-pat-kind ()
-  :returns (value rustc-pat-kindp)
-  :parents nil
-  (make-rustc-pat-kind-wild))
-
-(define irr-rustc-attr-token-stream ()
-  :returns (value rustc-attr-token-streamp)
-  :parents nil
-  (make-rustc-attr-token-stream :a0 nil))
-
-(define irr-rustc-attr-token-tree ()
-  :returns (value rustc-attr-token-treep)
-  :parents nil
-  (make-rustc-attr-token-tree-token :a0 (irr-rustc-token)
-                                    :a1 (irr-rustc-spacing)))
-
-(define irr-rustc-stmt-kind ()
-  :returns (value rustc-stmt-kindp)
-  :parents nil
-  (make-rustc-stmt-kind-empty))
-
-(define irr-rustc-local-kind ()
-  :returns (value rustc-local-kindp)
-  :parents nil
-  (make-rustc-local-kind-decl))
-
-(define irr-rustc-item-kind ()
-  :returns (value rustc-item-kindp)
-  :parents nil
-  (make-rustc-item-kind-extern-crate :a0 (rustc-symbol-option-none)))
-
-(define irr-rustc-use-tree-kind ()
-  :returns (value rustc-use-tree-kindp)
-  :parents nil
-  (make-rustc-use-tree-kind-simple :a0 (rustc-ident-option-none)))
-
-(define irr-rustc-generic-bound ()
-  :returns (value rustc-generic-boundp)
-  :parents nil
-  (make-rustc-generic-bound-outlives :a0 (irr-rustc-lifetime)))
-
-(define irr-rustc-precise-capturing-arg ()
-  :returns (value rustc-precise-capturing-argp)
-  :parents nil
-  (make-rustc-precise-capturing-arg-lifetime :a0 (irr-rustc-lifetime)))
-
-(define irr-rustc-generic-param-kind ()
-  :returns (value rustc-generic-param-kindp)
-  :parents nil
-  (make-rustc-generic-param-kind-lifetime))
-
-(define irr-rustc-where-clause ()
-  :returns (value rustc-where-clausep)
-  :parents nil
-  (make-rustc-where-clause :has-where-token nil
-                           :predicates nil
-                           :span (rustc-span-none)))
-
-(define irr-rustc-where-region-predicate ()
-  :returns (value rustc-where-region-predicatep)
-  :parents nil
-  (make-rustc-where-region-predicate :lifetime (irr-rustc-lifetime)
-                                     :bounds nil))
-
-(define irr-rustc-fn-ret-ty ()
-  :returns (value rustc-fn-ret-typ)
-  :parents nil
-  (make-rustc-fn-ret-ty-default :a0 (rustc-span-none)))
-
-(define irr-rustc-mod-kind ()
-  :returns (value rustc-mod-kindp)
-  :parents nil
-  (make-rustc-mod-kind-unloaded))
-
-(define irr-rustc-visibility-kind ()
-  :returns (value rustc-visibility-kindp)
-  :parents nil
-  (make-rustc-visibility-kind-public))
-
-(define irr-rustc-foreign-mod ()
-  :returns (value rustc-foreign-modp)
-  :parents nil
-  (make-rustc-foreign-mod :extern-span (rustc-span-none)
-                          :safety (irr-rustc-safety)
-                          :abi (rustc-str-lit-option-none)
-                          :items nil))
-
-(define irr-rustc-enum-def ()
-  :returns (value rustc-enum-defp)
-  :parents nil
-  (make-rustc-enum-def :variants nil))
-
-(define irr-rustc-variant-data ()
-  :returns (value rustc-variant-datap)
-  :parents nil
-  (make-rustc-variant-data-unit))
-
-(define irr-rustc-struct-rest ()
-  :returns (value rustc-struct-restp)
-  :parents nil
-  (make-rustc-struct-rest-rest :a0 (rustc-span-none)))
-
-(define irr-rustc-assoc-item-constraint-kind ()
-  :returns (value rustc-assoc-item-constraint-kindp)
-  :parents nil
-  (make-rustc-assoc-item-constraint-kind-bound :bounds nil))
-
-(define irr-rustc-attr-args ()
-  :returns (value rustc-attr-argsp)
-  :parents nil
-  (make-rustc-attr-args-empty))
-
-(define irr-rustc-attribute ()
-  :returns (value rustc-attributep)
-  :parents nil
-  (make-rustc-attribute :kind (irr-rustc-attr-kind)
-                        :id 0
-                        :style (irr-rustc-attr-style)
-                        :span (rustc-span-none)))
-
-(define irr-rustc-path ()
-  :returns (value rustc-pathp)
-  :parents nil
-  (make-rustc-path :span (rustc-span-none)
-                   :segments nil
-                   :tokens (rustc-lazy-attr-token-stream-option-none)))
-
-(define irr-rustc-path-segment ()
-  :returns (value rustc-path-segmentp)
-  :parents nil
-  (make-rustc-path-segment :ident (make-rustc-ident :name nil
-                                                    :span (rustc-span-none))
-                           :args (rustc-generic-args-option-none)))
-
-(define irr-rustc-generic-args ()
-  :returns (value rustc-generic-argsp)
-  :parents nil
-  (make-rustc-generic-args-angle-bracketed
-   :a0 (irr-rustc-angle-bracketed-args)))
-
-(define irr-rustc-angle-bracketed-arg ()
-  :returns (value rustc-angle-bracketed-argp)
-  :parents nil
-  (make-rustc-angle-bracketed-arg-arg :a0 (irr-rustc-generic-arg)))
-
-(define irr-rustc-ty ()
-  :returns (value rustc-typ)
-  :parents nil
-  (make-rustc-ty :kind (irr-rustc-ty-kind)
-                 :span (rustc-span-none)
-                 :tokens (rustc-lazy-attr-token-stream-option-none)))
-
-(define irr-rustc-expr ()
-  :returns (value rustc-exprp)
-  :parents nil
-  (make-rustc-expr :kind (irr-rustc-expr-kind)
-                   :span (rustc-span-none)
-                   :attrs nil
-                   :tokens (rustc-lazy-attr-token-stream-option-none)))
-
-(define irr-rustc-pat ()
-  :returns (value rustc-patp)
-  :parents nil
-  (make-rustc-pat :kind (irr-rustc-pat-kind)
-                  :span (rustc-span-none)
-                  :tokens (rustc-lazy-attr-token-stream-option-none)))
-
-(define irr-rustc-lazy-attr-token-stream ()
-  :returns (value rustc-lazy-attr-token-streamp)
-  :parents nil
-  (make-rustc-lazy-attr-token-stream :a0 (irr-rustc-attr-token-stream)))
-
-(define irr-rustc-block ()
-  :returns (value rustc-blockp)
-  :parents nil
-  (make-rustc-block :stmts nil
-                    :rules (irr-rustc-block-check-mode)
-                    :span (rustc-span-none)
-                    :tokens (rustc-lazy-attr-token-stream-option-none)))
-
-(define irr-rustc-stmt ()
-  :returns (value rustc-stmtp)
-  :parents nil
-  (make-rustc-stmt :kind (irr-rustc-stmt-kind) :span (rustc-span-none)))
-
-(define irr-rustc-generics ()
-  :returns (value rustc-genericsp)
-  :parents nil
-  (make-rustc-generics :params nil
-                       :where-clause (irr-rustc-where-clause)
-                       :span (rustc-span-none)))
-
-(define irr-rustc-generic-param ()
-  :returns (value rustc-generic-paramp)
-  :parents nil
-  (make-rustc-generic-param :ident (make-rustc-ident :name nil
-                                                     :span (rustc-span-none))
-                            :attrs nil
-                            :bounds nil
-                            :kind (irr-rustc-generic-param-kind)
-                            :colon-span (rustc-span-option-none)))
-
-(define irr-rustc-fn-decl ()
-  :returns (value rustc-fn-declp)
-  :parents nil
-  (make-rustc-fn-decl :inputs nil :output (irr-rustc-fn-ret-ty)))
-
-(define irr-rustc-visibility ()
-  :returns (value rustc-visibilityp)
-  :parents nil
-  (make-rustc-visibility :kind (irr-rustc-visibility-kind)
-                         :span (rustc-span-none)
-                         :tokens (rustc-lazy-attr-token-stream-option-none)))
-
-(define irr-rustc-assoc-item-constraint ()
-  :returns (value rustc-assoc-item-constraintp)
-  :parents nil
-  (make-rustc-assoc-item-constraint
-   :ident (make-rustc-ident :name nil :span (rustc-span-none))
-   :gen-args (rustc-generic-args-option-none)
-   :kind (irr-rustc-assoc-item-constraint-kind)
-   :span (rustc-span-none)))
-
-(define irr-rustc-parenthesized-args ()
-  :returns (value rustc-parenthesized-argsp)
-  :parents nil
-  (make-rustc-parenthesized-args :span (rustc-span-none)
-                                 :inputs nil
-                                 :inputs-span (rustc-span-none)
-                                 :output (irr-rustc-fn-ret-ty)))
-
-(define irr-rustc-attr-item ()
-  :returns (value rustc-attr-itemp)
-  :parents nil
-  (make-rustc-attr-item :unsafety (irr-rustc-safety)
-                        :path (irr-rustc-path)
-                        :args (irr-rustc-attr-args)
-                        :tokens (rustc-lazy-attr-token-stream-option-none)))
-
-(define irr-rustc-anon-const ()
-  :returns (value rustc-anon-constp)
-  :parents nil
-  (make-rustc-anon-const :value (irr-rustc-expr)))
-
-(define irr-rustc-method-call ()
-  :returns (value rustc-method-callp)
-  :parents nil
-  (make-rustc-method-call :seg (irr-rustc-path-segment)
-                          :receiver (irr-rustc-expr)
-                          :args nil
-                          :span (rustc-span-none)))
-
-(define irr-rustc-q-self ()
-  :returns (value rustc-q-selfp)
-  :parents nil
-  (make-rustc-q-self :ty (irr-rustc-ty)
-                     :path-span (rustc-span-none)
-                     :position 0))
-
-(define irr-rustc-pat-field ()
-  :returns (value rustc-pat-fieldp)
-  :parents nil
-  (make-rustc-pat-field :ident (make-rustc-ident :name nil
-                                                 :span (rustc-span-none))
-                        :pat (irr-rustc-pat)
-                        :is-shorthand nil
-                        :attrs nil
-                        :span (rustc-span-none)))
-
-(define irr-rustc-mac-call ()
-  :returns (value rustc-mac-callp)
-  :parents nil
-  (make-rustc-mac-call :path (irr-rustc-path) :args (irr-rustc-delim-args)))
-
-(define irr-rustc-attrs-target ()
-  :returns (value rustc-attrs-targetp)
-  :parents nil
-  (make-rustc-attrs-target :attrs nil
-                           :tokens (irr-rustc-lazy-attr-token-stream)))
-
-(define irr-rustc-local ()
-  :returns (value rustc-localp)
-  :parents nil
-  (make-rustc-local :pat (irr-rustc-pat)
-                    :ty (rustc-ty-option-none)
-                    :kind (irr-rustc-local-kind)
-                    :span (rustc-span-none)
-                    :colon-sp (rustc-span-option-none)
-                    :attrs nil
-                    :tokens (rustc-lazy-attr-token-stream-option-none)))
-
-(define irr-rustc-use-tree ()
-  :returns (value rustc-use-treep)
-  :parents nil
-  (make-rustc-use-tree :prefix (irr-rustc-path)
-                       :kind (irr-rustc-use-tree-kind)
-                       :span (rustc-span-none)))
-
-(define irr-rustc-static-item ()
-  :returns (value rustc-static-itemp)
-  :parents nil
-  (make-rustc-static-item :ty (irr-rustc-ty)
-                          :safety (irr-rustc-safety)
-                          :mutability (irr-rustc-mutability)
-                          :expr (rustc-expr-option-none)))
-
-(define irr-rustc-const-item ()
-  :returns (value rustc-const-itemp)
-  :parents nil
-  (make-rustc-const-item :defaultness (irr-rustc-defaultness)
-                         :generics (irr-rustc-generics)
-                         :ty (irr-rustc-ty)
-                         :expr (rustc-expr-option-none)))
-
-(define irr-rustc-trait-ref ()
-  :returns (value rustc-trait-refp)
-  :parents nil
-  (make-rustc-trait-ref :path (irr-rustc-path)))
-
-(define irr-rustc-where-bound-predicate ()
-  :returns (value rustc-where-bound-predicatep)
-  :parents nil
-  (make-rustc-where-bound-predicate :bound-generic-params nil
-                                    :bounded-ty (irr-rustc-ty)
-                                    :bounds nil))
-
-(define irr-rustc-where-eq-predicate ()
-  :returns (value rustc-where-eq-predicatep)
-  :parents nil
-  (make-rustc-where-eq-predicate :lhs-ty (irr-rustc-ty)
-                                 :rhs-ty (irr-rustc-ty)))
-
-(define irr-rustc-fn-sig ()
-  :returns (value rustc-fn-sigp)
-  :parents nil
-  (make-rustc-fn-sig :header (irr-rustc-fn-header)
-                     :decl (irr-rustc-fn-decl)
-                     :span (rustc-span-none)))
-
-(define irr-rustc-param ()
-  :returns (value rustc-paramp)
-  :parents nil
-  (make-rustc-param :attrs nil
-                    :ty (irr-rustc-ty)
-                    :pat (irr-rustc-pat)
-                    :span (rustc-span-none)))
-
-(define irr-rustc-item ()
-  :returns (value rustc-itemp)
-  :parents nil
-  (make-rustc-item :attrs nil
-                   :span (rustc-span-none)
-                   :vis (irr-rustc-visibility)
-                   :ident (make-rustc-ident :name nil :span (rustc-span-none))
-                   :kind (irr-rustc-item-kind)
-                   :tokens (rustc-lazy-attr-token-stream-option-none)))
-
-(define irr-rustc-ty-alias ()
-  :returns (value rustc-ty-aliasp)
-  :parents nil
-  (make-rustc-ty-alias :defaultness (irr-rustc-defaultness)
-                       :generics (irr-rustc-generics)
-                       :where-clauses (irr-rustc-ty-alias-where-clauses)
-                       :bounds nil
-                       :ty (rustc-ty-option-none)))
-
-(define irr-rustc-variant ()
-  :returns (value rustc-variantp)
-  :parents nil
-  (make-rustc-variant :attrs nil
-                      :span (rustc-span-none)
-                      :vis (irr-rustc-visibility)
-                      :ident (make-rustc-ident :name nil
-                                               :span (rustc-span-none))
-                      :data (irr-rustc-variant-data)
-                      :disr-expr (rustc-anon-const-option-none)))
-
-(define irr-rustc-field-def ()
-  :returns (value rustc-field-defp)
-  :parents nil
-  (make-rustc-field-def :attrs nil
-                        :span (rustc-span-none)
-                        :vis (irr-rustc-visibility)
-                        :safety (irr-rustc-safety)
-                        :ident (rustc-ident-option-none)
-                        :ty (irr-rustc-ty)))
-
-(define irr-rustc-trait ()
-  :returns (value rustc-traitp)
-  :parents nil
-  (make-rustc-trait :safety (irr-rustc-safety)
-                    :is-auto (irr-rustc-is-auto)
-                    :generics (irr-rustc-generics)
-                    :bounds nil
-                    :items nil))
-
-(define irr-rustc-impl ()
-  :returns (value rustc-implp)
-  :parents nil
-  (make-rustc-impl :defaultness (irr-rustc-defaultness)
-                   :safety (irr-rustc-safety)
-                   :generics (irr-rustc-generics)
-                   :constness (irr-rustc-const)
-                   :polarity (irr-rustc-impl-polarity)
-                   :of-trait (rustc-trait-ref-option-none)
-                   :self-ty (irr-rustc-ty)
-                   :items nil))
-
-(define irr-rustc-arm ()
-  :returns (value rustc-armp)
-  :parents nil
-  (make-rustc-arm :attrs nil
-                  :pat (irr-rustc-pat)
-                  :guard (rustc-expr-option-none)
-                  :body (rustc-expr-option-none)
-                  :span (rustc-span-none)))
-
-(define irr-rustc-closure ()
-  :returns (value rustc-closurep)
-  :parents nil
-  (make-rustc-closure :binder (irr-rustc-closure-binder)
-                      :capture-clause (irr-rustc-capture-by)
-                      :constness (irr-rustc-const)
-                      :coroutine-kind (rustc-coroutine-kind-option-none)
-                      :movability (irr-rustc-movability)
-                      :fn-decl (irr-rustc-fn-decl)
-                      :body (irr-rustc-expr)
-                      :fn-decl-span (rustc-span-none)
-                      :fn-arg-span (rustc-span-none)))
-
-(define irr-rustc-struct-expr ()
-  :returns (value rustc-struct-exprp)
-  :parents nil
-  (make-rustc-struct-expr :qself (rustc-q-self-option-none)
-                          :path (irr-rustc-path)
-                          :fields nil
-                          :rest (irr-rustc-struct-rest)))
-
-(define irr-rustc-expr-field ()
-  :returns (value rustc-expr-fieldp)
-  :parents nil
-  (make-rustc-expr-field :attrs nil
-                         :span (rustc-span-none)
-                         :ident (make-rustc-ident :name nil
-                                                  :span (rustc-span-none))
-                         :expr (irr-rustc-expr)
-                         :is-shorthand nil))
-
-(define irr-rustc-mut-ty ()
-  :returns (value rustc-mut-typ)
-  :parents nil
-  (make-rustc-mut-ty :ty (irr-rustc-ty) :mutbl (irr-rustc-mutability)))
-
-(define irr-rustc-bare-fn-ty ()
-  :returns (value rustc-bare-fn-typ)
-  :parents nil
-  (make-rustc-bare-fn-ty :safety (irr-rustc-safety)
-                         :ext (irr-rustc-extern)
-                         :generic-params nil
-                         :decl (irr-rustc-fn-decl)
-                         :decl-span (rustc-span-none)))
-
-(define irr-rustc-term ()
-  :returns (value rustc-termp)
-  :parents nil
-  (make-rustc-term-ty :a0 (irr-rustc-ty)))
-
-(define irr-rustc-normal-attr ()
-  :returns (value rustc-normal-attrp)
-  :parents nil
-  (make-rustc-normal-attr :item (irr-rustc-attr-item)
-                          :tokens (rustc-lazy-attr-token-stream-option-none)))
-
-(define irr-rustc-poly-trait-ref ()
-  :returns (value rustc-poly-trait-refp)
-  :parents nil
-  (make-rustc-poly-trait-ref :bound-generic-params nil
-                             :modifiers (irr-rustc-trait-bound-modifiers)
-                             :trait-ref (irr-rustc-trait-ref)
-                             :span (rustc-span-none)))
-
-(define irr-rustc-where-predicate-kind ()
-  :returns (value rustc-where-predicate-kindp)
-  :parents nil
-  (make-rustc-where-predicate-kind-bound-predicate
-   :a0 (irr-rustc-where-bound-predicate)))
-
-(define irr-rustc-fn ()
-  :returns (value rustc-fnp)
-  :parents nil
-  (make-rustc-fn :defaultness (irr-rustc-defaultness)
-                 :generics (irr-rustc-generics)
-                 :sig (irr-rustc-fn-sig)
-                 :body (rustc-block-option-none)))
-
-(define irr-rustc-foreign-item-kind ()
-  :returns (value rustc-foreign-item-kindp)
-  :parents nil
-  (make-rustc-foreign-item-kind-static :a0 (irr-rustc-static-item)))
-
-(define irr-rustc-assoc-item-kind ()
-  :returns (value rustc-assoc-item-kindp)
-  :parents nil
-  (make-rustc-assoc-item-kind-const :a0 (irr-rustc-const-item)))
-
-(define irr-rustc-mac-call-stmt ()
-  :returns (value rustc-mac-call-stmtp)
-  :parents nil
-  (make-rustc-mac-call-stmt
-   :mac (irr-rustc-mac-call)
-   :style (irr-rustc-mac-stmt-style)
-   :attrs nil
-   :tokens (rustc-lazy-attr-token-stream-option-none)))
-
-(define irr-rustc-where-predicate ()
-  :returns (value rustc-where-predicatep)
-  :parents nil
-  (make-rustc-where-predicate :attrs nil
-                              :kind (irr-rustc-where-predicate-kind)
-                              :span (rustc-span-none)))
-
-(define irr-rustc-foreign-item ()
-  :returns (value rustc-foreign-itemp)
-  :parents nil
-  (make-rustc-foreign-item :attrs nil
-                           :span (rustc-span-none)
-                           :vis (irr-rustc-visibility)
-                           :ident (make-rustc-ident :name nil
-                                                    :span (rustc-span-none))
-                           :kind (irr-rustc-foreign-item-kind)
-                           :tokens (rustc-lazy-attr-token-stream-option-none)))
-
-(define irr-rustc-assoc-item ()
-  :returns (value rustc-assoc-itemp)
-  :parents nil
-  (make-rustc-assoc-item :attrs nil
-                         :span (rustc-span-none)
-                         :vis (irr-rustc-visibility)
-                         :ident (make-rustc-ident :name nil
-                                                  :span (rustc-span-none))
-                         :kind (irr-rustc-assoc-item-kind)
-                         :tokens (rustc-lazy-attr-token-stream-option-none)))
 
 (defines rustc-syntax-trees-from-export-trees
 
@@ -3038,8 +2166,11 @@
              (if (rv-tuple-shape-p x "CVarArgs" 0)
                  (mv nil (make-rustc-ty-kind-c-var-args))
                (mv (list :not-a "TyKind::CVarArgs" (rv-tree-summary x)) irr)))
-            ((member-equal name
-                           '("PinnedRef" "UnsafeBinder" "Pat" "Dummy" "Err"))
+            ((equal name "Dummy")
+             (if (rv-tuple-shape-p x "Dummy" 0)
+                 (mv nil (make-rustc-ty-kind-dummy))
+               (mv (list :not-a "TyKind::Dummy" (rv-tree-summary x)) irr)))
+            ((member-equal name '("PinnedRef" "UnsafeBinder" "Pat" "Err"))
              (mv (list :left-out-variant "TyKind" name) irr))
             (t (mv (list :not-a "TyKind" (rv-tree-summary x)) irr))))
     :measure (rustc-export-tree-count x))
@@ -6289,11 +5420,6 @@
   :verify-guards :after-returns)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define irr-rustc-crate ()
-  :returns (value rustc-cratep)
-  :parents nil
-  (make-rustc-crate :attrs nil :items nil :spans (irr-rustc-mod-spans)))
 
 (define rustc-crate-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-cratep))
