@@ -17,6 +17,7 @@
 (include-book "xdoc/constructors" :dir :system)
 
 (include-book "centaur/fty/deftypes" :dir :system)
+(include-book "kestrel/fty/deffold-reduce" :dir :system)
 (include-book "kestrel/utilities/er-soft-plus" :dir :system)
 (include-book "kestrel/utilities/messages" :dir :system)
 (include-book "std/system/constant-value" :dir :system)
@@ -24,6 +25,7 @@
 
 (include-book "../syntax/abstract-syntax-operations")
 (include-book "../syntax/code-ensembles")
+(include-book "../syntax/validation-annotations")
 (include-book "utilities/free-vars")
 (include-book "utilities/subst-free")
 
@@ -68,16 +70,23 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define map-address-ident-list
-  ((idents ident-listp))
-  :short "Map @(tsee c$::expr-unary) @(tsee c$::unop-address) over a list of
-          identifiers."
+(define split-fn-call-args
+  ((idents ident-listp)
+   (by-value ident-setp))
+  :short "The arguments of the call of the new function."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+     "The identifiers in @('by-value') are passed by value,
+      and the other identifiers are passed by address."))
   :returns (exprs expr-listp)
   (if (endp idents)
       nil
-    (cons (make-expr-unary :op (c$::unop-address)
-                           :arg (make-expr-ident :ident (first idents)))
-          (map-address-ident-list (rest idents)))))
+    (cons (if (tset::in (first idents) by-value)
+              (make-expr-ident :ident (first idents))
+            (make-expr-unary :op (c$::unop-address)
+                             :arg (make-expr-ident :ident (first idents))))
+          (split-fn-call-args (rest idents) by-value))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -239,27 +248,51 @@
                 :ambig (param-declor-fix param-declon.declor))
       :attribs param-declon.attribs)))
 
-(define map-add-pointer-param-declon
-  ((param-declons param-declon-listp))
-  :returns (param-declons$ param-declon-listp)
-  (if (endp param-declons)
+(define split-fn-new-params
+  ((idents ident-listp)
+   (params param-declon-listp)
+   (by-value ident-setp))
+  :short "The parameters of the new function."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+     "The list @('idents') gives the identifiers declared by @('params'),
+      in the same order.
+      A parameter for an identifier in @('by-value')
+      is declared as in @('params');
+      the others are declared as pointers to the types in @('params')."))
+  :returns (params$ param-declon-listp)
+  (if (endp params)
       nil
-    (cons (add-pointer-param-declon (first param-declons))
-          (map-add-pointer-param-declon (rest param-declons)))))
+    (cons (if (tset::in (first idents) by-value)
+              (param-declon-fix (first params))
+            (add-pointer-param-declon (first params)))
+          (split-fn-new-params (rest idents) (rest params) by-value))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define make-deref-subst
-  ((idents ident-listp))
+  ((idents ident-listp)
+   (by-value ident-setp))
+  :short "Substitution of dereferences for the identifiers
+          passed by address."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+     "Each identifier in @('idents') that is not in @('by-value')
+      is mapped to its dereference."))
   :returns (subst ident-expr-mapp)
-  (if (endp idents)
-      nil
+  (b* (((when (endp idents))
+        nil)
+       (subst (make-deref-subst (rest idents) by-value))
+       ((when (tset::in (first idents) by-value))
+        subst))
     (omap::update (ident-fix (first idents))
                   (expr-paren
                     (c$::make-expr-unary
                       :op (c$::unop-indir)
                       :arg (make-expr-ident :ident (first idents))))
-                  (make-deref-subst (rest idents))))
+                  subst))
   :verify-guards :after-returns)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -269,7 +302,8 @@
    (specs decl-spec-listp)
    (pointers typequal/attribspec-list-listp)
    (items block-item-listp)
-   (decls ident-param-declon-mapp))
+   (decls ident-param-declon-mapp)
+   (by-value ident-setp))
   :short "Create a new function from the block items following the @(tsee
           split-fn) split point."
   :long
@@ -279,11 +313,13 @@
    (xdoc::p
      "Arguments to the function are determined by taking the variable
       declarations of the original function which appear free in the block
-      items, which will constitute the body of the new function. (Note that
-      arguments are not currently taken by reference, but this may be necessary
-      for general equivalence. It may be sufficient to take an argument by
-      reference when its address is taken in an expression of the new function
-      body.)"))
+      items, which will constitute the body of the new function.")
+   (xdoc::p
+     "The variables in @('by-value') are passed by value,
+      and their parameters are declared as in the original function.
+      The other variables are passed by address:
+      their parameters are pointers,
+      and the new body dereferences them."))
   :returns (mv (idents ident-listp
                        "The identifiers appearing in argument @('decls')
                         corresponding to the function parameters (in the same
@@ -297,7 +333,7 @@
        ;; We use strip-cdrs instead of omap::values because we need these in
        ;; the same order as idents.
        (params (strip-cdrs decls))
-       (deref-subst (make-deref-subst idents))
+       (deref-subst (make-deref-subst idents by-value))
        ((mv items -)
         (block-item-list-subst-free items deref-subst nil)))
     (mv
@@ -308,7 +344,9 @@
                   :pointers pointers
                   :direct (make-dirdeclor-function-params
                             :declor (dirdeclor-ident new-fn-name)
-                            :params (map-add-pointer-param-declon params)))
+                            :params (split-fn-new-params idents
+                                                         params
+                                                         by-value)))
         :body (make-comp-stmt :labels nil :items items)
         :info nil)))
   :guard-hints (("Goal" :in-theory (enable omap::alistp-when-mapp)))
@@ -340,6 +378,7 @@
    (specs decl-spec-listp)
    (pointers typequal/attribspec-list-listp)
    (decls ident-param-declon-mapp)
+   (by-value ident-setp)
    (split-point natp))
   :short "Transform a list of block items."
   :long
@@ -352,7 +391,10 @@
       reached, @(tsee abstract-fn) is invoked to generate the new function with
       parameters derived from this parameter declaration map. The previous
       function is truncated at this point, and a return statement added calling
-      the newly split-out function."))
+      the newly split-out function.")
+   (xdoc::p
+     "The variables in @('by-value') are passed to the new function by value,
+      and the others by address."))
   :returns (mv (er? maybe-msgp)
                (new-fn fundefp)
                (truncated-items block-item-listp))
@@ -360,7 +402,7 @@
        ((reterr) (c$::irr-fundef) items)
        ((when (zp split-point))
         (b* (((mv idents new-fn)
-              (abstract-fn new-fn-name specs pointers items decls)))
+              (abstract-fn new-fn-name specs pointers items decls by-value)))
           (retok new-fn
                  (list
                    (make-block-item-stmt
@@ -369,7 +411,7 @@
                       :expr?
                        (make-expr-funcall
                          :fun (make-expr-ident :ident new-fn-name :info nil)
-                         :args (map-address-ident-list idents))
+                         :args (split-fn-call-args idents by-value))
                       :info nil)
                     :info nil)))))
        ((when (endp items))
@@ -387,12 +429,134 @@
                                   specs
                                   pointers
                                   decls
+                                  by-value
                                   (- split-point 1))))
     (retok new-fn
            (cons (first items)
                  truncated-items)))
   :measure (block-item-list-count items)
   :hints (("Goal" :in-theory (enable block-item-list-fix))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define expr-designates-var-p ((expr exprp) (uid uidp))
+  :returns (yes/no booleanp)
+  :short "Check whether an expression is the variable
+          with a given unique identifier, possibly in parentheses."
+  (expr-case
+   expr
+   :ident (and (c$::var-vinfop expr.info)
+               (equal (c$::var-vinfo->uid expr.info) (uid-fix uid)))
+   :paren (expr-designates-var-p expr.inner uid)
+   :otherwise nil)
+  :measure (expr-count expr)
+  :hooks (:fix))
+
+(fty::deffold-reduce takes-address-p
+  :short "Definition of the predicates that check whether ASTs
+          take the address of the variable with a given unique identifier."
+  :types (c$::exprs/decls/stmts)
+  :extra-args ((uid uidp))
+  :result booleanp
+  :default nil
+  :combine or
+  :override
+  ((expr :unary (or (and (equal (unop-kind expr.op) :address)
+                         (expr-designates-var-p expr.arg uid))
+                    (expr-takes-address-p expr.arg uid))))
+  :name abstract-syntax-takes-address-p)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define param-declon-by-value-p ((param param-declonp))
+  :returns (yes/no booleanp)
+  :short "Check whether a parameter declaration declares
+          a named parameter that @(tsee split-fn) passes by value."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+     "These are the parameters declared with array or function type,
+      which is adjusted to a pointer type
+      [C17:6.7.6.3/7] [C17:6.7.6.3/8],
+      and those whose type the validator does not know,
+      such as @('va_list') parameters,
+      whose type may be an array type.
+      We check the declared type, before adjustment,
+      as recorded by the validator.")
+   (xdoc::p
+     "A parameter without validation information
+      is not passed by value.
+      The input of @(tsee split-fn) is validated,
+      and the parameters that it generates
+      without validation information have pointer types."))
+  (b* (((param-declon param) param))
+    (param-declor-case
+     param.declor
+     :nonabstract (b* ((info param.declor.info))
+                    (and (type+uid-vinfop info)
+                         (b* ((type (type+uid-vinfo->type info)))
+                           (or (type-case type :array)
+                               (type-case type :function)
+                               (type-case type :unknown)
+                               (type-case type :unknown-builtin)))))
+     :otherwise nil)))
+
+(define split-fn-by-value-params ((params param-declon-listp))
+  :returns (idents ident-setp)
+  :short "The parameters of the original function
+          that are passed to the new function by value."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+     "These are the parameters recognized by @(tsee param-declon-by-value-p).
+      Their declarators do not express their adjusted types,
+      or we cannot tell whether their types are adjusted,
+      so the new function declares them as the original function does,
+      and receives their values."))
+  (b* (((when (endp params))
+        nil)
+       (idents (split-fn-by-value-params (rest params)))
+       (param (first params))
+       ((unless (param-declon-by-value-p param))
+        idents))
+    (tset::insert (declor->ident
+                   (c$::param-declor-nonabstract->declor
+                    (c$::param-declon->declor param)))
+                  idents))
+  :guard-hints (("Goal" :in-theory (enable param-declon-by-value-p)))
+  :verify-guards :after-returns)
+
+(define split-fn-check-by-value-params ((params param-declon-listp)
+                                        (items block-item-listp))
+  :returns (er? maybe-msgp)
+  :short "Check that the code before the split point
+          does not take the address of a parameter passed by value."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+     "The block items @('items') are those that stay in the original function.
+      If they took the address of a parameter passed by value
+      (see @(tsee split-fn-by-value-params)),
+      they could access the original parameter
+      while the new function accesses its copy."))
+  (b* (((when (endp params))
+        nil)
+       (param (first params))
+       ((unless (param-declon-by-value-p param))
+        (split-fn-check-by-value-params (rest params) items))
+       (declor (c$::param-declon->declor param))
+       ((when (block-item-list-takes-address-p
+               items
+               (type+uid-vinfo->uid
+                (c$::param-declor-nonabstract->info declor))))
+        (msg$ "The parameter ~x0 has array, function, or unknown type, ~
+               so it is passed to the new function by value, ~
+               but its address is taken before the split point."
+             (ident->unwrap
+              (declor->ident
+               (c$::param-declor-nonabstract->declor declor))))))
+    (split-fn-check-by-value-params (rest params) items))
+  :guard-hints (("Goal" :in-theory (enable param-declon-by-value-p))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -424,6 +588,7 @@
        ((unless (and well-formedp
                      (equal target-fn fundef-name)))
         (retok (fundef-fix fundef) nil))
+       (by-value (split-fn-by-value-params params))
        ((erp new-fn truncated-items)
         (split-fn-block-item-list
          new-fn-name
@@ -431,7 +596,11 @@
          fundef.specs
          fundef.declor.pointers
          (param-declon-list-to-ident-param-declon-map params)
-         split-point)))
+         by-value
+         split-point))
+       (er? (split-fn-check-by-value-params params truncated-items))
+       ((when er?)
+        (reterr er?)))
     (retok new-fn
            (make-fundef
             :extension fundef.extension
@@ -626,6 +795,9 @@
        (code (acl2::constant-value const-old wrld))
        ((unless (code-ensemblep code))
         (retmsg$ "~x0 must be a code ensemble." const-old))
+       ((unless (c$::code-ensemble-annop code))
+        (retmsg$ "~x0 must be annotated with validation information."
+                 const-old))
        ((unless (symbolp const-new))
         (retmsg$ "~x0 must be a symbol." const-new))
        ((unless (stringp target))

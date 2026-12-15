@@ -1,3 +1,5 @@
+int bar(int);
+
 int w = 42;
 
 int foo(int x) {

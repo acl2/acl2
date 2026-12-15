@@ -25,7 +25,11 @@
          function body of the original function is truncated at the split
          point, at which point it calls the new function containing the
          remainder of the statements. Necessary values are passed by pointer to
-         the split-out function."))
+         the split-out function, except for parameters of the original function
+         declared with array or function type, or with a type that the
+         validator does not know (such as @('va_list')), which are passed by
+         value. The transformation fails if the statements before the split
+         point take the address of such a parameter."))
     (xdoc::evmac-section-form
       (xdoc::codeblock
         "(split-fn const-old"
@@ -42,9 +46,13 @@
          "Specifies the code to be transformed.")
        (xdoc::p
          "This must be a symbol that names an existing ACL2 constant
-          that contains a code ensemble,
-          i.e. a value of type @(tsee code-ensemble).
-          This constant could result from @(tsee c$::input-files),
+          that contains a validated code ensemble,
+          i.e. a value of type @(tsee code-ensemble)
+          whose translation ensemble results from "
+         (xdoc::seetopic "c$::validator" "validation")
+         ", and in particular containing "
+         (xdoc::seetopic "c$::validation-annotations" "validation information")
+         ". This constant could result from @(tsee c$::input-files),
           or from some other "
          (xdoc::seetopic "transformation-tools" "transformation")
          "."))
