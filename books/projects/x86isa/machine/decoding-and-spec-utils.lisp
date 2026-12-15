@@ -621,6 +621,65 @@ the @('fault') field instead.</li>
       :gen-type t
       :gen-linear t))
 
+  (define check-*sp ((proc-mode :type (integer 0 #.*num-proc-modes-1*))
+                     (*sp :type (signed-byte 64))
+                     x86)
+    :returns flg
+    :parents (stack-pointer-operations)
+    :short "Check that a stack pointer is canonical or within the stack segment."
+    :long
+    "<p>
+     In 64-bit mode, we check whether the stack pointer is a canonical address;
+     in 32-bit mode, we check whether it is within the segment limit.
+     If the check is satisfied, this function returns @('nil');
+     otherwise, it returns an error flag.
+     </p>
+     <p>
+     Note that a stack segment may be expand-down or expand-up
+     (see Intel manual, Mar'17, Vol. 3, Sec. 3.4.5.1),
+     so the check needs to cover these two cases.
+     See @(tsee segment-base-and-bounds) and @(tsee ea-to-la).
+     </p>
+     <p>
+     This check is made by @(tsee add-to-*sp),
+     on the stack pointer that it calculates.
+     </p>"
+    (case proc-mode
+      (#.*64-bit-mode*
+       (if (mbe :logic (canonical-address-p *sp)
+                :exec (and (<= #.*-2^47* *sp)
+                           (< *sp #.*2^47*)))
+           nil
+         (list :non-canonical-stack-address *sp)))
+      (#.*compatibility-mode*
+       (b* (((the (unsigned-byte 32) ss.limit)
+             (seg-hidden-limiti #.*ss* x86))
+            ((the (unsigned-byte 16) ss-attr)
+             (seg-hidden-attri #.*ss* x86))
+            (ss.b (data-segment-descriptor-attributesBits->d/b ss-attr))
+            (ss.e (data-segment-descriptor-attributesBits->e ss-attr))
+            (ss-lower (if (= ss.e 1) (1+ ss.limit) 0))
+            (ss-upper (if (= ss.e 1)
+                          (if (= ss.b 1)
+                              #xffffffff
+                            #xffff)
+                        ss.limit))
+            ((unless (and (<= ss-lower *sp)
+                          (<= *sp ss-upper)))
+             (list :out-of-segment-stack-address *sp ss-lower ss-upper)))
+         nil))
+      (otherwise
+       (list :unimplemented-proc-mode proc-mode)))
+    :inline t
+    :no-function t
+    ///
+
+    (defrule check-*sp-when-64-bit-modep
+      (equal (check-*sp #.*64-bit-mode* *sp x86)
+             (if (canonical-address-p *sp)
+                 nil
+               (list :non-canonical-stack-address *sp)))))
+
   (define add-to-*sp ((proc-mode :type (integer 0 #.*num-proc-modes-1*))
                       (*sp   :type (signed-byte 64))
                       (delta :type (signed-byte 64))
@@ -646,7 +705,8 @@ the @('fault') field instead.</li>
      </p>
      <p>
      In 64-bit mode, we check whether the result is a canonical address;
-     in 32-bit mode, we check whether the result is within the segment limit.
+     in 32-bit mode, we check whether the result is within the segment limit:
+     see @(tsee check-*sp).
      If these checks are not satisfied,
      this function returns an error flag (and 0 as new pointer),
      which causes the x86 model to stop execution with an error.
@@ -658,41 +718,21 @@ the @('fault') field instead.</li>
      and it is in a way always ``safe'' to stop execution with an error
      (in the sense that the model provides no guarantees when this happens),
      for now we choose to perform these checks here.
-     </p>
-     <p>
-     Note that a stack segment may be expand-down or expand-up
-     (see Intel manual, Mar'17, Vol. 3, Sec. 3.4.5.1),
-     so the checks need to cover these two cases.
-     See @(tsee segment-base-and-bounds) and @(tsee ea-to-la).
      </p>"
     (b* ((*sp+delta (the (signed-byte 65) (+ *sp delta))))
       (case proc-mode
         (#.*64-bit-mode*
-         (let ((*sp+delta (i64 *sp+delta)))
-           (if (mbe :logic (canonical-address-p *sp+delta)
-                    :exec (and (<= #.*-2^47* *sp+delta)
-                               (< *sp+delta #.*2^47*)))
-               (mv nil *sp+delta)
-             (mv (list :non-canonical-stack-address *sp+delta) 0))))
+         (b* ((*sp+delta (i64 *sp+delta))
+              (flg (check-*sp proc-mode *sp+delta x86))
+              ((when flg) (mv flg 0)))
+           (mv nil *sp+delta)))
         (#.*compatibility-mode*
-         (b* (((the (unsigned-byte 32) ss.limit)
-               (seg-hidden-limiti #.*ss* x86))
-              ((the (unsigned-byte 16) ss-attr)
+         (b* (((the (unsigned-byte 16) ss-attr)
                (seg-hidden-attri #.*ss* x86))
               (ss.b (data-segment-descriptor-attributesBits->d/b ss-attr))
-              (ss.e (data-segment-descriptor-attributesBits->e ss-attr))
-              (ss-lower (if (= ss.e 1) (1+ ss.limit) 0))
-              (ss-upper (if (= ss.e 1)
-                            (if (= ss.b 1)
-                                #xffffffff
-                              #xffff)
-                          ss.limit))
               (*sp+delta (if (= ss.b 1) (n32 *sp+delta) (n16 *sp+delta)))
-              ((unless (and (<= ss-lower *sp+delta)
-                            (<= *sp+delta ss-upper)))
-               (mv (list :out-of-segment-stack-address
-                         *sp+delta ss-lower ss-upper)
-                   0)))
+              (flg (check-*sp proc-mode *sp+delta x86))
+              ((when flg) (mv flg 0)))
            (mv nil *sp+delta)))
         (otherwise
          (mv (list :unimplemented-proc-mode proc-mode)

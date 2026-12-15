@@ -817,6 +817,7 @@
                 (x86p x86))
            (not (mv-nth 0 (x86isa::add-to-*sp *compatibility-mode* (esp x86) delta x86))))
   :hints (("Goal" :in-theory (e/d (x86isa::add-to-*sp
+                                   x86isa::check-*sp
                                    segment-base-and-bounds
                                    ;;segment-is-32-bitsp-intro-2
                                    esp
@@ -840,6 +841,7 @@
                 (x86p x86))
            (not (mv-nth 0 (x86isa::add-to-*sp *compatibility-mode* (+ delta2 (esp x86)) delta x86-2))))
   :hints (("Goal" :in-theory (e/d (x86isa::add-to-*sp
+                                   x86isa::check-*sp
                                    esp
                                    segment-base-and-bounds
                                    ;;segment-is-32-bitsp-intro-2
@@ -877,6 +879,7 @@
            (equal (mv-nth 1 (x86isa::add-to-*sp *compatibility-mode* (esp x86) delta x86))
                   (+ delta (esp x86))))
   :hints (("Goal" :in-theory (e/d (x86isa::add-to-*sp
+                                   x86isa::check-*sp
                                    segment-base-and-bounds
                                    ;;segment-is-32-bitsp-intro-2
                                    esp
@@ -900,6 +903,7 @@
            (equal (mv-nth 1 (x86isa::add-to-*sp *compatibility-mode* (+ delta2 (esp x86)) delta x86-2))
                   (+ delta delta2 (esp x86))))
   :hints (("Goal" :in-theory (e/d (x86isa::add-to-*sp
+                                   x86isa::check-*sp
                                    esp
                                    segment-base-and-bounds
                                    ;;segment-is-32-bitsp-intro-2
@@ -1942,6 +1946,7 @@
                 (x86p x86))
            (not (mv-nth 0 (x86isa::add-to-*sp *compatibility-mode* (esp x86) delta x86-2))))
   :hints (("Goal" :in-theory (enable x86isa::add-to-*sp
+                                     x86isa::check-*sp
                                      esp
                                      segment-base-and-bounds
                                      ;;segment-is-32-bitsp-intro-2
@@ -2602,6 +2607,7 @@
            (equal (mv-nth 1 (x86isa::add-to-*sp *compatibility-mode* (esp x86) delta x86-2))
                   (+ delta (esp x86))))
   :hints (("Goal" :in-theory (enable x86isa::add-to-*sp
+                                     x86isa::check-*sp
                                      esp
                                      segment-base-and-bounds
                                      ;;segment-is-32-bitsp-intro-2
