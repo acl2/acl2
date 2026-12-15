@@ -316,8 +316,7 @@
   (b* ((name (ident->unwrap ident)))
     (and (c::dialect-gcc/clangp dialect)
          (stringp name)
-         (str::strprefixp "__builtin_" name)))
-  :hooks (:fix))
+         (str::strprefixp "__builtin_" name))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
