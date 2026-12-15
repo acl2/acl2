@@ -627,6 +627,36 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define stsp-compustate-splitp ((old-compst c::compustatep)
+                                (new-compst c::compustatep)
+                                (mapping stsp-mappingp))
+  :returns (yes/no booleanp)
+  :short "Check if certain struct values in a computation state
+          are split into two in another computation state."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This relates the old computation state (i.e. before the STS transformation)
+     to the new computation state (i.e. after the STS transformation).
+     The mapping given as input specifies the struct type being split
+     as well as the global struct object and its splitting into two.
+     We check that the two computation states are identical,
+     except that, if the old static store includes the old struct object,
+     then the new static store includes the new struct objects instead;
+     and we also check that the values are split;
+     for now we require that the rest of the computation states
+     (i.e. frames and heaps)
+     are the same in the two computation states."))
+  (and (stsp-static-splitp (c::compustate->static old-compst)
+                           (c::compustate->static new-compst)
+                           mapping)
+       (equal (c::compustate->frames old-compst)
+              (c::compustate->frames new-compst))
+       (equal (c::compustate->heap old-compst)
+              (c::compustate->heap new-compst))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define stsp-check-struct-type-declon ((declon declonp))
   :guard (and (declon-unambp declon)
               (declon-annop declon))
