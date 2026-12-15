@@ -1012,7 +1012,27 @@
     :expand ((c::exec-block-item (c::block-item-stmt old-stmt)
                                  old-compst old-fenv limit)
              (c::exec-block-item (c::block-item-stmt new-stmt)
-                                 new-compst new-fenv limit))))
+                                 new-compst new-fenv limit)))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (defruled block-item-list-empty-congruence-under-compustate-splitp
+    (b* ((old nil)
+         (new nil)
+         ((mv old-sval old-compst1)
+          (c::exec-block-item-list old old-compst old-fenv limit))
+         ((mv new-sval new-compst1)
+          (c::exec-block-item-list new new-compst new-fenv limit)))
+      (implies (and (not (c::errorp old-sval))
+                    (stsp-compustate-splitp old-compst new-compst mapping)
+                    (stsp-compustate-objectsp old-compst new-compst mapping))
+               (and (not (c::errorp new-sval))
+                    (equal old-sval new-sval)
+                    (stsp-compustate-splitp old-compst1 new-compst1 mapping)
+                    (stsp-compustate-objectsp old-compst1 new-compst1 mapping)
+                    (set::in (c::type-option-of-stmt-value old-sval)
+                             (set::insert nil nil)))))
+    :enable c::exec-block-item-list))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1204,42 +1224,7 @@
        (obj-hyps (stsp-object-hyps mapping 'old-compst 'new-compst))
        (obj-hyps1 (stsp-object-hyps mapping 'old-compst1 'new-compst1))
        (events
-        `((defruled block-item-list-empty-congruence-under-compustate-splitp
-            (b* ((old nil)
-                 (new nil)
-                 ((mv old-sval old-compst1)
-                  (c::exec-block-item-list old old-compst old-fenv limit))
-                 ((mv new-sval new-compst1)
-                  (c::exec-block-item-list new new-compst new-fenv limit)))
-              (implies (and (not (c::errorp old-sval))
-                            (stsp-compustate-splitp old-compst
-                                                    new-compst
-                                                    ',mapping)
-                            ,@obj-hyps)
-                       (and (not (c::errorp new-sval))
-                            (equal old-sval new-sval)
-                            (stsp-compustate-splitp old-compst1
-                                                    new-compst1
-                                                    ',mapping)
-                            ,@obj-hyps1
-                            (set::in (c::type-option-of-stmt-value old-sval)
-                                     (set::insert nil nil)))))
-            :in-theory
-            '(c::exec-block-item-list
-              c::errorp-of-error
-              stsp-compustate-splitp-of-compustate-fix-old-compst
-              stsp-compustate-splitp-of-compustate-fix-new-compst
-              stsp-compustate-objectsp-of-compustate-fix-old-compst
-              stsp-compustate-objectsp-of-compustate-fix-new-compst
-              (:e consp)
-              (:e c::errorp)
-              (:e c::stmt-value-none)
-              (:e c::type-option-of-stmt-value)
-              (:e set::in)
-              (:e set::insert)
-              mv-nth
-              (:e equal)))
-          (defruled
+        `((defruled
             block-item-list-cons-first-congruence-under-compustate-splitp
             (b* ((old (cons old-item old-items))
                  (new (cons new-item new-items))
@@ -2735,12 +2720,15 @@
      but for STS proof generation."))
   (b* (((reterr) (irr-gout))
        ((gin gin) gin)
+       (mapping (stsp-mapping-fix mapping))
        (items nil)
        (hints
         `(("Goal"
            :in-theory '((:e set::insert)
                         block-item-list-empty-compustate-vars)
-           :use (block-item-list-empty-congruence-under-compustate-splitp))))
+           :use (:instance
+                 block-item-list-empty-congruence-under-compustate-splitp
+                 (mapping ',mapping)))))
        ((mv thm-event thm-name thm-index)
         (stsp-gen-block-item-list-thm items
                                       items
