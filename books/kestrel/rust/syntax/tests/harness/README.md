@@ -418,14 +418,15 @@ and compares the spans one by one.
 It returns the number of files, the number compared,
 the number of rustc's spans that ours has the same,
 the number that ours has otherwise,
-the number where ours is `:none` (not computed yet),
+the number where ours is `:none` (not computed),
 and each file where a span differs, or that is not compared.
 An empty span at the very start of a file is rustc's dummy span,
 which rustc-ast-driver writes as no span;
 the comparison takes ours there as no span too.
 The results, in the edition 2021 and 2024:
-`(495 494 310343 0 13985 (("file:286" :PARSE)))`
-and `(495 492 308657 0 13929 (("file:286" :PARSE)))`.
+`(495 494 324328 0 0 (("file:286" :PARSE)))`
+and `(495 492 322586 0 0 (("file:286" :PARSE)))`:
+every span of rustc's trees is computed, and is rustc's.
 
 `(rust$::rv-rustc-probe-trees "/data/probes-type-2021" "ID" (rust::edition-2021) state)`
 gives the two trees of the input with the id `ID`, to see how they differ.

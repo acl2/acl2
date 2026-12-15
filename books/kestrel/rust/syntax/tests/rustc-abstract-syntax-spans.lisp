@@ -71,8 +71,122 @@
                 (20 25)   ; the parameter &self, and its type
                 (21 25))  ; the identifier self, and its type ImplicitSelf
 
+;   fn f(x: u8) { let y = [x][0]; z = |a| a; }
+;   0    5    10   15   20   25   30   35   40
+
+(test-has-spans "fn f(x: u8) { let y = [x][0]; z = |a| a; }"
+                (11 11)   ; the where clause and the return type, not written
+                (25 28)   ; the brackets of the index
+                (32 33)   ; the = of the assignment
+                (35 36))  ; the inferred type of the parameter a
+
+;   struct S { x: u8 }
+;   0    5    10   15
+
+(test-has-spans "struct S { x: u8 }"
+                (8 8)     ; the generic parameters and the where clause
+                (11 11))  ; the inherited visibility of the field
+
 ;   type F = dyn Fn(u8) -> u8;
 ;   0    5    10   15   20   25
 
 (test-has-spans "type F = dyn Fn(u8) -> u8;"
-                (13 25))  ; the parenthesized arguments, from the name
+                (13 25)   ; the parenthesized arguments, from the name
+                (15 19))  ; their inputs
+
+;   pub(crate) fn f<T: ?Sized, const N: usize>(x: &&T) {}
+;   0    5    10   15   20   25   30   35   40   45   50
+
+(test-has-spans "pub(crate) fn f<T: ?Sized, const N: usize>(x: &&T) {}"
+                (4 9)     ; the path crate of the visibility
+                (17 18)   ; the : of the parameter T
+                (19 20)   ; the ? of the bound
+                (27 32)   ; the const of the parameter N
+                (47 49))  ; the inner reference of &&T
+
+;   fn g() { let s: u8 = 0; s += 1; let c = async move || s; }
+;   0    5    10   15   20   25   30   35   40   45   50   55
+
+(test-has-spans "fn g() { let s: u8 = 0; s += 1; let c = async move || s; }"
+                (14 15)   ; the : of the let statement
+                (26 28)   ; the operator +=
+                (40 45)   ; the async of the closure
+                (46 50)   ; its move
+                (51 53)   ; its parameters
+                (40 53)   ; its declaration
+                (53 53))  ; its return type, which is not written
+
+;   fn g(c: u8) { if let Some(z) = c { loop {} } }
+;   0    5    10   15   20   25   30   35   40   45
+
+(test-has-spans "fn g(c: u8) { if let Some(z) = c { loop {} } }"
+                (17 32)   ; the let of the condition
+                (35 39))  ; the keyword loop
+
+;   #![allow(x)] use a::{b, c}; mod m { #![allow(y)] fn f() {} }
+;   0    5    10   15   20   25   30   35   40   45   50   55
+
+(test-has-spans "#![allow(x)] use a::{b, c}; mod m { #![allow(y)] fn f() {} }"
+                (0 60)    ; the text of the crate
+                (13 13)   ; where the prelude goes, after the inner attributes
+                (20 26)   ; the trees in braces
+                (36 60)   ; the text of the module m
+                (49 49))  ; where its prelude goes
+
+;   extern "C" fn e() {} type T = <u8>::X; type U = ::a::B;
+;   0    5    10   15   20   25   30   35   40   45   50
+
+(test-has-spans "extern \"C\" fn e() {} type T = <u8>::X; type U = ::a::B;"
+                (0 10)    ; extern with its ABI
+                (27 27)   ; the where clause of T before =, not written
+                (33 34)   ; the > of the qualified self type
+                (37 37)   ; the where clause of T after the type, not written
+                (48 48))  ; the segment {{root}} of ::a::B
+
+;   unsafe impl Send for S {} trait Tr: Copy { type A; const C: u8; }
+;   0    5    10   15   20   25   30   35   40   45   50   55   60
+
+(test-has-spans
+ "unsafe impl Send for S {} trait Tr: Copy { type A; const C: u8; }"
+ (0 6)     ; the unsafe of the implementation
+ (40 40)   ; the where clause of the trait, after its bounds
+ (49 49)   ; the where clauses of the type A
+ (62 62))  ; the where clause of the constant C, after its type
+
+;   unsafe extern "C" { safe fn h(); unsafe static mut X: u8; }
+;   0    5    10   15   20   25   30   35   40   45   50   55
+
+(test-has-spans "unsafe extern \"C\" { safe fn h(); unsafe static mut X: u8; }"
+                (0 6)     ; the unsafe of the block
+                (7 13)    ; its extern
+                (20 24)   ; the safe of the function h
+                (33 39))  ; the unsafe of the static X
+
+;   const fn k(x: u8) -> u8 { match x { 1 | -2 => 0, 3..=5 => 1, _ => 2 } }
+;   0    5    10   15   20   25   30   35   40   45   50   55   60   65   70
+
+(test-has-spans
+ "const fn k(x: u8) -> u8 { match x { 1 | -2 => 0, 3..=5 => 1, _ => 2 } }"
+ (0 5)     ; the const of the function
+ (36 37)   ; the literal of the pattern 1
+ (40 42)   ; the negation of the pattern -2
+ (41 42)   ; its literal
+ (50 53))  ; the ..= of the range pattern
+
+;   #[path = "x"] #[unsafe(no_mangle)] fn p(f: unsafe fn(u8)) {}
+;   0    5    10   15   20   25   30   35   40   45   50   55
+
+(test-has-spans "#[path = \"x\"] #[unsafe(no_mangle)] fn p(f: unsafe fn(u8)) {}"
+                (7 8)     ; the = of the attribute
+                (16 22)   ; the unsafe of the attribute
+                (43 56)   ; the declaration of the function type
+                (43 49)   ; its unsafe
+                (53 55)   ; the pattern of its parameter, which has no name
+                (56 56))  ; its return type, which is not written
+
+;   fn q(S { a }: S) { a.await; }
+;   0    5    10   15   20   25
+
+(test-has-spans "fn q(S { a }: S) { a.await; }"
+                (9 10)    ; the pattern of the field a, in the shorthand
+                (21 26))  ; the keyword await
