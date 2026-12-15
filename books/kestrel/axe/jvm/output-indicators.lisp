@@ -65,6 +65,13 @@
            (jvm::class-name-listp (strip-cars class-table-alist)))
   :hints (("Goal" :in-theory (enable class-table-alistp))))
 
+(defthm class-table-alistp-of-acons
+  (equal (class-table-alistp (acons class-name class-info class-alist))
+         (and (jvm::class-namep class-name)
+              (jvm::class-infop class-info class-name)
+              (class-table-alistp class-alist)))
+  :hints (("Goal" :in-theory (enable class-table-alistp))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; Checks that PAIR, a class-name + field-id pair is valid wrt the class-table-alist.
