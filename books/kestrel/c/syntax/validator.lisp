@@ -7569,6 +7569,122 @@
 
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+  (define valid-asm-output ((output asm-outputp) (vstate vstatep))
+    :guard (asm-output-unambp output)
+    :returns (mv (erp maybe-msgp)
+                 (new-output asm-outputp)
+                 (return-types type-setp)
+                 (new-vstate vstatep))
+    :parents (validator valid-exprs/decls/stmts)
+    :short "Validate an assembler output operand."
+    :long
+    (xdoc::topstring-p
+     "We validate the expression.
+      For now we do not check that it is an lvalue,
+      nor anything about the constraint.")
+    (b* (((reterr) (irr-asm-output) nil (irr-vstate))
+         ((asm-output output) output)
+         ((erp new-lvalue & return-types vstate)
+          (valid-expr output.lvalue vstate)))
+      (retok (change-asm-output output :lvalue new-lvalue)
+             return-types
+             vstate))
+    :measure (acl2::two-nats-measure (asm-output-count output) 0))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (define valid-asm-output-list ((outputs asm-output-listp)
+                                 (vstate vstatep))
+    :guard (asm-output-list-unambp outputs)
+    :returns (mv (erp maybe-msgp)
+                 (new-outputs asm-output-listp)
+                 (return-types type-setp)
+                 (new-vstate vstatep))
+    :parents (validator valid-exprs/decls/stmts)
+    :short "Validate a list of assembler output operands."
+    (b* (((reterr) nil nil (irr-vstate))
+         ((when (endp outputs)) (retok nil nil (vstate-fix vstate)))
+         ((erp new-output return-types vstate)
+          (valid-asm-output (car outputs) vstate))
+         ((erp new-outputs more-return-types vstate)
+          (valid-asm-output-list (cdr outputs) vstate)))
+      (retok (cons new-output new-outputs)
+             (set::union return-types more-return-types)
+             vstate))
+    :measure (acl2::two-nats-measure (asm-output-list-count outputs) 0))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (define valid-asm-input ((input asm-inputp) (vstate vstatep))
+    :guard (asm-input-unambp input)
+    :returns (mv (erp maybe-msgp)
+                 (new-input asm-inputp)
+                 (return-types type-setp)
+                 (new-vstate vstatep))
+    :parents (validator valid-exprs/decls/stmts)
+    :short "Validate an assembler input operand."
+    :long
+    (xdoc::topstring-p
+     "We validate the expression.
+      For now we do not check anything about the constraint.")
+    (b* (((reterr) (irr-asm-input) nil (irr-vstate))
+         ((asm-input input) input)
+         ((erp new-rvalue & return-types vstate)
+          (valid-expr input.rvalue vstate)))
+      (retok (change-asm-input input :rvalue new-rvalue)
+             return-types
+             vstate))
+    :measure (acl2::two-nats-measure (asm-input-count input) 0))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (define valid-asm-input-list ((inputs asm-input-listp) (vstate vstatep))
+    :guard (asm-input-list-unambp inputs)
+    :returns (mv (erp maybe-msgp)
+                 (new-inputs asm-input-listp)
+                 (return-types type-setp)
+                 (new-vstate vstatep))
+    :parents (validator valid-exprs/decls/stmts)
+    :short "Validate a list of assembler input operands."
+    (b* (((reterr) nil nil (irr-vstate))
+         ((when (endp inputs)) (retok nil nil (vstate-fix vstate)))
+         ((erp new-input return-types vstate)
+          (valid-asm-input (car inputs) vstate))
+         ((erp new-inputs more-return-types vstate)
+          (valid-asm-input-list (cdr inputs) vstate)))
+      (retok (cons new-input new-inputs)
+             (set::union return-types more-return-types)
+             vstate))
+    :measure (acl2::two-nats-measure (asm-input-list-count inputs) 0))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (define valid-asm-stmt ((asm asm-stmtp) (vstate vstatep))
+    :guard (asm-stmt-unambp asm)
+    :returns (mv (erp maybe-msgp)
+                 (new-asm asm-stmtp)
+                 (return-types type-setp)
+                 (new-vstate vstatep))
+    :parents (validator valid-exprs/decls/stmts)
+    :short "Validate an assembler statement."
+    :long
+    (xdoc::topstring-p
+     "We validate the output and input operands.
+      For now we do not check anything about
+      the template, the clobbers, or the labels.")
+    (b* (((reterr) (irr-asm-stmt) nil (irr-vstate))
+         ((asm-stmt asm) asm)
+         ((erp new-outputs return-types vstate)
+          (valid-asm-output-list asm.outputs vstate))
+         ((erp new-inputs more-return-types vstate)
+          (valid-asm-input-list asm.inputs vstate)))
+      (retok (change-asm-stmt asm :outputs new-outputs :inputs new-inputs)
+             (set::union return-types more-return-types)
+             vstate))
+    :measure (acl2::two-nats-measure (asm-stmt-count asm) 0))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
   (define valid-stmt ((stmt stmtp) (vstate vstatep))
     :guard (stmt-unambp stmt)
     :returns (mv (erp maybe-msgp)
@@ -7661,7 +7777,7 @@
        We check the constraints on occurrences [C17:6.8.6.4/1]
        in the validation function for function definitions.")
      (xdoc::p
-      "For now we do not check any constraints on assembler statements."))
+      "An assembler statement is validated by @(tsee valid-asm-stmt)."))
     (b* (((reterr) (irr-stmt) nil nil (irr-vstate)))
       (stmt-case
        stmt
@@ -7870,7 +7986,8 @@
                 nil
                 vstate))
        :asm
-       (retok (stmt-asm stmt.stmt) nil nil (vstate-fix vstate))))
+       (b* (((erp new-asm types vstate) (valid-asm-stmt stmt.stmt vstate)))
+         (retok (stmt-asm new-asm) types nil vstate))))
     :measure (acl2::two-nats-measure (stmt-count stmt) 0))
 
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -8280,6 +8397,31 @@
                (label-unambp new-label))
       :hyp (label-unambp label)
       :fn valid-label)
+    (defret asm-output-unambp-of-valid-asm-output
+      (implies (not erp)
+               (asm-output-unambp new-output))
+      :hyp (asm-output-unambp output)
+      :fn valid-asm-output)
+    (defret asm-output-list-unambp-of-valid-asm-output-list
+      (implies (not erp)
+               (asm-output-list-unambp new-outputs))
+      :hyp (asm-output-list-unambp outputs)
+      :fn valid-asm-output-list)
+    (defret asm-input-unambp-of-valid-asm-input
+      (implies (not erp)
+               (asm-input-unambp new-input))
+      :hyp (asm-input-unambp input)
+      :fn valid-asm-input)
+    (defret asm-input-list-unambp-of-valid-asm-input-list
+      (implies (not erp)
+               (asm-input-list-unambp new-inputs))
+      :hyp (asm-input-list-unambp inputs)
+      :fn valid-asm-input-list)
+    (defret asm-stmt-unambp-of-valid-asm-stmt
+      (implies (not erp)
+               (asm-stmt-unambp new-asm))
+      :hyp (asm-stmt-unambp asm)
+      :fn valid-asm-stmt)
     (defret stmt-unambp-of-valid-stmt
       (implies (not erp)
                (stmt-unambp new-stmt))
@@ -8612,9 +8754,9 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "For now we do not do anything with assembler statements.
-     The empty external declaration is always valid.
-     We check that declarations contain no return statements."))
+    "The empty external declaration is always valid.
+     We check that declarations and assembler statements
+     contain no return statements."))
   (b* (((reterr) (irr-ext-declon) (irr-vstate)))
     (ext-declon-case
      edecl
@@ -8629,7 +8771,13 @@
                             edecl.declon)))
                (retok (ext-declon-declon new-decl) vstate))
      :empty (retok (ext-declon-empty) (vstate-fix vstate))
-     :asm (retok (ext-declon-fix edecl) (vstate-fix vstate))))
+     :asm (b* (((erp new-asm types vstate)
+                (valid-asm-stmt edecl.stmt vstate))
+               ((unless (set::emptyp types))
+                (retmsg$ "The top-level assembler statement ~x0 ~
+                          contains return statements."
+                         edecl.stmt)))
+            (retok (ext-declon-asm new-asm) vstate))))
 
   ///
 

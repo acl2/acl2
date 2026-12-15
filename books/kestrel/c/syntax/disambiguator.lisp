@@ -3156,6 +3156,84 @@
 
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+  (define dimb-asm-output ((output asm-outputp) (dstate dstatep))
+    :returns (mv (erp maybe-msgp)
+                 (new-output asm-outputp)
+                 (new-dstate dstatep))
+    :parents (disambiguator dimb-exprs/decls/stmts)
+    :short "Disambiguate an assembler output operand."
+    (b* (((reterr) (irr-asm-output) (irr-dstate))
+         ((asm-output output) output)
+         ((erp new-lvalue dstate) (dimb-expr output.lvalue dstate)))
+      (retok (change-asm-output output :lvalue new-lvalue) dstate))
+    :measure (asm-output-count output))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (define dimb-asm-output-list ((outputs asm-output-listp) (dstate dstatep))
+    :returns (mv (erp maybe-msgp)
+                 (new-outputs asm-output-listp)
+                 (new-dstate dstatep))
+    :parents (disambiguator dimb-exprs/decls/stmts)
+    :short "Disambiguate a list of assembler output operands."
+    (b* (((reterr) nil (irr-dstate))
+         ((when (endp outputs)) (retok nil (dstate-fix dstate)))
+         ((erp new-output dstate) (dimb-asm-output (car outputs) dstate))
+         ((erp new-outputs dstate)
+          (dimb-asm-output-list (cdr outputs) dstate)))
+      (retok (cons new-output new-outputs) dstate))
+    :measure (asm-output-list-count outputs))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (define dimb-asm-input ((input asm-inputp) (dstate dstatep))
+    :returns (mv (erp maybe-msgp)
+                 (new-input asm-inputp)
+                 (new-dstate dstatep))
+    :parents (disambiguator dimb-exprs/decls/stmts)
+    :short "Disambiguate an assembler input operand."
+    (b* (((reterr) (irr-asm-input) (irr-dstate))
+         ((asm-input input) input)
+         ((erp new-rvalue dstate) (dimb-expr input.rvalue dstate)))
+      (retok (change-asm-input input :rvalue new-rvalue) dstate))
+    :measure (asm-input-count input))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (define dimb-asm-input-list ((inputs asm-input-listp) (dstate dstatep))
+    :returns (mv (erp maybe-msgp)
+                 (new-inputs asm-input-listp)
+                 (new-dstate dstatep))
+    :parents (disambiguator dimb-exprs/decls/stmts)
+    :short "Disambiguate a list of assembler input operands."
+    (b* (((reterr) nil (irr-dstate))
+         ((when (endp inputs)) (retok nil (dstate-fix dstate)))
+         ((erp new-input dstate) (dimb-asm-input (car inputs) dstate))
+         ((erp new-inputs dstate) (dimb-asm-input-list (cdr inputs) dstate)))
+      (retok (cons new-input new-inputs) dstate))
+    :measure (asm-input-list-count inputs))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (define dimb-asm-stmt ((asm asm-stmtp) (dstate dstatep))
+    :returns (mv (erp maybe-msgp)
+                 (new-asm asm-stmtp)
+                 (new-dstate dstatep))
+    :parents (disambiguator dimb-exprs/decls/stmts)
+    :short "Disambiguate an assembler statement."
+    :long
+    (xdoc::topstring-p
+     "We disambiguate the expressions of the output and input operands.")
+    (b* (((reterr) (irr-asm-stmt) (irr-dstate))
+         ((asm-stmt asm) asm)
+         ((erp new-outputs dstate) (dimb-asm-output-list asm.outputs dstate))
+         ((erp new-inputs dstate) (dimb-asm-input-list asm.inputs dstate)))
+      (retok (change-asm-stmt asm :outputs new-outputs :inputs new-inputs)
+             dstate))
+    :measure (asm-stmt-count asm))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
   (define dimb-stmt ((stmt stmtp) (dstate dstatep))
     :returns (mv (erp maybe-msgp) (new-stmt stmtp) (new-dstate dstatep))
     :parents (disambiguator dimb-exprs/decls/stmts)
@@ -3312,7 +3390,8 @@
          (retok (make-stmt-return-attrib :attrib stmt.attrib :expr new-expr)
                 dstate))
        :asm
-       (retok (stmt-fix stmt) (dstate-fix dstate))))
+       (b* (((erp new-asm dstate) (dimb-asm-stmt stmt.stmt dstate)))
+         (retok (stmt-asm new-asm) dstate))))
     :measure (stmt-count stmt))
 
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -3835,6 +3914,26 @@
                (stmt-unambp new-stmt))
       :fn dimb-stmt
       :hints ('(:expand (stmt-unambp stmt))))
+    (defret asm-output-unambp-of-dimb-asm-output
+      (implies (not erp)
+               (asm-output-unambp new-output))
+      :fn dimb-asm-output)
+    (defret asm-output-list-unambp-of-dimb-asm-output-list
+      (implies (not erp)
+               (asm-output-list-unambp new-outputs))
+      :fn dimb-asm-output-list)
+    (defret asm-input-unambp-of-dimb-asm-input
+      (implies (not erp)
+               (asm-input-unambp new-input))
+      :fn dimb-asm-input)
+    (defret asm-input-list-unambp-of-dimb-asm-input-list
+      (implies (not erp)
+               (asm-input-list-unambp new-inputs))
+      :fn dimb-asm-input-list)
+    (defret asm-stmt-unambp-of-dimb-asm-stmt
+      (implies (not erp)
+               (asm-stmt-unambp new-asm))
+      :fn dimb-asm-stmt)
     (defret comp-stmt-unambp-of-dimb-comp-stmt
       (implies (not erp)
                (comp-stmt-unambp new-cstmt))
@@ -3993,7 +4092,8 @@
      :empty
      (retok (ext-declon-fix extdecl) (dstate-fix dstate))
      :asm
-     (retok (ext-declon-fix extdecl) (dstate-fix dstate))))
+     (b* (((erp new-asm dstate) (dimb-asm-stmt extdecl.stmt dstate)))
+       (retok (ext-declon-asm new-asm) dstate))))
 
   ///
 

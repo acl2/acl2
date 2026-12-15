@@ -350,7 +350,7 @@
      (xdoc::p
       "Structure declarators are annotated with the type of the member.")
      (xdoc::p
-      "Since for now the validator accepts GCC attribute and other extensions
+      "Since for now the validator accepts GCC attributes
        without actually checking them and their constituents,
        we also have the annotation predicates accept those constructs,
        by overriding those cases to return @('t').")
@@ -467,9 +467,6 @@
      (init-declor (and (declor-annop (init-declor->declor init-declor))
                        (initer-option-annop (init-declor->initer? init-declor))
                        (init-declor-vinfop (init-declor->info init-declor))))
-     (asm-output t)
-     (asm-input t)
-     (asm-stmt t)
      (stmt :for-ambig (raise "Internal error: ambiguous ~x0."
                              (stmt-fix stmt)))
      (block-item :ambig (raise "Internal error: ambiguous ~x0."

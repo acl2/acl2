@@ -433,11 +433,26 @@
     make-label-casexpr
 
     asm-output
+    asm-outputp
+    asm-output-count
+    change-asm-output
+
+    asm-output-listp
+    asm-output-list-count
 
     asm-input
+    asm-inputp
+    asm-input-count
+    change-asm-input
+
+    asm-input-listp
+    asm-input-list-count
 
     asm-stmt
+    asm-stmtp
     asm-stmt-fix
+    asm-stmt-count
+    change-asm-stmt
 
     stmtp
     stmt-fix
@@ -468,6 +483,7 @@
     stmt-return->expr?
     stmt-return-attrib
     make-stmt-return-attrib
+    stmt-asm
     stmt-gotoe
 
     block-itemp
@@ -511,6 +527,7 @@
     ext-declon-declon
     ext-declon-declon->declon
     ext-declon-empty
+    ext-declon-asm
 
     ext-declon-optionp
 
@@ -638,6 +655,11 @@
     declon-unambp
     declon-list-unambp
     label-unambp
+    asm-output-unambp
+    asm-output-list-unambp
+    asm-input-unambp
+    asm-input-list-unambp
+    asm-stmt-unambp
     stmt-unambp
     comp-stmt-unambp
     block-item-unambp
@@ -708,6 +730,11 @@
     declon-aidentp
     declon-list-aidentp
     label-aidentp
+    asm-output-aidentp
+    asm-output-list-aidentp
+    asm-input-aidentp
+    asm-input-list-aidentp
+    asm-stmt-aidentp
     stmt-aidentp
     comp-stmt-aidentp
     block-item-aidentp
@@ -917,6 +944,11 @@
     declon-annop
     declon-list-annop
     label-annop
+    asm-output-annop
+    asm-output-list-annop
+    asm-input-annop
+    asm-input-list-annop
+    asm-stmt-annop
     stmt-annop
     comp-stmt-annop
     block-item-annop

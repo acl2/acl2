@@ -1704,6 +1704,31 @@ perms_t p = PERM_LOAD;
  :dialect (c::make-dialect :std (c::standard-c17) :gcc t))
 
 (test-valid
+ "typedef int T;
+void f(void) {
+  int x, y = 1;
+  __asm__ (\"mov %1, %0\" : \"=r\" (x) : \"r\" (y), \"i\" (sizeof (T)));
+}
+"
+ :dialect (c::make-dialect :std (c::standard-c17) :gcc t))
+
+(test-valid-fail
+ "void f(void) {
+  int y = 1;
+  __asm__ (\"mov %1, %0\" : \"=r\" (x) : \"r\" (y));
+}
+"
+ :dialect (c::make-dialect :std (c::standard-c17) :gcc t))
+
+(test-valid-fail
+ "void f(void) {
+  int x;
+  __asm__ (\"mov %1, %0\" : \"=r\" (x) : \"r\" (y));
+}
+"
+ :dialect (c::make-dialect :std (c::standard-c17) :gcc t))
+
+(test-valid
   "typedef float _Float32;
 ")
 
