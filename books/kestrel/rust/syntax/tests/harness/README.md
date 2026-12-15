@@ -30,6 +30,9 @@ and the ACL2 side also checks the parser against its specification.
 - rustc 1.87.0 as a rustup toolchain (`rustup toolchain install 1.87.0`).
   The version is `TOOLCHAIN` in `run_rustc.py`;
   the environment variable `RUSTC` overrides the compiler path.
+  `run_rustc_parse.py` and `rustc_ast.py` take another toolchain
+  with `--toolchain`, such as `--toolchain 1.100.0`;
+  the driver of `rustc_ast.py` must be built with the same toolchain.
 - Python 3.
 - ACL2, with the book `kestrel/rust/syntax/tests/harness/driver` certified.
 - For the Reference's interpreter, cargo with the toolchain 1.100.0
