@@ -2834,7 +2834,7 @@
               :REG #x0
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-3))
-          (ARG :OP1 '(E B))
+          (ARG :OP1 '(E B) :OP2 '(I B))
           '(X86-ADD/ADC/SUB/SBB/OR/AND/XOR/CMP-TEST-E-I (OPERATION . #x7))
           '((:UD (UD-LOCK-USED))))
     (INST "NOT"
@@ -2890,7 +2890,7 @@
               :REG #x0
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-3))
-          (ARG :OP1 '(E B))
+          (ARG :OP1 '(E V) :OP2 '(I Z))
           '(X86-ADD/ADC/SUB/SBB/OR/AND/XOR/CMP-TEST-E-I (OPERATION . #x7))
           '((:UD (UD-LOCK-USED))))
     (INST "NOT"
@@ -2898,7 +2898,7 @@
               :REG #x2
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-3))
-          (ARG :OP1 '(E B))
+          (ARG :OP1 '(E V))
           '(X86-NOT/NEG-F6-F7)
           '((:UD (UD-LOCK-USED-DEST-NOT-MEMORY-OP))))
     (INST "NEG"
@@ -2906,7 +2906,7 @@
               :REG #x3
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-3))
-          (ARG :OP1 '(E B))
+          (ARG :OP1 '(E V))
           '(X86-NOT/NEG-F6-F7)
           '((:UD (UD-LOCK-USED-DEST-NOT-MEMORY-OP))))
     (INST "MUL"
@@ -2914,7 +2914,7 @@
               :REG #x4
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-3))
-          (ARG :OP1 '(E B))
+          (ARG :OP1 '(E V))
           '(X86-MUL)
           '((:UD (UD-LOCK-USED))))
     (INST "IMUL"
@@ -2922,7 +2922,7 @@
               :REG #x5
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-3))
-          (ARG :OP1 '(E B))
+          (ARG :OP1 '(E V))
           '(X86-IMUL-OP/EN-M)
           '((:UD (UD-LOCK-USED))))
     (INST "DIV"
@@ -2930,7 +2930,7 @@
               :REG #x6
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-3))
-          (ARG :OP1 '(E B))
+          (ARG :OP1 '(E V))
           '(X86-DIV)
           '((:UD (UD-LOCK-USED))))
     (INST "IDIV"
@@ -2938,7 +2938,7 @@
               :REG #x7
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-3))
-          (ARG :OP1 '(E B))
+          (ARG :OP1 '(E V))
           '(X86-IDIV)
           '((:UD (UD-LOCK-USED))))
     (INST "CLC" (OP :OP #xF8)
