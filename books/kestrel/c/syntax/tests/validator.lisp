@@ -1440,6 +1440,55 @@ void foo () {
   "int matrix[3][2] = {1, 2, 3, 4, 5, 6};
 ")
 
+;; An initializer may not go past the end of an array of known length.
+(test-valid
+  "int a[2] = {1, 2};
+int b[2] = {[1] = 1};
+")
+
+(test-valid-fail
+  "int a[2] = {1, 2, 3};
+")
+
+(test-valid-fail
+  "int a[2] = {[2] = 1};
+")
+
+(test-valid-fail
+  "int matrix[3][2] = {1, 2, 3, 4, 5, 6, 7};
+")
+
+(test-valid
+  "struct s { int x; int y; };
+struct s arr[2] = {1, 2, 3, 4};
+")
+
+(test-valid-fail
+  "struct s { int x; int y; };
+struct s arr[2] = {1, 2, 3, 4, 5};
+")
+
+;; An array of unknown length takes as many elements as it is given.
+(test-valid
+  "int a[] = {1, 2, 3, [10] = 4, 5};
+")
+
+;; After a range designator, initialization continues after the range.
+(test-valid
+  "int a[4] = {[0 ... 2] = 1, 2};
+"
+  :dialect (c::make-dialect :std (c::standard-c17) :gcc t))
+
+(test-valid-fail
+  "int a[4] = {[0 ... 2] = 1, 2, 3};
+"
+  :dialect (c::make-dialect :std (c::standard-c17) :gcc t))
+
+(test-valid-fail
+  "int a[4] = {[2 ... 4] = 1};
+"
+  :dialect (c::make-dialect :std (c::standard-c17) :gcc t))
+
 (test-valid
   "char* str_arr[] = {\"Hello\", \" \", \"World!\"};
 ")

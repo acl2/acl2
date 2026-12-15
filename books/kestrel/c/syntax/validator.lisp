@@ -5297,6 +5297,9 @@
       "A subscript designator requires an array target type,
        and must have an integer expression [C17:6.7.9/6];
        the result is the element type of the array type.
+       If the length of the array is known,
+       the index must be less than it [C17:6.7.9/6],
+       and so must the end of the index range if there is one.
        A dotted designator requires a struct or union type [C17:6.7.9/7];
        the result is the type of the member of that name."))
     (b* (((reterr)
@@ -5367,6 +5370,18 @@
                              is negative."
                             (designor-fix designor))))
                (retok range-nat?)))
+            ((when (and (const-expr-option-case new-range? :some)
+                        (not range-nat?)))
+             (retok (make-designor-sub :index new-index :range? new-range?)
+                    (initer-subobjects-stack-unknown)
+                    (set::union index-types range?-types)
+                    vstate))
+            (len? (type-array-kind->len? (type-array->kind target-type)))
+            ((when (and len?
+                        (>= (max index-nat? (or range-nat? 0)) len?)))
+             (retmsg$ "The designator ~x0 is outside the array type ~x1."
+                      (designor-fix designor)
+                      (type-fix target-type)))
             (new-subobjects-stack
              (initer-subobjects-stack-case
               subobjects-stack
@@ -5375,7 +5390,8 @@
                       (cons (make-initer-subobjects-array-index
                              :of element-type
                              :index index-nat?
-                             :range? range-nat?)
+                             :range? range-nat?
+                             :len? len?)
                             subobjects-stack.list)))))
          (retok (make-designor-sub :index new-index :range? new-range?)
                 new-subobjects-stack
