@@ -653,7 +653,115 @@
        (equal (c::compustate->frames old-compst)
               (c::compustate->frames new-compst))
        (equal (c::compustate->heap old-compst)
-              (c::compustate->heap new-compst))))
+              (c::compustate->heap new-compst)))
+
+  ///
+
+  (defruled stsp-compustate-splitp-of-push-frame
+    (equal (stsp-compustate-splitp (c::push-frame frame old-compst)
+                                   (c::push-frame frame new-compst)
+                                   mapping)
+           (stsp-compustate-splitp old-compst new-compst mapping))
+    :enable c::push-frame)
+
+  (defruled stsp-compustate-splitp-of-pop-frame
+    (implies (stsp-compustate-splitp old-compst new-compst mapping)
+             (stsp-compustate-splitp (c::pop-frame old-compst)
+                                     (c::pop-frame new-compst)
+                                     mapping))
+    :enable c::pop-frame)
+
+  (defruled struct-value-splitp-when-stsp-compustate-splitp
+    (b* (((stsp-mapping mapping))
+         (old-val
+          (c::read-object (c::objdesign-of-var mapping.old-name old-compst)
+                          old-compst))
+         (newl-val
+          (c::read-object (c::objdesign-of-var mapping.newl-name new-compst)
+                          new-compst))
+         (newr-val
+          (c::read-object (c::objdesign-of-var mapping.newr-name new-compst)
+                          new-compst)))
+      (implies (and (stsp-compustate-splitp old-compst new-compst mapping)
+                    (c::compustate-has-static-var-with-type-p
+                     mapping.old-name
+                     (c::type-struct mapping.old-tag)
+                     old-compst)
+                    (c::compustate-has-static-var-with-type-p
+                     mapping.newl-name
+                     (c::type-struct mapping.newl-tag)
+                     new-compst)
+                    (c::compustate-has-static-var-with-type-p
+                     mapping.newr-name
+                     (c::type-struct mapping.newr-tag)
+                     new-compst))
+               (stsp-value-splitp old-val
+                                  newl-val
+                                  newr-val
+                                  mapping.old-tag
+                                  mapping.newl-tag
+                                  mapping.newr-tag
+                                  mapping.old-memtypes
+                                  mapping.newl-memtypes
+                                  mapping.newr-memtypes)))
+    :enable (struct-value-splitp-when-stsp-static-splitp
+             c::assoc-static-when-compustate-has-static-var-with-type-p
+             c::read-object-when-compustate-has-static-var-with-type-p))
+
+  (defruled objdesign-of-var-when-stsp-compustate-splitp
+    (b* (((stsp-mapping mapping)))
+      (implies (and (stsp-compustate-splitp old-compst new-compst mapping)
+                    (not (equal (c::ident-fix var) mapping.old-name))
+                    (not (equal (c::ident-fix var) mapping.newl-name))
+                    (not (equal (c::ident-fix var) mapping.newr-name)))
+               (equal (c::objdesign-of-var var old-compst)
+                      (c::objdesign-of-var var new-compst))))
+    :enable (c::objdesign-of-var
+             c::top-frame
+             c::compustate-frames-number)
+    :use (:instance assoc-when-stsp-static-splitp
+                    (var (c::ident-fix var))
+                    (old-static (c::compustate->static old-compst))
+                    (new-static (c::compustate->static new-compst))))
+
+  (defruled read-object-when-stsp-compustate-splitp
+    (b* (((stsp-mapping mapping)))
+      (implies (and (stsp-compustate-splitp old-compst new-compst mapping)
+                    (not (equal (c::ident-fix var) mapping.old-name))
+                    (not (equal (c::ident-fix var) mapping.newl-name))
+                    (not (equal (c::ident-fix var) mapping.newr-name))
+                    (c::compustate-has-var-with-type-p var type old-compst))
+               (equal (c::read-object (c::objdesign-of-var var old-compst)
+                                      old-compst)
+                      (c::read-object (c::objdesign-of-var var new-compst)
+                                      new-compst))))
+    :enable (c::compustate-has-var-with-type-p
+             c::read-object
+             c::objdesign-static->name-of-objdesign-of-var)
+    :use ((:instance assoc-when-stsp-static-splitp
+                     (var (c::ident-fix var))
+                     (old-static (c::compustate->static old-compst))
+                     (new-static (c::compustate->static new-compst)))
+          objdesign-of-var-when-stsp-compustate-splitp
+          (:instance c::objdesign-kind-of-objdesign-of-var
+                     (c::var var)
+                     (c::compst new-compst))))
+
+  (defruled compustate-has-var-with-type-p-when-stsp-compustate-splitp
+    (b* (((stsp-mapping mapping)))
+      (implies (and (stsp-compustate-splitp old-compst new-compst mapping)
+                    (not (equal (c::ident-fix var) mapping.old-name))
+                    (not (equal (c::ident-fix var) mapping.newl-name))
+                    (not (equal (c::ident-fix var) mapping.newr-name)))
+               (equal (c::compustate-has-var-with-type-p var type new-compst)
+                      (c::compustate-has-var-with-type-p var type old-compst))))
+    :enable c::compustate-has-var-with-type-p
+    :use (objdesign-of-var-when-stsp-compustate-splitp
+          (:instance read-object-when-stsp-compustate-splitp
+                     (type (c::type-of-value
+                            (c::read-object
+                             (c::objdesign-of-var var old-compst)
+                             old-compst)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
