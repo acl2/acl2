@@ -118,7 +118,7 @@
      the integer constant must have no suffix
      or a suffix extensible with @('u') or @('U'):
      we incorporate the @('u') or @('U') into the suffix.
-     If the non-digit is @('l') or @('U'),
+     If the non-digit is @('l') or @('L'),
      the integer constant must have no suffix
      or a suffix extensible with @('l') or @('L'):
      we incorporate the @('l') or @('L') into the suffix.
