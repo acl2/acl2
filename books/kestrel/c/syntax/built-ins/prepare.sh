@@ -11,9 +11,10 @@
 ################################################################################
 
 # Prepare the inputs from which generate.lisp generates
-# the tables of built-in functions of the GCC and Clang dialects.
+# the tables of built-in functions of the GCC, Clang and CHERI dialects.
 #
 # For each compiler release listed below,
+# and for the commit of the CHERI fork of LLVM listed below,
 # this script fetches the compiler's own tables of built-in functions
 # and reduces them to tab-separated text files under OUT/,
 # where OUT is the "out" directory of the cache.
@@ -24,6 +25,12 @@
 #     target features, origin (the macro or "td"), source file.
 #     The type and attribute strings use Clang's compact encoding,
 #     documented in clang/include/clang/Basic/Builtins.def.
+#
+#   OUT/cheri/COMMIT.tsv
+#     One line per built-in of the CHERI fork at the commit,
+#     with the fields of OUT/clang/VERSION.tsv.
+#     The type strings may also use the fork's 'm' modifier,
+#     documented in the fork's clang/include/clang/Basic/Builtins.def.
 #
 #   OUT/gcc/VERSION/builtins.tsv
 #     One line per entry of gcc/builtins.def (and the files it includes):
@@ -44,7 +51,8 @@
 #
 #   OUT/releases.txt
 #     One line per compiler release the files were prepared from:
-#     compiler name (clang or gcc), release tag.
+#     compiler name (clang, gcc or cheri),
+#     release tag (for cheri, the commit).
 #
 # Clang releases up to 18 describe their built-ins in .def files,
 # which this script reads with the C preprocessor.
@@ -53,6 +61,8 @@
 # If no installed clang-tblgen has exactly the release's version,
 # this script downloads the release's sources and builds clang-tblgen,
 # keeping the binary in the cache.
+# The CHERI fork at the commit listed below describes its built-ins
+# in .def files.
 #
 # Usage: prepare.sh [--cache DIR] [--jobs N] [--keep-sources]
 #
@@ -80,6 +90,11 @@ CLANG_RELEASES=(14.0.6 15.0.7 16.0.6 17.0.6 18.1.8
                 19.1.7 20.1.8 21.1.8 22.1.8 23.1.6)
 
 GCC_RELEASES=(9.5.0 10.5.0 11.5.0 12.5.0 13.5.0 14.4.0 15.3.0 16.2.0)
+
+# A commit of the CHERI fork of LLVM, CTSRD-CHERI/llvm-project,
+# which has no release tags.
+
+CHERI_COMMIT=dad767df52dafb49d6eb060e579226573aec177b
 
 # The GCC files to fetch, relative to gcc/.
 # Not every release has every file; missing ones are skipped.
@@ -113,7 +128,7 @@ SRC="$CACHE/src"
 BIN="$CACHE/bin"
 WORK="$CACHE/work"
 OUT="$CACHE/out"
-mkdir -p "$SRC" "$BIN" "$WORK" "$OUT/clang" "$OUT/gcc"
+mkdir -p "$SRC" "$BIN" "$WORK" "$OUT/clang" "$OUT/gcc" "$OUT/cheri"
 
 CPP=(cpp -P -undef -nostdinc -x c)
 TAB=$'\t'
@@ -172,17 +187,18 @@ records_to_tsv () {
 ################################################################################
 # Clang.
 
-fetch_clang () {
-  local v="$1"
-  local dir="$SRC/clang/$v"
+# Fetch the files of clang/include/clang/Basic that describe built-ins
+# from the GitHub repository REPO at REF (a tag or a commit) into DIR.
+fetch_clang_tables () {
+  local repo="$1" ref="$2" dir="$3"
   [ -e "$dir/.complete" ] && return 0
-  log "fetching Clang $v tables"
-  local api="https://api.github.com/repos/llvm/llvm-project/contents"
-  local raw="https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-$v"
+  log "fetching the Clang tables of $repo at $ref"
+  local api="https://api.github.com/repos/$repo/contents"
+  local raw="https://raw.githubusercontent.com/$repo/$ref"
   local listing="$dir/listing.json"
   mkdir -p "$dir/clang/Basic"
-  fetch "$api/clang/include/clang/Basic?ref=llvmorg-$v" "$listing" \
-    || die "cannot list clang/include/clang/Basic at llvmorg-$v"
+  fetch "$api/clang/include/clang/Basic?ref=$ref" "$listing" \
+    || die "cannot list clang/include/clang/Basic at $ref"
   local names
   names="$(grep -o -E '"name": *"[^"]*"' "$listing" \
              | sed -E 's/.*"([^"]*)"$/\1/' \
@@ -190,15 +206,24 @@ fetch_clang () {
   local name
   for name in $names; do
     fetch "$raw/clang/include/clang/Basic/$name" "$dir/clang/Basic/$name" \
-      || die "cannot fetch clang/include/clang/Basic/$name at llvmorg-$v"
+      || die "cannot fetch clang/include/clang/Basic/$name at $ref"
   done
   touch "$dir/.complete"
 }
 
-# The .td files from which the release's build generates built-in tables.
+fetch_clang () {
+  fetch_clang_tables llvm/llvm-project "llvmorg-$1" "$SRC/clang/$1"
+}
+
+fetch_cheri () {
+  fetch_clang_tables CTSRD-CHERI/llvm-project "$1" "$SRC/cheri/$1"
+}
+
+# The .td files from which a build of the files fetched into ROOT
+# generates built-in tables.
 clang_td_files () {
-  local v="$1"
-  local cmake="$SRC/clang/$v/clang/Basic/CMakeLists.txt"
+  local root="$1"
+  local cmake="$root/clang/Basic/CMakeLists.txt"
   [ -e "$cmake" ] || return 0
   tr '\n' ' ' < "$cmake" \
     | { grep -o -E 'clang_tablegen\([^)]*-gen-clang-builtins[^)]*\)' || true; } \
@@ -365,19 +390,23 @@ clang_td_prefix () {
   printf '%s' "$prefixes"
 }
 
-extract_clang () {
-  local v="$1"
-  local root="$SRC/clang/$v"
+# Turn the files fetched into ROOT into OUT, using WORK for scratch.
+# WHAT names the files in messages.
+# V is the Clang release whose clang-tblgen reads the .td files, if any;
+# if V is empty, there must be no .td files.
+extract_clang_tables () {
+  local what="$1" root="$2" work="$3" out="$4" v="$5"
   local basic="$root/clang/Basic"
-  local work="$WORK/clang-$v"
-  local out="$OUT/clang/$v.tsv"
-  log "extracting Clang $v built-ins"
+  log "extracting $what built-ins"
   rm -rf "$work"
   mkdir -p "$work/stub"
   clang_def_prelude > "$work/prelude.h"
   local tds tblgen=""
-  tds="$(clang_td_files "$v")"
-  [ -z "$tds" ] || tblgen="$(clang_tblgen "$v")"
+  tds="$(clang_td_files "$root")"
+  if [ -n "$tds" ]; then
+    [ -n "$v" ] || die "$what describes built-ins in .td files: $tds"
+    tblgen="$(clang_tblgen "$v")"
+  fi
   printf '# name\ttype\tattributes\theader\tlanguages\tfeatures\torigin\tfile\n' \
     > "$out.part"
   local def
@@ -405,6 +434,16 @@ extract_clang () {
     fi
   done
   mv "$out.part" "$out"
+}
+
+extract_clang () {
+  extract_clang_tables "Clang $1" "$SRC/clang/$1" "$WORK/clang-$1" \
+                       "$OUT/clang/$1.tsv" "$1"
+}
+
+extract_cheri () {
+  extract_clang_tables "CHERI $1" "$SRC/cheri/$1" "$WORK/cheri-$1" \
+                       "$OUT/cheri/$1.tsv" ""
 }
 
 ################################################################################
@@ -523,12 +562,15 @@ EOF
 main () {
   local v
   for v in "${CLANG_RELEASES[@]}"; do fetch_clang "$v"; done
+  fetch_cheri "$CHERI_COMMIT"
   for v in "${GCC_RELEASES[@]}"; do fetch_gcc "$v"; done
   for v in "${GCC_RELEASES[@]}"; do extract_gcc "$v"; done
   for v in "${CLANG_RELEASES[@]}"; do extract_clang "$v"; done
+  extract_cheri "$CHERI_COMMIT"
   {
     for v in "${CLANG_RELEASES[@]}"; do printf 'clang\tllvmorg-%s\n' "$v"; done
     for v in "${GCC_RELEASES[@]}"; do printf 'gcc\treleases/gcc-%s\n' "$v"; done
+    printf 'cheri\t%s\n' "$CHERI_COMMIT"
   } > "$OUT/releases.txt"
   log "done; output in $OUT"
 }

@@ -22,11 +22,13 @@
 
 (defxdoc+ built-ins-generator
   :parents (built-ins)
-  :short "Generator of the tables of built-in functions of GCC and Clang."
+  :short "Generator of the tables of built-in functions
+          of GCC, Clang, and the CHERI fork of Clang."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This generates the books @('clang.lisp') and @('gcc.lisp')
+    "This generates the books
+     @('clang.lisp'), @('gcc.lisp'), and @('cheri.lisp')
      in the directory of this book,
      from the tab-separated files written by the script @('prepare.sh')
      in the same directory;
@@ -42,6 +44,9 @@
      that the listed releases of the compiler declare implicitly in C.
      Built-in library functions, which must be declared before use,
      are not included.
+     The list in @('cheri.lisp') has the built-ins
+     of the listed commit of the CHERI fork of Clang
+     that are not in @('clang.lisp').
      When releases or targets disagree on a built-in's type,
      the entry has unspecified parameters,
      and an unknown return type if the return types also disagree.")
@@ -142,7 +147,10 @@
      vector types become the unknown built-in type,
      and types such as @('__builtin_va_list') and @('FILE')
      become the unknown type.
-     Qualifiers are dropped, as our types do not have them."))
+     Qualifiers are dropped, as our types do not have them.")
+   (xdoc::p
+    "The CHERI fork of Clang has an additional suffix modifier @('m');
+     see @(tsee clang-parse-suffixes)."))
   :order-subtopics t
   :default-parent t)
 
@@ -255,7 +263,10 @@
                      "Unknown base type ~x0 in ~s1." char code)
                  (mv (type-unknown) rest)))))))
 
-(define clang-parse-suffixes ((type typep) (chars character-listp))
+(define clang-parse-suffixes ((type typep)
+                              (chars character-listp)
+                              (cheri booleanp)
+                              (code stringp))
   :returns (mv (type typep) (rest character-listp))
   :short "Parse the suffix modifiers of a type."
   :long
@@ -263,26 +274,55 @@
    (xdoc::p
     "A pointer may be followed by an address space number, which we skip.
      References (@('&')) only occur in C++ built-ins;
-     we map them to the unknown type."))
+     we map them to the unknown type.")
+   (xdoc::p
+    "@('cheri') says whether the type is from the CHERI fork of Clang,
+     where the suffix modifier @('m') makes the type a capability.
+     A capability pointer is a pointer for us,
+     as our types do not have capabilities.
+     @('int') and @('unsigned int') become
+     @('__intcap') and @('unsigned __intcap'),
+     which are unknown arithmetic types for us.
+     Outside the CHERI fork, @('m') is a base type."))
   (if (endp chars)
       (mv type chars)
     (case (first chars)
       (#\* (clang-parse-suffixes (type-pointer type)
-                                 (clang-skip-digits (rest chars))))
+                                 (clang-skip-digits (rest chars))
+                                 cheri
+                                 code))
       (#\& (clang-parse-suffixes (type-unknown)
-                                 (clang-skip-digits (rest chars))))
-      ((#\C #\D #\R) (clang-parse-suffixes type (rest chars)))
+                                 (clang-skip-digits (rest chars))
+                                 cheri
+                                 code))
+      ((#\C #\D #\R) (clang-parse-suffixes type (rest chars) cheri code))
+      (#\m (if cheri
+               (clang-parse-suffixes
+                (type-case type
+                  :pointer type
+                  :sint (type-unknown-arithmetic)
+                  :uint (type-unknown-arithmetic)
+                  :otherwise (prog2$ (er hard? 'clang-parse-suffixes
+                                         "Modifier m on ~x0 in ~s1." type code)
+                                     type))
+                (rest chars)
+                cheri
+                code)
+             (mv type chars)))
       (otherwise (mv type chars)))))
 
-(define clang-parse-type ((chars character-listp) (code stringp))
+(define clang-parse-type ((chars character-listp)
+                          (cheri booleanp)
+                          (code stringp))
   :returns (mv (type typep) (rest character-listp))
   (b* (((mv longs signed unsigned target-dependent rest)
         (clang-parse-modifiers chars 0 nil nil nil))
        ((mv type rest)
         (clang-parse-base rest longs signed unsigned target-dependent code)))
-    (clang-parse-suffixes type rest)))
+    (clang-parse-suffixes type rest cheri code)))
 
 (define clang-parse-types ((chars character-listp)
+                           (cheri booleanp)
                            (code stringp)
                            (types type-listp))
   :returns (mv (types type-listp) (ellipsis booleanp))
@@ -298,10 +338,12 @@
            (prog2$ (er hard? 'clang-parse-types
                        "Ellipsis not at the end of ~s0." code)
                    (mv (reverse types) t))))
-        (t (b* (((mv type rest) (clang-parse-type chars code)))
-             (clang-parse-types rest code (cons type types))))))
+        (t (b* (((mv type rest) (clang-parse-type chars cheri code)))
+             (clang-parse-types rest cheri code (cons type types))))))
 
-(define clang-function-type ((code stringp) (custom-checked booleanp))
+(define clang-function-type ((code stringp)
+                             (custom-checked booleanp)
+                             (cheri booleanp))
   :returns (type typep)
   :short "The function type of a Clang built-in."
   :long
@@ -312,11 +354,14 @@
      and whose return type may be a placeholder:
      we give it unspecified parameters and an unknown return type.
      So we do for the few built-ins with an empty type string,
-     which are library functions anyhow."))
+     which are library functions anyhow.")
+   (xdoc::p
+    "@('cheri') is as in @(tsee clang-parse-suffixes)."))
   (b* (((when custom-checked)
         (make-type-function :ret (type-unknown)
                             :params (type-params-unspecified)))
-       ((mv types ellipsis) (clang-parse-types (acl2::explode code) code nil))
+       ((mv types ellipsis)
+        (clang-parse-types (acl2::explode code) cheri code nil))
        ((when (endp types))
         (make-type-function :ret (type-unknown)
                             :params (type-params-unspecified))))
@@ -329,14 +374,14 @@
 
 (defxdoc+ built-ins-generator-clang
   :parents (built-ins-generator)
-  :short "Reading the built-ins of a Clang release."
+  :short "Reading the built-ins of a Clang release or of the CHERI fork."
   :order-subtopics t
   :default-parent t)
 
 (defconst *clang-c-languages*
   '("ALL_LANGUAGES" "ALL_GNU_LANGUAGES" "GNU_LANG" "C23_LANG" "C2Y_LANG"))
 
-(define clang-row-built-in ((row string-listp))
+(define clang-row-built-in ((row string-listp) (cheri booleanp))
   :returns (mv (keep booleanp) (name stringp) (type typep))
   :short "The built-in described by a row of a Clang file, if it is kept."
   :long
@@ -349,7 +394,9 @@
      and it may be used without a declaration,
      i.e. its attributes include
      neither @('f') (library function) nor @('h') (needs a header).
-     The attribute @('t') means custom type checking."))
+     The attribute @('t') means custom type checking.")
+   (xdoc::p
+    "@('cheri') says whether the row is from the CHERI fork of Clang."))
   (b* (((unless (>= (len row) 5))
         (prog2$ (er hard? 'clang-row-built-in "Malformed row ~x0." row)
                 (mv nil "" (type-unknown))))
@@ -361,15 +408,18 @@
                      (not (member #\f attrs))
                      (not (member #\h attrs))))
         (mv nil name (type-unknown))))
-    (mv t name (clang-function-type code (and (member #\t attrs) t)))))
+    (mv t name (clang-function-type code (and (member #\t attrs) t) cheri))))
 
-(define clang-rows-built-ins ((rows true-list-listp) (built-ins alistp))
+(define clang-rows-built-ins ((rows true-list-listp)
+                              (cheri booleanp)
+                              (built-ins alistp))
   :returns (built-ins alistp)
   :short "Add the kept built-ins of the given rows to an alist
           from names to function types (in reverse order)."
   (b* (((when (endp rows)) built-ins)
-       ((mv keep name type) (clang-row-built-in (first rows))))
+       ((mv keep name type) (clang-row-built-in (first rows) cheri)))
     (clang-rows-built-ins (rest rows)
+                          cheri
                           (if keep
                               (acons name type built-ins)
                             built-ins))))
@@ -717,6 +767,15 @@
                          table
                        (hons-acons name (cons type types) table)))))
 
+(define remove-table-built-ins ((built-ins alistp) (table alistp))
+  :returns (built-ins alistp)
+  :short "Remove the built-ins whose names are in a fast alist."
+  (cond ((endp built-ins) nil)
+        ((hons-get (car (first built-ins)) table)
+         (remove-table-built-ins (rest built-ins) table))
+        (t (cons (first built-ins)
+                 (remove-table-built-ins (rest built-ins) table)))))
+
 (define merged-function-type ((types type-listp))
   :returns (type typep)
   :short "The function type of a built-in, given its distinct function types."
@@ -944,16 +1003,30 @@
                (releases-of (rest rows) compiler prefix)))
         (t (releases-of (rest rows) compiler prefix))))
 
-(define clang-built-ins ((out stringp) (versions string-listp) (table alistp) state)
+(define clang-built-ins ((out stringp)
+                         (versions string-listp)
+                         (cheri booleanp)
+                         (exclude alistp)
+                         (table alistp)
+                         state)
   :returns (mv erp (table alistp) state)
-  :short "Merge the built-ins of the given Clang releases into @('table')."
+  :short "Merge the built-ins of the given Clang releases,
+          or of the given commits of the CHERI fork if @('cheri') is @('t'),
+          that are not in the fast alist @('exclude'),
+          into @('table')."
   (b* (((when (endp versions)) (acl2::value table))
        ((er rows) (read-tsv (concatenate 'string
-                                         out "clang/" (first versions) ".tsv")
+                                         out
+                                         (if cheri "cheri/" "clang/")
+                                         (first versions)
+                                         ".tsv")
                             state))
-       (built-ins (reverse (clang-rows-built-ins rows nil))))
+       (built-ins (reverse (clang-rows-built-ins rows cheri nil)))
+       (built-ins (remove-table-built-ins built-ins exclude)))
     (clang-built-ins out
                      (rest versions)
+                     cheri
+                     exclude
                      (merge-built-ins built-ins table)
                      state)))
 
@@ -998,7 +1071,7 @@
 
 (define generate-built-in-books ((out stringp) state)
   :returns (mv erp val state)
-  :short "Generate @('clang.lisp') and @('gcc.lisp')
+  :short "Generate @('clang.lisp'), @('gcc.lisp'), and @('cheri.lisp')
           from the files in @('out'),
           the @('out') directory of the cache of @('prepare.sh')
           (ending with a slash)."
@@ -1008,6 +1081,15 @@
         (clang-built-ins out
                          (releases-of releases "clang" "llvmorg-")
                          nil
+                         nil
+                         nil
+                         state))
+       ((er cheri-table)
+        (clang-built-ins out
+                         (releases-of releases "cheri" "")
+                         t
+                         clang-table
+                         nil
                          state))
        ((er gcc-table)
         (gcc-built-ins out
@@ -1015,6 +1097,7 @@
                        nil
                        state))
        (clang (table-built-ins clang-table))
+       (cheri (table-built-ins cheri-table))
        (gcc (table-built-ins gcc-table))
        (dir (cbd))
        ((mv erp state)
@@ -1065,5 +1148,33 @@
          "*gcc-built-in-functions*"
          gcc
          state))
+       ((when erp) (mv erp nil state))
+       ((mv erp state)
+        (write-built-ins-book
+         (concatenate 'string dir "cheri.lisp")
+         (append
+          (list "; C Library"
+                ";"
+                "; Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)"
+                ";"
+                "; License: A 3-clause BSD license. See the LICENSE file distributed with ACL2."
+                ";"
+                "; This file is generated by generate.lisp; do not edit it."
+                ";"
+                "; Its contents are derived from the tables of built-in functions"
+                "; in clang/include/clang/Basic of the CHERI fork"
+                "; of the LLVM project (https://github.com/CTSRD-CHERI/llvm-project),"
+                "; at the commit"
+                ";")
+          (tags-comment-lines releases "cheri")
+          (list ";"
+                "; It has the built-ins of the fork that are not in clang.lisp."
+                ";"
+                "; The LLVM project and its CHERI fork are licensed"
+                "; under the Apache License v2.0 with LLVM Exceptions"
+                "; (https://llvm.org/LICENSE.txt)."))
+         "*cheri-built-in-functions*"
+         cheri
+         state))
        ((when erp) (mv erp nil state)))
-    (acl2::value (list :clang (len clang) :gcc (len gcc)))))
+    (acl2::value (list :clang (len clang) :gcc (len gcc) :cheri (len cheri)))))
