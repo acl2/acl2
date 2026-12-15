@@ -232,10 +232,10 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define theoremp-proof-eq-trans-imp ((axioms form-setp)
-                                     (term1 ltermp)
-                                     (term2 ltermp)
-                                     (term3 ltermp))
+(define theoremp-proof-eq-trans-as-thm ((axioms form-setp)
+                                        (term1 ltermp)
+                                        (term2 ltermp)
+                                        (term3 ltermp))
   :returns (proof theoremp-proofp)
   :short "Proof tree for the transitivity of equality on three terms."
   :long
@@ -282,7 +282,7 @@
 
   ///
 
-  (defret theoremp-proof-validp-of-theoremp-proof-eq-trans-imp
+  (defret theoremp-proof-validp-of-theoremp-proof-eq-trans-as-thm
     (implies (form-setp axioms)
              (theoremp-proof-validp
               proof
@@ -540,7 +540,7 @@
         (theoremp-proof-or-expansion-right
          axioms i-eq-e2 i-eq-t (form-not e2-eq-t) i-proof))
        ;; E2 = T ==> I = E2 ==> I = T, by transitivity:
-       (i-when-e2-proof (theoremp-proof-eq-trans-imp axioms i e2 (.t)))
+       (i-when-e2-proof (theoremp-proof-eq-trans-as-thm axioms i e2 (.t)))
        ;; I /= E2 \/ (I = T \/ E2 /= T), by rotation:
        (i-when-e2-proof
         (theoremp-proof-or-rotation

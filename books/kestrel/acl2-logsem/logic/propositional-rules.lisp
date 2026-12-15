@@ -83,7 +83,7 @@
      equivalence.")
    (xdoc::p
     "Some rules also have an implication form,
-     named by adding @('-imp') to the name of the rule.
+     named by adding @('-as-thm') to the name of the rule.
      The implication form has no premises:
      the premises of the rule become the antecedents of an implication,
      nested if there is more than one,
@@ -92,9 +92,9 @@
      @(tsee theoremp-and-elim-left) says that
      if @($\\Phi \\vdash \\phi_1 \\wedge \\phi_2$)
      then @($\\Phi \\vdash \\phi_1$),
-     while @(tsee theoremp-and-elim-left-imp) says that
+     while @(tsee theoremp-and-elim-left-as-thm) says that
      @($\\Phi \\vdash (\\phi_1 \\wedge \\phi_2) \\rightarrow \\phi_1$);
-     and @(tsee theoremp-and-intro-imp),
+     and @(tsee theoremp-and-intro-as-thm),
      whose rule has two premises, says that
      @($\\Phi \\vdash \\phi_1 \\rightarrow
         (\\phi_2 \\rightarrow (\\phi_1 \\wedge \\phi_2))$).")
@@ -184,7 +184,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defruled theoremp-expansion-imp
+(defruled theoremp-expansion-as-thm
   :short "Expansion, as an implication."
   :long
   (xdoc::topstring
@@ -209,7 +209,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defruled theoremp-expansion-right-imp
+(defruled theoremp-expansion-right-as-thm
   :short "Expansion on the right, as an implication."
   :long
   (xdoc::topstring
@@ -484,7 +484,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defruled theoremp-not-not-intro-imp
+(defruled theoremp-not-not-intro-as-thm
   :short "Introduction of double negation, as an implication."
   :long
   (xdoc::topstring
@@ -520,17 +520,17 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defruled theoremp-not-not-elim-imp
+(defruled theoremp-not-not-elim-as-thm
   :short "Elimination of double negation, as an implication."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This follows from @(tsee theoremp-not-not-intro-imp),
+    "This follows from @(tsee theoremp-not-not-intro-as-thm),
      for the negated formula,
      via @(tsee theoremp-contraposition-converse)."))
   (implies (form-setp axioms)
            (theoremp axioms (form-imp (form-not (form-not form)) form)))
-  :use ((:instance theoremp-not-not-intro-imp (form (form-not form)))
+  :use ((:instance theoremp-not-not-intro-as-thm (form (form-not form)))
         (:instance theoremp-contraposition-converse
                    (form1 (form-not (form-not form)))
                    (form2 form))))
@@ -708,7 +708,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defruled theoremp-and-intro-imp
+(defruled theoremp-and-intro-as-thm
   :short "Introduction of conjunction, as an implication."
   :long
   (xdoc::topstring
@@ -775,28 +775,28 @@
 
 ;;;;;;;;;;
 
-(defruled theoremp-and-elim-left-imp
+(defruled theoremp-and-elim-left-as-thm
   :short "Left elimination of conjunction, as an implication."
   :long
   (xdoc::topstring
    (xdoc::p
-    "By @(tsee theoremp-expansion-right-imp),
+    "By @(tsee theoremp-expansion-right-as-thm),
      the negated left conjunct implies
      the disjunction of the negated conjuncts.
      By @(tsee theoremp-contraposition),
      the conjunction implies the double negation of the left conjunct,
      which implies the left conjunct
-     by @(tsee theoremp-not-not-elim-imp).
+     by @(tsee theoremp-not-not-elim-as-thm).
      The two implications are composed via @(tsee theoremp-imp-trans)."))
   (implies (form-setp axioms)
            (theoremp axioms (form-imp (form-and form1 form2) form1)))
-  :use ((:instance theoremp-expansion-right-imp
+  :use ((:instance theoremp-expansion-right-as-thm
                    (form1 (form-not form1))
                    (form2 (form-not form2)))
         (:instance theoremp-contraposition
                    (form1 (form-not form1))
                    (form2 (form-or (form-not form1) (form-not form2))))
-        (:instance theoremp-not-not-elim-imp (form form1))
+        (:instance theoremp-not-not-elim-as-thm (form form1))
         (:instance theoremp-imp-trans
                    (form1 (form-and form1 form2))
                    (form2 (form-not (form-not form1)))
@@ -829,23 +829,23 @@
 
 ;;;;;;;;;;
 
-(defruled theoremp-and-elim-right-imp
+(defruled theoremp-and-elim-right-as-thm
   :short "Right elimination of conjunction, as an implication."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is derived like @(tsee theoremp-and-elim-left-imp),
-     but via @(tsee theoremp-expansion-imp)
-     instead of @(tsee theoremp-expansion-right-imp)."))
+    "This is derived like @(tsee theoremp-and-elim-left-as-thm),
+     but via @(tsee theoremp-expansion-as-thm)
+     instead of @(tsee theoremp-expansion-right-as-thm)."))
   (implies (form-setp axioms)
            (theoremp axioms (form-imp (form-and form1 form2) form2)))
-  :use ((:instance theoremp-expansion-imp
+  :use ((:instance theoremp-expansion-as-thm
                    (form1 (form-not form1))
                    (form2 (form-not form2)))
         (:instance theoremp-contraposition
                    (form1 (form-not form2))
                    (form2 (form-or (form-not form1) (form-not form2))))
-        (:instance theoremp-not-not-elim-imp (form form2))
+        (:instance theoremp-not-not-elim-as-thm (form form2))
         (:instance theoremp-imp-trans
                    (form1 (form-and form1 form2))
                    (form2 (form-not (form-not form2)))
@@ -1013,7 +1013,7 @@
     "The left conjunct, derived via @(tsee theoremp-and-elim-left),
      yields the implication from each disjunct
      to its conjunction with the left conjunct,
-     via @(tsee theoremp-and-intro-imp) and @(tsee theoremp-modus-ponens).
+     via @(tsee theoremp-and-intro-as-thm) and @(tsee theoremp-modus-ponens).
      Then @(tsee theoremp-or-mono) applies
      to the disjunction, derived via @(tsee theoremp-and-elim-right),
      and to the two implications."))
@@ -1026,13 +1026,13 @@
         (:instance theoremp-and-elim-right
                    (form1 (form-fix form1))
                    (form2 (form-or form2 form3)))
-        (:instance theoremp-and-intro-imp
+        (:instance theoremp-and-intro-as-thm
                    (form1 (form-fix form1))
                    (form2 form2))
         (:instance theoremp-modus-ponens
                    (form1 (form-fix form1))
                    (form2 (form-imp form2 (form-and form1 form2))))
-        (:instance theoremp-and-intro-imp
+        (:instance theoremp-and-intro-as-thm
                    (form1 (form-fix form1))
                    (form2 form3))
         (:instance theoremp-modus-ponens
@@ -1053,30 +1053,30 @@
   (xdoc::topstring
    (xdoc::p
     "Each disjunct implies its left conjunct,
-     by @(tsee theoremp-and-elim-left-imp),
+     by @(tsee theoremp-and-elim-left-as-thm),
      so that conjunct follows via @(tsee theoremp-or-elim).
      Each disjunct implies its right conjunct,
-     by @(tsee theoremp-and-elim-right-imp),
+     by @(tsee theoremp-and-elim-right-as-thm),
      so the disjunction of the right conjuncts
      follows via @(tsee theoremp-or-mono).
      The two are combined via @(tsee theoremp-and-intro)."))
   (implies (theoremp axioms (form-or (form-and form1 form2)
                                      (form-and form1 form3)))
            (theoremp axioms (form-and form1 (form-or form2 form3))))
-  :use ((:instance theoremp-and-elim-left-imp
+  :use ((:instance theoremp-and-elim-left-as-thm
                    (form1 (form-fix form1))
                    (form2 form2))
-        (:instance theoremp-and-elim-left-imp
+        (:instance theoremp-and-elim-left-as-thm
                    (form1 (form-fix form1))
                    (form2 form3))
         (:instance theoremp-or-elim
                    (form1 (form-and form1 form2))
                    (form2 (form-and form1 form3))
                    (form3 (form-fix form1)))
-        (:instance theoremp-and-elim-right-imp
+        (:instance theoremp-and-elim-right-as-thm
                    (form1 form1)
                    (form2 form2))
-        (:instance theoremp-and-elim-right-imp
+        (:instance theoremp-and-elim-right-as-thm
                    (form1 form1)
                    (form2 form3))
         (:instance theoremp-or-mono
@@ -1099,17 +1099,17 @@
     "Each conjunct of the conclusion
      follows from the premise via @(tsee theoremp-or-mono),
      with @(tsee theoremp-imp-refl) for the left disjunct,
-     and with @(tsee theoremp-and-elim-left-imp)
-     or @(tsee theoremp-and-elim-right-imp) for the right disjunct.
+     and with @(tsee theoremp-and-elim-left-as-thm)
+     or @(tsee theoremp-and-elim-right-as-thm) for the right disjunct.
      The two conjuncts are combined via @(tsee theoremp-and-intro)."))
   (implies (theoremp axioms (form-or form1 (form-and form2 form3)))
            (theoremp axioms (form-and (form-or form1 form2)
                                       (form-or form1 form3))))
   :use ((:instance theoremp-imp-refl (form form1))
-        (:instance theoremp-and-elim-left-imp
+        (:instance theoremp-and-elim-left-as-thm
                    (form1 form2)
                    (form2 form3))
-        (:instance theoremp-and-elim-right-imp
+        (:instance theoremp-and-elim-right-as-thm
                    (form1 form2)
                    (form2 form3))
         (:instance theoremp-or-mono
@@ -1137,13 +1137,13 @@
     "The two conjuncts of the premise are derived
      via @(tsee theoremp-and-elim-left) and @(tsee theoremp-and-elim-right).
      From the left one, commuted via @(tsee theoremp-or-comm),
-     @(tsee theoremp-or-mono) with @(tsee theoremp-and-intro-imp)
+     @(tsee theoremp-or-mono) with @(tsee theoremp-and-intro-as-thm)
      and @(tsee theoremp-imp-refl) yields a disjunction that,
      associated to the right via @(tsee theoremp-associativity-right),
      is the implication from the right disjunct of the right conjunct
      to the conclusion, with the latter commuted.
      The left disjunct implies the same
-     by @(tsee theoremp-expansion-imp).
+     by @(tsee theoremp-expansion-as-thm).
      Thus @(tsee theoremp-or-elim) applies to the right conjunct,
      and the result is commuted via @(tsee theoremp-or-comm)."))
   (implies (theoremp axioms (form-and (form-or form1 form2)
@@ -1158,7 +1158,7 @@
         (:instance theoremp-or-comm
                    (form1 form1)
                    (form2 form2))
-        (:instance theoremp-and-intro-imp
+        (:instance theoremp-and-intro-as-thm
                    (form1 form2)
                    (form2 form3))
         (:instance theoremp-imp-refl (form form1))
@@ -1171,7 +1171,7 @@
                    (form1 (form-not form3))
                    (form2 (form-and form2 form3))
                    (form3 form1))
-        (:instance theoremp-expansion-imp
+        (:instance theoremp-expansion-as-thm
                    (form1 (form-and form2 form3))
                    (form2 form1))
         (:instance theoremp-or-elim
@@ -1192,12 +1192,12 @@
    (xdoc::p
     "This is derived via @(tsee theoremp-or-elim),
      with @(tsee theoremp-imp-refl) for the left disjunct
-     and @(tsee theoremp-and-elim-left-imp) for the right disjunct."))
+     and @(tsee theoremp-and-elim-left-as-thm) for the right disjunct."))
   (implies (and (formp form1)
                 (theoremp axioms (form-or form1 (form-and form1 form2))))
            (theoremp axioms form1))
   :use ((:instance theoremp-imp-refl (form form1))
-        theoremp-and-elim-left-imp
+        theoremp-and-elim-left-as-thm
         (:instance theoremp-or-elim
                    (form1 form1)
                    (form2 (form-and form1 form2))
@@ -1257,7 +1257,7 @@
      and the consequent as right disjunct.
      Doubly negating the left disjunct,
      via @(tsee theoremp-or-mono)
-     with @(tsee theoremp-not-not-intro-imp) and @(tsee theoremp-imp-refl),
+     with @(tsee theoremp-not-not-intro-as-thm) and @(tsee theoremp-imp-refl),
      yields the conclusion."))
   (implies (theoremp axioms (form-imp form1 (form-imp form2 form3)))
            (theoremp axioms (form-imp (form-and form1 form2) form3)))
@@ -1265,7 +1265,7 @@
                    (form1 (form-not form1))
                    (form2 (form-not form2))
                    (form3 form3))
-        (:instance theoremp-not-not-intro-imp
+        (:instance theoremp-not-not-intro-as-thm
                    (form (form-or (form-not form1) (form-not form2))))
         (:instance theoremp-imp-refl (form form3))
         (:instance theoremp-or-mono
@@ -1310,7 +1310,7 @@
      with @(tsee theoremp-associativity-right) in between,
      yield the disjunction of the conclusion with the consequent,
      from which the conclusion follows via @(tsee theoremp-or-elim),
-     with @(tsee theoremp-imp-refl) and @(tsee theoremp-expansion-imp)."))
+     with @(tsee theoremp-imp-refl) and @(tsee theoremp-expansion-as-thm)."))
   (implies (and (theoremp axioms (form-imp form1 form3))
                 (theoremp axioms (form-imp form2 form3)))
            (theoremp axioms (form-imp (form-or form1 form2) form3)))
@@ -1330,7 +1330,7 @@
                    (form2 (form-imp (form-or form1 form2) form3)))
         (:instance theoremp-imp-refl
                    (form (form-imp (form-or form1 form2) form3)))
-        (:instance theoremp-expansion-imp
+        (:instance theoremp-expansion-as-thm
                    (form1 (form-not (form-or form1 form2)))
                    (form2 form3))
         (:instance theoremp-or-elim
@@ -1348,21 +1348,21 @@
    (xdoc::p
     "Each disjunct of the antecedent implies the consequent,
      by @(tsee theoremp-imp-trans)
-     with @(tsee theoremp-expansion-right-imp)
-     or @(tsee theoremp-expansion-imp).
+     with @(tsee theoremp-expansion-right-as-thm)
+     or @(tsee theoremp-expansion-as-thm).
      Then @(tsee theoremp-or-imp-intro) applies."))
   (implies (and (theoremp axioms (form-imp form1 form3))
                 (theoremp axioms (form-imp form2 form4)))
            (theoremp axioms (form-imp (form-or form1 form2)
                                       (form-or form3 form4))))
-  :use ((:instance theoremp-expansion-right-imp
+  :use ((:instance theoremp-expansion-right-as-thm
                    (form1 form3)
                    (form2 form4))
         (:instance theoremp-imp-trans
                    (form1 form1)
                    (form2 form3)
                    (form3 (form-or form3 form4)))
-        (:instance theoremp-expansion-imp
+        (:instance theoremp-expansion-as-thm
                    (form1 form3)
                    (form2 form4))
         (:instance theoremp-imp-trans
