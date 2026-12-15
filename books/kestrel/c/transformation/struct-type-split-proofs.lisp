@@ -749,6 +749,76 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(defsection stsp-exec-congruence-theorems
+  :short "Congruence theorems about execution, for STS proofs."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These are similar to the theorems in @(see exec-congruence-theorems),
+     but they relax the equality of the old and new computation states,
+     using @(tsee stsp-compustate-splitp) instead.
+     They also have hypotheses, and corresponding conclusions, saying that
+     the struct objects in the mapping are in the computation states.")
+   (xdoc::p
+    "The theorem for variables has additional hypotheses saying that
+     the variable is not one of the struct objects in the mapping."))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (defruled expr-ident-congruence-under-compustate-splitp
+    (b* (((stsp-mapping mapping))
+         (expr (c::expr-ident var))
+         ((mv old-eval old-compst1)
+          (c::exec-expr expr old-compst old-fenv limit))
+         ((mv new-eval new-compst1)
+          (c::exec-expr expr new-compst new-fenv limit))
+         (old-val (c::expr-value->value old-eval))
+         (new-val (c::expr-value->value new-eval)))
+      (implies (and (not (equal (c::ident-fix var) mapping.old-name))
+                    (not (equal (c::ident-fix var) mapping.newl-name))
+                    (not (equal (c::ident-fix var) mapping.newr-name))
+                    (not (c::errorp old-eval))
+                    (stsp-compustate-splitp old-compst new-compst mapping)
+                    (c::compustate-has-static-var-with-type-p
+                     mapping.old-name
+                     (c::type-struct mapping.old-tag)
+                     old-compst)
+                    (c::compustate-has-static-var-with-type-p
+                     mapping.newl-name
+                     (c::type-struct mapping.newl-tag)
+                     new-compst)
+                    (c::compustate-has-static-var-with-type-p
+                     mapping.newr-name
+                     (c::type-struct mapping.newr-tag)
+                     new-compst)
+                    (c::compustate-has-var-with-type-p var type old-compst))
+               (and (not (c::errorp new-eval))
+                    (iff old-eval new-eval)
+                    (equal old-val new-val)
+                    (stsp-compustate-splitp old-compst1 new-compst1 mapping)
+                    (c::compustate-has-static-var-with-type-p
+                     mapping.old-name
+                     (c::type-struct mapping.old-tag)
+                     old-compst1)
+                    (c::compustate-has-static-var-with-type-p
+                     mapping.newl-name
+                     (c::type-struct mapping.newl-tag)
+                     new-compst1)
+                    (c::compustate-has-static-var-with-type-p
+                     mapping.newr-name
+                     (c::type-struct mapping.newr-tag)
+                     new-compst1)
+                    old-eval
+                    (equal (c::type-of-value old-val)
+                           (c::type-fix type)))))
+    :enable (c::exec-expr
+             c::exec-ident
+             c::compustate-has-var-with-type-p)
+    :use (objdesign-of-var-when-stsp-compustate-splitp
+          read-object-when-stsp-compustate-splitp)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define stsp-check-struct-type-declon ((declon declonp))
   :guard (and (declon-unambp declon)
               (declon-annop declon))
@@ -935,68 +1005,16 @@
      is specific to the struct type and objects,
      these theorems are generated for each call of the proof generator.")
    (xdoc::p
-    "We should generalize these theorems,
-     along with several other artifacts we generate here.
+    "We are generalizing these theorems,
+     by moving them to @(see stsp-exec-congruence-theorems)
+     with a variable for the mapping.
+     We should also generalize several other artifacts we generate here.
      The current version is preliminary, as we are exploring approaches."))
   (b* ((mapping (stsp-mapping-fix mapping))
-       ((stsp-mapping mapping) mapping)
        (obj-hyps (stsp-object-hyps mapping 'old-compst 'new-compst))
        (obj-hyps1 (stsp-object-hyps mapping 'old-compst1 'new-compst1))
        (events
-        `((defruled expr-ident-congruence-under-compustate-splitp
-            (b* ((expr (c::expr-ident var))
-                 ((mv old-eval old-compst1)
-                  (c::exec-expr expr old-compst old-fenv limit))
-                 ((mv new-eval new-compst1)
-                  (c::exec-expr expr new-compst new-fenv limit))
-                 (old-val (c::expr-value->value old-eval))
-                 (new-val (c::expr-value->value new-eval)))
-              (implies (and (not (equal (c::ident-fix var) ',mapping.old-name))
-                            (not (equal (c::ident-fix var) ',mapping.newl-name))
-                            (not (equal (c::ident-fix var) ',mapping.newr-name))
-                            (not (c::errorp old-eval))
-                            (stsp-compustate-splitp old-compst
-                                                    new-compst
-                                                    ',mapping)
-                            ,@obj-hyps
-                            (c::compustate-has-var-with-type-p var
-                                                               type
-                                                               old-compst))
-                       (and (not (c::errorp new-eval))
-                            (iff old-eval new-eval)
-                            (equal old-val new-val)
-                            (stsp-compustate-splitp old-compst1
-                                                    new-compst1
-                                                    ',mapping)
-                            ,@obj-hyps1
-                            old-eval
-                            (equal (c::type-of-value old-val)
-                                   (c::type-fix type)))))
-            :use ((:instance objdesign-of-var-when-stsp-compustate-splitp
-                             (mapping ',mapping))
-                  (:instance read-object-when-stsp-compustate-splitp
-                             (mapping ',mapping)))
-            :in-theory
-            '(c::exec-expr
-              c::exec-ident
-              c::compustate-has-var-with-type-p
-              c::return-type-of-expr-ident
-              c::expr-ident->get-of-expr-ident
-              c::exec-ident-of-ident-fix-id
-              c::expr-value->value-of-expr-value
-              c::type-of-value-of-value-fix-val
-              c::errorp-of-error
-              stsp-compustate-splitp-of-compustate-fix-old-compst
-              stsp-compustate-splitp-of-compustate-fix-new-compst
-              c::compustate-has-static-var-with-type-p-of-compustate-fix-compst
-              (:t c::expr-value)
-              mv-nth
-              iff
-              (:e equal)
-              (:e stsp-mapping->old-name)
-              (:e stsp-mapping->newl-name)
-              (:e stsp-mapping->newr-name)))
-          (defruled expr-const-congruence-under-compustate-splitp
+        `((defruled expr-const-congruence-under-compustate-splitp
             (b* ((expr (c::expr-const const))
                  ((mv old-eval old-compst1)
                   (c::exec-expr expr old-compst old-fenv limit))
@@ -2261,6 +2279,7 @@
      and we generate a theorem similar to @(tsee xeq-expr-ident)."))
   (b* (((reterr) (irr-gout))
        ((gin gin) gin)
+       (mapping (stsp-mapping-fix mapping))
        ((stsp-mapping mapping) mapping)
        (gout-no-thm (gout-no-thm gin))
        ((when (stsp-same-identp old-ident mapping.old-name))
@@ -2293,10 +2312,17 @@
                  :in-theory '((:e c::ident-fix)
                               (:e c::type-fix)
                               (:e c::expr-ident)
+                              (:e stsp-mapping->old-tag)
+                              (:e stsp-mapping->newl-tag)
+                              (:e stsp-mapping->newr-tag)
+                              (:e stsp-mapping->old-name)
+                              (:e stsp-mapping->newl-name)
+                              (:e stsp-mapping->newr-name)
                               expr-compustate-vars)
                  :use (:instance expr-ident-congruence-under-compustate-splitp
                                  (var ',cvar)
-                                 (type ',ctype)))))
+                                 (type ',ctype)
+                                 (mapping ',mapping)))))
        ((mv thm-event thm-name thm-index)
         (stsp-gen-expr-thm (expr-ident ident info)
                            (expr-ident ident info)
