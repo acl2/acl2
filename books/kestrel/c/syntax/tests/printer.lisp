@@ -285,3 +285,50 @@
                                :ellipsis t)
    pstate))
  "(int, ...)")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The closing brace of a structure defined in a block is indented.
+
+(defconst *printer-test-block-struct*
+  (stmt-compound
+   (make-comp-stmt
+    :labels nil
+    :items
+    (list
+     (make-block-item-declon
+      :declon
+      (make-declon-declon
+       :extension nil
+       :specs
+       (list
+        (decl-spec-typespec
+         (make-type-spec-struct
+          :spec
+          (make-struni-spec
+           :attribs nil
+           :name? (ident "s")
+           :members
+           (list
+            (make-struct-declon-member
+             :extension nil
+             :specquals (list (spec/qual-typespec (type-spec-int)))
+             :declors (list (make-struct-declor
+                             :declor? (make-declor
+                                       :pointers nil
+                                       :direct (dirdeclor-ident (ident "x")))
+                             :expr? nil
+                             :info nil))
+             :attribs nil)))
+          :info nil)))
+       :declors nil)
+      :info nil)))))
+
+(acl2::assert-equal
+ (printer-test-render (print-stmt *printer-test-block-struct* pstate))
+ "{
+  struct s {
+    int x;
+  };
+}
+")

@@ -3299,7 +3299,7 @@
          (pstate (print-struct-declon-list struni-spec.members inlinep pstate))
          (pstate (if inlinep
                      (print-astring " " pstate)
-                   (dec-pristate-indent pstate)))
+                   (print-indent (dec-pristate-indent pstate))))
          (pstate (print-astring "}" pstate)))
       pstate)
     :measure (struni-spec-count struni-spec))
