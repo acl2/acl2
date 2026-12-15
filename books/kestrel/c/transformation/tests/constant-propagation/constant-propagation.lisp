@@ -95,3 +95,104 @@
 ")
 
   :with-output-off nil)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; An assignment of an unknown value makes the variable unknown.
+
+(acl2::must-succeed*
+  (c$::input-files :files '("test4.c")
+                   :const *old*)
+
+  (defconst *new*
+    (const-prop-code-ensemble *old*))
+
+  (c$::output-files :const *new*
+                    :base-dir "new")
+
+  (assert-file-contents
+    :file "new/test4.c"
+    :content "int foo(int y) {
+  int x = 1;
+  x = y;
+  int z = 1;
+  z += y;
+  return x + z;
+}
+")
+
+  :with-output-off nil)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; Values from before a loop are not used inside the loop.
+
+(acl2::must-succeed*
+  (c$::input-files :files '("test5.c")
+                   :const *old*)
+
+  (defconst *new*
+    (const-prop-code-ensemble *old*))
+
+  (c$::output-files :const *new*
+                    :base-dir "new")
+
+  (assert-file-contents
+    :file "new/test5.c"
+    :content "int foo(void) {
+  int i = 0;
+  while (i < 3) {
+    i++;
+  }
+  return i;
+}
+
+int bar(void) {
+  int n = 0;
+  for (int j = 0; j < 3; j++) {
+    n = n + 1;
+  }
+  return n;
+}
+
+int baz(void) {
+  int k = 0;
+  do {
+    k = k + 1;
+  } while (k < 3);
+  return k;
+}
+")
+
+  :with-output-off nil)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; A variable with different values on the two paths of an if is unknown
+;; afterwards, even when it shadows a variable with a known value.
+
+(acl2::must-succeed*
+  (c$::input-files :files '("test6.c")
+                   :const *old*)
+
+  (defconst *new*
+    (const-prop-code-ensemble *old*))
+
+  (c$::output-files :const *new*
+                    :base-dir "new")
+
+  (assert-file-contents
+    :file "new/test6.c"
+    :content "int foo(int c) {
+  int x = 1;
+  {
+    int x = 2;
+    if (c) {
+      x = 3;
+    }
+    return x;
+  }
+}
+")
+
+  :with-output-off nil)

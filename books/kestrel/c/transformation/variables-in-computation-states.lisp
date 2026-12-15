@@ -448,7 +448,7 @@
                                                   (type c::typep)
                                                   (compst c::compustatep))
   :returns (yes/no booleanp)
-  :short "Check if a computataion state includes
+  :short "Check if a computation state includes
           a variable in static storage with a given name
           containing a value of a given type."
   :long
