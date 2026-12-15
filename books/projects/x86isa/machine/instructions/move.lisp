@@ -1045,7 +1045,7 @@
 
 (def-inst x86-movbe-op/en-rm
 
-  :parents (two-byte-opcodes)
+  :parents (three-byte-opcodes)
 
   :short "MOVBE: Move data after swapping bytes."
 
@@ -1113,7 +1113,7 @@
 
 (def-inst x86-movbe-op/en-mr
 
-  :parents (two-byte-opcodes)
+  :parents (three-byte-opcodes)
 
   :short "MOVBE: Move data after swapping bytes."
 
