@@ -621,34 +621,28 @@
   (defruled nfc-quick-check-is-not-no-when-member-equal-of-nfc
     (implies (member-equal cp (nfc cps ver))
              (not (quick-check-value-case (nfc-quick-check cp ver) :no)))
-    :use ((:instance
-           composed-not-no-p-when-member-equal-of-composed-not-no-listp
-           (acl2::a cp)
-           (x (composed-form cps nil ver))
-           (compat nil))
-          (:instance composed-not-no-listp-of-composed-form
-                     (compat nil)))
+    :use (:instance
+          composed-not-no-p-when-member-equal-of-composed-not-no-listp
+          (acl2::a cp)
+          (x (composed-form cps nil ver))
+          (compat nil))
     :enable (nfc-is-composed-form
              composed-not-no-p
              composed-quick-check)
-    :disable (composed-not-no-p-when-member-equal-of-composed-not-no-listp
-              composed-not-no-listp-of-composed-form))
+    :disable composed-not-no-p-when-member-equal-of-composed-not-no-listp)
 
   (defruled nfkc-quick-check-is-not-no-when-member-equal-of-nfkc
     (implies (member-equal cp (nfkc cps ver))
              (not (quick-check-value-case (nfkc-quick-check cp ver) :no)))
-    :use ((:instance
-           composed-not-no-p-when-member-equal-of-composed-not-no-listp
-           (acl2::a cp)
-           (x (composed-form cps t ver))
-           (compat t))
-          (:instance composed-not-no-listp-of-composed-form
-                     (compat t)))
+    :use (:instance
+          composed-not-no-p-when-member-equal-of-composed-not-no-listp
+          (acl2::a cp)
+          (x (composed-form cps t ver))
+          (compat t))
     :enable (nfkc-is-composed-form
              composed-not-no-p
              composed-quick-check)
-    :disable (composed-not-no-p-when-member-equal-of-composed-not-no-listp
-              composed-not-no-listp-of-composed-form))
+    :disable composed-not-no-p-when-member-equal-of-composed-not-no-listp)
 
   ;; The value `yes'.
 
@@ -914,10 +908,8 @@
                         (code-point-list-fix m))))
   :enable (composed-form
            decompose
-           decomposition-when-composed-yes-p-and-starter-p)
-  :use (:instance canonical-compose-of-order-when-all-compose
-                  (s0 (car (decomposition c compat ver)))
-                  (rest (cdr (decomposition c compat ver))))
+           decomposition-when-composed-yes-p-and-starter-p
+           canonical-compose-of-order-when-all-compose)
   :expand ((:free (y) (append (decomposition c compat ver) y))))
 
 ;; The composed form of non-starters in canonical order
@@ -959,12 +951,8 @@
                           (composed-form (cons c b) compat ver))))
   :enable (composed-form
            decompose
-           decomposition-when-composed-yes-p-and-starter-p)
-  :use (:instance canonical-compose-of-order-of-append-of-cons-when-starter-p
-                  (x (decompose a compat ver))
-                  (s0 (car (decomposition c compat ver)))
-                  (y (append (cdr (decomposition c compat ver))
-                             (decompose b compat ver))))
+           decomposition-when-composed-yes-p-and-starter-p
+           canonical-compose-of-order-of-append-of-cons-when-starter-p)
   :expand ((:free (y) (append (decomposition c compat ver) y))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

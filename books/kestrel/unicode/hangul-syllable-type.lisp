@@ -233,11 +233,11 @@
   (defrulel hangul-type-ok-of-code-point
     (hangul-type-ok (code-point-fix cp) (version-fix ver))
     :disable hangul-type-ok-when-member-equal-of-hangul-type-ok-listp
-    :use (hangul-type-ok-listp-of-all-code-points
-          (:instance hangul-type-ok-when-member-equal-of-hangul-type-ok-listp
-                     (acl2::a (code-point-fix cp))
-                     (x (all-code-points))
-                     (ver (version-fix ver)))))
+    :enable hangul-type-ok-listp-of-all-code-points
+    :use (:instance hangul-type-ok-when-member-equal-of-hangul-type-ok-listp
+                    (acl2::a (code-point-fix cp))
+                    (x (all-code-points))
+                    (ver (version-fix ver))))
 
   (defruled code-point-hangul-syllable-type-in-terms-of-break
     (equal (code-point-hangul-syllable-type cp ver)

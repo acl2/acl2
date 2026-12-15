@@ -56,9 +56,8 @@
            (equal (bidi-name-display name ver)
                   (code-point-list-fix name)))
   :enable (bidi-name-display
-           bidi-right-to-left-label-p)
-  :use (:instance bidi-name-end-upper-bound
-                  (name (code-point-list-fix name))))
+           bidi-right-to-left-label-p
+           bidi-name-end-upper-bound))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -214,10 +213,7 @@
            (equal (bidi-name-levels name ver)
                   (bidi-middle-levels (bidi-clusters name ver) nil ver)))
   :enable bidi-name-levels
-  :disable (right-to-left-label-when-bidi-rule-strict-p
-            bidi-right-to-left-label-p-when-bidi-rule-p)
-  :use (:instance right-to-left-label-when-bidi-rule-strict-p
-                  (name (code-point-list-fix name))))
+  :disable bidi-right-to-left-label-p-when-bidi-rule-p)
 
 ; A label whose characters are all at level 2 is displayed as it is stored.
 

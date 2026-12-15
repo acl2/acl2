@@ -247,12 +247,7 @@
     (implies (and (code-point-in-ranges-p cp ranges1)
                   (not (consp (ranges-intersection ranges2 ranges1))))
              (not (code-point-in-ranges-p cp ranges2)))
-    :disable code-point-in-ranges-p-of-ranges-intersection
-    :use ((:instance code-point-in-ranges-p-of-ranges-intersection
-                     (ranges1 ranges2)
-                     (ranges2 ranges1))
-          (:instance not-code-point-in-ranges-p-when-not-consp
-                     (ranges (ranges-intersection ranges2 ranges1)))))
+    :enable not-code-point-in-ranges-p-when-not-consp)
 
   (defruled indic-conjunct-break-linker-iff
     (equal (equal (code-point-indic-conjunct-break cp ver)

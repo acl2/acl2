@@ -182,9 +182,8 @@
                 (< low 256))
            (equal (floor (+ (* 256 high) low) 256)
                   high))
-  :enable natp
-  :use (:instance acl2::floor-unique
-                  (i (+ (* 256 high) low)) (j 256) (n high)))
+  :enable (natp
+           acl2::floor-unique))
 
 (defrulel floor-65536-of-+-of-*
   (implies (and (natp high)
@@ -192,27 +191,22 @@
                 (< low 65536))
            (equal (floor (+ (* 65536 high) low) 65536)
                   high))
-  :enable natp
-  :use (:instance acl2::floor-unique
-                  (i (+ (* 65536 high) low)) (j 65536) (n high)))
+  :enable (natp
+           acl2::floor-unique))
 
 (defrulel floor-256-of-+-of-*-alt
   (implies (and (natp high)
                 (natp low)
                 (< low 256))
            (equal (floor (+ low (* 256 high)) 256)
-                  high))
-  :use floor-256-of-+-of-*
-  :disable floor-256-of-+-of-*)
+                  high)))
 
 (defrulel floor-65536-of-+-of-*-alt
   (implies (and (natp high)
                 (natp low)
                 (< low 65536))
            (equal (floor (+ low (* 65536 high)) 65536)
-                  high))
-  :use floor-65536-of-+-of-*
-  :disable floor-65536-of-+-of-*)
+                  high)))
 
 (defrulel mod-256-of-+-of-*
   (implies (and (natp high)

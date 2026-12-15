@@ -114,9 +114,7 @@
 
   (defrule true-listp-of-turkic-full-case-folding
     (true-listp (turkic-full-case-folding cp ver))
-    :rule-classes :type-prescription
-    :use code-point-listp-of-turkic-full-case-folding
-    :disable code-point-listp-of-turkic-full-case-folding))
+    :rule-classes :type-prescription))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

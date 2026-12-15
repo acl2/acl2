@@ -140,9 +140,7 @@
     :enable (undecomposable-p
              decompose
              decomposition-when-decomposition-mapping)
-    :disable (decomposition-mapping-of-composition
-              composition)
-    :use decomposition-mapping-of-composition)
+    :disable composition)
 
   ;; So an undecomposable code point that is not in what is being composed
   ;; is not in the result.
@@ -1018,11 +1016,8 @@
              (equal (nfd cps ver)
                     (decompose cps nil ver)))
     :enable (nfd
-             canonical-order-when-all-below-300)
-    :use (:instance code-points-below-p-when-below-smaller
-                    (cps (decompose cps nil ver))
-                    (bound1 #x80)
-                    (bound2 #x300)))
+             canonical-order-when-all-below-300
+             code-points-below-p-when-below-smaller))
 
   (defruled nfc-when-ascii-result
     (implies (and (code-points-below-p (nfc cps ver) #x80)

@@ -283,13 +283,7 @@
   (defrule bidi-mirrored-p-of-code-point-bidi-mirroring-glyph
     (b* ((mirror? (code-point-bidi-mirroring-glyph cp ver)))
       (implies mirror?
-               (bidi-mirrored-p mirror? ver)))
-    :disable
-    (bidi-mirrored-p-when-code-point-bidi-mirroring-glyph
-     code-point-bidi-mirroring-glyph-of-code-point-bidi-mirroring-glyph)
-    :use ((:instance bidi-mirrored-p-when-code-point-bidi-mirroring-glyph
-                     (cp (code-point-bidi-mirroring-glyph cp ver)))
-          code-point-bidi-mirroring-glyph-of-code-point-bidi-mirroring-glyph))
+               (bidi-mirrored-p mirror? ver))))
 
   (defrule bidi-mirrored-p-when-code-point-bidi-bracket
     (implies (code-point-bidi-bracket cp ver)

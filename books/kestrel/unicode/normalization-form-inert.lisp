@@ -77,21 +77,23 @@
      followed by the form of the code point and the second list.
      That the code point then stays as it is,
      and that what is after it is normalized apart,
-     is proved of the code points
+     is proved here of the code points
      that are inert under both NFC and NFD,
-     which have no canonical decomposition.
+     which have no canonical decomposition,
+     and in @(see normalization-after-inert-code-point)
+     of all the code points that are inert under NFC or NFKC,
+     such as the precomposed characters
+     and the Hangul syllables with a trailing consonant
+     that are inert under NFC.
      The code points that are inert under both NFKC and NFKD
      are the inert code points of @(see normalization-inert-code-points),
      for which that topic proves the same of all four forms.")
    (xdoc::p
-    "A code point that is inert under NFC and not under NFD
-     has a canonical decomposition:
-     it is a precomposed character, or a Hangul syllable
-     with a trailing consonant.
-     For those, that the code point stays as it is
-     and that the text after it is normalized apart
-     is not proved here:
-     the definition says it when one code point follows."))
+    "@(see normalization-stable-code-points) proves that
+     the code points that are inert under a form
+     are exactly those that are stable under it [UAX #15, Section 9.1]:
+     those that the form leaves as they are
+     and around which it normalizes the text apart."))
   :order-subtopics t
   :default-parent t)
 
@@ -544,10 +546,8 @@
                     (append (nfc cps1 ver)
                             (cons (code-point-fix cp)
                                   (nfc cps2 ver)))))
-    :use (nfc-of-append-of-cons-when-nfd-inert-p-and-not-composing
-          not-composes-with-following-p-when-nfc-inert-p-and-nfd-inert-p)
-    :enable nfc-inert-p
-    :disable not-composes-with-following-p-when-nfc-inert-p-and-nfd-inert-p)
+    :enable (nfc-inert-p
+             nfc-of-append-of-cons-when-nfd-inert-p-and-not-composing))
 
   ;; What is before a code point that is inert under NFC or NFKC.
 
@@ -620,10 +620,7 @@
                             (nfc (cons cp cps2) ver))))
     :enable (nfc
              nfd)
-    :use (:instance composed-form-of-append-of-cons-when-starter-p-of-car
-                    (compat nil))
-    :disable (composed-form-of-append-of-cons-when-starter-p-of-car
-              decompose-of-append
+    :disable (decompose-of-append
               nfc-of-append-of-cons-when-nfc-inert-p-and-nfd-inert-p
               nfd-of-append-of-cons-when-nfd-inert-p))
 
@@ -634,10 +631,7 @@
                             (nfkc (cons cp cps2) ver))))
     :enable (nfkc
              nfkd)
-    :use (:instance composed-form-of-append-of-cons-when-starter-p-of-car
-                    (compat t))
-    :disable (composed-form-of-append-of-cons-when-starter-p-of-car
-              decompose-of-append
+    :disable (decompose-of-append
               nfkc-of-append-of-cons-when-normalization-inert-p
               nfkd-of-append-of-cons-when-normalization-inert-p
               nfkd-of-append-of-cons-when-nfkd-inert-p)))

@@ -353,10 +353,7 @@
     (implies (stable-listp (remove-default-ignorable (nfd cps ver) ver) ver)
              (equal (internal-skeleton (internal-skeleton cps ver) ver)
                     (internal-skeleton cps ver)))
-    :enable internal-skeleton
-    :disable internal-skeleton-when-fixed-listp
-    :use (:instance internal-skeleton-when-fixed-listp
-                    (cps (internal-skeleton cps ver))))
+    :enable internal-skeleton)
 
   ;; The check of the tables: a code point that can be in a list in NFD,
   ;; that is not default ignorable and that is not one of the thirteen
