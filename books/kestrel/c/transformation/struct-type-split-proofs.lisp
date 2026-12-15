@@ -820,7 +820,38 @@
              c::exec-ident
              c::compustate-has-var-with-type-p)
     :use (objdesign-of-var-when-stsp-compustate-splitp
-          read-object-when-stsp-compustate-splitp)))
+          read-object-when-stsp-compustate-splitp))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (defruled expr-const-congruence-under-compustate-splitp
+    (b* ((expr (c::expr-const const))
+         ((mv old-eval old-compst1)
+          (c::exec-expr expr old-compst old-fenv limit))
+         ((mv new-eval new-compst1)
+          (c::exec-expr expr new-compst new-fenv limit))
+         (old-val (c::expr-value->value old-eval))
+         (new-val (c::expr-value->value new-eval))
+         (iconst (c::const-int->get const))
+         (type (c::check-iconst iconst)))
+      (implies (and (equal (c::const-kind const) :int)
+                    (c::typep type)
+                    (not (c::errorp old-eval))
+                    (stsp-compustate-splitp old-compst new-compst mapping)
+                    (stsp-compustate-objectsp old-compst new-compst mapping))
+               (and (not (c::errorp new-eval))
+                    (iff old-eval new-eval)
+                    (equal old-val new-val)
+                    (stsp-compustate-splitp old-compst1 new-compst1 mapping)
+                    (stsp-compustate-objectsp old-compst1 new-compst1 mapping)
+                    old-eval
+                    (equal (c::type-of-value old-val) type))))
+    :enable (c::exec-expr
+             c::exec-const
+             c::eval-const
+             c::eval-iconst
+             c::check-iconst
+             c::type-of-value)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1012,59 +1043,7 @@
        (obj-hyps (stsp-object-hyps mapping 'old-compst 'new-compst))
        (obj-hyps1 (stsp-object-hyps mapping 'old-compst1 'new-compst1))
        (events
-        `((defruled expr-const-congruence-under-compustate-splitp
-            (b* ((expr (c::expr-const const))
-                 ((mv old-eval old-compst1)
-                  (c::exec-expr expr old-compst old-fenv limit))
-                 ((mv new-eval new-compst1)
-                  (c::exec-expr expr new-compst new-fenv limit))
-                 (old-val (c::expr-value->value old-eval))
-                 (new-val (c::expr-value->value new-eval))
-                 (iconst (c::const-int->get const))
-                 (type (c::check-iconst iconst)))
-              (implies (and (equal (c::const-kind const) :int)
-                            (c::typep type)
-                            (not (c::errorp old-eval))
-                            (stsp-compustate-splitp old-compst
-                                                    new-compst
-                                                    ',mapping)
-                            ,@obj-hyps)
-                       (and (not (c::errorp new-eval))
-                            (iff old-eval new-eval)
-                            (equal old-val new-val)
-                            (stsp-compustate-splitp old-compst1
-                                                    new-compst1
-                                                    ',mapping)
-                            ,@obj-hyps1
-                            old-eval
-                            (equal (c::type-of-value old-val) type))))
-            :in-theory
-            '(c::exec-expr
-              c::exec-const
-              c::eval-const
-              c::eval-iconst
-              c::check-iconst
-              c::type-of-value
-              c::return-type-of-expr-const
-              c::expr-const->get-of-expr-const
-              c::exec-const-of-const-fix-c
-              c::iconstp-of-const-int->get
-              c::iconst-fix-when-iconstp
-              c::expr-value->value-of-expr-value
-              c::value-fix-when-valuep
-              c::errorp-of-error
-              c::return-type-of-value-sint
-              c::return-type-of-value-slong
-              c::return-type-of-value-sllong
-              c::return-type-of-value-uint
-              c::return-type-of-value-ulong
-              c::return-type-of-value-ullong
-              stsp-compustate-splitp-of-compustate-fix-old-compst
-              stsp-compustate-splitp-of-compustate-fix-new-compst
-              stsp-compustate-objectsp-of-compustate-fix-old-compst
-              stsp-compustate-objectsp-of-compustate-fix-new-compst
-              (:t c::expr-value)))
-          (defruled expr-binary-pure-strict-congruence-under-compustate-splitp
+        `((defruled expr-binary-pure-strict-congruence-under-compustate-splitp
             (b* ((old (c::expr-binary op old-arg1 old-arg2))
                  (new (c::expr-binary op new-arg1 new-arg2))
                  ((mv old-arg1-eval old-arg1-compst)
