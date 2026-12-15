@@ -19,15 +19,13 @@
 ;; unlike the rest of this library (see that book).
 ;; To use this library without it,
 ;; remove the following include-book
-;; and replace *gcc-built-in-functions* with nil in built-in-functions-for.
+;; and replace *gcc-built-in-functions* with nil in *gcc-built-ins*.
 (include-book "built-ins/gcc")
 
 (include-book "../language/implementation-environments/dialects")
 
 (include-book "std/util/defval" :dir :system)
 (include-book "std/strings/strprefixp" :dir :system)
-
-(local (include-book "std/typed-lists/string-listp" :dir :system))
 
 (acl2::controlled-configuration)
 
@@ -86,7 +84,15 @@
      built-in functions not in these tables
      (e.g. from compiler releases newer than the listed ones)
      are covered by @(tsee prefixed-built-in-identp)
-     if their names start with @('__builtin_')."))
+     if their names start with @('__builtin_').")
+   (xdoc::p
+    "Built-in functions and variables are not declared in any scope.
+     An identifier used as an expression that is not in scope
+     is looked up among the built-ins (see @(tsee built-in-lookup)).
+     So a declaration of a built-in's name
+     is not checked against the built-in,
+     and it replaces the built-in where it is in scope.
+     Built-in @('typedef') names are declared at file scope."))
   :order-subtopics t
   :default-parent t)
 
@@ -259,15 +265,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defval *cheri-built-in-fun/var-names*
-  :short "A list of functions and variables built-in to CHERI."
-  (built-in-fun-list->name *cheri-built-in-functions*)
-  ///
-  (assert-event (string-listp *cheri-built-in-fun/var-names*))
-  (assert-event (no-duplicatesp-equal *cheri-built-in-fun/var-names*)))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 (defval *gcc/clang-built-in-typedefs*
   :short "A partial list of @('typedef') names built-in to both GCC and Clang."
   :long
@@ -376,44 +373,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define built-in-functions-for ((dialect c::dialectp))
-  :returns (built-ins built-in-fun-listp)
-  :short "List of built-ins functions according to the C dialect."
-  (b* (((c::dialect dialect) dialect)
-       (compiler-built-ins (cond (dialect.gcc *gcc-built-in-functions*)
-                                 (dialect.clang *clang-built-in-functions*)
-                                 (t nil))))
-    (if dialect.cheri
-        (append *cheri-built-in-functions* compiler-built-ins)
-      compiler-built-ins))
-
-  ///
-
-  (more-returns
-   (built-ins true-listp :rule-classes :type-prescription))
-
-  (defret no-duplicatesp-equal-of-names-of-built-in-functions-for
-    (no-duplicatesp-equal (built-in-fun-list->name built-ins))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define built-in-vars-for ((dialect c::dialectp))
-  :returns (built-ins built-in-var-listp)
-  :short "List of built-ins variables according to the C dialect."
-  (if (c::dialect-gcc/clangp dialect)
-      *gcc/clang-built-in-vars*
-    nil)
-
-  ///
-
-  (more-returns
-   (built-ins true-listp :rule-classes :type-prescription))
-
-  (defret no-duplicatesp-equal-of-names-of-built-in-vars-for
-    (no-duplicatesp-equal (built-in-var-list->name built-ins))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 (define built-in-typedefs-for ((dialect c::dialectp))
   :returns (built-ins built-in-typedef-listp)
   :short "List of built-in @('typedef') names according to the C dialect."
@@ -433,22 +392,6 @@
 
   (defret no-duplicatesp-equal-of-names-of-built-in-typedefs-for
     (no-duplicatesp-equal (built-in-typedef-list->name built-ins))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define built-in-fun/var-names-for ((dialect c::dialectp))
-  :returns (built-ins string-listp)
-  :short "List of built-ins according to the C dialect."
-  (append (built-in-var-list->name (built-in-vars-for dialect))
-          (built-in-fun-list->name (built-in-functions-for dialect)))
-
-  ///
-
-  (more-returns
-   (built-ins true-listp :rule-classes :type-prescription)
-   (built-ins no-duplicatesp-equal
-              :hints (("Goal" :in-theory (enable built-in-vars-for
-                                                 built-in-functions-for))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -475,3 +418,107 @@
          (stringp name)
          (str::strprefixp "__builtin_" name)))
   :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(fty::deftmap built-in-map
+  :short "Fixtype of maps from the names of built-in functions and variables
+          to their types."
+  :key-type ident
+  :val-type type
+  :pred built-in-mapp
+  ///
+
+  (defrule type-optionp-of-lookup-when-built-in-mapp
+    (implies (built-in-mapp map)
+             (type-optionp (tmap::lookup ident map)))
+    :cases ((tset::in ident (tmap::keys map)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define built-in-map-add-funs ((funs built-in-fun-listp) (map built-in-mapp))
+  :returns (new-map built-in-mapp)
+  :short "Add built-in functions to a map of built-ins."
+  (b* ((map (built-in-map-fix map))
+       ((when (endp funs)) map)
+       ((built-in-fun fun) (first funs)))
+    (built-in-map-add-funs
+     (rest funs)
+     (tmap::update (ident fun.name)
+                   (make-type-function :ret fun.ret :params fun.params)
+                   map))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define built-in-map-add-vars ((vars built-in-var-listp) (map built-in-mapp))
+  :returns (new-map built-in-mapp)
+  :short "Add built-in variables to a map of built-ins."
+  (b* ((map (built-in-map-fix map))
+       ((when (endp vars)) map)
+       ((built-in-var var) (first vars)))
+    (built-in-map-add-vars
+     (rest vars)
+     (tmap::update (ident var.name) var.type map))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defval *gcc-built-ins*
+  :short "Map from the built-in functions and variables of GCC
+          to their types."
+  (built-in-map-add-vars *gcc/clang-built-in-vars*
+                         (built-in-map-add-funs *gcc-built-in-functions*
+                                                (tmap::empty)))
+  ///
+  (assert-event (built-in-mapp *gcc-built-ins*))
+  (assert-event (equal (tmap::size *gcc-built-ins*)
+                       (+ (len *gcc-built-in-functions*)
+                          (len *gcc/clang-built-in-vars*)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defval *clang-built-ins*
+  :short "Map from the built-in functions and variables of Clang
+          to their types."
+  (built-in-map-add-vars *gcc/clang-built-in-vars*
+                         (built-in-map-add-funs *clang-built-in-functions*
+                                                (tmap::empty)))
+  ///
+  (assert-event (built-in-mapp *clang-built-ins*))
+  (assert-event (equal (tmap::size *clang-built-ins*)
+                       (+ (len *clang-built-in-functions*)
+                          (len *gcc/clang-built-in-vars*)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defval *cheri-built-ins*
+  :short "Map from the built-in functions of CHERI to their types."
+  (built-in-map-add-funs *cheri-built-in-functions* (tmap::empty))
+  ///
+  (assert-event (built-in-mapp *cheri-built-ins*))
+  (assert-event (equal (tmap::size *cheri-built-ins*)
+                       (len *cheri-built-in-functions*))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define built-in-lookup ((ident identp) (dialect c::dialectp))
+  :returns (type? type-optionp)
+  :short "Look up a built-in function or variable."
+  :long
+  (xdoc::topstring-p
+   "We return the type of the built-in function or variable
+    with the given name in the given C dialect, if any:
+    the type in the map of the dialect's built-ins or,
+    for an identifier not in the map
+    that satisfies @(tsee prefixed-built-in-identp),
+    the unknown built-in type.")
+  (b* (((c::dialect dialect) dialect)
+       (ident (ident-fix ident))
+       (type? (and dialect.cheri
+                   (tmap::lookup ident *cheri-built-ins*)))
+       ((when type?) type?)
+       (type? (cond (dialect.gcc (tmap::lookup ident *gcc-built-ins*))
+                    (dialect.clang (tmap::lookup ident *clang-built-ins*))
+                    (t nil)))
+       ((when type?) type?))
+    (and (prefixed-built-in-identp ident dialect)
+         (type-unknown-builtin))))

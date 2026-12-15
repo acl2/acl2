@@ -2456,12 +2456,23 @@ void * g(void) {
 }
 ")
 
-;; They are added to the file scope with external linkage.
-(test-valid-fail
+;; Built-ins are not declared in any scope,
+;; so a later declaration of the same name is not checked against them.
+(test-valid
  "void f(void) {
   __builtin_not_a_real_builtin();
 }
 static int __builtin_not_a_real_builtin(void);
+"
+ :dialect (c::make-dialect :std (c::standard-c17) :gcc t))
+
+;; A declaration of the name of a built-in in the table
+;; replaces the built-in where it is in scope.
+(test-valid
+ "int __builtin_memcpy(int);
+int f(void) {
+  return __builtin_memcpy(1);
+}
 "
  :dialect (c::make-dialect :std (c::standard-c17) :gcc t))
 
