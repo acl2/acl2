@@ -264,7 +264,7 @@
 
 (define predefined-macros-c23 ()
   :returns (macros string-macro-info-alistp)
-  :short "Predefined macros for C17 (without GCC or Clang extensions)."
+  :short "Predefined macros for C23 (without GCC or Clang extensions)."
   :long
   (xdoc::topstring
    (xdoc::p
