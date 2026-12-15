@@ -7784,13 +7784,13 @@
           (OP :OP #xF6E
               :VEX '(:0F :128 :66 :W1)
               :FEAT '(:AVX))
-          (ARG :OP1 '(V Q) :OP2 '(W Q))
+          (ARG :OP1 '(V Y) :OP2 '(E Y))
           NIL '((:EX (CHK-EXC :TYPE-5 (:AVX)))))
     (INST "VMOVD"
           (OP :OP #xF6E
               :VEX '(:0F :128 :66 :W0)
               :FEAT '(:AVX))
-          (ARG :OP1 '(V Q) :OP2 '(W Q))
+          (ARG :OP1 '(V Y) :OP2 '(E Y))
           NIL '((:EX (CHK-EXC :TYPE-5 (:AVX)))))
     (INST "VMOVD"
           (OP :OP #xF6E
