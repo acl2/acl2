@@ -8906,7 +8906,8 @@
      and they occur in practical code,
      which compilers and linkers accept.
      If @('strict-types') is @('t'), we reject them.
-     Otherwise, we update the merged type to the composite anyway,
+     Otherwise, we do not check compatibility,
+     and we update the merged type to the composite anyway,
      which has the contradiction type where the types conflict
      (see @(tsee type-composite)).")
    (xdoc::p
@@ -8934,16 +8935,17 @@
          strict-types))
        ((valid-ext-info prev) prev?)
        ((mv compatible compatible-pairs)
-        (type-compatible-4p-exec prev.type
-                                 info.type
-                                 mstate.completions
-                                 mstate.compatible-pairs
-                                 ienv))
-       ((when (and strict-types
-                   (not (4vl::may compatible))))
-            (retmsg$ "The identifier ~x0 with external linkage has type ~x1, ~
-                      which is incompatible with its type ~x2 ~
-                      in the translation units validated before."
+        (if strict-types
+            (type-compatible-4p-exec prev.type
+                                     info.type
+                                     mstate.completions
+                                     mstate.compatible-pairs
+                                     ienv)
+          (mv t mstate.compatible-pairs)))
+       ((unless (4vl::may compatible))
+        (retmsg$ "The identifier ~x0 with external linkage has type ~x1, ~
+                  which is incompatible with its type ~x2 ~
+                  in the translation units validated before."
                  ident info.type prev.type))
        ((mv type completions composites composite-inputs next-uid-num)
         (type-composite prev.type
