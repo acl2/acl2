@@ -2134,11 +2134,11 @@
           ((mv foundp lexemes-rest)
            (if (endp lexemes)
                (mv nil nil)
-             (if (plexeme-punctuatorp (car lexemes) "##")
+             (if (plexeme-hashhashp (car lexemes))
                  (mv t (cdr lexemes))
                (if (and (plexeme-case (car lexemes) :spaces)
                         (consp (cdr lexemes))
-                        (plexeme-punctuatorp (cadr lexemes) "##"))
+                        (plexeme-hashhashp (cadr lexemes)))
                    (mv t (cddr lexemes))
                  (mv nil nil)))))
           ;; If there is no next token, or it is not ##,

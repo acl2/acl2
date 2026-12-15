@@ -167,6 +167,8 @@ a b cd e;
 x334;
 6e+8P-;
 >>=;
+foobar;
+foobaz;
 "
                 :base-dir "preproc-examples"
                 :full-expansion t)
