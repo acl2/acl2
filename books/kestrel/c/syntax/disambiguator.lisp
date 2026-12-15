@@ -1074,7 +1074,7 @@
                  (dimb-cast/call-to-call-loop fun (expr-memberp->arg rest))))
              (make-expr-memberp :arg expr :name (expr-memberp->name rest)))))
        (prog2$
-        (raise "Internal error: unexpected expression ~x0." (expr-fix fun))
+        (raise "Internal error: unexpected expression ~x0." (expr-fix rest))
         (irr-expr)))
      :no-function nil
      :measure (expr-count rest)

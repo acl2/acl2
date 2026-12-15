@@ -1113,6 +1113,9 @@
           (retok (c::make-tag-declon-struct :tag name1 :members members1))))
        ((when (type-spec-case tyspec :union))
         (b* (((struni-spec struni-spec) (type-spec-union->spec tyspec))
+             ((unless (endp struni-spec.attribs))
+              (reterr (msg "Unsupported attributes in union specifier ~x0."
+                           struni-spec)))
              ((unless struni-spec.name?)
               (reterr (msg "Unsupported union declaration without name.")))
              ((erp name1) (ldm-ident struni-spec.name?))

@@ -230,10 +230,6 @@
                         with external linkage."
                        qual-ident.ident)))
           (retok (c$::uid-external qual-ident.ident))))
-       ((unless qual-ident.filepath?)
-        (retmsg$ "~x0 is not an object or function ~
-                  with external linkage."
-                 qual-ident.ident))
        (trans-unit? (omap::assoc qual-ident.filepath?
                                 (trans-ensemble->units ensemble)))
        ((unless trans-unit?)
