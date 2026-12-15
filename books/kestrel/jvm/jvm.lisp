@@ -4872,7 +4872,7 @@
               ;;  (modify tThread s1 :status :UNSCHEDULED))
               (t ;s
                ;;I hope this is okay. -Eric
-               (error-state (list 'error-unknown-native-method-found-when-executing-invokevirtual-in-state method-name closest-method s) s)
+               (error-state (list :unknown-native-method-for-invokevirtual class-name method-name closest-method s) s)
                ))))
      ;; Handle invoking synchronized method (FIXME can a method be both native and synchronized?)
      ((method-synchronizedp closest-method)
@@ -5035,7 +5035,7 @@
                          ;;          :status :UNSCHEDULED))
                          (t ;s
 ;I hope this is okay. -Eric
-                          (error-state (list 'error-unknown-native-method-found-when-executing-invokeinterface-in-state method-name closest-method s) s)
+                          (error-state (list ::unknown-native-method-for-invokeinterface actual-class-name method-name closest-method s) s)
                           )))
                       ((method-synchronizedp closest-method)
                        (mv-let (successp new-monitor-table)
