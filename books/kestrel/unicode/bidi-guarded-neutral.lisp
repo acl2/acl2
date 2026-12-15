@@ -1499,10 +1499,6 @@
                                             n
                                             sos
                                             embedding))))
-  :use (:instance bidi-n0-strong-inside-p-when-direction-inside
-                  (j n)
-                  (position 0)
-                  (direction (bidi-class-right-to-left)))
   :enable (bidi-n0-pair
            bidi-n0-pair-in-window
            bidi-window-pair-p
@@ -1510,7 +1506,8 @@
            bidi-window-of-bidi-n0-set-pair
            bidi-n0-set-pair-when-no-bracket-ahead
            bidi-class-direction
-           nfix))
+           nfix
+           bidi-n0-strong-inside-p-when-direction-inside))
 
 ; The first class of a window stays under rule N0.
 

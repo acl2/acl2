@@ -287,8 +287,7 @@
                   (not (equal a b)))
              (equal (lexorder (acl2::uchar=>utf8 a) (acl2::uchar=>utf8 b))
                     (< a b)))
-    :use ((:instance uchar=>utf8-in-order (a a) (b b))
-          (:instance uchar=>utf8-in-order (a b) (b a)))
+    :enable uchar=>utf8-in-order
     :cases ((< a b)))
 
   (defruled lexorder-of-ustring=>utf8

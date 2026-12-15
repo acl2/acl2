@@ -905,11 +905,8 @@
            (member-equal (car (script-set-of->members set))
                          (scripts-to-writing-systems scripts)))
   :enable (script-set-within-scripts-p
-           script-set-empty-p)
-  :use (:instance acl2::subsetp-member
-                  (acl2::a (car (script-set-of->members set)))
-                  (acl2::x (script-set-of->members set))
-                  (acl2::y (scripts-to-writing-systems scripts))))
+           script-set-empty-p
+           acl2::subsetp-member))
 
 (defrulel chunk-script-blocked-p-when-member-of-scripts-to-writing-systems
   (implies (and (chunk-script-blocked-listp (remove-duplicates-equal scripts)

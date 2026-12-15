@@ -557,9 +557,7 @@
     (implies (and (undecomposable-p cp nil ver)
                   (not (changes-when-lowercased-p cp ver)))
              (equal (lowercase-mapping-in-context cp before after ver)
-                    (list (code-point-fix cp))))
-    :disable lowercase-mapping-in-context-unchanged
-    :use lowercase-mapping-in-context-unchanged)
+                    (list (code-point-fix cp)))))
 
   (defrulel to-titlecase-from-when-unchanged
     (implies (and (undecomposable-listp cps nil ver)

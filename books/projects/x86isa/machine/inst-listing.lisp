@@ -2834,7 +2834,7 @@
               :REG #x0
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-3))
-          (ARG :OP1 '(E B))
+          (ARG :OP1 '(E B) :OP2 '(I B))
           '(X86-ADD/ADC/SUB/SBB/OR/AND/XOR/CMP-TEST-E-I (OPERATION . #x7))
           '((:UD (UD-LOCK-USED))))
     (INST "NOT"
@@ -2890,7 +2890,7 @@
               :REG #x0
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-3))
-          (ARG :OP1 '(E B))
+          (ARG :OP1 '(E V) :OP2 '(I Z))
           '(X86-ADD/ADC/SUB/SBB/OR/AND/XOR/CMP-TEST-E-I (OPERATION . #x7))
           '((:UD (UD-LOCK-USED))))
     (INST "NOT"
@@ -2898,7 +2898,7 @@
               :REG #x2
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-3))
-          (ARG :OP1 '(E B))
+          (ARG :OP1 '(E V))
           '(X86-NOT/NEG-F6-F7)
           '((:UD (UD-LOCK-USED-DEST-NOT-MEMORY-OP))))
     (INST "NEG"
@@ -2906,7 +2906,7 @@
               :REG #x3
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-3))
-          (ARG :OP1 '(E B))
+          (ARG :OP1 '(E V))
           '(X86-NOT/NEG-F6-F7)
           '((:UD (UD-LOCK-USED-DEST-NOT-MEMORY-OP))))
     (INST "MUL"
@@ -2914,7 +2914,7 @@
               :REG #x4
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-3))
-          (ARG :OP1 '(E B))
+          (ARG :OP1 '(E V))
           '(X86-MUL)
           '((:UD (UD-LOCK-USED))))
     (INST "IMUL"
@@ -2922,7 +2922,7 @@
               :REG #x5
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-3))
-          (ARG :OP1 '(E B))
+          (ARG :OP1 '(E V))
           '(X86-IMUL-OP/EN-M)
           '((:UD (UD-LOCK-USED))))
     (INST "DIV"
@@ -2930,7 +2930,7 @@
               :REG #x6
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-3))
-          (ARG :OP1 '(E B))
+          (ARG :OP1 '(E V))
           '(X86-DIV)
           '((:UD (UD-LOCK-USED))))
     (INST "IDIV"
@@ -2938,7 +2938,7 @@
               :REG #x7
               :SUPERSCRIPTS '(:1A)
               :GROUP '(:GROUP-3))
-          (ARG :OP1 '(E B))
+          (ARG :OP1 '(E V))
           '(X86-IDIV)
           '((:UD (UD-LOCK-USED))))
     (INST "CLC" (OP :OP #xF8)
@@ -7784,13 +7784,13 @@
           (OP :OP #xF6E
               :VEX '(:0F :128 :66 :W1)
               :FEAT '(:AVX))
-          (ARG :OP1 '(V Q) :OP2 '(W Q))
+          (ARG :OP1 '(V Y) :OP2 '(E Y))
           NIL '((:EX (CHK-EXC :TYPE-5 (:AVX)))))
     (INST "VMOVD"
           (OP :OP #xF6E
               :VEX '(:0F :128 :66 :W0)
               :FEAT '(:AVX))
-          (ARG :OP1 '(V Q) :OP2 '(W Q))
+          (ARG :OP1 '(V Y) :OP2 '(E Y))
           NIL '((:EX (CHK-EXC :TYPE-5 (:AVX)))))
     (INST "VMOVD"
           (OP :OP #xF6E
@@ -9459,7 +9459,7 @@
           (OP :OP #xF7E
               :VEX '(:0F :128 :66 :W1)
               :FEAT '(:AVX))
-          (ARG :OP1 '(V Q) :OP2 '(W Q))
+          (ARG :OP1 '(E Y) :OP2 '(V Y))
           NIL '((:EX (CHK-EXC :TYPE-5 (:AVX)))))
     (INST "VMOVQ"
           (OP :OP #xF7E
@@ -11144,7 +11144,7 @@
           (OP :OP #xFD6
               :VEX '(:0F :128 :66 :WIG)
               :FEAT '(:AVX))
-          (ARG :OP1 '(V Q) :OP2 '(W Q))
+          (ARG :OP1 '(W Q) :OP2 '(V Q))
           NIL '((:EX (CHK-EXC :TYPE-4 (:AVX)))))
     (INST "VMOVQ"
           (OP :OP #xFD6
@@ -13842,18 +13842,14 @@
           (OP :OP #xF3813
               :VEX '(:0F38 :128 :66 :W0)
               :FEAT '(:F16C :AVX))
-          (ARG :OP1 '(V X)
-               :OP2 '(W X)
-               :OP3 '(I B))
+          (ARG :OP1 '(V X) :OP2 '(W X))
           NIL
           '((:EX (CHK-EXC :TYPE-11 (:F16C :AVX)))))
     (INST "VCVTPH2PS"
           (OP :OP #xF3813
               :VEX '(:0F38 :256 :66 :W0)
               :FEAT '(:F16C :AVX))
-          (ARG :OP1 '(V X)
-               :OP2 '(W X)
-               :OP3 '(I B))
+          (ARG :OP1 '(V X) :OP2 '(W X))
           NIL
           '((:EX (CHK-EXC :TYPE-11 (:F16C :AVX)))))
     (INST "VPMOVUSDW"
@@ -20072,12 +20068,16 @@
           (ARG :OP1 '(G Y) :OP2 '(E Y))
           '(X86-ADCX/ADOX (ADCX . NIL))
           '((:UD (UD-LOCK-USED))))
+    ;; The two destinations of MULX are in the order of its reference page
+    ;; in the Intel manual: ModR/M.reg (high half), then VEX.vvvv (low half).
+    ;; Table A-4 of the same manual has them in the opposite order
+    ;; (By,Gy,rDX,Ey).
     (INST "MULX"
           (OP :OP #xF38F6
               :VEX '(:0F38 :NDD :LZ :F2 :W0)
               :FEAT '(:BMI2))
-          (ARG :OP1 '(B Y)
-               :OP2 '(G Y)
+          (ARG :OP1 '(G Y)
+               :OP2 '(B Y)
                :OP3 '(:RDX)
                :OP4 '(E Y))
           '(X86-MULX)
@@ -20086,8 +20086,8 @@
           (OP :OP #xF38F6
               :VEX '(:0F38 :NDD :LZ :F2 :W1)
               :FEAT '(:BMI2))
-          (ARG :OP1 '(B Y)
-               :OP2 '(G Y)
+          (ARG :OP1 '(G Y)
+               :OP2 '(B Y)
                :OP3 '(:RDX)
                :OP4 '(E Y))
           '(X86-MULX)

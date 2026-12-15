@@ -17,11 +17,17 @@ Usage:
     python-encodings.py check DIR
 
 The first form writes one ACL2 object: a list of 5 * COUNT cases, each of
-the form (kind input scalar-values), where kind is one of the symbols
-UTF-16, UTF-32, UTF-16-SCHEME, UTF-32-SCHEME and UTF-8, input is a list of
-numbers, and scalar-values is the list of the code points that Python
-decodes from the input with the error handler 'replace', which puts one
-U+FFFD for each ill-formed part:
+the form (kind input scalar-values) or (kind input scalar-values offset
+length), where kind is one of the symbols UTF-16, UTF-32, UTF-16-SCHEME,
+UTF-32-SCHEME and UTF-8, input is a list of numbers, and scalar-values is
+the list of the code points that Python decodes from the input with the
+error handler 'replace', which puts one U+FFFD for each ill-formed part.
+The cases of the kinds UTF-16, UTF-32 and UTF-8 have the last two
+numbers: offset is where the error handler 'strict' finds the first error
+(the attribute start of the exception UnicodeDecodeError), and length is
+the number of code units of that error (end minus start), both counted in
+code units; if there is no error, they are the length of the input and 0.
+The inputs are:
 
   - UTF-16: input is a list of one to twelve 16-bit code units, drawn so
     that about half of them are surrogates; Python decodes the bytes of
@@ -151,19 +157,29 @@ def decoded(data, codec):
     return [ord(c) for c in data.decode(codec, 'replace')]
 
 
+def first_error(data, codec, size):
+    try:
+        data.decode(codec)
+        return len(data) // size, 0
+    except UnicodeDecodeError as error:
+        return error.start // size, (error.end - error.start) // size
+
+
 def cases(count, seed):
     rng = random.Random(seed)
     out = sys.stdout
     out.write('(\n')
     for _ in range(count):
         units = [draw_unit16(rng) for _ in range(rng.randrange(1, 13))]
-        out.write('(UTF-16 %s %s)\n'
-                  % (lisp_list(units),
-                     lisp_list(decoded(be16(units), 'utf-16-be'))))
+        out.write('(UTF-16 %s %s %d %d)\n'
+                  % ((lisp_list(units),
+                      lisp_list(decoded(be16(units), 'utf-16-be')))
+                     + first_error(be16(units), 'utf-16-be', 2)))
         units = [draw_unit32(rng) for _ in range(rng.randrange(1, 13))]
-        out.write('(UTF-32 %s %s)\n'
-                  % (lisp_list(units),
-                     lisp_list(decoded(be32(units), 'utf-32-be'))))
+        out.write('(UTF-32 %s %s %d %d)\n'
+                  % ((lisp_list(units),
+                      lisp_list(decoded(be32(units), 'utf-32-be')))
+                     + first_error(be32(units), 'utf-32-be', 4)))
         units = [draw_unit16(rng) for _ in range(rng.randrange(1, 13))]
         if rng.randrange(2):
             data = b'\xfe\xff' + be16(units)
@@ -180,8 +196,9 @@ def cases(count, seed):
                   % (lisp_list(data), lisp_list(decoded(data, 'utf-32'))))
     for _ in range(count):
         data = draw_utf8(rng)
-        out.write('(UTF-8 %s %s)\n'
-                  % (lisp_list(data), lisp_list(decoded(data, 'utf-8'))))
+        out.write('(UTF-8 %s %s %d %d)\n'
+                  % ((lisp_list(data), lisp_list(decoded(data, 'utf-8')))
+                     + first_error(data, 'utf-8', 1)))
     out.write(')\n')
 
 

@@ -1276,9 +1276,122 @@
   (implies (and (acl2::ubyte16-listp units)
                 (not (utf-16-unconvertible-p units)))
            (scalar-value-p (utf-16-first-scalar-value units)))
-  :use utf-16-starts-with-scalar-value-p-is-not-unconvertible
-  :enable utf-16-starts-with-scalar-value-p
-  :disable utf-16-starts-with-scalar-value-p-is-not-unconvertible)
+  :enable utf-16-starts-with-scalar-value-p)
 
 (verify-guards utf-16-substitute-maximal-subparts
   :hints (("Goal" :in-theory (enable nfix))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruledl nthcdr-of-plus-1-and-2
+  (implies (natp n)
+           (and (equal (nthcdr (+ 1 n) x)
+                       (cdr (nthcdr n x)))
+                (equal (nthcdr (+ 2 n) x)
+                       (cddr (nthcdr n x)))))
+  :expand ((nthcdr (+ 1 n) x)
+           (nthcdr (+ 2 n) x)
+           (nthcdr (+ 1 n) (cdr x)))
+  :enable fix)
+
+(defruledl take-when-posp
+  (implies (posp n)
+           (equal (take n x)
+                  (cons (car x) (take (- n 1) (cdr x)))))
+  :enable take)
+
+(local
+ (defun utf-16-error-offset-induct (units k)
+   (declare (xargs :measure (len units)
+                   :hints (("Goal" :in-theory (enable len
+                                                      o-p o-finp o<)))
+                   :verify-guards nil))
+   (b* (((when (endp units)) (list units k))
+        (unit (acl2::ubyte16-fix (car units)))
+        ((when (and (high-surrogatep unit)
+                    (consp (cdr units))
+                    (low-surrogatep (acl2::ubyte16-fix (cadr units)))))
+         (utf-16-error-offset-induct (cddr units) (- k 2)))
+        ((when (or (high-surrogatep unit)
+                   (low-surrogatep unit)))
+         (list units k)))
+     (utf-16-error-offset-induct (cdr units) (- k 1)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define utf-16-error-offset ((units acl2::ubyte16-listp))
+  :returns (offset natp :rule-classes (:rewrite :type-prescription))
+  :parents (utf-16-substitution)
+  :short "The offset of the first error in a UTF-16 code unit sequence,
+          or its length if there is none."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A conversion that treats ill-formed code units as an error
+     [Unicode, D93, C10]
+     goes through the code units as @(tsee utf-16-well-formed-p) does,
+     and stops at the first isolated surrogate code unit,
+     where the offset is unconvertible [Unicode, D93a]
+     (see @(see utf-16-substitution-theorems)).
+     This is that offset.
+     If the code units are well-formed, it is their length,
+     which this library counts as unconvertible too.")
+   (xdoc::p
+    "As for @(tsee utf-8-error-offset),
+     the theorems below say that
+     the code units before the offset are well-formed,
+     that no longer prefix of the code units is,
+     that the offset is the length of the code units
+     exactly when they are well-formed,
+     and that it is unconvertible."))
+  (b* (((when (endp units)) 0)
+       (unit (acl2::ubyte16-fix (car units)))
+       ((when (and (high-surrogatep unit)
+                   (consp (cdr units))
+                   (low-surrogatep (acl2::ubyte16-fix (cadr units)))))
+        (+ 2 (utf-16-error-offset (cddr units))))
+       ((when (or (high-surrogatep unit)
+                  (low-surrogatep unit)))
+        0))
+    (+ 1 (utf-16-error-offset (cdr units))))
+  :measure (len units)
+  :hints (("Goal" :in-theory (enable len o-p o-finp o<)))
+  :hooks ((:fix :hints (("Goal"
+                         :induct (utf-16-error-offset units)
+                         :in-theory (enable utf-16-error-offset
+                                            acl2::ubyte16-list-fix)))))
+
+  ///
+
+  (defrule utf-16-error-offset-upper-bound
+    (<= (utf-16-error-offset units) (len units))
+    :rule-classes :linear
+    :induct (utf-16-error-offset units)
+    :enable len)
+
+  (defrule utf-16-well-formed-p-of-take-of-utf-16-error-offset
+    (utf-16-well-formed-p (take (utf-16-error-offset units) units))
+    :induct (utf-16-error-offset units)
+    :enable (utf-16-well-formed-p take-when-posp fix))
+
+  (defrule utf-16-well-formed-p-of-take-past-utf-16-error-offset
+    (implies (and (natp k)
+                  (< (utf-16-error-offset units) k)
+                  (<= k (len units)))
+             (not (utf-16-well-formed-p (take k units))))
+    :induct (utf-16-error-offset-induct units k)
+    :enable (utf-16-well-formed-p take-when-posp fix len natp))
+
+  (defrule equal-of-utf-16-error-offset-and-len
+    (equal (equal (utf-16-error-offset units) (len units))
+           (utf-16-well-formed-p units))
+    :induct (utf-16-error-offset units)
+    :enable (utf-16-well-formed-p len))
+
+  (defrule utf-16-unconvertible-p-of-nthcdr-of-utf-16-error-offset
+    (implies (acl2::ubyte16-listp units)
+             (utf-16-unconvertible-p
+              (nthcdr (utf-16-error-offset units) units)))
+    :induct (utf-16-error-offset units)
+    :enable (utf-16-unconvertible-p-alt-def nthcdr-of-plus-1-and-2))
+)

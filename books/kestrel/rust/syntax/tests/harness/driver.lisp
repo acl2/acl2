@@ -18,6 +18,8 @@
 (include-book "../../reserved-lifetimes")
 (include-book "../../abstract-syntax-derivations")
 (include-book "../../printer")
+(include-book "../../rustc-abstract-syntax-mapping")
+(include-book "../../rustc-abstract-syntax-spans")
 (include-book "rustc-tree")
 (include-book "rustc-tree-to-ast")
 
@@ -32,10 +34,12 @@
 ; runs the front end on each input,
 ; and writes a file of results, or returns a summary,
 ; for the comparison scripts in this directory.
-; The last two entry points check rustc's syntax tree itself,
+; The last three entry points check rustc's syntax tree itself,
 ; as two programs give it (see rustc-tree.lisp),
-; and turn it into a value of the fixtypes that mirror it
-; (see rustc-tree-to-ast.lisp).
+; turn it into a value of the fixtypes that mirror it
+; (see rustc-tree-to-ast.lisp),
+; and compare it with our parser's tree, mapped to rustc's shape
+; (see rustc-abstract-syntax-mapping.lisp).
 ; The functions are not in the manual (:parents nil):
 ; they are tools for testing, not part of the library.
 
@@ -1351,12 +1355,17 @@
 ; rv-go-rustc-trees, and turns the tree that rustc-ast-driver wrote of each
 ; source text (export.lsp) into a value of rustc-crate
 ; (see rustc-tree-to-ast.lisp).
+; Each value is then checked against the tree, name for name,
+; as fty::defmake-self writes it (see rustc-make-self-agrees-on,
+; in rustc-tree.lisp).
 ; It returns a list of the number of source texts,
-; the number of trees turned into values,
-; and, for each tree that is not, the id of its source text with
+; the number of trees turned into values that pass the check,
+; and, for each tree that does not, the id of its source text with
 ; :export-lsp, if the file is not there or has not the form that it should
-; have, or with the error of the conversion: the places on the way
-; to what is wrong, then a keyword that says what it is.
+; have; with the error of the conversion: the places on the way
+; to what is wrong, then a keyword that says what it is;
+; or with :make-self and the first place where the value and the tree
+; differ.
 ; The fixtypes leave out the syntax of unstable features, so a source text
 ; that has some gives the error :left-out-variant; there should be no other.
 
@@ -1370,8 +1379,11 @@
         (mv :export-lsp state))
        ((mv okp export) (rustc-export-tree-from-object (car objects)))
        ((unless okp) (mv :export-lsp state))
-       ((mv erp &) (rustc-crate-from-export-tree export)))
-    (mv erp state)))
+       ((mv erp crate) (rustc-crate-from-export-tree export))
+       ((when erp) (mv erp state))
+       (msg (rustc-make-self-agrees-on crate export))
+       ((when msg) (mv (cons :make-self msg) state)))
+    (mv nil state)))
 
 (define rv-rustc-conversions ((entries true-listp)
                               (dir stringp)
@@ -1417,3 +1429,884 @@
        (entries (car objects))
        ((mv n bad state) (rv-rustc-conversions entries dir 0 nil state)))
     (mv (list (len entries) n bad) state)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Our trees against rustc's, through the mapping to rustc's shape
+; (see rustc-abstract-syntax-mapping.lisp):
+; (rv-go-rustc-probes dir edition state) reads the directory that
+; rustc_ast.py batches writes, in which probes.lsp lists source texts,
+; each with the directory that rustc_ast.py trees gives it in dir/trees,
+; and its tests: short inputs, each the input of an item of the text,
+; in order, written as rv-go-parse reads tests.
+; So far the tests are types (the place :type),
+; whose item is a type alias whose type is the input,
+; types without bounds (:type-no-bounds),
+; whose item is a type alias whose type is a raw pointer to the input,
+; patterns (:pattern), whose item is a function whose body is
+; a match expression with an arm whose pattern is the input,
+; patterns without alternatives at the top (:pattern-no-top-alt),
+; whose item is a function whose body is a let statement with the input,
+; expressions (:expression), whose item is a constant whose expression
+; is the input, statements (:statements), whose item is a function
+; whose body has the input, compared with our block of the input,
+; generic parameters (:generic-params) and where clauses (:where-clause),
+; whose item is a function with the input after its name or its parameters,
+; and items (:items), whose item is a module whose body has the input,
+; compared with our crate of the input; and the items of a trait,
+; of an implementation, and of an extern block
+; (:trait-items, :impl-items, :extern-items), whose item is one of these
+; with the input in its braces.
+; In the last two kinds, the inner attributes of the input are those
+; of rustc's item after its outer attribute, #[cfg(any())].
+; For each test, our parser's tree of the input, mapped to rustc's shape,
+; must be the input's tree in the tree that rustc-ast-driver wrote,
+; modulo node information (see rustc-abstract-syntax-erasure).
+; It returns a list of the number of tests,
+; the number of those on which the two trees are the same,
+; each error of the mapping with the number of tests that have it
+; (constructs whose mapping is not written yet),
+; and the tests on which something else is wrong, with what it is:
+; :differ if the two trees differ;
+; :lex, :unbal, or :parse if our side gives no tree,
+; which should not happen, since both parsers accept the tests;
+; or, for each test of a source text,
+; :export-lsp, (:convert ...), :items, or :item if rustc's tree is not there,
+; does not convert (see rustc-tree-to-ast.lisp),
+; does not have an item for each test,
+; or the item of the test does not have the form of its probe.
+; (rv-rustc-probe-trees dir id edition state) gives the two trees of a test,
+; to see how they differ.
+
+(fty::defprod rv-probe
+  :parents nil
+  ((id string)
+   (place symbol)
+   (nats nat-list))
+  :pred rv-probep)
+
+(fty::deflist rv-probe-list
+  :parents nil
+  :elt-type rv-probe
+  :true-listp t
+  :elementp-of-nil nil
+  :pred rv-probe-listp)
+
+(fty::defprod rv-probe-file
+  :parents nil
+  ((dir string)
+   (probes rv-probe-list))
+  :pred rv-probe-filep)
+
+(fty::deflist rv-probe-file-list
+  :parents nil
+  :elt-type rv-probe-file
+  :true-listp t
+  :elementp-of-nil nil
+  :pred rv-probe-file-listp)
+
+(fty::deftagsum rv-probe-result
+  :parents nil
+  (:same ())
+  (:differ ())
+  (:not-mapped ((error acl2::any)))
+  (:failed ((what acl2::any)))
+  :pred rv-probe-resultp)
+
+(fty::defoption rv-probe-result-option
+  rv-probe-result
+  :parents nil
+  :pred rv-probe-result-optionp)
+
+(fty::defprod rv-probe-outcome
+  :parents nil
+  ((id string)
+   (result rv-probe-result))
+  :pred rv-probe-outcomep)
+
+(fty::deflist rv-probe-outcome-list
+  :parents nil
+  :elt-type rv-probe-outcome
+  :true-listp t
+  :elementp-of-nil nil
+  :pred rv-probe-outcome-listp)
+
+; Reading probes.lsp, once, into the fixtypes above.
+
+(define rv-probes-from-objects ((x true-listp))
+  :returns (mv (okp booleanp) (probes rv-probe-listp))
+  :parents nil
+  (b* (((when (endp x)) (mv t nil))
+       (test (car x))
+       ((unless (rv-parse-testp test)) (mv nil nil))
+       ((mv okp probes) (rv-probes-from-objects (cdr x))))
+    (mv okp (cons (make-rv-probe :id (car test)
+                                 :place (cadr test)
+                                 :nats (cddr test))
+                  probes)))
+  :guard-hints (("Goal" :in-theory (enable rv-parse-testp))))
+
+(define rv-probe-files-from-objects ((x true-listp))
+  :returns (mv (okp booleanp) (files rv-probe-file-listp))
+  :parents nil
+  (b* (((when (endp x)) (mv t nil))
+       (entry (car x))
+       ((unless (and (consp entry)
+                     (stringp (car entry))
+                     (true-listp (cdr entry))))
+        (mv nil nil))
+       ((mv okp probes) (rv-probes-from-objects (cdr entry)))
+       ((unless okp) (mv nil nil))
+       ((mv okp files) (rv-probe-files-from-objects (cdr x))))
+    (mv okp (cons (make-rv-probe-file :dir (car entry) :probes probes)
+                  files))))
+
+; What is compared: a type, a pattern, or an expression of rustc's shape,
+; or the contents of a block: its inner attributes and its statements.
+
+(fty::deftagsum rv-rustc-node
+  :parents nil
+  (:ty ((ty rustc-ty)))
+  (:pat ((pat rustc-pat)))
+  (:expr ((expr rustc-expr)))
+  (:block-contents ((attrs rustc-attribute-list)
+                    (stmts rustc-stmt-list)))
+  (:item ((attrs rustc-attribute-list)
+          (kind rustc-item-kind)))
+  (:generic-params ((params rustc-generic-param-list)))
+  (:where-clause ((clause rustc-where-clause)))
+  :pred rv-rustc-nodep)
+
+; Our item of the probe of the items of a trait, of an implementation,
+; or of an extern block, whose group in braces holds the token trees of
+; the input (as rv-parse-braced-items parses it), mapped to rustc's shape.
+
+(define rv-probe-our-braced-item ((before stringp)
+                                  (trees token-tree-listp)
+                                  (edition rust::editionp))
+  :returns (mv (failure rv-probe-result-optionp) (node rv-rustc-nodep))
+  :parents nil
+  (b* ((irr (rv-rustc-node-ty (irr-rustc-ty)))
+       (toks (tokenize-rust-from-string before edition))
+       ((when (reserrp toks)) (mv (rv-probe-result-failed :lex) irr))
+       (before-trees (build-token-trees toks))
+       ((when (reserrp before-trees)) (mv (rv-probe-result-failed :unbal) irr))
+       (crate (parse-crate
+               (append before-trees
+                       (list (make-token-tree-delimited :delim (delim-brace)
+                                                        :open-span (irr-span)
+                                                        :trees trees
+                                                        :close-span (irr-span))))))
+       ((when (reserrp crate)) (mv (rv-probe-result-failed :parse) irr))
+       (items (crate->items crate))
+       ((unless (and (consp items) (not (consp (cdr items)))))
+        (mv (rv-probe-result-failed :parse) irr))
+       ((mv erp item) (item-to-rustc (car items)))
+       ((when erp) (mv (rv-probe-result-not-mapped erp) irr))
+       (item (rustc-item-erase-info item)))
+    (mv nil (make-rv-rustc-node-item :attrs (rustc-item->attrs item)
+                                     :kind (rustc-item->kind item)))))
+
+; Our tree of the input of a test, mapped to rustc's shape,
+; modulo node information, or what fails on the way.
+
+(define rv-probe-ours ((probe rv-probep) (edition rust::editionp))
+  :returns (mv (failure rv-probe-result-optionp) (node rv-rustc-nodep))
+  :parents nil
+  (b* (((rv-probe probe) probe)
+       (irr (rv-rustc-node-ty (irr-rustc-ty)))
+       (toks (tokenize-rust (rv-normalize probe.nats) edition))
+       ((when (reserrp toks)) (mv (rv-probe-result-failed :lex) irr))
+       (trees (build-token-trees toks))
+       ((when (reserrp trees)) (mv (rv-probe-result-failed :unbal) irr)))
+    (case probe.place
+      ((:type :type-no-bounds)
+       (b* (((mv ast & rest) (parse-type (eq probe.place :type) trees))
+            ((when (or (reserrp ast) (consp rest)))
+             (mv (rv-probe-result-failed :parse) irr))
+            ((mv erp ty) (type-to-rustc ast))
+            ((when erp) (mv (rv-probe-result-not-mapped erp) irr)))
+         (mv nil (rv-rustc-node-ty (rustc-ty-erase-info ty)))))
+      (:pattern
+       (b* (((mv ast & rest) (parse-pattern trees))
+            ((when (or (reserrp ast) (consp rest)))
+             (mv (rv-probe-result-failed :parse) irr))
+            ((mv erp pat) (pattern-to-rustc ast))
+            ((when erp) (mv (rv-probe-result-not-mapped erp) irr)))
+         (mv nil (rv-rustc-node-pat (rustc-pat-erase-info pat)))))
+      (:pattern-no-top-alt
+       (b* (((mv ast & rest) (parse-pattern-no-top-alt trees))
+            ((when (or (reserrp ast) (consp rest)))
+             (mv (rv-probe-result-failed :parse) irr))
+            ((mv erp pat) (pattern-no-top-alt-to-rustc ast))
+            ((when erp) (mv (rv-probe-result-not-mapped erp) irr)))
+         (mv nil (rv-rustc-node-pat (rustc-pat-erase-info pat)))))
+      (:expression
+       (b* (((mv ast & rest) (parse-expression trees))
+            ((when (or (reserrp ast) (consp rest)))
+             (mv (rv-probe-result-failed :parse) irr))
+            ((mv erp expr) (expression-to-rustc ast))
+            ((when erp) (mv (rv-probe-result-not-mapped erp) irr)))
+         (mv nil (rv-rustc-node-expr (rustc-expr-erase-info expr)))))
+      (:statements
+       (b* ((input (list (make-token-tree-delimited :delim (delim-brace)
+                                                    :open-span (irr-span)
+                                                    :trees trees
+                                                    :close-span (irr-span))))
+            ((mv ast & rest) (parse-block-expression input))
+            ((when (or (reserrp ast) (consp rest)))
+             (mv (rv-probe-result-failed :parse) irr))
+            ((mv erp block inner)
+             (block-expression-to-rustc ast (rustc-block-check-mode-default)))
+            ((when erp) (mv (rv-probe-result-not-mapped erp) irr)))
+         (mv nil (make-rv-rustc-node-block-contents
+                  :attrs (rustc-attribute-list-erase-info inner)
+                  :stmts (rustc-stmt-list-erase-info
+                          (rustc-block->stmts block))))))
+      (:items
+       (b* ((crate (parse-crate trees))
+            ((when (reserrp crate)) (mv (rv-probe-result-failed :parse) irr))
+            ((mv erp crate) (crate-to-rustc crate))
+            ((when erp) (mv (rv-probe-result-not-mapped erp) irr))
+            (crate (rustc-crate-erase-info crate)))
+         (mv nil (make-rv-rustc-node-item
+                  :attrs (rustc-crate->attrs crate)
+                  :kind (rustc-item-kind-erase-info
+                         (rustc-item-kind-mod
+                          (rustc-safety-default)
+                          (rustc-mod-kind-loaded
+                           (rustc-crate->items crate)
+                           (rustc-inline-yes)
+                           (make-rustc-mod-spans
+                            :inner-span (rustc-span-none)
+                            :inject-use-span (rustc-span-none)))))))))
+      (:generic-params
+       (b* (((mv ast & rest) (parse-generic-params trees))
+            ((when (or (reserrp ast) (consp rest)))
+             (mv (rv-probe-result-failed :parse) irr))
+            ((mv erp params) (generic-params-to-rustc ast))
+            ((when erp) (mv (rv-probe-result-not-mapped erp) irr)))
+         (mv nil (rv-rustc-node-generic-params
+                  (rustc-generic-param-list-erase-info params)))))
+      (:where-clause
+       (b* (((mv ast & rest) (parse-where-clause trees))
+            ((when (or (reserrp ast) (consp rest)))
+             (mv (rv-probe-result-failed :parse) irr))
+            ((mv erp clause) (where-clause-to-rustc ast))
+            ((when erp) (mv (rv-probe-result-not-mapped erp) irr)))
+         (mv nil (rv-rustc-node-where-clause
+                  (rustc-where-clause-erase-info clause)))))
+      (:trait-items (rv-probe-our-braced-item "trait T" trees edition))
+      (:impl-items (rv-probe-our-braced-item "impl T" trees edition))
+      (:extern-items
+       (rv-probe-our-braced-item "extern \"C\"" trees edition))
+      (otherwise (mv (rv-probe-result-failed :place) irr)))))
+
+; rustc's tree of the input of a test, from the item of its probe,
+; modulo node information, if the item has the form of the probe.
+
+(define rv-probe-rustc-type ((item rustc-itemp) (place symbolp))
+  :returns (mv (okp booleanp) (ty rustc-typ))
+  :parents nil
+  (b* ((irr (irr-rustc-ty))
+       (kind (rustc-item->kind item))
+       ((unless (rustc-item-kind-case kind :ty-alias)) (mv nil irr))
+       (ty (rustc-ty-alias->ty (rustc-item-kind-ty-alias->a0 kind)))
+       ((unless (rustc-ty-option-case ty :some)) (mv nil irr))
+       (ty (rustc-ty-option-some->value ty))
+       ((when (eq place :type)) (mv t (rustc-ty-erase-info ty)))
+       (kind (rustc-ty->kind ty))
+       ((unless (rustc-ty-kind-case kind :ptr)) (mv nil irr)))
+    (mv t (rustc-ty-erase-info
+           (rustc-mut-ty->ty (rustc-ty-kind-ptr->a0 kind))))))
+
+; The one statement of the body of a function,
+; which is the item of the probe of a pattern.
+
+(define rv-probe-rustc-fn-stmt ((item rustc-itemp))
+  :returns (mv (okp booleanp) (stmt rustc-stmtp))
+  :parents nil
+  (b* ((irr (irr-rustc-stmt))
+       (kind (rustc-item->kind item))
+       ((unless (rustc-item-kind-case kind :fn)) (mv nil irr))
+       (body (rustc-fn->body (rustc-item-kind-fn->a0 kind)))
+       ((unless (rustc-block-option-case body :some)) (mv nil irr))
+       (stmts (rustc-block->stmts (rustc-block-option-some->value body)))
+       ((unless (and (consp stmts) (not (consp (cdr stmts))))) (mv nil irr)))
+    (mv t (rustc-stmt-fix (car stmts)))))
+
+; For :pattern, the pattern of the one arm of a match expression;
+; for :pattern-no-top-alt, the pattern of a let statement.
+
+(define rv-probe-rustc-pattern ((item rustc-itemp) (place symbolp))
+  :returns (mv (okp booleanp) (pat rustc-patp))
+  :parents nil
+  (b* ((irr (irr-rustc-pat))
+       ((mv okp stmt) (rv-probe-rustc-fn-stmt item))
+       ((unless okp) (mv nil irr))
+       (kind (rustc-stmt->kind stmt))
+       ((when (eq place :pattern-no-top-alt))
+        (if (rustc-stmt-kind-case kind :let)
+            (mv t (rustc-pat-erase-info
+                   (rustc-local->pat (rustc-stmt-kind-let->a0 kind))))
+          (mv nil irr)))
+       ((unless (rustc-stmt-kind-case kind :expr)) (mv nil irr))
+       (kind (rustc-expr->kind (rustc-stmt-kind-expr->a0 kind)))
+       ((unless (rustc-expr-kind-case kind :match)) (mv nil irr))
+       (arms (rustc-expr-kind-match->a1 kind))
+       ((unless (and (consp arms) (not (consp (cdr arms))))) (mv nil irr)))
+    (mv t (rustc-pat-erase-info (rustc-arm->pat (car arms))))))
+
+; For :expression, the expression of a constant item.
+
+(define rv-probe-rustc-expression ((item rustc-itemp))
+  :returns (mv (okp booleanp) (expr rustc-exprp))
+  :parents nil
+  (b* ((irr (irr-rustc-expr))
+       (kind (rustc-item->kind item))
+       ((unless (rustc-item-kind-case kind :const)) (mv nil irr))
+       (expr (rustc-const-item->expr (rustc-item-kind-const->a0 kind)))
+       ((unless (rustc-expr-option-case expr :some)) (mv nil irr)))
+    (mv t (rustc-expr-erase-info (rustc-expr-option-some->value expr)))))
+
+; For :statements, the contents of the body of a function:
+; rustc's parser puts the inner attributes of the body on the function,
+; after its outer attribute, which is #[cfg(any())].
+
+(define rv-probe-rustc-statements ((item rustc-itemp))
+  :returns (mv (okp booleanp)
+               (attrs rustc-attribute-listp)
+               (stmts rustc-stmt-listp))
+  :parents nil
+  (b* ((kind (rustc-item->kind item))
+       ((unless (rustc-item-kind-case kind :fn)) (mv nil nil nil))
+       (body (rustc-fn->body (rustc-item-kind-fn->a0 kind)))
+       ((unless (rustc-block-option-case body :some)) (mv nil nil nil))
+       (attrs (rustc-item->attrs item))
+       ((unless (consp attrs)) (mv nil nil nil)))
+    (mv t
+        (rustc-attribute-list-erase-info (cdr attrs))
+        (rustc-stmt-list-erase-info
+         (rustc-block->stmts (rustc-block-option-some->value body))))))
+
+(define rv-probe-theirs ((item rustc-itemp) (place symbolp))
+  :returns (mv (okp booleanp) (node rv-rustc-nodep))
+  :parents nil
+  (case place
+    ((:type :type-no-bounds)
+     (b* (((mv okp ty) (rv-probe-rustc-type item place)))
+       (mv okp (rv-rustc-node-ty ty))))
+    ((:pattern :pattern-no-top-alt)
+     (b* (((mv okp pat) (rv-probe-rustc-pattern item place)))
+       (mv okp (rv-rustc-node-pat pat))))
+    (:expression
+     (b* (((mv okp expr) (rv-probe-rustc-expression item)))
+       (mv okp (rv-rustc-node-expr expr))))
+    (:statements
+     (b* (((mv okp attrs stmts) (rv-probe-rustc-statements item)))
+       (mv okp (make-rv-rustc-node-block-contents :attrs attrs
+                                                   :stmts stmts))))
+    ((:generic-params :where-clause)
+     (b* ((kind (rustc-item->kind (rustc-item-erase-info item)))
+          ((unless (rustc-item-kind-case kind :fn))
+           (mv nil (rv-rustc-node-ty (irr-rustc-ty))))
+          (generics (rustc-fn->generics (rustc-item-kind-fn->a0 kind))))
+       (mv t (if (eq place :generic-params)
+                 (rv-rustc-node-generic-params (rustc-generics->params generics))
+               (rv-rustc-node-where-clause
+                (rustc-generics->where-clause generics))))))
+    ((:items :trait-items :impl-items :extern-items)
+     (b* ((item (rustc-item-erase-info item))
+          (attrs (rustc-item->attrs item))
+          ((unless (consp attrs))
+           (mv nil (rv-rustc-node-ty (irr-rustc-ty)))))
+       (mv t (make-rv-rustc-node-item :attrs (cdr attrs)
+                                      :kind (rustc-item->kind item)))))
+    (otherwise (mv nil (rv-rustc-node-ty (irr-rustc-ty))))))
+
+(define rv-compare-probe ((probe rv-probep)
+                          (item rustc-itemp)
+                          (edition rust::editionp))
+  :returns (result rv-probe-resultp)
+  :parents nil
+  (b* (((mv failure ours) (rv-probe-ours probe edition))
+       ((when failure) (rv-probe-result-fix failure))
+       ((mv okp theirs) (rv-probe-theirs item (rv-probe->place probe)))
+       ((unless okp) (rv-probe-result-failed :item)))
+    (if (equal ours theirs)
+        (rv-probe-result-same)
+      (rv-probe-result-differ))))
+
+(define rv-compare-probes ((probes rv-probe-listp)
+                           (items rustc-item-listp)
+                           (edition rust::editionp)
+                           (acc rv-probe-outcome-listp))
+  :returns (outcomes rv-probe-outcome-listp)
+  :parents nil
+  (b* (((when (or (endp probes) (endp items)))
+        (rv-probe-outcome-list-fix acc))
+       (probe (car probes)))
+    (rv-compare-probes (cdr probes)
+                       (cdr items)
+                       edition
+                       (cons (make-rv-probe-outcome
+                              :id (rv-probe->id probe)
+                              :result (rv-compare-probe probe (car items) edition))
+                             acc))))
+
+(define rv-probes-failed ((probes rv-probe-listp)
+                          what
+                          (acc rv-probe-outcome-listp))
+  :returns (outcomes rv-probe-outcome-listp)
+  :parents nil
+  (if (endp probes)
+      (rv-probe-outcome-list-fix acc)
+    (rv-probes-failed (cdr probes)
+                      what
+                      (cons (make-rv-probe-outcome
+                             :id (rv-probe->id (car probes))
+                             :result (rv-probe-result-failed what))
+                            acc))))
+
+; The items of rustc's tree of a source text of probes, if there.
+
+(define rv-probe-file-items ((file rv-probe-filep) (dir stringp) state)
+  :returns (mv failure (items rustc-item-listp) state)
+  :parents nil
+  (b* ((path (str::cat (str-fix dir)
+                       "/trees/"
+                       (rv-probe-file->dir file)
+                       "/export.lsp"))
+       ((mv erp objects state) (acl2::read-objects-from-file path state))
+       ((unless (and (not erp) (consp objects) (atom (cdr objects))))
+        (mv :export-lsp nil state))
+       ((mv okp export) (rustc-export-tree-from-object (car objects)))
+       ((unless okp) (mv :export-lsp nil state))
+       ((mv erp crate) (rustc-crate-from-export-tree export))
+       ((when erp) (mv (cons :convert erp) nil state))
+       (items (rustc-crate->items crate))
+       ((unless (equal (len items) (len (rv-probe-file->probes file))))
+        (mv :items nil state)))
+    (mv nil items state)))
+
+(define rv-compare-probe-files ((files rv-probe-file-listp)
+                                (dir stringp)
+                                (edition rust::editionp)
+                                (acc rv-probe-outcome-listp)
+                                state)
+  :returns (mv (outcomes rv-probe-outcome-listp) state)
+  :parents nil
+  (b* (((when (endp files)) (mv (rv-probe-outcome-list-fix acc) state))
+       (file (car files))
+       ((mv failure items state) (rv-probe-file-items file dir state))
+       (acc (if failure
+                (rv-probes-failed (rv-probe-file->probes file) failure acc)
+              (rv-compare-probes (rv-probe-file->probes file)
+                                 items
+                                 edition
+                                 acc))))
+    (rv-compare-probe-files (cdr files) dir edition acc state)))
+
+; The summary of the outcomes: how many are the same,
+; the errors of the mapping with how many tests have each,
+; and the other tests with what is wrong.
+
+(define rv-count-error (error (counts alistp))
+  :returns (new-counts alistp :hyp (alistp counts))
+  :parents nil
+  (put-assoc-equal error
+                   (1+ (nfix (cdr (assoc-equal error counts))))
+                   counts))
+
+(define rv-probe-summary ((outcomes rv-probe-outcome-listp)
+                          (same natp)
+                          (not-mapped alistp)
+                          (bad true-listp))
+  :returns (mv (same natp)
+               (not-mapped alistp :hyp (alistp not-mapped))
+               (bad true-listp :hyp (true-listp bad)))
+  :parents nil
+  (b* (((when (endp outcomes)) (mv (lnfix same) not-mapped (rev bad)))
+       ((rv-probe-outcome outcome) (car outcomes))
+       (result outcome.result))
+    (rv-probe-result-case
+     result
+     :same (rv-probe-summary (cdr outcomes) (1+ (lnfix same)) not-mapped bad)
+     :not-mapped (rv-probe-summary (cdr outcomes)
+                                   same
+                                   (rv-count-error result.error not-mapped)
+                                   bad)
+     :differ (rv-probe-summary (cdr outcomes)
+                               same
+                               not-mapped
+                               (cons (list outcome.id :differ) bad))
+     :failed (rv-probe-summary (cdr outcomes)
+                               same
+                               not-mapped
+                               (cons (list outcome.id result.what) bad)))))
+
+(define rv-read-probe-files ((dir stringp) state)
+  :returns (mv (okp booleanp) (files rv-probe-file-listp) state)
+  :parents nil
+  (b* (((mv erp objects state)
+        (acl2::read-objects-from-file (str::cat (str-fix dir) "/probes.lsp")
+                                      state))
+       ((unless (and (not erp)
+                     (consp objects)
+                     (true-listp (car objects))))
+        (mv nil nil state))
+       ((mv okp files) (rv-probe-files-from-objects (car objects))))
+    (mv okp files state)))
+
+(define rv-go-rustc-probes ((dir stringp) (edition rust::editionp) state)
+  :returns (mv summary state)
+  :parents nil
+  (b* (((mv okp files state) (rv-read-probe-files dir state))
+       ((unless okp) (mv :probes-lsp state))
+       ((mv outcomes state) (rv-compare-probe-files files dir edition nil state))
+       ((mv same not-mapped bad) (rv-probe-summary outcomes 0 nil nil)))
+    (mv (list (len outcomes) same not-mapped bad) state)))
+
+; The two trees of a test, ours mapped to rustc's shape, and rustc's,
+; modulo node information.
+
+(define rv-probe-index ((id stringp) (probes rv-probe-listp) (i natp))
+  :returns (mv (found booleanp) (index natp) (probe rv-probep))
+  :parents nil
+  (cond ((endp probes) (mv nil 0 (make-rv-probe :id "" :place nil :nats nil)))
+        ((equal (rv-probe->id (car probes)) (str-fix id))
+         (mv t (lnfix i) (rv-probe-fix (car probes))))
+        (t (rv-probe-index id (cdr probes) (1+ (lnfix i))))))
+
+(define rv-find-probe ((id stringp) (files rv-probe-file-listp))
+  :returns (mv (file rv-probe-filep) (index natp) (probe rv-probep))
+  :parents nil
+  (b* (((when (endp files))
+        (mv (make-rv-probe-file :dir "" :probes nil)
+            0
+            (make-rv-probe :id "" :place nil :nats nil)))
+       (file (car files))
+       ((mv found index probe)
+        (rv-probe-index id (rv-probe-file->probes file) 0))
+       ((unless found) (rv-find-probe id (cdr files))))
+    (mv (rv-probe-file-fix file) index probe)))
+
+(define rv-item-at ((index natp) (items rustc-item-listp))
+  :returns (mv (okp booleanp) (item rustc-itemp))
+  :parents nil
+  (cond ((endp items) (mv nil (irr-rustc-item)))
+        ((zp index) (mv t (rustc-item-fix (car items))))
+        (t (rv-item-at (1- index) (cdr items)))))
+
+(define rv-rustc-probe-trees ((dir stringp)
+                              (id stringp)
+                              (edition rust::editionp)
+                              state)
+  :returns (mv trees state)
+  :parents nil
+  (b* (((mv okp files state) (rv-read-probe-files dir state))
+       ((unless okp) (mv :probes-lsp state))
+       ((mv file index probe) (rv-find-probe id files))
+       ((mv failure items state) (rv-probe-file-items file dir state))
+       ((when failure) (mv failure state))
+       ((mv failure ours) (rv-probe-ours probe edition))
+       ((mv found item) (rv-item-at index items))
+       ((mv okp theirs)
+        (if found
+            (rv-probe-theirs item (rv-probe->place probe))
+          (mv nil (rv-rustc-node-ty (irr-rustc-ty))))))
+    (mv (list :ours (or failure ours) :rustc (if okp theirs :item))
+        state)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Our trees of whole files against rustc's:
+; (rv-go-rustc-files dir edition state) reads the same directory as
+; rv-go-rustc-trees, and for each source text that rustc parses,
+; parses the text (lib.rs) as a source file,
+; maps its crate to rustc's shape
+; (see rustc-abstract-syntax-mapping.lisp),
+; and compares it, modulo node information,
+; with the crate that rustc-ast-driver wrote (export.lsp), converted.
+; It returns a list of the number of source texts,
+; the number on which the two crates are the same,
+; and, for each other source text, its id with what is wrong:
+; :differ if the two crates differ;
+; :source or :parse if our side gives no crate
+; (we reject the syntax of unstable features, which rustc's parser accepts);
+; (:not-mapped ...) with the error of the mapping;
+; or :export-lsp or (:convert ...) if rustc's tree is not there
+; or does not convert.
+; (rv-rustc-file-crates dir edition state) gives the two crates of a
+; source text, to see how they differ.
+
+(define rv-rustc-file-crates ((dir stringp) (edition rust::editionp) state)
+  :returns (mv failure
+               (ours rustc-cratep)
+               (theirs rustc-cratep)
+               state)
+  :parents nil
+  (b* ((dir (str-fix dir))
+       (irr (irr-rustc-crate))
+       ((mv erp bytes state)
+        (acl2::read-file-into-byte-list (str::cat dir "/lib.rs") state))
+       ((unless (and (not erp) (byte-listp bytes)))
+        (mv :source irr irr state))
+       (parsed (parse-bytes bytes edition "t"))
+       ((when (reserrp parsed)) (mv :parse irr irr state))
+       ((mv erp ours) (crate-to-rustc (parsed-unit->crate parsed)))
+       ((when erp) (mv (list :not-mapped erp) irr irr state))
+       ((mv erp objects state)
+        (acl2::read-objects-from-file (str::cat dir "/export.lsp") state))
+       ((unless (and (not erp) (consp objects) (atom (cdr objects))))
+        (mv :export-lsp irr irr state))
+       ((mv okp export) (rustc-export-tree-from-object (car objects)))
+       ((unless okp) (mv :export-lsp irr irr state))
+       ((mv erp theirs) (rustc-crate-from-export-tree export))
+       ((when erp) (mv (cons :convert erp) irr irr state)))
+    (mv nil
+        (rustc-crate-erase-info ours)
+        (rustc-crate-erase-info theirs)
+        state)))
+
+(define rv-rustc-files ((entries true-listp)
+                        (dir stringp)
+                        (edition rust::editionp)
+                        (n natp)
+                        (bad true-listp)
+                        state)
+  :returns (mv (n-same natp :hyp (natp n))
+               (bad-ids true-listp :hyp (true-listp bad))
+               state)
+  :parents nil
+  (b* (((when (endp entries)) (mv n (revappend bad nil) state))
+       (entry (car entries))
+       ((unless (and (consp entry)
+                     (consp (cdr entry))
+                     (stringp (cadr entry))
+                     (consp (cddr entry))))
+        (rv-rustc-files (cdr entries)
+                        dir
+                        edition
+                        n
+                        (cons (list entry :entry) bad)
+                        state))
+       (id (car entry))
+       ((unless (member-eq (caddr entry) '(:both :export-only)))
+        (rv-rustc-files (cdr entries) dir edition n bad state))
+       ((mv failure ours theirs state)
+        (rv-rustc-file-crates (str::cat (str-fix dir) "/" (cadr entry))
+                              edition
+                              state))
+       ((when failure)
+        (rv-rustc-files (cdr entries)
+                        dir
+                        edition
+                        n
+                        (cons (list id failure) bad)
+                        state))
+       ((unless (equal ours theirs))
+        (rv-rustc-files (cdr entries)
+                        dir
+                        edition
+                        n
+                        (cons (list id :differ) bad)
+                        state)))
+    (rv-rustc-files (cdr entries) dir edition (1+ n) bad state)))
+
+(define rv-go-rustc-files ((dir stringp) (edition rust::editionp) state)
+  :returns (mv summary state)
+  :parents nil
+  (b* (((mv erp objects state)
+        (acl2::read-objects-from-file (str::cat (str-fix dir) "/index.lsp")
+                                      state))
+       ((unless (and (not erp)
+                     (consp objects)
+                     (true-listp (car objects))))
+        (mv :index state))
+       (entries (car objects))
+       ((mv n bad state) (rv-rustc-files entries dir edition 0 nil state)))
+    (mv (list (len entries) n bad) state)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The spans of our trees of whole files against rustc's:
+; (rv-go-rustc-spans dir edition state) reads the same directory as
+; rv-go-rustc-files, and for each source text whose two crates are the same
+; modulo node information, compares their spans one by one
+; (see rustc-abstract-syntax-span-collection):
+; ours are those of rustc-abstract-syntax-spans.lisp,
+; and rustc's offsets of bytes become offsets of code points.
+; It returns a list of the number of source texts,
+; the number of those compared,
+; the number of the spans of rustc's tree that ours has the same,
+; the number that ours has otherwise,
+; the number where ours is :none,
+; and, for each source text where some span differs, or that is not compared,
+; its id with the number of spans that differ, or with what is wrong.
+
+; The offset in code points of each character of UTF-8 bytes,
+; and of the end of the bytes, from its offset in bytes:
+; a fast alist, to be freed.
+; The offsets are those of the text after CR LF becomes LF,
+; as rustc's offsets and ours are.
+
+(define rv-code-point-table ((bytes byte-listp)
+                             (offset natp)
+                             (count natp)
+                             table)
+  :parents nil
+  (b* (((when (endp bytes)) (hons-acons (lnfix offset) (lnfix count) table))
+       ((when (and (equal (car bytes) 13)
+                   (consp (cdr bytes))
+                   (equal (cadr bytes) 10)))
+        (rv-code-point-table (cdr bytes) offset count table))
+       ((when (equal (logand (car bytes) #xc0) #x80))
+        (rv-code-point-table (cdr bytes) (1+ (lnfix offset)) count table)))
+    (rv-code-point-table (cdr bytes)
+                         (1+ (lnfix offset))
+                         (1+ (lnfix count))
+                         (hons-acons (lnfix offset) (lnfix count) table))))
+
+(define rv-span-to-code-points ((span rustc-spanp) table)
+  :returns (new-span rustc-spanp)
+  :parents nil
+  (b* (((unless (rustc-span-case span :offsets)) (rustc-span-fix span))
+       (lo (rustc-span-offsets->lo span))
+       (hi (rustc-span-offsets->hi span))
+       (lo-pair (hons-get lo table))
+       (hi-pair (hons-get hi table)))
+    (make-rustc-span-offsets :lo (if (and lo-pair (natp (cdr lo-pair)))
+                                     (cdr lo-pair)
+                                   lo)
+                             :hi (if (and hi-pair (natp (cdr hi-pair)))
+                                     (cdr hi-pair)
+                                   hi))))
+
+(define rv-compare-spans ((ours rustc-span-listp)
+                          (theirs rustc-span-listp)
+                          table
+                          (same natp)
+                          (differ natp)
+                          (none-ours natp))
+  :returns (mv (same natp) (differ natp) (none-ours natp))
+  :parents nil
+  (b* ((same (lnfix same))
+       (differ (lnfix differ))
+       (none-ours (lnfix none-ours))
+       ((when (or (endp ours) (endp theirs))) (mv same differ none-ours))
+       ;; The empty span at the start of the text is rustc's dummy span,
+       ;; which rustc-ast-driver writes as no span.
+       (our (if (equal (rustc-span-fix (car ours))
+                       (make-rustc-span-offsets :lo 0 :hi 0))
+                (rustc-span-none)
+              (rustc-span-fix (car ours))))
+       (their (rv-span-to-code-points (car theirs) table))
+       ((mv same differ none-ours)
+        (cond ((and (rustc-span-case their :none)
+                    (rustc-span-case our :none))
+               (mv same differ none-ours))
+              ((equal our their) (mv (1+ same) differ none-ours))
+              ((rustc-span-case our :none) (mv same differ (1+ none-ours)))
+              (t (mv same (1+ differ) none-ours)))))
+    (rv-compare-spans (cdr ours) (cdr theirs) table same differ none-ours)))
+
+(define rv-rustc-file-spans ((dir stringp) (edition rust::editionp) state)
+  :returns (mv failure
+               (same natp)
+               (differ natp)
+               (none-ours natp)
+               state)
+  :parents nil
+  (b* ((dir (str-fix dir))
+       ((mv erp bytes state)
+        (acl2::read-file-into-byte-list (str::cat dir "/lib.rs") state))
+       ((unless (and (not erp) (byte-listp bytes)))
+        (mv :source 0 0 0 state))
+       (parsed (parse-bytes bytes edition "t"))
+       ((when (reserrp parsed)) (mv :parse 0 0 0 state))
+       ((mv erp ours) (crate-to-rustc-with-spans
+                       (parsed-unit->crate parsed)
+                       (parsed-unit->unit parsed)))
+       ((when erp) (mv (list :not-mapped erp) 0 0 0 state))
+       ((mv erp objects state)
+        (acl2::read-objects-from-file (str::cat dir "/export.lsp") state))
+       ((unless (and (not erp) (consp objects) (atom (cdr objects))))
+        (mv :export-lsp 0 0 0 state))
+       ((mv okp export) (rustc-export-tree-from-object (car objects)))
+       ((unless okp) (mv :export-lsp 0 0 0 state))
+       ((mv erp theirs) (rustc-crate-from-export-tree export))
+       ((when erp) (mv (cons :convert erp) 0 0 0 state))
+       ((unless (equal (rustc-crate-erase-info ours)
+                       (rustc-crate-erase-info theirs)))
+        (mv :differ 0 0 0 state))
+       (table (rv-code-point-table bytes 0 0 nil))
+       ((mv same differ none-ours)
+        (rv-compare-spans (rustc-crate-collect-spans ours)
+                          (rustc-crate-collect-spans theirs)
+                          table
+                          0
+                          0
+                          0)))
+    (prog2$ (fast-alist-free table)
+            (mv nil same differ none-ours state))))
+
+(define rv-rustc-spans ((entries true-listp)
+                        (dir stringp)
+                        (edition rust::editionp)
+                        (n natp)
+                        (same natp)
+                        (differ natp)
+                        (none-ours natp)
+                        (bad true-listp)
+                        state)
+  :returns (mv n same differ none-ours bad state)
+  :parents nil
+  (b* ((n (lnfix n))
+       (same (lnfix same))
+       (differ (lnfix differ))
+       (none-ours (lnfix none-ours))
+       ((when (endp entries))
+        (mv n same differ none-ours (revappend bad nil) state))
+       (entry (car entries))
+       ((unless (and (consp entry)
+                     (consp (cdr entry))
+                     (stringp (cadr entry))
+                     (consp (cddr entry))))
+        (rv-rustc-spans (cdr entries) dir edition n same differ none-ours
+                        (cons (list entry :entry) bad) state))
+       (id (car entry))
+       ((unless (member-eq (caddr entry) '(:both :export-only)))
+        (rv-rustc-spans (cdr entries) dir edition n same differ none-ours
+                        bad state))
+       ((mv failure file-same file-differ file-none state)
+        (rv-rustc-file-spans (str::cat (str-fix dir) "/" (cadr entry))
+                             edition
+                             state))
+       ((when failure)
+        (rv-rustc-spans (cdr entries) dir edition n same differ none-ours
+                        (cons (list id failure) bad) state)))
+    (rv-rustc-spans (cdr entries)
+                    dir
+                    edition
+                    (1+ n)
+                    (+ same (lnfix file-same))
+                    (+ differ (lnfix file-differ))
+                    (+ none-ours (lnfix file-none))
+                    (if (zp file-differ) bad (cons (list id file-differ) bad))
+                    state)))
+
+(define rv-go-rustc-spans ((dir stringp) (edition rust::editionp) state)
+  :returns (mv summary state)
+  :parents nil
+  (b* (((mv erp objects state)
+        (acl2::read-objects-from-file (str::cat (str-fix dir) "/index.lsp")
+                                      state))
+       ((unless (and (not erp)
+                     (consp objects)
+                     (true-listp (car objects))))
+        (mv :index state))
+       (entries (car objects))
+       ((mv n same differ none-ours bad state)
+        (rv-rustc-spans entries dir edition 0 0 0 0 nil state)))
+    (mv (list (len entries) n same differ none-ours bad) state)))

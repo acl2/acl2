@@ -619,8 +619,6 @@
              (equal (oddp (+ 1 n))
                     (not (oddp n))))
     :enable (oddp natp)
-    :use (:instance acl2::evenp-of-+-of--1 (x (+ 1 n)))
-    :disable acl2::evenp-of-+-of--1
     :prep-books
     ((include-book "kestrel/arithmetic-light/even-and-odd" :dir :system)))
 

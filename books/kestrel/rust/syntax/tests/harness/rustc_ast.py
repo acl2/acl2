@@ -40,6 +40,22 @@ tree, which should not happen.  The ACL2 driver takes it from there
 (rv-go-rustc-trees): it checks that debug.lsp, printed back, is
 debug.txt, and that the two trees agree.
 
+    rustc_ast.py batches TESTS OUT --rustc-results DIR --acl2-results FILE
+                 --place P [--per-file N]
+
+prepares the short inputs of the tests of the parser for the command
+trees: of the tests of TESTS (the directory that gen_parse_tests.py
+writes) at the place P, such as type, it takes those that both rustc
+(DIR, as run_rustc_parse.py writes it) and the ACL2 parser (FILE, as the
+ACL2 driver's rv-go-parse writes it) accept, and puts them N to a source
+text, each in its probe (see run_rustc_parse.py), which is an item.
+OUT gets files.json, the source texts, for the command trees, and
+probes.lsp, which lists, for each source text, the directory that trees
+gives it and its tests, as the ACL2 driver reads tests of the parser:
+("id" :place cp1 cp2 ...), with a line feed after the input.  The ACL2
+driver's rv-go-rustc-probes compares each test's tree, mapped to rustc's
+shape, with the tree of its item in rustc's tree of the source text.
+
     rustc_ast.py census FILES.json [--edition E] [--jobs N]
 
 prints, for the source texts that rustc parses, every struct with its
@@ -370,16 +386,67 @@ def trees(a, tests):
         print('%7d  %s' % (n, status))
 
 
+def batches(a):
+    """Put the short inputs that both parsers accept many to a source text."""
+    sys.dont_write_bytecode = True    # no __pycache__ in the harness
+    from run_rustc_parse import PROBES
+    if not (a.out and a.rustc_results and a.acl2_results and a.place):
+        sys.exit('batches needs OUT, --rustc-results, --acl2-results, '
+                 'and --place')
+    before, after = PROBES[a.place]
+    acl2 = {}
+    for m in re.finditer(r'\("([^"]+)"\s+(:[A-Z-]+)\)',
+                         open(a.acl2_results).read()):
+        acl2[m.group(1)] = m.group(2)
+    chosen = []
+    for fn in sorted(os.listdir(a.files)):
+        results = os.path.join(a.rustc_results, fn)
+        if not fn.endswith('.json') or not os.path.exists(results):
+            continue
+        rustc = json.load(open(results))
+        for t in json.load(open(os.path.join(a.files, fn), encoding='utf-8')):
+            if t['place'] == a.place and rustc[t['id']]['ok'] \
+               and acl2.get(t['id']) == ':OK':
+                chosen.append(t)
+    os.makedirs(a.out, exist_ok=True)
+    files = []
+    with open(os.path.join(a.out, 'probes.lsp'), 'w', encoding='ascii') as f:
+        f.write('(\n')
+        for k in range(0, len(chosen), a.per_file):
+            part = chosen[k:k + a.per_file]
+            number = '%04d' % len(files)
+            files.append({'id': 'probes-' + number,
+                          'text': ''.join(before + t['text'] + after
+                                          for t in part)})
+            f.write('("%s"\n' % number)
+            for t in part:
+                f.write(' (%s :%s %s)\n'
+                        % (lisp_string(t['id']), t['place'],
+                           ' '.join(str(ord(ch)) for ch in t['text'] + '\n')))
+            f.write(')\n')
+        f.write(')\n')
+    with open(os.path.join(a.out, 'files.json'), 'w', encoding='utf-8') as f:
+        json.dump(files, f, ensure_ascii=True, indent=0)
+    print('%d tests at the place %s, in %d source texts'
+          % (len(chosen), a.place, len(files)))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('command', choices=['census', 'trees'])
+    ap.add_argument('command', choices=['census', 'trees', 'batches'])
     ap.add_argument('files')
     ap.add_argument('out', nargs='?')
     ap.add_argument('--driver')
     ap.add_argument('--edition', default='2021')
     ap.add_argument('--jobs', type=int, default=4)
+    ap.add_argument('--rustc-results')
+    ap.add_argument('--acl2-results')
+    ap.add_argument('--place')
+    ap.add_argument('--per-file', type=int, default=200)
     a = ap.parse_args()
 
+    if a.command == 'batches':
+        return batches(a)
     tests = json.load(open(a.files))
     if a.command == 'trees':
         return trees(a, tests)

@@ -161,9 +161,8 @@
              compatibility-property-fix-when-cntrl
              compatibility-property-fix-when-graph
              compatibility-property-fix-when-print
-             compatibility-property-fix-when-word)
-    :use (:instance compatibility-property-kind-possibilities
-                    (x property))))
+             compatibility-property-fix-when-word
+             compatibility-property-kind-possibilities)))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -215,9 +214,8 @@
             :standard (compatibility-variant-standard)
             :posix (compatibility-variant-posix)))
     :enable (compatibility-variant-fix-when-standard
-             compatibility-variant-fix-when-posix)
-    :use (:instance compatibility-variant-kind-possibilities
-                    (x variant))))
+             compatibility-variant-fix-when-posix
+             compatibility-variant-kind-possibilities)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

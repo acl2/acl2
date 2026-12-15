@@ -499,9 +499,8 @@
     (implies (member-equal alias (code-point-name-aliases cp ver))
              (equal (name-alias-code-point (name-alias->name alias) ver)
                     (code-point-fix cp)))
-    :enable name-alias-code-point
-    :use (:instance find-name-alias-when-member-equal
-                    (aliases (code-point-name-aliases cp ver))))
+    :enable (name-alias-code-point
+             find-name-alias-when-member-equal))
 
   ;; In the other direction.
 
