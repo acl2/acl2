@@ -13842,18 +13842,14 @@
           (OP :OP #xF3813
               :VEX '(:0F38 :128 :66 :W0)
               :FEAT '(:F16C :AVX))
-          (ARG :OP1 '(V X)
-               :OP2 '(W X)
-               :OP3 '(I B))
+          (ARG :OP1 '(V X) :OP2 '(W X))
           NIL
           '((:EX (CHK-EXC :TYPE-11 (:F16C :AVX)))))
     (INST "VCVTPH2PS"
           (OP :OP #xF3813
               :VEX '(:0F38 :256 :66 :W0)
               :FEAT '(:F16C :AVX))
-          (ARG :OP1 '(V X)
-               :OP2 '(W X)
-               :OP3 '(I B))
+          (ARG :OP1 '(V X) :OP2 '(W X))
           NIL
           '((:EX (CHK-EXC :TYPE-11 (:F16C :AVX)))))
     (INST "VPMOVUSDW"
