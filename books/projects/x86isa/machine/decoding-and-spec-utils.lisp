@@ -641,8 +641,10 @@ the @('fault') field instead.</li>
      See @(tsee segment-base-and-bounds) and @(tsee ea-to-la).
      </p>
      <p>
-     This check is made by @(tsee add-to-*sp),
-     on the stack pointer that it calculates.
+     This check is made by @(tsee add-to-*sp), in 32-bit mode only,
+     on the stack pointer that it calculates;
+     and by @(tsee x86-enter), in both modes,
+     on the stack pointer with which it ends.
      </p>"
     (case proc-mode
       (#.*64-bit-mode*
@@ -704,28 +706,41 @@ the @('fault') field instead.</li>
      while we use @(tsee n32) or @(tsee n16) for 32-bit and 16-bit addresses.
      </p>
      <p>
-     In 64-bit mode, we check whether the result is a canonical address;
-     in 32-bit mode, we check whether the result is within the segment limit:
+     In 64-bit mode, the result is not checked,
+     and thus it may be a non-canonical address.
+     What the processor checks, in general, is not the stack pointer,
+     but the addresses of the bytes that are read from or written to the stack:
+     an exception is caused by
+     a memory reference that is not in canonical form
+     (see Intel manual, Sep 2026, Volume 1, Section 3.3.7.1,
+     and e.g. the exceptions of RET in Volume 2).
+     For example, a POP of the 8 bytes that end at @('#x7fffffffffff')
+     succeeds, and leaves the non-canonical @('#x800000000000') in RSP.
+     The stack accesses are checked by
+     @(tsee rme-size), @(tsee wme-size), and similar functions,
+     and their errors are recorded by @(tsee stack-access-error).
+     The stack pointer itself is checked only where
+     an instruction calls for it: see @(tsee check-*sp).
+     </p>
+     <p>
+     In 32-bit mode, we check whether the result is within the segment limit:
      see @(tsee check-*sp).
-     If these checks are not satisfied,
+     If this check is not satisfied,
      this function returns an error flag (and 0 as new pointer),
      which causes the x86 model to stop execution with an error.
-     It is not clear whether these checks should be performed
+     It is not clear whether this check should be performed
      when the stack pointer is updated,
      or when the stack is eventually accessed through the updated pointer;
      the Intel and AMD manuals seem unclear in this respect.
-     But since the failure of these checks stops execution with an error,
+     But since the failure of this check stops execution with an error,
      and it is in a way always ``safe'' to stop execution with an error
      (in the sense that the model provides no guarantees when this happens),
-     for now we choose to perform these checks here.
+     for now we choose to perform this check here.
      </p>"
     (b* ((*sp+delta (the (signed-byte 65) (+ *sp delta))))
       (case proc-mode
         (#.*64-bit-mode*
-         (b* ((*sp+delta (i64 *sp+delta))
-              (flg (check-*sp proc-mode *sp+delta x86))
-              ((when flg) (mv flg 0)))
-           (mv nil *sp+delta)))
+         (mv nil (i64 *sp+delta)))
         (#.*compatibility-mode*
          (b* (((the (unsigned-byte 16) ss-attr)
                (seg-hidden-attri #.*ss* x86))
@@ -749,15 +764,11 @@ the @('fault') field instead.</li>
 
     (defrule mv-nth-0-of-add-to-*sp-when-64-bit-modep
       (equal (mv-nth 0 (add-to-*sp #.*64-bit-mode* *sp delta x86))
-             (if (canonical-address-p (i64 (+ *sp delta)))
-                 nil
-               (list :non-canonical-stack-address (i64 (+ *sp delta))))))
+             nil))
 
     (defrule mv-nth-1-of-add-to-*sp-when-64-bit-modep
       (equal (mv-nth 1 (add-to-*sp #.*64-bit-mode* *sp delta x86))
-             (if (canonical-address-p (i64 (+ *sp delta)))
-                 (i64 (+ *sp delta))
-               0)))
+             (i64 (+ *sp delta))))
 
     (defthm-unsigned-byte-p mv-nth-1-of-add-to-*sp-when-compatibility-modep
       :hyp (and (not (equal proc-mode #.*64-bit-mode*))
@@ -975,10 +986,9 @@ the @('fault') field instead.</li>
      so that the page fault can be delivered (see @(tsee handle-faults)).
      </p>
      <p>
-     The error flags that start with
-     @(':non-canonical-stack-address') and @(':out-of-segment-stack-address')
-     are returned by @(tsee add-to-*sp), not by a stack access.
-     They are handled here, as stack faults,
+     The error flag that starts with @(':out-of-segment-stack-address')
+     is returned by @(tsee add-to-*sp), in 32-bit mode, not by a stack access.
+     It is handled here, as a stack fault,
      because @(tsee x86-enter) merges
      the error flags of some of its calls of @(tsee add-to-*sp)
      with the error flags of its stack accesses.
@@ -987,7 +997,6 @@ the @('fault') field instead.</li>
                     (member-eq (car flg) '(:non-canonical-address
                                            :segment-limit-fail
                                            ;; from ADD-TO-*SP, via ENTER:
-                                           :non-canonical-stack-address
                                            :out-of-segment-stack-address)))
                (member-eq flg '(rml16 rml32 rml64 wml16 wml32 wml64)))
            (!!fault-fresh :ss 0 :stack-access flg)) ;; #SS(0)

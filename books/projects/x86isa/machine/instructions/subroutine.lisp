@@ -653,14 +653,6 @@
                                             check-alignment?
                                             x86)))
   :measure (nfix count)
-  :guard-hints (("Goal"
-                 :in-theory (e/d (rme-size-of-2-to-rme16
-                                  rme-size-of-4-to-rme32
-                                  rme-size-of-8-to-rme64)
-                                 ())
-                 :cases ((eql operand-size 2)
-                         (eql operand-size 4)
-                         (eql operand-size 8))))
 
   ///
 
@@ -829,17 +821,36 @@
                                            :check-canonicity t))
                ((when flg) (mv flg rsp x86)))
             (mv nil rsp x86))))
-       ;; The error flag may come from a stack access or from ADD-TO-*SP,
+       ;; The error flag may come from a stack access or,
+       ;; in 32-bit mode, from ADD-TO-*SP,
        ;; in X86-ENTER-COPY-NESTED-FRAME-POINTERS or in the code just above:
        ;; STACK-ACCESS-ERROR handles both kinds of error flags.
        ((when flg) (stack-access-error ctx flg x86))
 
        ;; Update the x86 state:
 
-       ;; Calculate rSP - AllocSize.
-       ;; We calculate the new rSP, but we write it a few lines below.
-       ;; We calculate this before writing to rBP because
-       ;; this calculation can cause a #SS fault,
+       ;; Calculate rSP - AllocSize, and check it.
+       ;; Nothing is read or written at this final value of the stack pointer,
+       ;; so we check it explicitly, via CHECK-*SP
+       ;; (in 32-bit mode, ADD-TO-*SP makes the same check).
+       ;; In the ENTER specification in Intel manual, Sep 2026, Volume 2A,
+       ;; the exceptions in 32-bit mode include #SS(0)
+       ;; "If the new value of the SP or ESP register
+       ;; is outside the stack segment limit".
+       ;; The exceptions in 64-bit mode include #SS(0)
+       ;; "If the stack address is in a non-canonical form",
+       ;; and the description says that the instruction
+       ;; "causes a page fault whenever a write using
+       ;; the final value of the stack pointer
+       ;; (within the current stack segment) would do so":
+       ;; we take this to mean that the final value of the stack pointer
+       ;; is used as the address of a memory reference,
+       ;; and thus must be canonical.
+       ;; (That page fault is not modeled here.)
+       ;; We calculate and check the new rSP here,
+       ;; but we write it a few lines below.
+       ;; We do this before writing to rBP because
+       ;; the check can cause a #SS fault,
        ;; and according to Intel manual, Jun 2026, Vol. 3, Section 7.5,
        ;; a fault must leave the processor state
        ;; in the same state as at the start of
@@ -847,6 +858,8 @@
        ;; Table 7-1 in Chapter 7 classifies #SS as a fault.
        ((mv flg (the (signed-byte 64) rsp))
         (add-to-*sp proc-mode rsp (- alloc-size) x86))
+       ((when flg) (!!fault-fresh :ss 0 :alloc-error flg)) ;; #SS(0)
+       (flg (check-*sp proc-mode rsp x86))
        ((when flg) (!!fault-fresh :ss 0 :alloc-error flg)) ;; #SS(0)
 
        ;; rBP := FrameTemp.
