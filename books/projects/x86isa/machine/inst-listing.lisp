@@ -11144,7 +11144,7 @@
           (OP :OP #xFD6
               :VEX '(:0F :128 :66 :WIG)
               :FEAT '(:AVX))
-          (ARG :OP1 '(V Q) :OP2 '(W Q))
+          (ARG :OP1 '(W Q) :OP2 '(V Q))
           NIL '((:EX (CHK-EXC :TYPE-4 (:AVX)))))
     (INST "VMOVQ"
           (OP :OP #xFD6
