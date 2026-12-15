@@ -9459,7 +9459,7 @@
           (OP :OP #xF7E
               :VEX '(:0F :128 :66 :W1)
               :FEAT '(:AVX))
-          (ARG :OP1 '(V Q) :OP2 '(W Q))
+          (ARG :OP1 '(E Y) :OP2 '(V Y))
           NIL '((:EX (CHK-EXC :TYPE-5 (:AVX)))))
     (INST "VMOVQ"
           (OP :OP #xF7E
