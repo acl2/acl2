@@ -15,14 +15,17 @@
 //! Usage: utf8 COUNT SEED > FILE
 //!
 //! The output is one ACL2 object, a list of COUNT cases, each of the form
-//! (UTF-8 bytes scalar-values).  The bytes are one to eight pieces drawn
-//! with a pseudo-random generator seeded with SEED, of the kinds of the
-//! UTF-8 cases of the script ../python-encodings.py: an ASCII byte, a
-//! trailing byte (80..BF), a byte that is never in UTF-8 (C0, C1, F5..FF),
-//! the first byte of a row of Table 3-7 of the Unicode Standard, a byte at
-//! an end of the range of the second byte of a row, or the encoding of a
-//! scalar value, whole or without its last bytes.  The program also says,
-//! on the standard error, how many of the byte sequences are ill-formed
+//! (UTF-8 bytes scalar-values offset length).  The bytes are one to eight
+//! pieces drawn with a pseudo-random generator seeded with SEED, of the
+//! kinds of the UTF-8 cases of the script ../python-encodings.py: an ASCII
+//! byte, a trailing byte (80..BF), a byte that is never in UTF-8 (C0, C1,
+//! F5..FF), the first byte of a row of Table 3-7 of the Unicode Standard, a
+//! byte at an end of the range of the second byte of a row, or the
+//! encoding of a scalar value, whole or without its last bytes.  The last
+//! two elements are what std::str::from_utf8 says of the first error:
+//! valid_up_to and error_len, with NIL for None; if there is no error, they
+//! are the length of the bytes and 0.  The program also says, on the
+//! standard error, how many of the byte sequences are ill-formed
 //! (std::str::from_utf8 fails on them).
 
 use std::env;
@@ -114,9 +117,17 @@ fn main() {
         for _ in 0..1 + rng.below(8) {
             piece(&mut rng, &mut bytes);
         }
-        if std::str::from_utf8(&bytes).is_err() {
-            ill_formed += 1;
-        }
+        let (offset, length) = match std::str::from_utf8(&bytes) {
+            Ok(_) => (bytes.len(), "0".to_string()),
+            Err(error) => {
+                ill_formed += 1;
+                let length = match error.error_len() {
+                    Some(n) => n.to_string(),
+                    None => "NIL".to_string(),
+                };
+                (error.valid_up_to(), length)
+            }
+        };
         let input = bytes
             .iter()
             .map(|b| b.to_string())
@@ -127,7 +138,8 @@ fn main() {
             .map(|c| (c as u32).to_string())
             .collect::<Vec<_>>()
             .join(" ");
-        writeln!(out, "(UTF-8 ({input}) ({output}))").unwrap();
+        writeln!(out, "(UTF-8 ({input}) ({output}) {offset} {length})")
+            .unwrap();
     }
     writeln!(out, ")").unwrap();
     eprintln!("utf8: {count} cases, {ill_formed} ill-formed");

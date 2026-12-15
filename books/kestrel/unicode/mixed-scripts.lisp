@@ -364,9 +364,7 @@
   (defrule not-script-set-empty-p-of-code-point-augmented-script-set
     (not (script-set-empty-p (code-point-augmented-script-set cp ver)))
     :enable (augment-script-extensions
-             script-set-empty-p)
-    :disable consp-of-code-point-script-extensions
-    :use consp-of-code-point-script-extensions))
+             script-set-empty-p)))
 
 ;;;;;;;;;;;;;;;;;;;;
 

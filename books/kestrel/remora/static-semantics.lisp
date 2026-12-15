@@ -18,6 +18,7 @@
 (include-book "ispace-equivalence-rewriting")
 (include-book "shape-ordering")
 (include-book "type-validity")
+(include-book "type-completion")
 (include-book "type-equivalence")
 (include-book "type-equivalence-derived-rules")
 (include-book "type-equivalence-normalizations")
@@ -48,6 +49,7 @@
                     ispace-equivalence-rewriting
                     shape-ordering
                     type-validity
+                    type-completion
                     type-equivalence
                     type-equivalence-derived-rules
                     type-equivalence-normalizations

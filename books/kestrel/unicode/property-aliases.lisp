@@ -170,13 +170,8 @@
              (equal (symbolic-value-loose-key x)
                     (symbolic-value-loose-key y)))
     :rule-classes nil
-    :enable symbolic-value-key
-    :use ((:instance acl2::coerce-inverse-1
-                     (x (symbolic-value-key-chars
-                         (coerce (acl2::str-fix x) 'list))))
-          (:instance acl2::coerce-inverse-1
-                     (x (symbolic-value-key-chars
-                         (coerce (acl2::str-fix y) 'list)))))))
+    :enable (symbolic-value-key
+             acl2::coerce-inverse-1)))
 
 ;;;;;;;;;;;;;;;;;;;;
 

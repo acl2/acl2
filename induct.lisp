@@ -2063,10 +2063,26 @@
                           (cond
                            ((null flg) nil)
                            (t (let ((mterm (eliminate-cdr-assoc-eq-safe formal-mterm)))
-                                (list formals
-                                      call
-                                      mterm
-                                      body)))))))))))))))))
+
+; The measure and body come from quoted LAMBDA objects, whose bodies have not
+; been checked to be terms.  Since we build an induction scheme from them, we
+; insist that the measure, the actuals of call, and the tests and actuals of
+; the recursive calls in body be logic-mode terms; the latter are all subterms
+; of the third term checked below.  Otherwise the scheme could contain, for
+; example, a malformed quote such as (QUOTE 5 6), which parts of the prover
+; read differently, or a LAMBDA application whose body has a free variable
+; that the induction substitution does not reach, and a false formula could be
+; proved.
+
+                                (and (logic-termp mterm wrld)
+                                     (logic-term-listp (fargs call) wrld)
+                                     (logic-termp (eliminate-cdr-assoc-eq-safe
+                                                   formal-body)
+                                                  wrld)
+                                     (list formals
+                                           call
+                                           mterm
+                                           body))))))))))))))))))
 
 (defun intrinsic-suggested-induction-cand1
   (induction-rune term formals quick-block-info justification machine xterm

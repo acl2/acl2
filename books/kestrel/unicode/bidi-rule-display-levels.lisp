@@ -526,9 +526,7 @@
 (defrulel take-of-append-of-repeat
   (implies (natp m)
            (equal (take m (append (acl2::repeat m x) y))
-                  (acl2::repeat m x)))
-  :use (:instance take-of-+-of-append-of-repeat (n 0))
-  :disable take-of-+-of-append-of-repeat)
+                  (acl2::repeat m x))))
 
 (defrulel nthcdr-of-append-of-repeat
   (implies (natp m)
@@ -1415,9 +1413,7 @@
 (defrulel not-code-point-bidi-bracket-when-mark
   (implies (bidi-mark-code-point-p cp ver)
            (not (code-point-bidi-bracket cp ver)))
-  :enable bidi-mark-code-point-p
-  :use code-point-bidi-class-when-code-point-bidi-bracket
-  :disable code-point-bidi-class-when-code-point-bidi-bracket)
+  :enable bidi-mark-code-point-p)
 
 (defrulel not-l-o-d-when-bracket
   (implies (code-point-bidi-bracket cp ver)
@@ -1547,10 +1543,7 @@
            bidi-cluster-weak-class
            bidi-cluster-digit-kind
            bidi-cluster-joins-p)
-  :disable (bidi-cluster-digit-kind-under-iff
-            code-point-bidi-class-when-code-point-bidi-bracket)
-  :use (:instance code-point-bidi-class-when-code-point-bidi-bracket
-                  (cp (car cluster))))
+  :disable bidi-cluster-digit-kind-under-iff)
 
 (defrulel bidi-cluster-digit-kind-when-not-letter-or-digit
   (implies (and (consp cluster)
@@ -2446,23 +2439,7 @@
                                        sos
                                        embedding))))
   :enable (bidi-n0-pair-normal-form
-           pair-fit)
-  :disable (refines-of-bidi-n0-set-pair
-            refines-transitive)
-  :use ((:instance refines-of-bidi-n0-set-pair
-                   (position 0)
-                   (pair x)
-                   (direction (bidi-class-right-to-left))
-                   (after nil))
-        (:instance refines-transitive
-                   (x w)
-                   (y cur)
-                   (z (bidi-n0-set-pair cur
-                                        (classes-of cps ver)
-                                        0
-                                        x
-                                        (bidi-class-right-to-left)
-                                        nil)))))
+           pair-fit))
 
 ; The later pairs.
 
@@ -2684,16 +2661,8 @@
                                              sos
                                              embedding))
                      (nthcdr e cur)))
-     :enable bidi-n0-pair-normal-form
-     :disable nthcdr-of-bidi-n0-set-pair
-     :use ((:instance nthcdr-of-bidi-n0-set-pair
-                      (k e)
-                      (originals (classes-of cps ver))
-                      (position 0)
-                      (pair x)
-                      (direction (bidi-class-right-to-left))
-                      (after nil))
-           pair-fit-forward))
+     :enable (bidi-n0-pair-normal-form
+              pair-fit-forward))
    (defrule lemma-when-not-strong
      (implies (and (w-ok w s)
                    (refines w cur)
@@ -3278,31 +3247,9 @@
                                          eos
                                          level)
                   (bidi-name-levels name ver)))
-  :enable bidi-resolve-sequence-of-name-in-steps
-  :disable (n0-of-name
-            strong-r-p-of-nth-before-bidi-name-end)
-  :use ((:instance n0-of-name
-                   (sos (bidi-class-left-to-right))
-                   (embedding (bidi-class-left-to-right)))
-        (:instance strong-r-p-of-nth-before-bidi-name-end
-                   (sos (bidi-class-left-to-right))
-                   (embedding (bidi-class-left-to-right)))
-        weak-classes-of-name
-        (:instance levels-of-name-given-n0
-                   (n0 (bidi-n0-pairs
-                        (bidi-clusters-weak-classes (bidi-clusters name ver)
-                                                    nil
-                                                    nil
-                                                    ver)
-                        (classes-of name ver)
-                        (bidi-bracket-pairs (classes-of name ver)
-                                            (roles-of name ver))
-                        (bidi-class-left-to-right)
-                        (bidi-class-left-to-right)))
-                   (sos (bidi-class-left-to-right))
-                   (eos (bidi-class-left-to-right))
-                   (embedding (bidi-class-left-to-right))
-                   (level 0))))
+  :enable (bidi-resolve-sequence-of-name-in-steps
+           weak-classes-of-name
+           levels-of-name-given-n0))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

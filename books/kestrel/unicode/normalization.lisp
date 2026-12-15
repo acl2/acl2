@@ -1188,12 +1188,10 @@
     (implies (composition first second ver)
              (starter-p (composition first second ver) ver))
     :enable composite-ok
-    :use ((:instance composite-ok-when-member-equal-of-composite-ok-listp
-                     (acl2::a (composition first second ver))
-                     (x (all-code-points))
-                     (ver (version-fix ver)))
-          decomposition-mapping-of-composition)
-    :disable decomposition-mapping-of-composition)
+    :use (:instance composite-ok-when-member-equal-of-composite-ok-listp
+                    (acl2::a (composition first second ver))
+                    (x (all-code-points))
+                    (ver (version-fix ver))))
 
   (defrulel canonical-combining-class-of-composition
     (implies (composition first second ver)

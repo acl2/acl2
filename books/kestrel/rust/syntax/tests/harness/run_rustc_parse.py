@@ -122,4 +122,5 @@ def main():
         run_file(a.tests, a.out, rustc, a.edition, a.jobs)
 
 
-main()
+if __name__ == '__main__':
+    main()

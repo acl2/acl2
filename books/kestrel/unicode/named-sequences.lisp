@@ -457,22 +457,14 @@
              (equal (named-sequence-name
                      (named-sequence-code-points name ver) ver)
                     (acl2::str-fix name)))
-    :enable named-sequence-code-points
-    :disable named-sequence-name-when-member
-    :use (:instance named-sequence-name-when-member
-                    (sequence (find-named-sequence
-                               name (named-sequence-table ver)))))
+    :enable named-sequence-code-points)
 
   (defrule named-sequence-code-points-of-named-sequence-name
     (implies (not (equal (named-sequence-name cps ver) ""))
              (equal (named-sequence-code-points
                      (named-sequence-name cps ver) ver)
                     (code-point-list-fix cps)))
-    :enable named-sequence-name
-    :disable named-sequence-code-points-when-member
-    :use (:instance named-sequence-code-points-when-member
-                    (sequence (find-named-sequence-by-code-points
-                               cps (named-sequence-table ver)))))
+    :enable named-sequence-name)
 
   (defrule len-of-named-sequence-code-points
     (implies (named-sequence-code-points name ver)

@@ -62,6 +62,7 @@
 (include-book "normalization-across-versions")
 (include-book "decomposition-constraints")
 (include-book "expansion-factors")
+(include-book "nfc-text-expansion")
 (include-book "identifier-closure")
 (include-book "identifier-syntax")
 (include-book "identifier-profiles")
@@ -76,6 +77,7 @@
 (include-book "utf-16")
 (include-book "utf-32")
 (include-book "encoding-schemes")
+(include-book "encoding-form-conversions")
 (include-book "binary-order")
 (include-book "property-relations")
 (include-book "identifier-status-normalization")
@@ -192,6 +194,7 @@
 (include-book "case-sensitive")
 (include-book "segment-starter")
 (include-book "normalization-form-inert")
+(include-book "normalization-stable")
 (include-book "icu-case-conversions")
 (include-book "property-aliases")
 (include-book "coverage")
@@ -255,6 +258,20 @@
       and that it is the decoder of @('[books]/unicode')
       on well-formed byte sequences:
       see @(see utf-8-substitution).")
+    (xdoc::li
+     "The conversions between UTF-8, UTF-16 and UTF-32,
+      of two kinds:
+      one replaces what is not well-formed by U+FFFD,
+      and the other stops at the first part that is not well-formed,
+      whose offset other functions give,
+      with the proofs that the code units before that offset
+      are the longest prefix that is well-formed;
+      between UTF-8 and UTF-16,
+      the code units of each character are computed
+      from those of the other form;
+      with the proofs that each conversion
+      gives what decoding and then encoding gives:
+      see @(see encoding-form-conversions).")
     (xdoc::li
      "The @('General_Category') property,
       which says whether a code point is a letter, a mark, a number,
@@ -378,9 +395,13 @@
       of the decomposition mappings and of the combining classes:
       see @(see decomposition-constraints).")
     (xdoc::li
-     "How much longer case folding and each normalization form
-      can make a text, in code points, in UTF-8 and in UTF-16:
-      see @(see expansion-factors).")
+     "How much longer case folding can make a text,
+      and each normalization form a code point,
+      in code points, in UTF-8 and in UTF-16:
+      see @(see expansion-factors);
+      and the proof that Normalization Form C
+      makes no text more than three times as long:
+      see @(see nfc-text-expansion).")
     (xdoc::li
      "Canonical equivalence and compatibility equivalence,
       which are defined by the normalization forms:
@@ -406,6 +427,10 @@
       and across which they do not reach,
       which is what a language needs to know about its delimiters:
       see @(see normalization-inert-code-points);
+      the code points that are stable under each form,
+      which are exactly those that are inert under it
+      in the sense of [ICU]:
+      see @(see normalization-stable-code-points);
       and where certain code points of a normalized text come from:
       see @(see normalization-members).")
     (xdoc::li
@@ -1146,7 +1171,13 @@
       for @(tsee nfd-inert-p), @(tsee nfc-inert-p),
       @(tsee nfkd-inert-p) and @(tsee nfkc-inert-p),
       which loads @('normalization-inert'), @('quick-check'),
-      @('quick-check-theorems') and @('quick-check-algorithm-theorems').")
+      @('quick-check-theorems') and @('quick-check-algorithm-theorems');
+      @('kestrel/unicode/normalization-stable')
+      for @(tsee nfd-stable-p), @(tsee nfc-stable-p),
+      @(tsee nfkd-stable-p) and @(tsee nfkc-stable-p),
+      with the theorems that they hold
+      of the code points that are inert under the forms,
+      which loads @('normalization-form-inert').")
     (xdoc::li
      "@('kestrel/unicode/joining-type')
       for @(tsee code-point-joining-type);
@@ -1474,7 +1505,11 @@
       None of the three loads a table.
       @('kestrel/unicode/binary-order')
       for the theorems about the order of encoded strings,
-      which loads @('utf-8'), @('utf-16') and @('utf-32').")
+      which loads @('utf-8'), @('utf-16') and @('utf-32').
+      @('kestrel/unicode/encoding-form-conversions')
+      for the conversions between UTF-8, UTF-16 and UTF-32,
+      which loads @('utf-8-substitution'), @('utf-16') and @('utf-32'),
+      and no table.")
     (xdoc::li
      "@('kestrel/unicode/property-relations') for the theorems
       that relate properties to each other.
@@ -1742,6 +1777,7 @@
                     utf-16
                     utf-32
                     encoding-schemes
+                    encoding-form-conversions
                     binary-order
                     versions
                     xid

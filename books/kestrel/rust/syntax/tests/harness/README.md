@@ -272,7 +272,14 @@ which the component `rustc-dev` installs with the toolchain:
 
 The first command writes the book, which is then certified;
 the book is not edited by hand.
-The second compares the fixtypes with the declarations of the driver,
+The same script writes the book of the operations on these fixtypes,
+a witness of each product and sum, and the erasure of spans,
+modulo which our trees, mapped to rustc's shape, are compared with rustc's:
+
+    python3 gen_rustc_ast.py $COMPILER --operations > ../../rustc-abstract-syntax-operations.lisp
+
+The second command above compares the fixtypes
+with the declarations of the driver,
 which the Rust compiler checks against the definitions of rustc's types:
 it prints
 `136 structs and enums compared with the driver's declarations: 0 problems`.
@@ -296,15 +303,24 @@ or the variant with its arguments),
 that each field that the fixtypes leave out
 has the value that it always has,
 and reports a variant that the fixtypes leave out.
+Each value is then checked against the tree that it was made from,
+by `rustc-make-self-agrees-on` in `rustc-tree.lisp`:
+`fty::defmake-self` writes the value as the constructor forms
+that build it, such as `(make-rustc-expr-kind-method-call :a0 ...)`,
+and these have, name for name, the structs, fields, and variants
+of the tree, through the tables of rustc's spelling of the names.
+That check does not use the functions of the conversion,
+which the same script generates.
 In ACL2 (a few seconds for each edition):
 
     (rust$::rv-go-rustc-conversion "/data/trees-2021" state)
     (rust$::rv-go-rustc-conversion "/data/trees-2024" state)
 
 This returns the number of source texts, the number of trees turned
-into values, and, for each tree that is not, the id of its source text
-with the error: the places on the way to what is wrong,
-from the outside in, then what it is.
+into values that pass the check, and, for each tree that does not,
+the id of its source text with the error: the places on the way
+to what is wrong, from the outside in, then what it is
+(after `:make-self` for a value that differs from its tree).
 In both editions one tree is not:
 `file:286`, a file of the crate smallvec with `default fn`,
 the syntax of the unstable feature specialization,
@@ -315,6 +331,105 @@ In the edition 2021 the result is
     (495 494 (("file:286" ("Crate.items" 1 "Item<ItemKind>.kind" "ItemKind::Impl.a0" "Impl.items" 0 "Item<AssocItemKind>.kind" "AssocItemKind::Fn.a0" "Fn.defaultness" :LEFT-OUT-VARIANT "Defaultness" "Default"))))
 
 and in the edition 2024 the same with 492.
+
+Our trees are compared with rustc's on the short inputs of the parser
+that both parsers accept (see "Parsing" above, whose results it reads).
+`rustc_ast.py batches` puts the inputs of one place, each in the item
+of its probe, 200 to a source text,
+and `rustc_ast.py trees` runs rustc and the driver on those texts:
+
+    python3 rustc_ast.py batches $DATA/parse-tests $DATA/probes-type-2021 --rustc-results $DATA/parse-rustc-1.87.0-2021 --acl2-results $DATA/parse-acl2-2021.lsp --place type
+    python3 rustc_ast.py trees $DATA/probes-type-2021/files.json $DATA/probes-type-2021/trees --driver $DATA/rustc-ast-driver-target/release/rustc-ast-driver --edition 2021 --jobs 8
+
+and the same for the other places (`type-no-bounds`, `generic-params`,
+`where-clause`, `pattern`, `pattern-no-top-alt`, `expression`,
+`statements`, `items`, `trait-items`, `impl-items`, `extern-items`)
+and for the edition 2024.
+`batches` writes the source texts (`files.json`)
+and, for ACL2, the inputs of each text in order (`probes.lsp`).
+The two outputs of rustc's tree of these texts are checked and converted
+as those of the whole files are, by `rv-go-rustc-trees`
+and `rv-go-rustc-conversion` on the directory `trees`.
+Then, in ACL2 (about a second for each place and edition):
+
+    (rust$::rv-go-rustc-probes "/data/probes-type-2021" (rust::edition-2021) state)
+
+For each input, this parses it, maps our tree to rustc's shape
+(see `../../rustc-abstract-syntax-mapping.lisp`),
+and compares the result, modulo node information,
+with the tree of the input in rustc's tree of its item.
+It returns the number of inputs,
+the number on which the two trees are the same,
+the errors of the mapping, each with the number of inputs that have it
+(constructs whose mapping is not written yet),
+and the inputs on which something else is wrong, with what it is
+(`:differ` if the two trees differ).
+On every input, in both editions, the two trees are the same:
+
+| Place | 2021 | 2024 |
+|---|---|---|
+| `type` | 8,788 | 8,738 |
+| `type-no-bounds` | 6,715 | 6,671 |
+| `generic-params` | 1,340 | 1,287 |
+| `where-clause` | 2,045 | 2,008 |
+| `pattern` | 1,716 | 1,711 |
+| `pattern-no-top-alt` | 1,565 | 1,560 |
+| `expression` | 8,207 | 8,162 |
+| `statements` | 11,265 | 11,247 |
+| `items` | 2,496 | 2,428 |
+| `trait-items` | 192 | 184 |
+| `impl-items` | 192 | 184 |
+| `extern-items` | 113 | 110 |
+| all | 44,634 | 44,290 |
+
+These are all the inputs that both parsers accept.
+
+The whole files are compared in the same way, each as a crate,
+on the directories of their trees (above):
+
+    (rust$::rv-go-rustc-files "/data/trees-2021" (rust::edition-2021) state)
+    (rust$::rv-go-rustc-files "/data/trees-2024" (rust::edition-2024) state)
+
+This parses the text of each file that rustc parses,
+maps our crate to rustc's shape,
+and compares it, modulo node information,
+with the crate that the driver wrote, converted.
+It returns the number of files, the number on which the two crates
+are the same, and each other file with what is wrong:
+`(495 494 (("file:286" :PARSE)))` in the edition 2021
+and `(495 492 (("file:286" :PARSE)))` in the edition 2024,
+where rustc rejects two of the files;
+`file:286` has `default fn`, which we reject.
+`(rust$::rv-rustc-file-crates "/data/trees-2021/DIR" (rust::edition-2021) state)`
+gives the two crates of the file in the directory `DIR`.
+
+The spans of the whole files are compared too,
+on the same directories:
+
+    (rust$::rv-go-rustc-spans "/data/trees-2021" (rust::edition-2021) state)
+
+For each file whose two crates are the same modulo node information,
+this maps our crate to rustc's shape with the spans that rustc's parser
+gives it (see `../../rustc-abstract-syntax-spans.lisp`),
+lists the spans of each crate in order
+(see `../../rustc-abstract-syntax-operations.lisp`),
+turns rustc's offsets of bytes into offsets of code points,
+and compares the spans one by one.
+It returns the number of files, the number compared,
+the number of rustc's spans that ours has the same,
+the number that ours has otherwise,
+the number where ours is `:none` (not computed),
+and each file where a span differs, or that is not compared.
+An empty span at the very start of a file is rustc's dummy span,
+which rustc-ast-driver writes as no span;
+the comparison takes ours there as no span too.
+The results, in the edition 2021 and 2024:
+`(495 494 324328 0 0 (("file:286" :PARSE)))`
+and `(495 492 322586 0 0 (("file:286" :PARSE)))`:
+every span of rustc's trees is computed, and is rustc's.
+
+`(rust$::rv-rustc-probe-trees "/data/probes-type-2021" "ID" (rust::edition-2021) state)`
+gives the two trees of the input with the id `ID`, to see how they differ.
 
 `rustc_ast.py` also has a census:
 
@@ -760,7 +875,7 @@ and, in an extern block, a type.
 | `run_rustc.py` | Runs inputs through rustc |
 | `to_acl2.py` | Converts inputs to code-point lists for ACL2 |
 | `input_format.py` | Whole files for the input layer: generates them, runs them through rustc, and compares |
-| `driver.lisp` | Runs inputs through the ACL2 input layer, lexer, tokenizer, token-tree builder, parser, and printers |
+| `driver.lisp` | Runs inputs through the ACL2 input layer, lexer, tokenizer, token-tree builder, parser, and printers; checks rustc's syntax tree, and compares our trees, mapped to rustc's shape, with it |
 | `compare.py` | Compares the results on short inputs |
 | `gen_parse_tests.py` | Generates the inputs of the parser, by category |
 | `run_rustc_parse.py` | Runs the inputs of the parser through rustc |
@@ -772,8 +887,8 @@ and, in an extern block, a type.
 | `rustc-lexer-driver/` | Runs the short inputs and the whole files through rustc's lexer, giving the kind and the boundaries of each token |
 | `compare_kinds.py` | Compares the kinds and the boundaries of the ACL2 lexemes with those of the tokens of rustc's lexer |
 | `rustc-ast-driver/` | Writes the syntax tree of rustc's parser as an S-expression, without rustc's debug code |
-| `rustc_ast.py` | Runs rustc and `rustc-ast-driver` on source texts, and reads the syntax tree that rustc prints; counts the kinds of its nodes over a set of files |
-| `rustc-tree.lisp` | The two outputs of rustc's syntax tree in ACL2: the debug output printed back, and the agreement of the two |
-| `gen_rustc_ast.py` | Generates the fixtypes that mirror rustc's syntax tree from rustc's sources, and the conversion to them; compares them with the declarations of `rustc-ast-driver` |
+| `rustc_ast.py` | Runs rustc and `rustc-ast-driver` on source texts, and reads the syntax tree that rustc prints; counts the kinds of its nodes over a set of files; puts the short inputs of the parser many to a source text, for the comparison of our trees with rustc's |
+| `rustc-tree.lisp` | The two outputs of rustc's syntax tree in ACL2: the debug output printed back, and the agreement of the two; and the check of the conversion with `fty::defmake-self` |
+| `gen_rustc_ast.py` | Generates the fixtypes that mirror rustc's syntax tree from rustc's sources, the operations on them (witnesses, erasure of spans), and the conversion to them; compares them with the declarations of `rustc-ast-driver` |
 | `rustc-tree-to-ast.lisp` | Generated: the conversion of the tree that `rustc-ast-driver` writes into a value of the fixtypes that mirror rustc's syntax tree |
 | `keywords.py` | Compares the keywords of the ACL2 tokenizer with rustc's table of symbols and with rustc |

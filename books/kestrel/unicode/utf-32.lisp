@@ -715,3 +715,86 @@
 
 (verify-guards utf-32-substitute-maximal-subparts
   :hints (("Goal" :in-theory (enable nfix utf-32-unconvertible-p-alt-def))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruledl nthcdr-of-plus-1
+  (implies (natp n)
+           (equal (nthcdr (+ 1 n) x)
+                  (cdr (nthcdr n x))))
+  :expand ((nthcdr (+ 1 n) x))
+  :enable fix)
+
+(defruledl take-when-posp
+  (implies (posp n)
+           (equal (take n x)
+                  (cons (car x) (take (- n 1) (cdr x)))))
+  :enable take)
+
+(local
+ (defun utf-32-error-offset-induct (units k)
+   (declare (xargs :verify-guards nil))
+   (if (or (endp units)
+           (not (scalar-value-p (acl2::ubyte32-fix (car units)))))
+       (list units k)
+     (utf-32-error-offset-induct (cdr units) (- k 1)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define utf-32-error-offset ((units acl2::ubyte32-listp))
+  :returns (offset natp :rule-classes (:rewrite :type-prescription))
+  :parents (utf-32-substitution)
+  :short "The offset of the first error in a UTF-32 code unit sequence,
+          or its length if there is none."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the offset of the first code unit that is not a scalar value,
+     where a conversion that treats ill-formed code units as an error
+     [Unicode, D93, C10] stops.
+     If the code units are well-formed, it is their length.
+     The theorems below say the same as those of
+     @(tsee utf-8-error-offset) and @(tsee utf-16-error-offset)."))
+  (if (or (endp units)
+          (not (scalar-value-p (acl2::ubyte32-fix (car units)))))
+      0
+    (+ 1 (utf-32-error-offset (cdr units))))
+  :hooks ((:fix :hints (("Goal"
+                         :induct (utf-32-error-offset units)
+                         :in-theory (enable utf-32-error-offset
+                                            acl2::ubyte32-list-fix)))))
+
+  ///
+
+  (defrule utf-32-error-offset-upper-bound
+    (<= (utf-32-error-offset units) (len units))
+    :rule-classes :linear
+    :induct (utf-32-error-offset units)
+    :enable len)
+
+  (defrule utf-32-well-formed-p-of-take-of-utf-32-error-offset
+    (utf-32-well-formed-p (take (utf-32-error-offset units) units))
+    :induct (utf-32-error-offset units)
+    :enable (utf-32-well-formed-p take-when-posp fix))
+
+  (defrule utf-32-well-formed-p-of-take-past-utf-32-error-offset
+    (implies (and (natp k)
+                  (< (utf-32-error-offset units) k)
+                  (<= k (len units)))
+             (not (utf-32-well-formed-p (take k units))))
+    :induct (utf-32-error-offset-induct units k)
+    :enable (utf-32-well-formed-p take-when-posp fix len natp))
+
+  (defrule equal-of-utf-32-error-offset-and-len
+    (equal (equal (utf-32-error-offset units) (len units))
+           (utf-32-well-formed-p units))
+    :induct (utf-32-error-offset units)
+    :enable (utf-32-well-formed-p len))
+
+  (defrule utf-32-unconvertible-p-of-nthcdr-of-utf-32-error-offset
+    (implies (acl2::ubyte32-listp units)
+             (utf-32-unconvertible-p
+              (nthcdr (utf-32-error-offset units) units)))
+    :induct (utf-32-error-offset units)
+    :enable (utf-32-unconvertible-p-alt-def nthcdr-of-plus-1))
+)

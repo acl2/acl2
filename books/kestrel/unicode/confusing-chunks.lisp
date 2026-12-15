@@ -594,15 +594,8 @@
                   (not (equal (writing-system-kind system) :script)))
              (not (script-set-within-scripts-p set scripts)))
     :enable (script-set-within-scripts-p
-             script-set-in)
-    :disable member-equal-of-scripts-to-writing-systems-when-not-script
-    :use ((:instance
-           member-equal-of-scripts-to-writing-systems-when-not-script
-           (system (writing-system-fix system)))
-          (:instance acl2::subsetp-member
-                     (acl2::a (writing-system-fix system))
-                     (acl2::x (script-set-of->members set))
-                     (acl2::y (scripts-to-writing-systems scripts)))))
+             script-set-in
+             acl2::subsetp-member))
 
   (defrule not-chunk-script-witness-p-when-writing-system-in-resolved-script-set
     (implies (and (script-set-in system (resolved-script-set y ver))

@@ -393,6 +393,7 @@ validated.
 | `decomposition-type` | `Decomposition_Type` (`code-point-decomposition-type`), from `extracted/DerivedDecompositionType.txt`, with the proofs that the type is `None` exactly when the code point has no decomposition mapping and `Canonical` exactly when the mapping is canonical, and that the type and the mapping of an assigned code point are the same in every later version. |
 | `decomposition-constraints` | The proofs of four rows of the table of Property Value Stability: the decomposition mappings and the full decompositions are in canonical order; a canonical mapping has one or two code points; the second of two has no canonical mapping; the first of two is a starter, but for U+0344, U+0F73, U+0F75 and U+0F81; and a code point whose combining class is not 0 has the `General_Category` `Mn` or `Mc`. |
 | `expansion-factors` | The number of code units of a code point and of a list in UTF-8 and in UTF-16 (`utf-8-length`, `utf-8-list-length`, `utf-16-length`, `utf-16-list-length`), proved to be the lengths of what the encoders give.  The proof that case folding makes no list more than three times as long, in code points, in UTF-8 and in UTF-16.  The proof, for each code point alone, of how much longer each normalization form can make it: 3 times for NFC in the three encoding forms; for NFD, 4 code points, 3 times in UTF-8 and 4 times in UTF-16; for NFKC and NFKD, 18 code points, 11 times in UTF-8 and 18 times in UTF-16; with a code point that reaches each factor. |
+| `nfc-text-expansion` | The proof that NFC makes no list more than three times as long, in code points, in UTF-8 and in UTF-16 (`len-of-nfc-upper-bound`, `utf-8-list-length-of-nfc-upper-bound`, `utf-16-list-length-of-nfc-upper-bound`): composition never makes two code points longer, the canonical decomposition of a code point is at most three times as long except for 36 Greek code points, and for those NFC always composes the vowel of the decomposition with the first mark. |
 | `compositions` | `Full_Composition_Exclusion`, and the pairs that compose. |
 | `composition-exclusions` | `Composition_Exclusion` (`composition-exclusion-p`), from `CompositionExclusions.txt`, and the proof that `Full_Composition_Exclusion` is what UAX #44, Section 5.1, derives it from: the code points of `Composition_Exclusion`, the singleton decompositions (`singleton-decomposition-p`) and the non-starter decompositions (`non-starter-decomposition-p`) (`full-composition-exclusion-p-in-terms-of-composition-exclusion-p`).  The non-starter decompositions are those of U+0344, U+0F73, U+0F75 and U+0F81, and a code point of `Composition_Exclusion` is a starter whose canonical decomposition mapping has two code points, the first of which is a starter.  Checked on every code point, for each version. |
 | `normalization` | The canonical ordering and composition algorithms; `nfd`, `nfc`, `nfkd`, `nfkc`; `nfd-memberp`, `nfc-memberp`, `nfkd-memberp`, `nfkc-memberp`; `canonical-equivalent-p`, `compatibility-equivalent-p`.  The proof that canonical composition keeps a list in canonical order, so that text in any of the four forms is in canonical order. |
@@ -400,6 +401,7 @@ validated.
 | `normalization-inert` | `normalization-inert-p`: a starter with no decomposition that composes with nothing.  The proof that each of the four forms normalizes separately what is before and what is after such a code point, and leaves it as it is.  Which ASCII code points are inert; `Pattern_White_Space` code points are. |
 | `segment-starter` | The property `Segment_Starter` of ICU (`segment-starter-p`): the starters that no canonical decomposition has after its first code point (`decomposition-trailer-p`, with a witness for each such code point, `decomposition-trailer-witness`).  The proofs that the set of those code points is exact, and that a segment starter does not compose with a code point before it. |
 | `normalization-form-inert` | The properties `NFD_Inert`, `NFC_Inert`, `NFKD_Inert` and `NFKC_Inert` of ICU (`nfd-inert-p`, `nfc-inert-p`, `nfkd-inert-p`, `nfkc-inert-p`).  The proofs that NFD and NFKD normalize separately what is before and what is after a code point that is inert under them, and leave it as it is; that NFC and NFKC normalize separately what is before a code point that is inert under them; that NFC does the same as NFD around a code point that is inert under both; and that the code points that are inert under NFKD and NFKC are those of `normalization-inert-p`. |
+| `normalization-stable` | The code points that are stable under each normalization form (UAX #15, Section 9.1: `nfd-stable-p`, `nfc-stable-p`, `nfkd-stable-p`, `nfkc-stable-p`), defined with quantifiers: the form leaves the code point as it is, and normalizes the text before it and the text after it apart.  The proofs that NFC and NFKC normalize separately what is after a code point that is inert under them and leave it as it is, and that the code points that are stable under a form are exactly those that are inert under it. |
 | `normalization-members` | Which code points can occur in a normalization form of a list: for an inert ASCII code point, exactly when it occurs in NFD and in NFC; and the proof that NFC brings in no ASCII code point, with three exceptions. |
 | `normalization-substrings` | The proof that every part of a list in one of the four forms is in that form (UAX #15, Section 1.4, calls this closed under substringing): for two lists one after the other, for the first code points of a list (`take`), and for the rest of it (`nthcdr`). |
 | `stream-safe` | The Stream-Safe Text Format (`stream-safe-p`) and the Stream-Safe Text Process (`stream-safe-process`) of UAX #15, with the proof that the process gives text in the format, leaves text in the format unchanged, and keeps text in each of the four normalization forms in its form, and that normalizing does not change whether text is in the format. |
@@ -416,10 +418,11 @@ validated.
 | `quick-check-algorithm` | The quick check of a list of code points, which is the algorithm `quickCheck` of UAX #15, Section 9: it goes through the list once and answers Yes, No or Maybe.  `nfd-quick-check-of-list`, `nfc-quick-check-of-list`, `nfkd-quick-check-of-list`, `nfkc-quick-check-of-list`.  It does not load the normalization functions. |
 | `quick-check-algorithm-theorems` | The proof that the answers Yes and No of the quick check are right.  For NFD and NFKD the answer is Yes if the list is in the form and No if it is not.  For NFC and NFKC, a list for which the answer is Yes is in the form, and a list for which the answer is No is not.  What the values Yes and No of `NFC_Quick_Check` and `NFKC_Quick_Check` say about a code point. |
 | `utf-8` | Theorems connecting scalar values to the verified UTF-8 codec of `[books]/unicode`. |
-| `utf-8-substitution` | The decoding of UTF-8 with U+FFFD: `utf-8-decode`, with tail-recursive executable code, and `utf-8-well-formed-p`, which go through the bytes by the rows of Table 3-7 of the Standard (`utf-8-matched-length`, `utf-8-complete-p`) and take the scalar value of a whole row from the decoder of `[books]/unicode`.  The proofs that a byte sequence is well-formed exactly when it is the encoding of a list of scalar values by the encoder of `[books]/unicode` (`utf-8-encoded-p`, defined with a quantifier), that decoding undoes that encoding and that encoding undoes the decoding of a well-formed sequence, that the decoder of `[books]/unicode` gives what `utf-8-decode` gives on a well-formed sequence and fails on the others, and that `utf-8-decode` does the U+FFFD Substitution of Maximal Subparts of Section 3.9.6 of the Standard, whose definitions are formalized with quantifiers. |
+| `utf-8-substitution` | The decoding of UTF-8 with U+FFFD: `utf-8-decode`, with tail-recursive executable code, and `utf-8-well-formed-p`, which go through the bytes by the rows of Table 3-7 of the Standard (`utf-8-matched-length`, `utf-8-complete-p`) and take the scalar value of a whole row from the decoder of `[books]/unicode`.  The proofs that a byte sequence is well-formed exactly when it is the encoding of a list of scalar values by the encoder of `[books]/unicode` (`utf-8-encoded-p`, defined with a quantifier), that decoding undoes that encoding and that encoding undoes the decoding of a well-formed sequence, that the decoder of `[books]/unicode` gives what `utf-8-decode` gives on a well-formed sequence and fails on the others, and that `utf-8-decode` does the U+FFFD Substitution of Maximal Subparts of Section 3.9.6 of the Standard, whose definitions are formalized with quantifiers.  The offset of the first error (`utf-8-error-offset`), where a conversion that treats ill-formed bytes as an error stops, with the proofs that the bytes before it are the longest prefix that is well-formed and that it is an unconvertible offset. |
 | `utf-16` | The encoding form UTF-16: the code units of a scalar value as Table 3-5 of the Standard gives their bits (`utf-16-encode-scalar-value`, with `utf-16-high-surrogate` and `utf-16-low-surrogate`), with faster executable code proved equal to it; `utf-16-encode`, `utf-16-decode` and `utf-16-well-formed-p`, with tail-recursive executable code.  The proofs that a sequence of code units is well-formed exactly when it is the encoding of a list of scalar values (`utf-16-encoded-p`, defined with a quantifier), that decoding undoes encoding and encoding undoes the decoding of a well-formed sequence, so that the encoding is one-to-one, and that the decoder, which puts U+FFFD for each isolated surrogate, does the U+FFFD Substitution of Maximal Subparts of Section 3.9.6 of the Standard, whose definitions are formalized with quantifiers. |
-| `utf-32` | The encoding form UTF-32, with the same functions and theorems as `utf-16`; a code unit that is not a scalar value is ill-formed, and the decoder puts U+FFFD for it. |
+| `utf-32` | The encoding form UTF-32, with the same functions and theorems as `utf-16`; a code unit that is not a scalar value is ill-formed, and the decoder puts U+FFFD for it.  Both books have the offset of the first error, as `utf-8-substitution` does (`utf-16-error-offset`, `utf-32-error-offset`). |
 | `encoding-schemes` | The encoding schemes UTF-16BE, UTF-16LE, UTF-32BE and UTF-32LE (`utf-16-serialize`, `utf-16-deserialize`, `utf-32-serialize`, `utf-32-deserialize`, with the type `byte-order`), and the UTF-16 and UTF-32 encoding schemes, which read a byte order mark (`utf-16-scheme-deserialize`, `utf-32-scheme-deserialize`).  The proofs that deserializing undoes serializing, also after a byte order mark of either order, and, without a byte order mark, exactly when the first code unit does not look like one. |
+| `encoding-form-conversions` | The conversions between UTF-8, UTF-16 and UTF-32 of Section 3.9.4 of the Standard (D93): with U+FFFD for each maximal subpart (`utf-8-to-utf-16` and the five others), and treating an ill-formed sequence as an error (`utf-8-to-utf-16-strict` and the five others), which convert the code units before the first error.  Between UTF-8 and UTF-16, the code units of each character are computed from those of the other form with the bits of Tables 3-5 and 3-6 (`utf-8-minimal-subsequence-to-utf-16`, `utf-16-minimal-subsequence-to-utf-8`), proved right for every scalar value.  The proofs that each conversion gives what decoding and then encoding gives, and that a strict conversion gives what the other gives on a well-formed sequence. |
 | `binary-order` | The binary order of strings of the Standard, Section 5.17, which is `lexorder` on their code units: the proofs that UTF-8 (`acl2::ustring=>utf8`) and UTF-32 put lists of scalar values in the order of the lists (`lexorder-of-ustring=>utf8`, `lexorder-of-utf-32-encode`), and that UTF-16 does for lists with no code point above U+FFFF (`lexorder-of-utf-16-encode-when-below-10000`), with two lists that it puts in the other order (`lexorder-of-utf-16-encode-example`).  It loads no table. |
 | `ranges` | The fixtypes of ranges of code points and of lists of ranges, which represent the binary properties. |
 | `range-operations` | Union, intersection, difference and complement of sets of code points given as lists of ranges, each with the theorem that says which code points are in the result; the normal form of a list of ranges; the list of the code points of a list of ranges; the change of a list of ranges by the code points that lose and gain a property (`ranges-change`), with which the tables of later versions are computed. |
@@ -1182,8 +1185,11 @@ About scripts, bidirectional classes, emoji, digits and blocks:
   NFD the three numbers are 4, 3 and 4, and for NFKC and NFKD they are
   18, 11 and 18.  `case-folding-expansion-is-reached` and
   `normalization-expansion-is-reached` have a code point for each
-  number.  The bound for NFC is proved for one code point, not for a
-  list of several.
+  number.
+  `len-of-nfc-upper-bound`, `utf-8-list-length-of-nfc-upper-bound`,
+  `utf-16-list-length-of-nfc-upper-bound`: the NFC form of a list has at
+  most three times its code points, its bytes of UTF-8 and its code units
+  of UTF-16.
 - `len-of-block-ranges-upper-bound`: a block is one range.
   `block-ranges-of-later-version`: a block of a version is the same block
   in every later version.
@@ -1964,10 +1970,20 @@ point is inert under a normalization form):
   code point and the second list; and the same for NFKC.
   `nfc-of-append-of-cons-when-nfc-inert-p-and-nfd-inert-p`: when the
   code point is also inert under NFD, it stays as it is and the second
-  list is normalized separately, as for NFD.  For a code point that is
-  inert under NFC and has a decomposition (a precomposed character, or
-  a Hangul syllable with a trailing consonant), that last part is not
-  proved: the definition says it when one code point follows.
+  list is normalized separately, as for NFD.
+  `nfc-of-cons-when-nfc-inert-p`, `nfkc-of-cons-when-nfkc-inert-p`: the
+  NFC form of a code point that is inert under NFC followed by a list is
+  the code point followed by the NFC form of the list, also when the
+  code point has a decomposition (a precomposed character, or a Hangul
+  syllable with a trailing consonant); and the same for NFKC.
+- `nfd-stable-p-is-nfd-inert-p`, `nfc-stable-p-is-nfc-inert-p`,
+  `nfkd-stable-p-is-nfkd-inert-p`, `nfkc-stable-p-is-nfkc-inert-p`: the
+  code points that are stable under a form (UAX #15, Section 9.1), which
+  the form leaves as they are and around which it normalizes the text
+  apart, are exactly those that are inert under the form.
+  `normalization-stable-code-points-example`: U+0105 is stable under NFC
+  and not under NFD, and U+16D68 is not stable under NFC, though it is
+  not the second code point of any pair that composes.
 - `normalization-inert-p-in-terms-of-forms`: the code points that are
   inert under both NFKD and NFKC are those of `normalization-inert-p`,
   so that predicate, which is enough for all four forms, is also what
@@ -2457,6 +2473,26 @@ check them against the definitions:
   is unconvertible where the bytes do not start with a whole row of Table
   3-7, and the maximal subpart there is made of the bytes that match the
   start of a row, or of the first byte if none does.
+- `utf-8-well-formed-p-of-take-of-utf-8-error-offset`,
+  `utf-8-well-formed-p-of-take-past-utf-8-error-offset`: the bytes before
+  the offset of the first error are well-formed, and no longer prefix
+  is; `equal-of-utf-8-error-offset-and-len`: the offset is the length of
+  the bytes exactly when they are well-formed;
+  `utf-8-unconvertible-p-of-nthcdr-of-utf-8-error-offset`: the offset is
+  unconvertible (D93a).  The same for UTF-16 and UTF-32.
+- `utf-8-to-utf-16-is-utf-16-encode-of-utf-8-decode` and the five others:
+  each conversion between UTF-8, UTF-16 and UTF-32 gives what decoding
+  and then encoding gives (D93), with U+FFFD for each maximal subpart.
+  `utf-8-to-utf-16-strict-when-utf-8-well-formed-p` and the five others:
+  a conversion that treats ill-formed code units as an error gives the
+  same on well-formed code units.
+  `utf-8-minimal-subsequence-to-utf-16-of-uchar=>utf8`,
+  `utf-16-minimal-subsequence-to-utf-8-of-utf-16-encode-scalar-value`:
+  the code units of UTF-16 computed from the bytes of UTF-8 of a scalar
+  value, and the other way round, are those of its encoding.
+  `encoding-form-conversion-example`: the example of Table 3-4 of the
+  Standard in the three forms; `encoding-form-conversion-ill-formed-example`:
+  the bytes of Table 3-8, converted with U+FFFD and strictly.
 - `lexorder-of-ustring=>utf8`, `lexorder-of-utf-32-encode`: the UTF-8 and
   UTF-32 encodings of two lists of scalar values are in the order
   `lexorder` exactly when the lists are, which is the binary order of the
@@ -2551,6 +2587,7 @@ supported version, and nothing else of this library.
 | `named-sequence-code-points`, `loose-named-sequence-code-points`, `named-sequence-name`, `named-sequence-table`; the type `named-sequence` | `named-sequences` | `name-aliases`, and the books that it loads | `named-sequences`, and the tables of `name-aliases` |
 | `case-pair-p` | `case-pairs` | `case-mappings`, `general-category`, and the books that those load | the tables of those books |
 | `utf-8-length`, `utf-8-list-length`, `utf-16-length`, `utf-16-list-length`, and the theorems about how much longer case folding and normalization make a text | `expansion-factors` | `normalization`, `case-folding`, `utf-8`, `utf-16`, and the books that those load | the tables of those books |
+| The theorems that NFC makes no text more than three times as long | `nfc-text-expansion` | `expansion-factors`, `normalization-inert`, and the books that those load | the tables of those books |
 | The theorems about the form of the decomposition mappings and about the combining classes of marks | `decomposition-constraints` | `normalization`, `general-category`, and the books that those load | the tables of those books |
 | `identifier-allowed-p`, `code-point-identifier-types`, `identifier-type-ranges`; the type `identifier-type` | `identifier-status` | `code-points`, `versions`, `ranges`, `range-trees`, `runs`, `identifier-type-tables` | `identifier-status`, `identifier-type` |
 | The theorems that relate the identifier status and types to NFKC | `identifier-status-normalization` | `property-relations`, `quick-check-theorems`, and the books that those load | the tables of those books |
@@ -2651,6 +2688,7 @@ supported version, and nothing else of this library.
 | `case-sensitive-p`, `case-sensitive-witness`, `case-mapping-changes` | `case-sensitive` | `case-mappings`, `case-folding`, `lowercase`, and the books that those load | the tables of those books |
 | `segment-starter-p`, `decomposition-trailer-p`, `decomposition-trailer-witness` | `segment-starter` | `combining-classes`, `composing-pairs`, and the books that those load | the tables of those books |
 | `nfd-inert-p`, `nfc-inert-p`, `nfkd-inert-p`, `nfkc-inert-p`, and the theorems about normalization around a code point that is inert under a form | `normalization-form-inert` | `normalization-inert`, `quick-check`, `quick-check-theorems`, `quick-check-algorithm-theorems`, `range-operations`, and the books that those load | the tables of `normalization`, and `prop-list` |
+| `nfd-stable-p`, `nfc-stable-p`, `nfkd-stable-p`, `nfkc-stable-p`, and the theorems that they hold of the code points that are inert under the forms | `normalization-stable` | `normalization-form-inert`, and the books that it loads | the tables of those books |
 | `joining-controls-allowed-p`, `zwnj-rule-a1-p`, `zwnj-rule-a2-p`, `zwj-rule-b-p`, `contextj-p` | `joining-control-contexts` | `joining-type`, `general-category`, `combining-classes`, `indic-syllabic-category`, `scripts`, `normalization`, `identifier-status`, and the books that those load | the tables of those books |
 | `pattern-syntax-p` | `pattern-syntax` | `code-points`, `versions`, `ranges` | `prop-list` |
 | `default-ignorable-p`, `remove-default-ignorable` | `default-ignorable` | `code-points`, `versions`, `ranges` | `derived-core-properties` |
@@ -2683,6 +2721,7 @@ supported version, and nothing else of this library.
 | `utf-16-encode-scalar-value`, `utf-16-encode`, `utf-16-decode`, `utf-16-well-formed-p`, `utf-16-encoded-p`, and the definitions of Section 3.9.6 for UTF-16 | `utf-16` | `code-points` | none |
 | The same for UTF-32 | `utf-32` | `code-points` | none |
 | `utf-16-serialize`, `utf-16-deserialize`, `utf-16-scheme-deserialize`, the same for UTF-32; the type `byte-order` | `encoding-schemes` | `utf-16`, `utf-32` | none |
+| `utf-8-to-utf-16`, `utf-8-to-utf-16-strict` and the ten other conversions between UTF-8, UTF-16 and UTF-32 | `encoding-form-conversions` | `utf-8-substitution`, `utf-16`, `utf-32`, and the books that those load | none (`utf-8` loads the decoder of `[books]/unicode`) |
 | The theorems about the binary order of the encodings | `binary-order` | `utf-8`, `utf-16`, `utf-32` | none (`utf-8` loads the decoder of `[books]/unicode`) |
 | Theorems that relate properties to each other | `property-relations` | the books of all the properties that it relates, which are most of the library except normalization | the tables of those books |
 
@@ -2702,8 +2741,10 @@ the answers Yes and No are right;
 characters it rejects are defined by those properties; `utf-8` if it
 decodes its input with `[books]/unicode`, and `utf-8-substitution` if it
 decodes input that can be ill-formed, with U+FFFD; `utf-16` or `utf-32`
-if its text or its literals are made of UTF-16 or UTF-32 code units; and
-`encoding-schemes` if it reads them from bytes.  A front end for a language that
+if its text or its literals are made of UTF-16 or UTF-32 code units;
+`encoding-schemes` if it reads them from bytes; and
+`encoding-form-conversions` if it converts text from one encoding form to
+another.  A front end for a language that
 has escape sequences that denote a character by its name needs `names`,
 or `name-aliases` if an alias can be written for the name.
 A model of the regular expressions of a language typically needs
@@ -3560,6 +3601,20 @@ For example 19.0.0:
      NFD, NFKC or NFKD longer than the numbers of that section say,
      which the stability policies allow; they do not allow it for NFC.
      Then the numbers have to be raised.
+   - The check of `nfc-text-expansion` fails if two code points of the
+     new version compose to one that is longer than the two in UTF-8 or
+     in UTF-16, or if the canonical decomposition of a code point is more
+     than three times as long as the code point and is not a starter
+     that composes with the non-starter after it as in the 36 Greek code
+     points.  The stability policies promise the bound for NFC, not these
+     facts; the proof then has to follow another path.
+   - The check of `normalization-stable` fails if the decomposition of a
+     code point of the new version that is inert under NFC or NFKC is not
+     starters followed by non-starters in canonical order that compose
+     back to it, or if a non-starter could compose with what the starter
+     has become; or if none of the lists that it tries shows that a code
+     point that is not inert under a form is not stable under it.  Then
+     the proof or the lists have to be extended.
    - `bidi-mirrored-p-of-car-of-canonical-decomposition`, in
      `bidi-canonical-equivalence`, has a list of the six code points
      that have `Bidi_Mirrored` and whose canonical decompositions do
@@ -5581,7 +5636,23 @@ and 90,807 are ill-formed, `utf-8-decode` gives the code points that
 Python gives with the error handler `replace`, and that Rust gives.  Both
 put one U+FFFD for each maximal subpart, which is the U+FFFD Substitution
 of Maximal Subparts that `utf-8-decode` is proved to do.  The script
-writes these cases after those of the other four kinds.  To repeat all
+writes these cases after those of the other four kinds.
+
+The offsets of the first errors were compared on 2026-12-13 in the same
+way, with the same versions of Python and Rust.  For the cases of UTF-16,
+UTF-32 and UTF-8, the script also writes where Python, with the error
+handler `strict`, finds the first error (the attribute `start` of the
+exception `UnicodeDecodeError`) and how many code units it reports there
+(`end` minus `start`), and the crate writes what `std::str::from_utf8`
+reports (`valid_up_to` and `error_len`).  The book compares them with
+`utf-8-error-offset`, `utf-16-error-offset` and `utf-32-error-offset`,
+and with the length of the maximal subpart at that offset.  On the
+89,204, 91,738 and 90,639 ill-formed sequences of UTF-16, UTF-32 and
+UTF-8 of the script, and on the 90,807 ill-formed byte sequences of the
+crate, all agree.  Rust's `error_len` is `None` in 5,793 of those, and
+those are exactly the ones whose maximal subpart is the start of a row of
+Table 3-7 that the bytes end before; its documentation says that it is
+`None` when the end of the input was reached unexpectedly.  To repeat all
 this:
 
 ```
@@ -6939,7 +7010,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 4,160 topics.  The books of the
+With this, the library has about 4,190 topics.  The books of the
 bidirectional algorithm have some 385 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -6951,7 +7022,8 @@ fields, and 61 for the state machine and for the proof about the regular
 expressions), the books of the emoji
 sequences, of their qualification and of the variation sequences 47,
 the books of UTF-8,
-UTF-16, UTF-32 and the encoding schemes 83, the books of `Alphabetic`,
+UTF-16, UTF-32, the encoding schemes and the conversions between the
+encoding forms 108, the books of `Alphabetic`,
 `Lowercase`, `Uppercase`, `Cased`, `Case_Ignorable` and `Word_Break` 72,
 and the books of the case mappings, of the case conversions, of case
 folding with and without NFKC, of case detection, of caseless matching
@@ -7118,10 +7190,10 @@ The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 135
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.09
 seconds and allocates 61 MB.  Including `top` takes about 10 seconds, of
-which about 4 go to the data books, and the certificates of the 416 books
+which about 4 go to the data books, and the certificates of the 419 books
 of the library, the tests included, take about 73 MB.
 
-Certifying all the 416 books from scratch, the tests and the generated
+Certifying all the 419 books from scratch, the tests and the generated
 tables included, takes about fourteen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about fifteen to thirty seconds each: `nfkc-case-folding` (which checks
@@ -7129,10 +7201,13 @@ the derivations of the two mappings on every code point),
 `script-tables` (the type of the scripts is a tagged sum with 179 cases),
 `code-point-labels`, `names`, `quick-check-theorems`,
 `bidi-rule-display-levels`, `string-display-width` and
-`grapheme-clusters-normalization`.  `normalization-form-inert` takes
-about thirty-five seconds: it checks on every code point how the four
-inert properties relate, and for a Hangul syllable or a precomposed
-character that takes the NFC and NFKC forms of some 130 strings.
+`grapheme-clusters-normalization`.  `normalization-form-inert` and
+`normalization-stable` take about forty seconds each.  The first checks
+on every code point how the four inert properties relate, and for a
+Hangul syllable or a precomposed character that takes the NFC and NFKC
+forms of some 130 strings.  The second finds, for every code point that
+is not inert under a form, a short text in which the form changes the
+code point or reaches across it.
 
 ## License
 

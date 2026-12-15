@@ -27,12 +27,28 @@
 ;
 ;   (kind input scalar-values)
 ;
+; or
+;
+;   (kind input scalar-values offset length)
+;
 ; where kind is one of the symbols UTF-16, UTF-32, UTF-16-SCHEME,
 ; UTF-32-SCHEME and UTF-8, input is a list of code units (for the first two)
 ; or of bytes (for the others), and scalar-values is what the other
 ; implementation decodes from the input.  The function decodes the input
-; with this library (for the schemes, after deserializing the bytes)
-; and counts the cases where the result is the same,
+; with this library (for the schemes, after deserializing the bytes).
+; The second form, for the kinds UTF-16, UTF-32 and UTF-8, also has what
+; the other implementation says of the first error in the input:
+; its offset and the length of the maximal subpart there,
+; or the length of the input and 0 if there is no error.
+; The length may be NIL where the input ends
+; before a row of Table 3-7 of the Unicode Standard that it starts,
+; as the standard library of Rust says.
+; The function compares them with utf-8-error-offset,
+; utf-16-error-offset or utf-32-error-offset,
+; and with the length of the maximal subpart that
+; utf-8-maximal-subpart-length-when-unconvertible-p and the corresponding
+; theorems of UTF-16 and UTF-32 give.
+; The function counts the cases where everything is the same,
 ; and prints the others, up to ten of them.
 ;
 ; The function write-encodings writes four files in a directory:
@@ -51,6 +67,33 @@
     (utf-8 (utf-8-decode input))
     (otherwise :unknown-kind)))
 
+; The first error of the input: its offset, the length of the maximal
+; subpart there (or the length of the input and 0), and whether the input
+; ends before a row of Table 3-7 that the maximal subpart starts.
+
+(defun compare-encodings-first-error (kind input)
+  (b* ((offset (case kind
+                 (utf-16 (utf-16-error-offset input))
+                 (utf-32 (utf-32-error-offset input))
+                 (otherwise (utf-8-error-offset input))))
+       ((when (eql offset (len input))) (mv offset 0 nil))
+       ((unless (eq kind 'utf-8)) (mv offset 1 nil))
+       (rest (nthcdr offset input))
+       (length (utf-8-matched-length rest)))
+    (mv offset
+        length
+        (and (eql (+ offset length) (len input))
+             (< length (utf-8-row-length (car rest)))))))
+
+(defun compare-encodings-error-ok (case)
+  (b* (((unless (consp (cdddr case))) t)
+       ((mv offset length truncated)
+        (compare-encodings-first-error (first case) (second case))))
+    (and (equal (fourth case) offset)
+         (if (fifth case)
+             (equal (fifth case) length)
+           truncated))))
+
 (defun compare-encodings-cases (cases same different)
   (cond ((endp cases) (mv same different))
         (t (b* ((case (car cases))
@@ -58,14 +101,21 @@
                 (input (second case))
                 (theirs (third case))
                 (ours (compare-encodings-decode kind input)))
-             (if (equal ours theirs)
+             (if (and (equal ours theirs)
+                      (compare-encodings-error-ok case))
                  (compare-encodings-cases (cdr cases) (+ 1 same) different)
-               (prog2$
-                (and (< different 10)
-                     (cw "Different: ~x0 ~x1~%  here ~x2, there ~x3~%"
-                         kind input ours theirs))
-                (compare-encodings-cases (cdr cases)
-                                         same (+ 1 different))))))))
+               (b* (((mv offset length truncated)
+                     (if (consp (cdddr case))
+                         (compare-encodings-first-error kind input)
+                       (mv nil nil nil))))
+                 (prog2$
+                  (and (< different 10)
+                       (cw "Different: ~x0 ~x1~%  here ~x2 ~x3 ~x4 ~x5, ~
+                            there ~x6 ~x7 ~x8~%"
+                           kind input ours offset length truncated
+                           theirs (fourth case) (fifth case)))
+                  (compare-encodings-cases (cdr cases)
+                                           same (+ 1 different)))))))))
 
 ; Compare the cases of a file.  For example:
 ;   (compare-encodings "/tmp/encodings.lsp" state)

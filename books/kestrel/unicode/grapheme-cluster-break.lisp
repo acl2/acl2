@@ -318,11 +318,11 @@
   (defrulel hangul-break-ok-of-code-point
     (hangul-break-ok (code-point-fix cp) (version-fix ver))
     :disable hangul-break-ok-when-member-equal-of-hangul-break-ok-listp
-    :use (hangul-break-ok-listp-of-all-code-points
-          (:instance hangul-break-ok-when-member-equal-of-hangul-break-ok-listp
-                     (acl2::a (code-point-fix cp))
-                     (x (all-code-points))
-                     (ver (version-fix ver)))))
+    :enable hangul-break-ok-listp-of-all-code-points
+    :use (:instance hangul-break-ok-when-member-equal-of-hangul-break-ok-listp
+                    (acl2::a (code-point-fix cp))
+                    (x (all-code-points))
+                    (ver (version-fix ver))))
 
   (defrule code-point-grapheme-cluster-break-when-hangul-syllable-p
     (implies (hangul-syllable-p cp)

@@ -1480,9 +1480,7 @@
            window-before-ok
            window-after-ok
            nfix
-           len)
-  :use (:instance seg-window-when-consp-of-seg-inside (cps seg))
-  :disable seg-window-when-consp-of-seg-inside)
+           len))
 
 ; The classes of the window.
 

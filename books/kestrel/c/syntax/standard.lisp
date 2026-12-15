@@ -104,6 +104,7 @@
           s-char-list
           stringlit
           stringlit-list
+          stor-spec
           type-qual
           fun-spec
           exprs/decls/stmts
@@ -123,6 +124,7 @@
   ((simple-escape :percent nil)
    (unop :real nil)
    (unop :imag nil)
+   (stor-spec :thread nil)
    (type-qual :restrict (keyword-uscores-case
                          (type-qual-restrict->uscores type-qual) :none))
    (type-qual :volatile (keyword-uscores-case
@@ -173,6 +175,8 @@
    (expr :extension nil)
    (type-spec :signed (keyword-uscores-case
                        (type-spec-signed->uscores type-spec) :none))
+   (type-spec :complex (keyword-uscores-case
+                        (type-spec-complex->uscores type-spec) :none))
    (type-spec :int128 nil)
    (type-spec :locase-float128 nil)
    (type-spec :float16 nil)

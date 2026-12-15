@@ -361,11 +361,6 @@
     :enable (unqualified-emoji-p
              fully-qualified-emoji-p
              minimally-qualified-emoji-p)
-    :use ((:instance
-           qualified-emoji-character-p-when-emoji-characters-qualified-p)
-          (:instance emoji-p-of-car-when-emoji-sequence-p))
-    :disable (qualified-emoji-character-p-when-emoji-characters-qualified-p
-              emoji-p-of-car-when-emoji-sequence-p)
     :cases ((consp cps)))
 
   ;; Every RGI emoji is fully qualified.

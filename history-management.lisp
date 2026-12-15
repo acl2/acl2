@@ -18964,7 +18964,18 @@
 ; the top level.  However, we see no reason to make such a prohibition, so in
 ; Fall 2022 we removed that check.
 
-  (chk-table-guards-rec name alist ctx nil wrld ens state))
+; This function supports the :clear operation, which checks the table guard
+; only on the keys of the new alist.  But for badge-table, omitting the key
+; :badge-userfn-structure is equivalent to setting it to nil, which removes
+; all badges; so we check that too (see badge-table-guard1).
+
+  (chk-table-guards-rec name
+                        (if (and (eq name 'badge-table)
+                                 (not (assoc-eq :badge-userfn-structure
+                                                alist)))
+                            (acons :badge-userfn-structure nil alist)
+                          alist)
+                        ctx nil wrld ens state))
 
 (defun put-assoc-equal-fast (name val alist)
 

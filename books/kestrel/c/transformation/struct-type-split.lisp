@@ -292,13 +292,17 @@
      we may not be able to precisely resolve whether a type is splittable.
      Therefore, this function returns a @(see acl2::3vl) instead of a boolean.
      In addition to the boolean values,
-     a @(see acl2::3vl) value may also be @(':unknown')."))
+     a @(see acl2::3vl) value may also be @(':unknown').
+     The contradiction type is treated like the unknown type,
+     because it may come from conflicting types,
+     any of which may be splittable."))
   (type-case
     type
     :unknown :unknown
     :unknown-builtin nil
     :unknown-scalar :unknown
     :unknown-arithmetic nil
+    :contradiction :unknown
     :struct (c$::uid-equiv struct-uid type.uid)
     :array (sts-splittablep type.of struct-uid)
     :pointer (sts-splittablep type.to struct-uid)
@@ -478,7 +482,8 @@
        Callers are expected to check splittability first
        (see @(tsee sts-check-type)).
        The result is @(':unknown') when it cannot be determined,
-       due to unknown types.
+       due to unknown types or the contradiction type,
+       which may come from conflicting types.
        Tagged struct and union types other than the split struct type itself
        are not followed,
        since their members are checked separately,
@@ -505,6 +510,7 @@
       :unknown-builtin nil
       :unknown-scalar :unknown
       :unknown-arithmetic nil
+      :contradiction :unknown
       :struct (if (c$::uid-equiv struct-uid type.uid)
                   t
                 (c$::type-struni-tag/members-case
@@ -5313,8 +5319,8 @@
                 (c$::type-struct->uid current-type?)
               (c$::irr-uid)))
        ((when (or (not current-type?)
-                  (not (3vl::may
-                        (c$::type-compatible-3p
+                  (not (4vl::may
+                        (c$::type-compatible-4p
                           primary-type
                           current-type?
                           completions
@@ -5503,7 +5509,7 @@
         (retmsg$ "Internal error: the transformed code is ambiguous."))
        ((erp new-trans-units)
         (c$::valid-trans-ensemble
-          new-trans-units code.ienv code.strict-merge nil))
+          new-trans-units code.ienv code.strict-types nil))
        ;; TODO: remove once it is proved that validation produces
        ;; an annotated term.
        ((unless (c$::trans-ensemble-annop new-trans-units))

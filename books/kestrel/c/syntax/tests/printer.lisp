@@ -73,6 +73,25 @@
    :info nil))
  "- --x")
 
+(acl2::assert-equal
+ (printer-test-render-expr
+  (make-expr-unary
+   :op (unop-address)
+   :arg (make-expr-unary
+         :op (unop-address)
+         :arg *printer-test-ident*
+         :info nil)
+   :info nil))
+ "& &x")
+
+(acl2::assert-equal
+ (printer-test-render-expr
+  (make-expr-unary
+   :op (unop-address)
+   :arg (expr-label-addr (ident "l"))
+   :info nil))
+ "& &&l")
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; __extension__ has unary priority and takes a cast expression as operand.
@@ -147,3 +166,122 @@
    :arg (make-expr-comma :first *printer-test-ident*
                          :next *printer-test-ident*)))
  "__builtin_bit_cast(int, x, x)")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Render the output of FORM, which prints into the variable PSTATE,
+; using the C17 dialect and the default printing options.
+
+(defmacro printer-test-render (form)
+  `(b* ((dialect (c::make-dialect :std (c::standard-c17)))
+        (pstate (init-pristate (default-priopt) dialect))
+        (pstate ,form))
+     (acl2::nats=>string (rev (pristate->bytes-rev pstate)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Bitwise negation in #if and #elif conditions is printed as ~.
+
+(acl2::assert-equal
+ (printer-test-render
+  (print-hash-if/elif-expr
+   (hash-if/elif-expr-bitnot
+    (hash-if/elif-expr-number
+     (make-iconst :core (dec/oct/hex-const-dec 1))))
+   pstate))
+ "~1")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; A header name between angle brackets may contain <.
+
+(acl2::assert-equal
+ (printer-test-render
+  (print-header-name
+   (header-name-angles (list (h-char (char-code #\a))
+                             (h-char (char-code #\<))
+                             (h-char (char-code #\b))))
+   pstate))
+ "<a<b>")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; An array declarator with qualifiers before static has an opening bracket.
+
+(acl2::assert-equal
+ (printer-test-render
+  (print-dirdeclor
+   (make-dirdeclor-array-static2
+    :declor (dirdeclor-ident (ident "a"))
+    :qualspecs (list (typequal/attribspec-type (type-qual-const)))
+    :size *printer-test-ident*)
+   pstate))
+ "a[const static x]")
+
+(acl2::assert-equal
+ (printer-test-render
+  (print-dirabsdeclor
+   (make-dirabsdeclor-array-static2
+    :declor? nil
+    :qualspecs (list (typequal/attribspec-type (type-qual-const)))
+    :size *printer-test-ident*)
+   pstate))
+ "[const static x]")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; If the `then' branch of an if-else ends with an if without else,
+; it is printed between braces, so that the else is not parsed as
+; belonging to the inner if.
+
+(acl2::assert-equal
+ (printer-test-render
+  (print-stmt
+   (make-stmt-ifelse
+    :test (make-expr-ident :ident (ident "a") :info nil)
+    :then (make-stmt-if
+           :test (make-expr-ident :ident (ident "b") :info nil)
+           :then (make-stmt-expr :expr? *printer-test-ident* :info nil))
+    :else (make-stmt-expr :expr? *printer-test-ident* :info nil))
+   pstate))
+ "if (a) {
+  if (b)
+    x;
+} else
+  x;
+")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; An ellipsis is preceded by a comma only if there are parameters.
+
+(defconst *printer-test-int-param*
+  (make-param-declon :specs (list (decl-spec-typespec (type-spec-int)))
+                     :declor (make-param-declor-none :info nil)))
+
+(acl2::assert-equal
+ (printer-test-render
+  (print-dirdeclor
+   (make-dirdeclor-function-params :declor (dirdeclor-ident (ident "f"))
+                                   :params nil
+                                   :ellipsis t)
+   pstate))
+ "f(...)")
+
+(acl2::assert-equal
+ (printer-test-render
+  (print-dirabsdeclor
+   (make-dirabsdeclor-function :declor? nil
+                               :params nil
+                               :ellipsis t)
+   pstate))
+ "(...)")
+
+(acl2::assert-equal
+ (printer-test-render
+  (print-dirabsdeclor
+   (make-dirabsdeclor-function :declor? nil
+                               :params (list *printer-test-int-param*)
+                               :ellipsis t)
+   pstate))
+ "(int, ...)")

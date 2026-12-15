@@ -2923,3 +2923,72 @@ fn f() {}")
 (test-not-glues :crate
                 "type T = Vec<Vec<u8> >; m!(a > > b);"
                 "type T = Vec<Vec<u8>>; m!(a >> b);")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The span of a node starts after its outer attributes,
+; which are nodes with spans of their own (see node-info):
+; the start and the end of the span of a node, and of an attribute.
+
+(defun span-of (info)
+  (b* ((span (node-info->span info)))
+    (list (span->start span) (span->end span))))
+
+(defun attribute-span-of (attr)
+  (span-of (attribute-case attr
+                           :inner-attribute attr.info
+                           :outer-attribute attr.info
+                           :doc-comment attr.info)))
+
+; An item, and a parameter of a function.
+
+(assert-event
+ (b* ((crate (parse-ok :crate "#[a] fn f(#[b] x: u8) {}"))
+      (fn (car (crate->items crate)))
+      (param (car (function->parameters fn))))
+   (and (equal (span-of (function->info fn)) '(5 24))
+        (equal (attribute-span-of (car (function->attrs fn))) '(0 4))
+        (equal (span-of (function-param-pattern->info param)) '(15 20))
+        (equal (attribute-span-of (car (function-param-pattern->attrs param)))
+               '(10 14)))))
+
+; A field with a doc comment.
+
+(assert-event
+ (b* ((crate (parse-ok :crate "struct S { /// d
+ x: u8 }"))
+      (field (car (struct-struct->fields (car (crate->items crate))))))
+   (and (equal (span-of (struct-field->info field)) '(18 23))
+        (equal (attribute-span-of (car (struct-field->attrs field)))
+               '(11 16)))))
+
+; A let statement.
+
+(assert-event
+ (b* ((block (parse-ok :block "{ #[a] let x = 1; }"))
+      (stmt (car (block-expression->statements block))))
+   (equal (span-of (let-statement->info stmt)) '(7 17))))
+
+; An expression, a match arm, and a parameter of a closure.
+
+(assert-event
+ (b* ((expr (parse-ok :expression "#[a] x")))
+   (expression-case expr
+                    :path-expression (equal (span-of expr.info) '(5 6))
+                    :otherwise nil)))
+
+(assert-event
+ (b* ((expr (parse-ok :expression "match x { #[a] _ => 0 }")))
+   (expression-case expr
+                    :match-expression (equal (span-of (match-arm->info
+                                                       (car expr.arms)))
+                                             '(15 21))
+                    :otherwise nil)))
+
+(assert-event
+ (b* ((expr (parse-ok :expression "|#[a] x| x")))
+   (expression-case expr
+                    :closure-expression (equal (span-of (closure-param->info
+                                                         (car expr.parameters)))
+                                               '(6 7))
+                    :otherwise nil)))

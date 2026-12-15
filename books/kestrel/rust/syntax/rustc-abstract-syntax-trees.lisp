@@ -964,8 +964,8 @@
     (xdoc::topstring
      (xdoc::p "Without the argument 0 of @('ImplTrait') (a node id). Without
       rustc's @('PinnedRef'), @('UnsafeBinder'), @('Pat') (syntax of
-      unstable features); @('Dummy'), @('Err') (made only while
-      recovering from an error)."))
+      unstable features); @('Err') (made only while recovering from an
+      error)."))
     (:slice ((a0 rustc-ty)))
     (:array ((a0 rustc-ty)
              (a1 rustc-anon-const)))
@@ -986,6 +986,7 @@
     (:implicit-self ())
     (:mac-call ((a0 rustc-mac-call)))
     (:c-var-args ())
+    (:dummy ())
     :pred rustc-ty-kindp
     :measure (two-nats-measure (acl2-count x) 1))
 
@@ -2282,7 +2283,8 @@
      (:infer . "Infer")
      (:implicit-self . "ImplicitSelf")
      (:mac-call . "MacCall")
-     (:c-var-args . "CVarArgs"))
+     (:c-var-args . "CVarArgs")
+     (:dummy . "Dummy"))
     (rustc-expr-kind
      (:array . "Array")
      (:const-block . "ConstBlock")
@@ -2626,7 +2628,6 @@
     ("TyKind" "PinnedRef" :unstable)
     ("TyKind" "UnsafeBinder" :unstable)
     ("TyKind" "Pat" :unstable)
-    ("TyKind" "Dummy" :recovery)
     ("TyKind" "Err" :recovery)
     ("ExprKind" "Type" :expansion)
     ("ExprKind" "Use" :unstable)
