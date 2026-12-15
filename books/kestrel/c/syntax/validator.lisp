@@ -3304,7 +3304,8 @@
                            :type new-type
                            :elems (list (make-desiniter
                                          :designors nil
-                                         :initer (initer-single new-init-expr)))
+                                         :initer (initer-single new-init-expr)
+                                         :info (desiniter-vinfo nil)))
                            :final-comma expr.final-comma
                            :info complit-info)))
                       (retok new-complit
@@ -3361,7 +3362,8 @@
                                       (make-expr-string
                                        :strings (expr-string->strings
                                                  str-expr)
-                                       :info info))))
+                                       :info info))
+                             :info (desiniter-vinfo nil)))
                            :final-comma expr.final-comma
                            :info complit-info)))
                       (retok new-complit
@@ -4913,7 +4915,8 @@
                  :list (make-initer-list
                         :elems (list (make-desiniter
                                       :designors nil
-                                      :initer (initer-single new-expr)))
+                                      :initer (initer-single new-expr)
+                                      :info (desiniter-vinfo nil)))
                         :final-comma initer.final-comma))))
             (retok new-initer (initer-context-fix ctx) types vstate)))
          ((erp successp new-initer new-ctx return-types new-vstate)
@@ -5011,7 +5014,8 @@
                                      (make-expr-string
                                       :strings (expr-string->strings
                                                 str-expr)
-                                      :info info))))
+                                      :info info))
+                            :info (desiniter-vinfo nil)))
                           :final-comma (initer-list->final-comma initer))))
                      (retok t new-initer new-ctx nil (vstate-fix vstate))))
                   ((and (or (type-case target-type :struct)

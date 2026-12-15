@@ -28,6 +28,7 @@
 ;; where a composite type is constructed, else T (the default).
 ;; KEEP-GOING is T to continue past a failing unit, else NIL (the default).
 ;; Optional COND may be over variables AST.
+;; TEST-VALID also checks that the validated AST is annotated.
 
 (defconst *test-valid-allowed-options*
   '(:dialect
@@ -117,6 +118,8 @@
          (cond (erp1 (cw "~%PARSER ERROR: ~@0~%" erp1))
                (erp2 (cw "~%DISAMBIGUATOR ERROR: ~@0~%" erp2))
                (erp3 (cw "~%VALIDATOR ERROR: ~@0~%" erp3))
+               ((not (trans-ensemble-annop ast))
+                (cw "~%VALIDATOR OUTPUT NOT ANNOTATED~%"))
                (t ,(or cond t)))))))
 
 (defmacro test-valid-fail (&rest args)
@@ -1469,6 +1472,22 @@ struct s arr[] = {1, [0].y = 2, {.x = 3, 4}, 5};
 (test-valid-fail
   "int f(void) {
   return sizeof(int []);
+}
+")
+
+;; A braced initializer with a single element,
+;; for a scalar or for a character array initialized by a string literal.
+(test-valid
+  "int b;
+int *p = { &b };
+char s[] = { \"abc\" };
+")
+
+(test-valid
+  "int b;
+void f(void) {
+  int *p = (int *) { &b };
+  char *s = (char []) { \"abc\" };
 }
 ")
 
