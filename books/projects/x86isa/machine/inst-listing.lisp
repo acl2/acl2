@@ -20068,12 +20068,16 @@
           (ARG :OP1 '(G Y) :OP2 '(E Y))
           '(X86-ADCX/ADOX (ADCX . NIL))
           '((:UD (UD-LOCK-USED))))
+    ;; The two destinations of MULX are in the order of its reference page
+    ;; in the Intel manual: ModR/M.reg (high half), then VEX.vvvv (low half).
+    ;; Table A-4 of the same manual has them in the opposite order
+    ;; (By,Gy,rDX,Ey).
     (INST "MULX"
           (OP :OP #xF38F6
               :VEX '(:0F38 :NDD :LZ :F2 :W0)
               :FEAT '(:BMI2))
-          (ARG :OP1 '(B Y)
-               :OP2 '(G Y)
+          (ARG :OP1 '(G Y)
+               :OP2 '(B Y)
                :OP3 '(:RDX)
                :OP4 '(E Y))
           '(X86-MULX)
@@ -20082,8 +20086,8 @@
           (OP :OP #xF38F6
               :VEX '(:0F38 :NDD :LZ :F2 :W1)
               :FEAT '(:BMI2))
-          (ARG :OP1 '(B Y)
-               :OP2 '(G Y)
+          (ARG :OP1 '(G Y)
+               :OP2 '(B Y)
                :OP3 '(:RDX)
                :OP4 '(E Y))
           '(X86-MULX)
