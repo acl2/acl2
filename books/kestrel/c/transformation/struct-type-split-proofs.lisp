@@ -979,21 +979,14 @@
   :long
   (xdoc::topstring
    (xdoc::p
+    "This is just one hypothesis,
+     namely a call of @(tsee stsp-compustate-objectsp) on the mapping.")
+   (xdoc::p
     "The exact variables (symbols) to use for the computation states
      are passed as inputs to this function."))
-  (b* (((stsp-mapping mapping) mapping))
-    `((c::compustate-has-static-var-with-type-p
-       ',mapping.old-name
-       (c::type-struct ',mapping.old-tag)
-       ,(symbol-lfix old-compst-var))
-      (c::compustate-has-static-var-with-type-p
-       ',mapping.newl-name
-       (c::type-struct ',mapping.newl-tag)
-       ,(symbol-lfix new-compst-var))
-      (c::compustate-has-static-var-with-type-p
-       ',mapping.newr-name
-       (c::type-struct ',mapping.newr-tag)
-       ,(symbol-lfix new-compst-var)))))
+  `((stsp-compustate-objectsp ,(symbol-lfix old-compst-var)
+                              ,(symbol-lfix new-compst-var)
+                              ',(stsp-mapping-fix mapping))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1068,7 +1061,8 @@
               c::return-type-of-value-ullong
               stsp-compustate-splitp-of-compustate-fix-old-compst
               stsp-compustate-splitp-of-compustate-fix-new-compst
-              c::compustate-has-static-var-with-type-p-of-compustate-fix-compst
+              stsp-compustate-objectsp-of-compustate-fix-old-compst
+              stsp-compustate-objectsp-of-compustate-fix-new-compst
               (:t c::expr-value)))
           (defruled expr-binary-pure-strict-congruence-under-compustate-splitp
             (b* ((old (c::expr-binary op old-arg1 old-arg2))
@@ -1333,7 +1327,8 @@
               c::errorp-of-error
               stsp-compustate-splitp-of-compustate-fix-old-compst
               stsp-compustate-splitp-of-compustate-fix-new-compst
-              c::compustate-has-static-var-with-type-p-of-compustate-fix-compst
+              stsp-compustate-objectsp-of-compustate-fix-old-compst
+              stsp-compustate-objectsp-of-compustate-fix-new-compst
               (:e consp)
               (:e c::errorp)
               (:e c::stmt-value-none)
@@ -2318,13 +2313,9 @@
                  :in-theory '((:e c::ident-fix)
                               (:e c::type-fix)
                               (:e c::expr-ident)
-                              (:e stsp-mapping->old-tag)
-                              (:e stsp-mapping->newl-tag)
-                              (:e stsp-mapping->newr-tag)
                               (:e stsp-mapping->old-name)
                               (:e stsp-mapping->newl-name)
                               (:e stsp-mapping->newr-name)
-                              stsp-compustate-objectsp
                               expr-compustate-vars)
                  :use (:instance expr-ident-congruence-under-compustate-splitp
                                  (var ',cvar)
@@ -3335,6 +3326,13 @@
                         ,newr-thm-name
                         stsp-compustate-splitp-of-push-frame
                         stsp-compustate-splitp-of-pop-frame
+                        stsp-compustate-objectsp
+                        (:e stsp-mapping->old-tag)
+                        (:e stsp-mapping->newl-tag)
+                        (:e stsp-mapping->newr-tag)
+                        (:e stsp-mapping->old-name)
+                        (:e stsp-mapping->newl-name)
+                        (:e stsp-mapping->newr-name)
                         (:e c::fun-info->body$inline)
                         (:e c::fun-info->params$inline)
                         (:e c::fun-info->result$inline)
