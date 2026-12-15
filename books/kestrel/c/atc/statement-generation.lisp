@@ -916,7 +916,7 @@
               (reterr
                (msg "The call ~x0 affects ~x1, ~
                      but it should affect ~x2 instead."
-                    term gin.affect affect)))
+                    term affect gin.affect)))
              ((erp (exprs-gout args))
               (atc-gen-expr-pure-list arg-terms
                                       (make-exprs-gin
