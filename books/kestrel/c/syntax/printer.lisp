@@ -4563,10 +4563,12 @@
      But we should handle priorities here for robustness,
      because we may well transform these expressions in the future.")
    (xdoc::p
-    "Unlike @(tsee print-expr),
-     here we do not need to add spaces
-     between certain combinations of unary operators,
-     because there is a limited set of unary operators,
+    "As in @(tsee print-expr),
+     we add a space between two consecutive unary @('+') operators,
+     and between two consecutive unary @('-') operators,
+     which would be otherwise lexed as @('++') and @('--').
+     No other combination of unary operators needs a space,
+     because there is a limited set of unary operators here,
      all formed by a single character."))
   (hash-if/elif-expr-case
    expr
@@ -4577,9 +4579,15 @@
                (pstate (print-astring ")" pstate)))
             pstate)
    :plus (b* ((pstate (print-astring "+" pstate))
+              (pstate (if (hash-if/elif-expr-case expr.arg :plus)
+                          (print-astring " " pstate)
+                        pstate))
               (pstate (print-hash-if/elif-expr expr.arg pstate)))
            pstate)
    :minus (b* ((pstate (print-astring "-" pstate))
+               (pstate (if (hash-if/elif-expr-case expr.arg :minus)
+                           (print-astring " " pstate)
+                         pstate))
                (pstate (print-hash-if/elif-expr expr.arg pstate)))
             pstate)
    :bitnot (b* ((pstate (print-astring "~" pstate))

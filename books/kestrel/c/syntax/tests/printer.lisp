@@ -147,3 +147,34 @@
    :arg (make-expr-comma :first *printer-test-ident*
                          :next *printer-test-ident*)))
  "__builtin_bit_cast(int, x, x)")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define printer-test-render-hash-if/elif-expr ((expr hash-if/elif-exprp))
+  :returns (string stringp)
+  :verify-guards nil
+  (b* ((dialect (c::make-dialect :std (c::standard-c17)))
+       (pstate (init-pristate (default-priopt) dialect))
+       (pstate (print-hash-if/elif-expr expr pstate)))
+    (acl2::nats=>string (rev (pristate->bytes-rev pstate)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; In #if and #elif expressions,
+; two consecutive unary + or - operators are separated by a space.
+
+(defconst *printer-test-hash-number*
+  (hash-if/elif-expr-number
+   (make-iconst :core (dec/oct/hex-const-dec 1) :suffix? nil :info nil)))
+
+(acl2::assert-equal
+ (printer-test-render-hash-if/elif-expr
+  (hash-if/elif-expr-plus
+   (hash-if/elif-expr-plus *printer-test-hash-number*)))
+ "+ +1")
+
+(acl2::assert-equal
+ (printer-test-render-hash-if/elif-expr
+  (hash-if/elif-expr-minus
+   (hash-if/elif-expr-minus *printer-test-hash-number*)))
+ "- -1")
