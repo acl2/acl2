@@ -851,7 +851,84 @@
              c::eval-const
              c::eval-iconst
              c::check-iconst
-             c::type-of-value)))
+             c::type-of-value))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (defruled expr-binary-pure-strict-congruence-under-compustate-splitp
+    (b* ((old (c::expr-binary op old-arg1 old-arg2))
+         (new (c::expr-binary op new-arg1 new-arg2))
+         ((mv old-arg1-eval old-arg1-compst)
+          (c::exec-expr old-arg1 old-compst old-fenv (1- limit)))
+         ((mv old-arg2-eval old-arg2-compst)
+          (c::exec-expr old-arg2 old-arg1-compst old-fenv (1- limit)))
+         ((mv new-arg1-eval new-arg1-compst)
+          (c::exec-expr new-arg1 new-compst new-fenv (1- limit)))
+         ((mv new-arg2-eval new-arg2-compst)
+          (c::exec-expr new-arg2 new-arg1-compst new-fenv (1- limit)))
+         (old-arg1-val (c::expr-value->value old-arg1-eval))
+         (old-arg2-val (c::expr-value->value old-arg2-eval))
+         (new-arg1-val (c::expr-value->value new-arg1-eval))
+         (new-arg2-val (c::expr-value->value new-arg2-eval))
+         ((mv old-eval old-compst1)
+          (c::exec-expr old old-compst old-fenv limit))
+         ((mv new-eval new-compst1)
+          (c::exec-expr new new-compst new-fenv limit))
+         (old-val (c::expr-value->value old-eval))
+         (new-val (c::expr-value->value new-eval))
+         (type1 (c::type-of-value old-arg1-val))
+         (type2 (c::type-of-value old-arg2-val)))
+      (implies (and (c::binop-purep op)
+                    (c::binop-strictp op)
+                    (c::expr-purep new-arg1)
+                    (c::expr-purep new-arg2)
+                    (not (c::errorp old-eval))
+                    (not (c::errorp new-arg1-eval))
+                    (not (c::errorp new-arg2-eval))
+                    (iff old-arg1-eval new-arg1-eval)
+                    (iff old-arg2-eval new-arg2-eval)
+                    (equal old-arg1-val new-arg1-val)
+                    (equal old-arg2-val new-arg2-val)
+                    (stsp-compustate-splitp old-compst new-compst mapping)
+                    (stsp-compustate-objectsp old-compst new-compst mapping)
+                    (stsp-compustate-splitp old-arg1-compst
+                                            new-arg1-compst
+                                            mapping)
+                    (stsp-compustate-objectsp old-arg1-compst
+                                              new-arg1-compst
+                                              mapping)
+                    (stsp-compustate-splitp old-arg2-compst
+                                            new-arg2-compst
+                                            mapping)
+                    (stsp-compustate-objectsp old-arg2-compst
+                                              new-arg2-compst
+                                              mapping)
+                    (c::type-nonchar-integerp type1)
+                    (c::type-nonchar-integerp type2))
+               (and (not (c::errorp new-eval))
+                    (iff old-eval new-eval)
+                    (equal old-val new-val)
+                    (stsp-compustate-splitp old-compst1 new-compst1 mapping)
+                    (stsp-compustate-objectsp old-compst1 new-compst1 mapping)
+                    old-eval
+                    (equal (c::type-of-value old-val)
+                           (cond ((member-equal (c::binop-kind op)
+                                                '(:mul :div :rem :add :sub
+                                                  :bitand :bitxor :bitior))
+                                  (c::uaconvert-types type1 type2))
+                                 ((member-equal (c::binop-kind op)
+                                                '(:shl :shr))
+                                  (c::promote-type type1))
+                                 (t (c::type-sint)))))))
+    :expand ((c::exec-expr
+              (c::expr-binary op old-arg1 old-arg2) old-compst old-fenv limit)
+             (c::exec-expr
+              (c::expr-binary op new-arg1 new-arg2) new-compst new-fenv limit))
+    :enable (c::exec-binary-strict-pure
+             c::eval-binary-strict-pure
+             c::apconvert-expr-value-when-not-array
+             c::not-errorp-when-expr-valuep
+             c::value-kind-not-array-when-value-integerp)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1043,126 +1120,7 @@
        (obj-hyps (stsp-object-hyps mapping 'old-compst 'new-compst))
        (obj-hyps1 (stsp-object-hyps mapping 'old-compst1 'new-compst1))
        (events
-        `((defruled expr-binary-pure-strict-congruence-under-compustate-splitp
-            (b* ((old (c::expr-binary op old-arg1 old-arg2))
-                 (new (c::expr-binary op new-arg1 new-arg2))
-                 ((mv old-arg1-eval old-arg1-compst)
-                  (c::exec-expr old-arg1 old-compst old-fenv (1- limit)))
-                 ((mv old-arg2-eval old-arg2-compst)
-                  (c::exec-expr old-arg2 old-arg1-compst old-fenv (1- limit)))
-                 ((mv new-arg1-eval new-arg1-compst)
-                  (c::exec-expr new-arg1 new-compst new-fenv (1- limit)))
-                 ((mv new-arg2-eval new-arg2-compst)
-                  (c::exec-expr new-arg2 new-arg1-compst new-fenv (1- limit)))
-                 (old-arg1-val (c::expr-value->value old-arg1-eval))
-                 (old-arg2-val (c::expr-value->value old-arg2-eval))
-                 (new-arg1-val (c::expr-value->value new-arg1-eval))
-                 (new-arg2-val (c::expr-value->value new-arg2-eval))
-                 ((mv old-eval old-compst1)
-                  (c::exec-expr old old-compst old-fenv limit))
-                 ((mv new-eval new-compst1)
-                  (c::exec-expr new new-compst new-fenv limit))
-                 (old-val (c::expr-value->value old-eval))
-                 (new-val (c::expr-value->value new-eval))
-                 (type1 (c::type-of-value old-arg1-val))
-                 (type2 (c::type-of-value old-arg2-val)))
-              (implies (and (c::binop-purep op)
-                            (c::binop-strictp op)
-                            (c::expr-purep new-arg1)
-                            (c::expr-purep new-arg2)
-                            (not (c::errorp old-eval))
-                            (not (c::errorp new-arg1-eval))
-                            (not (c::errorp new-arg2-eval))
-                            (iff old-arg1-eval new-arg1-eval)
-                            (iff old-arg2-eval new-arg2-eval)
-                            (equal old-arg1-val new-arg1-val)
-                            (equal old-arg2-val new-arg2-val)
-                            (stsp-compustate-splitp old-compst
-                                                    new-compst
-                                                    ',mapping)
-                            ,@obj-hyps
-                            (stsp-compustate-splitp old-arg1-compst
-                                                    new-arg1-compst
-                                                    ',mapping)
-                            ,@(stsp-object-hyps mapping
-                                                'old-arg1-compst
-                                                'new-arg1-compst)
-                            (stsp-compustate-splitp old-arg2-compst
-                                                    new-arg2-compst
-                                                    ',mapping)
-                            ,@(stsp-object-hyps mapping
-                                                'old-arg2-compst
-                                                'new-arg2-compst)
-                            (c::type-nonchar-integerp type1)
-                            (c::type-nonchar-integerp type2))
-                       (and (not (c::errorp new-eval))
-                            (iff old-eval new-eval)
-                            (equal old-val new-val)
-                            (stsp-compustate-splitp old-compst1
-                                                    new-compst1
-                                                    ',mapping)
-                            ,@obj-hyps1
-                            old-eval
-                            (equal (c::type-of-value old-val)
-                                   (cond ((member-equal (c::binop-kind op)
-                                                        '(:mul
-                                                          :div
-                                                          :rem
-                                                          :add
-                                                          :sub
-                                                          :bitand
-                                                          :bitxor
-                                                          :bitior))
-                                          (c::uaconvert-types type1 type2))
-                                         ((member-equal (c::binop-kind op)
-                                                        '(:shl :shr))
-                                          (c::promote-type type1))
-                                         (t (c::type-sint)))))))
-            :expand ((c::exec-expr
-                      (c::expr-binary op old-arg1 old-arg2)
-                      old-compst old-fenv limit)
-                     (c::exec-expr
-                      (c::expr-binary op new-arg1 new-arg2)
-                      new-compst new-fenv limit))
-            :in-theory '(c::return-type-of-expr-binary
-                         c::expr-binary->op-of-expr-binary
-                         c::expr-binary->arg1-of-expr-binary
-                         c::expr-binary->arg2-of-expr-binary
-                         c::exec-expr-of-expr-fix-e
-                         c::expr-purep-of-expr-fix-expr
-                         c::binop-purep-of-binop-fix-op
-                         c::binop-strictp-of-binop-fix-op
-                         c::exec-binary-strict-pure-of-binop-fix-op
-                         c::errorp-of-error
-                         c::exec-binary-strict-pure
-                         c::eval-binary-strict-pure
-                         c::apconvert-expr-value-when-not-array
-                         c::type-nonchar-integerp-of-type-of-value
-                         c::value-kind-not-array-when-value-integerp
-                         c::not-errorp-when-expr-valuep
-                         c::expr-valuep-of-expr-value-fix
-                         c::expr-value->value$inline-of-expr-value-fix-x
-                         c::expr-value->value-of-expr-value
-                         c::type-of-value-of-value-fix-val
-                         c::type-of-value-of-add-values
-                         c::type-of-value-of-sub-values
-                         c::type-of-value-of-mul-values
-                         c::type-of-value-of-div-values
-                         c::type-of-value-of-rem-values
-                         c::type-of-value-of-shl-values
-                         c::type-of-value-of-shr-values
-                         c::type-of-value-of-lt-values
-                         c::type-of-value-of-gt-values
-                         c::type-of-value-of-le-values
-                         c::type-of-value-of-ge-values
-                         c::type-of-value-of-eq-values
-                         c::type-of-value-of-ne-values
-                         c::type-of-value-of-bitand-values
-                         c::type-of-value-of-bitxor-values
-                         c::type-of-value-of-bitior-values
-                         (:t c::expr-value)
-                         (:e member-equal)))
-          (defruled stmt-return-value-congruence-under-compustate-splitp
+        `((defruled stmt-return-value-congruence-under-compustate-splitp
             (b* ((old (c::stmt-return old-expr))
                  (new (c::stmt-return new-expr))
                  ((mv old-expr-eval old-expr-compst)
@@ -2398,6 +2356,7 @@
        (gout-no-thm (gout-no-thm gin))
        (arg1-thm-name (symbol-lfix arg1-thm-name))
        (arg2-thm-name (symbol-lfix arg2-thm-name))
+       (mapping (stsp-mapping-fix mapping))
        ((unless (and arg1-thm-name
                      arg2-thm-name))
         (retok gout-no-thm)))
@@ -2447,7 +2406,8 @@
                       (old-arg1 ',old-arg1)
                       (old-arg2 ',old-arg2)
                       (new-arg1 ',new-arg1)
-                      (new-arg2 ',new-arg2))
+                      (new-arg2 ',new-arg2)
+                      (mapping ',mapping))
                      (:instance expr-binary-pure-strict-errors
                                 (op ',cop)
                                 (arg1 ',old-arg1)
