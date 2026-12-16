@@ -34,7 +34,7 @@
      and thus the removal of the flexible array member never happens.
      In order to simplify away @(tsee remove-flexible-array-member),
      we need rules showing that our values being copied
-     do not satisfy @(tsee remove-flexible-array-member).")
+     do not satisfy @(tsee flexible-array-member-p).")
    (xdoc::p
     "Here we prove rules for the non-structure values.
      For structure values, @(tsee defstruct) generates rules
