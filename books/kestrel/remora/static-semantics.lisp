@@ -19,6 +19,7 @@
 (include-book "shape-ordering")
 (include-book "type-validity")
 (include-book "type-completion")
+(include-book "type-completion-and-validity")
 (include-book "type-equivalence")
 (include-book "type-equivalence-derived-rules")
 (include-book "type-equivalence-normalizations")
@@ -50,6 +51,7 @@
                     shape-ordering
                     type-validity
                     type-completion
+                    type-completion-and-validity
                     type-equivalence
                     type-equivalence-derived-rules
                     type-equivalence-normalizations

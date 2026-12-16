@@ -185,7 +185,7 @@
   (escape-case escape
                :simple (stringize-simple-escape escape.escape)
                :oct (stringize-oct-escape escape.escape)
-               :hex (stringize-achars escape.escape)
+               :hex (stringize-achars (list* #\\ #\\ #\x escape.escape))
                :univ (stringize-univ-char-name escape.escape))
   :guard-hints
   (("Goal" :in-theory (enable str::character-listp-when-hex-digit-char-listp))))

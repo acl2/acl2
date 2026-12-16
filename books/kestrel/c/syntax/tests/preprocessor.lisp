@@ -147,10 +147,12 @@ int z6 = (1, (a,b));
 \"'a'\";
 \"'\\\\n'\";
 \"'\\\\002'\";
+\"'\\\\x41'\";
 \"L'a'\";
 \"U'a'\";
 \"u'a'\";
 \"\\\"abc\\\"\";
+\"\\\"\\\\x0A\\\"\";
 "
                 :base-dir "preproc-examples"
                 :full-expansion t)
@@ -165,6 +167,8 @@ a b cd e;
 x334;
 6e+8P-;
 >>=;
+foobar;
+foobaz;
 "
                 :base-dir "preproc-examples"
                 :full-expansion t)

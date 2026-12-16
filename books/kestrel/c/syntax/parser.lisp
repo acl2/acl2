@@ -11529,6 +11529,7 @@
    (const-case
     expr.const
     :int (hash-if/elif-expr-number expr.const.iconst)
+    :char (hash-if/elif-expr-char expr.const.cconst)
     :otherwise (prog2$ (raise "Internal error: unexpected ~x0." (expr-fix expr))
                        (irr-hash-if/elif-expr)))
    :paren

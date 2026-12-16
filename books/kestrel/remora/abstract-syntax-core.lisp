@@ -82,7 +82,7 @@
       two or more unary unboxing expressions.")
     (xdoc::li
      "Bracket expressions,
-      because they are expressible as array expressions.")
+      because they are expressible as frame expressions.")
     (xdoc::li
      "N-ary expression, type, and ispace abstractions,
       because they are expressible as nests of

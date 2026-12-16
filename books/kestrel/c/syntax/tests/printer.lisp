@@ -94,6 +94,24 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; Postfix increment and decrement need no parentheses before ->.
+
+(acl2::assert-equal
+ (printer-test-render-expr
+  (make-expr-memberp
+   :arg (make-expr-unary :op (unop-postinc) :arg *printer-test-ident*)
+   :name (ident "next")))
+ "x++->next")
+
+(acl2::assert-equal
+ (printer-test-render-expr
+  (make-expr-memberp
+   :arg (make-expr-unary :op (unop-postdec) :arg *printer-test-ident*)
+   :name (ident "next")))
+ "x--->next")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; __extension__ has unary priority and takes a cast expression as operand.
 
 (acl2::assert-equal

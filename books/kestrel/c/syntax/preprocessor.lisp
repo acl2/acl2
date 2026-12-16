@@ -1005,7 +1005,7 @@
                    ;; # define name ( 1stparam , ... )
                    (reterr-msg :where (span->start span3)
                                :expected "a right parenthesis"
-                               :found (plexeme?-to-msg token2))))
+                               :found (plexeme?-to-msg token3))))
                (retok nil t ppstate)))
             ((plexeme?-identp token2) ; # define name ( 1stparam , param
              (b* ((param (plexeme-ident->ident token2))
@@ -2134,11 +2134,11 @@
           ((mv foundp lexemes-rest)
            (if (endp lexemes)
                (mv nil nil)
-             (if (plexeme-punctuatorp (car lexemes) "##")
+             (if (plexeme-hashhashp (car lexemes))
                  (mv t (cdr lexemes))
                (if (and (plexeme-case (car lexemes) :spaces)
                         (consp (cdr lexemes))
-                        (plexeme-punctuatorp (cadr lexemes) "##"))
+                        (plexeme-hashhashp (cadr lexemes)))
                    (mv t (cddr lexemes))
                  (mv nil nil)))))
           ;; If there is no next token, or it is not ##,
@@ -3502,7 +3502,7 @@
                        nil ; rev-lexemes
                        0 ; paren-level
                        nil ; no-expandp
-                       nil ; directivep
+                       t ; directivep
                        ppstate
                        1000000000)) ; limit
        (lexemes (rev rev-lexemes))
@@ -4852,7 +4852,7 @@
                        (plexeme-case newline? :newline)))
           (reterr-msg :where (span->start span)
                       :expected "a new line"
-                      :found (plexeme?-to-msg ident?)))
+                      :found (plexeme?-to-msg newline?)))
          (info? (macro-lookup ident (ppstate->macros ppstate)))
          (condp (if ifdefp
                     (and info? t)

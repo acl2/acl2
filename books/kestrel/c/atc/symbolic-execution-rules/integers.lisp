@@ -960,7 +960,7 @@
          '(> (uint-max) (sllong-max)))))
 
   (make-event
-   `(defruled ulong-max-vs-sllong-max-rewrute
+   `(defruled ulong-max-vs-sllong-max-rewrite
       ,(if (<= (ulong-max) (sllong-max))
            '(<= (ulong-max) (sllong-max))
          '(> (ulong-max) (sllong-max))))))
@@ -977,7 +977,7 @@
     uchar-max-vs-sllong-max-rewrite
     ushort-max-vs-sllong-max-rewrite
     uint-max-vs-sllong-max-rewrite
-    ulong-max-vs-sllong-max-rewrute))
+    ulong-max-vs-sllong-max-rewrite))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

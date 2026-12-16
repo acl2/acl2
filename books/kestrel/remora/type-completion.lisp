@@ -41,7 +41,8 @@
      using the scalar type in our ASTs
      (whose purpose is to track this auto-lifting).
      As part of our static semantics,
-     we will combine type completion with type validity:
+     we combine type completion with type validity
+     (see @(see type-completion-and-validity)):
      types in Remora code must be such that
      they can be completed in a way that satisfies type validity."))
   :order-subtopics t
@@ -372,3 +373,25 @@
                          (cons ctype ctypes)))
     :use types-comp-cons
     :enable (typep-when-type-comp type-listp-when-types-comp)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled types-comp-of-cons
+  :short "A completion of a non-empty list of types consists of
+          a completion of its first type and
+          a completion of its remaining types."
+  (equal (types-comp (cons type types) ctypes)
+         (and (consp ctypes)
+              (type-comp type (car ctypes))
+              (types-comp types (cdr ctypes))))
+  :use ((:instance types-comp-proof-validp-when-types-comp
+                   (types (cons type types)))
+        (:instance types-comp-cons!
+                   (ctype (car ctypes))
+                   (ctypes (cdr ctypes))))
+  :expand (:free (proof)
+           (types-comp-proof-validp proof (cons type types) ctypes))
+  :enable (types-comp-nil-validp
+           types-comp-cons-validp
+           type-comp-when-proof-validp
+           types-comp-when-proof-validp))
