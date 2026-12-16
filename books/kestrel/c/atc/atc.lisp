@@ -115,7 +115,7 @@
   xdoc::*evmac-topic-implementation-item-call*
 
   "@('fn-appconds') is an alist
-   from the recursive functions among @('t'), ..., @('tp')
+   from the recursive functions among @('t1'), ..., @('tp')
    to the names (keywords) of the corresponding applicability conditions."
 
   "@('prog-const') is the symbol specified by @('const-name')."
