@@ -74,6 +74,8 @@
      and the proof trees of the premises are valid for the premises;
      the validity theorem is proved via the rule set in
      @(see propositional-proof-validp-ruleset).
+     The only exception is @(tsee theoremp-modus-ponens-list),
+     whose validity theorem is an implication, proved by induction.
      Then we prove the derived rule as a theorem about @(tsee theoremp),
      from the validity theorem,
      via the theorem @('theoremp-when-proof-validp')
@@ -156,7 +158,8 @@
      for implication, conjunction, and equivalence.")
    (xdoc::p
     "The validity theorem of each proof tree constructor
-     is proved via this rule set.
+     is proved via this rule set,
+     except the one of @(tsee theoremp-modus-ponens-list).
      The validity theorems are enabled by default:
      thus, each proof also uses the validity theorems
      of the proof tree constructors that precede it."))
