@@ -10,7 +10,7 @@
 
 (in-package "ACL2LOGSEM")
 
-(include-book "propositional-rules")
+(include-book "propositional-formula-derived-rules")
 
 (acl2::controlled-configuration)
 
