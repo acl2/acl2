@@ -141,13 +141,14 @@
        ((mv flg x86)
         (wme-size-opt proc-mode
                       operand-size
-                      (the (signed-byte #.*max-linear-address-size*) new-rsp)
+                      new-rsp
                       #.*ss*
                       val
                       (alignment-checking-enabled-p x86)
                       x86
-                      :mem-ptr? nil))
-       ((when flg) (!!ms-fresh :wme-size-opt flg))
+                      :mem-ptr? nil
+                      :check-canonicity t))
+       ((when flg) (stack-access-error ctx flg x86))
 
        (x86 (write-*sp proc-mode new-rsp x86))
        (x86 (write-*ip proc-mode temp-rip x86)))
@@ -220,13 +221,14 @@
        ((mv flg x86)
         (wme-size-opt proc-mode
                       operand-size
-                      (the (signed-byte #.*max-linear-address-size*) new-rsp)
+                      new-rsp
                       #.*ss*
                       E
                       (alignment-checking-enabled-p x86)
                       x86
-                      :mem-ptr? nil))
-       ((when flg) (!!ms-fresh :wme-size-opt flg))
+                      :mem-ptr? nil
+                      :check-canonicity t))
+       ((when flg) (stack-access-error ctx flg x86))
 
        (x86 (write-*sp proc-mode new-rsp x86))
        (x86 (write-*ip proc-mode temp-rip x86)))
@@ -306,8 +308,9 @@
                                   (the (signed-byte 32) imm)))
                       (alignment-checking-enabled-p x86)
                       x86
-                      :mem-ptr? nil))
-       ((when flg1) (!!ms-fresh :wme-size-opt flg))
+                      :mem-ptr? nil
+                      :check-canonicity t))
+       ((when flg1) (stack-access-error ctx flg1 x86))
 
        (x86 (write-*sp proc-mode new-rsp x86))
        (x86 (write-*ip proc-mode temp-rip x86)))
@@ -386,13 +389,14 @@
                       ;; bits the 16-bit value is zero-extended. See the
                       ;; documentation of this function, above.
                       (if (= operand-size 4) 2 operand-size)
-                      (the (signed-byte #.*max-linear-address-size*) new-rsp)
+                      new-rsp
                       #.*ss*
                       val
                       (alignment-checking-enabled-p x86)
                       x86
-                      :mem-ptr? nil))
-       ((when flg) (!!ms-fresh :wme-size-opt flg))
+                      :mem-ptr? nil
+                      :check-canonicity t))
+       ((when flg) (stack-access-error ctx flg x86))
 
        (x86 (write-*sp proc-mode new-rsp x86))
        (x86 (write-*ip proc-mode temp-rip x86)))
@@ -440,7 +444,7 @@
          proc-mode operand-size rsp #.*ss* :r (alignment-checking-enabled-p x86) x86
          :mem-ptr? nil
          :check-canonicity t))
-       ((when flg0) (!!ms-fresh :rme-size-opt flg))
+       ((when flg0) (stack-access-error ctx flg0 x86))
 
        ;; See "Z" in http://ref.x86asm.net/geek.html#x58.
        (reg (logand opcode #x07))
@@ -511,7 +515,7 @@
         (rme-size-opt proc-mode operand-size rsp #.*ss* :r check-alignment? x86
                   :mem-ptr? nil
                   :check-canonicity t))
-       ((when flg0) (!!ms-fresh :rme-size-opt flg))
+       ((when flg0) (stack-access-error ctx flg0 x86))
 
        ;; Compute the effective address to read the displacement (if any),
        ;; so that decoding faults are detected before any state update.
@@ -629,7 +633,7 @@
         (rme-size-opt proc-mode operand-size rsp #.*ss* :r check-alignment? x86
                       :mem-ptr? nil
                       :check-canonicity t))
-       ((when flg) (!!ms-fresh :rme-size-opt flg))
+       ((when flg) (stack-access-error ctx flg x86))
 
        ;; Only the low 16 bits of the popped value are kept,
        ;; because segment descriptors are only 16 bits.
@@ -730,13 +734,14 @@
        ;; Update the x86 state:
        ((mv flg x86)
         (wme-size-opt proc-mode operand-size
-                  (the (signed-byte #.*max-linear-address-size*) new-rsp)
+                  new-rsp
                   #.*ss*
                   eflags
                   (alignment-checking-enabled-p x86)
                   x86
-                  :mem-ptr? nil))
-       ((when flg) (!!ms-fresh :wme-size-opt flg))
+                  :mem-ptr? nil
+                  :check-canonicity t))
+       ((when flg) (stack-access-error ctx flg x86))
        (x86 (write-*sp proc-mode new-rsp x86))
        (x86 (write-*ip proc-mode temp-rip x86)))
     x86))
@@ -829,7 +834,7 @@
          proc-mode operand-size rsp #.*ss* :r (alignment-checking-enabled-p x86) x86
          :mem-ptr? nil
          :check-canonicity t))
-       ((when flg0) (!!ms-fresh :rme-size-opt flg))
+       ((when flg0) (stack-access-error ctx flg0 x86))
 
        ((the (unsigned-byte 32) val)
         ;; All reserved bits should be unaffected.  This ensures that the bit 1
@@ -934,44 +939,44 @@
        ((mv flg rsp) (add-to-*sp proc-mode rsp (- operand-size) x86))
        ((when flg) (!!fault-fresh :ss 0 :push flg)) ;; #SS(0)
        ((mv flg x86) (wme-size-opt proc-mode operand-size rsp #.*ss* eax/ax check-alignment? x86 :mem-ptr? nil))
-       ((when flg) (!!ms-fresh :wme-size-opt flg))
+       ((when flg) (stack-access-error ctx flg x86))
 
        (check-alignment? nil)
 
        ((mv flg rsp) (add-to-*sp proc-mode rsp (- operand-size) x86))
        ((when flg) (!!fault-fresh :ss 0 :push flg)) ;; #SS(0)
        ((mv flg x86) (wme-size-opt proc-mode operand-size rsp #.*ss* ecx/cx check-alignment? x86 :mem-ptr? nil))
-       ((when flg) (!!fault-fresh :ss 0 :push flg)) ;; #SS(0)
+       ((when flg) (stack-access-error ctx flg x86))
 
        ((mv flg rsp) (add-to-*sp proc-mode rsp (- operand-size) x86))
        ((when flg) (!!fault-fresh :ss 0 :push flg)) ;; #SS(0)
        ((mv flg x86) (wme-size-opt proc-mode operand-size rsp #.*ss* edx/dx check-alignment? x86 :mem-ptr? nil))
-       ((when flg) (!!fault-fresh :ss 0 :push flg)) ;; #SS(0)
+       ((when flg) (stack-access-error ctx flg x86))
 
        ((mv flg rsp) (add-to-*sp proc-mode rsp (- operand-size) x86))
        ((when flg) (!!fault-fresh :ss 0 :push flg)) ;; #SS(0)
        ((mv flg x86) (wme-size-opt proc-mode operand-size rsp #.*ss* ebx/bx check-alignment? x86 :mem-ptr? nil))
-       ((when flg) (!!fault-fresh :ss 0 :push flg)) ;; #SS(0)
+       ((when flg) (stack-access-error ctx flg x86))
 
        ((mv flg rsp) (add-to-*sp proc-mode rsp (- operand-size) x86))
        ((when flg) (!!fault-fresh :ss 0 :push flg)) ;; #SS(0)
        ((mv flg x86) (wme-size-opt proc-mode operand-size rsp #.*ss* esp/sp check-alignment? x86 :mem-ptr? nil))
-       ((when flg) (!!fault-fresh :ss 0 :push flg)) ;; #SS(0)
+       ((when flg) (stack-access-error ctx flg x86))
 
        ((mv flg rsp) (add-to-*sp proc-mode rsp (- operand-size) x86))
        ((when flg) (!!fault-fresh :ss 0 :push flg)) ;; #SS(0)
        ((mv flg x86) (wme-size-opt proc-mode operand-size rsp #.*ss* ebp/bp check-alignment? x86 :mem-ptr? nil))
-       ((when flg) (!!fault-fresh :ss 0 :push flg)) ;; #SS(0)
+       ((when flg) (stack-access-error ctx flg x86))
 
        ((mv flg rsp) (add-to-*sp proc-mode rsp (- operand-size) x86))
        ((when flg) (!!fault-fresh :ss 0 :push flg)) ;; #SS(0)
        ((mv flg x86) (wme-size-opt proc-mode operand-size rsp #.*ss* esi/si check-alignment? x86 :mem-ptr? nil))
-       ((when flg) (!!fault-fresh :ss 0 :push flg)) ;; #SS(0)
+       ((when flg) (stack-access-error ctx flg x86))
 
        ((mv flg rsp) (add-to-*sp proc-mode rsp (- operand-size) x86))
        ((when flg) (!!fault-fresh :ss 0 :push flg)) ;; #SS(0)
        ((mv flg x86) (wme-size-opt proc-mode operand-size rsp #.*ss* edi/di check-alignment? x86 :mem-ptr? nil))
-       ((when flg) (!!fault-fresh :ss 0 :push flg)) ;; #SS(0)
+       ((when flg) (stack-access-error ctx flg x86))
 
        (x86 (write-*sp proc-mode rsp x86))
        (x86 (write-*ip proc-mode temp-rip x86)))
@@ -1042,26 +1047,19 @@
        (check-alignment? (alignment-checking-enabled-p x86))
 
        ((mv flg edi/di x86) (rme-size-opt proc-mode operand-size rsp #.*ss* :r check-alignment? x86 :mem-ptr? nil))
-       ((when flg)
-        (cond
-         ((and (consp flg) (eql (car flg) :non-canonical-address))
-          (!!fault-fresh :ss 0 :pop flg)) ;; #SS(0)
-         ((and (consp flg) (eql (car flg) :unaligned-linear-address))
-          (!!fault-fresh :ac 0 :pop flg)) ;; #AC(0)
-         (t                               ;; Unclassified error!
-          (!!fault-fresh flg))))
+       ((when flg) (stack-access-error ctx flg x86))
        ((mv flg rsp) (add-to-*sp proc-mode rsp operand-size x86))
        ((when flg) (!!fault-fresh :ss 0 :pop flg)) ;; #SS(0)
 
        (check-alignment? nil)
 
        ((mv flg esi/si x86) (rme-size-opt proc-mode operand-size rsp #.*ss* :r check-alignment? x86 :mem-ptr? nil))
-       ((when flg) (!!fault-fresh :ss 0 :pop flg)) ;; #SS(0)
+       ((when flg) (stack-access-error ctx flg x86))
        ((mv flg rsp) (add-to-*sp proc-mode rsp operand-size x86))
        ((when flg) (!!fault-fresh :ss 0 :pop flg)) ;; #SS(0)
 
        ((mv flg ebp/bp x86) (rme-size-opt proc-mode operand-size rsp #.*ss* :r check-alignment? x86 :mem-ptr? nil))
-       ((when flg) (!!fault-fresh :ss 0 :pop flg)) ;; #SS(0)
+       ((when flg) (stack-access-error ctx flg x86))
        ((mv flg rsp) (add-to-*sp proc-mode rsp operand-size x86))
        ((when flg) (!!fault-fresh :ss 0 :pop flg)) ;; #SS(0)
 
@@ -1071,22 +1069,22 @@
        ((when flg) (!!fault-fresh :ss 0 :pop flg)) ;; #SS(0)
 
        ((mv flg ebx/bx x86) (rme-size-opt proc-mode operand-size rsp #.*ss* :r check-alignment? x86 :mem-ptr? nil))
-       ((when flg) (!!fault-fresh :ss 0 :pop flg)) ;; #SS(0)
+       ((when flg) (stack-access-error ctx flg x86))
        ((mv flg rsp) (add-to-*sp proc-mode rsp operand-size x86))
        ((when flg) (!!fault-fresh :ss 0 :pop flg)) ;; #SS(0)
 
        ((mv flg edx/dx x86) (rme-size-opt proc-mode operand-size rsp #.*ss* :r check-alignment? x86 :mem-ptr? nil))
-       ((when flg) (!!fault-fresh :ss 0 :pop flg)) ;; #SS(0)
+       ((when flg) (stack-access-error ctx flg x86))
        ((mv flg rsp) (add-to-*sp proc-mode rsp operand-size x86))
        ((when flg) (!!fault-fresh :ss 0 :pop flg)) ;; #SS(0)
 
        ((mv flg ecx/cx x86) (rme-size-opt proc-mode operand-size rsp #.*ss* :r check-alignment? x86 :mem-ptr? nil))
-       ((when flg) (!!fault-fresh :ss 0 :pop flg)) ;; #SS(0)
+       ((when flg) (stack-access-error ctx flg x86))
        ((mv flg rsp) (add-to-*sp proc-mode rsp operand-size x86))
        ((when flg) (!!fault-fresh :ss 0 :pop flg)) ;; #SS(0)
 
        ((mv flg eax/ax x86) (rme-size-opt proc-mode operand-size rsp #.*ss* :r check-alignment? x86 :mem-ptr? nil))
-       ((when flg) (!!fault-fresh :ss 0 :pop flg)) ;; #SS(0)
+       ((when flg) (stack-access-error ctx flg x86))
        ((mv flg rsp) (add-to-*sp proc-mode rsp operand-size x86))
        ((when flg) (!!fault-fresh :ss 0 :pop flg)) ;; #SS(0)
 

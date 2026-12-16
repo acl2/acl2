@@ -121,17 +121,17 @@
                ;; Get values
                (check-alignment? (alignment-checking-enabled-p x86))
                ((mv flg new-rip x86) (rime64 proc-mode rsp #.*ss* :r check-alignment? x86))
-               ((when flg) (!!ms-fresh :rme64 flg))
+               ((when flg) (stack-access-error ctx flg x86))
                ((mv flg new-cs x86) (rme16 proc-mode new-cs-addr #.*ss* :r check-alignment? x86))
-               ((when flg) (!!ms-fresh :rme16 flg))
+               ((when flg) (stack-access-error ctx flg x86))
                ((mv flg new-rflags x86) (rme64 proc-mode new-rflags-addr #.*ss* :r check-alignment? x86))
                ;; TODO What to do if the new-rflags has upper 32 bits set?
                (new-rflags (loghead 32 new-rflags))
-               ((when flg) (!!ms-fresh :rme64 flg))
+               ((when flg) (stack-access-error ctx flg x86))
                ((mv flg new-rsp x86) (rime64 proc-mode new-rsp-addr #.*ss* :r check-alignment? x86))
-               ((when flg) (!!ms-fresh :rime64 flg))
+               ((when flg) (stack-access-error ctx flg x86))
                ((mv flg new-ss x86) (rme16 proc-mode new-ss-addr #.*ss* :r check-alignment? x86))
-               ((when flg) (!!ms-fresh :rme16 flg))
+               ((when flg) (stack-access-error ctx flg x86))
 
                ((unless (canonical-address-p new-rip))
                 (!!fault-fresh :gp 0 :non-canonical-iret-rip new-rip)) ;; #GP(0)
