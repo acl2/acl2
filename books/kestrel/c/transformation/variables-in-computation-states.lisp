@@ -613,3 +613,31 @@
                               var type compst1))))
                (c::compustate-has-static-var-with-type-p var type compst2)))
     :enable c::exec-block-item-list))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled exec-ident-of-static-var-in-compustate
+  :short "Executing a variable in static storage yields
+          the value and object designator of the variable
+          and does not change the computation state,
+          if the execution limit is at least 1."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is similar to @(tsee exec-ident-of-var-in-compustate),
+     but it says exactly what the result of the execution is.")
+   (xdoc::p
+    "The separate variable @('expr') for the expression
+     lets this theorem be used as a rewrite rule
+     when the expression is a quoted constant."))
+  (implies (and (c::compustate-has-static-var-with-type-p var type compst)
+                (equal expr (c::expr-ident var))
+                (not (zp limit)))
+           (equal (c::exec-expr expr compst fenv limit)
+                  (mv (c::expr-value
+                       (c::read-object (c::objdesign-of-var var compst) compst)
+                       (c::objdesign-of-var var compst))
+                      (c::compustate-fix compst))))
+  :enable (c::exec-expr
+           c::exec-ident
+           c::objdesign-of-var-when-compustate-has-static-var-with-type-p))
