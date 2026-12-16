@@ -1274,40 +1274,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define stsp-exec-struct-thm ((onlr (member-eq onlr '(old newl newr)))
-                              (name c::identp)
-                              (tag c::identp))
-  :returns (event pseudo-event-formp)
-  :short "Generate the theorem saying
-          what the execution of a struct object results in."
-  (b* ((thm-name (packn-pos (list 'exec- onlr '-struct) 'struct-value-))
-       (name (c::ident-fix name))
-       (tag (c::ident-fix tag))
-       (compst (if (eq onlr 'old) 'old-compst 'new-compst)))
-    `(defruled ,thm-name
-       (implies (and (c::compustate-has-static-var-with-type-p
-                      ',name (c::type-struct ',tag) ,compst)
-                     (equal expr (c::expr-ident ',name))
-                     (not (zp limit)))
-                (equal (c::exec-expr expr ,compst fenv limit)
-                       (mv (c::expr-value
-                            (c::read-object
-                             (c::objdesign-of-var ',name ,compst)
-                             ,compst)
-                            (c::objdesign-of-var ',name ,compst))
-                           (c::compustate-fix ,compst))))
-       :in-theory
-       '(c::exec-expr
-         c::exec-ident
-         c::objdesign-of-var-when-compustate-has-static-var-with-type-p
-         (:e c::expr-ident)
-         (:e c::expr-kind)
-         (:e c::expr-ident->get)
-         (:e c::objdesign-static)
-         (:e equal)))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 (define stsp-exec-mem-eq ((memtypes c::member-type-listp)
                           (mapping stsp-mappingp))
   :returns (events pseudo-event-form-listp)
@@ -1322,11 +1288,9 @@
        (ctype (c::member-type->type (car memtypes)))
        (thm-name (packn-pos (list 'exec-member- (c::ident->name cmem))
                             'struct-value-))
-       ((mv new new-name)
-        (if (c::member-type-lookup cmem mapping.newl-memtypes)
-            (mv 'newl mapping.newl-name)
-          (mv 'newr mapping.newr-name)))
-       (exec-new-struct (packn-pos (list 'exec- new '-struct) 'struct-value-))
+       (new-name (if (c::member-type-lookup cmem mapping.newl-memtypes)
+                     mapping.newl-name
+                   mapping.newr-name))
        (event
         `(defruled ,thm-name
            (b* ((old-expr
@@ -1367,8 +1331,7 @@
                      ',(c::expr-member (c::expr-ident new-name) cmem)
                      new-compst new-fenv limit))
            :in-theory
-           '(exec-old-struct
-             ,exec-new-struct
+           '(exec-ident-of-static-var-in-compustate
              c::not-errorp-when-expr-valuep
              c::not-errorp-when-valuep
              c::exec-member
@@ -1406,9 +1369,6 @@
              (:e equal)
              (:e binary-+)
              (:e <)
-             (:e stsp-mapping->old-tag)
-             (:e stsp-mapping->newl-tag)
-             (:e stsp-mapping->newr-tag)
              (:e stsp-mapping->old-memtypes)
              (:e stsp-mapping->newl-memtypes)
              (:e stsp-mapping->newr-memtypes)
@@ -1541,7 +1501,7 @@
      and the tag of the new right structure type.")
    (xdoc::p
     "If everything checks out, we generate theorems about the execution of
-     the struct objects and their members.")
+     the members of the struct objects.")
    (xdoc::p
     "We also return the mapping of the old and new struct tags and objects,
      in which we put the members of the struct types,
@@ -1568,15 +1528,8 @@
                                    :old-name old-name
                                    :newl-name newl-name
                                    :newr-name newr-name))
-       (exec-old-struct (stsp-exec-struct-thm 'old old-name old-tag))
-       (exec-newl-struct (stsp-exec-struct-thm 'newl newl-name newl-tag))
-       (exec-newr-struct (stsp-exec-struct-thm 'newr newr-name newr-tag))
-       (exec-members (stsp-exec-mem-eq old-memtypes mapping)))
-    (retok mapping
-           (append (list exec-old-struct
-                         exec-newl-struct
-                         exec-newr-struct)
-                   exec-members))))
+       (events (stsp-exec-mem-eq old-memtypes mapping)))
+    (retok mapping events)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
