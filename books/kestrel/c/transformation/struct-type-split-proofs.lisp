@@ -1032,7 +1032,46 @@
                     (stsp-compustate-objectsp old-compst1 new-compst1 mapping)
                     (set::in (c::type-option-of-stmt-value old-sval)
                              (set::insert nil nil)))))
-    :enable c::exec-block-item-list))
+    :enable c::exec-block-item-list)
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (defruled block-item-list-cons-first-congruence-under-compustate-splitp
+    (b* ((old (cons old-item old-items))
+         (new (cons new-item new-items))
+         ((mv old-item-sval old-item-compst)
+          (c::exec-block-item old-item old-compst old-fenv (1- limit)))
+         ((mv new-item-sval new-item-compst)
+          (c::exec-block-item new-item new-compst new-fenv (1- limit)))
+         ((mv old-sval old-compst1)
+          (c::exec-block-item-list old old-compst old-fenv limit))
+         ((mv new-sval new-compst1)
+          (c::exec-block-item-list new new-compst new-fenv limit)))
+      (implies (and (not (c::errorp old-sval))
+                    (equal old-item-sval new-item-sval)
+                    (stsp-compustate-splitp old-compst new-compst mapping)
+                    (stsp-compustate-objectsp old-compst new-compst mapping)
+                    (stsp-compustate-splitp old-item-compst
+                                            new-item-compst
+                                            mapping)
+                    (stsp-compustate-objectsp old-item-compst
+                                              new-item-compst
+                                              mapping)
+                    (equal (c::stmt-value-kind old-item-sval) :return)
+                    (set::in (c::type-option-of-stmt-value old-item-sval)
+                             first-types))
+               (and (not (c::errorp new-sval))
+                    (equal old-sval new-sval)
+                    (stsp-compustate-splitp old-compst1 new-compst1 mapping)
+                    (stsp-compustate-objectsp old-compst1 new-compst1 mapping)
+                    (set::in (c::type-option-of-stmt-value old-sval)
+                             (set::union (set::delete nil first-types)
+                                         rest-types)))))
+    :expand ((c::exec-block-item-list
+              (cons old-item old-items) old-compst old-fenv limit)
+             (c::exec-block-item-list
+              (cons new-item new-items) new-compst new-fenv limit))
+    :enable c::type-option-of-stmt-value))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1224,61 +1263,7 @@
        (obj-hyps (stsp-object-hyps mapping 'old-compst 'new-compst))
        (obj-hyps1 (stsp-object-hyps mapping 'old-compst1 'new-compst1))
        (events
-        `((defruled
-            block-item-list-cons-first-congruence-under-compustate-splitp
-            (b* ((old (cons old-item old-items))
-                 (new (cons new-item new-items))
-                 ((mv old-item-sval old-item-compst)
-                  (c::exec-block-item old-item old-compst old-fenv (1- limit)))
-                 ((mv new-item-sval new-item-compst)
-                  (c::exec-block-item new-item new-compst new-fenv (1- limit)))
-                 ((mv old-sval old-compst1)
-                  (c::exec-block-item-list old old-compst old-fenv limit))
-                 ((mv new-sval new-compst1)
-                  (c::exec-block-item-list new new-compst new-fenv limit)))
-              (implies (and (not (c::errorp old-sval))
-                            (equal old-item-sval new-item-sval)
-                            (stsp-compustate-splitp old-compst
-                                                    new-compst
-                                                    ',mapping)
-                            ,@obj-hyps
-                            (stsp-compustate-splitp old-item-compst
-                                                    new-item-compst
-                                                    ',mapping)
-                            ,@(stsp-object-hyps mapping
-                                                'old-item-compst
-                                                'new-item-compst)
-                            (equal (c::stmt-value-kind old-item-sval) :return)
-                            (set::in
-                             (c::type-option-of-stmt-value old-item-sval)
-                             first-types))
-                       (and (not (c::errorp new-sval))
-                            (equal old-sval new-sval)
-                            (stsp-compustate-splitp old-compst1
-                                                    new-compst1
-                                                    ',mapping)
-                            ,@obj-hyps1
-                            (set::in (c::type-option-of-stmt-value old-sval)
-                                     (set::union (set::delete nil first-types)
-                                                 rest-types)))))
-            :expand ((c::exec-block-item-list
-                      (cons old-item old-items) old-compst old-fenv limit)
-                     (c::exec-block-item-list
-                      (cons new-item new-items) new-compst new-fenv limit))
-            :in-theory '(c::type-option-of-stmt-value
-                         c::errorp-of-error
-                         c::consp-when-errorp
-                         c::stmt-value-kind-possibilities
-                         acl2::zp-compound-recognizer
-                         set::delete-in
-                         set::union-in
-                         car-cons
-                         cdr-cons
-                         mv-nth
-                         not
-                         (:e equal)
-                         (:t c::type-of-value-option)))
-          (defruled block-item-list-cons-rest-congruence-under-compustate-splitp
+        `((defruled block-item-list-cons-rest-congruence-under-compustate-splitp
             (b* ((old (cons old-item old-items))
                  (new (cons new-item new-items))
                  ((mv old-item-sval old-item-compst)
@@ -2782,6 +2767,7 @@
        (items (block-item-list-fix items))
        (item-new (block-item-fix item-new))
        (items-new (block-item-list-fix items-new))
+       (mapping (stsp-mapping-fix mapping))
        (item+items (cons item items))
        (item+items-new (cons item-new items-new))
        (first-types (block-item-types item))
@@ -2820,7 +2806,8 @@
                   (new-item ',new-item)
                   (new-items ',new-items)
                   (first-types ',first-ctypes)
-                  (rest-types ',rest-ctypes))
+                  (rest-types ',rest-ctypes)
+                  (mapping ',mapping))
                  (:instance
                   block-item-list-cons-rest-congruence-under-compustate-splitp
                   (old-item ',old-item)
