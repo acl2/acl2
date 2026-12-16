@@ -983,7 +983,7 @@ the @('fault') field instead.</li>
      in that case, @(tsee page-fault-exception) has already added
      the page fault to the @('fault') field,
      which therefore must not be replaced here,
-     so that the page fault can be delivered (see @(tsee handle-faults)).
+     so that the page fault can be delivered (see @('handle-faults')).
      </p>
      <p>
      The error flag that starts with @(':out-of-segment-stack-address')
