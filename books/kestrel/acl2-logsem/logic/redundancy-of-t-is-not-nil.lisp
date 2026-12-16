@@ -67,7 +67,7 @@
       whose conclusion is @(tsee axiom-t-is-not-nil).
       We do that with the aid of
       the proof tree constructors of some derived rules of inference
-      (see @(see propositional-rules)).")
+      (see @(see propositional-formula-derived-rules)).")
     (xdoc::li
      "We prove that the proof tree is valid,
       and that the built-in axioms that it uses are the ones listed above.

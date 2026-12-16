@@ -39,6 +39,6 @@
                     common-lisp-symbols
                     axioms
                     provability
-                    propositional-rules
+                    propositional-formula-derived-rules
                     redundancy-of-t-is-not-nil
                     redundancy-of-booleanp-equal))
