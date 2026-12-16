@@ -43,7 +43,20 @@
           given an ispace context and a type context."
   (exists (ctype)
           (and (type-comp type ctype)
-               (type-ok ivars tvars ctype))))
+               (type-ok ivars tvars ctype)))
+
+  ///
+
+  (defruled typep-when-type-compok
+    (implies (type-compok ivars tvars type)
+             (typep type))
+    :enable typep-when-type-comp)
+
+  (defruled ispace-var-setp-and-type-var-setp-when-type-compok
+    (implies (type-compok ivars tvars type)
+             (and (ispace-var-setp ivars)
+                  (type-var-setp tvars)))
+    :enable ispace-var-setp-and-type-var-setp-when-type-ok))
 
 ;;;;;;;;;;;;;;;;;;;;
 
