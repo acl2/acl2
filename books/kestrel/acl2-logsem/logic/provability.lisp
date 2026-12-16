@@ -545,7 +545,7 @@
 
   ;; rule set:
 
-  (acl2::def-ruleset provability-proof-validp-rules
+  (acl2::def-ruleset provability-proof-validp-ruleset
     '(theoremp-proof-validp-of-theoremp-proof-from-axiom
       theoremp-proof-validp-of-theoremp-proof-from-builtin-formula-axiom
       theoremp-proof-validp-of-theoremp-proof-from-builtin-term-axiom
