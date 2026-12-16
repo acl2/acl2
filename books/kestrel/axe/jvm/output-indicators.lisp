@@ -280,6 +280,8 @@
            (simple-output-indicatorp (desugar-output-indicator output-indicator return-type)))
   :hints (("Goal" :in-theory (enable desugar-output-indicator))))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ;; Returns a term to wrap around a dag to extract the output.  In the result,
 ;; the special symbol 'replace-me should be replaced with the DAG.
 (defund output-extraction-term (output-indicator

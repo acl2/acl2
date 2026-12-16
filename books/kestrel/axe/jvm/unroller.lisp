@@ -455,8 +455,6 @@
                       alistp
                       strip-cars
                       symbol-alistp
-                      make-param-slot-to-name-alist
-                      make-param-slot-to-name-alist-aux
                       jvm::all-keys-bound-to-method-infosp
                       build-run-term-for-method2
                       build-make-state-for-method
