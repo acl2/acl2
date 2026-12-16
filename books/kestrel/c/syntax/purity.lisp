@@ -61,6 +61,9 @@
      the call may be actually free of side effects.
      But this requires a more complicated analysis.")
    (xdoc::p
+    "We exclude @('__builtin_va_arg'),
+     which advances its variable argument list.")
+   (xdoc::p
     "We exclude structure, union, and enumeration specifiers,
      which may bring new types into existence.")
    (xdoc::p
@@ -93,6 +96,7 @@
    (binop :asg-xor nil)
    (binop :asg-ior nil)
    (expr :funcall nil)
+   (expr :va-arg nil)
    (expr :sizeof-ambig (raise "Internal error: ambiguous ~x0."
                               (expr-fix expr)))
    (expr :alignof-ambig (raise "Internal error: ambiguous ~x0."

@@ -482,63 +482,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define vstate-add-built-in-funs ((funs built-in-fun-listp) (vstate vstatep))
-  :returns (new-vstate vstatep)
-  :short "Add ordinary identifiers, that refer to the built-in functions,
-          to the file scope of a validation table."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "These are added to the file scope.")
-   (xdoc::p
-    "Built-in functions have external linkage and are fully defined."))
-  (b* ((funs (built-in-fun-list-fix funs))
-       ((when (endp funs)) (vstate-fix vstate))
-       ((built-in-fun fun) (car funs))
-       (ident (ident fun.name))
-       (linkage (linkage-external))
-       (defstatus (valid-defstatus-defined))
-       ((mv uid vstate) (vstate-get-fresh-uid ident linkage vstate))
-       (type (make-type-function :ret fun.ret :params fun.params))
-       (info (make-valid-ord-info-objfun
-              :type type
-              :linkage linkage
-              :defstatus defstatus
-              :uid uid))
-       (vstate (vstate-add-ord-file-scope ident info vstate)))
-    (vstate-add-built-in-funs (cdr funs) vstate))
-  :measure (acl2-count (built-in-fun-list-fix funs)))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define vstate-add-built-in-vars ((vars built-in-var-listp) (vstate vstatep))
-  :returns (new-vstate vstatep)
-  :short "Add ordinary identifiers, that refer to the built-in functions,
-          to the file scope of a validation table."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "These are added to the file scope.")
-   (xdoc::p
-    "Built-in functions have external linkage and are fully defined."))
-  (b* ((vars (built-in-var-list-fix vars))
-       ((when (endp vars)) (vstate-fix vstate))
-       ((built-in-var var) (car vars))
-       (ident (ident var.name))
-       (linkage (linkage-external))
-       (defstatus (valid-defstatus-defined))
-       ((mv uid vstate) (vstate-get-fresh-uid ident linkage vstate))
-       (info (make-valid-ord-info-objfun
-              :type var.type
-              :linkage linkage
-              :defstatus defstatus
-              :uid uid))
-       (vstate (vstate-add-ord-file-scope ident info vstate)))
-    (vstate-add-built-in-vars (cdr vars) vstate))
-  :measure (acl2-count (built-in-var-list-fix vars)))
-
-;;;;;;;;;;;;;;;;;;;;
-
 (define vstate-add-built-in-typedefs ((typedefs built-in-typedef-listp)
                                       (vstate vstatep))
   :returns (new-vstate vstatep)
@@ -1339,28 +1282,23 @@
      The type and the linkage are obtained from the table.")
    (xdoc::p
     "If the identifier is not in the table
-     but satisfies @(tsee prefixed-built-in-identp),
-     we first add it to the file scope,
-     with the unknown built-in type,
-     in the same way as the built-ins in our table
-     (see @(tsee vstate-add-built-in-funs))."))
+     but is a built-in function or variable
+     (see @(tsee built-in-lookup)),
+     it has the built-in's type and external linkage,
+     and its @(see UID) is determined by the identifier,
+     as for every identifier with external linkage
+     (see @(tsee vstate-get-fresh-uid)).
+     The validation table is not changed."))
   (b* (((reterr) (irr-type) (irr-linkage) (irr-uid) (irr-vstate))
        ((mv info &) (vstate-lookup-ord var vstate))
-       ((mv info vstate)
-        (if (and (not info)
-                 (prefixed-built-in-identp
-                  var (ienv->dialect (vstate->ienv vstate))))
-            (b* ((linkage (linkage-external))
-                 ((mv uid vstate) (vstate-get-fresh-uid var linkage vstate))
-                 (info (make-valid-ord-info-objfun
-                        :type (type-unknown-builtin)
-                        :linkage linkage
-                        :defstatus (valid-defstatus-defined)
-                        :uid uid)))
-              (mv info (vstate-add-ord-file-scope var info vstate)))
-          (mv info (vstate-fix vstate))))
-       ((unless info)
-        (retmsg$ "The variable ~x0 is not in scope." (ident-fix var)))
+       ((when (not info))
+        (b* ((type? (built-in-lookup var (ienv->dialect (vstate->ienv vstate))))
+             ((unless type?)
+              (retmsg$ "The variable ~x0 is not in scope." (ident-fix var))))
+          (retok type?
+                 (linkage-external)
+                 (uid-external var)
+                 (vstate-fix vstate))))
        ((unless (valid-ord-info-case info :objfun))
         (retmsg$ "The identifier ~x0, used as a variable, is in scope, ~
                   but does not denote an object or function."
@@ -1368,7 +1306,7 @@
     (retok (valid-ord-info-objfun->type info)
            (valid-ord-info-objfun->linkage info)
            (valid-ord-info-objfun->uid info)
-           vstate)))
+           (vstate-fix vstate))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1413,20 +1351,24 @@
        (type1 (type-apconvert type-arg1))
        (type2 (type-apconvert type-arg2))
        ((when (and (type-case type1 :pointer)
-                   (4vl::may (type-integer-4p type2))))
+                   (or (type-some-unknownp type2)
+                       (4vl::must (type-integer-4p type2)))))
         (retok (type-pointer->to type1)))
        ((when (and (type-case type2 :pointer)
-                   (4vl::may (type-integer-4p type1))))
+                   (or (type-some-unknownp type1)
+                       (4vl::must (type-integer-4p type1)))))
         (retok (type-pointer->to type2)))
        ((when (and (or (type-case type1 :unknown-scalar) ; type1 could be
                        (type-case type1 :unknown)        ; pointer
                        (type-case type1 :unknown-builtin))
-                   (4vl::may (type-integer-4p type2))))
+                   (or (type-some-unknownp type2)
+                       (4vl::must (type-integer-4p type2)))))
         (retok (type-unknown)))
        ((when (and (or (type-case type2 :unknown-scalar) ; type2 could be
                        (type-case type2 :unknown)        ; pointer
                        (type-case type2 :unknown-builtin))
-                   (4vl::may (type-integer-4p type1))))
+                   (or (type-some-unknownp type1)
+                       (4vl::must (type-integer-4p type1)))))
         (retok (type-unknown))))
     (retmsg$ "In the array subscripting expression ~x0, ~
               the first sub-expression has type ~x1, ~
@@ -4585,7 +4527,8 @@
        :alignas-expr
        (b* (((erp new-expr type types vstate)
              (valid-const-expr align.expr vstate))
-            ((unless (4vl::may (type-integer-4p type)))
+            ((unless (or (type-some-unknownp type)
+                         (4vl::must (type-integer-4p type))))
              (retmsg$ "In the alignment specifier ~x0, ~
                        the argument has type ~x1."
                       (align-spec-fix align) type)))
@@ -5361,13 +5304,15 @@
              (valid-const-expr designor.index vstate))
             ((erp new-range? range?-type? range?-types vstate)
              (valid-const-expr-option designor.range? vstate))
-            ((unless (4vl::may (type-integer-4p index-type)))
+            ((unless (or (type-some-unknownp index-type)
+                         (4vl::must (type-integer-4p index-type))))
              (retmsg$ "The first or only index of the designator ~x0 ~
                        has type ~x1."
                       (designor-fix designor)
                       index-type))
             ((unless (or (not range?-type?)
-                         (4vl::may (type-integer-4p range?-type?))))
+                         (type-some-unknownp range?-type?)
+                         (4vl::must (type-integer-4p range?-type?))))
              (retmsg$ "The second index of the designator ~x0 ~
                        has type ~x1."
                       (designor-fix designor)
@@ -5488,7 +5433,7 @@
                         nil
                         (vstate-fix vstate))
         :otherwise (retmsg$ "Designator ~x0 cannot be applied to ~
-                              non-member, non-union type ~x1."
+                              non-struct, non-union type ~x1."
                             (designor-fix designor)
                             (type-fix target-type)))))
     :measure (acl2::two-nats-measure (designor-count designor) 0)
@@ -5820,7 +5765,8 @@
             ((erp new-expr? index-type? more-types vstate)
              (valid-expr-option dirdeclor.size? vstate))
             ((when (and index-type?
-                        (not (4vl::may (type-integer-4p index-type?)))))
+                        (not (or (type-some-unknownp index-type?)
+                                 (4vl::must (type-integer-4p index-type?))))))
              (retmsg$ "The index expression ~
                        of the direct declarator ~x0 ~
                        has type ~x1."
@@ -5857,7 +5803,8 @@
              (valid-dirdeclor dirdeclor.declor fundef-params-p type vstate))
             ((erp new-expr index-type more-types vstate)
              (valid-expr dirdeclor.size vstate))
-            ((unless (4vl::may (type-integer-4p index-type)))
+            ((unless (or (type-some-unknownp index-type)
+                         (4vl::must (type-integer-4p index-type))))
              (retmsg$ "The index expression ~
                        of the direct declarator ~x0 ~
                        has type ~x1."
@@ -5886,7 +5833,8 @@
              (valid-dirdeclor dirdeclor.declor fundef-params-p type vstate))
             ((erp new-expr index-type more-types vstate)
              (valid-expr dirdeclor.size vstate))
-            ((unless (4vl::may (type-integer-4p index-type)))
+            ((unless (or (type-some-unknownp index-type)
+                         (4vl::must (type-integer-4p index-type))))
              (retmsg$ "The index expression ~
                        of the direct declarator ~x0 ~
                        has type ~x1."
@@ -6132,7 +6080,8 @@
             ((erp new-size? index-type? more-types vstate)
              (valid-expr-option dirabsdeclor.size? vstate))
             ((when (and index-type?
-                        (not (4vl::may (type-integer-4p index-type?)))))
+                        (not (or (type-some-unknownp index-type?)
+                                 (4vl::must (type-integer-4p index-type?))))))
              (retmsg$ "The index expression ~
                        of the direct abstract declarator ~x0 ~
                        has type ~x1."
@@ -6170,7 +6119,8 @@
              (valid-dirabsdeclor-option dirabsdeclor.declor? type vstate))
             ((erp new-size index-type more-types vstate)
              (valid-expr dirabsdeclor.size vstate))
-            ((unless (4vl::may (type-integer-4p index-type)))
+            ((unless (or (type-some-unknownp index-type)
+                         (4vl::must (type-integer-4p index-type))))
              (retmsg$ "The index expression ~
                        of the direct abstract declarator ~x0 ~
                        has type ~x1."
@@ -6199,7 +6149,8 @@
              (valid-dirabsdeclor-option dirabsdeclor.declor? type vstate))
             ((erp new-size index-type more-types vstate)
              (valid-expr dirabsdeclor.size vstate))
-            ((unless (4vl::may (type-integer-4p index-type)))
+            ((unless (or (type-some-unknownp index-type)
+                         (4vl::must (type-integer-4p index-type))))
              (retmsg$ "The index expression ~
                        of the direct abstract declarator ~x0 ~
                        has type ~x1."
@@ -6831,7 +6782,8 @@
          ((erp new-expr? width-type? more-types vstate)
           (valid-const-expr-option structdeclor.expr? vstate))
          ((when (and width-type?
-                     (not (4vl::may (type-integer-4p width-type?)))))
+                     (not (or (type-some-unknownp width-type?)
+                              (4vl::must (type-integer-4p width-type?))))))
           (retmsg$ "The structure declarator ~x0 ~
                     has a width of type ~x1."
                    (struct-declor-fix structdeclor)
@@ -6981,7 +6933,8 @@
          ((erp new-value? type? types vstate)
           (valid-const-expr-option enumer.value? vstate))
          ((when (and type?
-                     (not (4vl::may (type-integer-4p type?)))))
+                     (not (or (type-some-unknownp type?)
+                              (4vl::must (type-integer-4p type?))))))
           (retmsg$ "The value of the numerator ~x0 has type ~x1."
                    (enumer-fix enumer) type?)))
       (retok (make-enumer :name enumer.name :value? new-value?) types vstate))
@@ -7033,7 +6986,8 @@
          ((statassert statassert) statassert)
          ((erp new-test type types vstate)
           (valid-const-expr statassert.test vstate))
-         ((unless (4vl::may (type-integer-4p type)))
+         ((unless (or (type-some-unknownp type)
+                      (4vl::must (type-integer-4p type))))
           (retmsg$ "The expression in the static assertion declaration ~x0 ~
                     has type ~x1."
                    (statassert-fix statassert)
@@ -7573,14 +7527,16 @@
        :casexpr
        (b* (((erp new-expr type types vstate)
              (valid-const-expr label.expr vstate))
-            ((unless (4vl::may (type-integer-4p type)))
+            ((unless (or (type-some-unknownp type)
+                         (4vl::must (type-integer-4p type))))
              (retmsg$ "The first or only 'case' expression ~
                        in the label ~x0 has type ~x1."
                       (label-fix label) type))
             ((erp new-range? type? more-types vstate)
              (valid-const-expr-option label.range? vstate))
             ((when (and type?
-                        (not (4vl::may (type-integer-4p type?)))))
+                        (not (or (type-some-unknownp type?)
+                                 (4vl::must (type-integer-4p type?))))))
              (retmsg$ "The second 'case' expression ~
                        in the label ~x0 has type ~x1."
                       (label-fix label) type?)))
@@ -7628,9 +7584,11 @@
        is an expression statement,
        the statement expression has the type of that expression;
        otherwise, it has type @('void').
-       Accordingly, if the statement is a statement expression,
-       @('last-expr-type?') is the type of the statement expression.
-       Otherwise, it is @('nil').")
+       Accordingly, for an expression statement @('E;'),
+       @('last-expr-type?') is the type of @('E').
+       For the null statement @(';'),
+       and for every statement other than an expression statement,
+       it is @('nil').")
      (xdoc::p
       "To validate a labeled statement,
        we validate its label, and then the enclosed statement.
@@ -7752,7 +7710,8 @@
        (b* ((vstate (vstate-push-scope vstate))
             ((erp new-target target-type target-types vstate)
              (valid-expr stmt.target vstate))
-            ((unless (4vl::may (type-integer-4p target-type)))
+            ((unless (or (type-some-unknownp target-type)
+                         (4vl::must (type-integer-4p target-type))))
              (retmsg$ "The target of the statement ~x0 has type ~x1."
                       (stmt-fix stmt) target-type))
             (vstate (vstate-push-scope vstate))
@@ -8797,12 +8756,12 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "If the C dialect does not have any extensions,
-     the initial validation table is the one
-     returned by @(tsee init-valid-table).
-     Otherwise, we add a number of objects and functions
-     that we have encountered in practical code;
-     we should eventually have a comprehensive list here.")
+    "The initial validation table is the one
+     returned by @(tsee init-valid-table),
+     with the built-in @('typedef') names of the C dialect
+     added to the file scope (see @(see built-ins)).
+     Built-in functions and variables are not added:
+     @(tsee valid-var) looks them up when they are used.")
    (xdoc::p
     "Starting with the validation table as just described,
      we validate all the external declarations in the translation unit.
@@ -8826,8 +8785,6 @@
   (b* (((reterr) (irr-trans-unit) (tmap::empty) (tmap::empty))
        (dialect (ienv->dialect ienv))
        (vstate (init-vstate ienv strict-types filepath))
-       (vstate (vstate-add-built-in-funs (built-in-functions-for dialect) vstate))
-       (vstate (vstate-add-built-in-vars (built-in-vars-for dialect) vstate))
        (vstate (vstate-add-built-in-typedefs (built-in-typedefs-for dialect)
                                              vstate))
        ((erp new-items vstate)
@@ -8885,7 +8842,8 @@
      and they occur in practical code,
      which compilers and linkers accept.
      If @('strict-types') is @('t'), we reject them.
-     Otherwise, we update the merged type to the composite anyway,
+     Otherwise, we do not check compatibility,
+     and we update the merged type to the composite anyway,
      which has the contradiction type where the types conflict
      (see @(tsee type-composite)).")
    (xdoc::p
@@ -8913,16 +8871,17 @@
          strict-types))
        ((valid-ext-info prev) prev?)
        ((mv compatible compatible-pairs)
-        (type-compatible-4p-exec prev.type
-                                 info.type
-                                 mstate.completions
-                                 mstate.compatible-pairs
-                                 ienv))
-       ((when (and strict-types
-                   (not (4vl::may compatible))))
-            (retmsg$ "The identifier ~x0 with external linkage has type ~x1, ~
-                      which is incompatible with its type ~x2 ~
-                      in the translation units validated before."
+        (if strict-types
+            (type-compatible-4p-exec prev.type
+                                     info.type
+                                     mstate.completions
+                                     mstate.compatible-pairs
+                                     ienv)
+          (mv t mstate.compatible-pairs)))
+       ((unless (4vl::may compatible))
+        (retmsg$ "The identifier ~x0 with external linkage has type ~x1, ~
+                  which is incompatible with its type ~x2 ~
+                  in the translation units validated before."
                  ident info.type prev.type))
        ((mv type completions composites composite-inputs next-uid-num)
         (type-composite prev.type

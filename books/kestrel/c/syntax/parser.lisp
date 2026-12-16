@@ -294,7 +294,7 @@
   :guard (token-multiplicative-operator-p token)
   :returns (op binopp)
   :short "Map a token that is a multiplicative operator
-          to the corresponding additive operator."
+          to the corresponding multiplicative operator."
   (cond ((token-punctuatorp token "*") (binop-mul))
         ((token-punctuatorp token "/") (binop-div))
         ((token-punctuatorp token "%") (binop-rem))
@@ -5937,7 +5937,7 @@
        (t
         (reterr-msg :where (span->start span)
                     :expected "an identifier ~
-                               or a closed curly brace"
+                               or an open curly brace"
                     :found (token-to-msg token)))))
     :measure (two-nats-measure (parsize parstate) 2))
 
@@ -8463,7 +8463,7 @@
        (t ; other
         (reterr-msg :where (span->start span)
                     :expected "a declaration specifier ~
-                               or the _Static_assert keyword"
+                               or the static_assert or _Static_assert keyword"
                     :found (token-to-msg token)))))
     :measure (two-nats-measure (parsize parstate) 2))
 
@@ -9145,13 +9145,12 @@
        the one with an expression and the one with a declaration.
        An identifier may be a declaration specifier
        or (the start of) an expression.
-       For now we handle the situation approximately:
-       if the token there may start an expresison,
-       we commit to parsing an expression;
-       otherwise we parse a declaration.
-       In other words, we may fail to accept the case of
-       a declaration that starts with a @('typedef') name for now.
-       We plan to rectify this situation soon."))
+       We parse the initialization part
+       with @(tsee parse-declaration-or-statement),
+       as for a block item.
+       If that is ambiguous,
+       we produce an ambiguous @('for') statement,
+       which the disambiguator resolves."))
     (b* (((reterr) (irr-stmt) (irr-span) parstate)
          ((erp token span parstate) (read-token parstate)))
       (cond
