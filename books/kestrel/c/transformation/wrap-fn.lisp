@@ -781,10 +781,6 @@
                                       (code-ensemble->ienv code)
                                       (code-ensemble->strict-types code)
                                       nil))
-       ;; TODO: remove after it is proved that validation produces an annotated
-       ;; term.
-       ((unless (trans-ensemble-annop valid-trans-units))
-        (retmsg$ "Internal error: code is invalid."))
        (code (change-code-ensemble
                code
                :trans-units valid-trans-units)))
@@ -800,7 +796,8 @@
              (code-ensemble-annop code$))
     :hints (("Goal"
              :induct t
-             :in-theory (enable* c$::abstract-syntax-annop-rules)))))
+             :in-theory (enable* c$::abstract-syntax-annop-rules
+                                 c$::abstract-syntax-unambp-rules)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

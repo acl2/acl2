@@ -406,10 +406,7 @@
           ((erp tunits$)
            (c$::dimb-trans-ensemble tunits$ ienv nil))
           ((erp tunits$)
-           (c$::valid-trans-ensemble tunits$ ienv strict-types nil))
-          ;; TODO: c$::valid-trans-ensemble should return an annop
-          ((unless (c$::trans-ensemble-annop tunits$))
-           (retmsg$ "Invalid translation ensemble.")))
+           (c$::valid-trans-ensemble tunits$ ienv strict-types nil)))
        (trans-ensemble-split-all-gso0 tunits$
                                           blacklist
                                           ienv
