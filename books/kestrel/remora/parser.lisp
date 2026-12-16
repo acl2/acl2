@@ -544,7 +544,7 @@
              (< (len rest-input) (len input)))
     :rule-classes :linear))
 
-;; ascii-escape has 33 multi-character alternatives; hand-written.
+;; ascii-escape has 34 multi-character alternatives; hand-written.
 ;; Uses abnf::parse-ichars for matching. Longer prefixes tried first
 ;; (e.g. SOH before SO, ESC before EM).
 
@@ -555,7 +555,7 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "Matches one of 33 ASCII control character names.
+    "Matches one of 34 ASCII escape names.
      Longer prefixes are tried first (SOH before SO, ESC before EM)."))
   (b* (((pok inner-tree)
         (b* (((try tree rest) (abnf::parse-ichars "NUL" input))
