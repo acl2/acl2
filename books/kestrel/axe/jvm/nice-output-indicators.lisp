@@ -60,6 +60,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+;; Desugars a nice-output-indicator to a simple-output-indicator.
 ;; (desugar-nice-output-indicator 'y '((y . 4)) (list :int :int :long (jvm::make-array-type 1 :short)) :short)
 (defund desugar-nice-output-indicator (x param-slot-to-name-alist parameter-types return-type)
   (declare (xargs :guard (and (nice-output-indicatorp x)

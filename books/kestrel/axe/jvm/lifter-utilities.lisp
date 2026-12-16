@@ -133,8 +133,8 @@
 ;;   :hints (("Goal" :in-theory (enable jvm::class-infop alistp)))))
 
 ;; (thm
-;;  (IMPLIES (CLASS-TABLE-ALISTP CLASS-TABLE-ALIST)
-;;           (ALISTP (LOOKUP-EQUAL class-name CLASS-TABLE-ALIST)))
+;;  (IMPLIES (CLASS-ALISTP CLASS-ALIST)
+;;           (ALISTP (LOOKUP-EQUAL class-name CLASS-ALIST)))
 ;;  :hints (("Goal" :in-theory (enable LOOKUP-EQUAL assoc-equal))))
 
 ;; A dummy function that has special meaning when used in invariants (it gets
