@@ -116,7 +116,8 @@
 
   "@('fn-appconds') is an alist
    from the recursive functions among @('t1'), ..., @('tp')
-   to the names (keywords) of the corresponding applicability conditions."
+   to the names (keywords) of the corresponding applicability conditions.
+   This is @('nil') if @('proofs') is @('nil')."
 
   "@('prog-const') is the symbol specified by @('const-name')."
 
