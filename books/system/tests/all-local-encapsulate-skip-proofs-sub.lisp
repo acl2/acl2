@@ -6,6 +6,12 @@
 ; symbol in the integer field of the live stobj st.  That value remains after
 ; the encapsulate, so a clause processor that reads it can prove nil.
 
+; Note added by Matt Kaufmann:
+; The form (put-a st) below deliberately makes a type error, which is caught at
+; the Lisp level by GCL.  So we exclude this test for GCL.  If other Lisps
+; similarly cause a raw Lisp error, they can be excluded as well.
+; cert_param: (non-gcl)
+
 (in-package "ACL2")
 
 (defstobj st (fld :type integer :initially 0))
