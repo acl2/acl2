@@ -123,7 +123,8 @@
 
   "@('wf-thm') is the name of the generated program well-formedness theorem."
 
-  "@('fn-thms') is an alist from @('t1'), ..., @('tp')
+  "@('fn-thms') is an alist
+   from the functions among @('t1'), ..., @('tp')
    to the names of the generated respective correctness theorems."
 
   "@('fn-guard') is the name of a locally generated function
