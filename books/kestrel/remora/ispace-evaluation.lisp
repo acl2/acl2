@@ -181,11 +181,6 @@
        we plan to use well-formedness as a guard of this function,
        which will obviate the need for that check on the ispace value.")
      (xdoc::p
-      "For a shape consisting of a single dimension,
-       we evaluate the dimension,
-       we ensure it is non-negative,
-       and we return a singleton list with it.")
-     (xdoc::p
       "For a shape consisting of a list of dimensions,
        we evaluate the dimensions,
        we ensure that they are non-negative,
