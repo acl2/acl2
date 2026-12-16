@@ -81,7 +81,9 @@
      by lifting atom types to scalar (i.e. zero-ranked) array types,
      our type validity rules are stricter,
      requiring the lifting to be explicit:
-     the explicit lifting is performed by validation.")
+     the explicit lifting is specified as "
+    (xdoc::seetopic "type-completion" "type completion")
+    ".")
    (xdoc::p
     "Since nullary function types stand for their output types,
      we have a rule @('fun0') for nullary function types,
