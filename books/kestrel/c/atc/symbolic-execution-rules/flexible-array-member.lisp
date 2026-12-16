@@ -37,10 +37,11 @@
      do not satisfy @(tsee flexible-array-member-p).")
    (xdoc::p
     "Here we prove rules for the non-structure values.
-     For structure values, @(tsee defstruct) generates rules
-     saying that the recognizer implies that the flag is unset;
-     here we provide a rule saying that if the flag is unset
-     then @(tsee flexible-array-member-p) does not hold.")
+     For each structure type, @(tsee defstruct) generates a rule
+     stating that values satisfying the recognizer have the flag set
+     exactly when the type has a flexible array member.
+     Here we prove that a structure value with the flag unset
+     does not satisfy @(tsee flexible-array-member-p).")
    (xdoc::p
     "We also include the rule @('remove-flexible-array-member-when-absent')
      to actually simplify away @(tsee remove-flexible-array-member)."))
