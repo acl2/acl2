@@ -135,14 +135,15 @@
         (if (equal proc-mode #.*64-bit-mode*)
             (wime-size-opt
              #.*64-bit-mode* addr-size
-             (the (signed-byte #.*max-linear-address-size*) new-rsp)
+             new-rsp
              #.*ss*
              next-rip
              (alignment-checking-enabled-p x86)
-             x86)
+             x86
+             :check-canonicity t)
           (wme-size-opt
            proc-mode addr-size
-           (the (signed-byte #.*max-linear-address-size*) new-rsp)
+           new-rsp
            #.*ss*
            ;; the following coercions (N16 and N32) should not be
            ;; necessary, but they make the guard proofs easier for now:
@@ -151,7 +152,7 @@
              (n32 next-rip))
            (alignment-checking-enabled-p x86)
            x86)))
-       ((when flg) (!!ms-fresh :stack-writing-error flg))
+       ((when flg) (stack-access-error ctx flg x86))
 
        ;; Update the rip to point to the called procedure.
        (x86 (write-*ip proc-mode call-rip x86))
@@ -284,7 +285,7 @@
                            check-alignment?
                            x86))
           (t (mv :not-implemented x86))))
-       ((when flg) (!!ms-fresh :stack-writing-error flg))
+       ((when flg) (stack-access-error ctx flg x86))
        ;; Update the rip to point to the called procedure.
        (x86 (write-*ip proc-mode call-rip x86))
        ;; Decrement the stack pointer.
@@ -354,7 +355,7 @@
                ((the (integer 2 8) operand-size)
                 (select-operand-size proc-mode nil rex-byte nil 0 t t t x86))
 
-               ((mv flg (the (signed-byte #.*max-linear-address-size*) new-rsp) x86)
+               ((mv flg (the (signed-byte 64) new-rsp) x86)
                 (if (not (equal opcode #xC2))
                   (b* (((mv flg1 new-rsp)
                         (add-to-*sp proc-mode rsp operand-size x86))
@@ -401,14 +402,7 @@
                   (rme-size-opt
                     proc-mode operand-size rsp #.*ss* :r check-alignment? x86
                     :mem-ptr? nil)))
-               ((when flg)
-                (cond
-                  ((and (consp flg) (eql (car flg) :non-canonical-address))
-                   (!!fault-fresh :ss 0 :riml64-error flg)) ;; #SS(0)
-                  ((and (consp flg) (eql (car flg) :unaligned-linear-address))
-                   (!!fault-fresh :ac 0 :memory-access-unaligned rsp)) ;; #AC(0)
-                  (t ;; Unclassified error!
-                    (!!fault-fresh flg))))
+               ((when flg) (stack-access-error ctx flg x86))
 
                ;; Ensure that the return address is canonical (for 64-bit mode) and
                ;; within code segment limits (for 32-bit mode near return). See pseudocode in Intel
@@ -429,15 +423,10 @@
                   (b* (((mv flg cs-selector x86)
                         (rme-size-opt
                           proc-mode operand-size new-rsp #.*ss* :r check-alignment? x86
-                          :mem-ptr? nil))
+                          :mem-ptr? nil
+                          :check-canonicity t))
                        ((when flg)
-                        (b* ((x86 (cond
-                                    ((and (consp flg) (eql (car flg) :non-canonical-address))
-                                     (!!fault-fresh :ss 0 :riml64-error flg)) ;; #SS(0)
-                                    ((and (consp flg) (eql (car flg) :unaligned-linear-address))
-                                     (!!fault-fresh :ac 0 :memory-access-unaligned rsp)) ;; #AC(0)
-                                    (t ;; Unclassified error!
-                                      (!!fault-fresh flg)))))
+                        (b* ((x86 (stack-access-error ctx flg x86)))
                             (mv 0 x86)))
                        (cs-selector (loghead 16 cs-selector))
                        ((mv flg cs-descriptor x86)
@@ -563,7 +552,7 @@
                           x86
                           :mem-ptr? nil
                           :check-canonicity t))
-       ((when flg) (!!fault-fresh :ss 0 :pop-error flg)) ;; #SS(0)
+       ((when flg) (stack-access-error ctx flg x86))
 
        ((mv flg (the (signed-byte 64) new-rsp))
         (add-to-*sp proc-mode (i64 rbp/ebp/bp) operand-size x86))
@@ -639,7 +628,8 @@
                                          :r
                                          check-alignment?
                                          x86
-                                         :mem-ptr? nil))
+                                         :mem-ptr? nil
+                                         :check-canonicity t))
          ((when flg) (mv flg 0 x86))
          ;; push it, i.e. rsp := rsp - operand-size and [rsp] := val
          ((mv flg (the (signed-byte 64) rsp))
@@ -652,7 +642,8 @@
                                      val
                                      check-alignment?
                                      x86
-                                     :mem-ptr? nil))
+                                     :mem-ptr? nil
+                                     :check-canonicity t))
          ((when flg) (mv flg 0 x86)))
       (x86-enter-copy-nested-frame-pointers proc-mode
                                             (- count 1)
@@ -662,14 +653,6 @@
                                             check-alignment?
                                             x86)))
   :measure (nfix count)
-  :guard-hints (("Goal"
-                 :in-theory (e/d (rme-size-of-2-to-rme16
-                                  rme-size-of-4-to-rme32
-                                  rme-size-of-8-to-rme64)
-                                 ())
-                 :cases ((eql operand-size 2)
-                         (eql operand-size 4)
-                         (eql operand-size 8))))
 
   ///
 
@@ -792,26 +775,9 @@
                                    rbp
                                    check-alignment?
                                    x86
-                                   :mem-ptr? nil))
-       ;; The COND below is analogous to the one after the nesting block
-       ;; further down (see the comment there about the possible errors),
-       ;; with two differences:
-       ;; the #SS case omits the error tags :NON-CANONICAL-STACK-ADDRESS
-       ;; and :OUT-OF-SEGMENT-STACK-ADDRESS,
-       ;; which can only arise from ADD-TO-*SP,
-       ;; whose failure for this push of rBP
-       ;; is already mapped to #SS just above;
-       ;; the #SS case also omits the error symbols RML16 etc.,
-       ;; which can only arise from reads, while this is a write.
-       ((when flg)
-        (cond
-         ((or (and (consp flg) (eql (car flg) :segment-limit-fail))
-              (member-eq flg '(wml16 wml32 wml64)))
-          (!!fault-fresh :ss 0 :stack-writing-error flg)) ;; #SS(0)
-         ((and (consp flg) (eql (car flg) :unaligned-linear-address))
-          (!!fault-fresh :ac 0 :memory-access-unaligned flg)) ;; #AC(0)
-         (t ;; Unclassified error!
-          (!!ms-fresh :stack-writing-error flg))))
+                                   :mem-ptr? nil
+                                   :check-canonicity t))
+       ((when flg) (stack-access-error ctx flg x86))
 
        ;; FrameTemp := rSP, i.e. the stack pointer just after pushing rBP.
        ((the (signed-byte 64) frame-temp) rsp)
@@ -851,45 +817,40 @@
                                                     frame-temp)
                                            check-alignment?
                                            x86
-                                           :mem-ptr? nil))
+                                           :mem-ptr? nil
+                                           :check-canonicity t))
                ((when flg) (mv flg rsp x86)))
             (mv nil rsp x86))))
-       ;; In the COND below:
-       ;; the error tags :NON-CANONICAL-STACK-ADDRESS
-       ;; and :OUT-OF-SEGMENT-STACK-ADDRESS come from ADD-TO-*SP;
-       ;; the error tag :SEGMENT-LIMIT-FAIL comes from EA-TO-LA
-       ;; (via RME-SIZE and WME-SIZE), in 32-bit mode,
-       ;; for an access that starts within the stack segment limits
-       ;; but ends past them;
-       ;; the error symbols RML16 etc. and WML16 etc.
-       ;; come from the functions with those names
-       ;; (via RME-SIZE and WME-SIZE), in 64-bit mode,
-       ;; for an access that starts at a canonical address
-       ;; but ends past the canonical address space.
-       ;; The last two kinds of errors are possible because ADD-TO-*SP
-       ;; only checks the start address of an access.
-       ;; All the aforementioned errors are stack faults (#SS);
-       ;; an :UNALIGNED-LINEAR-ADDRESS error from RME-SIZE or WME-SIZE
-       ;; is instead an alignment check fault (#AC).
-       ((when flg)
-        (cond
-         ((or (and (consp flg)
-                   (or (eql (car flg) :non-canonical-stack-address)
-                       (eql (car flg) :out-of-segment-stack-address)
-                       (eql (car flg) :segment-limit-fail)))
-              (member-eq flg '(rml16 rml32 rml64 wml16 wml32 wml64)))
-          (!!fault-fresh :ss 0 :enter-stack-error flg)) ;; #SS(0)
-         ((and (consp flg) (eql (car flg) :unaligned-linear-address))
-          (!!fault-fresh :ac 0 :memory-access-unaligned flg)) ;; #AC(0)
-         (t ;; Unclassified error!
-          (!!ms-fresh :enter-error flg))))
+       ;; The error flag may come from a stack access or,
+       ;; in 32-bit mode, from ADD-TO-*SP,
+       ;; in X86-ENTER-COPY-NESTED-FRAME-POINTERS or in the code just above:
+       ;; STACK-ACCESS-ERROR handles both kinds of error flags.
+       ((when flg) (stack-access-error ctx flg x86))
 
        ;; Update the x86 state:
 
-       ;; Calculate rSP - AllocSize.
-       ;; We calculate the new rSP, but we write it a few lines below.
-       ;; We calculate this before writing to rBP because
-       ;; this calculation can cause a #SS fault,
+       ;; Calculate rSP - AllocSize, and check it.
+       ;; Nothing is read or written at this final value of the stack pointer,
+       ;; so we check it explicitly, via CHECK-*SP
+       ;; (in 32-bit mode, ADD-TO-*SP makes the same check).
+       ;; In the ENTER specification in Intel manual, Sep 2026, Volume 2A,
+       ;; the exceptions in 32-bit mode include #SS(0)
+       ;; "If the new value of the SP or ESP register
+       ;; is outside the stack segment limit".
+       ;; The exceptions in 64-bit mode include #SS(0)
+       ;; "If the stack address is in a non-canonical form",
+       ;; and the description says that the instruction
+       ;; "causes a page fault whenever a write using
+       ;; the final value of the stack pointer
+       ;; (within the current stack segment) would do so":
+       ;; we take this to mean that the final value of the stack pointer
+       ;; is used as the address of a memory reference,
+       ;; and thus must be canonical.
+       ;; (That page fault is not modeled here.)
+       ;; We calculate and check the new rSP here,
+       ;; but we write it a few lines below.
+       ;; We do this before writing to rBP because
+       ;; the check can cause a #SS fault,
        ;; and according to Intel manual, Jun 2026, Vol. 3, Section 7.5,
        ;; a fault must leave the processor state
        ;; in the same state as at the start of
@@ -897,6 +858,8 @@
        ;; Table 7-1 in Chapter 7 classifies #SS as a fault.
        ((mv flg (the (signed-byte 64) rsp))
         (add-to-*sp proc-mode rsp (- alloc-size) x86))
+       ((when flg) (!!fault-fresh :ss 0 :alloc-error flg)) ;; #SS(0)
+       (flg (check-*sp proc-mode rsp x86))
        ((when flg) (!!fault-fresh :ss 0 :alloc-error flg)) ;; #SS(0)
 
        ;; rBP := FrameTemp.
