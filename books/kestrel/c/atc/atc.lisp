@@ -118,15 +118,12 @@
    from the recursive functions among @('t'), ..., @('tp')
    to the names (keywords) of the corresponding applicability conditions."
 
-  "@('prog-const') is the symbol specified by @('const-name').
-   This is @('nil') if @('proofs') is @('nil')."
+  "@('prog-const') is the symbol specified by @('const-name')."
 
-  "@('wf-thm') is the name of the generated program well-formedness theorem.
-   This is @('nil') if @('proofs') is @('nil')."
+  "@('wf-thm') is the name of the generated program well-formedness theorem."
 
   "@('fn-thms') is an alist from @('t1'), ..., @('tp')
-   to the names of the generated respective correctness theorems.
-   This is @('nil') if @('proofs') is @('nil')."
+   to the names of the generated respective correctness theorems."
 
   "@('fn-guard') is the name of a locally generated function
    for the guard of @('fn')."
