@@ -44,3 +44,12 @@
   (exists (ctype)
           (and (type-comp type ctype)
                (type-ok ivars tvars ctype))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(std::deflist types-compok (ivars tvars x)
+  :guard (and (ispace-var-setp ivars)
+              (type-var-setp tvars)
+              (type-listp x))
+  :short "Lift @(tsee type-compok) to lists."
+  (type-compok ivars tvars x))
