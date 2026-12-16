@@ -36,7 +36,8 @@
 (local (include-book "std/alists/top" :dir :system))
 (local (include-book "std/basic/nfix" :dir :system))
 
-(local (in-theory (enable* abstract-syntax-unambp-rules)))
+(local (in-theory (enable* abstract-syntax-unambp-rules
+                           abstract-syntax-annop-rules)))
 
 (acl2::controlled-configuration)
 
@@ -718,7 +719,12 @@
            (t (prog2$ (impossible) (retmsg$ ""))))))
        (info (make-iconst-vinfo :type type :value value))
        (new-iconst (change-iconst iconst :info info)))
-    (retok new-iconst type)))
+    (retok new-iconst type))
+  ///
+
+  (defret iconst-annop-of-valid-iconst
+    (implies (not erp)
+             (iconst-annop new-iconst))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1061,7 +1067,12 @@
      :enum (b* (((erp type) (valid-enum-const const.ident vstate)))
              (retok (const-fix const) type))
      :char (b* (((erp type) (valid-cconst const.cconst ienv)))
-             (retok (const-fix const) type)))))
+             (retok (const-fix const) type))))
+  ///
+
+  (defret const-annop-of-valid-const
+    (implies (not erp)
+             (const-annop new-const))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -8561,6 +8572,301 @@
             '(:expand ((valid-dirabsdeclor dirabsdeclor type vstate))))
            ((acl2::occur-lst '(acl2::flag-is 'valid-declon) clause)
             '(:expand ((valid-declon declon vstate))))
+           (t nil))))
+
+  (defret-mutual valid-exprs/decls/stmts
+    (defret expr-annop-of-valid-expr
+      (implies (not erp)
+               (expr-annop new-expr))
+      :hyp (expr-unambp expr)
+      :fn valid-expr)
+    (defret expr-list-annop-of-valid-expr-list
+      (implies (not erp)
+               (expr-list-annop new-exprs))
+      :hyp (expr-list-unambp exprs)
+      :fn valid-expr-list)
+    (defret expr-option-annop-of-valid-expr-option
+      (implies (not erp)
+               (expr-option-annop new-expr?))
+      :hyp (expr-option-unambp expr?)
+      :fn valid-expr-option)
+    (defret const-expr-annop-of-valid-const-expr
+      (implies (not erp)
+               (const-expr-annop new-cexpr))
+      :hyp (const-expr-unambp cexpr)
+      :fn valid-const-expr)
+    (defret const-expr-option-annop-of-valid-const-expr-option
+      (implies (not erp)
+               (const-expr-option-annop new-cexpr?))
+      :hyp (const-expr-option-unambp cexpr?)
+      :fn valid-const-expr-option)
+    (defret genassoc-annop-of-valid-genassoc
+      (implies (not erp)
+               (genassoc-annop new-genassoc))
+      :hyp (genassoc-unambp genassoc)
+      :fn valid-genassoc)
+    (defret genassoc-list-annop-of-valid-genassoc-list
+      (implies (not erp)
+               (genassoc-list-annop new-genassocs))
+      :hyp (genassoc-list-unambp genassocs)
+      :fn valid-genassoc-list)
+    (defret member-designor-annop-of-valid-member-designor
+      (implies (not erp)
+               (member-designor-annop new-memdesign))
+      :hyp (member-designor-unambp memdesign)
+      :fn valid-member-designor)
+    (defret type-spec-annop-of-valid-type-spec
+      (implies (not erp)
+               (type-spec-annop new-tyspec))
+      :hyp (and (type-spec-unambp tyspec)
+                (type-spec-list-unambp tyspecs))
+      :fn valid-type-spec)
+    (defret spec/qual-annop-of-valid-spec/qual
+      (implies (not erp)
+               (spec/qual-annop new-specqual))
+      :hyp (and (spec/qual-unambp specqual)
+                (type-spec-list-unambp tyspecs))
+      :fn valid-spec/qual)
+    (defret spec/qual-list-annop-of-valid-spec/qual-list
+      (implies (not erp)
+               (spec/qual-list-annop new-specquals))
+      :hyp (and (spec/qual-list-unambp specquals)
+                (type-spec-list-unambp tyspecs))
+      :fn valid-spec/qual-list)
+    (defret align-spec-annop-of-valid-align-spec
+      (implies (not erp)
+               (align-spec-annop new-align))
+      :hyp (align-spec-unambp align)
+      :fn valid-align-spec)
+    (defret decl-spec-annop-of-valid-decl-spec
+      (implies (not erp)
+               (decl-spec-annop new-declspec))
+      :hyp (and (decl-spec-unambp declspec)
+                (type-spec-list-unambp tyspecs))
+      :fn valid-decl-spec)
+    (defret decl-spec-list-annop-of-valid-decl-spec-list
+      (implies (not erp)
+               (decl-spec-list-annop new-declspecs))
+      :hyp (and (decl-spec-list-unambp declspecs)
+                (type-spec-list-unambp tyspecs))
+      :fn valid-decl-spec-list)
+    (defret initer-annop-of-valid-initer
+      (implies (not erp)
+               (initer-annop new-initer))
+      :hyp (initer-unambp initer)
+      :fn valid-initer)
+    (defret initer-option-annop-of-valid-initer-option
+      (implies (not erp)
+               (initer-option-annop new-initer?))
+      :hyp (initer-option-unambp initer?)
+      :fn valid-initer-option)
+    (defret desiniter-annop-of-valid-desiniter
+      (implies (not erp)
+               (desiniter-annop new-desiniter))
+      :hyp (desiniter-unambp desiniter)
+      :fn valid-desiniter)
+    (defret desiniter-list-annop-of-valid-desiniter-list
+      (implies (not erp)
+               (desiniter-list-annop new-desiniters))
+      :hyp (desiniter-list-unambp desiniters)
+      :fn valid-desiniter-list)
+    (defret designor-annop-of-valid-designor
+      (implies (not erp)
+               (designor-annop new-designor))
+      :hyp (designor-unambp designor)
+      :fn valid-designor)
+    (defret designor-list-annop-of-valid-designor-list
+      (implies (not erp)
+               (designor-list-annop new-designors))
+      :hyp (designor-list-unambp designors)
+      :fn valid-designor-list)
+    (defret declor-annop-of-valid-declor
+      (implies (not erp)
+               (declor-annop new-declor))
+      :hyp (declor-unambp declor)
+      :fn valid-declor)
+    (defret declor-option-annop-of-valid-declor-option
+      (implies (not erp)
+               (declor-option-annop new-declor?))
+      :hyp (declor-option-unambp declor?)
+      :fn valid-declor-option)
+    (defret dirdeclor-annop-of-valid-dirdeclor
+      (implies (not erp)
+               (dirdeclor-annop new-dirdeclor))
+      :hyp (dirdeclor-unambp dirdeclor)
+      :fn valid-dirdeclor)
+    (defret absdeclor-annop-of-valid-absdeclor
+      (implies (not erp)
+               (absdeclor-annop new-absdeclor))
+      :hyp (absdeclor-unambp absdeclor)
+      :fn valid-absdeclor)
+    (defret absdeclor-option-annop-of-valid-absdeclor-option
+      (implies (not erp)
+               (absdeclor-option-annop new-absdeclor?))
+      :hyp (absdeclor-option-unambp absdeclor?)
+      :fn valid-absdeclor-option)
+    (defret dirabsdeclor-annop-of-valid-dirabsdeclor
+      (implies (not erp)
+               (dirabsdeclor-annop new-dirabsdeclor))
+      :hyp (dirabsdeclor-unambp dirabsdeclor)
+      :fn valid-dirabsdeclor)
+    (defret dirabsdeclor-option-annop-of-valid-dirabsdeclor-option
+      (implies (not erp)
+               (dirabsdeclor-option-annop new-dirabsdeclor?))
+      :hyp (dirabsdeclor-option-unambp dirabsdeclor?)
+      :fn valid-dirabsdeclor-option)
+    (defret param-declon-annop-of-valid-param-declon
+      (implies (not erp)
+               (param-declon-annop new-paramdecl))
+      :hyp (param-declon-unambp paramdecl)
+      :fn valid-param-declon)
+    (defret param-declon-list-annop-of-valid-param-declon-list
+      (implies (not erp)
+               (param-declon-list-annop new-paramdecls))
+      :hyp (param-declon-list-unambp paramdecls)
+      :fn valid-param-declon-list)
+    (defret param-declor-annop-of-valid-param-declor
+      (implies (not erp)
+               (param-declor-annop new-paramdeclor))
+      :hyp (param-declor-unambp paramdeclor)
+      :fn valid-param-declor)
+    (defret tyname-annop-of-valid-tyname
+      (implies (not erp)
+               (tyname-annop new-tyname))
+      :hyp (tyname-unambp tyname)
+      :fn valid-tyname)
+    (defret struni-spec-annop-of-valid-struni-spec
+      (implies (not erp)
+               (struni-spec-annop new-struni-spec))
+      :hyp (struni-spec-unambp struni-spec)
+      :fn valid-struni-spec)
+    (defret struct-declon-annop-of-valid-struct-declon
+      (implies (not erp)
+               (struct-declon-annop new-structdeclon))
+      :hyp (struct-declon-unambp structdeclon)
+      :fn valid-struct-declon)
+    (defret struct-declon-list-annop-of-valid-struct-declon-list
+      (implies (not erp)
+               (struct-declon-list-annop new-structdeclons))
+      :hyp (struct-declon-list-unambp structdeclons)
+      :fn valid-struct-declon-list)
+    (defret struct-declor-annop-of-valid-struct-declor
+      (implies (not erp)
+               (struct-declor-annop new-structdeclor))
+      :hyp (struct-declor-unambp structdeclor)
+      :fn valid-struct-declor)
+    (defret struct-declor-list-annop-of-valid-struct-declor-list
+      (implies (not erp)
+               (struct-declor-list-annop new-structdeclors))
+      :hyp (struct-declor-list-unambp structdeclors)
+      :fn valid-struct-declor-list)
+    (defret enum-spec-annop-of-valid-enum-spec
+      (implies (not erp)
+               (enum-spec-annop new-enumspec))
+      :hyp (enum-spec-unambp enumspec)
+      :fn valid-enum-spec)
+    (defret enumer-annop-of-valid-enumer
+      (implies (not erp)
+               (enumer-annop new-enumer))
+      :hyp (enumer-unambp enumer)
+      :fn valid-enumer)
+    (defret enumer-list-annop-of-valid-enumer-list
+      (implies (not erp)
+               (enumer-list-annop new-enumers))
+      :hyp (enumer-list-unambp enumers)
+      :fn valid-enumer-list)
+    (defret statassert-annop-of-valid-statassert
+      (implies (not erp)
+               (statassert-annop new-statassert))
+      :hyp (statassert-unambp statassert)
+      :fn valid-statassert)
+    (defret init-declor-annop-of-valid-init-declor
+      (implies (not erp)
+               (init-declor-annop new-initdeclor))
+      :hyp (init-declor-unambp initdeclor)
+      :fn valid-init-declor
+      :hints
+      ('(:expand ((valid-init-declor initdeclor type storspecs vstate)))))
+    (defret init-declor-list-annop-of-valid-init-declor-list
+      (implies (not erp)
+               (init-declor-list-annop new-initdeclors))
+      :hyp (init-declor-list-unambp initdeclors)
+      :fn valid-init-declor-list)
+    (defret declon-annop-of-valid-declon
+      (implies (not erp)
+               (declon-annop new-declon))
+      :hyp (declon-unambp declon)
+      :fn valid-declon)
+    (defret declon-list-annop-of-valid-declon-list
+      (implies (not erp)
+               (declon-list-annop new-declons))
+      :hyp (declon-list-unambp declons)
+      :fn valid-declon-list)
+    (defret label-annop-of-valid-label
+      (implies (not erp)
+               (label-annop new-label))
+      :hyp (label-unambp label)
+      :fn valid-label)
+    (defret asm-output-annop-of-valid-asm-output
+      (implies (not erp)
+               (asm-output-annop new-output))
+      :hyp (asm-output-unambp output)
+      :fn valid-asm-output)
+    (defret asm-output-list-annop-of-valid-asm-output-list
+      (implies (not erp)
+               (asm-output-list-annop new-outputs))
+      :hyp (asm-output-list-unambp outputs)
+      :fn valid-asm-output-list)
+    (defret asm-input-annop-of-valid-asm-input
+      (implies (not erp)
+               (asm-input-annop new-input))
+      :hyp (asm-input-unambp input)
+      :fn valid-asm-input)
+    (defret asm-input-list-annop-of-valid-asm-input-list
+      (implies (not erp)
+               (asm-input-list-annop new-inputs))
+      :hyp (asm-input-list-unambp inputs)
+      :fn valid-asm-input-list)
+    (defret asm-stmt-annop-of-valid-asm-stmt
+      (implies (not erp)
+               (asm-stmt-annop new-asm))
+      :hyp (asm-stmt-unambp asm)
+      :fn valid-asm-stmt)
+    (defret stmt-annop-of-valid-stmt
+      (implies (not erp)
+               (stmt-annop new-stmt))
+      :hyp (stmt-unambp stmt)
+      :fn valid-stmt)
+    (defret comp-stmt-annop-of-valid-comp-stmt
+      (implies (not erp)
+               (comp-stmt-annop new-cstmt))
+      :hyp (comp-stmt-unambp cstmt)
+      :fn valid-comp-stmt)
+    (defret block-item-annop-of-valid-block-item
+      (implies (not erp)
+               (block-item-annop new-item))
+      :hyp (block-item-unambp item)
+      :fn valid-block-item)
+    (defret block-item-list-annop-of-valid-block-item-list
+      (implies (not erp)
+               (block-item-list-annop new-items))
+      :hyp (block-item-list-unambp items)
+      :fn valid-block-item-list)
+    ;; These are the same hints as for the unambiguity theorems above.
+    :hints
+    (("Goal" :in-theory (disable valid-decl-spec-list))
+     (cond ((acl2::occur-lst '(acl2::flag-is 'valid-decl-spec-list) clause)
+            '(:in-theory (enable valid-decl-spec-list)))
+           ((acl2::occur-lst '(acl2::flag-is 'valid-initer) clause)
+            '(:expand ((valid-initer initer ctx lifetime vstate steps))))
+           ((acl2::occur-lst '(acl2::flag-is 'valid-dirdeclor) clause)
+            '(:expand ((valid-dirdeclor dirdeclor fundef-params-p type vstate)
+                       (valid-dirdeclor dirdeclor nil type vstate)
+                       (valid-dirdeclor dirdeclor t type vstate))))
+           ((acl2::occur-lst '(acl2::flag-is 'valid-dirabsdeclor) clause)
+            '(:expand ((valid-dirabsdeclor dirabsdeclor type vstate))))
+           ((acl2::occur-lst '(acl2::flag-is 'valid-declon) clause)
+            '(:expand ((valid-declon declon vstate))))
            (t nil)))))
 
 (verify-guards valid-expr)
@@ -8843,6 +9149,11 @@
   (defret fundef-unambp-of-valid-fundef
     (implies (not erp)
              (fundef-unambp new-fundef))
+    :hyp (fundef-unambp fundef))
+
+  (defret fundef-annop-of-valid-fundef
+    (implies (not erp)
+             (fundef-annop new-fundef))
     :hyp (fundef-unambp fundef)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -8886,6 +9197,11 @@
   (defret ext-declon-unambp-of-valid-ext-declon
     (implies (not erp)
              (ext-declon-unambp new-edecl))
+    :hyp (ext-declon-unambp edecl))
+
+  (defret ext-declon-annop-of-valid-ext-declon
+    (implies (not erp)
+             (ext-declon-annop new-edecl))
     :hyp (ext-declon-unambp edecl)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -8982,6 +9298,11 @@
   (defret trans-item-list-unambp-of-valid-trans-item
     (implies (not erp)
              (trans-item-list-unambp new-items))
+    :hyp (trans-item-unambp item))
+
+  (defret trans-item-list-annop-of-valid-trans-item
+    (implies (not erp)
+             (trans-item-list-annop new-items))
     :hyp (trans-item-unambp item)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -9008,6 +9329,12 @@
   (defret ext-declon-list-unambp-of-valid-ext-declon-list
     (implies (not erp)
              (trans-item-list-unambp new-items))
+    :hyp (trans-item-list-unambp items)
+    :hints (("Goal" :induct t)))
+
+  (defret trans-item-list-annop-of-valid-trans-item-list
+    (implies (not erp)
+             (trans-item-list-annop new-items))
     :hyp (trans-item-list-unambp items)
     :hints (("Goal" :induct t))))
 
@@ -9071,6 +9398,11 @@
   (defret trans-unit-unambp-of-valid-trans-unit
     (implies (not erp)
              (trans-unit-unambp new-tunit))
+    :hyp (trans-unit-unambp tunit))
+
+  (defret trans-unit-annop-of-valid-trans-unit
+    (implies (not erp)
+             (trans-unit-annop new-tunit))
     :hyp (trans-unit-unambp tunit)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -9315,6 +9647,17 @@
                  (set::subset (filepath-set-fix paths) (omap::keys tumap)))
        :hints (("Goal"
                 :induct t
+                :in-theory (enable* set::expensive-rules))))
+
+     (defret
+       filepath-trans-unit-map-annop-of-valid-filepath-trans-unit-map-loop
+       (implies (not erp)
+                (filepath-trans-unit-map-annop new-tumap))
+       :hyp (and (filepath-trans-unit-mapp tumap)
+                 (filepath-trans-unit-map-unambp tumap)
+                 (set::subset (filepath-set-fix paths) (omap::keys tumap)))
+       :hints (("Goal"
+                :induct t
                 :in-theory (enable* set::expensive-rules))))))
 
   ///
@@ -9322,6 +9665,12 @@
   (defret filepath-trans-unit-map-unambp-of-valid-filepath-trans-unit-map
     (implies (not erp)
              (filepath-trans-unit-map-unambp new-tumap))
+    :hyp (and (filepath-trans-unit-mapp tumap)
+              (filepath-trans-unit-map-unambp tumap)))
+
+  (defret filepath-trans-unit-map-annop-of-valid-filepath-trans-unit-map
+    (implies (not erp)
+             (filepath-trans-unit-map-annop new-tumap))
     :hyp (and (filepath-trans-unit-mapp tumap)
               (filepath-trans-unit-map-unambp tumap))))
 
@@ -9387,4 +9736,9 @@
   (defret trans-ensemble-unambp-of-valid-trans-ensemble
     (implies (not erp)
              (trans-ensemble-unambp new-tuens))
+    :hyp (trans-ensemble-unambp tuens))
+
+  (defret trans-ensemble-annop-of-valid-trans-ensemble
+    (implies (not erp)
+             (trans-ensemble-annop new-tuens))
     :hyp (trans-ensemble-unambp tuens)))

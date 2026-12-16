@@ -1034,6 +1034,90 @@
              (trans-ensemble-vinfop (trans-ensemble->info ensemble)))
     :enable trans-ensemble-annop)
 
+  ;; theorems about cases without annotations:
+
+  (defruled const-annop-when-not-int
+    (implies (not (const-case const :int))
+             (const-annop const))
+    :enable const-annop)
+
+  (defruled expr-annop-when-label-addr
+    (implies (expr-case expr :label-addr)
+             (expr-annop expr))
+    :enable expr-annop)
+
+  (defruled member-designor-annop-when-ident
+    (implies (member-designor-case memdes :ident)
+             (member-designor-annop memdes))
+    :enable member-designor-annop)
+
+  (defruled type-spec-annop-when-signed
+    (implies (type-spec-case type-spec :signed)
+             (type-spec-annop type-spec))
+    :enable type-spec-annop)
+
+  (defruled type-spec-annop-when-bool
+    (implies (type-spec-case type-spec :bool)
+             (type-spec-annop type-spec))
+    :enable type-spec-annop)
+
+  (defruled type-spec-annop-when-complex
+    (implies (type-spec-case type-spec :complex)
+             (type-spec-annop type-spec))
+    :enable type-spec-annop)
+
+  (defruled spec/qual-annop-when-typequal
+    (implies (spec/qual-case spec/qual :typequal)
+             (spec/qual-annop spec/qual))
+    :enable spec/qual-annop)
+
+  (defruled spec/qual-annop-when-attrib
+    (implies (spec/qual-case spec/qual :attrib)
+             (spec/qual-annop spec/qual))
+    :expand (spec/qual-annop spec/qual))
+
+  (defruled designor-annop-when-dot
+    (implies (designor-case designor :dot)
+             (designor-annop designor))
+    :enable designor-annop)
+
+  (defruled dirdeclor-annop-when-ident
+    (implies (dirdeclor-case dirdeclor :ident)
+             (dirdeclor-annop dirdeclor))
+    :enable dirdeclor-annop)
+
+  (defruled label-annop-when-name
+    (implies (label-case label :name)
+             (label-annop label))
+    :expand (label-annop label))
+
+  (defruled stmt-annop-when-null-attrib
+    (implies (stmt-case stmt :null-attrib)
+             (stmt-annop stmt))
+    :expand (stmt-annop stmt))
+
+  (defruled stmt-annop-when-goto
+    (implies (stmt-case stmt :goto)
+             (stmt-annop stmt))
+    :enable stmt-annop)
+
+  (defruled trans-item-annop-when-line-comment
+    (implies (trans-item-case item :line-comment)
+             (trans-item-annop item))
+    :enable trans-item-annop)
+
+  (defruled decl-spec-annop-when-not-tyspec/align
+    (implies (and (not (decl-spec-case decl-spec :typespec))
+                  (not (decl-spec-case decl-spec :align)))
+             (decl-spec-annop decl-spec))
+    :expand (decl-spec-annop decl-spec))
+
+  (defruled trans-item-annop-when-not-declon/cond
+    (implies (and (not (trans-item-case item :declon))
+                  (not (trans-item-case item :cond)))
+             (trans-item-annop item))
+    :enable trans-item-annop)
+
   ;; Add the above theorems to the rule set.
 
   (add-to-ruleset
@@ -1125,7 +1209,23 @@
      trans-unit-annop-of-cdr-assoc
      trans-unit-vinfop-of-trans-unit->info
      filepath-trans-unit-map-annop-of-trans-ensemble->units
-     trans-ensemble-vinfop-of-trans-ensemble->info)))
+     trans-ensemble-vinfop-of-trans-ensemble->info
+     const-annop-when-not-int
+     expr-annop-when-label-addr
+     member-designor-annop-when-ident
+     type-spec-annop-when-signed
+     type-spec-annop-when-bool
+     type-spec-annop-when-complex
+     spec/qual-annop-when-typequal
+     spec/qual-annop-when-attrib
+     designor-annop-when-dot
+     dirdeclor-annop-when-ident
+     label-annop-when-name
+     stmt-annop-when-null-attrib
+     stmt-annop-when-goto
+     trans-item-annop-when-line-comment
+     decl-spec-annop-when-not-tyspec/align
+     trans-item-annop-when-not-declon/cond)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
