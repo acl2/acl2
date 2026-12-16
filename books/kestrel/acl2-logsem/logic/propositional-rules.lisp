@@ -73,7 +73,7 @@
      exactly when the theorem is the conclusion of the rule
      and the proof trees of the premises are valid for the premises;
      the validity theorem is proved via the rule set in
-     @(see propositional-proof-validp-rules).
+     @(see propositional-proof-validp-ruleset).
      Then we prove the derived rule as a theorem about @(tsee theoremp),
      from the validity theorem,
      via the theorem @('theoremp-when-proof-validp')
@@ -144,7 +144,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defsection propositional-proof-validp-rules
+(defsection propositional-proof-validp-ruleset
   :short "Rule set for the validity theorems
           of the proof tree constructors of the derived rules."
   :long
@@ -161,7 +161,7 @@
      thus, each proof also uses the validity theorems
      of the proof tree constructors that precede it."))
 
-  (acl2::def-ruleset propositional-proof-validp-rules
+  (acl2::def-ruleset propositional-proof-validp-ruleset
     '((:ruleset provability-proof-validp-rules)
       form-imp
       form-and
@@ -197,7 +197,8 @@
                            (theoremp-proof-validp proof
                                                   axioms
                                                   (form-or form1 form2)))))
-      :hints (("Goal" :in-theory (enable* propositional-proof-validp-rules)))))
+      :hints
+      (("Goal" :in-theory (enable* propositional-proof-validp-ruleset)))))
 
   (defruled theoremp-or-comm
     (implies (theoremp axioms (form-or form1 form2))
@@ -245,7 +246,8 @@
                (equal (theoremp-proof-validp new-proof axioms theorem)
                       (and (equal theorem (form-or form1 form2))
                            (theoremp-proof-validp proof axioms form1))))
-      :hints (("Goal" :in-theory (enable* propositional-proof-validp-rules)))))
+      :hints
+      (("Goal" :in-theory (enable* propositional-proof-validp-ruleset)))))
 
   (defruled theoremp-expansion-right
     (implies (theoremp axioms form1)
@@ -308,7 +310,8 @@
                             proof
                             axioms
                             (form-or (form-or form1 form2) form3)))))
-      :hints (("Goal" :in-theory (enable* propositional-proof-validp-rules)))))
+      :hints
+      (("Goal" :in-theory (enable* propositional-proof-validp-ruleset)))))
 
   (defruled theoremp-associativity-right
     (implies (theoremp axioms (form-or (form-or form1 form2) form3))
@@ -366,7 +369,8 @@
                (equal (theoremp-proof-validp proof axioms theorem)
                       (equal theorem
                              (form-imp form2 (form-or form1 form2)))))
-      :hints (("Goal" :in-theory (enable* propositional-proof-validp-rules)))))
+      :hints
+      (("Goal" :in-theory (enable* propositional-proof-validp-ruleset)))))
 
   (defruled theoremp-expansion-as-thm
     (implies (form-setp axioms)
@@ -410,7 +414,8 @@
                (equal (theoremp-proof-validp proof axioms theorem)
                       (equal theorem
                              (form-imp form1 (form-or form1 form2)))))
-      :hints (("Goal" :in-theory (enable* propositional-proof-validp-rules)))))
+      :hints
+      (("Goal" :in-theory (enable* propositional-proof-validp-ruleset)))))
 
   (defruled theoremp-expansion-right-as-thm
     (implies (form-setp axioms)
@@ -464,7 +469,8 @@
                            (theoremp-proof-validp proof2
                                                   axioms
                                                   (form-not form1)))))
-      :hints (("Goal" :in-theory (enable* propositional-proof-validp-rules)))))
+      :hints
+      (("Goal" :in-theory (enable* propositional-proof-validp-ruleset)))))
 
   (defruled theoremp-disjunctive-syllogism
     (implies (and (formp form2)
@@ -535,7 +541,8 @@
                            (theoremp-proof-validp proof3
                                                   axioms
                                                   (form-imp form2 form3)))))
-      :hints (("Goal" :in-theory (enable* propositional-proof-validp-rules)))))
+      :hints
+      (("Goal" :in-theory (enable* propositional-proof-validp-ruleset)))))
 
   (defruled theoremp-or-elim
     (implies (and (formp form3)
@@ -609,7 +616,8 @@
                            (theoremp-proof-validp proof3
                                                   axioms
                                                   (form-imp form2 form4)))))
-      :hints (("Goal" :in-theory (enable* propositional-proof-validp-rules)))))
+      :hints
+      (("Goal" :in-theory (enable* propositional-proof-validp-ruleset)))))
 
   (defruled theoremp-or-mono
     (implies (and (theoremp axioms (form-or form1 form2))
@@ -676,7 +684,8 @@
                            (theoremp-proof-validp proof2
                                                   axioms
                                                   (form-imp form1 form2)))))
-      :hints (("Goal" :in-theory (enable* propositional-proof-validp-rules)))))
+      :hints
+      (("Goal" :in-theory (enable* propositional-proof-validp-ruleset)))))
 
   (defruled theoremp-modus-ponens
     (implies (and (formp form2)
