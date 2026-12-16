@@ -41,7 +41,8 @@
      using the scalar type in our ASTs
      (whose purpose is to track this auto-lifting).
      As part of our static semantics,
-     we will combine type completion with type validity:
+     we combine type completion with type validity
+     (see @(see type-completion-and-validity)):
      types in Remora code must be such that
      they can be completed in a way that satisfies type validity."))
   :order-subtopics t
