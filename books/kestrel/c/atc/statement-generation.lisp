@@ -6293,7 +6293,7 @@
                    ((unless (equal prev-type rhs.type))
                     (reterr
                      (msg "The type ~x0 of the term ~x1 ~
-                           assigned to the LET variable ~x2 ~
+                           assigned to the MV-LET variable ~x2 ~
                            of the function ~x3 ~
                            differs from the type ~x4 ~
                            of a variable with the same symbol in scope."
