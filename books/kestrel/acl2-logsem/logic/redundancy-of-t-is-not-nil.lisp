@@ -10,7 +10,7 @@
 
 (in-package "ACL2LOGSEM")
 
-(include-book "provability")
+(include-book "propositional-rules")
 
 (acl2::controlled-configuration)
 
@@ -65,9 +65,9 @@
     (xdoc::li
      "We build an explicit proof tree
       whose conclusion is @(tsee axiom-t-is-not-nil).
-      We do that with the aid of some derived rules of inference,
-      which we define as functions on proof trees
-      and prove to preserve validity.")
+      We do that with the aid of
+      the proof tree constructors of some derived rules of inference
+      (see @(see propositional-rules)).")
     (xdoc::li
      "We prove that the proof tree is valid,
       and that the built-in axioms that it uses are the ones listed above.
@@ -86,138 +86,6 @@
      and thus @('t') cannot be equal to @('nil')."))
   :order-subtopics t
   :default-parent t)
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define theoremp-proof-or-comm ((axioms form-setp)
-                                (form1 formp)
-                                (form2 formp)
-                                (proof theoremp-proofp))
-  :returns (new-proof theoremp-proofp)
-  :short "Proof tree for the commutativity of disjunction."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is a derived rule of inference:
-     from @($\\phi_1 \\vee \\phi_2$), derive @($\\phi_2 \\vee \\phi_1$).
-     Given a proof tree for the premise,
-     we return a proof tree for the conclusion,
-     obtained via a cut with
-     the instance @($\\neg\\phi_1 \\vee \\phi_1$)
-     of the propositional axiom schema."))
-  (b* ((axioms (form-set-fix axioms))
-       (form1 (form-fix form1))
-       (form2 (form-fix form2)))
-    (theoremp-proof-cut axioms form1 form2 form1
-                        proof
-                        (theoremp-proof-propositional axioms form1)))
-
-  ///
-
-  (defret theoremp-proof-validp-of-theoremp-proof-or-comm
-    (implies (theoremp-proof-validp proof axioms (form-or form1 form2))
-             (theoremp-proof-validp new-proof axioms (form-or form2 form1)))
-    :hints
-    (("Goal"
-      :in-theory (enable* provability-definition-validp-defs)
-      :use (:instance form-setp-and-formp-when-theoremp-proof-validp
-                      (_axioms axioms)
-                      (_theorem (form-or form1 form2)))))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define theoremp-proof-modus-ponens ((axioms form-setp)
-                                     (form1 formp)
-                                     (form2 formp)
-                                     (proof1 theoremp-proofp)
-                                     (proof2 theoremp-proofp))
-  :returns (new-proof theoremp-proofp)
-  :short "Proof tree for modus ponens."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is a derived rule of inference:
-     from @($\\phi_1$) and @($\\neg\\phi_1 \\vee \\phi_2$),
-     derive @($\\phi_2$).
-     Given proof trees for the premises,
-     we return a proof tree for the conclusion."))
-  (b* ((axioms (form-set-fix axioms))
-       (form1 (form-fix form1))
-       (form2 (form-fix form2))
-       ;; form2 \/ form1, by expansion:
-       (proof (theoremp-proof-expansion axioms form2 form1 proof1))
-       ;; form1 \/ form2, by commutativity:
-       (proof (theoremp-proof-or-comm axioms form2 form1 proof))
-       ;; form2 \/ form2, by cut:
-       (proof (theoremp-proof-cut axioms form1 form2 form2 proof proof2)))
-    ;; form2, by contraction:
-    (theoremp-proof-contraction axioms form2 proof))
-
-  ///
-
-  (defret theoremp-proof-validp-of-theoremp-proof-modus-ponens
-    (implies (and (formp form2)
-                  (theoremp-proof-validp proof1 axioms form1)
-                  (theoremp-proof-validp proof2
-                                         axioms
-                                         (form-or (form-not form1) form2)))
-             (theoremp-proof-validp new-proof axioms form2))
-    :hints
-    (("Goal"
-      :in-theory (enable* provability-definition-validp-defs)
-      :expand ((:free (form)
-                (theoremp-proof-validp
-                 (theoremp-proof-expansion axioms form2 form1 proof1)
-                 axioms
-                 form)))
-      :use (:instance form-setp-and-formp-when-theoremp-proof-validp
-                      (proof proof1)
-                      (_axioms axioms)
-                      (_theorem form1))))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define theoremp-proof-disjunctive-syllogism ((axioms form-setp)
-                                              (form1 formp)
-                                              (form2 formp)
-                                              (proof1 theoremp-proofp)
-                                              (proof2 theoremp-proofp))
-  :returns (new-proof theoremp-proofp)
-  :short "Proof tree for disjunctive syllogism."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is a derived rule of inference:
-     from @($\\phi_1 \\vee \\phi_2$) and @($\\neg\\phi_1$),
-     derive @($\\phi_2$).
-     Given proof trees for the premises,
-     we return a proof tree for the conclusion."))
-  (b* ((axioms (form-set-fix axioms))
-       (form1 (form-fix form1))
-       (form2 (form-fix form2))
-       ;; form2 \/ ~form1, by expansion:
-       (proof2 (theoremp-proof-expansion axioms form2 (form-not form1) proof2))
-       ;; ~form1 \/ form2, by commutativity:
-       (proof2 (theoremp-proof-or-comm axioms form2 (form-not form1) proof2))
-       ;; form2 \/ form2, by cut:
-       (proof (theoremp-proof-cut axioms form1 form2 form2 proof1 proof2)))
-    ;; form2, by contraction:
-    (theoremp-proof-contraction axioms form2 proof))
-
-  ///
-
-  (defret theoremp-proof-validp-of-theoremp-proof-disjunctive-syllogism
-    (implies (and (formp form2)
-                  (theoremp-proof-validp proof1 axioms (form-or form1 form2))
-                  (theoremp-proof-validp proof2 axioms (form-not form1)))
-             (theoremp-proof-validp new-proof axioms form2))
-    :hints
-    (("Goal"
-      :in-theory (enable* provability-definition-validp-defs)
-      :use (:instance form-setp-and-formp-when-theoremp-proof-validp
-                      (proof proof1)
-                      (_axioms axioms)
-                      (_theorem (form-or form1 form2)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
