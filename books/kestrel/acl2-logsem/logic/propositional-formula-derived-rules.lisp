@@ -709,39 +709,88 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defruled theoremp-modus-ponens-list
+(defsection theoremp-modus-ponens-list
   :short "Modus ponens with a list of antecedents."
   :long
   (xdoc::topstring
    (xdoc::p
-    "The proof is by induction on the list of antecedents.
-     In the step case,
-     the first antecedent is a theorem
-     and @('theoremsp') holds for the other antecedents,
-     by @(see provability-cons-inversion);
-     thus @(tsee theoremp-modus-ponens) yields
-     the implication from the other antecedents to the consequent,
-     to which the induction hypothesis applies."))
-  (implies (and (formp form)
-                (theoremsp axioms forms)
-                (theoremp axioms (form-imp-list forms form)))
-           (theoremp axioms form))
-  :induct t
-  :enable (form-imp-list
-           theoremsp-of-cdr-when-theoremsp
-           lemma)
-  :prep-lemmas
-  ((defruled lemma
-     (implies (and (consp forms)
-                   (theoremsp axioms forms)
-                   (theoremp axioms
-                             (form-imp (car forms)
-                                       (form-imp-list (cdr forms) form))))
-              (theoremp axioms (form-imp-list (cdr forms) form)))
-     :use (theoremp-of-car-when-theoremsp
-           (:instance theoremp-modus-ponens
-                      (form1 (car forms))
-                      (form2 (form-imp-list (cdr forms) form)))))))
+    "The derivation is by recursion on the list of antecedents.
+     If there are no antecedents, the implication is the consequent.
+     Otherwise, @(tsee theoremp-modus-ponens),
+     applied to the first antecedent and to the implication,
+     yields the implication from the other antecedents to the consequent,
+     to which the recursion applies.")
+   (xdoc::p
+    "Unlike the validity theorems of the other derived rules,
+     the one of this rule is an implication:
+     if the proof trees of the premises are valid for the premises,
+     the constructed proof tree is valid for the conclusion of the rule.
+     The converse does not hold:
+     the proof tree of the list of antecedents
+     consists of @('cons') nodes and a final @('nil') node,
+     of which the constructed proof tree includes
+     only the proof trees of the single antecedents,
+     i.e. the first premises of the @('cons') nodes."))
+
+  (define theoremp-proof-modus-ponens-list ((axioms form-setp)
+                                            (forms form-listp)
+                                            (form formp)
+                                            (proof1 theoremsp-proofp)
+                                            (proof2 theoremp-proofp))
+    :returns (new-proof theoremp-proofp)
+    :parents nil
+    (b* (((when (endp forms)) (theoremp-proof-fix proof2)))
+      (theoremsp-proof-case
+       proof1
+       :nil (theoremp-proof-fix proof2)
+       :cons
+       (b* (;; (cdr forms) ==> form, by modus ponens:
+            (proof2 (theoremp-proof-modus-ponens
+                     axioms
+                     (car forms)
+                     (form-imp-list (cdr forms) form)
+                     proof1.premise1-proof
+                     proof2)))
+         ;; form, by recursion:
+         (theoremp-proof-modus-ponens-list axioms
+                                           (cdr forms)
+                                           form
+                                           proof1.premise2-proof
+                                           proof2))))
+    ///
+    (defret theoremp-proof-validp-of-theoremp-proof-modus-ponens-list
+      (implies (and (formp form)
+                    (theoremsp-proof-validp proof1 axioms forms)
+                    (theoremp-proof-validp proof2
+                                           axioms
+                                           (form-imp-list forms form)))
+               (theoremp-proof-validp new-proof axioms form))
+      :hints (("Goal"
+               :induct t
+               :expand (theoremsp-proof-validp proof1 axioms forms)
+               :in-theory (enable form-imp-list
+                                  theoremsp-nil-validp
+                                  theoremsp-cons-validp)))))
+
+  (defruled theoremp-modus-ponens-list
+    (implies (and (formp form)
+                  (theoremsp axioms forms)
+                  (theoremp axioms (form-imp-list forms form)))
+             (theoremp axioms form))
+    :use ((:instance theoremsp-proof-validp-when-theoremsp
+                     (theorems forms))
+          (:instance theoremp-proof-validp-when-theoremp
+                     (theorem (form-imp-list forms form)))
+          (:instance theoremp-when-proof-validp
+                     (proof (theoremp-proof-modus-ponens-list
+                             axioms
+                             forms
+                             form
+                             (theoremsp-proof axioms forms)
+                             (theoremp-proof axioms
+                                             (form-imp-list forms form))))
+                     (_axioms axioms)
+                     (_theorem form)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
