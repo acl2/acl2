@@ -3003,6 +3003,364 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define valid-init-declor-typedef ((ident identp)
+                                   (type typep)
+                                   (initer? initer-optionp)
+                                   (vstate vstatep))
+  :returns (mv (erp maybe-msgp)
+               (uid uidp)
+               (new-vstate vstatep))
+  :short "Validate the @('typedef') name
+          declared by an initializer declarator."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is used by @(tsee valid-init-declor)
+     when the storage class specifiers declare a @('typedef').
+     The identifier and type are the ones
+     determined by the declarator.")
+   (xdoc::p
+    "There must be no initializer,
+     because we are not declaring an object.
+     We add the @('typedef') to the validation table,
+     and we return its unique identifier.
+     A @('typedef') may be redefined in the same scope
+     assuming the two types are compatible and not variably modified
+     [C17:6.7/3] (the latter of which is inexpressible in our current
+     approximate type system
+     so we conservatively permit redefinition of any compatible types)."))
+  (b* (((reterr) (irr-uid) (irr-vstate))
+       (ienv (vstate->ienv vstate))
+       ((when initer?)
+        (retmsg$ "The typedef name ~x0 ~
+                  has an initializer ~x1."
+                 (ident-fix ident) (initer-option-fix initer?)))
+       ((mv info? currentp) (vstate-lookup-ord ident vstate))
+       ((when (and info?
+                   currentp
+                   (or (not (valid-ord-info-case info? :typedef))
+                       (not (4vl::may
+                             (type-compatible-4p
+                              (valid-ord-info-typedef->def info?)
+                              type
+                              (vstate->completions vstate)
+                              ienv))))))
+        (retmsg$ "The typedef name ~x0 ~
+                  is already declared in the current scope ~
+                  with associated information ~x1."
+                 (ident-fix ident) info?))
+       ((mv uid vstate)
+        (if (and info? currentp (valid-ord-info-case info? :typedef))
+            (mv (valid-ord-info-typedef->uid info?) vstate)
+          (vstate-get-fresh-uid ident (linkage-none) vstate)))
+       (vstate (vstate-add-ord ident
+                               (make-valid-ord-info-typedef
+                                :def type
+                                :uid uid)
+                               vstate)))
+    (retok uid vstate)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define valid-init-declor-objfun ((ident identp)
+                                  (type typep)
+                                  (linkage linkagep)
+                                  (storspecs stor-spec-listp)
+                                  (initer? initer-optionp)
+                                  (vstate vstatep))
+  :returns (mv (erp maybe-msgp)
+               (new-type typep)
+               (defstatus valid-defstatusp)
+               (uid uidp)
+               (new-vstate vstatep))
+  :short "Validate the object or function
+          declared by an initializer declarator."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is used by @(tsee valid-init-declor)
+     when the storage class specifiers do not declare a @('typedef'),
+     before validating the initializer, if any.
+     The identifier and type are the ones determined by the declarator,
+     and the linkage is the one determined by
+     the storage class specifiers (see @(tsee valid-stor-spec-list)).
+     We return the type of the identifier,
+     which may be a composite with the type of a previous declaration;
+     the definition status;
+     the unique identifier;
+     and the validation state with the identifier added.")
+   (xdoc::p
+    "We calculate the definition status for the declaration.
+     If we are declaring a function, the status is undefined,
+     because we do not have a function body here.
+     Otherwise, we are declaring an object.
+     If we are in a block scope,
+     the status is undefined if the object has external linkage
+     (because it refers to some external entity from the block),
+     while it is defined otherwise
+     (because the declaration allocates storage for the object).
+     If we are in a file scope, we follow [C17:6.9.2/1] and [C17:6.9.2/2]:
+     an initializer makes the status defined;
+     otherwise, the presence of @('extern') makes the status undefined
+     and its absence makes the status defined.
+     This is slightly different from what [C17:6.9.2/2] says,
+     which mentions no storage class specifier or @('static'),
+     but it seems clear that this neglects to consider @('_Thread_local');
+     in fact, the wording in the newly released C23 standard is clearer.")
+   (xdoc::p
+    "If the declaration being validated has external linkage,
+     we look up the identifier in the @('externals') map.
+     If we find the identifier has already been declared
+     with external linkage in this translation unit,
+     possibly in an unrelated scope,
+     we check that the types are compatible [C17:6.2.2/2] [C17:6.2.7/2],
+     if the @('strict-types') flag is @('t')
+     (see @(tsee valid-trans-ensemble)).
+     Declarations in different translation units are checked
+     when merging the information from the translation units
+     (see @(tsee valid-trans-ensemble)).
+     We also check that the identifier has not been previously declared
+     in this translation unit with internal linkage [C17:6.2.2/7].
+     If the declaration being validated has internal linkage,
+     we look up the identifier in the @('externals') map
+     and check that no previous declaration of the identifier
+     exists in this translation unit with external linkage [C17:6.2.2/7].")
+   (xdoc::p
+    "We look up the identifier in the validation table.
+     If no information is found in the validation table,
+     we add the identifier to the table.
+     If the current declaration has no linkage,
+     or if the information in the table has no linkage
+     (which includes the case of the information in the table
+     being for a @('typedef') or an enumeration constant),
+     the two must denote different entities,
+     and thus we ensure that the one in the table
+     is not in the same (i.e. current) scope [C17:6.2.1/4] [C17:6.7/3];
+     if the checks pass, we add the identifier to the table.
+     If instead both have internal or external linkage,
+     they must refer to the same entity,
+     and so we ensure that the types are compatible
+     [C17:6.2.7/2] [C17:6.7/4],
+     if the @('strict-types') flag is @('t').
+     If the flag is @('nil'), incompatible types are accepted,
+     and the composite type recorded for the identifier
+     has the contradiction type where they conflict.
+     We also need to check that the linkages are the same,
+     in which case we still add the identifier to the table,
+     to record that it is also declared in the current scope;
+     in this case, it is not clear whether we should suitable combine
+     the old and new definition statuses,
+     but for now we just use the newest.
+     It is an error if the current linkage is internal
+     while the one in the table is external.
+     The situation where the current one is external
+     while the one in the table is internal cannot happen,
+     because as defined in @(tsee valid-stor-spec-list),
+     the current one would ``inherit''
+     the internal linkage from the previous one."))
+  (b* (((reterr) (irr-type) (valid-defstatus-undefined) (irr-uid) (irr-vstate))
+       (linkage (linkage-fix linkage))
+       (ienv (vstate->ienv vstate))
+       (declared-type type)
+       (ext-info? (vstate-lookup-ext ident vstate))
+       ((when (and (linkage-case linkage :external)
+                   ext-info?
+                   (vstate->strict-types vstate)
+                   (not (4vl::may
+                         (type-compatible-4p
+                          (valid-ext-info->type ext-info?)
+                          type
+                          (vstate->completions vstate)
+                          ienv)))))
+        (retmsg$ "The identifier ~x0 with external linkage and type ~x1 ~
+                  was previously declared with incompatible type ~x2."
+                 (ident-fix ident)
+                 (type-fix type)
+                 (valid-ext-info->type ext-info?)))
+       ((when (and (linkage-case linkage :external)
+                   (vstate-has-internalp ident vstate)))
+        (retmsg$ "The identifier ~x0 with external linkage ~
+                  was previously declared with internal linkage ~
+                  in the same translation unit."
+                 (ident-fix ident)))
+       ((when (and (linkage-case linkage :internal)
+                   ext-info?))
+        (retmsg$ "The identifier ~x0 with internal linkage ~
+                  was previously declared with external linkage ~
+                  in the same translation unit."
+                 (ident-fix ident)))
+       ((mv info? currentp) (vstate-lookup-ord ident vstate))
+       ((when (and info?
+                   currentp
+                   (or (valid-ord-info-case info? :typedef)
+                       (valid-ord-info-case info? :enumconst))))
+        (retmsg$ "The identifier ~x0 ~
+                  is already declared in the current scope ~
+                  with associated information ~x1."
+                 (ident-fix ident) info?))
+       (linked-redecl-p
+        (and info?
+             (valid-ord-info-case info? :objfun)
+             (not (linkage-case linkage :none))
+             (not (linkage-case
+                    (valid-ord-info-objfun->linkage info?)
+                    :none))))
+       ((when (and info?
+                   currentp
+                   (valid-ord-info-case info? :objfun)
+                   (not linked-redecl-p)))
+        (retmsg$ "The identifier ~x0 ~
+                  is already declared in the current scope ~
+                  with associated information ~x1."
+                 (ident-fix ident) info?))
+       ((when (and linked-redecl-p
+                   (vstate->strict-types vstate)
+                   (not (4vl::may
+                         (type-compatible-4p
+                          type
+                          (valid-ord-info-objfun->type info?)
+                          (vstate->completions vstate)
+                          ienv)))))
+        (retmsg$ "The identifier ~x0 ~
+                  is declared with type ~x1 ~
+                  after being declared with type ~x2."
+                 (ident-fix ident)
+                 (type-fix type)
+                 (valid-ord-info-objfun->type info?)))
+       ((when (and linked-redecl-p
+                   (linkage-case linkage :internal)
+                   (linkage-case
+                    (valid-ord-info-objfun->linkage info?)
+                    :external)))
+        (retmsg$ "The identifier ~x0 ~
+                  is declared with internal linkage ~
+                  after being declared with external linkage."
+                 (ident-fix ident)))
+       ((when (and linked-redecl-p
+                   (linkage-case linkage :external)
+                   (linkage-case
+                    (valid-ord-info-objfun->linkage info?)
+                    :internal)))
+        (raise "Internal error: ~ the identifier ~x0 ~
+                is declared with external linkage ~
+                after being declared with internal linkage."
+               (ident-fix ident))
+        (retmsg$ ""))
+       ((mv type vstate)
+        (if linked-redecl-p
+            (vstate-make-type-composite
+             type (valid-ord-info-objfun->type info?) vstate)
+          (mv (type-fix type) (vstate-fix vstate))))
+       (defstatus (if (type-case type :function)
+                      (valid-defstatus-undefined)
+                    (if (> (vstate-num-scopes vstate) 1)
+                        (if (linkage-case linkage :external)
+                            (valid-defstatus-undefined)
+                          (valid-defstatus-defined))
+                      (if initer?
+                          (valid-defstatus-defined)
+                        (if (member-equal (stor-spec-extern)
+                                          (stor-spec-list-fix storspecs))
+                            (valid-defstatus-undefined)
+                          (valid-defstatus-tentative))))))
+       ((mv uid vstate)
+        (if (and info? currentp (valid-ord-info-case info? :objfun))
+            (mv (valid-ord-info-objfun->uid info?) vstate)
+          (vstate-get-fresh-uid ident linkage vstate)))
+       (new-info (make-valid-ord-info-objfun
+                  :type type
+                  :linkage linkage
+                  :defstatus defstatus
+                  :uid uid))
+       (update-ext-p
+        (and (linkage-case linkage :external)
+             ext-info?))
+       (vstate (vstate-add-ord ident
+                               new-info
+                               vstate
+                               :update-extp (not update-ext-p)))
+       ((mv ext-type vstate)
+        (if update-ext-p
+            (vstate-make-type-composite
+             (valid-ext-info->type ext-info?) declared-type vstate)
+          (mv (irr-type) vstate)))
+       (vstate
+        (if update-ext-p
+            (vstate-update-ext ident ext-type vstate)
+          vstate)))
+    (retok type defstatus uid vstate))
+  :no-function nil)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define valid-init-declor-complete-array ((ident identp)
+                                          (type typep)
+                                          (linkage linkagep)
+                                          (defstatus valid-defstatusp)
+                                          (uid uidp)
+                                          (initer? initer-optionp)
+                                          (vstate vstatep))
+  :returns (mv (new-type typep)
+               (new-vstate vstatep))
+  :short "Complete the array type of an object
+          declared by an initializer declarator."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is used by @(tsee valid-init-declor)
+     after validating the initializer, if any.
+     The identifier, type, linkage, definition status, and unique identifier
+     are the ones with which the object was added to the validation table
+     (see @(tsee valid-init-declor-objfun)).")
+   (xdoc::p
+    "An array of unknown size has incomplete type while its initializer is
+     being validated.  After successful validation, the initializer
+     completes the array type [C17:6.7.9/22].
+     We record the completed type as having constant length,
+     but we do not yet derive the numerical length from the initializer,
+     so for now we leave the length itself unknown.
+     We replace the incomplete type in the validation table,
+     and we return the completed type.")
+   (xdoc::p
+    "If there is no initializer,
+     or the type is not an array of unknown size,
+     we return the type and validation state unchanged."))
+  (b* (((unless (and initer?
+                     (type-case type :array)
+                     (type-array-kind-case (type-array->kind type)
+                                           :incomplete)))
+        (mv (type-fix type) (vstate-fix vstate)))
+       (linkage (linkage-fix linkage))
+       ;; TODO: Derive the length from the initializer.
+       (type (change-type-array
+              type
+              :kind (make-type-array-kind-const-len :len nil)))
+       (new-info (make-valid-ord-info-objfun
+                  :type type
+                  :linkage linkage
+                  :defstatus defstatus
+                  :uid uid))
+       (ext-info? (vstate-lookup-ext ident vstate))
+       (update-ext-p
+        (and (linkage-case linkage :external)
+             ext-info?))
+       (vstate (vstate-add-ord ident
+                               new-info
+                               vstate
+                               :update-extp (not update-ext-p)))
+       ((mv ext-type vstate)
+        (if update-ext-p
+            (vstate-make-type-composite
+             (valid-ext-info->type ext-info?) type vstate)
+          (mv (irr-type) vstate)))
+       (vstate
+        (if update-ext-p
+            (vstate-update-ext ident ext-type vstate)
+          vstate)))
+    (mv type vstate)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defines valid-exprs/decls/stmts
   :short "Validate expressions, declarations, statements,
           and related artifacts."
@@ -7054,14 +7412,8 @@
        and what the linkage and lifetime are.")
      (xdoc::p
       "If the @('typedef') flag is @('t'),
-       there must be no initializer,
-       because we are not declaring an object.
-       In this case, we add the @('typedef') to the validation table.
-       A @('typedef') may be redefined in the same scope
-       assuming the two types are compatible and not variably modified
-       [C17:6.7/3] (the latter of which is inexpressible in our current
-       approximate type system
-       so we conservatively permit redefinition of any compatible types).")
+       we validate the @('typedef') name
+       (see @(tsee valid-init-declor-typedef)).")
      (xdoc::p
       "If the @('typedef') flag is @('nil'),
        the identifier may denote a function or an object.
@@ -7070,89 +7422,17 @@
        because initializers only apply to objects,
        and the type is not void,
        because the type must be complete [C17:6.7.9/3].
-       We validate the initializer if present;
+       We validate the declared object or function,
+       which adds it to the validation table
+       (see @(tsee valid-init-declor-objfun)).
+       Then we validate the initializer if present;
        we pass the type of the identifier,
        so the initializer is checked against that.
        The initializer is validated after
-       the declared identifier is added to the table [C17:6.2.1/7].")
-     (xdoc::p
-      "An array of unknown size has incomplete type while its initializer is
-       being validated.  After successful validation, the initializer
-       completes the array type [C17:6.7.9/22].
-       We record the completed type as having constant length,
-       but we do not yet derive the numerical length from the initializer,
-       so for now we leave the length itself unknown.
-       We replace the incomplete type in the validation table and in the
-       initializer declarator annotation.")
-     (xdoc::p
-      "We calculate the definition status for the declaration.
-       If we are declaring a function, the status is undefined,
-       because we do not have a function body here.
-       Otherwise, we are declaring an object.
-       If we are in a block scope,
-       the status is undefined if the object has external linkage
-       (because it refers to some external entity from the block),
-       while it is defined otherwise
-       (because the declaration allocates storage for the object).
-       If we are in a file scope, we follow [C17:6.9.2/1] and [C17:6.9.2/2]:
-       an initializer makes the status defined;
-       otherwise, the presence of @('extern') makes the status undefined
-       and its absence makes the status defined.
-       This is slightly different from what [C17:6.9.2/2] says,
-       which mentions no storage class specifier or @('static'),
-       but it seems clear that this neglects to consider @('_Thread_local');
-       in fact, the wording in the newly released C23 standard is clearer.")
-     (xdoc::p
-      "If the declaration being validated has external linkage,
-       we look up the identifier in the @('externals') map.
-       If we find the identifier has already been declared
-       with external linkage in this translation unit,
-       possibly in an unrelated scope,
-       we check that the types are compatible [C17:6.2.2/2] [C17:6.2.7/2],
-       if the @('strict-types') flag is @('t')
-       (see @(tsee valid-trans-ensemble)).
-       Declarations in different translation units are checked
-       when merging the information from the translation units
-       (see @(tsee valid-trans-ensemble)).
-       We also check that the identifier has not been previously declared
-       in this translation unit with internal linkage [C17:6.2.2/7].
-       If the declaration being validated has internal linkage,
-       we look up the identifier in the @('externals') map
-       and check that no previous declaration of the identifier
-       exists in this translation unit with external linkage [C17:6.2.2/7].")
-     (xdoc::p
-      "We look up the identifier in the validation table.
-       If no information is found in the validation table,
-       we add the identifier to the table.
-       If the current declaration has no linkage,
-       or if the information in the table has no linkage
-       (which includes the case of the information in the table
-       being for a @('typedef') or an enumeration constant),
-       the two must denote different entities,
-       and thus we ensure that the one in the table
-       is not in the same (i.e. current) scope [C17:6.2.1/4] [C17:6.7/3];
-       if the checks pass, we add the identifier to the table.
-       If instead both have internal or external linkage,
-       they must refer to the same entity,
-       and so we ensure that the types are compatible
-       [C17:6.2.7/2] [C17:6.7/4],
-       if the @('strict-types') flag is @('t').
-       If the flag is @('nil'), incompatible types are accepted,
-       and the composite type recorded for the identifier
-       has the contradiction type where they conflict.
-       We also need to check that the linkages are the same,
-       in which case we still add the identifier to the table,
-       to record that it is also declared in the current scope;
-       in this case, it is not clear whether we should suitable combine
-       the old and new definition statuses,
-       but for now we just use the newest.
-       It is an error if the current linkage is internal
-       while the one in the table is external.
-       The situation where the current one is external
-       while the one in the table is internal cannot happen,
-       because as defined in @(tsee valid-stor-spec-list),
-       the current one would ``inherit''
-       the internal linkage from the previous one.")
+       the declared identifier is added to the table [C17:6.2.1/7].
+       Finally, if the type is an array of unknown size,
+       the initializer completes it
+       (see @(tsee valid-init-declor-complete-array)).")
      (xdoc::p
       "For now we ignore the optional assembler name specifier,
        as well as any attribute specifiers,
@@ -7161,7 +7441,6 @@
        before validating the declarator
        (see @(tsee type-apply-vector-size))."))
     (b* (((reterr) (irr-init-declor) nil (irr-vstate))
-         (ienv (vstate->ienv vstate))
          ((init-declor initdeclor) initdeclor)
          (type (if (attrib-spec-list-has-vector-size-p initdeclor.attribs)
                    (type-apply-vector-size type)
@@ -7171,33 +7450,9 @@
          ((erp typedefp linkage lifetime?)
           (valid-stor-spec-list storspecs ident type nil vstate))
          ((when typedefp)
-          (b* (((when initdeclor.initer?)
-                (retmsg$ "The typedef name ~x0 ~
-                          has an initializer ~x1."
-                         ident initdeclor.initer?))
-               ((mv info? currentp) (vstate-lookup-ord ident vstate))
-               ((when (and info?
-                           currentp
-                           (or (not (valid-ord-info-case info? :typedef))
-                               (not (4vl::may
-                                     (type-compatible-4p
-                                      (valid-ord-info-typedef->def info?)
-                                      type
-                                      (vstate->completions vstate)
-                                      ienv))))))
-                (retmsg$ "The typedef name ~x0 ~
-                          is already declared in the current scope ~
-                          with associated information ~x1."
-                         ident info?))
-               ((mv uid vstate)
-                (if (and info? currentp (valid-ord-info-case info? :typedef))
-                    (mv (valid-ord-info-typedef->uid info?) vstate)
-                  (vstate-get-fresh-uid ident (linkage-none) vstate)))
-               (vstate (vstate-add-ord ident
-                                       (make-valid-ord-info-typedef
-                                        :def type
-                                        :uid uid)
-                                       vstate))
+          (b* (((erp uid vstate)
+                (valid-init-declor-typedef
+                 ident type initdeclor.initer? vstate))
                (anno-info (make-init-declor-vinfo :type type
                                                   :typedefp t
                                                   :uid uid)))
@@ -7215,166 +7470,14 @@
                     which disallows the initializer, ~
                     but the initializer ~x2 is present."
                    ident type initdeclor.initer?))
-         (declared-type type)
-         (ext-info? (vstate-lookup-ext ident vstate))
-         ((when (and (linkage-case linkage :external)
-                     ext-info?
-                     (vstate->strict-types vstate)
-                     (not (4vl::may
-                           (type-compatible-4p
-                            (valid-ext-info->type ext-info?)
-                            type
-                            (vstate->completions vstate)
-                            ienv)))))
-          (retmsg$ "The identifier ~x0 with external linkage and type ~x1 ~
-                    was previously declared with incompatible type ~x2."
-                   ident
-                   type
-                   (valid-ext-info->type ext-info?)))
-         ((when (and (linkage-case linkage :external)
-                     (vstate-has-internalp ident vstate)))
-          (retmsg$ "The identifier ~x0 with external linkage ~
-                    was previously declared with internal linkage ~
-                    in the same translation unit."
-                   ident))
-         ((when (and (linkage-case linkage :internal)
-                     ext-info?))
-          (retmsg$ "The identifier ~x0 with internal linkage ~
-                    was previously declared with external linkage ~
-                    in the same translation unit."
-                   ident))
-         ((mv info? currentp) (vstate-lookup-ord ident vstate))
-         ((when (and info?
-                     currentp
-                     (or (valid-ord-info-case info? :typedef)
-                         (valid-ord-info-case info? :enumconst))))
-          (retmsg$ "The identifier ~x0 ~
-                    is already declared in the current scope ~
-                    with associated information ~x1."
-                   ident info?))
-         (linked-redecl-p
-          (and info?
-               (valid-ord-info-case info? :objfun)
-               (not (linkage-case linkage :none))
-               (not (linkage-case
-                      (valid-ord-info-objfun->linkage info?)
-                      :none))))
-         ((when (and info?
-                     currentp
-                     (valid-ord-info-case info? :objfun)
-                     (not linked-redecl-p)))
-          (retmsg$ "The identifier ~x0 ~
-                    is already declared in the current scope ~
-                    with associated information ~x1."
-                   ident info?))
-         ((when (and linked-redecl-p
-                     (vstate->strict-types vstate)
-                     (not (4vl::may
-                           (type-compatible-4p
-                            type
-                            (valid-ord-info-objfun->type info?)
-                            (vstate->completions vstate)
-                            ienv)))))
-          (retmsg$ "The identifier ~x0 ~
-                    is declared with type ~x1 ~
-                    after being declared with type ~x2."
-                   ident type (valid-ord-info-objfun->type info?)))
-         ((when (and linked-redecl-p
-                     (linkage-case linkage :internal)
-                     (linkage-case
-                      (valid-ord-info-objfun->linkage info?)
-                      :external)))
-          (retmsg$ "The identifier ~x0 ~
-                    is declared with internal linkage ~
-                    after being declared with external linkage."
-                   ident))
-         ((when (and linked-redecl-p
-                     (linkage-case linkage :external)
-                     (linkage-case
-                      (valid-ord-info-objfun->linkage info?)
-                      :internal)))
-          (raise "Internal error: ~ the identifier ~x0 ~
-                  is declared with external linkage ~
-                  after being declared with internal linkage."
-                 ident)
-          (retmsg$ ""))
-         ((mv type vstate)
-          (if linked-redecl-p
-              (vstate-make-type-composite
-               type (valid-ord-info-objfun->type info?) vstate)
-            (mv (type-fix type) (vstate-fix vstate))))
-         (complete-array-after-initer-p
-          (and initdeclor.initer?
-               (type-case type :array)
-               (type-array-kind-case (type-array->kind type) :incomplete)))
-         (defstatus (if (type-case type :function)
-                        (valid-defstatus-undefined)
-                      (if (> (vstate-num-scopes vstate) 1)
-                          (if (linkage-case linkage :external)
-                              (valid-defstatus-undefined)
-                            (valid-defstatus-defined))
-                        (if initdeclor.initer?
-                            (valid-defstatus-defined)
-                          (if (member-equal (stor-spec-extern)
-                                            (stor-spec-list-fix storspecs))
-                              (valid-defstatus-undefined)
-                            (valid-defstatus-tentative))))))
-         ((mv uid vstate)
-          (if (and info? currentp (valid-ord-info-case info? :objfun))
-              (mv (valid-ord-info-objfun->uid info?) vstate)
-            (vstate-get-fresh-uid ident linkage vstate)))
-         (new-info (make-valid-ord-info-objfun
-                    :type type
-                    :linkage linkage
-                    :defstatus defstatus
-                    :uid uid))
-         (update-ext-p
-          (and (linkage-case linkage :external)
-               ext-info?))
-         (vstate (vstate-add-ord ident
-                                 new-info
-                                 vstate
-                                 :update-extp (not update-ext-p)))
-         ((mv ext-type vstate)
-          (if update-ext-p
-              (vstate-make-type-composite
-               (valid-ext-info->type ext-info?) declared-type vstate)
-            (mv (irr-type) vstate)))
-         (vstate
-          (if update-ext-p
-              (vstate-update-ext ident ext-type vstate)
-            vstate))
+         ((erp type defstatus uid vstate)
+          (valid-init-declor-objfun
+           ident type linkage storspecs initdeclor.initer? vstate))
          ((erp new-initer? more-types vstate)
           (valid-initer-option initdeclor.initer? type lifetime? vstate))
          ((mv type vstate)
-          (if complete-array-after-initer-p
-              (b* (;; TODO: Derive the length from the initializer.
-                   (type
-                    (change-type-array
-                     type
-                     :kind (make-type-array-kind-const-len :len nil)))
-                   (new-info
-                    (change-valid-ord-info-objfun new-info :type type))
-                   (ext-info? (vstate-lookup-ext ident vstate))
-                   (update-ext-p
-                    (and (linkage-case linkage :external)
-                         ext-info?))
-                   (vstate (vstate-add-ord ident
-                                           new-info
-                                           vstate
-                                           :update-extp
-                                           (not update-ext-p)))
-                   ((mv ext-type vstate)
-                    (if update-ext-p
-                        (vstate-make-type-composite
-                         (valid-ext-info->type ext-info?) type vstate)
-                      (mv (irr-type) vstate)))
-                   (vstate
-                    (if update-ext-p
-                        (vstate-update-ext ident ext-type vstate)
-                      vstate)))
-                (mv type vstate))
-            (mv type vstate)))
+          (valid-init-declor-complete-array
+           ident type linkage defstatus uid initdeclor.initer? vstate))
          (anno-info (make-init-declor-vinfo :type type
                                             :typedefp nil
                                             :uid uid)))
@@ -7385,7 +7488,6 @@
                                :info anno-info)
              (set::union types more-types)
              vstate))
-    :no-function nil
     :measure (acl2::two-nats-measure (init-declor-count initdeclor) 0))
 
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
