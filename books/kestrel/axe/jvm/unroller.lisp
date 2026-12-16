@@ -447,7 +447,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-
 (local
   (in-theory (disable unroll-java-code-rules (:e unroll-java-code-rules)
                       natp
@@ -455,9 +454,6 @@
                       alistp
                       strip-cars
                       symbol-alistp
-                      jvm::all-keys-bound-to-method-infosp
-                      build-run-term-for-method2
-                      build-make-state-for-method
                       jvm::method-staticp
                       jvm::method-namep
                       method-designator-stringp
