@@ -1071,7 +1071,60 @@
               (cons old-item old-items) old-compst old-fenv limit)
              (c::exec-block-item-list
               (cons new-item new-items) new-compst new-fenv limit))
-    :enable c::type-option-of-stmt-value))
+    :enable c::type-option-of-stmt-value)
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (defruled block-item-list-cons-rest-congruence-under-compustate-splitp
+    (b* ((old (cons old-item old-items))
+         (new (cons new-item new-items))
+         ((mv old-item-sval old-item-compst)
+          (c::exec-block-item old-item old-compst old-fenv (1- limit)))
+         ((mv new-item-sval new-item-compst)
+          (c::exec-block-item new-item new-compst new-fenv (1- limit)))
+         ((mv old-items-sval old-items-compst)
+          (c::exec-block-item-list
+           old-items old-item-compst old-fenv (1- limit)))
+         ((mv new-items-sval new-items-compst)
+          (c::exec-block-item-list
+           new-items new-item-compst new-fenv (1- limit)))
+         ((mv old-sval old-compst1)
+          (c::exec-block-item-list old old-compst old-fenv limit))
+         ((mv new-sval new-compst1)
+          (c::exec-block-item-list new new-compst new-fenv limit)))
+      (implies (and (not (c::errorp old-sval))
+                    (equal old-item-sval new-item-sval)
+                    (equal old-items-sval new-items-sval)
+                    (stsp-compustate-splitp old-compst new-compst mapping)
+                    (stsp-compustate-objectsp old-compst new-compst mapping)
+                    (stsp-compustate-splitp old-item-compst
+                                            new-item-compst
+                                            mapping)
+                    (stsp-compustate-objectsp old-item-compst
+                                              new-item-compst
+                                              mapping)
+                    (stsp-compustate-splitp old-items-compst
+                                            new-items-compst
+                                            mapping)
+                    (stsp-compustate-objectsp old-items-compst
+                                              new-items-compst
+                                              mapping)
+                    (equal (c::stmt-value-kind old-item-sval) :none)
+                    (set::in (c::type-option-of-stmt-value old-item-sval)
+                             first-types)
+                    (set::in (c::type-option-of-stmt-value old-items-sval)
+                             rest-types))
+               (and (not (c::errorp new-sval))
+                    (equal old-sval new-sval)
+                    (stsp-compustate-splitp old-compst1 new-compst1 mapping)
+                    (stsp-compustate-objectsp old-compst1 new-compst1 mapping)
+                    (set::in (c::type-option-of-stmt-value old-sval)
+                             (set::union (set::delete nil first-types)
+                                         rest-types)))))
+    :expand ((c::exec-block-item-list
+              (cons old-item old-items) old-compst old-fenv limit)
+             (c::exec-block-item-list
+              (cons new-item new-items) new-compst new-fenv limit))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1238,99 +1291,6 @@
   `((stsp-compustate-objectsp ,(symbol-lfix old-compst-var)
                               ,(symbol-lfix new-compst-var)
                               ',(stsp-mapping-fix mapping))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define stsp-exec-expr-congruences ((mapping stsp-mappingp))
-  :returns (events pseudo-event-form-listp)
-  :short "Generate congruence theorems for expression execution."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "These are similar to the generic rules in @(see exec-congruence-theorems),
-     but they relax the equality of the old and new computation states,
-     using @(tsee stsp-compustate-splitp) instead.
-     Since the mapping passed to that predicate
-     is specific to the struct type and objects,
-     these theorems are generated for each call of the proof generator.")
-   (xdoc::p
-    "We are generalizing these theorems,
-     by moving them to @(see stsp-exec-congruence-theorems)
-     with a variable for the mapping.
-     We should also generalize several other artifacts we generate here.
-     The current version is preliminary, as we are exploring approaches."))
-  (b* ((mapping (stsp-mapping-fix mapping))
-       (obj-hyps (stsp-object-hyps mapping 'old-compst 'new-compst))
-       (obj-hyps1 (stsp-object-hyps mapping 'old-compst1 'new-compst1))
-       (events
-        `((defruled block-item-list-cons-rest-congruence-under-compustate-splitp
-            (b* ((old (cons old-item old-items))
-                 (new (cons new-item new-items))
-                 ((mv old-item-sval old-item-compst)
-                  (c::exec-block-item old-item old-compst old-fenv (1- limit)))
-                 ((mv new-item-sval new-item-compst)
-                  (c::exec-block-item new-item new-compst new-fenv (1- limit)))
-                 ((mv old-items-sval old-items-compst)
-                  (c::exec-block-item-list
-                   old-items old-item-compst old-fenv (1- limit)))
-                 ((mv new-items-sval new-items-compst)
-                  (c::exec-block-item-list
-                   new-items new-item-compst new-fenv (1- limit)))
-                 ((mv old-sval old-compst1)
-                  (c::exec-block-item-list old old-compst old-fenv limit))
-                 ((mv new-sval new-compst1)
-                  (c::exec-block-item-list new new-compst new-fenv limit)))
-              (implies (and (not (c::errorp old-sval))
-                            (equal old-item-sval new-item-sval)
-                            (equal old-items-sval new-items-sval)
-                            (stsp-compustate-splitp old-compst
-                                                    new-compst
-                                                    ',mapping)
-                            ,@obj-hyps
-                            (stsp-compustate-splitp old-item-compst
-                                                    new-item-compst
-                                                    ',mapping)
-                            ,@(stsp-object-hyps mapping
-                                                'old-item-compst
-                                                'new-item-compst)
-                            (stsp-compustate-splitp old-items-compst
-                                                    new-items-compst
-                                                    ',mapping)
-                            ,@(stsp-object-hyps mapping
-                                                'old-items-compst
-                                                'new-items-compst)
-                            (equal (c::stmt-value-kind old-item-sval) :none)
-                            (set::in
-                             (c::type-option-of-stmt-value old-item-sval)
-                             first-types)
-                            (set::in
-                             (c::type-option-of-stmt-value old-items-sval)
-                             rest-types))
-                       (and (not (c::errorp new-sval))
-                            (equal old-sval new-sval)
-                            (stsp-compustate-splitp old-compst1
-                                                    new-compst1
-                                                    ',mapping)
-                            ,@obj-hyps1
-                            (set::in (c::type-option-of-stmt-value old-sval)
-                                     (set::union (set::delete nil first-types)
-                                                 rest-types)))))
-            :expand ((c::exec-block-item-list
-                      (cons old-item old-items) old-compst old-fenv limit)
-                     (c::exec-block-item-list
-                      (cons new-item new-items) new-compst new-fenv limit))
-            :in-theory '(c::errorp-of-error
-                         c::consp-when-errorp
-                         c::stmt-value-kind-possibilities
-                         acl2::zp-compound-recognizer
-                         set::delete-in
-                         set::union-in
-                         car-cons
-                         cdr-cons
-                         mv-nth
-                         not
-                         (:e equal))))))
-    events))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1597,8 +1557,7 @@
      the tag of the old structure type and new left structure type,
      and the tag of the new right structure type.")
    (xdoc::p
-    "If everything checks out, we generate congruence theorems,
-     and theorems about the execution of
+    "If everything checks out, we generate theorems about the execution of
      the struct objects and their members.")
    (xdoc::p
     "We also return the mapping of the old and new struct tags and objects,
@@ -1626,20 +1585,15 @@
                                    :old-name old-name
                                    :newl-name newl-name
                                    :newr-name newr-name))
-       (exec-congs (stsp-exec-expr-congruences mapping))
        (exec-old-struct (stsp-exec-struct-thm 'old old-name old-tag))
        (exec-newl-struct (stsp-exec-struct-thm 'newl newl-name newl-tag))
        (exec-newr-struct (stsp-exec-struct-thm 'newr newr-name newr-tag))
        (exec-members (stsp-exec-mem-eq old-memtypes mapping)))
     (retok mapping
-           (append exec-congs
-                   (list exec-old-struct
+           (append (list exec-old-struct
                          exec-newl-struct
                          exec-newr-struct)
-                   exec-members)))
-  :guard-hints
-  (("Goal"
-    :in-theory (enable acl2::true-listp-when-pseudo-event-form-listp-rewrite))))
+                   exec-members))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -2815,7 +2769,8 @@
                   (new-item ',new-item)
                   (new-items ',new-items)
                   (first-types ',first-ctypes)
-                  (rest-types ',rest-ctypes))
+                  (rest-types ',rest-ctypes)
+                  (mapping ',mapping))
                  (:instance
                   block-item-list-cons-first-errors
                   (item ',old-item)
