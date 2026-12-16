@@ -79,7 +79,8 @@
      @(tsee axiom-booleanp-equal) stands for (see @(tsee form-term)),
      and we prove by evaluation that the proof tree is valid
      and that it does not use that axiom.
-     Besides the derived rules of inference introduced there,
+     Besides the proof tree constructors
+     of the derived rules in @(see propositional-rules),
      we use some additional ones, introduced here,
      for disjunction and for equality.")
    (xdoc::p
