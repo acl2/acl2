@@ -1274,26 +1274,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define stsp-object-hyps ((mapping stsp-mappingp)
-                          (old-compst-var symbolp)
-                          (new-compst-var symbolp))
-  :returns (hyps true-listp "A list of terms.")
-  :short "Generate the hypotheses about
-          the struct objects in the computation states."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is just one hypothesis,
-     namely a call of @(tsee stsp-compustate-objectsp) on the mapping.")
-   (xdoc::p
-    "The exact variables (symbols) to use for the computation states
-     are passed as inputs to this function."))
-  `((stsp-compustate-objectsp ,(symbol-lfix old-compst-var)
-                              ,(symbol-lfix new-compst-var)
-                              ',(stsp-mapping-fix mapping))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 (define stsp-exec-struct-thm ((onlr (member-eq onlr '(old newl newr)))
                               (name c::identp)
                               (tag c::identp))
@@ -1362,7 +1342,9 @@
              (implies (and (stsp-compustate-splitp old-compst
                                                    new-compst
                                                    ',mapping)
-                           ,@(stsp-object-hyps mapping 'old-compst 'new-compst)
+                           (stsp-compustate-objectsp old-compst
+                                                     new-compst
+                                                     ',mapping)
                            (not (c::errorp old-eval)))
                       (and (not (c::errorp new-eval))
                            old-eval
@@ -1371,8 +1353,9 @@
                            (stsp-compustate-splitp old-compst1
                                                    new-compst1
                                                    ',mapping)
-                           ,@(stsp-object-hyps mapping
-                                               'old-compst1 'new-compst1)
+                           (stsp-compustate-objectsp old-compst1
+                                                     new-compst1
+                                                     ',mapping)
                            (equal (c::type-of-value old-val) ',ctype))))
            :use ((:instance struct-value-splitp-when-stsp-compustate-splitp
                             (mapping ',mapping))
@@ -1791,7 +1774,9 @@
            (implies (and (stsp-compustate-splitp old-compst
                                                  new-compst
                                                  ',mapping)
-                         ,@(stsp-object-hyps mapping 'old-compst 'new-compst)
+                         (stsp-compustate-objectsp old-compst
+                                                   new-compst
+                                                   ',mapping)
                          ,@vars-pre
                          (not (c::errorp old-eval)))
                     (and (not (c::errorp new-eval))
@@ -1805,7 +1790,9 @@
                          (stsp-compustate-splitp old-compst1
                                                  new-compst1
                                                  ',mapping)
-                         ,@(stsp-object-hyps mapping 'old-compst1 'new-compst1)
+                         (stsp-compustate-objectsp old-compst1
+                                                   new-compst1
+                                                   ',mapping)
                          ,@vars-post))))
        ((mv thm-name thm-index) (gen-thm-name const-new thm-index))
        (thm-event `(defrule ,thm-name
@@ -1874,7 +1861,9 @@
                                                  new-compst
                                                  ',mapping)
                          (> (c::compustate-frames-number old-compst) 0)
-                         ,@(stsp-object-hyps mapping 'old-compst 'new-compst)
+                         (stsp-compustate-objectsp old-compst
+                                                   new-compst
+                                                   ',mapping)
                          ,@vars-pre
                          (not (c::errorp old-sval)))
                     (and (not (c::errorp new-sval))
@@ -1884,7 +1873,9 @@
                          (stsp-compustate-splitp old-compst1
                                                  new-compst1
                                                  ',mapping)
-                         ,@(stsp-object-hyps mapping 'old-compst1 'new-compst1)
+                         (stsp-compustate-objectsp old-compst1
+                                                   new-compst1
+                                                   ',mapping)
                          ,@vars-post))))
        ((mv thm-name thm-index) (gen-thm-name const-new thm-index))
        (thm-event `(defrule ,thm-name
@@ -1954,7 +1945,9 @@
                                                  new-compst
                                                  ',mapping)
                          (> (c::compustate-frames-number old-compst) 0)
-                         ,@(stsp-object-hyps mapping 'old-compst 'new-compst)
+                         (stsp-compustate-objectsp old-compst
+                                                   new-compst
+                                                   ',mapping)
                          ,@vars-pre
                          (not (c::errorp old-sval)))
                     (and (not (c::errorp new-sval))
@@ -1964,7 +1957,9 @@
                          (stsp-compustate-splitp old-compst1
                                                  new-compst1
                                                  ',mapping)
-                         ,@(stsp-object-hyps mapping 'old-compst1 'new-compst1)
+                         (stsp-compustate-objectsp old-compst1
+                                                   new-compst1
+                                                   ',mapping)
                          ,@vars-post))))
        ((mv thm-name thm-index) (gen-thm-name const-new thm-index))
        (thm-event
@@ -2034,7 +2029,9 @@
                                                  new-compst
                                                  ',mapping)
                          (> (c::compustate-frames-number old-compst) 0)
-                         ,@(stsp-object-hyps mapping 'old-compst 'new-compst)
+                         (stsp-compustate-objectsp old-compst
+                                                   new-compst
+                                                   ',mapping)
                          ,@vars-pre
                          (not (c::errorp old-sval)))
                     (and (not (c::errorp new-sval))
@@ -2044,8 +2041,9 @@
                          (stsp-compustate-splitp old-compst1
                                                  new-compst1
                                                  ',mapping)
-                         ,@(stsp-object-hyps mapping
-                                             'old-compst1 'new-compst1)))))
+                         (stsp-compustate-objectsp old-compst1
+                                                   new-compst1
+                                                   ',mapping)))))
        ((mv thm-name thm-index) (gen-thm-name const-new thm-index))
        (thm-event
         `(defrule ,thm-name
@@ -3115,7 +3113,9 @@
            (implies (and (stsp-compustate-splitp old-compst
                                                  new-compst
                                                  ',mapping)
-                         ,@(stsp-object-hyps mapping 'old-compst 'new-compst)
+                         (stsp-compustate-objectsp old-compst
+                                                   new-compst
+                                                   ',mapping)
                          ,@arg-types
                          (equal (c::fun-env-lookup fun old-fenv)
                                 (c::fun-info-from-fundef
