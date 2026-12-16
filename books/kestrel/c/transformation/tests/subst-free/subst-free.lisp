@@ -313,6 +313,29 @@
    }
 ")
 
+(test-subst-free
+  "int x;
+
+   int main(void) {
+     int x;
+     _Static_assert(1, \"\");
+     return x;
+   }
+"
+  :fun "main"
+  :subst (omap::update (ident "x")
+                       *42*
+                       nil)
+  :expected
+  "int x;
+
+   int main(void) {
+     int x;
+     _Static_assert(1, \"\");
+     return x;
+   }
+")
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; scope blocks

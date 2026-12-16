@@ -1201,7 +1201,7 @@
      (mv (declon-statassert
           (statassert-subst-free (c$::declon-statassert->statassert declon)
                                  subst bound-vars))
-         nil))
+         (ident-set-fix bound-vars)))
     :measure (declon-count declon))
 
   (define declon-list-subst-free ((declon-list declon-listp)

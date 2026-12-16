@@ -117,9 +117,9 @@
       nested in other conditional expressions
       should be parenthesized or not.
       For instance, whether the expression"
-     (xdoc::codeblock "a ? b ? c : d : e ? f g")
+     (xdoc::codeblock "a ? b ? c : d : e ? f : g")
      "should be printed as"
-     (xdoc::codeblock "a ? (b ? c : e) : (e ? f : g)")
+     (xdoc::codeblock "a ? (b ? c : d) : (e ? f : g)")
      "The two expressions are equivalent due to the precedence rules of C,
       but the second one is more readable.
       If the flag is @('t'), the printer adds the parentheses."))
@@ -1461,7 +1461,7 @@
      or line feed followed by carriage return)."))
   (b* ((code (h-char->code hchar))
        ((unless (and (grammar-character-p code)
-                     (not (= code (char-code #\<))) ; <
+                     (not (= code (char-code #\>))) ; >
                      (not (= code 10))              ; LF
                      (not (= code 13))))            ; CR
         (raise "Misusage error: ~
@@ -1952,7 +1952,7 @@
        which also define the left vs. right associativity
        of binary operators.
        For instance, the rules in [C17:6.5.5] and [C17:6.5.6] tell us that
-       (i) @('+') binds tighter than @('*') and
+       (i) @('*') binds tighter than @('+') and
        (ii) @('+') is left-associative:")
      (xdoc::ul
       (xdoc::li
@@ -2076,7 +2076,7 @@
        On the other hand, when printing the right subexpression @('z'),
        the expected priority is <i>cast-expression</i>:
        since the actual priority of @('z') is <i>primary-expression</i>,
-       which is less than the expected priority,
+       which is greater than the expected priority,
        no parentheses are printed.")
      (xdoc::p
       "The total order on expression priority only considers,
@@ -2203,6 +2203,9 @@
                   ;; - After - if the argument starts with -,
                   ;;   otherwise - - would be lexed as --,
                   ;;   or - -- would be lexed as -- -.
+                  ;; - After & if the argument starts with &,
+                  ;;   otherwise & & would be lexed as &&,
+                  ;;   or & && would be lexed as && &.
                   (spacep (or (and (or (unop-case expr.op :sizeof)
                                        (unop-case expr.op :alignof))
                                    (not (expr-case expr.arg :paren)))
@@ -2213,7 +2216,12 @@
                               (and (unop-case expr.op :minus)
                                    (expr-case expr.arg :unary)
                                    (unop-case (expr-unary->op expr.arg)
-                                              '(:minus :predec)))))
+                                              '(:minus :predec)))
+                              (and (unop-case expr.op :address)
+                                   (or (and (expr-case expr.arg :unary)
+                                            (unop-case (expr-unary->op expr.arg)
+                                                       :address))
+                                       (expr-case expr.arg :label-addr)))))
                   (pstate (if spacep
                               (print-astring " " pstate)
                             pstate))
@@ -2961,6 +2969,7 @@
            (raise "Misusage error: ~
                    empty list of type qualifiers.")
            pstate)
+          (pstate (print-astring "[" pstate))
           (pstate (print-typequal/attribspec-list dirdeclor.qualspecs pstate))
           (pstate (print-astring " static " pstate))
           (pstate (print-expr dirdeclor.size (expr-priority-asg) pstate))
@@ -2993,7 +3002,8 @@
                       (print-param-declon-list dirdeclor.params pstate)
                     pstate))
           (pstate (if dirdeclor.ellipsis
-                      (print-astring ", ...)" pstate)
+                      (print-astring (if dirdeclor.params ", ...)" "...)")
+                                     pstate)
                     (print-astring ")" pstate))))
        pstate)
      :function-names
@@ -3107,6 +3117,7 @@
            (raise "Misusage error: ~
                    empty list of type qualifiers.")
            (pristate-fix pstate))
+          (pstate (print-astring "[" pstate))
           (pstate (print-typequal/attribspec-list dirabsdeclor.qualspecs pstate))
           (pstate (print-astring " static " pstate))
           (pstate (print-expr dirabsdeclor.size (expr-priority-asg) pstate))
@@ -3128,14 +3139,12 @@
                     pstate))
           (pstate (print-astring "(" pstate))
           (pstate (if dirabsdeclor.params
-                      (b* ((pstate
-                            (print-param-declon-list dirabsdeclor.params pstate))
-                           (pstate (if dirabsdeclor.ellipsis
-                                       (print-astring ", ..." pstate)
-                                     pstate)))
-                        pstate)
+                      (print-param-declon-list dirabsdeclor.params pstate)
                     pstate))
-          (pstate (print-astring ")" pstate)))
+          (pstate (if dirabsdeclor.ellipsis
+                      (print-astring (if dirabsdeclor.params ", ...)" "...)")
+                                     pstate)
+                    (print-astring ")" pstate))))
        pstate))
     :measure (dirabsdeclor-count dirabsdeclor))
 
@@ -3290,7 +3299,7 @@
          (pstate (print-struct-declon-list struni-spec.members inlinep pstate))
          (pstate (if inlinep
                      (print-astring " " pstate)
-                   (dec-pristate-indent pstate)))
+                   (print-indent (dec-pristate-indent pstate))))
          (pstate (print-astring "}" pstate)))
       pstate)
     :measure (struni-spec-count struni-spec))
@@ -3969,7 +3978,14 @@
        because for compound sub-statements we print
        the open curly brace at the end of the line,
        and additionally the closed curly brace may be followed
-       by more code on the same line (e.g. for an @('else'))."))
+       by more code on the same line (e.g. for an @('else')).")
+     (xdoc::p
+      "If the `then' branch of an @('if')-@('else')
+       ends with an @('if') without @('else')
+       (see @(tsee stmt-ends-with-if-without-else-p)),
+       we print it between curly braces,
+       because otherwise the @('else') would be parsed as
+       belonging to that inner @('if') [C17:6.8.4.1/3]."))
     (stmt-case
      stmt
      :labeled
@@ -4030,21 +4046,29 @@
           (pstate (print-astring "if (" pstate))
           (pstate (print-expr stmt.test (expr-priority-expr) pstate))
           (pstate (print-astring ")" pstate))
-          (pstate (if (stmt-case stmt.then :compound)
-                      (b* ((pstate (print-astring " " pstate))
-                           (pstate
-                            (print-comp-stmt (stmt-compound->stmt stmt.then)
-                                             pstate))
-                           (pstate (print-astring " " pstate)))
-                        pstate)
-                    (b* ((pstate (print-new-line pstate))
+          (pstate
+           (cond ((stmt-case stmt.then :compound)
+                  (b* ((pstate (print-astring " " pstate))
+                       (pstate
+                        (print-comp-stmt (stmt-compound->stmt stmt.then)
+                                         pstate))
+                       (pstate (print-astring " " pstate)))
+                    pstate))
+                 ((stmt-ends-with-if-without-else-p stmt.then)
+                  (b* ((pstate (print-astring " {" pstate))
+                       (pstate (print-new-line pstate))
+                       (pstate (inc-pristate-indent pstate))
+                       (pstate (print-stmt stmt.then pstate))
+                       (pstate (dec-pristate-indent pstate))
+                       (pstate (print-indent pstate))
+                       (pstate (print-astring "} " pstate)))
+                    pstate))
+                 (t (b* ((pstate (print-new-line pstate))
                          (pstate (inc-pristate-indent pstate))
                          (pstate (print-stmt stmt.then pstate))
-                         (pstate (dec-pristate-indent pstate)))
-                      pstate)))
-          (pstate (if (stmt-case stmt.then :compound)
-                      pstate
-                    (print-indent pstate)))
+                         (pstate (dec-pristate-indent pstate))
+                         (pstate (print-indent pstate)))
+                      pstate))))
           (pstate (print-astring "else" pstate))
           (pstate (if (stmt-case stmt.else :compound)
                       (b* ((pstate (print-astring " " pstate))
@@ -4582,7 +4606,7 @@
    :minus (b* ((pstate (print-astring "-" pstate))
                (pstate (print-hash-if/elif-expr expr.arg pstate)))
             pstate)
-   :bitnot (b* ((pstate (print-astring "!" pstate))
+   :bitnot (b* ((pstate (print-astring "~" pstate))
                 (pstate (print-hash-if/elif-expr expr.arg pstate)))
              pstate)
    :lognot (b* ((pstate (print-astring "!" pstate))
