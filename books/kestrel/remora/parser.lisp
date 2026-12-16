@@ -545,8 +545,8 @@
     :rule-classes :linear))
 
 ;; ascii-escape has 34 multi-character alternatives; hand-written.
-;; Uses abnf::parse-ichars for matching. Longer prefixes tried first
-;; (e.g. SOH before SO, ESC before EM).
+;; Uses abnf::parse-ichars for matching.
+;; Try SOH before SO because SO is a prefix of SOH.
 
 (define parse-ascii-escape ((input nat-listp))
   :returns (mv (tree abnf::tree-resultp)
@@ -556,7 +556,7 @@
   (xdoc::topstring
    (xdoc::p
     "Matches one of 34 ASCII escape names.
-     Longer prefixes are tried first (SOH before SO, ESC before EM)."))
+     We try @('SOH') before @('SO') to match the longer name first."))
   (b* (((pok inner-tree)
         (b* (((try tree rest) (abnf::parse-ichars "NUL" input))
              ((try tree rest) (abnf::parse-ichars "SOH" input))
@@ -584,7 +584,6 @@
              ((try tree rest) (abnf::parse-ichars "SYN" input))
              ((try tree rest) (abnf::parse-ichars "ETB" input))
              ((try tree rest) (abnf::parse-ichars "CAN" input))
-             ;; ESC before EM (longer prefix first)
              ((try tree rest) (abnf::parse-ichars "ESC" input))
              ((try tree rest) (abnf::parse-ichars "EM" input))
              ((try tree rest) (abnf::parse-ichars "SUB" input))
