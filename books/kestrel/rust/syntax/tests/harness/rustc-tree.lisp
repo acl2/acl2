@@ -13,7 +13,13 @@
 (include-book "../../input-format")
 (include-book "../../rustc-abstract-syntax-trees")
 
+(include-book "kestrel/fty/defmake-self" :dir :system)
+(include-book "kestrel/fty/maybe-string" :dir :system)
+(include-book "std/strings/case-conversion" :dir :system)
 (include-book "std/strings/decimal" :dir :system)
+(include-book "std/strings/strprefixp" :dir :system)
+(include-book "std/strings/strsubst" :dir :system)
+(include-book "std/strings/suffixp" :dir :system)
 
 (local (include-book "kestrel/lists-light/len" :dir :system))
 (local (include-book "kestrel/typed-lists-light/nat-listp" :dir :system))
@@ -33,6 +39,10 @@
 ;   in the same order, and leaves that say the same thing.
 ; Neither tree knows the types of rustc's tree: a struct is a name and
 ; fields, a variant a name and arguments.
+; A third check is of the value of the fixtypes that mirror rustc's tree
+; into which the driver's tree is turned (rustc-tree-to-ast.lisp):
+; - the value, written by fty::defmake-self as the constructor forms
+;   that build it, has the names of the driver's tree, name for name.
 ; The functions are not in the manual (:parents nil):
 ; they are tools for testing, not part of the library.
 
@@ -122,6 +132,96 @@
     :elementp-of-nil nil
     :pred rustc-export-field-listp
     :measure (two-nats-measure (acl2-count x) 0)))
+
+; For the third check: for each fixtype that mirrors a type of rustc's tree,
+; a function that writes a value as the constructor forms that build it,
+; such as (make-rustc-path-segment :ident ... :args ...).
+
+(fty::defmake-self rustc-crate :ctor-style :maker)
+
+; Those forms, read as a tree: the call of a constructor with its keyword
+; arguments, (make-foo :a x :b y); a nonempty list, (list x y);
+; a natural number; or a boolean (nil is also the empty list).
+
+(fty::deftypes rustc-make-self-forms
+  (fty::deftagsum rustc-make-self-form
+    (:call ((constructor symbol)
+            (args rustc-make-self-arg-list)))
+    (:seq ((elements rustc-make-self-form-list)))
+    (:nat ((value nat)))
+    (:bool ((value bool)))
+    :pred rustc-make-self-formp
+    :measure (two-nats-measure (acl2-count x) 1))
+  (fty::deflist rustc-make-self-form-list
+    :elt-type rustc-make-self-form
+    :true-listp t
+    :elementp-of-nil nil
+    :pred rustc-make-self-form-listp
+    :measure (two-nats-measure (acl2-count x) 0))
+  (fty::defprod rustc-make-self-arg
+    ((keyword symbol)
+     (value rustc-make-self-form))
+    :pred rustc-make-self-argp
+    :measure (two-nats-measure (acl2-count x) 3))
+  (fty::deflist rustc-make-self-arg-list
+    :elt-type rustc-make-self-arg
+    :true-listp t
+    :elementp-of-nil nil
+    :pred rustc-make-self-arg-listp
+    :measure (two-nats-measure (acl2-count x) 0)))
+
+(fty::defoption rustc-make-self-form-option
+  rustc-make-self-form
+  :pred rustc-make-self-form-optionp)
+
+; And the tables of the generated book of the fixtypes, read as values:
+; the value that a field left out always has (*rustc-dropped-fields*);
+; a field left out, as a whole, or as the part at a position (from 0)
+; of each tuple that the field has;
+; and the constructor of each struct and of each variant,
+; with rustc's name of the struct or the enum as the tables write it
+; (*rustc-fixtype-names*), and of the variant (*rustc-variant-names*).
+
+(fty::deftagsum rustc-left-out-value
+  (:node-id ())
+  (:false ())
+  (:none ())
+  (:ok ())
+  (:no ())
+  :pred rustc-left-out-valuep)
+
+(fty::defoption rustc-left-out-value-option
+  rustc-left-out-value
+  :pred rustc-left-out-value-optionp)
+
+(fty::defprod rustc-left-out
+  ((field string)
+   (value rustc-left-out-value)
+   (part acl2::maybe-nat))
+  :pred rustc-left-outp)
+
+(fty::deflist rustc-left-out-list
+  :elt-type rustc-left-out
+  :true-listp t
+  :elementp-of-nil nil
+  :pred rustc-left-out-listp)
+
+(fty::defprod rustc-constructor
+  ((name symbol)
+   (owner string)
+   (variant acl2::maybe-string)
+   (left-out rustc-left-out-list))
+  :pred rustc-constructorp)
+
+(fty::deflist rustc-constructor-list
+  :elt-type rustc-constructor
+  :true-listp t
+  :elementp-of-nil nil
+  :pred rustc-constructor-listp)
+
+(fty::defoption rustc-constructor-option
+  rustc-constructor
+  :pred rustc-constructor-optionp)
 
 ; See lexer.lisp for why :no-function nil (fty::reserrf uses __function__).
 (acl2::controlled-configuration :no-function nil)
@@ -656,9 +756,40 @@
         (equal text (append (rv-codes "r#") plain))))
   :hooks nil)
 
+; The name of a field that is a tuple index, in a struct pattern
+; or a struct expression, is the text of its integer literal
+; without the suffix, whose span has the suffix too.
+; rustc's parser rejects a suffix there but for four,
+; which it warns about (parse_field_name): i32, u32, isize, and usize.
+; This says if the text from the start of the span is the name
+; followed by one of the four, with the length of the span in bytes.
+
+(define rv-suffixed-index-in-source ((name nat-listp) rest length)
+  :returns (yes/no booleanp)
+  :parents nil
+  (b* ((name (true-list-fix (nat-list-fix name)))
+       ((unless (and (consp name)
+                     (<= 48 (car name))
+                     (<= (car name) 57)))
+        nil))
+    (or (rv-text-at-span-p (append name (rv-codes "i32")) rest length)
+        (rv-text-at-span-p (append name (rv-codes "u32")) rest length)
+        (rv-text-at-span-p (append name (rv-codes "isize")) rest length)
+        (rv-text-at-span-p (append name (rv-codes "usize")) rest length)))
+  :prepwork
+  ((define rv-text-at-span-p ((text nat-listp) rest length)
+     :returns (yes/no booleanp)
+     :parents nil
+     (and (rv-prefixp text rest)
+          (eql length (rv-utf-8-list-length text)))
+     :hooks nil))
+  :hooks nil)
+
 ; The debug output does not have the span of an identifier.
 ; It is checked against the source text, which has the name there,
-; perhaps written raw (r#name, or 'r#name for a lifetime).
+; perhaps written raw (r#name, or 'r#name for a lifetime),
+; or, for the name of a field that is a tuple index,
+; with a suffix (see rv-suffixed-index-in-source).
 ; The parser makes three kinds of identifiers that are not in the text:
 ; the empty name without a span, for an item without a name;
 ; the empty name with the span of the type,
@@ -694,6 +825,7 @@
              ((and (rv-prefixp raw rest)
                    (eql length (rv-utf-8-list-length raw)))
               nil)
+             ((rv-suffixed-index-in-source name rest length) nil)
              (t :ident-source)))))
   :hooks nil)
 
@@ -966,6 +1098,669 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; The third check: the value of the fixtypes into which the driver's tree
+; is turned (rustc-tree-to-ast.lisp), written by fty::defmake-self
+; as the constructor forms that build it, has the names of the driver's tree.
+; A struct or a variant is built by the constructor of the fixtype
+; and kind whose rustc name it has, by the tables of the generated book
+; of the fixtypes (*rustc-fixtype-names*, *rustc-variant-names*),
+; with the fields of the driver's tree in the same order
+; (fn_decl_span is :fn-decl-span, and the arguments of a variant
+; or of a tuple struct are :a0, :a1, and so on),
+; but for those that the fixtypes leave out (*rustc-dropped-fields*),
+; which have the value that they always have.
+; An option, (:t "None") or (:t "Some" VALUE), is built by the constructor
+; of the kind :none or :some of a fixtype whose name ends in -option.
+; A list has the same elements, in the same order,
+; and a leaf has the same value.
+; The check uses these tables and the fixtypes themselves,
+; not the functions of the conversion,
+; which the same script generates from the same reading of rustc's sources.
+; The result is nil, or a list for the first place where they differ:
+; the fields and the positions on the way there, and then what differs.
+
+; Reading the forms of fty::defmake-self, which are untyped terms,
+; into the fixtype of the forms (above).
+
+(defines rustc-make-self-forms-from-terms
+
+  (define rustc-make-self-form-from-term (term)
+    :returns (mv (okp booleanp) (form rustc-make-self-formp))
+    :parents nil
+    (b* ((irrelevant (rustc-make-self-form-bool nil)))
+      (cond ((natp term) (mv t (rustc-make-self-form-nat term)))
+            ((booleanp term) (mv t (rustc-make-self-form-bool term)))
+            ((atom term) (mv nil irrelevant))
+            ((eq (car term) 'list)
+             (b* (((mv okp forms)
+                   (rustc-make-self-form-list-from-terms (cdr term))))
+               (mv (and okp (consp forms))
+                   (rustc-make-self-form-seq forms))))
+            ((symbolp (car term))
+             (b* (((mv okp args)
+                   (rustc-make-self-arg-list-from-terms (cdr term))))
+               (mv okp (make-rustc-make-self-form-call :constructor (car term)
+                                                       :args args))))
+            (t (mv nil irrelevant))))
+    :measure (acl2-count term))
+
+  (define rustc-make-self-form-list-from-terms (terms)
+    :returns (mv (okp booleanp) (forms rustc-make-self-form-listp))
+    :parents nil
+    (b* (((when (atom terms)) (mv (null terms) nil))
+         ((mv okp form) (rustc-make-self-form-from-term (car terms)))
+         ((unless okp) (mv nil nil))
+         ((mv okp forms) (rustc-make-self-form-list-from-terms (cdr terms)))
+         ((unless okp) (mv nil nil)))
+      (mv t (cons form forms)))
+    :measure (acl2-count terms))
+
+  ; The arguments of a constructor: :keyword value ...
+  (define rustc-make-self-arg-list-from-terms (terms)
+    :returns (mv (okp booleanp) (args rustc-make-self-arg-listp))
+    :parents nil
+    (b* (((when (atom terms)) (mv (null terms) nil))
+         ((unless (and (keywordp (car terms)) (consp (cdr terms))))
+          (mv nil nil))
+         ((mv okp form) (rustc-make-self-form-from-term (cadr terms)))
+         ((unless okp) (mv nil nil))
+         ((mv okp args) (rustc-make-self-arg-list-from-terms (cddr terms)))
+         ((unless okp) (mv nil nil)))
+      (mv t (cons (make-rustc-make-self-arg :keyword (car terms) :value form)
+                  args)))
+    :measure (acl2-count terms))
+
+  :verify-guards :after-returns)
+
+; Reading the tables of the generated book of the fixtypes,
+; which are untyped constants, into the fixtypes of the tables (above).
+; An entry of *rustc-dropped-fields* is (owner variant field value),
+; or (owner variant field value part) for a part of the tuples of a field;
+; variant is nil for a field of a struct.
+
+(define rv-left-out-value-from-keyword (x)
+  :returns (mv (okp booleanp) (value rustc-left-out-valuep))
+  :parents nil
+  (case x
+    (:node-id (mv t (rustc-left-out-value-node-id)))
+    (:false (mv t (rustc-left-out-value-false)))
+    (:none (mv t (rustc-left-out-value-none)))
+    (:ok (mv t (rustc-left-out-value-ok)))
+    (:no (mv t (rustc-left-out-value-no)))
+    (otherwise (mv nil (rustc-left-out-value-none)))))
+
+(define rv-left-out-from-entry (entry)
+  :returns (mv (okp booleanp)
+               (owner stringp)
+               (variant acl2::maybe-stringp)
+               (left-out rustc-left-outp))
+  :parents nil
+  (b* ((irrelevant (make-rustc-left-out :field ""
+                                        :value (rustc-left-out-value-none)
+                                        :part nil))
+       ((unless (and (consp entry)
+                     (stringp (car entry))
+                     (consp (cdr entry))
+                     (acl2::maybe-stringp (cadr entry))
+                     (consp (cddr entry))
+                     (stringp (caddr entry))
+                     (consp (cdddr entry))))
+        (mv nil "" nil irrelevant))
+       ((mv okp value) (rv-left-out-value-from-keyword (cadddr entry)))
+       (rest (cddddr entry))
+       ((unless (and okp
+                     (or (null rest)
+                         (and (consp rest)
+                              (natp (car rest))
+                              (null (cdr rest))))))
+        (mv nil "" nil irrelevant)))
+    (mv t
+        (car entry)
+        (cadr entry)
+        (make-rustc-left-out :field (caddr entry)
+                             :value value
+                             :part (and (consp rest) (car rest))))))
+
+; The fields of a struct (variant nil) or of a variant that are left out.
+
+(define rv-left-out-of ((owner stringp)
+                        (variant acl2::maybe-stringp)
+                        entries)
+  :returns (mv (okp booleanp) (left-out rustc-left-out-listp))
+  :parents nil
+  (b* (((when (atom entries)) (mv t nil))
+       ((mv okp entry-owner entry-variant entry-left-out)
+        (rv-left-out-from-entry (car entries)))
+       ((mv okp2 left-out) (rv-left-out-of owner variant (cdr entries))))
+    (mv (and okp okp2)
+        (if (and (equal entry-owner owner)
+                 (equal entry-variant variant))
+            (cons entry-left-out left-out)
+          left-out)))
+  :hooks nil)
+
+; The constructors of the variants of an enum, from the entry of the enum
+; in *rustc-variant-names*: make-, the fixtype, -, and the kind;
+; added to constructors.
+
+(define rv-variant-constructors ((type symbolp)
+                                 (owner stringp)
+                                 variants
+                                 entries
+                                 (constructors rustc-constructor-listp))
+  :returns (mv (okp booleanp) (constructors rustc-constructor-listp))
+  :parents nil
+  (b* (((when (atom variants))
+        (mv t (rustc-constructor-list-fix constructors)))
+       (variant (car variants))
+       ((unless (and (consp variant)
+                     (symbolp (car variant))
+                     (stringp (cdr variant))))
+        (mv nil nil))
+       ((mv okp left-out) (rv-left-out-of owner (cdr variant) entries))
+       ((mv okp2 constructors)
+        (rv-variant-constructors type
+                                 owner
+                                 (cdr variants)
+                                 entries
+                                 constructors)))
+    (mv (and okp okp2)
+        (cons (make-rustc-constructor
+               :name (intern-in-package-of-symbol
+                      (str::cat (str::cat "MAKE-" (symbol-name type))
+                                (str::cat "-" (symbol-name (car variant))))
+                      type)
+               :owner owner
+               :variant (cdr variant)
+               :left-out left-out)
+              constructors)))
+  :hooks nil)
+
+; The constructors of all the structs and enums, from the entries of
+; *rustc-fixtype-names*: make- and the fixtype, for a struct.
+
+(define rv-constructors (names (variants alistp) entries)
+  :returns (mv (okp booleanp) (constructors rustc-constructor-listp))
+  :parents nil
+  :verify-guards :after-returns
+  (b* (((when (atom names)) (mv t nil))
+       (name (car names))
+       ((unless (and (consp name)
+                     (symbolp (car name))
+                     (stringp (cdr name))))
+        (mv nil nil))
+       (type (car name))
+       (owner (cdr name))
+       ((mv okp constructors) (rv-constructors (cdr names) variants entries))
+       (sum (assoc-eq type variants))
+       ((when sum)
+        (b* (((mv okp2 constructors)
+              (rv-variant-constructors type
+                                       owner
+                                       (cdr sum)
+                                       entries
+                                       constructors)))
+          (mv (and okp okp2) constructors)))
+       ((mv okp2 left-out) (rv-left-out-of owner nil entries)))
+    (mv (and okp okp2)
+        (cons (make-rustc-constructor
+               :name (intern-in-package-of-symbol
+                      (str::cat "MAKE-" (symbol-name type))
+                      type)
+               :owner owner
+               :variant nil
+               :left-out left-out)
+              constructors)))
+  :hooks nil)
+
+(defconst *rv-constructors*
+  (b* (((mv okp constructors)
+        (rv-constructors *rustc-fixtype-names*
+                         *rustc-variant-names*
+                         *rustc-dropped-fields*)))
+    (and okp constructors)))
+
+; Each entry of the tables has the form that it should have.
+(assert-event (consp *rv-constructors*))
+
+; The constructor of that name, if it is one of a struct or of a variant.
+
+(define rv-find-constructor ((name symbolp)
+                             (constructors rustc-constructor-listp))
+  :returns (constructor? rustc-constructor-optionp)
+  :parents nil
+  (b* (((when (endp constructors)) nil)
+       ((rustc-constructor constructor) (car constructors)))
+    (if (eq constructor.name name)
+        (rustc-constructor-fix constructor)
+      (rv-find-constructor name (cdr constructors))))
+  :hooks nil)
+
+; rustc's name of a struct, which the tables write with the arguments
+; of a generic struct (Item<AssocItemKind> is a struct named Item),
+; or of a variant.
+
+(define rv-constructor-names-p ((name stringp)
+                                (constructor rustc-constructorp))
+  :returns (yes/no booleanp)
+  :parents nil
+  (b* (((rustc-constructor constructor) constructor))
+    (if constructor.variant
+        (equal name constructor.variant)
+      (or (equal name constructor.owner)
+          (str::strprefixp (str::cat name "<") constructor.owner))))
+  :hooks nil)
+
+; The constructor of the kind NONE or SOME of an option.
+
+(define rv-option-constructor-p ((constructor symbolp) (kind stringp))
+  :returns (yes/no booleanp)
+  :parents nil
+  (str::strsuffixp (str::cat "-OPTION-" kind) (symbol-name constructor))
+  :hooks nil)
+
+; The name of the keyword of a field: fn_decl_span is FN-DECL-SPAN.
+
+(define rv-field-keyword-name ((name stringp))
+  :returns (keyword-name stringp)
+  :parents nil
+  (str::upcase-string (str::strsubst "_" "-" name))
+  :hooks nil)
+
+; The fields left out: the entries of a field; the value of the field,
+; if it is left out as a whole; and the value of the part at position i
+; of each tuple of the field, if that part is left out.
+
+(define rv-left-out-of-field ((field stringp)
+                              (left-out rustc-left-out-listp))
+  :returns (entries rustc-left-out-listp)
+  :parents nil
+  (b* (((when (endp left-out)) nil)
+       (entries (rv-left-out-of-field field (cdr left-out))))
+    (if (equal (rustc-left-out->field (car left-out)) field)
+        (cons (rustc-left-out-fix (car left-out)) entries)
+      entries))
+  :hooks nil)
+
+(define rv-whole-left-out ((entries rustc-left-out-listp))
+  :returns (value? rustc-left-out-value-optionp)
+  :parents nil
+  (b* (((when (endp entries)) nil)
+       ((rustc-left-out entry) (car entries)))
+    (if entry.part
+        (rv-whole-left-out (cdr entries))
+      entry.value))
+  :hooks nil)
+
+(define rv-part-left-out ((i natp) (entries rustc-left-out-listp))
+  :returns (value? rustc-left-out-value-optionp)
+  :parents nil
+  (b* (((when (endp entries)) nil)
+       ((rustc-left-out entry) (car entries)))
+    (if (equal entry.part (lnfix i))
+        entry.value
+      (rv-part-left-out i (cdr entries))))
+  :hooks nil)
+
+; A field that the fixtypes leave out has the value that it always has:
+; the node id that the parser gives every node, false, None, Ok(()),
+; or Recovered::No.
+
+(define rv-unit-tuple-p ((tree rustc-export-treep) (name stringp))
+  :returns (yes/no booleanp)
+  :parents nil
+  (and (rustc-export-tree-case tree :tuple)
+       (equal (rustc-export-tree-tuple->name tree) name)
+       (endp (rustc-export-tree-tuple->args tree)))
+  :hooks nil)
+
+(define rv-left-out-value-p ((tree rustc-export-treep)
+                             (value rustc-left-out-valuep))
+  :returns (yes/no booleanp)
+  :parents nil
+  (rustc-left-out-value-case
+   value
+   :node-id (and (rustc-export-tree-case tree :node-id)
+                 (equal (rustc-export-tree-node-id->id tree) 4294967040))
+   :false (and (rustc-export-tree-case tree :bool)
+               (not (rustc-export-tree-bool->value tree)))
+   :none (rv-unit-tuple-p tree "None")
+   :ok (and (rustc-export-tree-case tree :tuple)
+            (equal (rustc-export-tree-tuple->name tree) "Ok")
+            (b* ((args (rustc-export-tree-tuple->args tree)))
+              (and (consp args)
+                   (endp (cdr args))
+                   (rv-unit-tuple-p (car args) ""))))
+   :no (rv-unit-tuple-p tree "No"))
+  :hooks nil)
+
+; The form of fty::defmake-self for the value of a leaf of the driver's tree,
+; if the fixtypes have that leaf.
+
+(define rv-nat-forms ((codes nat-listp))
+  :returns (forms rustc-make-self-form-listp)
+  :parents nil
+  (if (atom codes)
+      nil
+    (cons (rustc-make-self-form-nat (car codes))
+          (rv-nat-forms (cdr codes))))
+  :hooks nil)
+
+(define rv-nats-form ((codes nat-listp))
+  :returns (form rustc-make-self-formp)
+  :parents nil
+  (if (consp codes)
+      (rustc-make-self-form-seq (rv-nat-forms codes))
+    (rustc-make-self-form-bool nil))
+  :hooks nil)
+
+(define rv-span-form ((span rustc-spanp))
+  :returns (form rustc-make-self-formp)
+  :parents nil
+  (rustc-span-case
+   span
+   :none (make-rustc-make-self-form-call :constructor 'make-rustc-span-none
+                                         :args nil)
+   :offsets (make-rustc-make-self-form-call
+             :constructor 'make-rustc-span-offsets
+             :args (list (make-rustc-make-self-arg
+                          :keyword :lo
+                          :value (rustc-make-self-form-nat span.lo))
+                         (make-rustc-make-self-arg
+                          :keyword :hi
+                          :value (rustc-make-self-form-nat span.hi)))))
+  :hooks nil)
+
+(define rv-leaf-form ((tree rustc-export-treep))
+  :returns (form? rustc-make-self-form-optionp)
+  :parents nil
+  (rustc-export-tree-case
+   tree
+   :bool (rustc-make-self-form-bool tree.value)
+   :int (rustc-make-self-form-nat tree.value)
+   :char (rustc-make-self-form-nat tree.code)
+   :attr-id (rustc-make-self-form-nat tree.id)
+   :sym (rv-nats-form tree.text)
+   :ident (make-rustc-make-self-form-call
+           :constructor 'make-rustc-ident
+           :args (list (make-rustc-make-self-arg
+                        :keyword :name
+                        :value (rv-nats-form tree.name))
+                       (make-rustc-make-self-arg
+                        :keyword :span
+                        :value (rv-span-form tree.span))))
+   :span (rv-span-form tree.span)
+   :otherwise nil)
+  :hooks nil)
+
+(defines rustc-make-self-agreement
+
+  (define rustc-make-self-agrees ((form rustc-make-self-formp)
+                                  (tree rustc-export-treep)
+                                  (constructors rustc-constructor-listp))
+    :returns msg
+    :parents nil
+    (rustc-export-tree-case
+     tree
+     :struct
+     (rustc-make-self-form-case
+      form
+      :call (b* ((constructor?
+                  (rv-find-constructor form.constructor constructors))
+                 ((unless (and constructor?
+                               (rv-constructor-names-p tree.name
+                                                       constructor?)))
+                  (list :constructor form.constructor tree.name)))
+              (rustc-make-self-fields-agree
+               form.args
+               tree.fields
+               (rustc-constructor->left-out constructor?)
+               constructors))
+      :otherwise (list :not-a-call tree.name))
+     :tuple
+     (rustc-make-self-form-case
+      form
+      :call (b* ((constructor?
+                  (rv-find-constructor form.constructor constructors))
+                 ((when (and constructor?
+                             (rv-constructor-names-p tree.name constructor?)))
+                  (rustc-make-self-args-agree
+                   form.args
+                   tree.args
+                   0
+                   (rustc-constructor->left-out constructor?)
+                   constructors))
+                 ((when (and (equal tree.name "None")
+                             (endp tree.args)
+                             (rv-option-constructor-p form.constructor "NONE")
+                             (endp form.args)))
+                  nil)
+                 ((unless (and (equal tree.name "Some")
+                               (consp tree.args)
+                               (endp (cdr tree.args))
+                               (rv-option-constructor-p form.constructor
+                                                        "SOME")
+                               (consp form.args)
+                               (endp (cdr form.args))
+                               (eq (rustc-make-self-arg->keyword
+                                    (car form.args))
+                                   :value)))
+                  (list :constructor form.constructor tree.name)))
+              (rustc-make-self-agrees (rustc-make-self-arg->value
+                                       (car form.args))
+                                      (car tree.args)
+                                      constructors))
+      :otherwise (list :not-a-call tree.name))
+     :seq
+     (rustc-make-self-form-case
+      form
+      :seq (rustc-make-self-elements-agree form.elements
+                                           tree.elements
+                                           0
+                                           constructors)
+      :bool (and (or form.value (consp tree.elements))
+                 (list :list))
+      :otherwise (list :list))
+     :otherwise
+     (b* ((leaf (rv-leaf-form tree)))
+       (and (not (and leaf (equal (rustc-make-self-form-fix form) leaf)))
+            (list :leaf (rustc-export-tree-kind tree)))))
+    :measure (rustc-export-tree-count tree))
+
+  (define rustc-make-self-fields-agree ((args rustc-make-self-arg-listp)
+                                        (fields rustc-export-field-listp)
+                                        (left-out rustc-left-out-listp)
+                                        (constructors rustc-constructor-listp))
+    :returns msg
+    :parents nil
+    (b* (((when (endp fields)) (and (consp args) (list :more-arguments)))
+         ((rustc-export-field field) (car fields))
+         (entries (rv-left-out-of-field field.name left-out))
+         (whole (rv-whole-left-out entries))
+         ((when whole)
+          (if (rv-left-out-value-p field.value whole)
+              (rustc-make-self-fields-agree args
+                                            (cdr fields)
+                                            left-out
+                                            constructors)
+            (list field.name :left-out-value whole)))
+         ((when (endp args)) (list field.name :no-argument))
+         ((rustc-make-self-arg arg) (car args))
+         ((unless (equal (symbol-name arg.keyword)
+                         (rv-field-keyword-name field.name)))
+          (list field.name :argument arg.keyword))
+         (msg (if (consp entries)
+                  (rustc-make-self-tuples-agree arg.value
+                                                field.value
+                                                entries
+                                                constructors)
+                (rustc-make-self-agrees arg.value field.value constructors)))
+         ((when msg) (cons field.name msg)))
+      (rustc-make-self-fields-agree (cdr args)
+                                    (cdr fields)
+                                    left-out
+                                    constructors))
+    :measure (rustc-export-field-list-count fields))
+
+  ; The arguments of a variant or of a tuple struct are named a0, a1, ...
+  (define rustc-make-self-args-agree ((args rustc-make-self-arg-listp)
+                                      (trees rustc-export-tree-listp)
+                                      (i natp)
+                                      (left-out rustc-left-out-listp)
+                                      (constructors rustc-constructor-listp))
+    :returns msg
+    :parents nil
+    (b* (((when (endp trees)) (and (consp args) (list :more-arguments)))
+         (name (str::cat "a" (str::nat-to-dec-string (lnfix i))))
+         (entries (rv-left-out-of-field name left-out))
+         (whole (rv-whole-left-out entries))
+         ((when whole)
+          (if (rv-left-out-value-p (car trees) whole)
+              (rustc-make-self-args-agree args
+                                          (cdr trees)
+                                          (1+ (lnfix i))
+                                          left-out
+                                          constructors)
+            (list name :left-out-value whole)))
+         ((when (endp args)) (list name :no-argument))
+         ((rustc-make-self-arg arg) (car args))
+         ((unless (equal (symbol-name arg.keyword)
+                         (rv-field-keyword-name name)))
+          (list name :argument arg.keyword))
+         (msg (if (consp entries)
+                  (rustc-make-self-tuples-agree arg.value
+                                                (car trees)
+                                                entries
+                                                constructors)
+                (rustc-make-self-agrees arg.value (car trees) constructors)))
+         ((when msg) (cons name msg)))
+      (rustc-make-self-args-agree (cdr args)
+                                  (cdr trees)
+                                  (1+ (lnfix i))
+                                  left-out
+                                  constructors))
+    :measure (rustc-export-tree-list-count trees))
+
+  (define rustc-make-self-elements-agree ((forms rustc-make-self-form-listp)
+                                          (trees rustc-export-tree-listp)
+                                          (i natp)
+                                          (constructors
+                                           rustc-constructor-listp))
+    :returns msg
+    :parents nil
+    (b* (((when (endp trees)) (and (consp forms) (list :more-elements)))
+         ((when (endp forms)) (list :fewer-elements))
+         (msg (rustc-make-self-agrees (car forms) (car trees) constructors))
+         ((when msg) (cons (lnfix i) msg)))
+      (rustc-make-self-elements-agree (cdr forms)
+                                      (cdr trees)
+                                      (1+ (lnfix i))
+                                      constructors))
+    :measure (rustc-export-tree-list-count trees))
+
+  ; A field whose value is a tuple, or a list of tuples, with parts left out:
+  ; the value of the fixtypes is that of the part that is kept.
+  (define rustc-make-self-tuples-agree ((form rustc-make-self-formp)
+                                        (tree rustc-export-treep)
+                                        (entries rustc-left-out-listp)
+                                        (constructors rustc-constructor-listp))
+    :returns msg
+    :parents nil
+    (rustc-export-tree-case
+     tree
+     :seq
+     (rustc-make-self-form-case
+      form
+      :seq (rustc-make-self-tuple-list-agrees form.elements
+                                              tree.elements
+                                              0
+                                              entries
+                                              constructors)
+      :bool (and (or form.value (consp tree.elements))
+                 (list :list))
+      :otherwise (list :list))
+     :tuple
+     (if (equal tree.name "")
+         (rustc-make-self-parts-agree form tree.args 0 entries nil constructors)
+       (list :tuple tree.name))
+     :otherwise (list :tuple (rustc-export-tree-kind tree)))
+    :measure (rustc-export-tree-count tree))
+
+  (define rustc-make-self-tuple-list-agrees ((forms rustc-make-self-form-listp)
+                                             (trees rustc-export-tree-listp)
+                                             (i natp)
+                                             (entries rustc-left-out-listp)
+                                             (constructors
+                                              rustc-constructor-listp))
+    :returns msg
+    :parents nil
+    (b* (((when (endp trees)) (and (consp forms) (list :more-elements)))
+         ((when (endp forms)) (list :fewer-elements))
+         (tree (car trees))
+         ((unless (and (rustc-export-tree-case tree :tuple)
+                       (equal (rustc-export-tree-tuple->name tree) "")))
+          (list (lnfix i) :tuple (rustc-export-tree-kind tree)))
+         (msg (rustc-make-self-parts-agree (car forms)
+                                           (rustc-export-tree-tuple->args tree)
+                                           0
+                                           entries
+                                           nil
+                                           constructors))
+         ((when msg) (cons (lnfix i) msg)))
+      (rustc-make-self-tuple-list-agrees (cdr forms)
+                                         (cdr trees)
+                                         (1+ (lnfix i))
+                                         entries
+                                         constructors))
+    :measure (rustc-export-tree-list-count trees))
+
+  ; kept says if the part whose value form is has been seen.
+  (define rustc-make-self-parts-agree ((form rustc-make-self-formp)
+                                       (parts rustc-export-tree-listp)
+                                       (i natp)
+                                       (entries rustc-left-out-listp)
+                                       (kept booleanp)
+                                       (constructors rustc-constructor-listp))
+    :returns msg
+    :parents nil
+    (b* (((when (endp parts)) (and (not kept) (list :no-part-kept)))
+         (value (rv-part-left-out i entries))
+         ((when value)
+          (if (rv-left-out-value-p (car parts) value)
+              (rustc-make-self-parts-agree form
+                                           (cdr parts)
+                                           (1+ (lnfix i))
+                                           entries
+                                           kept
+                                           constructors)
+            (list (lnfix i) :left-out-value value)))
+         ((when kept) (list (lnfix i) :another-part-kept))
+         (msg (rustc-make-self-agrees form (car parts) constructors))
+         ((when msg) (cons (lnfix i) msg)))
+      (rustc-make-self-parts-agree form
+                                   (cdr parts)
+                                   (1+ (lnfix i))
+                                   entries
+                                   t
+                                   constructors))
+    :measure (rustc-export-tree-list-count parts))
+
+  :verify-guards :after-returns)
+
+; value is the value into which the driver's tree is turned.
+
+(define rustc-make-self-agrees-on ((value rustc-cratep)
+                                   (tree rustc-export-treep))
+  :returns msg
+  :parents nil
+  (b* (((mv okp form)
+        (rustc-make-self-form-from-term (rustc-crate-make-self value)))
+       ((unless okp) (list :make-self-form)))
+    (rustc-make-self-agrees form tree *rv-constructors*))
+  :hooks nil)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; Checks on small trees.
 ; The trees are given as the objects of the files; the source text is
 ; given as code points, or as a string of ASCII characters.
@@ -1064,6 +1859,13 @@
                      "::a")))
 (assert-event
  (not (rv-test-agree '(:a "#0") '(:ident "" (:span)) "impl A {}")))
+; A tuple index as the name of a field, with a suffix that rustc's parser
+; only warns about, and with one that it rejects.
+(assert-event
+ (not (rv-test-agree '(:a "0#0") '(:ident "0" (:span 4 8)) "S { 0u32: x }")))
+(assert-event
+ (equal (rv-test-agree '(:a "0#0") '(:ident "0" (:span 4 7)) "S { 0u8: x }")
+        '(:ident-source)))
 
 ; The types whose debug code is written by hand.
 (assert-event
@@ -1125,3 +1927,86 @@
  (not (rv-test-agree '(:compact (:t "B" (:a "1")))
                      '(:t "B" (:int 1))
                      "")))
+
+; The third check: term is what fty::defmake-self writes of a value
+; of the fixtypes, and object is a tree as the driver writes it.
+
+(define rv-test-make-self (term object)
+  :parents nil
+  (b* (((mv okp1 form) (rustc-make-self-form-from-term term))
+       ((mv okp2 tree) (rustc-export-tree-from-object object))
+       ((unless (and okp1 okp2)) :form))
+    (rustc-make-self-agrees form tree *rv-constructors*)))
+
+(defconst *rv-test-path-segment*
+  (rustc-path-segment-make-self
+   (make-rustc-path-segment
+    :ident (make-rustc-ident :name (list 102)
+                             :span (make-rustc-span-offsets :lo 11 :hi 12))
+    :args (rustc-generic-args-option-none))))
+
+; The path segment f of x.f(1), whose node id the fixtypes leave out.
+(assert-event
+ (null (rv-test-make-self *rv-test-path-segment*
+                          '(:s "PathSegment"
+                            ("ident" (:ident "f" (:span 11 12)))
+                            ("id" (:node-id 4294967040))
+                            ("args" (:t "None"))))))
+
+; Another node id, another span, and another name of a field.
+(assert-event
+ (equal (rv-test-make-self *rv-test-path-segment*
+                           '(:s "PathSegment"
+                             ("ident" (:ident "f" (:span 11 12)))
+                             ("id" (:node-id 5))
+                             ("args" (:t "None"))))
+        (list "id" :left-out-value (rustc-left-out-value-node-id))))
+(assert-event
+ (equal (rv-test-make-self *rv-test-path-segment*
+                           '(:s "PathSegment"
+                             ("ident" (:ident "f" (:span 11 13)))
+                             ("id" (:node-id 4294967040))
+                             ("args" (:t "None"))))
+        '("ident" :leaf :ident)))
+(assert-event
+ (equal (rv-test-make-self *rv-test-path-segment*
+                           '(:s "PathSegment"
+                             ("name" (:ident "f" (:span 11 12)))
+                             ("id" (:node-id 4294967040))
+                             ("args" (:t "None"))))
+        '("name" :argument :ident)))
+
+; A variant without arguments, and another variant.
+(assert-event
+ (null (rv-test-make-self (rustc-spacing-make-self (make-rustc-spacing-alone))
+                          '(:t "Alone"))))
+(assert-event
+ (equal (rv-test-make-self (rustc-spacing-make-self (make-rustc-spacing-joint))
+                           '(:t "Alone"))
+        '(:constructor make-rustc-spacing-joint "Alone")))
+
+; The nested items of a use declaration: each is a tuple in rustc,
+; of a use tree and a node id that the fixtypes leave out.
+(assert-event
+ (null
+  (rv-test-make-self
+   (rustc-use-tree-kind-make-self
+    (make-rustc-use-tree-kind-nested
+     :items (list (make-rustc-use-tree
+                   :prefix (make-rustc-path
+                            :span (make-rustc-span-offsets :lo 8 :hi 9)
+                            :segments nil
+                            :tokens (rustc-lazy-attr-token-stream-option-none))
+                   :kind (make-rustc-use-tree-kind-glob)
+                   :span (make-rustc-span-offsets :lo 8 :hi 12)))
+     :span (make-rustc-span-offsets :lo 7 :hi 14)))
+   '(:s "Nested"
+     ("items" (:l (:t "" (:s "UseTree"
+                          ("prefix" (:s "Path"
+                                     ("span" (:span 8 9))
+                                     ("segments" (:l))
+                                     ("tokens" (:t "None"))))
+                          ("kind" (:t "Glob"))
+                          ("span" (:span 8 12)))
+                  (:node-id 4294967040))))
+     ("span" (:span 7 14))))))

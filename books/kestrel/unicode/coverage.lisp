@@ -84,6 +84,16 @@
       [Unicode, Section 3.9.6, D93a, D93b]:
       see @(see utf-16) and @(see utf-32).")
     (xdoc::li
+     "The conversions between the encoding forms UTF-8, UTF-16 and UTF-32
+      [Unicode, D93], of two kinds:
+      one replaces each maximal subpart by U+FFFD,
+      and the other treats an ill-formed code unit sequence as an error
+      [Unicode, C10] and stops at the first error,
+      whose offset other functions give;
+      with the proofs that each conversion
+      gives what decoding and then encoding gives:
+      see @(see encoding-form-conversions).")
+    (xdoc::li
      "The encoding schemes UTF-16BE, UTF-16LE, UTF-16,
       UTF-32BE, UTF-32LE and UTF-32
       [Unicode, D94, D96 to D101],
@@ -264,6 +274,14 @@
       with the theorems that the forms
       normalize separately what is before and what is after such a code point:
       see @(see normalization-inert-code-points).")
+    (xdoc::li
+     "The code points that are stable under each of the four forms
+      [UAX #15, Section 9.1],
+      defined as those that the form leaves as they are
+      and around which it normalizes the text apart,
+      with the proof that they are exactly
+      those that are inert under the form in the sense of [ICU]:
+      see @(see normalization-stable-code-points).")
     (xdoc::li
      "The Stream-Safe Text Format and the Stream-Safe Text Process
       [UAX #15, Section 13],
@@ -1181,9 +1199,11 @@
       case folding makes no text more than three times as long,
       in code points, in UTF-8 and in UTF-16
       (see @(see case-folding-expansion)),
-      and Normalization Form C makes no code point
-      more than three times as long
-      (see @(see normalization-expansion));
+      and Normalization Form C makes no text
+      more than three times as long,
+      in code points, in UTF-8 and in UTF-16
+      (see @(see normalization-expansion)
+      and @(see nfc-text-expansion));
       the decimal digits, which are the code points
       whose @('Numeric_Type') is @('Decimal'),
       are those whose @('General_Category') is @('Decimal_Number'),
@@ -1324,21 +1344,12 @@
       and every property that is not named
       under `What is modeled' above.")
     (xdoc::li
-     "From [Unicode], Chapter 3:
-      the conversion between two encoding forms
-      directly from code units to code units [Unicode, D93].")
-    (xdoc::li
      "From [Unicode], Chapter 5:
       the two routines of [Unicode, Sections 5.17.1 and 5.17.2],
       which compare UTF-8 strings in the order of UTF-16
       and UTF-16 strings in the order of the code points,
       and which encoding schemes sort byte by byte
       in the order of the code points [Unicode, Section 5.17].")
-    (xdoc::li
-     "From [UAX #15]:
-      the sets of the code points that are stable under each form
-      [UAX #15, Section 9.1],
-      of which the library has a subset that is common to the four.")
     (xdoc::li
      "From [UAX #31]:
       the Emoji Profile [UAX #31, Section 7.2],

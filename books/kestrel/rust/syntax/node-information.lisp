@@ -63,7 +63,14 @@
   (xdoc::topstring
    (xdoc::p
     "The span of a node goes from the start of its first token
-     to the end of its last token.
+     after its outer attributes to the end of its last token:
+     it is the text that the outer attributes apply to,
+     as in rustc's syntax tree.
+     The outer attributes are nodes of their own, which the node holds,
+     with their spans, before its span;
+     so the text of a node with its outer attributes
+     goes from the start of the first of them
+     to the end of the span of the node.
      A node that a transformation makes, and that no text describes,
      has the span of @(tsee irr-node-info)."))
   ((span span))

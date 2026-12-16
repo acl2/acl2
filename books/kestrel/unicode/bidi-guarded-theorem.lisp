@@ -591,9 +591,6 @@
   (implies (and (right-to-left-free-p cps ver)
                 (consp cps))
            (nth (+ -1 (len cps)) (segment-outside cps ver nil)))
-  :use (:instance nth-of-segment-outside-when-right-to-left-free-p
-                  (index (+ -1 (len cps))))
-  :disable nth-of-segment-outside-when-right-to-left-free-p
   :enable (nfix len))
 
 (defrulel ends-outside-p-after-segment

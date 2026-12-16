@@ -32,6 +32,12 @@ of rustc's types, and prints the differences (there should be none).
 With --schema FILE, the description of every fixtype is also written to
 FILE, as JSON, for other scripts that check the result.
 
+    gen_rustc_ast.py COMPILER --operations \
+        > ../../rustc-abstract-syntax-operations.lisp
+
+writes instead the book of the operations on the fixtypes: a witness of
+each product and sum, and the erasure of spans (fty::deffold-map).
+
     gen_rustc_ast.py COMPILER --conversion > rustc-tree-to-ast.lisp
 
 writes instead the book of the conversion: for each fixtype, the
@@ -288,9 +294,12 @@ OMITTED_VARIANTS = {
         'MatchKind': ['Postfix'],
     },
     # What the parser makes only while recovering from an error.
+    # (TyKind::Dummy is not here: the parser also makes it, without an
+    # error, for the obsolete `impl Tr for .. {}`, which a later check
+    # rejects and which we accept as rustc's parser does.)
     'recovery': {
         'ExprKind': ['Err', 'Dummy'],
-        'TyKind': ['Err', 'Dummy'],
+        'TyKind': ['Err'],
         'PatKind': ['Err'],
         'PatFieldsRest': ['Recovered'],
         'LitKind': ['Err'],
@@ -1179,9 +1188,7 @@ CONV_LEAF = {'span': 'rv-span-from-export-tree',
              'nat': 'rv-int-from-export-tree',
              'char': 'rv-char-from-export-tree',
              'attr-id': 'rv-attr-id-from-export-tree'}
-IRR_LEAF = {'span': ['rustc-span-none'],
-            'ident': ['make-rustc-ident', ':name', 'nil',
-                      ':span', ['rustc-span-none']],
+IRR_LEAF = {'span': ['irr-rustc-span'], 'ident': ['irr-rustc-ident'],
             'symbol': 'nil', 'bool': 'nil', 'nat': '0', 'char': '0',
             'attr-id': '0'}
 LEAF_PRED = {'rustc-span': 'rustc-spanp', 'rustc-ident': 'rustc-identp',
@@ -1617,6 +1624,7 @@ CONV_HEADER = r'''; Rust Library
 (in-package "RUST$")
 
 (include-book "rustc-tree")
+(include-book "../../rustc-abstract-syntax-operations")
 
 (local (include-book "kestrel/utilities/ordinals" :dir :system))
 
@@ -1626,7 +1634,8 @@ CONV_HEADER = r'''; Rust Library
 ; (rustc-abstract-syntax-trees.lisp).
 ; For each fixtype there is a function from a tree to a value of it,
 ; such as rustc-expr-from-export-tree for rustc-expr.
-; It returns nil and the value, or an error and an irrelevant value.
+; It returns nil and the value, or an error and an irrelevant value
+; (a witness of rustc-abstract-syntax-operations.lisp).
 ; An error is the places on the way to what is wrong, from the outside in
 ; (a field, as "Expr.kind", or a position in a list),
 ; then a keyword that says what is wrong:
@@ -1963,25 +1972,11 @@ def emit_conversion(types, out):
         members = set(comp)
         comp = [n for n in types if n in members]    # in order of definition
         recursive = len(comp) > 1 or comp[0] in types[comp[0]]['deps']
-        if recursive:
-            rank, _, chosen = ranks(comp, types)
-        else:
-            rank, chosen = {comp[0]: 0}, {}
         fns = []
         for n in comp:
             fns += type_functions(types[n], types, tuples)
-        irrs = []
-        for n in sorted(comp, key=lambda n: rank[n]):
-            e = types[n]
-            if e['kind'] == 'prod':
-                irrs.append(irr_function(e, None))
-            elif e['kind'] == 'sum':
-                irrs.append(irr_function(e, chosen.get(n,
-                                                       e['variants'][0][0])))
-        n_functions += len(fns) + len(irrs)
+        n_functions += len(fns)
         out.write('\n' + SEPARATOR + '\n')
-        for f in irrs:
-            out.write('\n' + '\n'.join(define_lines(f, 0, False)) + '\n')
         if recursive:
             clique = next(CLIQUE_NAMES[n] for n in comp if n in CLIQUE_NAMES)
             out.write('\n(defines %s-from-export-trees\n' % clique)
@@ -1994,6 +1989,247 @@ def emit_conversion(types, out):
                           + '\n')
     out.write(CONV_FOOTER)
     return n_functions
+
+
+###############################################################################
+#
+# Writing the book of the operations on the fixtypes: a witness of each
+# product and sum (defirrelevant), and the erasure of spans
+# (fty::deffold-map), modulo which a tree of ours, mapped to rustc's
+# shape, is compared with rustc's tree.  The witnesses of the products
+# and sums of a clique are written in an order in which each uses only
+# those before it (see ranks).
+
+OPS_HEADER = r'''; Rust Library
+;
+; Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+;
+; License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+;
+; Author: Eric McCarthy (bendyarm on GitHub)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; This file is generated from the sources of rustc 1.87.0
+; by the script tests/harness/gen_rustc_ast.py: it is not edited by hand.
+
+(in-package "RUST$")
+
+(include-book "rustc-abstract-syntax-trees")
+
+(include-book "kestrel/fty/deffold-map" :dir :system)
+(include-book "kestrel/fty/deffold-reduce" :dir :system)
+(include-book "std/util/defirrelevant" :dir :system)
+
+(acl2::controlled-configuration)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defxdoc+ rustc-abstract-syntax-operations
+  :parents (syntax-for-tools)
+  :short "Operations on the fixtypes that mirror rustc's syntax tree."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "We define a witness of each fixtype of the
+     @(see rustc-abstract-syntax-trees) that is a product or a sum;
+     the erasure of node information,
+     modulo which a tree of ours, mapped to rustc's shape,
+     is compared with the tree that rustc makes of the same text;
+     and the spans of a tree in order,
+     with which the spans of the two trees are compared."))
+  :order-subtopics t
+  :default-parent t)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defxdoc+ rustc-abstract-syntax-witnesses
+  :parents (rustc-abstract-syntax-operations)
+  :short "Witnesses of the fixtypes that mirror rustc's syntax tree."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "There is one for each fixtype that is a product or a sum.
+     The witness of a list fixtype is @('nil'),
+     and that of an option fixtype is its @(':none').
+     See @(see rust::irr-edition) for the purpose of these witnesses."))
+  :order-subtopics t
+  :default-parent t)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defirrelevant irr-rustc-span
+  :short "A witness of @(tsee rustc-span)."
+  :type rustc-spanp
+  :body (rustc-span-none))
+
+(defirrelevant irr-rustc-ident
+  :short "A witness of @(tsee rustc-ident)."
+  :type rustc-identp
+  :body (make-rustc-ident :name nil :span (rustc-span-none)))
+'''
+
+OPS_ERASURE = r'''
+  :override ((rustc-span (rustc-span-none))
+             (rustc-lazy-attr-token-stream-option
+              (rustc-lazy-attr-token-stream-option-none))
+             (rustc-attribute
+              (change-rustc-attribute
+               rustc-attribute
+               :kind (rustc-attr-kind-erase-info
+                      (rustc-attribute->kind rustc-attribute))
+               :id 0
+               :span (rustc-span-none))))
+  :name rustc-abstract-syntax-erasure
+  :parents (rustc-abstract-syntax-operations)
+  :short "Erasure of node information."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These functions replace every span by @(':none'),
+     the tokens that a node keeps by @(':none'),
+     and the id of every attribute by 0,
+     leaving the rest unchanged.
+     Two values of these fixtypes are equal modulo node information
+     when their erasures are equal.")
+   (xdoc::p
+    "The spans say where the nodes come from,
+     as the node information of our abstract syntax does.
+     The tokens that a node keeps (its field @('tokens'))
+     are the tokens of its text, each with its span and its spacing,
+     which rustc's parser keeps for expansion:
+     for every attribute that is not a doc comment,
+     and for the nodes that such an attribute is on
+     when expansion needs their tokens.
+     Like the spans, they say how the node is written:
+     the spacing of the last one depends on the text after the node.
+     The tokens of the argument of a macro or of an attribute,
+     which are the argument itself, are not erased.
+     The id of an attribute numbers it in the order in which
+     rustc's parser makes the attributes of a file,
+     so it depends on what comes before the attribute.
+     A tree of ours, mapped to rustc's shape,
+     is compared with the tree that rustc makes of the same text
+     modulo all three.")
+   (xdoc::p
+    "There is a function @('<type>-erase-info') for each fixtype;
+     the function for @(tsee rustc-span) returns @(':none'),
+     and so does the function for
+     @(tsee rustc-lazy-attr-token-stream-option).")))
+'''
+
+OPS_SPANS = r'''
+(fty::deflist rustc-span-list
+  :short "Fixtype of lists of spans of rustc's syntax tree."
+  :elt-type rustc-span
+  :true-listp t
+  :elementp-of-nil nil
+  :pred rustc-span-listp)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(fty::deffold-reduce collect-spans
+  :types %s
+  :result rustc-span-listp
+  :default nil
+  :combine append
+  :override ((rustc-span (list (rustc-span-fix rustc-span)))
+             (rustc-lazy-attr-token-stream nil))
+  :name rustc-abstract-syntax-span-collection
+  :parents (rustc-abstract-syntax-operations)
+  :short "The spans of a value, in order."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These functions list the spans of a value,
+     in the order of its fields and of its lists,
+     but for the spans in the tokens that a node keeps
+     (its field @('tokens')), which are left out,
+     as the erasure of node information erases them
+     (see @(see rustc-abstract-syntax-erasure)).
+     Two values that are equal modulo node information
+     have spans in the same places,
+     so their lists of spans can be compared one by one.")))
+'''
+
+
+def witness_lines(entry, variant):
+    """The witness of a product, or of a sum by the variant."""
+    fn = irr_function(entry, variant)
+    name = entry['name']
+    body = pp(fn['body'], 8, 1)
+    lines = ['(defirrelevant %s' % fn['name'],
+             '  :short "A witness of @(tsee %s)."' % name,
+             '  :type %sp' % name,
+             '  :body ' + body[0]] + body[1:]
+    lines[-1] += ')'
+    return lines
+
+
+def emit_operations(types, out):
+    """The book of the operations; return the number of witnesses."""
+    out.write(OPS_HEADER)
+    folded = ['rustc-span', 'rustc-ident']
+    # The fixtypes that hold spans, in their fields or in their parts:
+    # the folds over spans cover only these, and leave the others as they are.
+    def part_types(e):
+        """The names of the types of the parts of an entry, leaves too."""
+        if e['kind'] == 'prod':
+            ts = [t for _, t, _ in e['fields'] if t]
+        elif e['kind'] == 'sum':
+            ts = [t for _, _, fs in e['variants'] for _, t, _ in fs if t]
+        else:
+            ts = [e['of']]
+        return {type_name(t)[0] for t in ts}
+    spanful = {'rustc-span', 'rustc-ident'}
+    changed = True
+    while changed:
+        changed = False
+        for n in types:
+            if n not in spanful and spanful & part_types(types[n]):
+                spanful.add(n)
+                changed = True
+    folded_spanful = ['rustc-span', 'rustc-ident']
+    n_witnesses = 2
+    for comp in components(types):
+        members = set(comp)
+        comp = [n for n in types if n in members]    # in order of definition
+        recursive = len(comp) > 1 or comp[0] in types[comp[0]]['deps']
+        if recursive:
+            rank, _, chosen = ranks(comp, types)
+            folded.append(next(CLIQUE_NAMES[n] for n in comp
+                               if n in CLIQUE_NAMES))
+        else:
+            rank, chosen = {comp[0]: 0}, {}
+            folded.append(comp[0])
+        if members & spanful:
+            folded_spanful.append(folded[-1])
+        witnesses = []
+        for n in sorted(comp, key=lambda n: rank[n]):
+            e = types[n]
+            if e['kind'] == 'prod':
+                witnesses.append(witness_lines(e, None))
+            elif e['kind'] == 'sum':
+                witnesses.append(witness_lines(
+                    e, chosen.get(n, e['variants'][0][0])))
+        if witnesses:
+            out.write('\n;;;;;;;;;;;;;;;;;;;;\n')
+            for w in witnesses:
+                out.write('\n' + '\n'.join(w) + '\n')
+        n_witnesses += len(witnesses)
+    out.write('\n' + SEPARATOR + '\n\n')
+    out.write('(fty::deffold-map erase-info\n')
+    out.write('  :types (' + ('\n' + ' ' * 10).join(folded) + ')')
+    out.write(OPS_ERASURE)
+    out.write('\n' + SEPARATOR + '\n\n')
+    out.write('; The fixtypes, and the cliques of fixtypes, that hold spans,\n'
+              '; in their fields or in their parts:\n'
+              '; the folds over the spans of a tree cover these.\n\n')
+    out.write('(defconst *rustc-abstract-syntax-span-types*\n')
+    out.write("  '(" + ('\n' + ' ' * 4).join(folded_spanful) + '))\n')
+    out.write('\n' + SEPARATOR + '\n')
+    out.write(OPS_SPANS % ('(' + ('\n' + ' ' * 10).join(folded_spanful) + ')'))
+    return n_witnesses
 
 
 ###############################################################################
@@ -2072,7 +2308,7 @@ def check_driver(mirror, path):
 
 
 def generate(sources, out, schema_path=None, driver_path=None,
-             conversion=False):
+             conversion=False, operations=False):
     mirror = Mirror(sources)
     mirror.resolve(('path', ROOT[1], []), ROOT[0], {})
     for key in mirror.omitted:
@@ -2089,6 +2325,10 @@ def generate(sources, out, schema_path=None, driver_path=None,
     if conversion:
         n = emit_conversion(types, out)
         sys.stderr.write('%d functions of the conversion\n' % n)
+        return
+    if operations:
+        n = emit_operations(types, out)
+        sys.stderr.write('%d witnesses\n' % n)
         return
     out.write(HEADER)
     n_cliques = 0
@@ -2137,8 +2377,13 @@ def main():
                     help='instead of the book of the fixtypes, write the '
                     'book of the conversion from the trees of '
                     'rustc-ast-driver (rustc-tree-to-ast.lisp)')
+    ap.add_argument('--operations', action='store_true',
+                    help='instead of the book of the fixtypes, write the '
+                    'book of the operations on them, the witnesses and the '
+                    'erasure (rustc-abstract-syntax-operations.lisp)')
     a = ap.parse_args()
-    generate(a.compiler, sys.stdout, a.schema, a.check_driver, a.conversion)
+    generate(a.compiler, sys.stdout, a.schema, a.check_driver, a.conversion,
+             a.operations)
 
 
 if __name__ == '__main__':

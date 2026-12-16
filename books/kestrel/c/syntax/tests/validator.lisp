@@ -3074,6 +3074,36 @@ void f(void) {
 "
  :strict-types nil)
 
+;; Likewise where its type must be an integer type.
+(test-valid
+ "int x;
+float x;
+void f(int *a) {
+  a[x];
+}
+"
+ :strict-types nil)
+
+(test-valid
+ "int x;
+float x;
+void f(void) {
+  int b[x];
+}
+"
+ :strict-types nil)
+
+(test-valid
+ "int x;
+float x;
+void f(void) {
+  switch (x) {
+  default: ;
+  }
+}
+"
+ :strict-types nil)
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; Vector types.

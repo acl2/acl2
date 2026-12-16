@@ -420,7 +420,7 @@
                 (consp lchars))
            (equal (bidi-leveled-chars-at (nat-range 1 (+ 1 end)) lchars)
                   (bidi-leveled-chars-at (nat-range 0 end) (cdr lchars))))
-  :use (:instance bidi-leveled-chars-at-of-nat-range-of-next (start 0)))
+  :enable bidi-leveled-chars-at-of-nat-range-of-next)
 
 (defrulel bidi-leveled-chars-at-of-nat-range-of-all
   (equal (bidi-leveled-chars-at (nat-range 0 (len lchars)) lchars)
@@ -483,7 +483,7 @@
                         (nat-list-set-list (nat-range 0 end)
                                            values
                                            (cdr levels)))))
-  :use (:instance nat-list-set-list-of-nat-range-of-next (start 0)))
+  :enable nat-list-set-list-of-nat-range-of-next)
 
 (defruledl nat-list-set-list-of-nat-range-of-all-lemma
   (implies (equal (len values) (len levels))

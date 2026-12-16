@@ -1577,6 +1577,32 @@
                               (not (stmt-expr->expr? item.stmt)))
                    :otherwise nil))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define stmt-ends-with-if-without-else-p ((stmt stmtp))
+  :returns (yes/no booleanp)
+  :short "Check if a statement ends with an @('if') without @('else')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This holds for an @('if') without @('else'),
+     and for a statement whose last sub-statement satisfies this predicate.
+     An @('else') immediately following such a statement
+     would be associated with that @('if') [C17:6.8.4.1/3]."))
+  (stmt-case
+   stmt
+   :labeled (stmt-ends-with-if-without-else-p stmt.stmt)
+   :if t
+   :ifelse (stmt-ends-with-if-without-else-p stmt.else)
+   :switch (stmt-ends-with-if-without-else-p stmt.body)
+   :while (stmt-ends-with-if-without-else-p stmt.body)
+   :for-expr (stmt-ends-with-if-without-else-p stmt.body)
+   :for-declon (stmt-ends-with-if-without-else-p stmt.body)
+   :for-ambig (stmt-ends-with-if-without-else-p stmt.body)
+   :otherwise nil)
+  :measure (stmt-count stmt)
+  :hooks (:fix))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define trans-unit-emptyp ((tunit trans-unitp))

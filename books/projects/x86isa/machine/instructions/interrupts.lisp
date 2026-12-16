@@ -110,13 +110,13 @@
                ;; Get addresses
                (rsp (read-*sp proc-mode x86))
                ((mv flg new-cs-addr) (add-to-*sp proc-mode rsp 8 x86))
-               ((when flg) (!!fault-fresh :ss 0 :call flg)) ;; #SS(0)
+               ((when flg) (!!fault-fresh :ss 0 :pop flg)) ;; #SS(0)
                ((mv flg new-rflags-addr) (add-to-*sp proc-mode rsp 16 x86))
-               ((when flg) (!!fault-fresh :ss 0 :call flg)) ;; #SS(0)
+               ((when flg) (!!fault-fresh :ss 0 :pop flg)) ;; #SS(0)
                ((mv flg new-rsp-addr) (add-to-*sp proc-mode rsp 24 x86))
-               ((when flg) (!!fault-fresh :ss 0 :call flg)) ;; #SS(0)
+               ((when flg) (!!fault-fresh :ss 0 :pop flg)) ;; #SS(0)
                ((mv flg new-ss-addr) (add-to-*sp proc-mode rsp 32 x86))
-               ((when flg) (!!fault-fresh :ss 0 :call flg)) ;; #SS(0)
+               ((when flg) (!!fault-fresh :ss 0 :pop flg)) ;; #SS(0)
 
                ;; Get values
                (check-alignment? (alignment-checking-enabled-p x86))

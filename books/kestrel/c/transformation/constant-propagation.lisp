@@ -37,10 +37,47 @@
   :long
   (xdoc::topstring
     (xdoc::p
-      "This is a very preliminary transformation to propagate constants at the
-       function level.")
+      "This transformation is an incomplete proof of concept,
+       and it is not used.
+       It is known to change the behavior of some programs,
+       in the cases listed below,
+       so it should not be relied on to preserve the meaning of a program.")
     (xdoc::p
-      "The transformation currently only folds integer constants."))
+      "The transformation propagates constants within each function.
+       It tracks the values of local variables
+       (not of parameters or global variables),
+       and it only folds integer constants.")
+    (xdoc::p
+      "Known cases in which the transformed code
+       may behave differently from the original:")
+    (xdoc::ul
+      (xdoc::li
+        "A variable with a known value is replaced by that value
+         even as the operand of an operator such as
+         @('&'), @('++'), @('--') or @('sizeof'):
+         for instance, @('&x') becomes @('&1').")
+      (xdoc::li
+        "Side effects in the second or third operand of @('?:'),
+         or in the second operand of @('&&') or @('||'),
+         are assumed to take place
+         whether or not that operand is evaluated.")
+      (xdoc::li
+        "A value is not converted to the type of the variable it is assigned to:
+         for instance, after @('unsigned int y = -1;'),
+         @('y') is taken to hold the @('int') value -1.")
+      (xdoc::li
+        "A constant that replaces an expression may have a different type:
+         values of types smaller than @('int')
+         become @('int') or @('unsigned int') constants,
+         and the least value of a signed type, such as @('INT_MIN'),
+         becomes the negation of a constant that does not fit in that type.")
+      (xdoc::li
+        "Local variables declared @('static'), @('extern'),
+         @('_Thread_local') or @('volatile')
+         are treated like ordinary automatic variables.")
+      (xdoc::li
+        "A function call is assumed not to change any local variable,
+         even one whose address is passed to it.")))
   :order-subtopics t
   :default-parent t)
 
@@ -214,17 +251,15 @@
     (b* ((ident (ident-fix (omap::head-key x)))
          (value? (c::value-option-fix (omap::head-val x)))
          (y-lookup (omap::assoc ident y)))
-      (if (and y-lookup
-               (equal value?
-                      (cdr y-lookup)))
-          ;; TODO: cons would be more efficient, but would need to prove its an omap
-          (omap::update ident
+      ;; TODO: cons would be more efficient, but would need to prove its an omap
+      (omap::update ident
+                    (if (and y-lookup
+                             (equal value?
+                                    (cdr y-lookup)))
                         value?
-                        (union-env-block (omap::tail x)
-                                         y))
-
-        (union-env-block (omap::tail x)
-                         y))))
+                      nil)
+                    (union-env-block (omap::tail x)
+                                     y))))
   :verify-guards :after-returns)
 
 (define union-env
@@ -712,12 +747,18 @@
                       (const-prop-expr expr.arg2 env))
                      ((unless (pure-binopp expr.op))
                       (b* (((unless arg2-value?)
-                            (mv (make-expr-binary :op expr.op
-                                                  :arg1 expr.arg1
-                                                  :arg2 arg2
-                                                  :info expr.info)
-                                nil
-                                env))
+                            ;; The assigned variable becomes unknown. If the
+                            ;; left operand is not a variable, the environment
+                            ;; is nullified.
+                            (b* ((ident? (expr-to-ident expr.arg1)))
+                              (mv (make-expr-binary :op expr.op
+                                                    :arg1 expr.arg1
+                                                    :arg2 arg2
+                                                    :info expr.info)
+                                  nil
+                                  (if ident?
+                                      (write-env ident? nil env)
+                                    nil))))
                            ((mv value? env)
                             (const-prop-eval-impure-binop-expr expr.op
                                                                expr.arg1
@@ -1859,42 +1900,44 @@
           (mv (make-stmt-switch :target target
                                 :body body)
               env))
-        ;; TODO: for now, we give up on loops
-        :while (b* (((mv test - env)
-                     (const-prop-expr stmt.test env))
-                    ((mv body ?env)
-                     (const-prop-stmt stmt.body env)))
+        ;; The test, body, and next expression of a loop may run after any
+        ;; number of iterations, so they are analyzed with a nullified
+        ;; environment, as is the code after the loop.
+        :while (b* (((mv test - -)
+                     (const-prop-expr stmt.test nil))
+                    ((mv body -)
+                     (const-prop-stmt stmt.body nil)))
                  (mv (make-stmt-while :test test
                                       :body body)
                      nil))
-        :dowhile (b* (((mv body env)
-                       (const-prop-stmt stmt.body env))
-                      ((mv test - ?env)
-                       (const-prop-expr stmt.test env)))
+        :dowhile (b* (((mv body -)
+                       (const-prop-stmt stmt.body nil))
+                      ((mv test - -)
+                       (const-prop-expr stmt.test nil)))
                    (mv (make-stmt-dowhile :body body
                                           :test test)
                        nil))
-        :for-expr (b* (((mv init - env)
+        :for-expr (b* (((mv init - -)
                         (const-prop-expr-option stmt.init env))
-                       ((mv test - env)
-                        (const-prop-expr-option stmt.test env))
-                       ((mv next - env)
-                        (const-prop-expr-option stmt.next env))
-                       ((mv body ?env)
-                        (const-prop-stmt stmt.body env)))
+                       ((mv test - -)
+                        (const-prop-expr-option stmt.test nil))
+                       ((mv next - -)
+                        (const-prop-expr-option stmt.next nil))
+                       ((mv body -)
+                        (const-prop-stmt stmt.body nil)))
                     (mv (make-stmt-for-expr :init init
                                             :test test
                                             :next next
                                             :body body)
                         nil))
-        :for-declon (b* (((mv init env)
+        :for-declon (b* (((mv init -)
                           (const-prop-declon stmt.init env))
-                         ((mv test - env)
-                          (const-prop-expr-option stmt.test env))
-                         ((mv next - env)
-                          (const-prop-expr-option stmt.next env))
-                         ((mv body ?env)
-                          (const-prop-stmt stmt.body env)))
+                         ((mv test - -)
+                          (const-prop-expr-option stmt.test nil))
+                         ((mv next - -)
+                          (const-prop-expr-option stmt.next nil))
+                         ((mv body -)
+                          (const-prop-stmt stmt.body nil)))
                       (mv (make-stmt-for-declon :init init
                                                 :test test
                                                 :next next

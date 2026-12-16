@@ -110,8 +110,9 @@
     (xdoc::p
       "A variable denotes a function if it has linkage, and it has either a
        function type, or the unknown built-in type and a name starting with
-       @('__builtin_'). A function always has linkage, while an object
-       declared in a block has none [C17:6.2.2]. The validator gives the
+       @('__builtin_'). A function always has linkage, while a parameter, or
+       an object declared in a block without @('extern'), has none
+       [C17:6.2.2/6]. The validator gives the
        unknown built-in type to built-ins with that prefix which it does not
        know (see @(tsee c$::prefixed-built-in-identp)), but it also uses that
        type for vector types, so we check the prefix too."))
@@ -315,10 +316,14 @@
   (xdoc::topstring
     (xdoc::p
       "The result is @('t') if the definition of @('caller') contains a call
-       of @('callee'), and @('nil') if no code which @('caller') may run
-       contains such a call. Otherwise, it is @(':unknown'): the call graph
-       has no edge to @('callee'), but @('caller') may run code we cannot
-       see, for instance because it has no definition in the ensemble.")
+       of @('callee'), and @('nil') if it contains none. Otherwise, it is
+       @(':unknown'): the call graph has no edge to @('callee'), but
+       @('caller') has no definition in the ensemble, or its definition
+       contains inline assembly or a call whose callee we cannot
+       determine.")
+    (xdoc::p
+      "Only the definition of @('caller') itself is considered, not those of
+       the functions it calls; see @(tsee cg-calls+-3p) for that.")
     (xdoc::p
       "Note that @('t') only means that a call appears in the code, not that
        it is ever executed."))

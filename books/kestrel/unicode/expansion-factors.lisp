@@ -52,11 +52,10 @@
      how much longer each of the four normalization forms can make it,
      in each of the three encoding forms.
      For Normalization Form C the factor is three, as promised.
-     The theorems there are about one code point,
-     not about a text of several:
-     that Normalization Form C of a text
-     is at most three times as long as the text
-     is not proved here."))
+     The theorems there are about one code point;
+     @(see nfc-text-expansion) proves that
+     Normalization Form C of any text
+     is at most three times as long as the text."))
   :order-subtopics t
   :default-parent t)
 

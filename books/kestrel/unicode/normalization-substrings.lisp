@@ -272,11 +272,11 @@
            (composed-not-no-p cp compat ver))
   :cases (compat)
   :enable (composed-not-no-p
-           composed-quick-check)
+           composed-quick-check
+           nfc-is-composed-form
+           nfkc-is-composed-form)
   :use ((:instance nfc-quick-check-is-not-no-when-member-equal-of-nfc)
-        (:instance nfkc-quick-check-is-not-no-when-member-equal-of-nfkc)
-        (:instance nfc-is-composed-form)
-        (:instance nfkc-is-composed-form))
+        (:instance nfkc-quick-check-is-not-no-when-member-equal-of-nfkc))
   :disable (nfc-quick-check-is-not-no-when-member-equal-of-nfc
             nfkc-quick-check-is-not-no-when-member-equal-of-nfkc))
 
@@ -759,15 +759,11 @@
   :enable (compose-crossing
            compose-before-last
            starter-p
-           canonical-compose-from-starter-of-append-of-cons-when-starter-p)
+           canonical-compose-from-starter-of-append-of-cons-when-starter-p
+           canonical-compose-from-starter-in-three-parts)
   :expand ((canonical-compose (append cps (cons w0 rest)) ver)
            (canonical-compose cps ver)
-           (canonical-compose (cons w0 rest) ver))
-  :use (:instance canonical-compose-from-starter-in-three-parts
-                  (starter (car cps))
-                  (pending nil)
-                  (last-ccc 0)
-                  (cps (cdr cps))))
+           (canonical-compose (cons w0 rest) ver)))
 
 (defruledl canonical-compose-of-append-of-cons-when-starter-p
   (implies (starter-p w0 ver)
@@ -876,9 +872,7 @@
 (defrulel len-of-decomposition-positive
   (< 0 (len (decomposition cp compat ver)))
   :rule-classes :linear
-  :use consp-of-decomposition
-  :enable len
-  :disable consp-of-decomposition)
+  :enable len)
 
 ;; Two facts about lists that are equal as concatenations.
 
@@ -1401,13 +1395,11 @@
   (implies (and (above-listp x (canonical-combining-class e ver) ver)
                 (consp x))
            (not (equal (last-element x) e)))
-  :use ((:instance member-equal-of-last-element)
-        (:instance above-p-when-member-equal-of-above-listp
-                   (acl2::a (last-element x))
-                   (acl2::x x)
-                   (bound (canonical-combining-class e ver))))
-  :disable (member-equal-of-last-element
-            above-p-when-member-equal-of-above-listp))
+  :use (:instance above-p-when-member-equal-of-above-listp
+                  (acl2::a (last-element x))
+                  (acl2::x x)
+                  (bound (canonical-combining-class e ver)))
+  :disable above-p-when-member-equal-of-above-listp)
 
 (defruledl last-element-when-consp
   (implies (consp x)
@@ -1919,9 +1911,7 @@
 (defrulel composed-not-no-p-of-car-when-composed-form-p
   (implies (and (composed-form-p cps compat ver)
                 (consp cps))
-           (composed-not-no-p (car cps) compat ver))
-  :use composed-not-no-listp-when-composed-form-p
-  :disable composed-not-no-listp-when-composed-form-p)
+           (composed-not-no-p (car cps) compat ver)))
 
 (defruledl composed-form-p-of-rest-when-starter-p
   (implies (and (composed-form-p (cons c r) compat ver)
@@ -2320,21 +2310,13 @@
     (implies (and (nfkd-memberp cps ver)
                   (<= (nfix n) (len cps)))
              (nfkd-memberp (take n cps) ver))
-    :use ((:instance nfkd-memberp-of-parts-of-append
-                     (cps1 (take n cps))
-                     (cps2 (nthcdr n cps)))
-          append-of-take-and-nthcdr-when-within)
-    :disable nfkd-memberp-of-parts-of-append)
+    :enable append-of-take-and-nthcdr-when-within)
 
   (defrule nfkd-memberp-of-nthcdr
     (implies (nfkd-memberp cps ver)
              (nfkd-memberp (nthcdr n cps) ver))
     :cases ((<= (nfix n) (len cps)))
-    :use ((:instance nfkd-memberp-of-parts-of-append
-                     (cps1 (take n cps))
-                     (cps2 (nthcdr n cps)))
-          append-of-take-and-nthcdr-when-within)
-    :disable nfkd-memberp-of-parts-of-append)
+    :enable append-of-take-and-nthcdr-when-within)
 
   ;; Normalization Form C.
 
@@ -2343,15 +2325,9 @@
              (and (nfc-memberp cps1 ver)
                   (nfc-memberp cps2 ver)))
     :rule-classes :forward-chaining
-    :enable nfc-memberp-is-composed-form-p
-    :use ((:instance composed-form-p-of-first-when-append
-                     (a cps1)
-                     (b cps2)
-                     (compat nil))
-          (:instance composed-form-p-of-second-when-append
-                     (a cps1)
-                     (b cps2)
-                     (compat nil))))
+    :enable (nfc-memberp-is-composed-form-p
+             composed-form-p-of-first-when-append
+             composed-form-p-of-second-when-append))
 
   (defrule nfc-memberp-of-take
     (implies (and (nfc-memberp cps ver)
@@ -2380,15 +2356,9 @@
              (and (nfkc-memberp cps1 ver)
                   (nfkc-memberp cps2 ver)))
     :rule-classes :forward-chaining
-    :enable nfkc-memberp-is-composed-form-p
-    :use ((:instance composed-form-p-of-first-when-append
-                     (a cps1)
-                     (b cps2)
-                     (compat t))
-          (:instance composed-form-p-of-second-when-append
-                     (a cps1)
-                     (b cps2)
-                     (compat t))))
+    :enable (nfkc-memberp-is-composed-form-p
+             composed-form-p-of-first-when-append
+             composed-form-p-of-second-when-append))
 
   (defrule nfkc-memberp-of-take
     (implies (and (nfkc-memberp cps ver)
