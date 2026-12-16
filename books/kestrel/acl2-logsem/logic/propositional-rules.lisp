@@ -162,7 +162,7 @@
      of the proof tree constructors that precede it."))
 
   (acl2::def-ruleset propositional-proof-validp-ruleset
-    '((:ruleset provability-proof-validp-ruleset)
+    '(provability-proof-validp-ruleset
       form-imp
       form-and
       form-iff)))
