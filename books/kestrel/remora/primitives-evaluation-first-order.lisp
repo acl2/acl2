@@ -97,7 +97,8 @@
      @(tsee prim-head), @(tsee prim-tail), @(tsee prim-length),
      @(tsee prim-append), @(tsee prim-reverse),
      @(tsee prim-index), @(tsee prim-index2d), @(tsee prim-sum),
-     @(tsee prim-reshape), and @(tsee prim-transpose2d).")
+     @(tsee prim-reshape), @(tsee prim-flatten), @(tsee prim-transpose2d),
+     @(tsee prim-iota), and @(tsee prim-trace).")
    (xdoc::p
     "For integers, we currently model Remora integer values as unbounded
      mathematical integers, matching ACL2's own integer type.
