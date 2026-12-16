@@ -493,13 +493,10 @@
    (xdoc::p
     "The initial disambiguation table consists of a single scope,
      which is the file scope.
-     If the C dialect does not have any extensions,
-     the initial file scope is empty.
-     Otherwise, we initialize the file scope with some @(see built-ins).
-     For now we only add some built-ins
-     that we have observed in some preprocessed files.
-     We should revisit this, adding all the @(see built-ins),
-     with clear and accurate references.")
+     It contains the built-in @('typedef') names of the C dialect
+     (see @(see built-ins)).
+     Built-in functions and variables are not added:
+     @(tsee dimb-expr) looks them up when they are used.")
    (xdoc::p
     "The set of identifiers for which @('goto')s are re-classified
      is initially empty, since no re-classification has occurred yet.")
@@ -512,11 +509,7 @@
                             :goto-reclass (tset::empty)
                             :macros macros
                             :file file
-                            :ienv ienv))
-       (dstate (dimb-add-idents
-                (ident-list-of (built-in-fun/var-names-for dialect))
-                (dimb-kind-objfun)
-                dstate)))
+                            :ienv ienv)))
     (dimb-add-idents
      (ident-list-of (built-in-typedef-list->name
                      (built-in-typedefs-for dialect)))
@@ -1416,8 +1409,9 @@
       "If an expression is an identifier, we look it up in the table
        to see whether it should be re-classified as an enumeration constant.
        If it is not in the table
-       but it satisfies @(tsee prefixed-built-in-identp),
-       it is a built-in, which we leave unchanged.")
+       but it is a built-in function or variable
+       (see @(tsee built-in-lookup)),
+       we leave it unchanged.")
      (xdoc::p
       "A constant or string literal is left unchanged;
        there is nothing to disambiguate.
@@ -1470,9 +1464,9 @@
        :ident
        (b* ((kind (dimb-lookup-ident expr.ident dstate))
             ((when (and (not kind)
-                        (prefixed-built-in-identp
-                         expr.ident
-                         (ienv->dialect (dstate->ienv dstate)))))
+                        (built-in-lookup expr.ident
+                                         (ienv->dialect
+                                          (dstate->ienv dstate)))))
              (retok (expr-fix expr) (dstate-fix dstate)))
             ((unless kind)
              (retmsg$ "The identifier ~x0 is used as an expression ~

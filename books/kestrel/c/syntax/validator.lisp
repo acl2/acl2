@@ -482,63 +482,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define vstate-add-built-in-funs ((funs built-in-fun-listp) (vstate vstatep))
-  :returns (new-vstate vstatep)
-  :short "Add ordinary identifiers, that refer to the built-in functions,
-          to the file scope of a validation table."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "These are added to the file scope.")
-   (xdoc::p
-    "Built-in functions have external linkage and are fully defined."))
-  (b* ((funs (built-in-fun-list-fix funs))
-       ((when (endp funs)) (vstate-fix vstate))
-       ((built-in-fun fun) (car funs))
-       (ident (ident fun.name))
-       (linkage (linkage-external))
-       (defstatus (valid-defstatus-defined))
-       ((mv uid vstate) (vstate-get-fresh-uid ident linkage vstate))
-       (type (make-type-function :ret fun.ret :params fun.params))
-       (info (make-valid-ord-info-objfun
-              :type type
-              :linkage linkage
-              :defstatus defstatus
-              :uid uid))
-       (vstate (vstate-add-ord-file-scope ident info vstate)))
-    (vstate-add-built-in-funs (cdr funs) vstate))
-  :measure (acl2-count (built-in-fun-list-fix funs)))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define vstate-add-built-in-vars ((vars built-in-var-listp) (vstate vstatep))
-  :returns (new-vstate vstatep)
-  :short "Add ordinary identifiers, that refer to the built-in variables,
-          to the file scope of a validation table."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "These are added to the file scope.")
-   (xdoc::p
-    "Built-in variables have external linkage and are fully defined."))
-  (b* ((vars (built-in-var-list-fix vars))
-       ((when (endp vars)) (vstate-fix vstate))
-       ((built-in-var var) (car vars))
-       (ident (ident var.name))
-       (linkage (linkage-external))
-       (defstatus (valid-defstatus-defined))
-       ((mv uid vstate) (vstate-get-fresh-uid ident linkage vstate))
-       (info (make-valid-ord-info-objfun
-              :type var.type
-              :linkage linkage
-              :defstatus defstatus
-              :uid uid))
-       (vstate (vstate-add-ord-file-scope ident info vstate)))
-    (vstate-add-built-in-vars (cdr vars) vstate))
-  :measure (acl2-count (built-in-var-list-fix vars)))
-
-;;;;;;;;;;;;;;;;;;;;
-
 (define vstate-add-built-in-typedefs ((typedefs built-in-typedef-listp)
                                       (vstate vstatep))
   :returns (new-vstate vstatep)
@@ -1339,28 +1282,23 @@
      The type and the linkage are obtained from the table.")
    (xdoc::p
     "If the identifier is not in the table
-     but satisfies @(tsee prefixed-built-in-identp),
-     we first add it to the file scope,
-     with the unknown built-in type,
-     in the same way as the built-ins in our table
-     (see @(tsee vstate-add-built-in-funs))."))
+     but is a built-in function or variable
+     (see @(tsee built-in-lookup)),
+     it has the built-in's type and external linkage,
+     and its @(see UID) is determined by the identifier,
+     as for every identifier with external linkage
+     (see @(tsee vstate-get-fresh-uid)).
+     The validation table is not changed."))
   (b* (((reterr) (irr-type) (irr-linkage) (irr-uid) (irr-vstate))
        ((mv info &) (vstate-lookup-ord var vstate))
-       ((mv info vstate)
-        (if (and (not info)
-                 (prefixed-built-in-identp
-                  var (ienv->dialect (vstate->ienv vstate))))
-            (b* ((linkage (linkage-external))
-                 ((mv uid vstate) (vstate-get-fresh-uid var linkage vstate))
-                 (info (make-valid-ord-info-objfun
-                        :type (type-unknown-builtin)
-                        :linkage linkage
-                        :defstatus (valid-defstatus-defined)
-                        :uid uid)))
-              (mv info (vstate-add-ord-file-scope var info vstate)))
-          (mv info (vstate-fix vstate))))
-       ((unless info)
-        (retmsg$ "The variable ~x0 is not in scope." (ident-fix var)))
+       ((when (not info))
+        (b* ((type? (built-in-lookup var (ienv->dialect (vstate->ienv vstate))))
+             ((unless type?)
+              (retmsg$ "The variable ~x0 is not in scope." (ident-fix var))))
+          (retok type?
+                 (linkage-external)
+                 (uid-external var)
+                 (vstate-fix vstate))))
        ((unless (valid-ord-info-case info :objfun))
         (retmsg$ "The identifier ~x0, used as a variable, is in scope, ~
                   but does not denote an object or function."
@@ -1368,7 +1306,7 @@
     (retok (valid-ord-info-objfun->type info)
            (valid-ord-info-objfun->linkage info)
            (valid-ord-info-objfun->uid info)
-           vstate)))
+           (vstate-fix vstate))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -8818,12 +8756,12 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "If the C dialect does not have any extensions,
-     the initial validation table is the one
-     returned by @(tsee init-valid-table).
-     Otherwise, we add a number of objects and functions
-     that we have encountered in practical code;
-     we should eventually have a comprehensive list here.")
+    "The initial validation table is the one
+     returned by @(tsee init-valid-table),
+     with the built-in @('typedef') names of the C dialect
+     added to the file scope (see @(see built-ins)).
+     Built-in functions and variables are not added:
+     @(tsee valid-var) looks them up when they are used.")
    (xdoc::p
     "Starting with the validation table as just described,
      we validate all the external declarations in the translation unit.
@@ -8847,8 +8785,6 @@
   (b* (((reterr) (irr-trans-unit) (tmap::empty) (tmap::empty))
        (dialect (ienv->dialect ienv))
        (vstate (init-vstate ienv strict-types filepath))
-       (vstate (vstate-add-built-in-funs (built-in-functions-for dialect) vstate))
-       (vstate (vstate-add-built-in-vars (built-in-vars-for dialect) vstate))
        (vstate (vstate-add-built-in-typedefs (built-in-typedefs-for dialect)
                                              vstate))
        ((erp new-items vstate)
