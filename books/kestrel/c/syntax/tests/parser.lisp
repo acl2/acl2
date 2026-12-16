@@ -1448,6 +1448,16 @@
 
 (test-parse
  parse-hash-if-or-ifdef-or-ifndef
+ "if 'a'"
+ :pos (position "" 1 7)
+ :more-inputs ((span (position "" 1 6) (position "" 1 6)))
+ :cond (equal ast
+              (hash-if/ifdef/ifndef-if
+               (hash-if/elif-expr-char
+                (cconst nil (list (c-char-char (char-code #\a))))))))
+
+(test-parse
+ parse-hash-if-or-ifdef-or-ifndef
  "ifdef X"
  :pos (position "" 1 7)
  :more-inputs ((span (position "" 1 6) (position "" 1 6)))

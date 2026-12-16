@@ -797,8 +797,8 @@
    (xdoc::p
     "This recognizes structures
      with the appropriate types, member names, and member types.
-     For now the flexible array member flag (see @(tsee value))
-     is unset, because @(tsee defstruct) does not support that.")
+     The flexible array member flag (see @(tsee value))
+     must be set exactly when the structure type has a flexible array member.")
    (xdoc::p
     "We also generate several theorems;
      see @(tsee defstruct-info)."))

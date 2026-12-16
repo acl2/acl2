@@ -63,7 +63,8 @@
 (defval *output-files-printer-options*
   :short "Keyword options accepted in
           the @(':printer-options') of @(tsee output-files)."
-  (list :indentation-size)
+  (list :indentation-size
+        :parenthesize-nested-conditionals)
   ///
   (assert-event (keyword-listp *output-files-printer-options*))
   (assert-event (no-duplicatesp-eq *output-files-printer-options*)))
@@ -205,13 +206,13 @@
                         (cdr indent-size-option)
                       2))
        ((unless (posp indent-size))
-        (reterr (msg "The :INDENTATION-LEVEL option ~
+        (reterr (msg "The :INDENTATION-SIZE option ~
                       of the :PRINTER-OPTIONS input ~
                       must be a positive integer, ~
                       but it is ~x0 instead."
                      indent-size)))
        ;; Process :PARENTHESIZE-NESTED-CONDITIONALS input.
-       (paren-nested-conds-option (assoc-eq :parenthesize-nested-conditional
+       (paren-nested-conds-option (assoc-eq :parenthesize-nested-conditionals
                                             printer-options-alist))
        (paren-nested-conds (if paren-nested-conds-option
                                (cdr paren-nested-conds-option)
