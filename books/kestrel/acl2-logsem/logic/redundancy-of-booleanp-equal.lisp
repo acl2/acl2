@@ -201,12 +201,13 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define theoremp-proof-eq-trans-as-thm ((axioms form-setp)
-                                        (term1 ltermp)
-                                        (term2 ltermp)
-                                        (term3 ltermp))
+(define theoremp-proof-eq-trans-swapped-as-thm ((axioms form-setp)
+                                                (term1 ltermp)
+                                                (term2 ltermp)
+                                                (term3 ltermp))
   :returns (proof theoremp-proofp)
-  :short "Proof tree for the transitivity of equality on three terms."
+  :short "Proof tree for the transitivity of equality on three terms,
+          with the antecedents swapped."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -219,8 +220,10 @@
      and whose consequent becomes @($t_1 = t_3$).
      The first antecedent is removed
      via modus ponens with reflexivity.
-     The order of the two antecedents in the conclusion
-     is the one in that axiom."))
+     The two antecedents in the conclusion
+     are in the order in that axiom,
+     i.e. swapped with respect to
+     the premises of @(tsee theoremp-eq-trans)."))
   (b* ((axioms (form-set-fix axioms))
        (term1 (lterm-fix term1))
        (term2 (lterm-fix term2))
@@ -251,7 +254,7 @@
 
   ///
 
-  (defret theoremp-proof-validp-of-theoremp-proof-eq-trans-as-thm
+  (defret theoremp-proof-validp-of-theoremp-proof-eq-trans-swapped-as-thm
     (implies (form-setp axioms)
              (theoremp-proof-validp
               proof
@@ -509,7 +512,8 @@
         (theoremp-proof-or-expansion-right
          axioms i-eq-e2 i-eq-t (form-not e2-eq-t) i-proof))
        ;; E2 = T ==> I = E2 ==> I = T, by transitivity:
-       (i-when-e2-proof (theoremp-proof-eq-trans-as-thm axioms i e2 (.t)))
+       (i-when-e2-proof
+        (theoremp-proof-eq-trans-swapped-as-thm axioms i e2 (.t)))
        ;; I /= E2 \/ (I = T \/ E2 /= T), by rotation:
        (i-when-e2-proof
         (theoremp-proof-or-rotation
