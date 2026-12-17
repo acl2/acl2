@@ -10,6 +10,7 @@
 
 (in-package "ACL2LOGSEM")
 
+(include-book "equality-formula-derived-rules")
 (include-book "redundancy-of-t-is-not-nil")
 
 (acl2::controlled-configuration)
@@ -80,7 +81,8 @@
      and we prove by evaluation that the proof tree is valid
      and that it does not use that axiom.
      Besides the proof tree constructors
-     of the derived rules in @(see propositional-formula-derived-rules),
+     of the derived rules in @(see propositional-formula-derived-rules)
+     and in @(see equality-formula-derived-rules),
      we use some additional ones, introduced here,
      for disjunction and for equality.")
    (xdoc::p
@@ -198,40 +200,6 @@
                       (_theorem (form-or form1 form2)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define theoremp-proof-eq-refl ((axioms form-setp) (term ltermp))
-  :returns (proof theoremp-proofp)
-  :short "Proof tree for the reflexivity of equality on a term."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is a derived rule of inference without premises:
-     derive @($t = t$).
-     We return a proof tree for the conclusion,
-     obtained via instantiation of @(tsee axiom-reflexivity)."))
-  (b* ((axioms (form-set-fix axioms))
-       (term (lterm-fix term)))
-    (theoremp-proof-instantiation
-     axioms
-     (axiom-reflexivity)
-     (omap::from-alist (list (cons (acl2-lsym "X") term)))
-     (theoremp-proof-from-builtin-formula-axiom axioms (axiom-reflexivity))))
-  :guard-hints (("Goal" :in-theory (enable alistp)))
-
-  ///
-
-  (defret theoremp-proof-validp-of-theoremp-proof-eq-refl
-    (implies (form-setp axioms)
-             (theoremp-proof-validp proof axioms (form-eq term term)))
-    :hints
-    (("Goal"
-      :in-theory (enable* provability-definition-validp-defs
-                          omap::from-alist
-                          form-subst
-                          lterm-subst
-                          (:e formula-axioms))))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define theoremp-proof-eq-trans-as-thm ((axioms form-setp)
                                         (term1 ltermp)
