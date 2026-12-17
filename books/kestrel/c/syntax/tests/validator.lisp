@@ -28,6 +28,7 @@
 ;; where a composite type is constructed, else T (the default).
 ;; KEEP-GOING is T to continue past a failing unit, else NIL (the default).
 ;; Optional COND may be over variables AST.
+;; TEST-VALID also checks that the validated AST is annotated.
 
 (defconst *test-valid-allowed-options*
   '(:dialect
@@ -117,6 +118,8 @@
          (cond (erp1 (cw "~%PARSER ERROR: ~@0~%" erp1))
                (erp2 (cw "~%DISAMBIGUATOR ERROR: ~@0~%" erp2))
                (erp3 (cw "~%VALIDATOR ERROR: ~@0~%" erp3))
+               ((not (trans-ensemble-annop ast))
+                (cw "~%VALIDATOR OUTPUT NOT ANNOTATED~%"))
                (t ,(or cond t)))))))
 
 (defmacro test-valid-fail (&rest args)
@@ -1437,6 +1440,55 @@ void foo () {
   "int matrix[3][2] = {1, 2, 3, 4, 5, 6};
 ")
 
+;; An initializer may not go past the end of an array of known length.
+(test-valid
+  "int a[2] = {1, 2};
+int b[2] = {[1] = 1};
+")
+
+(test-valid-fail
+  "int a[2] = {1, 2, 3};
+")
+
+(test-valid-fail
+  "int a[2] = {[2] = 1};
+")
+
+(test-valid-fail
+  "int matrix[3][2] = {1, 2, 3, 4, 5, 6, 7};
+")
+
+(test-valid
+  "struct s { int x; int y; };
+struct s arr[2] = {1, 2, 3, 4};
+")
+
+(test-valid-fail
+  "struct s { int x; int y; };
+struct s arr[2] = {1, 2, 3, 4, 5};
+")
+
+;; An array of unknown length takes as many elements as it is given.
+(test-valid
+  "int a[] = {1, 2, 3, [10] = 4, 5};
+")
+
+;; After a range designator, initialization continues after the range.
+(test-valid
+  "int a[4] = {[0 ... 2] = 1, 2};
+"
+  :dialect (c::make-dialect :std (c::standard-c17) :gcc t))
+
+(test-valid-fail
+  "int a[4] = {[0 ... 2] = 1, 2, 3};
+"
+  :dialect (c::make-dialect :std (c::standard-c17) :gcc t))
+
+(test-valid-fail
+  "int a[4] = {[2 ... 4] = 1};
+"
+  :dialect (c::make-dialect :std (c::standard-c17) :gcc t))
+
 (test-valid
   "char* str_arr[] = {\"Hello\", \" \", \"World!\"};
 ")
@@ -1469,6 +1521,22 @@ struct s arr[] = {1, [0].y = 2, {.x = 3, 4}, 5};
 (test-valid-fail
   "int f(void) {
   return sizeof(int []);
+}
+")
+
+;; A braced initializer with a single element,
+;; for a scalar or for a character array initialized by a string literal.
+(test-valid
+  "int b;
+int *p = { &b };
+char s[] = { \"abc\" };
+")
+
+(test-valid
+  "int b;
+void f(void) {
+  int *p = (int *) { &b };
+  char *s = (char []) { \"abc\" };
 }
 ")
 
@@ -1632,6 +1700,31 @@ perms_t p = PERM_LOAD;
 
 (test-valid
  "register int *foo asm (\"r12\");
+"
+ :dialect (c::make-dialect :std (c::standard-c17) :gcc t))
+
+(test-valid
+ "typedef int T;
+void f(void) {
+  int x, y = 1;
+  __asm__ (\"mov %1, %0\" : \"=r\" (x) : \"r\" (y), \"i\" (sizeof (T)));
+}
+"
+ :dialect (c::make-dialect :std (c::standard-c17) :gcc t))
+
+(test-valid-fail
+ "void f(void) {
+  int y = 1;
+  __asm__ (\"mov %1, %0\" : \"=r\" (x) : \"r\" (y));
+}
+"
+ :dialect (c::make-dialect :std (c::standard-c17) :gcc t))
+
+(test-valid-fail
+ "void f(void) {
+  int x;
+  __asm__ (\"mov %1, %0\" : \"=r\" (x) : \"r\" (y));
+}
 "
  :dialect (c::make-dialect :std (c::standard-c17) :gcc t))
 

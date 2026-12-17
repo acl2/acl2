@@ -95,9 +95,9 @@
      we generate a theorem saying that,
      given the same inputs, the old and new functions return the same outputs,
      under conditions including the fact that
-     old and new computation states are equivalent
-     in the precise sense of a predicate that is generated
-     from the struct type and variables declared in (1) and (2) above."))
+     old and new computation states are the same
+     except that certain struct values are split, as determined from
+     struct types and variables declared in (1) and (2) above."))
   :order-subtopics t
   :default-parent t)
 
@@ -627,6 +627,507 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define stsp-compustate-objectsp ((old-compst c::compustatep)
+                                  (new-compst c::compustatep)
+                                  (mapping stsp-mappingp))
+  :returns (yes/no booleanp)
+  :short "Check if the old and new computation states
+          contain the struct objects in the mapping."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The old computation state must contain the old struct object,
+     and the new computation state must contain the new struct objects.
+     These objects must be in static storage,
+     and have the struct types specified by the mapping.")
+   (xdoc::p
+    "This complements @(tsee stsp-compustate-splitp),
+     which relates the old and new struct objects if they are present,
+     but does not require them to be present.
+     Furthermore, since we use @(tsee c::compustate-has-static-var-with-type-p),
+     the names of the struct objects must actually refer to those objects,
+     i.e. they must not be hidden by local variables with the same names."))
+  (b* (((stsp-mapping mapping)))
+    (and (c::compustate-has-static-var-with-type-p
+          mapping.old-name
+          (c::type-struct mapping.old-tag)
+          old-compst)
+         (c::compustate-has-static-var-with-type-p
+          mapping.newl-name
+          (c::type-struct mapping.newl-tag)
+          new-compst)
+         (c::compustate-has-static-var-with-type-p
+          mapping.newr-name
+          (c::type-struct mapping.newr-tag)
+          new-compst))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define stsp-compustate-splitp ((old-compst c::compustatep)
+                                (new-compst c::compustatep)
+                                (mapping stsp-mappingp))
+  :returns (yes/no booleanp)
+  :short "Check if certain struct values in a computation state
+          are split into two in another computation state."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This relates the old computation state (i.e. before the STS transformation)
+     to the new computation state (i.e. after the STS transformation).
+     The mapping given as input specifies the struct type being split
+     as well as the global struct object and its splitting into two.
+     We check that the two computation states are identical,
+     except that, if the old static store includes the old struct object,
+     then the new static store includes the new struct objects instead;
+     and we also check that the values are split;
+     for now we require that the rest of the computation states
+     (i.e. frames and heaps)
+     are the same in the two computation states."))
+  (and (stsp-static-splitp (c::compustate->static old-compst)
+                           (c::compustate->static new-compst)
+                           mapping)
+       (equal (c::compustate->frames old-compst)
+              (c::compustate->frames new-compst))
+       (equal (c::compustate->heap old-compst)
+              (c::compustate->heap new-compst)))
+
+  ///
+
+  (defruled stsp-compustate-splitp-of-push-frame
+    (equal (stsp-compustate-splitp (c::push-frame frame old-compst)
+                                   (c::push-frame frame new-compst)
+                                   mapping)
+           (stsp-compustate-splitp old-compst new-compst mapping))
+    :enable c::push-frame)
+
+  (defruled stsp-compustate-splitp-of-pop-frame
+    (implies (stsp-compustate-splitp old-compst new-compst mapping)
+             (stsp-compustate-splitp (c::pop-frame old-compst)
+                                     (c::pop-frame new-compst)
+                                     mapping))
+    :enable c::pop-frame)
+
+  (defruled struct-value-splitp-when-stsp-compustate-splitp
+    (b* (((stsp-mapping mapping))
+         (old-val
+          (c::read-object (c::objdesign-of-var mapping.old-name old-compst)
+                          old-compst))
+         (newl-val
+          (c::read-object (c::objdesign-of-var mapping.newl-name new-compst)
+                          new-compst))
+         (newr-val
+          (c::read-object (c::objdesign-of-var mapping.newr-name new-compst)
+                          new-compst)))
+      (implies (and (stsp-compustate-splitp old-compst new-compst mapping)
+                    (stsp-compustate-objectsp old-compst new-compst mapping))
+               (stsp-value-splitp old-val
+                                  newl-val
+                                  newr-val
+                                  mapping.old-tag
+                                  mapping.newl-tag
+                                  mapping.newr-tag
+                                  mapping.old-memtypes
+                                  mapping.newl-memtypes
+                                  mapping.newr-memtypes)))
+    :enable (stsp-compustate-objectsp
+             struct-value-splitp-when-stsp-static-splitp
+             c::assoc-static-when-compustate-has-static-var-with-type-p
+             c::read-object-when-compustate-has-static-var-with-type-p))
+
+  (defruled objdesign-of-var-when-stsp-compustate-splitp
+    (b* (((stsp-mapping mapping)))
+      (implies (and (stsp-compustate-splitp old-compst new-compst mapping)
+                    (not (equal (c::ident-fix var) mapping.old-name))
+                    (not (equal (c::ident-fix var) mapping.newl-name))
+                    (not (equal (c::ident-fix var) mapping.newr-name)))
+               (equal (c::objdesign-of-var var old-compst)
+                      (c::objdesign-of-var var new-compst))))
+    :enable (c::objdesign-of-var
+             c::top-frame
+             c::compustate-frames-number)
+    :use (:instance assoc-when-stsp-static-splitp
+                    (var (c::ident-fix var))
+                    (old-static (c::compustate->static old-compst))
+                    (new-static (c::compustate->static new-compst))))
+
+  (defruled read-object-when-stsp-compustate-splitp
+    (b* (((stsp-mapping mapping)))
+      (implies (and (stsp-compustate-splitp old-compst new-compst mapping)
+                    (not (equal (c::ident-fix var) mapping.old-name))
+                    (not (equal (c::ident-fix var) mapping.newl-name))
+                    (not (equal (c::ident-fix var) mapping.newr-name))
+                    (c::compustate-has-var-with-type-p var type old-compst))
+               (equal (c::read-object (c::objdesign-of-var var old-compst)
+                                      old-compst)
+                      (c::read-object (c::objdesign-of-var var new-compst)
+                                      new-compst))))
+    :enable (c::compustate-has-var-with-type-p
+             c::read-object
+             c::objdesign-static->name-of-objdesign-of-var)
+    :use ((:instance assoc-when-stsp-static-splitp
+                     (var (c::ident-fix var))
+                     (old-static (c::compustate->static old-compst))
+                     (new-static (c::compustate->static new-compst)))
+          objdesign-of-var-when-stsp-compustate-splitp
+          (:instance c::objdesign-kind-of-objdesign-of-var
+                     (c::var var)
+                     (c::compst new-compst)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection stsp-exec-congruence-theorems
+  :short "Congruence theorems about execution, for STS proofs."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These are similar to the theorems in @(see exec-congruence-theorems),
+     but they relax the equality of the old and new computation states,
+     using @(tsee stsp-compustate-splitp) instead.
+     They also have hypotheses, and corresponding conclusions, saying that
+     the struct objects in the mapping are in the computation states,
+     via @(tsee stsp-compustate-objectsp).")
+   (xdoc::p
+    "The theorem for variables has additional hypotheses saying that
+     the variable is not one of the struct objects in the mapping."))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (defruled expr-ident-congruence-under-compustate-splitp
+    (b* (((stsp-mapping mapping))
+         (expr (c::expr-ident var))
+         ((mv old-eval old-compst1)
+          (c::exec-expr expr old-compst old-fenv limit))
+         ((mv new-eval new-compst1)
+          (c::exec-expr expr new-compst new-fenv limit))
+         (old-val (c::expr-value->value old-eval))
+         (new-val (c::expr-value->value new-eval)))
+      (implies (and (not (equal (c::ident-fix var) mapping.old-name))
+                    (not (equal (c::ident-fix var) mapping.newl-name))
+                    (not (equal (c::ident-fix var) mapping.newr-name))
+                    (not (c::errorp old-eval))
+                    (stsp-compustate-splitp old-compst new-compst mapping)
+                    (stsp-compustate-objectsp old-compst new-compst mapping)
+                    (c::compustate-has-var-with-type-p var type old-compst))
+               (and (not (c::errorp new-eval))
+                    (iff old-eval new-eval)
+                    (equal old-val new-val)
+                    (stsp-compustate-splitp old-compst1 new-compst1 mapping)
+                    (stsp-compustate-objectsp old-compst1 new-compst1 mapping)
+                    old-eval
+                    (equal (c::type-of-value old-val)
+                           (c::type-fix type)))))
+    :enable (c::exec-expr
+             c::exec-ident
+             c::compustate-has-var-with-type-p)
+    :use (objdesign-of-var-when-stsp-compustate-splitp
+          read-object-when-stsp-compustate-splitp))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (defruled expr-const-congruence-under-compustate-splitp
+    (b* ((expr (c::expr-const const))
+         ((mv old-eval old-compst1)
+          (c::exec-expr expr old-compst old-fenv limit))
+         ((mv new-eval new-compst1)
+          (c::exec-expr expr new-compst new-fenv limit))
+         (old-val (c::expr-value->value old-eval))
+         (new-val (c::expr-value->value new-eval))
+         (iconst (c::const-int->get const))
+         (type (c::check-iconst iconst)))
+      (implies (and (equal (c::const-kind const) :int)
+                    (c::typep type)
+                    (not (c::errorp old-eval))
+                    (stsp-compustate-splitp old-compst new-compst mapping)
+                    (stsp-compustate-objectsp old-compst new-compst mapping))
+               (and (not (c::errorp new-eval))
+                    (iff old-eval new-eval)
+                    (equal old-val new-val)
+                    (stsp-compustate-splitp old-compst1 new-compst1 mapping)
+                    (stsp-compustate-objectsp old-compst1 new-compst1 mapping)
+                    old-eval
+                    (equal (c::type-of-value old-val) type))))
+    :enable (c::exec-expr
+             c::exec-const
+             c::eval-const
+             c::eval-iconst
+             c::check-iconst
+             c::type-of-value))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (defruled expr-binary-pure-strict-congruence-under-compustate-splitp
+    (b* ((old (c::expr-binary op old-arg1 old-arg2))
+         (new (c::expr-binary op new-arg1 new-arg2))
+         ((mv old-arg1-eval old-arg1-compst)
+          (c::exec-expr old-arg1 old-compst old-fenv (1- limit)))
+         ((mv old-arg2-eval old-arg2-compst)
+          (c::exec-expr old-arg2 old-arg1-compst old-fenv (1- limit)))
+         ((mv new-arg1-eval new-arg1-compst)
+          (c::exec-expr new-arg1 new-compst new-fenv (1- limit)))
+         ((mv new-arg2-eval new-arg2-compst)
+          (c::exec-expr new-arg2 new-arg1-compst new-fenv (1- limit)))
+         (old-arg1-val (c::expr-value->value old-arg1-eval))
+         (old-arg2-val (c::expr-value->value old-arg2-eval))
+         (new-arg1-val (c::expr-value->value new-arg1-eval))
+         (new-arg2-val (c::expr-value->value new-arg2-eval))
+         ((mv old-eval old-compst1)
+          (c::exec-expr old old-compst old-fenv limit))
+         ((mv new-eval new-compst1)
+          (c::exec-expr new new-compst new-fenv limit))
+         (old-val (c::expr-value->value old-eval))
+         (new-val (c::expr-value->value new-eval))
+         (type1 (c::type-of-value old-arg1-val))
+         (type2 (c::type-of-value old-arg2-val)))
+      (implies (and (c::binop-purep op)
+                    (c::binop-strictp op)
+                    (c::expr-purep new-arg1)
+                    (c::expr-purep new-arg2)
+                    (not (c::errorp old-eval))
+                    (not (c::errorp new-arg1-eval))
+                    (not (c::errorp new-arg2-eval))
+                    (iff old-arg1-eval new-arg1-eval)
+                    (iff old-arg2-eval new-arg2-eval)
+                    (equal old-arg1-val new-arg1-val)
+                    (equal old-arg2-val new-arg2-val)
+                    (stsp-compustate-splitp old-compst new-compst mapping)
+                    (stsp-compustate-objectsp old-compst new-compst mapping)
+                    (stsp-compustate-splitp old-arg1-compst
+                                            new-arg1-compst
+                                            mapping)
+                    (stsp-compustate-objectsp old-arg1-compst
+                                              new-arg1-compst
+                                              mapping)
+                    (stsp-compustate-splitp old-arg2-compst
+                                            new-arg2-compst
+                                            mapping)
+                    (stsp-compustate-objectsp old-arg2-compst
+                                              new-arg2-compst
+                                              mapping)
+                    (c::type-nonchar-integerp type1)
+                    (c::type-nonchar-integerp type2))
+               (and (not (c::errorp new-eval))
+                    (iff old-eval new-eval)
+                    (equal old-val new-val)
+                    (stsp-compustate-splitp old-compst1 new-compst1 mapping)
+                    (stsp-compustate-objectsp old-compst1 new-compst1 mapping)
+                    old-eval
+                    (equal (c::type-of-value old-val)
+                           (cond ((member-equal (c::binop-kind op)
+                                                '(:mul :div :rem :add :sub
+                                                  :bitand :bitxor :bitior))
+                                  (c::uaconvert-types type1 type2))
+                                 ((member-equal (c::binop-kind op)
+                                                '(:shl :shr))
+                                  (c::promote-type type1))
+                                 (t (c::type-sint)))))))
+    :expand ((c::exec-expr
+              (c::expr-binary op old-arg1 old-arg2) old-compst old-fenv limit)
+             (c::exec-expr
+              (c::expr-binary op new-arg1 new-arg2) new-compst new-fenv limit))
+    :enable (c::exec-binary-strict-pure
+             c::eval-binary-strict-pure
+             c::apconvert-expr-value-when-not-array
+             c::not-errorp-when-expr-valuep
+             c::value-kind-not-array-when-value-integerp))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (defruled stmt-return-value-congruence-under-compustate-splitp
+    (b* ((old (c::stmt-return old-expr))
+         (new (c::stmt-return new-expr))
+         ((mv old-expr-eval old-expr-compst)
+          (c::exec-expr old-expr old-compst old-fenv (1- limit)))
+         ((mv new-expr-eval new-expr-compst)
+          (c::exec-expr new-expr new-compst new-fenv (1- limit)))
+         (old-expr-val (c::expr-value->value old-expr-eval))
+         (new-expr-val (c::expr-value->value new-expr-eval))
+         ((mv old-sval old-compst1)
+          (c::exec-stmt old old-compst old-fenv limit))
+         ((mv new-sval new-compst1)
+          (c::exec-stmt new new-compst new-fenv limit))
+         (type (c::type-of-value old-expr-val)))
+      (implies (and old-expr
+                    new-expr
+                    (not (c::errorp old-sval))
+                    (not (c::errorp new-expr-eval))
+                    (iff old-expr-eval new-expr-eval)
+                    (equal old-expr-val new-expr-val)
+                    (stsp-compustate-splitp old-compst new-compst mapping)
+                    (stsp-compustate-objectsp old-compst new-compst mapping)
+                    (stsp-compustate-splitp old-expr-compst
+                                            new-expr-compst
+                                            mapping)
+                    (stsp-compustate-objectsp old-expr-compst
+                                              new-expr-compst
+                                              mapping)
+                    (c::type-nonchar-integerp type))
+               (and (not (c::errorp new-sval))
+                    (equal old-sval new-sval)
+                    (stsp-compustate-splitp old-compst1 new-compst1 mapping)
+                    (stsp-compustate-objectsp old-compst1 new-compst1 mapping)
+                    (equal (c::stmt-value-kind old-sval) :return)
+                    (c::stmt-value-return->value? old-sval)
+                    (set::in (c::type-option-of-stmt-value old-sval)
+                             (set::insert type nil)))))
+    :expand ((c::exec-stmt (c::stmt-return old-expr) old-compst old-fenv limit)
+             (c::exec-stmt (c::stmt-return new-expr) new-compst new-fenv limit))
+    :enable (c::apconvert-expr-value-when-not-array
+             c::not-errorp-when-expr-valuep
+             c::value-kind-not-array-when-value-integerp
+             c::type-option-of-stmt-value
+             c::type-of-value-option
+             c::value-option-some->val))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (defruled block-item-stmt-congruence-under-compustate-splitp
+    (b* ((old (c::block-item-stmt old-stmt))
+         (new (c::block-item-stmt new-stmt))
+         ((mv old-stmt-sval old-stmt-compst)
+          (c::exec-stmt old-stmt old-compst old-fenv (1- limit)))
+         ((mv new-stmt-sval new-stmt-compst)
+          (c::exec-stmt new-stmt new-compst new-fenv (1- limit)))
+         ((mv old-sval old-compst1)
+          (c::exec-block-item old old-compst old-fenv limit))
+         ((mv new-sval new-compst1)
+          (c::exec-block-item new new-compst new-fenv limit)))
+      (implies (and (not (c::errorp old-sval))
+                    (equal old-stmt-sval new-stmt-sval)
+                    (stsp-compustate-splitp old-compst new-compst mapping)
+                    (stsp-compustate-objectsp old-compst new-compst mapping)
+                    (stsp-compustate-splitp old-stmt-compst
+                                            new-stmt-compst
+                                            mapping)
+                    (stsp-compustate-objectsp old-stmt-compst
+                                              new-stmt-compst
+                                              mapping)
+                    (set::in (c::type-option-of-stmt-value old-stmt-sval)
+                             types))
+               (and (not (c::errorp new-sval))
+                    (equal old-sval new-sval)
+                    (stsp-compustate-splitp old-compst1 new-compst1 mapping)
+                    (stsp-compustate-objectsp old-compst1 new-compst1 mapping)
+                    (set::in (c::type-option-of-stmt-value old-sval)
+                             types))))
+    :expand ((c::exec-block-item (c::block-item-stmt old-stmt)
+                                 old-compst old-fenv limit)
+             (c::exec-block-item (c::block-item-stmt new-stmt)
+                                 new-compst new-fenv limit)))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (defruled block-item-list-empty-congruence-under-compustate-splitp
+    (b* ((old nil)
+         (new nil)
+         ((mv old-sval old-compst1)
+          (c::exec-block-item-list old old-compst old-fenv limit))
+         ((mv new-sval new-compst1)
+          (c::exec-block-item-list new new-compst new-fenv limit)))
+      (implies (and (not (c::errorp old-sval))
+                    (stsp-compustate-splitp old-compst new-compst mapping)
+                    (stsp-compustate-objectsp old-compst new-compst mapping))
+               (and (not (c::errorp new-sval))
+                    (equal old-sval new-sval)
+                    (stsp-compustate-splitp old-compst1 new-compst1 mapping)
+                    (stsp-compustate-objectsp old-compst1 new-compst1 mapping)
+                    (set::in (c::type-option-of-stmt-value old-sval)
+                             (set::insert nil nil)))))
+    :enable c::exec-block-item-list)
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (defruled block-item-list-cons-first-congruence-under-compustate-splitp
+    (b* ((old (cons old-item old-items))
+         (new (cons new-item new-items))
+         ((mv old-item-sval old-item-compst)
+          (c::exec-block-item old-item old-compst old-fenv (1- limit)))
+         ((mv new-item-sval new-item-compst)
+          (c::exec-block-item new-item new-compst new-fenv (1- limit)))
+         ((mv old-sval old-compst1)
+          (c::exec-block-item-list old old-compst old-fenv limit))
+         ((mv new-sval new-compst1)
+          (c::exec-block-item-list new new-compst new-fenv limit)))
+      (implies (and (not (c::errorp old-sval))
+                    (equal old-item-sval new-item-sval)
+                    (stsp-compustate-splitp old-compst new-compst mapping)
+                    (stsp-compustate-objectsp old-compst new-compst mapping)
+                    (stsp-compustate-splitp old-item-compst
+                                            new-item-compst
+                                            mapping)
+                    (stsp-compustate-objectsp old-item-compst
+                                              new-item-compst
+                                              mapping)
+                    (equal (c::stmt-value-kind old-item-sval) :return)
+                    (set::in (c::type-option-of-stmt-value old-item-sval)
+                             first-types))
+               (and (not (c::errorp new-sval))
+                    (equal old-sval new-sval)
+                    (stsp-compustate-splitp old-compst1 new-compst1 mapping)
+                    (stsp-compustate-objectsp old-compst1 new-compst1 mapping)
+                    (set::in (c::type-option-of-stmt-value old-sval)
+                             (set::union (set::delete nil first-types)
+                                         rest-types)))))
+    :expand ((c::exec-block-item-list
+              (cons old-item old-items) old-compst old-fenv limit)
+             (c::exec-block-item-list
+              (cons new-item new-items) new-compst new-fenv limit))
+    :enable c::type-option-of-stmt-value)
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (defruled block-item-list-cons-rest-congruence-under-compustate-splitp
+    (b* ((old (cons old-item old-items))
+         (new (cons new-item new-items))
+         ((mv old-item-sval old-item-compst)
+          (c::exec-block-item old-item old-compst old-fenv (1- limit)))
+         ((mv new-item-sval new-item-compst)
+          (c::exec-block-item new-item new-compst new-fenv (1- limit)))
+         ((mv old-items-sval old-items-compst)
+          (c::exec-block-item-list
+           old-items old-item-compst old-fenv (1- limit)))
+         ((mv new-items-sval new-items-compst)
+          (c::exec-block-item-list
+           new-items new-item-compst new-fenv (1- limit)))
+         ((mv old-sval old-compst1)
+          (c::exec-block-item-list old old-compst old-fenv limit))
+         ((mv new-sval new-compst1)
+          (c::exec-block-item-list new new-compst new-fenv limit)))
+      (implies (and (not (c::errorp old-sval))
+                    (equal old-item-sval new-item-sval)
+                    (equal old-items-sval new-items-sval)
+                    (stsp-compustate-splitp old-compst new-compst mapping)
+                    (stsp-compustate-objectsp old-compst new-compst mapping)
+                    (stsp-compustate-splitp old-item-compst
+                                            new-item-compst
+                                            mapping)
+                    (stsp-compustate-objectsp old-item-compst
+                                              new-item-compst
+                                              mapping)
+                    (stsp-compustate-splitp old-items-compst
+                                            new-items-compst
+                                            mapping)
+                    (stsp-compustate-objectsp old-items-compst
+                                              new-items-compst
+                                              mapping)
+                    (equal (c::stmt-value-kind old-item-sval) :none)
+                    (set::in (c::type-option-of-stmt-value old-item-sval)
+                             first-types)
+                    (set::in (c::type-option-of-stmt-value old-items-sval)
+                             rest-types))
+               (and (not (c::errorp new-sval))
+                    (equal old-sval new-sval)
+                    (stsp-compustate-splitp old-compst1 new-compst1 mapping)
+                    (stsp-compustate-objectsp old-compst1 new-compst1 mapping)
+                    (set::in (c::type-option-of-stmt-value old-sval)
+                             (set::union (set::delete nil first-types)
+                                         rest-types)))))
+    :expand ((c::exec-block-item-list
+              (cons old-item old-items) old-compst old-fenv limit)
+             (c::exec-block-item-list
+              (cons new-item new-items) new-compst new-fenv limit))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define stsp-check-struct-type-declon ((declon declonp))
   :guard (and (declon-unambp declon)
               (declon-annop declon))
@@ -773,750 +1274,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define stsp-object-hyps ((mapping stsp-mappingp)
-                          (old-compst-var symbolp)
-                          (new-compst-var symbolp))
-  :returns (hyps true-listp "A list of terms.")
-  :short "Generate the hypotheses about
-          the struct objects in the computation states."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "The exact variables (symbols) to use for the computation states
-     are passed as inputs to this function."))
-  (b* (((stsp-mapping mapping) mapping))
-    `((c::compustate-has-static-var-with-type-p
-       ',mapping.old-name
-       (c::type-struct ',mapping.old-tag)
-       ,(symbol-lfix old-compst-var))
-      (c::compustate-has-static-var-with-type-p
-       ',mapping.newl-name
-       (c::type-struct ',mapping.newl-tag)
-       ,(symbol-lfix new-compst-var))
-      (c::compustate-has-static-var-with-type-p
-       ',mapping.newr-name
-       (c::type-struct ',mapping.newr-tag)
-       ,(symbol-lfix new-compst-var)))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define stsp-compustate-equiv ((mapping stsp-mappingp))
-  :returns (event pseudo-event-formp)
-  :short "Generate the equivalence predicate on old and new computation state."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This says that
-     the static stores are related by @(tsee stsp-static-splitp)
-     (to which we pass the mapping),
-     the frame stacks are the same,
-     and the heaps are the same."))
-  (b* ((mapping (stsp-mapping-fix mapping))
-       ((stsp-mapping mapping) mapping)
-       (obj-hyps (stsp-object-hyps mapping 'old-compst 'new-compst))
-       (event
-        `(define compustate-equivp ((old-compst c::compustatep)
-                                    (new-compst c::compustatep))
-           :returns (yes/no booleanp
-                            :hints
-                            (("Goal"
-                              :in-theory
-                              '(booleanp-compound-recognizer
-                                compustate-equivp))))
-           (and (stsp-static-splitp (c::compustate->static old-compst)
-                                    (c::compustate->static new-compst)
-                                    ',mapping)
-                (equal (c::compustate->frames old-compst)
-                       (c::compustate->frames new-compst))
-                (equal (c::compustate->heap old-compst)
-                       (c::compustate->heap new-compst)))
-           :guard-simplify :limited
-           :guard-hints
-           (("Goal"
-             :in-theory '(c::scopep-of-compustate->static
-                          (:e stsp-mappingp))))
-           :hooks
-           ((:fix
-             :hints
-             (("Goal"
-               :in-theory
-               '(compustate-equivp
-                 c::compustate->static$inline-of-compustate-fix-x
-                 c::compustate->frames$inline-of-compustate-fix-x
-                 c::compustate->heap$inline-of-compustate-fix-x)))))
-           ///
-           (defruled compustate-equivp-of-push-frame
-             (equal (compustate-equivp (c::push-frame frame old-compst)
-                                       (c::push-frame frame new-compst))
-                    (compustate-equivp old-compst new-compst))
-             :in-theory
-             '(stsp-static-splitp-scope-equiv-congruence-on-new-static
-               stsp-static-splitp-scope-equiv-congruence-on-old-static
-               compustate-equivp
-               c::push-frame
-               c::compustate->frames-of-compustate
-               c::compustate->heap-of-compustate
-               c::compustate->static-of-compustate
-               cons-equal
-               c::frame-list-fix-of-cons
-               c::frame-list-fix-when-frame-listp
-               c::frame-listp-of-compustate->frames
-               c::heap-fix-when-heapp
-               c::heapp-of-compustate->heap
-               c::scope-fix-under-scope-equiv))
-           (defruled compustate-equivp-of-pop-frame
-             (implies (compustate-equivp old-compst new-compst)
-                      (compustate-equivp (c::pop-frame old-compst)
-                                         (c::pop-frame new-compst)))
-             :in-theory
-             '(stsp-static-splitp-scope-equiv-congruence-on-new-static
-               stsp-static-splitp-scope-equiv-congruence-on-old-static
-               compustate-equivp
-               c::pop-frame
-               c::compustate->frames-of-compustate
-               c::compustate->heap-of-compustate
-               c::compustate->static-of-compustate
-               c::scope-fix-under-scope-equiv))
-           (defruled struct-value-splitp-when-compustate-equivp
-             (b* ((old-val
-                   (c::read-object
-                    (c::objdesign-of-var ',mapping.old-name old-compst)
-                    old-compst))
-                  (newl-val
-                   (c::read-object
-                    (c::objdesign-of-var ',mapping.newl-name new-compst)
-                    new-compst))
-                  (newr-val
-                   (c::read-object
-                    (c::objdesign-of-var ',mapping.newr-name new-compst)
-                    new-compst)))
-               (implies (and (compustate-equivp old-compst new-compst)
-                             ,@obj-hyps)
-                        (stsp-value-splitp old-val
-                                           newl-val
-                                           newr-val
-                                           ',mapping.old-tag
-                                           ',mapping.newl-tag
-                                           ',mapping.newr-tag
-                                           ',mapping.old-memtypes
-                                           ',mapping.newl-memtypes
-                                           ',mapping.newr-memtypes)))
-             :use ((:instance
-                    c::read-object-when-compustate-has-static-var-with-type-p
-                    (var ',mapping.old-name)
-                    (type (c::type-struct ',mapping.old-tag))
-                    (compst old-compst))
-                   (:instance
-                    c::read-object-when-compustate-has-static-var-with-type-p
-                    (var ',mapping.newl-name)
-                    (type (c::type-struct ',mapping.newl-tag))
-                    (compst new-compst))
-                   (:instance
-                    c::read-object-when-compustate-has-static-var-with-type-p
-                    (var ',mapping.newr-name)
-                    (type (c::type-struct ',mapping.newr-tag))
-                    (compst new-compst))
-                   (:instance
-                    struct-value-splitp-when-stsp-static-splitp
-                    (old-static (c::compustate->static old-compst))
-                    (new-static (c::compustate->static new-compst))
-                    (mapping ',mapping)))
-             :in-theory
-             '(compustate-equivp
-               c::scopep-of-compustate->static
-               c::assoc-static-when-compustate-has-static-var-with-type-p
-               (:e c::ident-fix)
-               (:e c::identp)
-               (:e stsp-mapping->old-tag)
-               (:e stsp-mapping->newl-tag)
-               (:e stsp-mapping->newr-tag)
-               (:e stsp-mapping->old-memtypes)
-               (:e stsp-mapping->newl-memtypes)
-               (:e stsp-mapping->newr-memtypes)
-               (:e stsp-mapping->old-name)
-               (:e stsp-mapping->newl-name)
-               (:e stsp-mapping->newr-name)))
-           (defruled objdesign-of-var-when-compustate-equivp
-             (implies (and (compustate-equivp old-compst new-compst)
-                           (not (equal (c::ident-fix var) ',mapping.old-name))
-                           (not (equal (c::ident-fix var) ',mapping.newl-name))
-                           (not (equal (c::ident-fix var) ',mapping.newr-name)))
-                      (equal (c::objdesign-of-var var old-compst)
-                             (c::objdesign-of-var var new-compst)))
-             :use (:instance assoc-when-stsp-static-splitp
-                             (var (c::ident-fix var))
-                             (old-static (c::compustate->static old-compst))
-                             (new-static (c::compustate->static new-compst))
-                             (mapping ',mapping))
-             :in-theory '(compustate-equivp
-                          c::objdesign-of-var
-                          c::top-frame
-                          c::compustate-frames-number
-                          c::scopep-of-compustate->static
-                          (:e stsp-mapping->old-name)
-                          (:e stsp-mapping->newl-name)
-                          (:e stsp-mapping->newr-name)))
-           (defruled read-object-when-compustate-equivp
-             (implies (and (compustate-equivp old-compst new-compst)
-                           (not (equal (c::ident-fix var) ',mapping.old-name))
-                           (not (equal (c::ident-fix var) ',mapping.newl-name))
-                           (not (equal (c::ident-fix var) ',mapping.newr-name))
-                           (c::compustate-has-var-with-type-p var
-                                                              type
-                                                              old-compst))
-                      (equal (c::read-object (c::objdesign-of-var var
-                                                                  old-compst)
-                                             old-compst)
-                             (c::read-object (c::objdesign-of-var var
-                                                                  new-compst)
-                                             new-compst)))
-             :use ((:instance assoc-when-stsp-static-splitp
-                              (var (c::ident-fix var))
-                              (old-static (c::compustate->static old-compst))
-                              (new-static (c::compustate->static new-compst))
-                              (mapping ',mapping))
-                   objdesign-of-var-when-compustate-equivp
-                   (:instance c::objdesign-kind-of-objdesign-of-var
-                              (c::var var)
-                              (c::compst new-compst)))
-             :in-theory '(compustate-equivp
-                          c::compustate-has-var-with-type-p
-                          c::read-object
-                          c::scopep-of-compustate->static
-                          c::objdesign-static->name-of-objdesign-of-var
-                          member-equal
-                          (:e stsp-mapping->old-name)
-                          (:e stsp-mapping->newl-name)
-                          (:e stsp-mapping->newr-name)))
-           (defruled compustate-has-var-with-type-p-when-compustate-equivp
-             (implies (and (compustate-equivp old-compst new-compst)
-                           (not (equal (c::ident-fix var) ',mapping.old-name))
-                           (not (equal (c::ident-fix var) ',mapping.newl-name))
-                           (not (equal (c::ident-fix var) ',mapping.newr-name)))
-                      (equal (c::compustate-has-var-with-type-p var
-                                                                type
-                                                                new-compst)
-                             (c::compustate-has-var-with-type-p var
-                                                                type
-                                                                old-compst)))
-             :use (objdesign-of-var-when-compustate-equivp
-                   (:instance read-object-when-compustate-equivp
-                              (type (c::type-of-value
-                                     (c::read-object
-                                      (c::objdesign-of-var var old-compst)
-                                      old-compst)))))
-             :in-theory '(c::compustate-has-var-with-type-p
-                          c::type-fix-when-typep
-                          c::typep-of-type-of-value)))))
-    event))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define stsp-exec-expr-congruences ((mapping stsp-mappingp))
-  :returns (events pseudo-event-form-listp)
-  :short "Generate congruence theorems for expression execution."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "These are similar to the generic rules in @(see exec-congruence-theorems),
-     but they relax the equality of the old and new computation states,
-     using equivalence instead.
-     Since the equivalence is specific to the struct type and objects,
-     these theorems are generated for each call of the proof generator.")
-   (xdoc::p
-    "We should generalize these theorems,
-     along with the computation state equivalence predicates,
-     and along with several other artifacts we generate here.
-     The current version is preliminary, as we are exploring approaches."))
-  (b* (((stsp-mapping mapping) mapping)
-       (obj-hyps (stsp-object-hyps mapping 'old-compst 'new-compst))
-       (obj-hyps1 (stsp-object-hyps mapping 'old-compst1 'new-compst1))
-       (events
-        `((defruled expr-ident-congruence-under-compustate-equivp
-            (b* ((expr (c::expr-ident var))
-                 ((mv old-eval old-compst1)
-                  (c::exec-expr expr old-compst old-fenv limit))
-                 ((mv new-eval new-compst1)
-                  (c::exec-expr expr new-compst new-fenv limit))
-                 (old-val (c::expr-value->value old-eval))
-                 (new-val (c::expr-value->value new-eval)))
-              (implies (and (not (equal (c::ident-fix var) ',mapping.old-name))
-                            (not (equal (c::ident-fix var) ',mapping.newl-name))
-                            (not (equal (c::ident-fix var) ',mapping.newr-name))
-                            (not (c::errorp old-eval))
-                            (compustate-equivp old-compst new-compst)
-                            ,@obj-hyps
-                            (c::compustate-has-var-with-type-p var
-                                                               type
-                                                               old-compst))
-                       (and (not (c::errorp new-eval))
-                            (iff old-eval new-eval)
-                            (equal old-val new-val)
-                            (compustate-equivp old-compst1 new-compst1)
-                            ,@obj-hyps1
-                            old-eval
-                            (equal (c::type-of-value old-val)
-                                   (c::type-fix type)))))
-            :use (objdesign-of-var-when-compustate-equivp
-                  read-object-when-compustate-equivp)
-            :in-theory
-            '(c::exec-expr
-              c::exec-ident
-              c::compustate-has-var-with-type-p
-              c::return-type-of-expr-ident
-              c::expr-ident->get-of-expr-ident
-              c::exec-ident-of-ident-fix-id
-              c::expr-value->value-of-expr-value
-              c::type-of-value-of-value-fix-val
-              c::errorp-of-error
-              compustate-equivp-of-compustate-fix-old-compst
-              compustate-equivp-of-compustate-fix-new-compst
-              c::compustate-has-static-var-with-type-p-of-compustate-fix-compst
-              (:t c::expr-value)
-              mv-nth
-              iff
-              (:e equal)))
-          (defruled expr-const-congruence-under-compustate-equivp
-            (b* ((expr (c::expr-const const))
-                 ((mv old-eval old-compst1)
-                  (c::exec-expr expr old-compst old-fenv limit))
-                 ((mv new-eval new-compst1)
-                  (c::exec-expr expr new-compst new-fenv limit))
-                 (old-val (c::expr-value->value old-eval))
-                 (new-val (c::expr-value->value new-eval))
-                 (iconst (c::const-int->get const))
-                 (type (c::check-iconst iconst)))
-              (implies (and (equal (c::const-kind const) :int)
-                            (c::typep type)
-                            (not (c::errorp old-eval))
-                            (compustate-equivp old-compst new-compst)
-                            ,@obj-hyps)
-                       (and (not (c::errorp new-eval))
-                            (iff old-eval new-eval)
-                            (equal old-val new-val)
-                            (compustate-equivp old-compst1 new-compst1)
-                            ,@obj-hyps1
-                            old-eval
-                            (equal (c::type-of-value old-val) type))))
-            :in-theory
-            '(c::exec-expr
-              c::exec-const
-              c::eval-const
-              c::eval-iconst
-              c::check-iconst
-              c::type-of-value
-              c::return-type-of-expr-const
-              c::expr-const->get-of-expr-const
-              c::exec-const-of-const-fix-c
-              c::iconstp-of-const-int->get
-              c::iconst-fix-when-iconstp
-              c::expr-value->value-of-expr-value
-              c::value-fix-when-valuep
-              c::errorp-of-error
-              c::return-type-of-value-sint
-              c::return-type-of-value-slong
-              c::return-type-of-value-sllong
-              c::return-type-of-value-uint
-              c::return-type-of-value-ulong
-              c::return-type-of-value-ullong
-              compustate-equivp-of-compustate-fix-old-compst
-              compustate-equivp-of-compustate-fix-new-compst
-              c::compustate-has-static-var-with-type-p-of-compustate-fix-compst
-              (:t c::expr-value)))
-          (defruled expr-binary-pure-strict-congruence-under-compustate-equivp
-            (b* ((old (c::expr-binary op old-arg1 old-arg2))
-                 (new (c::expr-binary op new-arg1 new-arg2))
-                 ((mv old-arg1-eval old-arg1-compst)
-                  (c::exec-expr old-arg1 old-compst old-fenv (1- limit)))
-                 ((mv old-arg2-eval old-arg2-compst)
-                  (c::exec-expr old-arg2 old-arg1-compst old-fenv (1- limit)))
-                 ((mv new-arg1-eval new-arg1-compst)
-                  (c::exec-expr new-arg1 new-compst new-fenv (1- limit)))
-                 ((mv new-arg2-eval new-arg2-compst)
-                  (c::exec-expr new-arg2 new-arg1-compst new-fenv (1- limit)))
-                 (old-arg1-val (c::expr-value->value old-arg1-eval))
-                 (old-arg2-val (c::expr-value->value old-arg2-eval))
-                 (new-arg1-val (c::expr-value->value new-arg1-eval))
-                 (new-arg2-val (c::expr-value->value new-arg2-eval))
-                 ((mv old-eval old-compst1)
-                  (c::exec-expr old old-compst old-fenv limit))
-                 ((mv new-eval new-compst1)
-                  (c::exec-expr new new-compst new-fenv limit))
-                 (old-val (c::expr-value->value old-eval))
-                 (new-val (c::expr-value->value new-eval))
-                 (type1 (c::type-of-value old-arg1-val))
-                 (type2 (c::type-of-value old-arg2-val)))
-              (implies (and (c::binop-purep op)
-                            (c::binop-strictp op)
-                            (c::expr-purep new-arg1)
-                            (c::expr-purep new-arg2)
-                            (not (c::errorp old-eval))
-                            (not (c::errorp new-arg1-eval))
-                            (not (c::errorp new-arg2-eval))
-                            (iff old-arg1-eval new-arg1-eval)
-                            (iff old-arg2-eval new-arg2-eval)
-                            (equal old-arg1-val new-arg1-val)
-                            (equal old-arg2-val new-arg2-val)
-                            (compustate-equivp old-compst new-compst)
-                            ,@obj-hyps
-                            (compustate-equivp old-arg1-compst new-arg1-compst)
-                            ,@(stsp-object-hyps mapping
-                                                'old-arg1-compst
-                                                'new-arg1-compst)
-                            (compustate-equivp old-arg2-compst new-arg2-compst)
-                            ,@(stsp-object-hyps mapping
-                                                'old-arg2-compst
-                                                'new-arg2-compst)
-                            (c::type-nonchar-integerp type1)
-                            (c::type-nonchar-integerp type2))
-                       (and (not (c::errorp new-eval))
-                            (iff old-eval new-eval)
-                            (equal old-val new-val)
-                            (compustate-equivp old-compst1 new-compst1)
-                            ,@obj-hyps1
-                            old-eval
-                            (equal (c::type-of-value old-val)
-                                   (cond ((member-equal (c::binop-kind op)
-                                                        '(:mul
-                                                          :div
-                                                          :rem
-                                                          :add
-                                                          :sub
-                                                          :bitand
-                                                          :bitxor
-                                                          :bitior))
-                                          (c::uaconvert-types type1 type2))
-                                         ((member-equal (c::binop-kind op)
-                                                        '(:shl :shr))
-                                          (c::promote-type type1))
-                                         (t (c::type-sint)))))))
-            :expand ((c::exec-expr
-                      (c::expr-binary op old-arg1 old-arg2)
-                      old-compst old-fenv limit)
-                     (c::exec-expr
-                      (c::expr-binary op new-arg1 new-arg2)
-                      new-compst new-fenv limit))
-            :in-theory '(c::return-type-of-expr-binary
-                         c::expr-binary->op-of-expr-binary
-                         c::expr-binary->arg1-of-expr-binary
-                         c::expr-binary->arg2-of-expr-binary
-                         c::exec-expr-of-expr-fix-e
-                         c::expr-purep-of-expr-fix-expr
-                         c::binop-purep-of-binop-fix-op
-                         c::binop-strictp-of-binop-fix-op
-                         c::exec-binary-strict-pure-of-binop-fix-op
-                         c::errorp-of-error
-                         c::exec-binary-strict-pure
-                         c::eval-binary-strict-pure
-                         c::apconvert-expr-value-when-not-array
-                         c::type-nonchar-integerp-of-type-of-value
-                         c::value-kind-not-array-when-value-integerp
-                         c::not-errorp-when-expr-valuep
-                         c::expr-valuep-of-expr-value-fix
-                         c::expr-value->value$inline-of-expr-value-fix-x
-                         c::expr-value->value-of-expr-value
-                         c::type-of-value-of-value-fix-val
-                         c::type-of-value-of-add-values
-                         c::type-of-value-of-sub-values
-                         c::type-of-value-of-mul-values
-                         c::type-of-value-of-div-values
-                         c::type-of-value-of-rem-values
-                         c::type-of-value-of-shl-values
-                         c::type-of-value-of-shr-values
-                         c::type-of-value-of-lt-values
-                         c::type-of-value-of-gt-values
-                         c::type-of-value-of-le-values
-                         c::type-of-value-of-ge-values
-                         c::type-of-value-of-eq-values
-                         c::type-of-value-of-ne-values
-                         c::type-of-value-of-bitand-values
-                         c::type-of-value-of-bitxor-values
-                         c::type-of-value-of-bitior-values
-                         (:t c::expr-value)
-                         (:e member-equal)))
-          (defruled stmt-return-value-congruence-under-compustate-equivp
-            (b* ((old (c::stmt-return old-expr))
-                 (new (c::stmt-return new-expr))
-                 ((mv old-expr-eval old-expr-compst)
-                  (c::exec-expr old-expr old-compst old-fenv (1- limit)))
-                 ((mv new-expr-eval new-expr-compst)
-                  (c::exec-expr new-expr new-compst new-fenv (1- limit)))
-                 (old-expr-val (c::expr-value->value old-expr-eval))
-                 (new-expr-val (c::expr-value->value new-expr-eval))
-                 ((mv old-sval old-compst1)
-                  (c::exec-stmt old old-compst old-fenv limit))
-                 ((mv new-sval new-compst1)
-                  (c::exec-stmt new new-compst new-fenv limit))
-                 (type (c::type-of-value old-expr-val)))
-              (implies (and old-expr
-                            new-expr
-                            (not (c::errorp old-sval))
-                            (not (c::errorp new-expr-eval))
-                            (iff old-expr-eval new-expr-eval)
-                            (equal old-expr-val new-expr-val)
-                            (compustate-equivp old-compst new-compst)
-                            ,@obj-hyps
-                            (compustate-equivp old-expr-compst new-expr-compst)
-                            ,@(stsp-object-hyps mapping
-                                                'old-expr-compst
-                                                'new-expr-compst)
-                            (c::type-nonchar-integerp type))
-                       (and (not (c::errorp new-sval))
-                            (equal old-sval new-sval)
-                            (compustate-equivp old-compst1 new-compst1)
-                            ,@obj-hyps1
-                            (equal (c::stmt-value-kind old-sval) :return)
-                            (c::stmt-value-return->value? old-sval)
-                            (set::in (c::type-option-of-stmt-value old-sval)
-                                     (set::insert type nil)))))
-            :expand ((c::exec-stmt (c::stmt-return old-expr)
-                                   old-compst old-fenv limit)
-                     (c::exec-stmt (c::stmt-return new-expr)
-                                   new-compst new-fenv limit))
-            :in-theory
-            '(c::apconvert-expr-value-when-not-array
-              c::value-kind-not-array-when-value-integerp
-              c::type-option-of-stmt-value
-              c::type-of-value-option
-              c::value-option-some->val
-              c::not-errorp-when-stmt-valuep
-              c::not-errorp-when-expr-valuep
-              c::exec-expr-expr-equiv-congruence-on-e
-              c::expr-value->value$inline-expr-value-equiv-congruence-on-x
-              c::type-option-of-stmt-value
-              c::errorp-of-error
-              c::expr-option-fix-under-expr-option-equiv
-              c::expr-option-fix-under-iff
-              c::expr-optionp-of-expr-option-fix
-              c::expr-value-fix-under-expr-value-equiv
-              c::expr-valuep-of-expr-value-fix
-              c::exprp-when-expr-optionp
-              set::in-insert
-              c::return-type-of-stmt-return
-              c::return-type-of-stmt-value-return
-              c::stmt-fix-when-stmtp
-              c::stmt-return->value-of-stmt-return
-              c::stmt-value-return->value?-of-stmt-value-return
-              c::type-nonchar-integerp-of-type-of-value
-              c::value-fix-when-valuep
-              c::value-option-fix-when-value-optionp
-              c::value-optionp-when-valuep
-              c::valuep-of-expr-value->value
-              (:t c::expr-value->value)))
-          (defruled block-item-stmt-congruence-under-compustate-equivp
-            (b* ((old (c::block-item-stmt old-stmt))
-                 (new (c::block-item-stmt new-stmt))
-                 ((mv old-stmt-sval old-stmt-compst)
-                  (c::exec-stmt old-stmt old-compst old-fenv (1- limit)))
-                 ((mv new-stmt-sval new-stmt-compst)
-                  (c::exec-stmt new-stmt new-compst new-fenv (1- limit)))
-                 ((mv old-sval old-compst1)
-                  (c::exec-block-item old old-compst old-fenv limit))
-                 ((mv new-sval new-compst1)
-                  (c::exec-block-item new new-compst new-fenv limit)))
-              (implies (and (not (c::errorp old-sval))
-                            (equal old-stmt-sval new-stmt-sval)
-                            (compustate-equivp old-compst new-compst)
-                            ,@obj-hyps
-                            (compustate-equivp old-stmt-compst new-stmt-compst)
-                            ,@(stsp-object-hyps mapping
-                                                'old-stmt-compst
-                                                'new-stmt-compst)
-                            (set::in
-                             (c::type-option-of-stmt-value old-stmt-sval)
-                             types))
-                       (and (not (c::errorp new-sval))
-                            (equal old-sval new-sval)
-                            (compustate-equivp old-compst1 new-compst1)
-                            ,@obj-hyps1
-                            (set::in (c::type-option-of-stmt-value old-sval)
-                                     types))))
-            :expand ((c::exec-block-item (c::block-item-stmt old-stmt)
-                                         old-compst old-fenv limit)
-                     (c::exec-block-item (c::block-item-stmt new-stmt)
-                                         new-compst new-fenv limit))
-            :in-theory '(c::return-type-of-block-item-stmt
-                         c::block-item-stmt->get-of-block-item-stmt
-                         c::exec-stmt-of-stmt-fix-s
-                         c::errorp-of-error
-                         mv-nth
-                         (:e equal)))
-          (defruled block-item-list-empty-congruence-under-compustate-equivp
-            (b* ((old nil)
-                 (new nil)
-                 ((mv old-sval old-compst1)
-                  (c::exec-block-item-list old old-compst old-fenv limit))
-                 ((mv new-sval new-compst1)
-                  (c::exec-block-item-list new new-compst new-fenv limit)))
-              (implies (and (not (c::errorp old-sval))
-                            (compustate-equivp old-compst new-compst)
-                            ,@obj-hyps)
-                       (and (not (c::errorp new-sval))
-                            (equal old-sval new-sval)
-                            (compustate-equivp old-compst1 new-compst1)
-                            ,@obj-hyps1
-                            (set::in (c::type-option-of-stmt-value old-sval)
-                                     (set::insert nil nil)))))
-            :in-theory
-            '(c::exec-block-item-list
-              c::errorp-of-error
-              compustate-equivp-of-compustate-fix-old-compst
-              compustate-equivp-of-compustate-fix-new-compst
-              c::compustate-has-static-var-with-type-p-of-compustate-fix-compst
-              (:e consp)
-              (:e c::errorp)
-              (:e c::stmt-value-none)
-              (:e c::type-option-of-stmt-value)
-              (:e set::in)
-              (:e set::insert)
-              mv-nth
-              (:e equal)))
-          (defruled
-            block-item-list-cons-first-congruence-under-compustate-equivp
-            (b* ((old (cons old-item old-items))
-                 (new (cons new-item new-items))
-                 ((mv old-item-sval old-item-compst)
-                  (c::exec-block-item old-item old-compst old-fenv (1- limit)))
-                 ((mv new-item-sval new-item-compst)
-                  (c::exec-block-item new-item new-compst new-fenv (1- limit)))
-                 ((mv old-sval old-compst1)
-                  (c::exec-block-item-list old old-compst old-fenv limit))
-                 ((mv new-sval new-compst1)
-                  (c::exec-block-item-list new new-compst new-fenv limit)))
-              (implies (and (not (c::errorp old-sval))
-                            (equal old-item-sval new-item-sval)
-                            (compustate-equivp old-compst new-compst)
-                            ,@obj-hyps
-                            (compustate-equivp old-item-compst new-item-compst)
-                            ,@(stsp-object-hyps mapping
-                                                'old-item-compst
-                                                'new-item-compst)
-                            (equal (c::stmt-value-kind old-item-sval) :return)
-                            (set::in
-                             (c::type-option-of-stmt-value old-item-sval)
-                             first-types))
-                       (and (not (c::errorp new-sval))
-                            (equal old-sval new-sval)
-                            (compustate-equivp old-compst1 new-compst1)
-                            ,@obj-hyps1
-                            (set::in (c::type-option-of-stmt-value old-sval)
-                                     (set::union (set::delete nil first-types)
-                                                 rest-types)))))
-            :expand ((c::exec-block-item-list
-                      (cons old-item old-items) old-compst old-fenv limit)
-                     (c::exec-block-item-list
-                      (cons new-item new-items) new-compst new-fenv limit))
-            :in-theory '(c::type-option-of-stmt-value
-                         c::errorp-of-error
-                         c::consp-when-errorp
-                         c::stmt-value-kind-possibilities
-                         acl2::zp-compound-recognizer
-                         set::delete-in
-                         set::union-in
-                         car-cons
-                         cdr-cons
-                         mv-nth
-                         not
-                         (:e equal)
-                         (:t c::type-of-value-option)))
-          (defruled block-item-list-cons-rest-congruence-under-compustate-equivp
-            (b* ((old (cons old-item old-items))
-                 (new (cons new-item new-items))
-                 ((mv old-item-sval old-item-compst)
-                  (c::exec-block-item old-item old-compst old-fenv (1- limit)))
-                 ((mv new-item-sval new-item-compst)
-                  (c::exec-block-item new-item new-compst new-fenv (1- limit)))
-                 ((mv old-items-sval old-items-compst)
-                  (c::exec-block-item-list
-                   old-items old-item-compst old-fenv (1- limit)))
-                 ((mv new-items-sval new-items-compst)
-                  (c::exec-block-item-list
-                   new-items new-item-compst new-fenv (1- limit)))
-                 ((mv old-sval old-compst1)
-                  (c::exec-block-item-list old old-compst old-fenv limit))
-                 ((mv new-sval new-compst1)
-                  (c::exec-block-item-list new new-compst new-fenv limit)))
-              (implies (and (not (c::errorp old-sval))
-                            (equal old-item-sval new-item-sval)
-                            (equal old-items-sval new-items-sval)
-                            (compustate-equivp old-compst new-compst)
-                            ,@obj-hyps
-                            (compustate-equivp old-item-compst new-item-compst)
-                            ,@(stsp-object-hyps mapping
-                                                'old-item-compst
-                                                'new-item-compst)
-                            (compustate-equivp old-items-compst
-                                               new-items-compst)
-                            ,@(stsp-object-hyps mapping
-                                                'old-items-compst
-                                                'new-items-compst)
-                            (equal (c::stmt-value-kind old-item-sval) :none)
-                            (set::in
-                             (c::type-option-of-stmt-value old-item-sval)
-                             first-types)
-                            (set::in
-                             (c::type-option-of-stmt-value old-items-sval)
-                             rest-types))
-                       (and (not (c::errorp new-sval))
-                            (equal old-sval new-sval)
-                            (compustate-equivp old-compst1 new-compst1)
-                            ,@obj-hyps1
-                            (set::in (c::type-option-of-stmt-value old-sval)
-                                     (set::union (set::delete nil first-types)
-                                                 rest-types)))))
-            :expand ((c::exec-block-item-list
-                      (cons old-item old-items) old-compst old-fenv limit)
-                     (c::exec-block-item-list
-                      (cons new-item new-items) new-compst new-fenv limit))
-            :in-theory '(c::errorp-of-error
-                         c::consp-when-errorp
-                         c::stmt-value-kind-possibilities
-                         acl2::zp-compound-recognizer
-                         set::delete-in
-                         set::union-in
-                         car-cons
-                         cdr-cons
-                         mv-nth
-                         not
-                         (:e equal))))))
-    events))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define stsp-exec-struct-thm ((onlr (member-eq onlr '(old newl newr)))
-                              (name c::identp)
-                              (tag c::identp))
-  :returns (event pseudo-event-formp)
-  :short "Generate the theorem saying
-          what the execution of a struct object results in."
-  (b* ((thm-name (packn-pos (list 'exec- onlr '-struct) 'struct-value-))
-       (name (c::ident-fix name))
-       (tag (c::ident-fix tag))
-       (compst (if (eq onlr 'old) 'old-compst 'new-compst)))
-    `(defruled ,thm-name
-       (implies (and (c::compustate-has-static-var-with-type-p
-                      ',name (c::type-struct ',tag) ,compst)
-                     (equal expr (c::expr-ident ',name))
-                     (not (zp limit)))
-                (equal (c::exec-expr expr ,compst fenv limit)
-                       (mv (c::expr-value
-                            (c::read-object
-                             (c::objdesign-of-var ',name ,compst)
-                             ,compst)
-                            (c::objdesign-of-var ',name ,compst))
-                           (c::compustate-fix ,compst))))
-       :in-theory
-       '(c::exec-expr
-         c::exec-ident
-         c::objdesign-of-var-when-compustate-has-static-var-with-type-p
-         (:e c::expr-ident)
-         (:e c::expr-kind)
-         (:e c::expr-ident->get)
-         (:e c::objdesign-static)
-         (:e equal)))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 (define stsp-exec-mem-eq ((memtypes c::member-type-listp)
                           (mapping stsp-mappingp))
   :returns (events pseudo-event-form-listp)
@@ -1525,16 +1282,15 @@
           returns the same as the corresponding member in the new code,
           with the declared member type."
   (b* (((when (endp memtypes)) nil)
+       (mapping (stsp-mapping-fix mapping))
        ((stsp-mapping mapping) mapping)
        (cmem (c::member-type->name (car memtypes)))
        (ctype (c::member-type->type (car memtypes)))
        (thm-name (packn-pos (list 'exec-member- (c::ident->name cmem))
                             'struct-value-))
-       ((mv new new-name)
-        (if (c::member-type-lookup cmem mapping.newl-memtypes)
-            (mv 'newl mapping.newl-name)
-          (mv 'newr mapping.newr-name)))
-       (exec-new-struct (packn-pos (list 'exec- new '-struct) 'struct-value-))
+       (new-name (if (c::member-type-lookup cmem mapping.newl-memtypes)
+                     mapping.newl-name
+                   mapping.newr-name))
        (event
         `(defruled ,thm-name
            (b* ((old-expr
@@ -1547,18 +1303,26 @@
                  (c::exec-expr new-expr new-compst new-fenv limit))
                 (old-val (c::expr-value->value old-eval))
                 (new-val (c::expr-value->value new-eval)))
-             (implies (and (compustate-equivp old-compst new-compst)
-                           ,@(stsp-object-hyps mapping 'old-compst 'new-compst)
+             (implies (and (stsp-compustate-splitp old-compst
+                                                   new-compst
+                                                   ',mapping)
+                           (stsp-compustate-objectsp old-compst
+                                                     new-compst
+                                                     ',mapping)
                            (not (c::errorp old-eval)))
                       (and (not (c::errorp new-eval))
                            old-eval
                            new-eval
                            (equal old-val new-val)
-                           (compustate-equivp old-compst1 new-compst1)
-                           ,@(stsp-object-hyps mapping
-                                               'old-compst1 'new-compst1)
+                           (stsp-compustate-splitp old-compst1
+                                                   new-compst1
+                                                   ',mapping)
+                           (stsp-compustate-objectsp old-compst1
+                                                     new-compst1
+                                                     ',mapping)
                            (equal (c::type-of-value old-val) ',ctype))))
-           :use (struct-value-splitp-when-compustate-equivp
+           :use ((:instance struct-value-splitp-when-stsp-compustate-splitp
+                            (mapping ',mapping))
                  lemma)
            :expand ((c::exec-expr
                      ',(c::expr-member (c::expr-ident mapping.old-name) cmem)
@@ -1567,8 +1331,7 @@
                      ',(c::expr-member (c::expr-ident new-name) cmem)
                      new-compst new-fenv limit))
            :in-theory
-           '(exec-old-struct
-             ,exec-new-struct
+           '(exec-ident-of-static-var-in-compustate
              c::not-errorp-when-expr-valuep
              c::not-errorp-when-valuep
              c::exec-member
@@ -1584,8 +1347,9 @@
              c::value-struct-read-of-value-fix-struct
              c::value-fix-when-valuep
              c::type-of-value-of-value-fix-val
-             compustate-equivp-of-compustate-fix-old-compst
-             compustate-equivp-of-compustate-fix-new-compst
+             stsp-compustate-objectsp
+             stsp-compustate-splitp-of-compustate-fix-old-compst
+             stsp-compustate-splitp-of-compustate-fix-new-compst
              c::compustate-has-static-var-with-type-p-of-compustate-fix-compst
              c::errorp-of-error
              car-cons
@@ -1604,7 +1368,13 @@
              (:e no-duplicatesp-equal)
              (:e equal)
              (:e binary-+)
-             (:e <))
+             (:e <)
+             (:e stsp-mapping->old-memtypes)
+             (:e stsp-mapping->newl-memtypes)
+             (:e stsp-mapping->newr-memtypes)
+             (:e stsp-mapping->old-name)
+             (:e stsp-mapping->newl-name)
+             (:e stsp-mapping->newr-name))
            :prep-lemmas
            ((defruled lemma
               (b* ((old-expr
@@ -1730,8 +1500,8 @@
      the tag of the old structure type and new left structure type,
      and the tag of the new right structure type.")
    (xdoc::p
-    "If everything checks out, we generate
-     the equivalence predicate on the old and new computation states.")
+    "If everything checks out, we generate theorems about the execution of
+     the members of the struct objects.")
    (xdoc::p
     "We also return the mapping of the old and new struct tags and objects,
      in which we put the members of the struct types,
@@ -1758,22 +1528,8 @@
                                    :old-name old-name
                                    :newl-name newl-name
                                    :newr-name newr-name))
-       (compustate-equiv-pred (stsp-compustate-equiv mapping))
-       (exec-congs (stsp-exec-expr-congruences mapping))
-       (exec-old-struct (stsp-exec-struct-thm 'old old-name old-tag))
-       (exec-newl-struct (stsp-exec-struct-thm 'newl newl-name newl-tag))
-       (exec-newr-struct (stsp-exec-struct-thm 'newr newr-name newr-tag))
-       (exec-members (stsp-exec-mem-eq old-memtypes mapping)))
-    (retok mapping
-           (append (list compustate-equiv-pred)
-                   exec-congs
-                   (list exec-old-struct
-                         exec-newl-struct
-                         exec-newr-struct)
-                   exec-members)))
-  :guard-hints
-  (("Goal"
-    :in-theory (enable acl2::true-listp-when-pseudo-event-form-listp-rewrite))))
+       (events (stsp-exec-mem-eq old-memtypes mapping)))
+    (retok mapping events)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1931,11 +1687,12 @@
     "This is similar to @(tsee gen-expr-thm),
      but it relaxes the equality of the initial computation states
      (which is a single @('compst') variable in that function)
-     to equivalent computation states.
+     to computation states related by @(tsee stsp-compustate-splitp).
      We plan to generalize @(tsee gen-expr-thm)
      so that it can be used for STS proof generation as well."))
   (b* ((old (expr-fix old))
        (new (expr-fix new))
+       (mapping (stsp-mapping-fix mapping))
        ((unless (expr-formalp old))
         (raise "Internal error: ~x0 is not in the formalized subset." old)
         (mv '(_) nil 1))
@@ -1967,8 +1724,12 @@
                (c::exec-expr new-expr new-compst new-fenv limit))
               (old-val (c::expr-value->value old-eval))
               (new-val (c::expr-value->value new-eval)))
-           (implies (and (compustate-equivp old-compst new-compst)
-                         ,@(stsp-object-hyps mapping 'old-compst 'new-compst)
+           (implies (and (stsp-compustate-splitp old-compst
+                                                 new-compst
+                                                 ',mapping)
+                         (stsp-compustate-objectsp old-compst
+                                                   new-compst
+                                                   ',mapping)
                          ,@vars-pre
                          (not (c::errorp old-eval)))
                     (and (not (c::errorp new-eval))
@@ -1979,8 +1740,12 @@
                                new-eval
                                (equal old-val new-val)
                                (equal (c::type-of-value old-val) ',ctype)))
-                         (compustate-equivp old-compst1 new-compst1)
-                         ,@(stsp-object-hyps mapping 'old-compst1 'new-compst1)
+                         (stsp-compustate-splitp old-compst1
+                                                 new-compst1
+                                                 ',mapping)
+                         (stsp-compustate-objectsp old-compst1
+                                                   new-compst1
+                                                   ',mapping)
                          ,@vars-post))))
        ((mv thm-name thm-index) (gen-thm-name const-new thm-index))
        (thm-event `(defrule ,thm-name
@@ -2013,11 +1778,12 @@
     "This is similar to @(tsee gen-stmt-thm),
      but it relaxes the equality of the initial computation states
      (which is a single @('compst') variable in that function)
-     to equivalent computation states.
+     to computation states related by @(tsee stsp-compustate-splitp).
      We plan to generalize @(tsee gen-stmt-thm)
      so that it can be used for STS proof generation as well."))
   (b* ((old (stmt-fix old))
        (new (stmt-fix new))
+       (mapping (stsp-mapping-fix mapping))
        ((unless (stmt-formalp old))
         (raise "Internal error: ~x0 is not in the formalized subset." old)
         (mv '(_) nil 1))
@@ -2044,17 +1810,25 @@
                (c::exec-stmt old-stmt old-compst old-fenv limit))
               ((mv new-sval new-compst1)
                (c::exec-stmt new-stmt new-compst new-fenv limit)))
-           (implies (and (compustate-equivp old-compst new-compst)
+           (implies (and (stsp-compustate-splitp old-compst
+                                                 new-compst
+                                                 ',mapping)
                          (> (c::compustate-frames-number old-compst) 0)
-                         ,@(stsp-object-hyps mapping 'old-compst 'new-compst)
+                         (stsp-compustate-objectsp old-compst
+                                                   new-compst
+                                                   ',mapping)
                          ,@vars-pre
                          (not (c::errorp old-sval)))
                     (and (not (c::errorp new-sval))
                          (equal old-sval new-sval)
                          (set::in (c::type-option-of-stmt-value old-sval)
                                   ',ctypes)
-                         (compustate-equivp old-compst1 new-compst1)
-                         ,@(stsp-object-hyps mapping 'old-compst1 'new-compst1)
+                         (stsp-compustate-splitp old-compst1
+                                                 new-compst1
+                                                 ',mapping)
+                         (stsp-compustate-objectsp old-compst1
+                                                   new-compst1
+                                                   ',mapping)
                          ,@vars-post))))
        ((mv thm-name thm-index) (gen-thm-name const-new thm-index))
        (thm-event `(defrule ,thm-name
@@ -2088,11 +1862,12 @@
     "This is similar to @(tsee gen-block-item-thm),
      but it relaxes the equality of the initial computation states
      (which is a single @('compst') variable in that function)
-     to equivalent computation states.
+     to computation states related by @(tsee stsp-compustate-splitp).
      We plan to generalize @(tsee gen-block-item-thm)
      so that it can be used for STS proof generation as well."))
   (b* ((old (block-item-fix old))
        (new (block-item-fix new))
+       (mapping (stsp-mapping-fix mapping))
        ((unless (block-item-formalp old))
         (raise "Internal error: ~x0 is not in the formalized subset." old)
         (mv '(_) nil 1))
@@ -2119,17 +1894,25 @@
                (c::exec-block-item old-item old-compst old-fenv limit))
               ((mv new-sval new-compst1)
                (c::exec-block-item new-item new-compst new-fenv limit)))
-           (implies (and (compustate-equivp old-compst new-compst)
+           (implies (and (stsp-compustate-splitp old-compst
+                                                 new-compst
+                                                 ',mapping)
                          (> (c::compustate-frames-number old-compst) 0)
-                         ,@(stsp-object-hyps mapping 'old-compst 'new-compst)
+                         (stsp-compustate-objectsp old-compst
+                                                   new-compst
+                                                   ',mapping)
                          ,@vars-pre
                          (not (c::errorp old-sval)))
                     (and (not (c::errorp new-sval))
                          (equal old-sval new-sval)
                          (set::in (c::type-option-of-stmt-value old-sval)
                                   ',ctypes)
-                         (compustate-equivp old-compst1 new-compst1)
-                         ,@(stsp-object-hyps mapping 'old-compst1 'new-compst1)
+                         (stsp-compustate-splitp old-compst1
+                                                 new-compst1
+                                                 ',mapping)
+                         (stsp-compustate-objectsp old-compst1
+                                                   new-compst1
+                                                   ',mapping)
                          ,@vars-post))))
        ((mv thm-name thm-index) (gen-thm-name const-new thm-index))
        (thm-event
@@ -2164,11 +1947,12 @@
     "This is similar to @(tsee gen-block-item-list-thm),
      but it relaxes the equality of the initial computation states
      (which is a single @('compst') variable in that function)
-     to equivalent computation states.
+     to computation states related by @(tsee stsp-compustate-splitp).
      We plan to generalize @(tsee gen-block-item-list-thm)
      so that it can be used for STS proof generation as well."))
   (b* ((old (block-item-list-fix old))
        (new (block-item-list-fix new))
+       (mapping (stsp-mapping-fix mapping))
        ((unless (block-item-list-formalp old))
         (raise "Internal error: ~x0 is not in the formalized subset." old)
         (mv '(_) nil 1))
@@ -2194,18 +1978,25 @@
                (c::exec-block-item-list old-items old-compst old-fenv limit))
               ((mv new-sval new-compst1)
                (c::exec-block-item-list new-items new-compst new-fenv limit)))
-           (implies (and (compustate-equivp old-compst new-compst)
+           (implies (and (stsp-compustate-splitp old-compst
+                                                 new-compst
+                                                 ',mapping)
                          (> (c::compustate-frames-number old-compst) 0)
-                         ,@(stsp-object-hyps mapping 'old-compst 'new-compst)
+                         (stsp-compustate-objectsp old-compst
+                                                   new-compst
+                                                   ',mapping)
                          ,@vars-pre
                          (not (c::errorp old-sval)))
                     (and (not (c::errorp new-sval))
                          (equal old-sval new-sval)
                          (set::in (c::type-option-of-stmt-value old-sval)
                                   ',ctypes)
-                         (compustate-equivp old-compst1 new-compst1)
-                         ,@(stsp-object-hyps mapping
-                                             'old-compst1 'new-compst1)))))
+                         (stsp-compustate-splitp old-compst1
+                                                 new-compst1
+                                                 ',mapping)
+                         (stsp-compustate-objectsp old-compst1
+                                                   new-compst1
+                                                   ',mapping)))))
        ((mv thm-name thm-index) (gen-thm-name const-new thm-index))
        (thm-event
         `(defrule ,thm-name
@@ -2266,6 +2057,7 @@
      and we generate a theorem similar to @(tsee xeq-expr-ident)."))
   (b* (((reterr) (irr-gout))
        ((gin gin) gin)
+       (mapping (stsp-mapping-fix mapping))
        ((stsp-mapping mapping) mapping)
        (gout-no-thm (gout-no-thm gin))
        ((when (stsp-same-identp old-ident mapping.old-name))
@@ -2298,10 +2090,14 @@
                  :in-theory '((:e c::ident-fix)
                               (:e c::type-fix)
                               (:e c::expr-ident)
+                              (:e stsp-mapping->old-name)
+                              (:e stsp-mapping->newl-name)
+                              (:e stsp-mapping->newr-name)
                               expr-compustate-vars)
-                 :use (:instance expr-ident-congruence-under-compustate-equivp
+                 :use (:instance expr-ident-congruence-under-compustate-splitp
                                  (var ',cvar)
-                                 (type ',ctype)))))
+                                 (type ',ctype)
+                                 (mapping ',mapping)))))
        ((mv thm-event thm-name thm-index)
         (stsp-gen-expr-thm (expr-ident ident info)
                            (expr-ident ident info)
@@ -2400,6 +2196,7 @@
        (gout-no-thm (gout-no-thm gin))
        (arg1-thm-name (symbol-lfix arg1-thm-name))
        (arg2-thm-name (symbol-lfix arg2-thm-name))
+       (mapping (stsp-mapping-fix mapping))
        ((unless (and arg1-thm-name
                      arg2-thm-name))
         (retok gout-no-thm)))
@@ -2444,12 +2241,13 @@
                                                        (1- limit))))
                                 (limit (1- limit)))
                      (:instance
-                      expr-binary-pure-strict-congruence-under-compustate-equivp
+                      expr-binary-pure-strict-congruence-under-compustate-splitp
                       (op ',cop)
                       (old-arg1 ',old-arg1)
                       (old-arg2 ',old-arg2)
                       (new-arg1 ',new-arg1)
-                      (new-arg2 ',new-arg2))
+                      (new-arg2 ',new-arg2)
+                      (mapping ',mapping))
                      (:instance expr-binary-pure-strict-errors
                                 (op ',cop)
                                 (arg1 ',old-arg1)
@@ -2608,6 +2406,7 @@
        ((mv & old-expr) (ldm-expr expr)) ; ERP must be NIL
        ((mv & new-expr) (ldm-expr expr-new)) ; ERP must be NIL
        (expr-thm-name (symbol-lfix expr-thm-name))
+       (mapping (stsp-mapping-fix mapping))
        ((unless expr-thm-name) (retok gout-no-thm))
        (hints `(("Goal"
                  :in-theory '((:e set::insert)
@@ -2617,9 +2416,10 @@
                  :use ((:instance ,expr-thm-name
                                   (limit (1- limit)))
                        (:instance
-                        stmt-return-value-congruence-under-compustate-equivp
+                        stmt-return-value-congruence-under-compustate-splitp
                         (old-expr ',old-expr)
-                        (new-expr ',new-expr))
+                        (new-expr ',new-expr)
+                        (mapping ',mapping))
                        (:instance stmt-return-errors
                                   (expr ',old-expr)
                                   (compst old-compst)
@@ -2711,6 +2511,7 @@
        ((gin gin) gin)
        (gout-no-thm (gout-no-thm gin))
        (stmt-thm-name (symbol-lfix stmt-thm-name))
+       (mapping (stsp-mapping-fix mapping))
        ((unless stmt-thm-name) (retok gout-no-thm))
        (types (stmt-types stmt))
        ((mv & old-stmt) (ldm-stmt stmt)) ; ERP must be NIL
@@ -2726,10 +2527,11 @@
                    block-item-stmt-compustate-vars)
                  :use ((:instance ,stmt-thm-name (limit (1- limit)))
                        (:instance
-                        block-item-stmt-congruence-under-compustate-equivp
+                        block-item-stmt-congruence-under-compustate-splitp
                         (old-stmt ',old-stmt)
                         (new-stmt ',new-stmt)
-                        (types ',ctypes))
+                        (types ',ctypes)
+                        (mapping ',mapping))
                        (:instance
                         block-item-stmt-errors
                         (stmt ',old-stmt)
@@ -2808,12 +2610,15 @@
      but for STS proof generation."))
   (b* (((reterr) (irr-gout))
        ((gin gin) gin)
+       (mapping (stsp-mapping-fix mapping))
        (items nil)
        (hints
         `(("Goal"
            :in-theory '((:e set::insert)
                         block-item-list-empty-compustate-vars)
-           :use (block-item-list-empty-congruence-under-compustate-equivp))))
+           :use (:instance
+                 block-item-list-empty-congruence-under-compustate-splitp
+                 (mapping ',mapping)))))
        ((mv thm-event thm-name thm-index)
         (stsp-gen-block-item-list-thm items
                                       items
@@ -2867,6 +2672,7 @@
        (items (block-item-list-fix items))
        (item-new (block-item-fix item-new))
        (items-new (block-item-list-fix items-new))
+       (mapping (stsp-mapping-fix mapping))
        (item+items (cons item items))
        (item+items-new (cons item-new items-new))
        (first-types (block-item-types item))
@@ -2899,21 +2705,23 @@
                               ',new-item new-compst new-fenv (1- limit))))
                   (limit (1- limit)))
                  (:instance
-                  block-item-list-cons-first-congruence-under-compustate-equivp
+                  block-item-list-cons-first-congruence-under-compustate-splitp
                   (old-item ',old-item)
                   (old-items ',old-items)
                   (new-item ',new-item)
                   (new-items ',new-items)
                   (first-types ',first-ctypes)
-                  (rest-types ',rest-ctypes))
+                  (rest-types ',rest-ctypes)
+                  (mapping ',mapping))
                  (:instance
-                  block-item-list-cons-rest-congruence-under-compustate-equivp
+                  block-item-list-cons-rest-congruence-under-compustate-splitp
                   (old-item ',old-item)
                   (old-items ',old-items)
                   (new-item ',new-item)
                   (new-items ',new-items)
                   (first-types ',first-ctypes)
-                  (rest-types ',rest-ctypes))
+                  (rest-types ',rest-ctypes)
+                  (mapping ',mapping))
                  (:instance
                   block-item-list-cons-first-errors
                   (item ',old-item)
@@ -3145,6 +2953,7 @@
        (gout-no-thm (gout-no-thm gin))
        ((fundef old-fundef))
        ((fundef new-fundef))
+       (mapping (stsp-mapping-fix mapping))
        ((unless (and (fundef-formalp old-fundef)
                      (fundef-formalp new-fundef)))
         (retok gout-no-thm))
@@ -3254,8 +3063,12 @@
                (c::exec-fun fun (list ,@args) old-compst old-fenv limit))
               ((mv new-val new-compst1)
                (c::exec-fun fun (list ,@args) new-compst new-fenv limit)))
-           (implies (and (compustate-equivp old-compst new-compst)
-                         ,@(stsp-object-hyps mapping 'old-compst 'new-compst)
+           (implies (and (stsp-compustate-splitp old-compst
+                                                 new-compst
+                                                 ',mapping)
+                         (stsp-compustate-objectsp old-compst
+                                                   new-compst
+                                                   ',mapping)
                          ,@arg-types
                          (equal (c::fun-env-lookup fun old-fenv)
                                 (c::fun-info-from-fundef
@@ -3266,7 +3079,9 @@
                          (not (c::errorp old-val)))
                     (and (not (c::errorp new-val))
                          (equal old-val new-val)
-                         (compustate-equivp old-compst1 new-compst1)
+                         (stsp-compustate-splitp old-compst1
+                                                 new-compst1
+                                                 ',mapping)
                          (set::in (c::type-of-value-option old-val)
                                   (mv-nth 1 (ldm-type-set ',types)))))))
        (hints
@@ -3300,8 +3115,15 @@
            :in-theory '(,old-thm-name
                         ,newl-thm-name
                         ,newr-thm-name
-                        compustate-equivp-of-push-frame
-                        compustate-equivp-of-pop-frame
+                        stsp-compustate-splitp-of-push-frame
+                        stsp-compustate-splitp-of-pop-frame
+                        stsp-compustate-objectsp
+                        (:e stsp-mapping->old-tag)
+                        (:e stsp-mapping->newl-tag)
+                        (:e stsp-mapping->newr-tag)
+                        (:e stsp-mapping->old-name)
+                        (:e stsp-mapping->newl-name)
+                        (:e stsp-mapping->newr-name)
                         (:e c::fun-info->body$inline)
                         (:e c::fun-info->params$inline)
                         (:e c::fun-info->result$inline)

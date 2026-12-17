@@ -126,6 +126,30 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define type-array-kind->len? ((kind type-array-kindp))
+  :returns (len? pos-optionp)
+  :short "Length of the arrays of a given kind, if known."
+  :long
+  (xdoc::topstring-p
+   "The length is known only for some @(':const-len') arrays.")
+  (type-array-kind-case kind
+                        :const-len kind.len
+                        :otherwise nil)
+
+  ///
+
+  (defrule type-array-kind->len?-when-const-len
+    (implies (type-array-kind-case kind :const-len)
+             (equal (type-array-kind->len? kind)
+                    (type-array-kind-const-len->len kind))))
+
+  (defrule type-array-kind->len?-when-not-const-len
+    (implies (not (type-array-kind-case kind :const-len))
+             (equal (type-array-kind->len? kind)
+                    nil))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (fty::deftypes type/type-list
   (fty::deftagsum type
     :short "Fixtype of C types [C17:6.2.5]."

@@ -30,7 +30,8 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "This implements the specification in @(see type-validity)."))
+    "This implements the specification in
+     @(see type-completion-and-validity)."))
   :order-subtopics t
   :default-parent t)
 

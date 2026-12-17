@@ -59,7 +59,7 @@
      Thus, the seventh case is what remains
      when the others do not apply.")
    (xdoc::p
-    "In all four cases above,
+    "In all seven cases above,
      the term to which the variable is bound must be single-valued.
      For multi-valued terms, we follow a similar approach for @(tsee mv-let),
      which is used to represent three different things in C:")

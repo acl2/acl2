@@ -115,18 +115,17 @@
   xdoc::*evmac-topic-implementation-item-call*
 
   "@('fn-appconds') is an alist
-   from the recursive functions among @('t'), ..., @('tp')
-   to the names (keywords) of the corresponding applicability conditions."
-
-  "@('prog-const') is the symbol specified by @('const-name').
+   from the recursive functions among @('t1'), ..., @('tp')
+   to the names (keywords) of the corresponding applicability conditions.
    This is @('nil') if @('proofs') is @('nil')."
 
-  "@('wf-thm') is the name of the generated program well-formedness theorem.
-   This is @('nil') if @('proofs') is @('nil')."
+  "@('prog-const') is the symbol specified by @('const-name')."
 
-  "@('fn-thms') is an alist from @('t1'), ..., @('tp')
-   to the names of the generated respective correctness theorems.
-   This is @('nil') if @('proofs') is @('nil')."
+  "@('wf-thm') is the name of the generated program well-formedness theorem."
+
+  "@('fn-thms') is an alist
+   from the functions among @('t1'), ..., @('tp')
+   to the names of the generated respective correctness theorems."
 
   "@('fn-guard') is the name of a locally generated function
    for the guard of @('fn')."

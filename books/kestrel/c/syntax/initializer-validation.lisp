@@ -55,12 +55,7 @@
      Optionally, it may include the end of an index range.
      This supports the GCC extension for designator ranges
      (see @(see designor)).
-     Eventually, we may wish to extend this case
-     to also track the size of the array object.
-     This will be necessary to determine
-     whether we can advance the array-index without reaching the end.
-     Currently, we do not track the length of array @(see types)
-     and so never have this information.")
+     It also includes the length of the array, if known.")
    (xdoc::p
     "The @(':struct') case represents the remaining members of a structure,
      excluding unnamed members [C17:6.7.9/9].
@@ -74,7 +69,7 @@
   ;;   to reflect the case where we could not evaluate
   ;;   the integer constant expression of the designator.
   ;;   At the moment, we use the unknown initializer subobjects in this case.
-  (:array-index ((of type) (index nat) (range? nat-option)))
+  (:array-index ((of type) (index nat) (range? nat-option) (len? pos-option)))
   (:struct ((members type-struni-member-list
                      :reqfix (if (endp members)
                                  (list (irr-type-struni-member))
@@ -170,7 +165,8 @@
      "        :of (make-type-struct"
      "             :uid (uid-local 0 (filepath \"foo.c\"))"
      "             :tag/members (type-struni-tag/members-tagged (ident \"foo_s\")))"
-     "        :index 5)))"))
+     "        :index 5"
+     "        :len? 10)))"))
   (:unknown ())
   (:known ((list initer-subobjects-list)))
   :pred initer-subobjects-stack-p
@@ -328,26 +324,25 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define subobjects-advance ((subobjects initer-subobjects-p))
-  :returns (mv (unknownp booleanp)
-               (subobjects? initer-subobjects-optionp))
+  :returns (subobjects? initer-subobjects-optionp)
   :parents (initer-subobjects)
   :short "Advance the subobjects past the current subobject."
   :long
   (xdoc::topstring
    (xdoc::p
-    "The @('unknownp') return flag indicates
-     whether the remaining subobjects are unknown.
-     If @('unknownp'), then the @('subobjects?') return value is irrelevant.
-     Otherwise, if the @('subobjects?') return is non-@('nil'),
+    "If the result is not @('nil'),
      it represents the remaining subobjects
      after advancing forward one position.
-     Finally, if @('unknownp') and @('subobjects?') are both @('nil'),
-     There are no remaining subobjects.")
+     If it is @('nil'), there are no remaining subobjects.")
    (xdoc::p
-    "When advancing an @(':array-index'),
-     the result is always unknown, as we do not currently have the array size,
-     and therefore cannot determine
-     whether we have reached the end of the array.")
+    "To advance an @(':array-index'),
+     we proceed to the element after the current index,
+     or after the end of the index range if there is one
+     [C17:6.7.9/17].
+     If that is past the end of the array,
+     there are no remaining subobjects.
+     If the length of the array is not known,
+     there is always a next element.")
    (xdoc::p
     "To advance a @(':struct'),
      we proceed to the next member in declaration order [C17:6.7.9/17].
@@ -360,19 +355,25 @@
      Therefore, advancing always leads to no remaining subobjects."))
   (initer-subobjects-case
     subobjects
-    :array-index (mv t nil)
-    :struct (mv nil
-                (if (endp (cdr subobjects.members))
-                    nil
-                  (initer-subobjects-struct (cdr subobjects.members))))
-    :union (mv nil nil)))
+    :array-index (b* ((next (1+ (max subobjects.index
+                                     (or subobjects.range? 0))))
+                      ((when (and subobjects.len?
+                                  (>= next subobjects.len?)))
+                       nil))
+                   (make-initer-subobjects-array-index
+                     :of subobjects.of
+                     :index next
+                     :len? subobjects.len?))
+    :struct (if (endp (cdr subobjects.members))
+                nil
+              (initer-subobjects-struct (cdr subobjects.members)))
+    :union nil))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define subobjects-list-advance ((list initer-subobjects-listp))
   :guard (not (endp list))
-  :returns (mv (unknownp booleanp)
-               (new-list initer-subobjects-listp))
+  :returns (new-list initer-subobjects-listp)
   :parents (initer-subobjects-list)
   :short "Advance a list of subobjects past the current subobject."
   :long
@@ -384,16 +385,14 @@
     This is necessary since the head of the list represents
     some portion of the subobjects
     of the current subobject of the tail's head.")
-  (b* (((mv unknownp subobjects?) (subobjects-advance (first list))))
+  (b* ((subobjects? (subobjects-advance (first list))))
     (cond ((not (mbt (not (endp list))))
-           (mv nil nil))
-          (unknownp
-           (mv t nil))
+           nil)
           (subobjects?
-            (mv nil (cons subobjects?
-                          (initer-subobjects-list-fix (rest list)))))
+            (cons subobjects?
+                  (initer-subobjects-list-fix (rest list))))
           ((endp (rest list))
-           (mv nil nil))
+           nil)
           (t
            (subobjects-list-advance (rest list))))))
 
@@ -406,15 +405,12 @@
   :short "Advance a stack of subobjects past the current subobject."
   :long
   (xdoc::topstring-p
-   "See (tsee subobjects-list-advance).")
+   "See @(tsee subobjects-list-advance).")
   (initer-subobjects-stack-case
     stack
     :unknown (initer-subobjects-stack-fix stack)
-    :known (b* (((mv unknownp new-list)
-                 (subobjects-list-advance stack.list)))
-             (if unknownp
-                 (initer-subobjects-stack-unknown)
-               (initer-subobjects-stack-known new-list)))))
+    :known (initer-subobjects-stack-known
+             (subobjects-list-advance stack.list))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -465,7 +461,8 @@
       :array (retok nil
                     (make-initer-subobjects-array-index
                       :of type.of
-                      :index 0))
+                      :index 0
+                      :len? (type-array-kind->len? type.kind)))
       :unknown (retok t nil)
       :contradiction (retok t nil)
       :otherwise (prog2$ (impossible) (retmsg$ "Internal error."))))

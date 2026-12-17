@@ -118,7 +118,7 @@
      the integer constant must have no suffix
      or a suffix extensible with @('u') or @('U'):
      we incorporate the @('u') or @('U') into the suffix.
-     If the non-digit is @('l') or @('U'),
+     If the non-digit is @('l') or @('L'),
      the integer constant must have no suffix
      or a suffix extensible with @('l') or @('L'):
      we incorporate the @('l') or @('L') into the suffix.
@@ -1575,11 +1575,11 @@
          ((unless (mbt (<= (len lexemes) (1- llen))))
           (reterr :impossible))
          (curr-expr (cond ((plexeme-punctuatorp token "*")
-                           (make-pexpr-add :arg1 prev-expr :arg2 expr))
+                           (make-pexpr-mul :arg1 prev-expr :arg2 expr))
                           ((plexeme-punctuatorp token "/")
-                           (make-pexpr-sub :arg1 prev-expr :arg2 expr))
+                           (make-pexpr-div :arg1 prev-expr :arg2 expr))
                           ((plexeme-punctuatorp token "%")
-                           (make-pexpr-sub :arg1 prev-expr :arg2 expr))
+                           (make-pexpr-rem :arg1 prev-expr :arg2 expr))
                           (t (prog2$ (impossible) (irr-pexpr))))))
       (pparse-multiplicative-expression-rest curr-expr lexemes))
     :measure (two-nats-measure (len lexemes) 0))

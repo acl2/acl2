@@ -113,9 +113,9 @@
       preprocessor. See @(see preprocess-files) for a simlilar utility which
       handles a set of files.")
    (xdoc::p
-     "By default, we pass the @('\"-P\"') flag to the preprocessor to disable
-      linemarkers. This behavior may be overriden by explicitly providing a
-      @(':extra-args') value."))
+     "By default, we pass only the @('\"-E\"') flag to the preprocessor.
+      To suppress linemarkers with GCC or Clang,
+      include @('\"-P\"') in @(':extra-args')."))
   (b* (((reterr) "" (filedata nil) state)
        (filename (canonical-pathname file nil state))
        ((unless (stringp filename))

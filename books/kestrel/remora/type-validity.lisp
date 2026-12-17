@@ -81,7 +81,9 @@
      by lifting atom types to scalar (i.e. zero-ranked) array types,
      our type validity rules are stricter,
      requiring the lifting to be explicit:
-     the explicit lifting is performed by validation.")
+     the explicit lifting is specified as "
+    (xdoc::seetopic "type-completion" "type completion")
+    ".")
    (xdoc::p
     "Since nullary function types stand for their output types,
      we have a rule @('fun0') for nullary function types,
@@ -481,3 +483,21 @@
     :enable (ispace-var-setp-and-type-var-setp-when-type-ok
              typep-when-type-ok
              type-listp-when-types-ok)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled types-ok-of-cons
+  :short "A non-empty list of types is valid exactly when
+          its first type and its remaining types are valid."
+  (equal (types-ok ivars tvars (cons type types))
+         (and (type-ok ivars tvars type)
+              (types-ok ivars tvars types)))
+  :use ((:instance types-ok-proof-validp-when-types-ok
+                   (types (cons type types)))
+        types-ok-cons!)
+  :expand (:free (proof)
+           (types-ok-proof-validp proof ivars tvars (cons type types)))
+  :enable (types-ok-nil-validp
+           types-ok-cons-validp
+           type-ok-when-proof-validp
+           types-ok-when-proof-validp))

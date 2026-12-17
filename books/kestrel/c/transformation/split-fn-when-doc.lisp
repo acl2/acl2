@@ -26,7 +26,8 @@
          the provided trigger pattern. When such a pattern is found, the
          function is split (see @(see split-fn)) and the transformation
          continues looking for further pattern matches. The transformation
-         finishes when no more trigger patterns are found."))
+         finishes when no more trigger patterns are found. The resulting code
+         ensemble is validated."))
     (xdoc::evmac-section-form
       (xdoc::codeblock
         "(split-fn-when const-old"
@@ -40,9 +41,15 @@
        (xdoc::p
          "Specifies the code to be transformed.")
        (xdoc::p
-         "This must be a symbol that names an existing ACL2 constant that
-          contains a code ensemble. This constant could result
-          from @(tsee c$::input-files), or from some other "
+         "This must be a symbol that names an existing ACL2 constant
+          that contains a validated code ensemble,
+          i.e. a value of type @(tsee code-ensemble)
+          whose translation ensemble results from "
+         (xdoc::seetopic "c$::validator" "validation")
+         ", and in particular containing "
+         (xdoc::seetopic "c$::validation-annotations" "validation information")
+         ". This constant could result from @(tsee c$::input-files),
+          or from some other "
          (xdoc::seetopic "transformation-tools" "transformation")
          "."))
      (xdoc::desc

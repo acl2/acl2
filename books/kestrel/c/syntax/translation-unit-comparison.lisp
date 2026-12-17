@@ -121,7 +121,10 @@
                                          item1.if/ifdef/ifndef.name)))
                               (not (macro-lookup name macros)))))
                   ((when (and condp
-                              (not (equal item1.items item2.items))))
+                              (not (compare-trans-item-lists item1.items
+                                                             item2.items
+                                                             macros
+                                                             ienv))))
                    nil)
                   ((mv yes/no donep)
                    (compare-hash-elif-lists item1.elifs
