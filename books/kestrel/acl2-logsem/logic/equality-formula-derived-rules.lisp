@@ -36,16 +36,10 @@
      and from the derived rules in
      @(see propositional-formula-derived-rules).")
    (xdoc::p
-    "As in @(see propositional-formula-derived-rules),
-     each derived rule has a proof tree constructor,
-     with a validity theorem from which the rule is proved;
-     here the validity theorems are proved via the rule set in
-     @(see equality-proof-validp-ruleset).
-     Like the validity theorem of @(tsee theoremp-modus-ponens-list),
-     the one of @(tsee theoremp-eq-cong-call) is an implication.
-     Also as there, some rules have an implication form,
-     named by adding @('-as-thm') to the name of the rule.
-     The documentation of each rule sketches its derivation."))
+    "The validity theorems of the proof tree constructors of these rules
+     (see @(see provability-derived-rules))
+     are proved via the rule set in
+     @(see equality-proof-validp-ruleset)."))
   :order-subtopics t
   :default-parent t)
 
