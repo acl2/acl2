@@ -25,9 +25,13 @@
     "We prove some derived inference rules about equality formulas:
      reflexivity, symmetry, and transitivity;
      some rules that involve non-equalities;
-     and the congruence of equivalence with respect to equality.
+     and the congruences
+     of equivalence with respect to equality
+     and of equality with respect to function calls.
      They are derived from the built-in axioms
-     @(tsee axiom-reflexivity) and @(tsee axiom-equality-for-equal),
+     @(tsee axiom-reflexivity) and @(tsee axiom-equality-for-equal)
+     and from the equality axioms for functions
+     (the conclusions of the defining rule @('equality-func')),
      instantiated via the defining rule @('instantiation'),
      and from the derived rules in
      @(see propositional-formula-derived-rules).")
@@ -37,6 +41,8 @@
      with a validity theorem from which the rule is proved;
      here the validity theorems are proved via the rule set in
      @(see equality-proof-validp-ruleset).
+     Like the validity theorem of @(tsee theoremp-modus-ponens-list),
+     the one of @(tsee theoremp-eq-cong-call) is an implication.
      Also as there, some rules have an implication form,
      named by adding @('-as-thm') to the name of the rule.
      The documentation of each rule sketches its derivation."))
@@ -60,7 +66,9 @@
      which is disabled by default.")
    (xdoc::p
     "The validity theorem of each proof tree constructor
-     is proved via this rule set."))
+     is proved via this rule set,
+     with additional lemmas
+     for the one of @(tsee theoremp-eq-cong-call)."))
 
   (acl2::def-ruleset equality-proof-validp-ruleset
     '(propositional-proof-validp-ruleset
@@ -1039,3 +1047,228 @@
                      (_theorem (form-iff (form-eq term1 term3)
                                          (form-eq term2 term4)))))
     :enable form-setp-and-formp-when-theoremp))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection theoremp-eq-cong-call
+  :short "Congruence of equality with respect to function calls."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This rule corresponds to the equality axioms for functions
+     (see @(tsee axiom-schema-equality-for-functions)),
+     with premises in place of antecedents:
+     the premises are the equalities between
+     the corresponding arguments of two calls of a function,
+     and the conclusion is the equality between the two calls.
+     The arguments are any terms,
+     while the axioms have variables as arguments.")
+   (xdoc::p
+    "The axiom for the function,
+     with the number of arguments as the arity,
+     is the conclusion of the defining rule @('equality-func').
+     The axiom is instantiated so that
+     its antecedents are the premises
+     and its consequent is the conclusion.
+     The antecedents are discharged via @(tsee theoremp-modus-ponens-list).")
+   (xdoc::p
+    "The substitution replaces
+     the variables @('X1'), ..., @('Xn') with
+     the arguments of the call on the left side of the conclusion,
+     and the variables @('Y1'), ..., @('Yn') with
+     the arguments of the call on the right side.
+     It is built via @('lsubst-name-nums-from'),
+     which extends a substitution to replace
+     the variables with a given name
+     followed by consecutive numbers starting from a given one
+     with the terms in a given list.
+     Local lemmas show that the substitution turns the axiom into
+     the implication from the premises to the conclusion.")
+   (xdoc::p
+    "Like the validity theorem of @(tsee theoremp-modus-ponens-list),
+     the one of this rule is an implication."))
+
+  (define lsubst-name-nums-from ((name stringp)
+                                 (first natp)
+                                 (terms lterm-listp)
+                                 (subst lsubstp))
+    :returns (new-subst lsubstp)
+    (cond ((endp terms) (lsubst-fix subst))
+          (t (omap::update
+              (acl2-lsym
+               (str::cat name (str::nat-to-dec-string (nfix first))))
+              (lterm-fix (car terms))
+              (lsubst-name-nums-from name
+                                     (1+ (nfix first))
+                                     (cdr terms)
+                                     subst))))
+    :verify-guards :after-returns)
+
+  (defruledl lterm-list-subst-of-update-of-lower-num
+    (implies (and (lsubstp subst)
+                  (ltermp term)
+                  (natp num)
+                  (natp first)
+                  (< num first))
+             (equal (lterm-list-subst
+                     (omap::update
+                      (acl2-lsym
+                       (string-append name (str::nat-to-dec-string num)))
+                      term
+                      subst)
+                     (lvar-name-nums-from-to name first last))
+                    (lterm-list-subst
+                     subst (lvar-name-nums-from-to name first last))))
+    :induct t
+    :enable (lvar-name-nums-from-to
+             lvar-name-num
+             lterm-list-subst
+             lterm-subst
+             acl2-lsym
+             string-append
+             nfix))
+
+  (defruledl lterm-list-subst-of-update-of-other-name
+    (implies (and (lsubstp subst)
+                  (ltermp term))
+             (equal (lterm-list-subst
+                     (omap::update
+                      (acl2-lsym (string-append "X" str)) term subst)
+                     (lvar-name-nums-from-to "Y" first last))
+                    (lterm-list-subst
+                     subst (lvar-name-nums-from-to "Y" first last))))
+    :induct t
+    :enable (lvar-name-nums-from-to
+             lvar-name-num
+             lterm-list-subst
+             lterm-subst
+             acl2-lsym
+             string-append
+             character-listp))
+
+  (defruledl lterm-list-subst-of-lsubst-name-nums-from
+    (implies (and (natp first)
+                  (natp last)
+                  (equal (+ first (len terms)) (1+ last)))
+             (equal (lterm-list-subst
+                     (lsubst-name-nums-from name first terms subst)
+                     (lvar-name-nums-from-to name first last))
+                    (lterm-list-fix terms)))
+    :induct t
+    :expand (lvar-name-nums-from-to name first last)
+    :enable (lsubst-name-nums-from
+             lvar-name-num
+             lterm-list-subst
+             lterm-subst
+             lterm-list-subst-of-update-of-lower-num
+             len
+             nfix
+             fix))
+
+  (defruledl lterm-list-subst-of-lsubst-name-nums-from-of-other-name
+    (equal (lterm-list-subst
+            (lsubst-name-nums-from "X" first1 terms subst)
+            (lvar-name-nums-from-to "Y" first2 last))
+           (lterm-list-subst subst (lvar-name-nums-from-to "Y" first2 last)))
+    :induct t
+    :enable (lsubst-name-nums-from
+             lterm-list-subst-of-update-of-other-name))
+
+  (defruledl form-subst-of-form-imp-list-of-form-eq-list
+    (equal (form-subst subst
+                       (form-imp-list (form-eq-list terms1 terms2) form))
+           (form-imp-list (form-eq-list (lterm-list-subst subst terms1)
+                                        (lterm-list-subst subst terms2))
+                          (form-subst subst form)))
+    :induct (form-eq-list terms1 terms2)
+    :enable (form-eq-list
+             form-imp-list
+             form-imp
+             form-subst
+             lterm-list-subst))
+
+  (defruledl form-subst-of-axiom-schema-equality-for-functions
+    (implies (equal (len terms1) (len terms2))
+             (equal (form-subst
+                     (lsubst-name-nums-from "X"
+                                            1
+                                            terms1
+                                            (lsubst-name-nums-from "Y"
+                                                                   1
+                                                                   terms2
+                                                                   nil))
+                     (axiom-schema-equality-for-functions f (len terms1)))
+                    (form-imp-list (form-eq-list terms1 terms2)
+                                   (form-eq (lterm-call f terms1)
+                                            (lterm-call f terms2)))))
+    :enable (axiom-schema-equality-for-functions
+             form-subst-of-form-imp-list-of-form-eq-list
+             form-subst
+             lterm-subst
+             lterm-list-subst-of-lsubst-name-nums-from
+             lterm-list-subst-of-lsubst-name-nums-from-of-other-name))
+
+  (define theoremp-proof-eq-cong-call ((axioms form-setp)
+                                       (f lsymp)
+                                       (terms1 lterm-listp)
+                                       (terms2 lterm-listp)
+                                       (proof theoremsp-proofp))
+    :guard (equal (len terms1) (len terms2))
+    :returns (new-proof theoremp-proofp)
+    (b* ((axioms (form-set-fix axioms))
+         (f (lsym-fix f))
+         (terms1 (lterm-list-fix terms1))
+         (terms2 (lterm-list-fix terms2))
+         (n (len terms1))
+         ;; X1 = Y1 ==> ... ==> Xn = Yn ==> f(X1,...,Xn) = f(Y1,...,Yn),
+         ;; by the equality axiom for f:
+         (proof1 (theoremp-proof-equality-func axioms f n))
+         ;; terms1 = terms2 ==> f(terms1) = f(terms2), by instantiation:
+         (proof2 (theoremp-proof-instantiation
+                  axioms
+                  (axiom-schema-equality-for-functions f n)
+                  (lsubst-name-nums-from
+                   "X" 1 terms1 (lsubst-name-nums-from "Y" 1 terms2 nil))
+                  proof1)))
+      ;; f(terms1) = f(terms2), by modus ponens with a list of antecedents:
+      (theoremp-proof-modus-ponens-list
+       axioms
+       (form-eq-list terms1 terms2)
+       (form-eq (lterm-call f terms1) (lterm-call f terms2))
+       proof
+       proof2))
+    ///
+    (defret theoremp-proof-validp-of-theoremp-proof-eq-cong-call
+      (implies (and (equal (len terms1) (len terms2))
+                    (theoremsp-proof-validp proof
+                                            axioms
+                                            (form-eq-list terms1 terms2)))
+               (theoremp-proof-validp new-proof
+                                      axioms
+                                      (form-eq (lterm-call f terms1)
+                                               (lterm-call f terms2))))
+      :hints
+      (("Goal"
+        :in-theory
+        (enable* equality-proof-validp-ruleset
+                 form-subst-of-axiom-schema-equality-for-functions
+                 form-setp-and-form-listp-when-theoremsp-proof-validp)))))
+
+  (defruled theoremp-eq-cong-call
+    (implies (and (equal (len terms1) (len terms2))
+                  (theoremsp axioms (form-eq-list terms1 terms2)))
+             (theoremp axioms (form-eq (lterm-call f terms1)
+                                       (lterm-call f terms2))))
+    :use ((:instance theoremsp-proof-validp-when-theoremsp
+                     (theorems (form-eq-list terms1 terms2)))
+          (:instance theoremp-when-proof-validp
+                     (proof (theoremp-proof-eq-cong-call
+                             axioms
+                             f
+                             terms1
+                             terms2
+                             (theoremsp-proof axioms
+                                              (form-eq-list terms1 terms2))))
+                     (_axioms axioms)
+                     (_theorem (form-eq (lterm-call f terms1)
+                                        (lterm-call f terms2)))))))
