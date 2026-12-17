@@ -430,8 +430,8 @@ extract_clang_tables () {
   for td in $tds; do
     local inc="$work/${td%.td}.inc"
     "$tblgen" -gen-clang-builtins -I "$root" -I "$basic" \
-              "$basic/$td" -o "$inc" 2> "$inc.err" \
-      || die "clang-tblgen failed on $td; see $inc.err"
+              "$basic/$td" -o "$inc" 2> "$inc.tblgen.err" \
+      || die "clang-tblgen failed on $td; see $inc.tblgen.err"
     if grep -q '^#ifdef GET_BUILTIN_INFOS' "$inc"; then
       clang_inc_to_tsv "$inc" "$(clang_td_prefix "$basic/$td" "$basic")" \
         | sed "s|\$|$TAB$td|" \
