@@ -4029,11 +4029,16 @@
          (setf (car *fncall-cache*) nil)
          (ev-fncall-w-guard1-cache-clear)
          (cond ((and *wormholep*
-                     (not (eq wrld (w *the-live-state*))))
+                     (not (eq wrld (w state))))
                 (push-wormhole-undo-formi 'cloaked-set-w! (w *the-live-state*)
                                           nil)))
-         (and (not (f-get-global 'boot-strap-flg *the-live-state*))
+         (and (not (f-get-global 'boot-strap-flg state))
               (invalidate-some-cl-cache-lines flg))
+         (when (eq flg 'retraction)
+; The following is a no-op except during the proof pass of certify-book.
+; During the include-book pass of certify-book we check ttags against what we
+; encountered during the certify-book pass; we do not re-collect them there.
+           (note-ttags-seen-in-discarded-world wrld state))
          (let ((*defattach-fns* nil))
            (cond ((eq flg 'extension)
                   (extend-world1 'current-acl2-world wrld)
@@ -4047,6 +4052,45 @@
                                                  (known-package-alist state))
                   state)
                  (t (f-put-global 'current-package "ACL2" state))))))
+
+(defun note-ttags-seen-in-discarded-world (wrld state)
+
+; When set-w retracts the world, it calls this function which pushes onto that
+; list each member (ttag . book-names) of world global ttags-seen that is
+; removed by the retraction.  The list thus records ttags used in worlds that
+; are discarded, for example after an event fails or upon leaving a wormhole or
+; evaluating a hint; yet raw Lisp code installed using such a ttag may still be
+; in place.  So certify-book records these ttags in the book's certificate; see
+; certify-book-ttags-seen.
+
+  (let* ((certify-book-info (f-get-global 'certify-book-info state))
+         (discarded (and certify-book-info
+                         (access certify-book-info certify-book-info
+                                 :ttags-seen-in-discarded-world))))
+    (cond
+     ((null discarded) state)
+     (t (let ((old-ttags-seen (global-val 'ttags-seen (w state)))
+              (new-ttags-seen (global-val 'ttags-seen wrld)))
+          (cond
+           ((or (equal old-ttags-seen new-ttags-seen) ; usually eq
+                (subsetp-equal old-ttags-seen new-ttags-seen))
+            state)
+           (t (let ((newly-discarded (set-difference-equal old-ttags-seen
+                                                           new-ttags-seen))
+                    (discarded (if (eq discarded :none) nil discarded)))
+                (cond
+                 ((and discarded ; optimization
+                       (subsetp-equal newly-discarded discarded))
+                  state)
+                 (t
+                  (f-put-global 'certify-book-info
+                                (change certify-book-info certify-book-info
+                                        :ttags-seen-in-discarded-world
+                                        (if discarded
+                                            (union-equal newly-discarded
+                                                         discarded)
+                                          newly-discarded))
+                                state)))))))))))
 
 (defun set-w! (wrld state)
 
@@ -4231,6 +4275,7 @@
             pc-ss-alist                ;;; for saves under :instructions hints
             last-step-limit            ;;; propagate step-limit past expansion
             illegal-to-certify-message ;;; needs to persist past expansion
+            certify-book-info          ;;; see note-ttags-seen-in-discarded-world
             splitter-output            ;;; allow user to modify this in a book
             serialize-character        ;;; allow user to modify this in a book
             serialize-character-system ;;; ditto; useful during certification
@@ -18214,29 +18259,32 @@
                          (f-get-global 'deferred-ttag-notes state))
                    state)))))
 
-(defun ttag-allowed-p (ttag ttags active-book-name acc)
+(defun ttag-allowed-p (ttag ttags-allowed active-book-name acc)
 
-; We are executing a defttag event (or more accurately, a table event that
-; could correspond to a defttag event).  We return nil if the ttag is illegal,
-; else t if no update to ttags is required, else a new, more restrictive value
-; for ttags that recognizes the association of ttag with active-book-name.
+; We are executing a defttag event for ttag (or more accurately, a table event
+; that could correspond to a (defttag ttag) event).  We return nil if the ttag
+; is illegal, else t if no update to ttags-allowed is required, else a new,
+; more restrictive value for ttags-allowed that recognizes the association of
+; ttag with active-book-name (as discussed in :DOC defttag, specifically types
+; (1) through (3) of :ttags arguments in the section, "Allowed ttags when
+; certifying and including books").
 
-  (cond ((endp ttags)
+  (cond ((endp ttags-allowed)
          nil)
-        ((eq ttag (car ttags))
+        ((eq ttag (car ttags-allowed))
          (revappend acc
                     (cons (list ttag active-book-name)
-                          (cdr ttags))))
-        ((atom (car ttags))
-         (ttag-allowed-p ttag (cdr ttags) active-book-name
-                         (cons (car ttags) acc)))
-        ((eq ttag (caar ttags))
-         (cond ((or (null (cdar ttags))
-                    (member-equal active-book-name (cdar ttags)))
+                          (cdr ttags-allowed))))
+        ((atom (car ttags-allowed))
+         (ttag-allowed-p ttag (cdr ttags-allowed) active-book-name
+                         (cons (car ttags-allowed) acc)))
+        ((eq ttag (caar ttags-allowed))
+         (cond ((or (null (cdar ttags-allowed))
+                    (member-equal active-book-name (cdar ttags-allowed)))
                 t)
                (t nil)))
-        (t (ttag-allowed-p ttag (cdr ttags) active-book-name
-                           (cons (car ttags) acc)))))
+        (t (ttag-allowed-p ttag (cdr ttags-allowed) active-book-name
+                           (cons (car ttags-allowed) acc)))))
 
 (defun chk-acceptable-ttag1 (val active-book-name ttags-allowed ttags-seen
                                  include-bookp ctx state)

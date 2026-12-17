@@ -2301,8 +2301,8 @@
      The same applies if either input is complete of unknown kind,
      which may have nonconstant length.
      Otherwise both inputs are incomplete, and so must be the composite."))
-  (b* ((x-len? (type-array-kind-case x :const-len x.len :otherwise nil))
-       (y-len? (type-array-kind-case y :const-len y.len :otherwise nil))
+  (b* ((x-len? (type-array-kind->len? x))
+       (y-len? (type-array-kind->len? y))
        ;; Two known lengths that differ are not even compatible.
        ((when (and x-len? y-len? (not (equal x-len? y-len?))))
         nil)

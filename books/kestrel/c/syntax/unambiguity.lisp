@@ -70,7 +70,7 @@
      (which is for most of the tools, except for parser and disambiguator).")
    (xdoc::p
     "We override the boilerplate to return @('t') on
-     GCC attributes, attribute specifiers, and assembler constructs."))
+     GCC attributes and attribute specifiers."))
   :types (exprs/decls/stmts
           type-spec-list
           expr/tyname
@@ -104,9 +104,6 @@
    (dirabsdeclor :dummy-base nil)
    (attrib t)
    (attrib-spec t)
-   (asm-output t)
-   (asm-input t)
-   (asm-stmt t)
    (stmt :for-ambig nil)
    (block-item :ambig nil)
    (amb-expr/tyname nil)
@@ -225,11 +222,6 @@
              (stmt-unambp stmt))
     :enable stmt-unambp)
 
-  (defruled stmt-unambp-when-asm
-    (implies (stmt-case stmt :asm)
-             (stmt-unambp stmt))
-    :expand (stmt-unambp stmt))
-
   (defruled trans-item-unambp-when-line-comment
     (implies (trans-item-case item :line-comment)
              (trans-item-unambp item))
@@ -244,12 +236,6 @@
                   (not (decl-spec-case decl-spec :align)))
              (decl-spec-unambp decl-spec))
     :expand (decl-spec-unambp decl-spec))
-
-  (defruled ext-declon-unambp-when-not-fundef/declon
-    (implies (and (not (ext-declon-case ext-declon :fundef))
-                  (not (ext-declon-case ext-declon :declon)))
-             (ext-declon-unambp ext-declon))
-    :enable ext-declon-unambp)
 
   (defruled trans-item-unambp-when-not-declon/cond
     (implies (and (not (trans-item-case item :declon))
@@ -364,10 +350,8 @@
                     label-unambp-when-name
                     stmt-unambp-when-null-attrib
                     stmt-unambp-when-goto
-                    stmt-unambp-when-asm
                     trans-item-unambp-when-line-comment
                     decl-spec-unambp-when-not-tyspec/align
-                    ext-declon-unambp-when-not-fundef/declon
                     trans-item-unambp-when-not-declon/cond
                     expr-not-sizeof-when-unambp
                     expr-not-alignof-when-unambp

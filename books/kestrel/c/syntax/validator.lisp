@@ -36,7 +36,8 @@
 (local (include-book "std/alists/top" :dir :system))
 (local (include-book "std/basic/nfix" :dir :system))
 
-(local (in-theory (enable* abstract-syntax-unambp-rules)))
+(local (in-theory (enable* abstract-syntax-unambp-rules
+                           abstract-syntax-annop-rules)))
 
 (acl2::controlled-configuration)
 
@@ -718,7 +719,12 @@
            (t (prog2$ (impossible) (retmsg$ ""))))))
        (info (make-iconst-vinfo :type type :value value))
        (new-iconst (change-iconst iconst :info info)))
-    (retok new-iconst type)))
+    (retok new-iconst type))
+  ///
+
+  (defret iconst-annop-of-valid-iconst
+    (implies (not erp)
+             (iconst-annop new-iconst))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1061,7 +1067,12 @@
      :enum (b* (((erp type) (valid-enum-const const.ident vstate)))
              (retok (const-fix const) type))
      :char (b* (((erp type) (valid-cconst const.cconst ienv)))
-             (retok (const-fix const) type)))))
+             (retok (const-fix const) type))))
+  ///
+
+  (defret const-annop-of-valid-const
+    (implies (not erp)
+             (const-annop new-const))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -3003,6 +3014,364 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define valid-init-declor-typedef ((ident identp)
+                                   (type typep)
+                                   (initer? initer-optionp)
+                                   (vstate vstatep))
+  :returns (mv (erp maybe-msgp)
+               (uid uidp)
+               (new-vstate vstatep))
+  :short "Validate the @('typedef') name
+          declared by an initializer declarator."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is used by @(tsee valid-init-declor)
+     when the storage class specifiers declare a @('typedef').
+     The identifier and type are the ones
+     determined by the declarator.")
+   (xdoc::p
+    "There must be no initializer,
+     because we are not declaring an object.
+     We add the @('typedef') to the validation table,
+     and we return its unique identifier.
+     A @('typedef') may be redefined in the same scope
+     assuming the two types are compatible and not variably modified
+     [C17:6.7/3] (the latter of which is inexpressible in our current
+     approximate type system
+     so we conservatively permit redefinition of any compatible types)."))
+  (b* (((reterr) (irr-uid) (irr-vstate))
+       (ienv (vstate->ienv vstate))
+       ((when initer?)
+        (retmsg$ "The typedef name ~x0 ~
+                  has an initializer ~x1."
+                 (ident-fix ident) (initer-option-fix initer?)))
+       ((mv info? currentp) (vstate-lookup-ord ident vstate))
+       ((when (and info?
+                   currentp
+                   (or (not (valid-ord-info-case info? :typedef))
+                       (not (4vl::may
+                             (type-compatible-4p
+                              (valid-ord-info-typedef->def info?)
+                              type
+                              (vstate->completions vstate)
+                              ienv))))))
+        (retmsg$ "The typedef name ~x0 ~
+                  is already declared in the current scope ~
+                  with associated information ~x1."
+                 (ident-fix ident) info?))
+       ((mv uid vstate)
+        (if (and info? currentp (valid-ord-info-case info? :typedef))
+            (mv (valid-ord-info-typedef->uid info?) vstate)
+          (vstate-get-fresh-uid ident (linkage-none) vstate)))
+       (vstate (vstate-add-ord ident
+                               (make-valid-ord-info-typedef
+                                :def type
+                                :uid uid)
+                               vstate)))
+    (retok uid vstate)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define valid-init-declor-objfun ((ident identp)
+                                  (type typep)
+                                  (linkage linkagep)
+                                  (storspecs stor-spec-listp)
+                                  (initer? initer-optionp)
+                                  (vstate vstatep))
+  :returns (mv (erp maybe-msgp)
+               (new-type typep)
+               (defstatus valid-defstatusp)
+               (uid uidp)
+               (new-vstate vstatep))
+  :short "Validate the object or function
+          declared by an initializer declarator."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is used by @(tsee valid-init-declor)
+     when the storage class specifiers do not declare a @('typedef'),
+     before validating the initializer, if any.
+     The identifier and type are the ones determined by the declarator,
+     and the linkage is the one determined by
+     the storage class specifiers (see @(tsee valid-stor-spec-list)).
+     We return the type of the identifier,
+     which may be a composite with the type of a previous declaration;
+     the definition status;
+     the unique identifier;
+     and the validation state with the identifier added.")
+   (xdoc::p
+    "We calculate the definition status for the declaration.
+     If we are declaring a function, the status is undefined,
+     because we do not have a function body here.
+     Otherwise, we are declaring an object.
+     If we are in a block scope,
+     the status is undefined if the object has external linkage
+     (because it refers to some external entity from the block),
+     while it is defined otherwise
+     (because the declaration allocates storage for the object).
+     If we are in a file scope, we follow [C17:6.9.2/1] and [C17:6.9.2/2]:
+     an initializer makes the status defined;
+     otherwise, the presence of @('extern') makes the status undefined
+     and its absence makes the status defined.
+     This is slightly different from what [C17:6.9.2/2] says,
+     which mentions no storage class specifier or @('static'),
+     but it seems clear that this neglects to consider @('_Thread_local');
+     in fact, the wording in the newly released C23 standard is clearer.")
+   (xdoc::p
+    "If the declaration being validated has external linkage,
+     we look up the identifier in the @('externals') map.
+     If we find the identifier has already been declared
+     with external linkage in this translation unit,
+     possibly in an unrelated scope,
+     we check that the types are compatible [C17:6.2.2/2] [C17:6.2.7/2],
+     if the @('strict-types') flag is @('t')
+     (see @(tsee valid-trans-ensemble)).
+     Declarations in different translation units are checked
+     when merging the information from the translation units
+     (see @(tsee valid-trans-ensemble)).
+     We also check that the identifier has not been previously declared
+     in this translation unit with internal linkage [C17:6.2.2/7].
+     If the declaration being validated has internal linkage,
+     we look up the identifier in the @('externals') map
+     and check that no previous declaration of the identifier
+     exists in this translation unit with external linkage [C17:6.2.2/7].")
+   (xdoc::p
+    "We look up the identifier in the validation table.
+     If no information is found in the validation table,
+     we add the identifier to the table.
+     If the current declaration has no linkage,
+     or if the information in the table has no linkage
+     (which includes the case of the information in the table
+     being for a @('typedef') or an enumeration constant),
+     the two must denote different entities,
+     and thus we ensure that the one in the table
+     is not in the same (i.e. current) scope [C17:6.2.1/4] [C17:6.7/3];
+     if the checks pass, we add the identifier to the table.
+     If instead both have internal or external linkage,
+     they must refer to the same entity,
+     and so we ensure that the types are compatible
+     [C17:6.2.7/2] [C17:6.7/4],
+     if the @('strict-types') flag is @('t').
+     If the flag is @('nil'), incompatible types are accepted,
+     and the composite type recorded for the identifier
+     has the contradiction type where they conflict.
+     We also need to check that the linkages are the same,
+     in which case we still add the identifier to the table,
+     to record that it is also declared in the current scope;
+     in this case, it is not clear whether we should suitable combine
+     the old and new definition statuses,
+     but for now we just use the newest.
+     It is an error if the current linkage is internal
+     while the one in the table is external.
+     The situation where the current one is external
+     while the one in the table is internal cannot happen,
+     because as defined in @(tsee valid-stor-spec-list),
+     the current one would ``inherit''
+     the internal linkage from the previous one."))
+  (b* (((reterr) (irr-type) (valid-defstatus-undefined) (irr-uid) (irr-vstate))
+       (linkage (linkage-fix linkage))
+       (ienv (vstate->ienv vstate))
+       (declared-type type)
+       (ext-info? (vstate-lookup-ext ident vstate))
+       ((when (and (linkage-case linkage :external)
+                   ext-info?
+                   (vstate->strict-types vstate)
+                   (not (4vl::may
+                         (type-compatible-4p
+                          (valid-ext-info->type ext-info?)
+                          type
+                          (vstate->completions vstate)
+                          ienv)))))
+        (retmsg$ "The identifier ~x0 with external linkage and type ~x1 ~
+                  was previously declared with incompatible type ~x2."
+                 (ident-fix ident)
+                 (type-fix type)
+                 (valid-ext-info->type ext-info?)))
+       ((when (and (linkage-case linkage :external)
+                   (vstate-has-internalp ident vstate)))
+        (retmsg$ "The identifier ~x0 with external linkage ~
+                  was previously declared with internal linkage ~
+                  in the same translation unit."
+                 (ident-fix ident)))
+       ((when (and (linkage-case linkage :internal)
+                   ext-info?))
+        (retmsg$ "The identifier ~x0 with internal linkage ~
+                  was previously declared with external linkage ~
+                  in the same translation unit."
+                 (ident-fix ident)))
+       ((mv info? currentp) (vstate-lookup-ord ident vstate))
+       ((when (and info?
+                   currentp
+                   (or (valid-ord-info-case info? :typedef)
+                       (valid-ord-info-case info? :enumconst))))
+        (retmsg$ "The identifier ~x0 ~
+                  is already declared in the current scope ~
+                  with associated information ~x1."
+                 (ident-fix ident) info?))
+       (linked-redecl-p
+        (and info?
+             (valid-ord-info-case info? :objfun)
+             (not (linkage-case linkage :none))
+             (not (linkage-case
+                    (valid-ord-info-objfun->linkage info?)
+                    :none))))
+       ((when (and info?
+                   currentp
+                   (valid-ord-info-case info? :objfun)
+                   (not linked-redecl-p)))
+        (retmsg$ "The identifier ~x0 ~
+                  is already declared in the current scope ~
+                  with associated information ~x1."
+                 (ident-fix ident) info?))
+       ((when (and linked-redecl-p
+                   (vstate->strict-types vstate)
+                   (not (4vl::may
+                         (type-compatible-4p
+                          type
+                          (valid-ord-info-objfun->type info?)
+                          (vstate->completions vstate)
+                          ienv)))))
+        (retmsg$ "The identifier ~x0 ~
+                  is declared with type ~x1 ~
+                  after being declared with type ~x2."
+                 (ident-fix ident)
+                 (type-fix type)
+                 (valid-ord-info-objfun->type info?)))
+       ((when (and linked-redecl-p
+                   (linkage-case linkage :internal)
+                   (linkage-case
+                    (valid-ord-info-objfun->linkage info?)
+                    :external)))
+        (retmsg$ "The identifier ~x0 ~
+                  is declared with internal linkage ~
+                  after being declared with external linkage."
+                 (ident-fix ident)))
+       ((when (and linked-redecl-p
+                   (linkage-case linkage :external)
+                   (linkage-case
+                    (valid-ord-info-objfun->linkage info?)
+                    :internal)))
+        (raise "Internal error: ~ the identifier ~x0 ~
+                is declared with external linkage ~
+                after being declared with internal linkage."
+               (ident-fix ident))
+        (retmsg$ ""))
+       ((mv type vstate)
+        (if linked-redecl-p
+            (vstate-make-type-composite
+             type (valid-ord-info-objfun->type info?) vstate)
+          (mv (type-fix type) (vstate-fix vstate))))
+       (defstatus (if (type-case type :function)
+                      (valid-defstatus-undefined)
+                    (if (> (vstate-num-scopes vstate) 1)
+                        (if (linkage-case linkage :external)
+                            (valid-defstatus-undefined)
+                          (valid-defstatus-defined))
+                      (if initer?
+                          (valid-defstatus-defined)
+                        (if (member-equal (stor-spec-extern)
+                                          (stor-spec-list-fix storspecs))
+                            (valid-defstatus-undefined)
+                          (valid-defstatus-tentative))))))
+       ((mv uid vstate)
+        (if (and info? currentp (valid-ord-info-case info? :objfun))
+            (mv (valid-ord-info-objfun->uid info?) vstate)
+          (vstate-get-fresh-uid ident linkage vstate)))
+       (new-info (make-valid-ord-info-objfun
+                  :type type
+                  :linkage linkage
+                  :defstatus defstatus
+                  :uid uid))
+       (update-ext-p
+        (and (linkage-case linkage :external)
+             ext-info?))
+       (vstate (vstate-add-ord ident
+                               new-info
+                               vstate
+                               :update-extp (not update-ext-p)))
+       ((mv ext-type vstate)
+        (if update-ext-p
+            (vstate-make-type-composite
+             (valid-ext-info->type ext-info?) declared-type vstate)
+          (mv (irr-type) vstate)))
+       (vstate
+        (if update-ext-p
+            (vstate-update-ext ident ext-type vstate)
+          vstate)))
+    (retok type defstatus uid vstate))
+  :no-function nil)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define valid-init-declor-complete-array ((ident identp)
+                                          (type typep)
+                                          (linkage linkagep)
+                                          (defstatus valid-defstatusp)
+                                          (uid uidp)
+                                          (initer? initer-optionp)
+                                          (vstate vstatep))
+  :returns (mv (new-type typep)
+               (new-vstate vstatep))
+  :short "Complete the array type of an object
+          declared by an initializer declarator."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is used by @(tsee valid-init-declor)
+     after validating the initializer, if any.
+     The identifier, type, linkage, definition status, and unique identifier
+     are the ones with which the object was added to the validation table
+     (see @(tsee valid-init-declor-objfun)).")
+   (xdoc::p
+    "An array of unknown size has incomplete type while its initializer is
+     being validated.  After successful validation, the initializer
+     completes the array type [C17:6.7.9/22].
+     We record the completed type as having constant length,
+     but we do not yet derive the numerical length from the initializer,
+     so for now we leave the length itself unknown.
+     We replace the incomplete type in the validation table,
+     and we return the completed type.")
+   (xdoc::p
+    "If there is no initializer,
+     or the type is not an array of unknown size,
+     we return the type and validation state unchanged."))
+  (b* (((unless (and initer?
+                     (type-case type :array)
+                     (type-array-kind-case (type-array->kind type)
+                                           :incomplete)))
+        (mv (type-fix type) (vstate-fix vstate)))
+       (linkage (linkage-fix linkage))
+       ;; TODO: Derive the length from the initializer.
+       (type (change-type-array
+              type
+              :kind (make-type-array-kind-const-len :len nil)))
+       (new-info (make-valid-ord-info-objfun
+                  :type type
+                  :linkage linkage
+                  :defstatus defstatus
+                  :uid uid))
+       (ext-info? (vstate-lookup-ext ident vstate))
+       (update-ext-p
+        (and (linkage-case linkage :external)
+             ext-info?))
+       (vstate (vstate-add-ord ident
+                               new-info
+                               vstate
+                               :update-extp (not update-ext-p)))
+       ((mv ext-type vstate)
+        (if update-ext-p
+            (vstate-make-type-composite
+             (valid-ext-info->type ext-info?) type vstate)
+          (mv (irr-type) vstate)))
+       (vstate
+        (if update-ext-p
+            (vstate-update-ext ident ext-type vstate)
+          vstate)))
+    (mv type vstate)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defines valid-exprs/decls/stmts
   :short "Validate expressions, declarations, statements,
           and related artifacts."
@@ -3304,7 +3673,8 @@
                            :type new-type
                            :elems (list (make-desiniter
                                          :designors nil
-                                         :initer (initer-single new-init-expr)))
+                                         :initer (initer-single new-init-expr)
+                                         :info (desiniter-vinfo nil)))
                            :final-comma expr.final-comma
                            :info complit-info)))
                       (retok new-complit
@@ -3361,7 +3731,8 @@
                                       (make-expr-string
                                        :strings (expr-string->strings
                                                  str-expr)
-                                       :info info))))
+                                       :info info))
+                             :info (desiniter-vinfo nil)))
                            :final-comma expr.final-comma
                            :info complit-info)))
                       (retok new-complit
@@ -4913,7 +5284,8 @@
                  :list (make-initer-list
                         :elems (list (make-desiniter
                                       :designors nil
-                                      :initer (initer-single new-expr)))
+                                      :initer (initer-single new-expr)
+                                      :info (desiniter-vinfo nil)))
                         :final-comma initer.final-comma))))
             (retok new-initer (initer-context-fix ctx) types vstate)))
          ((erp successp new-initer new-ctx return-types new-vstate)
@@ -5011,7 +5383,8 @@
                                      (make-expr-string
                                       :strings (expr-string->strings
                                                 str-expr)
-                                      :info info))))
+                                      :info info))
+                            :info (desiniter-vinfo nil)))
                           :final-comma (initer-list->final-comma initer))))
                      (retok t new-initer new-ctx nil (vstate-fix vstate))))
                   ((and (or (type-case target-type :struct)
@@ -5293,6 +5666,9 @@
       "A subscript designator requires an array target type,
        and must have an integer expression [C17:6.7.9/6];
        the result is the element type of the array type.
+       If the length of the array is known,
+       the index must be less than it [C17:6.7.9/6],
+       and so must the end of the index range if there is one.
        A dotted designator requires a struct or union type [C17:6.7.9/7];
        the result is the type of the member of that name."))
     (b* (((reterr)
@@ -5363,6 +5739,18 @@
                              is negative."
                             (designor-fix designor))))
                (retok range-nat?)))
+            ((when (and (const-expr-option-case new-range? :some)
+                        (not range-nat?)))
+             (retok (make-designor-sub :index new-index :range? new-range?)
+                    (initer-subobjects-stack-unknown)
+                    (set::union index-types range?-types)
+                    vstate))
+            (len? (type-array-kind->len? (type-array->kind target-type)))
+            ((when (and len?
+                        (>= (max index-nat? (or range-nat? 0)) len?)))
+             (retmsg$ "The designator ~x0 is outside the array type ~x1."
+                      (designor-fix designor)
+                      (type-fix target-type)))
             (new-subobjects-stack
              (initer-subobjects-stack-case
               subobjects-stack
@@ -5371,7 +5759,8 @@
                       (cons (make-initer-subobjects-array-index
                              :of element-type
                              :index index-nat?
-                             :range? range-nat?)
+                             :range? range-nat?
+                             :len? len?)
                             subobjects-stack.list)))))
          (retok (make-designor-sub :index new-index :range? new-range?)
                 new-subobjects-stack
@@ -7034,14 +7423,8 @@
        and what the linkage and lifetime are.")
      (xdoc::p
       "If the @('typedef') flag is @('t'),
-       there must be no initializer,
-       because we are not declaring an object.
-       In this case, we add the @('typedef') to the validation table.
-       A @('typedef') may be redefined in the same scope
-       assuming the two types are compatible and not variably modified
-       [C17:6.7/3] (the latter of which is inexpressible in our current
-       approximate type system
-       so we conservatively permit redefinition of any compatible types).")
+       we validate the @('typedef') name
+       (see @(tsee valid-init-declor-typedef)).")
      (xdoc::p
       "If the @('typedef') flag is @('nil'),
        the identifier may denote a function or an object.
@@ -7050,89 +7433,17 @@
        because initializers only apply to objects,
        and the type is not void,
        because the type must be complete [C17:6.7.9/3].
-       We validate the initializer if present;
+       We validate the declared object or function,
+       which adds it to the validation table
+       (see @(tsee valid-init-declor-objfun)).
+       Then we validate the initializer if present;
        we pass the type of the identifier,
        so the initializer is checked against that.
        The initializer is validated after
-       the declared identifier is added to the table [C17:6.2.1/7].")
-     (xdoc::p
-      "An array of unknown size has incomplete type while its initializer is
-       being validated.  After successful validation, the initializer
-       completes the array type [C17:6.7.9/22].
-       We record the completed type as having constant length,
-       but we do not yet derive the numerical length from the initializer,
-       so for now we leave the length itself unknown.
-       We replace the incomplete type in the validation table and in the
-       initializer declarator annotation.")
-     (xdoc::p
-      "We calculate the definition status for the declaration.
-       If we are declaring a function, the status is undefined,
-       because we do not have a function body here.
-       Otherwise, we are declaring an object.
-       If we are in a block scope,
-       the status is undefined if the object has external linkage
-       (because it refers to some external entity from the block),
-       while it is defined otherwise
-       (because the declaration allocates storage for the object).
-       If we are in a file scope, we follow [C17:6.9.2/1] and [C17:6.9.2/2]:
-       an initializer makes the status defined;
-       otherwise, the presence of @('extern') makes the status undefined
-       and its absence makes the status defined.
-       This is slightly different from what [C17:6.9.2/2] says,
-       which mentions no storage class specifier or @('static'),
-       but it seems clear that this neglects to consider @('_Thread_local');
-       in fact, the wording in the newly released C23 standard is clearer.")
-     (xdoc::p
-      "If the declaration being validated has external linkage,
-       we look up the identifier in the @('externals') map.
-       If we find the identifier has already been declared
-       with external linkage in this translation unit,
-       possibly in an unrelated scope,
-       we check that the types are compatible [C17:6.2.2/2] [C17:6.2.7/2],
-       if the @('strict-types') flag is @('t')
-       (see @(tsee valid-trans-ensemble)).
-       Declarations in different translation units are checked
-       when merging the information from the translation units
-       (see @(tsee valid-trans-ensemble)).
-       We also check that the identifier has not been previously declared
-       in this translation unit with internal linkage [C17:6.2.2/7].
-       If the declaration being validated has internal linkage,
-       we look up the identifier in the @('externals') map
-       and check that no previous declaration of the identifier
-       exists in this translation unit with external linkage [C17:6.2.2/7].")
-     (xdoc::p
-      "We look up the identifier in the validation table.
-       If no information is found in the validation table,
-       we add the identifier to the table.
-       If the current declaration has no linkage,
-       or if the information in the table has no linkage
-       (which includes the case of the information in the table
-       being for a @('typedef') or an enumeration constant),
-       the two must denote different entities,
-       and thus we ensure that the one in the table
-       is not in the same (i.e. current) scope [C17:6.2.1/4] [C17:6.7/3];
-       if the checks pass, we add the identifier to the table.
-       If instead both have internal or external linkage,
-       they must refer to the same entity,
-       and so we ensure that the types are compatible
-       [C17:6.2.7/2] [C17:6.7/4],
-       if the @('strict-types') flag is @('t').
-       If the flag is @('nil'), incompatible types are accepted,
-       and the composite type recorded for the identifier
-       has the contradiction type where they conflict.
-       We also need to check that the linkages are the same,
-       in which case we still add the identifier to the table,
-       to record that it is also declared in the current scope;
-       in this case, it is not clear whether we should suitable combine
-       the old and new definition statuses,
-       but for now we just use the newest.
-       It is an error if the current linkage is internal
-       while the one in the table is external.
-       The situation where the current one is external
-       while the one in the table is internal cannot happen,
-       because as defined in @(tsee valid-stor-spec-list),
-       the current one would ``inherit''
-       the internal linkage from the previous one.")
+       the declared identifier is added to the table [C17:6.2.1/7].
+       Finally, if the type is an array of unknown size,
+       the initializer completes it
+       (see @(tsee valid-init-declor-complete-array)).")
      (xdoc::p
       "For now we ignore the optional assembler name specifier,
        as well as any attribute specifiers,
@@ -7141,7 +7452,6 @@
        before validating the declarator
        (see @(tsee type-apply-vector-size))."))
     (b* (((reterr) (irr-init-declor) nil (irr-vstate))
-         (ienv (vstate->ienv vstate))
          ((init-declor initdeclor) initdeclor)
          (type (if (attrib-spec-list-has-vector-size-p initdeclor.attribs)
                    (type-apply-vector-size type)
@@ -7151,33 +7461,9 @@
          ((erp typedefp linkage lifetime?)
           (valid-stor-spec-list storspecs ident type nil vstate))
          ((when typedefp)
-          (b* (((when initdeclor.initer?)
-                (retmsg$ "The typedef name ~x0 ~
-                          has an initializer ~x1."
-                         ident initdeclor.initer?))
-               ((mv info? currentp) (vstate-lookup-ord ident vstate))
-               ((when (and info?
-                           currentp
-                           (or (not (valid-ord-info-case info? :typedef))
-                               (not (4vl::may
-                                     (type-compatible-4p
-                                      (valid-ord-info-typedef->def info?)
-                                      type
-                                      (vstate->completions vstate)
-                                      ienv))))))
-                (retmsg$ "The typedef name ~x0 ~
-                          is already declared in the current scope ~
-                          with associated information ~x1."
-                         ident info?))
-               ((mv uid vstate)
-                (if (and info? currentp (valid-ord-info-case info? :typedef))
-                    (mv (valid-ord-info-typedef->uid info?) vstate)
-                  (vstate-get-fresh-uid ident (linkage-none) vstate)))
-               (vstate (vstate-add-ord ident
-                                       (make-valid-ord-info-typedef
-                                        :def type
-                                        :uid uid)
-                                       vstate))
+          (b* (((erp uid vstate)
+                (valid-init-declor-typedef
+                 ident type initdeclor.initer? vstate))
                (anno-info (make-init-declor-vinfo :type type
                                                   :typedefp t
                                                   :uid uid)))
@@ -7195,166 +7481,14 @@
                     which disallows the initializer, ~
                     but the initializer ~x2 is present."
                    ident type initdeclor.initer?))
-         (declared-type type)
-         (ext-info? (vstate-lookup-ext ident vstate))
-         ((when (and (linkage-case linkage :external)
-                     ext-info?
-                     (vstate->strict-types vstate)
-                     (not (4vl::may
-                           (type-compatible-4p
-                            (valid-ext-info->type ext-info?)
-                            type
-                            (vstate->completions vstate)
-                            ienv)))))
-          (retmsg$ "The identifier ~x0 with external linkage and type ~x1 ~
-                    was previously declared with incompatible type ~x2."
-                   ident
-                   type
-                   (valid-ext-info->type ext-info?)))
-         ((when (and (linkage-case linkage :external)
-                     (vstate-has-internalp ident vstate)))
-          (retmsg$ "The identifier ~x0 with external linkage ~
-                    was previously declared with internal linkage ~
-                    in the same translation unit."
-                   ident))
-         ((when (and (linkage-case linkage :internal)
-                     ext-info?))
-          (retmsg$ "The identifier ~x0 with internal linkage ~
-                    was previously declared with external linkage ~
-                    in the same translation unit."
-                   ident))
-         ((mv info? currentp) (vstate-lookup-ord ident vstate))
-         ((when (and info?
-                     currentp
-                     (or (valid-ord-info-case info? :typedef)
-                         (valid-ord-info-case info? :enumconst))))
-          (retmsg$ "The identifier ~x0 ~
-                    is already declared in the current scope ~
-                    with associated information ~x1."
-                   ident info?))
-         (linked-redecl-p
-          (and info?
-               (valid-ord-info-case info? :objfun)
-               (not (linkage-case linkage :none))
-               (not (linkage-case
-                      (valid-ord-info-objfun->linkage info?)
-                      :none))))
-         ((when (and info?
-                     currentp
-                     (valid-ord-info-case info? :objfun)
-                     (not linked-redecl-p)))
-          (retmsg$ "The identifier ~x0 ~
-                    is already declared in the current scope ~
-                    with associated information ~x1."
-                   ident info?))
-         ((when (and linked-redecl-p
-                     (vstate->strict-types vstate)
-                     (not (4vl::may
-                           (type-compatible-4p
-                            type
-                            (valid-ord-info-objfun->type info?)
-                            (vstate->completions vstate)
-                            ienv)))))
-          (retmsg$ "The identifier ~x0 ~
-                    is declared with type ~x1 ~
-                    after being declared with type ~x2."
-                   ident type (valid-ord-info-objfun->type info?)))
-         ((when (and linked-redecl-p
-                     (linkage-case linkage :internal)
-                     (linkage-case
-                      (valid-ord-info-objfun->linkage info?)
-                      :external)))
-          (retmsg$ "The identifier ~x0 ~
-                    is declared with internal linkage ~
-                    after being declared with external linkage."
-                   ident))
-         ((when (and linked-redecl-p
-                     (linkage-case linkage :external)
-                     (linkage-case
-                      (valid-ord-info-objfun->linkage info?)
-                      :internal)))
-          (raise "Internal error: ~ the identifier ~x0 ~
-                  is declared with external linkage ~
-                  after being declared with internal linkage."
-                 ident)
-          (retmsg$ ""))
-         ((mv type vstate)
-          (if linked-redecl-p
-              (vstate-make-type-composite
-               type (valid-ord-info-objfun->type info?) vstate)
-            (mv (type-fix type) (vstate-fix vstate))))
-         (complete-array-after-initer-p
-          (and initdeclor.initer?
-               (type-case type :array)
-               (type-array-kind-case (type-array->kind type) :incomplete)))
-         (defstatus (if (type-case type :function)
-                        (valid-defstatus-undefined)
-                      (if (> (vstate-num-scopes vstate) 1)
-                          (if (linkage-case linkage :external)
-                              (valid-defstatus-undefined)
-                            (valid-defstatus-defined))
-                        (if initdeclor.initer?
-                            (valid-defstatus-defined)
-                          (if (member-equal (stor-spec-extern)
-                                            (stor-spec-list-fix storspecs))
-                              (valid-defstatus-undefined)
-                            (valid-defstatus-tentative))))))
-         ((mv uid vstate)
-          (if (and info? currentp (valid-ord-info-case info? :objfun))
-              (mv (valid-ord-info-objfun->uid info?) vstate)
-            (vstate-get-fresh-uid ident linkage vstate)))
-         (new-info (make-valid-ord-info-objfun
-                    :type type
-                    :linkage linkage
-                    :defstatus defstatus
-                    :uid uid))
-         (update-ext-p
-          (and (linkage-case linkage :external)
-               ext-info?))
-         (vstate (vstate-add-ord ident
-                                 new-info
-                                 vstate
-                                 :update-extp (not update-ext-p)))
-         ((mv ext-type vstate)
-          (if update-ext-p
-              (vstate-make-type-composite
-               (valid-ext-info->type ext-info?) declared-type vstate)
-            (mv (irr-type) vstate)))
-         (vstate
-          (if update-ext-p
-              (vstate-update-ext ident ext-type vstate)
-            vstate))
+         ((erp type defstatus uid vstate)
+          (valid-init-declor-objfun
+           ident type linkage storspecs initdeclor.initer? vstate))
          ((erp new-initer? more-types vstate)
           (valid-initer-option initdeclor.initer? type lifetime? vstate))
          ((mv type vstate)
-          (if complete-array-after-initer-p
-              (b* (;; TODO: Derive the length from the initializer.
-                   (type
-                    (change-type-array
-                     type
-                     :kind (make-type-array-kind-const-len :len nil)))
-                   (new-info
-                    (change-valid-ord-info-objfun new-info :type type))
-                   (ext-info? (vstate-lookup-ext ident vstate))
-                   (update-ext-p
-                    (and (linkage-case linkage :external)
-                         ext-info?))
-                   (vstate (vstate-add-ord ident
-                                           new-info
-                                           vstate
-                                           :update-extp
-                                           (not update-ext-p)))
-                   ((mv ext-type vstate)
-                    (if update-ext-p
-                        (vstate-make-type-composite
-                         (valid-ext-info->type ext-info?) type vstate)
-                      (mv (irr-type) vstate)))
-                   (vstate
-                    (if update-ext-p
-                        (vstate-update-ext ident ext-type vstate)
-                      vstate)))
-                (mv type vstate))
-            (mv type vstate)))
+          (valid-init-declor-complete-array
+           ident type linkage defstatus uid initdeclor.initer? vstate))
          (anno-info (make-init-declor-vinfo :type type
                                             :typedefp nil
                                             :uid uid)))
@@ -7365,7 +7499,6 @@
                                :info anno-info)
              (set::union types more-types)
              vstate))
-    :no-function nil
     :measure (acl2::two-nats-measure (init-declor-count initdeclor) 0))
 
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -7549,6 +7682,122 @@
 
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+  (define valid-asm-output ((output asm-outputp) (vstate vstatep))
+    :guard (asm-output-unambp output)
+    :returns (mv (erp maybe-msgp)
+                 (new-output asm-outputp)
+                 (return-types type-setp)
+                 (new-vstate vstatep))
+    :parents (validator valid-exprs/decls/stmts)
+    :short "Validate an assembler output operand."
+    :long
+    (xdoc::topstring-p
+     "We validate the expression.
+      For now we do not check that it is an lvalue,
+      nor anything about the constraint.")
+    (b* (((reterr) (irr-asm-output) nil (irr-vstate))
+         ((asm-output output) output)
+         ((erp new-lvalue & return-types vstate)
+          (valid-expr output.lvalue vstate)))
+      (retok (change-asm-output output :lvalue new-lvalue)
+             return-types
+             vstate))
+    :measure (acl2::two-nats-measure (asm-output-count output) 0))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (define valid-asm-output-list ((outputs asm-output-listp)
+                                 (vstate vstatep))
+    :guard (asm-output-list-unambp outputs)
+    :returns (mv (erp maybe-msgp)
+                 (new-outputs asm-output-listp)
+                 (return-types type-setp)
+                 (new-vstate vstatep))
+    :parents (validator valid-exprs/decls/stmts)
+    :short "Validate a list of assembler output operands."
+    (b* (((reterr) nil nil (irr-vstate))
+         ((when (endp outputs)) (retok nil nil (vstate-fix vstate)))
+         ((erp new-output return-types vstate)
+          (valid-asm-output (car outputs) vstate))
+         ((erp new-outputs more-return-types vstate)
+          (valid-asm-output-list (cdr outputs) vstate)))
+      (retok (cons new-output new-outputs)
+             (set::union return-types more-return-types)
+             vstate))
+    :measure (acl2::two-nats-measure (asm-output-list-count outputs) 0))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (define valid-asm-input ((input asm-inputp) (vstate vstatep))
+    :guard (asm-input-unambp input)
+    :returns (mv (erp maybe-msgp)
+                 (new-input asm-inputp)
+                 (return-types type-setp)
+                 (new-vstate vstatep))
+    :parents (validator valid-exprs/decls/stmts)
+    :short "Validate an assembler input operand."
+    :long
+    (xdoc::topstring-p
+     "We validate the expression.
+      For now we do not check anything about the constraint.")
+    (b* (((reterr) (irr-asm-input) nil (irr-vstate))
+         ((asm-input input) input)
+         ((erp new-rvalue & return-types vstate)
+          (valid-expr input.rvalue vstate)))
+      (retok (change-asm-input input :rvalue new-rvalue)
+             return-types
+             vstate))
+    :measure (acl2::two-nats-measure (asm-input-count input) 0))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (define valid-asm-input-list ((inputs asm-input-listp) (vstate vstatep))
+    :guard (asm-input-list-unambp inputs)
+    :returns (mv (erp maybe-msgp)
+                 (new-inputs asm-input-listp)
+                 (return-types type-setp)
+                 (new-vstate vstatep))
+    :parents (validator valid-exprs/decls/stmts)
+    :short "Validate a list of assembler input operands."
+    (b* (((reterr) nil nil (irr-vstate))
+         ((when (endp inputs)) (retok nil nil (vstate-fix vstate)))
+         ((erp new-input return-types vstate)
+          (valid-asm-input (car inputs) vstate))
+         ((erp new-inputs more-return-types vstate)
+          (valid-asm-input-list (cdr inputs) vstate)))
+      (retok (cons new-input new-inputs)
+             (set::union return-types more-return-types)
+             vstate))
+    :measure (acl2::two-nats-measure (asm-input-list-count inputs) 0))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (define valid-asm-stmt ((asm asm-stmtp) (vstate vstatep))
+    :guard (asm-stmt-unambp asm)
+    :returns (mv (erp maybe-msgp)
+                 (new-asm asm-stmtp)
+                 (return-types type-setp)
+                 (new-vstate vstatep))
+    :parents (validator valid-exprs/decls/stmts)
+    :short "Validate an assembler statement."
+    :long
+    (xdoc::topstring-p
+     "We validate the output and input operands.
+      For now we do not check anything about
+      the template, the clobbers, or the labels.")
+    (b* (((reterr) (irr-asm-stmt) nil (irr-vstate))
+         ((asm-stmt asm) asm)
+         ((erp new-outputs return-types vstate)
+          (valid-asm-output-list asm.outputs vstate))
+         ((erp new-inputs more-return-types vstate)
+          (valid-asm-input-list asm.inputs vstate)))
+      (retok (change-asm-stmt asm :outputs new-outputs :inputs new-inputs)
+             (set::union return-types more-return-types)
+             vstate))
+    :measure (acl2::two-nats-measure (asm-stmt-count asm) 0))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
   (define valid-stmt ((stmt stmtp) (vstate vstatep))
     :guard (stmt-unambp stmt)
     :returns (mv (erp maybe-msgp)
@@ -7641,7 +7890,7 @@
        We check the constraints on occurrences [C17:6.8.6.4/1]
        in the validation function for function definitions.")
      (xdoc::p
-      "For now we do not check any constraints on assembler statements."))
+      "An assembler statement is validated by @(tsee valid-asm-stmt)."))
     (b* (((reterr) (irr-stmt) nil nil (irr-vstate)))
       (stmt-case
        stmt
@@ -7850,7 +8099,8 @@
                 nil
                 vstate))
        :asm
-       (retok (stmt-asm stmt.stmt) nil nil (vstate-fix vstate))))
+       (b* (((erp new-asm types vstate) (valid-asm-stmt stmt.stmt vstate)))
+         (retok (stmt-asm new-asm) types nil vstate))))
     :measure (acl2::two-nats-measure (stmt-count stmt) 0))
 
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -8260,6 +8510,31 @@
                (label-unambp new-label))
       :hyp (label-unambp label)
       :fn valid-label)
+    (defret asm-output-unambp-of-valid-asm-output
+      (implies (not erp)
+               (asm-output-unambp new-output))
+      :hyp (asm-output-unambp output)
+      :fn valid-asm-output)
+    (defret asm-output-list-unambp-of-valid-asm-output-list
+      (implies (not erp)
+               (asm-output-list-unambp new-outputs))
+      :hyp (asm-output-list-unambp outputs)
+      :fn valid-asm-output-list)
+    (defret asm-input-unambp-of-valid-asm-input
+      (implies (not erp)
+               (asm-input-unambp new-input))
+      :hyp (asm-input-unambp input)
+      :fn valid-asm-input)
+    (defret asm-input-list-unambp-of-valid-asm-input-list
+      (implies (not erp)
+               (asm-input-list-unambp new-inputs))
+      :hyp (asm-input-list-unambp inputs)
+      :fn valid-asm-input-list)
+    (defret asm-stmt-unambp-of-valid-asm-stmt
+      (implies (not erp)
+               (asm-stmt-unambp new-asm))
+      :hyp (asm-stmt-unambp asm)
+      :fn valid-asm-stmt)
     (defret stmt-unambp-of-valid-stmt
       (implies (not erp)
                (stmt-unambp new-stmt))
@@ -8283,6 +8558,301 @@
     ;; These hints only enable VALID-DECL-SPEC-LIST
     ;; in the cases involving that function.
     ;; Without this, the proof seems to hang, or at least take a very long time.
+    :hints
+    (("Goal" :in-theory (disable valid-decl-spec-list))
+     (cond ((acl2::occur-lst '(acl2::flag-is 'valid-decl-spec-list) clause)
+            '(:in-theory (enable valid-decl-spec-list)))
+           ((acl2::occur-lst '(acl2::flag-is 'valid-initer) clause)
+            '(:expand ((valid-initer initer ctx lifetime vstate steps))))
+           ((acl2::occur-lst '(acl2::flag-is 'valid-dirdeclor) clause)
+            '(:expand ((valid-dirdeclor dirdeclor fundef-params-p type vstate)
+                       (valid-dirdeclor dirdeclor nil type vstate)
+                       (valid-dirdeclor dirdeclor t type vstate))))
+           ((acl2::occur-lst '(acl2::flag-is 'valid-dirabsdeclor) clause)
+            '(:expand ((valid-dirabsdeclor dirabsdeclor type vstate))))
+           ((acl2::occur-lst '(acl2::flag-is 'valid-declon) clause)
+            '(:expand ((valid-declon declon vstate))))
+           (t nil))))
+
+  (defret-mutual valid-exprs/decls/stmts
+    (defret expr-annop-of-valid-expr
+      (implies (not erp)
+               (expr-annop new-expr))
+      :hyp (expr-unambp expr)
+      :fn valid-expr)
+    (defret expr-list-annop-of-valid-expr-list
+      (implies (not erp)
+               (expr-list-annop new-exprs))
+      :hyp (expr-list-unambp exprs)
+      :fn valid-expr-list)
+    (defret expr-option-annop-of-valid-expr-option
+      (implies (not erp)
+               (expr-option-annop new-expr?))
+      :hyp (expr-option-unambp expr?)
+      :fn valid-expr-option)
+    (defret const-expr-annop-of-valid-const-expr
+      (implies (not erp)
+               (const-expr-annop new-cexpr))
+      :hyp (const-expr-unambp cexpr)
+      :fn valid-const-expr)
+    (defret const-expr-option-annop-of-valid-const-expr-option
+      (implies (not erp)
+               (const-expr-option-annop new-cexpr?))
+      :hyp (const-expr-option-unambp cexpr?)
+      :fn valid-const-expr-option)
+    (defret genassoc-annop-of-valid-genassoc
+      (implies (not erp)
+               (genassoc-annop new-genassoc))
+      :hyp (genassoc-unambp genassoc)
+      :fn valid-genassoc)
+    (defret genassoc-list-annop-of-valid-genassoc-list
+      (implies (not erp)
+               (genassoc-list-annop new-genassocs))
+      :hyp (genassoc-list-unambp genassocs)
+      :fn valid-genassoc-list)
+    (defret member-designor-annop-of-valid-member-designor
+      (implies (not erp)
+               (member-designor-annop new-memdesign))
+      :hyp (member-designor-unambp memdesign)
+      :fn valid-member-designor)
+    (defret type-spec-annop-of-valid-type-spec
+      (implies (not erp)
+               (type-spec-annop new-tyspec))
+      :hyp (and (type-spec-unambp tyspec)
+                (type-spec-list-unambp tyspecs))
+      :fn valid-type-spec)
+    (defret spec/qual-annop-of-valid-spec/qual
+      (implies (not erp)
+               (spec/qual-annop new-specqual))
+      :hyp (and (spec/qual-unambp specqual)
+                (type-spec-list-unambp tyspecs))
+      :fn valid-spec/qual)
+    (defret spec/qual-list-annop-of-valid-spec/qual-list
+      (implies (not erp)
+               (spec/qual-list-annop new-specquals))
+      :hyp (and (spec/qual-list-unambp specquals)
+                (type-spec-list-unambp tyspecs))
+      :fn valid-spec/qual-list)
+    (defret align-spec-annop-of-valid-align-spec
+      (implies (not erp)
+               (align-spec-annop new-align))
+      :hyp (align-spec-unambp align)
+      :fn valid-align-spec)
+    (defret decl-spec-annop-of-valid-decl-spec
+      (implies (not erp)
+               (decl-spec-annop new-declspec))
+      :hyp (and (decl-spec-unambp declspec)
+                (type-spec-list-unambp tyspecs))
+      :fn valid-decl-spec)
+    (defret decl-spec-list-annop-of-valid-decl-spec-list
+      (implies (not erp)
+               (decl-spec-list-annop new-declspecs))
+      :hyp (and (decl-spec-list-unambp declspecs)
+                (type-spec-list-unambp tyspecs))
+      :fn valid-decl-spec-list)
+    (defret initer-annop-of-valid-initer
+      (implies (not erp)
+               (initer-annop new-initer))
+      :hyp (initer-unambp initer)
+      :fn valid-initer)
+    (defret initer-option-annop-of-valid-initer-option
+      (implies (not erp)
+               (initer-option-annop new-initer?))
+      :hyp (initer-option-unambp initer?)
+      :fn valid-initer-option)
+    (defret desiniter-annop-of-valid-desiniter
+      (implies (not erp)
+               (desiniter-annop new-desiniter))
+      :hyp (desiniter-unambp desiniter)
+      :fn valid-desiniter)
+    (defret desiniter-list-annop-of-valid-desiniter-list
+      (implies (not erp)
+               (desiniter-list-annop new-desiniters))
+      :hyp (desiniter-list-unambp desiniters)
+      :fn valid-desiniter-list)
+    (defret designor-annop-of-valid-designor
+      (implies (not erp)
+               (designor-annop new-designor))
+      :hyp (designor-unambp designor)
+      :fn valid-designor)
+    (defret designor-list-annop-of-valid-designor-list
+      (implies (not erp)
+               (designor-list-annop new-designors))
+      :hyp (designor-list-unambp designors)
+      :fn valid-designor-list)
+    (defret declor-annop-of-valid-declor
+      (implies (not erp)
+               (declor-annop new-declor))
+      :hyp (declor-unambp declor)
+      :fn valid-declor)
+    (defret declor-option-annop-of-valid-declor-option
+      (implies (not erp)
+               (declor-option-annop new-declor?))
+      :hyp (declor-option-unambp declor?)
+      :fn valid-declor-option)
+    (defret dirdeclor-annop-of-valid-dirdeclor
+      (implies (not erp)
+               (dirdeclor-annop new-dirdeclor))
+      :hyp (dirdeclor-unambp dirdeclor)
+      :fn valid-dirdeclor)
+    (defret absdeclor-annop-of-valid-absdeclor
+      (implies (not erp)
+               (absdeclor-annop new-absdeclor))
+      :hyp (absdeclor-unambp absdeclor)
+      :fn valid-absdeclor)
+    (defret absdeclor-option-annop-of-valid-absdeclor-option
+      (implies (not erp)
+               (absdeclor-option-annop new-absdeclor?))
+      :hyp (absdeclor-option-unambp absdeclor?)
+      :fn valid-absdeclor-option)
+    (defret dirabsdeclor-annop-of-valid-dirabsdeclor
+      (implies (not erp)
+               (dirabsdeclor-annop new-dirabsdeclor))
+      :hyp (dirabsdeclor-unambp dirabsdeclor)
+      :fn valid-dirabsdeclor)
+    (defret dirabsdeclor-option-annop-of-valid-dirabsdeclor-option
+      (implies (not erp)
+               (dirabsdeclor-option-annop new-dirabsdeclor?))
+      :hyp (dirabsdeclor-option-unambp dirabsdeclor?)
+      :fn valid-dirabsdeclor-option)
+    (defret param-declon-annop-of-valid-param-declon
+      (implies (not erp)
+               (param-declon-annop new-paramdecl))
+      :hyp (param-declon-unambp paramdecl)
+      :fn valid-param-declon)
+    (defret param-declon-list-annop-of-valid-param-declon-list
+      (implies (not erp)
+               (param-declon-list-annop new-paramdecls))
+      :hyp (param-declon-list-unambp paramdecls)
+      :fn valid-param-declon-list)
+    (defret param-declor-annop-of-valid-param-declor
+      (implies (not erp)
+               (param-declor-annop new-paramdeclor))
+      :hyp (param-declor-unambp paramdeclor)
+      :fn valid-param-declor)
+    (defret tyname-annop-of-valid-tyname
+      (implies (not erp)
+               (tyname-annop new-tyname))
+      :hyp (tyname-unambp tyname)
+      :fn valid-tyname)
+    (defret struni-spec-annop-of-valid-struni-spec
+      (implies (not erp)
+               (struni-spec-annop new-struni-spec))
+      :hyp (struni-spec-unambp struni-spec)
+      :fn valid-struni-spec)
+    (defret struct-declon-annop-of-valid-struct-declon
+      (implies (not erp)
+               (struct-declon-annop new-structdeclon))
+      :hyp (struct-declon-unambp structdeclon)
+      :fn valid-struct-declon)
+    (defret struct-declon-list-annop-of-valid-struct-declon-list
+      (implies (not erp)
+               (struct-declon-list-annop new-structdeclons))
+      :hyp (struct-declon-list-unambp structdeclons)
+      :fn valid-struct-declon-list)
+    (defret struct-declor-annop-of-valid-struct-declor
+      (implies (not erp)
+               (struct-declor-annop new-structdeclor))
+      :hyp (struct-declor-unambp structdeclor)
+      :fn valid-struct-declor)
+    (defret struct-declor-list-annop-of-valid-struct-declor-list
+      (implies (not erp)
+               (struct-declor-list-annop new-structdeclors))
+      :hyp (struct-declor-list-unambp structdeclors)
+      :fn valid-struct-declor-list)
+    (defret enum-spec-annop-of-valid-enum-spec
+      (implies (not erp)
+               (enum-spec-annop new-enumspec))
+      :hyp (enum-spec-unambp enumspec)
+      :fn valid-enum-spec)
+    (defret enumer-annop-of-valid-enumer
+      (implies (not erp)
+               (enumer-annop new-enumer))
+      :hyp (enumer-unambp enumer)
+      :fn valid-enumer)
+    (defret enumer-list-annop-of-valid-enumer-list
+      (implies (not erp)
+               (enumer-list-annop new-enumers))
+      :hyp (enumer-list-unambp enumers)
+      :fn valid-enumer-list)
+    (defret statassert-annop-of-valid-statassert
+      (implies (not erp)
+               (statassert-annop new-statassert))
+      :hyp (statassert-unambp statassert)
+      :fn valid-statassert)
+    (defret init-declor-annop-of-valid-init-declor
+      (implies (not erp)
+               (init-declor-annop new-initdeclor))
+      :hyp (init-declor-unambp initdeclor)
+      :fn valid-init-declor
+      :hints
+      ('(:expand ((valid-init-declor initdeclor type storspecs vstate)))))
+    (defret init-declor-list-annop-of-valid-init-declor-list
+      (implies (not erp)
+               (init-declor-list-annop new-initdeclors))
+      :hyp (init-declor-list-unambp initdeclors)
+      :fn valid-init-declor-list)
+    (defret declon-annop-of-valid-declon
+      (implies (not erp)
+               (declon-annop new-declon))
+      :hyp (declon-unambp declon)
+      :fn valid-declon)
+    (defret declon-list-annop-of-valid-declon-list
+      (implies (not erp)
+               (declon-list-annop new-declons))
+      :hyp (declon-list-unambp declons)
+      :fn valid-declon-list)
+    (defret label-annop-of-valid-label
+      (implies (not erp)
+               (label-annop new-label))
+      :hyp (label-unambp label)
+      :fn valid-label)
+    (defret asm-output-annop-of-valid-asm-output
+      (implies (not erp)
+               (asm-output-annop new-output))
+      :hyp (asm-output-unambp output)
+      :fn valid-asm-output)
+    (defret asm-output-list-annop-of-valid-asm-output-list
+      (implies (not erp)
+               (asm-output-list-annop new-outputs))
+      :hyp (asm-output-list-unambp outputs)
+      :fn valid-asm-output-list)
+    (defret asm-input-annop-of-valid-asm-input
+      (implies (not erp)
+               (asm-input-annop new-input))
+      :hyp (asm-input-unambp input)
+      :fn valid-asm-input)
+    (defret asm-input-list-annop-of-valid-asm-input-list
+      (implies (not erp)
+               (asm-input-list-annop new-inputs))
+      :hyp (asm-input-list-unambp inputs)
+      :fn valid-asm-input-list)
+    (defret asm-stmt-annop-of-valid-asm-stmt
+      (implies (not erp)
+               (asm-stmt-annop new-asm))
+      :hyp (asm-stmt-unambp asm)
+      :fn valid-asm-stmt)
+    (defret stmt-annop-of-valid-stmt
+      (implies (not erp)
+               (stmt-annop new-stmt))
+      :hyp (stmt-unambp stmt)
+      :fn valid-stmt)
+    (defret comp-stmt-annop-of-valid-comp-stmt
+      (implies (not erp)
+               (comp-stmt-annop new-cstmt))
+      :hyp (comp-stmt-unambp cstmt)
+      :fn valid-comp-stmt)
+    (defret block-item-annop-of-valid-block-item
+      (implies (not erp)
+               (block-item-annop new-item))
+      :hyp (block-item-unambp item)
+      :fn valid-block-item)
+    (defret block-item-list-annop-of-valid-block-item-list
+      (implies (not erp)
+               (block-item-list-annop new-items))
+      :hyp (block-item-list-unambp items)
+      :fn valid-block-item-list)
+    ;; These are the same hints as for the unambiguity theorems above.
     :hints
     (("Goal" :in-theory (disable valid-decl-spec-list))
      (cond ((acl2::occur-lst '(acl2::flag-is 'valid-decl-spec-list) clause)
@@ -8579,6 +9149,11 @@
   (defret fundef-unambp-of-valid-fundef
     (implies (not erp)
              (fundef-unambp new-fundef))
+    :hyp (fundef-unambp fundef))
+
+  (defret fundef-annop-of-valid-fundef
+    (implies (not erp)
+             (fundef-annop new-fundef))
     :hyp (fundef-unambp fundef)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -8592,9 +9167,9 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "For now we do not do anything with assembler statements.
-     The empty external declaration is always valid.
-     We check that declarations contain no return statements."))
+    "The empty external declaration is always valid.
+     We check that declarations and assembler statements
+     contain no return statements."))
   (b* (((reterr) (irr-ext-declon) (irr-vstate)))
     (ext-declon-case
      edecl
@@ -8609,13 +9184,24 @@
                             edecl.declon)))
                (retok (ext-declon-declon new-decl) vstate))
      :empty (retok (ext-declon-empty) (vstate-fix vstate))
-     :asm (retok (ext-declon-fix edecl) (vstate-fix vstate))))
+     :asm (b* (((erp new-asm types vstate)
+                (valid-asm-stmt edecl.stmt vstate))
+               ((unless (set::emptyp types))
+                (retmsg$ "The top-level assembler statement ~x0 ~
+                          contains return statements."
+                         edecl.stmt)))
+            (retok (ext-declon-asm new-asm) vstate))))
 
   ///
 
   (defret ext-declon-unambp-of-valid-ext-declon
     (implies (not erp)
              (ext-declon-unambp new-edecl))
+    :hyp (ext-declon-unambp edecl))
+
+  (defret ext-declon-annop-of-valid-ext-declon
+    (implies (not erp)
+             (ext-declon-annop new-edecl))
     :hyp (ext-declon-unambp edecl)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -8712,6 +9298,11 @@
   (defret trans-item-list-unambp-of-valid-trans-item
     (implies (not erp)
              (trans-item-list-unambp new-items))
+    :hyp (trans-item-unambp item))
+
+  (defret trans-item-list-annop-of-valid-trans-item
+    (implies (not erp)
+             (trans-item-list-annop new-items))
     :hyp (trans-item-unambp item)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -8738,6 +9329,12 @@
   (defret ext-declon-list-unambp-of-valid-ext-declon-list
     (implies (not erp)
              (trans-item-list-unambp new-items))
+    :hyp (trans-item-list-unambp items)
+    :hints (("Goal" :induct t)))
+
+  (defret trans-item-list-annop-of-valid-trans-item-list
+    (implies (not erp)
+             (trans-item-list-annop new-items))
     :hyp (trans-item-list-unambp items)
     :hints (("Goal" :induct t))))
 
@@ -8801,6 +9398,11 @@
   (defret trans-unit-unambp-of-valid-trans-unit
     (implies (not erp)
              (trans-unit-unambp new-tunit))
+    :hyp (trans-unit-unambp tunit))
+
+  (defret trans-unit-annop-of-valid-trans-unit
+    (implies (not erp)
+             (trans-unit-annop new-tunit))
     :hyp (trans-unit-unambp tunit)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -9045,6 +9647,17 @@
                  (set::subset (filepath-set-fix paths) (omap::keys tumap)))
        :hints (("Goal"
                 :induct t
+                :in-theory (enable* set::expensive-rules))))
+
+     (defret
+       filepath-trans-unit-map-annop-of-valid-filepath-trans-unit-map-loop
+       (implies (not erp)
+                (filepath-trans-unit-map-annop new-tumap))
+       :hyp (and (filepath-trans-unit-mapp tumap)
+                 (filepath-trans-unit-map-unambp tumap)
+                 (set::subset (filepath-set-fix paths) (omap::keys tumap)))
+       :hints (("Goal"
+                :induct t
                 :in-theory (enable* set::expensive-rules))))))
 
   ///
@@ -9052,6 +9665,12 @@
   (defret filepath-trans-unit-map-unambp-of-valid-filepath-trans-unit-map
     (implies (not erp)
              (filepath-trans-unit-map-unambp new-tumap))
+    :hyp (and (filepath-trans-unit-mapp tumap)
+              (filepath-trans-unit-map-unambp tumap)))
+
+  (defret filepath-trans-unit-map-annop-of-valid-filepath-trans-unit-map
+    (implies (not erp)
+             (filepath-trans-unit-map-annop new-tumap))
     :hyp (and (filepath-trans-unit-mapp tumap)
               (filepath-trans-unit-map-unambp tumap))))
 
@@ -9117,4 +9736,9 @@
   (defret trans-ensemble-unambp-of-valid-trans-ensemble
     (implies (not erp)
              (trans-ensemble-unambp new-tuens))
+    :hyp (trans-ensemble-unambp tuens))
+
+  (defret trans-ensemble-annop-of-valid-trans-ensemble
+    (implies (not erp)
+             (trans-ensemble-annop new-tuens))
     :hyp (trans-ensemble-unambp tuens)))

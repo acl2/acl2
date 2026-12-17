@@ -26404,7 +26404,9 @@ of @('term'). This can be retrieved with @(tsee getpropc).</p>
  non-@('nil') @('tag') in that book or an included book is recorded in the
  generated @(see certificate), which associates the keyword corresponding to
  @('tag') with the @(see full-book-name) of the book containing that
- @('defttag').  If such a @('defttag') form is encountered outside a book, hence
+ @('defttag'), even if that @('defttag') form is evaluated in a @(see world)
+ that is later discarded (for example, in a @(see wormhole) or in an event that
+ fails).  If such a @('defttag') form is encountered outside a book, hence
  in the @(see portcullis) of the book being certified or one of its included
  books, then that keyword is associated with @('nil') in the generated @(see
  certificate).  Note that the notion of ``included book'' here applies to the
@@ -110951,6 +110953,14 @@ it."
  during @(tsee include-book) &mdash; but more important than that incompatible
  behavior is that the new rule could erase refinements; see @(see
  community-book) @('system/tests/equivalence-coarsenings-reset.lisp').</p>
+
+ <p>Fixed a soundness bug that could omit from a book's @(see certificate) a
+ trust tag (see @(see defttag)) used while certifying the book, when that trust
+ tag was used only in a @(see world) that was then discarded: for example, in a
+ @(see wormhole), in a @(see computed-hints) form, or in an event that failed.
+ A fix proposed by AI made contributions to the fix that was ultimately made.
+ For an example, see @(see community-book)
+ @('system/tests/ttag-in-discarded-world.lisp').</p>
 
  <p>Applied (and checked) AI-suggested fix to eliminate a soundness bug that
  allowed a @(tsee table) event to store an override-hint (see @(see

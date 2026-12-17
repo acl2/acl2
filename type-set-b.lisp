@@ -1460,7 +1460,8 @@
 
 ; See the defun of cert-op for values of cert-op.
 
-  (cert-op full-book-name . event-data-channel)
+  ((cert-op full-book-name) .
+   (event-data-channel . ttags-seen-in-discarded-world))
   nil) ; could replace with t sometime
 
 (defrec useless-runes

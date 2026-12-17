@@ -105,3 +105,33 @@ int main(void) {
 ")
 
   :with-output-off nil)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; The wrapper of a void function calls it without returning its value.
+
+(acl2::must-succeed*
+  (c$::input-files :files '("test4.c")
+                   :const *old*)
+
+  (wrap-fn *old*
+           *new*
+           :targets ("log_value"))
+
+  (c$::output-files :const *new*
+                    :base-dir "new")
+
+  (assert-file-contents
+    :file "new/test4.c"
+    :content "extern void log_value(int x);
+
+static void wrapper_log_value(int x) {
+  log_value(x);
+}
+
+void report(void) {
+  wrapper_log_value(3);
+}
+")
+
+  :with-output-off nil)

@@ -5509,11 +5509,7 @@
         (retmsg$ "Internal error: the transformed code is ambiguous."))
        ((erp new-trans-units)
         (c$::valid-trans-ensemble
-          new-trans-units code.ienv code.strict-types nil))
-       ;; TODO: remove once it is proved that validation produces
-       ;; an annotated term.
-       ((unless (c$::trans-ensemble-annop new-trans-units))
-        (retmsg$ "Internal error: the transformed code is invalid.")))
+          new-trans-units code.ienv code.strict-types nil)))
     (retok (change-code-ensemble code :trans-units new-trans-units)
            warnings))
   ///

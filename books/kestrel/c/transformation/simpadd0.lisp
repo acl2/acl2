@@ -1845,6 +1845,107 @@
 
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+  (define simpadd0-asm-output ((output asm-outputp) (gin ginp))
+    :guard (and (asm-output-unambp output)
+                (asm-output-annop output))
+    :returns (mv (new-output asm-outputp)
+                 (gout goutp))
+    :parents (simpadd0 simpadd0-exprs/decls/stmts)
+    :short "Transform an assembler output operand."
+    (b* (((gin gin) gin)
+         ((asm-output output) output)
+         ((mv new-lvalue (gout gout-lvalue))
+          (simpadd0-expr output.lvalue gin))
+         (gin (gin-update gin gout-lvalue)))
+      (mv (change-asm-output output :lvalue new-lvalue)
+          (gout-no-thm gin)))
+    :measure (asm-output-count output))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (define simpadd0-asm-output-list ((outputs asm-output-listp) (gin ginp))
+    :guard (and (asm-output-list-unambp outputs)
+                (asm-output-list-annop outputs))
+    :returns (mv (new-outputs asm-output-listp)
+                 (gout goutp))
+    :parents (simpadd0 simpadd0-exprs/decls/stmts)
+    :short "Transform a list of assembler output operands."
+    (b* (((gin gin) gin)
+         ((when (endp outputs))
+          (mv nil (gout-no-thm gin)))
+         ((mv new-output (gout gout-output))
+          (simpadd0-asm-output (car outputs) gin))
+         (gin (gin-update gin gout-output))
+         ((mv new-outputs (gout gout-outputs))
+          (simpadd0-asm-output-list (cdr outputs) gin))
+         (gin (gin-update gin gout-outputs)))
+      (mv (cons new-output new-outputs)
+          (gout-no-thm gin)))
+    :measure (asm-output-list-count outputs))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (define simpadd0-asm-input ((input asm-inputp) (gin ginp))
+    :guard (and (asm-input-unambp input)
+                (asm-input-annop input))
+    :returns (mv (new-input asm-inputp)
+                 (gout goutp))
+    :parents (simpadd0 simpadd0-exprs/decls/stmts)
+    :short "Transform an assembler input operand."
+    (b* (((gin gin) gin)
+         ((asm-input input) input)
+         ((mv new-rvalue (gout gout-rvalue))
+          (simpadd0-expr input.rvalue gin))
+         (gin (gin-update gin gout-rvalue)))
+      (mv (change-asm-input input :rvalue new-rvalue)
+          (gout-no-thm gin)))
+    :measure (asm-input-count input))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (define simpadd0-asm-input-list ((inputs asm-input-listp) (gin ginp))
+    :guard (and (asm-input-list-unambp inputs)
+                (asm-input-list-annop inputs))
+    :returns (mv (new-inputs asm-input-listp)
+                 (gout goutp))
+    :parents (simpadd0 simpadd0-exprs/decls/stmts)
+    :short "Transform a list of assembler input operands."
+    (b* (((gin gin) gin)
+         ((when (endp inputs))
+          (mv nil (gout-no-thm gin)))
+         ((mv new-input (gout gout-input))
+          (simpadd0-asm-input (car inputs) gin))
+         (gin (gin-update gin gout-input))
+         ((mv new-inputs (gout gout-inputs))
+          (simpadd0-asm-input-list (cdr inputs) gin))
+         (gin (gin-update gin gout-inputs)))
+      (mv (cons new-input new-inputs)
+          (gout-no-thm gin)))
+    :measure (asm-input-list-count inputs))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+  (define simpadd0-asm-stmt ((asm asm-stmtp) (gin ginp))
+    :guard (and (asm-stmt-unambp asm)
+                (asm-stmt-annop asm))
+    :returns (mv (new-asm asm-stmtp)
+                 (gout goutp))
+    :parents (simpadd0 simpadd0-exprs/decls/stmts)
+    :short "Transform an assembler statement."
+    (b* (((gin gin) gin)
+         ((asm-stmt asm) asm)
+         ((mv new-outputs (gout gout-outputs))
+          (simpadd0-asm-output-list asm.outputs gin))
+         (gin (gin-update gin gout-outputs))
+         ((mv new-inputs (gout gout-inputs))
+          (simpadd0-asm-input-list asm.inputs gin))
+         (gin (gin-update gin gout-inputs)))
+      (mv (change-asm-stmt asm :outputs new-outputs :inputs new-inputs)
+          (gout-no-thm gin)))
+    :measure (asm-stmt-count asm))
+
+  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
   (define simpadd0-stmt ((stmt stmtp) (gin ginp))
     :guard (and (stmt-unambp stmt)
                 (stmt-annop stmt))
@@ -2002,7 +2103,10 @@
                         (mv (make-stmt-return-attrib :attrib stmt.attrib
                                                      :expr new-expr)
                             (gout-no-thm gin)))
-       :asm (mv (stmt-fix stmt) (gout-no-thm gin))))
+       :asm (b* (((mv new-asm (gout gout-asm))
+                  (simpadd0-asm-stmt stmt.stmt gin))
+                 (gin (gin-update gin gout-asm)))
+              (mv (stmt-asm new-asm) (gout-no-thm gin)))))
     :measure (stmt-count stmt))
 
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -2243,6 +2347,21 @@
     (defret label-unambp-of-simpadd0-label
       (label-unambp new-label)
       :fn simpadd0-label)
+    (defret asm-output-unambp-of-simpadd0-asm-output
+      (asm-output-unambp new-output)
+      :fn simpadd0-asm-output)
+    (defret asm-output-list-unambp-of-simpadd0-asm-output-list
+      (asm-output-list-unambp new-outputs)
+      :fn simpadd0-asm-output-list)
+    (defret asm-input-unambp-of-simpadd0-asm-input
+      (asm-input-unambp new-input)
+      :fn simpadd0-asm-input)
+    (defret asm-input-list-unambp-of-simpadd0-asm-input-list
+      (asm-input-list-unambp new-inputs)
+      :fn simpadd0-asm-input-list)
+    (defret asm-stmt-unambp-of-simpadd0-asm-stmt
+      (asm-stmt-unambp new-asm)
+      :fn simpadd0-asm-stmt)
     (defret stmt-unambp-of-simpadd0-stmt
       (stmt-unambp new-stmt)
       :fn simpadd0-stmt)
@@ -2299,6 +2418,11 @@
                                        simpadd0-declon
                                        simpadd0-declon-list
                                        simpadd0-label
+                                       simpadd0-asm-output
+                                       simpadd0-asm-output-list
+                                       simpadd0-asm-input
+                                       simpadd0-asm-input-list
+                                       simpadd0-asm-stmt
                                        simpadd0-stmt
                                        simpadd0-comp-stmt
                                        simpadd0-block-item
@@ -2540,6 +2664,31 @@
       :hyp (and (label-unambp label)
                 (label-annop label))
       :fn simpadd0-label)
+    (defret asm-output-annop-of-simpadd0-asm-output
+      (asm-output-annop new-output)
+      :hyp (and (asm-output-unambp output)
+                (asm-output-annop output))
+      :fn simpadd0-asm-output)
+    (defret asm-output-list-annop-of-simpadd0-asm-output-list
+      (asm-output-list-annop new-outputs)
+      :hyp (and (asm-output-list-unambp outputs)
+                (asm-output-list-annop outputs))
+      :fn simpadd0-asm-output-list)
+    (defret asm-input-annop-of-simpadd0-asm-input
+      (asm-input-annop new-input)
+      :hyp (and (asm-input-unambp input)
+                (asm-input-annop input))
+      :fn simpadd0-asm-input)
+    (defret asm-input-list-annop-of-simpadd0-asm-input-list
+      (asm-input-list-annop new-inputs)
+      :hyp (and (asm-input-list-unambp inputs)
+                (asm-input-list-annop inputs))
+      :fn simpadd0-asm-input-list)
+    (defret asm-stmt-annop-of-simpadd0-asm-stmt
+      (asm-stmt-annop new-asm)
+      :hyp (and (asm-stmt-unambp asm)
+                (asm-stmt-annop asm))
+      :fn simpadd0-asm-stmt)
     (defret stmt-annop-of-simpadd0-stmt
       (stmt-annop new-stmt)
       :hyp (and (stmt-unambp stmt)
@@ -2604,6 +2753,11 @@
                                        simpadd0-declon
                                        simpadd0-declon-list
                                        simpadd0-label
+                                       simpadd0-asm-output
+                                       simpadd0-asm-output-list
+                                       simpadd0-asm-input
+                                       simpadd0-asm-input-list
+                                       simpadd0-asm-stmt
                                        simpadd0-stmt
                                        simpadd0-comp-stmt
                                        simpadd0-block-item
@@ -2841,6 +2995,31 @@
       :hyp (and (label-unambp label)
                 (label-aidentp label gcc))
       :fn simpadd0-label)
+    (defret asm-output-aidentp-of-simpadd0-asm-output
+      (asm-output-aidentp new-output gcc)
+      :hyp (and (asm-output-unambp output)
+                (asm-output-aidentp output gcc))
+      :fn simpadd0-asm-output)
+    (defret asm-output-list-aidentp-of-simpadd0-asm-output-list
+      (asm-output-list-aidentp new-outputs gcc)
+      :hyp (and (asm-output-list-unambp outputs)
+                (asm-output-list-aidentp outputs gcc))
+      :fn simpadd0-asm-output-list)
+    (defret asm-input-aidentp-of-simpadd0-asm-input
+      (asm-input-aidentp new-input gcc)
+      :hyp (and (asm-input-unambp input)
+                (asm-input-aidentp input gcc))
+      :fn simpadd0-asm-input)
+    (defret asm-input-list-aidentp-of-simpadd0-asm-input-list
+      (asm-input-list-aidentp new-inputs gcc)
+      :hyp (and (asm-input-list-unambp inputs)
+                (asm-input-list-aidentp inputs gcc))
+      :fn simpadd0-asm-input-list)
+    (defret asm-stmt-aidentp-of-simpadd0-asm-stmt
+      (asm-stmt-aidentp new-asm gcc)
+      :hyp (and (asm-stmt-unambp asm)
+                (asm-stmt-aidentp asm gcc))
+      :fn simpadd0-asm-stmt)
     (defret stmt-aidentp-of-simpadd0-stmt
       (stmt-aidentp new-stmt gcc)
       :hyp (and (stmt-unambp stmt)
@@ -2906,6 +3085,11 @@
                                        simpadd0-declon
                                        simpadd0-declon-list
                                        simpadd0-label
+                                       simpadd0-asm-output
+                                       simpadd0-asm-output-list
+                                       simpadd0-asm-input
+                                       simpadd0-asm-input-list
+                                       simpadd0-asm-stmt
                                        simpadd0-stmt
                                        simpadd0-comp-stmt
                                        simpadd0-block-item
@@ -3057,7 +3241,10 @@
                    (change-gout (gout-no-thm gin)
                                 :vartys gout-declon.vartys)))
      :empty (mv (ext-declon-empty) (gout-no-thm gin))
-     :asm (mv (ext-declon-fix extdecl) (gout-no-thm gin))))
+     :asm (b* (((mv new-asm (gout gout-asm))
+                (simpadd0-asm-stmt extdecl.stmt gin))
+               (gin (gin-update gin gout-asm)))
+            (mv (ext-declon-asm new-asm) (gout-no-thm gin)))))
   :hooks (:fix)
 
   ///

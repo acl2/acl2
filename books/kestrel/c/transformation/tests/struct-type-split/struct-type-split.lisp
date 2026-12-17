@@ -902,19 +902,38 @@ int main(void) {
   :with-output-off nil)
 
 (acl2::must-succeed*
-  ;; After the first positional array initializer, the validator records the
-  ;; remaining position as unknown because C types do not currently retain
-  ;; array lengths.  Without an effective array designator, the transformation
-  ;; cannot safely split the later initializer.
+  ;; Positional array initializers become array designators,
+  ;; since the validator records the position of each one.
   (c$::input-files :files '("array-init-positional.c")
                    :const *old*)
 
-  (must-fail
-    (struct-type-split *old*
-                       *new*
-                       :struct-tag "point"
-                       :right-members ("z")
-                       :new-tag "point_right"))
+  (struct-type-split *old*
+                     *new*
+                     :struct-tag "point"
+                     :right-members ("z")
+                     :new-tag "point_right")
+
+  (c$::output-files :const *new*
+                    :base-dir "new")
+
+  (assert-file-contents
+    :file "new/array-init-positional.c"
+    :content "struct point {
+  int x;
+};
+
+struct point_right {
+  int z;
+};
+
+static struct point arr[2] = {[0] = {.x = 1}, [1] = {.x = 3}};
+
+static struct point_right arr_0[2] = {[0] = {.z = 2}, [1] = {.z = 4}};
+
+int main(void) {
+  return arr[0].x + arr_0[1].z;
+}
+")
 
   :with-output-off nil)
 
