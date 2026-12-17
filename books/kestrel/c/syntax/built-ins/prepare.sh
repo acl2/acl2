@@ -75,8 +75,9 @@
 # Fetched files are not fetched again, and clang-tblgen is not built again,
 # so rerunning the script after a failure resumes where it stopped.
 #
-# Requirements: bash, curl, tar with xz, a C preprocessor (cpp),
-# and, to build clang-tblgen, cmake, ninja and a C++ compiler.
+# Requirements: bash, GNU sed, GNU grep, curl, tar with xz,
+# a C preprocessor (cpp), and, to build clang-tblgen,
+# cmake, ninja and a C++ compiler.
 
 set -euo pipefail
 
