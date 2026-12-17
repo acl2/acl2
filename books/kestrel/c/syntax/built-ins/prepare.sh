@@ -118,7 +118,7 @@ while [ $# -gt 0 ]; do
     --cache) CACHE="$2"; shift 2 ;;
     --jobs) JOBS="$2"; shift 2 ;;
     --keep-sources) KEEP_SOURCES=yes; shift ;;
-    -h|--help) sed -n '/^# Prepare/,/^# Requirements/p' "$0"; exit 0 ;;
+    -h|--help) sed -n '/^# Prepare/,/^$/p' "$0"; exit 0 ;;
     *) echo "prepare.sh: unknown argument: $1" >&2; exit 2 ;;
   esac
 done
