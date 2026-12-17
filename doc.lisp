@@ -29706,7 +29706,9 @@ Subtopics
   non-[30m[47mnil[0m[0m [30m[47mtag[0m[0m in that book or an included book is recorded in the
   generated [certificate], which associates the keyword corresponding
   to [30m[47mtag[0m[0m with the [full-book-name] of the book containing that
-  [30m[47mdefttag[0m[0m.  If such a [30m[47mdefttag[0m[0m form is encountered outside a book,
+  [30m[47mdefttag[0m[0m, even if that [30m[47mdefttag[0m[0m form is evaluated in a [world] that
+  is later discarded (for example, in a [wormhole] or in an event
+  that fails).  If such a [30m[47mdefttag[0m[0m form is encountered outside a book,
   hence in the [portcullis] of the book being certified or one of its
   included books, then that keyword is associated with [30m[47mnil[0m[0m in the
   generated [certificate].  Note that the notion of ``included book''
@@ -107840,6 +107842,14 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
   important than that incompatible behavior is that the new rule
   could erase refinements; see [community-book]
   [30m[47msystem/tests/equivalence-coarsenings-reset.lisp[0m[0m.
+
+  Fixed a soundness bug that could omit from a book's [certificate] a
+  trust tag (see [defttag]) used while certifying the book, when that
+  trust tag was used only in a [world] that was then discarded: for
+  example, in a [wormhole], in a [computed-hints] form, or in an
+  event that failed.  A fix proposed by AI made contributions to the
+  fix that was ultimately made.  For an example, see [community-book]
+  [30m[47msystem/tests/ttag-in-discarded-world.lisp[0m[0m.
 
   Applied (and checked) AI-suggested fix to eliminate a soundness bug
   that allowed a [30m[47m[table][0m[0m event to store an override-hint (see
