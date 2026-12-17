@@ -1,0 +1,286 @@
+; ACL2 Logical Semantics
+;
+; Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+;
+; License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+;
+; Author: Alessandro Coglio (www.alessandrocoglio.info)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(in-package "ACL2LOGSEM")
+
+(include-book "propositional-formula-derived-rules")
+
+(acl2::controlled-configuration)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defxdoc+ equality-formula-derived-rules
+  :parents (logic)
+  :short "Derived inference rules for equality reasoning on formulas."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "We prove some derived inference rules about equality formulas:
+     reflexivity, symmetry, and transitivity.
+     They are derived from the built-in axioms
+     @(tsee axiom-reflexivity) and @(tsee axiom-equality-for-equal),
+     instantiated via the defining rule @('instantiation'),
+     and from the derived rules in
+     @(see propositional-formula-derived-rules).")
+   (xdoc::p
+    "As in @(see propositional-formula-derived-rules),
+     each derived rule has a proof tree constructor,
+     with a validity theorem from which the rule is proved;
+     here the validity theorems are proved via the rule set in
+     @(see equality-proof-validp-ruleset).
+     The documentation of each rule sketches its derivation."))
+  :order-subtopics t
+  :default-parent t)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection equality-proof-validp-ruleset
+  :short "Rule set for the validity theorems
+          of the proof tree constructors of the derived rules."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "It consists of the rule set in
+     @(see propositional-proof-validp-ruleset),
+     of the definitions of the functions that build and apply
+     the substitutions with which the built-in axioms are instantiated,
+     and of the executable counterpart of @(tsee formula-axioms),
+     which is disabled by default.")
+   (xdoc::p
+    "The validity theorem of each proof tree constructor
+     is proved via this rule set."))
+
+  (acl2::def-ruleset equality-proof-validp-ruleset
+    '(propositional-proof-validp-ruleset
+      omap::from-alist
+      form-subst
+      lterm-subst
+      (:e formula-axioms))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection theoremp-eq-refl
+  :short "Reflexivity of equality."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is derived via instantiation of
+     the built-in axiom @(tsee axiom-reflexivity)."))
+
+  (define theoremp-proof-eq-refl ((axioms form-setp)
+                                  (term ltermp))
+    :returns (proof theoremp-proofp)
+    :parents nil
+    (b* ((axioms (form-set-fix axioms))
+         (term (lterm-fix term))
+         ;; X = X, by the reflexivity axiom:
+         (proof (theoremp-proof-from-builtin-formula-axiom
+                 axioms (axiom-reflexivity))))
+      ;; term = term, by instantiation:
+      (theoremp-proof-instantiation
+       axioms
+       (axiom-reflexivity)
+       (omap::from-alist (list (cons (acl2-lsym "X") term)))
+       proof))
+    :guard-hints (("Goal" :in-theory (enable alistp)))
+    ///
+    (defret theoremp-proof-validp-of-theoremp-proof-eq-refl
+      (implies (form-setp axioms)
+               (equal (theoremp-proof-validp proof axioms theorem)
+                      (equal theorem (form-eq term term))))
+      :hints
+      (("Goal" :in-theory (enable* equality-proof-validp-ruleset)))))
+
+  (defruled theoremp-eq-refl
+    (implies (form-setp axioms)
+             (theoremp axioms (form-eq term term)))
+    :use (:instance theoremp-when-proof-validp
+                    (proof (theoremp-proof-eq-refl axioms term))
+                    (_axioms axioms)
+                    (_theorem (form-eq term term)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection theoremp-eq-symm
+  :short "Symmetry of equality."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The built-in axiom @(tsee axiom-equality-for-equal) is instantiated
+     so that its antecedents are the premise
+     and, twice, the equality of the left side of the premise with itself,
+     and its consequent is the conclusion.
+     The antecedents are discharged via @(tsee theoremp-modus-ponens),
+     the last two with @(tsee theoremp-eq-refl)."))
+
+  (define theoremp-proof-eq-symm ((axioms form-setp)
+                                  (term1 ltermp)
+                                  (term2 ltermp)
+                                  (proof theoremp-proofp))
+    :returns (new-proof theoremp-proofp)
+    :parents nil
+    (b* ((axioms (form-set-fix axioms))
+         (term1 (lterm-fix term1))
+         (term2 (lterm-fix term2))
+         (eq11 (form-eq term1 term1))
+         (eq12 (form-eq term1 term2))
+         (eq21 (form-eq term2 term1))
+         ;; X1 = Y1 ==> X2 = Y2 ==> X1 = X2 ==> Y1 = Y2,
+         ;; by the equality axiom for equality:
+         (proof1 (theoremp-proof-from-builtin-formula-axiom
+                  axioms (axiom-equality-for-equal)))
+         ;; term1 = term2 ==> term1 = term1 ==>
+         ;; term1 = term1 ==> term2 = term1,
+         ;; by instantiation:
+         (proof2 (theoremp-proof-instantiation
+                  axioms
+                  (axiom-equality-for-equal)
+                  (omap::from-alist (list (cons (acl2-lsym "X1") term1)
+                                          (cons (acl2-lsym "Y1") term2)
+                                          (cons (acl2-lsym "X2") term1)
+                                          (cons (acl2-lsym "Y2") term1)))
+                  proof1))
+         ;; term1 = term1 ==> term1 = term1 ==> term2 = term1,
+         ;; by modus ponens:
+         (proof3 (theoremp-proof-modus-ponens
+                  axioms
+                  eq12
+                  (form-imp eq11 (form-imp eq11 eq21))
+                  proof
+                  proof2))
+         ;; term1 = term1, by reflexivity:
+         (proof4 (theoremp-proof-eq-refl axioms term1))
+         ;; term1 = term1 ==> term2 = term1, by modus ponens:
+         (proof5 (theoremp-proof-modus-ponens
+                  axioms eq11 (form-imp eq11 eq21) proof4 proof3)))
+      ;; term2 = term1, by modus ponens:
+      (theoremp-proof-modus-ponens axioms eq11 eq21 proof4 proof5))
+    :guard-hints (("Goal" :in-theory (enable alistp)))
+    ///
+    (defret theoremp-proof-validp-of-theoremp-proof-eq-symm
+      (implies (form-setp axioms)
+               (equal (theoremp-proof-validp new-proof axioms theorem)
+                      (and (equal theorem (form-eq term2 term1))
+                           (theoremp-proof-validp proof
+                                                  axioms
+                                                  (form-eq term1 term2)))))
+      :hints
+      (("Goal" :in-theory (enable* equality-proof-validp-ruleset)))))
+
+  (defruled theoremp-eq-symm
+    (implies (theoremp axioms (form-eq term1 term2))
+             (theoremp axioms (form-eq term2 term1)))
+    :use ((:instance theoremp-proof-validp-when-theoremp
+                     (theorem (form-eq term1 term2)))
+          (:instance theoremp-when-proof-validp
+                     (proof (theoremp-proof-eq-symm
+                             axioms
+                             term1
+                             term2
+                             (theoremp-proof axioms (form-eq term1 term2))))
+                     (_axioms axioms)
+                     (_theorem (form-eq term2 term1))))
+    :enable form-setp-and-formp-when-theoremp))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection theoremp-eq-trans
+  :short "Transitivity of equality."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The built-in axiom @(tsee axiom-equality-for-equal) is instantiated
+     so that its antecedents are
+     the equality of the left side of the first premise with itself,
+     the second premise, and the first premise,
+     and its consequent is the conclusion.
+     The antecedents are discharged via @(tsee theoremp-modus-ponens),
+     the first one with @(tsee theoremp-eq-refl)."))
+
+  (define theoremp-proof-eq-trans ((axioms form-setp)
+                                   (term1 ltermp)
+                                   (term2 ltermp)
+                                   (term3 ltermp)
+                                   (proof1 theoremp-proofp)
+                                   (proof2 theoremp-proofp))
+    :returns (new-proof theoremp-proofp)
+    :parents nil
+    (b* ((axioms (form-set-fix axioms))
+         (term1 (lterm-fix term1))
+         (term2 (lterm-fix term2))
+         (term3 (lterm-fix term3))
+         (eq11 (form-eq term1 term1))
+         (eq12 (form-eq term1 term2))
+         (eq13 (form-eq term1 term3))
+         (eq23 (form-eq term2 term3))
+         ;; X1 = Y1 ==> X2 = Y2 ==> X1 = X2 ==> Y1 = Y2,
+         ;; by the equality axiom for equality:
+         (proof3 (theoremp-proof-from-builtin-formula-axiom
+                  axioms (axiom-equality-for-equal)))
+         ;; term1 = term1 ==> term2 = term3 ==>
+         ;; term1 = term2 ==> term1 = term3,
+         ;; by instantiation:
+         (proof4 (theoremp-proof-instantiation
+                  axioms
+                  (axiom-equality-for-equal)
+                  (omap::from-alist (list (cons (acl2-lsym "X1") term1)
+                                          (cons (acl2-lsym "Y1") term1)
+                                          (cons (acl2-lsym "X2") term2)
+                                          (cons (acl2-lsym "Y2") term3)))
+                  proof3))
+         ;; term1 = term1, by reflexivity:
+         (proof5 (theoremp-proof-eq-refl axioms term1))
+         ;; term2 = term3 ==> term1 = term2 ==> term1 = term3,
+         ;; by modus ponens:
+         (proof6 (theoremp-proof-modus-ponens
+                  axioms
+                  eq11
+                  (form-imp eq23 (form-imp eq12 eq13))
+                  proof5
+                  proof4))
+         ;; term1 = term2 ==> term1 = term3, by modus ponens:
+         (proof7 (theoremp-proof-modus-ponens
+                  axioms eq23 (form-imp eq12 eq13) proof2 proof6)))
+      ;; term1 = term3, by modus ponens:
+      (theoremp-proof-modus-ponens axioms eq12 eq13 proof1 proof7))
+    :guard-hints (("Goal" :in-theory (enable alistp)))
+    ///
+    (defret theoremp-proof-validp-of-theoremp-proof-eq-trans
+      (implies (form-setp axioms)
+               (equal (theoremp-proof-validp new-proof axioms theorem)
+                      (and (equal theorem (form-eq term1 term3))
+                           (theoremp-proof-validp proof1
+                                                  axioms
+                                                  (form-eq term1 term2))
+                           (theoremp-proof-validp proof2
+                                                  axioms
+                                                  (form-eq term2 term3)))))
+      :hints
+      (("Goal" :in-theory (enable* equality-proof-validp-ruleset)))))
+
+  (defruled theoremp-eq-trans
+    (implies (and (theoremp axioms (form-eq term1 term2))
+                  (theoremp axioms (form-eq term2 term3)))
+             (theoremp axioms (form-eq term1 term3)))
+    :use ((:instance theoremp-proof-validp-when-theoremp
+                     (theorem (form-eq term1 term2)))
+          (:instance theoremp-proof-validp-when-theoremp
+                     (theorem (form-eq term2 term3)))
+          (:instance theoremp-when-proof-validp
+                     (proof (theoremp-proof-eq-trans
+                             axioms
+                             term1
+                             term2
+                             term3
+                             (theoremp-proof axioms (form-eq term1 term2))
+                             (theoremp-proof axioms (form-eq term2 term3))))
+                     (_axioms axioms)
+                     (_theorem (form-eq term1 term3))))
+    :enable form-setp-and-formp-when-theoremp))
