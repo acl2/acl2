@@ -23,7 +23,8 @@
   (xdoc::topstring
    (xdoc::p
     "We prove some derived inference rules about equality formulas:
-     reflexivity, symmetry, and transitivity.
+     reflexivity, symmetry, and transitivity,
+     and some rules that involve non-equalities.
      They are derived from the built-in axioms
      @(tsee axiom-reflexivity) and @(tsee axiom-equality-for-equal),
      instantiated via the defining rule @('instantiation'),
@@ -51,6 +52,7 @@
    (xdoc::p
     "It consists of the rule set in
      @(see propositional-proof-validp-ruleset),
+     of the definition of the formula abbreviation for non-equality,
      of the definitions of the functions that build and apply
      the substitutions with which the built-in axioms are instantiated,
      and of the executable counterpart of @(tsee formula-axioms),
@@ -61,6 +63,7 @@
 
   (acl2::def-ruleset equality-proof-validp-ruleset
     '(propositional-proof-validp-ruleset
+      form-neq
       omap::from-alist
       form-subst
       lterm-subst
@@ -582,3 +585,321 @@
                     (_theorem (form-imp (form-eq term2 term3)
                                         (form-imp (form-eq term1 term2)
                                                   (form-eq term1 term3)))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection theoremp-neq-symm
+  :short "Symmetry of non-equality."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This follows from @(tsee theoremp-eq-symm-as-thm),
+     with the two terms swapped,
+     via @(tsee theoremp-modus-tollens)."))
+
+  (define theoremp-proof-neq-symm ((axioms form-setp)
+                                   (term1 ltermp)
+                                   (term2 ltermp)
+                                   (proof theoremp-proofp))
+    :returns (new-proof theoremp-proofp)
+    :parents nil
+    (b* ((axioms (form-set-fix axioms))
+         (term1 (lterm-fix term1))
+         (term2 (lterm-fix term2))
+         (eq12 (form-eq term1 term2))
+         (eq21 (form-eq term2 term1))
+         ;; term2 = term1 ==> term1 = term2, by symmetry as an implication:
+         (proof1 (theoremp-proof-eq-symm-as-thm axioms term2 term1)))
+      ;; term2 /= term1, by modus tollens:
+      (theoremp-proof-modus-tollens axioms eq21 eq12 proof1 proof))
+    ///
+    (defret theoremp-proof-validp-of-theoremp-proof-neq-symm
+      (implies (form-setp axioms)
+               (equal (theoremp-proof-validp new-proof axioms theorem)
+                      (and (equal theorem (form-neq term2 term1))
+                           (theoremp-proof-validp proof
+                                                  axioms
+                                                  (form-neq term1 term2)))))
+      :hints
+      (("Goal" :in-theory (enable* equality-proof-validp-ruleset)))))
+
+  (defruled theoremp-neq-symm
+    (implies (theoremp axioms (form-neq term1 term2))
+             (theoremp axioms (form-neq term2 term1)))
+    :use ((:instance theoremp-proof-validp-when-theoremp
+                     (theorem (form-neq term1 term2)))
+          (:instance theoremp-when-proof-validp
+                     (proof (theoremp-proof-neq-symm
+                             axioms
+                             term1
+                             term2
+                             (theoremp-proof axioms (form-neq term1 term2))))
+                     (_axioms axioms)
+                     (_theorem (form-neq term2 term1))))
+    :enable form-setp-and-formp-when-theoremp))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection theoremp-eq-neq-trans
+  :short "Non-equality from equality and non-equality."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The first premise, turned around via @(tsee theoremp-eq-symm),
+     discharges the first antecedent of @(tsee theoremp-eq-trans-as-thm),
+     via @(tsee theoremp-modus-ponens):
+     this yields the implication
+     from the equality negated in the conclusion
+     to the equality negated in the second premise.
+     The conclusion follows via @(tsee theoremp-modus-tollens)."))
+
+  (define theoremp-proof-eq-neq-trans ((axioms form-setp)
+                                       (term1 ltermp)
+                                       (term2 ltermp)
+                                       (term3 ltermp)
+                                       (proof1 theoremp-proofp)
+                                       (proof2 theoremp-proofp))
+    :returns (new-proof theoremp-proofp)
+    :parents nil
+    (b* ((axioms (form-set-fix axioms))
+         (term1 (lterm-fix term1))
+         (term2 (lterm-fix term2))
+         (term3 (lterm-fix term3))
+         (eq13 (form-eq term1 term3))
+         (eq21 (form-eq term2 term1))
+         (eq23 (form-eq term2 term3))
+         ;; term2 = term1, by symmetry:
+         (proof1 (theoremp-proof-eq-symm axioms term1 term2 proof1))
+         ;; term2 = term1 ==> term1 = term3 ==> term2 = term3,
+         ;; by transitivity as an implication:
+         (proof (theoremp-proof-eq-trans-as-thm axioms term2 term1 term3))
+         ;; term1 = term3 ==> term2 = term3, by modus ponens:
+         (proof (theoremp-proof-modus-ponens
+                 axioms eq21 (form-imp eq13 eq23) proof1 proof)))
+      ;; term1 /= term3, by modus tollens:
+      (theoremp-proof-modus-tollens axioms eq13 eq23 proof proof2))
+    ///
+    (defret theoremp-proof-validp-of-theoremp-proof-eq-neq-trans
+      (implies (form-setp axioms)
+               (equal (theoremp-proof-validp new-proof axioms theorem)
+                      (and (equal theorem (form-neq term1 term3))
+                           (theoremp-proof-validp proof1
+                                                  axioms
+                                                  (form-eq term1 term2))
+                           (theoremp-proof-validp proof2
+                                                  axioms
+                                                  (form-neq term2 term3)))))
+      :hints
+      (("Goal" :in-theory (enable* equality-proof-validp-ruleset)))))
+
+  (defruled theoremp-eq-neq-trans
+    (implies (and (theoremp axioms (form-eq term1 term2))
+                  (theoremp axioms (form-neq term2 term3)))
+             (theoremp axioms (form-neq term1 term3)))
+    :use ((:instance theoremp-proof-validp-when-theoremp
+                     (theorem (form-eq term1 term2)))
+          (:instance theoremp-proof-validp-when-theoremp
+                     (theorem (form-neq term2 term3)))
+          (:instance theoremp-when-proof-validp
+                     (proof (theoremp-proof-eq-neq-trans
+                             axioms
+                             term1
+                             term2
+                             term3
+                             (theoremp-proof axioms (form-eq term1 term2))
+                             (theoremp-proof axioms (form-neq term2 term3))))
+                     (_axioms axioms)
+                     (_theorem (form-neq term1 term3))))
+    :enable form-setp-and-formp-when-theoremp))
+
+;;;;;;;;;;
+
+(defsection theoremp-eq-neq-trans-as-imp
+  :short "Non-equality from equality and non-equality, as an implication."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The built-in axiom @(tsee axiom-equality-for-equal) is instantiated
+     so that its antecedents are
+     the antecedent of the conclusion,
+     the equality negated in the consequent of the conclusion,
+     and the equality of the first term with itself,
+     and its consequent is the equality negated in the premise.
+     The consequent is removed
+     via @(tsee theoremp-disjunctive-syllogism) with the premise,
+     and the third antecedent is discharged
+     via @(tsee theoremp-modus-ponens) with @(tsee theoremp-eq-refl);
+     associativity and @(tsee theoremp-or-comm)
+     put the formula in the forms needed for that."))
+
+  (define theoremp-proof-eq-neq-trans-as-imp ((axioms form-setp)
+                                              (term1 ltermp)
+                                              (term2 ltermp)
+                                              (term3 ltermp)
+                                              (proof theoremp-proofp))
+    :returns (new-proof theoremp-proofp)
+    :parents nil
+    (b* ((axioms (form-set-fix axioms))
+         (term1 (lterm-fix term1))
+         (term2 (lterm-fix term2))
+         (term3 (lterm-fix term3))
+         (eq11 (form-eq term1 term1))
+         (eq23 (form-eq term2 term3))
+         (neq11 (form-neq term1 term1))
+         (neq12 (form-neq term1 term2))
+         (neq13 (form-neq term1 term3))
+         ;; X1 = Y1 ==> X2 = Y2 ==> X1 = X2 ==> Y1 = Y2,
+         ;; by the equality axiom for equality:
+         (proof1 (theoremp-proof-from-builtin-formula-axiom
+                  axioms (axiom-equality-for-equal)))
+         ;; term1 = term2 ==> term1 = term3 ==>
+         ;; term1 = term1 ==> term2 = term3,
+         ;; by instantiation:
+         (proof2 (theoremp-proof-instantiation
+                  axioms
+                  (axiom-equality-for-equal)
+                  (omap::from-alist (list (cons (acl2-lsym "X1") term1)
+                                          (cons (acl2-lsym "Y1") term2)
+                                          (cons (acl2-lsym "X2") term1)
+                                          (cons (acl2-lsym "Y2") term3)))
+                  proof1))
+         ;; (term1 /= term2 \/ term1 /= term3) \/
+         ;; (term1 /= term1 \/ term2 = term3),
+         ;; by associativity:
+         (proof3 (theoremp-proof-associativity
+                  axioms neq12 neq13 (form-or neq11 eq23) proof2))
+         ;; ((term1 /= term2 \/ term1 /= term3) \/ term1 /= term1) \/
+         ;; term2 = term3,
+         ;; by associativity:
+         (proof4 (theoremp-proof-associativity
+                  axioms (form-or neq12 neq13) neq11 eq23 proof3))
+         ;; term2 = term3 \/
+         ;; ((term1 /= term2 \/ term1 /= term3) \/ term1 /= term1),
+         ;; by commutativity:
+         (proof5 (theoremp-proof-or-comm
+                  axioms (form-or (form-or neq12 neq13) neq11) eq23 proof4))
+         ;; (term1 /= term2 \/ term1 /= term3) \/ term1 /= term1,
+         ;; by disjunctive syllogism:
+         (proof6 (theoremp-proof-disjunctive-syllogism
+                  axioms
+                  eq23
+                  (form-or (form-or neq12 neq13) neq11)
+                  proof5
+                  proof))
+         ;; term1 /= term1 \/ (term1 /= term2 \/ term1 /= term3),
+         ;; by commutativity:
+         (proof7 (theoremp-proof-or-comm
+                  axioms (form-or neq12 neq13) neq11 proof6))
+         ;; term1 = term1, by reflexivity:
+         (proof8 (theoremp-proof-eq-refl axioms term1)))
+      ;; term1 = term2 ==> term1 /= term3, by modus ponens:
+      (theoremp-proof-modus-ponens
+       axioms eq11 (form-or neq12 neq13) proof8 proof7))
+    :guard-hints (("Goal" :in-theory (enable alistp)))
+    ///
+    (defret theoremp-proof-validp-of-theoremp-proof-eq-neq-trans-as-imp
+      (implies (form-setp axioms)
+               (equal (theoremp-proof-validp new-proof axioms theorem)
+                      (and (equal theorem
+                                  (form-imp (form-eq term1 term2)
+                                            (form-neq term1 term3)))
+                           (theoremp-proof-validp proof
+                                                  axioms
+                                                  (form-neq term2 term3)))))
+      :hints
+      (("Goal" :in-theory (enable* equality-proof-validp-ruleset)))))
+
+  (defruled theoremp-eq-neq-trans-as-imp
+    (implies (theoremp axioms (form-neq term2 term3))
+             (theoremp axioms
+                       (form-imp (form-eq term1 term2)
+                                 (form-neq term1 term3))))
+    :use ((:instance theoremp-proof-validp-when-theoremp
+                     (theorem (form-neq term2 term3)))
+          (:instance theoremp-when-proof-validp
+                     (proof (theoremp-proof-eq-neq-trans-as-imp
+                             axioms
+                             term1
+                             term2
+                             term3
+                             (theoremp-proof axioms (form-neq term2 term3))))
+                     (_axioms axioms)
+                     (_theorem (form-imp (form-eq term1 term2)
+                                         (form-neq term1 term3)))))
+    :enable form-setp-and-formp-when-theoremp))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defsection theoremp-neq-eq-trans
+  :short "Non-equality from non-equality and equality."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The second premise, turned around via @(tsee theoremp-eq-symm),
+     discharges the first antecedent
+     of @(tsee theoremp-eq-trans-swapped-as-thm),
+     via @(tsee theoremp-modus-ponens):
+     this yields the implication
+     from the equality negated in the conclusion
+     to the equality negated in the first premise.
+     The conclusion follows via @(tsee theoremp-modus-tollens)."))
+
+  (define theoremp-proof-neq-eq-trans ((axioms form-setp)
+                                       (term1 ltermp)
+                                       (term2 ltermp)
+                                       (term3 ltermp)
+                                       (proof1 theoremp-proofp)
+                                       (proof2 theoremp-proofp))
+    :returns (new-proof theoremp-proofp)
+    :parents nil
+    (b* ((axioms (form-set-fix axioms))
+         (term1 (lterm-fix term1))
+         (term2 (lterm-fix term2))
+         (term3 (lterm-fix term3))
+         (eq12 (form-eq term1 term2))
+         (eq13 (form-eq term1 term3))
+         (eq32 (form-eq term3 term2))
+         ;; term3 = term2, by symmetry:
+         (proof2 (theoremp-proof-eq-symm axioms term2 term3 proof2))
+         ;; term3 = term2 ==> term1 = term3 ==> term1 = term2,
+         ;; by transitivity with the premises swapped as an implication:
+         (proof (theoremp-proof-eq-trans-swapped-as-thm
+                 axioms term1 term3 term2))
+         ;; term1 = term3 ==> term1 = term2, by modus ponens:
+         (proof (theoremp-proof-modus-ponens
+                 axioms eq32 (form-imp eq13 eq12) proof2 proof)))
+      ;; term1 /= term3, by modus tollens:
+      (theoremp-proof-modus-tollens axioms eq13 eq12 proof proof1))
+    ///
+    (defret theoremp-proof-validp-of-theoremp-proof-neq-eq-trans
+      (implies (form-setp axioms)
+               (equal (theoremp-proof-validp new-proof axioms theorem)
+                      (and (equal theorem (form-neq term1 term3))
+                           (theoremp-proof-validp proof1
+                                                  axioms
+                                                  (form-neq term1 term2))
+                           (theoremp-proof-validp proof2
+                                                  axioms
+                                                  (form-eq term2 term3)))))
+      :hints
+      (("Goal" :in-theory (enable* equality-proof-validp-ruleset)))))
+
+  (defruled theoremp-neq-eq-trans
+    (implies (and (theoremp axioms (form-neq term1 term2))
+                  (theoremp axioms (form-eq term2 term3)))
+             (theoremp axioms (form-neq term1 term3)))
+    :use ((:instance theoremp-proof-validp-when-theoremp
+                     (theorem (form-neq term1 term2)))
+          (:instance theoremp-proof-validp-when-theoremp
+                     (theorem (form-eq term2 term3)))
+          (:instance theoremp-when-proof-validp
+                     (proof (theoremp-proof-neq-eq-trans
+                             axioms
+                             term1
+                             term2
+                             term3
+                             (theoremp-proof axioms (form-neq term1 term2))
+                             (theoremp-proof axioms (form-eq term2 term3))))
+                     (_axioms axioms)
+                     (_theorem (form-neq term1 term3))))
+    :enable form-setp-and-formp-when-theoremp))
