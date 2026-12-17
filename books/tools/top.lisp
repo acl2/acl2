@@ -80,6 +80,8 @@
 (include-book "safe-case")
 (include-book "saved-errors")
 (include-book "save-obligs")
+(include-book "sensible-limits")
+(include-book "sensible-limits-doc")
 (include-book "show-induction-records")
 (include-book "some-events")
 (include-book "stobj-frame")
