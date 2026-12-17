@@ -17,7 +17,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defxdoc+ equality-formula-derived-rules
-  :parents (logic)
+  :parents (provability-derived-rules)
   :short "Derived inference rules for equality reasoning on formulas."
   :long
   (xdoc::topstring

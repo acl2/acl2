@@ -17,7 +17,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defxdoc+ propositional-formula-derived-rules
-  :parents (logic)
+  :parents (provability-derived-rules)
   :short "Derived inference rules for propositional reasoning on formulas."
   :long
   (xdoc::topstring

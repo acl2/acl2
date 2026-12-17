@@ -16,8 +16,7 @@
 (include-book "common-lisp-symbols")
 (include-book "axioms")
 (include-book "provability")
-(include-book "propositional-formula-derived-rules")
-(include-book "equality-formula-derived-rules")
+(include-book "provability-derived-rules")
 (include-book "redundancy-of-t-is-not-nil")
 (include-book "redundancy-of-booleanp-equal")
 
@@ -40,7 +39,6 @@
                     common-lisp-symbols
                     axioms
                     provability
-                    propositional-formula-derived-rules
-                    equality-formula-derived-rules
+                    provability-derived-rules
                     redundancy-of-t-is-not-nil
                     redundancy-of-booleanp-equal))
