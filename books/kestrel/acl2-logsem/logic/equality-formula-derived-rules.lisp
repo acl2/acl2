@@ -35,6 +35,8 @@
      with a validity theorem from which the rule is proved;
      here the validity theorems are proved via the rule set in
      @(see equality-proof-validp-ruleset).
+     Also as there, some rules have an implication form,
+     named by adding @('-as-thm') to the name of the rule.
      The documentation of each rule sketches its derivation."))
   :order-subtopics t
   :default-parent t)
@@ -189,6 +191,89 @@
                      (_theorem (form-eq term2 term1))))
     :enable form-setp-and-formp-when-theoremp))
 
+;;;;;;;;;;;;;;;;;;;;
+
+(defsection theoremp-eq-symm-as-thm
+  :short "Symmetry of equality, as an implication."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is derived like @(tsee theoremp-eq-symm),
+     but the first antecedent of the instantiated axiom is not discharged.
+     Each of the other two antecedents is discharged
+     via @(tsee theoremp-modus-ponens) with @(tsee theoremp-eq-refl),
+     after being exchanged with the first one
+     via @(tsee theoremp-imp-exchange)."))
+
+  (define theoremp-proof-eq-symm-as-thm ((axioms form-setp)
+                                         (term1 ltermp)
+                                         (term2 ltermp))
+    :returns (proof theoremp-proofp)
+    :parents nil
+    (b* ((axioms (form-set-fix axioms))
+         (term1 (lterm-fix term1))
+         (term2 (lterm-fix term2))
+         (eq11 (form-eq term1 term1))
+         (eq12 (form-eq term1 term2))
+         (eq21 (form-eq term2 term1))
+         ;; X1 = Y1 ==> X2 = Y2 ==> X1 = X2 ==> Y1 = Y2,
+         ;; by the equality axiom for equality:
+         (proof1 (theoremp-proof-from-builtin-formula-axiom
+                  axioms (axiom-equality-for-equal)))
+         ;; term1 = term2 ==> term1 = term1 ==>
+         ;; term1 = term1 ==> term2 = term1,
+         ;; by instantiation:
+         (proof2 (theoremp-proof-instantiation
+                  axioms
+                  (axiom-equality-for-equal)
+                  (omap::from-alist (list (cons (acl2-lsym "X1") term1)
+                                          (cons (acl2-lsym "Y1") term2)
+                                          (cons (acl2-lsym "X2") term1)
+                                          (cons (acl2-lsym "Y2") term1)))
+                  proof1))
+         ;; term1 = term1 ==> term1 = term2 ==>
+         ;; term1 = term1 ==> term2 = term1,
+         ;; by exchange of antecedents:
+         (proof3 (theoremp-proof-imp-exchange
+                  axioms eq12 eq11 (form-imp eq11 eq21) proof2))
+         ;; term1 = term1, by reflexivity:
+         (proof4 (theoremp-proof-eq-refl axioms term1))
+         ;; term1 = term2 ==> term1 = term1 ==> term2 = term1,
+         ;; by modus ponens:
+         (proof5 (theoremp-proof-modus-ponens
+                  axioms
+                  eq11
+                  (form-imp eq12 (form-imp eq11 eq21))
+                  proof4
+                  proof3))
+         ;; term1 = term1 ==> term1 = term2 ==> term2 = term1,
+         ;; by exchange of antecedents:
+         (proof6 (theoremp-proof-imp-exchange axioms eq12 eq11 eq21 proof5)))
+      ;; term1 = term2 ==> term2 = term1, by modus ponens:
+      (theoremp-proof-modus-ponens
+       axioms eq11 (form-imp eq12 eq21) proof4 proof6))
+    :guard-hints (("Goal" :in-theory (enable alistp)))
+    ///
+    (defret theoremp-proof-validp-of-theoremp-proof-eq-symm-as-thm
+      (implies (form-setp axioms)
+               (equal (theoremp-proof-validp proof axioms theorem)
+                      (equal theorem
+                             (form-imp (form-eq term1 term2)
+                                       (form-eq term2 term1)))))
+      :hints
+      (("Goal" :in-theory (enable* equality-proof-validp-ruleset)))))
+
+  (defruled theoremp-eq-symm-as-thm
+    (implies (form-setp axioms)
+             (theoremp axioms
+                       (form-imp (form-eq term1 term2)
+                                 (form-eq term2 term1))))
+    :use (:instance theoremp-when-proof-validp
+                    (proof (theoremp-proof-eq-symm-as-thm axioms term1 term2))
+                    (_axioms axioms)
+                    (_theorem (form-imp (form-eq term1 term2)
+                                        (form-eq term2 term1))))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defsection theoremp-eq-trans
@@ -285,7 +370,146 @@
                      (_theorem (form-eq term1 term3))))
     :enable form-setp-and-formp-when-theoremp))
 
+;;;;;;;;;;
+
+(defsection theoremp-eq-trans-as-thm
+  :short "Transitivity of equality, as an implication."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is derived like @(tsee theoremp-eq-trans),
+     but only the first antecedent of the instantiated axiom is discharged.
+     The other two antecedents, which are in the order in the axiom,
+     are exchanged via @(tsee theoremp-imp-exchange),
+     so that they are in the order of the premises."))
+
+  (define theoremp-proof-eq-trans-as-thm ((axioms form-setp)
+                                          (term1 ltermp)
+                                          (term2 ltermp)
+                                          (term3 ltermp))
+    :returns (proof theoremp-proofp)
+    :parents nil
+    (b* ((axioms (form-set-fix axioms))
+         (term1 (lterm-fix term1))
+         (term2 (lterm-fix term2))
+         (term3 (lterm-fix term3))
+         (eq11 (form-eq term1 term1))
+         (eq12 (form-eq term1 term2))
+         (eq13 (form-eq term1 term3))
+         (eq23 (form-eq term2 term3))
+         ;; X1 = Y1 ==> X2 = Y2 ==> X1 = X2 ==> Y1 = Y2,
+         ;; by the equality axiom for equality:
+         (proof1 (theoremp-proof-from-builtin-formula-axiom
+                  axioms (axiom-equality-for-equal)))
+         ;; term1 = term1 ==> term2 = term3 ==>
+         ;; term1 = term2 ==> term1 = term3,
+         ;; by instantiation:
+         (proof2 (theoremp-proof-instantiation
+                  axioms
+                  (axiom-equality-for-equal)
+                  (omap::from-alist (list (cons (acl2-lsym "X1") term1)
+                                          (cons (acl2-lsym "Y1") term1)
+                                          (cons (acl2-lsym "X2") term2)
+                                          (cons (acl2-lsym "Y2") term3)))
+                  proof1))
+         ;; term1 = term1, by reflexivity:
+         (proof3 (theoremp-proof-eq-refl axioms term1))
+         ;; term2 = term3 ==> term1 = term2 ==> term1 = term3,
+         ;; by modus ponens:
+         (proof4 (theoremp-proof-modus-ponens
+                  axioms
+                  eq11
+                  (form-imp eq23 (form-imp eq12 eq13))
+                  proof3
+                  proof2)))
+      ;; term1 = term2 ==> term2 = term3 ==> term1 = term3,
+      ;; by exchange of antecedents:
+      (theoremp-proof-imp-exchange axioms eq23 eq12 eq13 proof4))
+    :guard-hints (("Goal" :in-theory (enable alistp)))
+    ///
+    (defret theoremp-proof-validp-of-theoremp-proof-eq-trans-as-thm
+      (implies (form-setp axioms)
+               (equal (theoremp-proof-validp proof axioms theorem)
+                      (equal theorem
+                             (form-imp (form-eq term1 term2)
+                                       (form-imp (form-eq term2 term3)
+                                                 (form-eq term1 term3))))))
+      :hints
+      (("Goal" :in-theory (enable* equality-proof-validp-ruleset)))))
+
+  (defruled theoremp-eq-trans-as-thm
+    (implies (form-setp axioms)
+             (theoremp axioms
+                       (form-imp (form-eq term1 term2)
+                                 (form-imp (form-eq term2 term3)
+                                           (form-eq term1 term3)))))
+    :use (:instance theoremp-when-proof-validp
+                    (proof (theoremp-proof-eq-trans-as-thm
+                            axioms term1 term2 term3))
+                    (_axioms axioms)
+                    (_theorem (form-imp (form-eq term1 term2)
+                                        (form-imp (form-eq term2 term3)
+                                                  (form-eq term1 term3)))))))
+
 ;;;;;;;;;;;;;;;;;;;;
+
+(defsection theoremp-eq-trans-swapped
+  :short "Transitivity of equality with the premises swapped."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The proof tree constructor just swaps the proof trees of the premises
+     in the proof tree constructor of @(tsee theoremp-eq-trans)."))
+
+  (define theoremp-proof-eq-trans-swapped ((axioms form-setp)
+                                           (term1 ltermp)
+                                           (term2 ltermp)
+                                           (term3 ltermp)
+                                           (proof1 theoremp-proofp)
+                                           (proof2 theoremp-proofp))
+    :returns (new-proof theoremp-proofp)
+    :parents nil
+    (b* ((axioms (form-set-fix axioms))
+         (term1 (lterm-fix term1))
+         (term2 (lterm-fix term2))
+         (term3 (lterm-fix term3)))
+      ;; term1 = term3, by transitivity:
+      (theoremp-proof-eq-trans axioms term1 term2 term3 proof2 proof1))
+    ///
+    (defret theoremp-proof-validp-of-theoremp-proof-eq-trans-swapped
+      (implies (form-setp axioms)
+               (equal (theoremp-proof-validp new-proof axioms theorem)
+                      (and (equal theorem (form-eq term1 term3))
+                           (theoremp-proof-validp proof1
+                                                  axioms
+                                                  (form-eq term2 term3))
+                           (theoremp-proof-validp proof2
+                                                  axioms
+                                                  (form-eq term1 term2)))))
+      :hints
+      (("Goal" :in-theory (enable* equality-proof-validp-ruleset)))))
+
+  (defruled theoremp-eq-trans-swapped
+    (implies (and (theoremp axioms (form-eq term2 term3))
+                  (theoremp axioms (form-eq term1 term2)))
+             (theoremp axioms (form-eq term1 term3)))
+    :use ((:instance theoremp-proof-validp-when-theoremp
+                     (theorem (form-eq term2 term3)))
+          (:instance theoremp-proof-validp-when-theoremp
+                     (theorem (form-eq term1 term2)))
+          (:instance theoremp-when-proof-validp
+                     (proof (theoremp-proof-eq-trans-swapped
+                             axioms
+                             term1
+                             term2
+                             term3
+                             (theoremp-proof axioms (form-eq term2 term3))
+                             (theoremp-proof axioms (form-eq term1 term2))))
+                     (_axioms axioms)
+                     (_theorem (form-eq term1 term3))))
+    :enable form-setp-and-formp-when-theoremp))
+
+;;;;;;;;;;
 
 (defsection theoremp-eq-trans-swapped-as-thm
   :short "Transitivity of equality with the premises swapped,
@@ -293,10 +517,11 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is derived like @(tsee theoremp-eq-trans),
-     but only the first antecedent of the instantiated axiom is discharged.
-     The other two antecedents remain, in the order in the axiom,
-     i.e. they are the premises of @(tsee theoremp-eq-trans), swapped."))
+    "This is derived like @(tsee theoremp-eq-trans-as-thm),
+     but without exchanging the two antecedents,
+     which are in the order in the axiom,
+     i.e. in the order of
+     the premises of @(tsee theoremp-eq-trans-swapped)."))
 
   (define theoremp-proof-eq-trans-swapped-as-thm ((axioms form-setp)
                                                   (term1 ltermp)
