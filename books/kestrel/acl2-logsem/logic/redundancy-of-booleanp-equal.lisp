@@ -84,7 +84,7 @@
      of the derived rules in @(see propositional-formula-derived-rules)
      and in @(see equality-formula-derived-rules),
      we use some additional ones, introduced here,
-     for disjunction and for equality.")
+     for disjunction.")
    (xdoc::p
     "The axiom @(tsee axiom-t-is-not-nil), used in the derivation,
      is itself redundant.
@@ -198,111 +198,6 @@
       :use (:instance form-setp-and-formp-when-theoremp-proof-validp
                       (_axioms axioms)
                       (_theorem (form-or form1 form2)))))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define theoremp-proof-eq-neq-trans-as-imp ((axioms form-setp)
-                                            (term1 ltermp)
-                                            (term2 ltermp)
-                                            (term3 ltermp)
-                                            (proof theoremp-proofp))
-  :returns (new-proof theoremp-proofp)
-  :short "Proof tree for non-equality from equality and non-equality."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is a derived rule of inference:
-     from @($t_2 \\neq t_3$),
-     derive @($t_1 = t_2 \\rightarrow t_1 \\neq t_3$),
-     i.e. @($t_1 \\neq t_2 \\vee t_1 \\neq t_3$).
-     Given a proof tree for the premise,
-     we return a proof tree for the conclusion,
-     obtained via instantiation of @(tsee axiom-equality-for-equal),
-     whose antecedents become
-     @($t_1 = t_2$), @($t_1 = t_3$), and @($t_1 = t_1$),
-     and whose consequent becomes @($t_2 = t_3$).
-     The consequent is removed
-     via disjunctive syllogism with the premise,
-     and the third antecedent is removed
-     via modus ponens with reflexivity;
-     associativity and commutativity
-     put the formula in the forms needed for that."))
-  (b* ((axioms (form-set-fix axioms))
-       (term1 (lterm-fix term1))
-       (term2 (lterm-fix term2))
-       (term3 (lterm-fix term3))
-       (eq11 (form-eq term1 term1))
-       (eq23 (form-eq term2 term3))
-       (neq11 (form-neq term1 term1))
-       (neq12 (form-neq term1 term2))
-       (neq13 (form-neq term1 term3))
-       ;; term1 = term2 ==> term1 = term3 ==> term1 = term1 ==> term2 = term3,
-       ;; by instantiation of the equality axiom for equality:
-       (eq-proof
-        (theoremp-proof-instantiation
-         axioms
-         (axiom-equality-for-equal)
-         (omap::from-alist (list (cons (acl2-lsym "X1") term1)
-                                 (cons (acl2-lsym "Y1") term2)
-                                 (cons (acl2-lsym "X2") term1)
-                                 (cons (acl2-lsym "Y2") term3)))
-         (theoremp-proof-from-builtin-formula-axiom
-          axioms (axiom-equality-for-equal))))
-       ;; (term1 /= term2 \/ term1 /= term3) \/
-       ;; (term1 /= term1 \/ term2 = term3),
-       ;; by associativity:
-       (eq-proof
-        (theoremp-proof-associativity
-         axioms neq12 neq13 (form-or neq11 eq23) eq-proof))
-       ;; ((term1 /= term2 \/ term1 /= term3) \/ term1 /= term1) \/
-       ;; term2 = term3,
-       ;; by associativity:
-       (eq-proof
-        (theoremp-proof-associativity
-         axioms (form-or neq12 neq13) neq11 eq23 eq-proof))
-       ;; term2 = term3 \/
-       ;; ((term1 /= term2 \/ term1 /= term3) \/ term1 /= term1),
-       ;; by commutativity:
-       (eq-proof
-        (theoremp-proof-or-comm
-         axioms (form-or (form-or neq12 neq13) neq11) eq23 eq-proof))
-       ;; (term1 /= term2 \/ term1 /= term3) \/ term1 /= term1,
-       ;; by disjunctive syllogism:
-       (eq-proof
-        (theoremp-proof-disjunctive-syllogism
-         axioms eq23 (form-or (form-or neq12 neq13) neq11) eq-proof proof))
-       ;; term1 /= term1 \/ (term1 /= term2 \/ term1 /= term3),
-       ;; by commutativity:
-       (eq-proof
-        (theoremp-proof-or-comm axioms (form-or neq12 neq13) neq11 eq-proof)))
-    ;; term1 /= term2 \/ term1 /= term3, by modus ponens:
-    (theoremp-proof-modus-ponens axioms
-                                 eq11
-                                 (form-or neq12 neq13)
-                                 (theoremp-proof-eq-refl axioms term1)
-                                 eq-proof))
-  :guard-hints (("Goal" :in-theory (enable alistp)))
-
-  ///
-
-  (defret theoremp-proof-validp-of-theoremp-proof-eq-neq-trans-as-imp
-    (implies (theoremp-proof-validp proof axioms (form-neq term2 term3))
-             (theoremp-proof-validp
-              new-proof
-              axioms
-              (form-imp (form-eq term1 term2) (form-neq term1 term3))))
-    :hints
-    (("Goal"
-      :in-theory (enable* provability-definition-validp-defs
-                          omap::from-alist
-                          form-subst
-                          lterm-subst
-                          form-imp
-                          form-neq
-                          (:e formula-axioms))
-      :use (:instance form-setp-and-formp-when-theoremp-proof-validp
-                      (_axioms axioms)
-                      (_theorem (form-neq term2 term3)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
