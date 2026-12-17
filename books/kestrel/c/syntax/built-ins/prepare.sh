@@ -159,6 +159,7 @@ fetch () {
 # nor next to the including file, create an empty X under STUB.
 # These are files generated during a compiler build
 # (e.g. Clang's arm_neon.inc), whose built-ins we do not read.
+# Fail on an X that is absolute or has a .. component.
 make_stubs () {
   local root="$1" stub="$2"; shift 2
   local f inc
@@ -166,6 +167,10 @@ make_stubs () {
     { grep -h -o -E '^\s*#\s*include\s*"[^"]+"' "$f" || true; } \
       | sed -E 's/.*"([^"]+)"/\1/' \
       | while read -r inc; do
+          case "$inc" in
+            /* | .. | ../* | */.. | */../*)
+              die "unexpected #include \"$inc\" in $f" ;;
+          esac
           if [ ! -e "$root/$inc" ] && [ ! -e "$(dirname "$f")/$inc" ]; then
             mkdir -p "$(dirname "$stub/$inc")"
             : > "$stub/$inc"
