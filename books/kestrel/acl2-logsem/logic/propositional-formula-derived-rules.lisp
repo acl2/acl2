@@ -657,7 +657,8 @@
      yields the implication from the other antecedents to the consequent,
      to which the recursion applies.")
    (xdoc::p
-    "Unlike the validity theorems of the other derived rules,
+    "Unlike the validity theorems of
+     the derived rules without a @(tsee theoremsp) premise,
      the one of this rule is an implication:
      if the proof trees of the premises are valid for the premises,
      the constructed proof tree is valid for the conclusion of the rule.
