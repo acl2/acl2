@@ -3112,6 +3112,88 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(defsection theoremp-imp-exchange
+  :short "Exchange of the antecedents of an implication."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The premise is turned, via @(tsee theoremp-importation),
+     into an implication from the conjunction of the two antecedents.
+     The conjunction of the two antecedents in the other order
+     implies that conjunction,
+     by @(tsee theoremp-imp-and-intro)
+     with @(tsee theoremp-and-elim-right-as-thm)
+     and @(tsee theoremp-and-elim-left-as-thm).
+     The two implications are composed via @(tsee theoremp-imp-trans),
+     and the result is turned into the conclusion
+     via @(tsee theoremp-exportation)."))
+
+  (define theoremp-proof-imp-exchange ((axioms form-setp)
+                                       (form1 formp)
+                                       (form2 formp)
+                                       (form3 formp)
+                                       (proof theoremp-proofp))
+    :returns (new-proof theoremp-proofp)
+    :parents nil
+    (b* ((axioms (form-set-fix axioms))
+         (form1 (form-fix form1))
+         (form2 (form-fix form2))
+         (form3 (form-fix form3))
+         ;; (form1 /\ form2) ==> form3, by importation:
+         (proof1 (theoremp-proof-importation axioms form1 form2 form3 proof))
+         ;; (form2 /\ form1) ==> form1,
+         ;; by right elimination of conjunction as an implication:
+         (proof2 (theoremp-proof-and-elim-right-as-thm axioms form2 form1))
+         ;; (form2 /\ form1) ==> form2,
+         ;; by left elimination of conjunction as an implication:
+         (proof3 (theoremp-proof-and-elim-left-as-thm axioms form2 form1))
+         ;; (form2 /\ form1) ==> (form1 /\ form2),
+         ;; by introduction of implication to a conjunction:
+         (proof4 (theoremp-proof-imp-and-intro
+                  axioms (form-and form2 form1) form1 form2 proof2 proof3))
+         ;; (form2 /\ form1) ==> form3, by transitivity of implication:
+         (proof5 (theoremp-proof-imp-trans
+                  axioms
+                  (form-and form2 form1)
+                  (form-and form1 form2)
+                  form3
+                  proof4
+                  proof1)))
+      ;; form2 ==> (form1 ==> form3), by exportation:
+      (theoremp-proof-exportation axioms form2 form1 form3 proof5))
+    ///
+    (defret theoremp-proof-validp-of-theoremp-proof-imp-exchange
+      (implies (form-setp axioms)
+               (equal (theoremp-proof-validp new-proof axioms theorem)
+                      (and (equal theorem
+                                  (form-imp form2 (form-imp form1 form3)))
+                           (theoremp-proof-validp
+                            proof
+                            axioms
+                            (form-imp form1 (form-imp form2 form3))))))
+      :hints
+      (("Goal" :in-theory (enable* propositional-proof-validp-ruleset)))))
+
+  (defruled theoremp-imp-exchange
+    (implies (theoremp axioms (form-imp form1 (form-imp form2 form3)))
+             (theoremp axioms (form-imp form2 (form-imp form1 form3))))
+    :use ((:instance theoremp-proof-validp-when-theoremp
+                     (theorem (form-imp form1 (form-imp form2 form3))))
+          (:instance theoremp-when-proof-validp
+                     (proof (theoremp-proof-imp-exchange
+                             axioms
+                             form1
+                             form2
+                             form3
+                             (theoremp-proof
+                              axioms
+                              (form-imp form1 (form-imp form2 form3)))))
+                     (_axioms axioms)
+                     (_theorem (form-imp form2 (form-imp form1 form3)))))
+    :enable form-setp-and-formp-when-theoremp))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defsection theoremp-or-imp-intro
   :short "Introduction of implication from a disjunction."
   :long
