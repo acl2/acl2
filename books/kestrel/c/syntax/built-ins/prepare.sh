@@ -137,17 +137,22 @@ log () { echo "prepare.sh: $*" >&2; }
 die () { log "$*"; exit 1; }
 
 # Download URL to FILE, unless FILE is already there.
-# Fail (without leaving a partial FILE) if the URL cannot be fetched.
+# Fail (without leaving a partial FILE) if the URL cannot be fetched:
+# with status 2 if the server reports no such file, otherwise with status 1.
 fetch () {
   local url="$1" file="$2"
   [ -s "$file" ] && return 0
   mkdir -p "$(dirname "$file")"
-  if curl -sS -f -L --retry 3 -o "$file.part" "$url"; then
+  local code
+  code="$(curl -sS -f -L --retry 3 -o "$file.part" -w '%{http_code}' "$url")" \
+    || true
+  if [ "$code" = 200 ]; then
     mv "$file.part" "$file"
-  else
-    rm -f "$file.part"
-    return 1
+    return 0
   fi
+  rm -f "$file.part"
+  [ "$code" = 404 ] && return 2
+  return 1
 }
 
 # For every #include "X" in the given files that is found neither under ROOT
@@ -457,7 +462,8 @@ fetch_gcc () {
   local raw="https://raw.githubusercontent.com/gcc-mirror/gcc/releases/gcc-$v"
   local f
   for f in "${GCC_FILES[@]}"; do
-    fetch "$raw/gcc/$f" "$dir/gcc/$f" 2> /dev/null || true
+    fetch "$raw/gcc/$f" "$dir/gcc/$f" 2> /dev/null \
+      || [ $? -eq 2 ] || die "cannot fetch gcc/$f of GCC $v"
   done
   [ -s "$dir/gcc/builtins.def" ] || die "cannot fetch gcc/builtins.def of GCC $v"
   touch "$dir/.complete"
@@ -471,8 +477,7 @@ extract_gcc () {
   local out="$OUT/gcc/$v"
   log "extracting GCC $v built-ins"
   rm -rf "$work"
-  mkdir -p "$work/stub" "$out"
-  make_stubs "$gcc" "$work/stub" "$gcc"/*.def
+  mkdir -p "$work" "$out"
 
   # builtins.def
   cat > "$work/builtins.c" <<'EOF'
@@ -482,7 +487,7 @@ extract_gcc () {
 #include "builtins.def"
 EOF
   printf '# name\ttype\tboth_p\tattributes\tcondition\n' > "$out/builtins.tsv"
-  "${CPP[@]}" -I "$gcc" -I "$work/stub" "$work/builtins.c" \
+  "${CPP[@]}" -I "$gcc" "$work/builtins.c" \
               2> "$work/builtins.err" \
     | records_to_tsv '@@G' \
     | { grep -v '^(const char' || true; } \
