@@ -23,8 +23,9 @@
   (xdoc::topstring
    (xdoc::p
     "We prove some derived inference rules about equality formulas:
-     reflexivity, symmetry, and transitivity,
-     and some rules that involve non-equalities.
+     reflexivity, symmetry, and transitivity;
+     some rules that involve non-equalities;
+     and the congruence of equivalence with respect to equality.
      They are derived from the built-in axioms
      @(tsee axiom-reflexivity) and @(tsee axiom-equality-for-equal),
      instantiated via the defining rule @('instantiation'),
@@ -902,4 +903,139 @@
                              (theoremp-proof axioms (form-eq term2 term3))))
                      (_axioms axioms)
                      (_theorem (form-neq term1 term3))))
+    :enable form-setp-and-formp-when-theoremp))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection theoremp-iff-cong-eq
+  :short "Congruence of equivalence with respect to equality."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This adds equality to the congruences of equivalence
+     with respect to the propositional connectives,
+     such as @(tsee theoremp-iff-cong-or).")
+   (xdoc::p
+    "The built-in axiom @(tsee axiom-equality-for-equal) is instantiated
+     so that its first two antecedents are the premises,
+     and its third antecedent and its consequent are
+     the left side and the right side of the equivalence in the conclusion.
+     Two applications of @(tsee theoremp-modus-ponens)
+     yield the implication from the left side to the right side.
+     The converse implication is derived in the same way,
+     with the two premises turned around via @(tsee theoremp-eq-symm).
+     The two implications are combined via @(tsee theoremp-iff-intro)."))
+
+  (define theoremp-proof-iff-cong-eq ((axioms form-setp)
+                                      (term1 ltermp)
+                                      (term2 ltermp)
+                                      (term3 ltermp)
+                                      (term4 ltermp)
+                                      (proof1 theoremp-proofp)
+                                      (proof2 theoremp-proofp))
+    :returns (new-proof theoremp-proofp)
+    :parents nil
+    (b* ((axioms (form-set-fix axioms))
+         (term1 (lterm-fix term1))
+         (term2 (lterm-fix term2))
+         (term3 (lterm-fix term3))
+         (term4 (lterm-fix term4))
+         (eq12 (form-eq term1 term2))
+         (eq13 (form-eq term1 term3))
+         (eq21 (form-eq term2 term1))
+         (eq24 (form-eq term2 term4))
+         (eq34 (form-eq term3 term4))
+         (eq43 (form-eq term4 term3))
+         ;; X1 = Y1 ==> X2 = Y2 ==> X1 = X2 ==> Y1 = Y2,
+         ;; by the equality axiom for equality:
+         (proof3 (theoremp-proof-from-builtin-formula-axiom
+                  axioms (axiom-equality-for-equal)))
+         ;; term1 = term2 ==> term3 = term4 ==>
+         ;; term1 = term3 ==> term2 = term4,
+         ;; by instantiation:
+         (proof4 (theoremp-proof-instantiation
+                  axioms
+                  (axiom-equality-for-equal)
+                  (omap::from-alist (list (cons (acl2-lsym "X1") term1)
+                                          (cons (acl2-lsym "Y1") term2)
+                                          (cons (acl2-lsym "X2") term3)
+                                          (cons (acl2-lsym "Y2") term4)))
+                  proof3))
+         ;; term3 = term4 ==> term1 = term3 ==> term2 = term4,
+         ;; by modus ponens:
+         (proof5 (theoremp-proof-modus-ponens
+                  axioms
+                  eq12
+                  (form-imp eq34 (form-imp eq13 eq24))
+                  proof1
+                  proof4))
+         ;; term1 = term3 ==> term2 = term4, by modus ponens:
+         (proof6 (theoremp-proof-modus-ponens
+                  axioms eq34 (form-imp eq13 eq24) proof2 proof5))
+         ;; term2 = term1, by symmetry:
+         (proof7 (theoremp-proof-eq-symm axioms term1 term2 proof1))
+         ;; term4 = term3, by symmetry:
+         (proof8 (theoremp-proof-eq-symm axioms term3 term4 proof2))
+         ;; term2 = term1 ==> term4 = term3 ==>
+         ;; term2 = term4 ==> term1 = term3,
+         ;; by instantiation:
+         (proof9 (theoremp-proof-instantiation
+                  axioms
+                  (axiom-equality-for-equal)
+                  (omap::from-alist (list (cons (acl2-lsym "X1") term2)
+                                          (cons (acl2-lsym "Y1") term1)
+                                          (cons (acl2-lsym "X2") term4)
+                                          (cons (acl2-lsym "Y2") term3)))
+                  proof3))
+         ;; term4 = term3 ==> term2 = term4 ==> term1 = term3,
+         ;; by modus ponens:
+         (proof10 (theoremp-proof-modus-ponens
+                   axioms
+                   eq21
+                   (form-imp eq43 (form-imp eq24 eq13))
+                   proof7
+                   proof9))
+         ;; term2 = term4 ==> term1 = term3, by modus ponens:
+         (proof11 (theoremp-proof-modus-ponens
+                   axioms eq43 (form-imp eq24 eq13) proof8 proof10)))
+      ;; term1 = term3 <==> term2 = term4, by introduction of equivalence:
+      (theoremp-proof-iff-intro axioms eq13 eq24 proof6 proof11))
+    :guard-hints (("Goal" :in-theory (enable alistp)))
+    ///
+    (defret theoremp-proof-validp-of-theoremp-proof-iff-cong-eq
+      (implies (form-setp axioms)
+               (equal (theoremp-proof-validp new-proof axioms theorem)
+                      (and (equal theorem
+                                  (form-iff (form-eq term1 term3)
+                                            (form-eq term2 term4)))
+                           (theoremp-proof-validp proof1
+                                                  axioms
+                                                  (form-eq term1 term2))
+                           (theoremp-proof-validp proof2
+                                                  axioms
+                                                  (form-eq term3 term4)))))
+      :hints
+      (("Goal" :in-theory (enable* equality-proof-validp-ruleset)))))
+
+  (defruled theoremp-iff-cong-eq
+    (implies (and (theoremp axioms (form-eq term1 term2))
+                  (theoremp axioms (form-eq term3 term4)))
+             (theoremp axioms (form-iff (form-eq term1 term3)
+                                        (form-eq term2 term4))))
+    :use ((:instance theoremp-proof-validp-when-theoremp
+                     (theorem (form-eq term1 term2)))
+          (:instance theoremp-proof-validp-when-theoremp
+                     (theorem (form-eq term3 term4)))
+          (:instance theoremp-when-proof-validp
+                     (proof (theoremp-proof-iff-cong-eq
+                             axioms
+                             term1
+                             term2
+                             term3
+                             term4
+                             (theoremp-proof axioms (form-eq term1 term2))
+                             (theoremp-proof axioms (form-eq term3 term4))))
+                     (_axioms axioms)
+                     (_theorem (form-iff (form-eq term1 term3)
+                                         (form-eq term2 term4)))))
     :enable form-setp-and-formp-when-theoremp))
