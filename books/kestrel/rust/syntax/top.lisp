@@ -41,6 +41,7 @@
 (include-book "abstract-syntax-derivations")
 (include-book "parser")
 (include-book "reserved-lifetimes")
+(include-book "version-restrictions")
 (include-book "parser-entry-points")
 (include-book "token-tree-printer")
 (include-book "printer")

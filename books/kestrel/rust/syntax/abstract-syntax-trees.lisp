@@ -623,7 +623,7 @@
        "@('StructExprTuple') and @('StructExprUnit') have no constructor:
         what they derive is a call expression or a path expression.")
       (xdoc::li
-       "The constructors of the five alternatives of @('LoopExpression')
+       "The constructors of the four alternatives of @('LoopExpression')
         each have the label of the loop, which @('LoopLabel') gives.
         A @('LabelBlockExpression') has a label,
         since a block without one is a @('BlockExpression').")
@@ -660,12 +660,8 @@
        as in @('x.self'), which a later check rejects.
        In a compound assignment expression,
        the operator is the one before @('=').
-       In an if let expression and in a predicate pattern loop expression,
-       @('let-attrs') are the outer attributes
-       between @('if') or @('while') and @('let'),
-       which rustc's parser accepts (as in @('if #[a] let x = y {}'))
-       and puts on the @('let'), which it reads as an expression;
-       the Reference has no attributes there."))
+       An if expression and a predicate loop expression
+       have conditions (see @(tsee conditions))."))
     (:literal-expression ((info node-info)
                           (attrs attribute-list)
                           (literal literal))
@@ -860,17 +856,9 @@
     (:predicate-loop-expression ((info node-info)
                                  (attrs attribute-list)
                                  (label lifetime-option)
-                                 (condition expression)
+                                 (conditions conditions)
                                  (block block-expression))
      :base-name predicate-loop-expression)
-    (:predicate-pattern-loop-expression ((info node-info)
-                                         (attrs attribute-list)
-                                         (label lifetime-option)
-                                         (let-attrs attribute-list)
-                                         (pattern pattern)
-                                         (scrutinee expression)
-                                         (block block-expression))
-     :base-name predicate-pattern-loop-expression)
     (:iterator-loop-expression ((info node-info)
                                 (attrs attribute-list)
                                 (label lifetime-option)
@@ -885,18 +873,10 @@
      :base-name label-block-expression)
     (:if-expression ((info node-info)
                      (attrs attribute-list)
-                     (condition expression)
+                     (conditions conditions)
                      (block block-expression)
                      (else expression-option))
      :base-name if-expression)
-    (:if-let-expression ((info node-info)
-                         (attrs attribute-list)
-                         (let-attrs attribute-list)
-                         (pattern pattern)
-                         (scrutinee expression)
-                         (block block-expression)
-                         (else expression-option))
-     :base-name if-let-expression)
     (:match-expression ((info node-info)
                         (attrs attribute-list)
                         (scrutinee expression)
@@ -1018,18 +998,18 @@
      (xdoc::p
       "This is @('MatchArm'):
        outer attributes, a pattern, and an optional guard,
-       the expression of @('MatchArmGuard');
+       the conditions of @('MatchArmGuard');
        with the parts of @('MatchArms') that go with each arm:
        the expression after @('=>'),
        and whether a comma follows it."))
     ((info node-info)
      (attrs attribute-list)
      (pattern pattern)
-     (guard expression-option)
+     (guard conditions-option)
      (body expression)
      (comma bool))
     :pred match-armp
-    :measure (two-nats-measure (acl2-count x) 3))
+    :measure (two-nats-measure (acl2-count x) 4))
 
   (fty::deflist match-arm-list
     :short "Fixtype of lists of match arms."
@@ -1037,6 +1017,69 @@
     :true-listp t
     :elementp-of-nil nil
     :pred match-arm-listp
+    :measure (two-nats-measure (acl2-count x) 0))
+
+  ;;;;;;;;;;;;;;;;;;;;
+
+  (fty::deftagsum conditions
+    :short "Fixtype of the conditions of if expressions,
+            of predicate loop expressions, and of the guards of match arms."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "This is @('Conditions'), and @('MatchConditions') of a guard:
+       an expression, or a let chain
+       (@('LetChain'), and @('MatchGuardChain') in a guard),
+       conditions separated by @('&&')
+       (see @(tsee let-chain-condition)).")
+     (xdoc::p
+      "A let chain has a @('let') among its conditions:
+       conditions separated by @('&&') without one
+       are an expression whose operator is @('&&'),
+       so that a text has one abstract syntax tree.
+       The tokens of a let chain are those of its conditions
+       and the @('&&') between them,
+       so it has no node information of its own."))
+    (:expression ((expression expression)))
+    (:let-chain ((conditions let-chain-condition-list)))
+    :pred conditionsp
+    :base-case-override :expression
+    :measure (two-nats-measure (acl2-count x) 2))
+
+  (fty::defoption conditions-option
+    conditions
+    :short "Fixtype of optional conditions."
+    :pred conditions-optionp
+    :measure (two-nats-measure (acl2-count x) 3))
+
+  (fty::deftagsum let-chain-condition
+    :short "Fixtype of the conditions of let chains."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "This is @('LetChainCondition'),
+       and @('MatchGuardCondition') in a guard:
+       an expression,
+       or @('let') with its outer attributes,
+       a pattern, @('='), and a scrutinee.
+       A @('let') has node information,
+       whose span starts at @('let'), after the attributes;
+       an expression has its own."))
+    (:expression ((expression expression)))
+    (:let ((info node-info)
+           (attrs attribute-list)
+           (pattern pattern)
+           (scrutinee expression)))
+    :pred let-chain-conditionp
+    :base-case-override :expression
+    :measure (two-nats-measure (acl2-count x) 2))
+
+  (fty::deflist let-chain-condition-list
+    :short "Fixtype of lists of conditions of let chains."
+    :elt-type let-chain-condition
+    :true-listp t
+    :elementp-of-nil nil
+    :pred let-chain-condition-listp
     :measure (two-nats-measure (acl2-count x) 0))
 
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

@@ -13,6 +13,7 @@
 (include-book "parser")
 (include-book "reserved-lifetimes")
 (include-book "source-units")
+(include-book "version-restrictions")
 
 (include-book "kestrel/fty/defresult" :dir :system)
 (include-book "std/strings/cat" :dir :system)
@@ -127,11 +128,13 @@
      the tokens are grouped by their delimiters
      (see @(see token-tree-builder));
      the token trees are parsed as a crate (see @(tsee parse-crate));
-     and the crate is checked for lifetimes and labels
+     the crate is checked for lifetimes and labels
      whose names are keywords of the edition
-     (see @(see reserved-lifetimes)).
+     (see @(see reserved-lifetimes));
+     and it is checked for constructs that the version of Rust,
+     in the edition, does not allow (see @(see version-restrictions)).
      A text that passes all of them is one that
-     rustc's parser accepts in that edition,
+     the parser of rustc of that version accepts in that edition,
      if it has no syntax of unstable features.")
    (xdoc::h3 "Errors")
    (xdoc::p
@@ -167,7 +170,10 @@
       (see @(tsee parser-error-info)).")
     (xdoc::li
      "A reserved name: the first lifetime or label, in the text,
-      whose name is a keyword of the edition."))
+      whose name is a keyword of the edition.")
+    (xdoc::li
+     "A construct that the version, in the edition, does not allow:
+      the first one in the text."))
    (xdoc::p
     "Only the first error is reported."))
   :order-subtopics t
@@ -490,6 +496,56 @@
                      (source-unit->label unit)
                      text)))
 
+;;;;;;;;;;;;;;;;;;;;
+
+(define first-restricted-construct-in-text
+  ((construct restricted-constructp)
+   (constructs restricted-construct-listp))
+  :returns (first restricted-constructp)
+  :short "The restricted construct that starts first in the text,
+          among a construct and a list of constructs."
+  (b* ((construct (restricted-construct-fix construct))
+       (constructs (restricted-construct-list-fix constructs))
+       ((when (endp constructs)) construct)
+       (other (first-restricted-construct-in-text (car constructs)
+                                                  (cdr constructs))))
+    (if (< (span->start (restricted-construct->span other))
+           (span->start (restricted-construct->span construct)))
+        other
+      construct))
+  :measure (len constructs)
+  :verify-guards :after-returns)
+
+(define restricted-construct-syntax-error ((construct restricted-constructp)
+                                           (unit source-unitp))
+  :returns (syntax-error syntax-errorp)
+  :short "The syntax error of a construct that the version of a source unit,
+          in its edition, does not allow."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The message is the description of the construct,
+     followed by the version and the edition
+     (see @(see version-restrictions)), as in")
+   (xdoc::codeblock
+    "a typeof type is not allowed by rustc 1.100.0 in the edition 2021"))
+  (b* (((restricted-construct construct))
+       ((source-unit unit))
+       (version (rust::version-case unit.version
+                                    :1.87.0 "1.87.0"
+                                    :1.100.0 "1.100.0"))
+       (edition (rust::edition-case unit.edition
+                                    :2021 "2021"
+                                    :2024 "2024")))
+    (syntax-error-at (str::cat construct.description
+                               " is not allowed by rustc "
+                               version
+                               " in the edition "
+                               edition)
+                     construct.span
+                     (source-unit->label unit)
+                     (source-unit-text unit))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; The entry points.
@@ -505,7 +561,10 @@
      (see @(tsee parse-crate)),
      which is then checked for lifetimes and labels
      whose names are reserved in the edition of the source unit
-     (see @(see reserved-lifetimes)).
+     (see @(see reserved-lifetimes)),
+     and for constructs that the version of the source unit,
+     in its edition, does not allow
+     (see @(see version-restrictions)).
      An error holds a syntax error (see @(see parser-entry-points))."))
   (b* ((trees (source-unit-token-trees unit))
        ((when (reserrp trees))
@@ -517,6 +576,15 @@
        ((when (consp reserved))
         (reserrf (reserved-lifetime-syntax-error
                   (first-lifetime-in-text (car reserved) (cdr reserved))
+                  unit)))
+       (restricted (crate-version-restrictions crate
+                                               (source-unit->version unit)
+                                               (source-unit->edition unit)
+                                               (source-unit-tokens unit)))
+       ((when (consp restricted))
+        (reserrf (restricted-construct-syntax-error
+                  (first-restricted-construct-in-text (car restricted)
+                                                      (cdr restricted))
                   unit))))
     crate)
 
@@ -526,15 +594,25 @@
     (implies (not (reserrp crate))
              (not (consp (crate-reserved-lifetimes
                           crate
-                          (source-unit->edition unit)))))))
+                          (source-unit->edition unit))))))
+
+  (defret no-version-restrictions-of-parse-source-unit
+    (implies (not (reserrp crate))
+             (not (consp (crate-version-restrictions
+                          crate
+                          (source-unit->version unit)
+                          (source-unit->edition unit)
+                          (source-unit-tokens unit)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define parse-source-text ((source source-textp)
                            (edition rust::editionp)
+                           (version rust::versionp)
                            (label stringp))
   :returns (parsed parsed-unit-resultp)
-  :short "Lex, tokenize, and parse a source text."
+  :short "Lex, tokenize, and parse a source text,
+          in an edition and a version of Rust."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -542,7 +620,7 @@
      (see @(tsee source-unit-from-source-text)),
      which is parsed (see @(tsee parse-source-unit)).
      An error holds a syntax error (see @(see parser-entry-points))."))
-  (b* ((unit (source-unit-from-source-text source edition label))
+  (b* ((unit (source-unit-from-source-text source edition version label))
        ((when (reserrp unit))
         (reserrf (lexical-syntax-error source edition label)))
        (crate (parse-source-unit unit))
@@ -564,6 +642,7 @@
 
 (define parse-bytes ((bytes byte-listp)
                      (edition rust::editionp)
+                     (version rust::versionp)
                      (label stringp))
   :returns (parsed parsed-unit-resultp)
   :short "Parse the bytes of a source file."
@@ -579,7 +658,7 @@
   (b* ((source (source-text-from-bytes bytes))
        ((when (reserrp source))
         (reserrf (syntax-error-nowhere "text that is not valid UTF-8" label))))
-    (parse-source-text source edition label))
+    (parse-source-text source edition version label))
 
   ///
 
@@ -607,6 +686,7 @@
 
 (define parse-utf-8-string ((string stringp)
                             (edition rust::editionp)
+                            (version rust::versionp)
                             (label stringp))
   :returns (parsed parsed-unit-resultp)
   :short "Parse an ACL2 string that holds UTF-8."
@@ -616,12 +696,13 @@
     "The characters of the string are taken as the bytes of a file,
      by their codes (see @(tsee parse-bytes)).
      A string of ASCII characters is its own UTF-8."))
-  (parse-bytes (string=>nats (str-fix string)) edition label))
+  (parse-bytes (string=>nats (str-fix string)) edition version label))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define parse-file ((path stringp)
                     (edition rust::editionp)
+                    (version rust::versionp)
                     state)
   :returns (mv (parsed parsed-unit-resultp) state)
   :short "Read and parse a source file."
@@ -645,7 +726,7 @@
                           "text that is not valid UTF-8")
                         path))
               state))))
-    (mv (parse-source-text source edition path) state))
+    (mv (parse-source-text source edition version path) state))
 
   ///
 

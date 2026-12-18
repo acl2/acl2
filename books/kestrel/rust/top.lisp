@@ -11,6 +11,7 @@
 (in-package "RUST")
 
 (include-book "editions")
+(include-book "versions")
 (include-book "syntax/top")
 (include-book "mir/top")
 (include-book "import/top")
@@ -65,7 +66,9 @@
      which gives static and dynamic semantics to
      growing subsets of the language.
      The supported editions are Rust 2021 and 2024
-     (see @(see editions)), with 2024 the default.")
+     (see @(see editions)), with 2024 the default,
+     and the supported versions are those of rustc 1.87.0 and 1.100.0
+     (see @(see versions)), with 1.100.0 the default.")
    (xdoc::p
     "This is work in progress, at an early stage.
      At this time of writing,

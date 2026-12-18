@@ -125,28 +125,35 @@ with other scripts and other names in `$DATA`.
 
        python3 gen_parse_tests.py $DATA/parse-tests $DATA/files.json
 
-2. Run them through rustc.
+2. Run them through rustc, in each version and each edition.
    Categories that already have a result file are skipped;
-   all of them take about an hour per edition, with 4 jobs;
-   the two editions can run at the same time.
+   all of them take about an hour per version and edition, with 4 jobs;
+   several runs can go at the same time.
 
        python3 run_rustc_parse.py $DATA/parse-tests $DATA/parse-rustc-1.87.0-2021 --edition 2021
        python3 run_rustc_parse.py $DATA/parse-tests $DATA/parse-rustc-1.87.0-2024 --edition 2024
+       python3 run_rustc_parse.py $DATA/parse-tests $DATA/parse-rustc-1.100.0-2021 --toolchain 1.100.0 --edition 2021
+       python3 run_rustc_parse.py $DATA/parse-tests $DATA/parse-rustc-1.100.0-2024 --toolchain 1.100.0 --edition 2024
 
 3. Convert the inputs for ACL2:
 
        python3 to_acl2.py $DATA/parse-tests.lsp $DATA/parse-tests
 
 4. Run them through the ACL2 lexer, tokenizer, token-tree builder, parser,
-   and printers (a little over half a minute each):
+   printers, and the checks of reserved lifetimes and of the version
+   (a little over half a minute each):
 
-       (rust$::rv-go-parse "/data/parse-tests.lsp" "/data/parse-acl2-2021.lsp" (rust::edition-2021) state)
-       (rust$::rv-go-parse "/data/parse-tests.lsp" "/data/parse-acl2-2024.lsp" (rust::edition-2024) state)
+       (rust$::rv-go-parse "/data/parse-tests.lsp" "/data/parse-acl2-1.87.0-2021.lsp" (rust::edition-2021) (rust::version-1.87.0) state)
+       (rust$::rv-go-parse "/data/parse-tests.lsp" "/data/parse-acl2-1.87.0-2024.lsp" (rust::edition-2024) (rust::version-1.87.0) state)
+       (rust$::rv-go-parse "/data/parse-tests.lsp" "/data/parse-acl2-1.100.0-2021.lsp" (rust::edition-2021) (rust::version-1.100.0) state)
+       (rust$::rv-go-parse "/data/parse-tests.lsp" "/data/parse-acl2-1.100.0-2024.lsp" (rust::edition-2024) (rust::version-1.100.0) state)
 
 5. Compare:
 
-       python3 compare_parse.py $DATA/parse-tests $DATA/parse-rustc-1.87.0-2021 $DATA/parse-acl2-2021.lsp
-       python3 compare_parse.py $DATA/parse-tests $DATA/parse-rustc-1.87.0-2024 $DATA/parse-acl2-2024.lsp
+       python3 compare_parse.py $DATA/parse-tests $DATA/parse-rustc-1.87.0-2021 $DATA/parse-acl2-1.87.0-2021.lsp
+       python3 compare_parse.py $DATA/parse-tests $DATA/parse-rustc-1.87.0-2024 $DATA/parse-acl2-1.87.0-2024.lsp
+       python3 compare_parse.py $DATA/parse-tests $DATA/parse-rustc-1.100.0-2021 $DATA/parse-acl2-1.100.0-2021.lsp
+       python3 compare_parse.py $DATA/parse-tests $DATA/parse-rustc-1.100.0-2024 $DATA/parse-acl2-1.100.0-2024.lsp
 
    The output gives the totals, then the disagreements in groups,
    with a few examples each,
@@ -176,11 +183,14 @@ For each file where the two sides disagree,
 
 ## Printing whole files
 
-    (rust$::rv-go-print-files "/data/files.lsp" (rust::edition-2021) state)
-    (rust$::rv-go-print-files "/data/files.lsp" (rust::edition-2024) state)
+    (rust$::rv-go-print-files "/data/files.lsp" (rust::edition-2021) (rust::version-1.87.0) state)
+    (rust$::rv-go-print-files "/data/files.lsp" (rust::edition-2024) (rust::version-1.87.0) state)
+    (rust$::rv-go-print-files "/data/files.lsp" (rust::edition-2021) (rust::version-1.100.0) state)
+    (rust$::rv-go-print-files "/data/files.lsp" (rust::edition-2024) (rust::version-1.100.0) state)
 
 This returns the number of files, the number of those that parse
-in the edition, and, for each file that parses and on which a check fails,
+in the edition and the version,
+and, for each file that parses and on which a check fails,
 its id with the name of the check.
 There should be none.
 The checks are that the text of the file is a print of its crate
@@ -341,7 +351,7 @@ that both parsers accept (see "Parsing" above, whose results it reads).
 of its probe, 200 to a source text,
 and `rustc_ast.py trees` runs rustc and the driver on those texts:
 
-    python3 rustc_ast.py batches $DATA/parse-tests $DATA/probes-type-2021 --rustc-results $DATA/parse-rustc-1.87.0-2021 --acl2-results $DATA/parse-acl2-2021.lsp --place type
+    python3 rustc_ast.py batches $DATA/parse-tests $DATA/probes-type-2021 --rustc-results $DATA/parse-rustc-1.87.0-2021 --acl2-results $DATA/parse-acl2-1.87.0-2021.lsp --place type
     python3 rustc_ast.py trees $DATA/probes-type-2021/files.json $DATA/probes-type-2021/trees --driver $DATA/rustc-ast-driver-target/release/rustc-ast-driver --edition 2021 --jobs 8
 
 and the same for the other places (`type-no-bounds`, `generic-params`,
@@ -457,7 +467,7 @@ runs them through rustc (about 2 minutes), and compares:
     python3 input_format.py gen $DATA/input-format
     python3 input_format.py rustc $DATA/input-format --toolchain 1.87.0 --edition 2021
 
-    (rust$::rv-go-input "/data/input-format/cases.lsp" "/data/input-format/acl2-2021.lsp" (rust::edition-2021) state)
+    (rust$::rv-go-input "/data/input-format/cases.lsp" "/data/input-format/acl2-2021.lsp" (rust::edition-2021) (rust::version-1.87.0) state)
 
     python3 input_format.py compare $DATA/input-format $DATA/input-format/rustc-1.87.0-2021.json $DATA/input-format/acl2-2021.lsp
 
