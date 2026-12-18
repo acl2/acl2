@@ -139,3 +139,39 @@
   ///
   (fty::deffixequiv-sk prop-conseqp
     :args ((forms form-setp) (form formp))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define theoremp-proof-propp ((proof theoremp-proofp))
+  :returns (yes/no booleanp)
+  :short "Check if a proof tree for a formula
+          uses only propositional reasoning."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the case when every node of the proof tree
+     is for one of the inference rules
+     @('propositional'),
+     @('expansion'),
+     @('contraction'),
+     @('associativity'), and
+     @('cut'),
+     which capture the propositional calculus in [PDL:5],
+     or for the inference rule @('from-axiom'),
+     which makes every axiom in the set a theorem
+     (see @(see provability-definition))."))
+  (theoremp-proof-case
+   proof
+   :from-axiom t
+   :from-builtin-formula-axiom nil
+   :from-builtin-term-axiom nil
+   :propositional t
+   :expansion (theoremp-proof-propp proof.premise1-proof)
+   :contraction (theoremp-proof-propp proof.premise1-proof)
+   :associativity (theoremp-proof-propp proof.premise1-proof)
+   :cut (and (theoremp-proof-propp proof.premise1-proof)
+             (theoremp-proof-propp proof.premise2-proof))
+   :instantiation nil
+   :equality-func nil
+   :induction nil)
+  :measure (theoremp-proof-count proof))
