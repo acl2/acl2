@@ -175,3 +175,54 @@
    :equality-func nil
    :induction nil)
   :measure (theoremp-proof-count proof))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection propositional-soundness
+  :short "Soundness of propositional reasoning
+          with respect to propositional models."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "If a valid proof tree for a formula
+     uses only propositional reasoning,
+     the formula is a propositional consequence of the axioms.")
+   (xdoc::p
+    "The proof is by induction on proof trees,
+     showing that every model of the axioms is a model of the formula."))
+
+  (defruledl prop-form-truth-when-prop-form-set-modelp-and-in
+    (implies (and (form-setp forms)
+                  (prop-form-set-modelp model forms)
+                  (set::in form forms))
+             (prop-form-truth form model))
+    :induct (prop-form-set-modelp model forms)
+    :enable (prop-form-set-modelp prop-form-modelp))
+
+  (local
+   (defthm-theoremp-proof-validp-clique-flag
+     (defthmd prop-form-modelp-when-theoremp-proof-validp
+       (implies (and (theoremp-proof-validp proof _axioms _theorem)
+                     (theoremp-proof-propp proof)
+                     (prop-form-set-modelp model _axioms))
+                (prop-form-modelp model _theorem))
+       :flag theoremp-proof-validp)
+     :skip-others t
+     :hints
+     (("Goal"
+       :in-theory
+       (enable* provability-definition-validp-defs
+                theoremp-proof-propp
+                prop-form-modelp
+                prop-form-truth
+                prop-form-truth-when-prop-form-set-modelp-and-in)))))
+
+  (defruled prop-conseqp-when-theoremp-proof-validp
+    (implies (and (theoremp-proof-validp proof axioms form)
+                  (theoremp-proof-propp proof))
+             (prop-conseqp axioms form))
+    :enable prop-conseqp
+    :use (:instance prop-form-modelp-when-theoremp-proof-validp
+                    (_axioms axioms)
+                    (_theorem form)
+                    (model (prop-conseqp-witness axioms form)))))
