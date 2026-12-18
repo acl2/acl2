@@ -33,17 +33,41 @@
      the abbreviations for terms in [PDL:6] and [PDL:7],
      the abbreviations for formulas in [PDL:5] and [PDL:9.1], and
      some additional abbreviations for conciseness and readability,
-     via functions at the meta level
+     via functions and macros at the meta level
      that expand to values of the syntax fixtypes.
      [PDL] defines term abbreviations as a binary relation between terms,
      but our approach is more obviously seen to be normalizing;
-     the functions have to be defined in the appropriate order.")
+     the functions and macros have to be defined in the appropriate order.")
    (xdoc::p
     "Although some of the abbreviations correspond to
      the abbreviations for quoted constants in [PDL:7],
      in the logic proper we do not define quoted constants explicitly;
      we will do so when we define the mapping
-     from translated terms to the logic syntax."))
+     from translated terms to the logic syntax.")
+   (xdoc::p
+    "To increase readability, we use certain naming schemes for abbreviations.
+     We name the meta functions and macros
+     that abbreviate (calls of) ACL2 functions and macros
+     like the corresponding ACL2 function and macro names with a preceding dot,
+     e.g. @(tsee .binary-+) for @(tsee binary-+) and @(tsee .+) for @(tsee +).
+     We use this dot notation also
+     for the four terms that are constants (e.g. @(tsee .nil)),
+     as well as for the pervasive symbol @('t') (i.e. @(tsee .t)).
+     For variables, we use names that start with a question mark,
+     e.g. @(tsee ?x) for the variable @('x');
+     variables and functions/macros are in separate name spaces.
+     The abbreviations for constants, variables and @('t')
+     are nullary meta functions, to be enclosed in parentheses,
+     e.g. @('(.nil)') and @('(?x)'),
+     which in ACL2 are just written as @('nil') and @('x').
+     For some abbreviations we have
+     a variadic meta macro and a unary meta function,
+     the latter taking a list of terms;
+     the meta function has the same name as the meta macro
+     with an ending @('$'), e.g. @(tsee .or$) and @(tsee .or).
+     For quoted constant abbreviations,
+     we use meta functions @('quote-...'),
+     and nullary meta functions @('qsym-...') for certain quoted symbols."))
   :order-subtopics t
   :default-parent t)
 
