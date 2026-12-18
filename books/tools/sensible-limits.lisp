@@ -17,7 +17,7 @@
 ;
 ; Sensible limits:
 ;   - 500000 prover steps
-;   - at most three levels of goal, 2 dots in a goal (e.g. Subgoal 1.2.3)
+;   - at most five levels of goal, 4 dots in a goal (e.g. Subgoal 1.2.3.4.5)
 ;   - induction level 1
 ;   - backchain limit (50 100)
 ;   - rewrite stack limit 500
@@ -35,7 +35,7 @@
 
 (defmacro sl-subgoal-depth-hint (max-dots)
   `(and (clause-id-p id)
-        (> (len (cadr id)) ,(1+ max-dots))
+        (> (len (access clause-id id :case-lst)) ,(1+ max-dots))
         (list :error
               (msg "Subgoal depth limit exceeded at ~s0 (max dots: ~x1)."
                    (string-for-tilde-@-clause-id-phrase id)
@@ -65,10 +65,10 @@
        (set-rewrite-stack-limit 500)
        (set-subgoal-loop-limits '(50 . 2))
        (remove-default-hints
-         '((sl-subgoal-depth-hint 2)
+         '((sl-subgoal-depth-hint 4)
            (sl-subgoal-depth-hint 5)))
        (add-default-hints
-         '((sl-subgoal-depth-hint 2))))))
+         '((sl-subgoal-depth-hint 4))))))
 
 (defmacro set-large-limits ()
   '(with-output
@@ -80,7 +80,7 @@
        (set-rewrite-stack-limit 2000)
        (set-subgoal-loop-limits '(500 . 2))
        (remove-default-hints
-         '((sl-subgoal-depth-hint 2)
+         '((sl-subgoal-depth-hint 4)
            (sl-subgoal-depth-hint 5)))
        (add-default-hints
          '((sl-subgoal-depth-hint 5))))))

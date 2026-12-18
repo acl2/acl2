@@ -7,10 +7,12 @@
 ;
 ; Documentation for sensible-limits.lisp.  The documentation lives in a
 ; separate book so that sensible-limits.lisp itself keeps no include-book
-; dependencies.
+; dependencies.  This book includes sensible-limits.lisp, so including this
+; book gives you both the macros and their documentation.
 
 (in-package "ACL2")
 
+(include-book "sensible-limits")
 (include-book "xdoc/top" :dir :system)
 
 (defxdoc sensible-limits
@@ -61,14 +63,14 @@
   <tr><td>@(tsee set-subgoal-loop-limits)</td>
       <td>@('(50 . 2)')</td><td>@('(500 . 2)')</td></tr>
   <tr><td>Maximum dots in a subgoal name</td>
-      <td>@('2')</td><td>@('5')</td></tr>
+      <td>@('4')</td><td>@('5')</td></tr>
   </table>
 
   <p>The subgoal depth limit is a @(see default-hints) entry.  It counts the
   case numbers in the @(see clause-identifier) of each goal, and stops the
   proof with an error once a goal has more than the allowed number of dots.
-  With the sensible limits, @('Subgoal 1.2.3') (two dots) is allowed but
-  @('Subgoal 1.2.3.4') (three dots) is not.  With the large limits, up to five
+  With the sensible limits, @('Subgoal 1.2.3.4.5') (four dots) is allowed but
+  @('Subgoal 1.2.3.4.5.6') (five dots) is not.  With the large limits, up to five
   dots are allowed.</p>
 
   <p>The macros remove each other's subgoal depth hint before they add their
@@ -113,8 +115,8 @@
   })
 
   <p>It also installs a @(see default-hints) entry that stops a proof with an
-  error when a subgoal name has more than two dots, for example @('Subgoal
-  1.2.3.4').  Any subgoal depth hint installed earlier by @(tsee
+  error when a subgoal name has more than four dots, for example @('Subgoal
+  1.2.3.4.5.6').  Any subgoal depth hint installed earlier by @(tsee
   set-large-limits) is removed first.</p>
 
   <p>All of these settings are @(see local) to the enclosing book or @(tsee
