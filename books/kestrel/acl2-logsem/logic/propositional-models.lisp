@@ -119,7 +119,17 @@
   (or (set::emptyp (form-set-fix forms))
       (and (prop-form-modelp model (set::head forms))
            (prop-form-set-modelp model (set::tail forms))))
-  :prepwork ((local (in-theory (enable emptyp-of-form-set-fix)))))
+  :prepwork ((local (in-theory (enable emptyp-of-form-set-fix))))
+
+  ///
+
+  (defruled prop-form-truth-when-prop-form-set-modelp-and-in
+    (implies (and (form-setp forms)
+                  (prop-form-set-modelp model forms)
+                  (set::in form forms))
+             (prop-form-truth form model))
+    :induct t
+    :enable prop-form-modelp))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -190,14 +200,6 @@
    (xdoc::p
     "The proof is by induction on proof trees,
      showing that every model of the axioms is a model of the formula."))
-
-  (defruledl prop-form-truth-when-prop-form-set-modelp-and-in
-    (implies (and (form-setp forms)
-                  (prop-form-set-modelp model forms)
-                  (set::in form forms))
-             (prop-form-truth form model))
-    :induct (prop-form-set-modelp model forms)
-    :enable (prop-form-set-modelp prop-form-modelp))
 
   (local
    (defthm-theoremp-proof-validp-clique-flag
