@@ -12,6 +12,8 @@
 
 (include-book "provability")
 
+(local (include-book "kestrel/utilities/ordinals" :dir :system))
+
 (acl2::controlled-configuration)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -30,4 +32,110 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; TODO
+(fty::defprod formatom
+  :short "Fixtype of atomic formulas."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is essentially the @(':eq') summand of @(tsee form).")
+   (xdoc::p
+    "The values of this fixtype correspond to the atomic formulas of the logic,
+     which count as propositions for the propositional structure."))
+  ((lhs lterm)
+   (rhs lterm))
+  :pred formatomp)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(fty::defset formatom-set
+  :short "Fixtype of sets of atomic formulas."
+  :elt-type formatom
+  :pred formatom-setp)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(fty::defprod prop-interp
+  :short "Fixtype of propositional interpretations."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Conceptually, this should be a function
+     from atomic formulas (i.e. propositions)
+     to truth values.
+     We represent that as the set of atomic formulas
+     to which the aforementioned function assigns `true'.
+     This limits us to interpretations that assign `true'
+     to only a finite set of atomic formulas;
+     but this is not an actual restriction,
+     because we deal with finite collections (of formulas etc.)."))
+  ((trues formatom-set))
+  :pred prop-interpp)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define prop-form-truth ((form formp) (interp prop-interpp))
+  :returns (yes/no booleanp)
+  :short "Truth of a formula under a propositional interpretation."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "An atomic formula is true iff it is so in the interpretation.
+     Negations and disjunctions propagate truth values in the obvious way."))
+  (form-case
+   form
+   :eq (set::in (formatom form.lhs form.rhs)
+                (prop-interp->trues interp))
+   :not (not (prop-form-truth form.arg interp))
+   :or (or (prop-form-truth form.arg1 interp)
+           (prop-form-truth form.arg2 interp)))
+  :measure (form-count form))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define prop-form-modelp ((model prop-interpp) (form formp))
+  :returns (yes/no booleanp)
+  :short "Check if a propositional interpretation is a model of a formula."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the case when the formula is true under the interpretation.")
+   (xdoc::p
+    "This is a synonym of @(tsee prop-form-truth) with swapped parameters;
+     we introduce it for terminological clarity,
+     and also because we extend it to sets in @(tsee prop-form-set-modelp)."))
+  (prop-form-truth form model))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define prop-form-set-modelp ((model prop-interpp) (forms form-setp))
+  :returns (yes/no booleanp)
+  :short "Check if a propositional interpretation is
+          a model of a set of formulas."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the case when the interpretation is
+     a model of all the formulas in the set."))
+  (or (set::emptyp (form-set-fix forms))
+      (and (prop-form-modelp model (set::head forms))
+           (prop-form-set-modelp model (set::tail forms))))
+  :prepwork ((local (in-theory (enable emptyp-of-form-set-fix)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define-sk prop-conseqp ((forms form-setp) (form formp))
+  :returns (yes/no booleanp)
+  :short "Check if a formula is
+          a propositional consequence of a set of formulas."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the case when
+     every model of the set of formulas is also a model of the formula."))
+  (forall (model)
+          (implies (and (prop-interpp model)
+                        (prop-form-set-modelp model forms))
+                   (prop-form-modelp model form)))
+  ///
+  (fty::deffixequiv-sk prop-conseqp
+    :args ((forms form-setp) (form formp))))
