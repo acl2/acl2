@@ -17922,6 +17922,41 @@
                          (access cert-obj cert-obj :pcert-info))))))))
         (t (value acl2x-expansion-alist))))
 
+(defun certify-book-ttags-seen (ctx state)
+
+; We return the value of world global ttags-seen, extended by every ttag that
+; was in ttags-seen in a world discarded while certify-book processed the
+; events of the current book (see the comment in
+; note-ttags-seen-in-discarded-world).  Typically every such ttag is already in
+; ttags-seen, in which case we return ttags-seen unchanged.  The call below of
+; chk-acceptable-ttags1 extends ttags-seen as was done when each ttag was
+; accepted, but it causes no error (since ttags-allowed is :all here) and
+; prints no ttag note (which was printed when the ttag was accepted).
+
+  (let ((certify-book-info (f-get-global 'certify-book-info state)))
+    (assert$
+     certify-book-info
+     (er-let* ((ttags-seen-discarded
+                (let* ((discarded0 (access certify-book-info certify-book-info
+                                           :ttags-seen-in-discarded-world))
+                       (discarded (if (eq discarded0 :none)
+                                      nil
+                                    discarded0)))
+                  (pprogn (f-put-global 'certify-book-info
+                                        (change certify-book-info
+                                                certify-book-info
+                                                :ttags-seen-in-discarded-world
+                                                nil)
+                                        state)
+                          (value discarded))))
+               (pair (chk-acceptable-ttags1 ttags-seen-discarded
+                                            nil ; active-book-name is irrelevant
+                                            :all
+                                            (global-val 'ttags-seen (w state))
+                                            :quiet
+                                            ctx state)))
+       (value (cdr pair))))))
+
 (defun certify-book-step-2 (ev-lst expansion-alist0 cert-op full-book-string
                                    acl2x-file ttags-allowed wrld1
                                    directory-name write-acl2x full-book-name
@@ -17934,7 +17969,7 @@
 ;   (skipped-proofsp ; true when a top-level event skips proofs
 ;    portcullis-skipped-proofsp ; true when skip-proofsp at start
 ;    axiomsp ; state global value after running events
-;    ttags-seen ; world global value after running events
+;    ttags-seen ; see certify-book-ttags-seen
 ;    include-book-alist-all ; world global value after running events
 ;    expansion-alist ; suitable expansion-alist (see below)
 ;    expansion-alist-to-check ; see comments below
@@ -18006,6 +18041,7 @@
                   1 nil nil 'certify-book state))
                 (ignore (pprogn (chk-absstobj-invariants state)
                                 (illegal-to-certify-check nil ctx state)))
+                (ttags-seen (certify-book-ttags-seen ctx state))
                 (expansion-alist
                  (value (cond (write-acl2x
                                (assert$ ; disallowed pcert
@@ -18054,7 +18090,7 @@
                           (not (eq (car val) :include-book))))
                    portcullis-skipped-proofsp
                    (f-get-global 'axiomsp state)
-                   (global-val 'ttags-seen (w state))
+                   ttags-seen
                    (global-val 'include-book-alist-all (w state))
                    expansion-alist
 
@@ -18687,7 +18723,8 @@
                           (make certify-book-info
                                 :full-book-name full-book-name
                                 :cert-op cert-op
-                                :event-data-channel event-data-channel))))
+                                :event-data-channel event-data-channel
+                                :ttags-seen-in-discarded-world :none))))
                 (state-global-let*
                  ((compiler-enabled (f-get-global 'compiler-enabled state))
                   (port-file-enabled (f-get-global 'port-file-enabled state))
@@ -18785,8 +18822,8 @@
                                   full-book-string acl2x-file
                                   (car ttags-allowed/ttags-seen-ignored)
                                   wrld1 directory-name write-acl2x
-                                  full-book-name saved-acl2-defaults-table ctx
-                                  state)))
+                                  full-book-name saved-acl2-defaults-table
+                                  ctx state)))
                         (cond
                          (write-acl2x ; early exit
                           (value acl2x-file))
