@@ -750,17 +750,16 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define .inv ((arg ltermp))
-  :returns (term ltermp)
-  :short "A call of the @(tsee /) macro on a term."
-  (.unary-/ arg))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define .div ((arg1 ltermp) (arg2 ltermp))
-  :returns (term ltermp)
-  :short "A call of the @(tsee /) macro on two terms."
-  (.binary-* arg1 (.inv arg2)))
+(defmacro+ ./ (arg1 &optional (arg2 'nil binary-casep))
+  :short "A call of the @(tsee /) macro on one or two terms."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This expands to @('(.unary-/ arg1)') if there is one argument,
+     and to @('(.binary-* arg1 (.unary-/ arg2))') if there are two."))
+  (if binary-casep
+      `(.binary-* ,arg1 (.unary-/ ,arg2))
+    `(.unary-/ ,arg1)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -791,8 +790,8 @@
   (b* ((r (rfix r)))
     (if (= (denominator r) 1)
         (quote-int (numerator r))
-      (.div (quote-int (numerator r))
-            (quote-nat (denominator r))))))
+      (./ (quote-int (numerator r))
+          (quote-nat (denominator r))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 

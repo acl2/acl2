@@ -860,7 +860,7 @@
   (.and (.acl2-numberp (.+ (?x) (?y)))
         (.acl2-numberp (.* (?x) (?y)))
         (.acl2-numberp (.- (?x)))
-        (.acl2-numberp (.inv (?x)))))
+        (.acl2-numberp (./ (?x)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -965,7 +965,7 @@
      and axiom @('inverse-of-*') in [impl]."))
   (.implies (.and (.acl2-numberp (?x))
                   (.not (.equal (?x) (.zero))))
-            (.equal (.* (?x) (.inv (?x))) (.one))))
+            (.equal (.* (?x) (./ (?x))) (.one))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1071,7 +1071,7 @@
      and essentially axiom @('rational-implies2') in [impl]
      (except that the latter swaps the two factors)."))
   (.implies (.rationalp (?x))
-            (.equal (.* (.numerator (?x)) (.inv (.denominator (?x))))
+            (.equal (.* (.numerator (?x)) (./ (.denominator (?x))))
                     (?x))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1755,10 +1755,10 @@
    (xdoc::p
     "This is axiom 74 in [PDL:9.8],
      and axiom @('completion-of-unary-/') in [impl]."))
-  (.equal (.inv (?x))
+  (.equal (./ (?x))
           (.if (.and (.acl2-numberp (?x))
                      (.not (.equal (?x) (.zero))))
-               (.inv (?x))
+               (./ (?x))
                (.zero))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
