@@ -223,9 +223,8 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "If a valid proof tree for a formula
-     uses only propositional reasoning,
-     the formula is a propositional consequence of the axioms.")
+    "Every propositional theorem of a set of axioms
+     is a propositional consequence of the axioms.")
    (xdoc::p
     "The proof is by induction on proof trees,
      showing that every model of the axioms is a model of the formula."))
@@ -248,12 +247,14 @@
                 prop-form-truth
                 prop-form-truth-when-prop-form-set-modelp-and-in)))))
 
-  (defruled prop-conseqp-when-theoremp-proof-validp
-    (implies (and (theoremp-proof-validp proof axioms form)
-                  (theoremp-proof-propp proof))
+  (defruled prop-conseqp-when-prop-theoremp
+    (implies (prop-theoremp axioms form)
              (prop-conseqp axioms form))
-    :enable prop-conseqp
+    :enable (prop-theoremp
+             prop-theoremp-proof-validp
+             prop-conseqp)
     :use (:instance prop-form-modelp-when-theoremp-proof-validp
-                    (_axioms axioms)
-                    (_theorem form)
+                    (proof (prop-theoremp-witness axioms form))
+                    (_axioms (form-set-fix axioms))
+                    (_theorem (form-fix form))
                     (model (prop-conseqp-witness axioms form)))))
