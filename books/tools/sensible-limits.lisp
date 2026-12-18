@@ -24,7 +24,7 @@
 ;   - subgoal loop limits (50 . 2)
 ;
 ; Large (still finite) limits:
-;   - 20000000 prover steps
+;   - 49000000 prover steps
 ;   - at most 21 levels of goal, 20 dots in a goal
 ;   - induction level 3
 ;   - backchain limit (500 1000)
@@ -74,7 +74,7 @@
   '(with-output
      :off (event summary)
      (progn
-       (set-prover-step-limit 20000000)
+       (set-prover-step-limit 49000000)
        (set-backchain-limit '(500 1000))
        (set-induction-depth-limit 3)
        (set-rewrite-stack-limit 2000)
