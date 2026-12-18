@@ -25,7 +25,7 @@
 ;
 ; Large (still finite) limits:
 ;   - 5000000 prover steps
-;   - at most six levels of goal, 5 dots in a goal
+;   - at most 21 levels of goal, 20 dots in a goal
 ;   - induction level 3
 ;   - backchain limit (500 1000)
 ;   - rewrite stack limit 2000
@@ -66,7 +66,7 @@
        (set-subgoal-loop-limits '(50 . 2))
        (remove-default-hints
          '((sl-subgoal-depth-hint 4)
-           (sl-subgoal-depth-hint 5)))
+           (sl-subgoal-depth-hint 20)))
        (add-default-hints
          '((sl-subgoal-depth-hint 4))))))
 
@@ -81,9 +81,9 @@
        (set-subgoal-loop-limits '(500 . 2))
        (remove-default-hints
          '((sl-subgoal-depth-hint 4)
-           (sl-subgoal-depth-hint 5)))
+           (sl-subgoal-depth-hint 20)))
        (add-default-hints
-         '((sl-subgoal-depth-hint 5))))))
+         '((sl-subgoal-depth-hint 20))))))
 
 (defmacro with-sensible-limits (&rest forms)
   `(with-prover-step-limit

@@ -63,14 +63,14 @@
   <tr><td>@(tsee set-subgoal-loop-limits)</td>
       <td>@('(50 . 2)')</td><td>@('(500 . 2)')</td></tr>
   <tr><td>Maximum dots in a subgoal name</td>
-      <td>@('4')</td><td>@('5')</td></tr>
+      <td>@('4')</td><td>@('20')</td></tr>
   </table>
 
   <p>The subgoal depth limit is a @(see default-hints) entry.  It counts the
   case numbers in the @(see clause-identifier) of each goal, and stops the
   proof with an error once a goal has more than the allowed number of dots.
   With the sensible limits, @('Subgoal 1.2.3.4.5') (four dots) is allowed but
-  @('Subgoal 1.2.3.4.5.6') (five dots) is not.  With the large limits, up to five
+  @('Subgoal 1.2.3.4.5.6') (five dots) is not.  With the large limits, up to 20
   dots are allowed.</p>
 
   <p>The macros remove each other's subgoal depth hint before they add their
@@ -147,7 +147,7 @@
   })
 
   <p>It also installs a @(see default-hints) entry that stops a proof with an
-  error when a subgoal name has more than five dots.  Any subgoal depth hint
+  error when a subgoal name has more than 20 dots.  Any subgoal depth hint
   installed earlier by @(tsee set-sensible-limits) is removed first.</p>
 
   <p>All of these settings are @(see local) to the enclosing book or @(tsee
