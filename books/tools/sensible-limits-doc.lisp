@@ -53,7 +53,7 @@
   <table>
   <tr><th>Setting</th><th>Sensible</th><th>Large</th></tr>
   <tr><td>@(tsee set-prover-step-limit)</td>
-      <td>@('500000')</td><td>@('5000000')</td></tr>
+      <td>@('500000')</td><td>@('20000000')</td></tr>
   <tr><td>@(tsee set-backchain-limit)</td>
       <td>@('(50 100)')</td><td>@('(500 1000)')</td></tr>
   <tr><td>@(tsee set-induction-depth-limit)</td>
@@ -139,7 +139,7 @@
   event summaries turned off:</p>
 
   @({
-  (set-prover-step-limit 5000000)
+  (set-prover-step-limit 20000000)
   (set-backchain-limit '(500 1000))
   (set-induction-depth-limit 3)
   (set-rewrite-stack-limit 2000)
@@ -197,7 +197,7 @@
 
   <p>This macro is like @(tsee with-sensible-limits), but uses the limits of
   @(tsee set-large-limits).  Each event gets its own prover step budget of
-  5000000 steps.  When the enclosing @(tsee encapsulate) ends, the limits that
+  20000000 steps.  When the enclosing @(tsee encapsulate) ends, the limits that
   were in effect before are restored.</p>
 
   <p>Example:</p>
