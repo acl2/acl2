@@ -672,68 +672,68 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define .list ((args lterm-listp))
+(define .list$ ((args lterm-listp))
   :returns (term ltermp)
   :short "A call of the @(tsee list) macro on a list of terms."
   (cond ((endp args) (.nil))
-        (t (.cons (car args) (.list (cdr args)))))
+        (t (.cons (car args) (.list$ (cdr args)))))
   :verify-guards :after-returns)
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defmacro+ .list$ (&rest args)
+(defmacro+ .list (&rest args)
   :short "The variadic @(tsee list) abbreviation."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is a macro wrapper of @(tsee .list)."))
-  `(.list (list ,@args)))
+    "This is a macro wrapper of @(tsee .list$)."))
+  `(.list$ (list ,@args)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define .add ((args lterm-listp))
+(define .add$ ((args lterm-listp))
   :returns (term ltermp)
   :short "A call of the @(tsee +) macro on a list of terms."
   (cond ((endp args) (.zero))
         ((endp (cdr args)) (.binary-+ (.zero) (car args)))
         ((endp (cddr args)) (.binary-+ (car args) (cadr args)))
-        (t (.binary-+ (car args) (.add (cdr args)))))
+        (t (.binary-+ (car args) (.add$ (cdr args)))))
   :verify-guards :after-returns
   :hooks
   ((:fix :hints (("Goal" :induct t :in-theory (enable lterm-list-fix))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defmacro+ .add$ (&rest args)
+(defmacro+ .add (&rest args)
   :short "The variadic @(tsee +) abbreviation."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is a macro wrapper of @(tsee .add)."))
-  `(.add (list ,@args)))
+    "This is a macro wrapper of @(tsee .add$)."))
+  `(.add$ (list ,@args)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define .mul ((args lterm-listp))
+(define .mul$ ((args lterm-listp))
   :returns (term ltermp)
   :short "A call of the @(tsee *) macro on a list of terms."
   (cond ((endp args) (.one))
         ((endp (cdr args)) (.binary-* (.one) (car args)))
         ((endp (cddr args)) (.binary-* (car args) (cadr args)))
-        (t (.binary-* (car args) (.mul (cdr args)))))
+        (t (.binary-* (car args) (.mul$ (cdr args)))))
   :verify-guards :after-returns
   :hooks
   ((:fix :hints (("Goal" :induct t :in-theory (enable lterm-list-fix))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defmacro+ .mul$ (&rest args)
+(defmacro+ .mul (&rest args)
   :short "The variadic @(tsee *) abbreviation."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is a macro wrapper of @(tsee .mul)."))
-  `(.mul (list ,@args)))
+    "This is a macro wrapper of @(tsee .mul$)."))
+  `(.mul$ (list ,@args)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -770,7 +770,7 @@
   :short "A quoted natural number."
   (cond ((zp n) (.zero))
         ((= n 1) (.one))
-        (t (.add$ (.one) (quote-nat (1- n)))))
+        (t (.add (.one) (quote-nat (1- n)))))
   :verify-guards :after-returns
   :hooks ((:fix :hints (("Goal" :induct t :in-theory (enable nfix))))))
 
@@ -827,7 +827,7 @@
 (define quote-string ((str stringp))
   :returns (term ltermp)
   :short "A quoted string."
-  (.coerce (.list (quote-char-list (str::explode str)))
+  (.coerce (.list$ (quote-char-list (str::explode str)))
            (.string)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -898,43 +898,43 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define .and ((args lterm-listp))
+(define .and$ ((args lterm-listp))
   :returns (term ltermp)
   :short "A call of the @(tsee and) macro on a list of terms."
   (cond ((endp args) (.t))
         ((endp (cdr args)) (lterm-fix (car args)))
-        (t (.if (car args) (.and (cdr args)) (.nil))))
+        (t (.if (car args) (.and$ (cdr args)) (.nil))))
   :verify-guards :after-returns)
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defmacro+ .and$ (&rest args)
+(defmacro+ .and (&rest args)
   :short "The variadic @(tsee and) abbreviation."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is a macro wrapper of @(tsee .and)."))
-  `(.and (list ,@args)))
+    "This is a macro wrapper of @(tsee .and$)."))
+  `(.and$ (list ,@args)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define .or ((args lterm-listp))
+(define .or$ ((args lterm-listp))
   :returns (term ltermp)
   :short "A call of the @(tsee or) macro on a list of terms."
   (cond ((endp args) (.nil))
         ((endp (cdr args)) (lterm-fix (car args)))
-        (t (.if (car args) (car args) (.or (cdr args)))))
+        (t (.if (car args) (car args) (.or$ (cdr args)))))
   :verify-guards :after-returns)
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defmacro+ .or$ (&rest args)
+(defmacro+ .or (&rest args)
   :short "The variadic @(tsee or) abbreviation."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is a macro wrapper of @(tsee .or)."))
-  `(.or (list ,@args)))
+    "This is a macro wrapper of @(tsee .or$)."))
+  `(.or$ (list ,@args)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

@@ -88,7 +88,7 @@
   :returns (form formp)
   :short "Formula for the base case of
           the induction rule of inference [PDL:11]."
-  (form-term (.implies (.and (.not-list qs)) p)))
+  (form-term (.implies (.and$ (.not-list qs)) p)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -101,7 +101,7 @@
    (xdoc::p
     "Here @('substs') is the list of substitutions
      @($\\sigma_{i,1},\\ldots,\\sigma_{i,h_i}$) in [PDL:11]."))
-  (form-term (.implies (.and (cons q (lterm-subst-list substs p))) p)))
+  (form-term (.implies (.and$ (cons q (lterm-subst-list substs p))) p)))
 
 ;;;;;;;;;;;;;;;;;;;;
 
