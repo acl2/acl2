@@ -186,6 +186,35 @@
    :induction nil)
   :measure (theoremp-proof-count proof))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define prop-theoremp-proof-validp ((proof theoremp-proofp)
+                                    (axioms form-setp)
+                                    (theorem formp))
+  :returns (yes/no booleanp)
+  :short "Check if a proof tree for a formula
+          is valid and uses only propositional reasoning."
+  (and (theoremp-proof-validp proof (form-set-fix axioms) (form-fix theorem))
+       (theoremp-proof-propp proof)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define-sk prop-theoremp ((axioms form-setp) (theorem formp))
+  :returns (yes/no booleanp)
+  :short "Check if a formula is a propositional theorem of a set of axioms."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the case when there is a proof tree for the formula
+     that is valid for the set of axioms
+     and uses only propositional reasoning."))
+  (exists (proof)
+          (and (theoremp-proofp proof)
+               (prop-theoremp-proof-validp proof axioms theorem)))
+  ///
+  (fty::deffixequiv-sk prop-theoremp
+    :args ((axioms form-setp) (theorem formp))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defsection propositional-soundness
