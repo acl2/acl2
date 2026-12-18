@@ -691,49 +691,49 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define .add$ ((args lterm-listp))
+(define .+$ ((args lterm-listp))
   :returns (term ltermp)
   :short "A call of the @(tsee +) macro on a list of terms."
   (cond ((endp args) (.zero))
         ((endp (cdr args)) (.binary-+ (.zero) (car args)))
         ((endp (cddr args)) (.binary-+ (car args) (cadr args)))
-        (t (.binary-+ (car args) (.add$ (cdr args)))))
+        (t (.binary-+ (car args) (.+$ (cdr args)))))
   :verify-guards :after-returns
   :hooks
   ((:fix :hints (("Goal" :induct t :in-theory (enable lterm-list-fix))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defmacro+ .add (&rest args)
+(defmacro+ .+ (&rest args)
   :short "The variadic @(tsee +) abbreviation."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is a macro wrapper of @(tsee .add$)."))
-  `(.add$ (list ,@args)))
+    "This is a macro wrapper of @(tsee .+$)."))
+  `(.+$ (list ,@args)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define .mul$ ((args lterm-listp))
+(define .*$ ((args lterm-listp))
   :returns (term ltermp)
   :short "A call of the @(tsee *) macro on a list of terms."
   (cond ((endp args) (.one))
         ((endp (cdr args)) (.binary-* (.one) (car args)))
         ((endp (cddr args)) (.binary-* (car args) (cadr args)))
-        (t (.binary-* (car args) (.mul$ (cdr args)))))
+        (t (.binary-* (car args) (.*$ (cdr args)))))
   :verify-guards :after-returns
   :hooks
   ((:fix :hints (("Goal" :induct t :in-theory (enable lterm-list-fix))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defmacro+ .mul (&rest args)
+(defmacro+ .* (&rest args)
   :short "The variadic @(tsee *) abbreviation."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is a macro wrapper of @(tsee .mul$)."))
-  `(.mul$ (list ,@args)))
+    "This is a macro wrapper of @(tsee .*$)."))
+  `(.*$ (list ,@args)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -770,7 +770,7 @@
   :short "A quoted natural number."
   (cond ((zp n) (.zero))
         ((= n 1) (.one))
-        (t (.add (.one) (quote-nat (1- n)))))
+        (t (.+ (.one) (quote-nat (1- n)))))
   :verify-guards :after-returns
   :hooks ((:fix :hints (("Goal" :induct t :in-theory (enable nfix))))))
 
