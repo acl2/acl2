@@ -737,17 +737,16 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define .neg ((arg ltermp))
-  :returns (term ltermp)
-  :short "A call of the @(tsee -) macro on a term."
-  (.unary-- arg))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define .sub ((arg1 ltermp) (arg2 ltermp))
-  :returns (term ltermp)
-  :short "A call of the @(tsee -) macro on two terms."
-  (.binary-+ arg1 (.neg arg2)))
+(defmacro+ .- (arg1 &optional (arg2 'nil binary-casep))
+  :short "A call of the @(tsee -) macro on one or two terms."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This expands to @('(.unary-- arg1)') if there is one argument,
+     and to @('(.binary-+ arg1 (.unary-- arg2))') if there are two."))
+  (if binary-casep
+      `(.binary-+ ,arg1 (.unary-- ,arg2))
+    `(.unary-- ,arg1)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -782,7 +781,7 @@
   (b* ((i (ifix i)))
     (if (>= i 0)
         (quote-nat i)
-      (.neg (quote-nat (- i))))))
+      (.- (quote-nat (- i))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 

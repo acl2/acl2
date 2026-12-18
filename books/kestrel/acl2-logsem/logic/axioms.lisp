@@ -508,7 +508,7 @@
   (form-eq (.integer-abs (?x))
            (.if (.integerp (?x))
                 (.if (.< (?x) (.zero))
-                     (.neg (?x))
+                     (.- (?x))
                      (?x))
                 (.zero))))
 
@@ -859,7 +859,7 @@
      and axiom @('closure') in [impl]."))
   (.and (.acl2-numberp (.+ (?x) (?y)))
         (.acl2-numberp (.* (?x) (?y)))
-        (.acl2-numberp (.neg (?x)))
+        (.acl2-numberp (.- (?x)))
         (.acl2-numberp (.inv (?x)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -911,7 +911,7 @@
    (xdoc::p
     "This is axiom 20 in [PDL:9.4],
      and axiom @('inverse-of-+') in [impl]."))
-  (.equal (.+ (?x) (.neg (?x)))
+  (.equal (.+ (?x) (.- (?x)))
           (.zero)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -991,7 +991,7 @@
     "This is axiom 26 in [PDL:9.4],
      and axiom @('<-on-others') in [impl]."))
   (.equal (.< (?x) (?y))
-          (.< (.+ (?x) (.neg (?y))) (.zero))))
+          (.< (.+ (?x) (.- (?y))) (.zero))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1018,9 +1018,9 @@
   (.and (.implies (.acl2-numberp (?x))
                   (.or (.< (.zero) (?x))
                        (.equal (?x) (.zero))
-                       (.< (.zero) (.neg (?x)))))
+                       (.< (.zero) (.- (?x)))))
         (.or (.not (.< (.zero) (?x)))
-             (.not (.< (.zero) (.neg (?x)))))))
+             (.not (.< (.zero) (.- (?x)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1740,9 +1740,9 @@
    (xdoc::p
     "This is axiom 73 in [PDL:9.8],
      and axiom @('completion-of-unary-minus') in [impl]."))
-  (.equal (.neg (?x))
+  (.equal (.- (?x))
           (.if (.acl2-numberp (?x))
-               (.neg (?x))
+               (.- (?x))
                (.zero))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
