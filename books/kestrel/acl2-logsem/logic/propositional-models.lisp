@@ -522,7 +522,7 @@
      is extended to the first formula of the list
      via @(tsee theoremp-expansion-as-thm)
      and @(tsee theoremp-imp-trans)."))
-  (b* (((when (or (endp forms) (endp (cdr forms))))
+  (b* (((when (or (not (mbt (consp forms))) (endp (cdr forms))))
         ;; form ==> form, by reflexivity of implication:
         (theoremp-proof-imp-refl axioms form))
        (form1 (car forms))
