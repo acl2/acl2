@@ -680,20 +680,10 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define form-literal-listp ((forms form-listp))
-  :returns (yes/no booleanp)
+(std::deflist form-literal-listp (x)
+  :guard (form-listp x)
   :short "Check if all the formulas in a list are literals."
-  (or (endp forms)
-      (and (form-literalp (car forms))
-           (form-literal-listp (cdr forms))))
-
-  ///
-
-  (defruled form-literalp-when-member-equal-of-form-literal-listp
-    (implies (and (form-literal-listp forms)
-                  (member-equal form forms))
-             (form-literalp form))
-    :induct t))
+  (form-literalp x))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -786,13 +776,14 @@
     :enable (prop-form-truth
              form-literalp
              in-of-form-list-negated-atoms)
+    :disable form-literalp-when-member-equal-of-form-literal-listp
     :use ((:instance member-equal-of-form-list-clashes
                      (form lit)
                      (forms1 lits)
                      (forms2 lits))
           (:instance form-literalp-when-member-equal-of-form-literal-listp
-                     (form lit)
-                     (forms lits))))
+                     (acl2::a lit)
+                     (acl2::x lits))))
 
   (defruledl prop-form-list-falsep-when-subsetp-equal-of-literals
     (implies (and (form-listp lits)
@@ -1050,7 +1041,6 @@
                          prop-form-list-falsep-of-append
                          prop-form-list-falsep-of-literals
                          form-literalp
-                         form-literal-listp
                          prop-form-truth-of-form-not)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
