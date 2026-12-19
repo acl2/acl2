@@ -38,6 +38,11 @@
         (formals (acl2::formals fn world)))
      `(:expand ((:free ,(remove-eq 'parstate formals) (,fn ,@formals)))))))
 
+; This is for speed.
+(local (in-theory (set-difference-theories
+                   (current-theory :here)
+                   (acl2::rules-of-class :rewrite-quoted-constant :here))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defxdoc+ parser
