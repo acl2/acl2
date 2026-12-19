@@ -1000,6 +1000,24 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define form-or-list ((forms form-listp))
+  :guard (consp forms)
+  :returns (form formp)
+  :short "Disjunction of a non-empty list of formulas."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is a right-associated nest of disjunctions
+     of the formulas in the list.
+     If the list consists of one formula, it is just that formula."))
+  (cond ((endp forms) (form-fix (impossible)))
+        ((endp (cdr forms)) (form-fix (car forms)))
+        (t (form-or (car forms)
+                    (form-or-list (cdr forms)))))
+  :verify-guards :after-returns)
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define form-neq ((lhs ltermp) (rhs ltermp))
   :returns (form formp)
   :short "Non-equality of two terms."
