@@ -651,21 +651,12 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define prop-form-list-falsep ((forms form-listp) (interp prop-interpp))
-  :returns (yes/no booleanp)
+(std::deflist prop-form-list-falsep (x interp)
+  :guard (and (form-listp x) (prop-interpp interp))
   :short "Check if all the formulas in a list are false
           under a propositional interpretation."
-  (or (endp forms)
-      (and (not (prop-form-truth (car forms) interp))
-           (prop-form-list-falsep (cdr forms) interp)))
-
-  ///
-
-  (defruled prop-form-list-falsep-of-append
-    (equal (prop-form-list-falsep (append forms1 forms2) interp)
-           (and (prop-form-list-falsep forms1 interp)
-                (prop-form-list-falsep forms2 interp)))
-    :induct t))
+  (prop-form-truth x interp)
+  :negatedp t)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1027,7 +1018,8 @@
                           member-equal-of-car-of-form-list-clashes))))
 
   (defret prop-form-list-falsep-of-prop-prove
-    (implies (and (form-listp lits)
+    (implies (and (form-listp forms)
+                  (form-listp lits)
                   (form-literal-listp lits)
                   (not yes/no))
              (prop-form-list-falsep (append forms lits) interp))
@@ -1038,7 +1030,6 @@
                (:free (interp)
                 (prop-form-truth (form-not->arg (car forms)) interp)))
       :in-theory (enable prop-form-list-falsep
-                         prop-form-list-falsep-of-append
                          prop-form-list-falsep-of-literals
                          form-literalp
                          prop-form-truth-of-form-not)))))
@@ -1180,7 +1171,6 @@
                      (theorem form)))
     :enable (prop-form-modelp
              prop-form-set-modelp
-             prop-form-list-falsep
              form-or-list))
 
   (defruledl prop-theoremp-when-prop-conseqp-lemma
