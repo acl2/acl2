@@ -19,6 +19,7 @@
                       (set-difference-eq *std-pkg-symbols*
                                          '(logic))
                       '(definductive
+                        define-sk
                         defmacro+
                         defxdoc+
                         enable*

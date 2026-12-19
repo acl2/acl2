@@ -19,6 +19,7 @@
 (include-book "provability-derived-rules")
 (include-book "redundancy-of-t-is-not-nil")
 (include-book "redundancy-of-booleanp-equal")
+(include-book "propositional-models")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -41,4 +42,5 @@
                     provability
                     provability-derived-rules
                     redundancy-of-t-is-not-nil
-                    redundancy-of-booleanp-equal))
+                    redundancy-of-booleanp-equal
+                    propositional-models))

@@ -168,6 +168,15 @@
   :elementp-of-nil nil
   :pred form-listp)
 
+;;;;;;;;;;;;;;;;;;;;
+
+(define form-list-count ((forms form-listp))
+  :returns (count natp)
+  :short "Sum of the @(tsee form-count)s of the formulas in a list."
+  (cond ((endp forms) 0)
+        (t (+ (form-count (car forms))
+              (form-list-count (cdr forms))))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (fty::defset form-set

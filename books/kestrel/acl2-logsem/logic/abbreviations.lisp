@@ -33,17 +33,41 @@
      the abbreviations for terms in [PDL:6] and [PDL:7],
      the abbreviations for formulas in [PDL:5] and [PDL:9.1], and
      some additional abbreviations for conciseness and readability,
-     via functions at the meta level
+     via functions and macros at the meta level
      that expand to values of the syntax fixtypes.
      [PDL] defines term abbreviations as a binary relation between terms,
      but our approach is more obviously seen to be normalizing;
-     the functions have to be defined in the appropriate order.")
+     the functions and macros have to be defined in the appropriate order.")
    (xdoc::p
     "Although some of the abbreviations correspond to
      the abbreviations for quoted constants in [PDL:7],
      in the logic proper we do not define quoted constants explicitly;
      we will do so when we define the mapping
-     from translated terms to the logic syntax."))
+     from translated terms to the logic syntax.")
+   (xdoc::p
+    "To increase readability, we use certain naming schemes for abbreviations.
+     We name the meta functions and macros
+     that abbreviate (calls of) ACL2 functions and macros
+     like the corresponding ACL2 function and macro names with a preceding dot,
+     e.g. @(tsee .binary-+) for @(tsee binary-+) and @(tsee .+) for @(tsee +).
+     We use this dot notation also
+     for the four terms that are constants (e.g. @(tsee .nil)),
+     as well as for the pervasive symbol @('t') (i.e. @(tsee .t)).
+     For variables, we use names that start with a question mark,
+     e.g. @(tsee ?x) for the variable @('x');
+     variables and functions/macros are in separate name spaces.
+     The abbreviations for constants, variables and @('t')
+     are nullary meta functions, to be enclosed in parentheses,
+     e.g. @('(.nil)') and @('(?x)'),
+     which in ACL2 are just written as @('nil') and @('x').
+     For some abbreviations we have
+     a variadic meta macro and a unary meta function,
+     the latter taking a list of terms;
+     the meta function has the same name as the meta macro
+     with an ending @('$'), e.g. @(tsee .or$) and @(tsee .or).
+     For quoted constant abbreviations,
+     we use meta functions @('quote-...'),
+     and nullary meta functions @('qsym-...') for certain quoted symbols."))
   :order-subtopics t
   :default-parent t)
 
@@ -672,96 +696,94 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define .list ((args lterm-listp))
+(define .list$ ((args lterm-listp))
   :returns (term ltermp)
   :short "A call of the @(tsee list) macro on a list of terms."
   (cond ((endp args) (.nil))
-        (t (.cons (car args) (.list (cdr args)))))
+        (t (.cons (car args) (.list$ (cdr args)))))
   :verify-guards :after-returns)
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defmacro+ .list$ (&rest args)
+(defmacro+ .list (&rest args)
   :short "The variadic @(tsee list) abbreviation."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is a macro wrapper of @(tsee .list)."))
-  `(.list (list ,@args)))
+    "This is a macro wrapper of @(tsee .list$)."))
+  `(.list$ (list ,@args)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define .add ((args lterm-listp))
+(define .+$ ((args lterm-listp))
   :returns (term ltermp)
   :short "A call of the @(tsee +) macro on a list of terms."
   (cond ((endp args) (.zero))
         ((endp (cdr args)) (.binary-+ (.zero) (car args)))
         ((endp (cddr args)) (.binary-+ (car args) (cadr args)))
-        (t (.binary-+ (car args) (.add (cdr args)))))
+        (t (.binary-+ (car args) (.+$ (cdr args)))))
   :verify-guards :after-returns
   :hooks
   ((:fix :hints (("Goal" :induct t :in-theory (enable lterm-list-fix))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defmacro+ .add$ (&rest args)
+(defmacro+ .+ (&rest args)
   :short "The variadic @(tsee +) abbreviation."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is a macro wrapper of @(tsee .add)."))
-  `(.add (list ,@args)))
+    "This is a macro wrapper of @(tsee .+$)."))
+  `(.+$ (list ,@args)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define .mul ((args lterm-listp))
+(define .*$ ((args lterm-listp))
   :returns (term ltermp)
   :short "A call of the @(tsee *) macro on a list of terms."
   (cond ((endp args) (.one))
         ((endp (cdr args)) (.binary-* (.one) (car args)))
         ((endp (cddr args)) (.binary-* (car args) (cadr args)))
-        (t (.binary-* (car args) (.mul (cdr args)))))
+        (t (.binary-* (car args) (.*$ (cdr args)))))
   :verify-guards :after-returns
   :hooks
   ((:fix :hints (("Goal" :induct t :in-theory (enable lterm-list-fix))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defmacro+ .mul$ (&rest args)
+(defmacro+ .* (&rest args)
   :short "The variadic @(tsee *) abbreviation."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is a macro wrapper of @(tsee .mul)."))
-  `(.mul (list ,@args)))
+    "This is a macro wrapper of @(tsee .*$)."))
+  `(.*$ (list ,@args)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define .neg ((arg ltermp))
-  :returns (term ltermp)
-  :short "A call of the @(tsee -) macro on a term."
-  (.unary-- arg))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define .sub ((arg1 ltermp) (arg2 ltermp))
-  :returns (term ltermp)
-  :short "A call of the @(tsee -) macro on two terms."
-  (.binary-+ arg1 (.neg arg2)))
+(defmacro+ .- (arg1 &optional (arg2 'nil binary-casep))
+  :short "A call of the @(tsee -) macro on one or two terms."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This expands to @('(.unary-- arg1)') if there is one argument,
+     and to @('(.binary-+ arg1 (.unary-- arg2))') if there are two."))
+  (if binary-casep
+      `(.binary-+ ,arg1 (.unary-- ,arg2))
+    `(.unary-- ,arg1)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define .inv ((arg ltermp))
-  :returns (term ltermp)
-  :short "A call of the @(tsee /) macro on a term."
-  (.unary-/ arg))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define .div ((arg1 ltermp) (arg2 ltermp))
-  :returns (term ltermp)
-  :short "A call of the @(tsee /) macro on two terms."
-  (.binary-* arg1 (.inv arg2)))
+(defmacro+ ./ (arg1 &optional (arg2 'nil binary-casep))
+  :short "A call of the @(tsee /) macro on one or two terms."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This expands to @('(.unary-/ arg1)') if there is one argument,
+     and to @('(.binary-* arg1 (.unary-/ arg2))') if there are two."))
+  (if binary-casep
+      `(.binary-* ,arg1 (.unary-/ ,arg2))
+    `(.unary-/ ,arg1)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -770,7 +792,7 @@
   :short "A quoted natural number."
   (cond ((zp n) (.zero))
         ((= n 1) (.one))
-        (t (.add$ (.one) (quote-nat (1- n)))))
+        (t (.+ (.one) (quote-nat (1- n)))))
   :verify-guards :after-returns
   :hooks ((:fix :hints (("Goal" :induct t :in-theory (enable nfix))))))
 
@@ -782,7 +804,7 @@
   (b* ((i (ifix i)))
     (if (>= i 0)
         (quote-nat i)
-      (.neg (quote-nat (- i))))))
+      (.- (quote-nat (- i))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -792,8 +814,8 @@
   (b* ((r (rfix r)))
     (if (= (denominator r) 1)
         (quote-int (numerator r))
-      (.div (quote-int (numerator r))
-            (quote-nat (denominator r))))))
+      (./ (quote-int (numerator r))
+          (quote-nat (denominator r))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -827,7 +849,7 @@
 (define quote-string ((str stringp))
   :returns (term ltermp)
   :short "A quoted string."
-  (.coerce (.list (quote-char-list (str::explode str)))
+  (.coerce (.list$ (quote-char-list (str::explode str)))
            (.string)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -898,43 +920,43 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define .and ((args lterm-listp))
+(define .and$ ((args lterm-listp))
   :returns (term ltermp)
   :short "A call of the @(tsee and) macro on a list of terms."
   (cond ((endp args) (.t))
         ((endp (cdr args)) (lterm-fix (car args)))
-        (t (.if (car args) (.and (cdr args)) (.nil))))
+        (t (.if (car args) (.and$ (cdr args)) (.nil))))
   :verify-guards :after-returns)
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defmacro+ .and$ (&rest args)
+(defmacro+ .and (&rest args)
   :short "The variadic @(tsee and) abbreviation."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is a macro wrapper of @(tsee .and)."))
-  `(.and (list ,@args)))
+    "This is a macro wrapper of @(tsee .and$)."))
+  `(.and$ (list ,@args)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define .or ((args lterm-listp))
+(define .or$ ((args lterm-listp))
   :returns (term ltermp)
   :short "A call of the @(tsee or) macro on a list of terms."
   (cond ((endp args) (.nil))
         ((endp (cdr args)) (lterm-fix (car args)))
-        (t (.if (car args) (car args) (.or (cdr args)))))
+        (t (.if (car args) (car args) (.or$ (cdr args)))))
   :verify-guards :after-returns)
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defmacro+ .or$ (&rest args)
+(defmacro+ .or (&rest args)
   :short "The variadic @(tsee or) abbreviation."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is a macro wrapper of @(tsee .or)."))
-  `(.or (list ,@args)))
+    "This is a macro wrapper of @(tsee .or$)."))
+  `(.or$ (list ,@args)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -978,6 +1000,24 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define form-or-list ((forms form-listp))
+  :guard (consp forms)
+  :returns (form formp)
+  :short "Disjunction of a non-empty list of formulas."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is a right-associated nest of disjunctions
+     of the formulas in the list.
+     If the list consists of one formula, it is just that formula."))
+  (cond ((endp forms) (form-fix (impossible)))
+        ((endp (cdr forms)) (form-fix (car forms)))
+        (t (form-or (car forms)
+                    (form-or-list (cdr forms)))))
+  :verify-guards :after-returns)
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define form-neq ((lhs ltermp) (rhs ltermp))
   :returns (form formp)
   :short "Non-equality of two terms."
@@ -1011,6 +1051,23 @@
   (cond ((endp antecedents) (form-fix consequent))
         (t (form-imp (car antecedents)
                      (form-imp-list (cdr antecedents) consequent))))
+  :verify-guards :after-returns)
+
+;;;;;;;;;;
+
+(define form-imp-set ((antecedents form-setp) (consequent formp))
+  :returns (form formp)
+  :short "Implication from a set of formulas to a formula."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is a right-associated nest of implications
+     from the antecedents, in the order of the set, to the consequent.
+     If there are no antecedents, it is just the consequent."))
+  (cond ((set::emptyp (form-set-fix antecedents)) (form-fix consequent))
+        (t (form-imp (set::head antecedents)
+                     (form-imp-set (set::tail antecedents) consequent))))
+  :prepwork ((local (in-theory (enable emptyp-of-form-set-fix))))
   :verify-guards :after-returns)
 
 ;;;;;;;;;;;;;;;;;;;;
