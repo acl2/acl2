@@ -1818,6 +1818,24 @@ reference made from privilege level 3.</blockquote>"
               (mv-nth 2 (las-to-pas n lin-addr r-w-x x86)))
              (alignment-checking-enabled-p x86))))
 
+  (defsection check-operand-alignment-p
+    :short "Decide whether to check the alignment of a memory operand."
+    :long
+    "<p>
+     An instruction specifies @('nil') to skip the check,
+     @('t') to check only when @(tsee alignment-checking-enabled-p) holds,
+     or @(':mandatory') to check regardless of that setting.
+     The last case applies to instructions such as MOVAPS
+     that require an aligned memory operand and raise #GP(0) on misalignment.
+     The memory access functions check the linear address
+     using @(tsee address-aligned-p).
+     </p>"
+
+    (defabbrev check-operand-alignment-p (inst-ac? x86)
+      (and inst-ac?
+           (or (eq inst-ac? :mandatory)
+               (alignment-checking-enabled-p x86)))))
+
   (define x86-operand-from-modr/m-and-sib-bytes
     ((proc-mode     :type (integer 0 #.*num-proc-modes-1*))
      (reg-type      :type (member #.*gpr-access*
@@ -1832,9 +1850,8 @@ reference made from privilege level 3.</blockquote>"
                      @('*mmx-access*) or MMXs.
                      (@('*zmm-access*'), for ZMMs, is not yet supported.")
      (operand-size  :type (member 1 2 4 6 8 10 16 32))
-     (inst-ac?      booleanp
-                    "@('t') if instruction does alignment checking,
-                     @('nil') otherwise.")
+     (inst-ac?      :type (member nil t :mandatory)
+                    "See @(tsee check-operand-alignment-p).")
      (memory-ptr?   booleanp
                     "@('t') if the operand is a memory operand of the
                      form m16:16, m16:32, or m16:64")
@@ -1926,8 +1943,7 @@ reference made from privilege level 3.</blockquote>"
                                 (reg-index r/m rex-byte #.*b*)
                                 x86)
                      x86)))
-            (b* ((check-alignment? (and inst-ac?
-                                        (alignment-checking-enabled-p x86))))
+            (b* ((check-alignment? (check-operand-alignment-p inst-ac? x86)))
               ;; The operand is being fetched from the memory, not the
               ;; instruction stream. That's why we have :r instead of :x
               ;; below.
@@ -2156,9 +2172,8 @@ reference made from privilege level 3.</blockquote>"
   (define x86-operand-to-xmm/mem
     ((proc-mode :type (integer 0 #.*num-proc-modes-1*))
      (operand-size  :type (member 4 8 16))
-     (inst-ac?      booleanp
-                    "@('t') if instruction does alignment checking,
-                     @('nil') otherwise")
+     (inst-ac?      :type (member nil t :mandatory)
+                    "See @(tsee check-operand-alignment-p).")
      (operand       :type (integer 0 *))
      (seg-reg       (integer-range-p 0 *segment-register-names-len* seg-reg)
                     "Register of the segment to read the operand from
@@ -2190,7 +2205,7 @@ reference made from privilege level 3.</blockquote>"
                                   operand x86)))
             (mv nil x86)))
 
-         (check-alignment? (and inst-ac? (alignment-checking-enabled-p x86)))
+         (check-alignment? (check-operand-alignment-p inst-ac? x86))
 
          ((mv flg x86)
           ;; operand is never an m16:16 memory pointer here
@@ -2216,9 +2231,8 @@ reference made from privilege level 3.</blockquote>"
                              #.*ymm-access*
                              #.*zmm-access*))
      (operand-size  :type (member 4 8 16 32))
-     (inst-ac?      booleanp
-                    "@('t') if instruction does alignment checking,
-                     @('nil') otherwise")
+     (inst-ac?      :type (member nil t :mandatory)
+                    "See @(tsee check-operand-alignment-p).")
      (operand       :type (integer 0 *))
      (seg-reg       (integer-range-p 0 *segment-register-names-len* seg-reg)
                     "Register of the segment to read the operand from
@@ -2259,7 +2273,7 @@ reference made from privilege level 3.</blockquote>"
                                   operand x86 :regtype reg-type)))
             (mv nil x86)))
 
-         (check-alignment? (and inst-ac? (alignment-checking-enabled-p x86)))
+         (check-alignment? (check-operand-alignment-p inst-ac? x86))
 
          ((mv flg x86)
           ;; operand is never an m16:16 memory pointer here
@@ -2277,7 +2291,35 @@ reference made from privilege level 3.</blockquote>"
                  (x86-operand-to-zmm/mem
                   proc-mode reg-type operand-size inst-ac? operand
                   seg-reg addr rex-byte r/m mod x86))))
-      :hints (("Goal" :in-theory (e/d () (force (force))))))))
+      :hints (("Goal" :in-theory (e/d () (force (force)))))))
+
+  (define aligned-simd-operand-error (ctx (access keywordp) flg x86)
+    :returns (x86 x86p :hyp (x86p x86))
+    :short "Record an error accessing a SIMD operand that requires alignment."
+    :long
+    "<p>
+     Call this function for a non-@('nil') error flag from an operand access
+     with @('inst-ac?') set to @(':mandatory').
+     The @('ctx') argument is the caller's context (see @(see error-objects))
+     and @('access') is the keyword identifying the operand access.
+     </p>
+     <p>
+     A misaligned linear address causes #GP(0).
+     On reads, @(tsee x86-operand-from-modr/m-and-sib-bytes)
+     prefixes the memory error flag with @('rm-size-error').
+     On writes, @(tsee x86-operand-to-xmm/mem) and @(tsee x86-operand-to-zmm/mem)
+     return the memory error flag directly.
+     </p>
+     <p>
+     Record other errors in @('ms') with the original flag,
+     preserving any page fault already recorded in @('fault').
+     </p>"
+    (b* ((mem-flg (if (and (consp flg) (eq (car flg) 'rm-size-error))
+                      (cdr flg)
+                    flg)))
+      (if (and (consp mem-flg) (eq (car mem-flg) :unaligned-linear-address))
+          (!!fault-fresh :gp 0 access flg)
+        (!!ms-fresh access flg)))))
 
 ;; ======================================================================
 
