@@ -782,8 +782,8 @@
                      (forms1 lits)
                      (forms2 lits))
           (:instance form-literalp-when-member-equal-of-form-literal-listp
-                     (acl2::a lit)
-                     (acl2::x lits))))
+                     (a lit)
+                     (x lits))))
 
   (defruledl prop-form-list-falsep-when-subsetp-equal-of-literals
     (implies (and (form-listp lits)
@@ -1109,9 +1109,9 @@
     (implies (set::subset forms1 forms2)
              (set::subset (set::tail forms1) forms2))
     :use (:instance set::subset-transitive
-                    (acl2::x (set::tail forms1))
-                    (acl2::y forms1)
-                    (acl2::z forms2)))
+                    (x (set::tail forms1))
+                    (y forms1)
+                    (z forms2)))
 
   (defret theoremp-proof-validp-of-theoremp-proof-detach-axioms
     (implies (and (form-setp axioms)
