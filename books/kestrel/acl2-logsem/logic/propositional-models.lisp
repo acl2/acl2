@@ -214,80 +214,7 @@
    :induction nil)
   :measure (theoremp-proof-count proof))
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define prop-theoremp-proof-validp ((proof theoremp-proofp)
-                                    (axioms form-setp)
-                                    (theorem formp))
-  :returns (yes/no booleanp)
-  :short "Check if a proof tree for a formula
-          is valid and uses only propositional reasoning."
-  (and (theoremp-proof-validp proof (form-set-fix axioms) (form-fix theorem))
-       (theoremp-proof-propp proof)))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define-sk prop-theoremp ((axioms form-setp) (theorem formp))
-  :returns (yes/no booleanp)
-  :short "Check if a formula is a propositional theorem of a set of axioms."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is the case when there is a proof tree for the formula
-     that is valid for the set of axioms
-     and uses only propositional reasoning."))
-  (exists (proof)
-          (and (theoremp-proofp proof)
-               (prop-theoremp-proof-validp proof axioms theorem)))
-  ///
-  (fty::deffixequiv-sk prop-theoremp
-    :args ((axioms form-setp) (theorem formp))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(defsection propositional-soundness
-  :short "Soundness of propositional reasoning
-          with respect to propositional models."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "Every propositional theorem of a set of axioms
-     is a propositional consequence of the axioms.")
-   (xdoc::p
-    "The proof is by induction on proof trees,
-     showing that every model of the axioms is a model of the formula."))
-
-  (local
-   (defthm-theoremp-proof-validp-clique-flag
-     (defthmd prop-form-modelp-when-theoremp-proof-validp
-       (implies (and (theoremp-proof-validp proof _axioms _theorem)
-                     (theoremp-proof-propp proof)
-                     (prop-form-set-modelp model _axioms))
-                (prop-form-modelp model _theorem))
-       :flag theoremp-proof-validp)
-     :skip-others t
-     :hints
-     (("Goal"
-       :in-theory
-       (enable* provability-definition-validp-defs
-                theoremp-proof-propp
-                prop-form-modelp
-                prop-form-truth
-                prop-form-truth-when-prop-form-set-modelp-and-in)))))
-
-  (defruled prop-conseqp-when-prop-theoremp
-    (implies (prop-theoremp axioms form)
-             (prop-conseqp axioms form))
-    :enable (prop-theoremp
-             prop-theoremp-proof-validp
-             prop-conseqp)
-    :use (:instance prop-form-modelp-when-theoremp-proof-validp
-                    (proof (prop-theoremp-witness axioms form))
-                    (_axioms (form-set-fix axioms))
-                    (_theorem (form-fix form))
-                    (model (prop-conseqp-witness axioms form)))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;
 
 (defsection theoremp-proof-propp-of-constructors
   :short "Proof tree constructors that preserve propositional reasoning."
@@ -508,6 +435,79 @@
       theoremp-proof-propp-of-theoremp-proof-not-or-intro
       theoremp-proof-propp-of-theoremp-proof-or-imp-intro
       theoremp-proof-propp-of-theoremp-proof-cases)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define prop-theoremp-proof-validp ((proof theoremp-proofp)
+                                    (axioms form-setp)
+                                    (theorem formp))
+  :returns (yes/no booleanp)
+  :short "Check if a proof tree for a formula
+          is valid and uses only propositional reasoning."
+  (and (theoremp-proof-validp proof (form-set-fix axioms) (form-fix theorem))
+       (theoremp-proof-propp proof)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define-sk prop-theoremp ((axioms form-setp) (theorem formp))
+  :returns (yes/no booleanp)
+  :short "Check if a formula is a propositional theorem of a set of axioms."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the case when there is a proof tree for the formula
+     that is valid for the set of axioms
+     and uses only propositional reasoning."))
+  (exists (proof)
+          (and (theoremp-proofp proof)
+               (prop-theoremp-proof-validp proof axioms theorem)))
+  ///
+  (fty::deffixequiv-sk prop-theoremp
+    :args ((axioms form-setp) (theorem formp))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection propositional-soundness
+  :short "Soundness of propositional reasoning
+          with respect to propositional models."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Every propositional theorem of a set of axioms
+     is a propositional consequence of the axioms.")
+   (xdoc::p
+    "The proof is by induction on proof trees,
+     showing that every model of the axioms is a model of the formula."))
+
+  (local
+   (defthm-theoremp-proof-validp-clique-flag
+     (defthmd prop-form-modelp-when-theoremp-proof-validp
+       (implies (and (theoremp-proof-validp proof _axioms _theorem)
+                     (theoremp-proof-propp proof)
+                     (prop-form-set-modelp model _axioms))
+                (prop-form-modelp model _theorem))
+       :flag theoremp-proof-validp)
+     :skip-others t
+     :hints
+     (("Goal"
+       :in-theory
+       (enable* provability-definition-validp-defs
+                theoremp-proof-propp
+                prop-form-modelp
+                prop-form-truth
+                prop-form-truth-when-prop-form-set-modelp-and-in)))))
+
+  (defruled prop-conseqp-when-prop-theoremp
+    (implies (prop-theoremp axioms form)
+             (prop-conseqp axioms form))
+    :enable (prop-theoremp
+             prop-theoremp-proof-validp
+             prop-conseqp)
+    :use (:instance prop-form-modelp-when-theoremp-proof-validp
+                    (proof (prop-theoremp-witness axioms form))
+                    (_axioms (form-set-fix axioms))
+                    (_theorem (form-fix form))
+                    (model (prop-conseqp-witness axioms form)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
