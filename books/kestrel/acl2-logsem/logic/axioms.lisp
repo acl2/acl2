@@ -192,7 +192,7 @@
      to the definition of @(tsee iff) in [impl]
      (which uses a nest of @(tsee if)s)."))
   (form-eq (.iff (?p) (?q))
-           (.and$ (.implies (?p) (?q)) (.implies (?q) (?p)))))
+           (.and (.implies (?p) (?q)) (.implies (?q) (?p)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -232,7 +232,7 @@
      @(tsee axiom-booleanp-rationalp);
      we plan to prove that."))
   (form-eq (.acl2-numberp (?x))
-           (.or$ (.complex-rationalp (?x)) (.rationalp (?x)))))
+           (.or (.complex-rationalp (?x)) (.rationalp (?x)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -263,8 +263,8 @@
      and it uses @(tsee cond) instead of @(tsee if))."))
   (form-eq (.character-listp (?l))
            (.if (.consp (?l))
-                (.and$ (.characterp (.car (?l)))
-                       (.character-listp (.cdr (?l))))
+                (.and (.characterp (.car (?l)))
+                      (.character-listp (.cdr (?l))))
                 (.equal (?l) (.nil)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -337,7 +337,7 @@
     "This is not in [PDL];
      it is isomorphic to the definition of @(tsee natp) in [impl]."))
   (form-eq (.natp (?x))
-           (.and$ (.integerp (?x)) (.<= (.zero) (?x)))))
+           (.and (.integerp (?x)) (.<= (.zero) (?x)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -350,7 +350,7 @@
     "This is not in [PDL];
      it is isomorphic to the definition of @(tsee posp) in [impl]."))
   (form-eq (.posp (?x))
-           (.and$ (.integerp (?x)) (.< (.zero) (?x)))))
+           (.and (.integerp (?x)) (.< (.zero) (?x)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -424,8 +424,8 @@
      and it uses @(tsee cond) instead of @(tsee if))."))
   (form-eq (.o< (?x) (?y))
            (.if (.o-finp (?x))
-                (.or$ (.not (.o-finp (?y)))
-                      (.< (?x) (?y)))
+                (.or (.not (.o-finp (?y)))
+                     (.< (?x) (?y)))
                 (.if (.o-finp (?y))
                      (.nil)
                      (.if (.not (.equal (.o-first-expt (?x))
@@ -457,13 +457,13 @@
   (form-eq (.o-p (?x))
            (.if (.o-finp (?x))
                 (.natp (?x))
-                (.and$ (.consp (.car (?x)))
-                       (.o-p (.o-first-expt (?x)))
-                       (.not (.equal (.zero) (.o-first-expt (?x))))
-                       (.posp (.o-first-coeff (?x)))
-                       (.o-p (.o-rst (?x)))
-                       (.o< (.o-first-expt (.o-rst (?x)))
-                            (.o-first-expt (?x)))))))
+                (.and (.consp (.car (?x)))
+                      (.o-p (.o-first-expt (?x)))
+                      (.not (.equal (.zero) (.o-first-expt (?x))))
+                      (.posp (.o-first-coeff (?x)))
+                      (.o-p (.o-rst (?x)))
+                      (.o< (.o-first-expt (.o-rst (?x)))
+                           (.o-first-expt (?x)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -477,7 +477,7 @@
      and is isomorphic to the definition of @(tsee len) in [impl]."))
   (form-eq (.len (?x))
            (.if (.consp (?x))
-                (.add$ (.one) (.len (.cdr (?x))))
+                (.+ (.one) (.len (.cdr (?x))))
                 (.zero))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -508,7 +508,7 @@
   (form-eq (.integer-abs (?x))
            (.if (.integerp (?x))
                 (.if (.< (?x) (.zero))
-                     (.neg (?x))
+                     (.- (?x))
                      (?x))
                 (.zero))))
 
@@ -528,18 +528,18 @@
      which expands to @(tsee complex-rationalp) outside ACL2(r))."))
   (form-eq (.acl2-count (?x))
            (.if (.consp (?x))
-                (.add$ (.one)
-                       (.acl2-count (.car (?x)))
-                       (.acl2-count (.cdr (?x))))
+                (.+ (.one)
+                    (.acl2-count (.car (?x)))
+                    (.acl2-count (.cdr (?x))))
                 (.if (.rationalp (?x))
                      (.if (.integerp (?x))
                           (.integer-abs (?x))
-                          (.add$ (.integer-abs (.numerator (?x)))
-                                 (.denominator (?x))))
+                          (.+ (.integer-abs (.numerator (?x)))
+                              (.denominator (?x))))
                      (.if (.complex-rationalp (?x))
-                          (.add$ (.one)
-                                 (.acl2-count (.realpart (?x)))
-                                 (.acl2-count (.imagpart (?x))))
+                          (.+ (.one)
+                              (.acl2-count (.realpart (?x)))
+                              (.acl2-count (.imagpart (?x))))
                           (.if (.stringp (?x))
                                (.length (?x))
                                (.zero)))))))
@@ -560,8 +560,8 @@
   (form-eq (.symbol-listp (?lst))
            (.if (.atom (?lst))
                 (.equal (?lst) (.nil))
-                (.and$ (.symbolp (.car (?lst)))
-                       (.symbol-listp (.cdr (?lst)))))))
+                (.and (.symbolp (.car (?lst)))
+                      (.symbol-listp (.cdr (?lst)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -616,11 +616,11 @@
     "This is not in [PDL];
      it is isomorphic to the definition of @('bad-atom') in [impl]."))
   (form-eq (.bad-atom (?x))
-           (.not (.or$ (.consp (?x))
-                       (.acl2-numberp (?x))
-                       (.symbolp (?x))
-                       (.characterp (?x))
-                       (.stringp (?x))))))
+           (.not (.or (.consp (?x))
+                      (.acl2-numberp (?x))
+                      (.symbolp (?x))
+                      (.characterp (?x))
+                      (.stringp (?x))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -795,8 +795,8 @@
     "This is axiom 12 in [PDL:9.3].
      It has no corresponding axiom in [impl],
      where this disjointness is built into type sets."))
-  (.and$ (.implies (.complex-rationalp (?x)) (.not (.rationalp (?x))))
-         (.implies (.rationalp (?x)) (.not (.complex-rationalp (?x))))))
+  (.and (.implies (.complex-rationalp (?x)) (.not (.rationalp (?x))))
+        (.implies (.rationalp (?x)) (.not (.complex-rationalp (?x))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -826,26 +826,26 @@
     "This is axiom 14 in [PDL:9.3].
      It has no corresponding axiom in [impl],
      where this disjointness is built into type sets."))
-  (.and$ (.implies (.acl2-numberp (?x)) (.not (.characterp (?x))))
-         (.implies (.acl2-numberp (?x)) (.not (.consp (?x))))
-         (.implies (.acl2-numberp (?x)) (.not (.stringp (?x))))
-         (.implies (.acl2-numberp (?x)) (.not (.symbolp (?x))))
-         (.implies (.characterp (?x)) (.not (.acl2-numberp (?x))))
-         (.implies (.characterp (?x)) (.not (.consp (?x))))
-         (.implies (.characterp (?x)) (.not (.stringp (?x))))
-         (.implies (.characterp (?x)) (.not (.symbolp (?x))))
-         (.implies (.consp (?x)) (.not (.acl2-numberp (?x))))
-         (.implies (.consp (?x)) (.not (.characterp (?x))))
-         (.implies (.consp (?x)) (.not (.stringp (?x))))
-         (.implies (.consp (?x)) (.not (.symbolp (?x))))
-         (.implies (.stringp (?x)) (.not (.acl2-numberp (?x))))
-         (.implies (.stringp (?x)) (.not (.characterp (?x))))
-         (.implies (.stringp (?x)) (.not (.consp (?x))))
-         (.implies (.stringp (?x)) (.not (.symbolp (?x))))
-         (.implies (.symbolp (?x)) (.not (.acl2-numberp (?x))))
-         (.implies (.symbolp (?x)) (.not (.characterp (?x))))
-         (.implies (.symbolp (?x)) (.not (.consp (?x))))
-         (.implies (.symbolp (?x)) (.not (.stringp (?x))))))
+  (.and (.implies (.acl2-numberp (?x)) (.not (.characterp (?x))))
+        (.implies (.acl2-numberp (?x)) (.not (.consp (?x))))
+        (.implies (.acl2-numberp (?x)) (.not (.stringp (?x))))
+        (.implies (.acl2-numberp (?x)) (.not (.symbolp (?x))))
+        (.implies (.characterp (?x)) (.not (.acl2-numberp (?x))))
+        (.implies (.characterp (?x)) (.not (.consp (?x))))
+        (.implies (.characterp (?x)) (.not (.stringp (?x))))
+        (.implies (.characterp (?x)) (.not (.symbolp (?x))))
+        (.implies (.consp (?x)) (.not (.acl2-numberp (?x))))
+        (.implies (.consp (?x)) (.not (.characterp (?x))))
+        (.implies (.consp (?x)) (.not (.stringp (?x))))
+        (.implies (.consp (?x)) (.not (.symbolp (?x))))
+        (.implies (.stringp (?x)) (.not (.acl2-numberp (?x))))
+        (.implies (.stringp (?x)) (.not (.characterp (?x))))
+        (.implies (.stringp (?x)) (.not (.consp (?x))))
+        (.implies (.stringp (?x)) (.not (.symbolp (?x))))
+        (.implies (.symbolp (?x)) (.not (.acl2-numberp (?x))))
+        (.implies (.symbolp (?x)) (.not (.characterp (?x))))
+        (.implies (.symbolp (?x)) (.not (.consp (?x))))
+        (.implies (.symbolp (?x)) (.not (.stringp (?x))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -857,10 +857,10 @@
    (xdoc::p
     "This is axiom 15 in [PDL:9.4],
      and axiom @('closure') in [impl]."))
-  (.and$ (.acl2-numberp (.add$ (?x) (?y)))
-         (.acl2-numberp (.mul$ (?x) (?y)))
-         (.acl2-numberp (.neg (?x)))
-         (.acl2-numberp (.inv (?x)))))
+  (.and (.acl2-numberp (.+ (?x) (?y)))
+        (.acl2-numberp (.* (?x) (?y)))
+        (.acl2-numberp (.- (?x)))
+        (.acl2-numberp (./ (?x)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -872,8 +872,8 @@
    (xdoc::p
     "This is axiom 16 in [PDL:9.4],
      and axiom @('associativity-of-+') in [impl]."))
-  (.equal (.add$ (.add$ (?x) (?y)) (?z))
-          (.add$ (?x) (.add$ (?y) (?z)))))
+  (.equal (.+ (.+ (?x) (?y)) (?z))
+          (.+ (?x) (.+ (?y) (?z)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -885,8 +885,8 @@
    (xdoc::p
     "This is axiom 17 in [PDL:9.4],
      and axiom @('commutativity-of-+') in [impl]."))
-  (.equal (.add$ (?x) (?y))
-          (.add$ (?y) (?x))))
+  (.equal (.+ (?x) (?y))
+          (.+ (?y) (?x))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -898,7 +898,7 @@
    (xdoc::p
     "This is axiom 19 in [PDL:9.4],
      and axiom @('unicity-of-0') in [impl]."))
-  (.equal (.add$ (.zero) (?x))
+  (.equal (.+ (.zero) (?x))
           (.fix (?x))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -911,7 +911,7 @@
    (xdoc::p
     "This is axiom 20 in [PDL:9.4],
      and axiom @('inverse-of-+') in [impl]."))
-  (.equal (.add$ (?x) (.neg (?x)))
+  (.equal (.+ (?x) (.- (?x)))
           (.zero)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -924,8 +924,8 @@
    (xdoc::p
     "This is axiom 21 in [PDL:9.4],
      and axiom @('associativity-of-*') in [impl]."))
-  (.equal (.mul$ (.mul$ (?x) (?y)) (?z))
-          (.mul$ (?x) (.mul$ (?y) (?z)))))
+  (.equal (.* (.* (?x) (?y)) (?z))
+          (.* (?x) (.* (?y) (?z)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -937,8 +937,8 @@
    (xdoc::p
     "This is axiom 22 in [PDL:9.4],
      and axiom @('commutativity-of-*') in [impl]."))
-  (.equal (.mul$ (?x) (?y))
-          (.mul$ (?y) (?x))))
+  (.equal (.* (?x) (?y))
+          (.* (?y) (?x))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -950,7 +950,7 @@
    (xdoc::p
     "This is axiom 23 in [PDL:9.4],
      and axiom @('unicity-of-1') in [impl]."))
-  (.equal (.mul$ (.one) (?x))
+  (.equal (.* (.one) (?x))
           (.fix (?x))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -963,9 +963,9 @@
    (xdoc::p
     "This is axiom 24 in [PDL:9.4],
      and axiom @('inverse-of-*') in [impl]."))
-  (.implies (.and$ (.acl2-numberp (?x))
-                   (.not (.equal (?x) (.zero))))
-            (.equal (.mul$ (?x) (.inv (?x))) (.one))))
+  (.implies (.and (.acl2-numberp (?x))
+                  (.not (.equal (?x) (.zero))))
+            (.equal (.* (?x) (./ (?x))) (.one))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -977,8 +977,8 @@
    (xdoc::p
     "This is axiom 25 in [PDL:9.4],
      and axiom @('distributivity') in [impl]."))
-  (.equal (.mul$ (?x) (.add$ (?y) (?z)))
-          (.add$ (.mul$ (?x) (?y)) (.mul$ (?x) (?z)))))
+  (.equal (.* (?x) (.+ (?y) (?z)))
+          (.+ (.* (?x) (?y)) (.* (?x) (?z)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -991,7 +991,7 @@
     "This is axiom 26 in [PDL:9.4],
      and axiom @('<-on-others') in [impl]."))
   (.equal (.< (?x) (?y))
-          (.< (.add$ (?x) (.neg (?y))) (.zero))))
+          (.< (.+ (?x) (.- (?y))) (.zero))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1015,12 +1015,12 @@
    (xdoc::p
     "This is axiom 28 in [PDL:9.4],
      and axiom @('trichotomy') in [impl]."))
-  (.and$ (.implies (.acl2-numberp (?x))
-                   (.or$ (.< (.zero) (?x))
-                         (.equal (?x) (.zero))
-                         (.< (.zero) (.neg (?x)))))
-         (.or$ (.not (.< (.zero) (?x)))
-               (.not (.< (.zero) (.neg (?x)))))))
+  (.and (.implies (.acl2-numberp (?x))
+                  (.or (.< (.zero) (?x))
+                       (.equal (?x) (.zero))
+                       (.< (.zero) (.- (?x)))))
+        (.or (.not (.< (.zero) (?x)))
+             (.not (.< (.zero) (.- (?x)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1035,14 +1035,14 @@
      and essentially axiom @('positive') in [impl]
      (except that the latter uses the macro @(tsee real/rationalp),
      which expands to @(tsee rationalp) outside ACL2(r))."))
-  (.and$ (.implies (.and$ (.< (.zero) (?x))
-                          (.< (.zero) (?y)))
-                   (.< (.zero) (.add$ (?x) (?y))))
-         (.implies (.and$ (.rationalp (?x))
-                          (.rationalp (?y))
-                          (.< (.zero) (?x))
-                          (.< (.zero) (?y)))
-                   (.< (.zero) (.mul$ (?x) (?y))))))
+  (.and (.implies (.and (.< (.zero) (?x))
+                        (.< (.zero) (?y)))
+                  (.< (.zero) (.+ (?x) (?y))))
+        (.implies (.and (.rationalp (?x))
+                        (.rationalp (?y))
+                        (.< (.zero) (?x))
+                        (.< (.zero) (?y)))
+                  (.< (.zero) (.* (?x) (?y))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1055,9 +1055,9 @@
     "This is axiom 30 in [PDL:9.4],
      and axiom @('rational-implies1') in [impl]."))
   (.implies (.rationalp (?x))
-            (.and$ (.integerp (.denominator (?x)))
-                   (.integerp (.numerator (?x)))
-                   (.< (.zero) (.denominator (?x))))))
+            (.and (.integerp (.denominator (?x)))
+                  (.integerp (.numerator (?x)))
+                  (.< (.zero) (.denominator (?x))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1071,7 +1071,7 @@
      and essentially axiom @('rational-implies2') in [impl]
      (except that the latter swaps the two factors)."))
   (.implies (.rationalp (?x))
-            (.equal (.mul$ (.numerator (?x)) (.inv (.denominator (?x))))
+            (.equal (.* (.numerator (?x)) (./ (.denominator (?x))))
                     (?x))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1086,8 +1086,8 @@
      and essentially axiom @('complex-implies1') in [impl]
      (except that the latter uses the macro @(tsee real/rationalp),
      which expands to @(tsee rationalp) outside ACL2(r))."))
-  (.and$ (.rationalp (.realpart (?x)))
-         (.rationalp (.imagpart (?x)))))
+  (.and (.rationalp (.realpart (?x)))
+        (.rationalp (.imagpart (?x)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1101,10 +1101,10 @@
      and essentially axiom @('complex-definition') in [impl]
      (except that the latter uses the macro @(tsee real/rationalp),
      which expands to @(tsee rationalp) outside ACL2(r))."))
-  (.implies (.and$ (.rationalp (?x))
-                   (.rationalp (?y)))
+  (.implies (.and (.rationalp (?x))
+                  (.rationalp (?y)))
             (.equal (.complex (?x) (?y))
-                    (.add$ (?x) (.mul$ (quote-complex 0 1) (?y))))))
+                    (.+ (?x) (.* (quote-complex 0 1) (?y))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1117,7 +1117,7 @@
     "This is axiom 34 in [PDL:9.4].
      It has no corresponding axiom in [impl],
      where this equality is built into evaluation."))
-  (.equal (.mul$ (quote-complex 0 1) (quote-complex 0 1))
+  (.equal (.* (quote-complex 0 1) (quote-complex 0 1))
           (quote-int -1)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1161,8 +1161,8 @@
      and essentially axiom @('realpart-complex') in [impl]
      (except that the latter uses the macro @(tsee real/rationalp),
      which expands to @(tsee rationalp) outside ACL2(r))."))
-  (.implies (.and$ (.rationalp (?x))
-                   (.rationalp (?y)))
+  (.implies (.and (.rationalp (?x))
+                  (.rationalp (?y)))
             (.equal (.realpart (.complex (?x) (?y)))
                     (?x))))
 
@@ -1178,8 +1178,8 @@
      and essentially axiom @('imagpart-complex') in [impl]
      (except that the latter uses the macro @(tsee real/rationalp),
      which expands to @(tsee rationalp) outside ACL2(r))."))
-  (.implies (.and$ (.rationalp (?x))
-                   (.rationalp (?y)))
+  (.implies (.and (.rationalp (?x))
+                  (.rationalp (?y)))
             (.equal (.imagpart (.complex (?x) (?y)))
                     (?y))))
 
@@ -1197,7 +1197,7 @@
      (and uses the macro @(tsee real/rationalp),
      which expands to @(tsee rationalp) outside ACL2(r))."))
   (.implies (.rationalp (?x))
-            (.<= (.zero) (.mul$ (?x) (?x)))))
+            (.<= (.zero) (.* (?x) (?x)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1248,8 +1248,8 @@
     "This is axiom 43 in [PDL:9.4],
      and axiom @('integer-step') in [impl]."))
   (.implies (.integerp (?x))
-            (.and$ (.integerp (.add$ (?x) (.one)))
-                   (.integerp (.add$ (?x) (quote-int -1))))))
+            (.and (.integerp (.+ (?x) (.one)))
+                  (.integerp (.+ (?x) (quote-int -1))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1261,13 +1261,13 @@
    (xdoc::p
     "This is axiom 44 in [PDL:9.4],
      and axiom @('lowest-terms') in [impl]."))
-  (.implies (.and$ (.integerp (?n))
-                   (.rationalp (?x))
-                   (.integerp (?r))
-                   (.integerp (?q))
-                   (.< (.zero) (?n))
-                   (.equal (.numerator (?x)) (.mul$ (?n) (?r)))
-                   (.equal (.denominator (?x)) (.mul$ (?n) (?q))))
+  (.implies (.and (.integerp (?n))
+                  (.rationalp (?x))
+                  (.integerp (?r))
+                  (.integerp (?q))
+                  (.< (.zero) (?n))
+                  (.equal (.numerator (?x)) (.* (?n) (?r)))
+                  (.equal (.denominator (?x)) (.* (?n) (?q))))
             (.equal (?n) (.one))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1333,9 +1333,9 @@
      while [impl] has two axioms:
      @('natp-char-code'), which corresponds to the first two conjuncts;
      and @('char-code-linear'), which corresponds to the last conjunct."))
-  (.and$ (.integerp (.char-code (?x)))
-         (.<= (.zero) (.char-code (?x)))
-         (.< (.char-code (?x)) (quote-nat 256))))
+  (.and (.integerp (.char-code (?x)))
+        (.<= (.zero) (.char-code (?x)))
+        (.< (.char-code (?x)) (quote-nat 256))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1372,9 +1372,9 @@
    (xdoc::p
     "This is axiom 52 in [PDL:9.6],
      and axiom @('char-code-code-char-is-identity') in [impl]."))
-  (.implies (.and$ (.integerp (?n))
-                   (.<= (.zero) (?n))
-                   (.< (?n) (quote-nat 256)))
+  (.implies (.and (.integerp (?n))
+                  (.<= (.zero) (?n))
+                  (.< (?n) (quote-nat 256)))
             (.equal (.char-code (.code-char (?n))) (?n))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1444,8 +1444,8 @@
      it has evolved since [PDL] was written.
      This is axiom @('symbol-package-name-pkg-witness-name') in [impl]."))
   (.equal (.symbol-package-name (.pkg-witness (?pkg-name)))
-          (.if (.and$ (.stringp (?pkg-name))
-                      (.not (.equal (?pkg-name) (quote-string ""))))
+          (.if (.and (.stringp (?pkg-name))
+                     (.not (.equal (?pkg-name) (quote-string ""))))
                (?pkg-name)
                (quote-string "ACL2"))))
 
@@ -1548,9 +1548,9 @@
    (xdoc::p
     "This is axiom 62 in [PDL:9.7],
      and axiom @('intern-in-package-of-symbol-symbol-name') in [impl]."))
-  (.implies (.and$ (.symbolp (?x))
-                   (.equal (.symbol-package-name (?x))
-                           (.symbol-package-name (?y))))
+  (.implies (.and (.symbolp (?x))
+                  (.equal (.symbol-package-name (?x))
+                          (.symbol-package-name (?y))))
             (.equal (.intern-in-package-of-symbol (.symbol-name (?x)) (?y))
                     (?x))))
 
@@ -1567,8 +1567,8 @@
      in [impl]
      (except that the latter uses the variables @('s') and @('any-symbol')
      instead of @('x') and @('y'))."))
-  (.implies (.and$ (.stringp (?x))
-                   (.symbolp (?y)))
+  (.implies (.and (.stringp (?x))
+                  (.symbolp (?y)))
             (.equal (.symbol-name (.intern-in-package-of-symbol (?x) (?y)))
                     (?x))))
 
@@ -1612,8 +1612,8 @@
      (except that the latter uses the named constant
      @(tsee *common-lisp-symbols-from-main-lisp-package*))."))
   (.equal (.pkg-imports (quote-string "ACL2"))
-          (.list (quote-symbol-list
-                  (common-lisp-symbols-from-main-lisp-package)))))
+          (.list$ (quote-symbol-list
+                   (common-lisp-symbols-from-main-lisp-package)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1661,11 +1661,11 @@
      @(tsee axiom-keyword-package), and
      @(tsee axiom-lisp-package)
      (the last one with @('COMMON-LISP') instead of @('LISP'))."))
-  (.implies (.and$ (.stringp (?x))
-                   (.symbolp (?y))
-                   (.not (.member-symbol-name
-                          (?x)
-                          (.pkg-imports (.symbol-package-name (?y))))))
+  (.implies (.and (.stringp (?x))
+                  (.symbolp (?y))
+                  (.not (.member-symbol-name
+                         (?x)
+                         (.pkg-imports (.symbol-package-name (?y))))))
             (.equal (.symbol-package-name
                      (.intern-in-package-of-symbol (?x) (?y)))
                     (.symbol-package-name (?y)))))
@@ -1684,11 +1684,11 @@
      @(tsee axiom-acl2-package)
      (with the list of imported symbols in [impl]
      instead of the one in [PDL])."))
-  (.implies (.and$ (.stringp (?x))
-                   (.symbolp (?y))
-                   (.member-symbol-name
-                    (?x)
-                    (.pkg-imports (.symbol-package-name (?y)))))
+  (.implies (.and (.stringp (?x))
+                  (.symbolp (?y))
+                  (.member-symbol-name
+                   (?x)
+                   (.pkg-imports (.symbol-package-name (?y)))))
             (.equal (.intern-in-package-of-symbol (?x) (?y))
                     (.car (.member-symbol-name
                            (?x)
@@ -1704,10 +1704,10 @@
    (xdoc::p
     "This is axiom 71 in [PDL:9.8],
      and axiom @('completion-of-+') in [impl]."))
-  (.equal (.add$ (?x) (?y))
+  (.equal (.+ (?x) (?y))
           (.if (.acl2-numberp (?x))
                (.if (.acl2-numberp (?y))
-                    (.add$ (?x) (?y))
+                    (.+ (?x) (?y))
                     (?x))
                (.if (.acl2-numberp (?y))
                     (?y)
@@ -1723,10 +1723,10 @@
    (xdoc::p
     "This is axiom 72 in [PDL:9.8],
      and axiom @('completion-of-*') in [impl]."))
-  (.equal (.mul$ (?x) (?y))
+  (.equal (.* (?x) (?y))
           (.if (.acl2-numberp (?x))
                (.if (.acl2-numberp (?y))
-                    (.mul$ (?x) (?y))
+                    (.* (?x) (?y))
                     (.zero))
                (.zero))))
 
@@ -1740,9 +1740,9 @@
    (xdoc::p
     "This is axiom 73 in [PDL:9.8],
      and axiom @('completion-of-unary-minus') in [impl]."))
-  (.equal (.neg (?x))
+  (.equal (.- (?x))
           (.if (.acl2-numberp (?x))
-               (.neg (?x))
+               (.- (?x))
                (.zero))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1755,10 +1755,10 @@
    (xdoc::p
     "This is axiom 74 in [PDL:9.8],
      and axiom @('completion-of-unary-/') in [impl]."))
-  (.equal (.inv (?x))
-          (.if (.and$ (.acl2-numberp (?x))
-                      (.not (.equal (?x) (.zero))))
-               (.inv (?x))
+  (.equal (./ (?x))
+          (.if (.and (.acl2-numberp (?x))
+                     (.not (.equal (?x) (.zero))))
+               (./ (?x))
                (.zero))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1774,18 +1774,17 @@
      (except that the latter uses the macro @(tsee real/rationalp),
      which expands to @(tsee rationalp) outside ACL2(r))."))
   (.equal (.< (?x) (?y))
-          (.if (.and$ (.rationalp (?x))
-                      (.rationalp (?y)))
+          (.if (.and (.rationalp (?x))
+                     (.rationalp (?y)))
                (.< (?x) (?y))
                (.let (omap::from-alist
                       (list (cons (acl2-lsym "X1")
                                   (.if (.acl2-numberp (?x)) (?x) (.zero)))
                             (cons (acl2-lsym "Y1")
                                   (.if (.acl2-numberp (?y)) (?y) (.zero)))))
-                     (.or$ (.< (.realpart (?x1)) (.realpart (?y1)))
-                           (.and$ (.equal (.realpart (?x1)) (.realpart (?y1)))
-                                  (.< (.imagpart (?x1))
-                                      (.imagpart (?y1)))))))))
+                     (.or (.< (.realpart (?x1)) (.realpart (?y1)))
+                          (.and (.equal (.realpart (?x1)) (.realpart (?y1)))
+                                (.< (.imagpart (?x1)) (.imagpart (?y1)))))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1847,9 +1846,9 @@
      (except that the latter uses the named constant @('*null-char*'),
      whose value is @('(code-char 0)'))."))
   (.equal (.code-char (?x))
-          (.if (.and$ (.integerp (?x))
-                      (.>= (?x) (.zero))
-                      (.< (?x) (quote-nat 256)))
+          (.if (.and (.integerp (?x))
+                     (.>= (?x) (.zero))
+                     (.< (?x) (quote-nat 256)))
                (.code-char (?x))
                (.code-char (.zero)))))
 
@@ -1930,8 +1929,8 @@
     "This is axiom 84 in [PDL:9.8],
      and axiom @('completion-of-intern-in-package-of-symbol') in [impl]."))
   (.equal (.intern-in-package-of-symbol (?x) (?y))
-          (.if (.and$ (.stringp (?x))
-                      (.symbolp (?y)))
+          (.if (.and (.stringp (?x))
+                     (.symbolp (?y)))
                (.intern-in-package-of-symbol (?x) (?y))
                (.nil))))
 
@@ -2006,8 +2005,8 @@
     "This is axiom 95 in [PDL:10.1].
      It has no corresponding axiom in [impl],
      where this fact is the type prescription of @(tsee acl2-count)."))
-  (.and$ (.integerp (.acl2-count (?x)))
-         (.<= (.zero) (.acl2-count (?x)))))
+  (.and (.integerp (.acl2-count (?x)))
+        (.<= (.zero) (.acl2-count (?x)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -2072,8 +2071,8 @@
    (xdoc::p
     "This is not in [PDL];
      it is axiom @('booleanp-bad-atom<=') in [impl]."))
-  (.or$ (.equal (.bad-atom<= (?x) (?y)) (.t))
-        (.equal (.bad-atom<= (?x) (?y)) (.nil))))
+  (.or (.equal (.bad-atom<= (?x) (?y)) (.t))
+       (.equal (.bad-atom<= (?x) (?y)) (.nil))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -2085,10 +2084,10 @@
    (xdoc::p
     "This is not in [PDL];
      it is axiom @('bad-atom<=-antisymmetric') in [impl]."))
-  (.implies (.and$ (.bad-atom (?x))
-                   (.bad-atom (?y))
-                   (.bad-atom<= (?x) (?y))
-                   (.bad-atom<= (?y) (?x)))
+  (.implies (.and (.bad-atom (?x))
+                  (.bad-atom (?y))
+                  (.bad-atom<= (?x) (?y))
+                  (.bad-atom<= (?y) (?x)))
             (.equal (?x) (?y))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -2101,11 +2100,11 @@
    (xdoc::p
     "This is not in [PDL];
      it is axiom @('bad-atom<=-transitive') in [impl]."))
-  (.implies (.and$ (.bad-atom<= (?x) (?y))
-                   (.bad-atom<= (?y) (?z))
-                   (.bad-atom (?x))
-                   (.bad-atom (?y))
-                   (.bad-atom (?z)))
+  (.implies (.and (.bad-atom<= (?x) (?y))
+                  (.bad-atom<= (?y) (?z))
+                  (.bad-atom (?x))
+                  (.bad-atom (?y))
+                  (.bad-atom (?z)))
             (.bad-atom<= (?x) (?z))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -2118,10 +2117,10 @@
    (xdoc::p
     "This is not in [PDL];
      it is axiom @('bad-atom<=-total') in [impl]."))
-  (.implies (.and$ (.bad-atom (?x))
-                   (.bad-atom (?y)))
-            (.or$ (.bad-atom<= (?x) (?y))
-                  (.bad-atom<= (?y) (?x)))))
+  (.implies (.and (.bad-atom (?x))
+                  (.bad-atom (?y)))
+            (.or (.bad-atom<= (?x) (?y))
+                 (.bad-atom<= (?y) (?x)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

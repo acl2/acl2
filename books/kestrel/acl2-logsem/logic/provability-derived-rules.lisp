@@ -12,6 +12,7 @@
 
 (include-book "propositional-formula-derived-rules")
 (include-book "equality-formula-derived-rules")
+(include-book "numeric-derived-rules")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -103,4 +104,5 @@
      only the disjunction premise of @(tsee theoremp-or-mono)
      becomes an antecedent."))
   :order-subtopics (propositional-formula-derived-rules
-                    equality-formula-derived-rules))
+                    equality-formula-derived-rules
+                    numeric-derived-rules))
