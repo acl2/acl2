@@ -600,7 +600,7 @@
        (disj2 (form-or-list forms2))
        ;; form ==> disj2, by expansion to a list as an implication:
        (proof1 (theoremp-proof-expansion-list-as-thm axioms form forms2))
-       ((when (or (endp forms1) (endp (cdr forms1)))) proof1)
+       ((when (or (not (mbt (consp forms1))) (endp (cdr forms1)))) proof1)
        (disj1 (form-or-list (cdr forms1)))
        ;; disj1 ==> disj2, by recursion:
        (proof2 (theoremp-proof-or-list-subset-as-thm
