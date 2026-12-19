@@ -110247,6 +110247,10 @@ it."
 ; disallowing the use of verify or retrieve inside the proof-builder (whether
 ; or not inside verify).
 
+; Fixed a missing newling at the end of disassemble$ output when using ACL2
+; built on CCL on an Arm-based Mac.  Thanks to Warren Hunt for pointing out
+; this problem.
+
   :parents (release-notes)
   :short "ACL2 Version  8.8 (xxx, 20xx) Notes"
   :long "<p>NOTE!  New users can ignore these release notes, because the @(see

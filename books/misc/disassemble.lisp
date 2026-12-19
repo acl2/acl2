@@ -92,6 +92,11 @@
                          (delete-file temp-file)
                          (setf (symbol-function sym)
                                old-fn)))
+; The following format call is needed for CCL on Arm-based Macs; otherwise ACL2
+; prompt has been seen to follow the output without an intervening newline.
+; This format call is harmless in other cases.  Oddly, (fmx "~|") doesn't
+; suffice here, but it does suffice near the end of this definition.
+                     (format *standard-output* "~&")
                      (return-from disassemble$-fn nil))
                     ((and stobj-function
                           (cltl-def-from-name1 sym stobj-function t wrld))
@@ -109,4 +114,7 @@
                                      definition.~|~%"
                                     sym)))
               (disassemble sym)))
-           (t (disassemble sym))))))
+           (t (disassemble sym))))
+   (format *standard-output* "~&") ; see comment at similar call above
+   )
+)
