@@ -801,19 +801,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define form-list-size ((forms form-listp))
-  :returns (size natp)
-  :short "Sum of the sizes of the formulas in a list."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is the measure of @(tsee prop-prove)."))
-  (cond ((endp forms) 0)
-        (t (+ (form-count (car forms))
-              (form-list-size (cdr forms))))))
-
-;;;;;;;;;;;;;;;;;;;;
-
 (define prop-prove ((axioms form-setp)
                     (forms form-listp)
                     (lits form-listp))
@@ -992,8 +979,8 @@
     (mv t
         (theoremp-proof-or-imp-intro axioms form1 form2 disj proof1 proof2)
         irr-interp))
-  :measure (form-list-size forms)
-  :hints (("Goal" :in-theory (enable form-list-size
+  :measure (form-list-count forms)
+  :hints (("Goal" :in-theory (enable form-list-count
                                      form-count
                                      form-literalp)))
   :verify-guards :after-returns
