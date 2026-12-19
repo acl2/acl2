@@ -815,7 +815,7 @@
 (define prop-prove ((axioms form-setp)
                     (forms form-listp)
                     (lits form-listp))
-  :guard (or (consp forms) (consp lits))
+  :guard (and (form-literal-listp lits) (or (consp forms) (consp lits)))
   :returns (mv (yes/no booleanp)
                (proof theoremp-proofp)
                (interp prop-interpp))
@@ -832,7 +832,6 @@
      the second result is a proof tree for the disjunction
      that uses only propositional reasoning.
      If the first result is @('nil'),
-     and @('lits') consists of literals,
      the third result is an interpretation
      under which all the formulas in @('forms') and @('lits') are false.
      The second result is irrelevant if the first result is @('nil'),
