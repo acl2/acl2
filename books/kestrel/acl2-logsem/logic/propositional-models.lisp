@@ -503,14 +503,14 @@
 (define theoremp-proof-expansion-list-as-thm ((axioms form-setp)
                                               (form formp)
                                               (forms form-listp))
+  :guard (member-equal form forms)
   :returns (proof theoremp-proofp)
   :short "Proof tree for the implication from a formula
           to a disjunction of formulas that include it."
   :long
   (xdoc::topstring
    (xdoc::p
-    "The disjunction is @(tsee form-or-list) of a list of formulas.
-     If the list does not contain the formula, the result is irrelevant.")
+    "The disjunction is @(tsee form-or-list) of a list of formulas.")
    (xdoc::p
     "If the list consists of just the formula,
      @(tsee theoremp-imp-refl) applies.
@@ -580,16 +580,14 @@
 (define theoremp-proof-or-list-subset-as-thm ((axioms form-setp)
                                               (forms1 form-listp)
                                               (forms2 form-listp))
-  :guard (and (consp forms1) (consp forms2))
+  :guard (and (consp forms1) (subsetp-equal forms1 forms2))
   :returns (proof theoremp-proofp)
   :short "Proof tree for the implication from a disjunction of formulas
           to a disjunction of formulas that include all of them."
   :long
   (xdoc::topstring
    (xdoc::p
-    "The two disjunctions are @(tsee form-or-list) of two lists of formulas.
-     If the second list does not contain all the formulas of the first list,
-     the result is irrelevant.")
+    "The two disjunctions are @(tsee form-or-list) of two lists of formulas.")
    (xdoc::p
     "The first formula of the first list implies the second disjunction,
      via @(tsee theoremp-proof-expansion-list-as-thm).
@@ -1014,7 +1012,9 @@
                                      form-count
                                      form-literalp)))
   :verify-guards :after-returns
-  :guard-hints (("Goal" :in-theory (enable form-literalp)))
+  :guard-hints
+  (("Goal" :in-theory (enable form-literalp
+                              member-equal-of-car-of-form-list-clashes)))
 
   ///
 
