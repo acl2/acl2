@@ -1053,6 +1053,23 @@
                      (form-imp-list (cdr antecedents) consequent))))
   :verify-guards :after-returns)
 
+;;;;;;;;;;
+
+(define form-imp-set ((antecedents form-setp) (consequent formp))
+  :returns (form formp)
+  :short "Implication from a set of formulas to a formula."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is a right-associated nest of implications
+     from the antecedents, in the order of the set, to the consequent.
+     If there are no antecedents, it is just the consequent."))
+  (cond ((set::emptyp (form-set-fix antecedents)) (form-fix consequent))
+        (t (form-imp (set::head antecedents)
+                     (form-imp-set (set::tail antecedents) consequent))))
+  :prepwork ((local (in-theory (enable emptyp-of-form-set-fix))))
+  :verify-guards :after-returns)
+
 ;;;;;;;;;;;;;;;;;;;;
 
 (define form-iff ((form1 formp) (form2 formp))

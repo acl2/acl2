@@ -146,7 +146,18 @@
                   (set::in form forms))
              (prop-form-truth form model))
     :induct t
-    :enable prop-form-modelp))
+    :enable prop-form-modelp)
+
+  (defruled prop-form-truth-of-form-imp-set
+    (equal (prop-form-truth (form-imp-set forms form) interp)
+           (or (not (prop-form-set-modelp interp forms))
+               (prop-form-truth form interp)))
+    :induct t
+    :enable (form-imp-set
+             form-imp
+             prop-form-modelp
+             prop-form-truth-of-form-not
+             prop-form-truth-of-form-or)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1024,36 +1035,6 @@
                          prop-form-truth-of-form-not)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define form-imp-set ((antecedents form-setp) (consequent formp))
-  :returns (form formp)
-  :short "Implication from a set of formulas to a formula."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is a right-associated nest of implications
-     from the antecedents, in the order of the set, to the consequent.
-     If there are no antecedents, it is just the consequent."))
-  (cond ((set::emptyp (form-set-fix antecedents)) (form-fix consequent))
-        (t (form-imp (set::head antecedents)
-                     (form-imp-set (set::tail antecedents) consequent))))
-  :prepwork ((local (in-theory (enable emptyp-of-form-set-fix))))
-  :verify-guards :after-returns
-
-  ///
-
-  (defruled prop-form-truth-of-form-imp-set
-    (equal (prop-form-truth (form-imp-set forms form) interp)
-           (or (not (prop-form-set-modelp interp forms))
-               (prop-form-truth form interp)))
-    :induct t
-    :enable (form-imp
-             prop-form-set-modelp
-             prop-form-modelp
-             prop-form-truth-of-form-not
-             prop-form-truth-of-form-or)))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define theoremp-proof-detach-axioms ((axioms form-setp)
                                       (forms form-setp)
