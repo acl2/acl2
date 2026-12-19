@@ -25,8 +25,10 @@
   (xdoc::topstring
    (xdoc::p
     "The ACL2 logic is not just propositional,
-     but here we prove certain meta properties of the logic
-     that only concern its propositional structure."))
+     but it has a propositional structure.
+     We define notions of propositional interpretations and models,
+     and we prove soundness and completeness
+     of the propositional fragment of the logic."))
   :order-subtopics t
   :default-parent t)
 
