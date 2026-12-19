@@ -656,7 +656,10 @@
   :short "Check if all the formulas in a list are false
           under a propositional interpretation."
   (prop-form-truth x interp)
-  :negatedp t)
+  :negatedp t
+  ///
+  (fty::deffixequiv prop-form-list-falsep
+    :args ((x form-listp) (interp prop-interpp))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1018,8 +1021,7 @@
                           member-equal-of-car-of-form-list-clashes))))
 
   (defret prop-form-list-falsep-of-prop-prove
-    (implies (and (form-listp forms)
-                  (form-listp lits)
+    (implies (and (form-listp lits)
                   (form-literal-listp lits)
                   (not yes/no))
              (prop-form-list-falsep (append forms lits) interp))
