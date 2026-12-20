@@ -2304,7 +2304,7 @@ reference made from privilege level 3.</blockquote>"
      and @('access') is the keyword identifying the operand access.
      </p>
      <p>
-     Intel manual, Feb 2026, Volume 1, Table 14-21
+     Intel manual, Sep 2026, Volume 1, Table 14-21
      specifies #GP(0) for misalignment of explicitly aligned loads and stores,
      whether or not @(tsee alignment-checking-enabled-p) holds.
      Table 14-22 gives the required alignments,
@@ -2343,15 +2343,23 @@ reference made from privilege level 3.</blockquote>"
      <p>
      Recording these failures as model errors
      is a limitation of the model (see also @(tsee stack-access-error)).
-     Intel manual, Feb 2026, Volume 2A, Tables 2-18, 2-19, and 2-21
+     Intel manual, Sep 2026, Volume 2A, Tables 2-18, 2-19, and 2-21
      specify #SS(0) for segment limit and canonicity violations
      in the SS segment and #GP(0) in the other segments.
+     Volume 3A, Section 7.15 (Event 13) specifies #GP(0)
+     for the segment permission and null selector violations described above.
+     It also explicitly states that #GP(0) for misalignment applies
+     even in SS for SSE, SSE2, and SSE3 instructions
+     that require 16-byte alignment.
      </p>
      <p>
      In 64-bit mode, if the first byte is at a canonical address
-     but a later byte is not, the alignment check fails
-     before the last byte's address is checked.
-     Thus this function records #GP(0) even for an access through SS.
+     but a later byte is not, the operand straddles the boundary
+     at @('2^47') in the model (see @(tsee canonical-address-p)).
+     An aligned 16-byte or 32-byte operand cannot straddle this boundary
+     because both 16 and 32 divide @('2^47').
+     Thus the alignment check fails before the last byte's address is checked,
+     and this function records #GP(0) even for an access through SS.
      Outside SS, both violations call for #GP(0).
      For SS, the tables above do not specify whether #GP(0) for misalignment
      or #SS(0) for the non-canonical address takes precedence.
