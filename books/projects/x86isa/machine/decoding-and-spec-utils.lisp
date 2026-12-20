@@ -2304,7 +2304,22 @@ reference made from privilege level 3.</blockquote>"
      and @('access') is the keyword identifying the operand access.
      </p>
      <p>
-     A misaligned linear address causes #GP(0).
+     According to Intel manual, Feb 2026, Volume 1, Table 14-21,
+     a misaligned linear address causes #GP(0)
+     for explicitly aligned loads and stores,
+     whether or not @(tsee alignment-checking-enabled-p) holds.
+     Table 14-22 gives the required alignments,
+     e.g. 16 bytes for MOVAPS and VMOVAPS with XMM registers
+     and 32 bytes for VMOVAPS with YMM registers.
+     </p>
+     <p>
+     The @('op XMM, m128') row for legacy SSE in Table 14-21
+     specifies the same fault for other instructions.
+     For example, Volume 2A, Table 2-15 lists PADDD and PSHUFD as Type 4,
+     and Table 2-21 specifies #GP(0) for their legacy SSE forms
+     when the memory operand is not 16-byte aligned.
+     </p>
+     <p>
      On reads, @(tsee x86-operand-from-modr/m-and-sib-bytes)
      prefixes the memory error flag with @('rm-size-error').
      On writes, @(tsee x86-operand-to-xmm/mem) and @(tsee x86-operand-to-zmm/mem)
