@@ -2293,20 +2293,23 @@ reference made from privilege level 3.</blockquote>"
                   seg-reg addr rex-byte r/m mod x86))))
       :hints (("Goal" :in-theory (e/d () (force (force)))))))
 
-  (define aligned-simd-operand-error (ctx (access keywordp) flg x86)
+  (define aligned-operand-error (ctx (access keywordp) flg x86)
     :returns (x86 x86p :hyp (x86p x86))
-    :short "Record an error accessing a SIMD operand that requires alignment."
+    :short "Record an error accessing a memory operand that requires alignment."
     :long
     "<p>
-     Call this function for a non-@('nil') error flag from an operand access
-     with @('inst-ac?') set to @(':mandatory').
+     Use this function for instructions that require an aligned memory operand
+     and raise #GP(0) on misalignment regardless of
+     @(tsee alignment-checking-enabled-p).
+     Pass it a non-@('nil') error flag from an operand access
+     with @('inst-ac?') set to @(':mandatory')
+     (see @(see check-operand-alignment-p)).
      The @('ctx') argument is the caller's context (see @(see error-objects))
      and @('access') is the keyword identifying the operand access.
      </p>
      <p>
-     Intel manual, Sep 2026, Volume 1, Table 14-21
-     specifies #GP(0) for misalignment of explicitly aligned loads and stores,
-     whether or not @(tsee alignment-checking-enabled-p) holds.
+     For SIMD instructions, [Intel 1, Sep 2026, Table 14-21]
+     specifies #GP(0) for misalignment of explicitly aligned loads and stores.
      Table 14-22 gives the required alignments,
      e.g. 16 bytes for MOVAPS and VMOVAPS with XMM registers
      and 32 bytes for VMOVAPS with YMM registers.
@@ -2314,11 +2317,20 @@ reference made from privilege level 3.</blockquote>"
      <p>
      The @('op XMM, m128') row for legacy SSE in Table 14-21
      specifies the same fault for other instructions.
-     For example, Volume 2A, Table 2-15 lists
+     For example, [Intel 2A, Sep 2026, Table 2-15] lists
      ADDPS, CMPPS, SQRTPD, and CVTPD2PS as Type 2
      and PADDD and PSHUFD as Type 4.
      Tables 2-19 and 2-21, respectively, specify #GP(0) for their
      legacy SSE forms when the memory operand is not 16-byte aligned.
+     </p>
+     <p>
+     CMPXCHG16B is a non-SIMD example.
+     The 64-bit mode exceptions for CMPXCHG8B/CMPXCHG16B
+     in [Intel 2A, Sep 2026, page 3-198] specify #GP(0)
+     if the memory operand of CMPXCHG16B is not 16-byte aligned.
+     The same list includes #AC(0) for unaligned accesses,
+     but [Intel 3A, Sep 2026, Section 7.15] (Event 17) specifies #GP
+     for 128-bit data that require 16-byte alignment.
      </p>
      <p>
      On reads, @(tsee x86-operand-from-modr/m-and-sib-bytes)
@@ -2343,10 +2355,11 @@ reference made from privilege level 3.</blockquote>"
      <p>
      Recording these failures as model errors
      is a limitation of the model (see also @(tsee stack-access-error)).
-     Intel manual, Sep 2026, Volume 2A, Tables 2-18, 2-19, and 2-21
+     For the SIMD examples above,
+     Tables 2-18, 2-19, and 2-21 of [Intel 2A, Sep 2026]
      specify #SS(0) for segment limit and canonicity violations
      in the SS segment and #GP(0) in the other segments.
-     Volume 3A, Section 7.15 (Event 13) specifies #GP(0)
+     [Intel 3A, Sep 2026, Section 7.15] (Event 13) specifies #GP(0)
      for the segment permission and null selector violations described above.
      It also explicitly states that #GP(0) for misalignment applies
      even in SS for SSE, SSE2, and SSE3 instructions
@@ -2361,10 +2374,12 @@ reference made from privilege level 3.</blockquote>"
      Thus the alignment check fails before the last byte's address is checked,
      and this function records #GP(0) even for an access through SS.
      Outside SS, both violations call for #GP(0).
-     For SS, the tables above do not specify whether #GP(0) for misalignment
-     or #SS(0) for the non-canonical address takes precedence.
-     As explained in Volume 3A, Section 7.9, the priorities in Table 7-2
-     do not cover faults that arise during instruction execution.
+     For SS, the exception lists cited above do not specify
+     whether #GP(0) for misalignment or #SS(0) for the non-canonical address
+     takes precedence.
+     As explained in [Intel 3A, Sep 2026, Section 7.9],
+     the priorities in Table 7-2 do not cover faults
+     that arise during instruction execution.
      </p>
      <p>
      This function records all other errors in @('ms') with the original flag,
