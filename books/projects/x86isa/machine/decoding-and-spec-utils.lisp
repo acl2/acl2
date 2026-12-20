@@ -2314,9 +2314,11 @@ reference made from privilege level 3.</blockquote>"
      <p>
      The @('op XMM, m128') row for legacy SSE in Table 14-21
      specifies the same fault for other instructions.
-     For example, Volume 2A, Table 2-15 lists PADDD and PSHUFD as Type 4,
-     and Table 2-21 specifies #GP(0) for their legacy SSE forms
-     when the memory operand is not 16-byte aligned.
+     For example, Volume 2A, Table 2-15 lists
+     ADDPS, CMPPS, SQRTPD, and CVTPD2PS as Type 2
+     and PADDD and PSHUFD as Type 4.
+     Tables 2-19 and 2-21, respectively, specify #GP(0) for their
+     legacy SSE forms when the memory operand is not 16-byte aligned.
      </p>
      <p>
      On reads, @(tsee x86-operand-from-modr/m-and-sib-bytes)
@@ -2331,19 +2333,30 @@ reference made from privilege level 3.</blockquote>"
      check segment permissions and call @(tsee ea-to-la).
      If any of these earlier checks fails, this function records
      the error in @('ms') even if the operand is also misaligned.
-     This happens, for example, when the operand exceeds a segment limit
-     in 32-bit mode or its first byte has a non-canonical linear address
-     in 64-bit mode.
-     If the first byte is at a canonical address but a later byte is not,
-     the alignment check fails before the last byte's address is checked,
-     so this function records #GP(0).
+     In 32-bit mode these checks reject reads from an execute-only code segment,
+     writes to a non-writable segment,
+     accesses through a null selector in DS, ES, FS, or GS,
+     and accesses outside the segment limits.
+     In 64-bit mode @(tsee ea-to-la) rejects a non-canonical linear address
+     for the first byte of the operand.
      </p>
      <p>
-     Recording segment limit and canonicity violations as model errors
+     Recording these failures as model errors
      is a limitation of the model (see also @(tsee stack-access-error)).
-     Intel manual, Feb 2026, Volume 2A, Tables 2-18 and 2-21
-     specify #SS(0) for these violations in the SS segment
-     and #GP(0) in the other segments.
+     Intel manual, Feb 2026, Volume 2A, Tables 2-18, 2-19, and 2-21
+     specify #SS(0) for segment limit and canonicity violations
+     in the SS segment and #GP(0) in the other segments.
+     </p>
+     <p>
+     In 64-bit mode, if the first byte is at a canonical address
+     but a later byte is not, the alignment check fails
+     before the last byte's address is checked.
+     Thus this function records #GP(0) even for an access through SS.
+     Outside SS, both violations call for #GP(0).
+     For SS, the tables above do not specify whether #GP(0) for misalignment
+     or #SS(0) for the non-canonical address takes precedence.
+     As explained in Volume 3A, Section 7.9, the priorities in Table 7-2
+     do not cover faults that arise during instruction execution.
      </p>
      <p>
      This function records all other errors in @('ms') with the original flag,
