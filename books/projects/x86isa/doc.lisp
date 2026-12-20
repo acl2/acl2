@@ -77,8 +77,7 @@
 
 (defxdoc X86ISA
   :parents (acl2::software-verification acl2::hardware-verification acl2::projects)
-  :short "x86 ISA model and machine-code analysis framework developed
-  at UT Austin."
+  :short "x86 ISA model and machine-code analysis framework."
   :long "<p><img src='res/x86isa/x86isa.png' /></p>")
 
 (defsection introduction
