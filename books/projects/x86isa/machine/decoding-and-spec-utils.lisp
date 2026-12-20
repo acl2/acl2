@@ -2328,9 +2328,12 @@ reference made from privilege level 3.</blockquote>"
      The 64-bit mode exceptions for CMPXCHG8B/CMPXCHG16B
      in [Intel 2A, Sep 2026, page 3-198] specify #GP(0)
      if the memory operand of CMPXCHG16B is not 16-byte aligned.
-     The same list includes #AC(0) for unaligned accesses,
-     but [Intel 3A, Sep 2026, Section 7.15] (Event 17) specifies #GP
-     for 128-bit data that require 16-byte alignment.
+     The #AC(0) entry in the same list does not apply
+     to misalignment of the CMPXCHG16B operand.
+     According to [Intel 3A, Sep 2026, Section 7.15] (Event 17),
+     only data types requiring word, doubleword, or quadword alignment
+     can cause #AC for misalignment.
+     A misaligned 128-bit operand that requires 16-byte alignment causes #GP.
      </p>
      <p>
      On reads, @(tsee x86-operand-from-modr/m-and-sib-bytes)
@@ -2359,6 +2362,8 @@ reference made from privilege level 3.</blockquote>"
      Tables 2-18, 2-19, and 2-21 of [Intel 2A, Sep 2026]
      specify #SS(0) for segment limit and canonicity violations
      in the SS segment and #GP(0) in the other segments.
+     The CMPXCHG16B exception list cited above makes the same distinction
+     for canonicity violations.
      [Intel 3A, Sep 2026, Section 7.15] (Event 13) specifies #GP(0)
      for the segment permission and null selector violations described above.
      It also explicitly states that #GP(0) for misalignment applies
