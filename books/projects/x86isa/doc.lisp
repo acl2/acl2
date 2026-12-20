@@ -110,18 +110,46 @@
  <p>For information on how to certify these books, see @(see
  x86isa-build-instructions).</p>
 
+ <h3>References</h3>
+
+ <p>This model is based on:</p>
+
+ <ul>
+
+ <li>Intel's <a href='https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html'>Intel 64 and IA-32 Architectures Software Developer's Manual</a>.</li>
+
+ <li>AMD's <a href='https://docs.amd.com'>AMD64 Architecture Programmer's Manual</a> (Publication 40332).</li>
+
+ <li>Running tests on real machines.</li>
+
+ </ul>
+
+ <p>We reference the Intel manual as
+ [Intel <i>volume</i>, <i>month</i> <i>year</i>], e.g. [Intel 2, Sep 2026],
+ possibly extended with chapter/section/figure/table numbers,
+ e.g. [Intel 2, Sep 2026, Section 2.1].
+ Similarly, we reference the AMD manual as
+ [AMD  <i>volume</i>, <i>month</i> <i>year</i>], e.g. [AMD 1, Oct 2026],
+ possibly extended with chapter/section/figure/table numbers,
+ e.g. [AMD 1, Oct 2026, Figure 3-6].
+ In both manuals,
+ the chapter/section/figure/table numbers are relative to the volume.
+ In both manuals,
+ the date (month and year) refers to the combined form of the manual,
+ which includes all the volumes;
+ individual volumes within the combined manual may have different dates.</p>
+
+ <p>The use of the above format to reference the manuals is in progress.
+ Some parts of the code use a less structured way to reference the manuals.</p>
+
  <h3>Completeness of the x86 Model</h3>
 
- <p>The utility of a formal ISA model for performing machine-code
- verification depends directly on the model's completeness \(with
- respect to the ISA features specified\), accuracy, and reasoning and
- execution efficiency.  <a
- href='http://www.intel.com/content/www/us/en/processors/architectures-software-developer-manuals.html'>Intel
- software developer's manuals</a> were used as specification documents,
- and ambiguities were resolved by cross-referencing <a
- href='https://developer.amd.com/resources/developer-guides-manuals/'>AMD
- manuals</a> and running tests on real machines to understand processor
- behavior. </p>
+ <p>The utility of a formal ISA model for performing machine-code verification
+ depends directly on the model's completeness (with respect to the ISA features
+ specified), accuracy, and reasoning and execution efficiency.  The
+ aforementioned Intel manual was used as the specification document, and
+ ambiguities were resolved by cross-referencing the aforementioned AMD manual
+ and running tests on real machines to understand processor behavior.</p>
 
  <p>The current focus of these books is Intel's <b>IA-32e mode</b>, which
  includes 64-bit and Compatibility sub-modes, and the <b>32-bit protected
