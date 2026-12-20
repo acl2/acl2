@@ -2304,9 +2304,8 @@ reference made from privilege level 3.</blockquote>"
      and @('access') is the keyword identifying the operand access.
      </p>
      <p>
-     According to Intel manual, Feb 2026, Volume 1, Table 14-21,
-     a misaligned linear address causes #GP(0)
-     for explicitly aligned loads and stores,
+     Intel manual, Feb 2026, Volume 1, Table 14-21
+     specifies #GP(0) for misalignment of explicitly aligned loads and stores,
      whether or not @(tsee alignment-checking-enabled-p) holds.
      Table 14-22 gives the required alignments,
      e.g. 16 bytes for MOVAPS and VMOVAPS with XMM registers
@@ -2326,7 +2325,28 @@ reference made from privilege level 3.</blockquote>"
      return the memory error flag directly.
      </p>
      <p>
-     Record other errors in @('ms') with the original flag,
+     This function records #GP(0) only when the memory error flag
+     starts with @(':unaligned-linear-address').
+     Before checking alignment, @(tsee rme-size) and @(tsee wme-size)
+     check segment permissions and call @(tsee ea-to-la).
+     If any of these earlier checks fails, this function records
+     the error in @('ms') even if the operand is also misaligned.
+     This happens, for example, when the operand exceeds a segment limit
+     in 32-bit mode or its first byte has a non-canonical linear address
+     in 64-bit mode.
+     If the first byte is at a canonical address but a later byte is not,
+     the alignment check fails before the last byte's address is checked,
+     so this function records #GP(0).
+     </p>
+     <p>
+     Recording segment limit and canonicity violations as model errors
+     is a limitation of the model (see also @(tsee stack-access-error)).
+     Intel manual, Feb 2026, Volume 2A, Tables 2-18 and 2-21
+     specify #SS(0) for these violations in the SS segment
+     and #GP(0) in the other segments.
+     </p>
+     <p>
+     This function records all other errors in @('ms') with the original flag,
      preserving any page fault already recorded in @('fault').
      </p>"
     (b* ((mem-flg (if (and (consp flg) (eq (car flg) 'rm-size-error))
