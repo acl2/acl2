@@ -32,10 +32,12 @@
     "The syntactic grammar transcribes the syntax rules
      of the Rust Reference at version 1.87.0,
      with the names of its rules,
+     and those of the conditions of @('if'), @('while'), and guards
+     at version 1.100.0,
      for the constructs that the parser covers at this time:
      paths, generic arguments and parameters, types, trait bounds,
-     where clauses, and attributes,
-     with the expressions, blocks, and patterns that these use.
+     where clauses, attributes, patterns, expressions, blocks,
+     statements, items, and crates.
      Where the Reference and rustc's parser differ,
      it follows rustc's parser.
      See the comments in @('grammar/syntactic-grammar.abnf')

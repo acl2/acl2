@@ -610,9 +610,14 @@
      The contents of a delimited group are parsed
      from the trees of the group, which must all be used.")
    (xdoc::p
-    "The parser follows the rules of the Reference at 1.87.0
+    "The parser follows the rules of the Reference at 1.87.0,
+     with the conditions of 1.100.0 (see @(see abstract-syntax-trees)),
      and, where they leave a choice open,
-     the parser of rustc 1.87.0.
+     the parsers of rustc 1.87.0 and 1.100.0:
+     it reads what either one reads,
+     without the syntax of unstable features,
+     and the entry points reject what the version does not allow
+     (see @(see version-restrictions)).
      It is written family by family:
      at this time it covers
      paths, generic arguments and parameters, types, trait bounds,
@@ -3009,13 +3014,14 @@
        an async block, an unsafe block, or a const block;
        a return expression, a break expression, or a continue expression;
        @('_');
-       an if or if let expression (see @(tsee parse-if-expression));
+       an if expression (see @(tsee parse-if-expression));
        a loop (see @(tsee parse-loop-expression));
        a loop or a block with a label
        (see @(tsee parse-labeled-expression));
        or a match expression (see @(tsee parse-match-expression)).
-       rustc 1.87.0 reads @('let') here only as the whole condition
-       of @('if') and @('while'), which those functions parse,
+       rustc reads @('let') here only as a condition
+       of @('if'), of @('while'), or of a guard,
+       which @(tsee parse-conditions) parses,
        and rejects it elsewhere.")
      (xdoc::p
       "A path followed by a group in braces
@@ -3293,7 +3299,7 @@
          ((when (next-keyword-p "match" trees))
           (parse-match-expression trees))
          ((when (next-keyword-p "let" trees))
-          (mv (parser-error "expression (let is only the whole condition of if and while)"
+          (mv (parser-error "expression (let is only a condition of if, of while, or of a guard)"
                             trees)
               (irr-span)
               trees)))
@@ -3914,7 +3920,7 @@
                  (else expression-optionp)
                  (span spanp)
                  (rest token-tree-listp))
-    :short "Parse the block of an if or if let expression,
+    :short "Parse the block of an if expression,
             and the optional @('else') and branch after it."
     :long
     (xdoc::topstring
@@ -3923,7 +3929,7 @@
        with @('parse_expr_else'):
        a block, without inner attributes, which rustc's parser rejects there;
        and optionally @('else') followed by
-       an if or if let expression,
+       an if expression,
        or by a block without inner attributes.
        rustc's parser rejects outer attributes before the block,
        and before the branch after @('else') [SC23].

@@ -103,6 +103,17 @@
       such as @(tsee function-qualifiers) and @(tsee type-param-bounds),
       whose tokens belong to the node that holds it."))
    (xdoc::p
+    "The conditions of @('if') and @('while') and of guards
+     follow the Reference at version 1.100.0 ["
+    (xdoc::ahref "https://doc.rust-lang.org/1.100.0/reference/"
+                 "Reference; rustc 1.100.0")
+    "]:
+     there, a let chain, which can have one @('let'),
+     replaces the if let and while let expressions of 1.87.0,
+     and a guard has conditions too,
+     so that the abstract syntax covers both versions
+     (see @(tsee conditions)).")
+   (xdoc::p
     "Some rules have no constructor,
      because every text that they derive
      is derived by another rule as well,
