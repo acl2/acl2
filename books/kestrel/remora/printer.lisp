@@ -18,11 +18,11 @@
 (include-book "unicode/utf8-encode" :dir :system)
 (include-book "std/basic/defs" :dir :system)
 (include-book "std/strings/ascii-chars" :dir :system)
-(include-book "std/typed-lists/nat-listp" :dir :system)
 
 (local (include-book "std/basic/ifix" :dir :system))
 (local (include-book "std/basic/nfix" :dir :system))
 (local (include-book "std/lists/top" :dir :system))
+(local (include-book "std/typed-lists/nat-listp" :dir :system))
 (local (include-book "kestrel/utilities/ordinals" :dir :system))
 
 ;; (acl2::controlled-configuration) is intentionally not used here:
