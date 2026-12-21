@@ -26,7 +26,7 @@
 
 (defxdoc+ rustc-abstract-syntax-mapping
   :parents (syntax-for-tools)
-  :short "Mapping of our abstract syntax trees to rustc's shape."
+  :short "Mapping of our abstract syntax trees to the shape of rustc 1.87.0."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -38,7 +38,9 @@
      of the same text, modulo node information
      (see @(see rustc-abstract-syntax-erasure)),
      and so that the stages after the parser,
-     which follow rustc, can work on rustc's shape.")
+     which follow rustc, can work on rustc's shape.
+     The tree of rustc 1.100.0 has another shape,
+     to which @(see rustc100-abstract-syntax-mapping) maps.")
    (xdoc::p
     "There is a function @('<fixtype>-to-rustc') for each fixtype of ours,
      such as @(tsee type-to-rustc), which maps a @(tsee type)
@@ -1628,9 +1630,7 @@
     "The fixtypes of types, paths, generic arguments, trait bounds,
      generic parameters, parameters, expressions, patterns, attributes,
      and macro invocations refer to each other,
-     so their functions are defined together.
-     The functions for expressions map only what types hold most often
-     so far: literals, paths, negations, and macro invocations."))
+     so their functions are defined together."))
 
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
   ;; Types.
@@ -3098,8 +3098,7 @@
        is rustc's macro statement,
        whose style says whether its argument is in braces
        or a semicolon follows it
-       (and see @(tsee statement-list-to-rustc) for @('m! {};')).
-       The mapping of the other items is not written yet."))
+       (and see @(tsee statement-list-to-rustc) for @('m! {};'))."))
     (b* (((reterr) (irr-rustc-stmt)))
       (statement-case
        x
