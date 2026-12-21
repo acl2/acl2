@@ -1827,8 +1827,12 @@ reference made from privilege level 3.</blockquote>"
      or @(':mandatory') to check regardless of that setting.
      The last case applies to instructions such as MOVAPS
      that require an aligned memory operand and raise #GP(0) on misalignment.
-     The memory access functions check the linear address
-     using @(tsee address-aligned-p).
+     The memory access functions use @(tsee address-aligned-p)
+     to check the linear address for the alignment implied by the operand size.
+     The guards of the operand access functions currently restrict
+     @(':mandatory') to 16- and 32-byte operands.
+     This catches, for example, accidental use of @(':mandatory')
+     for the 8-byte MMX form of PADDD.
      </p>"
 
     (defabbrev check-operand-alignment-p (inst-ac? x86)
@@ -1868,15 +1872,17 @@ reference made from privilege level 3.</blockquote>"
      (num-imm-bytes :type (unsigned-byte 3))
      x86)
 
-    :guard (if (equal mod #b11)
-               (case reg-type
-                 (#.*gpr-access* (member operand-size '(1 2 4 8)))
-                 (#.*xmm-access* (member operand-size '(4 8 16)))
-                 (#.*vex-xmm-access* (member operand-size '(4 8 16)))
-                 (#.*ymm-access* (member operand-size '(4 8 16 32)))
-                 (#.*mmx-access* (equal operand-size 8))
-                 (t t))
-             (member operand-size '(1 2 4 6 8 10 16 32)))
+    :guard (and (or (not (eq inst-ac? :mandatory))
+                    (member operand-size '(16 32)))
+                (if (equal mod #b11)
+                    (case reg-type
+                      (#.*gpr-access* (member operand-size '(1 2 4 8)))
+                      (#.*xmm-access* (member operand-size '(4 8 16)))
+                      (#.*vex-xmm-access* (member operand-size '(4 8 16)))
+                      (#.*ymm-access* (member operand-size '(4 8 16 32)))
+                      (#.*mmx-access* (equal operand-size 8))
+                      (t t))
+                  (member operand-size '(1 2 4 6 8 10 16 32))))
 
     ;; [Shilpi] enabled segment-base-and-bounds for rme-size-opt.
     :guard-hints (("Goal" :in-theory (e/d* (segment-base-and-bounds)
@@ -2198,7 +2204,9 @@ reference made from privilege level 3.</blockquote>"
      The writing to an XMM register is for a non-VEX-encoded instruction.
      </p>"
 
-    :guard (unsigned-byte-p (ash operand-size 3) operand)
+    :guard (and (unsigned-byte-p (ash operand-size 3) operand)
+                (or (not (eq inst-ac? :mandatory))
+                    (equal operand-size 16)))
 
     (b* (((when (equal mod #b11))
           (let* ((x86 (!xmmi-size operand-size (reg-index r/m rex-byte #.*b*)
@@ -2244,6 +2252,8 @@ reference made from privilege level 3.</blockquote>"
      x86)
 
     :guard (and (unsigned-byte-p (ash operand-size 3) operand)
+                (or (not (eq inst-ac? :mandatory))
+                    (member operand-size '(16 32)))
                 (if (equal mod #b11)
                     (case reg-type
                       (#.*vex-xmm-access* (member operand-size '(4 8 16)))
