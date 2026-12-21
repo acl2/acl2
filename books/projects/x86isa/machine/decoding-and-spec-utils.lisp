@@ -1833,7 +1833,8 @@ reference made from privilege level 3.</blockquote>"
      @(':mandatory') to 16- and 32-byte operands.
      This catches, for example, accidental use of @(':mandatory')
      for the 8-byte MMX form of PADDD.
-     </p>"
+     </p>
+     @(def check-operand-alignment-p)"
 
     (defabbrev check-operand-alignment-p (inst-ac? x86)
       (and inst-ac?
