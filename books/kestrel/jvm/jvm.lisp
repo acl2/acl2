@@ -756,46 +756,6 @@
 ; JVM INSTRUCTIONS BEGIN HERE
 ; =============================================================================
 
-;; (:tableswitch default-offset low high jump-offsets inst-len)
-(defund execute-TABLESWITCH (inst th s)
-  (let* ((default (farg1 inst))
-         (low (farg2 inst))
-         (high (farg3 inst))
-         (jump-offsets (farg4 inst)) ;there are high-low+1 of these
-         (index (decode-signed (top-operand (stack (thread-top-frame th s)))))
-         (offset (if (or (< index low)
-                         (> index high))
-                     default
-                   (nth (- index low) jump-offsets)))
-         (new-pc (+ offset (pc (thread-top-frame th s)))))
-    (if (not (natp new-pc))
-        (error-state (list "Bad PC after tableswitch." new-pc) s)
-      (if (not (memberp new-pc (strip-cars (method-program (method-info (thread-top-frame th s))))))
-          (error-state (list "Bad PC after tableswitch." new-pc) s)
-        (modify th s
-                :pc new-pc
-                :stack (pop-operand (stack (thread-top-frame th s))))))))
-
-(defthm jvm-statep-of-execute-tableswitch
-  (implies (and (jvm-statep s)
-                (equal inst (current-inst th s))
-                (equal (instruction-opcode inst) :tableswitch)
-                (bound-in-alistp th (thread-table s))
-                (call-stack-non-emptyp th s)
-                (thread-designatorp th))
-           (jvm-statep (execute-TABLESWITCH inst th s)))
-  :hints (("Goal"
-           :in-theory (e/d (execute-TABLESWITCH
-                            method-programp-key-property-2-alt ;method-programp-key-property-2-alt-special
-                            valid-pcp
-                            inst-len)
-                           (method-program ;current-inst
-                            )))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-
-
 (defun execute-ATHROW (th s)
   (let* ((frame (thread-top-frame th s))
          (stack (stack frame))
@@ -6621,6 +6581,44 @@
                                      resolve-lookupswitch2-becomes-modify-of-resolve-lookupswitch
                                      resolve-lookupswitch-of-logext
                                      +-of-resolve-lookupswitch))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; (:tableswitch default-offset low high jump-offsets inst-len)
+(defund execute-TABLESWITCH (inst th s)
+  (let* ((default (farg1 inst))
+         (low (farg2 inst))
+         (high (farg3 inst))
+         (jump-offsets (farg4 inst)) ;there are high-low+1 of these
+         (index (decode-signed (top-operand (stack (thread-top-frame th s)))))
+         (offset (if (or (< index low)
+                         (> index high))
+                     default
+                   (nth (- index low) jump-offsets)))
+         (new-pc (+ offset (pc (thread-top-frame th s)))))
+    (if (not (natp new-pc))
+        (error-state (list "Bad PC after tableswitch." new-pc) s)
+      (if (not (memberp new-pc (strip-cars (method-program (method-info (thread-top-frame th s))))))
+          (error-state (list "Bad PC after tableswitch." new-pc) s)
+        (modify th s
+                :pc new-pc
+                :stack (pop-operand (stack (thread-top-frame th s))))))))
+
+(defthm jvm-statep-of-execute-tableswitch
+  (implies (and (jvm-statep s)
+                (equal inst (current-inst th s))
+                (equal (instruction-opcode inst) :tableswitch)
+                (bound-in-alistp th (thread-table s))
+                (call-stack-non-emptyp th s)
+                (thread-designatorp th))
+           (jvm-statep (execute-TABLESWITCH inst th s)))
+  :hints (("Goal"
+           :in-theory (e/d (execute-TABLESWITCH
+                            method-programp-key-property-2-alt ;method-programp-key-property-2-alt-special
+                            valid-pcp
+                            inst-len)
+                           (method-program ;current-inst
+                            )))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
