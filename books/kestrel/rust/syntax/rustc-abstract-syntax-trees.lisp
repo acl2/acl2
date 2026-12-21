@@ -29,7 +29,7 @@
 
 (defxdoc+ rustc-abstract-syntax-trees
   :parents (syntax-for-tools)
-  :short "The abstract syntax trees of rustc's parser."
+  :short "The abstract syntax trees of the parser of rustc 1.87.0."
   :long
   (xdoc::topstring
    (xdoc::p

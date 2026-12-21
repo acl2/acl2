@@ -11,6 +11,7 @@
 (in-package "UNICODE")
 
 (include-book "bidi-display")
+(include-book "bidi-insertion")
 (include-book "normalization")
 
 (local (include-book "std/lists/top" :dir :system)) ; for more DEFLIST theorems
@@ -43,7 +44,10 @@
      has the class @('NSM') (@('Nonspacing_Mark')) or that same class.
      This holds of every code point from Unicode 18.0.0 on;
      in the two versions before, it fails for three Balinese vowel signs,
-     and Unicode 18.0.0 changes three classes so that it holds.")
+     and Unicode 18.0.0 changes three classes so that it holds.
+     @(see bidi-balinese-canonical-equivalents-example)
+     has two texts that the algorithm displays in canonically equivalent ways
+     only from Unicode 18.0.0 on.")
    (xdoc::p
     "That does not make the algorithm preserve canonical equivalence.
      Two texts are also canonically equivalent
@@ -75,7 +79,21 @@
      see @(see bidi-mirroring-of-canonical-equivalents-example).
      That replacement and canonical decomposition commute
      on every code point but nine:
-     see @(see bidi-mirroring-glyph-of-canonical-decomposition)."))
+     see @(see bidi-mirroring-glyph-of-canonical-decomposition).")
+   (xdoc::p
+    "Rule L2 does not preserve canonical equivalence either:
+     at a right-to-left level,
+     it reverses the jamo of the canonical decomposition
+     of a precomposed Hangul syllable,
+     and it leaves the syllable as it is
+     (see @(see bidi-hangul-canonical-equivalents-example)).")
+   (xdoc::p
+    "Under three conditions,
+     the algorithm displays canonically equivalent texts
+     in canonically equivalent ways,
+     and each of the examples above breaks one of them
+     (in Unicode 16.0.0 and 17.0.0 for the Balinese vowel sign):
+     see @(see bidi-canonical-equivalence-theorem)."))
   :order-subtopics t
   :default-parent t)
 
@@ -528,6 +546,506 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(defsection bidi-non-starters-are-marks
+  :short "Every non-starter is a combining mark,
+          and no combining mark has a mirroring glyph."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A non-starter is a code point
+     whose @('Canonical_Combining_Class') is not 0
+     (see @(tsee starter-p));
+     a combining mark is one whose @('General_Category') is
+     @('Nonspacing_Mark'), @('Spacing_Mark') or @('Enclosing_Mark')
+     (see @(tsee bidi-combining-mark-p)).
+     So rule L3 keeps the non-starters of a text
+     after the character before them [UAX #9, rule L3],
+     and rule L4 does not change them [UAX #9, rule L4].
+     This is checked on every code point, for each version."))
+
+  (local
+   (define mark-ok ((cp code-point-p) (ver versionp))
+     :returns (yes/no booleanp)
+     (and (or (starter-p cp ver)
+              (bidi-combining-mark-p cp ver))
+          (not (and (bidi-combining-mark-p cp ver)
+                    (code-point-bidi-mirroring-glyph cp ver))))
+     :hooks (:fix)))
+
+  (local
+   (std::deflist mark-ok-listp (x ver)
+     :guard (and (code-point-listp x)
+                 (versionp ver))
+     (mark-ok x ver)))
+
+  (local (comp t)) ; GCL needs compiled recursion for the full code-point list.
+
+  (defrulel mark-ok-listp-of-all-code-points
+    (mark-ok-listp (all-code-points) (version-fix ver))
+    :enable (version-fix-in-terms-of-version-case
+             (:e all-code-points))
+    :disable mark-ok-listp-of-cons)
+
+  (defrulel mark-ok-holds
+    (mark-ok cp ver)
+    :use (:instance mark-ok-when-member-equal-of-mark-ok-listp
+                    (acl2::a (code-point-fix cp))
+                    (x (all-code-points))
+                    (ver (version-fix ver))))
+
+  (defrule bidi-combining-mark-p-when-not-starter-p
+    (implies (not (starter-p cp ver))
+             (bidi-combining-mark-p cp ver))
+    :enable mark-ok
+    :disable mark-ok-holds
+    :use mark-ok-holds)
+
+  (defrule code-point-bidi-mirroring-glyph-when-bidi-combining-mark-p
+    (implies (bidi-combining-mark-p cp ver)
+             (not (code-point-bidi-mirroring-glyph cp ver)))
+    :enable mark-ok
+    :disable mark-ok-holds
+    :use mark-ok-holds))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection bidi-paragraph-separators-of-canonical-decompositions
+  :short "A paragraph separator is a starter
+          and its own canonical decomposition,
+          and no other canonical decomposition has one."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A paragraph separator is a code point
+     of class @('B') (@('Paragraph_Separator')),
+     at which a paragraph ends [UAX #9, rule P1];
+     a starter is a code point
+     whose @('Canonical_Combining_Class') is 0 (see @(tsee starter-p)).
+     So the paragraphs of a text in Normalization Form D
+     are the paragraphs of the text, each in Normalization Form D.
+     This is checked on every code point, for each version."))
+
+  ;; No code point of a list is a paragraph separator.
+
+  (local
+   (define no-separator-p ((cps code-point-listp) (ver versionp))
+     :returns (yes/no booleanp)
+     (or (endp cps)
+         (and (not (equal (bidi-class-kind
+                           (code-point-bidi-class (car cps) ver))
+                          :paragraph-separator))
+              (no-separator-p (cdr cps) ver)))
+     :hooks nil
+
+     ///
+
+     (fty::deffixequiv no-separator-p
+       :args ((cps code-point-listp) (ver versionp))
+       :hints (("Goal"
+                :induct (no-separator-p cps ver)
+                :expand ((no-separator-p (code-point-list-fix cps) ver))
+                :in-theory (enable no-separator-p))))
+
+     (defrule not-separator-when-member-equal-and-no-separator-p
+       (implies (and (no-separator-p cps ver)
+                     (member-equal c cps))
+                (not (equal (bidi-class-kind (code-point-bidi-class c ver))
+                            :paragraph-separator)))
+       :induct t
+       :enable member-equal)))
+
+  (local
+   (define separator-ok ((cp code-point-p) (ver versionp))
+     :returns (yes/no booleanp)
+     (b* ((full (decomposition cp nil ver)))
+       (if (equal (bidi-class-kind (code-point-bidi-class cp ver))
+                  :paragraph-separator)
+           (and (starter-p cp ver)
+                (equal full (list (code-point-fix cp))))
+         (no-separator-p full ver)))
+     :hooks (:fix)))
+
+  (local
+   (std::deflist separator-ok-listp (x ver)
+     :guard (and (code-point-listp x)
+                 (versionp ver))
+     (separator-ok x ver)))
+
+  (local (comp t)) ; GCL needs compiled recursion for the full code-point list.
+
+  (defrulel separator-ok-listp-of-all-code-points
+    (separator-ok-listp (all-code-points) (version-fix ver))
+    :enable (version-fix-in-terms-of-version-case
+             (:e all-code-points))
+    :disable separator-ok-listp-of-cons)
+
+  (defrulel separator-ok-holds
+    (separator-ok cp ver)
+    :use (:instance separator-ok-when-member-equal-of-separator-ok-listp
+                    (acl2::a (code-point-fix cp))
+                    (x (all-code-points))
+                    (ver (version-fix ver))))
+
+  (defrule starter-p-when-paragraph-separator
+    (implies (equal (bidi-class-kind (code-point-bidi-class cp ver))
+                    :paragraph-separator)
+             (starter-p cp ver))
+    :enable separator-ok
+    :disable separator-ok-holds
+    :use separator-ok-holds)
+
+  (defrule decomposition-when-paragraph-separator
+    (implies (equal (bidi-class-kind (code-point-bidi-class cp ver))
+                    :paragraph-separator)
+             (equal (decomposition cp nil ver)
+                    (list (code-point-fix cp))))
+    :enable separator-ok
+    :disable separator-ok-holds
+    :use separator-ok-holds)
+
+  (defrule paragraph-separator-when-in-decomposition
+    (implies (and (equal (bidi-class-kind (code-point-bidi-class c ver))
+                         :paragraph-separator)
+                  (member-equal c (decomposition cp nil ver)))
+             (equal (bidi-class-kind (code-point-bidi-class cp ver))
+                    :paragraph-separator))
+    :rule-classes nil
+    :enable separator-ok
+    :disable separator-ok-holds
+    :use (separator-ok-holds
+          (:instance not-separator-when-member-equal-and-no-separator-p
+                     (cps (decomposition cp nil ver))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(std::deflist bidi-non-starters-nonspacing-p (x ver)
+  :guard (and (code-point-listp x)
+              (versionp ver))
+  :short "Check if every non-starter of a list of code points
+          has the bidirectional class @('NSM') (@('Nonspacing_Mark'))."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A non-starter is a code point
+     whose @('Canonical_Combining_Class') is not 0
+     (see @(tsee starter-p))."))
+  (or (starter-p x ver)
+      (equal (bidi-class-kind (code-point-bidi-class x ver))
+             :nonspacing-mark))
+
+  ///
+
+  (fty::deffixequiv bidi-non-starters-nonspacing-p
+    :args ((ver versionp))
+    :hints (("Goal"
+             :induct (len x)
+             :in-theory (enable bidi-non-starters-nonspacing-p len)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(std::deflist bidi-chars-insertable-p (x base)
+  :guard (and (bidi-char-listp x)
+              (bidi-char-p base))
+  :short "Check if each character of a list,
+          as the Unicode Bidirectional Algorithm sees it,
+          can be inserted right after another one
+          (see @(tsee bidi-char-insertable-p))."
+  (bidi-char-insertable-p x base))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define bidi-decomposition-insertable-p ((cp code-point-p) (ver versionp))
+  :returns (yes/no booleanp)
+  :short "Check if the canonical decomposition of a code point
+          is, to the Unicode Bidirectional Algorithm,
+          a character like the code point
+          followed by characters that can be inserted after it."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "That is: the first code point of the canonical decomposition
+     has the bidirectional class of the code point
+     and the same role in bracket pairs
+     (see @(tsee code-point-bidi-char)),
+     and it is a combining mark exactly when the code point is
+     (see @(tsee bidi-combining-mark-p));
+     and if the decomposition has other code points,
+     characters can be inserted after the code point
+     (see @(tsee bidi-char-mark-base-p)),
+     and each of those other code points
+     can be inserted after the first one
+     (see @(tsee bidi-char-insertable-p)).
+     Then the algorithm gives the code points of the decomposition
+     the level of the code point,
+     and the other code points their levels:
+     see @(see bidi-mark-insertion).")
+   (xdoc::p
+    "This holds of every code point from Unicode 18.0.0 on,
+     and of all but three before:
+     see @(see bidi-decompositions-insertable)."))
+  (b* ((full (decomposition cp nil ver))
+       (char (code-point-bidi-char cp ver))
+       (first (code-point-bidi-char (car full) ver)))
+    (and (equal first char)
+         (equal (bidi-combining-mark-p (car full) ver)
+                (bidi-combining-mark-p cp ver))
+         (or (endp (cdr full))
+             (and (bidi-char-mark-base-p char)
+                  (bidi-chars-insertable-p
+                   (code-points-to-bidi-chars (cdr full) ver)
+                   first)))))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(std::deflist bidi-decompositions-insertable-p (x ver)
+  :guard (and (code-point-listp x)
+              (versionp ver))
+  :short "Check if the canonical decomposition of each code point of a list
+          is, to the Unicode Bidirectional Algorithm,
+          a character like the code point
+          followed by characters that can be inserted after it
+          (see @(tsee bidi-decomposition-insertable-p))."
+  (bidi-decomposition-insertable-p x ver)
+
+  ///
+
+  (fty::deffixequiv bidi-decompositions-insertable-p
+    :args ((x code-point-listp) (ver versionp))
+    :hints (("Goal"
+             :induct (len x)
+             :in-theory (enable bidi-decompositions-insertable-p len)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defsection bidi-decompositions-insertable
+  :short "The canonical decomposition of every code point
+          is a character like it followed by characters
+          that can be inserted after it,
+          from Unicode 18.0.0 on and for all but three code points before."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See @(tsee bidi-decomposition-insertable-p)
+     and @(tsee bidi-decompositions-insertable-p).
+     This is checked on every code point, for each version.
+     The three code points are the Balinese vowel signs
+     of @(see bidi-class-of-canonical-decomposition),
+     whose class is not that of
+     the first code point of their decompositions
+     in Unicode 16.0.0 and 17.0.0."))
+
+  (local
+   (define insertable-ok ((cp code-point-p) (ver versionp))
+     :returns (yes/no booleanp)
+     (or (and (member-equal (code-point-fix cp) '(#x1B3B #x1B3D #x1B43))
+              (not (version<= (version-v18.0.0) ver)))
+         (bidi-decomposition-insertable-p cp ver))
+     :hooks (:fix)))
+
+  (local
+   (std::deflist insertable-ok-listp (x ver)
+     :guard (and (code-point-listp x)
+                 (versionp ver))
+     (insertable-ok x ver)))
+
+  (local (comp t)) ; GCL needs compiled recursion for the full code-point list.
+
+  (defrulel insertable-ok-listp-of-all-code-points
+    (insertable-ok-listp (all-code-points) (version-fix ver))
+    :enable (version-fix-in-terms-of-version-case
+             (:e all-code-points))
+    :disable insertable-ok-listp-of-cons)
+
+  (defrulel insertable-ok-holds
+    (insertable-ok cp ver)
+    :use (:instance insertable-ok-when-member-equal-of-insertable-ok-listp
+                    (acl2::a (code-point-fix cp))
+                    (x (all-code-points))
+                    (ver (version-fix ver))))
+
+  (defrule bidi-decomposition-insertable-p-when-not-balinese
+    (implies (or (version<= (version-v18.0.0) ver)
+                 (not (member-equal (code-point-fix cp)
+                                    '(#x1B3B #x1B3D #x1B43))))
+             (bidi-decomposition-insertable-p cp ver))
+    :enable insertable-ok
+    :disable insertable-ok-holds
+    :use insertable-ok-holds)
+
+  (defrule bidi-decompositions-insertable-p-when-not-balinese
+    (implies (or (version<= (version-v18.0.0) ver)
+                 (not (intersectp-equal (code-point-list-fix cps)
+                                        '(#x1B3B #x1B3D #x1B43))))
+             (bidi-decompositions-insertable-p cps ver))
+    :induct (len cps)
+    :enable (len intersectp-equal)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(std::deflist bidi-combining-marks-p (x ver)
+  :guard (and (code-point-listp x)
+              (versionp ver))
+  :short "Check if every code point of a list is a combining mark
+          (see @(tsee bidi-combining-mark-p))."
+  (bidi-combining-mark-p x ver)
+
+  ///
+
+  (fty::deffixequiv bidi-combining-marks-p
+    :args ((ver versionp))
+    :hints (("Goal"
+             :induct (len x)
+             :in-theory (enable bidi-combining-marks-p len)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define bidi-right-to-left-decomposition-p ((cp code-point-p)
+                                            (ver versionp))
+  :returns (yes/no booleanp)
+  :short "Check if a code point at a right-to-left level
+          is displayed as its canonical decomposition is."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "That is: the code points of the canonical decomposition
+     after the first one are combining marks,
+     which rule L3 keeps after the first one [UAX #9, rule L3]
+     (see @(tsee bidi-combining-mark-p));
+     and the canonical decomposition of the code point
+     that rule L4 puts in the place of the code point
+     (see @(tsee bidi-mirror-code-point))
+     is the canonical decomposition of the code points
+     that it puts in the places of the code points
+     of the canonical decomposition [UAX #9, rule L4].")
+   (xdoc::p
+    "This holds of every code point
+     but the precomposed Hangul syllables and eleven others:
+     see @(see bidi-right-to-left-decomposition-exceptions)."))
+  (b* ((full (decomposition cp nil ver)))
+    (and (bidi-combining-marks-p (cdr full) ver)
+         (equal (decompose (bidi-mirror-code-points full ver) nil ver)
+                (decomposition (bidi-mirror-code-point cp ver) nil ver))))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defrulel bidi-shown-char-list-fix-when-not-consp
+  (implies (not (consp x))
+           (equal (bidi-shown-char-list-fix x)
+                  nil))
+  :enable bidi-shown-char-list-fix)
+
+(define bidi-right-to-left-decompositions-p ((shown bidi-shown-char-listp)
+                                             (ver versionp))
+  :returns (yes/no booleanp)
+  :short "Check if every character of a list
+          that is at a right-to-left level
+          is displayed as its canonical decomposition is."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The characters are code points with their levels,
+     as @(tsee bidi-arrange) gives them.
+     A level is right-to-left when it is odd.
+     See @(tsee bidi-right-to-left-decomposition-p)."))
+  (or (endp shown)
+      (and (b* (((bidi-shown-char char) (car shown)))
+             (or (not (oddp char.level))
+                 (bidi-right-to-left-decomposition-p char.code-point ver)))
+           (bidi-right-to-left-decompositions-p (cdr shown) ver)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defsection bidi-right-to-left-decomposition-exceptions
+  :short "The code points that are not displayed at a right-to-left level
+          as their canonical decompositions are."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See @(tsee bidi-right-to-left-decomposition-p).
+     The code points are the following,
+     and this is checked on every code point, for each version.")
+   (xdoc::ul
+    (xdoc::li
+     "The precomposed Hangul syllables,
+      U+AC00 to U+D7A3 (see @(tsee hangul-syllable-p)):
+      their canonical decompositions are jamo,
+      which are not combining marks,
+      so rule L2 displays them in the opposite order at a right-to-left level
+      and rule L3 does not put them back.")
+    (xdoc::li
+     "Three vowel signs of the Kirat Rai script,
+      U+16D68, U+16D69 and U+16D6A:
+      their canonical decompositions are other vowel signs of the script,
+      whose @('General_Category') is @('Other_Letter'),
+      so they are not combining marks either.")
+    (xdoc::li
+     "The eight code points of
+      @(see bidi-mirroring-glyph-of-canonical-decomposition)
+      that have canonical decompositions:
+      U+2224 DOES NOT DIVIDE, U+2241 NOT TILDE,
+      U+2244 NOT ASYMPTOTICALLY EQUAL TO,
+      U+2247 NEITHER APPROXIMATELY NOR ACTUALLY EQUAL TO,
+      U+22AC DOES NOT PROVE, U+22AD NOT TRUE,
+      U+22AE DOES NOT FORCE and
+      U+22AF NEGATED DOUBLE VERTICAL BAR DOUBLE RIGHT TURNSTILE.
+      The ninth, U+2AEE, is not an exception:
+      it has no canonical decomposition,
+      and rule L4 puts U+2224 in its place,
+      so the two canonical decompositions
+      that @(tsee bidi-right-to-left-decomposition-p) compares
+      are both that of U+2224."))
+   (xdoc::p
+    "So rule L4 is the reason for eight of these code points,
+     and rule L2 for the others."))
+
+  (local
+   (define exception-ok ((cp code-point-p) (ver versionp))
+     :returns (yes/no booleanp)
+     (equal (bidi-right-to-left-decomposition-p cp ver)
+            (not (or (hangul-syllable-p (code-point-fix cp))
+                     (member-equal (code-point-fix cp)
+                                   '(#x2224 #x2241 #x2244 #x2247
+                                     #x22AC #x22AD #x22AE #x22AF
+                                     #x16D68 #x16D69 #x16D6A)))))
+     :hooks (:fix)))
+
+  (local
+   (std::deflist exception-ok-listp (x ver)
+     :guard (and (code-point-listp x)
+                 (versionp ver))
+     (exception-ok x ver)))
+
+  (local (comp t)) ; GCL needs compiled recursion for the full code-point list.
+
+  (defrulel exception-ok-listp-of-all-code-points
+    (exception-ok-listp (all-code-points) (version-fix ver))
+    :enable (version-fix-in-terms-of-version-case
+             (:e all-code-points))
+    :disable exception-ok-listp-of-cons)
+
+  (defrulel exception-ok-holds
+    (exception-ok cp ver)
+    :use (:instance exception-ok-when-member-equal-of-exception-ok-listp
+                    (acl2::a (code-point-fix cp))
+                    (x (all-code-points))
+                    (ver (version-fix ver))))
+
+  (defruled bidi-right-to-left-decomposition-p-in-terms-of-exceptions
+    (equal (bidi-right-to-left-decomposition-p cp ver)
+           (not (or (hangul-syllable-p (code-point-fix cp))
+                    (member-equal (code-point-fix cp)
+                                  '(#x2224 #x2241 #x2244 #x2247
+                                    #x22AC #x22AD #x22AE #x22AF
+                                    #x16D68 #x16D69 #x16D6A)))))
+    :enable exception-ok
+    :disable exception-ok-holds
+    :use exception-ok-holds))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defsection bidi-display-of-canonical-equivalents-example
   :short "Two canonically equivalent texts
           that the algorithm does not display in equivalent ways."
@@ -653,3 +1171,123 @@
                                         ver))))
     :rule-classes nil
     :use bidi-mirroring-of-canonical-equivalents-example-at-version-fix))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection bidi-balinese-canonical-equivalents-example
+  :short "Two canonically equivalent texts
+          that the algorithm displays in equivalent ways
+          only from Unicode 18.0.0 on."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "U+1B3B BALINESE VOWEL SIGN RA REPA TEDUNG is canonically equivalent to
+     U+1B3A BALINESE VOWEL SIGN RA REPA
+     followed by U+1B35 BALINESE VOWEL SIGN TEDUNG.
+     The texts are U+05D0 HEBREW LETTER ALEF followed by one or the other,
+     in a paragraph from right to left.")
+   (xdoc::p
+    "U+1B3B and U+1B35 have the class @('L') and get level 2.
+     In Unicode 16.0.0 and 17.0.0, U+1B3A has the class @('NSM')
+     (see @(see bidi-class-of-canonical-decomposition)),
+     takes the direction of the Hebrew letter and gets level 1.
+     So U+1B3B is displayed on the left of the letter,
+     while U+1B35 is displayed on its left and U+1B3A on its right:
+     the two displayed texts are not canonically equivalent.
+     From Unicode 18.0.0 on, U+1B3A has the class @('L') and gets level 2,
+     and the two displayed texts are canonically equivalent."))
+
+  (defrulel bidi-balinese-canonical-equivalents-example-at-version-fix
+    (b* ((ver (version-fix ver))
+         (composed '(#x05D0 #x1B3B))
+         (decomposed '(#x05D0 #x1B3A #x1B35))
+         (rtl (paragraph-direction-right-to-left))
+         (v18 (version<= (version-v18.0.0) ver)))
+      (and (canonical-equivalent-p composed decomposed ver)
+           (equal (bidi-levels composed rtl ver) '(1 2))
+           (equal (bidi-levels decomposed rtl ver)
+                  (if v18 '(1 2 2) '(1 1 2)))
+           (equal (bidi-display composed rtl ver) '(#x1B3B #x05D0))
+           (equal (bidi-display decomposed rtl ver)
+                  (if v18
+                      '(#x1B3A #x1B35 #x05D0)
+                    '(#x1B35 #x05D0 #x1B3A)))
+           (equal (canonical-equivalent-p (bidi-display composed rtl ver)
+                                          (bidi-display decomposed rtl ver)
+                                          ver)
+                  v18)))
+    :rule-classes nil
+    :enable version-fix-in-terms-of-version-case)
+
+  (defrule bidi-balinese-canonical-equivalents-example
+    (b* ((composed '(#x05D0 #x1B3B))
+         (decomposed '(#x05D0 #x1B3A #x1B35))
+         (rtl (paragraph-direction-right-to-left))
+         (v18 (version<= (version-v18.0.0) ver)))
+      (and (canonical-equivalent-p composed decomposed ver)
+           (equal (bidi-levels composed rtl ver) '(1 2))
+           (equal (bidi-levels decomposed rtl ver)
+                  (if v18 '(1 2 2) '(1 1 2)))
+           (equal (bidi-display composed rtl ver) '(#x1B3B #x05D0))
+           (equal (bidi-display decomposed rtl ver)
+                  (if v18
+                      '(#x1B3A #x1B35 #x05D0)
+                    '(#x1B35 #x05D0 #x1B3A)))
+           (equal (canonical-equivalent-p (bidi-display composed rtl ver)
+                                          (bidi-display decomposed rtl ver)
+                                          ver)
+                  v18)))
+    :rule-classes nil
+    :use bidi-balinese-canonical-equivalents-example-at-version-fix))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection bidi-hangul-canonical-equivalents-example
+  :short "Two canonically equivalent texts
+          that the algorithm does not display in equivalent ways,
+          because rule L2 reverses the jamo of a Hangul syllable."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "U+AC00 HANGUL SYLLABLE GA is canonically equivalent to
+     U+1100 HANGUL CHOSEONG KIYEOK followed by U+1161 HANGUL JUNGSEONG A.
+     The texts are U+202E RIGHT-TO-LEFT OVERRIDE
+     followed by one or the other,
+     in a paragraph from left to right.
+     After the override, the syllable and the two jamo get level 1,
+     so rule L2 reverses the jamo;
+     they are not combining marks (see @(tsee bidi-combining-mark-p)),
+     so rule L3 does not put them back.
+     The two displayed texts are not canonically equivalent.
+     See @(see bidi-right-to-left-decomposition-exceptions)."))
+
+  (defrulel bidi-hangul-canonical-equivalents-example-at-version-fix
+    (b* ((ver (version-fix ver))
+         (composed '(#x202E #xAC00))
+         (decomposed '(#x202E #x1100 #x1161))
+         (ltr (paragraph-direction-left-to-right)))
+      (and (canonical-equivalent-p composed decomposed ver)
+           (equal (bidi-levels composed ltr ver) '(nil 1))
+           (equal (bidi-levels decomposed ltr ver) '(nil 1 1))
+           (equal (bidi-display composed ltr ver) '(#x202E #xAC00))
+           (equal (bidi-display decomposed ltr ver) '(#x202E #x1161 #x1100))
+           (not (canonical-equivalent-p (bidi-display composed ltr ver)
+                                        (bidi-display decomposed ltr ver)
+                                        ver))))
+    :rule-classes nil
+    :enable version-fix-in-terms-of-version-case)
+
+  (defrule bidi-hangul-canonical-equivalents-example
+    (b* ((composed '(#x202E #xAC00))
+         (decomposed '(#x202E #x1100 #x1161))
+         (ltr (paragraph-direction-left-to-right)))
+      (and (canonical-equivalent-p composed decomposed ver)
+           (equal (bidi-levels composed ltr ver) '(nil 1))
+           (equal (bidi-levels decomposed ltr ver) '(nil 1 1))
+           (equal (bidi-display composed ltr ver) '(#x202E #xAC00))
+           (equal (bidi-display decomposed ltr ver) '(#x202E #x1161 #x1100))
+           (not (canonical-equivalent-p (bidi-display composed ltr ver)
+                                        (bidi-display decomposed ltr ver)
+                                        ver))))
+    :rule-classes nil
+    :use bidi-hangul-canonical-equivalents-example-at-version-fix))
