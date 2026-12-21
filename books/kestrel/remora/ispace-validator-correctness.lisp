@@ -110,7 +110,20 @@
    (xdoc::p
     "This is the case when no variable in the environment
      is associated to an ispace."))
-  (ispace-var-ispace-option-map-no-defs-p (ispace-senv->ispaces ienv)))
+  (ispace-var-ispace-option-map-no-defs-p (ispace-senv->ispaces ienv))
+
+  ///
+
+  (defrule ispace-senv-no-defs-p-of-ispace-senv-add-var
+    (implies (ispace-senv-no-defs-p ienv)
+             (ispace-senv-no-defs-p (ispace-senv-add-var var ienv)))
+    :enable ispace-senv-add-var)
+
+  (defrule ispace-senv-no-defs-p-of-ispace-senv-add-vars
+    (implies (ispace-senv-no-defs-p ienv)
+             (ispace-senv-no-defs-p (ispace-senv-add-vars vars ienv)))
+    :induct t
+    :enable (ispace-senv-add-vars ispace-senv-add-var)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -136,7 +149,22 @@
   (defruled assoc-to-in-of-ispace-ctx-from-senv
     (iff (omap::assoc var (ispace-senv->ispaces ienv))
          (set::in var (ispace-ctx-from-senv ienv)))
-    :enable omap::assoc-to-in-of-keys))
+    :enable omap::assoc-to-in-of-keys)
+
+  (defrule ispace-ctx-from-senv-of-ispace-senv-add-var
+    (equal (ispace-ctx-from-senv (ispace-senv-add-var var ienv))
+           (set::insert (ispace-var-fix var) (ispace-ctx-from-senv ienv)))
+    :enable ispace-senv-add-var)
+
+  (defrule ispace-ctx-from-senv-of-ispace-senv-add-vars
+    (equal (ispace-ctx-from-senv (ispace-senv-add-vars vars ienv))
+           (set::union (set::mergesort (ispace-var-list-fix vars))
+                       (ispace-ctx-from-senv ienv)))
+    :induct t
+    :enable (ispace-senv-add-vars
+             ispace-senv-add-var
+             ispace-var-list-fix
+             set::mergesort)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
