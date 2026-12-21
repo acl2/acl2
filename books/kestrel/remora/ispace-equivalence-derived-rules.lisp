@@ -65,7 +65,6 @@
                                       (premise1-proof dim-eq-proofp)
                                       (premise2-proof dim-eq-proofp))
     :returns (proof dim-eq-proofp)
-    :parents nil
     (make-dim-eq-proof-trans :dim1 dim1
                              :dim2 dim2
                              :dim3 dim3
@@ -121,7 +120,6 @@
                                   (premise1-proof dim-eq-proofp)
                                   (premise2-proof dim-eq-proofp))
     :returns (proof dim-eq-proofp)
-    :parents nil
     (make-dim-eq-proof-cong-add
      :dims1 (list dim1 dim3)
      :dims2 (list dim2 dim4)
@@ -190,7 +188,6 @@
                                   (premise1-proof dim-eq-proofp)
                                   (premise2-proof dim-eq-proofp))
     :returns (proof dim-eq-proofp)
-    :parents nil
     (make-dim-eq-proof-cong-mul
      :dims1 (list dim1 dim3)
      :dims2 (list dim2 dim4)
@@ -256,7 +253,6 @@
                                   dim2
                                   (premise1-proof dim-eq-proofp))
     :returns (proof dim-eq-proofp)
-    :parents nil
     (make-dim-eq-proof-cong-sub
      :dims1 (list dim1)
      :dims2 (list dim2)
@@ -305,7 +301,6 @@
 
   (define dim-eq-proof-add-id-right (dim)
     :returns (proof dim-eq-proofp)
-    :parents nil
     (b* (((unless (dimp dim)) (dim-eq-proof-refl nil)))
       (make-dim-eq-proof-trans
        :dim1 (dim+ dim 0)
@@ -348,7 +343,6 @@
 
   (define dim-eq-proof-mul-id-right (dim)
     :returns (proof dim-eq-proofp)
-    :parents nil
     (b* (((unless (dimp dim)) (dim-eq-proof-refl nil)))
       (make-dim-eq-proof-trans
        :dim1 (dim* dim 1)
@@ -391,7 +385,6 @@
 
   (define dim-eq-proof-add-inv-left (dim)
     :returns (proof dim-eq-proofp)
-    :parents nil
     (b* (((unless (dimp dim)) (dim-eq-proof-refl nil)))
       (make-dim-eq-proof-trans
        :dim1 (dim+ (dim- dim) dim)
@@ -429,7 +422,6 @@
 
   (define dim-eq-proof-neg-zero ()
     :returns (proof dim-eq-proofp)
-    :parents nil
     (make-dim-eq-proof-trans
      :dim1 (dim- 0)
      :dim2 (dim+ 0 (dim- 0))
@@ -467,7 +459,6 @@
 
   (define dim-eq-proof-neg-neg (dim)
     :returns (proof dim-eq-proofp)
-    :parents nil
     (b* (((unless (dimp dim)) (dim-eq-proof-refl nil))
          (neg (dim- dim))
          (negneg (dim- (dim- dim))))
@@ -551,7 +542,6 @@
                                          dim3
                                          (premise1-proof dim-eq-proofp))
     :returns (proof dim-eq-proofp)
-    :parents nil
     (b* (((unless (and (dimp dim1)
                        (dimp dim2)
                        (dimp dim3)))
@@ -680,7 +670,6 @@
                                         dim3
                                         (premise1-proof dim-eq-proofp))
     :returns (proof dim-eq-proofp)
-    :parents nil
     (b* (((unless (and (dimp dim1)
                        (dimp dim2)
                        (dimp dim3)))
@@ -749,7 +738,6 @@
 
   (define dim-eq-proof-mul-zero-right (dim)
     :returns (proof dim-eq-proofp)
-    :parents nil
     (b* (((unless (dimp dim)) (dim-eq-proof-refl nil))
          (zero (dim-const 0))
          (mul0 (dim* dim 0)))
@@ -817,7 +805,6 @@
 
   (define dim-eq-proof-mul-zero-left (dim)
     :returns (proof dim-eq-proofp)
-    :parents nil
     (b* (((unless (dimp dim)) (dim-eq-proof-refl nil)))
       (make-dim-eq-proof-trans
        :dim1 (dim* 0 dim)
@@ -858,7 +845,6 @@
                                      dim2
                                      (premise1-proof dim-eq-proofp))
     :returns (proof dim-eq-proofp)
-    :parents nil
     (b* (((unless (and (dimp dim1)
                        (dimp dim2)))
           (dim-eq-proof-refl nil)))
@@ -919,7 +905,6 @@
 
   (define dim-eq-proof-add-interchange (dim1 dim2 dim3 dim4)
     :returns (proof dim-eq-proofp)
-    :parents nil
     (b* (((unless (and (dimp dim1)
                        (dimp dim2)
                        (dimp dim3)
@@ -1038,7 +1023,6 @@
 
   (define dim-eq-proof-neg-add (dim1 dim2)
     :returns (proof dim-eq-proofp)
-    :parents nil
     (b* (((unless (and (dimp dim1)
                        (dimp dim2)))
           (dim-eq-proof-refl nil))
@@ -1110,7 +1094,6 @@
 
   (define dim-eq-proof-distrib-right (dim dim1 dim2)
     :returns (proof dim-eq-proofp)
-    :parents nil
     (b* (((unless (and (dimp dim)
                        (dimp dim1)
                        (dimp dim2)))
@@ -1173,7 +1156,6 @@
 
   (define dim-eq-proof-neg-mul-left (dim1 dim2)
     :returns (proof dim-eq-proofp)
-    :parents nil
     (b* (((unless (and (dimp dim1)
                        (dimp dim2)))
           (dim-eq-proof-refl nil))
@@ -1248,7 +1230,6 @@
 
   (define dim-eq-proof-neg-mul-right (dim1 dim2)
     :returns (proof dim-eq-proofp)
-    :parents nil
     (b* (((unless (and (dimp dim1)
                        (dimp dim2)))
           (dim-eq-proof-refl nil))
@@ -1312,7 +1293,6 @@
                                         (premise1-proof shape-eq-proofp)
                                         (premise2-proof shape-eq-proofp))
     :returns (proof shape-eq-proofp)
-    :parents nil
     (make-shape-eq-proof-trans :shape1 shape1
                                :shape2 shape2
                                :shape3 shape3
@@ -1374,7 +1354,6 @@
                                               shape4
                                               (premise1-proof shape-eq-proofp))
     :returns (proof shape-eq-proofp)
-    :parents nil
     (b* (((unless (and (shapep shape1)
                        (shapep shape2)
                        (shapep shape3)

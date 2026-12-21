@@ -202,8 +202,7 @@
   :prepwork
   ((define duplicated-names ((names string-listp))
      :returns (dups string-listp)
-     :parents nil
-     (cond ((endp names) nil)
+      (cond ((endp names) nil)
            ((member-equal (car names) (cdr names))
             (cons (str-fix (car names))
                   (duplicated-names (cdr names))))

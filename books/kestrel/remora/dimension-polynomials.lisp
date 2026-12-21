@@ -97,7 +97,6 @@
   :prepwork
   ((define sort-dims-aux ((dim dimp) (dims dim-listp))
      :returns (dims-with-dim dim-listp)
-     :parents nil
      (cond ((endp dims) (list (dim-fix dim)))
            ((<< (dim-fix dim) (dim-fix (car dims)))
             (cons (dim-fix dim) (dim-list-fix dims)))
@@ -490,7 +489,6 @@
 
   ((define poly-to-dim-term ((mono dim-listp) (coeff posp))
      :returns (dim dimp)
-     :parents nil
      (b* ((mono (dim-list-fix mono))
           (coeff (lposfix coeff)))
        (cond ((endp mono) (dim-const coeff))
@@ -502,7 +500,6 @@
    (define poly-to-dim-parts ((poly dim-polyp))
      :returns (mv (pos-terms dim-listp)
                   (neg-terms dim-listp))
-     :parents nil
      (b* (((when (omap::emptyp (dim-poly-fix poly))) (mv nil nil))
           ((mv mono coeff) (omap::head poly))
           ((mv pos-terms neg-terms)
@@ -518,7 +515,6 @@
    (define poly-to-dim-sum ((terms dim-listp))
      :guard (consp terms)
      :returns (dim dimp)
-     :parents nil
      (if (= (len terms) 1)
          (dim-fix (car terms))
        (dim-add terms)))))

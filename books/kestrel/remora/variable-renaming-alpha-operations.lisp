@@ -96,7 +96,6 @@
      :returns (mv (fresh-vars ispace-var-listp)
                   (new-dim-renam string-string-mapp)
                   (new-shape-renam string-string-mapp))
-     :parents nil
      (b* (((when (endp bound-vars))
            (mv nil
                (string-string-map-fix dim-renam)
@@ -192,7 +191,6 @@
      :returns (mv (fresh-vars type-var-listp)
                   (new-atom-renam string-string-mapp)
                   (new-array-renam string-string-mapp))
-     :parents nil
      (b* (((when (endp bound-vars))
            (mv nil
                (string-string-map-fix atom-renam)
@@ -282,7 +280,6 @@
                                          (avoid string-setp))
      :returns (mv (fresh-vars string-listp)
                   (new-renam string-string-mapp))
-     :parents nil
      (b* (((when (endp bound-vars)) (mv nil (string-string-map-fix renam)))
           (var (car bound-vars))
           (fresh-var (fresh-expr-var var avoid))
