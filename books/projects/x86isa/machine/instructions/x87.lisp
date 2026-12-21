@@ -76,13 +76,20 @@
    We choose #GP(0) for all misalignments.
    </p>
    <p>
-   We translate just the first byte with @(tsee ea-to-la).
+   We use @(tsee ea-to-la) to translate the address of the first byte.
    If that fails, e.g. because the linear address is non-canonical,
    we record a model error in @('ms') before checking alignment.
-   Otherwise, checking alignment here prevents a misaligned save or restore
-   from changing memory or registers before a later field access fails.
-   It also gives misalignment priority over a page fault in the save area.
+   This is a limitation of the model (see @(tsee aligned-operand-error)).
+   </p>
+   <p>
+   Checking alignment before accessing any field prevents a misaligned
+   save or restore from partially updating memory or registers.
+   If accessing the save area would also cause a page fault,
+   the model gives #GP(0) for misalignment priority over #PF.
    The implementation note on page 3-419 allows this order to vary for FXSAVE.
+   The FXRSTOR exception lists cited above do not specify this order.
+   As explained in [Intel 3A, Sep 2026, Section 7.9],
+   Table 7-2 does not cover faults that arise during instruction execution.
    </p>"
   (b* (((mv flg lin-addr) (ea-to-la proc-mode eff-addr seg-reg 1 x86))
        ((when flg)
