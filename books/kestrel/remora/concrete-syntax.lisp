@@ -53,6 +53,7 @@
                     grammar
                     concrete-syntax-trees
                     extra-grammatical-restrictions
+                    identifier-syntax
                     parsing
                     parser
                     post-parsing
