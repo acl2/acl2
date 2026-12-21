@@ -1852,7 +1852,7 @@ reference made from privilege level 3.</blockquote>"
                      @('*xmm-access*') for XMMs (non-VEX-encoded),
                      @('*vex-xmm-access*') for XMMs (VEX-encoded),
                      @('*ymm-access*') for YMMs, and
-                     @('*mmx-access*) or MMXs.
+                     @('*mmx-access*') for MMXs.
                      (@('*zmm-access*'), for ZMMs, is not yet supported.")
      (operand-size  :type (member 1 2 4 6 8 10 16 32))
      (inst-ac?      :type (member nil t :mandatory)
