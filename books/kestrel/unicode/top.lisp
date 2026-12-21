@@ -84,7 +84,9 @@
 (include-book "confusables")
 (include-book "skeleton")
 (include-book "bidi-skeleton")
+(include-book "bidi-insertion-theorem")
 (include-book "bidi-canonical-equivalence")
+(include-book "bidi-canonical-theorem")
 (include-book "mixed-scripts")
 (include-book "confusable-kinds")
 (include-book "bidi-confusable-kinds")
@@ -708,10 +710,17 @@
       with the theorems that it only rearranges the text,
       that it leaves a text as it is stored
       when no character of the text can start text from right to left,
-      and that it displays a text segment by segment
+      that it displays a text segment by segment
       when the text is cut where the levels allow it,
-      and with two canonically equivalent texts
-      that it does not display in canonically equivalent ways;
+      and that a nonspacing mark inserted after a character
+      of the class @('L'), @('R'), @('AL'), @('ON') or @('NSM')
+      that is not a paired bracket
+      gets the level of that character;
+      with canonically equivalent texts
+      that it does not display in canonically equivalent ways,
+      and the proof that it displays canonically equivalent texts
+      in canonically equivalent ways under three conditions,
+      each of which is needed;
       and the proof of how far @('Bidi_Class') and @('Bidi_Mirrored')
       agree with canonical equivalence,
       with six symbols that are mirrored
@@ -719,7 +728,8 @@
       and the proof that replacing a code point by its mirroring glyph
       commutes with canonical decomposition,
       but for nine code points:
-      see @(see bidirectional-algorithm)
+      see @(see bidirectional-algorithm),
+      @(see bidi-mark-insertion)
       and @(see bidi-canonical-equivalence).")
     (xdoc::li
      "The Bidi Rule of Internationalized Domain Names,
@@ -1347,7 +1357,8 @@
       and the theorems about them
       in @('bidi-rearrangement'), @('bidi-left-to-right'),
       @('bidi-confinement'), @('bidi-guarded-theorem'),
-      @('bidi-self-contained') and @('bidi-canonical-equivalence'):
+      @('bidi-self-contained'), @('bidi-insertion-theorem'),
+      @('bidi-canonical-equivalence') and @('bidi-canonical-theorem'):
       see @(see bidirectional-algorithm).
       @('kestrel/unicode/right-to-left-free')
       for @(tsee right-to-left-free-p),

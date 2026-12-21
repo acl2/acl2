@@ -47,6 +47,8 @@
 (include-book "printer")
 (include-book "rustc-abstract-syntax-trees")
 (include-book "rustc-abstract-syntax-operations")
+(include-book "rustc100-abstract-syntax-trees")
+(include-book "rustc100-abstract-syntax-operations")
 (include-book "rustc-abstract-syntax-mapping")
 (include-book "rustc-abstract-syntax-spans")
 
@@ -203,6 +205,8 @@
      (see @(see rustc-abstract-syntax-trees)),
      so that our trees can be mapped to its shape
      and compared with the trees that it makes.
+     The tree of rustc 1.100.0, whose types differ, is mirrored too
+     (see @(see rustc100-abstract-syntax-trees)).
      The mapping (see @(see rustc-abstract-syntax-mapping))
      covers the whole abstract syntax:
      on every input of the differential tests that both parsers accept,

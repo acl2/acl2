@@ -128,14 +128,20 @@
 
 (local (comp t)) ; GCL needs compiled recursion for the full list.
 
-(defconst *ducet-max-length-v16.0.0*
-  (collation-element-mapping-list-max-length *allkeys-v16.0.0*))
+; The second pass of certify-book evaluates a defconst again, without the
+; local (comp t) above, while it keeps the expansion of a make-event.
 
-(defconst *ducet-max-length-v17.0.0*
-  (collation-element-mapping-list-max-length *allkeys-v17.0.0*))
+(make-event
+ `(defconst *ducet-max-length-v16.0.0*
+    ,(collation-element-mapping-list-max-length *allkeys-v16.0.0*)))
 
-(defconst *ducet-max-length-v18.0.0*
-  (collation-element-mapping-list-max-length *allkeys-v18.0.0*))
+(make-event
+ `(defconst *ducet-max-length-v17.0.0*
+    ,(collation-element-mapping-list-max-length *allkeys-v17.0.0*)))
+
+(make-event
+ `(defconst *ducet-max-length-v18.0.0*
+    ,(collation-element-mapping-list-max-length *allkeys-v18.0.0*)))
 
 (define ducet-max-length ((ver versionp))
   :returns (n natp)
