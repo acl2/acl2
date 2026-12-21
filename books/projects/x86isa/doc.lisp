@@ -126,14 +126,14 @@
 
  <p>We reference the Intel manual as
  [Intel <i>volume</i>, <i>month</i> <i>year</i>], e.g. [Intel 2, Sep 2026],
- possibly extended with chapter/section/figure/table numbers,
+ possibly extended with chapter/section/figure/table/page numbers,
  e.g. [Intel 2, Sep 2026, Section 2.1].
  Similarly, we reference the AMD manual as
  [AMD  <i>volume</i>, <i>month</i> <i>year</i>], e.g. [AMD 1, Oct 2026],
- possibly extended with chapter/section/figure/table numbers,
+ possibly extended with chapter/section/figure/table/page numbers,
  e.g. [AMD 1, Oct 2026, Figure 3-6].
  In both manuals,
- the chapter/section/figure/table numbers are relative to the volume.
+ the chapter/section/figure/table/page numbers are relative to the volume.
  In both manuals,
  the date (month and year) refers to the combined form of the manual,
  which includes all the volumes;
