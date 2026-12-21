@@ -534,7 +534,9 @@
     "Base values become literal atoms;
      primitive operation values become the variables that denote the operations,
      wrapped in type and ispace applications
-     if the operations are partially or totally instantiated
+     if the operations are partially or totally instantiated,
+     and in term applications
+     if the operations are partially applied to arguments
      (see @(tsee primop-value-to-expr));
      lambda values become lambda abstraction atoms
      (with the parameter and result type values converted to types,
