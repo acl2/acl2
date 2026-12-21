@@ -293,6 +293,15 @@
      The tests do the same on each tree,
      and take the input as rejected when the tree has one.")
    (xdoc::p
+    "Our parser does not depend on the version of Rust either:
+     it reads what rustc 1.87.0 or rustc 1.100.0 accepts,
+     and the entry points of the parser reject the constructs
+     that the version, in the edition, does not allow
+     (see @(see version-restrictions)).
+     The tests run the inputs through each version of rustc,
+     in each edition, and through our parser,
+     with the same check of the version on each tree.")
+   (xdoc::p
     "On each tree that our parser returns,
      the tests also run the checks of the specification of parsing
      that the test book of the parser runs:
@@ -323,8 +332,9 @@
      and its text must be a print of its crate.")
    (xdoc::h3 "Oracles")
    (xdoc::p
-    "The authority is rustc, at the version that the library follows,
-     1.87.0 (see @(see grammar)).
+    "The authority is rustc, at the versions that the library follows:
+     1.87.0 for the lexer and the tokenizer (see @(see grammar)),
+     and 1.87.0 and 1.100.0 for the parser (see @(see rust::versions)).
      We use the released compiler, as described above,
      and, for the kinds of the tokens, the first layer of its lexer.
      Other projects call the whole of rustc's lexer
@@ -340,7 +350,7 @@
      and the rule that it matches;
      so against it we also compare the boundaries of the tokens.
      Its grammar has no editions, and corresponds to edition 2024.
-     Since it describes a later version of Rust than ours,
+     Since it describes a later version of Rust than our lexer's,
      we also run rustc 1.100.0 on the inputs,
      to see where the two versions of rustc differ.")
    (xdoc::p
@@ -620,7 +630,7 @@
      In the second case both versions reject the file,
      with different errors.")
    (xdoc::p
-    "On the 755,220 inputs of the parser,
+    "On the 770,513 inputs of the parser,
      490 of which are source files of published crates,
      in each of the two editions:")
    (xdoc::ul
@@ -639,19 +649,36 @@
       6 an auto trait; 4 a trait alias; 2 a @('macro') definition;
       and one each a @('static') closure and a @('try') block.")
     (xdoc::li
-     "Both accept 44,634 of the inputs in the edition 2021:
+     "Our parser and rustc 1.100.0 agree on all the inputs but 54,
+      which rustc accepts and our parser rejects:
+      those of the 343 that rustc 1.100.0 accepts too,
+      which are all but the patterns and the @('static') closure.")
+    (xdoc::li
+     "The check of the version rejects 120 inputs in rustc 1.87.0,
+      in each edition, which have let chains or a @('let') in a guard;
+      and 795 inputs in rustc 1.100.0 in the edition 2021,
+      and 778 in the edition 2024,
+      which have constructs of rustc 1.87.0
+      that rustc 1.100.0 does not allow,
+      such as @('where T = U') and @('S { 0 }'),
+      and, in the edition 2021, let chains.")
+    (xdoc::li
+     "In rustc 1.87.0, both accept 46,596 of the inputs
+      in the edition 2021:
       8,788 types where bounds are allowed,
       6,715 types where they are not,
       1,340 lists of generic parameters,
       2,045 where clauses,
       1,716 patterns of match arms,
       1,565 patterns of let statements,
-      8,207 expressions,
+      10,169 expressions,
       11,265 lists of statements,
       2,496 lists of items of a module,
       among them 489 of the 490 source files,
       192 lists of items of a trait, as many of an implementation,
       and 113 of an extern block.
+      In rustc 1.100.0, both accept 45,921 of them,
+      among them the same 489 source files.
       On each of them, the checks of the specification hold.")
     (xdoc::li
      "Of the 5,382 inputs with lifetimes and labels of chosen names,
@@ -660,21 +687,29 @@
       the check of reserved names rejects 2,516 and 2,854,
       and the parser the other 392, in both editions.")
     (xdoc::li
-     "Both accept 44,290 of the inputs in the edition 2024.
-      The inputs that both accept in the edition 2021 only
+     "In the edition 2024, both accept 46,252 of the inputs
+      in rustc 1.87.0, and 45,594 in rustc 1.100.0.
+      The inputs that both accept in the edition 2021 only,
+      344 in each version,
       have @('gen') as an identifier,
       as two of the source files do,
       or @(''gen') as a lifetime or a label:
-      @('gen') is a keyword in the edition 2024.")
+      @('gen') is a keyword in the edition 2024.
+      The inputs that both accept in the edition 2024 only,
+      17 in rustc 1.100.0, have let chains.")
     (xdoc::li
-     "The tokens of every input are printed, in each edition:
+     "The tokens of every input are printed,
+      in each edition and each version:
       their plain print has them as its tokens.
       The tokens of every tree that the parser returns are printed,
       and the parser returns the same tree from the text;
-      every crate without a reserved lifetime or label is printed.")
+      every crate without a reserved lifetime or label,
+      and without a construct that the version does not allow,
+      is printed.")
     (xdoc::li
      "Each source file that parses,
       489 in the edition 2021 and 487 in the edition 2024,
+      in each version,
       is printed as its own bytes:
       the files have 58,355 lines in all,
       and 16 of them have carriage returns before their line feeds.

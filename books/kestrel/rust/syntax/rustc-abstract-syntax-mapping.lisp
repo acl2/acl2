@@ -135,6 +135,18 @@
   :short "Map the node information of a node to the span of rustc's node."
   (span-to-rustc (node-info->span info)))
 
+(define rustc-span-join ((span1 rustc-spanp) (span2 rustc-spanp))
+  :returns (span rustc-spanp)
+  :short "The span from the start of a span to the end of another,
+          or @(':none') if either is @(':none')."
+  (rustc-span-case
+   span1
+   :none (rustc-span-none)
+   :offsets (rustc-span-case
+             span2
+             :none (rustc-span-none)
+             :offsets (make-rustc-span-offsets :lo span1.lo :hi span2.hi))))
+
 (define param-span-to-rustc ((attrs attribute-listp) (info node-infop))
   :returns (span rustc-spanp)
   :short "Map the node information of a parameter
@@ -2698,29 +2710,10 @@
        :predicate-loop-expression
        (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
             ((erp label) (lifetime-option-to-rustc-label x.label))
-            ((erp condition) (expression-to-rustc x.condition))
+            ((erp condition) (conditions-to-rustc x.conditions))
             ((erp block inner)
              (block-expression-to-rustc x.block (rustc-block-check-mode-default))))
          (retok (rustc-expr-of (rustc-expr-kind-while condition block label)
-                               (node-info-to-rustc x.info)
-                               (append attrs inner))))
-       :predicate-pattern-loop-expression
-       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
-            ((erp label) (lifetime-option-to-rustc-label x.label))
-            ((erp let-attrs) (attribute-list-to-rustc x.let-attrs))
-            ((erp pat) (pattern-to-rustc x.pattern))
-            ((erp scrutinee) (expression-to-rustc x.scrutinee))
-            ((erp block inner)
-             (block-expression-to-rustc x.block (rustc-block-check-mode-default))))
-         (retok (rustc-expr-of (rustc-expr-kind-while
-                                (rustc-expr-of (rustc-expr-kind-let
-                                                pat
-                                                scrutinee
-                                                (rustc-span-none))
-                                               (rustc-span-none)
-                                               let-attrs)
-                                block
-                                label)
                                (node-info-to-rustc x.info)
                                (append attrs inner))))
        :iterator-loop-expression
@@ -2752,34 +2745,13 @@
                                (append attrs inner))))
        :if-expression
        (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
-            ((erp condition) (expression-to-rustc x.condition))
+            ((erp condition) (conditions-to-rustc x.conditions))
             ((erp block inner)
              (block-expression-to-rustc x.block (rustc-block-check-mode-default)))
             ((when inner)
              (reterr (list :ungrammatical :inner-attributes-in-if)))
             ((erp else) (expression-option-to-rustc x.else)))
          (retok (rustc-expr-of (rustc-expr-kind-if condition block else)
-                               (node-info-to-rustc x.info)
-                               attrs)))
-       :if-let-expression
-       (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
-            ((erp let-attrs) (attribute-list-to-rustc x.let-attrs))
-            ((erp pat) (pattern-to-rustc x.pattern))
-            ((erp scrutinee) (expression-to-rustc x.scrutinee))
-            ((erp block inner)
-             (block-expression-to-rustc x.block (rustc-block-check-mode-default)))
-            ((when inner)
-             (reterr (list :ungrammatical :inner-attributes-in-if)))
-            ((erp else) (expression-option-to-rustc x.else)))
-         (retok (rustc-expr-of (rustc-expr-kind-if
-                                (rustc-expr-of (rustc-expr-kind-let
-                                                pat
-                                                scrutinee
-                                                (rustc-span-none))
-                                               (rustc-span-none)
-                                               let-attrs)
-                                block
-                                else)
                                (node-info-to-rustc x.info)
                                attrs)))
        :match-expression
@@ -2951,7 +2923,7 @@
          ((match-arm x) x)
          ((erp attrs) (attribute-list-to-rustc x.attrs))
          ((erp pat) (pattern-to-rustc x.pattern))
-         ((erp guard) (expression-option-to-rustc x.guard))
+         ((erp guard) (conditions-option-to-rustc x.guard))
          ((erp body) (expression-to-rustc x.body)))
       (retok (make-rustc-arm :attrs attrs
                              :pat pat
@@ -2969,6 +2941,89 @@
          ((erp arms) (match-arm-list-to-rustc (cdr x))))
       (retok (cons arm arms)))
     :measure (match-arm-list-count x))
+
+  (define conditions-to-rustc ((x conditionsp))
+    :returns (mv erp (expr rustc-exprp))
+    :short "Map conditions to an expression of rustc."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "rustc's parser reads conditions as one expression,
+       in which each @('let') is a let expression,
+       and a let chain is its conditions as the operands of @('&&'),
+       which associates to the left
+       (see @(tsee let-chain-rest-to-rustc))."))
+    (b* (((reterr) (irr-rustc-expr)))
+      (conditions-case
+       x
+       :expression (expression-to-rustc x.expression)
+       :let-chain (b* (((unless (consp x.conditions))
+                        (reterr (list :ungrammatical :empty-let-chain)))
+                       ((erp first)
+                        (let-chain-condition-to-rustc (car x.conditions))))
+                    (let-chain-rest-to-rustc first (cdr x.conditions)))))
+    :measure (conditions-count x))
+
+  (define let-chain-rest-to-rustc ((left rustc-exprp)
+                                   (x let-chain-condition-listp))
+    :returns (mv erp (expr rustc-exprp))
+    :short "Map the conditions of a let chain after the first,
+            given the expression of rustc of the ones before them."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "Each condition is the right operand of an @('&&')
+       whose left operand is the expression of the conditions before it.
+       The span of the expression of @('&&')
+       goes from its left operand to its right one;
+       that of the operator is left @(':none')."))
+    (b* (((reterr) (irr-rustc-expr))
+         (left (rustc-expr-fix left))
+         ((when (endp x)) (retok left))
+         ((erp right) (let-chain-condition-to-rustc (car x))))
+      (let-chain-rest-to-rustc
+       (rustc-expr-of-kind (rustc-expr-kind-binary
+                            (rustc-bin-op-of (rustc-bin-op-kind-and))
+                            left
+                            right)
+                           (rustc-span-join (rustc-expr->span left)
+                                            (rustc-expr->span right)))
+       (cdr x)))
+    :measure (let-chain-condition-list-count x))
+
+  (define let-chain-condition-to-rustc ((x let-chain-conditionp))
+    :returns (mv erp (expr rustc-exprp))
+    :short "Map a condition of a let chain to an expression of rustc."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "A @('let') is rustc's let expression,
+       with the outer attributes before @('let'),
+       and with the span of the @('let') twice,
+       as rustc's @('parse_expr_let') makes it."))
+    (b* (((reterr) (irr-rustc-expr)))
+      (let-chain-condition-case
+       x
+       :expression (expression-to-rustc x.expression)
+       :let (b* (((erp attrs) (attribute-list-to-rustc x.attrs))
+                 ((erp pat) (pattern-to-rustc x.pattern))
+                 ((erp scrutinee) (expression-to-rustc x.scrutinee))
+                 (span (node-info-to-rustc x.info)))
+              (retok (rustc-expr-of (rustc-expr-kind-let pat scrutinee span)
+                                    span
+                                    attrs)))))
+    :measure (let-chain-condition-count x))
+
+  (define conditions-option-to-rustc ((x conditions-optionp))
+    :returns (mv erp (expr rustc-expr-optionp))
+    :short "Map optional conditions to an optional expression of rustc."
+    (b* (((reterr) (rustc-expr-option-none)))
+      (conditions-option-case
+       x
+       :none (retok (rustc-expr-option-none))
+       :some (b* (((erp expr) (conditions-to-rustc x.val)))
+               (retok (rustc-expr-option-some expr)))))
+    :measure (conditions-option-count x))
 
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
   ;; Blocks and statements.

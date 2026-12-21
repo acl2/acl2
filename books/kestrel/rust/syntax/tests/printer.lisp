@@ -28,6 +28,10 @@
 
 ; Abbreviations for the tests.
 
+; The version of Rust of the tests, unless a test names one.
+
+(defconst *version* (rust::version-1.100.0))
+
 ; The code points of a string of ASCII characters, and back.
 
 (defun code-points (string)
@@ -38,22 +42,29 @@
       (cadr (car (fty::reserr->info text)))
     (acl2::nats=>string text)))
 
-; The parsed source unit of a string, and its crate.
+; The parsed source unit of a string, and its crate,
+; in an edition and a version, or in an edition and *version*.
 
-(defun parsed-of (string edition)
-  (parse-utf-8-string string edition "test.rs"))
+(defun parsed-in (string edition version)
+  (parse-utf-8-string string edition version "test.rs"))
 
-(defun crate-of (string edition)
-  (b* ((parsed (parsed-of string edition)))
+(defun crate-in (string edition version)
+  (b* ((parsed (parsed-in string edition version)))
     (if (reserrp parsed)
         (irr-crate)
       (parsed-unit->crate parsed))))
+
+(defun parsed-of (string edition)
+  (parsed-in string edition *version*))
+
+(defun crate-of (string edition)
+  (crate-in string edition *version*))
 
 ; The print of the crate of a string, as a string;
 ; or the info of the error.
 
 (defun printed-crate (string edition)
-  (text-string (print-crate (crate-of string edition) edition)))
+  (text-string (print-crate (crate-of string edition) edition *version*)))
 
 (defmacro test-crate-2021 (string result)
   `(assert-event
@@ -117,8 +128,10 @@ fn f ( ) { }")
 (assert-event
  (b* ((crate (crate-of "fn f(x: u8) -> u8 { x + 1 }" (rust::edition-2021))))
    (and (not (equal (crate-erase-info crate) crate))
-        (equal (print-crate (crate-erase-info crate) (rust::edition-2021))
-               (print-crate crate (rust::edition-2021))))))
+        (equal (print-crate (crate-erase-info crate)
+                            (rust::edition-2021)
+                            *version*)
+               (print-crate crate (rust::edition-2021) *version*)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -129,16 +142,16 @@ fn f ( ) { }")
     (b* ((edition (rust::edition-2021))
          (text (code-points ,string))
          (crate (crate-of ,crate-string edition)))
-      (and (print-of-crate-p text crate edition)
-           (parses-to-crate-p text crate edition)))))
+      (and (print-of-crate-p text crate edition *version*)
+           (parses-to-crate-p text crate edition *version*)))))
 
 (defmacro test-not-print-of (string crate-string)
   `(assert-event
     (b* ((edition (rust::edition-2021))
          (text (code-points ,string))
          (crate (crate-of ,crate-string edition)))
-      (and (not (print-of-crate-p text crate edition))
-           (not (parses-to-crate-p text crate edition))))))
+      (and (not (print-of-crate-p text crate edition *version*))
+           (not (parses-to-crate-p text crate edition *version*))))))
 
 ; A text is a print of its own crate, and parses to it,
 ; whatever its whitespace and its comments.
@@ -183,14 +196,14 @@ fn f ( ) { }")
       (crate-split (crate-of "m!(a > > b);" edition)))
    (and (not (equal (crate-erase-info crate-joined)
                     (crate-erase-info crate-split)))
-        (parses-to-crate-p joined crate-joined edition)
-        (parses-to-crate-p split crate-split edition)
-        (not (parses-to-crate-p joined crate-split edition))
-        (not (parses-to-crate-p split crate-joined edition))
-        (print-of-crate-p joined crate-joined edition)
-        (print-of-crate-p split crate-split edition)
-        (not (print-of-crate-p split crate-joined edition))
-        (not (print-of-crate-p joined crate-split edition)))))
+        (parses-to-crate-p joined crate-joined edition *version*)
+        (parses-to-crate-p split crate-split edition *version*)
+        (not (parses-to-crate-p joined crate-split edition *version*))
+        (not (parses-to-crate-p split crate-joined edition *version*))
+        (print-of-crate-p joined crate-joined edition *version*)
+        (print-of-crate-p split crate-split edition *version*)
+        (not (print-of-crate-p split crate-joined edition *version*))
+        (not (print-of-crate-p joined crate-split edition *version*)))))
 
 ; The same in the body of a macro definition and in the input of an attribute.
 
@@ -206,25 +219,28 @@ fn f ( ) { }")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; The round trips of a crate alone.
+; The round trips of a crate alone, in both editions and both versions.
 ; The print of a crate parses to the crate, but for the node information;
 ; and the crate that it parses to has the same print.
 
-(defun round-trips-p (string edition)
-  (b* ((crate (crate-of string edition))
-       (text (print-crate crate edition))
+(defun round-trips-p (string edition version)
+  (b* ((crate (crate-in string edition version))
+       (text (print-crate crate edition version))
        ((when (reserrp text)) nil)
-       (parsed (parse-text text edition))
+       (parsed (parse-text text edition version))
        ((when (reserrp parsed)) nil)
        (crate1 (parsed-unit->crate parsed)))
-    (and (print-of-crate-p text crate edition)
-         (parses-to-crate-p text crate edition)
+    (and (print-of-crate-p text crate edition version)
+         (parses-to-crate-p text crate edition version)
          (equal (crate-erase-info crate1) (crate-erase-info crate))
-         (equal (print-crate crate1 edition) text))))
+         (equal (print-crate crate1 edition version) text))))
 
 (defmacro test-round-trips (string)
-  `(assert-event (and (round-trips-p ,string (rust::edition-2021))
-                      (round-trips-p ,string (rust::edition-2024)))))
+  `(assert-event
+    (and (round-trips-p ,string (rust::edition-2021) (rust::version-1.87.0))
+         (round-trips-p ,string (rust::edition-2024) (rust::version-1.87.0))
+         (round-trips-p ,string (rust::edition-2021) (rust::version-1.100.0))
+         (round-trips-p ,string (rust::edition-2024) (rust::version-1.100.0)))))
 
 (test-round-trips "")
 (test-round-trips "fn main() { println!(\"Hello, world!\"); }")
@@ -272,7 +288,7 @@ fn main() {}
                      (list 13 10)
                      (code-points "{} // c")
                      (list 13 10)))
-      (parsed (parse-bytes bytes (rust::edition-2021) "test.rs")))
+      (parsed (parse-bytes bytes (rust::edition-2021) *version* "test.rs")))
    (and (not (reserrp parsed))
         (equal (text-string (print-parsed-unit parsed))
                "fn f()
@@ -331,7 +347,7 @@ fn main() {}
                             :content " a"))
               :items nil)))
    (and (not (crate-grammaticalp crate))
-        (equal (text-string (print-crate crate (rust::edition-2021)))
+        (equal (text-string (print-crate crate (rust::edition-2021) *version*))
                '(:not-grammatical)))))
 
 ; A lifetime or a label whose name is reserved in the edition:
@@ -341,7 +357,7 @@ fn main() {}
 
 (assert-event
  (b* ((crate (crate-of "fn f<'gen>() {}" (rust::edition-2021)))
-      (text (print-crate crate (rust::edition-2024))))
+      (text (print-crate crate (rust::edition-2024) *version*)))
    (and (reserrp text)
         (equal (car (text-string text)) :reserved-lifetime))))
 
@@ -352,17 +368,35 @@ fn main() {}
 
 (assert-event
  (b* ((crate (crate-of "fn f(gen: u8) {}" (rust::edition-2021))))
-   (equal (text-string (print-crate crate (rust::edition-2024)))
+   (equal (text-string (print-crate crate (rust::edition-2024) *version*))
           (list :unprintable-token (token-ident "gen" nil "gen")))))
 
 ; A raw identifier is printed in both editions.
 
 (assert-event
  (b* ((crate (crate-of "fn f(r#gen: u8) {}" (rust::edition-2021))))
-   (and (equal (text-string (print-crate crate (rust::edition-2021)))
+   (and (equal (text-string (print-crate crate (rust::edition-2021) *version*))
                "fn f ( r#gen : u8 ) { }")
-        (equal (text-string (print-crate crate (rust::edition-2024)))
+        (equal (text-string (print-crate crate (rust::edition-2024) *version*))
                "fn f ( r#gen : u8 ) { }"))))
+
+; A construct that the version does not allow:
+; the print does not parse, and the error holds the syntax error.
+; The crate of unsafe impl S {}, which rustc 1.87.0 allows,
+; is printed in that version, and not in rustc 1.100.0.
+
+(assert-event
+ (b* ((edition (rust::edition-2021))
+      (crate (crate-in "unsafe impl S {}" edition (rust::version-1.87.0)))
+      (text (print-crate crate edition (rust::version-1.100.0)))
+      (info (text-string text)))
+   (and (equal (text-string (print-crate crate edition (rust::version-1.87.0)))
+               "unsafe impl S { }")
+        (reserrp text)
+        (equal (car info) :plain-print-does-not-parse)
+        (syntax-errorp (cadr info))
+        (equal (syntax-error->message (cadr info))
+               "unsafe or ! on an inherent implementation is not allowed by rustc 1.100.0 in the edition 2021"))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -392,7 +426,7 @@ fn main() {}
 ; A file.
 
 ; The sample file is printed as its own bytes;
-; and its crate alone is printed, in both editions,
+; and its crate alone is printed, in both editions and both versions,
 ; as a text that parses to it.
 
 (assert!-stobj
@@ -400,18 +434,19 @@ fn main() {}
       (edition (rust::edition-2021))
       ((mv erp bytes state) (acl2::read-file-into-byte-list path state))
       ((when erp) (mv nil state))
-      (parsed (parse-bytes bytes edition path))
+      (parsed (parse-bytes bytes edition *version* path))
       ((when (reserrp parsed)) (mv nil state))
       (crate (parsed-unit->crate parsed))
-      (text (print-crate crate edition)))
+      (text (print-crate crate edition *version*)))
    (mv (and (equal (len bytes) 24776)
             (parsed-unit-text-is-print-p parsed)
             (equal (print-parsed-unit-to-bytes parsed) bytes)
             (not (reserrp text))
             (equal (len text) 19560)
-            (parses-to-crate-p text crate edition)
-            (equal (print-crate crate (rust::edition-2024)) text)
-            (equal (print-crate-to-bytes crate edition) text))
+            (parses-to-crate-p text crate edition *version*)
+            (equal (print-crate crate (rust::edition-2024) *version*) text)
+            (equal (print-crate crate edition (rust::version-1.87.0)) text)
+            (equal (print-crate-to-bytes crate edition *version*) text))
        state))
  state)
 
@@ -424,7 +459,8 @@ fn main() {}
 (assert-event
  (equal (print-crate-to-bytes (crate-of "fn  f( ) { } // c"
                                         (rust::edition-2021))
-                              (rust::edition-2021))
+                              (rust::edition-2021)
+                              *version*)
         (code-points "fn f ( ) { }")))
 
 ; A crate that is not printed has no bytes.
@@ -432,4 +468,5 @@ fn main() {}
 (assert-event
  (reserrp (print-crate-to-bytes (crate-of "fn f(gen: u8) {}"
                                           (rust::edition-2021))
-                                (rust::edition-2024))))
+                                (rust::edition-2024)
+                                *version*)))

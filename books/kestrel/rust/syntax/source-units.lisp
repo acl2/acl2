@@ -13,6 +13,7 @@
 (include-book "extra-grammatical-restrictions")
 (include-book "input-format")
 (include-book "token-tree-builder")
+(include-book "../versions")
 
 (include-book "kestrel/crypto/sha-2/sha-256" :dir :system)
 (include-book "kestrel/fty/defresult" :dir :system)
@@ -46,15 +47,25 @@
      a label, which is the name of the file, or any other name:
      it is there for messages, and does not identify the source unit;
      the edition in which the text was tokenized;
+     the version of Rust whose language the text is in
+     (see @(see rust::versions));
      the source text (see @(tsee source-text));
      and the lexemes of the text, each with its span.")
    (xdoc::p
     "The lexemes are all of them, in the order of the text:
      the tokens, the whitespace, the comments,
      and first of all the shebang, if the text starts with one.
-     See @(tsee source-unit-wfp) for how they relate to the text."))
+     See @(tsee source-unit-wfp) for how they relate to the text.")
+   (xdoc::p
+    "The lexer and the tokenizer do not depend on the version yet:
+     the parts in which the two supported versions differ,
+     the tables of Unicode and the names of lifetimes,
+     follow rustc 1.87.0.
+     The parser does not depend on it either
+     (see @(see version-restrictions))."))
   ((label string)
    (edition rust::edition)
+   (version rust::version)
    (source source-text)
    (lexemes lexeme+span-list))
   :pred source-unitp)
@@ -911,6 +922,7 @@
 
 (define source-unit-from-source-text ((source source-textp)
                                       (edition rust::editionp)
+                                      (version rust::versionp)
                                       (label stringp))
   :returns (unit source-unit-resultp)
   :short "Lex and tokenize a source text into a source unit."
@@ -945,6 +957,7 @@
                 lexemes))))
     (make-source-unit :label label
                       :edition edition
+                      :version version
                       :source source
                       :lexemes lexemes))
   :guard-hints (("Goal" :in-theory (enable nfix)))
@@ -988,6 +1001,7 @@
 
 (define source-unit-from-bytes ((bytes byte-listp)
                                 (edition rust::editionp)
+                                (version rust::versionp)
                                 (label stringp))
   :returns (unit source-unit-resultp)
   :short "Turn the bytes of a source file into a source unit."
@@ -1002,7 +1016,7 @@
      or if the lexer or the tokenizer rejects the text."))
   (b* ((source (source-text-from-bytes bytes))
        ((when (reserrp source)) (reserrf-push source)))
-    (source-unit-from-source-text source edition label))
+    (source-unit-from-source-text source edition version label))
 
   ///
 
@@ -1024,6 +1038,7 @@
 
 (define source-unit-from-file ((path stringp)
                                (edition rust::editionp)
+                               (version rust::versionp)
                                state)
   :returns (mv (unit source-unit-resultp) state)
   :short "Read a source file into a source unit."
@@ -1039,7 +1054,7 @@
   (b* ((path (str-fix path))
        ((mv source state) (source-text-from-file path state))
        ((when (reserrp source)) (mv (reserrf-push source) state)))
-    (mv (source-unit-from-source-text source edition path) state))
+    (mv (source-unit-from-source-text source edition version path) state))
 
   ///
 
@@ -1186,7 +1201,7 @@
 (defrule source-unit-digest-of-source-unit-from-bytes
   :short "The digest of a source unit made from the bytes of a file
           is the SHA-256 hash of those bytes."
-  (b* ((unit (source-unit-from-bytes bytes edition label)))
+  (b* ((unit (source-unit-from-bytes bytes edition version label)))
     (implies (and (not (reserrp unit))
                   (<= (len bytes) sha2::*sha-256-max-message-bytes*))
              (equal (source-unit-digest unit)

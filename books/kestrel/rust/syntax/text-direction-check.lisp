@@ -374,7 +374,7 @@
    (xdoc::p
     "A shebang is not looked at, as rustc does not report it:
      it is a line for the operating system, and not Rust code."))
-  (b* ((unit (source-unit-from-source-text source edition label))
+  (b* ((unit (source-unit-from-source-text source edition version label))
        (text (source-text->text source)))
     (implies (and (not (reserrp unit))
                   (not (source-unit-text-direction-findings unit)))

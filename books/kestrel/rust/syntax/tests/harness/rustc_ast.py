@@ -20,7 +20,8 @@ is the tree in Rust's pretty debug format, one component on each line.
 The program rustc-ast-driver, which is linked with the same compiler,
 writes the same tree as an S-expression, without the debug code.
 
-    rustc_ast.py trees FILES.json OUT --driver DRIVER [--edition E] [--jobs N]
+    rustc_ast.py trees FILES.json OUT --driver DRIVER [--toolchain T]
+                 [--edition E] [--jobs N]
 
 runs both on each source text of FILES.json (as gen_files.py writes
 them).  OUT gets a directory for each, named by its position (0000,
@@ -56,7 +57,7 @@ gives it and its tests, as the ACL2 driver reads tests of the parser:
 driver's rv-go-rustc-probes compares each test's tree, mapped to rustc's
 shape, with the tree of its item in rustc's tree of the source text.
 
-    rustc_ast.py census FILES.json [--edition E] [--jobs N]
+    rustc_ast.py census FILES.json [--toolchain T] [--edition E] [--jobs N]
 
 prints, for the source texts that rustc parses, every struct with its
 fields, every variant of an enum with the number of its arguments, and
@@ -82,8 +83,10 @@ and \\\\), and otherwise (:chars CODE ...), the code points.  The
 pretty format prints the tokens that a node keeps on one line, in the
 format of {:?}; parse_compact reads that line.
 
-The compiler is the one that `rustup which --toolchain TOOLCHAIN rustc`
-names, unless the environment variable RUSTC gives a path.
+The compiler is the one that `rustup which --toolchain T rustc` names,
+with T the toolchain of --toolchain (by default TOOLCHAIN, 1.87.0),
+unless the environment variable RUSTC gives a path.  The driver must be
+built with the same toolchain.
 """
 
 import argparse
@@ -105,10 +108,10 @@ OPEN = {'{': 'struct', '(': 'tuple', '[': 'list'}
 CLOSE = {'}': 'struct', ')': 'tuple', ']': 'list'}
 
 
-def find_rustc():
+def find_rustc(toolchain=TOOLCHAIN):
     if os.environ.get('RUSTC'):
         return os.environ['RUSTC']
-    return subprocess.run(['rustup', 'which', '--toolchain', TOOLCHAIN, 'rustc'],
+    return subprocess.run(['rustup', 'which', '--toolchain', toolchain, 'rustc'],
                           capture_output=True, text=True, check=True).stdout.strip()
 
 
@@ -364,7 +367,7 @@ def trees_of(args):
 def trees(a, tests):
     if not a.out or not a.driver:
         sys.exit('trees needs OUT and --driver')
-    rustc = find_rustc()
+    rustc = find_rustc(a.toolchain)
     # The driver loads the libraries of the compiler from its toolchain.
     sysroot = subprocess.run([rustc, '--print', 'sysroot'], capture_output=True,
                              text=True, check=True).stdout.strip()
@@ -437,6 +440,7 @@ def main():
     ap.add_argument('files')
     ap.add_argument('out', nargs='?')
     ap.add_argument('--driver')
+    ap.add_argument('--toolchain', default=TOOLCHAIN)
     ap.add_argument('--edition', default='2021')
     ap.add_argument('--jobs', type=int, default=4)
     ap.add_argument('--rustc-results')
@@ -450,7 +454,7 @@ def main():
     tests = json.load(open(a.files))
     if a.command == 'trees':
         return trees(a, tests)
-    rustc = find_rustc()
+    rustc = find_rustc(a.toolchain)
     sources = [(t['text'], a.edition, rustc) for t in tests]
     total = collections.Counter()
     parsed = 0

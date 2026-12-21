@@ -41,6 +41,7 @@
 (include-book "abstract-syntax-derivations")
 (include-book "parser")
 (include-book "reserved-lifetimes")
+(include-book "version-restrictions")
 (include-book "parser-entry-points")
 (include-book "token-tree-printer")
 (include-book "printer")
@@ -79,6 +80,9 @@
      (including raw strings and C strings),
      punctuation, and delimiters,
      in the editions 2021 and 2024.
+     They follow rustc 1.87.0
+     in both versions of Rust that the library supports
+     (see @(see rust::versions)).
      The lexer and the tokenizer are tested against rustc
      (see @(see differential-testing)),
      and @(see related-lexer-descriptions) relates our grammar
@@ -131,7 +135,9 @@
      is proved to have none of these characters after a leading shebang.
      The abstract syntax covers the syntax rules
      of the Reference at 1.87.0,
-     with a fixtype or constructor named after each rule
+     except that the conditions of @('if'), @('while'), and guards
+     follow the Reference at 1.100.0, which has let chains;
+     it has a fixtype or constructor named after each rule
      (see @(see abstract-syntax-trees)),
      and every node carries its node information
      (see @(see node-information)).
@@ -144,7 +150,7 @@
      paths, generic arguments and parameters, types, trait bounds,
      where clauses, attributes, patterns, expressions, blocks,
      statements, items of every kind, and crates,
-     as the parser of rustc 1.87.0 reads them,
+     as the parsers of rustc 1.87.0 and 1.100.0 read them,
      without the syntax of unstable features;
      it is proved to terminate, and its guards are verified.
      It is tested against the specification:
@@ -159,10 +165,12 @@
      It is also compared with rustc's parser,
      on generated inputs and on source files of published crates
      (see @(see differential-testing)).
-     The parser does not depend on the edition;
+     The parser depends on neither the edition nor the version:
      the lifetimes and labels whose names are keywords of an edition
      are found on the tree that it returns
-     (see @(see reserved-lifetimes)).
+     (see @(see reserved-lifetimes)),
+     and so are the constructs that a version, in an edition,
+     does not allow (see @(see version-restrictions)).
      The entry points of the parser (see @(see parser-entry-points))
      go from a source file to its abstract syntax tree,
      or to an error with its line and column.
@@ -191,16 +199,16 @@
      a printer with layout is future work.
      The tree that rustc's own parser builds has other types
      than those of the Reference's grammar;
-     fixtypes mirror them
+     fixtypes mirror those of rustc 1.87.0
      (see @(see rustc-abstract-syntax-trees)),
-     so that our trees can be mapped to rustc's shape
-     and compared with the trees that rustc makes.
+     so that our trees can be mapped to its shape
+     and compared with the trees that it makes.
      The mapping (see @(see rustc-abstract-syntax-mapping))
      covers the whole abstract syntax:
      on every input of the differential tests that both parsers accept,
      in the editions 2021 and 2024,
      and on every source file of published crates that we parse,
-     our tree, mapped, is the tree that rustc makes,
+     our tree, mapped, is the tree that rustc 1.87.0 makes,
      modulo node information.
      With the positions of the tokens of a source unit
      (see @(see token-positions)),

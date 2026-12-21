@@ -90,6 +90,14 @@ def strip_comments(text):
         elif text.startswith('/*', i):
             j = text.find('*/', i)
             i = n if j < 0 else j + 2
+        elif c == "'" and (text.startswith('\\', i + 1)
+                           or text.startswith("'", i + 2)):
+            # A character literal, such as '"', whose character must not
+            # start a string; a lifetime, such as 'a, has no quote after
+            # its first character.  No definition has a character literal.
+            j = text.index("'", i + 3) if text[i + 1] == '\\' else i + 2
+            out.append("'c'")
+            i = j + 1
         elif c == '"':
             j = i + 1
             while j < n and text[j] != '"':
