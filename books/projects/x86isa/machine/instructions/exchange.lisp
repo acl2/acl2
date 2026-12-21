@@ -404,7 +404,9 @@
        (*CX (rgfi-size reg-operand-size *rcx* rex-byte x86))
        (cx-bx (logapp (* 8 reg-operand-size) *bx *cx))
 
-       ;; Fetch the memory operand
+       ;; CMPXCHG16B requires 16-byte alignment [Intel 2, Sep 2026, page 3-198].
+       ;; Check on the read, before updating ZF, registers, or memory.
+       ;; Any subsequent write uses the same address and size.
        (seg-reg (select-segment-register proc-mode p2 p4? mod r/m sib x86))
        ((mv flg0
             mem-operand
@@ -415,14 +417,17 @@
          proc-mode
          #.*xmm-access* ;; actually only accessing memory, this is so the guard is satisfied
          mem-operand-size
-         t ;; inst-ac?
+         (if rex-w? :mandatory t) ;; inst-ac?
          nil ;; Not a memory pointer operand (but irrelevant since this operand size is not 4)
          seg-reg p4? temp-rip rex-byte r/m mod sib
          0 ;; No immediate operand
          x86))
 
        ((when flg0)
-        (!!ms-fresh :x86-operand-from-modr/m-and-sib-bytes flg0))
+        (if rex-w?
+            (aligned-operand-error ctx :x86-operand-from-modr/m-and-sib-bytes
+                                   flg0 x86)
+          (!!ms-fresh :x86-operand-from-modr/m-and-sib-bytes flg0)))
 
        ((mv flg (the (signed-byte #.*max-linear-address-size*) temp-rip))
         (add-to-*ip proc-mode temp-rip increment-RIP-by x86))
