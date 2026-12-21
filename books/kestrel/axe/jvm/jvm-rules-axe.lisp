@@ -248,6 +248,12 @@
 (def-constant-opener set::setp)
 (def-constant-opener FAST-<<)
 
+;; support for lookupswitch:
+(def-constant-opener jvm::lookupswitch-pairsp)
+(def-constant-opener jvm::good-lookupswitch-pairsp)
+(def-constant-opener jvm::add-pc-to-offsets)
+(def-constant-opener jvm::convert-keys-to-unsigned)
+
 ;fixme add type-prescription rule-classes to lots of booleanp rules?
 (defthm booleanp-of-array-refp
   (booleanp (array-refp ad dims element-type heap)))

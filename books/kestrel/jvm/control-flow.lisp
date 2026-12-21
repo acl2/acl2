@@ -84,6 +84,18 @@
              (rational-listp x))
     :hints (("Goal" :in-theory (enable signed-byte-listp)))))
 
+(local
+  (defthm rational-listp-of-strip-cdrs-when-lookupswitch-pairsp
+    (implies (jvm::lookupswitch-pairsp pairs)
+             (rational-listp (strip-cdrs pairs)))
+    :hints (("Goal" :in-theory (enable jvm::lookupswitch-pairsp)))))
+
+(local
+  (defthm alistp-of-strip-cdrs-when-lookupswitch-pairsp
+    (implies (jvm::lookupswitch-pairsp pairs)
+             (alistp pairs))
+    :hints (("Goal" :in-theory (enable jvm::lookupswitch-pairsp)))))
+
 ;; The leaders are the targets of branches/jumps and the instructions after the branches/jumps (even for unconditional branches/jumps).
 ;; Returns a list of PCs, possibly nil (if the inst is not a branch/jump).
 ;fixme: what about exceptions? can leaders be the PCs to which control can jump upon an exception?

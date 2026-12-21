@@ -447,7 +447,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-
 (local
   (in-theory (disable unroll-java-code-rules (:e unroll-java-code-rules)
                       natp
@@ -455,11 +454,6 @@
                       alistp
                       strip-cars
                       symbol-alistp
-                      make-param-slot-to-name-alist
-                      make-param-slot-to-name-alist-aux
-                      jvm::all-keys-bound-to-method-infosp
-                      build-run-term-for-method2
-                      build-make-state-for-method
                       jvm::method-staticp
                       jvm::method-namep
                       method-designator-stringp
@@ -475,7 +469,7 @@
                       )))
 
 (local (in-theory (enable symbol-listp-of-strip-cars-when-array-length-alistp
-                          lookup-equal-when-class-table-alistp-iff
+                          lookup-equal-when-class-alistp-iff
                           symbol-listp-of-strip-cdrs-when-param-slot-to-name-alistp
                           alistp-when-param-slot-to-name-alistp)))
 
@@ -507,7 +501,7 @@
 ;; This is separate to avoid causing case splits in the slow guard proof for unroll-java-code-core.
 (defund choose-classes-to-assume-initialized (classes-to-assume-initialized class-alist)
   (declare (xargs :guard (and (classes-to-assume-initialized-optionp classes-to-assume-initialized)
-                              (class-table-alistp class-alist))))
+                              (class-alistp class-alist))))
   (if (eq :basic classes-to-assume-initialized)
       '("java.lang.Object" "java.lang.System"  "java.lang.Math" "java.lang.Float") ; might need to expand this later
     (if (eq :all classes-to-assume-initialized)
@@ -521,7 +515,7 @@
 
 (defthm class-name-listp-of-choose-classes-to-assume-initialized
   (implies (and (classes-to-assume-initialized-optionp classes-to-assume-initialized)
-                (class-table-alistp class-alist))
+                (class-alistp class-alist))
            (jvm::class-name-listp (choose-classes-to-assume-initialized classes-to-assume-initialized class-alist)))
   :hints (("Goal" :in-theory (enable choose-classes-to-assume-initialized class-name-listp-becomes-string-listp))))
 
@@ -587,7 +581,7 @@
 ;; (set-inhibit-output-lst '(proof-tree event))
 ;;when working with this function.
 ;; Somewhat slow guard proof
-;; This is also called in tester.lisp.
+;; This is called below and in tester.lisp.
 ;; Chunked execution can be necessary to make use of overarching if-conditions. For example, we may have a test that ensures that a later loop terminates.
 (defund unroll-java-code-core (method-designator-string
                                 nice-output-indicator
@@ -646,7 +640,7 @@
                               (booleanp chunkedp)
                               (booleanp error-on-incomplete-runsp)
                               (booleanp assume-object-params-non-null)
-                              (class-table-alistp class-alist) ; rename
+                              (class-alistp class-alist)
                               (plist-worldp-with-formals (w state))
                               )
                   :stobjs state
@@ -816,6 +810,7 @@
        ((when erp) (mv erp nil nil nil nil state))
        (- (and (print-level-at-least-tp print)
                (cw "(Simplified assumptions:~%~X01)" all-assumptions nil)))
+
        ;; Convert the term into a dag for passing to repeatedly-run:
        ((mv erp dag-to-simulate) (make-term-into-dag-basic term-to-run-with-output-extractor nil))
        ((when erp) (mv erp nil nil nil nil state))
@@ -846,9 +841,13 @@
        (- (maybe-print-hits hits))
        ((when (quotep dag)) ; todo: test this case
         (mv (erp-nil) dag all-assumptions term-to-run-with-output-extractor parameter-names state))
+
+       ;; TODO: Analyze and count good and bad branches here.
+
        ;;; Prune irrelevant branches, if instructed:
        ;; TODO: Consider calling prune-dag-approximately here:
        ;; TODO: Consider making this final pruning a separate option
+       ;; TODO: Consider only pruning top-level IFs, not IFs in state components
        ((mv erp dag state)
         (maybe-prune-dag-precisely prune-precise
                                    dag
@@ -949,7 +948,7 @@
        ;; Adds the descriptor if omitted and unambiguous:
        (method-designator-string (jvm::elaborate-method-indicator method-indicator (jvm::global-class-alist state)))
        (class-alist (jvm::global-class-alist state))
-       ((when (not (class-table-alistp class-alist)))
+       ((when (not (class-alistp class-alist)))
         (mv :bad-global-class-alist nil state))
        ;; Printed even if print is nil (seems ok):
        (- (cw "(Unrolling ~x0.~%"  method-designator-string))

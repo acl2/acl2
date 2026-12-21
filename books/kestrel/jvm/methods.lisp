@@ -126,6 +126,7 @@
            (alistp program))
   :hints (("Goal" :in-theory (enable method-programp-aux alistp))))
 
+;rename!
 (defthm integer-listp-of-strip-cars-when-method-programp-aux
   (implies (and (method-programp-aux program next-pc valid-pcs)
                 (pcp next-pc))
@@ -235,6 +236,11 @@
            (eqlable-listp (strip-cars program)))
   :hints (("Goal" :in-theory (e/d (method-programp eqlable-listp-when-all-pcp)
                                   (integer-listp-of-strip-cars-when-method-programp-aux)))))
+
+(defthm all-pcp-of-strip-cars-when-method-programp
+  (implies (method-programp program)
+           (all-pcp (strip-cars program)))
+  :hints (("Goal" :in-theory (enable method-programp all-pcp))))
 
 (local
  (defthm eqlable-alistp-when-alistp-and-all-pcp-of-strip-cars

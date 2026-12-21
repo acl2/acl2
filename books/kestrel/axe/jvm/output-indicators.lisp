@@ -25,58 +25,65 @@
 ;; TODO: Move to jvm dir.
 ;; Recognizes an alist from class-names to class-infos.
 ;; TODO: Rename class-alistp, and move to JVM package
-(defund class-table-alistp (class-table-alist)
+(defund class-alistp (class-alist)
   (declare (xargs :guard t))
-  (if (atom class-table-alist)
-      (null class-table-alist)
-    (let* ((entry (first class-table-alist)))
+  (if (atom class-alist)
+      (null class-alist)
+    (let* ((entry (first class-alist)))
       (and (consp entry)
            (let* ((class-name (car entry))
                   (class-info (cdr entry)))
              (and (jvm::class-namep class-name)
                   (jvm::class-infop class-info class-name)
-                  (class-table-alistp (rest class-table-alist))))))))
+                  (class-alistp (rest class-alist))))))))
 
-(defthmd alistp-when-class-table-alistp
-  (implies (class-table-alistp class-table-alist)
-           (alistp class-table-alist))
-  :hints (("Goal" :in-theory (enable class-table-alistp))))
+(defthmd alistp-when-class-alistp
+  (implies (class-alistp class-alist)
+           (alistp class-alist))
+  :hints (("Goal" :in-theory (enable class-alistp))))
 
-(defthm class-table-alistp-forward-to-alistp
-  (implies (class-table-alistp class-table-alist)
-           (alistp class-table-alist))
+(defthm class-alistp-forward-to-alistp
+  (implies (class-alistp class-alist)
+           (alistp class-alist))
   :rule-classes :forward-chaining
-  :hints (("Goal" :in-theory (enable class-table-alistp))))
+  :hints (("Goal" :in-theory (enable class-alistp))))
 
-(defthmd lookup-equal-when-class-table-alistp-iff
-  (implies (class-table-alistp alist)
+(defthmd lookup-equal-when-class-alistp-iff
+  (implies (class-alistp alist)
            (iff (lookup-equal key alist)
                 (assoc-equal key alist)))
-  :hints (("Goal" :in-theory (enable class-table-alistp))))
+  :hints (("Goal" :in-theory (enable class-alistp))))
 
-(defthm class-infop0-of-lookup-equal-when-class-table-alistp
-  (implies (class-table-alistp class-table-alist)
-           (iff (jvm::class-infop0 (lookup-equal class-name class-table-alist))
-                (lookup-equal class-name class-table-alist)))
-  :hints (("Goal" :in-theory (enable lookup-equal class-table-alistp))))
+(defthm class-infop0-of-lookup-equal-when-class-alistp
+  (implies (class-alistp class-alist)
+           (iff (jvm::class-infop0 (lookup-equal class-name class-alist))
+                (lookup-equal class-name class-alist)))
+  :hints (("Goal" :in-theory (enable lookup-equal class-alistp))))
 
-(defthm class-name-listp-of-strip-cars-when-class-table-alistp
-  (implies (class-table-alistp class-table-alist)
-           (jvm::class-name-listp (strip-cars class-table-alist)))
-  :hints (("Goal" :in-theory (enable class-table-alistp))))
+(defthm class-name-listp-of-strip-cars-when-class-alistp
+  (implies (class-alistp class-alist)
+           (jvm::class-name-listp (strip-cars class-alist)))
+  :hints (("Goal" :in-theory (enable class-alistp))))
+
+(defthm class-alistp-of-acons
+  (equal (class-alistp (acons class-name class-info class-alist))
+         (and (jvm::class-namep class-name)
+              (jvm::class-infop class-info class-name)
+              (class-alistp class-alist)))
+  :hints (("Goal" :in-theory (enable class-alistp))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-;; Checks that PAIR, a class-name + field-id pair is valid wrt the class-table-alist.
-(defund field-pair-okayp (pair class-table-alist)
+;; Checks that PAIR, a class-name + field-id pair, is valid wrt the class-alist.
+(defund field-pair-okayp (pair class-alist)
   (declare (xargs :guard (and (jvm::class-name-field-id-pairp pair)
-                              (class-table-alistp class-table-alist))
-                  :guard-hints (("Goal" :in-theory (enable alistp-when-class-table-alistp)))
+                              (class-alistp class-alist))
+                  :guard-hints (("Goal" :in-theory (enable alistp-when-class-alistp)))
                   ))
   (or (equal pair (array-contents-pair))
       (let* ((class-name (car pair))
              (field-id (cdr pair))
-             (class-info (lookup-equal class-name class-table-alist)))
+             (class-info (lookup-equal class-name class-alist)))
         (if (not class-info)
             ;; Could make this just a warning:
             (er hard? 'field-pair-okayp "Missing class-info for ~x0" class-name)
@@ -138,9 +145,9 @@
  (defund wrap-term-with-output-extractor (output-indicator ; :rv is handled in a wrapper
                                           initial-locals-term
                                           state-term
-                                          class-table-alist)
+                                          class-alist)
    (declare (xargs :guard (and (simple-output-indicatorp output-indicator)
-                               (class-table-alistp class-table-alist))
+                               (class-alistp class-alist))
                    :guard-hints (("Goal" :in-theory (enable simple-output-indicatorp
                                                             simple-output-indicatorp-lst)))))
    (if (eq :all output-indicator)
@@ -163,16 +170,16 @@
                              (jvm::heap ,state-term)))
              (if (eq (car output-indicator) :field)
                  (b* ((pair (farg1 output-indicator))
-                      ((when (not (field-pair-okayp pair class-table-alist)))
+                      ((when (not (field-pair-okayp pair class-alist)))
                        (er hard? 'wrap-term-with-output-extractor "Bad field: ~x0." pair))
                       (obj-indicator (farg2 output-indicator))
                       (obj (wrap-term-with-output-extractor obj-indicator ;return-type
-                                                            initial-locals-term state-term class-table-alist)))
+                                                            initial-locals-term state-term class-alist)))
                    `(get-field ,obj ',pair (jvm::heap ,state-term)))
                (if (eq (car output-indicator) :param-field) ;todo, redo so that :param is an output-indicator but can't appear naked.  also contents..
                    (let ((pair (farg1 output-indicator))
                          (local-num (farg2 output-indicator)))
-                     (if (not (field-pair-okayp pair class-table-alist))
+                     (if (not (field-pair-okayp pair class-alist))
                          (er hard? 'wrap-term-with-output-extractor "Bad field: ~x0." pair)
                        `(get-field (jvm::nth-local ',local-num ,initial-locals-term) ;;NOTE: The local is in the initial state (s0), not the final state!
                                    ',pair
@@ -180,36 +187,36 @@
                  (if (eq (car output-indicator) :tuple)
                      ;; TODO: Introduce a lambda?
                      (wrap-term-with-output-extractors (fargs output-indicator) ;return-type
-                                                       initial-locals-term state-term class-table-alist)
+                                                       initial-locals-term state-term class-alist)
                    (er hard 'wrap-term-with-output-extractor "Unsupported case: ~x0" output-indicator))))))))))
 
- (defund wrap-term-with-output-extractors (output-indicators initial-locals-term state-term class-table-alist)
+ (defund wrap-term-with-output-extractors (output-indicators initial-locals-term state-term class-alist)
    (declare (xargs :guard (and (simple-output-indicatorp-lst output-indicators)
-                               (class-table-alistp class-table-alist))))
+                               (class-alistp class-alist))))
    (if (endp output-indicators)
        *nil*
      ;; not a lambda (hope that is okay):
      `(cons ,(wrap-term-with-output-extractor (first output-indicators) ;return-type
-                                              initial-locals-term state-term class-table-alist)
+                                              initial-locals-term state-term class-alist)
             ,(wrap-term-with-output-extractors (rest output-indicators) ;return-type
-                                               initial-locals-term state-term class-table-alist)))))
+                                               initial-locals-term state-term class-alist)))))
 
 (local (make-flag wrap-term-with-output-extractor))
 
 (defthm-flag-wrap-term-with-output-extractor
   (defthm pseudo-termp-of-wrap-term-with-output-extractor
     (implies (and (simple-output-indicatorp output-indicator)
-                  (class-table-alistp class-table-alist)
+                  (class-alistp class-alist)
                   (pseudo-termp initial-locals-term)
                   (pseudo-termp state-term))
-             (pseudo-termp (wrap-term-with-output-extractor output-indicator initial-locals-term state-term class-table-alist)))
+             (pseudo-termp (wrap-term-with-output-extractor output-indicator initial-locals-term state-term class-alist)))
     :flag wrap-term-with-output-extractor)
   (defthm pseudo-termp-of-wrap-term-with-output-extractors
     (implies (and (simple-output-indicatorp-lst output-indicators)
-                  (class-table-alistp class-table-alist)
+                  (class-alistp class-alist)
                   (pseudo-termp initial-locals-term)
                   (pseudo-termp state-term))
-             (pseudo-termp (wrap-term-with-output-extractors output-indicators initial-locals-term state-term class-table-alist)))
+             (pseudo-termp (wrap-term-with-output-extractors output-indicators initial-locals-term state-term class-alist)))
     :flag wrap-term-with-output-extractors)
   :hints (("Goal" :in-theory (enable wrap-term-with-output-extractor
                                      wrap-term-with-output-extractors
@@ -255,6 +262,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+;; Desugars OUTPUT-INDICATOR to a simple-output-indicator.
 ;; Handles an output-indicator that is :rv  May throw an error (and logically return nil).
 (defund desugar-output-indicator (output-indicator return-type)
   (declare (xargs :guard (and (output-indicatorp output-indicator)
@@ -272,19 +280,21 @@
            (simple-output-indicatorp (desugar-output-indicator output-indicator return-type)))
   :hints (("Goal" :in-theory (enable desugar-output-indicator))))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ;; Returns a term to wrap around a dag to extract the output.  In the result,
 ;; the special symbol 'replace-me should be replaced with the DAG.
 (defund output-extraction-term (output-indicator
                                 initial-locals-term
                                 return-type ; used when output-indicator is :rv
-                                class-table-alist)
+                                class-alist)
   (declare (xargs :guard (and (output-indicatorp output-indicator)
                               (pseudo-termp initial-locals-term)
                               (or (eq :void return-type)
                                   (jvm::typep return-type))
-                              (class-table-alistp class-table-alist))
+                              (class-alistp class-alist))
                   :guard-hints (("Goal" :in-theory (enable output-indicator-for-return-type))))) ; todo
   (let ((simple-output-indicator (desugar-output-indicator output-indicator return-type)))
     (if (not simple-output-indicator)
         (er hard? 'output-extraction-term "Failed to resolve output indicator.")
-      (wrap-term-with-output-extractor simple-output-indicator initial-locals-term 'replace-me class-table-alist))))
+      (wrap-term-with-output-extractor simple-output-indicator initial-locals-term 'replace-me class-alist))))
