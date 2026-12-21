@@ -737,7 +737,12 @@
      (see @(see lexer-maximal-munch)),
      since the specification includes maximal munch,
      which they do not check.
-     For the parser, the comparison is on whether an input is accepted:
-     whether our tree groups the tokens as rustc's tree does
-     is for a comparison with rustc's abstract syntax trees,
-     which is to come.")))
+     For the parser, the comparison is on whether an input is accepted.
+     Whether our tree groups the tokens as rustc's tree does
+     is compared with rustc's own trees:
+     on the inputs that both parsers accept, and on whole source files,
+     our trees, mapped to the shape of the tree of each version
+     (see @(see rustc-abstract-syntax-mapping)
+     and @(see rustc100-abstract-syntax-mapping)),
+     are compared with the trees that rustc writes,
+     modulo node information.")))
