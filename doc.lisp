@@ -108738,6 +108738,9 @@ Changes at the System Level
   must now be from at least 2016.  Thanks to Grant Jurgensen for
   bringing those issues to our attention.
 
+  (SBCL on Intel-based Macs only) Modified control-stack size for
+  [30m[47msaved_acl2[0m[0m to accommodate SBCL 2.6.11 and possibly other versions.
+
 
 EMACS Support
 
@@ -136720,14 +136723,21 @@ Further information
    7. Untar the file in a directory of your choice, which will create a
       subdirectory with a name like [30m[47msbcl-2.3.9[0m[0m.
 
-   8. Change to that subdirectory, and compile SBCL via:
+   8. Change to that subdirectory, and compile SBCL as follows (but see
+      just below for exceptions); this prints a lot of stuff on the
+      screen, and should succeed.
 
           sh make.sh --without-immobile-space --without-immobile-code --without-compact-instance-header
 
-      You might also need option [30m[47m--with-sb-thread[0m[0m; this has been necessary
-      on a machine running FreeBSD.  These options prevent certain
-      possible errors.  The compilation process prints a lot of stuff
-      on the screen, and should succeed.
+      Exceptions:
+
+        * You might also need option [30m[47m--with-sb-thread[0m[0m.  This has been necessary
+          on a machine running FreeBSD.
+
+        * On an Intel-based Mac, you will probably need the following variant
+          of the command above.
+
+              (export LINKFLAGS=\"-Wl,-stack_size,0x4000000\" ; sh make.sh --without-immobile-space --without-immobile-code --without-compact-instance-header)
 
    9. The final part of the screen output will suggest to run the tests,
       via:
@@ -136805,13 +136815,20 @@ Further information
 
    4. Change to the new directory and build SBCL with options appropriate
       for ACL2, as follows (again, replacing ``[30m[47m2.2.10[0m[0m'' as
-      appropriate).
+      appropriate).  NOTE: See below for exceptions.
 
           cd sbcl-2.2.10
           sh make.sh --without-immobile-space --without-immobile-code --without-compact-instance-header
 
-      You might also need option [30m[47m--with-sb-thread[0m[0m; this has been necessary
-      on a machine running FreeBSD.
+        EXCEPTIONS:
+
+        * You might also need option [30m[47m--with-sb-thread[0m[0m; this has been necessary
+          on a machine running FreeBSD.
+
+        * On an Intel-based Mac, you will probably need the following variant
+          of the command above.
+
+              (export LINKFLAGS=\"-Wl,-stack_size,0x4000000\" ; sh make.sh --without-immobile-space --without-immobile-code --without-compact-instance-header)
 
    5. Create a script file in a directory that is on your path (or, if you
       are updating your sbcl, just replace your current sbcl script;
