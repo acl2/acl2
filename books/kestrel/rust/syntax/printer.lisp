@@ -38,7 +38,8 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "A text is a print of a crate, in an edition,
+    "A text is a print of a crate,
+     in an edition and a version of Rust (see @(see rust::versions)),
      when the crate is grammatical,
      has no lifetime or label whose name is reserved in the edition,
      and has token trees that glue to those of the text
@@ -61,8 +62,19 @@
      and each text is a print of its own crate and not of the other.")
    (xdoc::p
     "A text parses to a crate when the parser,
-     applied to the text in the edition, returns that crate
-     but for the node information (see @(tsee parses-to-crate-p)).")
+     applied to the text in the edition and the version,
+     returns that crate
+     but for the node information (see @(tsee parses-to-crate-p)).
+     The functions that parse a source unit also reject the constructs
+     that the version, in the edition, does not allow
+     (see @(see version-restrictions)).
+     That check is not in @(tsee print-of-crate-p),
+     as it looks at the spans of the crate
+     (see @(tsee impl-lifetime-restricted)),
+     which are those of the text only in the crate
+     that the parser returns.
+     A crate that has such a construct has a print,
+     which does not parse to it.")
    (xdoc::p
     "The printers of this book return a text
      only after checking it in both ways:
@@ -108,13 +120,15 @@
 
 (define print-of-crate-p ((text nat-listp)
                           (crate cratep)
-                          (edition rust::editionp))
+                          (edition rust::editionp)
+                          (version rust::versionp))
   :returns (yes/no booleanp)
-  :short "Check if a text is a print of a crate, in an edition."
+  :short "Check if a text is a print of a crate,
+          in an edition and a version."
   :long
   (xdoc::topstring
    (xdoc::p
-    "The text has token trees in the edition
+    "The text has token trees in the edition and the version
      (see @(tsee text-token-trees));
      the crate is grammatical (see @(tsee crate-grammaticalp));
      it has no lifetime or label whose name is reserved in the edition
@@ -125,7 +139,7 @@
    (xdoc::p
     "The node information of the crate has no part in this,
      but for the spans of the tokens that it holds, which gluing ignores."))
-  (b* ((trees (text-token-trees text edition)))
+  (b* ((trees (text-token-trees text edition version)))
     (and (not (reserrp trees))
          (crate-grammaticalp crate)
          (not (consp (crate-reserved-lifetimes crate edition)))
@@ -133,9 +147,11 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define parse-text ((text nat-listp) (edition rust::editionp))
+(define parse-text ((text nat-listp)
+                    (edition rust::editionp)
+                    (version rust::versionp))
   :returns (parsed parsed-unit-resultp)
-  :short "Parse a text, in an edition."
+  :short "Parse a text, in an edition and a version."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -147,22 +163,24 @@
      The source unit of the result has the empty label."))
   (parse-source-text (make-source-text :text text :bom nil :crs nil)
                      edition
+                     version
                      ""))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define parses-to-crate-p ((text nat-listp)
                            (crate cratep)
-                           (edition rust::editionp))
+                           (edition rust::editionp)
+                           (version rust::versionp))
   :returns (yes/no booleanp)
-  :short "Check if a text parses to a crate, in an edition."
+  :short "Check if a text parses to a crate, in an edition and a version."
   :long
   (xdoc::topstring
    (xdoc::p
     "The parser returns a crate of the text (see @(tsee parse-text)),
      which is the given one but for the node information:
      the two have the same erasure (see @(see abstract-syntax-erasure))."))
-  (b* ((parsed (parse-text text edition)))
+  (b* ((parsed (parse-text text edition version)))
     (and (not (reserrp parsed))
          (equal (crate-erase-info (parsed-unit->crate parsed))
                 (crate-erase-info crate)))))
@@ -171,9 +189,11 @@
 
 ; Printing a crate alone.
 
-(define print-crate ((crate cratep) (edition rust::editionp))
+(define print-crate ((crate cratep)
+                     (edition rust::editionp)
+                     (version rust::versionp))
   :returns (text acl2::nat-list-resultp)
-  :short "Print a crate, in an edition."
+  :short "Print a crate, in an edition and a version."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -190,7 +210,11 @@
      it has a lifetime or a label, which the error holds,
      whose name is reserved in the edition;
      it has a token, which the error holds, that is not printable
-     in the edition (see @(tsee token-printable-p));
+     in the edition and the version (see @(tsee token-printable-p));
+     the text does not parse, with the syntax error of the parser,
+     as when the crate has a construct
+     that the version, in the edition, does not allow
+     (see @(see version-restrictions));
      or one of the two checks fails for another reason.")
    (xdoc::p
     "So the crate is used only through its erasure:
@@ -199,8 +223,8 @@
   (b* ((erased (crate-erase-info crate))
        (trees (crate-plain-token-trees erased))
        (text (token-tree-list-plain-print trees))
-       ((when (and (print-of-crate-p text erased edition)
-                   (parses-to-crate-p text crate edition)))
+       ((when (and (print-of-crate-p text erased edition version)
+                   (parses-to-crate-p text crate edition version)))
         text)
        ((unless (crate-grammaticalp erased))
         (reserrf (list :not-grammatical)))
@@ -210,22 +234,27 @@
        ((mv foundp token)
         (first-unprintable-token
          (token+span-list->token-list (token-tree-list->tokens trees))
-         edition))
+         edition
+         version))
        ((when foundp)
         (reserrf (list :unprintable-token token)))
-       ((unless (print-of-crate-p text erased edition))
-        (reserrf (list :plain-print-is-not-a-print))))
+       ((unless (print-of-crate-p text erased edition version))
+        (reserrf (list :plain-print-is-not-a-print)))
+       (parsed (parse-text text edition version))
+       ((when (reserrp parsed))
+        (reserrf (list :plain-print-does-not-parse
+                       (error->syntax-error parsed)))))
     (reserrf (list :plain-print-parses-to-another-crate)))
 
   ///
 
   (defret parses-to-crate-p-of-print-crate
     (implies (not (reserrp text))
-             (parses-to-crate-p text crate edition)))
+             (parses-to-crate-p text crate edition version)))
 
   (defret print-of-crate-p-of-print-crate
     (implies (not (reserrp text))
-             (print-of-crate-p text (crate-erase-info crate) edition)))
+             (print-of-crate-p text (crate-erase-info crate) edition version)))
 
   (std::defretd print-crate-when-not-error
     (implies (not (reserrp text))
@@ -236,8 +265,8 @@
   (defruled print-crate-when-same-erasure
     (implies (equal (crate-erase-info crate1)
                     (crate-erase-info crate))
-             (equal (print-crate crate1 edition)
-                    (print-crate crate edition)))
+             (equal (print-crate crate1 edition version)
+                    (print-crate crate edition version)))
     :enable parses-to-crate-p))
 
 ;;;;;;;;;;;;;;;;;;;;
@@ -254,19 +283,22 @@
      the text parses, and the crate of the result,
      which is the first one but for the node information,
      is printed as that text."))
-  (b* ((text (print-crate crate edition))
-       (parsed (parse-text text edition)))
+  (b* ((text (print-crate crate edition version))
+       (parsed (parse-text text edition version)))
     (implies (not (reserrp text))
              (and (not (reserrp parsed))
                   (equal (crate-erase-info (parsed-unit->crate parsed))
                          (crate-erase-info crate))
-                  (equal (print-crate (parsed-unit->crate parsed) edition)
+                  (equal (print-crate (parsed-unit->crate parsed)
+                                      edition
+                                      version)
                          text))))
   :use (parses-to-crate-p-of-print-crate
         (:instance print-crate-when-same-erasure
                    (crate1 (parsed-unit->crate
-                            (parse-text (print-crate crate edition)
-                                        edition)))))
+                            (parse-text (print-crate crate edition version)
+                                        edition
+                                        version)))))
   :enable parses-to-crate-p
   :disable parses-to-crate-p-of-print-crate)
 
@@ -281,8 +313,7 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "The text is that of the source unit,
-     and the edition is that of the source unit
+    "The text, the edition, and the version are those of the source unit
      (see @(tsee print-of-crate-p) and @(tsee parses-to-crate-p)).
      The text is lexed again:
      the lexemes of the source unit are not relied on.")
@@ -296,9 +327,10 @@
      It does not hold if the crate was changed otherwise."))
   (b* (((parsed-unit parsed))
        (text (source-unit-text parsed.unit))
-       (edition (source-unit->edition parsed.unit)))
-    (and (print-of-crate-p text parsed.crate edition)
-         (parses-to-crate-p text parsed.crate edition))))
+       (edition (source-unit->edition parsed.unit))
+       (version (source-unit->version parsed.unit)))
+    (and (print-of-crate-p text parsed.crate edition version)
+         (parses-to-crate-p text parsed.crate edition version))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -312,13 +344,16 @@
      and parses to it (see @(tsee parsed-unit-text-is-print-p)),
      the result is that text.
      Otherwise the crate is printed alone,
-     in the edition of the source unit (see @(tsee print-crate)).")
+     in the edition and the version of the source unit
+     (see @(tsee print-crate)).")
    (xdoc::p
     "Either way, a text that is returned parses to the crate."))
   (b* (((parsed-unit parsed))
        ((when (parsed-unit-text-is-print-p parsed))
         (source-unit-text parsed.unit)))
-    (print-crate parsed.crate (source-unit->edition parsed.unit)))
+    (print-crate parsed.crate
+                 (source-unit->edition parsed.unit)
+                 (source-unit->version parsed.unit)))
 
   ///
 
@@ -327,6 +362,8 @@
              (parses-to-crate-p text
                                 (parsed-unit->crate parsed)
                                 (source-unit->edition
+                                 (parsed-unit->unit parsed))
+                                (source-unit->version
                                  (parsed-unit->unit parsed))))
     :hints (("Goal" :in-theory (enable parsed-unit-text-is-print-p)))))
 
@@ -338,8 +375,8 @@
 ; that the source text records.
 
 (defruledl parse-text-of-source-text->text
-  (b* ((parsed (parse-source-text source edition label))
-       (parsed0 (parse-text (source-text->text source) edition)))
+  (b* ((parsed (parse-source-text source edition version label))
+       (parsed0 (parse-text (source-text->text source) edition version)))
     (implies (not (reserrp parsed))
              (and (not (reserrp parsed0))
                   (equal (parsed-unit->crate parsed0)
@@ -354,10 +391,20 @@
            not-reserrp-when-parsed-unitp))
 
 (defruledl source-unit->edition-of-parse-source-text
-  (b* ((parsed (parse-source-text source edition label)))
+  (b* ((parsed (parse-source-text source edition version label)))
     (implies (not (reserrp parsed))
              (equal (source-unit->edition (parsed-unit->unit parsed))
                     (rust::edition-fix edition))))
+  :enable (parse-source-text
+           source-unit-from-source-text
+           not-reserrp-when-source-unitp
+           not-reserrp-when-parsed-unitp))
+
+(defruledl source-unit->version-of-parse-source-text
+  (b* ((parsed (parse-source-text source edition version label)))
+    (implies (not (reserrp parsed))
+             (equal (source-unit->version (parsed-unit->unit parsed))
+                    (rust::version-fix version))))
   :enable (parse-source-text
            source-unit-from-source-text
            not-reserrp-when-source-unitp
@@ -368,16 +415,18 @@
   :short "The text of a parsed source unit that the parser returns
           parses to its crate:
           what remains to check is that it is a print of the crate."
-  (b* ((parsed (parse-source-text source edition label)))
+  (b* ((parsed (parse-source-text source edition version label)))
     (implies (not (reserrp parsed))
              (equal (parsed-unit-text-is-print-p parsed)
                     (print-of-crate-p (source-text->text source)
                                       (parsed-unit->crate parsed)
-                                      edition))))
+                                      edition
+                                      version))))
   :enable (parsed-unit-text-is-print-p
            parses-to-crate-p
            source-unit-text
-           source-unit->edition-of-parse-source-text)
+           source-unit->edition-of-parse-source-text
+           source-unit->version-of-parse-source-text)
   :use parse-text-of-source-text->text)
 
 (defrule print-parsed-unit-of-parse-source-text
@@ -393,11 +442,12 @@
      which the soundness of the parser says of every text that parses.
      The other check is not a hypothesis:
      the text parses to the crate that it was parsed to."))
-  (b* ((parsed (parse-source-text source edition label)))
+  (b* ((parsed (parse-source-text source edition version label)))
     (implies (and (not (reserrp parsed))
                   (print-of-crate-p (source-text->text source)
                                     (parsed-unit->crate parsed)
-                                    edition))
+                                    edition
+                                    version))
              (equal (print-parsed-unit parsed)
                     (source-text->text source))))
   :enable (print-parsed-unit
@@ -480,12 +530,13 @@
      The bytes that come back are all those of the file:
      its whitespace and its comments,
      its byte order mark and its carriage returns."))
-  (b* ((parsed (parse-bytes bytes edition label)))
+  (b* ((parsed (parse-bytes bytes edition version label)))
     (implies (and (not (reserrp parsed))
                   (print-of-crate-p (source-text->text
                                      (source-text-from-bytes bytes))
                                     (parsed-unit->crate parsed)
-                                    edition))
+                                    edition
+                                    version))
              (equal (print-parsed-unit-to-bytes parsed)
                     (byte-list-fix bytes))))
   :enable (print-parsed-unit-to-bytes
@@ -495,9 +546,12 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define print-crate-to-bytes ((crate cratep) (edition rust::editionp))
+(define print-crate-to-bytes ((crate cratep)
+                              (edition rust::editionp)
+                              (version rust::versionp))
   :returns (bytes byte-list-resultp)
-  :short "Print a crate, in an edition, as the bytes of a file."
+  :short "Print a crate, in an edition and a version,
+          as the bytes of a file."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -505,7 +559,7 @@
      and the result is the bytes of a file that has that text
      (see @(tsee text-to-file-bytes)).
      The text has no line feed after its last token."))
-  (b* ((text (print-crate crate edition))
+  (b* ((text (print-crate crate edition version))
        ((when (reserrp text)) (reserrf-push text)))
     (text-to-file-bytes text)))
 
@@ -565,10 +619,11 @@
 
 (define print-crate-to-file ((crate cratep)
                              (edition rust::editionp)
+                             (version rust::versionp)
                              (path stringp)
                              state)
   :returns (mv (error fty::reserr-optionp) state)
-  :short "Print a crate, in an edition, to a file."
+  :short "Print a crate, in an edition and a version, to a file."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -576,6 +631,6 @@
      are written to the file (see @(tsee write-file-bytes)).
      The result is @('nil'), or an error
      if the crate is not printed or the file cannot be written."))
-  (b* ((bytes (print-crate-to-bytes crate edition))
+  (b* ((bytes (print-crate-to-bytes crate edition version))
        ((when (reserrp bytes)) (mv (reserrf-push bytes) state)))
     (write-file-bytes bytes path state)))

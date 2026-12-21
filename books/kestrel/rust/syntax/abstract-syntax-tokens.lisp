@@ -786,17 +786,7 @@
      (append (attribute-list-token-trees x.attrs)
              (loop-label-token-trees x.label)
              (kw "while")
-             (expression-token-trees x.condition)
-             (block-expression-token-trees x.block))
-     :predicate-pattern-loop-expression
-     (append (attribute-list-token-trees x.attrs)
-             (loop-label-token-trees x.label)
-             (kw "while")
-             (attribute-list-token-trees x.let-attrs)
-             (kw "let")
-             (pattern-token-trees x.pattern)
-             (punct "=")
-             (expression-token-trees x.scrutinee)
+             (conditions-token-trees x.conditions)
              (block-expression-token-trees x.block))
      :iterator-loop-expression
      (append (attribute-list-token-trees x.attrs)
@@ -814,19 +804,7 @@
      :if-expression
      (append (attribute-list-token-trees x.attrs)
              (kw "if")
-             (expression-token-trees x.condition)
-             (block-expression-token-trees x.block)
-             (if x.else
-                 (append (kw "else") (expression-option-token-trees x.else))
-               nil))
-     :if-let-expression
-     (append (attribute-list-token-trees x.attrs)
-             (kw "if")
-             (attribute-list-token-trees x.let-attrs)
-             (kw "let")
-             (pattern-token-trees x.pattern)
-             (punct "=")
-             (expression-token-trees x.scrutinee)
+             (conditions-token-trees x.conditions)
              (block-expression-token-trees x.block)
              (if x.else
                  (append (kw "else") (expression-option-token-trees x.else))
@@ -934,7 +912,7 @@
       (append (attribute-list-token-trees x.attrs)
               (pattern-token-trees x.pattern)
               (if x.guard
-                  (append (kw "if") (expression-option-token-trees x.guard))
+                  (append (kw "if") (conditions-option-token-trees x.guard))
                 nil)
               (punct "=>")
               (expression-token-trees x.body)
@@ -949,6 +927,48 @@
       (append (match-arm-token-trees (car x))
               (match-arm-list-token-trees (cdr x))))
     :measure (match-arm-list-count x))
+
+  (define conditions-token-trees ((x conditionsp))
+    :returns (trees marked-token-tree-listp)
+    :short "Token trees of conditions."
+    (conditions-case
+     x
+     :expression (expression-token-trees x.expression)
+     :let-chain (let-chain-condition-list-token-trees x.conditions))
+    :measure (conditions-count x))
+
+  (define conditions-option-token-trees ((x conditions-optionp))
+    :returns (trees marked-token-tree-listp)
+    :short "Token trees of optional conditions."
+    (conditions-option-case x
+                            :some (conditions-token-trees x.val)
+                            :none nil)
+    :measure (conditions-option-count x))
+
+  (define let-chain-condition-token-trees ((x let-chain-conditionp))
+    :returns (trees marked-token-tree-listp)
+    :short "Token trees of a condition of a let chain."
+    (let-chain-condition-case
+     x
+     :expression (expression-token-trees x.expression)
+     :let (append (attribute-list-token-trees x.attrs)
+                  (kw "let")
+                  (pattern-token-trees x.pattern)
+                  (punct "=")
+                  (expression-token-trees x.scrutinee)))
+    :measure (let-chain-condition-count x))
+
+  (define let-chain-condition-list-token-trees
+    ((x let-chain-condition-listp))
+    :returns (trees marked-token-tree-listp)
+    :short "Token trees of conditions of a let chain
+            separated by @('&&')."
+    (cond ((endp x) nil)
+          ((endp (cdr x)) (let-chain-condition-token-trees (car x)))
+          (t (append (let-chain-condition-token-trees (car x))
+                     (punct "&&")
+                     (let-chain-condition-list-token-trees (cdr x)))))
+    :measure (let-chain-condition-list-count x))
 
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
   ;; Blocks and statements.
@@ -2143,6 +2163,8 @@
   struct-expr-field struct-expr-field-list
   closure-param closure-param-list
   match-arm match-arm-list
+  conditions conditions-option
+  let-chain-condition let-chain-condition-list
   block-expression block-expression-option
   statement statement-list
   item item-list

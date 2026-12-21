@@ -9,7 +9,7 @@
 
 """Run the inputs of the parser tests through rustc, in an item under #[cfg(any())].
 
-usage: run_rustc_parse.py TESTS OUT [--edition 2021|2024] [--jobs N]
+usage: run_rustc_parse.py TESTS OUT [--toolchain T] [--edition 2021|2024] [--jobs N]
 
 TESTS is a JSON file holding a list of {"id": str, "place": str,
 "text": str}, as gen_parse_tests.py writes them, or a directory of such
@@ -27,8 +27,9 @@ errors are those of its parser, and those of the check of unstable
 features that rustc makes on all the code that it parsed.  A line feed
 after the input ends a line comment at its end.
 
-The compiler is the one that `rustup which --toolchain TOOLCHAIN rustc`
-names, unless the environment variable RUSTC gives a path.
+The compiler is the one that `rustup which --toolchain T rustc` names,
+with T the toolchain of --toolchain (by default TOOLCHAIN, 1.87.0),
+unless the environment variable RUSTC gives a path.
 """
 import argparse, json, os, subprocess, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -52,10 +53,10 @@ PROBES = {
 }
 
 
-def find_rustc():
+def find_rustc(toolchain=TOOLCHAIN):
     if os.environ.get('RUSTC'):
         return os.environ['RUSTC']
-    return subprocess.run(['rustup', 'which', '--toolchain', TOOLCHAIN, 'rustc'],
+    return subprocess.run(['rustup', 'which', '--toolchain', toolchain, 'rustc'],
                           capture_output=True, text=True, check=True).stdout.strip()
 
 
@@ -108,10 +109,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('tests')
     ap.add_argument('out')
+    ap.add_argument('--toolchain', default=TOOLCHAIN)
     ap.add_argument('--edition', default='2021', choices=['2021', '2024'])
     ap.add_argument('--jobs', type=int, default=4)
     a = ap.parse_args()
-    rustc = find_rustc()
+    rustc = find_rustc(a.toolchain)
     if os.path.isdir(a.tests):
         os.makedirs(a.out, exist_ok=True)
         for fn in sorted(os.listdir(a.tests)):

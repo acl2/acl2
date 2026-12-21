@@ -339,6 +339,23 @@
   :ok match-arm-list
   :pred match-arm-list-resultp)
 
+(fty::defresult conditions-result
+  :short "Fixtype of errors and conditions."
+  :ok conditions
+  :pred conditions-resultp
+  :prepwork ((local (in-theory (enable conditions-kind)))))
+
+(fty::defresult let-chain-condition-result
+  :short "Fixtype of errors and conditions of let chains."
+  :ok let-chain-condition
+  :pred let-chain-condition-resultp
+  :prepwork ((local (in-theory (enable let-chain-condition-kind)))))
+
+(fty::defresult let-chain-condition-list-result
+  :short "Fixtype of errors and lists of conditions of let chains."
+  :ok let-chain-condition-list
+  :pred let-chain-condition-list-resultp)
+
 (fty::defresult statement-result
   :short "Fixtype of errors and statements."
   :ok statement
@@ -517,6 +534,9 @@
                           struct-pattern-field-listp-when-result-not-error
                           match-armp-when-result-not-error
                           match-arm-listp-when-result-not-error
+                          conditionsp-when-result-not-error
+                          let-chain-conditionp-when-result-not-error
+                          let-chain-condition-listp-when-result-not-error
                           statementp-when-result-not-error
                           statement-listp-when-result-not-error
                           itemp-when-result-not-error
@@ -590,9 +610,14 @@
      The contents of a delimited group are parsed
      from the trees of the group, which must all be used.")
    (xdoc::p
-    "The parser follows the rules of the Reference at 1.87.0
+    "The parser follows the rules of the Reference at 1.87.0,
+     with the conditions of 1.100.0 (see @(see abstract-syntax-trees)),
      and, where they leave a choice open,
-     the parser of rustc 1.87.0.
+     the parsers of rustc 1.87.0 and 1.100.0:
+     it reads what either one reads,
+     without the syntax of unstable features,
+     and the entry points reject what the version does not allow
+     (see @(see version-restrictions)).
      It is written family by family:
      at this time it covers
      paths, generic arguments and parameters, types, trait bounds,
@@ -1990,9 +2015,6 @@
      :predicate-loop-expression
      (change-predicate-loop-expression
       x :info info :attrs (append attrs x.attrs))
-     :predicate-pattern-loop-expression
-     (change-predicate-pattern-loop-expression
-      x :info info :attrs (append attrs x.attrs))
      :iterator-loop-expression
      (change-iterator-loop-expression
       x :info info :attrs (append attrs x.attrs))
@@ -2001,9 +2023,6 @@
       x :info info :attrs (append attrs x.attrs))
      :if-expression
      (change-if-expression
-      x :info info :attrs (append attrs x.attrs))
-     :if-let-expression
-     (change-if-let-expression
       x :info info :attrs (append attrs x.attrs))
      :match-expression
      (change-match-expression
@@ -2995,13 +3014,14 @@
        an async block, an unsafe block, or a const block;
        a return expression, a break expression, or a continue expression;
        @('_');
-       an if or if let expression (see @(tsee parse-if-expression));
+       an if expression (see @(tsee parse-if-expression));
        a loop (see @(tsee parse-loop-expression));
        a loop or a block with a label
        (see @(tsee parse-labeled-expression));
        or a match expression (see @(tsee parse-match-expression)).
-       rustc 1.87.0 reads @('let') here only as the whole condition
-       of @('if') and @('while'), which those functions parse,
+       rustc reads @('let') here only as a condition
+       of @('if'), of @('while'), or of a guard,
+       which @(tsee parse-conditions) parses,
        and rejects it elsewhere.")
      (xdoc::p
       "A path followed by a group in braces
@@ -3279,7 +3299,7 @@
          ((when (next-keyword-p "match" trees))
           (parse-match-expression trees))
          ((when (next-keyword-p "let" trees))
-          (mv (parser-error "expression (let is only the whole condition of if and while)"
+          (mv (parser-error "expression (let is only a condition of if, of while, or of a guard)"
                             trees)
               (irr-span)
               trees)))
@@ -3708,73 +3728,199 @@
     :returns (mv (expr expression-resultp)
                  (span spanp)
                  (rest token-tree-listp))
-    :short "Parse an if or if let expression."
+    :short "Parse an if expression."
     :long
     (xdoc::topstring
      (xdoc::p
       "This is rustc's @('parse_expr_if'):
-       @('if'), the condition with its outer attributes,
-       and what @(tsee parse-if-tail) parses.
-       The condition is @('let') and what @(tsee parse-let-condition) parses,
-       which makes an if let expression,
-       or an expression in an operand position without a bound,
-       with the restrictions of a condition
-       (see @(tsee condition-restrictions)),
-       followed by a block."))
+       @('if'), the conditions (see @(tsee parse-conditions)),
+       and what @(tsee parse-if-tail) parses."))
     :measure (two-nats-measure (parser-size trees) 0)
     (b* ((trees (token-tree-list-fix trees))
          (start (first-span trees))
          ((unless (next-keyword-p "if" trees))
           (mv (parser-error "if" trees) (irr-span) trees))
-         (rest (cdr trees))
-         ((mv attrs rest1) (parse-outer-attributes rest))
-         ((when (reserrp attrs)) (mv attrs (irr-span) trees))
+         ((mv conditions rest1)
+          (parse-conditions (condition-restrictions) (cdr trees)))
+         ((when (reserrp conditions)) (mv conditions (irr-span) trees))
          ((unless (mbt (< (parser-size rest1) (parser-size trees))))
           (mv (reserrf :impossible) (irr-span) trees))
-         ((when (next-keyword-p "let" rest1))
-          (b* (((mv pattern scrutinee rest2) (parse-let-condition (cdr rest1)))
-               ((when (reserrp pattern)) (mv pattern (irr-span) trees))
-               ((unless (mbt (< (parser-size rest2) (parser-size trees))))
-                (mv (reserrf :impossible) (irr-span) trees))
-               ((mv block else tail-span rest3) (parse-if-tail rest2))
-               ((when (reserrp block)) (mv block (irr-span) trees))
-               (span (span-join start tail-span)))
-            (mv (make-if-let-expression :info (make-node-info :span span)
-                                        :attrs nil
-                                        :let-attrs attrs
-                                        :pattern pattern
-                                        :scrutinee scrutinee
-                                        :block block
-                                        :else else)
-                span
-                rest3)))
-         ((mv condition & rest2) (parse-expression-assoc 0
-                                                         (condition-restrictions)
-                                                         attrs
-                                                         (first-span rest1)
-                                                         rest1))
-         ((when (reserrp condition)) (mv condition (irr-span) trees))
-         ((unless (mbt (< (parser-size rest2) (parser-size trees))))
-          (mv (reserrf :impossible) (irr-span) trees))
-         ((unless (next-group-p (delim-brace) rest2))
-          (mv (parser-error "block after the condition" rest2) (irr-span) trees))
-         ((mv block else tail-span rest3) (parse-if-tail rest2))
+         ((unless (next-group-p (delim-brace) rest1))
+          (mv (parser-error "block after the condition" rest1) (irr-span) trees))
+         ((mv block else tail-span rest2) (parse-if-tail rest1))
          ((when (reserrp block)) (mv block (irr-span) trees))
          (span (span-join start tail-span)))
       (mv (make-if-expression :info (make-node-info :span span)
                               :attrs nil
-                              :condition condition
+                              :conditions conditions
                               :block block
                               :else else)
           span
-          rest3)))
+          rest2)))
+
+  (define parse-conditions ((res expression-restrictionsp)
+                            (trees token-tree-listp))
+    :returns (mv (conditions conditions-resultp)
+                 (rest token-tree-listp))
+    :short "Parse conditions, in a place with some restrictions."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "These are the conditions of @('if') and @('while'),
+       with the restrictions of @(tsee condition-restrictions),
+       and of a guard,
+       with the restrictions of @(tsee guard-restrictions).
+       rustc's parser reads them as one expression
+       (@('parse_expr_cond') and @('parse_match_guard_condition')),
+       in which a @('let') is an operand.
+       Here they are conditions separated by @('&&'),
+       each a @('let') or an expression
+       in an operand position whose bound is 6,
+       one more than the precedence of @('&&')
+       (see @(tsee parse-let-chain-condition)).
+       If one of them is a @('let'), they are a let chain.
+       If none is, they are the operands of expressions of @('&&'),
+       associated to the left,
+       and the expression of the first @('&&')s
+       is the left operand of what follows,
+       in an operand position without a bound,
+       which is how rustc's precedence climbing reads them.
+       So @('a && b || c') is an expression,
+       and @('let x = y && b || c') is not conditions:
+       rustc's parser reads @('||') with a @('let') as its operand,
+       which it rejects.
+       A first condition that is a range without a lower bound
+       is the whole expression,
+       as it ends the expression that rustc's parser reads
+       (see @(tsee parse-expression-assoc)):
+       in @('if ..a && b {}'), the conditions are one range,
+       and in @('if ..a .. b {}'), they are @('..a'),
+       which @('..') follows instead of a block.
+       The callers check the token after the conditions:
+       a block, after those of @('if') and @('while'),
+       and @('=>') after a guard."))
+    :measure (two-nats-measure (parser-size trees) 9)
+    (b* ((trees (token-tree-list-fix trees))
+         (res (expression-restrictions-fix res))
+         ((mv first first-span rest) (parse-let-chain-condition res trees))
+         ((when (reserrp first)) (mv first trees))
+         ((when (and (let-chain-condition-case first :expression)
+                     (prefix-range-expression-p
+                      (let-chain-condition-expression->expression first))))
+          (mv (conditions-expression
+               (let-chain-condition-expression->expression first))
+              rest))
+         ((unless (mbt (< (parser-size rest) (parser-size trees))))
+          (mv (reserrf :impossible) trees))
+         ((mv others acc acc-span rest1)
+          (parse-let-chain-rest res
+                                (let-chain-condition-case
+                                 first
+                                 :expression first.expression
+                                 :let nil)
+                                first-span
+                                rest))
+         ((when (reserrp others)) (mv others trees))
+         ((unless acc) (mv (conditions-let-chain (cons first others)) rest1))
+         ((unless (mbt (< (parser-size rest1) (parser-size trees))))
+          (mv (reserrf :impossible) trees))
+         ((mv expr & rest2) (parse-expression-assoc-rest 0
+                                                         res
+                                                         acc
+                                                         acc-span
+                                                         rest1))
+         ((when (reserrp expr)) (mv expr trees)))
+      (mv (conditions-expression expr) rest2)))
+
+  (define parse-let-chain-condition ((res expression-restrictionsp)
+                                     (trees token-tree-listp))
+    :returns (mv (condition let-chain-condition-resultp)
+                 (span spanp)
+                 (rest token-tree-listp))
+    :short "Parse a condition of a let chain, with its outer attributes,
+            in a place with some restrictions."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "It is @('let') and what @(tsee parse-let-condition) parses,
+       whose span starts at @('let'), after the attributes;
+       or an expression in an operand position whose bound is 6,
+       one more than the precedence of @('&&'),
+       with the restrictions of the place,
+       on which the attributes go.
+       The span is that of the condition."))
+    :measure (two-nats-measure (parser-size trees) 8)
+    (b* ((trees (token-tree-list-fix trees))
+         (res (expression-restrictions-fix res))
+         ((mv attrs rest) (parse-outer-attributes trees))
+         ((when (reserrp attrs)) (mv attrs (irr-span) trees))
+         ((unless (mbt (<= (parser-size rest) (parser-size trees))))
+          (mv (reserrf :impossible) (irr-span) trees))
+         ((when (next-keyword-p "let" rest))
+          (b* ((let-span (first-span rest))
+               ((mv pattern scrutinee scrutinee-span rest1)
+                (parse-let-condition res (cdr rest)))
+               ((when (reserrp pattern)) (mv pattern (irr-span) trees))
+               (span (span-join let-span scrutinee-span)))
+            (mv (make-let-chain-condition-let :info (make-node-info :span span)
+                                              :attrs attrs
+                                              :pattern pattern
+                                              :scrutinee scrutinee)
+                span
+                rest1)))
+         ((mv expr span rest1)
+          (parse-expression-assoc 6 res attrs (first-span rest) rest))
+         ((when (reserrp expr)) (mv expr (irr-span) trees)))
+      (mv (let-chain-condition-expression expr) span rest1)))
+
+  (define parse-let-chain-rest ((res expression-restrictionsp)
+                                (acc expression-optionp)
+                                (acc-span spanp)
+                                (trees token-tree-listp))
+    :returns (mv (conditions let-chain-condition-list-resultp)
+                 (expr expression-optionp)
+                 (span spanp)
+                 (rest token-tree-listp))
+    :short "Parse the conditions of a let chain after the first:
+            @('&&') and a condition, repeated."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "If none of the conditions before is a @('let'),
+       @('acc') is the expression of @('&&') whose operands they are,
+       associated to the left, and @('acc-span') is its span;
+       otherwise, @('acc') is @('nil').
+       The result has the expression of all of them in the same way,
+       or @('nil'), with its span."))
+    :measure (two-nats-measure (parser-size trees) 0)
+    (b* ((trees (token-tree-list-fix trees))
+         (res (expression-restrictions-fix res))
+         (acc (expression-option-fix acc))
+         (acc-span (span-fix acc-span))
+         ((unless (next-punct-p "&&" trees)) (mv nil acc acc-span trees))
+         ((mv condition span rest) (parse-let-chain-condition res (cdr trees)))
+         ((when (reserrp condition)) (mv condition nil (irr-span) trees))
+         ((unless (mbt (< (parser-size rest) (parser-size trees))))
+          (mv (reserrf :impossible) nil (irr-span) trees))
+         (acc-span1 (span-join acc-span span))
+         (acc1 (and acc
+                    (let-chain-condition-case condition :expression)
+                    (binary-expression
+                     "&&"
+                     acc
+                     (let-chain-condition-expression->expression condition)
+                     acc-span1)))
+         ((mv conditions expr expr-span rest1)
+          (parse-let-chain-rest res acc1 acc-span1 rest))
+         ((when (reserrp conditions)) (mv conditions nil (irr-span) trees)))
+      (mv (cons condition conditions) expr expr-span rest1)))
 
   (define parse-if-tail ((trees token-tree-listp))
     :returns (mv (block block-expression-resultp)
                  (else expression-optionp)
                  (span spanp)
                  (rest token-tree-listp))
-    :short "Parse the block of an if or if let expression,
+    :short "Parse the block of an if expression,
             and the optional @('else') and branch after it."
     :long
     (xdoc::topstring
@@ -3783,7 +3929,7 @@
        with @('parse_expr_else'):
        a block, without inner attributes, which rustc's parser rejects there;
        and optionally @('else') followed by
-       an if or if let expression,
+       an if expression,
        or by a block without inner attributes.
        rustc's parser rejects outer attributes before the block,
        and before the branch after @('else') [SC23].
@@ -3821,12 +3967,14 @@
           else-span
           rest2)))
 
-  (define parse-let-condition ((trees token-tree-listp))
+  (define parse-let-condition ((res expression-restrictionsp)
+                               (trees token-tree-listp))
     :returns (mv (pattern pattern-resultp)
                  (scrutinee expressionp)
+                 (span spanp)
                  (rest token-tree-listp))
-    :short "Parse the pattern and the scrutinee
-            of @('if let') or @('while let'), after @('let')."
+    :short "Parse the pattern and the scrutinee of a @('let') in conditions,
+            in a place with some restrictions, after @('let')."
     :long
     (xdoc::topstring
      (xdoc::p
@@ -3836,36 +3984,38 @@
        an expression with its outer attributes
        in an operand position whose bound is 6,
        one more than the precedence of @('&&'),
-       where a struct expression is not allowed.
-       A block follows the scrutinee:
-       at another token, rustc's parser reads on,
-       an operator of lower precedence with the @('let') as its left operand,
-       which it rejects,
-       or a chain of @('&&'), an unstable feature [SC23]."))
+       where a struct expression is allowed
+       only if the place allows one.
+       The span is that of the scrutinee."))
     :measure (two-nats-measure (parser-size trees) 7)
     (b* ((trees (token-tree-list-fix trees))
+         (res (expression-restrictions-fix res))
          ((mv pattern & rest) (parse-pattern trees))
-         ((when (reserrp pattern)) (mv pattern (irr-expression) trees))
+         ((when (reserrp pattern))
+          (mv pattern (irr-expression) (irr-span) trees))
          ((unless (next-punct-p "=" rest))
-          (mv (parser-error "=" rest) (irr-expression) trees))
+          (mv (parser-error "=" rest) (irr-expression) (irr-span) trees))
          ((unless (mbt (< (parser-size rest) (parser-size trees))))
-          (mv (reserrf :impossible) (irr-expression) trees))
+          (mv (reserrf :impossible) (irr-expression) (irr-span) trees))
          (rest1 (cdr rest))
          ((mv attrs rest2) (parse-outer-attributes rest1))
-         ((when (reserrp attrs)) (mv attrs (irr-expression) trees))
+         ((when (reserrp attrs))
+          (mv attrs (irr-expression) (irr-span) trees))
          ((unless (mbt (< (parser-size rest2) (parser-size trees))))
-          (mv (reserrf :impossible) (irr-expression) trees))
-         ((mv scrutinee & rest3) (parse-expression-assoc 6
-                                                         (no-struct-restrictions)
-                                                         attrs
-                                                         (first-span rest2)
-                                                         rest2))
-         ((when (reserrp scrutinee)) (mv scrutinee (irr-expression) trees))
-         ((unless (next-group-p (delim-brace) rest3))
-          (mv (parser-error "block after the scrutinee" rest3)
-              (irr-expression)
-              trees)))
-      (mv pattern scrutinee rest3)))
+          (mv (reserrf :impossible) (irr-expression) (irr-span) trees))
+         ((mv scrutinee scrutinee-span rest3)
+          (parse-expression-assoc 6
+                                  (make-expression-restrictions
+                                   :no-struct (expression-restrictions->no-struct
+                                               res)
+                                   :statement nil
+                                   :allow-let nil)
+                                  attrs
+                                  (first-span rest2)
+                                  rest2))
+         ((when (reserrp scrutinee))
+          (mv scrutinee (irr-expression) (irr-span) trees)))
+      (mv pattern scrutinee scrutinee-span rest3)))
 
   (define parse-loop-expression ((label lifetime-optionp)
                                  (start spanp)
@@ -3882,7 +4032,8 @@
       "These are rustc's @('parse_expr_loop'), @('parse_expr_while'),
        and @('parse_expr_for').
        The body is a block, which may have inner attributes.
-       The condition of @('while') is as in @(tsee parse-if-expression).
+       The conditions of @('while') are as in @(tsee parse-if-expression)
+       (see @(tsee parse-conditions)).
        After @('for'), a pattern, which may have alternatives at the top,
        @('in'), and an expression in an operand position without a bound,
        where a struct expression is not allowed.
@@ -3907,53 +4058,25 @@
                 span
                 rest)))
          ((when (next-keyword-p "while" trees))
-          (b* ((rest (cdr trees))
-               ((mv attrs rest1) (parse-outer-attributes rest))
-               ((when (reserrp attrs)) (mv attrs (irr-span) trees))
+          (b* (((mv conditions rest1)
+                (parse-conditions (condition-restrictions) (cdr trees)))
+               ((when (reserrp conditions)) (mv conditions (irr-span) trees))
                ((unless (mbt (< (parser-size rest1) (parser-size trees))))
                 (mv (reserrf :impossible) (irr-span) trees))
-               ((when (next-keyword-p "let" rest1))
-                (b* (((mv pattern scrutinee rest2)
-                      (parse-let-condition (cdr rest1)))
-                     ((when (reserrp pattern)) (mv pattern (irr-span) trees))
-                     ((unless (mbt (< (parser-size rest2) (parser-size trees))))
-                      (mv (reserrf :impossible) (irr-span) trees))
-                     ((mv block block-span rest3) (parse-block-expression rest2))
-                     ((when (reserrp block)) (mv block (irr-span) trees))
-                     (span (span-join start block-span)))
-                  (mv (make-predicate-pattern-loop-expression
-                       :info (make-node-info :span span)
-                       :attrs nil
-                       :label label
-                       :let-attrs attrs
-                       :pattern pattern
-                       :scrutinee scrutinee
-                       :block block)
-                      span
-                      rest3)))
-               ((mv condition & rest2)
-                (parse-expression-assoc 0
-                                        (condition-restrictions)
-                                        attrs
-                                        (first-span rest1)
-                                        rest1))
-               ((when (reserrp condition)) (mv condition (irr-span) trees))
-               ((unless (mbt (< (parser-size rest2) (parser-size trees))))
-                (mv (reserrf :impossible) (irr-span) trees))
-               ((unless (next-group-p (delim-brace) rest2))
-                (mv (parser-error "block after the condition" rest2)
+               ((unless (next-group-p (delim-brace) rest1))
+                (mv (parser-error "block after the condition" rest1)
                     (irr-span)
                     trees))
-               ((mv block block-span rest3) (parse-block-expression rest2))
+               ((mv block block-span rest2) (parse-block-expression rest1))
                ((when (reserrp block)) (mv block (irr-span) trees))
                (span (span-join start block-span)))
             (mv (make-predicate-loop-expression :info (make-node-info :span span)
                                                 :attrs nil
                                                 :label label
-                                                :condition condition
+                                                :conditions conditions
                                                 :block block)
                 span
-                rest3)))
+                rest2)))
          ((unless (next-keyword-p "for" trees))
           (mv (parser-error "loop, while, or for" trees) (irr-span) trees))
          (rest (cdr trees))
@@ -4119,9 +4242,8 @@
        outer attributes;
        a pattern, which may have alternatives at the top;
        optionally @('if') and a guard,
-       an expression with its outer attributes
-       in an operand position without a bound,
-       with the restrictions of a guard (see @(tsee guard-restrictions));
+       conditions with the restrictions of a guard
+       (see @(tsee parse-conditions) and @(tsee guard-restrictions));
        @('=>'); and an expression with its outer attributes
        in an operand position without a bound,
        with the restrictions of the start of a statement
@@ -4130,8 +4252,7 @@
        unless the arm is the last one
        or the expression has a block (see @(tsee expression-complete-p)).
        An arm without @('=>') and an expression is an unstable feature,
-       and a guard with @('let') too;
-       our abstract syntax has neither."))
+       which our abstract syntax does not have."))
     :measure (two-nats-measure (parser-size trees) 7)
     (b* ((trees (token-tree-list-fix trees))
          ((mv attrs rest) (parse-outer-attributes trees))
@@ -4143,10 +4264,10 @@
          ((when (reserrp pattern)) (mv pattern trees))
          ((unless (mbt (< (parser-size rest1) (parser-size trees))))
           (mv (reserrf :impossible) trees))
-         ((mv guard & rest2)
+         ((mv guard rest2)
           (if (next-keyword-p "if" rest1)
-              (parse-expression-with (guard-restrictions) (cdr rest1))
-            (mv nil (irr-span) rest1)))
+              (parse-conditions (guard-restrictions) (cdr rest1))
+            (mv nil rest1)))
          ((when (reserrp guard)) (mv guard trees))
          ((unless (next-punct-p "=>" rest2))
           (mv (parser-error "=>" rest2) trees))
@@ -6371,9 +6492,10 @@
        since rustc's parser finds the @('+') ambiguous.
        There can be no bounds,
        as rustc's parser accepts and a later check rejects.
-       After @('impl'), a lifetime followed by an identifier token
-       (see @(tsee next-ident-like-p)) is an error,
-       which rustc's parser reports as a missing @('+').")
+       After @('impl'), a lifetime followed by an identifier,
+       raw or not, is an error,
+       which rustc's parser reports as a missing @('+')
+       (see @(tsee impl-lifetime-bound-okp)).")
      (xdoc::p
       "A trait object without @('dyn') can also start
        with @('?'), with @('use'), or with a lifetime,
@@ -6537,7 +6659,7 @@
           (b* ((impl (next-keyword-p "impl" trees))
                ((when (and impl
                            (next-lifetime-p (cdr trees))
-                           (next-ident-like-p (cddr trees))))
+                           (next-ident-p (cddr trees))))
                 (mv (parser-error "+ between a lifetime and an identifier"
                                   (cddr trees))
                     (irr-span)
@@ -7886,6 +8008,18 @@
       (<= (parser-size rest) (parser-size trees))
       :rule-classes :linear
       :fn parse-if-expression)
+    (defret parser-size-of-parse-conditions-uncond
+      (<= (parser-size rest) (parser-size trees))
+      :rule-classes :linear
+      :fn parse-conditions)
+    (defret parser-size-of-parse-let-chain-condition-uncond
+      (<= (parser-size rest) (parser-size trees))
+      :rule-classes :linear
+      :fn parse-let-chain-condition)
+    (defret parser-size-of-parse-let-chain-rest-uncond
+      (<= (parser-size rest) (parser-size trees))
+      :rule-classes :linear
+      :fn parse-let-chain-rest)
     (defret parser-size-of-parse-if-tail-uncond
       (<= (parser-size rest) (parser-size trees))
       :rule-classes :linear
@@ -8350,6 +8484,20 @@
                (< (parser-size rest) (parser-size trees)))
       :rule-classes :linear
       :fn parse-if-expression)
+    (defret parser-size-of-parse-conditions-cond
+      (implies (not (reserrp conditions))
+               (< (parser-size rest) (parser-size trees)))
+      :rule-classes :linear
+      :fn parse-conditions)
+    (defret parser-size-of-parse-let-chain-condition-cond
+      (implies (not (reserrp condition))
+               (< (parser-size rest) (parser-size trees)))
+      :rule-classes :linear
+      :fn parse-let-chain-condition)
+    (defret parser-size-of-parse-let-chain-rest-cond
+      t
+      :rule-classes nil
+      :fn parse-let-chain-rest)
     (defret parser-size-of-parse-if-tail-cond
       (implies (not (reserrp block))
                (< (parser-size rest) (parser-size trees)))

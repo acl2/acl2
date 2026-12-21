@@ -565,7 +565,9 @@
 ; Where rustc's parser reads on to report an error [SC23]:
 ; a bound, at a keyword other than where or at the start of a type,
 ; after impl, dyn, or a final +;
-; a + between a lifetime after impl and an identifier token;
+; a + between a lifetime after impl and an identifier, raw or not
+; (rustc 1.87.0 also before a keyword or _, as in <impl 'a as Tr>::A,
+; which is a check after the parser);
 ; and a qualified path, at :: after the output of a function trait
 ; that ends with the type after *, &, or the -> of a function pointer.
 
@@ -575,8 +577,9 @@
 (test-parse-fail :type "impl Tr + dyn Tr")
 (test-parse :type "Foo<impl, u8>")
 (test-parse :type "Foo<impl>")
-(test-parse-fail :type "<impl 'a as Tr>::A")
+(test-parse :type "<impl 'a as Tr>::A")
 (test-parse-fail :type "impl 'a Send")
+(test-parse-fail :type "impl 'a r#as")
 (test-parse-fail :type "impl 'a _")
 (test-parse :type "impl 'a + Send")
 (test-parse :type "Foo<impl 'a, u8>")
@@ -957,10 +960,12 @@
 (test-parse :expression "{} + 1")
 (test-parse :expression "if x {} else {}.f()")
 
-; If and if let expressions.
-; The only let in a condition is a whole condition:
-; a let elsewhere is an error, and a chain of && is unstable.
-; The scrutinee has operators of higher precedence than &&.
+; If expressions.
+; The conditions are an expression, or a let chain:
+; conditions separated by &&, each an expression or a let,
+; with operators of higher precedence than && only (SC32).
+; A let elsewhere is an error.  Which versions and editions allow
+; a let chain of more than one condition is a check after the parser.
 
 (test-parse :expression "if a { 1 }")
 (test-parse :expression "if a { 1 } else { 2 }")
@@ -978,12 +983,27 @@
 (test-parse :expression "if let x = |y| y {}")
 (test-parse :expression "if let x = 'a: {} {}")
 (test-parse :expression "if return {} {}")
-(test-parse-fail :expression "if let x = a && b {}")
+(test-parse :expression "if let x = a && b {}")
+(test-parse :expression "if a && let x = b {}")
+(test-parse :expression "if let x = a && let y = b {}")
+(test-parse :expression "if a && b && let x = c {}")
+(test-parse :expression "if let x = a && b == c {}")
+(test-parse :expression "if let x = a && .. {}")
+(test-parse :expression "if #[a] let x = y && #[b] let z = w {}")
+(test-parse :expression "if a && b || c {}")
+(test-parse :expression "if ..a && b {}")
+(test-parse :expression "if a && ..b {}")
+(test-parse-fail :expression "if ..a .. b {}")
+(test-parse-fail :expression "if .. = a {}")
+(test-parse-fail :expression "if let x = a && b || c {}")
+(test-parse-fail :expression "if a || let x = b {}")
+(test-parse-fail :expression "if a && b || let x = c {}")
+(test-parse-fail :expression "if let x = a && S {} {}")
+(test-parse-fail :expression "if let x = a && (let y = b) {}")
 (test-parse-fail :expression "if let x = a || b {}")
 (test-parse-fail :expression "if let x = a = b {}")
 (test-parse-fail :expression "if let x = 0..5 {}")
 (test-parse-fail :expression "if let x = a.. {}")
-(test-parse-fail :expression "if a && let x = b {}")
 (test-parse-fail :expression "if (let x = y) {}")
 (test-parse-fail :expression "if !let x = y {}")
 (test-parse-fail :expression "if let x = let y = z {}")
@@ -1006,6 +1026,8 @@
 (test-parse :expression "while x { #![a] }")
 (test-parse :expression "while let Some(x) = it.next() {}")
 (test-parse :expression "while #[a] let x = y {}")
+(test-parse :expression "while let x = y && let z = w {}")
+(test-parse-fail :expression "while let x = y || z {}")
 (test-parse :expression "for x in 0..n {}")
 (test-parse :expression "for x in y { #![a] }")
 (test-parse :expression "for | x in y {}")
@@ -1020,7 +1042,7 @@
 (test-parse :expression "'a: { #![a] }")
 (test-parse-fail :expression "for <T>::C in x {}")
 (test-parse-fail :expression "for await x in y {}")
-(test-parse-fail :expression "while let x = y && z {}")
+(test-parse :expression "while let x = y && z {}")
 (test-parse-fail :expression "'a: if x {}")
 (test-parse-fail :expression "'a: x")
 (test-parse-fail :expression "'a: match x {}")
@@ -1070,7 +1092,10 @@
 (test-parse :expression "match x { a => unsafe {} c => d }")
 (test-parse :expression "match x { a => 'l: {} c => d }")
 (test-parse :expression "match x { a => loop {} c => d }")
-(test-parse-fail :expression "match x { a if let y = z => b }")
+(test-parse :expression "match x { a if let y = z => b }")
+(test-parse :expression "match x { a if let y = z && w => b }")
+(test-parse :expression "match x { a if let y = S {} => b }")
+(test-parse-fail :expression "match x { a if let y = z || w => b }")
 (test-parse-fail :expression "match x { a => b c => d }")
 (test-parse-fail :expression "match x { a, }")
 (test-parse-fail :expression "match x { a }")
@@ -1155,7 +1180,7 @@
 (test-parse-fail :block "{ let x = break {} else {}; }")
 (test-parse-fail :block "{ let x = y as m! {} else {}; }")
 (test-parse-fail :block "{ let x = y as fn() -> m! {} else {}; }")
-(test-parse-fail :block "{ let x = y as dyn (F() -> m! {}) else {}; }")
+(test-parse :block "{ let x = y as dyn (F() -> m! {}) else {}; }")
 (test-parse-fail :block "{ let x = y as <T>::A() -> m! {} else {}; }")
 (test-parse-fail :block "{ let x = y else { #![a] }; }")
 (test-parse-fail :block "{ let x else {}; }")
@@ -2405,15 +2430,37 @@ fn f() {}")
     :statements nil
     :final-operand (expression-statement->expression stmt))))
 
+; A let chain without a let, whose text is an expression of &&.
+
+(test-ungrammatical
+ :expression
+ (b* ((expr (parse-ok :expression "if a && b {}"))
+      (condition (conditions-expression->expression
+                  (if-expression->conditions expr))))
+   (change-if-expression
+    expr
+    :conditions (conditions-let-chain
+                 (list (let-chain-condition-expression
+                        (lazy-boolean-expression->left condition))
+                       (let-chain-condition-expression
+                        (lazy-boolean-expression->right condition)))))))
+
 ; A scrutinee of if let that is a lazy boolean expression,
 ; and the same in a let statement with else.
 
 (test-ungrammatical
  :expression
- (b* ((expr (parse-ok :expression "if let x = (a && b) {}")))
-   (change-if-let-expression
+ (b* ((expr (parse-ok :expression "if let x = (a && b) {}"))
+      (condition (car (conditions-let-chain->conditions
+                       (if-expression->conditions expr)))))
+   (change-if-expression
     expr
-    :scrutinee (ungroup (if-let-expression->scrutinee expr)))))
+    :conditions (conditions-let-chain
+                 (list (change-let-chain-condition-let
+                        condition
+                        :scrutinee (ungroup
+                                    (let-chain-condition-let->scrutinee
+                                     condition))))))))
 
 (test-ungrammatical
  :block

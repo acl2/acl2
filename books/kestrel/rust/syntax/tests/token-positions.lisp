@@ -42,6 +42,7 @@
 (defun queries (string queries)
   (b* ((unit (source-unit-from-bytes (acl2::string=>nats string)
                                      (rust::edition-2024)
+                                     (rust::version-1.100.0)
                                      "t"))
        ((when (reserrp unit)) :fail)
        (tp (source-unit-token-positions unit))

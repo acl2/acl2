@@ -20,26 +20,35 @@
 ; texts that parse, in one edition or in both;
 ; the error of each step, as it is shown, with its line and column;
 ; the lifetimes and labels whose names are reserved in an edition;
+; the constructs that a version, in an edition, does not allow;
 ; and files.
-; What is accepted and rejected here is what rustc 1.87.0 does
-; with the same text in an item with the attribute #[cfg(any())].
+; What is accepted and rejected here is what rustc 1.87.0 and 1.100.0 do
+; with the same text in an item with the attribute #[cfg(any())],
+; in both versions unless a test names one.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; The result of parsing a string in an edition:
+; The result of parsing a string in an edition and a version:
 ; :ok, or the error as it is shown.
 
-(defun parse-result (string edition)
-  (b* ((parsed (parse-utf-8-string string edition "test.rs")))
+(defun parse-result (string edition version)
+  (b* ((parsed (parse-utf-8-string string edition version "test.rs")))
     (if (reserrp parsed)
         (error-to-string parsed)
       :ok)))
 
+(defmacro test-in (version edition string result)
+  `(assert-event (equal (parse-result ,string ,edition ,version) ,result)))
+
 (defmacro test-2021 (string result)
-  `(assert-event (equal (parse-result ,string (rust::edition-2021)) ,result)))
+  `(progn (test-in (rust::version-1.87.0) (rust::edition-2021) ,string ,result)
+          (test-in (rust::version-1.100.0) (rust::edition-2021)
+                   ,string ,result)))
 
 (defmacro test-2024 (string result)
-  `(assert-event (equal (parse-result ,string (rust::edition-2024)) ,result)))
+  `(progn (test-in (rust::version-1.87.0) (rust::edition-2024) ,string ,result)
+          (test-in (rust::version-1.100.0) (rust::edition-2024)
+                   ,string ,result)))
 
 (defmacro test-both (string result)
   `(progn (test-2021 ,string ,result)
@@ -57,18 +66,21 @@
 fn main() {}
 " :ok)
 
-; A parsed source unit has the source unit, with its label and its edition,
+; A parsed source unit has the source unit,
+; with its label, its edition, and its version,
 ; and the crate that the parser returns from its token trees.
 
 (assert-event
  (b* ((parsed (parse-utf-8-string "struct S; fn f() {}"
                                   (rust::edition-2024)
+                                  (rust::version-1.87.0)
                                   "test.rs"))
       ((when (reserrp parsed)) nil)
       ((parsed-unit parsed))
       (trees (source-unit-token-trees parsed.unit)))
    (and (equal (source-unit->label parsed.unit) "test.rs")
         (equal (source-unit->edition parsed.unit) (rust::edition-2024))
+        (equal (source-unit->version parsed.unit) (rust::version-1.87.0))
         (source-unit-wfp parsed.unit)
         (not (reserrp trees))
         (equal parsed.crate (parse-crate trees))
@@ -82,7 +94,10 @@ fn main() {}
 ; Bytes that are not valid UTF-8: an error without a place.
 
 (assert-event
- (b* ((parsed (parse-bytes '(#x66 #x6e #xff) (rust::edition-2021) "test.rs")))
+ (b* ((parsed (parse-bytes '(#x66 #x6e #xff)
+                           (rust::edition-2021)
+                           (rust::version-1.100.0)
+                           "test.rs")))
    (and (reserrp parsed)
         (equal (error-to-string parsed)
                "test.rs: text that is not valid UTF-8")
@@ -165,6 +180,7 @@ fn main() {}
                                    '(#xc3 #xa9)
                                    (acl2::string=>nats "\" +; }"))
                            (rust::edition-2021)
+                           (rust::version-1.100.0)
                            "test.rs")))
    (and (reserrp parsed)
         (equal (error-to-string parsed)
@@ -179,6 +195,7 @@ fn main() {}
                                    '(#xd #xa)
                                    (acl2::string=>nats "a + }"))
                            (rust::edition-2021)
+                           (rust::version-1.100.0)
                            "test.rs")))
    (and (reserrp parsed)
         (equal (error-to-string parsed)
@@ -190,7 +207,7 @@ fn main() {}
 (assert-event
  (b* ((parsed (parse-utf-8-string "fn f() {
     f(a +)
-}" (rust::edition-2021) "test.rs"))
+}" (rust::edition-2021) (rust::version-1.100.0) "test.rs"))
       ((unless (reserrp parsed)) nil)
       (error (error->syntax-error parsed))
       ((unless error) nil)
@@ -329,6 +346,7 @@ fn main() {}
  (b* ((unit (source-unit-from-bytes
              (acl2::string=>nats "fn f<'gen>(x: &'gen u8, y: &'fn u8) {}")
              (rust::edition-2021)
+             (rust::version-1.100.0)
              "test.rs"))
       ((when (reserrp unit)) nil)
       (trees (source-unit-token-trees unit))
@@ -340,9 +358,59 @@ fn main() {}
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; Constructs that a version, in an edition, does not allow
+; (see the tests of version restrictions for each construct).
+
+; A let chain of more than one condition,
+; which rustc 1.100.0 allows in the edition 2024 only.
+
+(test-in (rust::version-1.87.0) (rust::edition-2024)
+         "fn f() { if let x = a && b {} }"
+         "test.rs:1:13: a let chain of more than one condition is not allowed by rustc 1.87.0 in the edition 2024")
+(test-in (rust::version-1.100.0) (rust::edition-2021)
+         "fn f() { if let x = a && b {} }"
+         "test.rs:1:13: a let chain of more than one condition is not allowed by rustc 1.100.0 in the edition 2021")
+(test-in (rust::version-1.100.0) (rust::edition-2024)
+         "fn f() { if let x = a && b {} }"
+         :ok)
+(test-both "fn f() { if let x = a {} }" :ok)
+
+; A construct that rustc 1.100.0 does not allow, in both editions.
+
+(test-in (rust::version-1.87.0) (rust::edition-2021) "unsafe impl S {}" :ok)
+(test-in (rust::version-1.100.0) (rust::edition-2021)
+         "unsafe impl S {}"
+         "test.rs:1:1: unsafe or ! on an inherent implementation is not allowed by rustc 1.100.0 in the edition 2021")
+(test-in (rust::version-1.100.0) (rust::edition-2024)
+         "unsafe impl S {}"
+         "test.rs:1:1: unsafe or ! on an inherent implementation is not allowed by rustc 1.100.0 in the edition 2024")
+
+; A construct that rustc 1.87.0 does not allow:
+; it reports a missing + after impl and a lifetime before a keyword.
+
+(test-in (rust::version-1.87.0) (rust::edition-2021)
+         "fn f() -> impl 'a where T: Copy {}"
+         "test.rs:1:11: a keyword or _ after impl and a lifetime is not allowed by rustc 1.87.0 in the edition 2021")
+(test-in (rust::version-1.100.0) (rust::edition-2021)
+         "fn f() -> impl 'a where T: Copy {}"
+         :ok)
+
+; The error is at the first construct in the text:
+; the parameter ... is after the typeof type.
+
+(test-in (rust::version-1.87.0) (rust::edition-2021)
+         "fn f(x: typeof(a), ...) {}"
+         :ok)
+(test-in (rust::version-1.100.0) (rust::edition-2021)
+         "fn f(x: typeof(a), ...) {}"
+         "test.rs:1:9: a typeof type is not allowed by rustc 1.100.0 in the edition 2021")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; Files.
 
-; The sample file parses in both editions:
+; The sample file parses in both editions and both versions
+; (each test names one of each):
 ; its crate has 38 items, and its source unit has the lexemes of the file
 ; (see the tests of source units).
 
@@ -350,6 +418,7 @@ fn main() {}
  (b* (((mv parsed state)
        (parse-file "../../samples/aes_fixslice_encrypt.rs"
                    (rust::edition-2021)
+                   (rust::version-1.100.0)
                    state))
       ((when (reserrp parsed)) (mv nil state))
       ((parsed-unit parsed)))
@@ -365,6 +434,7 @@ fn main() {}
  (b* (((mv parsed state)
        (parse-file "../../samples/aes_fixslice_encrypt.rs"
                    (rust::edition-2024)
+                   (rust::version-1.87.0)
                    state)))
    (mv (and (not (reserrp parsed))
             (equal (len (crate->items (parsed-unit->crate parsed))) 38))
@@ -375,7 +445,10 @@ fn main() {}
 
 (assert!-stobj
  (b* (((mv parsed state)
-       (parse-file "no-such-file.rs" (rust::edition-2021) state)))
+       (parse-file "no-such-file.rs"
+                   (rust::edition-2021)
+                   (rust::version-1.100.0)
+                   state)))
    (mv (and (reserrp parsed)
             (equal (error-to-string parsed)
                    "no-such-file.rs: file that cannot be read"))
