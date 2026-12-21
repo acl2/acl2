@@ -221,7 +221,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defun all-keys-bound-to-method-infosp (method-info-alist)
+(defund all-keys-bound-to-method-infosp (method-info-alist)
   (declare (xargs :guard (acl2::alistp method-info-alist)))
   (if (endp method-info-alist)
       t
@@ -247,8 +247,8 @@
          (and (method-info-alistp method-info-alist)
               (method-idp method-id)
               (method-infop method-info)))
-  :hints (("Goal" :in-theory (e/d (method-info-alistp)
-                                  (METHOD-IDP)))))
+  :hints (("Goal" :in-theory (e/d (all-keys-bound-to-method-infosp method-info-alistp)
+                                  (method-idp)))))
 
 ;; Makes a list of every method in the METHOD-INFO-ALIST whose name is METHOD-NAME (descriptors may differ).
 ;; Returns a list of method-descriptor-strings.
@@ -256,7 +256,8 @@
   (declare (xargs :guard (and (method-namep method-name)
                               (class-namep class-name)
                               (method-info-alistp method-info-alist))
-                  :guard-hints (("Goal" :in-theory (enable METHOD-INFO-ALISTP))) ;todo
+                  :guard-hints (("Goal" :in-theory (enable METHOD-INFO-ALISTP  ;todo
+                                                           all-keys-bound-to-method-infosp)))
                   ))
   (if (endp method-info-alist)
       nil

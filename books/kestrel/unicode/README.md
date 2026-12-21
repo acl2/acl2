@@ -354,8 +354,13 @@ validated.
 | `bidi-confinement` | Confinement: a clean cut of a text (`bidi-clean-cut-p`), a text cut into segments whose cuts are all clean (`bidi-confined-p`), and the proofs that such a text is displayed segment by segment and that the two parts of a paragraph joined at a clean cut are each put in the order that they have with their own levels.  Conditions on the segments, on the bidirectional classes and the bracket pairs only, under which a plain text is confined (`bidi-guarded-segments-p`, `bidi-plain-p`). |
 | `bidi-guarded-theorem` | The proof that those conditions are enough: a plain text whose segments are guarded is confined (`bidi-confined-p-when-bidi-guarded-segments-p`). |
 | `bidi-self-contained` | Two more conditions, on the bracket pairs of the text, under which each segment of a plain text is displayed as it is alone (`bidi-self-contained-segments-p`), and the proof: in a paragraph from left to right, the levels are those of each segment alone, and the display is the display of each segment, one after the other. |
-| `bidi-canonical-equivalence` | The algorithm on canonically equivalent texts.  A code point has the bidirectional class of the first code point of its canonical decomposition, and the other code points of the decomposition have the class `NSM` or that class: for every code point from 18.0.0 on, and for all but three Balinese vowel signs before (`code-point-bidi-class-of-car-of-canonical-decomposition`, `bidi-class-of-balinese-vowel-signs`).  A code point has `Bidi_Mirrored` exactly when the first code point of its canonical decomposition has it, but for six symbols, and no other code point of the decomposition has it (`bidi-mirrored-p-of-car-of-canonical-decomposition`, `bidi-mirrored-of-negated-symbols`).  Two canonically equivalent texts whose displayed texts are not canonically equivalent (`bidi-display-of-canonical-equivalents-example`), and two of which rule L4 changes one and not the other (`bidi-mirroring-of-canonical-equivalents-example`).  Replacing a code point by its mirroring glyph commutes with canonical decomposition for every code point but nine (`decomposition-of-bidi-mirror-code-point`): U+2224 and its mirroring glyph U+2AEE, and seven code points that have no mirroring glyph while the first code point of their canonical decomposition has one, such as U+2241 NOT TILDE (`code-point-bidi-mirroring-glyph-of-car-of-decomposition`, `bidi-mirror-code-points-of-not-tilde`). |
 | `bidi-guarded-plain`, `bidi-guarded-weak`, `bidi-guarded-brackets`, `bidi-guarded-neutral` | The steps of those two proofs, which `bidi-guarded-theorem` and `bidi-self-contained` include locally: a plain text is one isolating run sequence, at any paragraph embedding level, and what rule L1 does in it; the invariant of the first proof and rules W1 to W7; facts about the bracket pairs; rules N0 to N2, I1 and I2; and, for the second proof, that each rule does in a stretch of a text what it does to the stretch alone.  Their definitions are for the proofs only; they have comments and no documentation topics, and `top` does not load them. |
+| `bidi-insertion` | The functions of the statements of the theorems of `bidi-insertion-theorem`: the characters after which a nonspacing mark can be inserted, which are not paired brackets and have the class `L`, `R`, `AL`, `ON` or `NSM` (`bidi-char-mark-base-p`); the characters that can be inserted after one of those, which are not paired brackets and have the class `NSM` or the class of the character before (`bidi-char-insertable-p`); and a list with an element inserted or repeated (`insert-after-nth`, `dup-nth`). |
+| `bidi-insertion-theorem` | The proof that such a character, inserted after such a character, gets the level of that character, and that the other characters keep their levels: the paragraph embedding level does not change, and the levels of the paragraph are the levels before the insertion, with the level of the character before the inserted one repeated (`bidi-paragraph-levels-of-mark-insertion`, `bidi-paragraph-all-levels-of-mark-insertion`). |
+| `bidi-insertion-lists`, `bidi-insertion-sequence`, `bidi-insertion-runs`, `bidi-insertion-paragraph` | The steps of that proof, which `bidi-insertion-theorem` includes locally: facts about lists with an element inserted or repeated; rules W1 to I2 on an isolating run sequence; the isolating run sequences of a paragraph; and the other rules.  Their definitions are for the proofs only; they have comments and no documentation topics, and `top` does not load them. |
+| `bidi-canonical-equivalence` | The algorithm on canonically equivalent texts.  A code point has the bidirectional class of the first code point of its canonical decomposition, and the other code points of the decomposition have the class `NSM` or that class: for every code point from 18.0.0 on, and for all but three Balinese vowel signs before (`code-point-bidi-class-of-car-of-canonical-decomposition`, `bidi-class-of-balinese-vowel-signs`).  A code point has `Bidi_Mirrored` exactly when the first code point of its canonical decomposition has it, but for six symbols, and no other code point of the decomposition has it (`bidi-mirrored-p-of-car-of-canonical-decomposition`, `bidi-mirrored-of-negated-symbols`).  Two canonically equivalent texts whose displayed texts are not canonically equivalent (`bidi-display-of-canonical-equivalents-example`), and two of which rule L4 changes one and not the other (`bidi-mirroring-of-canonical-equivalents-example`).  Replacing a code point by its mirroring glyph commutes with canonical decomposition for every code point but nine (`decomposition-of-bidi-mirror-code-point`): U+2224 and its mirroring glyph U+2AEE, and seven code points that have no mirroring glyph while the first code point of their canonical decomposition has one, such as U+2241 NOT TILDE (`code-point-bidi-mirroring-glyph-of-car-of-decomposition`, `bidi-mirror-code-points-of-not-tilde`).  Facts about the code points that `bidi-canonical-theorem` uses, each checked on every code point for each version: every non-starter is a combining mark and has no mirroring glyph (`bidi-combining-mark-p-when-not-starter-p`, `code-point-bidi-mirroring-glyph-when-bidi-combining-mark-p`); a paragraph separator is a starter and its own canonical decomposition, and no other canonical decomposition has one (`starter-p-when-paragraph-separator`, `decomposition-when-paragraph-separator`, `paragraph-separator-when-in-decomposition`); the canonical decomposition of a code point is, to the algorithm, a character like the code point followed by characters that can be inserted after it, for every code point from 18.0.0 on and for all but the three Balinese vowel signs before (`bidi-decomposition-insertable-p-when-not-balinese`, `bidi-decompositions-insertable-p-when-not-balinese`); and a code point at a right-to-left level is displayed as its canonical decomposition is, except for the precomposed Hangul syllables, three vowel signs of Kirat Rai, and the eight of the nine code points above that have a canonical decomposition (`bidi-right-to-left-decomposition-p-in-terms-of-exceptions`).  Two more examples: U+05D0 HEBREW LETTER ALEF followed by U+1B3B BALINESE VOWEL SIGN RA REPA TEDUNG or by its canonical decomposition, which a paragraph from right to left displays in canonically equivalent ways only from 18.0.0 on (`bidi-balinese-canonical-equivalents-example`); and U+202E RIGHT-TO-LEFT OVERRIDE followed by U+AC00 HANGUL SYLLABLE GA or by its two jamo, which rule L2 reverses (`bidi-hangul-canonical-equivalents-example`). |
+| `bidi-canonical-theorem` | The proof that the algorithm displays canonically equivalent texts in canonically equivalent ways when both meet three conditions (`bidi-canonical-conditions-p`, `bidi-display-of-nfd`, `bidi-display-of-canonical-equivalents`): every non-starter of the text in NFD has the class `NSM` (`bidi-non-starters-nonspacing-p`); the canonical decomposition of each code point of the text is, to the algorithm, a character like the code point followed by characters that can be inserted after it (`bidi-decompositions-insertable-p`), which holds of every text from 18.0.0 on and, before, of every text without U+1B3B, U+1B3D and U+1B43; and every character that the algorithm displays at a right-to-left level is displayed as its canonical decomposition is (`bidi-right-to-left-decompositions-p`).  For each condition, two canonically equivalent texts that meet the other two and that are not displayed in canonically equivalent ways: the texts of the four examples of `bidi-canonical-equivalence` (`bidi-canonical-conditions-of-examples`). |
+| `bidi-insertion-display`, `bidi-canonical-paragraph` | The steps of that proof, which `bidi-canonical-theorem` includes locally: rules L2 and L3 on the positions of a paragraph, with the proof that a character inserted right after another one, at its level, is displayed right after it when it is a combining mark or its level is even; and the theorem for one paragraph, in two steps: each code point replaced by its canonical decomposition, then the code points put in canonical order.  Their definitions are for the proofs only; they have comments and no documentation topics, and `top` does not load them. |
 | `bidi-rule` | The Bidi Rule for a label of a domain name (RFC 5893, Section 2, which UTS #46 applies with its option `CheckBidi`), as it is written: `bidi-rule-p` for a label and `bidi-rule-domain-name-p` for a domain name.  And two rules derived from it, which are of this library and not of a specification: a strict one (`bidi-rule-strict-p`), and a wide one for names that may begin or end with punctuation (`bidi-rule-wide-p`).  The predicates look only at `Bidi_Class` and `Bidi_Paired_Bracket_Type`, and the book does not load the algorithm.  With the proofs that the two ways in which the RFC says what a right-to-left label is agree under the rule, that a left-to-right label or name has no right-to-left character, and that the wide rule extends the strict one.  That the wide rule keeps two names from being displayed alike in a paragraph from left to right, and that the strict rule does in paragraphs of any direction, are proved in the books of the next rows. |
 | `bidi-rule-display` | How a name that satisfies the wide rule is displayed in a paragraph from left to right, computed without the rules of the algorithm (`bidi-name-display`): the name has three parts, the middle one goes from its first right-to-left letter to its last letter, digit or closing bracket of a pair with a letter or digit inside, and its clusters (a character with the marks after it) are displayed from right to left except that each number keeps its order.  And the way back from a display to the name (`bidi-name-read`), with the proof that it undoes the first function for every name that satisfies the wide rule, so that this display is different for different names.  The book also has the levels of such a name, computed in the same way (`bidi-name-levels`).  It loads the rules of the algorithm up to the bracket pairs, not the rest. |
 | `bidi-rule-display-weak` | The classes that rules W1 to W7 give to the characters of a name that satisfies the wide rule and has a right-to-left letter or an Arabic digit, in a paragraph from left to right, computed cluster by cluster without those rules (`bidi-clusters-weak-classes`), and the proof that the rules give them.  They give the same classes in a paragraph from right to left when the name does not start with a mark; that is proved too. |
@@ -2131,6 +2136,16 @@ theorems are about what the algorithm does:
   has no bracket pair, while a segment alone could have some.  Both
   conditions can be checked without running the algorithm, and each is
   needed (see "Tests").
+- `bidi-paragraph-levels-of-mark-insertion` and
+  `bidi-paragraph-all-levels-of-mark-insertion`: a character inserted
+  after another one gets the level of that one, and the other characters
+  keep their levels, when neither is a paired bracket, the one before
+  has the class `L`, `R`, `AL`, `ON` or `NSM` (`bidi-char-mark-base-p`),
+  and the inserted one has the class `NSM` or the class of the one before
+  (`bidi-char-insertable-p`).  The levels of the paragraph are the levels
+  before the insertion, with the level of the character before the
+  inserted one repeated (`dup-nth`).  The proof follows the algorithm
+  rule by rule.
 - `code-point-bidi-class-when-code-point-bidi-bracket`: every paired
   bracket has the class `ON`, as `BidiBrackets.txt` says the stability
   policy guarantees; checked on every code point, for each version.
@@ -2160,6 +2175,32 @@ theorems are about what the algorithm does:
   the first code point of their canonical decomposition has one
   (`code-point-bidi-mirroring-glyph-of-car-of-decomposition`).  Checked on
   every code point, for each version.
+- `bidi-display-of-nfd` and `bidi-display-of-canonical-equivalents`: the
+  algorithm displays two canonically equivalent texts in canonically
+  equivalent ways, however the direction of the paragraphs is given
+  (`paragraph-direction`), when both meet three conditions
+  (`bidi-canonical-conditions-p`).  Every non-starter of the text in NFD
+  has the class `NSM`.  The canonical decomposition of each code point of
+  the text is, to the algorithm, a character like the code point followed
+  by characters that can be inserted after it, which holds of every text
+  from 18.0.0 on and, before, of every text without U+1B3B, U+1B3D and
+  U+1B43.  And no character that the algorithm displays at a right-to-left
+  level is a precomposed Hangul syllable, one of the vowel signs U+16D68,
+  U+16D69 and U+16D6A of Kirat Rai, or one of the eight code points of
+  `decomposition-of-bidi-mirror-code-point` that have a canonical
+  decomposition.  Each condition is needed
+  (`bidi-canonical-conditions-of-examples`): the first by the two texts
+  with U+1D165 above, the second by U+05D0 U+1B3B and U+05D0 U+1B3A U+1B35
+  in a paragraph from right to left in 16.0.0 and 17.0.0, and the third by
+  U+202E U+AC00 and U+202E U+1100 U+1161, which are displayed as U+202E
+  U+AC00 and U+202E U+1161 U+1100
+  (`bidi-hangul-canonical-equivalents-example`), and by the two texts with
+  U+2224 above.  The proof goes paragraph by paragraph.  In a paragraph,
+  it replaces each code point by its canonical decomposition, whose code
+  points get the level of the code point by the second condition and the
+  theorem above on inserting a mark; then it exchanges non-starters next
+  to each other, which by the first condition the algorithm does not tell
+  apart.
 
 About the Bidi Rule (RFC 5893, Section 2) and the two rules derived from
 it:
@@ -2711,7 +2752,9 @@ supported version, and nothing else of this library.
 | `has-compatibility-property-p`, `compatibility-property-ranges`, `compatibility-property-ascii-ranges`, `simple-word-character-p`; the types `compatibility-property` and `compatibility-variant` | `compatibility-properties` | `alphabetic`, `lowercase`, `uppercase`, `white-space`, `hex-digits`, `join-controls`, `general-category`, `range-operations`, and the books that those load | the tables of those books |
 | `simple-case-equivalent-p`, `simple-case-equivalents`, `simple-loose-match-p`, `ranges-simple-case-closure`, `simple-case-closed-p` | `simple-loose-matches` | `case-folding`, `compatibility-properties`, `blocks`, and the books that those load | the tables of those books |
 | `newline-character-p`, `newline-sequence-length`, `newline-sequence-count`, `logical-lines` | `line-boundaries` | `code-points` | none |
-| The theorems about the bidirectional algorithm on canonically equivalent texts | `bidi-canonical-equivalence` | `bidi-display`, `normalization`, and the books that those load | the tables of those books |
+| `bidi-char-mark-base-p`, `bidi-char-insertable-p`, `insert-after-nth`, `dup-nth`, and the theorems about the levels after a mark is inserted | `bidi-insertion-theorem` | `bidi-insertion`, `bidi-display`, and the books that those load | the tables of those books |
+| The theorems about the bidirectional algorithm on canonically equivalent texts | `bidi-canonical-equivalence` | `bidi-display`, `bidi-insertion`, `normalization`, and the books that those load | the tables of those books |
+| `bidi-canonical-conditions-p`, and the theorems that the bidirectional algorithm displays canonically equivalent texts in canonically equivalent ways | `bidi-canonical-theorem` | `bidi-canonical-equivalence`, and the books that it loads | the tables of those books |
 | `nfc-quick-check` and the other three | `quick-check` | `code-points`, `versions`, `ranges`, `range-trees` | `derived-normalization-props` |
 | The theorems that the quick check is exact for NFD and NFKD, and `nfc-changes-p`, `nfkc-changes-p` | `quick-check-theorems` | `quick-check`, `normalization`, and the books that those load | the tables of `normalization` |
 | `nfc-quick-check-of-list` and the other three, which are the quick check of a list of code points | `quick-check-algorithm` | `quick-check`, `combining-classes`, and the books that those load | `derived-normalization-props`, `derived-combining-class` |
@@ -3651,9 +3694,27 @@ For example 19.0.0:
      of the first code point of its canonical decomposition.  The theorem
      has a list of three code points for which that is so before 18.0.0:
      a new one is added to the condition of the theorem, and to the
-     issues below.  The two examples of that book fail if the new version
-     changes the classes, the combining classes or the mirroring glyphs
-     of their characters.
+     issues below.  The four examples of that book, and
+     `bidi-canonical-conditions-of-examples` in `bidi-canonical-theorem`,
+     fail if the new version changes the classes, the combining classes,
+     the decompositions or the mirroring glyphs of their characters.
+   - The checks in `bidi-canonical-equivalence` of the facts that
+     `bidi-canonical-theorem` uses fail if, in the new version, a
+     non-starter is not a combining mark or has a mirroring glyph, or a
+     paragraph separator is not a starter, is not its own canonical
+     decomposition or is in the canonical decomposition of another code
+     point (the sections `bidi-non-starters-are-marks` and
+     `bidi-paragraph-separators-of-canonical-decompositions`); the proof
+     then needs another condition.
+     `bidi-decomposition-insertable-p-when-not-balinese` fails if the
+     canonical decomposition of a code point other than the three
+     Balinese vowel signs is not, to the algorithm, a character like the
+     code point followed by characters that can be inserted after it, and
+     `bidi-right-to-left-decomposition-p-in-terms-of-exceptions` fails if
+     the new version has another code point that is not displayed at a
+     right-to-left level as its canonical decomposition is.  The code
+     point is then added to the list of the theorem, to the documentation
+     of `bidi-canonical-conditions-p`, and to the issues below.
    - The check in the section `full-composition-exclusion-derivation` of
      `composition-exclusions` fails if `Full_Composition_Exclusion` of the
      new version is not what UAX #44, Section 5.1, derives it from, if a
@@ -6017,9 +6078,11 @@ UTS #18 is at revision 25, of 2025-01-16, which was the latest one on
   U+0069 U+0307 U+0301 is uppercased to U+0049 U+0301, without the dot,
   and titlecased to U+0049 U+0307 U+0301, with it
   (`lithuanian-case-conversion-examples`).  ICU 76.1, 78.3 and 79.1 give
-  the same two results.  The line for U+0307 in Turkish and Azerbaijani
-  has U+0307 itself as its titlecase mapping, so it makes no difference
-  that R3 does not use it.
+  the same two results.  R3 does not use the titlecase mapping of the
+  line for U+0307 in Turkish and Azerbaijani either; it applies the
+  lowercase mapping of that line, which is empty, and so removes the dot
+  after a capital I that starts a word (see the item on ICU and ICU4X
+  below).
 - UAX #31, Section 2.3, says that an implementation that compares
   identifiers with the identifier caseless match of the core
   specification (D147) ignores the default ignorable code points, and the
@@ -6378,7 +6441,18 @@ UTS #18 is at revision 25, of 2025-01-16, which was the latest one on
   have a combining class other than 0 and a class other than `NSM`,
   which is `L` for all of them (28 in 16.0.0 and in 17.0.0): signs with
   the combining classes 6, 9 and 224, and musical symbols with 216 and
-  226.
+  226.  Rule L2 breaks the statement too, without marks: after U+202E
+  RIGHT-TO-LEFT OVERRIDE, U+AC00 HANGUL SYLLABLE GA and its canonical
+  decomposition U+1100 U+1161 get level 1, and rule L2 reverses the two
+  jamo, which are not combining marks, so that U+202E U+AC00 and U+202E
+  U+1100 U+1161 are displayed as U+202E U+AC00 and U+202E U+1161 U+1100
+  (`bidi-hangul-canonical-equivalents-example`).
+  The canonical decompositions of the vowel signs U+16D68, U+16D69 and
+  U+16D6A of Kirat Rai are not combining marks either
+  (`bidi-right-to-left-decomposition-p-in-terms-of-exceptions`).  Under
+  three conditions, each of which is needed, the algorithm does display
+  canonically equivalent texts in canonically equivalent ways
+  (`bidi-display-of-canonical-equivalents` in `bidi-canonical-theorem`).
 - The Unicode Character Encoding Stability Policies, in the table of
   Property Value Stability, say that from Unicode 4.0.0 on the values of
   `Bidi_Class` preserve canonical equivalence.  In 16.0.0 and 17.0.0 the
@@ -7010,8 +7084,8 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 4,190 topics.  The books of the
-bidirectional algorithm have some 385 of them: their functions, and
+With this, the library has about 4,215 topics.  The books of the
+bidirectional algorithm have some 410 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
 books of the display of names 39, the books of the grapheme clusters,
@@ -7190,24 +7264,27 @@ The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 135
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.09
 seconds and allocates 61 MB.  Including `top` takes about 10 seconds, of
-which about 4 go to the data books, and the certificates of the 419 books
-of the library, the tests included, take about 73 MB.
+which about 4 go to the data books, and the certificates of the 428 books
+of the library, the tests included, take about 74 MB.
 
-Certifying all the 419 books from scratch, the tests and the generated
-tables included, takes about fourteen minutes with two jobs
+Certifying all the 428 books from scratch, the tests and the generated
+tables included, takes about seventeen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about fifteen to thirty seconds each: `nfkc-case-folding` (which checks
 the derivations of the two mappings on every code point),
 `script-tables` (the type of the scripts is a tagged sum with 179 cases),
 `code-point-labels`, `names`, `quick-check-theorems`,
-`bidi-rule-display-levels`, `string-display-width` and
-`grapheme-clusters-normalization`.  `normalization-form-inert` and
-`normalization-stable` take about forty seconds each.  The first checks
-on every code point how the four inert properties relate, and for a
-Hangul syllable or a precomposed character that takes the NFC and NFKC
+`bidi-rule-display-levels`, `bidi-insertion-display`,
+`string-display-width` and `grapheme-clusters-normalization`.
+`normalization-form-inert`, `normalization-stable` and
+`bidi-insertion-paragraph` take about forty seconds each.  The first
+checks on every code point how the four inert properties relate, and for
+a Hangul syllable or a precomposed character that takes the NFC and NFKC
 forms of some 130 strings.  The second finds, for every code point that
 is not inert under a form, a short text in which the form changes the
-code point or reaches across it.
+code point or reaches across it.  The third goes through rules X1 to X8
+with a mark inserted after any position, from any state of the explicit
+embeddings.
 
 ## License
 

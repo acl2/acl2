@@ -22,6 +22,7 @@
 (include-book "../../rustc-abstract-syntax-spans")
 (include-book "rustc-tree")
 (include-book "rustc-tree-to-ast")
+(include-book "rustc100-tree-to-ast")
 
 (include-book "kestrel/file-io-light/read-objects-from-file" :dir :system)
 (include-book "kestrel/file-io-light/write-objects-to-file" :dir :system)
@@ -1430,10 +1431,12 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; rustc's syntax tree as a value of the fixtypes that mirror it:
-; (rv-go-rustc-conversion dir state) reads the same directory as
-; rv-go-rustc-trees, and turns the tree that rustc-ast-driver wrote of each
-; source text (export.lsp) into a value of rustc-crate
-; (see rustc-tree-to-ast.lisp).
+; (rv-go-rustc-conversion dir version state) reads the same directory as
+; rv-go-rustc-trees, written with rustc and rustc-ast-driver of the version,
+; and turns the tree that rustc-ast-driver wrote of each source text
+; (export.lsp) into a value of rustc-crate for rustc 1.87.0
+; (see rustc-tree-to-ast.lisp), or of rustc100-crate for rustc 1.100.0
+; (see rustc100-tree-to-ast.lisp).
 ; Each value is then checked against the tree, name for name,
 ; as fty::defmake-self writes it (see rustc-make-self-agrees-on,
 ; in rustc-tree.lisp).
@@ -1448,7 +1451,22 @@
 ; The fixtypes leave out the syntax of unstable features, so a source text
 ; that has some gives the error :left-out-variant; there should be no other.
 
-(define rv-rustc-convert1 ((dir stringp) state)
+(define rv-rustc-convert-export ((export rustc-export-treep)
+                                 (version rust::versionp))
+  :returns result
+  :parents nil
+  (rust::version-case
+   version
+   :1.87.0 (b* (((mv erp crate) (rustc-crate-from-export-tree export))
+                ((when erp) erp)
+                (msg (rustc-make-self-agrees-on crate export)))
+             (and msg (cons :make-self msg)))
+   :1.100.0 (b* (((mv erp crate) (rustc100-crate-from-export-tree export))
+                 ((when erp) erp)
+                 (msg (rustc100-make-self-agrees-on crate export)))
+              (and msg (cons :make-self msg)))))
+
+(define rv-rustc-convert1 ((dir stringp) (version rust::versionp) state)
   :returns (mv result state)
   :parents nil
   (b* (((mv erp objects state)
@@ -1457,15 +1475,12 @@
        ((unless (and (not erp) (consp objects) (atom (cdr objects))))
         (mv :export-lsp state))
        ((mv okp export) (rustc-export-tree-from-object (car objects)))
-       ((unless okp) (mv :export-lsp state))
-       ((mv erp crate) (rustc-crate-from-export-tree export))
-       ((when erp) (mv erp state))
-       (msg (rustc-make-self-agrees-on crate export))
-       ((when msg) (mv (cons :make-self msg) state)))
-    (mv nil state)))
+       ((unless okp) (mv :export-lsp state)))
+    (mv (rv-rustc-convert-export export version) state)))
 
 (define rv-rustc-conversions ((entries true-listp)
                               (dir stringp)
+                              (version rust::versionp)
                               (n natp)
                               (bad true-listp)
                               state)
@@ -1481,21 +1496,25 @@
                      (consp (cddr entry))))
         (rv-rustc-conversions (cdr entries)
                               dir
+                              version
                               n
                               (cons (list entry :entry) bad)
                               state))
        (id (car entry))
        ((unless (member-eq (caddr entry) '(:both :export-only)))
-        (rv-rustc-conversions (cdr entries) dir n bad state))
+        (rv-rustc-conversions (cdr entries) dir version n bad state))
        ((mv result state)
-        (rv-rustc-convert1 (str::cat (str-fix dir) "/" (cadr entry)) state)))
+        (rv-rustc-convert1 (str::cat (str-fix dir) "/" (cadr entry))
+                           version
+                           state)))
     (rv-rustc-conversions (cdr entries)
                           dir
+                          version
                           (if result n (1+ n))
                           (if result (cons (list id result) bad) bad)
                           state)))
 
-(define rv-go-rustc-conversion ((dir stringp) state)
+(define rv-go-rustc-conversion ((dir stringp) (version rust::versionp) state)
   :returns (mv summary state)
   :parents nil
   (b* (((mv erp objects state)
@@ -1506,7 +1525,8 @@
                      (true-listp (car objects))))
         (mv :index state))
        (entries (car objects))
-       ((mv n bad state) (rv-rustc-conversions entries dir 0 nil state)))
+       ((mv n bad state)
+        (rv-rustc-conversions entries dir version 0 nil state)))
     (mv (list (len entries) n bad) state)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

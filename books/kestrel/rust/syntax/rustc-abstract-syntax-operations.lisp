@@ -25,7 +25,8 @@
 
 (defxdoc+ rustc-abstract-syntax-operations
   :parents (syntax-for-tools)
-  :short "Operations on the fixtypes that mirror rustc's syntax tree."
+  :short "Operations on the fixtypes that mirror
+          the syntax tree of rustc 1.87.0."
   :long
   (xdoc::topstring
    (xdoc::p

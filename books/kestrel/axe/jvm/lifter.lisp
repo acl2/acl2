@@ -4598,13 +4598,13 @@
                            assumptions ;can be needed to show lack of aliasing (e.g., array inputs are already allocated, so they can't alias new-ads).  these also replace components of s0 with input vars?
                            initial-locals-term
                            return-type
-                           class-table-alist
+                           class-alist
                            state)
   (declare (xargs :guard (and (output-indicatorp output-indicator)
-                              (class-table-alistp class-table-alist))
+                              (class-alistp class-alist))
                   :mode :program
                   :stobjs state))
-  (b* ((term (output-extraction-term output-indicator initial-locals-term return-type class-table-alist))
+  (b* ((term (output-extraction-term output-indicator initial-locals-term return-type class-alist))
        ((mv erp dag2) (wrap-term-around-dag term 'replace-me dag))
        ((when erp) (mv erp nil state)))
     (simp-dag dag2
