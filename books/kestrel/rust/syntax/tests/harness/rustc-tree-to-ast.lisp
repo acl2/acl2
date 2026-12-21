@@ -20,7 +20,7 @@
 
 ; The tree that rustc-ast-driver writes of a source file
 ; (rustc-export-tree, in rustc-tree.lisp), turned into a value
-; of the fixtypes that mirror the syntax tree of rustc's parser
+; of the fixtypes that mirror the syntax tree of the parser of rustc 1.87.0
 ; (rustc-abstract-syntax-trees.lisp).
 ; For each fixtype there is a function from a tree to a value of it,
 ; such as rustc-expr-from-export-tree for rustc-expr.
@@ -35,6 +35,9 @@
 ; (see *rustc-dropped-fields*);
 ; or :left-out-variant, for a variant that the fixtypes leave out
 ; (see *rustc-omitted-variants*).
+; What does not depend on the version is in rustc-tree.lisp:
+; the functions on the parts of a tree, and those of the leaves
+; but for spans and identifiers, which are below.
 ;
 ; Want to have: a generator in kestrel/fty, the inverse of fty::defmake-self,
 ; that would define such functions from the fixtypes alone,
@@ -49,40 +52,9 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; The shape of a tree: a struct with a name and fields of these names,
-; in this order, or a tuple with a name and this many arguments.
-
-(define rv-tree-name ((x rustc-export-treep))
-  :returns (name stringp)
-  :parents nil
-  (rustc-export-tree-case x
-    :struct x.name
-    :tuple x.name
-    :otherwise ""))
-
-(define rv-field-names-p ((fields rustc-export-field-listp) names)
-  :returns (yes/no booleanp)
-  :parents nil
-  (if (endp fields)
-      (atom names)
-    (and (consp names)
-         (equal (rustc-export-field->name (car fields)) (car names))
-         (rv-field-names-p (cdr fields) (cdr names))))
-  :measure (rustc-export-field-list-count fields))
-
-(define rv-struct-shape-p ((x rustc-export-treep) (name stringp) field-names)
-  :returns (yes/no booleanp)
-  :parents nil
-  (and (rustc-export-tree-case x :struct)
-       (equal (rustc-export-tree-struct->name x) name)
-       (rv-field-names-p (rustc-export-tree-struct->fields x) field-names)))
-
-(define rv-tuple-shape-p ((x rustc-export-treep) (name stringp) (n natp))
-  :returns (yes/no booleanp)
-  :parents nil
-  (and (rustc-export-tree-case x :tuple)
-       (equal (rustc-export-tree-tuple->name x) name)
-       (equal (len (rustc-export-tree-tuple->args x)) n)))
+; The facts about the parts of a tree (see rustc-tree.lisp)
+; on which the functions below rely:
+; what a tree that has a shape is, and that a part of a tree is smaller.
 
 (local
  (defthm rv-struct-shape-p-forward
@@ -97,64 +69,6 @@
             (equal (rustc-export-tree-kind x) :tuple))
    :rule-classes :forward-chaining
    :hints (("Goal" :in-theory (enable rv-tuple-shape-p)))))
-
-; What a tree is, for the errors: a struct by its name and the names of its
-; fields, a tuple by its name and its number of arguments,
-; a list by its length, a leaf as it is.
-
-(define rv-field-names ((fields rustc-export-field-listp))
-  :parents nil
-  (if (endp fields)
-      nil
-    (cons (rustc-export-field->name (car fields))
-          (rv-field-names (cdr fields))))
-  :measure (rustc-export-field-list-count fields))
-
-(define rv-tree-summary ((x rustc-export-treep))
-  :parents nil
-  (rustc-export-tree-case x
-    :struct (list :struct x.name (rv-field-names x.fields))
-    :tuple (list :tuple x.name (len x.args))
-    :seq (list :seq (len x.elements))
-    :otherwise (rustc-export-tree-fix x)))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-; The parts of a tree: the value of a field of a struct,
-; and an argument of a tuple, by their positions (from 0).
-; Where the tree has no such part, these return a leaf,
-; so that a part of a struct or of a tuple is smaller than it,
-; which the functions of the conversion recur on.
-
-(define rv-nth-field-value ((n natp) (fields rustc-export-field-listp))
-  :returns (value rustc-export-treep)
-  :parents nil
-  (cond ((endp fields) (rustc-export-tree-bool nil))
-        ((zp n) (rustc-export-field->value (car fields)))
-        (t (rv-nth-field-value (1- n) (cdr fields))))
-  :measure (rustc-export-field-list-count fields))
-
-(define rv-nth-tree ((n natp) (trees rustc-export-tree-listp))
-  :returns (tree rustc-export-treep)
-  :parents nil
-  (cond ((endp trees) (rustc-export-tree-bool nil))
-        ((zp n) (rustc-export-tree-fix (car trees)))
-        (t (rv-nth-tree (1- n) (cdr trees))))
-  :measure (rustc-export-tree-list-count trees))
-
-(define rv-field ((n natp) (x rustc-export-treep))
-  :returns (value rustc-export-treep)
-  :parents nil
-  (if (rustc-export-tree-case x :struct)
-      (rv-nth-field-value n (rustc-export-tree-struct->fields x))
-    (rustc-export-tree-bool nil)))
-
-(define rv-arg ((n natp) (x rustc-export-treep))
-  :returns (value rustc-export-treep)
-  :parents nil
-  (if (rustc-export-tree-case x :tuple)
-      (rv-nth-tree n (rustc-export-tree-tuple->args x))
-    (rustc-export-tree-bool nil)))
 
 (local
  (defthm rv-nth-field-value-count
@@ -192,78 +106,34 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; A field that the fixtypes leave out has the value that it always has
-; (see *rustc-dropped-fields*): the node id that the parser gives
-; every node, false, None, Ok(()), or Recovered::No.
+; The leaves whose fixtypes are those of this version: spans and
+; identifiers.  A span of the driver's tree is a value of rustc-span
+; (see rustc-tree.lisp), which has the same form in every version.
 
-(define rv-left-out-p ((x rustc-export-treep) check)
-  :returns (yes/no booleanp)
+(define rustc-span-of-export-span ((span rustc-spanp))
+  :returns (value rustc-spanp)
   :parents nil
-  (case check
-    (:node-id (and (rustc-export-tree-case x :node-id)
-                   (equal (rustc-export-tree-node-id->id x) 4294967040)))
-    (:false (and (rustc-export-tree-case x :bool)
-                 (not (rustc-export-tree-bool->value x))))
-    (:none (rv-tuple-shape-p x "None" 0))
-    (:ok (and (rv-tuple-shape-p x "Ok" 1)
-              (rv-tuple-shape-p (rv-arg 0 x) "" 0)))
-    (:no (rv-tuple-shape-p x "No" 0))
-    (otherwise nil)))
+  (rustc-span-case span
+    :none (rustc-span-none)
+    :offsets (make-rustc-span-offsets :lo span.lo :hi span.hi)))
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-; The leaves.
-
-(define rv-span-from-export-tree ((x rustc-export-treep))
+(define rustc-span-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-spanp))
   :parents nil
   (if (rustc-export-tree-case x :span)
-      (mv nil (rustc-export-tree-span->span x))
+      (mv nil (rustc-span-of-export-span (rustc-export-tree-span->span x)))
     (mv (list :not-a "Span" (rv-tree-summary x)) (rustc-span-none))))
 
-(define rv-ident-from-export-tree ((x rustc-export-treep))
+(define rustc-ident-from-export-tree ((x rustc-export-treep))
   :returns (mv erp (value rustc-identp))
   :parents nil
   (if (rustc-export-tree-case x :ident)
-      (mv nil (make-rustc-ident :name (rustc-export-tree-ident->name x)
-                                :span (rustc-export-tree-ident->span x)))
+      (mv nil (make-rustc-ident
+               :name (rustc-export-tree-ident->name x)
+               :span (rustc-span-of-export-span
+                      (rustc-export-tree-ident->span x))))
     (mv (list :not-a "Ident" (rv-tree-summary x))
         (make-rustc-ident :name nil :span (rustc-span-none)))))
-
-(define rv-symbol-from-export-tree ((x rustc-export-treep))
-  :returns (mv erp (value nat-listp))
-  :parents nil
-  (if (rustc-export-tree-case x :sym)
-      (mv nil (rustc-export-tree-sym->text x))
-    (mv (list :not-a "Symbol" (rv-tree-summary x)) nil)))
-
-(define rv-bool-from-export-tree ((x rustc-export-treep))
-  :returns (mv erp (value booleanp))
-  :parents nil
-  (if (rustc-export-tree-case x :bool)
-      (mv nil (rustc-export-tree-bool->value x))
-    (mv (list :not-a "bool" (rv-tree-summary x)) nil)))
-
-(define rv-int-from-export-tree ((x rustc-export-treep))
-  :returns (mv erp (value natp))
-  :parents nil
-  (if (rustc-export-tree-case x :int)
-      (mv nil (rustc-export-tree-int->value x))
-    (mv (list :not-a "integer" (rv-tree-summary x)) 0)))
-
-(define rv-char-from-export-tree ((x rustc-export-treep))
-  :returns (mv erp (value natp))
-  :parents nil
-  (if (rustc-export-tree-case x :char)
-      (mv nil (rustc-export-tree-char->code x))
-    (mv (list :not-a "char" (rv-tree-summary x)) 0)))
-
-(define rv-attr-id-from-export-tree ((x rustc-export-treep))
-  :returns (mv erp (value natp))
-  :parents nil
-  (if (rustc-export-tree-case x :attr-id)
-      (mv nil (rustc-export-tree-attr-id->id x))
-    (mv (list :not-a "AttrId" (rv-tree-summary x)) 0)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -275,13 +145,13 @@
     (cond ((equal name "Unsafe")
            (b* (((unless (rv-tuple-shape-p x "Unsafe" 1))
                  (mv (list :not-a "Safety::Unsafe" (rv-tree-summary x)) irr))
-                ((mv erp a0) (rv-span-from-export-tree (rv-arg 0 x)))
+                ((mv erp a0) (rustc-span-from-export-tree (rv-arg 0 x)))
                 ((when erp) (mv (cons "Safety::Unsafe.a0" erp) irr)))
              (mv nil (make-rustc-safety-unsafe :a0 a0))))
           ((equal name "Safe")
            (b* (((unless (rv-tuple-shape-p x "Safe" 1))
                  (mv (list :not-a "Safety::Safe" (rv-tree-summary x)) irr))
-                ((mv erp a0) (rv-span-from-export-tree (rv-arg 0 x)))
+                ((mv erp a0) (rustc-span-from-export-tree (rv-arg 0 x)))
                 ((when erp) (mv (cons "Safety::Safe.a0" erp) irr)))
              (mv nil (make-rustc-safety-safe :a0 a0))))
           ((equal name "Default")
@@ -304,7 +174,7 @@
                   :node-id
                   (rv-tree-summary (rv-field 0 x)))
             irr))
-       ((mv erp ident) (rv-ident-from-export-tree (rv-field 1 x)))
+       ((mv erp ident) (rustc-ident-from-export-tree (rv-field 1 x)))
        ((when erp) (mv (cons "Lifetime.ident" erp) irr)))
     (mv nil (make-rustc-lifetime :ident ident))))
 
@@ -399,7 +269,7 @@
         (mv (list :not-a "Spanned<BinOpKind>" (rv-tree-summary x)) irr))
        ((mv erp node) (rustc-bin-op-kind-from-export-tree (rv-field 0 x)))
        ((when erp) (mv (cons "Spanned<BinOpKind>.node" erp) irr))
-       ((mv erp span) (rv-span-from-export-tree (rv-field 1 x)))
+       ((mv erp span) (rustc-span-from-export-tree (rv-field 1 x)))
        ((when erp) (mv (cons "Spanned<BinOpKind>.span" erp) irr)))
     (mv nil (make-rustc-bin-op :node node :span span))))
 
@@ -634,7 +504,7 @@
         (mv (list :not-a "Spanned<RangeEnd>" (rv-tree-summary x)) irr))
        ((mv erp node) (rustc-range-end-from-export-tree (rv-field 0 x)))
        ((when erp) (mv (cons "Spanned<RangeEnd>.node" erp) irr))
-       ((mv erp span) (rv-span-from-export-tree (rv-field 1 x)))
+       ((mv erp span) (rustc-span-from-export-tree (rv-field 1 x)))
        ((when erp) (mv (cons "Spanned<RangeEnd>.span" erp) irr)))
     (mv nil (make-rustc-spanned-range-end :node node :span span))))
 
@@ -646,9 +516,9 @@
   (b* ((irr (irr-rustc-delim-span))
        ((unless (rv-struct-shape-p x "DelimSpan" '("open" "close")))
         (mv (list :not-a "DelimSpan" (rv-tree-summary x)) irr))
-       ((mv erp open) (rv-span-from-export-tree (rv-field 0 x)))
+       ((mv erp open) (rustc-span-from-export-tree (rv-field 0 x)))
        ((when erp) (mv (cons "DelimSpan.open" erp) irr))
-       ((mv erp close) (rv-span-from-export-tree (rv-field 1 x)))
+       ((mv erp close) (rustc-span-from-export-tree (rv-field 1 x)))
        ((when erp) (mv (cons "DelimSpan.close" erp) irr)))
     (mv nil (make-rustc-delim-span :open open :close close))))
 
@@ -980,7 +850,7 @@
         (mv (list :not-a "Token" (rv-tree-summary x)) irr))
        ((mv erp kind) (rustc-token-kind-from-export-tree (rv-field 0 x)))
        ((when erp) (mv (cons "Token.kind" erp) irr))
-       ((mv erp span) (rv-span-from-export-tree (rv-field 1 x)))
+       ((mv erp span) (rustc-span-from-export-tree (rv-field 1 x)))
        ((when erp) (mv (cons "Token.span" erp) irr)))
     (mv nil (make-rustc-token :kind kind :span span))))
 
@@ -1122,7 +992,7 @@
        ((when (rv-tuple-shape-p x "None" 0)) (mv nil irr))
        ((unless (rv-tuple-shape-p x "Some" 1))
         (mv (list :not-a "Option" (rv-tree-summary x)) irr))
-       ((mv erp value) (rv-span-from-export-tree (rv-arg 0 x)))
+       ((mv erp value) (rustc-span-from-export-tree (rv-arg 0 x)))
        ((when erp) (mv (cons "Some" erp) irr)))
     (mv nil (rustc-span-option-some value))))
 
@@ -1135,7 +1005,7 @@
        ((when (rv-tuple-shape-p x "None" 0)) (mv nil irr))
        ((unless (rv-tuple-shape-p x "Some" 1))
         (mv (list :not-a "Option" (rv-tree-summary x)) irr))
-       ((mv erp value) (rv-ident-from-export-tree (rv-arg 0 x)))
+       ((mv erp value) (rustc-ident-from-export-tree (rv-arg 0 x)))
        ((when erp) (mv (cons "Some" erp) irr)))
     (mv nil (rustc-ident-option-some value))))
 
@@ -1202,7 +1072,7 @@
            (b* (((unless (rv-tuple-shape-p x "Maybe" 1))
                  (mv (list :not-a "BoundPolarity::Maybe" (rv-tree-summary x))
                      irr))
-                ((mv erp a0) (rv-span-from-export-tree (rv-arg 0 x)))
+                ((mv erp a0) (rustc-span-from-export-tree (rv-arg 0 x)))
                 ((when erp) (mv (cons "BoundPolarity::Maybe.a0" erp) irr)))
              (mv nil (make-rustc-bound-polarity-maybe :a0 a0))))
           ((member-equal name '("Negative"))
@@ -1247,7 +1117,7 @@
                                               "return_impl_trait_id")))
                  (mv (list :not-a "CoroutineKind::Async" (rv-tree-summary x))
                      irr))
-                ((mv erp span) (rv-span-from-export-tree (rv-field 0 x)))
+                ((mv erp span) (rustc-span-from-export-tree (rv-field 0 x)))
                 ((when erp) (mv (cons "CoroutineKind::Async.span" erp) irr))
                 ((unless (rv-left-out-p (rv-field 1 x) :node-id))
                  (mv (list "CoroutineKind::Async.closure_id"
@@ -1289,7 +1159,7 @@
     (cond ((equal name "Yes")
            (b* (((unless (rv-tuple-shape-p x "Yes" 1))
                  (mv (list :not-a "Const::Yes" (rv-tree-summary x)) irr))
-                ((mv erp a0) (rv-span-from-export-tree (rv-arg 0 x)))
+                ((mv erp a0) (rustc-span-from-export-tree (rv-arg 0 x)))
                 ((when erp) (mv (cons "Const::Yes.a0" erp) irr)))
              (mv nil (make-rustc-const-yes :a0 a0))))
           ((equal name "No")
@@ -1336,7 +1206,7 @@
        ((when erp) (mv (cons "StrLit.symbol_unescaped" erp) irr))
        ((mv erp style) (rustc-str-style-from-export-tree (rv-field 3 x)))
        ((when erp) (mv (cons "StrLit.style" erp) irr))
-       ((mv erp span) (rv-span-from-export-tree (rv-field 4 x)))
+       ((mv erp span) (rustc-span-from-export-tree (rv-field 4 x)))
        ((when erp) (mv (cons "StrLit.span" erp) irr)))
     (mv nil
         (make-rustc-str-lit :symbol symbol
@@ -1359,7 +1229,7 @@
           ((equal name "Implicit")
            (b* (((unless (rv-tuple-shape-p x "Implicit" 1))
                  (mv (list :not-a "Extern::Implicit" (rv-tree-summary x)) irr))
-                ((mv erp a0) (rv-span-from-export-tree (rv-arg 0 x)))
+                ((mv erp a0) (rustc-span-from-export-tree (rv-arg 0 x)))
                 ((when erp) (mv (cons "Extern::Implicit.a0" erp) irr)))
              (mv nil (make-rustc-extern-implicit :a0 a0))))
           ((equal name "Explicit")
@@ -1367,7 +1237,7 @@
                  (mv (list :not-a "Extern::Explicit" (rv-tree-summary x)) irr))
                 ((mv erp a0) (rustc-str-lit-from-export-tree (rv-arg 0 x)))
                 ((when erp) (mv (cons "Extern::Explicit.a0" erp) irr))
-                ((mv erp a1) (rv-span-from-export-tree (rv-arg 1 x)))
+                ((mv erp a1) (rustc-span-from-export-tree (rv-arg 1 x)))
                 ((when erp) (mv (cons "Extern::Explicit.a1" erp) irr)))
              (mv nil (make-rustc-extern-explicit :a0 a0 :a1 a1))))
           (t (mv (list :not-a "Extern" (rv-tree-summary x)) irr)))))
@@ -1425,9 +1295,9 @@
                                    "ModSpans"
                                    '("inner_span" "inject_use_span")))
         (mv (list :not-a "ModSpans" (rv-tree-summary x)) irr))
-       ((mv erp inner-span) (rv-span-from-export-tree (rv-field 0 x)))
+       ((mv erp inner-span) (rustc-span-from-export-tree (rv-field 0 x)))
        ((when erp) (mv (cons "ModSpans.inner_span" erp) irr))
-       ((mv erp inject-use-span) (rv-span-from-export-tree (rv-field 1 x)))
+       ((mv erp inject-use-span) (rustc-span-from-export-tree (rv-field 1 x)))
        ((when erp) (mv (cons "ModSpans.inject_use_span" erp) irr)))
     (mv nil
         (make-rustc-mod-spans :inner-span inner-span
@@ -1458,7 +1328,7 @@
         (mv (list :not-a "TyAliasWhereClause" (rv-tree-summary x)) irr))
        ((mv erp has-where-token) (rv-bool-from-export-tree (rv-field 0 x)))
        ((when erp) (mv (cons "TyAliasWhereClause.has_where_token" erp) irr))
-       ((mv erp span) (rv-span-from-export-tree (rv-field 1 x)))
+       ((mv erp span) (rustc-span-from-export-tree (rv-field 1 x)))
        ((when erp) (mv (cons "TyAliasWhereClause.span" erp) irr)))
     (mv nil
         (make-rustc-ty-alias-where-clause :has-where-token has-where-token
@@ -1518,7 +1388,7 @@
            (b* (((unless (rv-tuple-shape-p x "Negative" 1))
                  (mv (list :not-a "ImplPolarity::Negative" (rv-tree-summary x))
                      irr))
-                ((mv erp a0) (rv-span-from-export-tree (rv-arg 0 x)))
+                ((mv erp a0) (rustc-span-from-export-tree (rv-arg 0 x)))
                 ((when erp) (mv (cons "ImplPolarity::Negative.a0" erp) irr)))
              (mv nil (make-rustc-impl-polarity-negative :a0 a0))))
           (t (mv (list :not-a "ImplPolarity" (rv-tree-summary x)) irr)))))
@@ -1607,7 +1477,7 @@
   (b* ((irr (irr-rustc-label))
        ((unless (rv-struct-shape-p x "Label" '("ident")))
         (mv (list :not-a "Label" (rv-tree-summary x)) irr))
-       ((mv erp ident) (rv-ident-from-export-tree (rv-field 0 x)))
+       ((mv erp ident) (rustc-ident-from-export-tree (rv-field 0 x)))
        ((when erp) (mv (cons "Label.ident" erp) irr)))
     (mv nil (make-rustc-label :ident ident))))
 
@@ -1680,7 +1550,7 @@
     (cond ((equal name "Value")
            (b* (((unless (rv-struct-shape-p x "Value" '("move_kw")))
                  (mv (list :not-a "CaptureBy::Value" (rv-tree-summary x)) irr))
-                ((mv erp move-kw) (rv-span-from-export-tree (rv-field 0 x)))
+                ((mv erp move-kw) (rustc-span-from-export-tree (rv-field 0 x)))
                 ((when erp) (mv (cons "CaptureBy::Value.move_kw" erp) irr)))
              (mv nil (make-rustc-capture-by-value :move-kw move-kw))))
           ((equal name "Ref")
@@ -1808,7 +1678,7 @@
          ((when erp) (mv (cons "Attribute.id" erp) irr))
          ((mv erp style) (rustc-attr-style-from-export-tree (rv-field 2 x)))
          ((when erp) (mv (cons "Attribute.style" erp) irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 3 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 3 x)))
          ((when erp) (mv (cons "Attribute.span" erp) irr)))
       (mv nil
           (make-rustc-attribute :kind kind :id id :style style :span span)))
@@ -1886,7 +1756,7 @@
     (b* ((irr (irr-rustc-path))
          ((unless (rv-struct-shape-p x "Path" '("span" "segments" "tokens")))
           (mv (list :not-a "Path" (rv-tree-summary x)) irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 0 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 0 x)))
          ((when erp) (mv (cons "Path.span" erp) irr))
          ((mv erp segments)
           (rustc-path-segment-list-from-export-tree (rv-field 1 x)))
@@ -1904,7 +1774,7 @@
     (b* ((irr (irr-rustc-path-segment))
          ((unless (rv-struct-shape-p x "PathSegment" '("ident" "id" "args")))
           (mv (list :not-a "PathSegment" (rv-tree-summary x)) irr))
-         ((mv erp ident) (rv-ident-from-export-tree (rv-field 0 x)))
+         ((mv erp ident) (rustc-ident-from-export-tree (rv-field 0 x)))
          ((when erp) (mv (cons "PathSegment.ident" erp) irr))
          ((unless (rv-left-out-p (rv-field 1 x) :node-id))
           (mv (list "PathSegment.id"
@@ -1956,7 +1826,7 @@
     (b* ((irr (irr-rustc-angle-bracketed-args))
          ((unless (rv-struct-shape-p x "AngleBracketedArgs" '("span" "args")))
           (mv (list :not-a "AngleBracketedArgs" (rv-tree-summary x)) irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 0 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 0 x)))
          ((when erp) (mv (cons "AngleBracketedArgs.span" erp) irr))
          ((mv erp args)
           (rustc-angle-bracketed-arg-list-from-export-tree (rv-field 1 x)))
@@ -2038,7 +1908,7 @@
               irr))
          ((mv erp kind) (rustc-ty-kind-from-export-tree (rv-field 1 x)))
          ((when erp) (mv (cons "Ty.kind" erp) irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 2 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 2 x)))
          ((when erp) (mv (cons "Ty.span" erp) irr))
          ((mv erp tokens)
           (rustc-lazy-attr-token-stream-option-from-export-tree (rv-field 3
@@ -2208,7 +2078,7 @@
               irr))
          ((mv erp kind) (rustc-expr-kind-from-export-tree (rv-field 1 x)))
          ((when erp) (mv (cons "Expr.kind" erp) irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 2 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 2 x)))
          ((when erp) (mv (cons "Expr.span" erp) irr))
          ((mv erp attrs)
           (rustc-attribute-list-from-export-tree (rv-field 3 x)))
@@ -2304,7 +2174,7 @@
                   ((when erp) (mv (cons "ExprKind::Let.a0" erp) irr))
                   ((mv erp a1) (rustc-expr-from-export-tree (rv-arg 1 x)))
                   ((when erp) (mv (cons "ExprKind::Let.a1" erp) irr))
-                  ((mv erp a2) (rv-span-from-export-tree (rv-arg 2 x)))
+                  ((mv erp a2) (rustc-span-from-export-tree (rv-arg 2 x)))
                   ((when erp) (mv (cons "ExprKind::Let.a2" erp) irr))
                   ((unless (rv-left-out-p (rv-arg 3 x) :no))
                    (mv (list "ExprKind::Let.a3"
@@ -2369,7 +2239,7 @@
                   ((mv erp a1)
                    (rustc-label-option-from-export-tree (rv-arg 1 x)))
                   ((when erp) (mv (cons "ExprKind::Loop.a1" erp) irr))
-                  ((mv erp a2) (rv-span-from-export-tree (rv-arg 2 x)))
+                  ((mv erp a2) (rustc-span-from-export-tree (rv-arg 2 x)))
                   ((when erp) (mv (cons "ExprKind::Loop.a2" erp) irr)))
                (mv nil (make-rustc-expr-kind-loop :a0 a0 :a1 a1 :a2 a2))))
             ((equal name "Match")
@@ -2412,7 +2282,7 @@
                   ((mv erp a2)
                    (rustc-gen-block-kind-from-export-tree (rv-arg 2 x)))
                   ((when erp) (mv (cons "ExprKind::Gen.a2" erp) irr))
-                  ((mv erp a3) (rv-span-from-export-tree (rv-arg 3 x)))
+                  ((mv erp a3) (rustc-span-from-export-tree (rv-arg 3 x)))
                   ((when erp) (mv (cons "ExprKind::Gen.a3" erp) irr)))
                (mv nil
                    (make-rustc-expr-kind-gen :a0 a0 :a1 a1 :a2 a2 :a3 a3))))
@@ -2422,7 +2292,7 @@
                        irr))
                   ((mv erp a0) (rustc-expr-from-export-tree (rv-arg 0 x)))
                   ((when erp) (mv (cons "ExprKind::Await.a0" erp) irr))
-                  ((mv erp a1) (rv-span-from-export-tree (rv-arg 1 x)))
+                  ((mv erp a1) (rustc-span-from-export-tree (rv-arg 1 x)))
                   ((when erp) (mv (cons "ExprKind::Await.a1" erp) irr)))
                (mv nil (make-rustc-expr-kind-await :a0 a0 :a1 a1))))
             ((equal name "Assign")
@@ -2433,7 +2303,7 @@
                   ((when erp) (mv (cons "ExprKind::Assign.a0" erp) irr))
                   ((mv erp a1) (rustc-expr-from-export-tree (rv-arg 1 x)))
                   ((when erp) (mv (cons "ExprKind::Assign.a1" erp) irr))
-                  ((mv erp a2) (rv-span-from-export-tree (rv-arg 2 x)))
+                  ((mv erp a2) (rustc-span-from-export-tree (rv-arg 2 x)))
                   ((when erp) (mv (cons "ExprKind::Assign.a2" erp) irr)))
                (mv nil (make-rustc-expr-kind-assign :a0 a0 :a1 a1 :a2 a2))))
             ((equal name "AssignOp")
@@ -2453,7 +2323,7 @@
                        irr))
                   ((mv erp a0) (rustc-expr-from-export-tree (rv-arg 0 x)))
                   ((when erp) (mv (cons "ExprKind::Field.a0" erp) irr))
-                  ((mv erp a1) (rv-ident-from-export-tree (rv-arg 1 x)))
+                  ((mv erp a1) (rustc-ident-from-export-tree (rv-arg 1 x)))
                   ((when erp) (mv (cons "ExprKind::Field.a1" erp) irr)))
                (mv nil (make-rustc-expr-kind-field :a0 a0 :a1 a1))))
             ((equal name "Index")
@@ -2464,7 +2334,7 @@
                   ((when erp) (mv (cons "ExprKind::Index.a0" erp) irr))
                   ((mv erp a1) (rustc-expr-from-export-tree (rv-arg 1 x)))
                   ((when erp) (mv (cons "ExprKind::Index.a1" erp) irr))
-                  ((mv erp a2) (rv-span-from-export-tree (rv-arg 2 x)))
+                  ((mv erp a2) (rustc-span-from-export-tree (rv-arg 2 x)))
                   ((when erp) (mv (cons "ExprKind::Index.a2" erp) irr)))
                (mv nil (make-rustc-expr-kind-index :a0 a0 :a1 a1 :a2 a2))))
             ((equal name "Range")
@@ -2594,7 +2464,7 @@
          ((when erp) (mv (cons "MethodCall.receiver" erp) irr))
          ((mv erp args) (rustc-expr-list-from-export-tree (rv-field 2 x)))
          ((when erp) (mv (cons "MethodCall.args" erp) irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 3 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 3 x)))
          ((when erp) (mv (cons "MethodCall.span" erp) irr)))
       (mv nil
           (make-rustc-method-call :seg seg
@@ -2617,7 +2487,7 @@
               irr))
          ((mv erp kind) (rustc-pat-kind-from-export-tree (rv-field 1 x)))
          ((when erp) (mv (cons "Pat.kind" erp) irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 2 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 2 x)))
          ((when erp) (mv (cons "Pat.span" erp) irr))
          ((mv erp tokens)
           (rustc-lazy-attr-token-stream-option-from-export-tree (rv-field 3
@@ -2641,7 +2511,7 @@
                   ((mv erp a0)
                    (rustc-binding-mode-from-export-tree (rv-arg 0 x)))
                   ((when erp) (mv (cons "PatKind::Ident.a0" erp) irr))
-                  ((mv erp a1) (rv-ident-from-export-tree (rv-arg 1 x)))
+                  ((mv erp a1) (rustc-ident-from-export-tree (rv-arg 1 x)))
                   ((when erp) (mv (cons "PatKind::Ident.a1" erp) irr))
                   ((mv erp a2)
                    (rustc-pat-option-from-export-tree (rv-arg 2 x)))
@@ -2762,7 +2632,7 @@
           (mv (list :not-a "QSelf" (rv-tree-summary x)) irr))
          ((mv erp ty) (rustc-ty-from-export-tree (rv-field 0 x)))
          ((when erp) (mv (cons "QSelf.ty" erp) irr))
-         ((mv erp path-span) (rv-span-from-export-tree (rv-field 1 x)))
+         ((mv erp path-span) (rustc-span-from-export-tree (rv-field 1 x)))
          ((when erp) (mv (cons "QSelf.path_span" erp) irr))
          ((mv erp position) (rv-int-from-export-tree (rv-field 2 x)))
          ((when erp) (mv (cons "QSelf.position" erp) irr)))
@@ -2779,7 +2649,7 @@
                                      '("ident" "pat" "is_shorthand" "attrs"
                                        "id" "span" "is_placeholder")))
           (mv (list :not-a "PatField" (rv-tree-summary x)) irr))
-         ((mv erp ident) (rv-ident-from-export-tree (rv-field 0 x)))
+         ((mv erp ident) (rustc-ident-from-export-tree (rv-field 0 x)))
          ((when erp) (mv (cons "PatField.ident" erp) irr))
          ((mv erp pat) (rustc-pat-from-export-tree (rv-field 1 x)))
          ((when erp) (mv (cons "PatField.pat" erp) irr))
@@ -2794,7 +2664,7 @@
                     :node-id
                     (rv-tree-summary (rv-field 4 x)))
               irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 5 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 5 x)))
          ((when erp) (mv (cons "PatField.span" erp) irr))
          ((unless (rv-left-out-p (rv-field 6 x) :false))
           (mv (list "PatField.is_placeholder"
@@ -2935,7 +2805,7 @@
          ((mv erp rules)
           (rustc-block-check-mode-from-export-tree (rv-field 2 x)))
          ((when erp) (mv (cons "Block.rules" erp) irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 3 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 3 x)))
          ((when erp) (mv (cons "Block.span" erp) irr))
          ((mv erp tokens)
           (rustc-lazy-attr-token-stream-option-from-export-tree (rv-field 4
@@ -2962,7 +2832,7 @@
               irr))
          ((mv erp kind) (rustc-stmt-kind-from-export-tree (rv-field 1 x)))
          ((when erp) (mv (cons "Stmt.kind" erp) irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 2 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 2 x)))
          ((when erp) (mv (cons "Stmt.span" erp) irr)))
       (mv nil (make-rustc-stmt :kind kind :span span)))
     :measure (rustc-export-tree-count x))
@@ -3032,7 +2902,7 @@
          ((when erp) (mv (cons "Local.ty" erp) irr))
          ((mv erp kind) (rustc-local-kind-from-export-tree (rv-field 3 x)))
          ((when erp) (mv (cons "Local.kind" erp) irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 4 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 4 x)))
          ((when erp) (mv (cons "Local.span" erp) irr))
          ((mv erp colon-sp)
           (rustc-span-option-from-export-tree (rv-field 5 x)))
@@ -3220,7 +3090,7 @@
          ((when erp) (mv (cons "UseTree.prefix" erp) irr))
          ((mv erp kind) (rustc-use-tree-kind-from-export-tree (rv-field 1 x)))
          ((when erp) (mv (cons "UseTree.kind" erp) irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 2 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 2 x)))
          ((when erp) (mv (cons "UseTree.span" erp) irr)))
       (mv nil (make-rustc-use-tree :prefix prefix :kind kind :span span)))
     :measure (rustc-export-tree-count x))
@@ -3245,7 +3115,7 @@
                   ((mv erp items)
                    (rustc-use-tree-list-from-export-tree (rv-field 0 x)))
                   ((when erp) (mv (cons "UseTreeKind::Nested.items" erp) irr))
-                  ((mv erp span) (rv-span-from-export-tree (rv-field 1 x)))
+                  ((mv erp span) (rustc-span-from-export-tree (rv-field 1 x)))
                   ((when erp) (mv (cons "UseTreeKind::Nested.span" erp) irr)))
                (mv nil
                    (make-rustc-use-tree-kind-nested :items items :span span))))
@@ -3332,7 +3202,7 @@
          ((mv erp where-clause)
           (rustc-where-clause-from-export-tree (rv-field 1 x)))
          ((when erp) (mv (cons "Generics.where_clause" erp) irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 2 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 2 x)))
          ((when erp) (mv (cons "Generics.span" erp) irr)))
       (mv nil
           (make-rustc-generics :params params
@@ -3355,7 +3225,7 @@
                     :node-id
                     (rv-tree-summary (rv-field 0 x)))
               irr))
-         ((mv erp ident) (rv-ident-from-export-tree (rv-field 1 x)))
+         ((mv erp ident) (rustc-ident-from-export-tree (rv-field 1 x)))
          ((when erp) (mv (cons "GenericParam.ident" erp) irr))
          ((mv erp attrs)
           (rustc-attribute-list-from-export-tree (rv-field 2 x)))
@@ -3414,7 +3284,7 @@
                                                                        0
                                                                        x)))
                   ((when erp) (mv (cons "GenericBound::Use.a0" erp) irr))
-                  ((mv erp a1) (rv-span-from-export-tree (rv-arg 1 x)))
+                  ((mv erp a1) (rustc-span-from-export-tree (rv-arg 1 x)))
                   ((when erp) (mv (cons "GenericBound::Use.a1" erp) irr)))
                (mv nil (make-rustc-generic-bound-use :a0 a0 :a1 a1))))
             (t (mv (list :not-a "GenericBound" (rv-tree-summary x)) irr))))
@@ -3437,7 +3307,7 @@
          ((when erp) (mv (cons "PolyTraitRef.modifiers" erp) irr))
          ((mv erp trait-ref) (rustc-trait-ref-from-export-tree (rv-field 2 x)))
          ((when erp) (mv (cons "PolyTraitRef.trait_ref" erp) irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 3 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 3 x)))
          ((when erp) (mv (cons "PolyTraitRef.span" erp) irr)))
       (mv nil
           (make-rustc-poly-trait-ref :bound-generic-params bound-generic-params
@@ -3532,7 +3402,8 @@
                        irr))
                   ((mv erp ty) (rustc-ty-from-export-tree (rv-field 0 x)))
                   ((when erp) (mv (cons "GenericParamKind::Const.ty" erp) irr))
-                  ((mv erp kw-span) (rv-span-from-export-tree (rv-field 1 x)))
+                  ((mv erp kw-span)
+                   (rustc-span-from-export-tree (rv-field 1 x)))
                   ((when erp)
                    (mv (cons "GenericParamKind::Const.kw_span" erp) irr))
                   ((mv erp default)
@@ -3559,7 +3430,7 @@
          ((mv erp predicates)
           (rustc-where-predicate-list-from-export-tree (rv-field 1 x)))
          ((when erp) (mv (cons "WhereClause.predicates" erp) irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 2 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 2 x)))
          ((when erp) (mv (cons "WhereClause.span" erp) irr)))
       (mv nil
           (make-rustc-where-clause :has-where-token has-where-token
@@ -3588,7 +3459,7 @@
                     :node-id
                     (rv-tree-summary (rv-field 2 x)))
               irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 3 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 3 x)))
          ((when erp) (mv (cons "WherePredicate.span" erp) irr))
          ((unless (rv-left-out-p (rv-field 4 x) :false))
           (mv (list "WherePredicate.is_placeholder"
@@ -3752,7 +3623,7 @@
          ((when erp) (mv (cons "FnSig.header" erp) irr))
          ((mv erp decl) (rustc-fn-decl-from-export-tree (rv-field 1 x)))
          ((when erp) (mv (cons "FnSig.decl" erp) irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 2 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 2 x)))
          ((when erp) (mv (cons "FnSig.span" erp) irr)))
       (mv nil (make-rustc-fn-sig :header header :decl decl :span span)))
     :measure (rustc-export-tree-count x))
@@ -3792,7 +3663,7 @@
                     :node-id
                     (rv-tree-summary (rv-field 3 x)))
               irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 4 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 4 x)))
          ((when erp) (mv (cons "Param.span" erp) irr))
          ((unless (rv-left-out-p (rv-field 5 x) :false))
           (mv (list "Param.is_placeholder"
@@ -3812,7 +3683,7 @@
              (b* (((unless (rv-tuple-shape-p x "Default" 1))
                    (mv (list :not-a "FnRetTy::Default" (rv-tree-summary x))
                        irr))
-                  ((mv erp a0) (rv-span-from-export-tree (rv-arg 0 x)))
+                  ((mv erp a0) (rustc-span-from-export-tree (rv-arg 0 x)))
                   ((when erp) (mv (cons "FnRetTy::Default.a0" erp) irr)))
                (mv nil (make-rustc-fn-ret-ty-default :a0 a0))))
             ((equal name "Ty")
@@ -3871,11 +3742,11 @@
                     :node-id
                     (rv-tree-summary (rv-field 1 x)))
               irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 2 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 2 x)))
          ((when erp) (mv (cons "Item<ItemKind>.span" erp) irr))
          ((mv erp vis) (rustc-visibility-from-export-tree (rv-field 3 x)))
          ((when erp) (mv (cons "Item<ItemKind>.vis" erp) irr))
-         ((mv erp ident) (rv-ident-from-export-tree (rv-field 4 x)))
+         ((mv erp ident) (rustc-ident-from-export-tree (rv-field 4 x)))
          ((when erp) (mv (cons "Item<ItemKind>.ident" erp) irr))
          ((mv erp kind) (rustc-item-kind-from-export-tree (rv-field 5 x)))
          ((when erp) (mv (cons "Item<ItemKind>.kind" erp) irr))
@@ -3901,7 +3772,7 @@
          ((mv erp kind)
           (rustc-visibility-kind-from-export-tree (rv-field 0 x)))
          ((when erp) (mv (cons "Visibility.kind" erp) irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 1 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 1 x)))
          ((when erp) (mv (cons "Visibility.span" erp) irr))
          ((mv erp tokens)
           (rustc-lazy-attr-token-stream-option-from-export-tree (rv-field 2
@@ -3963,7 +3834,7 @@
                                      "ForeignMod"
                                      '("extern_span" "safety" "abi" "items")))
           (mv (list :not-a "ForeignMod" (rv-tree-summary x)) irr))
-         ((mv erp extern-span) (rv-span-from-export-tree (rv-field 0 x)))
+         ((mv erp extern-span) (rustc-span-from-export-tree (rv-field 0 x)))
          ((when erp) (mv (cons "ForeignMod.extern_span" erp) irr))
          ((mv erp safety) (rustc-safety-from-export-tree (rv-field 1 x)))
          ((when erp) (mv (cons "ForeignMod.safety" erp) irr))
@@ -4073,11 +3944,11 @@
                     :node-id
                     (rv-tree-summary (rv-field 1 x)))
               irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 2 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 2 x)))
          ((when erp) (mv (cons "Item<ForeignItemKind>.span" erp) irr))
          ((mv erp vis) (rustc-visibility-from-export-tree (rv-field 3 x)))
          ((when erp) (mv (cons "Item<ForeignItemKind>.vis" erp) irr))
-         ((mv erp ident) (rv-ident-from-export-tree (rv-field 4 x)))
+         ((mv erp ident) (rustc-ident-from-export-tree (rv-field 4 x)))
          ((when erp) (mv (cons "Item<ForeignItemKind>.ident" erp) irr))
          ((mv erp kind)
           (rustc-foreign-item-kind-from-export-tree (rv-field 5 x)))
@@ -4125,11 +3996,11 @@
                     :node-id
                     (rv-tree-summary (rv-field 1 x)))
               irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 2 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 2 x)))
          ((when erp) (mv (cons "Variant.span" erp) irr))
          ((mv erp vis) (rustc-visibility-from-export-tree (rv-field 3 x)))
          ((when erp) (mv (cons "Variant.vis" erp) irr))
-         ((mv erp ident) (rv-ident-from-export-tree (rv-field 4 x)))
+         ((mv erp ident) (rustc-ident-from-export-tree (rv-field 4 x)))
          ((when erp) (mv (cons "Variant.ident" erp) irr))
          ((mv erp data) (rustc-variant-data-from-export-tree (rv-field 5 x)))
          ((when erp) (mv (cons "Variant.data" erp) irr))
@@ -4219,7 +4090,7 @@
                     :node-id
                     (rv-tree-summary (rv-field 1 x)))
               irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 2 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 2 x)))
          ((when erp) (mv (cons "FieldDef.span" erp) irr))
          ((mv erp vis) (rustc-visibility-from-export-tree (rv-field 3 x)))
          ((when erp) (mv (cons "FieldDef.vis" erp) irr))
@@ -4338,11 +4209,11 @@
                     :node-id
                     (rv-tree-summary (rv-field 1 x)))
               irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 2 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 2 x)))
          ((when erp) (mv (cons "Item<AssocItemKind>.span" erp) irr))
          ((mv erp vis) (rustc-visibility-from-export-tree (rv-field 3 x)))
          ((when erp) (mv (cons "Item<AssocItemKind>.vis" erp) irr))
-         ((mv erp ident) (rv-ident-from-export-tree (rv-field 4 x)))
+         ((mv erp ident) (rustc-ident-from-export-tree (rv-field 4 x)))
          ((when erp) (mv (cons "Item<AssocItemKind>.ident" erp) irr))
          ((mv erp kind)
           (rustc-assoc-item-kind-from-export-tree (rv-field 5 x)))
@@ -4446,7 +4317,7 @@
          ((when erp) (mv (cons "Arm.guard" erp) irr))
          ((mv erp body) (rustc-expr-option-from-export-tree (rv-field 3 x)))
          ((when erp) (mv (cons "Arm.body" erp) irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 4 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 4 x)))
          ((when erp) (mv (cons "Arm.span" erp) irr))
          ((unless (rv-left-out-p (rv-field 5 x) :node-id))
           (mv (list "Arm.id"
@@ -4496,9 +4367,9 @@
          ((when erp) (mv (cons "Closure.fn_decl" erp) irr))
          ((mv erp body) (rustc-expr-from-export-tree (rv-field 6 x)))
          ((when erp) (mv (cons "Closure.body" erp) irr))
-         ((mv erp fn-decl-span) (rv-span-from-export-tree (rv-field 7 x)))
+         ((mv erp fn-decl-span) (rustc-span-from-export-tree (rv-field 7 x)))
          ((when erp) (mv (cons "Closure.fn_decl_span" erp) irr))
-         ((mv erp fn-arg-span) (rv-span-from-export-tree (rv-field 8 x)))
+         ((mv erp fn-arg-span) (rustc-span-from-export-tree (rv-field 8 x)))
          ((when erp) (mv (cons "Closure.fn_arg_span" erp) irr)))
       (mv nil
           (make-rustc-closure :binder binder
@@ -4554,9 +4425,9 @@
                     :node-id
                     (rv-tree-summary (rv-field 1 x)))
               irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 2 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 2 x)))
          ((when erp) (mv (cons "ExprField.span" erp) irr))
-         ((mv erp ident) (rv-ident-from-export-tree (rv-field 3 x)))
+         ((mv erp ident) (rustc-ident-from-export-tree (rv-field 3 x)))
          ((when erp) (mv (cons "ExprField.ident" erp) irr))
          ((mv erp expr) (rustc-expr-from-export-tree (rv-field 4 x)))
          ((when erp) (mv (cons "ExprField.expr" erp) irr))
@@ -4592,7 +4463,7 @@
              (b* (((unless (rv-tuple-shape-p x "Rest" 1))
                    (mv (list :not-a "StructRest::Rest" (rv-tree-summary x))
                        irr))
-                  ((mv erp a0) (rv-span-from-export-tree (rv-arg 0 x)))
+                  ((mv erp a0) (rustc-span-from-export-tree (rv-arg 0 x)))
                   ((when erp) (mv (cons "StructRest::Rest.a0" erp) irr)))
                (mv nil (make-rustc-struct-rest-rest :a0 a0))))
             ((equal name "None")
@@ -4633,7 +4504,7 @@
          ((when erp) (mv (cons "BareFnTy.generic_params" erp) irr))
          ((mv erp decl) (rustc-fn-decl-from-export-tree (rv-field 3 x)))
          ((when erp) (mv (cons "BareFnTy.decl" erp) irr))
-         ((mv erp decl-span) (rv-span-from-export-tree (rv-field 4 x)))
+         ((mv erp decl-span) (rustc-span-from-export-tree (rv-field 4 x)))
          ((when erp) (mv (cons "BareFnTy.decl_span" erp) irr)))
       (mv nil
           (make-rustc-bare-fn-ty :safety safety
@@ -4657,7 +4528,7 @@
                     :node-id
                     (rv-tree-summary (rv-field 0 x)))
               irr))
-         ((mv erp ident) (rv-ident-from-export-tree (rv-field 1 x)))
+         ((mv erp ident) (rustc-ident-from-export-tree (rv-field 1 x)))
          ((when erp) (mv (cons "AssocItemConstraint.ident" erp) irr))
          ((mv erp gen-args)
           (rustc-generic-args-option-from-export-tree (rv-field 2 x)))
@@ -4665,7 +4536,7 @@
          ((mv erp kind)
           (rustc-assoc-item-constraint-kind-from-export-tree (rv-field 3 x)))
          ((when erp) (mv (cons "AssocItemConstraint.kind" erp) irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 4 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 4 x)))
          ((when erp) (mv (cons "AssocItemConstraint.span" erp) irr)))
       (mv nil
           (make-rustc-assoc-item-constraint :ident ident
@@ -4742,11 +4613,11 @@
                                      '("span" "inputs" "inputs_span"
                                        "output")))
           (mv (list :not-a "ParenthesizedArgs" (rv-tree-summary x)) irr))
-         ((mv erp span) (rv-span-from-export-tree (rv-field 0 x)))
+         ((mv erp span) (rustc-span-from-export-tree (rv-field 0 x)))
          ((when erp) (mv (cons "ParenthesizedArgs.span" erp) irr))
          ((mv erp inputs) (rustc-ty-list-from-export-tree (rv-field 1 x)))
          ((when erp) (mv (cons "ParenthesizedArgs.inputs" erp) irr))
-         ((mv erp inputs-span) (rv-span-from-export-tree (rv-field 2 x)))
+         ((mv erp inputs-span) (rustc-span-from-export-tree (rv-field 2 x)))
          ((when erp) (mv (cons "ParenthesizedArgs.inputs_span" erp) irr))
          ((mv erp output) (rustc-fn-ret-ty-from-export-tree (rv-field 3 x)))
          ((when erp) (mv (cons "ParenthesizedArgs.output" erp) irr)))
@@ -4777,7 +4648,8 @@
             ((equal name "Eq")
              (b* (((unless (rv-struct-shape-p x "Eq" '("eq_span" "expr")))
                    (mv (list :not-a "AttrArgs::Eq" (rv-tree-summary x)) irr))
-                  ((mv erp eq-span) (rv-span-from-export-tree (rv-field 0 x)))
+                  ((mv erp eq-span)
+                   (rustc-span-from-export-tree (rv-field 0 x)))
                   ((when erp) (mv (cons "AttrArgs::Eq.eq_span" erp) irr))
                   ((mv erp expr) (rustc-expr-from-export-tree (rv-field 1 x)))
                   ((when erp) (mv (cons "AttrArgs::Eq.expr" erp) irr)))
@@ -5453,39 +5325,37 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Checks on small trees, written as rustc-ast-driver writes them:
-; the error of the conversion, or nil.
-
-(defmacro rv-conversion-error (fn tree)
-  `(b* (((mv okp tree) (rustc-export-tree-from-object ',tree))
-        ((unless okp) :unreadable)
-        ((mv erp &) (,fn tree)))
-     erp))
+; the error of the conversion, or nil
+; (see rv-conversion-error in rustc-tree.lisp).
 
 ; The path segment f of x.f(1).
 (assert-event
- (null (rv-conversion-error rustc-path-segment-from-export-tree
-                            (:s "PathSegment"
-                             ("ident" (:ident "f" (:span 11 12)))
-                             ("id" (:node-id 4294967040))
-                             ("args" (:t "None"))))))
+ (null (rv-conversion-error
+        rustc-path-segment-from-export-tree
+        (:s "PathSegment"
+         ("ident" (:ident "f" (:span 11 12)))
+         ("id" (:node-id 4294967040))
+         ("args" (:t "None"))))))
 
 ; A node id other than the one that the parser gives every node.
 (assert-event
- (equal (rv-conversion-error rustc-path-segment-from-export-tree
-                             (:s "PathSegment"
-                              ("ident" (:ident "f" (:span 11 12)))
-                              ("id" (:node-id 5))
-                              ("args" (:t "None"))))
+ (equal (rv-conversion-error
+         rustc-path-segment-from-export-tree
+         (:s "PathSegment"
+          ("ident" (:ident "f" (:span 11 12)))
+          ("id" (:node-id 5))
+          ("args" (:t "None"))))
         (list "PathSegment.id" :left-out-field-differs
               :node-id (rustc-export-tree-node-id 5))))
 
 ; The fields in another order.
 (assert-event
- (equal (rv-conversion-error rustc-path-segment-from-export-tree
-                             (:s "PathSegment"
-                              ("id" (:node-id 4294967040))
-                              ("ident" (:ident "f" (:span 11 12)))
-                              ("args" (:t "None"))))
+ (equal (rv-conversion-error
+         rustc-path-segment-from-export-tree
+         (:s "PathSegment"
+          ("id" (:node-id 4294967040))
+          ("ident" (:ident "f" (:span 11 12)))
+          ("args" (:t "None"))))
         '(:not-a "PathSegment"
                  (:struct "PathSegment" ("id" "ident" "args")))))
 
@@ -5495,14 +5365,16 @@
         '(:not-a "ExprKind" (:tuple "Foo" 0))))
 
 (assert-event
- (equal (rv-conversion-error rustc-expr-kind-from-export-tree
-                             (:t "TryBlock" (:int 0)))
+ (equal (rv-conversion-error
+         rustc-expr-kind-from-export-tree
+         (:t "TryBlock" (:int 0)))
         '(:left-out-variant "ExprKind" "TryBlock")))
 
 ; An option without its value, and a variant without arguments.
 (assert-event
- (equal (rv-conversion-error rustc-generic-args-option-from-export-tree
-                             (:t "Some"))
+ (equal (rv-conversion-error
+         rustc-generic-args-option-from-export-tree
+         (:t "Some"))
         '(:not-a "Option" (:tuple "Some" 0))))
 
 (assert-event

@@ -143,7 +143,7 @@
   (declare (xargs :guard (and (jvm::method-info-alistp method-info-alist)
                               (jvm::class-name-listp acc))
                   :guard-hints (("Goal" :in-theory (enable jvm::method-info-alistp jvm::method-id-listp strip-cars
-                                                           )))))
+                                                           jvm::all-keys-bound-to-method-infosp)))))
   (if (endp method-info-alist)
       acc
     (b* ((entry (first method-info-alist))

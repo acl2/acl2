@@ -272,7 +272,11 @@
     jvm::stack-constant-opener
     jvm::method-info-constant-opener
     jvm::method-designator-constant-opener
-    jvm::exception-handler-targets-constant-opener))
+    jvm::exception-handler-targets-constant-opener
+    jvm::lookupswitch-pairsp-constant-opener
+    jvm::good-lookupswitch-pairsp-constant-opener
+    jvm::add-pc-to-offsets-constant-opener
+    jvm::convert-keys-to-unsigned-constant-opener))
 
 ;; Rules for executing JVM instructions and model methods (but not for
 ;; simplifying JVM expressions/states -- those are separate).
@@ -380,7 +384,7 @@
     jvm::execute-isub
     jvm::execute-iushr
     jvm::execute-ixor
-    jvm::execute-lookupswitch
+    jvm::execute-lookupswitch-opener
     jvm::execute-jsr
     jvm::execute-jsr_w
     jvm::execute-l2i
@@ -762,7 +766,7 @@
             equal-of-minus-1-and-null-ref
             jvm::is-array-typep
             ;;very new:
-            jvm::lookup-offset-for-match
+            jvm::resolve-lookupswitch2-opener
 
             ;; all this stuff is new:
             jvm::get-array-element-type-base

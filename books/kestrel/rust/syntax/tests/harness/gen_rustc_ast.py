@@ -10,12 +10,20 @@
 
 """Generate the fixtypes that mirror the syntax tree of rustc's parser.
 
-    gen_rustc_ast.py COMPILER > ../../rustc-abstract-syntax-trees.lisp
+    gen_rustc_ast.py COMPILER --rustc 1.87.0 \
+        > ../../rustc-abstract-syntax-trees.lisp
 
-COMPILER is the directory `compiler` of the sources of rustc 1.87.0,
-which the toolchain's component rustc-dev installs:
+COMPILER is the directory `compiler` of the sources of rustc at the
+version that --rustc names, which the toolchain's component rustc-dev
+installs:
 
     $(rustup run 1.87.0 rustc --print sysroot)/lib/rustlib/rustc-src/rust/compiler
+
+The versions are 1.87.0 and 1.100.0.  The fixtypes of each version are
+named after rustc's types with a prefix of their own: rustc- for 1.87.0,
+and rustc100- for 1.100.0, whose books have the same names with that
+prefix (../../rustc100-abstract-syntax-trees.lisp), so that the books of
+both versions can be included together.
 
 The definitions of the types are read from rustc_ast (ast.rs, token.rs,
 tokenstream.rs) and rustc_ast_ir.  Each struct becomes a product and
@@ -23,26 +31,30 @@ each enum a tagged sum, named after rustc's; the fields and the variants
 keep rustc's order.  The tables below say what is left out, and why.
 The header of the generated book (HEADER, below) documents the choices.
 
-    gen_rustc_ast.py COMPILER --check-driver rustc-ast-driver/src/main.rs
+    gen_rustc_ast.py COMPILER --rustc 1.87.0 \
+        --check-driver rustc-ast-driver/src/ast_1_87_0.rs
 
 writes no book: it compares the fixtypes with the declarations of
-rustc-ast-driver, which the Rust compiler checks against the definitions
-of rustc's types, and prints the differences (there should be none).
+rustc-ast-driver for that version, which the Rust compiler checks against
+the definitions of rustc's types, and prints the differences (there
+should be none).
 
 With --schema FILE, the description of every fixtype is also written to
 FILE, as JSON, for other scripts that check the result.
 
-    gen_rustc_ast.py COMPILER --operations \
+    gen_rustc_ast.py COMPILER --rustc 1.87.0 --operations \
         > ../../rustc-abstract-syntax-operations.lisp
 
 writes instead the book of the operations on the fixtypes: a witness of
 each product and sum, and the erasure of spans (fty::deffold-map).
 
-    gen_rustc_ast.py COMPILER --conversion > rustc-tree-to-ast.lisp
+    gen_rustc_ast.py COMPILER --rustc 1.87.0 --conversion \
+        > rustc-tree-to-ast.lisp
 
 writes instead the book of the conversion: for each fixtype, the
 function that turns a tree of rustc, as rustc-ast-driver writes it,
-into a value of the fixtype.
+into a value of the fixtype.  The functions that do not depend on the
+version are in rustc-tree.lisp, which the book includes.
 
 Want to have: a better home for the conversion would be a generator in
 kestrel/fty, the inverse of fty::defmake-self: from the definitions of
@@ -274,10 +286,14 @@ MODULES = [('ast', 'rustc_ast/src/ast.rs'),
 
 ROOT = ('ast', 'Crate')
 
-# Variants that the mirror does not have, with the reason for each group.
+# The versions of rustc, and the prefix of the names of their fixtypes.
+PREFIXES = {'1.87.0': 'rustc-', '1.100.0': 'rustc100-'}
+
+# Variants that the mirror does not have, with the reason for each group,
+# by version.
 # A variant that is wrongly left out shows when a tree of rustc is turned
 # into a value of the mirror: a text that we accept then has it.
-OMITTED_VARIANTS = {
+OMITTED_VARIANTS = {'1.87.0': {
     # Syntax of unstable features, which we reject.
     'unstable': {
         'ExprKind': ['TryBlock', 'Use', 'Yield', 'Yeet', 'Become',
@@ -326,7 +342,62 @@ OMITTED_VARIANTS = {
     'not-in-a-stream': {
         'TokenKind': ['OpenDelim', 'CloseDelim', 'Eof'],
     },
-}
+}, '1.100.0': {
+    # As for 1.87.0, with the changes of rustc's tree: the generators,
+    # Box patterns, and dyn* are gone; move(e), gca!, view types, items
+    # that are const blocks, impl restrictions (impl(crate) trait), &pin,
+    # final, and the tests of binders are new.
+    'unstable': {
+        'ExprKind': ['Move', 'TryBlock', 'Use', 'Yield', 'Yeet', 'Become',
+                     'UnsafeBinderCast', 'GcaMacro'],
+        'TyKind': ['PinnedRef', 'UnsafeBinder', 'Pat', 'View', 'GcaMacro'],
+        'PatKind': ['Deref', 'Never', 'Guard'],
+        'ItemKind': ['ConstBlock', 'TraitAlias', 'Delegation',
+                     'DelegationMac', 'TestBinderConstraints'],
+        'AssocItemKind': ['Delegation', 'DelegationMac'],
+        'CoroutineKind': ['Gen', 'AsyncGen'],
+        'ForLoopKind': ['ForAwait'],
+        'BorrowKind': ['Pin'],
+        'BoundPolarity': ['Negative'],
+        'BoundConstness': ['Always', 'Maybe'],
+        'BoundAsyncness': ['Async'],
+        'Defaultness': ['Default', 'Final'],
+        'IsAuto': ['Yes'],
+        'RestrictionKind': ['Restricted'],
+        'GenericArgs': ['ParenthesizedElided'],
+        'CaptureBy': ['Use'],
+        'ClosureBinder': ['For'],
+        'Movability': ['Static'],
+        'MatchKind': ['Postfix'],
+    },
+    'recovery': {
+        'ExprKind': ['Err', 'Dummy'],
+        'TyKind': ['Err'],
+        'PatKind': ['Err'],
+        'PatFieldsRest': ['Recovered'],
+        'StructRest': ['NoneWithError'],
+        'LitKind': ['Err'],
+    },
+    # FieldOf is the type that field_of! expands to (builtin # field_of),
+    # as OffsetOf is the expression that offset_of! expands to; a synthetic
+    # attribute is what the expansion of cfg and cfg_attr leaves.
+    'expansion': {
+        'ExprKind': ['Type', 'InlineAsm', 'OffsetOf', 'IncludedBytes',
+                     'FormatArgs'],
+        'TyKind': ['FieldOf'],
+        'ItemKind': ['GlobalAsm'],
+        'AttrKind': ['Synthetic'],
+        'TokenKind': ['NtIdent', 'NtLifetime'],
+        'Delimiter': ['Invisible'],
+        'UnsafeSource': ['CompilerGenerated'],
+    },
+    # Each delimiter has a kind of token of its own in rustc 1.100.0.
+    'not-in-a-stream': {
+        'TokenKind': ['OpenParen', 'CloseParen', 'OpenBrace', 'CloseBrace',
+                      'OpenBracket', 'CloseBracket', 'OpenInvisible',
+                      'CloseInvisible', 'Eof'],
+    },
+}}
 
 REASON_WORDS = {'unstable': 'syntax of unstable features',
                 'recovery': 'made only while recovering from an error',
@@ -342,13 +413,29 @@ REASON_WORDS = {'unstable': 'syntax of unstable features',
 #   'none'     a part for an unstable feature, or that expansion fills
 #   'ok'       Ok(()): no error was recovered from
 #   'no'       Recovered::No: no error was recovered from
-DROPPED_FIELDS = {
+# The fields of structs that are left out, by version; the others are
+# left out by their names and their types, in every version.
+DROPPED_FIELDS = {'1.87.0': {
     ('Fn', 'contract'): 'none',
     ('Fn', 'define_opaque'): 'none',
     ('StaticItem', 'define_opaque'): 'none',
     ('ConstItem', 'define_opaque'): 'none',
     ('FieldDef', 'default'): 'none',
-}
+}, '1.100.0': {
+    # As for 1.87.0, and the parts of unstable features that rustc 1.100.0
+    # adds: super let; the externally implementable items; and the extras
+    # of a field, its safety, default, and restriction of mutation
+    # (unsafe fields, defaults of fields, mut restrictions).
+    ('Local', 'super_'): 'none',
+    ('Fn', 'contract'): 'none',
+    ('Fn', 'define_opaque'): 'none',
+    ('Fn', 'eii_impl'): 'none',
+    ('StaticItem', 'define_opaque'): 'none',
+    ('StaticItem', 'eii_impl'): 'none',
+    ('ConstItem', 'define_opaque'): 'none',
+    ('MacroDef', 'eii_declaration'): 'none',
+    ('FieldDef', 'extras'): 'none',
+}}
 DROPPED_FIELD_NAMES = {'is_placeholder': 'false'}
 DROPPED_TYPES = {'NodeId': 'node-id', 'Result': 'ok', 'Recovered': 'no'}
 
@@ -359,23 +446,62 @@ CHECK_WORDS = {'node-id': 'a node id', 'false': 'always false',
 # rustc's types that are not structs or enums of the tree.
 # A char and an AttrId are natural numbers too, but the driver writes them
 # as leaves of their own, which the conversion expects.
+# A ByteSymbol of rustc 1.100.0, an interned byte string, is its bytes,
+# as a slice of bytes of rustc 1.87.0 is.
 LEAVES = {
     'Span': 'span', 'Ident': 'ident', 'Symbol': 'symbol', 'bool': 'bool',
     'u8': 'nat', 'u16': 'nat', 'u32': 'nat', 'usize': 'nat', 'u128': 'nat',
     'Pu128': 'nat', 'char': 'char', 'AttrId': 'attr-id',
+    'ByteSymbol': 'bytes',
 }
-LEAF_FIXTYPE = {'span': 'rustc-span', 'ident': 'rustc-ident',
-                'symbol': 'nat-list', 'bool': 'bool', 'nat': 'nat',
-                'char': 'nat', 'attr-id': 'nat', 'bytes': 'nat-list'}
-# The name of a leaf in the name of a list or of an option of it.
-LEAF_NAME = {'span': 'rustc-span', 'ident': 'rustc-ident',
-             'symbol': 'rustc-symbol', 'bool': 'rustc-bool',
-             'nat': 'rustc-nat', 'char': 'rustc-char',
-             'attr-id': 'rustc-attr-id', 'bytes': 'rustc-bytes'}
-LEAF_WORDS = {'rustc-span': 'spans', 'rustc-ident': 'identifiers',
-              'rustc-symbol': 'symbols', 'rustc-bool': 'booleans',
-              'rustc-nat': 'natural numbers', 'rustc-char': 'characters',
-              'rustc-attr-id': 'attribute ids', 'rustc-bytes': 'byte strings'}
+LEAF_KIND_WORDS = {'span': 'spans', 'ident': 'identifiers',
+                   'symbol': 'symbols', 'bool': 'booleans',
+                   'nat': 'natural numbers', 'char': 'characters',
+                   'attr-id': 'attribute ids', 'bytes': 'byte strings'}
+
+# The version, the prefix of the names of its fixtypes, and the tables
+# that depend on the prefix: set by configure.
+VERSION = None
+PREFIX = None
+LEAF_FIXTYPE = None
+LEAF_NAME = None
+LEAF_WORDS = None
+CLIQUE_NAMES = None
+CONV_LEAF = None
+IRR_LEAF = None
+LEAF_PRED = None
+
+
+def configure(version):
+    """Set the version and the tables of names that depend on it."""
+    global VERSION, PREFIX, LEAF_FIXTYPE, LEAF_NAME, LEAF_WORDS
+    global CLIQUE_NAMES, CONV_LEAF, IRR_LEAF, LEAF_PRED
+    VERSION = version
+    PREFIX = p = PREFIXES[version]
+    LEAF_FIXTYPE = {'span': p + 'span', 'ident': p + 'ident',
+                    'symbol': 'nat-list', 'bool': 'bool', 'nat': 'nat',
+                    'char': 'nat', 'attr-id': 'nat', 'bytes': 'nat-list'}
+    # The name of a leaf in the name of a list or of an option of it.
+    LEAF_NAME = {k: p + k for k in LEAF_KIND_WORDS}
+    LEAF_WORDS = {p + k: v for k, v in LEAF_KIND_WORDS.items()}
+    # The names of the cliques of mutually recursive fixtypes, by a member.
+    CLIQUE_NAMES = {p + 'expr': p + 'syntax-trees',
+                    p + 'token-tree': p + 'token-trees'}
+    # The functions of the conversion for the leaves, their witnesses, and
+    # their predicates.  Those of a span and of an identifier are in the
+    # book of the conversion, the others in rustc-tree.lisp.
+    CONV_LEAF = {'span': p + 'span-from-export-tree',
+                 'ident': p + 'ident-from-export-tree',
+                 'symbol': 'rv-symbol-from-export-tree',
+                 'bool': 'rv-bool-from-export-tree',
+                 'nat': 'rv-int-from-export-tree',
+                 'char': 'rv-char-from-export-tree',
+                 'attr-id': 'rv-attr-id-from-export-tree'}
+    IRR_LEAF = {'span': ['irr-' + p + 'span'], 'ident': ['irr-' + p + 'ident'],
+                'symbol': 'nil', 'bool': 'nil', 'nat': '0', 'char': '0',
+                'attr-id': '0'}
+    LEAF_PRED = {p + 'span': p + 'spanp', p + 'ident': p + 'identp',
+                 'nat-list': 'nat-listp', 'bool': 'booleanp', 'nat': 'natp'}
 
 WRAPPERS = {'P', 'Box', 'Arc'}
 LISTS = {'ThinVec', 'Vec'}
@@ -387,6 +513,7 @@ INSTANCES = {
     ('Item', ('AssocItemKind',)): 'AssocItem',
     ('Item', ('ForeignItemKind',)): 'ForeignItem',
     ('Spanned', ('BinOpKind',)): 'BinOp',
+    ('Spanned', ('AssignOpKind',)): 'AssignOp',
     ('Spanned', ('RangeEnd',)): 'SpannedRangeEnd',
 }
 DEFAULT_ARGS = {'Item': [('path', 'ItemKind', [])]}
@@ -404,10 +531,6 @@ REPLACED_DEFS = {
         ('tuple', 'LazyAttrTokenStream', [],
          [('path', 'AttrTokenStream', [])]),
 }
-
-# The names of the cliques of mutually recursive fixtypes, by a member.
-CLIQUE_NAMES = {'rustc-expr': 'rustc-syntax-trees',
-                'rustc-token-tree': 'rustc-token-trees'}
 
 
 def kebab(name):
@@ -444,7 +567,7 @@ class Mirror:
             self.defs[(module, d[1])] = d
         self.defs.update(REPLACED_DEFS)
         self.omitted = {}
-        for reason, table in OMITTED_VARIANTS.items():
+        for reason, table in OMITTED_VARIANTS[VERSION].items():
             for enum, variants in table.items():
                 for v in variants:
                     self.omitted[(enum, v)] = reason
@@ -510,7 +633,7 @@ class Mirror:
 
         written is the type as rustc writes it (Item<AssocItemKind>), and
         mirror_name the name that the fixtype is named after (AssocItem)."""
-        fixtype = 'rustc-' + kebab(mirror_name)
+        fixtype = PREFIX + kebab(mirror_name)
         if fixtype in self.types:
             if self.types[fixtype]['rust'] != (module, name, mirror_name):
                 raise ValueError('two types named %s' % fixtype)
@@ -552,8 +675,8 @@ class Mirror:
             rust = 'a%d' % i if shape == 'tuple' else part[0]
             t = part if shape == 'tuple' else part[1]
             where = owner + ('::' + variant if variant else '')
-            if (owner, rust) in DROPPED_FIELDS and variant is None:
-                check = DROPPED_FIELDS[(owner, rust)]
+            if (owner, rust) in DROPPED_FIELDS[VERSION] and variant is None:
+                check = DROPPED_FIELDS[VERSION][(owner, rust)]
                 self.used_drops.add((owner, rust))
             elif rust in DROPPED_FIELD_NAMES:
                 check = DROPPED_FIELD_NAMES[rust]
@@ -881,6 +1004,90 @@ def emit_type(entry, indent, measure):
     return lines
 
 
+# The texts of the books that differ from one version to the other, which
+# instantiate puts in the templates (HEADER and those below) for @NAME@,
+# with the prefix of the names for @P@ and the version for @V@.
+TEXTS = {
+    '1.87.0': {
+        'BOXES': "@('P<T>'), @('Box<T>'), @('Arc<T>')",
+        'BYTES': '',
+        'TUPLES': '''
+    (xdoc::li
+     "A tuple of which one part is left out (see below) is the other part:
+      an element of the nested items of a @('use') declaration,
+      a use tree with a node id, is the use tree.")''',
+        'USE_TEST': '''
+; Two nested items of a use declaration, each a tuple of a use tree (a glob)
+; and a node id; the second has another node id, which the error places
+; in the second element of the list.
+(assert-event
+ (equal (rv-conversion-error
+         rustc-use-tree-list-from-export-tree
+         (:l (:t "" (:s "UseTree"
+                     ("prefix" (:s "Path"
+                                ("span" (:span 4 5))
+                                ("segments" (:l))
+                                ("tokens" (:t "None"))))
+                     ("kind" (:t "Glob"))
+                     ("span" (:span 4 8)))
+              (:node-id 4294967040))
+             (:t "" (:s "UseTree"
+                     ("prefix" (:s "Path"
+                                ("span" (:span 10 11))
+                                ("segments" (:l))
+                                ("tokens" (:t "None"))))
+                     ("kind" (:t "Glob"))
+                     ("span" (:span 10 14)))
+              (:node-id 7))))
+        (list 1 "(UseTree, NodeId).1" :left-out-field-differs
+              :node-id (rustc-export-tree-node-id 7))))
+''',
+    },
+    '1.100.0': {
+        'BOXES': "@('Box<T>'), @('Arc<T>')",
+        'BYTES': '''
+      A @('ByteSymbol'), an interned byte string,
+      is the list of its bytes.''',
+        'TUPLES': '',
+        'USE_TEST': '''
+; Two nested items of a use declaration, each a use tree (a glob) with a
+; node id; the second has another node id, which the error places
+; in the second element of the list.
+(assert-event
+ (equal (rv-conversion-error
+         rustc100-use-tree-and-id-list-from-export-tree
+         (:l (:s "UseTreeAndId"
+              ("inner" (:s "UseTree"
+                        ("prefix" (:s "Path"
+                                   ("span" (:span 4 4))
+                                   ("segments" (:l))))
+                        ("kind" (:t "Glob" (:span 4 5)))))
+              ("id" (:node-id 4294967040)))
+             (:s "UseTreeAndId"
+              ("inner" (:s "UseTree"
+                        ("prefix" (:s "Path"
+                                   ("span" (:span 7 7))
+                                   ("segments" (:l))))
+                        ("kind" (:t "Glob" (:span 7 8)))))
+              ("id" (:node-id 7)))))
+        (list 1 "UseTreeAndId.id" :left-out-field-differs
+              :node-id (rustc-export-tree-node-id 7))))
+''',
+    },
+}
+NUMBER_WORDS = {3: 'three', 9: 'nine'}
+
+
+def instantiate(text):
+    """A template with the names and the texts of the version."""
+    tokens = OMITTED_VARIANTS[VERSION]['not-in-a-stream']['TokenKind']
+    text = text.replace('@P@', PREFIX).replace('@V@', VERSION)
+    text = text.replace('@STREAM@', NUMBER_WORDS[len(tokens)])
+    for key, value in TEXTS[VERSION].items():
+        text = text.replace('@%s@' % key, value)
+    return text
+
+
 HEADER = r'''; Rust Library
 ;
 ; Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
@@ -891,7 +1098,7 @@ HEADER = r'''; Rust Library
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; This file is generated from the sources of rustc 1.87.0
+; This file is generated from the sources of rustc @V@
 ; by the script tests/harness/gen_rustc_ast.py: it is not edited by hand.
 
 (in-package "RUST$")
@@ -910,9 +1117,9 @@ HEADER = r'''; Rust Library
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defxdoc+ rustc-abstract-syntax-trees
+(defxdoc+ @P@abstract-syntax-trees
   :parents (syntax-for-tools)
-  :short "The abstract syntax trees of rustc's parser."
+  :short "The abstract syntax trees of the parser of rustc @V@."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -920,18 +1127,18 @@ HEADER = r'''; Rust Library
      the grammar of the Rust Reference,
      which our @(see abstract-syntax-trees) follow.
      We define fixtypes that mirror the types of rustc's tree,
-     the crate @('rustc_ast') of rustc 1.87.0,
+     the crate @('rustc_ast') of rustc @V@,
      so that a tree of ours can be mapped to rustc's shape in ACL2
      and compared with the tree that rustc itself makes of the same text.")
    (xdoc::h3 "Names")
    (xdoc::p
     "Each struct of @('rustc_ast') is a product,
      and each enum a tagged sum.
-     Its name is @('rustc-') and rustc's name,
+     Its name is @('@P@') and rustc's name,
      written in lower case with hyphens,
      as the abstract syntax writes the names of the Reference's rules:
-     the struct @('Expr') is @(tsee rustc-expr),
-     and the enum @('ExprKind') is @(tsee rustc-expr-kind),
+     the struct @('Expr') is @(tsee @P@expr),
+     and the enum @('ExprKind') is @(tsee @P@expr-kind),
      whose variant @('MethodCall') is the kind @(':method-call').
      The fields of a struct keep rustc's names, with hyphens for underscores
      (@('fn_decl_span') is @('fn-decl-span')), and rustc's order;
@@ -942,7 +1149,7 @@ HEADER = r'''; Rust Library
      We keep the lower case, which the functions over these fixtypes
      are easier to read and write in,
      and we record rustc's spelling of each type and variant
-     in @(tsee *rustc-fixtype-names*) and @(tsee *rustc-variant-names*),
+     in @(tsee *@P@fixtype-names*) and @(tsee *@P@variant-names*),
      so that nothing depends on the rule that turns one spelling
      into the other.
      The generator checks that no two names become the same.")
@@ -956,7 +1163,7 @@ HEADER = r'''; Rust Library
    (xdoc::h3 "The other types of rustc's tree")
    (xdoc::ul
     (xdoc::li
-     "A box (@('P<T>'), @('Box<T>'), @('Arc<T>')) is its content.")
+     "A box (@BOXES@) is its content.")
     (xdoc::li
      "A vector (@('ThinVec<T>'), @('Vec<T>')) is a list,
       whose fixtype has the name of the element's with @('-list').")
@@ -970,14 +1177,14 @@ HEADER = r'''; Rust Library
       of which @('nil') is a value,
       and one way of writing options is simpler than two.")
     (xdoc::li
-     "A @('Span') is a @(tsee rustc-span):
+     "A @('Span') is a @(tsee @P@span):
       the offsets of its two ends in the source text, in bytes,
       as rustc counts them.
       Our own spans are not used here:
       turning one into the other is part of the comparison.")
     (xdoc::li
-     "A @('Symbol'), an interned string, is the list of its code points.
-      An @('Ident') is a @(tsee rustc-ident), a symbol and a span.")
+     "A @('Symbol'), an interned string, is the list of its code points.@BYTES@
+      An @('Ident') is a @(tsee @P@ident), a symbol and a span.")
     (xdoc::li
      "A number is a natural number;
       so are a @('char'), by its code point,
@@ -986,11 +1193,7 @@ HEADER = r'''; Rust Library
     (xdoc::li
      "An instance of a generic struct is a product of its own:
       @('Item<AssocItemKind>'), which rustc also calls @('AssocItem'),
-      is @(tsee rustc-assoc-item).")
-    (xdoc::li
-     "A tuple of which one part is left out (see below) is the other part:
-      an element of the nested items of a @('use') declaration,
-      a use tree with a node id, is the use tree."))
+      is @(tsee @P@assoc-item).")@TUPLES@)
    (xdoc::h3 "What is left out")
    (xdoc::p
     "The mirror is of the trees that rustc's parser makes
@@ -998,13 +1201,13 @@ HEADER = r'''; Rust Library
      It leaves out the following;
      the topic of each fixtype says what it leaves out, if anything,
      and two constants list everything:
-     @(tsee *rustc-omitted-variants*) and @(tsee *rustc-dropped-fields*).")
+     @(tsee *@P@omitted-variants*) and @(tsee *@P@dropped-fields*).")
    (xdoc::ul
     (xdoc::li
      "The variants for the syntax of unstable features, which we reject;
       those that the parser makes only while recovering from an error;
       those that only macro expansion makes;
-      and three kinds of tokens that are never in a token stream.")
+      and @STREAM@ kinds of tokens that are never in a token stream.")
     (xdoc::li
      "The fields that have the same value in every tree
       that the parser makes of what we accept:
@@ -1041,7 +1244,7 @@ HEADER = r'''; Rust Library
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(fty::deftagsum rustc-span
+(fty::deftagsum @P@span
   :short "The type @('Span') of rustc."
   :long
   (xdoc::topstring
@@ -1056,9 +1259,9 @@ HEADER = r'''; Rust Library
   (:none ())
   (:offsets ((lo nat)
              (hi nat)))
-  :pred rustc-spanp)
+  :pred @P@spanp)
 
-(fty::defprod rustc-ident
+(fty::defprod @P@ident
   :short "The type @('Ident') of rustc."
   :long
   (xdoc::topstring
@@ -1066,8 +1269,8 @@ HEADER = r'''; Rust Library
     "An identifier is its name, as code points, and its span.
      rustc's tree does not record whether an identifier was written raw."))
   ((name nat-list)
-   (span rustc-span))
-  :pred rustc-identp)
+   (span @P@span))
+  :pred @P@identp)
 '''
 
 SEPARATOR = ';' * 80
@@ -1078,7 +1281,7 @@ def emit_tables(types, out):
     everything that is left out."""
     adts = [e for e in types.values() if e['kind'] in ('prod', 'sum')]
     out.write('\n' + SEPARATOR + '\n\n')
-    out.write('''(defval *rustc-fixtype-names*
+    out.write(instantiate('''(defval *@P@fixtype-names*
   :short "The fixtypes of rustc's structs and enums,
           each with the type as rustc writes it."
   :long
@@ -1089,13 +1292,13 @@ def emit_tables(types, out):
      The lists and the options are not here:
      their names are those of their elements and contents,
      with @('-list') and @('-option')."))
-''')
+'''))
     lines = ['  \'(' + '(%s . "%s")' % (adts[0]['name'], adts[0]['written'])]
     lines += ['    (%s . "%s")' % (e['name'], e['written']) for e in adts[1:]]
     out.write('\n'.join(lines) + '))\n')
 
     out.write('\n' + SEPARATOR + '\n\n')
-    out.write('''(defval *rustc-variant-names*
+    out.write(instantiate('''(defval *@P@variant-names*
   :short "The kinds of the tagged sums of rustc's enums,
           each with the variant as rustc writes it."
   :long
@@ -1103,7 +1306,7 @@ def emit_tables(types, out):
    (xdoc::p
     "For each fixtype of an enum, in the order of rustc's definition.
      The kinds of the options, @(':none') and @(':some'), are not here."))
-''')
+'''))
     sums = [e for e in adts if e['kind'] == 'sum']
     lines = []
     for n, e in enumerate(sums):
@@ -1114,7 +1317,7 @@ def emit_tables(types, out):
     out.write('\n'.join(lines) + '))\n')
 
     out.write('\n' + SEPARATOR + '\n\n')
-    out.write('''(defval *rustc-omitted-variants*
+    out.write(instantiate('''(defval *@P@omitted-variants*
   :short "The variants of rustc's enums that the fixtypes leave out."
   :long
   (xdoc::topstring
@@ -1129,13 +1332,13 @@ def emit_tables(types, out):
      that is not in a token stream
      (a delimiter is a group of the stream,
      and the end of the file is not one of its tokens)."))
-''')
+'''))
     rows = ['("%s" "%s" :%s)' % (e['written'], v, reason)
             for e in sums for v, reason in e['omitted']]
     out.write("  '(" + ('\n    '.join(rows)) + '))\n')
 
     out.write('\n' + SEPARATOR + '\n\n')
-    out.write('''(defval *rustc-dropped-fields*
+    out.write(instantiate('''(defval *@P@dropped-fields*
   :short "The fields of rustc's structs and variants
           that the fixtypes leave out."
   :long
@@ -1162,7 +1365,7 @@ def emit_tables(types, out):
      is for a field whose elements are tuples in rustc:
      the part of each tuple at that position (from 0) is left out,
      and the element is the other part."))
-''')
+'''))
     rows = []
     for e in adts:
         for v, f, c, i in e['dropped']:
@@ -1189,18 +1392,7 @@ def emit_tables(types, out):
 # order; a box is its content.  The functions are built as forms (nested
 # lists of strings) and printed by pp.
 
-CONV_LEAF = {'span': 'rv-span-from-export-tree',
-             'ident': 'rv-ident-from-export-tree',
-             'symbol': 'rv-symbol-from-export-tree',
-             'bool': 'rv-bool-from-export-tree',
-             'nat': 'rv-int-from-export-tree',
-             'char': 'rv-char-from-export-tree',
-             'attr-id': 'rv-attr-id-from-export-tree'}
-IRR_LEAF = {'span': ['irr-rustc-span'], 'ident': ['irr-rustc-ident'],
-            'symbol': 'nil', 'bool': 'nil', 'nat': '0', 'char': '0',
-            'attr-id': '0'}
-LEAF_PRED = {'rustc-span': 'rustc-spanp', 'rustc-ident': 'rustc-identp',
-             'nat-list': 'nat-listp', 'bool': 'booleanp', 'nat': 'natp'}
+# The functions for the leaves are in CONV_LEAF, set by configure.
 # How rustc writes the type of a part of a tuple that is left out.
 CHECK_TYPES = {'node-id': 'NodeId', 'false': 'bool', 'none': 'Option',
                'ok': 'Result', 'no': 'Recovered'}
@@ -1626,37 +1818,40 @@ CONV_HEADER = r'''; Rust Library
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; This file is generated from the sources of rustc 1.87.0
+; This file is generated from the sources of rustc @V@
 ; by the script gen_rustc_ast.py in this directory: it is not edited by hand.
 
 (in-package "RUST$")
 
 (include-book "rustc-tree")
-(include-book "../../rustc-abstract-syntax-operations")
+(include-book "../../@P@abstract-syntax-operations")
 
 (local (include-book "kestrel/utilities/ordinals" :dir :system))
 
 ; The tree that rustc-ast-driver writes of a source file
 ; (rustc-export-tree, in rustc-tree.lisp), turned into a value
-; of the fixtypes that mirror the syntax tree of rustc's parser
-; (rustc-abstract-syntax-trees.lisp).
+; of the fixtypes that mirror the syntax tree of the parser of rustc @V@
+; (@P@abstract-syntax-trees.lisp).
 ; For each fixtype there is a function from a tree to a value of it,
-; such as rustc-expr-from-export-tree for rustc-expr.
+; such as @P@expr-from-export-tree for @P@expr.
 ; It returns nil and the value, or an error and an irrelevant value
-; (a witness of rustc-abstract-syntax-operations.lisp).
+; (a witness of @P@abstract-syntax-operations.lisp).
 ; An error is the places on the way to what is wrong, from the outside in
 ; (a field, as "Expr.kind", or a position in a list),
 ; then a keyword that says what is wrong:
 ; :not-a, with what the tree should be and what it is;
 ; :left-out-field-differs, for a field that the fixtypes leave out
 ; and that does not have the value that it always has
-; (see *rustc-dropped-fields*);
+; (see *@P@dropped-fields*);
 ; or :left-out-variant, for a variant that the fixtypes leave out
-; (see *rustc-omitted-variants*).
+; (see *@P@omitted-variants*).
+; What does not depend on the version is in rustc-tree.lisp:
+; the functions on the parts of a tree, and those of the leaves
+; but for spans and identifiers, which are below.
 ;
 ; Want to have: a generator in kestrel/fty, the inverse of fty::defmake-self,
 ; that would define such functions from the fixtypes alone,
-; for constructor forms such as (make-rustc-expr :kind ... :span ...),
+; for constructor forms such as (make-@P@expr :kind ... :span ...),
 ; with the theorem that fty::defmake-self inverts them
 ; (see the documentation of gen_rustc_ast.py).
 ;
@@ -1667,40 +1862,9 @@ CONV_HEADER = r'''; Rust Library
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; The shape of a tree: a struct with a name and fields of these names,
-; in this order, or a tuple with a name and this many arguments.
-
-(define rv-tree-name ((x rustc-export-treep))
-  :returns (name stringp)
-  :parents nil
-  (rustc-export-tree-case x
-    :struct x.name
-    :tuple x.name
-    :otherwise ""))
-
-(define rv-field-names-p ((fields rustc-export-field-listp) names)
-  :returns (yes/no booleanp)
-  :parents nil
-  (if (endp fields)
-      (atom names)
-    (and (consp names)
-         (equal (rustc-export-field->name (car fields)) (car names))
-         (rv-field-names-p (cdr fields) (cdr names))))
-  :measure (rustc-export-field-list-count fields))
-
-(define rv-struct-shape-p ((x rustc-export-treep) (name stringp) field-names)
-  :returns (yes/no booleanp)
-  :parents nil
-  (and (rustc-export-tree-case x :struct)
-       (equal (rustc-export-tree-struct->name x) name)
-       (rv-field-names-p (rustc-export-tree-struct->fields x) field-names)))
-
-(define rv-tuple-shape-p ((x rustc-export-treep) (name stringp) (n natp))
-  :returns (yes/no booleanp)
-  :parents nil
-  (and (rustc-export-tree-case x :tuple)
-       (equal (rustc-export-tree-tuple->name x) name)
-       (equal (len (rustc-export-tree-tuple->args x)) n)))
+; The facts about the parts of a tree (see rustc-tree.lisp)
+; on which the functions below rely:
+; what a tree that has a shape is, and that a part of a tree is smaller.
 
 (local
  (defthm rv-struct-shape-p-forward
@@ -1715,64 +1879,6 @@ CONV_HEADER = r'''; Rust Library
             (equal (rustc-export-tree-kind x) :tuple))
    :rule-classes :forward-chaining
    :hints (("Goal" :in-theory (enable rv-tuple-shape-p)))))
-
-; What a tree is, for the errors: a struct by its name and the names of its
-; fields, a tuple by its name and its number of arguments,
-; a list by its length, a leaf as it is.
-
-(define rv-field-names ((fields rustc-export-field-listp))
-  :parents nil
-  (if (endp fields)
-      nil
-    (cons (rustc-export-field->name (car fields))
-          (rv-field-names (cdr fields))))
-  :measure (rustc-export-field-list-count fields))
-
-(define rv-tree-summary ((x rustc-export-treep))
-  :parents nil
-  (rustc-export-tree-case x
-    :struct (list :struct x.name (rv-field-names x.fields))
-    :tuple (list :tuple x.name (len x.args))
-    :seq (list :seq (len x.elements))
-    :otherwise (rustc-export-tree-fix x)))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-; The parts of a tree: the value of a field of a struct,
-; and an argument of a tuple, by their positions (from 0).
-; Where the tree has no such part, these return a leaf,
-; so that a part of a struct or of a tuple is smaller than it,
-; which the functions of the conversion recur on.
-
-(define rv-nth-field-value ((n natp) (fields rustc-export-field-listp))
-  :returns (value rustc-export-treep)
-  :parents nil
-  (cond ((endp fields) (rustc-export-tree-bool nil))
-        ((zp n) (rustc-export-field->value (car fields)))
-        (t (rv-nth-field-value (1- n) (cdr fields))))
-  :measure (rustc-export-field-list-count fields))
-
-(define rv-nth-tree ((n natp) (trees rustc-export-tree-listp))
-  :returns (tree rustc-export-treep)
-  :parents nil
-  (cond ((endp trees) (rustc-export-tree-bool nil))
-        ((zp n) (rustc-export-tree-fix (car trees)))
-        (t (rv-nth-tree (1- n) (cdr trees))))
-  :measure (rustc-export-tree-list-count trees))
-
-(define rv-field ((n natp) (x rustc-export-treep))
-  :returns (value rustc-export-treep)
-  :parents nil
-  (if (rustc-export-tree-case x :struct)
-      (rv-nth-field-value n (rustc-export-tree-struct->fields x))
-    (rustc-export-tree-bool nil)))
-
-(define rv-arg ((n natp) (x rustc-export-treep))
-  :returns (value rustc-export-treep)
-  :parents nil
-  (if (rustc-export-tree-case x :tuple)
-      (rv-nth-tree n (rustc-export-tree-tuple->args x))
-    (rustc-export-tree-bool nil)))
 
 (local
  (defthm rv-nth-field-value-count
@@ -1810,78 +1916,34 @@ CONV_HEADER = r'''; Rust Library
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; A field that the fixtypes leave out has the value that it always has
-; (see *rustc-dropped-fields*): the node id that the parser gives
-; every node, false, None, Ok(()), or Recovered::No.
+; The leaves whose fixtypes are those of this version: spans and
+; identifiers.  A span of the driver's tree is a value of rustc-span
+; (see rustc-tree.lisp), which has the same form in every version.
 
-(define rv-left-out-p ((x rustc-export-treep) check)
-  :returns (yes/no booleanp)
+(define @P@span-of-export-span ((span rustc-spanp))
+  :returns (value @P@spanp)
   :parents nil
-  (case check
-    (:node-id (and (rustc-export-tree-case x :node-id)
-                   (equal (rustc-export-tree-node-id->id x) 4294967040)))
-    (:false (and (rustc-export-tree-case x :bool)
-                 (not (rustc-export-tree-bool->value x))))
-    (:none (rv-tuple-shape-p x "None" 0))
-    (:ok (and (rv-tuple-shape-p x "Ok" 1)
-              (rv-tuple-shape-p (rv-arg 0 x) "" 0)))
-    (:no (rv-tuple-shape-p x "No" 0))
-    (otherwise nil)))
+  (rustc-span-case span
+    :none (@P@span-none)
+    :offsets (make-@P@span-offsets :lo span.lo :hi span.hi)))
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-; The leaves.
-
-(define rv-span-from-export-tree ((x rustc-export-treep))
-  :returns (mv erp (value rustc-spanp))
+(define @P@span-from-export-tree ((x rustc-export-treep))
+  :returns (mv erp (value @P@spanp))
   :parents nil
   (if (rustc-export-tree-case x :span)
-      (mv nil (rustc-export-tree-span->span x))
-    (mv (list :not-a "Span" (rv-tree-summary x)) (rustc-span-none))))
+      (mv nil (@P@span-of-export-span (rustc-export-tree-span->span x)))
+    (mv (list :not-a "Span" (rv-tree-summary x)) (@P@span-none))))
 
-(define rv-ident-from-export-tree ((x rustc-export-treep))
-  :returns (mv erp (value rustc-identp))
+(define @P@ident-from-export-tree ((x rustc-export-treep))
+  :returns (mv erp (value @P@identp))
   :parents nil
   (if (rustc-export-tree-case x :ident)
-      (mv nil (make-rustc-ident :name (rustc-export-tree-ident->name x)
-                                :span (rustc-export-tree-ident->span x)))
+      (mv nil (make-@P@ident
+               :name (rustc-export-tree-ident->name x)
+               :span (@P@span-of-export-span
+                      (rustc-export-tree-ident->span x))))
     (mv (list :not-a "Ident" (rv-tree-summary x))
-        (make-rustc-ident :name nil :span (rustc-span-none)))))
-
-(define rv-symbol-from-export-tree ((x rustc-export-treep))
-  :returns (mv erp (value nat-listp))
-  :parents nil
-  (if (rustc-export-tree-case x :sym)
-      (mv nil (rustc-export-tree-sym->text x))
-    (mv (list :not-a "Symbol" (rv-tree-summary x)) nil)))
-
-(define rv-bool-from-export-tree ((x rustc-export-treep))
-  :returns (mv erp (value booleanp))
-  :parents nil
-  (if (rustc-export-tree-case x :bool)
-      (mv nil (rustc-export-tree-bool->value x))
-    (mv (list :not-a "bool" (rv-tree-summary x)) nil)))
-
-(define rv-int-from-export-tree ((x rustc-export-treep))
-  :returns (mv erp (value natp))
-  :parents nil
-  (if (rustc-export-tree-case x :int)
-      (mv nil (rustc-export-tree-int->value x))
-    (mv (list :not-a "integer" (rv-tree-summary x)) 0)))
-
-(define rv-char-from-export-tree ((x rustc-export-treep))
-  :returns (mv erp (value natp))
-  :parents nil
-  (if (rustc-export-tree-case x :char)
-      (mv nil (rustc-export-tree-char->code x))
-    (mv (list :not-a "char" (rv-tree-summary x)) 0)))
-
-(define rv-attr-id-from-export-tree ((x rustc-export-treep))
-  :returns (mv erp (value natp))
-  :parents nil
-  (if (rustc-export-tree-case x :attr-id)
-      (mv nil (rustc-export-tree-attr-id->id x))
-    (mv (list :not-a "AttrId" (rv-tree-summary x)) 0)))
+        (make-@P@ident :name nil :span (@P@span-none)))))
 '''
 
 
@@ -1889,91 +1951,66 @@ CONV_FOOTER = r'''
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Checks on small trees, written as rustc-ast-driver writes them:
-; the error of the conversion, or nil.
-
-(defmacro rv-conversion-error (fn tree)
-  `(b* (((mv okp tree) (rustc-export-tree-from-object ',tree))
-        ((unless okp) :unreadable)
-        ((mv erp &) (,fn tree)))
-     erp))
+; the error of the conversion, or nil
+; (see rv-conversion-error in rustc-tree.lisp).
 
 ; The path segment f of x.f(1).
 (assert-event
- (null (rv-conversion-error rustc-path-segment-from-export-tree
-                            (:s "PathSegment"
-                             ("ident" (:ident "f" (:span 11 12)))
-                             ("id" (:node-id 4294967040))
-                             ("args" (:t "None"))))))
+ (null (rv-conversion-error
+        @P@path-segment-from-export-tree
+        (:s "PathSegment"
+         ("ident" (:ident "f" (:span 11 12)))
+         ("id" (:node-id 4294967040))
+         ("args" (:t "None"))))))
 
 ; A node id other than the one that the parser gives every node.
 (assert-event
- (equal (rv-conversion-error rustc-path-segment-from-export-tree
-                             (:s "PathSegment"
-                              ("ident" (:ident "f" (:span 11 12)))
-                              ("id" (:node-id 5))
-                              ("args" (:t "None"))))
+ (equal (rv-conversion-error
+         @P@path-segment-from-export-tree
+         (:s "PathSegment"
+          ("ident" (:ident "f" (:span 11 12)))
+          ("id" (:node-id 5))
+          ("args" (:t "None"))))
         (list "PathSegment.id" :left-out-field-differs
               :node-id (rustc-export-tree-node-id 5))))
 
 ; The fields in another order.
 (assert-event
- (equal (rv-conversion-error rustc-path-segment-from-export-tree
-                             (:s "PathSegment"
-                              ("id" (:node-id 4294967040))
-                              ("ident" (:ident "f" (:span 11 12)))
-                              ("args" (:t "None"))))
+ (equal (rv-conversion-error
+         @P@path-segment-from-export-tree
+         (:s "PathSegment"
+          ("id" (:node-id 4294967040))
+          ("ident" (:ident "f" (:span 11 12)))
+          ("args" (:t "None"))))
         '(:not-a "PathSegment"
                  (:struct "PathSegment" ("id" "ident" "args")))))
 
 ; A variant that rustc does not have, and one that the fixtypes leave out.
 (assert-event
- (equal (rv-conversion-error rustc-expr-kind-from-export-tree (:t "Foo"))
+ (equal (rv-conversion-error @P@expr-kind-from-export-tree (:t "Foo"))
         '(:not-a "ExprKind" (:tuple "Foo" 0))))
 
 (assert-event
- (equal (rv-conversion-error rustc-expr-kind-from-export-tree
-                             (:t "TryBlock" (:int 0)))
+ (equal (rv-conversion-error
+         @P@expr-kind-from-export-tree
+         (:t "TryBlock" (:int 0)))
         '(:left-out-variant "ExprKind" "TryBlock")))
 
 ; An option without its value, and a variant without arguments.
 (assert-event
- (equal (rv-conversion-error rustc-generic-args-option-from-export-tree
-                             (:t "Some"))
+ (equal (rv-conversion-error
+         @P@generic-args-option-from-export-tree
+         (:t "Some"))
         '(:not-a "Option" (:tuple "Some" 0))))
 
 (assert-event
- (null (rv-conversion-error rustc-spacing-from-export-tree (:t "Alone"))))
-
-; Two nested items of a use declaration, each a tuple of a use tree (a glob)
-; and a node id; the second has another node id, which the error places
-; in the second element of the list.
-(assert-event
- (equal (rv-conversion-error
-         rustc-use-tree-list-from-export-tree
-         (:l (:t "" (:s "UseTree"
-                     ("prefix" (:s "Path"
-                                ("span" (:span 4 5))
-                                ("segments" (:l))
-                                ("tokens" (:t "None"))))
-                     ("kind" (:t "Glob"))
-                     ("span" (:span 4 8)))
-              (:node-id 4294967040))
-             (:t "" (:s "UseTree"
-                     ("prefix" (:s "Path"
-                                ("span" (:span 10 11))
-                                ("segments" (:l))
-                                ("tokens" (:t "None"))))
-                     ("kind" (:t "Glob"))
-                     ("span" (:span 10 14)))
-              (:node-id 7))))
-        (list 1 "(UseTree, NodeId).1" :left-out-field-differs
-              :node-id (rustc-export-tree-node-id 7))))
-'''
+ (null (rv-conversion-error @P@spacing-from-export-tree (:t "Alone"))))
+@USE_TEST@'''
 
 
 def emit_conversion(types, out):
     """The book of the conversion; return the number of its functions."""
-    out.write(CONV_HEADER)
+    out.write(instantiate(CONV_HEADER))
     tuples = {}
     n_functions = 0
     for comp in components(types):
@@ -1995,7 +2032,7 @@ def emit_conversion(types, out):
             for f in fns:
                 out.write('\n' + '\n'.join(define_lines(f, 0, f['recursive']))
                           + '\n')
-    out.write(CONV_FOOTER)
+    out.write(instantiate(CONV_FOOTER))
     return n_functions
 
 
@@ -2018,12 +2055,12 @@ OPS_HEADER = r'''; Rust Library
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; This file is generated from the sources of rustc 1.87.0
+; This file is generated from the sources of rustc @V@
 ; by the script tests/harness/gen_rustc_ast.py: it is not edited by hand.
 
 (in-package "RUST$")
 
-(include-book "rustc-abstract-syntax-trees")
+(include-book "@P@abstract-syntax-trees")
 
 (include-book "kestrel/fty/deffold-map" :dir :system)
 (include-book "kestrel/fty/deffold-reduce" :dir :system)
@@ -2033,14 +2070,15 @@ OPS_HEADER = r'''; Rust Library
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defxdoc+ rustc-abstract-syntax-operations
+(defxdoc+ @P@abstract-syntax-operations
   :parents (syntax-for-tools)
-  :short "Operations on the fixtypes that mirror rustc's syntax tree."
+  :short "Operations on the fixtypes that mirror
+          the syntax tree of rustc @V@."
   :long
   (xdoc::topstring
    (xdoc::p
     "We define a witness of each fixtype of the
-     @(see rustc-abstract-syntax-trees) that is a product or a sum;
+     @(see @P@abstract-syntax-trees) that is a product or a sum;
      the erasure of node information,
      modulo which a tree of ours, mapped to rustc's shape,
      is compared with the tree that rustc makes of the same text;
@@ -2051,8 +2089,8 @@ OPS_HEADER = r'''; Rust Library
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defxdoc+ rustc-abstract-syntax-witnesses
-  :parents (rustc-abstract-syntax-operations)
+(defxdoc+ @P@abstract-syntax-witnesses
+  :parents (@P@abstract-syntax-operations)
   :short "Witnesses of the fixtypes that mirror rustc's syntax tree."
   :long
   (xdoc::topstring
@@ -2066,30 +2104,30 @@ OPS_HEADER = r'''; Rust Library
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defirrelevant irr-rustc-span
-  :short "A witness of @(tsee rustc-span)."
-  :type rustc-spanp
-  :body (rustc-span-none))
+(defirrelevant irr-@P@span
+  :short "A witness of @(tsee @P@span)."
+  :type @P@spanp
+  :body (@P@span-none))
 
-(defirrelevant irr-rustc-ident
-  :short "A witness of @(tsee rustc-ident)."
-  :type rustc-identp
-  :body (make-rustc-ident :name nil :span (rustc-span-none)))
+(defirrelevant irr-@P@ident
+  :short "A witness of @(tsee @P@ident)."
+  :type @P@identp
+  :body (make-@P@ident :name nil :span (@P@span-none)))
 '''
 
 OPS_ERASURE = r'''
-  :override ((rustc-span (rustc-span-none))
-             (rustc-lazy-attr-token-stream-option
-              (rustc-lazy-attr-token-stream-option-none))
-             (rustc-attribute
-              (change-rustc-attribute
-               rustc-attribute
-               :kind (rustc-attr-kind-erase-info
-                      (rustc-attribute->kind rustc-attribute))
+  :override ((@P@span (@P@span-none))
+             (@P@lazy-attr-token-stream-option
+              (@P@lazy-attr-token-stream-option-none))
+             (@P@attribute
+              (change-@P@attribute
+               @P@attribute
+               :kind (@P@attr-kind-erase-info
+                      (@P@attribute->kind @P@attribute))
                :id 0
-               :span (rustc-span-none))))
-  :name rustc-abstract-syntax-erasure
-  :parents (rustc-abstract-syntax-operations)
+               :span (@P@span-none))))
+  :name @P@abstract-syntax-erasure
+  :parents (@P@abstract-syntax-operations)
   :short "Erasure of node information."
   :long
   (xdoc::topstring
@@ -2121,30 +2159,30 @@ OPS_ERASURE = r'''
      modulo all three.")
    (xdoc::p
     "There is a function @('<type>-erase-info') for each fixtype;
-     the function for @(tsee rustc-span) returns @(':none'),
+     the function for @(tsee @P@span) returns @(':none'),
      and so does the function for
-     @(tsee rustc-lazy-attr-token-stream-option).")))
+     @(tsee @P@lazy-attr-token-stream-option).")))
 '''
 
 OPS_SPANS = r'''
-(fty::deflist rustc-span-list
+(fty::deflist @P@span-list
   :short "Fixtype of lists of spans of rustc's syntax tree."
-  :elt-type rustc-span
+  :elt-type @P@span
   :true-listp t
   :elementp-of-nil nil
-  :pred rustc-span-listp)
+  :pred @P@span-listp)
 
 ;;;;;;;;;;;;;;;;;;;;
 
 (fty::deffold-reduce collect-spans
   :types %s
-  :result rustc-span-listp
+  :result @P@span-listp
   :default nil
   :combine append
-  :override ((rustc-span (list (rustc-span-fix rustc-span)))
-             (rustc-lazy-attr-token-stream nil))
-  :name rustc-abstract-syntax-span-collection
-  :parents (rustc-abstract-syntax-operations)
+  :override ((@P@span (list (@P@span-fix @P@span)))
+             (@P@lazy-attr-token-stream nil))
+  :name @P@abstract-syntax-span-collection
+  :parents (@P@abstract-syntax-operations)
   :short "The spans of a value, in order."
   :long
   (xdoc::topstring
@@ -2154,7 +2192,7 @@ OPS_SPANS = r'''
      but for the spans in the tokens that a node keeps
      (its field @('tokens')), which are left out,
      as the erasure of node information erases them
-     (see @(see rustc-abstract-syntax-erasure)).
+     (see @(see @P@abstract-syntax-erasure)).
      Two values that are equal modulo node information
      have spans in the same places,
      so their lists of spans can be compared one by one.")))
@@ -2176,8 +2214,9 @@ def witness_lines(entry, variant):
 
 def emit_operations(types, out):
     """The book of the operations; return the number of witnesses."""
-    out.write(OPS_HEADER)
-    folded = ['rustc-span', 'rustc-ident']
+    out.write(instantiate(OPS_HEADER))
+    leaves = [PREFIX + 'span', PREFIX + 'ident']
+    folded = list(leaves)
     # The fixtypes that hold spans, in their fields or in their parts:
     # the folds over spans cover only these, and leave the others as they are.
     def part_types(e):
@@ -2189,7 +2228,7 @@ def emit_operations(types, out):
         else:
             ts = [e['of']]
         return {type_name(t)[0] for t in ts}
-    spanful = {'rustc-span', 'rustc-ident'}
+    spanful = set(leaves)
     changed = True
     while changed:
         changed = False
@@ -2197,7 +2236,7 @@ def emit_operations(types, out):
             if n not in spanful and spanful & part_types(types[n]):
                 spanful.add(n)
                 changed = True
-    folded_spanful = ['rustc-span', 'rustc-ident']
+    folded_spanful = list(leaves)
     n_witnesses = 2
     for comp in components(types):
         members = set(comp)
@@ -2228,15 +2267,16 @@ def emit_operations(types, out):
     out.write('\n' + SEPARATOR + '\n\n')
     out.write('(fty::deffold-map erase-info\n')
     out.write('  :types (' + ('\n' + ' ' * 10).join(folded) + ')')
-    out.write(OPS_ERASURE)
+    out.write(instantiate(OPS_ERASURE))
     out.write('\n' + SEPARATOR + '\n\n')
     out.write('; The fixtypes, and the cliques of fixtypes, that hold spans,\n'
               '; in their fields or in their parts:\n'
               '; the folds over the spans of a tree cover these.\n\n')
-    out.write('(defconst *rustc-abstract-syntax-span-types*\n')
+    out.write('(defconst *%sabstract-syntax-span-types*\n' % PREFIX)
     out.write("  '(" + ('\n' + ' ' * 4).join(folded_spanful) + '))\n')
     out.write('\n' + SEPARATOR + '\n')
-    out.write(OPS_SPANS % ('(' + ('\n' + ' ' * 10).join(folded_spanful) + ')'))
+    out.write(instantiate(OPS_SPANS)
+              % ('(' + ('\n' + ' ' * 10).join(folded_spanful) + ')'))
     return n_witnesses
 
 
@@ -2323,13 +2363,28 @@ def generate(sources, out, schema_path=None, driver_path=None,
         if key not in mirror.used_omissions:
             sys.exit('an omitted variant that rustc does not have: %s::%s'
                      % key)
-    for key in DROPPED_FIELDS:
+    for key in DROPPED_FIELDS[VERSION]:
         if key not in mirror.used_drops:
             sys.exit('a dropped field that rustc does not have: %s.%s' % key)
     if driver_path:
         sys.exit(1 if check_driver(mirror, driver_path) else 0)
     types = collect(mirror)
     unique([n + 'p' for n in types] + list(types), 'the fixtypes')
+    # The header says how a tuple with a part left out is mirrored, if
+    # the version has one (TEXTS).
+
+    def has_tuple(t):
+        if t[0] == 'tuple1':
+            return True
+        return t[0] in ('list', 'option') and has_tuple(t[1])
+
+    tuples = [t for e in mirror.types.values()
+              for fs in ([e['fields']] if e['kind'] == 'prod'
+                         else [f for _, _, f in e['variants']])
+              for _, t, _ in fs if t and has_tuple(t)]
+    if bool(tuples) != bool(TEXTS[VERSION]['TUPLES']):
+        sys.exit('the text about tuples (TEXTS) does not fit the tuples '
+                 'of rustc %s: %d' % (VERSION, len(tuples)))
     if conversion:
         n = emit_conversion(types, out)
         sys.stderr.write('%d functions of the conversion\n' % n)
@@ -2338,7 +2393,7 @@ def generate(sources, out, schema_path=None, driver_path=None,
         n = emit_operations(types, out)
         sys.stderr.write('%d witnesses\n' % n)
         return
-    out.write(HEADER)
+    out.write(instantiate(HEADER))
     n_cliques = 0
     for comp in components(types):
         members = set(comp)
@@ -2377,10 +2432,13 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('compiler', help="the directory `compiler` of rustc's "
                     'sources')
+    ap.add_argument('--rustc', required=True, choices=sorted(PREFIXES),
+                    help='the version of rustc whose sources these are')
     ap.add_argument('--schema', help='also write the fixtypes as JSON')
-    ap.add_argument('--check-driver', metavar='MAIN_RS',
+    ap.add_argument('--check-driver', metavar='DECLARATIONS',
                     help="instead of writing the book, compare the fixtypes "
-                    "with the declarations of rustc-ast-driver's main.rs")
+                    "with the declarations of rustc-ast-driver for the "
+                    "version (src/ast_1_87_0.rs or src/ast_1_100_0.rs)")
     ap.add_argument('--conversion', action='store_true',
                     help='instead of the book of the fixtypes, write the '
                     'book of the conversion from the trees of '
@@ -2390,6 +2448,7 @@ def main():
                     'book of the operations on them, the witnesses and the '
                     'erasure (rustc-abstract-syntax-operations.lisp)')
     a = ap.parse_args()
+    configure(a.rustc)
     generate(a.compiler, sys.stdout, a.schema, a.check_driver, a.conversion,
              a.operations)
 

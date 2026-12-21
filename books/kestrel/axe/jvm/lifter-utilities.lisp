@@ -133,8 +133,8 @@
 ;;   :hints (("Goal" :in-theory (enable jvm::class-infop alistp)))))
 
 ;; (thm
-;;  (IMPLIES (CLASS-TABLE-ALISTP CLASS-TABLE-ALIST)
-;;           (ALISTP (LOOKUP-EQUAL class-name CLASS-TABLE-ALIST)))
+;;  (IMPLIES (CLASS-ALISTP CLASS-ALIST)
+;;           (ALISTP (LOOKUP-EQUAL class-name CLASS-ALIST)))
 ;;  :hints (("Goal" :in-theory (enable LOOKUP-EQUAL assoc-equal))))
 
 ;; A dummy function that has special meaning when used in invariants (it gets
@@ -419,7 +419,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; The alist returned is ordered by slot.
-(defun make-param-slot-to-name-alist-aux (parameter-types slot local-variable-table param-names)
+(defund make-param-slot-to-name-alist-aux (parameter-types slot local-variable-table param-names)
   (declare (xargs :guard (and (true-listp parameter-types)
                               (jvm::all-typep parameter-types)
                               (natp slot)
@@ -462,21 +462,24 @@
           (er hard? 'make-param-slot-to-name-alist-aux "Parameter name clash on ~x0." name)
         (acons slot name res)))))
 
-(defthm alistp-of-make-param-slot-to-name-alist-aux
-  (alistp (make-param-slot-to-name-alist-aux parameter-types slot local-variable-table param-names)))
+(local
+  (defthm alistp-of-make-param-slot-to-name-alist-aux
+    (alistp (make-param-slot-to-name-alist-aux parameter-types slot local-variable-table param-names))
+    :hints (("Goal" :in-theory (enable make-param-slot-to-name-alist-aux)))))
 
 (verify-guards make-param-slot-to-name-alist-aux)
 
-(defthm param-slot-to-name-alistp-of-make-param-slot-to-name-alist-aux
-  (implies (and (true-listp parameter-types)
-                (jvm::all-typep parameter-types)
-                (natp slot)
-                (jvm::local-variable-tablep local-variable-table)
-                (or (eq :auto param-names)
-                    (symbol-listp param-names)))
-           (param-slot-to-name-alistp (make-param-slot-to-name-alist-aux parameter-types slot local-variable-table param-names)))
-  :hints (("Goal" :induct (make-param-slot-to-name-alist-aux parameter-types slot local-variable-table param-names)
-           :in-theory (enable param-slot-to-name-alistp STRIP-CARS))))
+(local
+  (defthm param-slot-to-name-alistp-of-make-param-slot-to-name-alist-aux
+    (implies (and (true-listp parameter-types)
+                  (jvm::all-typep parameter-types)
+                  (natp slot)
+                  (jvm::local-variable-tablep local-variable-table)
+                  (or (eq :auto param-names)
+                      (symbol-listp param-names)))
+             (param-slot-to-name-alistp (make-param-slot-to-name-alist-aux parameter-types slot local-variable-table param-names)))
+    :hints (("Goal" :induct (make-param-slot-to-name-alist-aux parameter-types slot local-variable-table param-names)
+             :in-theory (enable make-param-slot-to-name-alist-aux param-slot-to-name-alistp strip-cars)))))
 
 ;; Make an alist from param/local slots to names.  Use the user-supplied
 ;; param-names if given, else use the local-variable-table if present,
@@ -484,7 +487,7 @@
 ;; skip param0 because it would represent "this".
 ;; Some similar code is in parameter-assumptions.
 ;; The alist returned is ordered by slot.
-(defun make-param-slot-to-name-alist (method-info
+(defund make-param-slot-to-name-alist (method-info
                                       param-names ;often nil
                                       )
   (declare (xargs :guard (and (jvm::method-infop method-info)
@@ -504,7 +507,10 @@
   (implies (and (jvm::method-infop method-info)
                 (or (eq :auto param-names)
                     (symbol-listp param-names)))
-           (param-slot-to-name-alistp (make-param-slot-to-name-alist method-info param-names))))
+           (param-slot-to-name-alistp (make-param-slot-to-name-alist method-info param-names)))
+  :hints (("Goal" :in-theory (enable make-param-slot-to-name-alist))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; A triple of name, index, and type, e.g., ("i" 4 :INT).
 (defund local-var-for-pcp (x)
