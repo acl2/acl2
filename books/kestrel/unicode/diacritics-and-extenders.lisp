@@ -45,7 +45,7 @@
      [UAX #44, Section 5.1, Table 9].
      The tools that give the characters their default weights
      for the Unicode Collation Algorithm use both properties;
-     collation is not in this library.")
+     that algorithm is in @(see collation).")
    (xdoc::p
     "We take the properties from the file @('PropList.txt')
      of the Unicode Character Database, for each supported version.
