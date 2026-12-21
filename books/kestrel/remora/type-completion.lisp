@@ -255,6 +255,44 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(defsection type-completion-atom-kind
+  :short "If a completion of a type is atom-kinded,
+          the type is atom-kinded too."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Equivalently, a completion of an array-kinded type is array-kinded:
+     completion may turn an atom-kinded type into an array-kinded one,
+     via the @('lift') rule,
+     but not an array-kinded type into an atom-kinded one.")
+   (xdoc::p
+    "The proof is by induction on proof trees.
+     The induction hypothesis is needed for nullary function types,
+     whose kind is the kind of their output type
+     (see @(tsee type-atom-kindp))."))
+
+  (defthm-type-comp-proof-validp-clique-flag
+    (defthmd type-atom-kindp-when-type-comp-proof-validp
+      (implies (and (type-comp-proof-validp proof _type _ctype)
+                    (type-atom-kindp _ctype))
+               (type-atom-kindp _type))
+      :flag type-comp-proof-validp)
+    :skip-others t
+    :hints
+    (("Goal"
+      :in-theory (enable* type-completion-definition-validp-defs
+                          consp-when-types-comp-proof-validp)
+      :expand ((type-atom-kindp _type)
+               (type-atom-kindp _ctype)))))
+
+  (defruled type-atom-kindp-when-type-comp
+    (implies (and (type-comp type ctype)
+                  (type-atom-kindp ctype))
+             (type-atom-kindp type))
+    :enable (type-comp type-atom-kindp-when-type-comp-proof-validp)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defsection type-completion-stronger-rules
   :short "Stronger versions of some of the defining rules of type completion."
   :long
@@ -395,3 +433,102 @@
            types-comp-cons-validp
            type-comp-when-proof-validp
            types-comp-when-proof-validp))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defruled types-comp-nolift
+  :short "A list of types is a completion of itself."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the counterpart, for lists of types,
+     of the @('nolift') rule for types."))
+  (implies (type-listp types)
+           (types-comp types types))
+  :induct (len types)
+  :enable (len
+           types-comp-nil
+           types-comp-of-cons
+           type-comp-nolift))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defrule type-comp-inversion
+  :short "Inversion of the rules of type completion."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "If a type is a completion of another type,
+     the last rule used to derive that fact is
+     the @('nolift') rule,
+     the @('lift') rule,
+     or the rule for the kind of the type that is completed,
+     i.e. one of the rules from @('scalar') to @('sigman').
+     With the @('lift') rule,
+     the completion is a scalar type,
+     whose element type is an atom-kinded completion
+     of the type that is completed.
+     With the other rules,
+     the completion has the same kind as the type that is completed,
+     its component types are completions of the corresponding component types
+     (as they are, in particular, when they are the same,
+     which is the case with the @('nolift') rule),
+     and its other components are the same.
+     Since type variables and base types have no component types,
+     a completion of one of them not derived via the @('lift') rule
+     is that same type.")
+   (xdoc::p
+    "The proof exposes the witness proof tree
+     and expands its validity predicate by one step."))
+  (implies (type-comp type ctype)
+           (or (and (type-case ctype :scalar)
+                    (type-comp type (type-scalar->elem ctype))
+                    (type-atom-kindp (type-scalar->elem ctype)))
+               (type-case
+                type
+                :var (equal ctype type)
+                :base (equal ctype type)
+                :scalar (and (type-case ctype :scalar)
+                             (type-comp type.elem (type-scalar->elem ctype)))
+                :array (and (type-case ctype :array)
+                            (type-comp type.elem (type-array->elem ctype))
+                            (equal (type-array->ispace ctype) type.ispace))
+                :bracket (and (type-case ctype :bracket)
+                              (type-comp type.elem (type-bracket->elem ctype))
+                              (equal (type-bracket->ispaces ctype)
+                                     type.ispaces))
+                :fun (and (type-case ctype :fun)
+                          (type-comp type.in (type-fun->in ctype))
+                          (type-comp type.out (type-fun->out ctype)))
+                :funn (and (type-case ctype :funn)
+                           (types-comp type.in (type-funn->in ctype))
+                           (type-comp type.out (type-funn->out ctype)))
+                :forall (and (type-case ctype :forall)
+                             (equal (type-forall->param ctype) type.param)
+                             (type-comp type.body (type-forall->body ctype)))
+                :foralln (and (type-case ctype :foralln)
+                              (equal (type-foralln->params ctype) type.params)
+                              (type-comp type.body
+                                         (type-foralln->body ctype)))
+                :pi (and (type-case ctype :pi)
+                         (equal (type-pi->param ctype) type.param)
+                         (type-comp type.body (type-pi->body ctype)))
+                :pin (and (type-case ctype :pin)
+                          (equal (type-pin->params ctype) type.params)
+                          (type-comp type.body (type-pin->body ctype)))
+                :sigma (and (type-case ctype :sigma)
+                            (equal (type-sigma->param ctype) type.param)
+                            (type-comp type.body (type-sigma->body ctype)))
+                :sigman (and (type-case ctype :sigman)
+                             (equal (type-sigman->params ctype) type.params)
+                             (type-comp type.body
+                                        (type-sigman->body ctype))))))
+  :rule-classes nil
+  :use type-comp-proof-validp-when-type-comp
+  :expand (:free (proof) (type-comp-proof-validp proof type ctype))
+  :enable (type-completion-definition-validp-defs
+           type-comp-when-proof-validp
+           types-comp-when-proof-validp
+           type-comp-nolift
+           types-comp-nolift)
+  :disable (type-comp-proof-validp types-comp-proof-validp))
