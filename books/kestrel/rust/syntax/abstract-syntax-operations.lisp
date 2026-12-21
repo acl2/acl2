@@ -204,6 +204,16 @@
                         :body (irr-expression)
                         :comma nil))
 
+(defirrelevant irr-conditions
+  :short "A conditions witness."
+  :type conditionsp
+  :body (conditions-expression (irr-expression)))
+
+(defirrelevant irr-let-chain-condition
+  :short "A witness of the conditions of let chains."
+  :type let-chain-conditionp
+  :body (let-chain-condition-expression (irr-expression)))
+
 (defirrelevant irr-block-expression
   :short "A block-expression witness."
   :type block-expressionp
@@ -628,11 +638,9 @@
    :unsafe-block-expression 20
    :infinite-loop-expression 20
    :predicate-loop-expression 20
-   :predicate-pattern-loop-expression 20
    :iterator-loop-expression 20
    :label-block-expression 20
    :if-expression 20
-   :if-let-expression 20
    :match-expression 20))
 
 ;;;;;;;;;;;;;;;;;;;;

@@ -53,8 +53,10 @@
 
 ; The source unit of the bytes of a file, or an error.
 
-(defmacro unit (bytes &optional (edition '(rust::edition-2021)))
-  `(source-unit-from-bytes ,bytes ,edition "test.rs"))
+(defmacro unit (bytes &optional
+                       (edition '(rust::edition-2021))
+                       (version '(rust::version-1.100.0)))
+  `(source-unit-from-bytes ,bytes ,edition ,version "test.rs"))
 
 ; The list of bare tokens (spans stripped) of a source unit, or :error.
 
@@ -311,6 +313,7 @@
   `(make-source-unit
     :label "test.rs"
     :edition (rust::edition-2021)
+    :version (rust::version-1.100.0)
     :source (make-source-text :text ,text :bom nil :crs nil)
     :lexemes ,lexemes))
 
@@ -635,6 +638,7 @@ b")))
  (b* (((mv unit state)
        (source-unit-from-file "../../samples/aes_fixslice_encrypt.rs"
                               (rust::edition-2021)
+                              (rust::version-1.100.0)
                               state))
       ((when (reserrp unit)) (mv nil state))
       (trees (source-unit-token-trees unit)))
@@ -664,6 +668,7 @@ b")))
  (b* (((mv unit state)
        (source-unit-from-file "../../samples/aes_fixslice_encrypt.rs"
                               (rust::edition-2024)
+                              (rust::version-1.100.0)
                               state)))
    (mv (and (not (reserrp unit))
             (equal (len (source-unit-tokens unit)) 5769))
@@ -674,6 +679,9 @@ b")))
 
 (assert!-stobj
  (b* (((mv unit state)
-       (source-unit-from-file "no-such-file.rs" (rust::edition-2021) state)))
+       (source-unit-from-file "no-such-file.rs"
+                              (rust::edition-2021)
+                              (rust::version-1.100.0)
+                              state)))
    (mv (reserrp unit) state))
  state)

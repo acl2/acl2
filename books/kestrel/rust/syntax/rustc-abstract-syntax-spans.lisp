@@ -64,18 +64,6 @@
                    :none (rustc-span-none)
                    :offsets (make-rustc-span-offsets :lo span.hi :hi span.hi)))
 
-(define rustc-span-join ((span1 rustc-spanp) (span2 rustc-spanp))
-  :returns (span rustc-spanp)
-  :short "The span from the start of a span to the end of another,
-          or @(':none') if either is @(':none')."
-  (rustc-span-case
-   span1
-   :none (rustc-span-none)
-   :offsets (rustc-span-case
-             span2
-             :none (rustc-span-none)
-             :offsets (make-rustc-span-offsets :lo span1.lo :hi span2.hi))))
-
 (define rustc-span-nonep ((span rustc-spanp))
   :returns (yes/no booleanp)
   :short "Check if a span is @(':none')."
@@ -972,21 +960,6 @@
      :fn-arg-span (rustc-span-fill closure.fn-arg-span
                                    (rustc-span-join next last)))))
 
-(define rustc-let-span ((kind rustc-expr-kindp) (tp token-position-tablesp))
-  :returns (span rustc-spanp)
-  :short "The span of @('let') in a condition, from the kind of its expression,
-          or @(':none') for another kind."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "It goes from @('let'), which is the token before the pattern,
-     to the end of the scrutinee (rustc's @('parse_expr_let'))."))
-  (rustc-expr-kind-case
-   kind
-   :let (rustc-span-join (rustc-token-before (rustc-pat->span kind.a0) tp)
-                         (rustc-expr->span kind.a1))
-   :otherwise (rustc-span-none)))
-
 (define fill-expr-kind ((kind rustc-expr-kindp)
                         (span rustc-spanp)
                         (tp token-position-tablesp))
@@ -1004,9 +977,7 @@
      with the keyword (rustc's @('parse_block_common'),
      from the keyword).")
    (xdoc::p
-    "The span of @('let') in a condition is that of the expression
-     (rustc's @('parse_expr_let')),
-     that of @('loop') is the token before the block,
+    "The span of @('loop') is the token before the block,
      and that of @('await') is the last token of the expression.
      The span of the declaration of a block of @('async')
      goes from @('async') to @('move'), if any (rustc's @('parse_gen_block')).
@@ -1027,7 +998,6 @@
                           kind.a1
                           kind.a2
                           (rustc-span-fill kind.a3 decl)))
-   :let (rustc-expr-kind-let kind.a0 kind.a1 (rustc-span-fill kind.a2 span))
    :loop (rustc-expr-kind-loop
           kind.a0
           kind.a1
@@ -1552,10 +1522,9 @@
      (rustc-expr
       (b* (((rustc-expr x) rustc-expr)
            (kind (rustc-expr-kind-fill-spans x.kind tp))
-           (attrs (rustc-attribute-list-fill-spans x.attrs tp))
-           (span (rustc-span-fill x.span (rustc-let-span kind tp))))
-        (make-rustc-expr :kind (fill-expr-kind kind span tp)
-                         :span span
+           (attrs (rustc-attribute-list-fill-spans x.attrs tp)))
+        (make-rustc-expr :kind (fill-expr-kind kind x.span tp)
+                         :span x.span
                          :attrs attrs
                          :tokens x.tokens)))
      (rustc-param

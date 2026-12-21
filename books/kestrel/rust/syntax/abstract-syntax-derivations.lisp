@@ -1180,11 +1180,9 @@
                     :unsafe-block-expression
                     :infinite-loop-expression
                     :predicate-loop-expression
-                    :predicate-pattern-loop-expression
                     :iterator-loop-expression
                     :label-block-expression
                     :if-expression
-                    :if-let-expression
                     :match-expression))
        t))
 
@@ -1289,23 +1287,7 @@
        x.label
        (rule-node "predicate-loop-expression"
                   (list (list (string-leaf "while"))
-                        (list (expression-derivation x.condition))
-                        (list (block-expression-derivation x.block))))))
-     :predicate-pattern-loop-expression
-     (expression-with-block-tree
-      (attribute-list-derivations x.attrs)
-      (loop-expression-tree
-       x.label
-       (rule-node "predicate-pattern-loop-expression"
-                  (list (list (string-leaf "while"))
-                        (attributes-trees
-                         (attribute-list-derivations x.let-attrs))
-                        (list (string-leaf "let"))
-                        (list (pattern-derivation x.pattern))
-                        (list (string-leaf "="))
-                        (list (rule-node "scrutinee"
-                                         (single (expression-derivation
-                                                  x.scrutinee))))
+                        (list (conditions-derivation x.conditions))
                         (list (block-expression-derivation x.block))))))
      :iterator-loop-expression
      (expression-with-block-tree
@@ -1327,9 +1309,6 @@
                                         (single (block-expression-derivation
                                                  x.block)))))))
      :if-expression
-     (expression-with-block-tree (attribute-list-derivations x.attrs)
-                                 (if-derivation x))
-     :if-let-expression
      (expression-with-block-tree (attribute-list-derivations x.attrs)
                                  (if-derivation x))
      :match-expression
@@ -1356,26 +1335,13 @@
 
   (define if-derivation ((x expressionp))
     :returns (tree abnf::treep)
-    :short "Derivation of an if or if let expression,
-            from @('if-expression') or @('if-let-expression')."
+    :short "Derivation of an if expression, from @('if-expression')."
     (expression-case
      x
      :if-expression
      (rule-node "if-expression"
                 (list (list (string-leaf "if"))
-                      (list (expression-derivation x.condition))
-                      (list (block-expression-derivation x.block))
-                      (list (else-derivation x.else))))
-     :if-let-expression
-     (rule-node "if-let-expression"
-                (list (list (string-leaf "if"))
-                      (attributes-trees (attribute-list-derivations x.let-attrs))
-                      (list (string-leaf "let"))
-                      (list (pattern-derivation x.pattern))
-                      (list (string-leaf "="))
-                      (list (rule-node "scrutinee"
-                                       (single (expression-derivation
-                                                x.scrutinee))))
+                      (list (conditions-derivation x.conditions))
                       (list (block-expression-derivation x.block))
                       (list (else-derivation x.else))))
      :otherwise (no-tree))
@@ -1384,7 +1350,7 @@
   (define else-derivation ((x expression-optionp))
     :returns (tree abnf::treep)
     :short "Derivation of the optional @('else') and branch
-            of an if or if let expression:
+            of an if expression:
             the option after the block of @('if-expression')."
     (expression-option-case
      x
@@ -1892,11 +1858,60 @@
                        (list (option-node
                               (and x.guard t)
                               (single
-                               (rule-node "match-arm-guard"
-                                          (list (list (string-leaf "if"))
-                                                (list (expression-option-derivation
-                                                       x.guard))))))))))
+                               (rule-node
+                                "match-arm-guard"
+                                (list (list (string-leaf "if"))
+                                      (list (conditions-option-case
+                                             x.guard
+                                             :some (conditions-derivation
+                                                    x.guard.val)
+                                             :none (no-tree)))))))))))
     :measure (two-nats-measure (match-arm-count x) 0))
+
+  (define conditions-derivation ((x conditionsp))
+    :returns (tree abnf::treep)
+    :short "Derivation of conditions, from @('conditions')."
+    (conditions-case
+     x
+     :expression (rule-node "conditions"
+                            (single (expression-derivation x.expression)))
+     :let-chain (b* ((trees (let-chain-condition-derivations x.conditions)))
+                  (rule-node "conditions"
+                             (single
+                              (rule-node "let-chain"
+                                         (list (list (first-tree trees))
+                                               (sep-groups "&&"
+                                                           (rest-trees
+                                                            trees))))))))
+    :measure (two-nats-measure (conditions-count x) 0))
+
+  (define let-chain-condition-derivation ((x let-chain-conditionp))
+    :returns (tree abnf::treep)
+    :short "Derivation of a condition of a let chain,
+            from @('let-chain-condition')."
+    (let-chain-condition-case
+     x
+     :expression (rule-node "let-chain-condition"
+                            (single (expression-derivation x.expression)))
+     :let (rule-node "let-chain-condition"
+                     (list (attributes-trees
+                            (attribute-list-derivations x.attrs))
+                           (list (string-leaf "let"))
+                           (list (pattern-derivation x.pattern))
+                           (list (string-leaf "="))
+                           (list (rule-node "scrutinee"
+                                            (single (expression-derivation
+                                                     x.scrutinee)))))))
+    :measure (two-nats-measure (let-chain-condition-count x) 0))
+
+  (define let-chain-condition-derivations ((x let-chain-condition-listp))
+    :returns (trees abnf::tree-listp)
+    :short "Derivations of the conditions of a let chain."
+    (if (endp x)
+        nil
+      (cons (let-chain-condition-derivation (car x))
+            (let-chain-condition-derivations (cdr x))))
+    :measure (two-nats-measure (let-chain-condition-list-count x) 0))
 
   (define match-arm-group-derivation ((x match-armp))
     :returns (tree abnf::treep)

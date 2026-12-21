@@ -54,6 +54,7 @@
 (defun findings-fn (code-points)
   (b* ((unit (source-unit-from-bytes (acl2::ustring=>utf8 code-points)
                                      (rust::edition-2021)
+                                     (rust::version-1.100.0)
                                      "test.rs")))
     (if (reserrp unit)
         :error
