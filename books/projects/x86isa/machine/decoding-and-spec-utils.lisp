@@ -1853,7 +1853,7 @@ reference made from privilege level 3.</blockquote>"
                      @('*vex-xmm-access*') for XMMs (VEX-encoded),
                      @('*ymm-access*') for YMMs, and
                      @('*mmx-access*') for MMXs.
-                     (@('*zmm-access*'), for ZMMs, is not yet supported.")
+                     (@('*zmm-access*'), for ZMMs, is not yet supported.)")
      (operand-size  :type (member 1 2 4 6 8 10 16 32))
      (inst-ac?      :type (member nil t :mandatory)
                     "See @(tsee check-operand-alignment-p).")
@@ -2067,8 +2067,8 @@ reference made from privilege level 3.</blockquote>"
                      of the form m16:16, m16:32, or m16:64")
      (operand      :type (integer 0 *))
      (seg-reg       (integer-range-p 0 *segment-register-names-len* seg-reg)
-                    "Register of the segment to read the operand from
-                     (when reading the operand from memory).")
+                    "Register of the segment to write the operand to
+                     (when writing the operand to memory).")
      (addr         :type (signed-byte 64))
      (rex-byte     :type (unsigned-byte 8))
      (r/m          :type (unsigned-byte 3))
@@ -2122,8 +2122,8 @@ reference made from privilege level 3.</blockquote>"
                   @('nil') otherwise")
      (operand   :type (unsigned-byte 64))
      (seg-reg   (integer-range-p 0 *segment-register-names-len* seg-reg)
-                "Register of the segment to read the operand from
-                 (when reading the operand from memory).")
+                "Register of the segment to write the operand to
+                 (when writing the operand to memory).")
      (addr      :type (signed-byte 64))
      (r/m       :type (unsigned-byte 3))
      (mod       :type (unsigned-byte 2))
@@ -2183,8 +2183,8 @@ reference made from privilege level 3.</blockquote>"
                     "See @(tsee check-operand-alignment-p).")
      (operand       :type (integer 0 *))
      (seg-reg       (integer-range-p 0 *segment-register-names-len* seg-reg)
-                    "Register of the segment to read the operand from
-                     (when reading the operand from memory).")
+                    "Register of the segment to write the operand to
+                     (when writing the operand to memory).")
      (addr          :type (signed-byte 64))
      (rex-byte      :type (unsigned-byte 8))
      (r/m           :type (unsigned-byte 3))
@@ -2244,8 +2244,8 @@ reference made from privilege level 3.</blockquote>"
                     "See @(tsee check-operand-alignment-p).")
      (operand       :type (integer 0 *))
      (seg-reg       (integer-range-p 0 *segment-register-names-len* seg-reg)
-                    "Register of the segment to read the operand from
-                     (when reading the operand from memory).")
+                    "Register of the segment to write the operand to
+                     (when writing the operand to memory).")
      (addr          :type (signed-byte 64))
      (rex-byte      :type (unsigned-byte 8))
      (r/m           :type (unsigned-byte 3))
