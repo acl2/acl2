@@ -199,8 +199,7 @@
     (ispace-senv-no-defs-p (ispace-senv-from-ctx ivars))
     :induct t
     :enable (ispace-senv-no-defs-p
-             ispace-senv-add-var
-             init-ispace-senv))
+             ispace-senv-add-var))
 
   (defrule ispace-ctx-from-senv-of-ispace-senv-from-ctx
     (equal (ispace-ctx-from-senv (ispace-senv-from-ctx ivars))
@@ -208,7 +207,6 @@
     :induct t
     :enable (ispace-ctx-from-senv
              ispace-senv-add-var
-             init-ispace-senv
              ispace-var-set-fix
              set::emptyp))
 
@@ -220,7 +218,6 @@
     :induct (ispace-senv-from-ctx ivars)
     :expand ((ispace-senv-from-ctx (set::insert var ivars)))
     :enable (ispace-senv-add-var
-             init-ispace-senv
              set::head-insert
              set::tail-insert))
 
@@ -233,7 +230,6 @@
     :enable (ispace-var-ispace-option-map-no-defs-p
              ispace-senv-from-ctx-of-insert
              ispace-senv-add-var
-             init-ispace-senv
              omap::keys
              ispace-var-setp-of-keys-when-ispace-var-ispace-option-mapp))
 
