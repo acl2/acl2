@@ -57,6 +57,11 @@
      follows the latest release of Rust
      (1.100.0 at this time of writing),
      so we use it as a secondary source.
+     The syntactic grammar takes the conditions
+     of @('if'), @('while'), and guards
+     from the Reference at version 1.100.0,
+     whose let chains cover what both versions read there
+     (see @(tsee *syntactic-grammar*)).
      Where the Reference and rustc differ, we follow rustc
      (see @(see reference-vs-rustc)).")
    (xdoc::p

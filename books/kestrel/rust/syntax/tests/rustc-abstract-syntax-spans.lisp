@@ -18,10 +18,12 @@
 ; The spans of rustc's tree of a text in ASCII, as a crate,
 ; mapped to rustc's shape with the spans that rustc's parser gives it,
 ; in order; or :fail.
+; The shape is that of rustc 1.87.0, the version that the text is parsed in.
 
 (defun spans-of (string)
   (b* ((parsed (parse-bytes (acl2::string=>nats string)
                             (rust::edition-2024)
+                            (rust::version-1.87.0)
                             "t"))
        ((when (reserrp parsed)) :fail)
        ((mv erp crate) (crate-to-rustc-with-spans

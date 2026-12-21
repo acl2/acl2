@@ -99,8 +99,9 @@
 ;       start a bound or a type, nor by a keyword other than "where":
 ;       rustc's parser reads a bound there.  An impl trait type whose
 ;       only bound is a lifetime, without a final "+", is not followed
-;       by an identifier, a keyword, or "_": rustc's parser reports a
-;       missing "+" there.  The output of the arguments of a function
+;       by an identifier, raw or not: rustc's parser reports a missing
+;       "+" there (rustc 1.87.0 also before a keyword or "_", which is
+;       a check after the parser).  The output of the arguments of a function
 ;       trait in a path, if it is a raw pointer type, a reference type,
 ;       or a bare function type with a return type, is not followed by
 ;       "::": rustc's parser reports the type at the end of that output
@@ -128,23 +129,20 @@
 ;       ":" in a field of a struct expression, and "," after its base;
 ;       and a struct expression where one is not allowed.  In
 ;       expressions with blocks and in statements, rustc's parser
-;       rejects: inner attributes in the block of an if or if let
-;       expression and in the block after its "else"; a scrutinee of
-;       if let or while let that is an expression of an operator whose
-;       precedence is that of "&&" or less (a lazy boolean expression,
-;       a range with a lower bound, or an assignment), as rustc's
-;       parser reads the scrutinee in an operand position whose bound
-;       is 6 and then reads such an operator with the let as its left
-;       operand; a pattern of a for loop without a label that starts as
-;       generic parameters do, as in for <T>::C in x {}, where it reads
-;       a closure with a binder, an unstable feature; after an
-;       expression with a block that starts a statement or is the
+;       rejects: inner attributes in the block of an if expression and
+;       in the block after its "else"; a pattern of a for loop without
+;       a label that starts as generic parameters do, as in
+;       for <T>::C in x {}, where it reads a closure with a binder, an
+;       unstable feature; after an expression with a block that starts
+;       a statement or is the
 ;       expression of a match arm, the operators "=", "^", "/", "%",
 ;       ">>", "<=", ">", ">=", the compound assignment operators, and
 ;       "as" (rustc's can_continue_expr_unambiguously); and, in a let
 ;       statement with "else", an expression that is a lazy boolean
 ;       expression or that ends with "}", and a block with inner
-;       attributes.
+;       attributes (rustc 1.87.0 also looks for the "}" through the
+;       parentheses of a bound, as in y as dyn (F() -> m! {}), which
+;       is a check after the parser).
 ; [SC24] Types that start as types do: a generic argument that is a
 ;       type, the type after "=" in a generic-args-binding, and the
 ;       first type of an item of a where clause without for-lifetimes
@@ -241,6 +239,19 @@
 ;       predicates of grammaticality.lisp, which do not take the
 ;       edition: it is stated on abstract syntax trees with the edition
 ;       (see reserved-lifetimes.lisp) and checked after the parser.
+; [SC32] Conditions: a let chain has a let among its conditions:
+;       conditions separated by "&&" without a let are an expression,
+;       whose operator is "&&".  An expression of a let chain, and the
+;       scrutinee of a let, is not an expression of an operator whose
+;       precedence is that of "&&" or less (a lazy boolean expression,
+;       a range with a lower bound, or an assignment): rustc's parser
+;       reads it in an operand position whose bound is 6, and then
+;       reads such an operator with the condition or the let as its
+;       left operand, which it rejects with a let.  Which versions of
+;       Rust, and which editions, allow a let chain of more than one
+;       condition (rustc 1.88.0 and later, in the edition 2024), and a
+;       let in a guard (rustc 1.95.0 and later), is a check after the
+;       parser, which does not depend on the version.
 
 ;-------------------------------------------------------------------------------
 ; Tokens
@@ -670,7 +681,6 @@ expression-with-block = *outer-attribute
                         / unsafe-block-expression
                         / loop-expression
                         / if-expression
-                        / if-let-expression
                         / match-expression )
 
 literal-expression = char-literal
@@ -879,21 +889,12 @@ unsafe-block-expression = %s"unsafe" block-expression
 loop-expression = [ loop-label ]
                   ( infinite-loop-expression
                   / predicate-loop-expression
-                  / predicate-pattern-loop-expression
                   / iterator-loop-expression )
                 / loop-label label-block-expression
 
 infinite-loop-expression = %s"loop" block-expression
 
-predicate-loop-expression = %s"while" expression block-expression
-
-; rustc's parser also takes outer attributes before "let", as in
-; while #[a] let x = y {}, and puts them on the let, which it reads as
-; an expression; we follow rustc's parser.
-
-predicate-pattern-loop-expression = %s"while" *outer-attribute %s"let"
-                                    pattern "=" scrutinee
-                                    block-expression ; [SC23]
+predicate-loop-expression = %s"while" conditions block-expression
 
 iterator-loop-expression = %s"for" pattern %s"in" expression
                            block-expression ; [SC23]
@@ -902,20 +903,22 @@ loop-label = lifetime ":"
 
 label-block-expression = block-expression
 
-if-expression = %s"if" expression block-expression
-                [ %s"else" ( block-expression
-                           / if-expression
-                           / if-let-expression ) ] ; [SC23]
+if-expression = %s"if" conditions block-expression
+                [ %s"else" ( block-expression / if-expression ) ] ; [SC23]
 
-; rustc's parser also takes outer attributes before "let", as in
-; if #[a] let x = y {}, and puts them on the let; we follow rustc's
-; parser.
+; The conditions of if and while are those of the Reference at Rust
+; 1.100.0, where a let chain replaced the Reference's if let and
+; while let expressions, which are a let chain of one let here.  The
+; Reference's conditions exclude some expressions, which are side
+; conditions here [SC23] [SC32].  The outer attributes before "let"
+; are those that rustc's parser puts on the let.
 
-if-let-expression = %s"if" *outer-attribute %s"let" pattern "=" scrutinee
-                    block-expression
-                    [ %s"else" ( block-expression
-                               / if-expression
-                               / if-let-expression ) ] ; [SC23]
+conditions = expression / let-chain ; [SC32]
+
+let-chain = let-chain-condition *( "&&" let-chain-condition ) ; [SC32]
+
+let-chain-condition = expression
+                    / *outer-attribute %s"let" pattern "=" scrutinee ; [SC32]
 
 match-expression = %s"match" scrutinee "{" *inner-attribute [ match-arms ] "}"
 
@@ -928,7 +931,12 @@ match-arms = *( match-arm "=>"
 
 match-arm = *outer-attribute pattern [ match-arm-guard ]
 
-match-arm-guard = %s"if" expression
+; The Reference's MatchConditions, MatchGuardChain, and
+; MatchGuardCondition have the form of conditions, let-chain, and
+; let-chain-condition, without their exception of struct expressions
+; [SC23].
+
+match-arm-guard = %s"if" conditions ; [SC32]
 
 ; The Reference's Statement has MacroInvocationSemi, which Item has
 ; too.  rustc's parser reads the path of a macro invocation statement

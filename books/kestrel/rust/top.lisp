@@ -11,6 +11,7 @@
 (in-package "RUST")
 
 (include-book "editions")
+(include-book "versions")
 (include-book "syntax/top")
 (include-book "mir/top")
 (include-book "import/top")
@@ -38,12 +39,12 @@
     (xdoc::ahref "https://rust-lang.github.io/fls/"
                  "Ferrocene Language Specification")
     ", the "
-    (xdoc::ahref "https://doc.rust-lang.org/1.87.0/reference/"
+    (xdoc::ahref "https://doc.rust-lang.org/reference/"
                  "Rust Reference")
-    ", the "
-    (xdoc::ahref "https://github.com/rust-lang/rust/tree/1.87.0"
+    " and the "
+    (xdoc::ahref "https://github.com/rust-lang/rust"
                  "Rust compiler")
-    " (pinned at version 1.87.0), "
+    " at the versions that we support (see below), "
     (xdoc::ahref "https://github.com/minirust/minirust"
                  "MiniRust")
     " as the model for the MIR semantics, and "
@@ -65,15 +66,35 @@
      which gives static and dynamic semantics to
      growing subsets of the language.
      The supported editions are Rust 2021 and 2024
-     (see @(see editions)), with 2024 the default.")
+     (see @(see editions)), with 2024 the default,
+     and the supported versions are those of rustc 1.87.0 and 1.100.0
+     (see @(see versions)), with 1.100.0 the default.")
    (xdoc::p
-    "This is work in progress, at an early stage.
+    "This is work in progress.
      At this time of writing,
-     the syntax track lexes and tokenizes
-     most of Rust's lexical structure,
-     non-ASCII identifiers being the main omission
-     (see @(see rust$::syntax-for-tools)),
-     and the formalization track formalizes a subset of MIR,
+     the syntax track goes from the bytes of a source file
+     to its abstract syntax tree and back
+     (see @(see rust$::syntax-for-tools)).
+     Its parser reads Rust as rustc 1.87.0 and 1.100.0 read it,
+     without the syntax of unstable features;
+     its lexer follows rustc 1.87.0, in both versions.
+     The lexer is proved to accept exactly the inputs
+     that a declarative specification of lexing allows,
+     and to split them into lexemes as the specification does;
+     the specification is proved to allow
+     at most one way to split an input.
+     The parser is proved to terminate.
+     The printers check each text that they return:
+     it is a print of the tree,
+     and it parses back to the tree, modulo node information,
+     so that their round trips hold by construction.
+     The lexer and the parser are tested against rustc
+     (see @(see rust$::differential-testing));
+     on generated inputs and on the source files of published crates,
+     our trees, mapped to the shape of the trees of rustc 1.87.0,
+     are the trees that rustc 1.87.0 makes,
+     and on those files the spans that we compute are rustc's.
+     The formalization track formalizes a subset of MIR,
      with an interpreter that runs
      the MIR of an AES-128 implementation extracted from rustc
      (see @(see mir)).")))

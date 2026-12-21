@@ -521,6 +521,22 @@ exprs('expr-jump4', seqs(['return', 'break', 'continue', "'a", ':', 'loop', '{}'
 exprs('expr-cond4', seqs(['if let x =', 'while let x =', 'if', 'a', '&&', '||', '{}', '=',
                           '..', 'else', 'b'], 1, 4))
 
+# The symbols of the conditions of let chains (SC32): let among other
+# conditions, the operators that a condition and a scrutinee of a
+# chain do not take, outer attributes before let, struct expressions,
+# and parentheses.
+CHAIN = ['let x =', 'a', '&&', '||', '..', '=', '#[a]', 'S {}', '(', ')']
+
+# Let chains in the conditions of if and while (rustc 1.88.0 and
+# later, in the edition 2024).
+exprs('expr-chain4', ('%s %s {}' % (kw, t)
+                      for kw in ('if', 'while')
+                      for t in seqs(CHAIN, 1, 4)))
+
+# Guards with let, alone or in a chain (rustc 1.95.0 and later); a
+# struct expression is allowed there.
+exprs('expr-guard4', ('match x { _ if %s => {} }' % t for t in seqs(CHAIN, 1, 4)))
+
 # Loops and labeled blocks.
 exprs('expr-loop4', seqs(["'a:", 'loop', 'while', 'for x in', 'a', '{}', 'break', "'a",
                           'let x ='], 1, 4))

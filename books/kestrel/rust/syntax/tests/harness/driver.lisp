@@ -655,7 +655,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; The input layer: (rv-go-input in out edition state) reads the tests
+; The input layer: (rv-go-input in out edition version state) reads the tests
 ; of input_format.py, in which the naturals of a test are
 ; the bytes of a whole file, and writes, for each test, ("id" x n),
 ; where n is the length of the shebang that the file starts with
@@ -671,14 +671,16 @@
 ; - :ok otherwise.
 ; It returns the number of tests.
 
-(define rv-input1 ((bytes nat-listp) (edition rust::editionp))
+(define rv-input1 ((bytes nat-listp)
+                   (edition rust::editionp)
+                   (version rust::versionp))
   :parents nil
   (b* (((unless (byte-listp bytes)) (list :not-bytes 0))
        (source (source-text-from-bytes bytes))
        ((when (reserrp source)) (list :utf8 0))
        (text (source-text->text source))
        (shebang (shebang-length text))
-       (unit (source-unit-from-source-text source edition "t"))
+       (unit (source-unit-from-source-text source edition version "t"))
        ((when (reserrp unit))
         (b* ((trees (lexemize-rust (nthcdr shebang text)))
              ((when (reserrp trees)) (list :err shebang))
@@ -691,6 +693,7 @@
 
 (define rv-input ((tests rv-test-listp)
                   (edition rust::editionp)
+                  (version rust::versionp)
                   (acc true-listp))
   :returns (results true-listp :hyp (true-listp acc))
   :parents nil
@@ -698,22 +701,26 @@
       (revappend acc nil)
     (rv-input (cdr tests)
               edition
-              (cons (cons (caar tests) (rv-input1 (cdar tests) edition)) acc)))
+              version
+              (cons (cons (caar tests)
+                          (rv-input1 (cdar tests) edition version))
+                    acc)))
   :guard-hints (("Goal" :in-theory (enable rv-testp))))
 
 (define rv-go-input ((in stringp)
                      (out stringp)
                      (edition rust::editionp)
+                     (version rust::versionp)
                      state)
   :returns (mv (n natp) state)
   :parents nil
   (b* (((mv tests state) (rv-read-tests in state))
-       (state (rv-write (rv-input tests edition nil) out state)))
+       (state (rv-write (rv-input tests edition version nil) out state)))
     (mv (len tests) state)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; Parsing: (rv-go-parse in out edition state) reads the tests
+; Parsing: (rv-go-parse in out edition version state) reads the tests
 ; that to_acl2.py makes of the inputs of gen_parse_tests.py,
 ; in which each test is ("id" place cp1 cp2 ...),
 ; and writes, for each test, ("id" x), where x is one of the following.
@@ -739,11 +746,15 @@
 ;   modulo node information, from the token trees of the text;
 ;   for a crate, it is that the crate is printed (see print-crate),
 ;   which checks that the text is a print of the crate and parses to it,
-;   and it comes after the check of reserved lifetimes,
-;   since a crate that has one is not printed.
+;   and it comes after the checks of reserved lifetimes and of the version,
+;   since a crate that fails one is not printed.
 ;   This should not happen.
 ; - :reserved if the tree passes those checks and has a lifetime or a label
 ;   whose name is reserved in the edition (see reserved-lifetimes.lisp):
+;   the input is rejected, as it is by the entry points of the parser.
+; - :restricted if the tree passes those checks
+;   and has a construct that the version, in the edition, does not allow
+;   (see version-restrictions.lisp):
 ;   the input is rejected, as it is by the entry points of the parser.
 ; - :ok otherwise.
 ; - :place if the place is not one of those below.
@@ -852,21 +863,27 @@
 ; and the result is the token trees of the text, with their spans in it.
 ; The first result is nil if the token trees are not printed.
 
-(define rv-printed-trees ((trees token-tree-listp) (edition rust::editionp))
+(define rv-printed-trees ((trees token-tree-listp)
+                          (edition rust::editionp)
+                          (version rust::versionp))
   :returns (mv (okp booleanp) (printed token-tree-listp))
   :parents nil
-  (b* ((text (print-token-trees trees edition))
+  (b* ((text (print-token-trees trees edition version))
        ((when (reserrp text)) (mv nil nil))
-       (printed (text-token-trees text edition))
+       (printed (text-token-trees text edition version))
        ((when (reserrp printed)) (mv nil nil)))
     (mv t printed)))
 
 ; The checks of the parsing of each kind of construct.
+; The tokens are those of the input, whose token trees are the trees,
+; for the check of the version (see impl-lifetime-restricted).
 
 (define rv-parse-type ((trees token-tree-listp)
                        (allow-plus booleanp)
                        (follow token-tree-listp)
-                       (edition rust::editionp))
+                       (edition rust::editionp)
+                       (version rust::versionp)
+                       (tokens token+span-listp))
   :parents nil
   (b* (((mv ty & rest) (parse-type allow-plus trees))
        ((when (or (reserrp ty) (consp rest))) :parse)
@@ -883,18 +900,22 @@
                                    (if allow-plus "type" "type-no-bounds")
                                    ty-trees))
         :derivation)
-       ((mv okp printed) (rv-printed-trees ty-trees edition))
+       ((mv okp printed) (rv-printed-trees ty-trees edition version))
        ((unless okp) :print)
        ((mv ty3 & rest3) (parse-type allow-plus printed))
        ((unless (and (not (reserrp ty3))
                      (atom rest3)
                      (equal (type-erase-info ty3) (type-erase-info ty))))
         :print)
-       ((when (type-reserved-lifetimes ty edition)) :reserved))
+       ((when (type-reserved-lifetimes ty edition)) :reserved)
+       ((when (type-version-restrictions ty version edition tokens))
+        :restricted))
     :ok))
 
 (define rv-parse-generic-params ((trees token-tree-listp)
-                                 (edition rust::editionp))
+                                 (edition rust::editionp)
+                                 (version rust::versionp)
+                                 (tokens token+span-listp))
   :parents nil
   (b* (((mv params & rest) (parse-generic-params trees))
        ((when (or (reserrp params) (consp rest))) :parse)
@@ -914,7 +935,7 @@
                                    "generic-params"
                                    params-trees))
         :derivation)
-       ((mv okp printed) (rv-printed-trees params-trees edition))
+       ((mv okp printed) (rv-printed-trees params-trees edition version))
        ((unless okp) :print)
        ((mv params3 & rest3) (parse-generic-params printed))
        ((unless (and (not (reserrp params3))
@@ -922,12 +943,17 @@
                      (equal (generic-params-erase-info params3)
                             (generic-params-erase-info params))))
         :print)
-       ((when (generic-params-reserved-lifetimes params edition)) :reserved))
+       ((when (generic-params-reserved-lifetimes params edition)) :reserved)
+       ((when (generic-params-version-restrictions params version edition
+                                                   tokens))
+        :restricted))
     :ok))
 
 (define rv-parse-where-clause ((trees token-tree-listp)
                                (follow token-tree-listp)
-                               (edition rust::editionp))
+                               (edition rust::editionp)
+                               (version rust::versionp)
+                               (tokens token+span-listp))
   :parents nil
   (b* (((mv clause & rest) (parse-where-clause trees))
        ((when (or (reserrp clause) (consp rest))) :parse)
@@ -947,7 +973,7 @@
                                    "where-clause"
                                    clause-trees))
         :derivation)
-       ((mv okp printed) (rv-printed-trees clause-trees edition))
+       ((mv okp printed) (rv-printed-trees clause-trees edition version))
        ((unless okp) :print)
        ((mv clause3 & rest3) (parse-where-clause printed))
        ((unless (and (not (reserrp clause3))
@@ -955,12 +981,17 @@
                      (equal (where-clause-erase-info clause3)
                             (where-clause-erase-info clause))))
         :print)
-       ((when (where-clause-reserved-lifetimes clause edition)) :reserved))
+       ((when (where-clause-reserved-lifetimes clause edition)) :reserved)
+       ((when (where-clause-version-restrictions clause version edition
+                                                 tokens))
+        :restricted))
     :ok))
 
 (define rv-parse-pattern ((trees token-tree-listp)
                           (follow token-tree-listp)
-                          (edition rust::editionp))
+                          (edition rust::editionp)
+                          (version rust::versionp)
+                          (tokens token+span-listp))
   :parents nil
   (b* (((mv pattern & rest) (parse-pattern trees))
        ((when (or (reserrp pattern) (consp rest))) :parse)
@@ -979,7 +1010,7 @@
                                    "pattern"
                                    pattern-trees))
         :derivation)
-       ((mv okp printed) (rv-printed-trees pattern-trees edition))
+       ((mv okp printed) (rv-printed-trees pattern-trees edition version))
        ((unless okp) :print)
        ((mv pattern3 & rest3) (parse-pattern printed))
        ((unless (and (not (reserrp pattern3))
@@ -987,12 +1018,16 @@
                      (equal (pattern-erase-info pattern3)
                             (pattern-erase-info pattern))))
         :print)
-       ((when (pattern-reserved-lifetimes pattern edition)) :reserved))
+       ((when (pattern-reserved-lifetimes pattern edition)) :reserved)
+       ((when (pattern-version-restrictions pattern version edition tokens))
+        :restricted))
     :ok))
 
 (define rv-parse-pattern-no-top-alt ((trees token-tree-listp)
                                      (follow token-tree-listp)
-                                     (edition rust::editionp))
+                                     (edition rust::editionp)
+                                     (version rust::versionp)
+                                     (tokens token+span-listp))
   :parents nil
   (b* (((mv pattern & rest) (parse-pattern-no-top-alt trees))
        ((when (or (reserrp pattern) (consp rest))) :parse)
@@ -1012,7 +1047,7 @@
                                    "pattern-no-top-alt"
                                    pattern-trees))
         :derivation)
-       ((mv okp printed) (rv-printed-trees pattern-trees edition))
+       ((mv okp printed) (rv-printed-trees pattern-trees edition version))
        ((unless okp) :print)
        ((mv pattern3 & rest3) (parse-pattern-no-top-alt printed))
        ((unless (and (not (reserrp pattern3))
@@ -1021,12 +1056,17 @@
                             (pattern-no-top-alt-erase-info pattern))))
         :print)
        ((when (pattern-no-top-alt-reserved-lifetimes pattern edition))
-        :reserved))
+        :reserved)
+       ((when (pattern-no-top-alt-version-restrictions pattern version edition
+                                                       tokens))
+        :restricted))
     :ok))
 
 (define rv-parse-expression ((trees token-tree-listp)
                              (follow token-tree-listp)
-                             (edition rust::editionp))
+                             (edition rust::editionp)
+                             (version rust::versionp)
+                             (tokens token+span-listp))
   :parents nil
   (b* (((mv expr & rest) (parse-expression trees))
        ((when (or (reserrp expr) (consp rest))) :parse)
@@ -1047,7 +1087,7 @@
                                    "expression"
                                    expr-trees))
         :derivation)
-       ((mv okp printed) (rv-printed-trees expr-trees edition))
+       ((mv okp printed) (rv-printed-trees expr-trees edition version))
        ((unless okp) :print)
        ((mv expr3 & rest3) (parse-expression printed))
        ((unless (and (not (reserrp expr3))
@@ -1055,11 +1095,15 @@
                      (equal (expression-erase-info expr3)
                             (expression-erase-info expr))))
         :print)
-       ((when (expression-reserved-lifetimes expr edition)) :reserved))
+       ((when (expression-reserved-lifetimes expr edition)) :reserved)
+       ((when (expression-version-restrictions expr version edition tokens))
+        :restricted))
     :ok))
 
 (define rv-parse-statements ((trees token-tree-listp)
-                             (edition rust::editionp))
+                             (edition rust::editionp)
+                             (version rust::versionp)
+                             (tokens token+span-listp))
   :parents nil
   (b* ((input (list (make-token-tree-delimited :delim (delim-brace)
                                                :open-span (irr-span)
@@ -1083,7 +1127,7 @@
                                    "block-expression"
                                    block-trees))
         :derivation)
-       ((mv okp printed) (rv-printed-trees block-trees edition))
+       ((mv okp printed) (rv-printed-trees block-trees edition version))
        ((unless okp) :print)
        ((mv block3 & rest3) (parse-block-expression printed))
        ((unless (and (not (reserrp block3))
@@ -1091,11 +1135,16 @@
                      (equal (block-expression-erase-info block3)
                             (block-expression-erase-info block))))
         :print)
-       ((when (block-expression-reserved-lifetimes block edition)) :reserved))
+       ((when (block-expression-reserved-lifetimes block edition)) :reserved)
+       ((when (block-expression-version-restrictions block version edition
+                                                     tokens))
+        :restricted))
     :ok))
 
 (define rv-parse-crate ((trees token-tree-listp)
-                        (edition rust::editionp))
+                        (edition rust::editionp)
+                        (version rust::versionp)
+                        (tokens token+span-listp))
   :parents nil
   (b* ((crate (parse-crate trees))
        ((when (reserrp crate)) :parse)
@@ -1114,7 +1163,9 @@
                                    crate-trees))
         :derivation)
        ((when (crate-reserved-lifetimes crate edition)) :reserved)
-       ((when (reserrp (print-crate crate edition))) :print))
+       ((when (crate-version-restrictions crate version edition tokens))
+        :restricted)
+       ((when (reserrp (print-crate crate edition version))) :print))
     :ok))
 
 ; The items of a trait, of an implementation, and of an extern block
@@ -1123,7 +1174,9 @@
 
 (define rv-parse-braced-items ((before stringp)
                                (trees token-tree-listp)
-                               (edition rust::editionp))
+                               (edition rust::editionp)
+                               (version rust::versionp)
+                               (tokens token+span-listp))
   :parents nil
   (b* ((toks (tokenize-rust-from-string before edition))
        ((when (reserrp toks)) :lex)
@@ -1135,36 +1188,50 @@
                                               :open-span (irr-span)
                                               :trees trees
                                               :close-span (irr-span))))
-     edition)))
+     edition
+     version
+     tokens)))
 
-(define rv-parse1 ((place symbolp) (nats nat-listp) (edition rust::editionp))
+(define rv-parse1 ((place symbolp)
+                   (nats nat-listp)
+                   (edition rust::editionp)
+                   (version rust::versionp))
   :parents nil
   (b* ((nats (rv-normalize nats))
        (toks (tokenize-rust nats edition))
        ((when (reserrp toks)) :lex)
        ((when (reserrp (print-tokens (token+span-list->token-list toks)
-                                     edition)))
+                                     edition
+                                     version)))
         :print-tokens)
        (trees (build-token-trees toks))
        ((when (reserrp trees)) :unbal))
     (case place
-      (:type (rv-parse-type trees t (rv-semicolon) edition))
-      (:type-no-bounds (rv-parse-type trees nil (rv-semicolon) edition))
-      (:generic-params (rv-parse-generic-params trees edition))
-      (:where-clause (rv-parse-where-clause trees (rv-braces) edition))
-      (:pattern (rv-parse-pattern trees (rv-fat-arrow-braces) edition))
+      (:type (rv-parse-type trees t (rv-semicolon) edition version toks))
+      (:type-no-bounds
+       (rv-parse-type trees nil (rv-semicolon) edition version toks))
+      (:generic-params (rv-parse-generic-params trees edition version toks))
+      (:where-clause
+       (rv-parse-where-clause trees (rv-braces) edition version toks))
+      (:pattern
+       (rv-parse-pattern trees (rv-fat-arrow-braces) edition version toks))
       (:pattern-no-top-alt
-       (rv-parse-pattern-no-top-alt trees (rv-semicolon) edition))
-      (:expression (rv-parse-expression trees (rv-semicolon) edition))
-      (:statements (rv-parse-statements trees edition))
-      (:items (rv-parse-crate trees edition))
-      (:trait-items (rv-parse-braced-items "trait T" trees edition))
-      (:impl-items (rv-parse-braced-items "impl T" trees edition))
-      (:extern-items (rv-parse-braced-items "extern \"C\"" trees edition))
+       (rv-parse-pattern-no-top-alt trees (rv-semicolon) edition version toks))
+      (:expression
+       (rv-parse-expression trees (rv-semicolon) edition version toks))
+      (:statements (rv-parse-statements trees edition version toks))
+      (:items (rv-parse-crate trees edition version toks))
+      (:trait-items
+       (rv-parse-braced-items "trait T" trees edition version toks))
+      (:impl-items
+       (rv-parse-braced-items "impl T" trees edition version toks))
+      (:extern-items
+       (rv-parse-braced-items "extern \"C\"" trees edition version toks))
       (otherwise :place))))
 
 (define rv-parse ((tests rv-parse-test-listp)
                   (edition rust::editionp)
+                  (version rust::versionp)
                   (acc true-listp))
   :returns (results true-listp :hyp (true-listp acc))
   :parents nil
@@ -1172,29 +1239,32 @@
       (revappend acc nil)
     (rv-parse (cdr tests)
               edition
+              version
               (cons (list (caar tests)
-                          (rv-parse1 (cadar tests) (cddar tests) edition))
+                          (rv-parse1 (cadar tests) (cddar tests)
+                                     edition version))
                     acc)))
   :guard-hints (("Goal" :in-theory (enable rv-parse-testp))))
 
 (define rv-go-parse ((in stringp)
                      (out stringp)
                      (edition rust::editionp)
+                     (version rust::versionp)
                      state)
   :returns (mv (n natp) state)
   :parents nil
   (b* (((mv tests state) (rv-read-parse-tests in state))
-       (state (rv-write (rv-parse tests edition nil) out state)))
+       (state (rv-write (rv-parse tests edition version nil) out state)))
     (mv (len tests) state)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; Printing whole files: (rv-go-print-files in edition state) reads
+; Printing whole files: (rv-go-print-files in edition version state) reads
 ; the tests that to_acl2.py makes of the whole files of gen_files.py,
 ; in which the naturals of a test are the code points of a file, as written,
 ; so that the bytes of the file are their encoding in UTF-8.
 ; It returns a list of the number of files,
-; the number of those that parse in the edition,
+; the number of those that parse in the edition and the version,
 ; and, for each file that parses and on which a check fails,
 ; its id with the name of the check.
 ; There should be no such ids.
@@ -1206,20 +1276,25 @@
 ; - :plain: the crate alone is printed (see print-crate),
 ;   which checks that its plain print is a print of it and parses to it.
 
-(define rv-print-file1 ((nats nat-listp) (edition rust::editionp))
+(define rv-print-file1 ((nats nat-listp)
+                        (edition rust::editionp)
+                        (version rust::versionp))
   :parents nil
   (b* ((bytes (code-points-to-utf-8-bytes nats))
        ((when (reserrp bytes)) :utf8)
-       (parsed (parse-bytes bytes edition "t"))
+       (parsed (parse-bytes bytes edition version "t"))
        ((when (reserrp parsed)) :parse)
        ((unless (parsed-unit-text-is-print-p parsed)) :not-print)
        ((unless (equal (print-parsed-unit-to-bytes parsed) bytes)) :bytes)
-       ((when (reserrp (print-crate (parsed-unit->crate parsed) edition)))
+       ((when (reserrp (print-crate (parsed-unit->crate parsed)
+                                    edition
+                                    version)))
         :plain))
     :ok))
 
 (define rv-print-files ((tests rv-test-listp)
                         (edition rust::editionp)
+                        (version rust::versionp)
                         (n natp)
                         (bad true-listp))
   :returns (mv (n-parsed natp :hyp (natp n))
@@ -1227,22 +1302,26 @@
   :parents nil
   (if (endp tests)
       (mv n (revappend bad nil))
-    (b* ((result (rv-print-file1 (cdar tests) edition)))
+    (b* ((result (rv-print-file1 (cdar tests) edition version)))
       (cond ((member-eq result '(:utf8 :parse))
-             (rv-print-files (cdr tests) edition n bad))
+             (rv-print-files (cdr tests) edition version n bad))
             ((eq result :ok)
-             (rv-print-files (cdr tests) edition (1+ n) bad))
+             (rv-print-files (cdr tests) edition version (1+ n) bad))
             (t (rv-print-files (cdr tests)
                                edition
+                               version
                                (1+ n)
                                (cons (list (caar tests) result) bad))))))
   :guard-hints (("Goal" :in-theory (enable rv-testp))))
 
-(define rv-go-print-files ((in stringp) (edition rust::editionp) state)
+(define rv-go-print-files ((in stringp)
+                           (edition rust::editionp)
+                           (version rust::versionp)
+                           state)
   :returns (mv summary state)
   :parents nil
   (b* (((mv tests state) (rv-read-tests in state))
-       ((mv n bad) (rv-print-files tests edition 0 nil)))
+       ((mv n bad) (rv-print-files tests edition version 0 nil)))
     (mv (list (len tests) n bad) state)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -2023,7 +2102,8 @@
 ; Our trees of whole files against rustc's:
 ; (rv-go-rustc-files dir edition state) reads the same directory as
 ; rv-go-rustc-trees, and for each source text that rustc parses,
-; parses the text (lib.rs) as a source file,
+; parses the text (lib.rs) as a source file, in rustc 1.87.0,
+; the version whose shape the mapping gives,
 ; maps its crate to rustc's shape
 ; (see rustc-abstract-syntax-mapping.lisp),
 ; and compares it, modulo node information,
@@ -2052,7 +2132,7 @@
         (acl2::read-file-into-byte-list (str::cat dir "/lib.rs") state))
        ((unless (and (not erp) (byte-listp bytes)))
         (mv :source irr irr state))
-       (parsed (parse-bytes bytes edition "t"))
+       (parsed (parse-bytes bytes edition (rust::version-1.87.0) "t"))
        ((when (reserrp parsed)) (mv :parse irr irr state))
        ((mv erp ours) (crate-to-rustc (parsed-unit->crate parsed)))
        ((when erp) (mv (list :not-mapped erp) irr irr state))
@@ -2223,7 +2303,7 @@
         (acl2::read-file-into-byte-list (str::cat dir "/lib.rs") state))
        ((unless (and (not erp) (byte-listp bytes)))
         (mv :source 0 0 0 state))
-       (parsed (parse-bytes bytes edition "t"))
+       (parsed (parse-bytes bytes edition (rust::version-1.87.0) "t"))
        ((when (reserrp parsed)) (mv :parse 0 0 0 state))
        ((mv erp ours) (crate-to-rustc-with-spans
                        (parsed-unit->crate parsed)

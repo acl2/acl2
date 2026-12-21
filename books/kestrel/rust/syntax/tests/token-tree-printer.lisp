@@ -22,6 +22,11 @@
 
 ; Abbreviations for the tests.
 
+; The version of Rust of the tests:
+; the lexer and the tokenizer do not depend on it.
+
+(defconst *version* (rust::version-1.100.0))
+
 ; The code points of a string that holds UTF-8, and back.
 
 (defun code-points (string)
@@ -35,7 +40,7 @@
 ; The tokens of a string, without their spans, or :no-tokens.
 
 (defun tokens-of (string edition)
-  (b* ((tokens (text-tokens (code-points string) edition)))
+  (b* ((tokens (text-tokens (code-points string) edition *version*)))
     (if (reserrp tokens)
         :no-tokens
       (token+span-list->token-list tokens))))
@@ -47,7 +52,7 @@
 (defun plain (string edition)
   (b* ((tokens (tokens-of string edition))
        ((when (equal tokens :no-tokens)) :no-tokens)
-       (text (print-tokens tokens edition)))
+       (text (print-tokens tokens edition *version*)))
     (if (reserrp text) :error (utf-8-string text))))
 
 (defmacro test-plain-2021 (string result)
@@ -63,7 +68,7 @@
 ; The print of a list of tokens, as a string; or the info of the error.
 
 (defun printed (tokens edition)
-  (b* ((text (print-tokens tokens edition)))
+  (b* ((text (print-tokens tokens edition *version*)))
     (if (reserrp text)
         (cadr (car (fty::reserr->info text)))
       (utf-8-string text))))
@@ -99,18 +104,22 @@
 (defmacro test-print-of (string tokens)
   `(assert-event (and (print-of-tokens-p (code-points ,string)
                                          ,tokens
-                                         (rust::edition-2021))
+                                         (rust::edition-2021)
+                                         *version*)
                       (print-of-tokens-p (code-points ,string)
                                          ,tokens
-                                         (rust::edition-2024)))))
+                                         (rust::edition-2024)
+                                         *version*))))
 
 (defmacro test-not-print-of (string tokens)
   `(assert-event (and (not (print-of-tokens-p (code-points ,string)
                                               ,tokens
-                                              (rust::edition-2021)))
+                                              (rust::edition-2021)
+                                              *version*))
                       (not (print-of-tokens-p (code-points ,string)
                                               ,tokens
-                                              (rust::edition-2024))))))
+                                              (rust::edition-2024)
+                                              *version*)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -396,12 +405,15 @@ b"))
 (test-printed-2024 (list (token-keyword "gen")) "gen")
 (test-printed (list (token-ident "gen" t "gen")) "r#gen")
 
-(assert-event (token-printable-p (ident "gen") (rust::edition-2021)))
-(assert-event (not (token-printable-p (ident "gen") (rust::edition-2024))))
+(assert-event (token-printable-p (ident "gen") (rust::edition-2021) *version*))
+(assert-event
+ (not (token-printable-p (ident "gen") (rust::edition-2024) *version*)))
 (assert-event (token-list-printable-p (list (ident "a") (token-punct ">>"))
-                                      (rust::edition-2024)))
+                                      (rust::edition-2024)
+                                      *version*))
 (assert-event (not (token-list-printable-p (list (ident "a") (ident "fn"))
-                                           (rust::edition-2024))))
+                                           (rust::edition-2024)
+                                           *version*)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -410,7 +422,7 @@ b"))
 ; The token trees of a string, or :no-trees.
 
 (defun trees-of (string edition)
-  (b* ((tokens (text-tokens (code-points string) edition))
+  (b* ((tokens (text-tokens (code-points string) edition *version*))
        ((when (reserrp tokens)) :no-trees)
        (trees (build-token-trees tokens)))
     (if (reserrp trees) :no-trees trees)))
@@ -420,7 +432,7 @@ b"))
 (defun plain-trees (string edition)
   (b* ((trees (trees-of string edition))
        ((when (equal trees :no-trees)) :no-trees)
-       (text (print-token-trees trees edition)))
+       (text (print-token-trees trees edition *version*)))
     (if (reserrp text) :error (utf-8-string text))))
 
 (defmacro test-plain-trees (string result)
@@ -441,10 +453,14 @@ b"))
   `(assert-event
     (b* ((edition (rust::edition-2021))
          (trees (trees-of ,string edition)))
-      (and (print-of-token-trees-p (code-points ,string) trees edition)
+      (and (print-of-token-trees-p (code-points ,string)
+                                   trees
+                                   edition
+                                   *version*)
            (print-of-token-trees-p (token-tree-list-plain-print trees)
                                    trees
-                                   edition)))))
+                                   edition
+                                   *version*)))))
 
 (test-print-of-own-trees "fn f( x : u8 ) /* c */ { x>>1 }")
 (test-print-of-own-trees "m!{(a)(b)}")
@@ -456,13 +472,16 @@ b"))
  (b* ((edition (rust::edition-2021)))
    (and (not (print-of-token-trees-p (code-points "f(b)")
                                      (trees-of "f(a)" edition)
-                                     edition))
+                                     edition
+                                     *version*))
         (not (print-of-token-trees-p (code-points "f[a]")
                                      (trees-of "f(a)" edition)
-                                     edition))
+                                     edition
+                                     *version*))
         (not (print-of-token-trees-p (code-points "f(a)(b)")
                                      (trees-of "f((a)(b))" edition)
-                                     edition)))))
+                                     edition
+                                     *version*)))))
 
 ; Token trees with a delimiter at a leaf are not well-formed,
 ; and are not printed.
@@ -471,8 +490,9 @@ b"))
  (b* ((trees (list (token-tree-leaf
                     (make-token+span :token (token-open-delim (delim-paren))
                                      :span (irr-span)))))
-      (text (print-token-trees trees (rust::edition-2021))))
+      (text (print-token-trees trees (rust::edition-2021) *version*)))
    (and (reserrp text)
         (not (print-of-token-trees-p (code-points "(")
                                      trees
-                                     (rust::edition-2021))))))
+                                     (rust::edition-2021)
+                                     *version*)))))

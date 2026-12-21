@@ -15,9 +15,10 @@ usage: compare_parse.py TESTSDIR RUSTCDIR ACL2OUT.lsp [--out FILE] [--examples N
 Compares, per test, whether rustc and the ACL2 parser accept the input.
 The ACL2 parser accepts it when it returns a tree from all its token
 trees, without lifetimes or labels whose names are reserved in the
-edition (the driver writes :ok, or the name of a check that fails);
-it rejects it when the driver writes :lex, :unbal, :parse, or
-:reserved.
+edition, and without constructs that the version, in the edition,
+does not allow (the driver writes :ok, or the name of a check that
+fails); it rejects it when the driver writes :lex, :unbal, :parse,
+:reserved, or :restricted.
 An input on which the parser returns a tree that fails a check of the
 specification (:glue, :grammatical, :reparse, or :derivation),
 or that the printers do not print (:print, or :print-tokens for the
@@ -66,7 +67,7 @@ def known_gaps(place, text):
     return ['unstable'] if unstable else []
 
 
-REJECTED = (':LEX', ':UNBAL', ':PARSE', ':RESERVED')
+REJECTED = (':LEX', ':UNBAL', ':PARSE', ':RESERVED', ':RESTRICTED')
 CHECKS = (':GLUE', ':GRAMMATICAL', ':REPARSE', ':DERIVATION',
           ':PRINT', ':PRINT-TOKENS')
 
@@ -83,7 +84,8 @@ def compare(ours, r):
         return {':LEX': 'rustc accepts, the ACL2 lexer or tokenizer rejects',
                 ':UNBAL': 'rustc accepts, the ACL2 token-tree builder rejects',
                 ':PARSE': 'rustc accepts, the ACL2 parser rejects',
-                ':RESERVED': 'rustc accepts, the ACL2 check of reserved lifetimes rejects'}[ours]
+                ':RESERVED': 'rustc accepts, the ACL2 check of reserved lifetimes rejects',
+                ':RESTRICTED': 'rustc accepts, the ACL2 check of the version rejects'}[ours]
     if ours == ':OK':
         return 'agree' if r['ok'] else 'rustc rejects, the ACL2 parser accepts'
     return 'unexpected ACL2 result'
