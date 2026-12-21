@@ -378,7 +378,6 @@
   :prepwork
   ((define abs-optional-sign-to-option ((tree abnf::treep))
      :returns (s? sign-option-resultp)
-     :parents nil
      :short "Abstract @('[ \"+\" / \"-\" ]') to a @(tsee sign-option)."
      (b* (((okf treess) (abnf::check-tree-nonleaf tree nil))
           ((when (endp treess)) (sign-option-none))
@@ -394,7 +393,6 @@
 
    (define abs-*-digit-tree-to-char ((trees abnf::tree-listp))
      :returns (chars dec-digit-char-list-resultp)
-     :parents nil
      :short "Abstract a list of @('digit') trees to a list of
              @(see str::dec-digit-char)s, preserving leading zeros."
      (b* (((when (endp trees)) nil)
@@ -413,7 +411,6 @@
 
    (define abs-decimal-to-digits ((tree abnf::treep))
      :returns (digits dec-digit-char-list-resultp)
-     :parents nil
      :short "Abstract a @('decimal') to a list of @(see str::dec-digit-char)s,
              preserving leading zeros."
      (b* (((okf trees) (abnf::check-tree-nonleaf-1 tree "decimal"))
@@ -423,7 +420,6 @@
 
    (define abs-eE-group-to-upcase ((tree abnf::treep))
      :returns (upcase acl2::boolean-resultp)
-     :parents nil
      :short "Abstract a @('( \"e\" / \"E\" )') group wrapper to a boolean
              (@('t') for upper, @('nil') for lower)."
      (b* (((okf inner) (abnf::check-tree-nonleaf-1-1 tree nil))
@@ -439,7 +435,6 @@
    ;; They are used only by abs-float-lit-as-base-lit below.
    (define abs-expo ((tree abnf::treep))
      :returns (e expo-resultp)
-     :parents nil
      :short "Abstract an @('exponent') CST to an @(tsee expo)."
      (b* (((okf (abnf::tree-list-tuple3 sub))
            (abnf::check-tree-nonleaf-3 tree "exponent"))
@@ -454,7 +449,6 @@
 
    (define abs-expo-option ((tree abnf::treep))
      :returns (e? expo-option-resultp)
-     :parents nil
      :short "Abstract @('[ exponent ]') to an @(tsee expo-option)."
      (b* (((okf treess) (abnf::check-tree-nonleaf tree nil))
           ((when (endp treess)) (expo-option-none))
@@ -474,7 +468,6 @@
    (define abs-float-lit-as-base-lit ((tree abnf::treep)
                                       (sign? sign-optionp))
      :returns (val base-lit-resultp)
-     :parents nil
      :short "Abstract a @('float-lit') CST to a @(tsee base-lit) @(':float'),
              attaching the given outer @('sign?')."
      (b* (((okf treess) (abnf::check-tree-nonleaf tree "float-lit")))
@@ -558,7 +551,6 @@
 
 (define nat-upcase ((n natp))
   :returns (m natp)
-  :parents nil
   :short "Map ASCII lowercase to uppercase; pass others through."
   (if (and (<= #x61 (lnfix n)) (<= (lnfix n) #x7A))
       (- (lnfix n) #x20)
@@ -566,7 +558,6 @@
 
 (define nats-upcase ((nats nat-listp))
   :returns (upcased nat-listp)
-  :parents nil
   :short "Apply @(tsee nat-upcase) to each nat in a list."
   (cond ((endp nats) nil)
         (t (cons (nat-upcase (car nats))
@@ -680,7 +671,6 @@
 
 (define abs-*-octal-leafterm-to-char ((trees abnf::tree-listp))
   :returns (chars oct-digit-char-list-resultp)
-  :parents nil
   :short "Abstract a list of bare LEAFTERM trees (each a single octal
           digit nat in @('#x30..#x37')) to a list of
           @(tsee str::oct-digit-char)s."
@@ -697,7 +687,6 @@
 
 (define abs-*-hexdig-tree-to-char ((trees abnf::tree-listp))
   :returns (chars hex-digit-char-list-resultp)
-  :parents nil
   :short "Abstract a list of @('hexdig') trees (each containing a single
           hex-digit nat) to a list of @(tsee str::hex-digit-char)s."
   (b* (((when (endp trees)) nil)

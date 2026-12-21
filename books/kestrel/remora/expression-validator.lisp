@@ -835,7 +835,6 @@
                                  (ienv ispace-senvp)
                                  (tenv type-senvp))
      :returns (type+expr type+expr-resultp)
-     :parents nil
      (b* (((when (endp vars))
            (make-type+expr :type fun-type :expr fun-expr))
           (var (car vars)))
