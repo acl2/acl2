@@ -35,6 +35,8 @@
 
 ; Original Author(s):
 ; Yahya Sohail        <yahya.sohail@intel.com>
+; Contributing Author(s):
+; Alessandro coglio   <www.alessandrocoglio.info>
 
 (in-package "X86ISA")
 
@@ -46,9 +48,50 @@
 (include-book "fp/base")
 
 (local (in-theory (disable not
-                           select-operand-size
                            mv-nth-0-of-add-to-*ip-when-64-bit-modep
                            mv-nth-1-of-add-to-*ip-when-64-bit-modep)))
+
+(define check-fxsave-area-alignment
+  (ctx
+   (proc-mode :type (integer 0 #.*num-proc-modes-1*))
+   (eff-addr :type (signed-byte 64))
+   (seg-reg :type (integer 0 #.*segment-register-names-len-1*))
+   x86)
+  :returns (mv (flg booleanp)
+               (x86 x86p :hyp (x86p x86)))
+  :parents (x86-fxsave/fxsave64 x86-fxrstor/fxrstor64)
+  :short "Check the alignment of the 512-byte save area
+          before FXSAVE or FXRSTOR accesses any of its fields."
+  :long
+  "<p>
+   FXSAVE and FXRSTOR, including their 64-bit forms,
+   require the linear address of the first byte of the save area
+   to be 16-byte aligned, regardless of the segment.
+   See [Intel 2A, Sep 2026, pages 3-418 and 3-419] for FXSAVE
+   and [Intel 2A, Sep 2026, pages 3-410 and 3-411] for FXRSTOR.
+   Misalignment causes #GP(0) when alignment checking is disabled.
+   When it is enabled at CPL 3, the processor may signal #AC(0) instead,
+   depending on the implementation and the degree of misalignment.
+   See also [Intel 3A, Sep 2026, Section 7.15] (Event 17).
+   We choose #GP(0) for all misalignments.
+   </p>
+   <p>
+   We translate just the first byte with @(tsee ea-to-la).
+   If that fails, e.g. because the linear address is non-canonical,
+   we record a model error in @('ms') before checking alignment.
+   Otherwise, checking alignment here prevents a misaligned save or restore
+   from changing memory or registers before a later field access fails.
+   It also gives misalignment priority over a page fault in the save area.
+   The implementation note on page 3-419 allows this order to vary for FXSAVE.
+   </p>"
+  (b* (((mv flg lin-addr) (ea-to-la proc-mode eff-addr seg-reg 1 x86))
+       ((when flg)
+        (b* ((x86 (!!ms-fresh :ea-to-la flg)))
+          (mv t x86)))
+       ((unless (address-aligned-p lin-addr 16 nil))
+        (b* ((x86 (!!fault-fresh :gp 0 :unaligned-linear-address lin-addr)))
+          (mv t x86))))
+    (mv nil x86)))
 
 (define write-mm-regs ((proc-mode :type (integer 0 #.*num-proc-modes-1*))
                        (inst-ac? booleanp)
@@ -129,40 +172,15 @@
                           :hints (("Goal" :use (:instance elem-p-of-xr-fp-opcode (i i) (x86$a x86))
                                    :in-theory (disable elem-p-of-xr-fp-opcode))))))
 
-          :guard-hints
-          (("Goal" :in-theory (disable select-operand-size-values)
-            :use (:instance select-operand-size-values
-                            (byte-operand? nil)
-                            (imm? nil)
-                            (default64? nil)
-                            (ignore-rex? nil)
-                            (ignore-p3-64? nil))))
-
           :body
 
           (b* ((p2 (prefixes->seg prefixes))
                (p4? (equal #.*addr-size-override*
                            (prefixes->adr prefixes)))
-               ((the (integer 1 8) operand-size)
-                (select-operand-size proc-mode nil rex-byte nil prefixes nil nil nil x86))
                (seg-reg (select-segment-register proc-mode p2 p4? mod r/m sib x86))
-               (inst-ac? t)
-               ((mv flg & (the (unsigned-byte 3) increment-RIP-by) (the (signed-byte 64) dest-addr) x86)
-                (x86-operand-from-modr/m-and-sib-bytes proc-mode
-                                                       0
-                                                       operand-size
-                                                       inst-ac?
-                                                       t ;; Memory ptr operand
-                                                       seg-reg
-                                                       p4?
-                                                       temp-rip
-                                                       rex-byte
-                                                       r/m
-                                                       mod
-                                                       sib
-                                                       0 ;; No immediate operand
-                                                       x86))
-               ((when flg) (!!ms-fresh :x86-operand-from-modr/m-and-sib-bytes flg))
+               ((mv flg (the (signed-byte 64) dest-addr) (the (unsigned-byte 3) increment-RIP-by) x86)
+                (x86-effective-addr proc-mode p4? temp-rip rex-byte r/m mod sib 0 x86))
+               ((when flg) (!!ms-fresh :x86-effective-addr flg))
                ((mv flg (the (signed-byte #.*max-linear-address-size*) temp-rip))
                 (add-to-*ip proc-mode temp-rip increment-RIP-by x86))
                ((when flg) (!!ms-fresh :rip-increment-error temp-rip))
@@ -171,8 +189,12 @@
                ((when badlength?)
                 (!!fault-fresh :gp 0 :instruction-length badlength?))
 
+               ((mv flg x86) (check-fxsave-area-alignment ctx proc-mode dest-addr seg-reg x86))
+               ((when flg) x86)
                ((unless (signed-byte-p 64 (+ 512 dest-addr))) (!!ms-fresh :fxsave-address-overflow))
 
+               ;; The alignment of the save area guarantees that of each field.
+               (inst-ac? nil)
                ((mv flg x86) (wme16 proc-mode dest-addr seg-reg (fp-ctrl x86) inst-ac? x86))
                ((when flg) (!!ms-fresh :wme16 proc-mode flg))
                ((mv flg x86) (wme16 proc-mode (+ 2 dest-addr) seg-reg (fp-status x86) inst-ac? x86))
@@ -316,40 +338,15 @@
           :prepwork
           ((local (in-theory (disable unsigned-byte-p signed-byte-p))))
 
-          :guard-hints
-          (("Goal" :in-theory (disable select-operand-size-values)
-            :use (:instance select-operand-size-values
-                            (byte-operand? nil)
-                            (imm? nil)
-                            (default64? nil)
-                            (ignore-rex? nil)
-                            (ignore-p3-64? nil))))
-
           :body
 
           (b* ((p2 (prefixes->seg prefixes))
                (p4? (equal #.*addr-size-override*
                            (prefixes->adr prefixes)))
-               ((the (integer 1 8) operand-size)
-                (select-operand-size proc-mode nil rex-byte nil prefixes nil nil nil x86))
                (seg-reg (select-segment-register proc-mode p2 p4? mod r/m sib x86))
-               (inst-ac? t)
-               ((mv flg & (the (unsigned-byte 3) increment-RIP-by) (the (signed-byte 64) src-addr) x86)
-                (x86-operand-from-modr/m-and-sib-bytes proc-mode
-                                                       0
-                                                       operand-size
-                                                       inst-ac?
-                                                       t ;; Memory ptr operand
-                                                       seg-reg
-                                                       p4?
-                                                       temp-rip
-                                                       rex-byte
-                                                       r/m
-                                                       mod
-                                                       sib
-                                                       0 ;; No immediate operand
-                                                       x86))
-               ((when flg) (!!ms-fresh :x86-operand-from-modr/m-and-sib-bytes flg))
+               ((mv flg (the (signed-byte 64) src-addr) (the (unsigned-byte 3) increment-RIP-by) x86)
+                (x86-effective-addr proc-mode p4? temp-rip rex-byte r/m mod sib 0 x86))
+               ((when flg) (!!ms-fresh :x86-effective-addr flg))
                ((mv flg (the (signed-byte #.*max-linear-address-size*) temp-rip))
                 (add-to-*ip proc-mode temp-rip increment-RIP-by x86))
                ((when flg) (!!ms-fresh :rip-increment-error temp-rip))
@@ -358,8 +355,12 @@
                ((when badlength?)
                 (!!fault-fresh :gp 0 :instruction-length badlength?))
 
+               ((mv flg x86) (check-fxsave-area-alignment ctx proc-mode src-addr seg-reg x86))
+               ((when flg) x86)
                ((unless (signed-byte-p 64 (+ 512 src-addr -1))) (!!ms-fresh :fxrstor-address-overflow))
 
+               ;; The alignment of the save area guarantees that of each field.
+               (inst-ac? nil)
                ((mv flg fp-ctrl x86) (rme16 proc-mode src-addr seg-reg :r inst-ac? x86))
                ((when flg) (!!ms-fresh :rme16 proc-mode flg))
                (x86 (!fp-ctrl fp-ctrl x86))
