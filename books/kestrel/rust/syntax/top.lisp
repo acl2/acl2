@@ -50,7 +50,9 @@
 (include-book "rustc100-abstract-syntax-trees")
 (include-book "rustc100-abstract-syntax-operations")
 (include-book "rustc-abstract-syntax-mapping")
+(include-book "rustc100-abstract-syntax-mapping")
 (include-book "rustc-abstract-syntax-spans")
+(include-book "rustc100-abstract-syntax-spans")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -201,24 +203,25 @@
      a printer with layout is future work.
      The tree that rustc's own parser builds has other types
      than those of the Reference's grammar;
-     fixtypes mirror those of rustc 1.87.0
-     (see @(see rustc-abstract-syntax-trees)),
-     so that our trees can be mapped to its shape
-     and compared with the trees that it makes.
-     The tree of rustc 1.100.0, whose types differ, is mirrored too
-     (see @(see rustc100-abstract-syntax-trees)).
-     The mapping (see @(see rustc-abstract-syntax-mapping))
-     covers the whole abstract syntax:
+     fixtypes mirror those of rustc 1.87.0 and those of rustc 1.100.0,
+     which differ
+     (see @(see rustc-abstract-syntax-trees)
+     and @(see rustc100-abstract-syntax-trees)),
+     so that our trees can be mapped to the shape of each
+     and compared with the trees that each version makes.
+     The two mappings (see @(see rustc-abstract-syntax-mapping)
+     and @(see rustc100-abstract-syntax-mapping))
+     cover the whole abstract syntax:
      on every input of the differential tests that both parsers accept,
      in the editions 2021 and 2024,
      and on every source file of published crates that we parse,
-     our tree, mapped, is the tree that rustc 1.87.0 makes,
-     modulo node information.
+     our tree, mapped, is the tree that rustc makes,
+     in each version, modulo node information.
      With the positions of the tokens of a source unit
      (see @(see token-positions)),
-     the spans of rustc's tree are computed too
-     (see @(see rustc-abstract-syntax-spans)):
-     on those files, every span that we compute
-     is the span that rustc gives,
-     and the spans not yet computed are left out."))
+     the spans of the tree of each version are computed too
+     (see @(see rustc-abstract-syntax-spans)
+     and @(see rustc100-abstract-syntax-spans)):
+     on those files, every span of rustc's tree is computed,
+     and is the span that rustc gives."))
   :order-subtopics t)

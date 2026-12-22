@@ -390,81 +390,95 @@ that both parsers accept (see "Parsing" above, whose results it reads).
 of its probe, 200 to a source text,
 and `rustc_ast.py trees` runs rustc and the driver on those texts:
 
-    python3 rustc_ast.py batches $DATA/parse-tests $DATA/probes-type-2021 --rustc-results $DATA/parse-rustc-1.87.0-2021 --acl2-results $DATA/parse-acl2-1.87.0-2021.lsp --place type
-    python3 rustc_ast.py trees $DATA/probes-type-2021/files.json $DATA/probes-type-2021/trees --driver $DATA/rustc-ast-driver-target/release/rustc-ast-driver --edition 2021 --jobs 8
+    python3 -B rustc_ast.py batches $DATA/parse-tests $DATA/probes-type-1.87.0-2021 --rustc-results $DATA/parse-rustc-1.87.0-2021 --acl2-results $DATA/parse-acl2-1.87.0-2021.lsp --place type
+    python3 -B rustc_ast.py trees $DATA/probes-type-1.87.0-2021/files.json $DATA/probes-type-1.87.0-2021/trees --driver $DATA/rustc-ast-driver-target/release/rustc-ast-driver --edition 2021 --toolchain 1.87.0 --jobs 8
 
 and the same for the other places (`type-no-bounds`, `generic-params`,
 `where-clause`, `pattern`, `pattern-no-top-alt`, `expression`,
-`statements`, `items`, `trait-items`, `impl-items`, `extern-items`)
-and for the edition 2024.
+`statements`, `items`, `trait-items`, `impl-items`, `extern-items`),
+for the edition 2024, and for rustc 1.100.0,
+with its results, its driver, and `--toolchain 1.100.0`
+(`$DATA/probes-type-1.100.0-2021`, and so on).
 `batches` writes the source texts (`files.json`)
-and, for ACL2, the inputs of each text in order (`probes.lsp`).
+and, for ACL2, the inputs of each text in order (`probes.lsp`);
+`-B` keeps Python from writing its cache in this directory.
 The two outputs of rustc's tree of these texts are checked and converted
 as those of the whole files are, by `rv-go-rustc-trees`
 and `rv-go-rustc-conversion` on the directory `trees`.
-Then, in ACL2 (about a second for each place and edition):
+The trees take about 1.2 GB for each version and edition,
+and a minute to make, so they need not be kept.
+Then, in ACL2 (about a second for each place, edition, and version):
 
-    (rust$::rv-go-rustc-probes "/data/probes-type-2021" (rust::edition-2021) state)
+    (rust$::rv-go-rustc-probes "/data/probes-type-1.87.0-2021" (rust::edition-2021) (rust::version-1.87.0) state)
+    (rust$::rv-go-rustc-probes "/data/probes-type-1.100.0-2021" (rust::edition-2021) (rust::version-1.100.0) state)
 
-For each input, this parses it, maps our tree to rustc's shape
-(see `../../rustc-abstract-syntax-mapping.lisp`),
+For each input, this parses it, maps our tree to the shape of the version
+(see `../../rustc-abstract-syntax-mapping.lisp` for 1.87.0
+and `../../rustc100-abstract-syntax-mapping.lisp` for 1.100.0),
 and compares the result, modulo node information,
 with the tree of the input in rustc's tree of its item.
 It returns the number of inputs,
 the number on which the two trees are the same,
-the errors of the mapping, each with the number of inputs that have it
-(constructs whose mapping is not written yet),
+the errors of the mapping, each with the number of inputs that have it,
 and the inputs on which something else is wrong, with what it is
 (`:differ` if the two trees differ).
-On every input, in both editions, the two trees are the same:
+On every input, in both editions and both versions,
+the two trees are the same:
 
-| Place | 2021 | 2024 |
-|---|---|---|
-| `type` | 8,788 | 8,738 |
-| `type-no-bounds` | 6,715 | 6,671 |
-| `generic-params` | 1,340 | 1,287 |
-| `where-clause` | 2,045 | 2,008 |
-| `pattern` | 1,716 | 1,711 |
-| `pattern-no-top-alt` | 1,565 | 1,560 |
-| `expression` | 8,207 | 8,162 |
-| `statements` | 11,265 | 11,247 |
-| `items` | 2,496 | 2,428 |
-| `trait-items` | 192 | 184 |
-| `impl-items` | 192 | 184 |
-| `extern-items` | 113 | 110 |
-| all | 44,634 | 44,290 |
+| Place | 1.87.0, 2021 | 1.87.0, 2024 | 1.100.0, 2021 | 1.100.0, 2024 |
+|---|---|---|---|---|
+| `type` | 8,788 | 8,738 | 8,786 | 8,736 |
+| `type-no-bounds` | 6,715 | 6,671 | 6,714 | 6,670 |
+| `generic-params` | 1,340 | 1,287 | 1,340 | 1,287 |
+| `where-clause` | 2,045 | 2,008 | 1,739 | 1,702 |
+| `pattern` | 1,716 | 1,711 | 1,527 | 1,522 |
+| `pattern-no-top-alt` | 1,565 | 1,560 | 1,376 | 1,371 |
+| `expression` | 10,169 | 10,124 | 10,268 | 10,240 |
+| `statements` | 11,265 | 11,247 | 11,266 | 11,248 |
+| `items` | 2,496 | 2,428 | 2,408 | 2,340 |
+| `trait-items` | 192 | 184 | 192 | 184 |
+| `impl-items` | 192 | 184 | 192 | 184 |
+| `extern-items` | 113 | 110 | 113 | 110 |
+| all | 46,596 | 46,252 | 45,921 | 45,594 |
 
 These are all the inputs that both parsers accept.
 
 The whole files are compared in the same way, each as a crate,
 on the directories of their trees (above):
 
-    (rust$::rv-go-rustc-files "/data/trees-2021" (rust::edition-2021) state)
-    (rust$::rv-go-rustc-files "/data/trees-2024" (rust::edition-2024) state)
+    (rust$::rv-go-rustc-files "/data/trees-2021" (rust::edition-2021) (rust::version-1.87.0) state)
+    (rust$::rv-go-rustc-files "/data/trees-1.100.0-2021" (rust::edition-2021) (rust::version-1.100.0) state)
 
+and the same for the edition 2024.
 This parses the text of each file that rustc parses,
-maps our crate to rustc's shape,
+as a source file of the version,
+maps our crate to the shape of the version,
 and compares it, modulo node information,
 with the crate that the driver wrote, converted.
 It returns the number of files, the number on which the two crates
 are the same, and each other file with what is wrong:
 `(495 494 (("file:286" :PARSE)))` in the edition 2021
 and `(495 492 (("file:286" :PARSE)))` in the edition 2024,
-where rustc rejects two of the files;
+in both versions, where rustc rejects two of the files;
 `file:286` has `default fn`, which we reject.
 `(rust$::rv-rustc-file-crates "/data/trees-2021/DIR" (rust::edition-2021) state)`
-gives the two crates of the file in the directory `DIR`.
+gives the two crates of the file in the directory `DIR` for 1.87.0,
+and `rv100-rustc-file-crates` for 1.100.0.
 
 The spans of the whole files are compared too,
 on the same directories:
 
-    (rust$::rv-go-rustc-spans "/data/trees-2021" (rust::edition-2021) state)
+    (rust$::rv-go-rustc-spans "/data/trees-2021" (rust::edition-2021) (rust::version-1.87.0) state)
+    (rust$::rv-go-rustc-spans "/data/trees-1.100.0-2021" (rust::edition-2021) (rust::version-1.100.0) state)
 
 For each file whose two crates are the same modulo node information,
-this maps our crate to rustc's shape with the spans that rustc's parser
-gives it (see `../../rustc-abstract-syntax-spans.lisp`),
+this maps our crate to the shape of the version with the spans
+that rustc's parser gives it
+(see `../../rustc-abstract-syntax-spans.lisp` for 1.87.0
+and `../../rustc100-abstract-syntax-spans.lisp` for 1.100.0),
 lists the spans of each crate in order
-(see `../../rustc-abstract-syntax-operations.lisp`),
+(see `../../rustc-abstract-syntax-operations.lisp`
+and `../../rustc100-abstract-syntax-operations.lisp`),
 turns rustc's offsets of bytes into offsets of code points,
 and compares the spans one by one.
 It returns the number of files, the number compared,
@@ -476,11 +490,13 @@ An empty span at the very start of a file is rustc's dummy span,
 which rustc-ast-driver writes as no span;
 the comparison takes ours there as no span too.
 The results, in the edition 2021 and 2024:
-`(495 494 324328 0 0 (("file:286" :PARSE)))`
-and `(495 492 322586 0 0 (("file:286" :PARSE)))`:
-every span of rustc's trees is computed, and is rustc's.
+with rustc 1.87.0, `(495 494 324328 0 0 (("file:286" :PARSE)))`
+and `(495 492 322586 0 0 (("file:286" :PARSE)))`;
+with rustc 1.100.0, `(495 494 324251 0 0 (("file:286" :PARSE)))`
+and `(495 492 322507 0 0 (("file:286" :PARSE)))`.
+Every span of rustc's trees is computed, and is rustc's, in both versions.
 
-`(rust$::rv-rustc-probe-trees "/data/probes-type-2021" "ID" (rust::edition-2021) state)`
+`(rust$::rv-rustc-probe-trees "/data/probes-type-1.87.0-2021" "ID" (rust::edition-2021) (rust::version-1.87.0) state)`
 gives the two trees of the input with the id `ID`, to see how they differ.
 
 `rustc_ast.py` also has a census:

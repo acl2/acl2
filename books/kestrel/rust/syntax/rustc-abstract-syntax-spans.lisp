@@ -1411,26 +1411,46 @@
 (define fill-poly-trait-ref ((ref rustc-poly-trait-refp)
                              (tp token-position-tablesp))
   :returns (new-ref rustc-poly-trait-refp)
-  :short "The span of the @('?') of a bound:
-          the token before its path
-          (rustc's @('parse_trait_bound_modifiers'))."
+  :short "The spans of a trait bound."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The @('?') of a bound is the token before its path
+     (rustc's @('parse_trait_bound_modifiers')).
+     The first bound of a trait object without @('dyn')
+     that is written in parentheses and has @('?') or @('for')
+     has the span of what is in the parentheses
+     (see @(tsee rustc-unparen-first-bound)):
+     from @('for'), which is the token before the @('<')
+     before its first parameter,
+     or from @('?'), or from its path,
+     to the end of its path."))
   (b* (((rustc-poly-trait-ref ref) ref)
        ((rustc-trait-bound-modifiers modifiers) ref.modifiers)
-       (polarity modifiers.polarity))
-    (rustc-bound-polarity-case
-     polarity
-     :maybe (change-rustc-poly-trait-ref
-             ref
-             :modifiers (change-rustc-trait-bound-modifiers
-                         modifiers
-                         :polarity (rustc-bound-polarity-maybe
-                                    (rustc-span-fill
-                                     polarity.a0
-                                     (rustc-token-before
-                                      (rustc-path->span
-                                       (rustc-trait-ref->path ref.trait-ref))
-                                      tp)))))
-     :positive (rustc-poly-trait-ref-fix ref))))
+       (path (rustc-path->span (rustc-trait-ref->path ref.trait-ref)))
+       (question (rustc-token-before path tp))
+       (maybe (rustc-bound-polarity-case modifiers.polarity :maybe))
+       (params ref.bound-generic-params)
+       (start (cond ((consp params)
+                     (rustc-token-before
+                      (rustc-token-before
+                       (rustc-ident->span
+                        (rustc-generic-param->ident (car params)))
+                       tp)
+                      tp))
+                    (maybe question)
+                    (t path)))
+       (polarity modifiers.polarity)
+       (polarity (rustc-bound-polarity-case
+                  polarity
+                  :maybe (rustc-bound-polarity-maybe
+                          (rustc-span-fill polarity.a0 question))
+                  :positive (rustc-bound-polarity-positive))))
+    (change-rustc-poly-trait-ref
+     ref
+     :modifiers (change-rustc-trait-bound-modifiers modifiers
+                                                    :polarity polarity)
+     :span (rustc-span-fill ref.span (rustc-span-join start path)))))
 
 (define fill-local-colon ((colon rustc-span-optionp)
                           (ty rustc-ty-optionp)

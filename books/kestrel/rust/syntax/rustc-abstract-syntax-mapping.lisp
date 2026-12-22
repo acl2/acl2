@@ -26,7 +26,7 @@
 
 (defxdoc+ rustc-abstract-syntax-mapping
   :parents (syntax-for-tools)
-  :short "Mapping of our abstract syntax trees to rustc's shape."
+  :short "Mapping of our abstract syntax trees to the shape of rustc 1.87.0."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -38,7 +38,9 @@
      of the same text, modulo node information
      (see @(see rustc-abstract-syntax-erasure)),
      and so that the stages after the parser,
-     which follow rustc, can work on rustc's shape.")
+     which follow rustc, can work on rustc's shape.
+     The tree of rustc 1.100.0 has another shape,
+     to which @(see rustc100-abstract-syntax-mapping) maps.")
    (xdoc::p
     "There is a function @('<fixtype>-to-rustc') for each fixtype of ours,
      such as @(tsee type-to-rustc), which maps a @(tsee type)
@@ -1240,6 +1242,53 @@
    :some (rustc-anon-const-option-some
           (make-rustc-anon-const :value x.value))))
 
+(define type-param-bound-paren-modified-p ((x type-param-boundp))
+  :returns (yes/no booleanp)
+  :short "Check if a type parameter bound is a trait bound in parentheses
+          with @('?') or with @('for')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "rustc's parser reads a type that starts with @('(') as a type
+     (@('parse_paren_start_ty')),
+     and if @('+') follows the parentheses,
+     the type in them becomes the first bound of a trait object
+     without @('dyn').
+     A bound with @('?') or @('for') in the parentheses,
+     as in @('(?Sized) + Sync'),
+     is read as a trait object of one bound,
+     and becomes that bound, with the span of what is in the parentheses.
+     Our bound has the span of the parentheses."))
+  (type-param-bound-case
+   x
+   :trait-bound (and x.paren
+                     (or x.maybe
+                         (generic-params-option-case x.for-lifetimes :some)))
+   :otherwise nil))
+
+(define rustc-unparen-first-bound ((bounds rustc-generic-bound-listp))
+  :returns (new-bounds rustc-generic-bound-listp)
+  :short "rustc's bounds with the first one, if it is a trait bound,
+          without a span."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is for the first bound of a trait object without @('dyn')
+     that is in parentheses and has @('?') or @('for')
+     (see @(tsee type-param-bound-paren-modified-p)):
+     rustc's span of the bound is that of what is in the parentheses,
+     which is not a node of ours."))
+  (b* ((bounds (rustc-generic-bound-list-fix bounds))
+       ((when (endp bounds)) nil)
+       (first (car bounds)))
+    (rustc-generic-bound-case
+     first
+     :trait (cons (rustc-generic-bound-trait
+                   (change-rustc-poly-trait-ref first.a0
+                                                :span (rustc-span-none)))
+                  (cdr bounds))
+     :otherwise bounds)))
+
 (define rustc-unnamed-param-pat ()
   :returns (pat rustc-patp)
   :short "rustc's pattern of a parameter without a name."
@@ -1628,9 +1677,7 @@
     "The fixtypes of types, paths, generic arguments, trait bounds,
      generic parameters, parameters, expressions, patterns, attributes,
      and macro invocations refer to each other,
-     so their functions are defined together.
-     The functions for expressions map only what types hold most often
-     so far: literals, paths, negations, and macro invocations."))
+     so their functions are defined together."))
 
   ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
   ;; Types.
@@ -1648,7 +1695,10 @@
        the outer one without lifetime and without @('mut'),
        the inner one with those of ours.
        The parameters of a function pointer type are
-       its self parameter, if any, and its other parameters."))
+       its self parameter, if any, and its other parameters.
+       The first bound of a trait object without @('dyn')
+       may be left without a span
+       (see @(tsee rustc-unparen-first-bound))."))
     (b* (((reterr) (irr-rustc-ty)))
       (type-case
        x
@@ -1661,7 +1711,13 @@
          (retok (rustc-ty-of-kind (rustc-ty-kind-impl-trait bounds)
                                   (node-info-to-rustc x.info))))
        :trait-object-type
-       (b* (((erp bounds) (type-param-bounds-to-rustc x.bounds)))
+       (b* (((erp bounds) (type-param-bounds-to-rustc x.bounds))
+            (ours (type-param-bounds->bounds x.bounds))
+            (bounds (if (and (not x.dyn)
+                             (consp ours)
+                             (type-param-bound-paren-modified-p (car ours)))
+                        (rustc-unparen-first-bound bounds)
+                      bounds)))
          (retok (rustc-ty-of-kind
                  (rustc-ty-kind-trait-object
                   bounds
@@ -3098,8 +3154,7 @@
        is rustc's macro statement,
        whose style says whether its argument is in braces
        or a semicolon follows it
-       (and see @(tsee statement-list-to-rustc) for @('m! {};')).
-       The mapping of the other items is not written yet."))
+       (and see @(tsee statement-list-to-rustc) for @('m! {};'))."))
     (b* (((reterr) (irr-rustc-stmt)))
       (statement-case
        x
