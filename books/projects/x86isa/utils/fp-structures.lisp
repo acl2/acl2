@@ -69,7 +69,7 @@
    (c0 bitp)    ;; Condition Code
    (c1 bitp)    ;; Condition Code
    (c2 bitp)    ;; Condition Code
-   (top 3bits)  ;; Top of stack pointer
+   (top 3bits)  ;; Top of Stack Pointer
    (c3 bitp)    ;; Condition Code
    (b bitp)     ;; FPU Busy
    )
