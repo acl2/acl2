@@ -4872,7 +4872,7 @@
               ;;  (modify tThread s1 :status :UNSCHEDULED))
               (t ;s
                ;;I hope this is okay. -Eric
-               (error-state (list 'error-unknown-native-method-found-when-executing-invokevirtual-in-state method-name closest-method s) s)
+               (error-state (list :unknown-native-method-for-invokevirtual class-name method-name closest-method s) s)
                ))))
      ;; Handle invoking synchronized method (FIXME can a method be both native and synchronized?)
      ((method-synchronizedp closest-method)
@@ -5035,7 +5035,7 @@
                          ;;          :status :UNSCHEDULED))
                          (t ;s
 ;I hope this is okay. -Eric
-                          (error-state (list 'error-unknown-native-method-found-when-executing-invokeinterface-in-state method-name closest-method s) s)
+                          (error-state (list ::unknown-native-method-for-invokeinterface actual-class-name method-name closest-method s) s)
                           )))
                       ((method-synchronizedp closest-method)
                        (mv-let (successp new-monitor-table)
@@ -6399,43 +6399,74 @@
             :stack (push-operand result
                                  (pop-long (pop-long (stack (thread-top-frame th s))))))))
 
-(defun match-offset-pairsp (pairs)
-  (declare (xargs :guard t))
-  (if (atom pairs)
-      (null pairs)
-    (let* ((pair (first pairs)))
-      (and (consp pair)
-           (let ((match (car pair))
-                 (offset (cdr pair)))
-             (and (signed-byte-p 32 match)
-                  (signed-byte-p 32 offset)
-                  (match-offset-pairsp (rest pairs))))))))
-
-;returns nil if not found
-(defun lookup-offset-for-match (key pairs)
-  (declare (xargs :guard (and (signed-byte-p 32 key)
-                              (match-offset-pairsp pairs))))
-  (lookup key pairs))
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+;; eventually we might be able to know that this always holds in every valid program
+(defund good-lookupswitch-pairsp (pairs current-pc valid-pcs)
+  (declare (xargs :guard (and (lookupswitch-pairsp pairs)
+                              (natp current-pc)
+                              (nat-listp valid-pcs))
+                  :guard-hints (("Goal" :in-theory (enable lookupswitch-pairsp)))))
+  (if (endp pairs)
+      t
+    (let* ((pair (first pairs))
+           (offset (cdr pair)))
+      (and (member (+ current-pc offset) valid-pcs)
+           (good-lookupswitch-pairsp (rest pairs) current-pc valid-pcs)))))
+
+;; Returns the offset to be added to the PC
+(defund resolve-lookupswitch (key pairs default)
+  (declare (xargs :guard (and (signed-byte-p 32 key)
+                              (lookupswitch-pairsp pairs)
+                              (signed-byte-p 32 default))
+                  :guard-hints (("Goal" :in-theory (enable lookupswitch-pairsp)))))
+  (if (endp pairs)
+      default
+    (let ((pair (first pairs)))
+      (if (equal key (car pair))
+          (cdr pair)
+        (resolve-lookupswitch key (rest pairs) default)))))
+
+(local
+  (defthm resolve-lookupswitch-return-type
+    (implies (and ;; (lookupswitch-pairsp pairs)
+                  (good-lookupswitch-pairsp pairs current-pc valid-pcs)
+                  (pcp current-pc)
+                  (all-pcp valid-pcs)
+                  (member-eq (+ current-pc default) valid-pcs))
+             (and (pcp (+ current-pc (resolve-lookupswitch key pairs default)))
+                  (memberp (+ current-pc (resolve-lookupswitch key pairs default))
+                           valid-pcs)))
+    :hints (("Goal" :in-theory (enable good-lookupswitch-pairsp resolve-lookupswitch lookupswitch-pairsp pcp all-pcp)))))
+
+;; Below we recharacterize this for symbolic execution.
 ;; (LOOKUPSWITCH <default-value> <match-offset-pairs>)
-;todo: test this
 (defund execute-LOOKUPSWITCH (inst th s)
   (let* ((default-value (farg1 inst))
          (match-offset-pairs (farg2 inst))
-         (key (decode-signed (top-operand (stack (thread-top-frame th s))))) ;todo: think about the decode-signed
-         (match (lookup-offset-for-match key match-offset-pairs))
-         (offset (if match match default-value))
-         (new-pc (+ offset (pc (thread-top-frame th s))))
-         )
-    (if (not (natp new-pc)) ; todo: strengthen to check that is's a valid PC in this method
-        (error-state (list "Bad PC after lookupswitch." new-pc) s)
-      (if (not (memberp new-pc (strip-cars (method-program (method-info (thread-top-frame th s))))))
-          (error-state (list "Bad PC after lookupswitch." new-pc) s)
-        (modify th s
-                :pc new-pc
-                :stack (pop-operand (stack (thread-top-frame th s))))))))
+         (current-pc (pc (thread-top-frame th s)))
+         (valid-pcs (strip-cars (method-program (method-info (thread-top-frame th s))))))
+    ;; These next 2 checks imply that the new-pc will be among the valid-pcs
+    (if (not (member-eq (+ current-pc default-value) valid-pcs)) ; should always be resolvable
+        (error-state (list "Bad default in lookupswitch." inst) s)
+      (if (not (and (lookupswitch-pairsp match-offset-pairs)
+                    (good-lookupswitch-pairsp match-offset-pairs current-pc valid-pcs))) ; should always be resolvable
+          (error-state (list "Bad pair(s) in lookupswitch." inst) s)
+        (let* ((key (top-operand (stack (thread-top-frame th s)))))
+          (if (not (unsigned-byte-p 32 key))
+              (error-state (list "Bad key in lookupswitch." key) s) ; should never happen
+            (let* ((key (decode-signed key))
+                   (offset (resolve-lookupswitch key match-offset-pairs default-value)) ; depends on key, which may be symbolic
+                   (new-pc (+ offset current-pc)))
+              (modify th s
+                      :pc new-pc
+                      :stack (pop-operand (stack (thread-top-frame th s)))))))))))
+(local
+  (defthm natp-when-memberp
+    (implies (and (memberp key vals)
+                  (all-pcp vals))
+             (natp key))
+    :hints (("Goal" :in-theory (enable memberp all-pcp)))))
 
 (defthm jvm-statep-of-execute-lookupswitch
   (implies (and (jvm-statep s)
@@ -6451,7 +6482,145 @@
                             valid-pcp
                             inst-len)
                            (method-program ;current-inst
-                            )))))
+                            natp)))))
+
+;; now recharacterize execute-LOOKUPSWITCH for symbolic execution:
+
+;; ;; Recognizes the pairs after we convert the keys to unsigned
+(defund unsigned-lookupswitch-pairsp (pairs)
+  (declare (xargs :guard t))
+  (if (atom pairs)
+      (null pairs)
+    (let* ((pair (first pairs)))
+      (and (consp pair)
+           (let ((match (car pair))
+                 (offset (cdr pair)))
+             (and (unsigned-byte-p 32 match)
+                  (signed-byte-p 32 offset)
+                  (unsigned-lookupswitch-pairsp (rest pairs))))))))
+
+; returns a new state.  Will get unrolled to an IF nest of states.
+(defund resolve-lookupswitch2 (th s key pairs default)
+  (declare (xargs :guard (and (thread-designatorp th)
+                              (jvm-statep s)
+                              (unsigned-byte-p 32 key)
+                              (unsigned-lookupswitch-pairsp pairs)
+                              (signed-byte-p 32 default))
+                  :verify-guards nil ; todo
+                  :guard-hints (("Goal" :in-theory (enable unsigned-lookupswitch-pairsp)))))
+  (if (endp pairs)
+      (modify th s :pc default)
+    (let ((pair (first pairs)))
+      (if (equal key (car pair))
+          (modify th s :pc (cdr pair))
+        (resolve-lookupswitch2 th s key (rest pairs) default)))))
+
+(local
+  (defthmd resolve-lookupswitch2-becomes-modify-of-resolve-lookupswitch
+    (equal (resolve-lookupswitch2 th s key pairs default)
+           (modify th s :pc (resolve-lookupswitch key pairs default)))
+    :hints (("Goal" :in-theory (enable resolve-lookupswitch2 resolve-lookupswitch)))))
+
+(defthmd resolve-lookupswitch2-opener
+  (implies (syntaxp (quotep pairs))
+           (equal (resolve-lookupswitch2 th s key pairs default)
+                  (if (endp pairs)
+                      (modify th s :pc default)
+                    (let ((pair (first pairs)))
+                      (if (equal key (car pair))
+                          (modify th s :pc (cdr pair))
+                        (resolve-lookupswitch2 th s key (rest pairs) default))))))
+  :hints (("Goal" :in-theory (enable resolve-lookupswitch2))))
+
+;; Supports the rule resolve-lookupswitch-of-logext
+(defund convert-keys-to-unsigned (pairs)
+  (declare (xargs :guard (lookupswitch-pairsp pairs)
+                  :guard-hints (("Goal" :in-theory (enable lookupswitch-pairsp)))))
+  (if (endp pairs)
+      nil
+    (let ((pair (first pairs)))
+      (cons (cons (bvchop 32 (car pair)) (cdr pair))
+            (convert-keys-to-unsigned (rest pairs))))))
+
+(local (in-theory (disable acl2::logext signed-byte-p)))
+(local (include-book "kestrel/bv/logext" :dir :system))
+(local
+  (defthmd resolve-lookupswitch-of-logext
+    (implies (and (unsigned-byte-p 32 key)
+                  ;(lookupswitch-pairsp pairs)
+                  (acl2::signed-byte-listp 32 (strip-cars pairs))
+                  )
+             (equal (resolve-lookupswitch (acl2::logext 32 key) pairs default)
+                    (resolve-lookupswitch key (convert-keys-to-unsigned pairs) default)))
+    :hints (("Goal" :in-theory (enable resolve-lookupswitch convert-keys-to-unsigned lookupswitch-pairsp
+                                       acl2::signed-byte-listp)))))
+
+;; Supports the rule +-of-resolve-lookupswitch
+(defund add-pc-to-offsets (pc pairs)
+  (declare (xargs :guard (and (pcp pc)
+                              (lookupswitch-pairsp pairs))
+                  :guard-hints (("Goal" :in-theory (enable lookupswitch-pairsp)))))
+  (if (endp pairs)
+      nil
+    (let ((pair (first pairs)))
+      (cons (cons (car pair) (+ pc (cdr pair)))
+            (add-pc-to-offsets pc (rest pairs))))))
+
+;; This deals with the + that adds the current-pc to the result of the lookup,
+;; so that splitting into cases is nicer.
+(local
+  (defthmd +-of-resolve-lookupswitch
+    (equal (+ pc (resolve-lookupswitch key pairs default))
+           (resolve-lookupswitch key (add-pc-to-offsets pc pairs) (+ pc default)))
+    :hints (("Goal" :in-theory (enable resolve-lookupswitch add-pc-to-offsets)))))
+
+(local
+  (defthmd strip-cars-of-add-pc-to-offsets
+    (equal (strip-cars (add-pc-to-offsets pc pairs))
+           (strip-cars pairs))
+    :hints (("Goal" :in-theory (enable add-pc-to-offsets)))))
+
+(local
+  (defthm signed-byte-listp-of-strip-cars-when-lookupswitch-pairsp
+    (implies (lookupswitch-pairsp pairs)
+             (acl2::signed-byte-listp 32 (strip-cars pairs)))
+    :hints (("Goal" :in-theory (enable lookupswitch-pairsp strip-cars acl2::signed-byte-listp)))))
+
+(local
+  (defthm convert-keys-to-unsigned-of-add-pc-to-offsets
+    (equal (convert-keys-to-unsigned (add-pc-to-offsets pc pairs))
+           (add-pc-to-offsets pc (convert-keys-to-unsigned pairs)))
+    :hints (("Goal" :in-theory (enable add-pc-to-offsets convert-keys-to-unsigned)))))
+
+;; Instead of writing an if to the pc, this uses resolve-lookupswitch2, which unrolls to an IF nest of states.
+;; This also adds the current-pc to each offset in the table (and to the default).
+;; This also converts the table keys to unsigned and avoids converting KEY to
+;; signed, so all the comparisons can be between unsigned values.
+(defthmd execute-LOOKUPSWITCH-opener
+  (equal (execute-LOOKUPSWITCH inst th s)
+         (let* ((default-value (farg1 inst))
+                (match-offset-pairs (farg2 inst))
+                (current-pc (pc (thread-top-frame th s)))
+                (valid-pcs (strip-cars (method-program (method-info (thread-top-frame th s))))))
+           ;; These next 2 checks imply that the new-pc will be among the valid-pcs
+           (if (not (member-eq (+ current-pc default-value) valid-pcs)) ; should always be resolvable
+               (error-state (list "Bad default in lookupswitch." inst) s)
+             (if (not (and (lookupswitch-pairsp match-offset-pairs)
+                           (good-lookupswitch-pairsp match-offset-pairs current-pc valid-pcs))) ; should always be resolvable
+                 (error-state (list "Bad pair(s) in lookupswitch." inst) s)
+               (let* ((key (top-operand (stack (thread-top-frame th s)))))
+                 (if (not (unsigned-byte-p 32 key))
+                     (error-state (list "Bad key in lookupswitch." key) s) ; should never happen
+                   (let ((s (modify th s :stack (pop-operand (stack (thread-top-frame th s))))))
+                     ;; depends on key, which may be symbolic:
+                     (resolve-lookupswitch2 th s key
+                                            (convert-keys-to-unsigned (add-pc-to-offsets current-pc match-offset-pairs)) ; should be evaluated
+                                            (+ current-pc default-value) ; should be evaluated
+                                            ))))))))
+  :hints (("Goal" :in-theory (enable execute-LOOKUPSWITCH
+                                     resolve-lookupswitch2-becomes-modify-of-resolve-lookupswitch
+                                     resolve-lookupswitch-of-logext
+                                     +-of-resolve-lookupswitch))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

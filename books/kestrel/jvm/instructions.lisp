@@ -401,6 +401,18 @@
   (declare (xargs :guard t))
   (posp len))
 
+(defund lookupswitch-pairsp (pairs)
+  (declare (xargs :guard t))
+  (if (atom pairs)
+      (null pairs)
+    (let* ((pair (first pairs)))
+      (and (consp pair)
+           (let ((match (car pair))
+                 (offset (cdr pair)))
+             (and (signed-byte-p 32 match)
+                  (signed-byte-p 32 offset)
+                  (lookupswitch-pairsp (rest pairs))))))))
+
 ;; Recognizes a list of well-formed arguments for the given OPCODE.
 ;; This does not check jump targets, as that requires knowing the set of valid PCs, but see jvm-instruction-okayp.
 (defund instruction-argsp (opcode args)
@@ -490,10 +502,7 @@
       (:lookupswitch
        (and (= 3 (len args))
             (signed-byte-p 32 (first args)) ; default
-            (and (alistp (second args))     ; match-offset pairs
-                 ;; todo: avoid consing here (also avoid walking down the alist twice):
-                 (acl2::signed-byte-listp 32 (strip-cars (second args)))
-                 (acl2::signed-byte-listp 32 (strip-cdrs (second args))))
+            (lookupswitch-pairsp (second args)) ; match-offset pairs
             (inst-lengthp (third args)) ; inst-len ; todo: add lower bound
             ))
       (:multianewarray

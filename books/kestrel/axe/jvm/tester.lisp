@@ -492,7 +492,7 @@
                               (lookup-equal method-id method-info-alist)
                               ;; TODO: translate the assumptions!
                               (classes-to-assume-initialized-optionp classes-to-assume-initialized)
-                              (class-table-alistp class-alist)
+                              (class-alistp class-alist)
                               (count-hits-argp count-hits)
                               ;;print
                               (symbol-listp extra-rules)
@@ -704,7 +704,7 @@
                               (booleanp error-on-unexpectedp)
                               (jvm::method-info-alistp method-info-alist)
                               (classes-to-assume-initialized-optionp classes-to-assume-initialized)
-                              (class-table-alistp class-alist)
+                              (class-alistp class-alist)
                               (count-hits-argp count-hits)
                               ;;print
                               (symbol-listp extra-rules)
@@ -728,20 +728,12 @@
                                        (cons (cons method-id (if failedp "FAILED" "PASSED")) results-acc)
                                        state))))))
 
-;move
-(defthm class-table-alistp-of-acons
-  (equal (class-table-alistp (acons class-name class-info class-alist))
-         (and (jvm::class-namep class-name)
-              (jvm::class-infop class-info class-name)
-              (class-table-alistp class-alist)))
-  :hints (("Goal" :in-theory (enable class-table-alistp))))
-
 ;; Adds info for each of the CLASS-NAMES to CLASS-ALIST.
 ;; Returns (mv erp class-alist state).
 (defund extend-class-alist (class-names classpath class-alist state)
   (declare (xargs :guard (and (jvm::class-name-listp class-names) ; do better?  fully qualified
                               (stringp classpath)
-                              (class-table-alistp class-alist))
+                              (class-alistp class-alist))
                   :stobjs state))
   (if (endp class-names)
       (mv (erp-nil) class-alist state)

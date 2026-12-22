@@ -111838,6 +111838,9 @@ it."
  be from at least 2016.  Thanks to Grant Jurgensen for bringing those issues to
  our attention.</p>
 
+ <p>(SBCL on Intel-based Macs only) Modified control-stack size for
+ @('saved_acl2') to accommodate SBCL 2.6.11 and possibly other versions.</p>
+
  <h3>EMACS Support</h3>
 
  <h3>Experimental Versions</h3>
@@ -137029,15 +137032,27 @@ work on <tt>(q x)</tt>.</p>
  <li>Untar the file in a directory of your choice,
  which will create a subdirectory with a name like @('sbcl-2.3.9').</li>
 
- <li>Change to that subdirectory, and compile SBCL via:
+ <li>Change to that subdirectory, and compile SBCL as follows (but see just
+ below for exceptions); this prints a lot of stuff on the screen, and should
+ succeed.
 
  @({sh make.sh --without-immobile-space --without-immobile-code --without-compact-instance-header})
 
- You might also need option @('--with-sb-thread'); this has been necessary on a
- machine running FreeBSD.
- These options prevent certain possible errors.
- The compilation process prints a lot of stuff on the screen,
- and should succeed.</li>
+ Exceptions:
+
+ <ul>
+
+ <li>You might also need option @('--with-sb-thread').  This has been necessary
+ on a machine running FreeBSD.</li>
+
+ <li>On an Intel-based Mac, you will probably need the following variant of the
+ command above.
+
+ @({(export LINKFLAGS=\"-Wl,-stack_size,0x4000000\" ; sh make.sh --without-immobile-space --without-immobile-code --without-compact-instance-header)})</li>
+
+ </ul>
+
+ </li>
 
  <li>The final part of the screen output will suggest
  to run the tests, via:
@@ -137196,14 +137211,28 @@ work on <tt>(q x)</tt>.</p>
 
  <li>Change to the new directory and build SBCL with options appropriate for
  ACL2, as follows (again, replacing &ldquo;@('2.2.10')&rdquo; as appropriate).
+ NOTE: See below for exceptions.
 
  @({
  cd sbcl-2.2.10
  sh make.sh --without-immobile-space --without-immobile-code --without-compact-instance-header
  })
 
- You might also need option @('--with-sb-thread'); this has been necessary on a
+ <p>EXCEPTIONS:</p>
+
+ <ul>
+
+ <li>You might also need option @('--with-sb-thread'); this has been necessary on a
  machine running FreeBSD.</li>
+
+ <li>On an Intel-based Mac, you will probably need the following variant of the
+ command above.
+
+ @({(export LINKFLAGS=\"-Wl,-stack_size,0x4000000\" ; sh make.sh --without-immobile-space --without-immobile-code --without-compact-instance-header)})</li>
+
+ </ul>
+
+ </li>
 
  <li>Create a script file in a directory that is on your path (or, if you are
  updating your sbcl, just replace your current sbcl script; you can find its

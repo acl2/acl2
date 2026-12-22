@@ -182,13 +182,32 @@
       (see @(see bidi-self-contained-segments)
       and @(see bidi-self-contained-segments-theorem)).")
     (xdoc::li
+     "A character inserted after another one
+      gets the level of that one,
+      and the other characters keep their levels,
+      when neither is a paired bracket,
+      the one before has the class
+      @('L'), @('R'), @('AL'), @('ON') or @('NSM'),
+      and the inserted one has the class @('NSM')
+      or the class of the one before
+      (see @(see bidi-mark-insertion)).")
+    (xdoc::li
      "The algorithm does not preserve canonical equivalence,
       although [UAX #9, Section 3.2] says that it does:
-      there are two canonically equivalent texts
+      there are canonically equivalent texts
       whose displayed texts are not canonically equivalent.
       What holds is a relation between the bidirectional class
       of a code point and the classes of its canonical decomposition
-      (see @(see bidi-canonical-equivalence))."))
+      (see @(see bidi-canonical-equivalence)).
+      The algorithm displays canonically equivalent texts
+      in canonically equivalent ways under three conditions,
+      each of which is needed:
+      every non-starter has the class @('NSM') (@('Nonspacing_Mark'));
+      a condition that every text meets from Unicode 18.0.0 on;
+      and no precomposed Hangul syllable
+      nor any of eleven other code points
+      is displayed at a right-to-left level
+      (see @(see bidi-canonical-equivalence-theorem))."))
    (xdoc::p
     "The library also has the Bidi Rule,
      the condition that Internationalized Domain Names put
@@ -219,5 +238,6 @@
                     right-to-left-free
                     bidi-left-to-right
                     bidi-confinement
+                    bidi-mark-insertion
                     bidi-canonical-equivalence
                     bidi-rule))

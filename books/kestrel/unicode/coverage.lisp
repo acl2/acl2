@@ -345,13 +345,26 @@
       and for all but three before;
       the same relation for @('Bidi_Mirrored'),
       proved for all but six code points;
-      and two pairs of canonically equivalent texts
+      and four pairs of canonically equivalent texts
       that are not displayed in canonically equivalent ways,
-      one by the levels and one by rule L4;
+      two by the levels (one of them only before Unicode 18.0.0),
+      one by rule L2 and one by rule L4;
       and the proof that the replacement of a code point
       by its @('Bidi_Mirroring_Glyph') commutes with
       canonical decomposition, but for nine code points:
-      see @(see bidi-canonical-equivalence)."))
+      see @(see bidi-canonical-equivalence).
+      The proof that, under three conditions,
+      each of which is needed,
+      the algorithm displays canonically equivalent texts
+      in canonically equivalent ways:
+      see @(see bidi-canonical-equivalence-theorem).")
+    (xdoc::li
+     "The proof that a nonspacing mark inserted after a character
+      of the class @('L'), @('R'), @('AL'), @('ON') or @('NSM')
+      that is not a paired bracket
+      gets the level of that character,
+      and that the other characters keep their levels:
+      see @(see bidi-mark-insertion)."))
    (xdoc::p
     "From [UAX #31], Unicode Identifiers and Syntax:")
    (xdoc::ul

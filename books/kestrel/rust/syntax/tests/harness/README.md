@@ -39,9 +39,10 @@ and the ACL2 side also checks the parser against its specification.
   (`rustup toolchain install 1.100.0`), and access to GitHub when building.
 - For rustc's lexer, cargo with the toolchain 1.87.0,
   and access to crates.io when building.
-- For rustc's syntax tree, cargo with the toolchain 1.87.0
-  and the compiler's libraries
-  (`rustup component add rustc-dev --toolchain 1.87.0`).
+- For rustc's syntax tree, cargo with the toolchains 1.87.0 and 1.100.0
+  and the libraries of their compilers
+  (`rustup component add rustc-dev --toolchain 1.87.0`,
+  and the same with 1.100.0).
 
 ## The data directory
 
@@ -228,15 +229,30 @@ The debug output drops a few things (the span of an identifier)
 and has to be read back from text;
 the driver is a program of ours.
 
-1. Build the driver (once):
+The types of the tree differ from one version of rustc to the next.
+The driver declares them in a file for each version
+(`rustc-ast-driver/src/ast_1_87_0.rs` and `ast_1_100_0.rs`),
+and its build script picks the file of the version of the compiler
+that builds it, whose libraries it is linked with.
+So there is a driver for each version, built with that toolchain,
+and run with the `rustc` of the same toolchain.
+
+1. Build the drivers (once), each in a directory of its own:
 
        RUSTC_BOOTSTRAP=1 cargo +1.87.0 build --release --manifest-path rustc-ast-driver/Cargo.toml --target-dir $DATA/rustc-ast-driver-target
+       RUSTC_BOOTSTRAP=1 cargo +1.100.0 build --release --manifest-path rustc-ast-driver/Cargo.toml --target-dir $DATA/rustc-ast-driver-1.100.0-target
 
 2. Run both programs on the whole files (a few seconds for each edition;
    each directory of results takes about 330 MB):
 
        python3 rustc_ast.py trees $DATA/files.json $DATA/trees-2021 --driver $DATA/rustc-ast-driver-target/release/rustc-ast-driver --edition 2021 --jobs 8
        python3 rustc_ast.py trees $DATA/files.json $DATA/trees-2024 --driver $DATA/rustc-ast-driver-target/release/rustc-ast-driver --edition 2024 --jobs 8
+
+   and, for rustc 1.100.0, with its driver and `--toolchain 1.100.0`:
+
+       python3 rustc_ast.py trees $DATA/files.json $DATA/trees-1.100.0-2021 --driver $DATA/rustc-ast-driver-1.100.0-target/release/rustc-ast-driver --toolchain 1.100.0 --edition 2021 --jobs 8
+
+   and the same for the edition 2024.
 
    For each source text, `rustc_ast.py` leaves a directory with
    the text (`lib.rs`), what rustc printed (`debug.txt`),
@@ -255,8 +271,11 @@ the driver is a program of ours.
    This returns the number of source texts,
    the number of those with a tree from both programs,
    and, for each on which a check fails, its id with the check:
-   `(495 495 NIL)` in the edition 2021, `(495 493 NIL)` in the edition 2024.
-   There are two checks, in the book `rustc-tree.lisp`.
+   `(495 495 NIL)` in the edition 2021, `(495 493 NIL)` in the edition 2024,
+   for rustc 1.87.0 and for rustc 1.100.0
+   (on the directories `trees-1.100.0-2021` and `trees-1.100.0-2024`).
+   There are two checks, in the book `rustc-tree.lisp`,
+   which depend on no version of rustc's tree.
    - `debug.lsp`, printed back in the format of the debug output,
      is `debug.txt`, byte for byte.
      So the reading of the debug output by `rustc_ast.py`
@@ -275,13 +294,13 @@ the driver is a program of ours.
    and the two ACL2 functions that state the checks.
 
 The fixtypes that mirror rustc's tree,
-in the book `../../rustc-abstract-syntax-trees.lisp`,
+in the book `../../rustc-abstract-syntax-trees.lisp` for rustc 1.87.0,
 are generated from the definitions of rustc's types in its sources,
 which the component `rustc-dev` installs with the toolchain:
 
     COMPILER=$(rustup run 1.87.0 rustc --print sysroot)/lib/rustlib/rustc-src/rust/compiler
-    python3 gen_rustc_ast.py $COMPILER > ../../rustc-abstract-syntax-trees.lisp
-    python3 gen_rustc_ast.py $COMPILER --check-driver rustc-ast-driver/src/main.rs
+    python3 gen_rustc_ast.py $COMPILER --rustc 1.87.0 > ../../rustc-abstract-syntax-trees.lisp
+    python3 gen_rustc_ast.py $COMPILER --rustc 1.87.0 --check-driver rustc-ast-driver/src/ast_1_87_0.rs
 
 The first command writes the book, which is then certified;
 the book is not edited by hand.
@@ -289,27 +308,41 @@ The same script writes the book of the operations on these fixtypes,
 a witness of each product and sum, and the erasure of spans,
 modulo which our trees, mapped to rustc's shape, are compared with rustc's:
 
-    python3 gen_rustc_ast.py $COMPILER --operations > ../../rustc-abstract-syntax-operations.lisp
+    python3 gen_rustc_ast.py $COMPILER --rustc 1.87.0 --operations > ../../rustc-abstract-syntax-operations.lisp
 
 The second command above compares the fixtypes
-with the declarations of the driver,
+with the declarations of the driver for the version,
 which the Rust compiler checks against the definitions of rustc's types:
 it prints
 `136 structs and enums compared with the driver's declarations: 0 problems`.
 The tables of what the fixtypes leave out of rustc's types
 (the variants for unstable syntax, the fields that are the same in every tree)
-are at the start of `gen_rustc_ast.py`, with the reason for each entry;
+are at the start of `gen_rustc_ast.py`, for each version,
+with the reason for each entry;
 the generated book records them
 (`*rustc-omitted-variants*`, `*rustc-dropped-fields*`),
 and its documentation says how rustc's types and names are rendered.
 
+For rustc 1.100.0, the same commands with `--rustc 1.100.0`,
+the sources of the toolchain 1.100.0,
+and the declarations of `rustc-ast-driver/src/ast_1_100_0.rs`
+write the books `../../rustc100-abstract-syntax-trees.lisp`
+and `../../rustc100-abstract-syntax-operations.lisp`,
+whose fixtypes have the prefix `rustc100-` in place of `rustc-`
+(`rustc100-expr`), so that the books of both versions can be included
+together; the check of the driver prints
+`142 structs and enums compared with the driver's declarations: 0 problems`.
+
 The tree that the driver writes is turned into a value of these fixtypes
 by the book `rustc-tree-to-ast.lisp`, which the same script generates
-(and which is not edited by hand either):
+(and which is not edited by hand either),
+and by `rustc100-tree-to-ast.lisp` for rustc 1.100.0:
 
-    python3 gen_rustc_ast.py $COMPILER --conversion > rustc-tree-to-ast.lisp
+    python3 gen_rustc_ast.py $COMPILER --rustc 1.87.0 --conversion > rustc-tree-to-ast.lisp
 
-It has a function for each fixtype, from a tree to a value of it.
+The parts of the conversion that do not depend on the version
+are in `rustc-tree.lisp`, which both books include.
+Each book has a function for each fixtype, from a tree to a value of it.
 Each checks that the tree has the shape of its type
 (the struct with its fields in rustc's order,
 or the variant with its arguments),
@@ -326,8 +359,8 @@ That check does not use the functions of the conversion,
 which the same script generates.
 In ACL2 (a few seconds for each edition):
 
-    (rust$::rv-go-rustc-conversion "/data/trees-2021" state)
-    (rust$::rv-go-rustc-conversion "/data/trees-2024" state)
+    (rust$::rv-go-rustc-conversion "/data/trees-2021" (rust::version-1.87.0) state)
+    (rust$::rv-go-rustc-conversion "/data/trees-2024" (rust::version-1.87.0) state)
 
 This returns the number of source texts, the number of trees turned
 into values that pass the check, and, for each tree that does not,
@@ -344,6 +377,12 @@ In the edition 2021 the result is
     (495 494 (("file:286" ("Crate.items" 1 "Item<ItemKind>.kind" "ItemKind::Impl.a0" "Impl.items" 0 "Item<AssocItemKind>.kind" "AssocItemKind::Fn.a0" "Fn.defaultness" :LEFT-OUT-VARIANT "Defaultness" "Default"))))
 
 and in the edition 2024 the same with 492.
+With rustc 1.100.0, on the trees of its driver,
+
+    (rust$::rv-go-rustc-conversion "/data/trees-1.100.0-2021" (rust::version-1.100.0) state)
+
+gives the same results, in both editions:
+`file:286` is the only tree that is not converted, for the same reason.
 
 Our trees are compared with rustc's on the short inputs of the parser
 that both parsers accept (see "Parsing" above, whose results it reads).
@@ -899,9 +938,10 @@ and, in an extern block, a type.
 | `reference-driver/` | Runs the short inputs through the Reference's interpreter |
 | `rustc-lexer-driver/` | Runs the short inputs and the whole files through rustc's lexer, giving the kind and the boundaries of each token |
 | `compare_kinds.py` | Compares the kinds and the boundaries of the ACL2 lexemes with those of the tokens of rustc's lexer |
-| `rustc-ast-driver/` | Writes the syntax tree of rustc's parser as an S-expression, without rustc's debug code |
+| `rustc-ast-driver/` | Writes the syntax tree of rustc's parser as an S-expression, without rustc's debug code; built with rustc 1.87.0 or 1.100.0, whose declarations of the types of the tree it picks |
 | `rustc_ast.py` | Runs rustc and `rustc-ast-driver` on source texts, and reads the syntax tree that rustc prints; counts the kinds of its nodes over a set of files; puts the short inputs of the parser many to a source text, for the comparison of our trees with rustc's |
-| `rustc-tree.lisp` | The two outputs of rustc's syntax tree in ACL2: the debug output printed back, and the agreement of the two; and the check of the conversion with `fty::defmake-self` |
-| `gen_rustc_ast.py` | Generates the fixtypes that mirror rustc's syntax tree from rustc's sources, the operations on them (witnesses, erasure of spans), and the conversion to them; compares them with the declarations of `rustc-ast-driver` |
-| `rustc-tree-to-ast.lisp` | Generated: the conversion of the tree that `rustc-ast-driver` writes into a value of the fixtypes that mirror rustc's syntax tree |
+| `rustc-tree.lisp` | The two outputs of rustc's syntax tree in ACL2: the debug output printed back, and the agreement of the two; the check of the conversion with `fty::defmake-self`; and the parts of the conversion that do not depend on the version |
+| `gen_rustc_ast.py` | Generates the fixtypes that mirror rustc's syntax tree from rustc's sources, the operations on them (witnesses, erasure of spans), and the conversion to them, for rustc 1.87.0 or 1.100.0; compares them with the declarations of `rustc-ast-driver` |
+| `rustc-tree-to-ast.lisp` | Generated: the conversion of the tree that `rustc-ast-driver` writes into a value of the fixtypes that mirror rustc 1.87.0's syntax tree |
+| `rustc100-tree-to-ast.lisp` | Generated: the same for the fixtypes that mirror rustc 1.100.0's syntax tree |
 | `keywords.py` | Compares the keywords of the ACL2 tokenizer with rustc's table of symbols and with rustc |
