@@ -34,11 +34,15 @@
 ; OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ; Original Author(s):
-; Shilpi Goel         <shigoel@cs.utexas.edu>
+; Shilpi Goel <shigoel@cs.utexas.edu>
+; Contributing Author(s):
+; Alessandro Coglio (www.alessandrocoglio.info)
 
 (in-package "X86ISA")
 
 (include-book "basic-structs")
+
+(include-book "xdoc/constructors" :dir :system)
 
 ;; We do these once, here, to avoid each defbitstruct below doing them locally:
 (local (include-book "centaur/bitops/ihsext-basics" :dir :system))
@@ -56,8 +60,12 @@
 ;; ----------------------------------------------------------------------
 
 (defbitstruct fp-statusBits
-  :short "The x87 FPU Status Register."
-  :long "<p>Source: Intel Manual, Mar 2026, Vol. 1, Section 8.1.3.</p>"
+  :short "The x87 FPU status register."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See [Intel 1, Sep 2026, Figure 8-4]
+     and [AMD 1, Oct 2026, Figure 4-2]."))
   ((ie bitp)    ;; Invalid Operation
    (de bitp)    ;; Denormalized Operand
    (ze bitp)    ;; Zero Divide
@@ -71,8 +79,7 @@
    (c2 bitp)    ;; Condition Code
    (top 3bits)  ;; Top of Stack Pointer
    (c3 bitp)    ;; Condition Code
-   (b bitp)     ;; FPU Busy
-   )
+   (b bitp))    ;; FPU Busy
   :msb-first nil
   :inline t)
 
