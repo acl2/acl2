@@ -23,7 +23,9 @@
 ; Abbreviations for the tests.
 
 (defmacro toks (string)
-  `(tokenize-rust-from-string ,string (rust::edition-2024)))
+  `(tokenize-rust-from-string ,string
+                              (rust::edition-2024)
+                              (rust::version-1.87.0)))
 
 ; The token trees of a string, or an error
 ; (from the tokenizer or from the builder).

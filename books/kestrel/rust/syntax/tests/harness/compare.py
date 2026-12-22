@@ -28,13 +28,12 @@ import argparse, collections, json, os, re
 
 
 def known_gaps(text):
-    # The characters of identifiers depend on the version of Unicode:
-    # the ACL2 lexer uses 16.0.0, as rustc 1.87.0 does, and later
-    # versions of rustc use later versions of Unicode.
-    tags = []
-    if any(ord(ch) > 127 for ch in text):
-        tags.append('unicode-version')
-    return tags
+    # No gap is known: the ACL2 lexer takes the characters of identifiers
+    # from the version of Unicode of the version of Rust that it is given,
+    # as rustc does, so the results of rustc must be those of the same
+    # version.  Add a tag here for an area that the ACL2 side does not
+    # cover yet.
+    return []
 
 
 # rustc's errors about delimiters, and the driver's names for them.

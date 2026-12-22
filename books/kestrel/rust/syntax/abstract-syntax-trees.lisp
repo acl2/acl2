@@ -220,10 +220,13 @@
      in @('LoopLabel'), @('BreakExpression'), and @('ContinueExpression').
      It holds what a lifetime token holds (see @(tsee token)):
      the name, without the quote and without @('r#'),
-     and whether it is raw."))
+     which is normalized in some versions of Rust;
+     whether it is raw;
+     and the spelling, as written."))
   ((info node-info)
    (name string)
-   (raw bool))
+   (raw bool)
+   (spelling string))
   :pred lifetimep)
 
 (fty::defoption lifetime-option

@@ -244,10 +244,13 @@
    (xdoc::p
     "The name of rustc's identifier starts with the quote,
      as rustc's lexer makes it, also for a raw lifetime,
-     whose @('r#') it does not keep."))
+     whose @('r#') it does not keep.
+     It is the spelling of the lifetime:
+     rustc 1.87.0 does not normalize the names of lifetimes
+     (see @(tsee lifetime-names-normalized-p))."))
   (b* (((reterr) (irr-rustc-lifetime))
        ((lifetime x) x)
-       ((erp name) (string-to-rustc-symbol x.name)))
+       ((erp name) (string-to-rustc-symbol x.spelling)))
     (retok (make-rustc-lifetime
             :ident (make-rustc-ident :name (cons (char-code #\') name)
                                      :span (node-info-to-rustc x.info))))))
@@ -957,7 +960,9 @@
     "Identifiers and keywords are identifiers of rustc,
      which say whether they are raw;
      in a token stream, @('true') and @('false') are identifiers too.
-     The name of a lifetime has its quote, also when it is raw.
+     The name of a lifetime has its quote, also when it is raw;
+     it is the spelling, as for a lifetime in the syntax tree
+     (see @(tsee lifetime-to-rustc)).
      A literal is rustc's literal, as in an expression.
      A doc comment has the kind of comment, its style, and its content.
      A delimiter is not a token of a token tree:
@@ -969,7 +974,7 @@
               (retok (rustc-token-kind-ident name (rustc-ident-is-raw-of x.raw))))
      :keyword (b* (((erp name) (string-to-rustc-symbol x.name)))
                 (retok (rustc-token-kind-ident name (rustc-ident-is-raw-no))))
-     :lifetime (b* (((erp name) (string-to-rustc-symbol x.name)))
+     :lifetime (b* (((erp name) (string-to-rustc-symbol x.spelling)))
                  (retok (rustc-token-kind-lifetime (cons (char-code #\') name)
                                                    (rustc-ident-is-raw-of x.raw))))
      :lit (b* (((erp lit) (lit-to-rustc x.lit)))

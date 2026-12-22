@@ -248,7 +248,7 @@
 
 (defruledl abs-identifier-or-keyword-succeeds
   (implies (cst-matchp tree "identifier-or-keyword")
-           (not (reserrp (abs-identifier-or-keyword tree edition))))
+           (not (reserrp (abs-identifier-or-keyword tree edition version))))
   :enable (abs-identifier-or-keyword
            identifier-name
            abs-facts
@@ -280,7 +280,7 @@
 
 (defruledl reserrp-of-abs-raw-identifier
   (implies (cst-matchp tree "raw-identifier")
-           (equal (reserrp (abs-raw-identifier tree))
+           (equal (reserrp (abs-raw-identifier tree version))
                   (and (member-equal (nthcdr 2 (abnf::tree->string tree))
                                      (list (string=>nats "crate")
                                            (string=>nats "self")
@@ -297,7 +297,7 @@
 
 (defruledl reserrp-of-abs-lifetime-token
   (implies (cst-matchp tree "lifetime-token")
-           (equal (reserrp (abs-lifetime-token tree))
+           (equal (reserrp (abs-lifetime-token tree version))
                   (and (prefixp (list #x27 #x72 #x23) (abnf::tree->string tree))
                        (member-equal (nthcdr 3 (abnf::tree->string tree))
                                      (list (string=>nats "crate")
@@ -306,6 +306,7 @@
                                            (string=>nats "Self")))
                        t)))
   :enable (abs-lifetime-token
+           identifier-name
            abs-facts
            check-tree-nonleaf-when-cst-matchp$
            abnf::not-reserrp-when-tree-list-listp
@@ -592,7 +593,7 @@
                     (string=>nats "super")
                     (string=>nats "Self"))))
     (implies (cst-matchp tree "token")
-             (equal (reserrp (abs-token tree edition))
+             (equal (reserrp (abs-token tree edition version))
                     (or (and (equal (abnf::check-tree-nonleaf? sub)
                                     "raw-identifier")
                              (member-equal (nthcdr 2 string) names)
@@ -653,7 +654,7 @@
                     (string=>nats "super")
                     (string=>nats "Self"))))
     (implies (cst-matchp tree "lexeme")
-             (equal (reserrp (abs-lexeme tree edition))
+             (equal (reserrp (abs-lexeme tree edition version))
                     (and (equal (abnf::check-tree-nonleaf? sub1) "token")
                          (or (and (equal (abnf::check-tree-nonleaf? sub2)
                                          "raw-identifier")
@@ -784,7 +785,7 @@
 
 (defruledl reserrp-of-abs-lexeme-when-lexeme
   (implies (cst-matchp tree "lexeme")
-           (equal (reserrp (abs-lexeme tree edition))
+           (equal (reserrp (abs-lexeme tree edition version))
                   (not (lexeme-cst-raw-name-okp tree))))
   :enable (reserrp-of-abs-lexeme
            lexeme-cst-raw-name-okp
@@ -831,7 +832,7 @@
      this is proved from how the strings of
      the other kinds of lexemes start."))
   (implies (lexeme-cst-p tree)
-           (equal (reserrp (abs-lexeme tree edition))
+           (equal (reserrp (abs-lexeme tree edition version))
                   (not (lexeme-cst-raw-name-okp tree))))
   :enable (reserrp-of-abs-lexeme-when-lexeme
            cst-matchp-of-lexeme-when-lexeme-cst-p))
@@ -847,12 +848,12 @@
 ; the lexemes of a correct lexing are not empty.
 
 (defruledl lexeme-cst-p-when-lexeme-cst-okp
-  (implies (lexeme-cst-okp tree)
+  (implies (lexeme-cst-okp ver tree)
            (lexeme-cst-p tree))
   :enable lexeme-cst-okp)
 
 (defruledl nat-listp-of-tree->string-when-lexeme-cst-okp
-  (implies (lexeme-cst-okp tree)
+  (implies (lexeme-cst-okp ver tree)
            (nat-listp (abnf::tree->string tree)))
   :enable (lexeme-cst-p-when-lexeme-cst-okp
            cst-matchp-of-lexeme-when-lexeme-cst-p)
@@ -861,24 +862,25 @@
 
 (defruledl reserrp-of-lexeme-csts-to-lexemes-when-not-consp
   (implies (not (consp trees))
-           (not (reserrp (lexeme-csts-to-lexemes trees offset edition))))
-  :expand (lexeme-csts-to-lexemes trees offset edition))
+           (not (reserrp (lexeme-csts-to-lexemes trees offset edition version))))
+  :expand (lexeme-csts-to-lexemes trees offset edition version))
 
 (defruledl reserrp-of-lexeme-csts-to-lexemes-when-consp
   (implies (and (consp trees)
                 (consp (abnf::tree->string (car trees)))
                 (nat-listp (abnf::tree->string (car trees))))
-           (equal (reserrp (lexeme-csts-to-lexemes trees offset edition))
+           (equal (reserrp (lexeme-csts-to-lexemes trees offset edition version))
                   (or (and (consp (cdr trees))
                            (lexeme-csts-reserved-guard-p
                             (car trees) (cadr trees) edition))
-                      (reserrp (abs-lexeme (car trees) edition))
+                      (reserrp (abs-lexeme (car trees) edition version))
                       (reserrp (lexeme-csts-to-lexemes
                                 (cdr trees)
                                 (+ (nfix offset)
                                    (len (abnf::tree->string (car trees))))
-                                edition)))))
-  :expand (lexeme-csts-to-lexemes trees offset edition)
+                                edition
+                                version)))))
+  :expand (lexeme-csts-to-lexemes trees offset edition version)
   :enable (abs-symbols-to-nats-when-nat-listp
            not-reserrp-when-lexeme+span-listp
            lexeme+span-listp-when-result-not-error
@@ -890,7 +892,7 @@
 ; which is how the specification and the tokenizer state [SC15].
 
 (defruledl first-lexeme-when-lexing-okp
-  (implies (and (lexing-okp trees input)
+  (implies (and (lexing-okp ver trees input)
                 (nat-listp input))
            (and (implies (consp trees)
                          (and (consp input)
@@ -900,7 +902,7 @@
                                      (car input))))
                 (implies (not (consp trees))
                          (not (consp input)))))
-  :expand (lexing-okp trees input)
+  :expand (lexing-okp ver trees input)
   :enable (prefixp
            nat-listp-of-tree->string-when-lexeme-cst-okp))
 
@@ -916,9 +918,9 @@
                                    (+ (nfix offset) (len string))))))
 
 (defruledl reserrp-of-lexeme-csts-to-lexemes-when-lexing-okp-lemma
-  (implies (and (lexing-okp trees input)
+  (implies (and (lexing-okp ver trees input)
                 (nat-listp input))
-           (equal (reserrp (lexeme-csts-to-lexemes trees offset edition))
+           (equal (reserrp (lexeme-csts-to-lexemes trees offset edition version))
                   (not (tokenization-conditions-okp trees input edition))))
   :induct (lexing-with-offset-induction trees input offset)
   :enable (tokenization-conditions-okp
@@ -932,7 +934,7 @@
            reserrp-of-lexeme-csts-to-lexemes-when-consp
            reserrp-of-lexeme-csts-to-lexemes-when-not-consp)
   :disable (abnf::tree->string)
-  :expand ((lexing-okp trees input)
+  :expand ((lexing-okp ver trees input)
            (lexeme-cst-list-raw-names-okp trees)
            (:free (input) (lexeme-cst-list-reserved-guards-okp trees input)))
   :hints ('(:use ((:instance
@@ -965,8 +967,8 @@
      The two agree because the input after a lexeme of a correct lexing
      starts with the next lexeme, which is not empty;
      and after the last lexeme there is no input."))
-  (implies (lexing-okp trees input)
-           (equal (reserrp (lexeme-csts-to-lexemes trees offset edition))
+  (implies (lexing-okp ver trees input)
+           (equal (reserrp (lexeme-csts-to-lexemes trees offset edition version))
                   (not (tokenization-conditions-okp trees input edition))))
   :use (:instance reserrp-of-lexeme-csts-to-lexemes-when-lexing-okp-lemma
                   (input (nat-list-fix input))))
@@ -979,15 +981,17 @@
   :short "The tokenizer fails exactly when the lexer fails,
           or the lexemes of the lexer do not satisfy
           the conditions that tokenization checks [SC5] [SC15]."
-  (equal (reserrp (tokenize-rust input edition))
-         (or (reserrp (lexemize-rust input))
+  (equal (reserrp (tokenize-rust input edition version))
+         (or (reserrp (lexemize-rust (identifier-unicode-version version) input))
              (not (tokenization-conditions-okp
-                   (lexemize-rust input) input edition))))
+                   (lexemize-rust (identifier-unicode-version version) input) input edition))))
   :enable (tokenize-rust
            reserrp-of-lexeme-csts-to-lexemes-when-lexing-okp
            not-reserrp-when-token+span-listp)
   :use (:instance reserrp-of-lexeme-csts-to-lexemes-when-lexing-okp
-                  (trees (lexemize-rust input))
+                  (ver (identifier-unicode-version version))
+                  (trees (lexemize-rust (identifier-unicode-version version)
+                                        input))
                   (offset 0)))
 
 (defrule lexing-in-edition-okp-of-lexemize-rust
@@ -1003,8 +1007,8 @@
      (see @(tsee lexing-okp-of-lexemize-rust)),
      and they satisfy the conditions that tokenization checks
      (see @(tsee reserrp-of-tokenize-rust))."))
-  (implies (not (reserrp (tokenize-rust input edition)))
-           (lexing-in-edition-okp (lexemize-rust input) input edition))
+  (implies (not (reserrp (tokenize-rust input edition version)))
+           (lexing-in-edition-okp (lexemize-rust (identifier-unicode-version version) input) input edition version))
   :enable (lexing-in-edition-okp
            reserrp-of-tokenize-rust))
 
@@ -1038,10 +1042,10 @@
      in terms of the specification alone:
      it fails on an input that has no correct lexing in the edition,
      and on any other input it returns the tokens of that lexing."))
-  (implies (lexing-in-edition-okp trees input edition)
-           (equal (tokenize-rust input edition)
+  (implies (lexing-in-edition-okp trees input edition version)
+           (equal (tokenize-rust input edition version)
                   (lexeme+span-list->tokens
-                   (lexeme-csts-to-lexemes trees 0 edition))))
+                   (lexeme-csts-to-lexemes trees 0 edition version))))
   :enable (tokenize-rust
            lexing-in-edition-okp
            lexemize-rust-when-lexing-okp
@@ -1065,8 +1069,8 @@
      that are lexically valid in the edition:
      those that have a lexing
      that satisfies @(tsee lexing-in-edition-okp)."))
-  (implies (lexing-in-edition-okp trees input edition)
-           (not (reserrp (tokenize-rust input edition))))
+  (implies (lexing-in-edition-okp trees input edition version)
+           (not (reserrp (tokenize-rust input edition version))))
   :enable (tokenize-rust-when-lexing-in-edition-okp
            not-reserrp-when-token+span-listp))
 
@@ -1109,7 +1113,7 @@
 
 (defruledl keyword-of-abs-identifier-or-keyword
   (implies (cst-matchp tree "identifier-or-keyword")
-           (equal (equal (token-kind (abs-identifier-or-keyword tree edition))
+           (equal (equal (token-kind (abs-identifier-or-keyword tree edition version))
                          :keyword)
                   (and (acl2::unsigned-byte-listp 8 (abnf::tree->string tree))
                        (keyword-p (nats=>string (abnf::tree->string tree))
@@ -1132,8 +1136,8 @@
 
 (local
  (progn
-   (def-not-keyword-of-abs abs-raw-identifier tree)
-   (def-not-keyword-of-abs abs-lifetime-token tree)
+   (def-not-keyword-of-abs abs-raw-identifier tree version)
+   (def-not-keyword-of-abs abs-lifetime-token tree version)
    (def-not-keyword-of-abs abs-integer-literal tree)
    (def-not-keyword-of-abs abs-float-literal tree)
    (def-not-keyword-of-abs abs-char-literal tree rulename byte)
@@ -1160,8 +1164,8 @@
   (b* ((sub (car (car (abnf::tree-nonleaf->branches tree))))
        (string (abnf::tree->string tree)))
     (implies (and (cst-matchp tree "token")
-                  (not (reserrp (abs-token tree edition))))
-             (equal (equal (token-kind (abs-token tree edition)) :keyword)
+                  (not (reserrp (abs-token tree edition version))))
+             (equal (equal (token-kind (abs-token tree edition version)) :keyword)
                     (and (equal (abnf::check-tree-nonleaf? sub)
                                 "identifier-or-keyword")
                          (acl2::unsigned-byte-listp 8 string)
@@ -1184,10 +1188,10 @@
 
 (defruledl keyword-of-abs-lexeme-when-lexeme
   (implies (and (cst-matchp tree "lexeme")
-                (not (reserrp (abs-lexeme tree edition))))
-           (equal (and (equal (lexeme-kind (abs-lexeme tree edition)) :token)
+                (not (reserrp (abs-lexeme tree edition version))))
+           (equal (and (equal (lexeme-kind (abs-lexeme tree edition version)) :token)
                        (equal (token-kind (lexeme-token->token
-                                           (abs-lexeme tree edition)))
+                                           (abs-lexeme tree edition version)))
                               :keyword))
                   (keyword-lexeme-cst-p tree edition)))
   :enable (abs-lexeme
@@ -1232,7 +1236,7 @@
   (implies (and (lexeme-cst-p tree)
                 (lexeme-cst-raw-name-okp tree))
            (equal (keyword-lexeme-cst-p tree edition)
-                  (b* ((lexeme (abs-lexeme tree edition)))
+                  (b* ((lexeme (abs-lexeme tree edition version)))
                     (and (lexeme-case lexeme :token)
                          (token-case (lexeme-token->token lexeme)
                                      :keyword)))))
@@ -1442,7 +1446,7 @@
 
 (defruledl token-text-of-abs-identifier-or-keyword
   (implies (cst-matchp tree "identifier-or-keyword")
-           (equal (token-text (abs-identifier-or-keyword tree edition))
+           (equal (token-text (abs-identifier-or-keyword tree edition version))
                   (code-points-to-utf-8-string (abnf::tree->string tree))))
   :enable (abs-identifier-or-keyword
            identifier-name
@@ -1453,8 +1457,8 @@
 
 (defruledl token-text-of-abs-raw-identifier
   (implies (and (cst-matchp tree "raw-identifier")
-                (not (reserrp (abs-raw-identifier tree))))
-           (equal (token-text (abs-raw-identifier tree))
+                (not (reserrp (abs-raw-identifier tree version))))
+           (equal (token-text (abs-raw-identifier tree version))
                   (code-points-to-utf-8-string (abnf::tree->string tree))))
   :enable (abs-raw-identifier
            identifier-name
@@ -1469,8 +1473,8 @@
 
 (defruledl token-text-of-abs-lifetime-token
   (implies (and (cst-matchp tree "lifetime-token")
-                (not (reserrp (abs-lifetime-token tree))))
-           (equal (token-text (abs-lifetime-token tree))
+                (not (reserrp (abs-lifetime-token tree version))))
+           (equal (token-text (abs-lifetime-token tree version))
                   (code-points-to-utf-8-string (abnf::tree->string tree))))
   :enable (abs-lifetime-token
            token-text
@@ -1792,8 +1796,8 @@
 
 (defruledl token-text-of-abs-token
   (implies (and (cst-matchp tree "token")
-                (not (reserrp (abs-token tree edition))))
-           (equal (token-text (abs-token tree edition))
+                (not (reserrp (abs-token tree edition version))))
+           (equal (token-text (abs-token tree edition version))
                   (code-points-to-utf-8-string (abnf::tree->string tree))))
   :enable (abs-token
            abs-facts
@@ -1817,8 +1821,8 @@
 
 (defruledl lexeme-text-of-abs-lexeme-when-lexeme
   (implies (and (cst-matchp tree "lexeme")
-                (not (reserrp (abs-lexeme tree edition))))
-           (equal (lexeme-text (abs-lexeme tree edition))
+                (not (reserrp (abs-lexeme tree edition version))))
+           (equal (lexeme-text (abs-lexeme tree edition version))
                   (code-points-to-utf-8-string (abnf::tree->string tree))))
   :enable (abs-lexeme
            lexeme-text
@@ -1850,7 +1854,7 @@
      (see @(see source-units))."))
   (implies (and (lexeme-cst-p tree)
                 (lexeme-cst-raw-name-okp tree))
-           (equal (lexeme-text (abs-lexeme tree edition))
+           (equal (lexeme-text (abs-lexeme tree edition version))
                   (code-points-to-utf-8-string (abnf::tree->string tree))))
   :enable (cst-matchp-of-lexeme-when-lexeme-cst-p
            reserrp-of-abs-lexeme-when-lexeme
@@ -1861,19 +1865,20 @@
 ; (see source-units for where it is made).
 
 (defruled lexeme-kind-of-abs-lexeme-not-shebang
-  (implies (not (reserrp (abs-lexeme tree edition)))
-           (not (equal (lexeme-kind (abs-lexeme tree edition)) :shebang)))
+  (implies (not (reserrp (abs-lexeme tree edition version)))
+           (not (equal (lexeme-kind (abs-lexeme tree edition version)) :shebang)))
   :enable (abs-lexeme abs-whitespace abs-comment))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; The characters of lexemes.
 
-(define plain-code-p ((code natp))
+(define plain-code-p ((ver unicode::versionp) (code natp))
   :returns (yes/no booleanp)
   :short "Check if a character is an ASCII character,
           a character that can continue an identifier,
-          or a whitespace character."
+          or a whitespace character,
+          in a version of Unicode."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -1887,46 +1892,48 @@
      and the whitespace characters are those with
      the property @('Pattern_White_Space')
      (see @(tsee pattern-white-space-p-when-whitespace-char)),
-     in the version of Unicode given by @(tsee unicode-version)."))
+     in the given version of Unicode.
+     The property @('Pattern_White_Space') is the same in every version."))
   (b* ((code (nfix code)))
     (or (< code #x80)
-        (identifier-continue-code-p code)
+        (identifier-continue-code-p ver code)
         (and (<= code #x10ffff)
-             (unicode::pattern-white-space-p code (unicode-version)))))
+             (unicode::pattern-white-space-p code ver))))
   :guard-hints (("Goal" :in-theory (enable unicode::code-point-p))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define plain-codes-p (codes)
+(define plain-codes-p ((ver unicode::versionp) codes)
   :guard (nat-listp codes)
   :returns (yes/no booleanp)
-  :short "Check if all the characters of a list are plain
+  :short "Check if all the characters of a list are plain,
+          in a version of Unicode
           (see @(tsee plain-code-p))."
   (or (atom codes)
-      (and (plain-code-p (car codes))
-           (plain-codes-p (cdr codes))))
+      (and (plain-code-p ver (car codes))
+           (plain-codes-p ver (cdr codes))))
   :guard-hints (("Goal" :in-theory (enable nat-listp)))
 
   ///
 
   (defruled plain-codes-p-of-append
-    (equal (plain-codes-p (append x y))
-           (and (plain-codes-p x)
-                (plain-codes-p y)))
+    (equal (plain-codes-p ver (append x y))
+           (and (plain-codes-p ver x)
+                (plain-codes-p ver y)))
     :induct (len x)
     :enable (append (:induction len)))
 
   (defruled plain-codes-p-of-cons
-    (equal (plain-codes-p (cons x y))
-           (and (plain-code-p x)
-                (plain-codes-p y))))
+    (equal (plain-codes-p ver (cons x y))
+           (and (plain-code-p ver x)
+                (plain-codes-p ver y))))
 
   (defruled plain-codes-p-of-nil
-    (plain-codes-p nil))
+    (plain-codes-p ver nil))
 
   (defruled plain-codes-p-when-identifier-continue-codes-p
-    (implies (identifier-continue-codes-p codes)
-             (plain-codes-p codes))
+    (implies (identifier-continue-codes-p ver codes)
+             (plain-codes-p ver codes))
     :induct (len codes)
     :enable (identifier-continue-codes-p plain-code-p (:induction len))))
 
@@ -1996,14 +2003,15 @@
                  (list 'plain-codes-p-when- (acl2::string-upcase rule))
                  'abs-token)
       (implies (and (cst-matchp tree ,rule)
-                    ,@(and sc4 '((cst-identifier-chars-okp tree))))
-               (plain-codes-p (abnf::tree->string tree)))
+                    ,@(and sc4 '((cst-identifier-chars-okp ver tree))))
+               (plain-codes-p ver (abnf::tree->string tree)))
       :enable (tree-matching
                plain-codes-p-of-append
                plain-codes-p-of-cons
                plain-codes-p-of-nil
                plain-codes-p-when-identifier-continue-codes-p
-               (:e plain-code-p)
+               plain-code-p
+               unicode::pattern-white-space-p-alt-def
                ,@(and sc4 '(identifier-chars-of-subtrees))
                ,@enable)
       :expand ((:free (element rules)
@@ -2012,8 +2020,8 @@
 
 (defruledl plain-codes-p-when-identifier-or-keyword
   (implies (and (cst-matchp tree "identifier-or-keyword")
-                (cst-identifier-chars-okp tree))
-           (plain-codes-p (abnf::tree->string tree)))
+                (cst-identifier-chars-okp ver tree))
+           (plain-codes-p ver (abnf::tree->string tree)))
   :enable (plain-codes-p-when-identifier-continue-codes-p
            identifier-continue-codes-p-when-identifier-or-keyword))
 
@@ -2033,7 +2041,7 @@
 
 (defruledl plain-codes-p-when-whitespace-char-list
   (implies (cst-list-elem-matchp trees "whitespace-char")
-           (plain-codes-p (abnf::tree-list->string trees)))
+           (plain-codes-p ver (abnf::tree-list->string trees)))
   :induct (len trees)
   :enable (tree-matching
            plain-codes-p-of-append
@@ -2064,8 +2072,8 @@
 
 (defruledl plain-codes-p-when-integer-literal
   (implies (and (cst-matchp tree "integer-literal")
-                (cst-identifier-chars-okp tree))
-           (plain-codes-p (abnf::tree->string tree)))
+                (cst-identifier-chars-okp ver tree))
+           (plain-codes-p ver (abnf::tree->string tree)))
   :enable (tree-matching
            tree-match-element-p-of-group
            tree->string-when-no-rulename
@@ -2113,9 +2121,9 @@
 (defruledl cst-identifier-chars-okp-of-subtree-when-token-or-lexeme
   (implies (and (or (cst-matchp tree "token")
                     (cst-matchp tree "lexeme"))
-                (cst-identifier-chars-okp tree))
+                (cst-identifier-chars-okp ver tree))
            (cst-identifier-chars-okp
-            (car (car (abnf::tree-nonleaf->branches tree)))))
+            ver (car (car (abnf::tree-nonleaf->branches tree)))))
   :enable (tree-matching
            identifier-chars-of-subtrees)
   :disable (abnf::tree->string)
@@ -2125,10 +2133,10 @@
 
 (defruledl plain-codes-p-when-token-and-lexeme-plainp
   (implies (and (cst-matchp tree "token")
-                (cst-identifier-chars-okp tree)
-                (not (reserrp (abs-token tree edition)))
-                (lexeme-plainp (lexeme-token (abs-token tree edition))))
-           (plain-codes-p (abnf::tree->string tree)))
+                (cst-identifier-chars-okp ver tree)
+                (not (reserrp (abs-token tree edition version)))
+                (lexeme-plainp (lexeme-token (abs-token tree edition version))))
+           (plain-codes-p ver (abnf::tree->string tree)))
   :enable (abs-token
            abs-facts
            plain-codes-p-when-identifier-or-keyword
@@ -2148,10 +2156,10 @@
 
 (defruledl plain-codes-p-when-lexeme-and-lexeme-plainp
   (implies (and (cst-matchp tree "lexeme")
-                (cst-identifier-chars-okp tree)
-                (not (reserrp (abs-lexeme tree edition)))
-                (lexeme-plainp (abs-lexeme tree edition)))
-           (plain-codes-p (abnf::tree->string tree)))
+                (cst-identifier-chars-okp ver tree)
+                (not (reserrp (abs-lexeme tree edition version)))
+                (lexeme-plainp (abs-lexeme tree edition version)))
+           (plain-codes-p ver (abnf::tree->string tree)))
   :enable (abs-lexeme
            abs-facts
            plain-codes-p-when-whitespace
@@ -2187,10 +2195,10 @@
     "The check for the characters that change the direction of text
      rests on this theorem (see @(see text-direction-check)):
      none of those characters is plain."))
-  (implies (and (lexeme-cst-okp tree)
+  (implies (and (lexeme-cst-okp ver tree)
                 (lexeme-cst-raw-name-okp tree)
-                (lexeme-plainp (abs-lexeme tree edition)))
-           (plain-codes-p (abnf::tree->string tree)))
+                (lexeme-plainp (abs-lexeme tree edition version)))
+           (plain-codes-p ver (abnf::tree->string tree)))
   :enable (lexeme-cst-okp
            cst-matchp-of-lexeme-when-lexeme-cst-p
            reserrp-of-abs-lexeme-when-lexeme)
@@ -2258,7 +2266,7 @@
      from non-ASCII characters;
      U+212A, the Kelvin sign, becomes @('K').)"))
   (implies (unicode::scalar-value-listp nats)
-           (equal (keyword-p (identifier-name nats) edition)
+           (equal (keyword-p (identifier-name nats ver) edition)
                   (keyword-p (code-points-to-utf-8-string nats) edition)))
   :enable (identifier-name
            keyword-p
@@ -2284,10 +2292,11 @@
      and rustc one whose name is.
      The two are the same,
      as for keywords (see @(tsee keyword-p-of-identifier-name)).
-     (The names of lifetimes are not normalized:
+     (The tokenizer checks the spelling of a raw lifetime too,
+     whose name is normalized in some versions of Rust:
      see @(tsee abs-lifetime-token).)"))
   (implies (unicode::scalar-value-listp nats)
-           (iff (member-equal (identifier-name nats)
+           (iff (member-equal (identifier-name nats ver)
                               (list "crate" "self" "super" "Self"))
                 (member-equal (code-points-to-utf-8-string nats)
                               (list "crate" "self" "super" "Self"))))

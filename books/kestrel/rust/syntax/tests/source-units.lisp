@@ -140,9 +140,11 @@
 (test-token-text (token-ident "K" nil "k") "k") ; the spelling, not the name
 (test-token-text (token-ident "K" t "k") "r#k")
 (test-token-text (token-keyword "fn") "fn")
-(test-token-text (token-lifetime "a" nil) "'a")
-(test-token-text (token-lifetime "_" nil) "'_")
-(test-token-text (token-lifetime "fn" t) "'r#fn")
+(test-token-text (token-lifetime "a" nil "a") "'a")
+(test-token-text (token-lifetime "_" nil "_") "'_")
+(test-token-text (token-lifetime "fn" t "fn") "'r#fn")
+(test-token-text (token-lifetime "K" nil "k") "'k") ; the spelling
+(test-token-text (token-lifetime "K" t "k") "'r#k")
 (test-token-text (token-punct ">>=") ">>=")
 (test-token-text (token-open-delim (delim-paren)) "(")
 (test-token-text (token-close-delim (delim-paren)) ")")

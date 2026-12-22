@@ -87,7 +87,8 @@
      is taken as a character of an identifier
      only if it has the Unicode property
      @('XID_Start') or @('XID_Continue') that its place requires,
-     in the version of Unicode given by @(tsee unicode-version);
+     in a version of Unicode that the lexing functions take
+     as their first argument;
      [SC7] makes integer literal lexing commit to
      a radix after @('0b'), @('0o'), or @('0x'),
      and rejects a literal with a radix prefix that continues like
@@ -115,7 +116,16 @@
     "Lexing is edition-independent:
      the grammar has a single @('identifier-or-keyword') rule,
      and the edition-dependent classification of keywords [SC6]
-     happens in the tokenizer, which maps lexeme CSTs to tokens.")
+     happens in the tokenizer, which maps lexeme CSTs to tokens.
+     Lexing depends on the version of Rust
+     only through the version of Unicode,
+     which says which characters an identifier may have [SC4]
+     and which the tokenizer gives to the lexer
+     (see @(tsee identifier-unicode-version)).
+     The functions that do not lex an identifier,
+     a lifetime, or the suffix of a literal,
+     nor look ahead for one,
+     do not take the version of Unicode.")
    (xdoc::p
     "Two side conditions that reject an input
      are not checked here but in the tokenizer,
@@ -547,16 +557,20 @@
      and build a CST with the character as a terminal leaf.
      This macro generates the lexing function and its theorems
      from the rule name and the class condition
-     (a term over the variable @('nat')).")
+     (a term over the variable @('nat')).
+     With @(':ver t'), the condition may also refer to
+     the variable @('ver'), a version of Unicode,
+     which the function then takes as its first argument.")
    (xdoc::p
     "The generated theorems are the standard ones
      (see @(see lexer)):
      length bounds, input decomposition,
      terminatedness, and grammar soundness."))
 
-  (defmacro def-lex-char-class (rulename condition)
+  (defmacro def-lex-char-class (rulename condition &key ver)
     (b* ((fn-name (acl2::packn-pos (list 'lex- (acl2::string-upcase rulename))
                                    'lex-whitespace-char))
+         (ver-formals (and ver '((ver unicode::versionp))))
          (len<=-thm (acl2::packn-pos (list 'len-of- fn-name '-<=) fn-name))
          (len<-thm (acl2::packn-pos (list 'len-of- fn-name '-<) fn-name))
          (decomp-thm (acl2::packn-pos (list 'input-decomposition-of- fn-name)
@@ -564,7 +578,7 @@
          (term-thm (acl2::packn-pos (list 'tree-terminatedp-of- fn-name)
                                     fn-name))
          (match-thm (acl2::packn-pos (list 'cst-matchp-of- fn-name) fn-name)))
-      `(define ,fn-name ((input nat-listp))
+      `(define ,fn-name (,@ver-formals (input nat-listp))
          :returns (mv (tree abnf::tree-resultp)
                       (rest-input nat-listp))
          :short ,(acl2::concatenate 'acl2::string "Lex a @('" rulename "').")
@@ -648,7 +662,8 @@
 ; allow every non-ASCII character;
 ; the side condition [SC4] requires the Unicode property
 ; XID_Start of a character of the first rule,
-; and XID_Continue of a character of the second.
+; and XID_Continue of a character of the second,
+; in the version of Unicode that the lexing functions take.
 ; The lexing functions test the range of the rule first,
 ; and then the property, which is looked up in a table.
 ; A character without the property is not an error here:
@@ -664,12 +679,14 @@
 (def-lex-char-class "non-ascii-identifier-start"
   (and (or (and (<= #x80 nat) (<= nat #xd7ff))
            (and (<= #xe000 nat) (<= nat #x10ffff)))
-       (unicode::xid-start-p nat (unicode-version))))
+       (unicode::xid-start-p nat ver))
+  :ver t)
 
 (def-lex-char-class "non-ascii-identifier-continue"
   (and (or (and (<= #x80 nat) (<= nat #xd7ff))
            (and (<= #xe000 nat) (<= nat #x10ffff)))
-       (unicode::xid-continue-p nat (unicode-version))))
+       (unicode::xid-continue-p nat ver))
+  :ver t)
 
 (def-lex-char-class "dec-digit"
   (and (<= #x30 nat) (<= nat #x39)))
@@ -788,7 +805,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lex-identifier-start ((input nat-listp))
+(define lex-identifier-start ((ver unicode::versionp) (input nat-listp))
   :returns (mv (tree abnf::tree-resultp)
                (rest-input nat-listp))
   :short "Lex an @('identifier-start')."
@@ -798,7 +815,7 @@
              :rulename? (abnf::rulename "identifier-start")
              :branches (list (list tree1)))
             input1))
-       ((mv tree1 input1) (lex-non-ascii-identifier-start input))
+       ((mv tree1 input1) (lex-non-ascii-identifier-start ver input))
        ((when (reserrp tree1))
         (mv (reserrf-push tree1) (nat-list-fix input))))
     (mv (abnf::make-tree-nonleaf
@@ -849,7 +866,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lex-identifier-continue ((input nat-listp))
+(define lex-identifier-continue ((ver unicode::versionp) (input nat-listp))
   :returns (mv (tree abnf::tree-resultp)
                (rest-input nat-listp))
   :short "Lex an @('identifier-continue')."
@@ -871,7 +888,7 @@
              :rulename? (abnf::rulename "identifier-continue")
              :branches (list (list tree1)))
             input1))
-       ((mv tree1 input1) (lex-non-ascii-identifier-continue input))
+       ((mv tree1 input1) (lex-non-ascii-identifier-continue ver input))
        ((when (not (reserrp tree1)))
         (mv (abnf::make-tree-nonleaf
              :rulename? (abnf::rulename "identifier-continue")
@@ -946,15 +963,21 @@
      this macro generates a lexing function that
      lexes as many instances of the element as possible [SC1],
      returning the list of their CSTs;
-     it never fails (zero instances yield @('nil')).")
+     it never fails (zero instances yield @('nil')).
+     With @(':ver t'), the lexing function of the element
+     takes a version of Unicode as its first argument,
+     and so does the generated function.")
    (xdoc::p
     "The generated theorems are the standard ones (see @(see lexer)),
      with the grammar soundness ones in two forms:
      matching of the list against the element
      and against the whole @('*') repetition."))
 
-  (defmacro def-lex-repetition (fn-name elem-fn elem-string rep-string)
-    (b* ((len<=-thm (acl2::packn-pos (list 'len-of- fn-name '-<=) fn-name))
+  (defmacro def-lex-repetition (fn-name elem-fn elem-string rep-string
+                                        &key ver)
+    (b* ((ver-formals (and ver '((ver unicode::versionp))))
+         (ver-args (and ver '(ver)))
+         (len<=-thm (acl2::packn-pos (list 'len-of- fn-name '-<=) fn-name))
          (decomp-thm (acl2::packn-pos (list 'input-decomposition-of- fn-name)
                                       fn-name))
          (term-thm (acl2::packn-pos (list 'tree-list-terminatedp-of- fn-name)
@@ -970,15 +993,15 @@
          (callee-term-thm (acl2::packn-pos (list 'tree-terminatedp-of-
                                                 elem-fn)
                                            fn-name)))
-      `(define ,fn-name ((input nat-listp))
+      `(define ,fn-name (,@ver-formals (input nat-listp))
          :returns (mv (trees abnf::tree-listp)
                       (rest-input nat-listp))
          :short ,(acl2::concatenate 'acl2::string
                                     "Lex a @('" rep-string "').")
          :measure (len input)
-         (b* (((mv tree input1) (,elem-fn input))
+         (b* (((mv tree input1) (,elem-fn ,@ver-args input))
               ((when (reserrp tree)) (mv nil (nat-list-fix input)))
-              ((mv trees input2) (,fn-name input1)))
+              ((mv trees input2) (,fn-name ,@ver-args input1)))
            (mv (cons tree trees) input2))
          ///
          (defret ,len<=-thm
@@ -1026,7 +1049,8 @@
   lex-whitespace-char "whitespace-char" "*whitespace-char")
 
 (def-lex-repetition lex-*-identifier-continue
-  lex-identifier-continue "identifier-continue" "*identifier-continue")
+  lex-identifier-continue "identifier-continue" "*identifier-continue"
+  :ver t)
 
 (def-lex-repetition lex-*-not-lf
   lex-not-lf "not-lf" "*not-lf")
@@ -1091,7 +1115,8 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lex-identifier-or-keyword ((input nat-listp))
+(define lex-identifier-or-keyword ((ver unicode::versionp)
+                                   (input nat-listp))
   :returns (mv (tree abnf::tree-resultp)
                (rest-input nat-listp))
   :short "Lex an @('identifier-or-keyword')."
@@ -1106,9 +1131,9 @@
      (it is a punctuation token),
      so if no @('identifier-continue') follows the underscore
      lexing fails here."))
-  (b* (((mv tree1 input1) (lex-identifier-start input))
+  (b* (((mv tree1 input1) (lex-identifier-start ver input))
        ((when (not (reserrp tree1)))
-        (b* (((mv trees2 input2) (lex-*-identifier-continue input1)))
+        (b* (((mv trees2 input2) (lex-*-identifier-continue ver input1)))
           (mv (abnf::make-tree-nonleaf
                :rulename? (abnf::rulename "identifier-or-keyword")
                :branches (list (list tree1) trees2))
@@ -1116,10 +1141,10 @@
        ((mv tree1 input1) (abnf::parse-ichars "_" input))
        ((when (reserrp tree1))
         (mv (reserrf-push tree1) (nat-list-fix input)))
-       ((mv tree2 input2) (lex-identifier-continue input1))
+       ((mv tree2 input2) (lex-identifier-continue ver input1))
        ((when (reserrp tree2))
         (mv (reserrf-push tree2) (nat-list-fix input)))
-       ((mv trees3 input3) (lex-*-identifier-continue input2)))
+       ((mv trees3 input3) (lex-*-identifier-continue ver input2)))
     (mv (abnf::make-tree-nonleaf
          :rulename? (abnf::rulename "identifier-or-keyword")
          :branches (list (list tree1) (cons tree2 trees3)))
@@ -1175,7 +1200,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lex-raw-identifier ((input nat-listp))
+(define lex-raw-identifier ((ver unicode::versionp) (input nat-listp))
   :returns (mv (tree abnf::tree-resultp)
                (rest-input nat-listp))
   :short "Lex a @('raw-identifier')."
@@ -1192,7 +1217,7 @@
   (b* (((mv tree1 input1) (abnf::parse-schars "r#" input))
        ((when (reserrp tree1))
         (mv (reserrf-push tree1) (nat-list-fix input)))
-       ((mv tree2 input2) (lex-identifier-or-keyword input1))
+       ((mv tree2 input2) (lex-identifier-or-keyword ver input1))
        ((when (reserrp tree2))
         (mv (reserrf-push tree2) (nat-list-fix input))))
     (mv (abnf::make-tree-nonleaf
@@ -1247,7 +1272,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lex-raw-lifetime ((input nat-listp))
+(define lex-raw-lifetime ((ver unicode::versionp) (input nat-listp))
   :returns (mv (tree abnf::tree-resultp)
                (rest-input nat-listp))
   :short "Lex a @('raw-lifetime')."
@@ -1259,7 +1284,7 @@
   (b* (((mv tree1 input1) (abnf::parse-schars "'r#" input))
        ((when (reserrp tree1))
         (mv (reserrf-push tree1) (nat-list-fix input)))
-       ((mv tree2 input2) (lex-identifier-or-keyword input1))
+       ((mv tree2 input2) (lex-identifier-or-keyword ver input1))
        ((when (reserrp tree2))
         (mv (reserrf-push tree2) (nat-list-fix input))))
     (mv (abnf::make-tree-nonleaf
@@ -1314,7 +1339,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define lex-lifetime-token ((input nat-listp))
+(define lex-lifetime-token ((ver unicode::versionp) (input nat-listp))
   :returns (mv (tree abnf::tree-resultp)
                (rest-input nat-listp))
   :short "Lex a @('lifetime-token')."
@@ -1329,7 +1354,7 @@
      The side conditions [SC8] and [SC12] on what may follow
      are checked by @(tsee lex-token)."))
   (b* ((input (nat-list-fix input))
-       ((mv tree input1) (lex-raw-lifetime input))
+       ((mv tree input1) (lex-raw-lifetime ver input))
        ((when (not (reserrp tree)))
         (mv (abnf::make-tree-nonleaf
              :rulename? (abnf::rulename "lifetime-token")
@@ -1337,7 +1362,7 @@
             input1))
        ((mv tree1 input1) (abnf::parse-ichars "'" input))
        ((when (reserrp tree1)) (mv (reserrf-push tree1) input))
-       ((mv tree2 input2) (lex-identifier-or-keyword input1))
+       ((mv tree2 input2) (lex-identifier-or-keyword ver input1))
        ((when (not (reserrp tree2)))
         (mv (abnf::make-tree-nonleaf
              :rulename? (abnf::rulename "lifetime-token")
@@ -1766,17 +1791,17 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lex-suffix-no-e ((input nat-listp))
+(define lex-suffix-no-e ((ver unicode::versionp) (input nat-listp))
   :returns (mv (tree abnf::tree-resultp)
                (rest-input nat-listp))
   :short "Lex a @('suffix-no-e')."
   (b* (((mv tree1 input1) (lex-ascii-letter-no-e input))
        ((mv tree1 input1) (if (reserrp tree1)
-                              (lex-non-ascii-identifier-start input)
+                              (lex-non-ascii-identifier-start ver input)
                             (mv tree1 input1)))
        ((when (reserrp tree1))
         (mv (reserrf-push tree1) (nat-list-fix input)))
-       ((mv trees2 input2) (lex-*-identifier-continue input1)))
+       ((mv trees2 input2) (lex-*-identifier-continue ver input1)))
     (mv (abnf::make-tree-nonleaf
          :rulename? (abnf::rulename "suffix-no-e")
          :branches (list (list tree1) trees2))
@@ -1829,7 +1854,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lex-suffix-no-hex-digit ((input nat-listp))
+(define lex-suffix-no-hex-digit ((ver unicode::versionp) (input nat-listp))
   :returns (mv (tree abnf::tree-resultp)
                (rest-input nat-listp))
   :short "Lex a @('suffix-no-hex-digit')."
@@ -1841,11 +1866,11 @@
      see @(tsee lex-integer-literal)."))
   (b* (((mv tree1 input1) (lex-ascii-letter-no-hex-digit input))
        ((mv tree1 input1) (if (reserrp tree1)
-                              (lex-non-ascii-identifier-start input)
+                              (lex-non-ascii-identifier-start ver input)
                             (mv tree1 input1)))
        ((when (reserrp tree1))
         (mv (reserrf-push tree1) (nat-list-fix input)))
-       ((mv trees2 input2) (lex-*-identifier-continue input1)))
+       ((mv trees2 input2) (lex-*-identifier-continue ver input1)))
     (mv (abnf::make-tree-nonleaf
          :rulename? (abnf::rulename "suffix-no-hex-digit")
          :branches (list (list tree1) trees2))
@@ -1927,7 +1952,9 @@
      this macro generates a lexing function for
      the option @('[ rule ]'), which never fails:
      if the rule does not lex, the option is empty.
-     We use it for the optional suffixes of literals.")
+     We use it for the optional suffixes of literals,
+     whose lexing functions take a version of Unicode
+     as their first argument, as the generated function does.")
    (xdoc::p
     "The generated theorems are the standard ones (see @(see lexer)),
      without hypotheses, since the function never fails;
@@ -1943,12 +1970,12 @@
          (match-thm (acl2::packn-pos (list 'cst-matchp-of- fn-name) fn-name))
          (elem-term-thm (acl2::packn-pos (list 'tree-terminatedp-of- elem-fn)
                                          fn-name)))
-      `(define ,fn-name ((input nat-listp))
+      `(define ,fn-name ((ver unicode::versionp) (input nat-listp))
          :returns (mv (tree abnf::treep)
                       (rest-input nat-listp))
          :short ,(acl2::concatenate 'acl2::string
                                     "Lex a @('" option-string "').")
-         (b* (((mv tree1 input1) (,elem-fn input))
+         (b* (((mv tree1 input1) (,elem-fn ver input))
               ((when (reserrp tree1))
                (mv (abnf::make-tree-nonleaf :rulename? nil :branches nil)
                    (nat-list-fix input))))
@@ -2011,7 +2038,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define number-period-ahead-p ((input nat-listp))
+(define number-period-ahead-p ((ver unicode::versionp) (input nat-listp))
   :returns (yes/no booleanp)
   :short "Check if the input starts with a period
           that belongs to the number literal before it."
@@ -2033,12 +2060,13 @@
        (input1 (cdr input))
        ((when (prefixp (list #x2e) input1)) nil) ; .
        ((when (prefixp (list #x5f) input1)) nil) ; _
-       ((mv tree &) (lex-identifier-start input1)))
+       ((mv tree &) (lex-identifier-start ver input1)))
     (reserrp tree)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define identifier-continue-ahead-p ((input nat-listp))
+(define identifier-continue-ahead-p ((ver unicode::versionp)
+                                     (input nat-listp))
   :returns (yes/no booleanp)
   :short "Check if the input starts with a character
           that can continue an identifier."
@@ -2048,12 +2076,12 @@
     "After a number literal with a radix prefix, and its suffix if any,
      such a character makes a reserved form [SC7]:
      see @(tsee lex-integer-literal)."))
-  (b* (((mv tree &) (lex-identifier-continue input)))
+  (b* (((mv tree &) (lex-identifier-continue ver input)))
     (not (reserrp tree))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define lex-integer-literal ((input nat-listp))
+(define lex-integer-literal ((ver unicode::versionp) (input nat-listp))
   :returns (mv (tree abnf::tree-resultp)
                (rest-input nat-listp))
   :short "Lex an @('integer-literal')."
@@ -2132,14 +2160,14 @@
                            (abnf::tree->string lit-tree)))
             input))
        ((when (and radix-prefix-p
-                   (number-period-ahead-p input1))) ; [SC7]
+                   (number-period-ahead-p ver input1))) ; [SC7]
         (mv (reserrf (list :period-after-literal-with-radix-prefix
                            (abnf::tree->string lit-tree)))
             input))
        ((when hexp)
         (b* (((mv suffix-tree input2)
-              (lex-option-suffix-no-hex-digit input1))
-             ((when (identifier-continue-ahead-p input2)) ; [SC7]
+              (lex-option-suffix-no-hex-digit ver input1))
+             ((when (identifier-continue-ahead-p ver input2)) ; [SC7]
               (mv (reserrf
                    (list :identifier-character-after-literal-with-radix-prefix
                          (abnf::tree->string lit-tree)))
@@ -2152,9 +2180,9 @@
        (group-tree (abnf::make-tree-nonleaf
                     :rulename? nil
                     :branches (list (list lit-tree))))
-       ((mv suffix-tree input2) (lex-option-suffix-no-e input1))
+       ((mv suffix-tree input2) (lex-option-suffix-no-e ver input1))
        ((when (and radix-prefix-p
-                   (identifier-continue-ahead-p input2))) ; [SC7]
+                   (identifier-continue-ahead-p ver input2))) ; [SC7]
         (mv (reserrf
              (list :identifier-character-after-literal-with-radix-prefix
                    (abnf::tree->string lit-tree)))
@@ -2435,14 +2463,15 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lex-suffix-no-underscore ((input nat-listp))
+(define lex-suffix-no-underscore ((ver unicode::versionp)
+                                  (input nat-listp))
   :returns (mv (tree abnf::tree-resultp)
                (rest-input nat-listp))
   :short "Lex a @('suffix-no-underscore')."
-  (b* (((mv tree1 input1) (lex-identifier-start input))
+  (b* (((mv tree1 input1) (lex-identifier-start ver input))
        ((when (reserrp tree1))
         (mv (reserrf-push tree1) (nat-list-fix input)))
-       ((mv trees2 input2) (lex-*-identifier-continue input1)))
+       ((mv trees2 input2) (lex-*-identifier-continue ver input1)))
     (mv (abnf::make-tree-nonleaf
          :rulename? (abnf::rulename "suffix-no-underscore")
          :branches (list (list tree1) trees2))
@@ -2499,7 +2528,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lex-float-literal ((input nat-listp))
+(define lex-float-literal ((ver unicode::versionp) (input nat-listp))
   :returns (mv (tree abnf::tree-resultp)
                (rest-input nat-listp))
   :short "Lex a @('float-literal')."
@@ -2542,7 +2571,7 @@
              ((when (reserrp tree-exp)) ; [SC7]
               (mv (reserrf-push tree-exp) input))
              ((mv tree-suffix input3)
-              (lex-option-suffix-no-underscore input2)))
+              (lex-option-suffix-no-underscore ver input2)))
           (mv (abnf::make-tree-nonleaf
                :rulename? (abnf::rulename "float-literal")
                :branches (list (list tree-int)
@@ -2552,7 +2581,7 @@
                                (list tree-exp)
                                (list tree-suffix)))
               input3)))
-       ((unless (number-period-ahead-p input1)) ; [SC14]
+       ((unless (number-period-ahead-p ver input1)) ; [SC14]
         (mv (reserrf (list :not-a-float-literal
                            (abnf::tree->string tree-int)))
             input))
@@ -2570,7 +2599,7 @@
              ((when (reserrp tree-exp)) ; [SC7]
               (mv (reserrf-push tree-exp) input))
              ((mv tree-suffix input5)
-              (lex-option-suffix-no-underscore input4)))
+              (lex-option-suffix-no-underscore ver input4)))
           (mv (abnf::make-tree-nonleaf
                :rulename? (abnf::rulename "float-literal")
                :branches (list (list tree-int)
@@ -2581,7 +2610,7 @@
                                (list tree-exp)
                                (list tree-suffix)))
               input5)))
-       ((mv tree-suffix input4) (lex-option-suffix-no-e input3)))
+       ((mv tree-suffix input4) (lex-option-suffix-no-e ver input3)))
     (mv (abnf::make-tree-nonleaf
          :rulename? (abnf::rulename "float-literal")
          :branches (list (list tree-int)
@@ -2641,7 +2670,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define float-literal-ahead-p ((input nat-listp))
+(define float-literal-ahead-p ((ver unicode::versionp) (input nat-listp))
   :returns (yes/no booleanp)
   :short "Check if the number literal that starts the input
           is a float literal rather than an integer literal."
@@ -2662,7 +2691,7 @@
   (b* (((mv tree input1) (lex-dec-literal input))
        ((when (reserrp tree)) nil))
     (or (exponent-letter-ahead-p input1)
-        (number-period-ahead-p input1))))
+        (number-period-ahead-p ver input1))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;
@@ -2741,11 +2770,11 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lex-suffix ((input nat-listp))
+(define lex-suffix ((ver unicode::versionp) (input nat-listp))
   :returns (mv (tree abnf::tree-resultp)
                (rest-input nat-listp))
   :short "Lex a @('suffix')."
-  (b* (((mv tree1 input1) (lex-identifier-or-keyword input))
+  (b* (((mv tree1 input1) (lex-identifier-or-keyword ver input))
        ((when (reserrp tree1))
         (mv (reserrf-push tree1) (nat-list-fix input))))
     (mv (abnf::make-tree-nonleaf
@@ -3928,7 +3957,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lex-char-literal ((input nat-listp))
+(define lex-char-literal ((ver unicode::versionp) (input nat-listp))
   :returns (mv (tree abnf::tree-resultp)
                (rest-input nat-listp))
   :short "Lex a @('char-literal')."
@@ -3941,7 +3970,7 @@
        ((mv tree3 input3) (abnf::parse-ichars "'" input2))
        ((when (reserrp tree3))
         (mv (reserrf-push tree3) (nat-list-fix input)))
-       ((mv tree4 input4) (lex-option-suffix input3)))
+       ((mv tree4 input4) (lex-option-suffix ver input3)))
     (mv (abnf::make-tree-nonleaf
          :rulename? (abnf::rulename "char-literal")
          :branches (list (list tree1) (list tree2) (list tree3) (list tree4)))
@@ -3995,7 +4024,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define lex-byte-literal ((input nat-listp))
+(define lex-byte-literal ((ver unicode::versionp) (input nat-listp))
   :returns (mv (tree abnf::tree-resultp)
                (rest-input nat-listp))
   :short "Lex a @('byte-literal')."
@@ -4008,7 +4037,7 @@
        ((mv tree3 input3) (abnf::parse-ichars "'" input2))
        ((when (reserrp tree3))
         (mv (reserrf-push tree3) (nat-list-fix input)))
-       ((mv tree4 input4) (lex-option-suffix input3)))
+       ((mv tree4 input4) (lex-option-suffix ver input3)))
     (mv (abnf::make-tree-nonleaf
          :rulename? (abnf::rulename "byte-literal")
          :branches (list (list tree1) (list tree2) (list tree3) (list tree4)))
@@ -4065,7 +4094,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define lex-string-literal ((input nat-listp))
+(define lex-string-literal ((ver unicode::versionp) (input nat-listp))
   :returns (mv (tree abnf::tree-resultp)
                (rest-input nat-listp))
   :short "Lex a @('string-literal')."
@@ -4076,7 +4105,7 @@
        ((mv tree3 input3) (lex-dquote input2))
        ((when (reserrp tree3))
         (mv (reserrf-push tree3) (nat-list-fix input)))
-       ((mv tree4 input4) (lex-option-suffix input3)))
+       ((mv tree4 input4) (lex-option-suffix ver input3)))
     (mv (abnf::make-tree-nonleaf
          :rulename? (abnf::rulename "string-literal")
          :branches (list (list tree1) trees2 (list tree3) (list tree4)))
@@ -4128,7 +4157,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define lex-byte-string-literal ((input nat-listp))
+(define lex-byte-string-literal ((ver unicode::versionp) (input nat-listp))
   :returns (mv (tree abnf::tree-resultp)
                (rest-input nat-listp))
   :short "Lex a @('byte-string-literal')."
@@ -4142,7 +4171,7 @@
        ((mv tree4 input4) (lex-dquote input3))
        ((when (reserrp tree4))
         (mv (reserrf-push tree4) (nat-list-fix input)))
-       ((mv tree5 input5) (lex-option-suffix input4)))
+       ((mv tree5 input5) (lex-option-suffix ver input4)))
     (mv (abnf::make-tree-nonleaf
          :rulename? (abnf::rulename "byte-string-literal")
          :branches (list (list tree1) (list tree2) trees3
@@ -4198,7 +4227,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define lex-c-string-literal ((input nat-listp))
+(define lex-c-string-literal ((ver unicode::versionp) (input nat-listp))
   :returns (mv (tree abnf::tree-resultp)
                (rest-input nat-listp))
   :short "Lex a @('c-string-literal')."
@@ -4212,7 +4241,7 @@
        ((mv tree4 input4) (lex-dquote input3))
        ((when (reserrp tree4))
         (mv (reserrf-push tree4) (nat-list-fix input)))
-       ((mv tree5 input5) (lex-option-suffix input4)))
+       ((mv tree5 input5) (lex-option-suffix ver input4)))
     (mv (abnf::make-tree-nonleaf
          :rulename? (abnf::rulename "c-string-literal")
          :branches (list (list tree1) (list tree2) trees3
@@ -4513,7 +4542,10 @@
      and @('raw-c-string-literal')
      consists of a prefix, a content, and an optional suffix.
      The number of @('#') before the opening double quote
-     is counted up front, and must not exceed 255 [SC10]."))
+     is counted up front, and must not exceed 255 [SC10].
+     Because of the suffix,
+     the generated function takes a version of Unicode
+     as its first argument."))
 
   (defmacro def-lex-raw-literal (fn-name rule prefix content-fn)
     (b* ((len<=-thm (acl2::packn-pos (list 'len-of- fn-name '-<=) fn-name))
@@ -4526,7 +4558,7 @@
          (content-term-thm (acl2::packn-pos (list 'tree-terminatedp-of-
                                                   content-fn)
                                             fn-name)))
-      `(define ,fn-name ((input nat-listp))
+      `(define ,fn-name ((ver unicode::versionp) (input nat-listp))
          :returns (mv (tree abnf::tree-resultp)
                       (rest-input nat-listp))
          :short ,(acl2::concatenate 'acl2::string "Lex a @('" rule "').")
@@ -4540,7 +4572,7 @@
               ((mv tree2 input2) (,content-fn n n input1))
               ((when (reserrp tree2))
                (mv (reserrf-push tree2) (nat-list-fix input)))
-              ((mv tree3 input3) (lex-option-suffix input2)))
+              ((mv tree3 input3) (lex-option-suffix ver input2)))
            (mv (abnf::make-tree-nonleaf
                 :rulename? (abnf::rulename ,rule)
                 :branches (list (list tree1) (list tree2) (list tree3)))
@@ -6067,7 +6099,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lex-token ((input nat-listp))
+(define lex-token ((ver unicode::versionp) (input nat-listp))
   :returns (mv (tree abnf::tree-resultp)
                (rest-input nat-listp))
   :short "Lex a @('token')."
@@ -6146,7 +6178,7 @@
         (mv (reserrf-push nat?) input))
        (nat (lnfix nat?))
        ((when (eql nat #x27)) ; '
-        (b* (((mv char-tree input1) (lex-char-literal input))
+        (b* (((mv char-tree input1) (lex-char-literal ver input))
              ((when (not (reserrp char-tree)))
               (if (prefixp (list #x5f) input1) ; _ [SC11]
                   (mv (reserrf (list :underscore-literal-suffix
@@ -6156,7 +6188,7 @@
                      :rulename? (abnf::rulename "token")
                      :branches (list (list char-tree)))
                     input1)))
-             ((mv tree input1) (lex-lifetime-token input))
+             ((mv tree input1) (lex-lifetime-token ver input))
              ((when (reserrp tree)) (mv (reserrf-push char-tree) input))
              (string (abnf::tree->string tree))
              ((when (prefixp (list #x27) input1)) ; ' [SC12]
@@ -6170,7 +6202,7 @@
                :branches (list (list tree)))
               input1)))
        ((when (eql nat #x22)) ; "
-        (b* (((mv tree input1) (lex-string-literal input))
+        (b* (((mv tree input1) (lex-string-literal ver input))
              ((when (reserrp tree)) (mv (reserrf-push tree) input))
              ((when (prefixp (list #x5f) input1)) ; _ [SC11]
               (mv (reserrf (list :underscore-literal-suffix
@@ -6182,20 +6214,20 @@
               input1)))
        ((mv tree input1)
         (cond ((prefixp (list #x62 #x27) input) ; b'
-               (lex-byte-literal input))
+               (lex-byte-literal ver input))
               ((prefixp (list #x62 #x22) input) ; b"
-               (lex-byte-string-literal input))
+               (lex-byte-string-literal ver input))
               ((or (prefixp (list #x62 #x72 #x22) input) ; br"
                    (prefixp (list #x62 #x72 #x23) input)) ; br#
-               (lex-raw-byte-string-literal input))
+               (lex-raw-byte-string-literal ver input))
               ((prefixp (list #x63 #x22) input) ; c"
-               (lex-c-string-literal input))
+               (lex-c-string-literal ver input))
               ((or (prefixp (list #x63 #x72 #x22) input) ; cr"
                    (prefixp (list #x63 #x72 #x23) input)) ; cr#
-               (lex-raw-c-string-literal input))
+               (lex-raw-c-string-literal ver input))
               ((or (prefixp (list #x72 #x22) input) ; r"
                    (prefixp (list #x72 #x23) input)) ; r#
-               (lex-raw-string-literal input))
+               (lex-raw-string-literal ver input))
               (t (mv (reserrf :no-prefixed-literal) input))))
        ((when (and (not (reserrp tree))
                    (prefixp (list #x5f) input1))) ; _ [SC11]
@@ -6208,22 +6240,22 @@
              :branches (list (list tree)))
             input1))
        ((when (prefixp (list #x72 #x23) input)) ; r#
-        (b* (((mv tree input1) (lex-raw-identifier input))
+        (b* (((mv tree input1) (lex-raw-identifier ver input))
              ((when (not (reserrp tree)))
               (mv (abnf::make-tree-nonleaf
                    :rulename? (abnf::rulename "token")
                    :branches (list (list tree)))
                   input1)))
-          (lex-token-identifier-or-keyword input)))
+          (lex-token-identifier-or-keyword ver input)))
        ((when (<= #x80 nat)) ; non-ASCII: an identifier or keyword, if a token
-        (lex-token-identifier-or-keyword input))
+        (lex-token-identifier-or-keyword ver input))
        ((when (or (and (<= #x41 nat) (<= nat #x5a)) ; letter
                   (and (<= #x61 nat) (<= nat #x7a))
                   (eql nat #x5f))) ; underscore
-        (b* (((mv id-tree &) (lex-identifier-or-keyword input))
+        (b* (((mv id-tree &) (lex-identifier-or-keyword ver input))
              ((when (not (reserrp id-tree)))
               ;; identifier or keyword, unless a reserved prefix [SC8]
-              (lex-token-identifier-or-keyword input))
+              (lex-token-identifier-or-keyword ver input))
              ;; lone underscore: punctuation, unless a reserved prefix [SC8]
              ((mv tree input1) (lex-punctuation input))
              ((when (reserrp tree)) (mv (reserrf-push tree) input))
@@ -6236,9 +6268,9 @@
                :branches (list (list tree)))
               input1)))
        ((when (and (<= #x30 nat) (<= nat #x39))) ; digit
-        (b* (((mv tree input1) (if (float-literal-ahead-p input)
-                                   (lex-float-literal input)
-                                 (lex-integer-literal input)))
+        (b* (((mv tree input1) (if (float-literal-ahead-p ver input)
+                                   (lex-float-literal ver input)
+                                 (lex-integer-literal ver input)))
              ((when (reserrp tree)) (mv (reserrf-push tree) input)))
           (mv (abnf::make-tree-nonleaf
                :rulename? (abnf::rulename "token")
@@ -6260,12 +6292,13 @@
          :branches (list (list tree)))
         input1))
   :prepwork
-  ((define lex-token-identifier-or-keyword ((input nat-listp))
+  ((define lex-token-identifier-or-keyword ((ver unicode::versionp)
+                                            (input nat-listp))
      :returns (mv (tree abnf::tree-resultp)
                   (rest-input nat-listp))
      :parents nil
      (b* ((input (nat-list-fix input))
-          ((mv tree input1) (lex-identifier-or-keyword input))
+          ((mv tree input1) (lex-identifier-or-keyword ver input))
           ((when (reserrp tree)) (mv (reserrf-push tree) input))
           ((when (or (prefixp (list #x23) input1) ; # [SC8]
                      (prefixp (list #x27) input1) ; ' [SC8]
@@ -6378,7 +6411,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lex-lexeme ((input nat-listp))
+(define lex-lexeme ((ver unicode::versionp) (input nat-listp))
   :returns (mv (tree abnf::tree-resultp)
                (rest-input nat-listp))
   :short "Lex a @('lexeme')."
@@ -6405,7 +6438,7 @@
                :rulename? (abnf::rulename "lexeme")
                :branches (list (list tree)))
               input1)))
-       ((mv tree input1) (lex-token input))
+       ((mv tree input1) (lex-token ver input))
        ((when (reserrp tree)) (mv (reserrf-push tree) input)))
     (mv (abnf::make-tree-nonleaf
          :rulename? (abnf::rulename "lexeme")
@@ -6461,11 +6494,12 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (def-lex-repetition lex-*-lexeme
-  lex-lexeme "lexeme" "*lexeme")
+  lex-lexeme "lexeme" "*lexeme"
+  :ver t)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lexemize-rust ((input nat-listp))
+(define lexemize-rust ((ver unicode::versionp) (input nat-listp))
   :returns (trees abnf::tree-list-resultp)
   :short "Lex the input into a list of lexeme CSTs."
   :long
@@ -6491,7 +6525,7 @@
      a raw identifier or a raw lifetime that has an excluded name [SC5],
      and, in edition 2024, one with a reserved guard [SC15]
      (see @(tsee lexing-in-edition-okp))."))
-  (b* (((mv trees rest-input) (lex-*-lexeme input))
+  (b* (((mv trees rest-input) (lex-*-lexeme ver input))
        ((when (consp rest-input))
         (reserrf (list :cannot-lex-rest-of-input rest-input))))
     trees)
@@ -6517,7 +6551,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lexemize-rust-from-string ((string stringp))
+(define lexemize-rust-from-string ((ver unicode::versionp) (string stringp))
   :returns (trees abnf::tree-list-resultp)
   :short "Lex an ACL2 string into a list of lexeme CSTs."
   :long
@@ -6531,4 +6565,4 @@
      on code points.
      The code points of a source file are obtained from its bytes
      with the functions of @(see input-format)."))
-  (lexemize-rust (acl2::string=>nats (str-fix string))))
+  (lexemize-rust ver (acl2::string=>nats (str-fix string))))

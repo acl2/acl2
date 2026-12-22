@@ -75,9 +75,9 @@
      the syntax track goes from the bytes of a source file
      to its abstract syntax tree and back
      (see @(see rust$::syntax-for-tools)).
-     Its parser reads Rust as rustc 1.87.0 and 1.100.0 read it,
-     without the syntax of unstable features;
-     its lexer follows rustc 1.87.0, in both versions.
+     Its lexer and its parser read Rust
+     as rustc 1.87.0 and 1.100.0 read it,
+     without the syntax of unstable features.
      The lexer is proved to accept exactly the inputs
      that a declarative specification of lexing allows,
      and to split them into lexemes as the specification does;
