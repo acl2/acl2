@@ -192,3 +192,11 @@
 (test-has-spans "fn q(S { a }: S) { a.await; }"
                 (9 10)    ; the pattern of the field a, in the shorthand
                 (21 26))  ; the keyword await
+
+;   type G = (?Sized) + Sync; type H = (for<'a> Fn(&'a u8)) + Send;
+;   0    5    10   15   20   25   30   35   40   45   50   55   60
+
+(test-has-spans
+ "type G = (?Sized) + Sync; type H = (for<'a> Fn(&'a u8)) + Send;"
+ (10 16)   ; the first bound of G, without its parentheses
+ (36 54))  ; the first bound of H, without its parentheses

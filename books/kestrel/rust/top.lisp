@@ -94,8 +94,7 @@
      our trees, mapped to the shape of the trees of rustc 1.87.0
      and to that of rustc 1.100.0,
      are the trees that each version makes,
-     and on those files the spans that we compute
-     for rustc 1.87.0 are rustc's.
+     and on those files the spans that we compute are rustc's.
      The formalization track formalizes a subset of MIR,
      with an interpreter that runs
      the MIR of an AES-128 implementation extracted from rustc

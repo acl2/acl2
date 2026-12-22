@@ -52,6 +52,7 @@
 (include-book "rustc-abstract-syntax-mapping")
 (include-book "rustc100-abstract-syntax-mapping")
 (include-book "rustc-abstract-syntax-spans")
+(include-book "rustc100-abstract-syntax-spans")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -218,9 +219,9 @@
      in each version, modulo node information.
      With the positions of the tokens of a source unit
      (see @(see token-positions)),
-     the spans of rustc 1.87.0's tree are computed too
-     (see @(see rustc-abstract-syntax-spans)):
-     on those files, every span that we compute
-     is the span that rustc gives,
-     and the spans not yet computed are left out."))
+     the spans of the tree of each version are computed too
+     (see @(see rustc-abstract-syntax-spans)
+     and @(see rustc100-abstract-syntax-spans)):
+     on those files, every span of rustc's tree is computed,
+     and is the span that rustc gives."))
   :order-subtopics t)

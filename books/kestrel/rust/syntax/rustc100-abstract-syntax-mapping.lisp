@@ -84,8 +84,11 @@
       and @('..') in a struct pattern has its span.")
     (xdoc::li
      "A const parameter has its span in its kind.
-      A @('use') tree has no span of its own,
-      but the @('*') of a glob has its span.")
+      A @('use') tree has no span of its own:
+      the kind of a glob or of nested trees gets the span of our tree,
+      which the spans step narrows to the span of @('*')
+      or of the nested trees in braces
+      (see @(see rustc100-abstract-syntax-spans)).")
     (xdoc::li
      "Paths, types, patterns, blocks, and visibilities keep no tokens,
       and an attribute item has a span in place of its tokens.
@@ -673,10 +676,12 @@
        the prefix is the path before @('::'),
        the path of @('{{root}}') alone if there is @('::') without a path,
        and the empty path if there is neither.
-       rustc's tree has no span of its own;
-       the span of the @('*') of a glob
-       and the span of the nested trees in braces
-       are not those of nodes of ours."))
+       rustc's tree has no span of its own:
+       the kind of a glob or of nested trees gets the span of our tree,
+       which the spans step narrows to the span that rustc gives the kind,
+       that of the @('*') of a glob,
+       and that of the nested trees in braces
+       (see @(see rustc100-abstract-syntax-spans))."))
     (b* (((reterr) (irr-rustc100-use-tree)))
       (use-tree-case
        x
@@ -684,7 +689,8 @@
        (b* (((erp prefix) (use-tree-prefix-to-rustc100 x.prefix x.colons)))
          (retok (make-rustc100-use-tree
                  :prefix prefix
-                 :kind (rustc100-use-tree-kind-glob (rustc100-span-none)))))
+                 :kind (rustc100-use-tree-kind-glob
+                        (node-info-to-rustc100 x.info)))))
        :nested
        (b* (((erp prefix) (use-tree-prefix-to-rustc100 x.prefix x.colons))
             ((erp trees) (use-tree-list-to-rustc100 x.trees)))
@@ -692,7 +698,7 @@
                  :prefix prefix
                  :kind (make-rustc100-use-tree-kind-nested
                         :items trees
-                        :span (rustc100-span-none)))))
+                        :span (node-info-to-rustc100 x.info)))))
        :simple
        (b* (((erp path) (simple-path-to-rustc100 x.path))
             ((erp rename) (identifier-or-underscore-option-to-rustc100 x.rename)))
@@ -1068,17 +1074,6 @@
    :some (rustc100-anon-const-option-some
           (make-rustc100-anon-const :value x.value))))
 
-(define type-param-bound-paren-modified-p ((x type-param-boundp))
-  :returns (yes/no booleanp)
-  :short "Check if a type parameter bound is a trait bound in parentheses
-          with @('?') or with @('for')."
-  (type-param-bound-case
-   x
-   :trait-bound (and x.paren
-                     (or x.maybe
-                         (generic-params-option-case x.for-lifetimes :some)))
-   :otherwise nil))
-
 (define rustc100-unparen-first-bound ((bounds rustc100-generic-bound-listp))
   :returns (new-bounds rustc100-generic-bound-listp)
   :short "rustc's bounds with the first one, if it is a trait bound,
@@ -1094,10 +1089,13 @@
      A path in parentheses becomes a trait bound in parentheses,
      but a bound with @('?') or @('for'),
      which the parser reads as a trait object of one bound,
-     becomes that bound, which does not say that it is in parentheses.
+     becomes that bound, which does not say that it is in parentheses
+     (see @(tsee type-param-bound-paren-modified-p)).
      So the first bound of a trait object without @('dyn'),
      if it is in parentheses and has @('?') or @('for'),
-     is not in parentheses in rustc's tree."))
+     is not in parentheses in rustc's tree,
+     and its span is that of what is in the parentheses,
+     which is not a node of ours."))
   (b* ((bounds (rustc100-generic-bound-list-fix bounds))
        ((when (endp bounds)) nil)
        (first (car bounds)))
@@ -1106,6 +1104,7 @@
      :trait (cons (rustc100-generic-bound-trait
                    (change-rustc100-poly-trait-ref
                     first.a0
+                    :span (rustc100-span-none)
                     :parens (rustc100-parens-no)))
                   (cdr bounds))
      :otherwise bounds)))
