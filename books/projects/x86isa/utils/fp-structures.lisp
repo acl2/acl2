@@ -38,6 +38,8 @@
 ; Contributing Author(s):
 ; Alessandro Coglio (www.alessandrocoglio.info)
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (in-package "X86ISA")
 
 (include-book "basic-structs")
@@ -49,14 +51,14 @@
 (local (include-book "centaur/bitops/equal-by-logbitp" :dir :system))
 (local (include-book "arithmetic/top-with-meta" :dir :system))
 
-;; ----------------------------------------------------------------------
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defxdoc+ fp-bitstructs
   :parents (structures)
   :short "Bitstructs related to floating-point operations."
   :default-parent t)
 
-;; ----------------------------------------------------------------------
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defbitstruct fp-statusBits
   :short "The x87 FPU status register."
@@ -89,6 +91,8 @@
    :rule-classes nil))
 
 (in-theory (disable unsigned-byte-p-when-fp-statusbits-p))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defbitstruct mxcsrBits
   :short "The MXCSR Control and Status Register."
@@ -126,5 +130,3 @@
    :rule-classes nil))
 
 (in-theory (disable unsigned-byte-p-when-mxcsrbits-p))
-
-;; ----------------------------------------------------------------------
