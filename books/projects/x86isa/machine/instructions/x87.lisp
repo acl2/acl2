@@ -346,6 +346,9 @@
           :prepwork
           ((local (in-theory (disable unsigned-byte-p signed-byte-p))))
 
+          :guard-hints
+          (("Goal" :in-theory (enable unsigned-byte-p-when-fp-statusbits-p)))
+
           :body
 
           (b* ((p2 (prefixes->seg prefixes))
@@ -403,6 +406,14 @@
                ((when flg) (!!ms-fresh :rme32 proc-mode flg))
                ((when (not (equal (mxcsrBits->reserved mxcsr) 0)))
                 (!!fault-fresh :gp 0 :mxcsr-error mxcsr))
+
+               ;; FXRSTOR ignores the saved ES and B bits. Both are set if
+               ;; any exception flag in FSW bits 5:0 has its mask clear in FCW.
+               ;; See [Intel 1, Sep 2026, Section 8.1.3.3],
+               ;; [AMD 1, Oct 2026, Section 6.2.2] and [AMD 5, Oct 2026, page 24].
+               (unmasked (logand #x3f fp-status (lognot fp-ctrl)))
+               (es (if (equal unmasked 0) 0 1))
+               (fp-status (change-fp-statusBits fp-status :es es :b es))
 
                (x86 (!fp-ctrl fp-ctrl x86))
                (x86 (!fp-status fp-status x86))
