@@ -65,7 +65,7 @@
    (ue bitp)    ;; Underflow
    (pe bitp)    ;; Precision
    (sf bitp)    ;; Stack Fault
-   (es bitp)    ;; Error Summary Status
+   (es bitp)    ;; Exception Summary Status
    (c0 bitp)    ;; Condition Code
    (c1 bitp)    ;; Condition Code
    (c2 bitp)    ;; Condition Code
