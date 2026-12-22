@@ -10,11 +10,19 @@
 """Generate the short inputs of the lexer differential tests.
 
 usage: gen_tests.py OUTDIR [LEXEYWAN]
+       gen_tests.py --identcheck OUTDIR [PREFIX]
 
 Writes OUTDIR/<category>.json, each a list of {"id": "<category>:<i>",
 "text": str}.  Most categories enumerate all the strings up to some
 length over a small alphabet chosen to exercise one area of the lexical
 grammar; the others combine hand-picked pieces.
+
+With --identcheck, writes only the category identcheck, in a directory
+of its own: every Unicode scalar value, alone and after the letter a
+(2,224,128 inputs), as lexeywan's command identcheck checks them.  With
+PREFIX, each text starts with it: lexeywan's comparison with rustc
+takes each input as a whole file, and a prefix of a semicolon and a line
+feed keeps it from the start of the file, as in our probe of rustc.
 
 LEXEYWAN, if given, is the directory of a clone of lexeywan
 (https://github.com/mattheww/lexeywan, at the commit f118ae1), a
@@ -319,12 +327,19 @@ def rust_string_lists(path, names):
     return texts
 
 
-if len(sys.argv) > 2:
-    cats['lexeywan'] = rust_string_lists(
-        os.path.join(sys.argv[2], 'src', 'framework', 'testcases.rs'),
-        ['LONGLIST', 'SHORTLIST', 'XFAIL'])
-
-out = sys.argv[1]
+args = sys.argv[1:]
+if args[0] == '--identcheck':
+    prefix = args[2] if len(args) > 2 else ''
+    cats = {'identcheck': [prefix + t
+                           for cp in range(0x110000) if not 0xD800 <= cp <= 0xDFFF
+                           for t in (chr(cp), 'a' + chr(cp))]}
+    out = args[1]
+else:
+    if len(args) > 1:
+        cats['lexeywan'] = rust_string_lists(
+            os.path.join(args[1], 'src', 'framework', 'testcases.rs'),
+            ['LONGLIST', 'SHORTLIST', 'XFAIL'])
+    out = args[0]
 os.makedirs(out, exist_ok=True)
 total = 0
 for name, texts in cats.items():

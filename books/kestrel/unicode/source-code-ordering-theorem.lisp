@@ -13,6 +13,7 @@
 (include-book "source-code-ordering")
 
 (local (include-book "source-code-ordering-blocks"))
+(local (include-book "source-code-ordering-boundary-neutrals"))
 
 (local (include-book "std/lists/top" :dir :system))
 (local (include-book "arithmetic/top" :dir :system))
@@ -23,11 +24,12 @@
 
 (defxdoc+ isolate-insertion-theorem
   :parents (source-code-ordering)
-  :short "A theorem: under two conditions on a line of source code,
+  :short "Two theorems: under two conditions on a line of source code,
           the Unicode Bidirectional Algorithm,
           after the equivalent isolate insertion,
           displays the characters of the line
-          in the order of the basic ordering."
+          in the order of the basic ordering,
+          each character in the same direction."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -38,14 +40,14 @@
      with each line as a paragraph.
      There are lines for which the two orders differ
      (see @(tsee basic-ordering-with-isolates-differences)).
-     The theorem of this book says that the two orders are the same
+     The first theorem of this book says that the two orders are the same
      for every line that meets two conditions
      (see @(tsee isolate-insertion-conditions-p)):")
    (xdoc::ol
     (xdoc::li
      "No atom of the line has a character
       of the bidirectional class @('B') (Paragraph Separator),
-      a character that rule X9 of the algorithm removes,
+      a character that starts or ends an embedding or an override,
       or an isolate formatting character
       (see @(tsee bidi-plain-code-points-p)).")
     (xdoc::li
@@ -59,32 +61,54 @@
       0 for the order from left to right
       and 1 for the order from right to left."))
    (xdoc::p
+    "An atom may have characters
+     of the class @('BN') (Boundary Neutral),
+     such as U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER,
+     which [UTS #55, Section 5.1.3] allows in identifiers
+     (see @(tsee source-code-security-profile)).
+     Rule X9 of the algorithm removes the characters of that class,
+     and they do not change the levels or the order of display
+     of the other characters (see @(tsee bidi-boundary-neutrals)).")
+   (xdoc::p
     "Rule L1 gives the paragraph embedding level
      to the segment separators (class @('S')), such as the tab,
      to the white space before a segment separator,
      and to the white space at the end of the line.
      The isolate formatting characters do not stop such white space,
-     so the white space at the end of an atom gets that level
-     when only white space follows it in the next atoms
+     and the characters of the class @('BN') are not there
+     when the rule is applied.
+     So the white space at the end of an atom gets that level
+     when only white space and characters of the class @('BN')
+     follow it in the next atoms
      up to a segment separator or to the end of the line.")
    (xdoc::p
-    "The theorem holds for every list of atoms,
+    "The second theorem is about the levels of the characters.
+     For every line that meets the same conditions,
+     each character has in the two displays
+     levels that are both even or both odd, or it has no level in both
+     (see @(tsee source-levels-same-directions-p)).
+     So the character is displayed in the same direction in both,
+     and a character with a mirrored glyph has that glyph
+     in both or in neither [UAX #9, rule L4].
+     The levels themselves differ:
+     in the line with the isolates a character is inside two isolates.")
+   (xdoc::p
+    "The theorems hold for every list of atoms,
      for both atom orders, for the three directions of the paragraph
-     of the line with the isolates, and in each supported version.
-     It is about the order of the characters.
-     It does not say that the two displays give each character
-     a level of the same parity,
-     on which the mirroring of the character depends
-     [UAX #9, rule L4].")
+     of the line with the isolates, and in each supported version.")
    (xdoc::p
     "The two lines of code that [UTS #55] gives as examples
-     meet the conditions, and the seven lines of
+     meet the conditions, and so does a line
+     with U+200D ZERO WIDTH JOINER in an identifier.
+     The seven lines of
      @(tsee basic-ordering-with-isolates-differences) do not
      (see @(tsee isolate-insertion-conditions-of-examples)).
      Three of the seven meet the first condition and not the second,
      and four do not meet the first.
      The conditions are enough and not needed:
-     a line with U+200D ZERO WIDTH JOINER in an identifier
+     a line whose comment has two Hebrew letters in an embedding,
+     which starts with U+202B RIGHT-TO-LEFT EMBEDDING
+     and ends with U+202C POP DIRECTIONAL FORMATTING,
      does not meet the first one, and its two orders are the same."))
   :order-subtopics t
   :default-parent t)
@@ -94,26 +118,32 @@
 (define bidi-plain-code-points-p ((cps code-point-listp) (ver versionp))
   :returns (yes/no booleanp)
   :short "Check that a list of code points has no paragraph separator,
-          no character that rule X9 removes
+          no character that starts or ends an embedding or an override,
           and no isolate formatting character,
           in a version of Unicode."
   :long
   (xdoc::topstring
    (xdoc::p
     "The characters that the list must not have are those
-     of the bidirectional class @('B') (Paragraph Separator),
+     of the bidirectional class @('B') (Paragraph Separator);
      those that rule X9 of the Unicode Bidirectional Algorithm removes
-     (see @(tsee bidi-class-removed-p)):
-     the characters that start or end an embedding or an override,
-     and the class @('BN') (Boundary Neutral),
-     which has U+200C ZERO WIDTH NON-JOINER
-     and U+200D ZERO WIDTH JOINER;
+     (see @(tsee bidi-class-removed-p)),
+     except those of the class @('BN') (Boundary Neutral):
+     they are the characters that start or end
+     an embedding or an override;
      and the isolate formatting characters
-     (see @(tsee bidi-class-isolate-formatting-p))."))
+     (see @(tsee bidi-class-isolate-formatting-p)).")
+   (xdoc::p
+    "The list may have characters of the class @('BN'),
+     which has U+200C ZERO WIDTH NON-JOINER
+     and U+200D ZERO WIDTH JOINER:
+     they do not change the levels or the order of display
+     of the other characters (see @(tsee bidi-boundary-neutrals))."))
   (or (endp cps)
       (b* ((class (code-point-bidi-class (car cps) ver)))
         (and (not (equal (bidi-class-kind class) :paragraph-separator))
-             (not (bidi-class-removed-p class))
+             (or (equal (bidi-class-kind class) :boundary-neutral)
+                 (not (bidi-class-removed-p class)))
              (not (bidi-class-isolate-formatting-p class))
              (bidi-plain-code-points-p (cdr cps) ver))))
   :hooks nil ; done below
@@ -133,18 +163,22 @@
                                    (after booleanp)
                                    (ver versionp))
   :returns (yes/no booleanp)
-  :short "Check that a list of code points has only white space
-          and isolate formatting characters before its first separator,
+  :short "Check that a list of code points has only white space,
+          isolate formatting characters
+          and characters of the class @('BN')
+          before its first separator,
           in a version of Unicode."
   :long
   (xdoc::topstring
    (xdoc::p
     "A separator is a character of the bidirectional class
      @('S') (Segment Separator) or @('B') (Paragraph Separator),
-     and white space is the class @('WS').
+     white space is the class @('WS'),
+     and @('BN') is the class Boundary Neutral.
      When the list has no separator,
      the result is true if every code point of the list
-     is white space or an isolate formatting character
+     is white space, an isolate formatting character
+     or a character of the class @('BN'),
      and the argument @('after') is true.
      That argument says whether the same check succeeds
      on the text that follows the list on its line;
@@ -155,14 +189,20 @@
      and to the isolate formatting characters that come
      before a separator or at the end of the line,
      with only such characters in between [UAX #9, rule L1].
-     So the rule gives that level to a character of those two kinds
-     exactly when this check succeeds on the text after the character."))
+     The rule is applied after rule X9 has removed
+     the characters of the class @('BN') from the text,
+     so the check passes over them.
+     The rule gives that level to a character of those two kinds
+     exactly when this check succeeds on the text after the character,
+     in a text that has no character
+     that starts or ends an embedding or an override."))
   (b* (((when (endp cps)) (and after t))
        (class (code-point-bidi-class (car cps) ver)))
     (cond ((or (equal (bidi-class-kind class) :segment-separator)
                (equal (bidi-class-kind class) :paragraph-separator))
            t)
           ((or (equal (bidi-class-kind class) :white-space)
+               (equal (bidi-class-kind class) :boundary-neutral)
                (bidi-class-isolate-formatting-p class))
            (bidi-white-to-separator-p (cdr cps) after ver))
           (t nil)))
@@ -193,8 +233,10 @@
    (xdoc::p
     "The list is a part of a line,
      and the argument @('after') says whether the text
-     that follows the list on the line has only white space
-     and isolate formatting characters before its first separator
+     that follows the list on the line has only white space,
+     isolate formatting characters
+     and characters of the class @('BN') (Boundary Neutral)
+     before its first separator
      (see @(tsee bidi-white-to-separator-p)).
      Rule L1 of the Unicode Bidirectional Algorithm gives
      the paragraph embedding level to each separator,
@@ -319,7 +361,7 @@
    (xdoc::ol
     (xdoc::li
      "The atom has no paragraph separator,
-      no character that rule X9 removes
+      no character that starts or ends an embedding or an override,
       and no isolate formatting character
       (see @(tsee bidi-plain-code-points-p)).")
     (xdoc::li
@@ -373,7 +415,7 @@
 
 ; The proof of the theorem.
 ;
-; The books of the proof are included locally, each one by the next:
+; The books of the proof:
 ;
 ; - bidi-trailing-classes.lisp: white space and isolate formatting characters
 ;   at the end of an isolating run sequence get the embedding level,
@@ -385,7 +427,8 @@
 ; - bidi-isolated-blocks.lisp: the levels that the algorithm gives
 ;   to a line made of an isolate initiator, blocks and a PDI,
 ;   where a block is an isolate initiator, characters
-;   that the first condition allows, and a PDI.
+;   that rule X9 does not remove and that are not of the class B
+;   nor isolate formatting characters, and a PDI.
 ;   The levels of the characters of a block are
 ;   those of the block as a paragraph of its own,
 ;   plus an even number, before rule L1.
@@ -399,18 +442,153 @@
 ;   of the blocks needs, under a condition on the blocks;
 ;   and two lists without duplicates that have the same elements
 ;   and that order each pair of elements in the same way are equal.
+;   Under the same condition, the level of a character in the line
+;   and its level in its block as a paragraph are both even or both odd.
 ;
-; This book turns the atoms of a line into blocks,
-; and the conditions on the atoms into the condition on the blocks.
+; - bidi-boundary-neutrals.lisp (a book with documentation):
+;   the characters of the class BN do not change the levels
+;   or the order of display of the other characters.
+;
+; - source-code-ordering-boundary-neutrals.lisp: each of the two orders
+;   of a line is the same order of the line without its characters
+;   of the class BN, with each position replaced by the position
+;   of the same character in the line; and the levels of each
+;   of the two displays are those of the line without those characters,
+;   with no level for the characters of the class BN.
+;
+; This book includes locally source-code-ordering-blocks.lisp
+; and source-code-ordering-boundary-neutrals.lisp,
+; which include the other books.
+;
+; This book has two parts.  The first part is about the lines
+; that have no character of the class BN.  It turns the atoms
+; of such a line into blocks, and the conditions on the atoms
+; into the condition on the blocks.  Its conditions are the functions
+; STRICT-PLAIN-P, STRICT-WHITE-P, STRICT-RESET-P and STRICT-CONDITIONS-P,
+; which do not allow the class BN in an atom, and its theorems are
+; BASIC-ORDERING-WITH-ISOLATES-ORDER-WHEN-STRICT-CONDITIONS
+; and BASIC-ORDERING-WITH-ISOLATES-LEVELS-WHEN-STRICT-CONDITIONS.
+; The second part takes the characters of the class BN out of the atoms
+; of any line: the conditions on the line are the strict conditions
+; on the line without them, and the theorems of the first part
+; give the theorems of the book.
+
+;;;;;;;;;;;;;;;;;;;; the conditions for a line without the class BN
+
+(local
+ (define strict-plain-p ((cps code-point-listp) (ver versionp))
+   :returns (yes/no booleanp)
+   (or (endp cps)
+       (b* ((class (code-point-bidi-class (car cps) ver)))
+         (and (not (equal (bidi-class-kind class) :paragraph-separator))
+              (not (bidi-class-removed-p class))
+              (not (bidi-class-isolate-formatting-p class))
+              (strict-plain-p (cdr cps) ver))))
+   :hooks nil ; done below
+
+   ///
+
+   (fty::deffixequiv strict-plain-p
+     :hints (("Goal"
+              :induct (strict-plain-p cps ver)
+              :expand ((strict-plain-p (code-point-list-fix cps) ver))
+              :in-theory (enable strict-plain-p))))))
+
+(local
+ (define strict-white-p ((cps code-point-listp)
+                         (after booleanp)
+                         (ver versionp))
+   :returns (yes/no booleanp)
+   (b* (((when (endp cps)) (and after t))
+        (class (code-point-bidi-class (car cps) ver)))
+     (cond ((or (equal (bidi-class-kind class) :segment-separator)
+                (equal (bidi-class-kind class) :paragraph-separator))
+            t)
+           ((or (equal (bidi-class-kind class) :white-space)
+                (bidi-class-isolate-formatting-p class))
+            (strict-white-p (cdr cps) after ver))
+           (t nil)))
+   :hooks nil ; done below
+
+   ///
+
+   (fty::deffixequiv strict-white-p
+     :hints (("Goal"
+              :induct (strict-white-p cps after ver)
+              :expand ((:free (after)
+                        (strict-white-p (code-point-list-fix cps)
+                                        after
+                                        ver)))
+              :in-theory (enable strict-white-p))))))
+
+(local
+ (define strict-reset-p ((cps code-point-listp)
+                         (after booleanp)
+                         (ver versionp))
+   :returns (yes/no booleanp)
+   (b* (((when (endp cps)) nil)
+        (class (code-point-bidi-class (car cps) ver)))
+     (cond ((or (equal (bidi-class-kind class) :segment-separator)
+                (equal (bidi-class-kind class) :paragraph-separator))
+            t)
+           ((or (equal (bidi-class-kind class) :white-space)
+                (bidi-class-isolate-formatting-p class))
+            (or (strict-white-p (cdr cps) after ver)
+                (strict-reset-p (cdr cps) after ver)))
+           (t (strict-reset-p (cdr cps) after ver))))
+   :hooks nil ; done below
+
+   ///
+
+   (fty::deffixequiv strict-reset-p
+     :hints (("Goal"
+              :induct (strict-reset-p cps after ver)
+              :expand ((:free (after)
+                        (strict-reset-p (code-point-list-fix cps)
+                                        after
+                                        ver)))
+              :in-theory (enable strict-reset-p))))))
+
+(local
+ (define strict-conditions-p ((atoms source-atom-listp)
+                              (order atom-order-p)
+                              (direction paragraph-direction-p)
+                              (ver versionp))
+   :returns (yes/no booleanp)
+   (b* (((when (endp atoms)) t)
+        (cps (source-atom->code-points (car atoms)))
+        (after (strict-white-p (source-atom-list-code-points (cdr atoms))
+                               t
+                               ver))
+        (level (isolate-insertion-paragraph-level direction)))
+     (and (strict-plain-p cps ver)
+          (or (not (strict-reset-p cps after ver))
+              (and (equal (source-atom-paragraph-level (car atoms) order ver)
+                          level)
+                   (equal (atom-order-level order) level)))
+          (strict-conditions-p (cdr atoms) order direction ver)))
+   :hooks nil ; done below
+
+   ///
+
+   (fty::deffixequiv strict-conditions-p
+     :hints (("Goal"
+              :induct (strict-conditions-p atoms order direction ver)
+              :expand ((:free (order direction ver)
+                        (strict-conditions-p (source-atom-list-fix atoms)
+                                             order direction ver))
+                       (:free (order direction ver)
+                        (strict-conditions-p atoms order direction ver)))
+              :in-theory (enable strict-conditions-p))))))
 
 ;;;;;;;;;;;;;;;;;;;; from code points to classes
 
 (defrulel bidi-plain-class-listp-of-classes-of-code-points
   (equal (bidi-plain-class-listp
           (bidi-char-list-classes (code-points-to-bidi-chars cps ver)))
-         (bidi-plain-code-points-p cps ver))
+         (strict-plain-p cps ver))
   :induct (len cps)
-  :enable (len bidi-plain-code-points-p code-points-to-bidi-chars
+  :enable (len strict-plain-p code-points-to-bidi-chars
                bidi-char-list-classes code-point-bidi-char
                bidi-plain-class-p))
 
@@ -418,9 +596,9 @@
   (equal (bidi-trailing-flag
           (bidi-char-list-classes (code-points-to-bidi-chars cps ver))
           after)
-         (bidi-white-to-separator-p cps after ver))
+         (strict-white-p cps after ver))
   :induct (len cps)
-  :enable (len bidi-white-to-separator-p code-points-to-bidi-chars
+  :enable (len strict-white-p code-points-to-bidi-chars
                bidi-char-list-classes code-point-bidi-char
                bidi-trailing-flag))
 
@@ -428,9 +606,9 @@
   (equal (bidi-reset-in-classes-p
           (bidi-char-list-classes (code-points-to-bidi-chars cps ver))
           after)
-         (bidi-reset-by-rule-l1-p cps after ver))
+         (strict-reset-p cps after ver))
   :induct (len cps)
-  :enable (len bidi-reset-by-rule-l1-p code-points-to-bidi-chars
+  :enable (len strict-reset-p code-points-to-bidi-chars
                bidi-char-list-classes code-point-bidi-char
                bidi-reset-in-classes-p))
 
@@ -459,11 +637,11 @@
   :use classes-of-isolates-at-version-fix)
 
 (defrulel unmatched-isolate-initiators-when-plain
-  (implies (bidi-plain-code-points-p cps ver)
+  (implies (strict-plain-p cps ver)
            (equal (unmatched-isolate-initiators cps open ver)
                   (nfix open)))
   :induct (unmatched-isolate-initiators cps open ver)
-  :enable (unmatched-isolate-initiators bidi-plain-code-points-p
+  :enable (unmatched-isolate-initiators strict-plain-p
                                         bidi-class-isolate-formatting-p))
 
 (defrulel code-points-to-bidi-chars-of-append
@@ -489,15 +667,15 @@
 (local
  (defun atoms-plain-p (atoms ver)
    (or (endp atoms)
-       (and (bidi-plain-code-points-p (source-atom->code-points (car atoms))
-                                      ver)
+       (and (strict-plain-p (source-atom->code-points (car atoms))
+                            ver)
             (atoms-plain-p (cdr atoms) ver)))))
 
-(defrulel atoms-plain-p-when-isolate-insertion-conditions-p
-  (implies (isolate-insertion-conditions-p atoms order direction ver)
+(defrulel atoms-plain-p-when-strict-conditions-p
+  (implies (strict-conditions-p atoms order direction ver)
            (atoms-plain-p atoms ver))
   :induct (len atoms)
-  :enable (len isolate-insertion-conditions-p))
+  :enable (len strict-conditions-p))
 
 (defrulel class-of-source-atom-isolate
   (bidi-class-isolate-initiator-p
@@ -637,39 +815,39 @@
         basic-ordering-order-from-of-atoms-right-to-left
         atom-order-p-cases))
 
-(defrulel bidi-white-to-separator-p-of-append
-  (equal (bidi-white-to-separator-p (append x y) after ver)
-         (bidi-white-to-separator-p
+(defrulel strict-white-p-of-append
+  (equal (strict-white-p (append x y) after ver)
+         (strict-white-p
           x
-          (bidi-white-to-separator-p y after ver)
+          (strict-white-p y after ver)
           ver))
   :induct (len x)
-  :enable (len append bidi-white-to-separator-p))
+  :enable (len append strict-white-p))
 
 (defrulel bidi-blocks-trailing-flag-of-atoms-blocks
   (equal (bidi-blocks-trailing-flag (atoms-blocks atoms order ver) flag)
-         (bidi-white-to-separator-p (source-atom-list-code-points atoms)
-                                    flag
-                                    ver))
+         (strict-white-p (source-atom-list-code-points atoms)
+                         flag
+                         ver))
   :induct (len atoms)
   :enable (len bidi-blocks-trailing-flag source-atom-list-code-points
-               bidi-white-to-separator-p))
+               strict-white-p))
 
 (defrulel bidi-blocks-agree-p-of-atoms-blocks
-  (implies (and (isolate-insertion-conditions-p atoms order direction ver)
+  (implies (and (strict-conditions-p atoms order direction ver)
                 (equal rtl (equal (atom-order-kind order) :right-to-left)))
            (bidi-blocks-agree-p (atoms-blocks atoms order ver)
                                 (bidi-line-paragraph-level direction)
                                 rtl
                                 t))
   :induct (len atoms)
-  :enable (len isolate-insertion-conditions-p bidi-blocks-agree-p
+  :enable (len strict-conditions-p bidi-blocks-agree-p
                bidi-line-paragraph-level
                isolate-insertion-paragraph-level
                atom-order-level))
 
 (defruledl basic-ordering-with-isolates-order-lemma
-  (implies (and (isolate-insertion-conditions-p atoms order direction ver)
+  (implies (and (strict-conditions-p atoms order direction ver)
                 (atom-order-p order))
            (equal (basic-ordering-with-isolates-order atoms
                                                       order
@@ -685,31 +863,251 @@
                   (blocks (atoms-blocks atoms order ver))
                   (pdi (code-point-bidi-char #x2069 ver))))
 
+;;;;;;;;;;;;;;;;;;;; the levels
+
+(defrulel basic-ordering-levels-of-atoms
+  (implies (atoms-plain-p atoms ver)
+           (equal (basic-ordering-levels atoms order ver)
+                  (bidi-blocks-levels (atoms-blocks atoms order ver))))
+  :induct (len atoms)
+  :enable (len
+           basic-ordering-levels
+           bidi-blocks-levels
+           bidi-levels
+           bidi-levels-of-chars-when-plain
+           source-atom-paragraph-level))
+
+(defruledl basic-ordering-with-isolates-levels-lemma
+  (implies (and (strict-conditions-p atoms order direction ver)
+                (atom-order-p order))
+           (source-levels-same-directions-p
+            (basic-ordering-with-isolates-levels atoms order direction ver)
+            (basic-ordering-levels atoms order ver)))
+  :enable (basic-ordering-with-isolates-levels
+           basic-ordering-with-isolates-origins
+           bidi-levels)
+  :use (:instance bidi-blocks-levels-of-line
+                  (ai (code-point-bidi-char (atom-order-isolate order) ver))
+                  (blocks (atoms-blocks atoms order ver))
+                  (pdi (code-point-bidi-char #x2069 ver))))
+
 ;;;;;;;;;;;;;;;;;;;; the first condition, for a whole line
 
-(defrulel bidi-plain-code-points-p-of-append
-  (equal (bidi-plain-code-points-p (append x y) ver)
-         (and (bidi-plain-code-points-p x ver)
-              (bidi-plain-code-points-p y ver)))
+(defrulel strict-plain-p-of-append
+  (equal (strict-plain-p (append x y) ver)
+         (and (strict-plain-p x ver)
+              (strict-plain-p y ver)))
   :induct (len x)
-  :enable (len append bidi-plain-code-points-p))
+  :enable (len append strict-plain-p))
 
 (defrulel atoms-plain-p-in-terms-of-code-points
   (equal (atoms-plain-p atoms ver)
-         (bidi-plain-code-points-p (source-atom-list-code-points atoms)
-                                   ver))
+         (strict-plain-p (source-atom-list-code-points atoms)
+                         ver))
   :induct (len atoms)
-  :enable (len source-atom-list-code-points bidi-plain-code-points-p))
+  :enable (len source-atom-list-code-points strict-plain-p))
+
+;;;;;;;;;;;;;;;;;;;; the theorems for a line without the class BN
+
+(defruledl basic-ordering-with-isolates-order-when-strict-conditions
+  (implies (strict-conditions-p atoms order direction ver)
+           (equal (basic-ordering-with-isolates-order atoms
+                                                      order
+                                                      direction
+                                                      ver)
+                  (basic-ordering-order atoms order ver)))
+  :use (:instance basic-ordering-with-isolates-order-lemma
+                  (order (atom-order-fix order))))
+
+(defruledl basic-ordering-with-isolates-levels-when-strict-conditions
+  (implies (strict-conditions-p atoms order direction ver)
+           (source-levels-same-directions-p
+            (basic-ordering-with-isolates-levels atoms order direction ver)
+            (basic-ordering-levels atoms order ver)))
+  :use (:instance basic-ordering-with-isolates-levels-lemma
+                  (order (atom-order-fix order))))
+
+(defruledl strict-plain-p-when-strict-conditions-p
+  (implies (strict-conditions-p atoms order direction ver)
+           (strict-plain-p (source-atom-list-code-points atoms) ver))
+  :use atoms-plain-p-when-strict-conditions-p
+  :disable atoms-plain-p-when-strict-conditions-p)
+
+(defruledl bidi-paragraph-embedding-level-of-line-when-strict-plain-p
+  (implies (strict-plain-p (source-atom-list-code-points atoms) ver)
+           (equal (bidi-paragraph-embedding-level
+                   (code-points-to-bidi-chars
+                    (basic-ordering-with-isolates atoms order ver)
+                    ver)
+                   direction)
+                  (isolate-insertion-paragraph-level direction)))
+  :enable (bidi-paragraph-embedding-level-of-line
+           bidi-line-paragraph-level
+           isolate-insertion-paragraph-level
+           bidi-class-isolate-initiator-p))
+
+;;;;;;;;;;;;;;;;;;;; the characters of the class BN
+
+; The conditions on a line are the strict conditions
+; on the line without its characters of the class BN.
+
+(defrulel strict-plain-p-of-bidi-remove-boundary-neutral-code-points
+  (equal (strict-plain-p (bidi-remove-boundary-neutral-code-points cps ver)
+                         ver)
+         (bidi-plain-code-points-p cps ver))
+  :induct (len cps)
+  :enable (len
+           strict-plain-p
+           bidi-plain-code-points-p
+           bidi-remove-boundary-neutral-code-points
+           bidi-class-isolate-formatting-p
+           bidi-class-isolate-initiator-p))
+
+(defrulel strict-white-p-of-bidi-remove-boundary-neutral-code-points
+  (equal (strict-white-p (bidi-remove-boundary-neutral-code-points cps ver)
+                         after
+                         ver)
+         (bidi-white-to-separator-p cps after ver))
+  :induct (len cps)
+  :enable (len
+           strict-white-p
+           bidi-white-to-separator-p
+           bidi-remove-boundary-neutral-code-points
+           bidi-class-isolate-formatting-p
+           bidi-class-isolate-initiator-p))
+
+(defrulel strict-reset-p-of-bidi-remove-boundary-neutral-code-points
+  (equal (strict-reset-p (bidi-remove-boundary-neutral-code-points cps ver)
+                         after
+                         ver)
+         (bidi-reset-by-rule-l1-p cps after ver))
+  :induct (len cps)
+  :enable (len
+           strict-reset-p
+           bidi-reset-by-rule-l1-p
+           bidi-remove-boundary-neutral-code-points
+           bidi-class-isolate-formatting-p
+           bidi-class-isolate-initiator-p))
+
+(defrulel source-atom-paragraph-level-of-source-atom-without-boundary-neutrals
+  (equal (source-atom-paragraph-level
+          (source-atom-without-boundary-neutrals atom ver)
+          order
+          ver)
+         (source-atom-paragraph-level atom order ver))
+  :enable source-atom-paragraph-level)
+
+(defrulel strict-conditions-p-of-source-atom-list-without-boundary-neutrals
+  (equal (strict-conditions-p
+          (source-atom-list-without-boundary-neutrals atoms ver)
+          order
+          direction
+          ver)
+         (isolate-insertion-conditions-p atoms order direction ver))
+  :induct (len atoms)
+  :enable (len
+           strict-conditions-p
+           isolate-insertion-conditions-p
+           source-atom-list-without-boundary-neutrals))
+
+; The two orders of a line, in terms of the line
+; without its characters of the class BN.
+
+(defruledl basic-ordering-order-and-boundary-neutrals
+  (implies (syntaxp (symbolp atoms))
+           (equal (basic-ordering-order atoms order ver)
+                  (bidi-original-positions
+                   (basic-ordering-order
+                    (source-atom-list-without-boundary-neutrals atoms ver)
+                    order
+                    ver)
+                   (bidi-positions-without-boundary-neutrals
+                    (code-points-to-bidi-chars
+                     (source-atom-list-code-points atoms)
+                     ver)
+                    0))))
+  :use basic-ordering-order-in-terms-of-without-boundary-neutrals)
+
+(defruledl basic-ordering-with-isolates-order-and-boundary-neutrals
+  (implies (syntaxp (symbolp atoms))
+           (equal (basic-ordering-with-isolates-order atoms
+                                                      order
+                                                      direction
+                                                      ver)
+                  (bidi-original-positions
+                   (basic-ordering-with-isolates-order
+                    (source-atom-list-without-boundary-neutrals atoms ver)
+                    order
+                    direction
+                    ver)
+                   (bidi-positions-without-boundary-neutrals
+                    (code-points-to-bidi-chars
+                     (source-atom-list-code-points atoms)
+                     ver)
+                    0))))
+  :use
+  basic-ordering-with-isolates-order-in-terms-of-without-boundary-neutrals)
+
+; The levels of the two displays of a line, in terms of the line
+; without its characters of the class BN.
+
+(defruledl basic-ordering-levels-and-boundary-neutrals
+  (implies (syntaxp (symbolp atoms))
+           (equal (basic-ordering-levels atoms order ver)
+                  (bidi-restore-boundary-neutrals
+                   (code-points-to-bidi-chars
+                    (source-atom-list-code-points atoms)
+                    ver)
+                   (basic-ordering-levels
+                    (source-atom-list-without-boundary-neutrals atoms ver)
+                    order
+                    ver))))
+  :use basic-ordering-levels-in-terms-of-without-boundary-neutrals)
+
+(defruledl basic-ordering-with-isolates-levels-and-boundary-neutrals
+  (implies (syntaxp (symbolp atoms))
+           (equal (basic-ordering-with-isolates-levels atoms
+                                                       order
+                                                       direction
+                                                       ver)
+                  (bidi-restore-boundary-neutrals
+                   (code-points-to-bidi-chars
+                    (source-atom-list-code-points atoms)
+                    ver)
+                   (basic-ordering-with-isolates-levels
+                    (source-atom-list-without-boundary-neutrals atoms ver)
+                    order
+                    direction
+                    ver))))
+  :use
+  basic-ordering-with-isolates-levels-in-terms-of-without-boundary-neutrals)
+
+(local
+ (defun restore-induction (chars levels1 levels2)
+   (cond ((endp chars) (list levels1 levels2))
+         ((equal (bidi-class-kind (bidi-char->class (car chars)))
+                 :boundary-neutral)
+          (restore-induction (cdr chars) levels1 levels2))
+         (t (restore-induction (cdr chars) (cdr levels1) (cdr levels2))))))
+
+(defrulel source-levels-same-directions-p-of-bidi-restore-boundary-neutrals
+  (implies (source-levels-same-directions-p levels1 levels2)
+           (source-levels-same-directions-p
+            (bidi-restore-boundary-neutrals chars levels1)
+            (bidi-restore-boundary-neutrals chars levels2)))
+  :induct (restore-induction chars levels1 levels2)
+  :enable (source-levels-same-directions-p
+           bidi-restore-boundary-neutrals))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defsection isolate-insertion-conditions-theorems
-  :short "The theorem about the equivalent isolate insertion,
-          and two theorems about its conditions."
+  :short "The two theorems about the equivalent isolate insertion,
+          and two theorems about their conditions."
   :long
   (xdoc::topstring
    (xdoc::p
-    "The first theorem is the one of this book:
+    "The first theorem is about the order:
      for a line that meets the conditions
      (see @(tsee isolate-insertion-conditions-p)),
      the order in which the Unicode Bidirectional Algorithm
@@ -718,12 +1116,21 @@
      is the order of the basic ordering
      (see @(tsee basic-ordering-order)).")
    (xdoc::p
-    "The second theorem says that every line that meets the conditions
+    "The second theorem is about the levels:
+     for a line that meets the conditions,
+     the levels of the characters of the line with the isolates inserted
+     (see @(tsee basic-ordering-with-isolates-levels))
+     and their levels in the basic ordering
+     (see @(tsee basic-ordering-levels))
+     give each character the same direction
+     (see @(tsee source-levels-same-directions-p)).")
+   (xdoc::p
+    "The third theorem says that every line that meets the conditions
      meets the first one as a whole:
      the code points of its atoms, one atom after the other,
      have none of the characters that the first condition excludes.")
    (xdoc::p
-    "The third theorem gives the paragraph embedding level
+    "The fourth theorem gives the paragraph embedding level
      of the line with the isolates inserted,
      for every line that meets the first condition
      (see @(tsee isolate-insertion-paragraph-level))."))
@@ -735,15 +1142,26 @@
                                                         direction
                                                         ver)
                     (basic-ordering-order atoms order ver)))
-    :use (:instance basic-ordering-with-isolates-order-lemma
-                    (order (atom-order-fix order))))
+    :enable (basic-ordering-order-and-boundary-neutrals
+             basic-ordering-with-isolates-order-and-boundary-neutrals
+             basic-ordering-with-isolates-order-when-strict-conditions))
+
+  (defrule basic-ordering-with-isolates-levels-when-conditions
+    (implies (isolate-insertion-conditions-p atoms order direction ver)
+             (source-levels-same-directions-p
+              (basic-ordering-with-isolates-levels atoms order direction ver)
+              (basic-ordering-levels atoms order ver)))
+    :enable (basic-ordering-levels-and-boundary-neutrals
+             basic-ordering-with-isolates-levels-and-boundary-neutrals
+             basic-ordering-with-isolates-levels-when-strict-conditions))
 
   (defrule bidi-plain-code-points-p-when-isolate-insertion-conditions-p
     (implies (isolate-insertion-conditions-p atoms order direction ver)
              (bidi-plain-code-points-p (source-atom-list-code-points atoms)
                                        ver))
-    :use atoms-plain-p-when-isolate-insertion-conditions-p
-    :disable atoms-plain-p-when-isolate-insertion-conditions-p)
+    :use (:instance strict-plain-p-when-strict-conditions-p
+                    (atoms (source-atom-list-without-boundary-neutrals atoms
+                                                                       ver))))
 
   (defrule bidi-paragraph-embedding-level-of-basic-ordering-with-isolates
     (implies (bidi-plain-code-points-p (source-atom-list-code-points atoms)
@@ -754,10 +1172,9 @@
                       ver)
                      direction)
                     (isolate-insertion-paragraph-level direction)))
-    :enable (bidi-paragraph-embedding-level-of-line
-             bidi-line-paragraph-level
-             isolate-insertion-paragraph-level
-             bidi-class-isolate-initiator-p)))
+    :use (:instance bidi-paragraph-embedding-level-of-line-when-strict-plain-p
+                    (atoms (source-atom-list-without-boundary-neutrals atoms
+                                                                       ver)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -791,13 +1208,18 @@
      U+001C, which has the class @('B'),
      or characters that start an embedding.")
    (xdoc::p
-    "The last part of the theorem is about a line of one atom,
-     the identifier @('a'), U+200D ZERO WIDTH JOINER, @('b').
-     The line does not meet the first condition:
+    "The last parts of the theorem are about two lines of one atom.
+     The first line is the identifier
+     @('a'), U+200D ZERO WIDTH JOINER, @('b').
      U+200D has the class @('BN') (Boundary Neutral),
-     which rule X9 removes,
-     and so has U+200C ZERO WIDTH NON-JOINER.
-     The two orders of the line are the same."))
+     and so has U+200C ZERO WIDTH NON-JOINER;
+     the line meets the conditions, with the atoms in either order.
+     The second line is a comment:
+     @('a'), U+202B RIGHT-TO-LEFT EMBEDDING, U+05D0, U+05D1,
+     U+202C POP DIRECTIONAL FORMATTING, @('b').
+     It does not meet the first condition,
+     and its two orders are the same:
+     the conditions are enough and not needed."))
 
   (defrulel isolate-insertion-conditions-of-examples-at-version-fix
     (b* ((ver (version-fix ver))
@@ -834,7 +1256,10 @@
           (list (source-atom (append (repeat 61 #x202B)
                                      '(#x202A #x0061 #x0020 #x05D0))
                              other)))
-         (joiner (list (source-atom '(#x0061 #x200D #x0062) other))))
+         (joiner (list (source-atom '(#x0061 #x200D #x0062) other)))
+         (closed-embedding
+          (list (source-atom '(#x0061 #x202B #x05D0 #x05D1 #x202C #x0062)
+                             comment))))
       (and (isolate-insertion-conditions-p first ltr first-strong ver)
            (isolate-insertion-conditions-p first rtl first-strong ver)
            (isolate-insertion-conditions-p second ltr first-strong ver)
@@ -870,18 +1295,20 @@
            (not (bidi-plain-code-points-p
                  (source-atom-list-code-points embeddings)
                  ver))
-           (not (bidi-plain-code-points-p
-                 (source-atom-list-code-points joiner)
-                 ver))
            (equal (bidi-class-kind (code-point-bidi-class #x200C ver))
                   :boundary-neutral)
            (equal (bidi-class-kind (code-point-bidi-class #x200D ver))
                   :boundary-neutral)
-           (equal (basic-ordering-with-isolates-order joiner
+           (isolate-insertion-conditions-p joiner ltr first-strong ver)
+           (isolate-insertion-conditions-p joiner rtl first-strong ver)
+           (not (bidi-plain-code-points-p
+                 (source-atom-list-code-points closed-embedding)
+                 ver))
+           (equal (basic-ordering-with-isolates-order closed-embedding
                                                       ltr
                                                       first-strong
                                                       ver)
-                  (basic-ordering-order joiner ltr ver))))
+                  (basic-ordering-order closed-embedding ltr ver))))
     :rule-classes nil
     :enable version-fix-in-terms-of-version-case)
 
@@ -919,7 +1346,10 @@
           (list (source-atom (append (repeat 61 #x202B)
                                      '(#x202A #x0061 #x0020 #x05D0))
                              other)))
-         (joiner (list (source-atom '(#x0061 #x200D #x0062) other))))
+         (joiner (list (source-atom '(#x0061 #x200D #x0062) other)))
+         (closed-embedding
+          (list (source-atom '(#x0061 #x202B #x05D0 #x05D1 #x202C #x0062)
+                             comment))))
       (and (isolate-insertion-conditions-p first ltr first-strong ver)
            (isolate-insertion-conditions-p first rtl first-strong ver)
            (isolate-insertion-conditions-p second ltr first-strong ver)
@@ -955,17 +1385,19 @@
            (not (bidi-plain-code-points-p
                  (source-atom-list-code-points embeddings)
                  ver))
-           (not (bidi-plain-code-points-p
-                 (source-atom-list-code-points joiner)
-                 ver))
            (equal (bidi-class-kind (code-point-bidi-class #x200C ver))
                   :boundary-neutral)
            (equal (bidi-class-kind (code-point-bidi-class #x200D ver))
                   :boundary-neutral)
-           (equal (basic-ordering-with-isolates-order joiner
+           (isolate-insertion-conditions-p joiner ltr first-strong ver)
+           (isolate-insertion-conditions-p joiner rtl first-strong ver)
+           (not (bidi-plain-code-points-p
+                 (source-atom-list-code-points closed-embedding)
+                 ver))
+           (equal (basic-ordering-with-isolates-order closed-embedding
                                                       ltr
                                                       first-strong
                                                       ver)
-                  (basic-ordering-order joiner ltr ver))))
+                  (basic-ordering-order closed-embedding ltr ver))))
     :rule-classes nil
     :use isolate-insertion-conditions-of-examples-at-version-fix))

@@ -2011,3 +2011,59 @@
   :expand ((bidi-order-of-chars chars direction 0)
            (:free (l) (bidi-plain-final chars l)))
   :use bidi-order-of-chars-when-no-separator-p)
+
+;;;;;;;;;;;;;;;;;;;; the levels of a text that is one paragraph
+
+(defrulel bidi-levels-of-chars-of-nthcdr-of-len
+  (equal (bidi-levels-of-chars (nthcdr (len chars) chars) direction)
+         nil)
+  :enable bidi-levels-of-chars
+  :prep-lemmas
+  ((defrule not-consp-of-nthcdr-of-len
+     (not (consp (nthcdr (len x) x)))
+     :induct (len x)
+     :enable (len nthcdr))))
+
+(defruledl bidi-levels-of-chars-when-no-separator-p
+  (implies (and (no-separator-p chars)
+                (consp chars))
+           (equal (bidi-levels-of-chars chars direction)
+                  (bidi-paragraph-levels
+                   chars
+                   (bidi-paragraph-embedding-level chars direction))))
+  :expand ((bidi-levels-of-chars chars direction)
+           (bidi-levels-of-chars nil direction)))
+
+; The levels of the characters of the line.
+(defruled bidi-levels-of-chars-of-line
+  (implies (and (member-equal (bidi-class-kind (bidi-char->class ai))
+                              '(:left-to-right-isolate :right-to-left-isolate))
+                (bidi-blocks-ok-p blocks)
+                (equal (bidi-class-kind (bidi-char->class pdi))
+                       :pop-directional-isolate))
+           (equal (bidi-levels-of-chars (bidi-line-chars ai blocks pdi)
+                                        direction)
+                  (bidi-line-final
+                   blocks
+                   (bidi-line-outer-level (bidi-line-paragraph-level direction)
+                                          ai)
+                   (bidi-line-paragraph-level direction))))
+  :enable (bidi-paragraph-embedding-level-of-line
+           bidi-paragraph-levels-of-line
+           bidi-class-isolate-initiator-p
+           bidi-levels-of-chars-when-no-separator-p)
+  :disable (bidi-line-final bidi-line-chars bidi-line-paragraph-level))
+
+; The levels of the characters of a text of plain classes.
+(defruled bidi-levels-of-chars-when-plain
+  (implies (bidi-plain-class-listp (bidi-char-list-classes chars))
+           (equal (bidi-levels-of-chars chars direction)
+                  (bidi-plain-final
+                   chars
+                   (bidi-paragraph-embedding-level chars direction))))
+  :enable (bidi-paragraph-levels-when-plain)
+  :disable (bidi-plain-final)
+  :cases ((consp chars))
+  :expand ((bidi-levels-of-chars chars direction)
+           (:free (l) (bidi-plain-final chars l)))
+  :use bidi-levels-of-chars-when-no-separator-p)

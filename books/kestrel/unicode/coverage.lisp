@@ -1050,7 +1050,8 @@
       with the two lines that the specification gives as examples,
       with seven lines for which the insertion
       does not give the basic ordering,
-      and with the proof that it gives the basic ordering
+      and with the proofs that it gives the basic ordering,
+      and each character the same direction,
       for every line that meets two conditions:
       see @(see source-code-ordering)
       and @(see isolate-insertion-theorem)."))

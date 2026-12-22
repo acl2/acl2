@@ -754,6 +754,53 @@
    (basic-ordering-with-isolates-origins atoms ver))
   :hooks (:fix))
 
+;;;;;;;;;;;;;;;;;;;;
+
+(define source-levels-same-directions-p ((levels1 bidi-level-option-listp)
+                                         (levels2 bidi-level-option-listp))
+  :returns (yes/no booleanp)
+  :short "Check that two lists of levels have the same length
+          and give the same direction to each character."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "An even level is a left-to-right level
+     and an odd level is a right-to-left level [UAX #9, BD2 and BD3].
+     A character with a mirrored glyph is displayed with that glyph
+     when its level is odd [UAX #9, rule L4].
+     The levels at each position of the two lists must be
+     both even or both odd, or both absent:
+     a character that rule X9 removes has no level.
+     This is how the levels of @(tsee basic-ordering-levels)
+     and those of @(tsee basic-ordering-with-isolates-levels)
+     are compared."))
+  (cond ((endp levels1) (endp levels2))
+        ((endp levels2) nil)
+        (t (b* ((level1 (acl2::maybe-natp-fix (car levels1)))
+                (level2 (acl2::maybe-natp-fix (car levels2))))
+             (and (if level1
+                      (and level2
+                           (equal (evenp level1) (evenp level2)))
+                    (not level2))
+                  (source-levels-same-directions-p (cdr levels1)
+                                                   (cdr levels2))))))
+  :hooks nil ; done below
+
+  ///
+
+  (fty::deffixequiv source-levels-same-directions-p
+    :hints (("Goal"
+             :induct (source-levels-same-directions-p levels1 levels2)
+             :expand ((:free (levels2)
+                       (source-levels-same-directions-p
+                        (bidi-level-option-list-fix levels1)
+                        levels2))
+                      (:free (levels1)
+                       (source-levels-same-directions-p
+                        levels1
+                        (bidi-level-option-list-fix levels2))))
+             :in-theory (enable source-levels-same-directions-p)))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define basic-ordering-first-example-atoms ()

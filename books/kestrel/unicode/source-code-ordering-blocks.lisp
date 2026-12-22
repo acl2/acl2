@@ -1618,3 +1618,225 @@
                          ai))
                   (rtl (equal (bidi-class-kind (bidi-char->class ai))
                               :right-to-left-isolate))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The levels.
+;
+; The characters of a block have, in the line, the levels
+; that they have when the block is a paragraph of its own,
+; plus an even number, before rule L1.  Rule L1 gives the level
+; of the paragraph to the same characters in both, or to a character
+; of the line that has the level of the paragraph of its block:
+; under the condition BIDI-BLOCKS-AGREE-P the two levels of a character
+; are both even or both odd.
+
+; The levels of the characters of the blocks,
+; each block being a paragraph of its own.
+(define bidi-blocks-levels ((blocks bidi-block-listp))
+  :returns (levels nat-listp)
+  (if (endp blocks)
+      nil
+    (append (bidi-plain-final (cdar blocks)
+                              (bidi-block-paragraph-level (car blocks)))
+            (bidi-blocks-levels (cdr blocks))))
+  :guard-hints (("Goal" :in-theory (enable bidi-block-listp bidi-block-p)))
+  :hooks nil)
+
+; The levels of the characters of the blocks in the line.
+(local
+ (defun blocks-kept (blocks lout pl flag)
+   (if (endp blocks)
+       nil
+     (append (bidi-reset-classes
+              (bidi-char-list-classes (cdar blocks))
+              (bidi-block-resolved lout (car blocks))
+              pl
+              (bidi-blocks-trailing-flag (cdr blocks) flag))
+             (blocks-kept (cdr blocks) lout pl flag)))))
+
+(defrulel source-levels-of-originals-of-append
+  (implies (equal (len levels1) (len origins1))
+           (equal (source-levels-of-originals (append levels1 levels2)
+                                              (append origins1 origins2))
+                  (append (source-levels-of-originals levels1 origins1)
+                          (source-levels-of-originals levels2 origins2))))
+  :induct (source-levels-of-originals levels1 origins1)
+  :enable (source-levels-of-originals len append))
+
+(defruledl source-levels-of-originals-of-source-origins-from-of-len
+  (implies (and (nat-listp levels)
+                (natp position))
+           (equal (source-levels-of-originals
+                   levels
+                   (source-origins-from (len levels) position))
+                  levels))
+  :induct (levels-induction levels position)
+  :enable (source-levels-of-originals len nat-listp)
+  :expand ((:free (n) (source-origins-from n position)))
+  :prep-lemmas
+  ((defun levels-induction (levels position)
+     (if (endp levels)
+         position
+       (levels-induction (cdr levels) (+ 1 position))))))
+
+(defrulel source-levels-of-originals-of-source-origins-from
+  (implies (and (nat-listp levels)
+                (natp position)
+                (equal n (len levels)))
+           (equal (source-levels-of-originals
+                   levels
+                   (source-origins-from n position))
+                  levels))
+  :enable source-levels-of-originals-of-source-origins-from-of-len)
+
+(defrulel source-levels-of-originals-of-bidi-blocks-final
+  (implies (and (natp lout)
+                (natp pl)
+                (natp position))
+           (equal (source-levels-of-originals
+                   (bidi-blocks-final blocks lout pl flag)
+                   (bidi-blocks-origins blocks position))
+                  (blocks-kept blocks lout pl flag)))
+  :induct (bidi-blocks-origins blocks position)
+  :enable (bidi-blocks-final
+           bidi-blocks-origins
+           source-levels-of-originals))
+
+(defrulel source-levels-same-directions-p-of-append
+  (implies (and (source-levels-same-directions-p a1 b1)
+                (source-levels-same-directions-p a2 b2))
+           (source-levels-same-directions-p (append a1 a2)
+                                            (append b1 b2)))
+  :induct (source-levels-same-directions-p a1 b1)
+  :enable (source-levels-same-directions-p append))
+
+(defrulel bidi-trailing-flag-when-flag
+  (implies (bidi-trailing-flag classes flag)
+           (bidi-trailing-flag classes t))
+  :induct (len classes)
+  :enable (len bidi-trailing-flag))
+
+(defrulel bidi-trailing-classes-p-when-bidi-trailing-flag
+  (implies (and (bidi-trailing-flag classes t)
+                (not (bidi-reset-in-classes-p classes flag)))
+           (bidi-trailing-classes-p classes))
+  :induct (len classes)
+  :enable (len
+           bidi-trailing-flag
+           bidi-reset-in-classes-p
+           bidi-trailing-classes-p
+           bidi-trailing-class-p))
+
+; Rule L1 in the line and in the block as a paragraph.
+(defrulel source-levels-same-directions-p-of-bidi-reset-classes
+  (implies (and (natp d)
+                (evenp d)
+                (natp p)
+                (natp pl)
+                (nat-listp levels)
+                (equal (len levels) (len classes))
+                (bidi-trailing-at-level-p classes levels p)
+                (or (not (bidi-reset-in-classes-p classes flag))
+                    (equal p pl)))
+           (source-levels-same-directions-p
+            (bidi-reset-classes classes (nat-list-add levels d) pl flag)
+            (bidi-reset-classes classes levels p t)))
+  :induct (bidi-reset-classes classes levels p t)
+  :enable (bidi-reset-classes
+           bidi-reset-in-classes-p
+           bidi-trailing-at-level-p
+           bidi-trailing-classes-p
+           bidi-trailing-class-p
+           source-levels-same-directions-p
+           nat-list-add
+           nat-listp
+           len))
+
+(defruledl bidi-block-resolved-in-terms-of-paragraph-level
+  (implies (natp lout)
+           (equal (bidi-block-resolved lout block)
+                  (nat-list-add
+                   (bidi-plain-resolved (cdr block)
+                                        (bidi-block-paragraph-level block))
+                   (- (bidi-block-level lout block)
+                      (bidi-block-paragraph-level block)))))
+  :enable bidi-block-resolved
+  :use (block-shift-facts
+        (:instance bidi-plain-resolved-of-+-of-even
+                   (chars (cdr block))
+                   (d (- (bidi-block-level lout block)
+                         (bidi-block-paragraph-level block)))
+                   (level (bidi-block-paragraph-level block)))))
+
+(defrulel source-levels-same-directions-p-of-block
+  (implies (and (natp lout)
+                (natp pl)
+                (or (not (bidi-reset-in-classes-p
+                          (bidi-char-list-classes (cdr block))
+                          flag))
+                    (equal (bidi-block-paragraph-level block) pl)))
+           (source-levels-same-directions-p
+            (bidi-reset-classes (bidi-char-list-classes (cdr block))
+                                (bidi-block-resolved lout block)
+                                pl
+                                flag)
+            (bidi-plain-final (cdr block)
+                              (bidi-block-paragraph-level block))))
+  :enable (bidi-block-resolved-in-terms-of-paragraph-level
+           bidi-plain-final
+           bidi-trailing-at-level-p-of-bidi-plain-resolved)
+  :disable (bidi-reset-in-classes-p
+            source-levels-same-directions-p-of-bidi-reset-classes)
+  :use (block-shift-facts
+        (:instance source-levels-same-directions-p-of-bidi-reset-classes
+                   (classes (bidi-char-list-classes (cdr block)))
+                   (levels (bidi-plain-resolved
+                            (cdr block)
+                            (bidi-block-paragraph-level block)))
+                   (d (- (bidi-block-level lout block)
+                         (bidi-block-paragraph-level block)))
+                   (p (bidi-block-paragraph-level block)))))
+
+(defrulel source-levels-same-directions-p-of-blocks-kept
+  (implies (and (natp lout)
+                (natp pl)
+                (bidi-blocks-agree-p blocks pl rtl flag))
+           (source-levels-same-directions-p (blocks-kept blocks lout pl flag)
+                                            (bidi-blocks-levels blocks)))
+  :induct (len blocks)
+  :enable (len bidi-blocks-agree-p bidi-blocks-levels)
+  :disable (bidi-reset-in-classes-p))
+
+(defrulel true-listp-of-blocks-kept
+  (true-listp (blocks-kept blocks lout pl flag))
+  :rule-classes :type-prescription
+  :induct (len blocks)
+  :enable len)
+
+; The theorem on the levels.
+(defruled bidi-blocks-levels-of-line
+  (b* ((rtl (equal (bidi-class-kind (bidi-char->class ai))
+                   :right-to-left-isolate)))
+    (implies (and (member-equal (bidi-class-kind (bidi-char->class ai))
+                                '(:left-to-right-isolate
+                                  :right-to-left-isolate))
+                  (bidi-blocks-ok-p blocks)
+                  (equal (bidi-class-kind (bidi-char->class pdi))
+                         :pop-directional-isolate)
+                  (bidi-blocks-agree-p blocks
+                                       (bidi-line-paragraph-level direction)
+                                       rtl
+                                       t))
+             (source-levels-same-directions-p
+              (source-levels-of-originals
+               (bidi-levels-of-chars (bidi-line-chars ai blocks pdi)
+                                     direction)
+               (cons nil
+                     (append (bidi-blocks-origins blocks 0)
+                             (list nil))))
+              (bidi-blocks-levels blocks))))
+  :enable (bidi-levels-of-chars-of-line
+           bidi-line-final
+           source-levels-of-originals)
+  :disable (bidi-blocks-agree-p bidi-blocks-origins bidi-reset-in-classes-p))

@@ -88,6 +88,7 @@
 (include-book "bidi-canonical-equivalence")
 (include-book "bidi-canonical-theorem")
 (include-book "bidi-reordering-pairs")
+(include-book "bidi-boundary-neutrals")
 (include-book "mixed-scripts")
 (include-book "confusable-kinds")
 (include-book "bidi-confusable-kinds")
@@ -1381,8 +1382,8 @@
       in @('bidi-rearrangement'), @('bidi-left-to-right'),
       @('bidi-confinement'), @('bidi-guarded-theorem'),
       @('bidi-self-contained'), @('bidi-insertion-theorem'),
-      @('bidi-canonical-equivalence'), @('bidi-canonical-theorem')
-      and @('bidi-reordering-pairs'):
+      @('bidi-canonical-equivalence'), @('bidi-canonical-theorem'),
+      @('bidi-reordering-pairs') and @('bidi-boundary-neutrals'):
       see @(see bidirectional-algorithm).
       @('kestrel/unicode/right-to-left-free')
       for @(tsee right-to-left-free-p),
