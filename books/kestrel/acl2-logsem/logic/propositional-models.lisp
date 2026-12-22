@@ -676,24 +676,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define form-literalp ((form formp))
-  :returns (yes/no booleanp)
-  :short "Check if a formula is a literal,
-          i.e. an atomic formula or the negation of an atomic formula."
-  (form-case form
-             :eq t
-             :not (form-case form.arg :eq)
-             :or nil))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(std::deflist form-literal-listp (x)
-  :guard (form-listp x)
-  :short "Check if all the formulas in a list are literals."
-  (form-literalp x))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 (define form-list-clashes ((forms1 form-listp) (forms2 form-listp))
   :returns (clashes form-listp)
   :short "Atomic formulas in a list whose negations are in another list."
