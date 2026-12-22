@@ -4,6 +4,7 @@
 ; http://opensource.org/licenses/BSD-3-Clause
 
 ; Copyright (C) 2015, Regents of the University of Texas
+; Copyright (C) 2026, Kestrel Technology, LLC
 ; All rights reserved.
 
 ; Redistribution and use in source and binary forms, with or without
@@ -46,7 +47,7 @@
 
 (include-book "xdoc/defxdoc-plus" :dir :system)
 
-;; We do these once, here, to avoid each defbitstruct below doing them locally:
+;; We do these once, here, to avoid each defbitstruct below doing them locally.
 (local (include-book "centaur/bitops/ihsext-basics" :dir :system))
 (local (include-book "centaur/bitops/equal-by-logbitp" :dir :system))
 (local (include-book "arithmetic/top-with-meta" :dir :system))
