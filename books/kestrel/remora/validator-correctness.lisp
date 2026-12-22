@@ -13,6 +13,7 @@
 (include-book "ispace-validator-correctness")
 (include-book "dimension-polynomials-properties")
 (include-book "ispace-equivalence-checker-correctness")
+(include-book "type-validator-correctness")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -25,4 +26,5 @@
     "This is work in progress."))
   :order-subtopics (ispace-validator-correctness
                     dimension-polynomials-properties
-                    ispace-equivalence-checker-correctness))
+                    ispace-equivalence-checker-correctness
+                    type-validator-correctness))

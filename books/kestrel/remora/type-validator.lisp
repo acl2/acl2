@@ -51,14 +51,26 @@
      The resulting type is always array-kinded."))
   (if (type-atom-kindp type)
       (type-scalar type)
-    (type-fix type)))
+    (type-fix type))
+
+  ///
+
+  (defret type-array-kindp-of-type-lift-if-atom
+    (type-array-kindp new-type)
+    :hints (("Goal" :in-theory (enable type-array-kindp)))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
 (std::defprojection type-list-lift-if-atom ((x type-listp))
   :returns (new-types type-listp)
   :short "Lift @(tsee type-lift-if-atom) to lists."
-  (type-lift-if-atom x))
+  (type-lift-if-atom x)
+
+  ///
+
+  (defret type-list-array-kindp-of-type-list-lift-if-atom
+    (type-list-array-kindp new-types)
+    :hints (("Goal" :induct t))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -207,6 +219,25 @@
 
   :verify-guards :after-returns
 
+  :flag-local nil
+
   ///
 
-  (fty::deffixequiv-mutual check-types))
+  (fty::deffixequiv-mutual check-types)
+
+  (defret consp-of-check-type-list
+    (implies (not (reserrp new-types))
+             (equal (consp new-types)
+                    (consp types)))
+    :fn check-type-list
+    :hints (("Goal" :expand (check-type-list types ienv tenv))))
+
+  (defthm-check-types-flag
+    (defthm type-atom-kindp-of-check-type
+      (implies (not (reserrp (check-type type ienv tenv)))
+               (equal (type-atom-kindp (check-type type ienv tenv))
+                      (type-atom-kindp type)))
+      :flag check-type)
+    :skip-others t
+    :hints (("Goal" :expand ((check-type type ienv tenv)
+                             (type-atom-kindp type))))))

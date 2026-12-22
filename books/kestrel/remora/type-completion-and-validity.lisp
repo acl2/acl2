@@ -81,7 +81,9 @@
     "While @(tsee types-compok) says that
      each type in the list can be completed to a valid one,
      this says that the list as a whole can be completed to a valid one.
-     We prove that the two are equivalent."))
+     We prove that the two are equivalent,
+     and thus that a valid completion of the list as a whole
+     also suffices for @(tsee types-compok)."))
   (exists (ctypes)
           (and (types-comp types ctypes)
                (types-ok ivars tvars ctypes)))
@@ -125,4 +127,103 @@
                     (types-compok-sk ivars tvars types)))
     :induct t
     :enable (types-compok types-compok-sk-of-nil types-compok-sk-of-cons)
-    :disable types-compok-sk))
+    :disable types-compok-sk)
+
+  (defruled types-compok-when-types-comp-and-types-ok
+    (implies (and (types-comp types ctypes)
+                  (types-ok ivars tvars ctypes))
+             (types-compok ivars tvars types))
+    :enable (types-compok-to-types-compok-sk
+             type-listp-when-types-comp
+             ispace-var-setp-and-type-var-setp-when-types-ok)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defrule type-compok-inversion
+  :short "Necessary conditions for a type to be completable to a valid one,
+          according to its kind."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "If a type can be completed to a valid one,
+     its component types can be completed to valid ones too,
+     in the contexts extended with the variables that the type binds, if any.
+     Furthermore, a type variable is in the type context,
+     the ispace of an array type is valid,
+     the ispaces of a bracket type are valid,
+     and the element type of a scalar, array, or bracket type is atom-kinded.
+     The other component types have no kind requirements,
+     because the ones that the type validity rules require to be array-kinded
+     can be lifted when they are atom-kinded.")
+   (xdoc::p
+    "This is proved by applying
+     @(tsee type-comp-inversion) and @(tsee type-ok-inversion)
+     to a valid completion of the type.
+     If the completion is derived via the @('lift') rule,
+     its element type is also a valid completion of the type,
+     not derived via the @('lift') rule because it is atom-kinded;
+     so we apply the two inversion theorems to that element type as well.
+     The element type of a scalar, array, or bracket type is atom-kinded
+     because its valid completion is
+     (see @(see type-completion-atom-kind))."))
+  (implies (type-compok ivars tvars type)
+           (type-case
+            type
+            :var (set::in type.var tvars)
+            :base t
+            :scalar (and (type-compok ivars tvars type.elem)
+                         (type-atom-kindp type.elem))
+            :array (and (type-compok ivars tvars type.elem)
+                        (type-atom-kindp type.elem)
+                        (ispace-ok ivars type.ispace))
+            :bracket (and (type-compok ivars tvars type.elem)
+                          (type-atom-kindp type.elem)
+                          (ispaces-ok ivars type.ispaces))
+            :fun (and (type-compok ivars tvars type.in)
+                      (type-compok ivars tvars type.out))
+            :funn (and (types-compok ivars tvars type.in)
+                       (type-compok ivars tvars type.out))
+            :forall (type-compok ivars
+                                 (set::insert type.param tvars)
+                                 type.body)
+            :foralln (type-compok ivars
+                                  (set::union (set::mergesort type.params)
+                                              tvars)
+                                  type.body)
+            :pi (type-compok (set::insert type.param ivars)
+                             tvars
+                             type.body)
+            :pin (type-compok (set::union (set::mergesort type.params)
+                                          ivars)
+                              tvars
+                              type.body)
+            :sigma (type-compok (set::insert type.param ivars)
+                                tvars
+                                type.body)
+            :sigman (type-compok (set::union (set::mergesort type.params)
+                                             ivars)
+                                 tvars
+                                 type.body)))
+  :rule-classes nil
+  :use (type-compok
+        (:instance type-comp-inversion
+                   (ctype (type-compok-witness ivars tvars type)))
+        (:instance type-comp-inversion
+                   (ctype (type-scalar->elem
+                           (type-compok-witness ivars tvars type))))
+        (:instance type-ok-inversion
+                   (type (type-compok-witness ivars tvars type)))
+        (:instance type-ok-inversion
+                   (type (type-scalar->elem
+                          (type-compok-witness ivars tvars type))))
+        (:instance type-atom-kindp-when-type-comp
+                   (ctype (type-scalar->elem
+                           (type-compok-witness ivars tvars type)))))
+  :expand ((type-atom-kindp type)
+           (type-atom-kindp (type-scalar->elem
+                             (type-compok-witness ivars tvars type))))
+  :enable (type-compok-suff
+           type-atom-kindp-when-type-comp
+           types-compok-when-types-comp-and-types-ok
+           types-ok-nil
+           ispace-var-setp-and-type-var-setp-when-type-ok))
