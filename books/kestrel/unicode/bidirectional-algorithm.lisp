@@ -148,6 +148,12 @@
       exactly when the lowest level from the one to the other is even
       (see @(see bidi-reordering-pairs)).")
     (xdoc::li
+     "The characters of the bidirectional class @('BN') (Boundary Neutral),
+      which rule X9 removes, do not change
+      the paragraph embedding level, the levels of the other characters
+      or their order of display
+      (see @(see bidi-boundary-neutrals)).")
+    (xdoc::li
      "Text with no character
       that can make text be displayed from right to left,
       in a paragraph that is not set from right to left,
@@ -243,6 +249,7 @@
                     bidi-displayed-text
                     bidi-rearrangement
                     bidi-reordering-pairs
+                    bidi-boundary-neutrals
                     right-to-left-free
                     bidi-left-to-right
                     bidi-confinement

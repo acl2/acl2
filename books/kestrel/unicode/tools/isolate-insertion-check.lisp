@@ -37,7 +37,7 @@
 ;
 ; - The two descriptions give the same order, and levels of the same
 ;   parity, under wider conditions, which allow in an atom embeddings,
-;   overrides, isolates and characters of the class BN.
+;   overrides and isolates.
 ;   The first condition of the theorem allows none of them.
 ;   The wider conditions are the function
 ;   isolate-insertion-check-candidate-p below.
