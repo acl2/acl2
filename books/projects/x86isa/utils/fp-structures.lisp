@@ -95,8 +95,12 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defbitstruct mxcsrBits
-  :short "The MXCSR Control and Status Register."
-  :long "<p>Source: Intel Manual, Mar 2026, Vol. 1, Section 10.2.3.</p>"
+  :short "The Media eXtension Control and Status Register (MXCSR)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See [Intel 1, Sep 2026, Figure 10-3]
+     and [AMD 1, Oct 2026, Figure 4-2]."))
   ;; From the manual:
   ;;   Bits 16 through 31 of the MXCSR register are reserved and are
   ;;   cleared on a power-up or reset of the processor; attempting to
@@ -119,7 +123,7 @@
    (rc 2bits)         ;; Rounding Control
    (ftz bitp)         ;; Flush to Zero
    (reserved 16bits)  ;; Reserved bits
-   )
+  )
   :msb-first nil
   :inline t)
 
