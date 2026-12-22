@@ -87,7 +87,7 @@
             x86isa::gpr-add-spec-1-alt-def
             x86isa::gpr-add-spec-2-alt-def
             x86isa::gpr-add-spec-4-better ; $inline ; todo: make better rules for the rest
-            ;;x86isa::gpr-add-spec-4-alt-def
+            ;; x86isa::gpr-add-spec-4-alt-def
             x86isa::gpr-add-spec-8-alt-def
 
             ;; x86isa::gpr-sub-spec-1$inline
@@ -97,7 +97,7 @@
             x86isa::gpr-sub-spec-1-alt-def
             x86isa::gpr-sub-spec-2-alt-def
             x86isa::gpr-sub-spec-4-alt-def-better
-            ;;x86isa::gpr-sub-spec-4-alt-def ;; todo: make better versions of all of these, and of more ops
+            ;; x86isa::gpr-sub-spec-4-alt-def ;; todo: make better versions of all of these, and of more ops
             x86isa::gpr-sub-spec-8-alt-def
 
             ;; unsigned multiply
@@ -130,7 +130,7 @@
             mv-nth-2-of-div-spec-64
 
             x86isa::idiv-spec$inline
-            ;;X86ISA::IDIV-SPEC-64 ;need to re-characterize this as something nice
+            ;; x86isa::idiv-spec-64 ;need to re-characterize this as something nice
             x86isa::idiv-spec-64-trim-arg1-axe-all
             mv-nth-0-of-idiv-spec-32 ; more?
             mv-nth-1-of-idiv-spec-32
@@ -172,8 +172,8 @@
             x86isa::sarx-spec-64-alt-def
 
             x86isa::sar-spec$inline
-            ;x86isa::sar-spec-32-nice
-            ;x86isa::sar-spec-64-nice
+            ;; x86isa::sar-spec-32-nice
+            ;; x86isa::sar-spec-64-nice
             x86isa::sar-spec-8-alt-def
             x86isa::sar-spec-16-alt-def
             x86isa::sar-spec-32-alt-def
@@ -218,8 +218,8 @@
     ;; x86isa::disjoint-p-subset-p ;has free vars, somewhat aggressive
     ;; x86isa::subset-p-reflexive  ;strengthen?
     ;; x86isa::disjoint-p-nil-1
-    ;;disjoint-p-cons-1 ;this may require more rules (e.g., (disjointp y z) and (subsetp x y) and (memberp a z) => (not (memberp a x)))
-    ;;not-member-p-when-disjoint-p ;todo: make an alt version
+    ;; disjoint-p-cons-1 ;this may require more rules (e.g., (disjointp y z) and (subsetp x y) and (memberp a z) => (not (memberp a x)))
+    ;; not-member-p-when-disjoint-p ;todo: make an alt version
     ;; x86isa::subset-p-reflexive
     ))
 
@@ -280,12 +280,12 @@
 
     ;; rb-becomes-read ; could uncomment if RB ever shows up ; no need to target mv-nth-1-of-rb, etc. since this rewrites the entire rb
     ;; These just clarify failures to turn RB into READ: ; TODO: Only use when debugging?
-    ;mv-nth-1-of-rb-of-set-rip
-    ;mv-nth-1-of-rb-of-set-rax ; could add more like this
+    ;; mv-nth-1-of-rb-of-set-rip
+    ;; mv-nth-1-of-rb-of-set-rax ; could add more like this
     ;; x86isa::mv-nth-0-of-rb-of-1 ; todo: gen
     ;; x86isa::rb-returns-no-error-app-view ;targets mv-nth-0-of-rb
     ;; x86isa::rb-in-terms-of-nth-and-pos-eric-gen ;rb-in-terms-of-nth-and-pos-eric ;targets mv-nth-1-of-rb ; todo: or do we just always go to read?
-    ;;x86isa::rb-returns-x86-app-view ;targets mv-nth-2-of-rb
+    ;; x86isa::rb-returns-x86-app-view ;targets mv-nth-2-of-rb
 
     ;; Rules about writes:
 
@@ -366,8 +366,8 @@
     ;; read-when-program-at-4-bytes
     ;; read-when-program-at-8-bytes
     read-of-logext
-    ;read-when-equal-of-read ; non-bv, drop?
-    ;read-when-equal-of-read-alt ; non-bv, drop?
+    ;; read-when-equal-of-read ; non-bv, drop?
+    ;; read-when-equal-of-read-alt ; non-bv, drop?
     <-of-constant-and-read ; in case we backchain to < to try to resolve a bvlt
     <-of-read-and-constant ; in case we backchain to < to try to resolve a bvlt
     bvchop-of-read
@@ -511,8 +511,8 @@
     read-when-equal-of-read-and-subregion48p-alt ; needed?
     ;; todo: move these?:
     acl2::bvchop-of-+-becomes-bvplus
-    ;;acl2::bvplus-of-*-arg1
-    ;;acl2::bvplus-of-*-arg2
+    ;; acl2::bvplus-of-*-arg1
+    ;; acl2::bvplus-of-*-arg2
     acl2::bvminus-of-bvplus-tighten-arg2
     acl2::bvminus-of-bvplus-tighten-arg3
     acl2::bvplus-of-+-arg2 ; can we remove special cases for converting args of bvplus?
@@ -530,11 +530,10 @@
     ;; read-of-write-within-same-address  ;todo: uncomment but first simplify the assumptions we give about RSP
     ;; todo: more variants of these:
     ;; todo: uncomment:
-    ;;read-of-write-of-set-flag ; these just make terms nicer (todo: these break proofs -- why?)
-    ;;read-of-write-of-write-of-set-flag
-    ;;read-of-write-of-write-of-write-of-set-flag
-    read-1-of-write-within-new
-    )
+    ;; read-of-write-of-set-flag ; these just make terms nicer (todo: these break proofs -- why?)
+    ;; read-of-write-of-write-of-set-flag
+    ;; read-of-write-of-write-of-write-of-set-flag
+    read-1-of-write-within-new)
   (region-rules)))
 
 ;; For both 32-bit and 64-bit
@@ -654,7 +653,7 @@
     set-undef-of-undef-same
 
     set-undef-of-set-undef
-    ;;            set-undef-of-set-mxcsr
+    ;; set-undef-of-set-mxcsr
     set-undef-of-set-flag
     ;; set-undef-of-myif
     set-undef-of-!rflags         ; why is !rflags showing up?
@@ -747,9 +746,9 @@
 
     acl2::expt2$inline-constant-opener
 
-;;     ;; x86isa::get-flag-set-flag ;covers both cases, with a twist for a 2-bit flag
-;;     ;; x86isa::set-flag-set-flag-same
-;;     ;; x86isa::set-flag-set-flag-different-concrete-indices
+    ;; x86isa::get-flag-set-flag ;covers both cases, with a twist for a 2-bit flag
+    ;; x86isa::set-flag-set-flag-same
+    ;; x86isa::set-flag-set-flag-different-concrete-indices
 
     x86isa::rflagsbits$inline-constant-opener
 
@@ -908,7 +907,7 @@
     !rflags-of-set-flag
     !rflags-of-!rflags
     !rflags-does-nothing
-;;     x86isa::!rflags$inline
+    ;; x86isa::!rflags$inline
 
     ;; For these, we can look inside !rflagsbits->cf, because it is not an argument to !rflags
     getbit-of-!rflagsbits->af
@@ -921,13 +920,13 @@
     getbit-of-!rflagsbits->res2
     getbit-of-!rflagsbits->res3
 
-;;     x86isa::!rflagsbits->ac$inline
-;;     x86isa::!rflagsbits->af$inline
-;;     x86isa::!rflagsbits->cf$inline ;it would be better if these called rflagsbits?
-;;     x86isa::!rflagsbits->of$inline
-;;     x86isa::!rflagsbits->pf$inline
-;;     x86isa::!rflagsbits->sf$inline
-;;     x86isa::!rflagsbits->zf$inline
+    ;; x86isa::!rflagsbits->ac$inline
+    ;; x86isa::!rflagsbits->af$inline
+    ;; x86isa::!rflagsbits->cf$inline ;it would be better if these called rflagsbits?
+    ;; x86isa::!rflagsbits->of$inline
+    ;; x86isa::!rflagsbits->pf$inline
+    ;; x86isa::!rflagsbits->sf$inline
+    ;; x86isa::!rflagsbits->zf$inline
 
     x86isa::unsigned-byte-p-1-of-rflagsbits->res1$inline
     x86isa::unsigned-byte-p-1-of-rflagsbits->cf$inline
@@ -957,9 +956,9 @@
 ;;     x86isa::RFLAGSBITS-rewrite
 ;; ;    x86isa::get-flag-xw
 
-;    x86isa::get-flag-wb-in-app-view
-    ;x86isa::xr-wb
-    ;;x86isa::xr-ms-mv-nth-1-wb ;new  (see also xr-wb-in-app-view)
+    ;; x86isa::get-flag-wb-in-app-view
+    ;; x86isa::xr-wb
+    ;; x86isa::xr-ms-mv-nth-1-wb ;new  (see also xr-wb-in-app-view)
 
     acl2::bfix-when-bitp ; move? or drop if we go to unsigned-byte-p
     x86isa::unsigned-byte-p-of-bfix
@@ -2375,7 +2374,7 @@
             jcc/cmovcc/setcc-spec-rewrite-jnle
 
             ;; State component read-over-write rules:
-;            x86isa::xr-set-flag ;this is the -diff rule
+            ;; x86isa::xr-set-flag ;this is the -diff rule
 
             ;; Flags:
             x86isa::sub-af-spec32-same ; rewrites to 0, so perhaps worth including this rule

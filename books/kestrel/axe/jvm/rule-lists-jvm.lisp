@@ -753,8 +753,8 @@
             jvm::sub-classp
             jvm::sub-class-or-same-classp
             jvm::in-same-packagep
-;jvm::extract-package-name-from-class-name
-;acl2::string-contains-charp
+            ;; jvm::extract-package-name-from-class-name
+            ;; acl2::string-contains-charp
             jvm::field-accessiblep
             jvm::field-is-staticp
             jvm::resolve-class-base-1 jvm::resolve-class-base-2 jvm::resolve-class-unroll
@@ -847,7 +847,7 @@
             jvm::pop-items-off-stack-aux-base
             jvm::pop-items-off-stack-aux-unroll
 
-;jvm::string-has-been-internedp-of-myif ;fri jun 13 21:44:00 2014
+            ;; jvm::string-has-been-internedp-of-myif ;fri jun 13 21:44:00 2014
 
             jvm::make-field-id
             jvm::get-field-ids
@@ -913,24 +913,24 @@
             jvm::lookup-method-for-invokespecial-aux-base-3
             jvm::lookup-method-for-invokespecial-aux-base-4
             jvm::superclassp
-            ;;jvm::classp
+            ;; jvm::classp
             jvm::is-a-classp
             jvm::is-an-interfacep
             jvm::make-one-dim-array-type
             ;; jvm::array-classp
-;jvm::non-array-classp
+            ;; jvm::non-array-classp
             jvm::class-implements-interfacep
             jvm::get-superinterfaces-aux-base
             jvm::get-superinterfaces-aux-opener
             jvm::get-superinterfaces
-;     get-class-of-initialize-2d-array
-;     get-class-field-of-initialize-2d-array
+            ;; get-class-of-initialize-2d-array
+            ;; get-class-field-of-initialize-2d-array
             jvm::intern-table-of-make-state
             equal-of-nil-and-len
             jvm::get-interned-string-of-set-interned-string-same
             jvm::string-has-been-internedp-of-set-interned-string-same
-;jvm::string-has-been-internedp-of-nil
-            ;;jvm::get-interned-string-of-nil
+            ;; jvm::string-has-been-internedp-of-nil
+            ;; jvm::get-interned-string-of-nil
             jvm::get-interned-string-of-empty-intern-table
             equal-nil-s
             jvm::equal-nil-string-to-char-list
@@ -950,23 +950,23 @@
 
             alistp-of-bind
 
-;    jvm::encode-unsigned ;;is a macro!
+            ;; jvm::encode-unsigned ;;is a macro!
             <-of-+-cancel-2-1
 
             s-same-s
             s-diff-s-axe
-;    null-ref
+            ;; null-ref
             equal-of-nil-and-null-ref
             equal-of-null-ref-and-nil
 
-;    atom ;fri dec 24 16:38:27 2010
+            ;; atom ;fri dec 24 16:38:27 2010
             jvm::initialize-static-fields-unroll ;todo: what if we don't do this?  can we handle this with rules?
             jvm::initialize-static-fields-base
             default-value
-;    strip-cars-opener
-;            strip-cars-when-not-consp
-            ;bvand-of-logext
-            ;bvand-of-logext-alt
+            ;; strip-cars-opener
+            ;; strip-cars-when-not-consp
+            ;; bvand-of-logext
+            ;; bvand-of-logext-alt
 
             array-length ; try array-length-of-set-field-both instead?
             ;; rules about get-field:
@@ -991,17 +991,17 @@
             lookup-method-in-classes-of-cons-1 ; in case the list of classes is not constant
             lookup-method-in-classes-of-cons-2 ; in case the list of classes is not constant
 
-            ;;     jvm::in-list-1
-            ;;     jvm::in-list-2
-            ;;     jvm::in-list-base
-;     jvm::method-native
+            ;; jvm::in-list-1
+            ;; jvm::in-list-2
+            ;; jvm::in-list-base
+            ;; jvm::method-native
 
-            ;;maps (why needed?):
+            ;; maps (why needed?):
             g-same-s
             g-diff-s
 
             jvm::lookup-field-unroll
-;    jvm::lookup-field-base-1 ;should never happen (counter hitting zero)
+            ;; jvm::lookup-field-base-1 ;should never happen (counter hitting zero)
             jvm::lookup-field-base-2
             jvm::lookup-field-base-3
             jvm::resolve-field
@@ -1027,17 +1027,17 @@
             jvm::thread-top-frame-of-make-state-of-bind
             jvm::thread-top-frame-of-make-state-of-thread-table ;newer
 
-;     th-rewrite
-;     jvm::make-method-info
-;    jvm::base-class-def
+            ;; th-rewrite
+            ;; jvm::make-method-info
+            ;; jvm::base-class-def
 
-;     jvm::primitive-typep ;mon jun  7 16:28:20 2010
+            ;; jvm::primitive-typep ;mon jun  7 16:28:20 2010
             jvm::primitive-typep-base
             jvm::array-typep-base
-;    jvm::default-value1
-;     jvm::lock-object
-;    jvm::unlock-object
-;     jvm::objectlockable?
+            ;; jvm::default-value1
+            ;; jvm::lock-object
+            ;; jvm::unlock-object
+            ;; jvm::objectlockable?
             jvm::attempt-to-enter-monitor
             jvm::thread-owns-monitorp
             jvm::decrement-mcount
@@ -1053,7 +1053,7 @@
             jvm::stack-of-make-frame
             jvm::method-designator-of-make-frame
             jvm::method-info-of-make-frame
-            ;jvm::method-program ; new
+            ;; jvm::method-program ; new
             ;; todo: rename to frame-method-descriptor, etc.:
             jvm::cur-method-descriptor
             jvm::cur-method-name
@@ -1070,18 +1070,18 @@
             jvm::get-superclasses-aux-opener
             jvm::get-superclasses-aux-base
             jvm::get-superclasses ;class-decl-superclasses ;should we add this to eval-fn?
-;     jvm::method-sync
+            ;; jvm::method-sync
             jvm::method-program-constant-opener ; we keep method-program itself closed because it is used in 'poised' assumptions
             jvm::method-program-of-acons
             jvm::lookup-method
-;     rkeys-of-initialize-2d-array-same
+            ;; rkeys-of-initialize-2d-array-same
             get-static-field-of-set-static-field-same
             get-static-field-of-set-static-field-diff
-;     get-field-contents-of-initialize-2d-array-same
+            ;; get-field-contents-of-initialize-2d-array-same
 
             jvm::step-opener ;open step to expose do-inst (todo: drop this, but we must change step-state-with-pc-and-call-stack-height to call step-always-open...)
 
-;degenerate case?
+            ;; degenerate case?
             get-field-of-nth-new-ad-same-heap
             initialize-one-dim-array-of-myif ; rename -- which arg?
             get-field-of-myif2
@@ -1091,20 +1091,20 @@
             rkeys-of-set-field-both
             rkeys-of-set-fields
 
-;logext-list (where should this go?)
-;     not-logext-list-rewrite ;bozo why this phrasing needed exactly
-;     consp-of-logext-list
-;     logext-list-of-myif-drop-logext-lists-arg1
-;     logext-list-of-myif-drop-logext-lists-arg2
-;     logext-list-of-myif-of-logext-list-arg1
-;     logext-list-of-myif-of-logext-list-arg2
-;     bv-array-write-of-myif-of-logext-list
+            ;; logext-list (where should this go?)
+            ;; not-logext-list-rewrite ;bozo why this phrasing needed exactly
+            ;; consp-of-logext-list
+            ;; logext-list-of-myif-drop-logext-lists-arg1
+            ;; logext-list-of-myif-drop-logext-lists-arg2
+            ;; logext-list-of-myif-of-logext-list-arg1
+            ;; logext-list-of-myif-of-logext-list-arg2
+            ;; bv-array-write-of-myif-of-logext-list
 
-            ;;sets:
+            ;; sets:
             insert-of-myif
             insert-of-myif2
 
-            ;;maps:
+            ;; maps:
             g-of-myif
             g-of-myif2
 
@@ -1132,7 +1132,7 @@
 
             init-ref-in-heap ;trying...
 
-;     get-field-contents-of-initialize-2d-array-sub-array
+            ;; get-field-contents-of-initialize-2d-array-sub-array
 
             fastg-becomes-g
 
@@ -1151,10 +1151,10 @@
             jvm::initialize-locals-aux-unroll
             jvm::initialize-locals-aux-base
 
-            ;;set stuff (probably used for sets of addresses):
+            ;; set stuff (probably used for sets of addresses):
             in-of-insert-irrel
 
-;pretty basic (needed to compare stack heights to decide whether to step?):
+            ;; pretty basic (needed to compare stack heights to decide whether to step?):
             fold-consts-in-+
             <-of-+-cancel-2-2
 
@@ -1163,9 +1163,9 @@
 
             nfix ;okay?
 
-;     len-of-logext-list
+            ;; len-of-logext-list
 
-;     jvm::byte-or-bit-fix-val ;yuck?
+            ;; jvm::byte-or-bit-fix-val ;yuck?
 
             integerp-nth-of-get-field-contents-when-array-refp2
 
@@ -1179,7 +1179,7 @@
             array-contents-okp
 
             len-of-contents-when-array-refp
-            ;;array-length-when-array-refp
+            ;; array-length-when-array-refp
 
             in-of-rkeys-when-array-refp
 
@@ -1189,32 +1189,32 @@
             gen-init-bindings-for-class-unroll
             gen-init-bindings-for-class-base
 
-;     true-listp-of-get-field-contents-of-initialize-2d-array-same-2
+            ;; true-listp-of-get-field-contents-of-initialize-2d-array-same-2
             true-listp-of-get-field-contents
-;    jvm::int-fix
-;     get-field-length-of-initialize-2d-array-same-2
+            ;; jvm::int-fix
+            ;; get-field-length-of-initialize-2d-array-same-2
             array-length-when-a-row-of-a-2d-array
 
-;    get-field-of-initialize-2d-array-irrel
-;     get-class-of-initialize-2d-array-sub-array
+            ;; get-field-of-initialize-2d-array-irrel
+            ;;get-class-of-initialize-2d-array-sub-array
             get-field-reassemble-array-contents
-;get-field-reassemble-array-type ;gross!
+            ;; get-field-reassemble-array-type ;gross!
 
             if-thm ;bozo
 
-            ;;    if-of-non-nil ;slow? wed jan 13 21:22:18 2010
+            ;; if-of-non-nil ;slow? wed jan 13 21:22:18 2010
 
-            ;;    not-<-of-0-when-natp ;loops with defn natp - limit somehow? ;thu may 17 00:02:17 2012
+            ;; not-<-of-0-when-natp ;loops with defn natp - limit somehow? ;thu may 17 00:02:17 2012
 
-;     bvchop-list-of-logext-list
+            ;; bvchop-list-of-logext-list
 
-;     get-field-type-from-array-refp-better ;fixme do we need this?
-;    s-shl-becomes-bvcat-gen-eric
-;     |2d-array-type-lemma| ;fixme do we need this?
+            ;; get-field-type-from-array-refp-better ;fixme do we need this?
+            ;; s-shl-becomes-bvcat-gen-eric
+            ;; |2d-array-type-lemma| ;fixme do we need this?
 
             logtail-of-logext
-;     bv-array-read-of-logext-list
-;     bv-array-write-of-logext-list
+            ;; bv-array-read-of-logext-list
+            ;; bv-array-write-of-logext-list
             bv-array-write-of-logext-around-value-gen
 
             dom
@@ -1243,7 +1243,7 @@
             jvm::get-class-info-of-set-class-info
             jvm::get-class-info-of-set-classes
             jvm::bound-in-class-tablep-of-set-classes
-; jvm::bound-in-class-tablep-of-s
+            ;; jvm::bound-in-class-tablep-of-s
             jvm::bound-in-class-tablep-when-equal-of-get-class-info ;drop?
 
             primitive-array-contents-okp-of-int
