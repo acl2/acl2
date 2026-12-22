@@ -24,24 +24,21 @@
 ; (functions basic-ordering-with-isolates-order
 ; and basic-ordering-with-isolates-levels).
 ;
-; The book ../source-code-ordering-theorem.lisp proves that the two
-; descriptions give the same order of the characters for every line
-; that meets the conditions isolate-insertion-conditions-p.
-; The check counts the lines for which two statements
-; that are not proved hold and fail:
+; The book ../source-code-ordering-theorem.lisp proves that,
+; for every line that meets the conditions isolate-insertion-conditions-p,
+; the two descriptions give the same order of the characters,
+; and give each character levels of the same parity.  The parity
+; of the level is the direction of the character, on which its mirroring
+; depends [UAX #9, rule L4].
 ;
-; - Under the conditions of the theorem, each character has levels
-;   of the same parity in the two descriptions.  The parity of the level
-;   is the direction of the character, on which its mirroring depends
-;   [UAX #9, rule L4].
-;
-; - The two descriptions give the same order, and levels of the same
-;   parity, under wider conditions, which allow in an atom embeddings,
-;   overrides and isolates.
-;   The first condition of the theorem allows none of them.
-;   The wider conditions are the function
-;   isolate-insertion-check-candidate-p below.
-;   They are a candidate for a theorem: nothing is proved about them.
+; The check counts the lines for which a statement that is not proved
+; holds and fails: the two descriptions give the same order, and levels
+; of the same parity, under wider conditions, which allow in an atom
+; embeddings, overrides and isolates.  The first condition of the theorems
+; allows none of them.  The wider conditions are the function
+; isolate-insertion-check-candidate-p below.  They are a candidate
+; for a theorem: nothing is proved about them.
+; The check also evaluates the two theorems on the same lines.
 ;
 ; The lines are made of the eleven characters of *isolate-insertion-check-
 ; alphabet*.  A line has one atom of at most three characters, two atoms
@@ -65,6 +62,7 @@
 ;                            differ.  The theorem says that there is none.
 ;   :conditions-parity       Of those, the cases in which some character
 ;                            has levels of different parities.
+;                            The second theorem says that there is none.
 ;   :candidate               The cases that meet the wider conditions.
 ;   :conditions-only         The cases that meet the conditions of the theorem
 ;                            and not the wider ones.
@@ -201,6 +199,12 @@
 ; that are white space, isolate formatting characters or removed characters.
 ;
 ; - The atom has no paragraph separator.
+; - Rules X1 to X8 give no level above 121 in the atom displayed alone.
+;   In the line the atom is inside two isolates, where its levels are
+;   higher by two or by four, and the algorithm has no level above 125.
+;   The line with 61 embeddings of the theorem
+;   basic-ordering-with-isolates-differences meets the other conditions,
+;   and its two orders differ.
 ; - Each PDI of the atom ends an isolate that starts in the atom.
 ; - If the atom has a segment separator, its level is PL.
 ; - If the end of the atom has white space or an isolate formatting
@@ -209,6 +213,12 @@
 ;   the level of the atom is PL; otherwise that white space
 ;   and those isolate formatting characters are in no embedding
 ;   and in no override of the atom.
+
+(defun isolate-insertion-check-highest (levels)
+  (if (endp levels)
+      0
+    (max (nfix (car levels))
+         (isolate-insertion-check-highest (cdr levels)))))
 
 (defun isolate-insertion-check-candidate-atoms-p (atoms order ver pl)
   (if (endp atoms)
@@ -227,6 +237,7 @@
                        (isolate-insertion-check-line-kinds (cdr atoms)
                                                            ver))))
       (and (not (member-eq :paragraph-separator kinds))
+           (<= (isolate-insertion-check-highest levels) 121)
            (isolate-insertion-check-pdis-matched-p kinds 0)
            (or (not (member-eq :segment-separator kinds))
                (equal p pl))
@@ -554,3 +565,28 @@
         (equal (cdr (assoc-eq :conditions-parity counts)) 0)
         (equal (cdr (assoc-eq :conditions-only counts)) 0)
         (equal (cdr (assoc-eq :candidate-differs counts)) 0))))
+
+; The line with 61 embeddings in an atom, whose two orders differ,
+; does not meet the wider conditions, and the line with 60 does.
+
+(assert-event
+ (b* ((ver (version-v18.0.0))
+      (order (atom-order-left-to-right))
+      (direction (paragraph-direction-first-strong))
+      (line60 (list (make-source-atom
+                     :code-points (append (repeat 60 #x202B)
+                                          '(#x202A #x0061 #x0020 #x05D0))
+                     :kind (source-atom-kind-other))))
+      (line61 (list (make-source-atom
+                     :code-points (append (repeat 61 #x202B)
+                                          '(#x202A #x0061 #x0020 #x05D0))
+                     :kind (source-atom-kind-other)))))
+   (and (isolate-insertion-check-candidate-p line60 order direction ver)
+        (equal (basic-ordering-order line60 order ver)
+               (basic-ordering-with-isolates-order line60 order direction ver))
+        (not (isolate-insertion-check-candidate-p line61 order direction ver))
+        (not (equal (basic-ordering-order line61 order ver)
+                    (basic-ordering-with-isolates-order line61
+                                                        order
+                                                        direction
+                                                        ver))))))

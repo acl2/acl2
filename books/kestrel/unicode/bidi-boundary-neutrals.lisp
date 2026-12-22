@@ -724,7 +724,7 @@
     :disable len-of-bidi-paragraph-levels
     :enable len)
 
-  (defrulel bidi-restore-boundary-neutrals-of-append
+  (defrule bidi-restore-boundary-neutrals-of-append
     (implies (equal (len levels1) (len (bidi-remove-boundary-neutrals chars1)))
              (equal (bidi-restore-boundary-neutrals (append chars1 chars2)
                                                     (append levels1 levels2))

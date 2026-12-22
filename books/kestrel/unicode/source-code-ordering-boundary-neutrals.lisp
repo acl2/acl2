@@ -721,3 +721,183 @@
   :enable (basic-ordering-with-isolates-order
            bidi-display-order-and-boundary-neutrals)
   :disable (keep-origins remap-origins))
+
+;;;;;;;;;;;;;;;;;;;; the levels in the basic ordering
+
+(defrulel len-of-bidi-levels-of-chars-when-bidi-char-listp
+  (implies (bidi-char-listp chars)
+           (equal (len (bidi-levels-of-chars chars direction))
+                  (len chars)))
+  :induct (bidi-levels-of-chars chars direction)
+  :enable ((:induction bidi-levels-of-chars) nfix)
+  :expand ((bidi-levels-of-chars chars direction)
+           (bidi-levels-of-chars nil direction)))
+
+(defrulel len-of-bidi-levels
+  (equal (len (bidi-levels cps direction ver))
+         (len cps))
+  :enable bidi-levels)
+
+(defruledl bidi-levels-and-boundary-neutrals
+  (implies (syntaxp (not (and (consp cps)
+                              (eq (car cps)
+                                  'bidi-remove-boundary-neutral-code-points))))
+           (equal (bidi-levels cps direction ver)
+                  (bidi-restore-boundary-neutrals
+                   (code-points-to-bidi-chars cps ver)
+                   (bidi-levels
+                    (bidi-remove-boundary-neutral-code-points cps ver)
+                    direction
+                    ver))))
+  :use bidi-levels-in-terms-of-bidi-remove-boundary-neutral-code-points)
+
+(defruled basic-ordering-levels-in-terms-of-without-boundary-neutrals
+  (equal (basic-ordering-levels atoms order ver)
+         (bidi-restore-boundary-neutrals
+          (code-points-to-bidi-chars (source-atom-list-code-points atoms)
+                                     ver)
+          (basic-ordering-levels
+           (source-atom-list-without-boundary-neutrals atoms ver)
+           order
+           ver)))
+  :induct (len atoms)
+  :enable (len
+           basic-ordering-levels
+           source-atom-list-code-points
+           bidi-levels-and-boundary-neutrals))
+
+;;;;;;;;;;;;;;;;;;;; the levels of the line with the isolates
+
+; The characters that were in the line.
+(local
+ (defun origin-chars (chars origins)
+   (cond ((endp chars) nil)
+         ((acl2::maybe-natp-fix (car origins))
+          (cons (bidi-char-fix (car chars))
+                (origin-chars (cdr chars) (cdr origins))))
+         (t (origin-chars (cdr chars) (cdr origins))))))
+
+(local
+ (defun levels-induction (chars levels origins)
+   (cond ((endp chars) (list levels origins))
+         ((equal (bidi-class-kind (bidi-char->class (car chars)))
+                 :boundary-neutral)
+          (levels-induction (cdr chars) levels (cdr origins)))
+         (t (levels-induction (cdr chars) (cdr levels) (cdr origins))))))
+
+(defrulel source-levels-of-originals-of-bidi-restore-boundary-neutrals
+  (implies (and (equal (len origins) (len chars))
+                (equal (len levels)
+                       (len (bidi-remove-boundary-neutrals chars))))
+           (equal (source-levels-of-originals
+                   (bidi-restore-boundary-neutrals chars levels)
+                   origins)
+                  (bidi-restore-boundary-neutrals
+                   (origin-chars chars origins)
+                   (source-levels-of-originals levels
+                                               (keep-origins chars origins)))))
+  :induct (levels-induction chars levels origins)
+  :enable (len
+           source-levels-of-originals
+           bidi-restore-boundary-neutrals
+           bidi-remove-boundary-neutrals))
+
+(defrulel source-levels-of-originals-of-remap-origins
+  (implies (source-origin-listp origins)
+           (equal (source-levels-of-originals levels
+                                              (remap-origins origins table))
+                  (source-levels-of-originals levels origins)))
+  :induct (source-levels-of-originals levels origins)
+  :enable source-levels-of-originals)
+
+(defrulel origin-chars-of-append
+  (implies (equal (len origins1) (len chars1))
+           (equal (origin-chars (append chars1 chars2)
+                                (append origins1 origins2))
+                  (append (origin-chars chars1 origins1)
+                          (origin-chars chars2 origins2))))
+  :induct (origin-chars chars1 origins1)
+  :enable (len append))
+
+(defrulel origin-chars-of-pdis
+  (equal (origin-chars (code-points-to-bidi-chars (repeat n #x2069) ver)
+                       (repeat n nil))
+         nil)
+  :induct (repeat n nil)
+  :enable repeat)
+
+(local
+ (defun origins-induction (chars position)
+   (if (endp chars)
+       position
+     (origins-induction (cdr chars) (+ 1 position)))))
+
+(defruledl origin-chars-of-source-origins-from-of-len
+  (implies (natp position)
+           (equal (origin-chars chars
+                                (source-origins-from (len chars) position))
+                  (bidi-char-list-fix chars)))
+  :induct (origins-induction chars position)
+  :enable (len bidi-char-list-fix)
+  :expand ((:free (n) (source-origins-from n position))))
+
+(defrulel origin-chars-of-source-origins-from
+  (implies (and (natp position)
+                (equal n (len chars)))
+           (equal (origin-chars chars (source-origins-from n position))
+                  (bidi-char-list-fix chars)))
+  :enable origin-chars-of-source-origins-from-of-len
+  :disable origin-chars)
+
+(defrulel origin-chars-of-source-atom-list-with-isolates-origins
+  (implies (natp position)
+           (equal (origin-chars
+                   (code-points-to-bidi-chars
+                    (source-atom-list-with-isolates atoms order ver)
+                    ver)
+                   (source-atom-list-with-isolates-origins atoms position ver))
+                  (code-points-to-bidi-chars
+                   (source-atom-list-code-points atoms)
+                   ver)))
+  :induct (source-atom-list-with-isolates-origins atoms position ver)
+  :enable (source-atom-list-with-isolates
+           source-atom-with-isolates
+           source-atom-list-with-isolates-origins
+           source-atom-with-isolates-origins
+           source-atom-list-code-points))
+
+(defrulel origin-chars-of-basic-ordering-with-isolates-origins
+  (equal (origin-chars
+          (code-points-to-bidi-chars
+           (basic-ordering-with-isolates atoms order ver)
+           ver)
+          (basic-ordering-with-isolates-origins atoms ver))
+         (code-points-to-bidi-chars (source-atom-list-code-points atoms)
+                                    ver))
+  :enable (basic-ordering-with-isolates
+           basic-ordering-with-isolates-origins))
+
+(defrulel len-of-basic-ordering-with-isolates
+  (equal (len (basic-ordering-with-isolates atoms order ver))
+         (+ 2 (isolates-length atoms ver)))
+  :enable basic-ordering-with-isolates)
+
+(defrulel len-of-basic-ordering-with-isolates-origins
+  (equal (len (basic-ordering-with-isolates-origins atoms ver))
+         (+ 2 (isolates-length atoms ver)))
+  :enable basic-ordering-with-isolates-origins)
+
+(defruled
+  basic-ordering-with-isolates-levels-in-terms-of-without-boundary-neutrals
+  (equal (basic-ordering-with-isolates-levels atoms order direction ver)
+         (bidi-restore-boundary-neutrals
+          (code-points-to-bidi-chars (source-atom-list-code-points atoms)
+                                     ver)
+          (basic-ordering-with-isolates-levels
+           (source-atom-list-without-boundary-neutrals atoms ver)
+           order
+           direction
+           ver)))
+  :enable (basic-ordering-with-isolates-levels
+           bidi-levels-and-boundary-neutrals)
+  :disable (keep-origins remap-origins origin-chars))

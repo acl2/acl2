@@ -24,11 +24,12 @@
 
 (defxdoc+ isolate-insertion-theorem
   :parents (source-code-ordering)
-  :short "A theorem: under two conditions on a line of source code,
+  :short "Two theorems: under two conditions on a line of source code,
           the Unicode Bidirectional Algorithm,
           after the equivalent isolate insertion,
           displays the characters of the line
-          in the order of the basic ordering."
+          in the order of the basic ordering,
+          each character in the same direction."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -39,7 +40,7 @@
      with each line as a paragraph.
      There are lines for which the two orders differ
      (see @(tsee basic-ordering-with-isolates-differences)).
-     The theorem of this book says that the two orders are the same
+     The first theorem of this book says that the two orders are the same
      for every line that meets two conditions
      (see @(tsee isolate-insertion-conditions-p)):")
    (xdoc::ol
@@ -81,14 +82,20 @@
      follow it in the next atoms
      up to a segment separator or to the end of the line.")
    (xdoc::p
-    "The theorem holds for every list of atoms,
+    "The second theorem is about the levels of the characters.
+     For every line that meets the same conditions,
+     each character has in the two displays
+     levels that are both even or both odd, or it has no level in both
+     (see @(tsee source-levels-same-directions-p)).
+     So the character is displayed in the same direction in both,
+     and a character with a mirrored glyph has that glyph
+     in both or in neither [UAX #9, rule L4].
+     The levels themselves differ:
+     in the line with the isolates a character is inside two isolates.")
+   (xdoc::p
+    "The theorems hold for every list of atoms,
      for both atom orders, for the three directions of the paragraph
-     of the line with the isolates, and in each supported version.
-     It is about the order of the characters.
-     It does not say that the two displays give each character
-     a level of the same parity,
-     on which the mirroring of the character depends
-     [UAX #9, rule L4].")
+     of the line with the isolates, and in each supported version.")
    (xdoc::p
     "The two lines of code that [UTS #55] gives as examples
      meet the conditions, and so does a line
@@ -435,6 +442,8 @@
 ;   of the blocks needs, under a condition on the blocks;
 ;   and two lists without duplicates that have the same elements
 ;   and that order each pair of elements in the same way are equal.
+;   Under the same condition, the level of a character in the line
+;   and its level in its block as a paragraph are both even or both odd.
 ;
 ; - bidi-boundary-neutrals.lisp (a book with documentation):
 ;   the characters of the class BN do not change the levels
@@ -443,7 +452,9 @@
 ; - source-code-ordering-boundary-neutrals.lisp: each of the two orders
 ;   of a line is the same order of the line without its characters
 ;   of the class BN, with each position replaced by the position
-;   of the same character in the line.
+;   of the same character in the line; and the levels of each
+;   of the two displays are those of the line without those characters,
+;   with no level for the characters of the class BN.
 ;
 ; This book includes locally source-code-ordering-blocks.lisp
 ; and source-code-ordering-boundary-neutrals.lisp,
@@ -454,12 +465,13 @@
 ; of such a line into blocks, and the conditions on the atoms
 ; into the condition on the blocks.  Its conditions are the functions
 ; STRICT-PLAIN-P, STRICT-WHITE-P, STRICT-RESET-P and STRICT-CONDITIONS-P,
-; which do not allow the class BN in an atom, and its theorem is
-; BASIC-ORDERING-WITH-ISOLATES-ORDER-WHEN-STRICT-CONDITIONS.
+; which do not allow the class BN in an atom, and its theorems are
+; BASIC-ORDERING-WITH-ISOLATES-ORDER-WHEN-STRICT-CONDITIONS
+; and BASIC-ORDERING-WITH-ISOLATES-LEVELS-WHEN-STRICT-CONDITIONS.
 ; The second part takes the characters of the class BN out of the atoms
 ; of any line: the conditions on the line are the strict conditions
-; on the line without them, and the theorem of the first part
-; gives the theorem of the book.
+; on the line without them, and the theorems of the first part
+; give the theorems of the book.
 
 ;;;;;;;;;;;;;;;;;;;; the conditions for a line without the class BN
 
@@ -851,6 +863,34 @@
                   (blocks (atoms-blocks atoms order ver))
                   (pdi (code-point-bidi-char #x2069 ver))))
 
+;;;;;;;;;;;;;;;;;;;; the levels
+
+(defrulel basic-ordering-levels-of-atoms
+  (implies (atoms-plain-p atoms ver)
+           (equal (basic-ordering-levels atoms order ver)
+                  (bidi-blocks-levels (atoms-blocks atoms order ver))))
+  :induct (len atoms)
+  :enable (len
+           basic-ordering-levels
+           bidi-blocks-levels
+           bidi-levels
+           bidi-levels-of-chars-when-plain
+           source-atom-paragraph-level))
+
+(defruledl basic-ordering-with-isolates-levels-lemma
+  (implies (and (strict-conditions-p atoms order direction ver)
+                (atom-order-p order))
+           (source-levels-same-directions-p
+            (basic-ordering-with-isolates-levels atoms order direction ver)
+            (basic-ordering-levels atoms order ver)))
+  :enable (basic-ordering-with-isolates-levels
+           basic-ordering-with-isolates-origins
+           bidi-levels)
+  :use (:instance bidi-blocks-levels-of-line
+                  (ai (code-point-bidi-char (atom-order-isolate order) ver))
+                  (blocks (atoms-blocks atoms order ver))
+                  (pdi (code-point-bidi-char #x2069 ver))))
+
 ;;;;;;;;;;;;;;;;;;;; the first condition, for a whole line
 
 (defrulel strict-plain-p-of-append
@@ -877,6 +917,14 @@
                                                       ver)
                   (basic-ordering-order atoms order ver)))
   :use (:instance basic-ordering-with-isolates-order-lemma
+                  (order (atom-order-fix order))))
+
+(defruledl basic-ordering-with-isolates-levels-when-strict-conditions
+  (implies (strict-conditions-p atoms order direction ver)
+           (source-levels-same-directions-p
+            (basic-ordering-with-isolates-levels atoms order direction ver)
+            (basic-ordering-levels atoms order ver)))
+  :use (:instance basic-ordering-with-isolates-levels-lemma
                   (order (atom-order-fix order))))
 
 (defruledl strict-plain-p-when-strict-conditions-p
@@ -1000,15 +1048,66 @@
   :use
   basic-ordering-with-isolates-order-in-terms-of-without-boundary-neutrals)
 
+; The levels of the two displays of a line, in terms of the line
+; without its characters of the class BN.
+
+(defruledl basic-ordering-levels-and-boundary-neutrals
+  (implies (syntaxp (symbolp atoms))
+           (equal (basic-ordering-levels atoms order ver)
+                  (bidi-restore-boundary-neutrals
+                   (code-points-to-bidi-chars
+                    (source-atom-list-code-points atoms)
+                    ver)
+                   (basic-ordering-levels
+                    (source-atom-list-without-boundary-neutrals atoms ver)
+                    order
+                    ver))))
+  :use basic-ordering-levels-in-terms-of-without-boundary-neutrals)
+
+(defruledl basic-ordering-with-isolates-levels-and-boundary-neutrals
+  (implies (syntaxp (symbolp atoms))
+           (equal (basic-ordering-with-isolates-levels atoms
+                                                       order
+                                                       direction
+                                                       ver)
+                  (bidi-restore-boundary-neutrals
+                   (code-points-to-bidi-chars
+                    (source-atom-list-code-points atoms)
+                    ver)
+                   (basic-ordering-with-isolates-levels
+                    (source-atom-list-without-boundary-neutrals atoms ver)
+                    order
+                    direction
+                    ver))))
+  :use
+  basic-ordering-with-isolates-levels-in-terms-of-without-boundary-neutrals)
+
+(local
+ (defun restore-induction (chars levels1 levels2)
+   (cond ((endp chars) (list levels1 levels2))
+         ((equal (bidi-class-kind (bidi-char->class (car chars)))
+                 :boundary-neutral)
+          (restore-induction (cdr chars) levels1 levels2))
+         (t (restore-induction (cdr chars) (cdr levels1) (cdr levels2))))))
+
+(defrulel source-levels-same-directions-p-of-bidi-restore-boundary-neutrals
+  (implies (source-levels-same-directions-p levels1 levels2)
+           (source-levels-same-directions-p
+            (bidi-restore-boundary-neutrals chars levels1)
+            (bidi-restore-boundary-neutrals chars levels2)))
+  :induct (restore-induction chars levels1 levels2)
+  :enable (source-levels-same-directions-p
+           bidi-restore-boundary-neutrals))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defsection isolate-insertion-conditions-theorems
-  :short "The theorem about the equivalent isolate insertion,
-          and two theorems about its conditions."
+  :short "The two theorems about the equivalent isolate insertion,
+          and two theorems about their conditions."
   :long
   (xdoc::topstring
    (xdoc::p
-    "The first theorem is the one of this book:
+    "The first theorem is about the order:
      for a line that meets the conditions
      (see @(tsee isolate-insertion-conditions-p)),
      the order in which the Unicode Bidirectional Algorithm
@@ -1017,12 +1116,21 @@
      is the order of the basic ordering
      (see @(tsee basic-ordering-order)).")
    (xdoc::p
-    "The second theorem says that every line that meets the conditions
+    "The second theorem is about the levels:
+     for a line that meets the conditions,
+     the levels of the characters of the line with the isolates inserted
+     (see @(tsee basic-ordering-with-isolates-levels))
+     and their levels in the basic ordering
+     (see @(tsee basic-ordering-levels))
+     give each character the same direction
+     (see @(tsee source-levels-same-directions-p)).")
+   (xdoc::p
+    "The third theorem says that every line that meets the conditions
      meets the first one as a whole:
      the code points of its atoms, one atom after the other,
      have none of the characters that the first condition excludes.")
    (xdoc::p
-    "The third theorem gives the paragraph embedding level
+    "The fourth theorem gives the paragraph embedding level
      of the line with the isolates inserted,
      for every line that meets the first condition
      (see @(tsee isolate-insertion-paragraph-level))."))
@@ -1037,6 +1145,15 @@
     :enable (basic-ordering-order-and-boundary-neutrals
              basic-ordering-with-isolates-order-and-boundary-neutrals
              basic-ordering-with-isolates-order-when-strict-conditions))
+
+  (defrule basic-ordering-with-isolates-levels-when-conditions
+    (implies (isolate-insertion-conditions-p atoms order direction ver)
+             (source-levels-same-directions-p
+              (basic-ordering-with-isolates-levels atoms order direction ver)
+              (basic-ordering-levels atoms order ver)))
+    :enable (basic-ordering-levels-and-boundary-neutrals
+             basic-ordering-with-isolates-levels-and-boundary-neutrals
+             basic-ordering-with-isolates-levels-when-strict-conditions))
 
   (defrule bidi-plain-code-points-p-when-isolate-insertion-conditions-p
     (implies (isolate-insertion-conditions-p atoms order direction ver)
