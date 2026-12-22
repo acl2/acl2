@@ -36,29 +36,32 @@
 ; Cases that the tokenizer rejects ([SC5] for raw lifetimes)
 ; are in the tokenizer tests.
 ; Inputs with non-ASCII characters are given as lists of code points.
+; The inputs are lexed in the version of Unicode of rustc 1.87.0.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defmacro test-lex (string n)
   `(assert-event
-    (b* ((trees (lexemize-rust-from-string ,string)))
+    (b* ((trees (lexemize-rust-from-string (unicode::version-v16.0.0)
+                                           ,string)))
       (and (not (reserrp trees))
            (equal (len trees) ,n)))))
 
 (defmacro test-lex-fail (string)
   `(assert-event
-    (b* ((trees (lexemize-rust-from-string ,string)))
+    (b* ((trees (lexemize-rust-from-string (unicode::version-v16.0.0)
+                                           ,string)))
       (reserrp trees))))
 
 (defmacro test-lex-nats (nats n)
   `(assert-event
-    (b* ((trees (lexemize-rust ,nats)))
+    (b* ((trees (lexemize-rust (unicode::version-v16.0.0) ,nats)))
       (and (not (reserrp trees))
            (equal (len trees) ,n)))))
 
 (defmacro test-lex-nats-fail (nats)
   `(assert-event
-    (b* ((trees (lexemize-rust ,nats)))
+    (b* ((trees (lexemize-rust (unicode::version-v16.0.0) ,nats)))
       (reserrp trees))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

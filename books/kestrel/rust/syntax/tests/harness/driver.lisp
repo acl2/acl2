@@ -21,6 +21,7 @@
 (include-book "../../rustc-abstract-syntax-mapping")
 (include-book "../../rustc100-abstract-syntax-mapping")
 (include-book "../../rustc-abstract-syntax-spans")
+(include-book "../../rustc100-abstract-syntax-spans")
 (include-book "rustc-tree")
 (include-book "rustc-tree-to-ast")
 (include-book "rustc100-tree-to-ast")
@@ -201,7 +202,7 @@
       (:unexpected-closing-delimiter :unexpected)
       (t :other))))
 
-; Short inputs: (rv-go in out edition state) writes, for each test,
+; Short inputs: (rv-go in out edition version state) writes, for each test,
 ; ("id" x), where x is one of the following.
 ; - :err if the lexer or tokenizer rejects the input.
 ; - :mismatched, :unclosed, or :unexpected if the token-tree builder
@@ -214,10 +215,12 @@
 ; - Otherwise, the number of top-level token trees of the input.
 ; It returns the number of tests.
 
-(define rv-run1 ((nats nat-listp) (edition rust::editionp))
+(define rv-run1 ((nats nat-listp)
+                 (edition rust::editionp)
+                 (version rust::versionp))
   :parents nil
   (b* ((nats (rv-normalize nats))
-       (toks (tokenize-rust nats edition))
+       (toks (tokenize-rust nats edition version))
        ((when (reserrp toks)) :err)
        (trees (build-token-trees (rv-probe-tokens toks)))
        ((when (reserrp trees)) (rv-delim-error trees))
@@ -227,111 +230,130 @@
                      :leaf :split
                      :delimited (rv-tt-count tree.trees 0))))
 
-(define rv-run ((tests rv-test-listp) (edition rust::editionp) (acc true-listp))
+(define rv-run ((tests rv-test-listp)
+                (edition rust::editionp)
+                (version rust::versionp)
+                (acc true-listp))
   :returns (results true-listp :hyp (true-listp acc))
   :parents nil
   (if (endp tests)
       (revappend acc nil)
     (rv-run (cdr tests)
             edition
-            (cons (list (caar tests) (rv-run1 (cdar tests) edition)) acc)))
+            version
+            (cons (list (caar tests) (rv-run1 (cdar tests) edition version))
+                  acc)))
   :guard-hints (("Goal" :in-theory (enable rv-testp))))
 
-(define rv-go ((in stringp) (out stringp) (edition rust::editionp) state)
+(define rv-go ((in stringp)
+               (out stringp)
+               (edition rust::editionp)
+               (version rust::versionp)
+               state)
   :returns (mv (n natp) state)
   :parents nil
   (b* (((mv tests state) (rv-read-tests in state))
-       (state (rv-write (rv-run tests edition nil) out state)))
+       (state (rv-write (rv-run tests edition version nil) out state)))
     (mv (len tests) state)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; Whole files: (rv-go-files in out state) writes, for each file,
+; Whole files: (rv-go-files in out version state) writes, for each file,
 ; ("id" n) with the deep token count, ("id" :unbal),
 ; ("id" (:tokerr)) if only the tokenizer rejects the file, or
 ; ("id" (:lexerr before at)) with up to 20 code points before
 ; and 30 code points at the place where lexing stops.
 ; It returns the number of files.
 
-(define rv-file1 ((nats nat-listp))
+(define rv-file1 ((nats nat-listp) (version rust::versionp))
   :parents nil
   (b* ((nats (rv-normalize nats))
-       ((mv & rest) (lex-*-lexeme nats))
+       ((mv & rest) (lex-*-lexeme (identifier-unicode-version version) nats))
        ((when (consp rest))
         (b* ((pos (nfix (- (len nats) (len rest)))))
           (list :lexerr
                 (take (min 20 pos) (nthcdr (nfix (- pos 20)) nats))
                 (take (min 30 (len rest)) rest))))
-       (toks (tokenize-rust nats (rust::edition-2021)))
+       (toks (tokenize-rust nats (rust::edition-2021) version))
        ((when (reserrp toks)) (list :tokerr))
        ((when (reserrp (build-token-trees toks))) :unbal))
     (rv-deep-count toks 0)))
 
-(define rv-files ((tests rv-test-listp) (acc true-listp))
+(define rv-files ((tests rv-test-listp)
+                  (version rust::versionp)
+                  (acc true-listp))
   :returns (results true-listp :hyp (true-listp acc))
   :parents nil
   (if (endp tests)
       (revappend acc nil)
     (rv-files (cdr tests)
-              (cons (list (caar tests) (rv-file1 (cdar tests))) acc)))
+              version
+              (cons (list (caar tests) (rv-file1 (cdar tests) version)) acc)))
   :guard-hints (("Goal" :in-theory (enable rv-testp))))
 
-(define rv-go-files ((in stringp) (out stringp) state)
+(define rv-go-files ((in stringp) (out stringp) (version rust::versionp) state)
   :returns (mv (n natp) state)
   :parents nil
   (b* (((mv tests state) (rv-read-tests in state))
-       (state (rv-write (rv-files tests nil) out state)))
+       (state (rv-write (rv-files tests version nil) out state)))
     (mv (len tests) state)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; The lexer against its specification: (rv-go-spec in state) returns
-; a list of the number of inputs that lex, and the ids of those among
-; them whose lexeme CSTs violate an executable conjunct of lexing-okp,
-; that is, every conjunct except maximal munch.
+; The lexer against its specification: (rv-go-spec in version state)
+; returns a list of the number of inputs that lex, and the ids of those
+; among them whose lexeme CSTs violate an executable conjunct of lexing-okp,
+; that is, every conjunct except maximal munch,
+; in the version of Unicode of the version of Rust.
 ; There should be no such ids.
 
-(define rv-spec-okp ((trees abnf::tree-listp) (input nat-listp))
+(define rv-spec-okp ((ver unicode::versionp)
+                     (trees abnf::tree-listp)
+                     (input nat-listp))
   :returns (yes/no booleanp)
   :parents nil
   (or (endp trees)
       (b* ((tree (car trees))
            (rest (nthcdr (len (abnf::tree->string tree)) input)))
-        (and (lexeme-cst-okp tree)
+        (and (lexeme-cst-okp ver tree)
              (lexeme-cst-doc-comment-cr-okp tree)
              (lexeme-cst-unicode-escapes-okp tree)
-             (lexeme-cst-float-period-okp tree rest)
-             (lexeme-cst-reserved-number-okp tree rest)
+             (lexeme-cst-float-period-okp ver tree rest)
+             (lexeme-cst-reserved-number-okp ver tree rest)
              (lexeme-cst-reserved-prefix-okp tree rest)
              (lexeme-cst-literal-underscore-okp tree rest)
              (lexeme-cst-lifetime-quote-okp tree rest)
              (lexeme-cst-unclosed-comment-okp tree rest)
-             (rv-spec-okp (cdr trees) rest)))))
+             (rv-spec-okp ver (cdr trees) rest)))))
 
-(define rv-spec ((tests rv-test-listp) (n natp) (bad true-listp))
+(define rv-spec ((ver unicode::versionp)
+                 (tests rv-test-listp)
+                 (n natp)
+                 (bad true-listp))
   :returns (mv (n-lexed natp :hyp (natp n))
                (bad-ids true-listp :hyp (true-listp bad)))
   :parents nil
   (if (endp tests)
       (mv n (revappend bad nil))
     (b* ((nats (rv-normalize (cdar tests)))
-         (trees (lexemize-rust nats)))
-      (cond ((reserrp trees) (rv-spec (cdr tests) n bad))
-            ((rv-spec-okp trees nats) (rv-spec (cdr tests) (1+ n) bad))
-            (t (rv-spec (cdr tests) (1+ n) (cons (caar tests) bad))))))
+         (trees (lexemize-rust ver nats)))
+      (cond ((reserrp trees) (rv-spec ver (cdr tests) n bad))
+            ((rv-spec-okp ver trees nats) (rv-spec ver (cdr tests) (1+ n) bad))
+            (t (rv-spec ver (cdr tests) (1+ n) (cons (caar tests) bad))))))
   :guard-hints (("Goal" :in-theory (enable rv-testp))))
 
-(define rv-go-spec ((in stringp) state)
+(define rv-go-spec ((in stringp) (version rust::versionp) state)
   :returns (mv summary state)
   :parents nil
   (b* (((mv tests state) (rv-read-tests in state))
-       ((mv n bad) (rv-spec tests 0 nil)))
+       ((mv n bad)
+        (rv-spec (identifier-unicode-version version) tests 0 nil)))
     (mv (list n bad) state)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; The tokenizer against its specification:
-; (rv-go-tokenization in edition state) returns a list of
+; (rv-go-tokenization in edition version state) returns a list of
 ; the number of inputs that lex, the number of those that tokenize,
 ; and the ids of the inputs that lex
 ; on which the tokenizer and the specification differ.
@@ -343,21 +365,24 @@
 ; exactly when keyword-lexeme-cst-p holds of the lexeme [SC6].
 ; There should be no such ids.
 
-(define rv-keywords-okp ((trees abnf::tree-listp) (edition rust::editionp))
+(define rv-keywords-okp ((trees abnf::tree-listp)
+                         (edition rust::editionp)
+                         (version rust::versionp))
   :returns (yes/no booleanp)
   :parents nil
   (or (endp trees)
       (b* ((tree (car trees))
-           (lexeme (abs-lexeme tree edition)))
+           (lexeme (abs-lexeme tree edition version)))
         (and (or (reserrp lexeme)
                  (iff (and (lexeme-case lexeme :token)
                            (token-case (lexeme-token->token lexeme)
                                        :keyword))
                       (keyword-lexeme-cst-p tree edition)))
-             (rv-keywords-okp (cdr trees) edition)))))
+             (rv-keywords-okp (cdr trees) edition version)))))
 
 (define rv-tokenization ((tests rv-test-listp)
                          (edition rust::editionp)
+                         (version rust::versionp)
                          (n-lexed natp)
                          (n-tokenized natp)
                          (bad true-listp))
@@ -368,31 +393,36 @@
   (if (endp tests)
       (mv n-lexed n-tokenized (revappend bad nil))
     (b* ((nats (rv-normalize (cdar tests)))
-         (trees (lexemize-rust nats))
+         (trees (lexemize-rust (identifier-unicode-version version) nats))
          ((when (reserrp trees))
-          (rv-tokenization (cdr tests) edition n-lexed n-tokenized bad))
-         (tokenizes (not (reserrp (lexeme-csts-to-lexemes trees 0 edition))))
+          (rv-tokenization (cdr tests) edition version n-lexed n-tokenized bad))
+         (tokenizes (not (reserrp (lexeme-csts-to-lexemes trees 0
+                                                          edition version))))
          (okp (and (iff tokenizes
                         (tokenization-conditions-okp trees nats edition))
-                   (rv-keywords-okp trees edition))))
+                   (rv-keywords-okp trees edition version))))
       (rv-tokenization (cdr tests)
                        edition
+                       version
                        (1+ n-lexed)
                        (if tokenizes (1+ n-tokenized) n-tokenized)
                        (if okp bad (cons (caar tests) bad)))))
   :guard-hints (("Goal" :in-theory (enable rv-testp))))
 
-(define rv-go-tokenization ((in stringp) (edition rust::editionp) state)
+(define rv-go-tokenization ((in stringp)
+                            (edition rust::editionp)
+                            (version rust::versionp)
+                            state)
   :returns (mv summary state)
   :parents nil
   (b* (((mv tests state) (rv-read-tests in state))
        ((mv n-lexed n-tokenized bad)
-        (rv-tokenization tests edition 0 0 nil)))
+        (rv-tokenization tests edition version 0 0 nil)))
     (mv (list n-lexed n-tokenized bad) state)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; Token boundaries: (rv-go-bounds in out state) writes, for each test,
+; Token boundaries: (rv-go-bounds in out version state) writes, for each test,
 ; ("id" :err), ("id" :unbal), or ("id" (start . end) ...) with the
 ; code-point offsets of each token in the input (end exclusive),
 ; which are the start and the end of its span,
@@ -410,33 +440,38 @@
                      (cons (cons (span->start span) (span->end span))
                            acc)))))
 
-(define rv-bounds1 ((nats nat-listp))
+(define rv-bounds1 ((nats nat-listp) (version rust::versionp))
   :parents nil
   (b* ((nats (rv-normalize nats))
-       (toks (tokenize-rust nats (rust::edition-2024)))
+       (toks (tokenize-rust nats (rust::edition-2024) version))
        ((when (reserrp toks)) :err)
        ((when (reserrp (build-token-trees toks))) :unbal))
     (rv-bounds-aux toks nil)))
 
-(define rv-bounds ((tests rv-test-listp) (acc true-listp))
+(define rv-bounds ((tests rv-test-listp)
+                   (version rust::versionp)
+                   (acc true-listp))
   :returns (results true-listp :hyp (true-listp acc))
   :parents nil
   (if (endp tests)
       (revappend acc nil)
     (rv-bounds (cdr tests)
-               (cons (cons (caar tests) (rv-bounds1 (cdar tests))) acc)))
+               version
+               (cons (cons (caar tests) (rv-bounds1 (cdar tests) version))
+                     acc)))
   :guard-hints (("Goal" :in-theory (enable rv-testp))))
 
-(define rv-go-bounds ((in stringp) (out stringp) state)
+(define rv-go-bounds ((in stringp) (out stringp) (version rust::versionp) state)
   :returns (mv (n natp) state)
   :parents nil
   (b* (((mv tests state) (rv-read-tests in state))
-       (state (rv-write (rv-bounds tests nil) out state)))
+       (state (rv-write (rv-bounds tests version nil) out state)))
     (mv (len tests) state)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; Kinds of lexemes: (rv-go-kinds in out edition state) writes, for each test,
+; Kinds of lexemes: (rv-go-kinds in out edition version state) writes,
+; for each test,
 ; ("id" . :err) if the lexer or the tokenizer rejects the input, or
 ; ("id" (kind start end suffix hashes) ...) with, for each lexeme,
 ; whitespace and comments included:
@@ -523,35 +558,46 @@
                     (cons (list (rv-lexeme-kind lexeme.lexeme) start end suffix hashes)
                           acc)))))
 
-(define rv-kinds1 ((nats nat-listp) (edition rust::editionp))
+(define rv-kinds1 ((nats nat-listp)
+                   (edition rust::editionp)
+                   (version rust::versionp))
   :parents nil
   (b* ((nats (rv-normalize nats))
-       (trees (lexemize-rust nats))
+       (trees (lexemize-rust (identifier-unicode-version version) nats))
        ((when (reserrp trees)) :err)
-       (lexemes (lexeme-csts-to-lexemes trees 0 edition))
+       (lexemes (lexeme-csts-to-lexemes trees 0 edition version))
        ((when (reserrp lexemes)) :err))
     (rv-kinds-aux lexemes nil)))
 
-(define rv-kinds ((tests rv-test-listp) (edition rust::editionp) (acc true-listp))
+(define rv-kinds ((tests rv-test-listp)
+                  (edition rust::editionp)
+                  (version rust::versionp)
+                  (acc true-listp))
   :returns (results true-listp :hyp (true-listp acc))
   :parents nil
   (if (endp tests)
       (revappend acc nil)
     (rv-kinds (cdr tests)
               edition
-              (cons (cons (caar tests) (rv-kinds1 (cdar tests) edition)) acc)))
+              version
+              (cons (cons (caar tests) (rv-kinds1 (cdar tests) edition version))
+                    acc)))
   :guard-hints (("Goal" :in-theory (enable rv-testp))))
 
-(define rv-go-kinds ((in stringp) (out stringp) (edition rust::editionp) state)
+(define rv-go-kinds ((in stringp)
+                     (out stringp)
+                     (edition rust::editionp)
+                     (version rust::versionp)
+                     state)
   :returns (mv (n natp) state)
   :parents nil
   (b* (((mv tests state) (rv-read-tests in state))
-       (state (rv-write (rv-kinds tests edition nil) out state)))
+       (state (rv-write (rv-kinds tests edition version nil) out state)))
     (mv (len tests) state)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; Keywords: (rv-go-keywords in out state) reads a list of words
+; Keywords: (rv-go-keywords in out version state) reads a list of words
 ; (strings in ASCII, written by keywords.py) and writes, for each word w,
 ; ("w" tok raw class tok raw class), for the editions 2021 and 2024:
 ; the kind of the token that the tokenizer makes of w
@@ -563,11 +609,13 @@
 ; keywords.py compares them with rustc's table of symbols and with rustc.
 ; It returns the number of words.
 
-(define rv-token-kind-of ((text stringp) (edition rust::editionp))
+(define rv-token-kind-of ((text stringp)
+                          (edition rust::editionp)
+                          (version rust::versionp))
   :parents nil
   (b* ((nats (utf-8-string-to-code-points text))
        ((when (reserrp nats)) :not-utf-8)
-       (toks (tokenize-rust nats edition))
+       (toks (tokenize-rust nats edition version))
        ((when (reserrp toks)) :err)
        ((unless (and (consp toks) (endp (cdr toks)))) :not-one-token)
        (tok (token+span->token (car toks))))
@@ -584,25 +632,37 @@
         ((weak-keyword-p word) :weak)
         (t nil)))
 
-(define rv-keywords1 ((word stringp) (edition rust::editionp))
+(define rv-keywords1 ((word stringp)
+                      (edition rust::editionp)
+                      (version rust::versionp))
   :returns (results true-listp)
   :parents nil
-  (list (rv-token-kind-of word edition)
-        (rv-token-kind-of (str::cat "r#" word) edition)
+  (list (rv-token-kind-of word edition version)
+        (rv-token-kind-of (str::cat "r#" word) edition version)
         (rv-keyword-class word edition)))
 
-(define rv-keywords ((words string-listp) (acc true-listp))
+(define rv-keywords ((words string-listp)
+                     (version rust::versionp)
+                     (acc true-listp))
   :returns (results true-listp :hyp (true-listp acc))
   :parents nil
   (if (endp words)
       (revappend acc nil)
     (rv-keywords (cdr words)
+                 version
                  (cons (cons (car words)
-                             (append (rv-keywords1 (car words) (rust::edition-2021))
-                                     (rv-keywords1 (car words) (rust::edition-2024))))
+                             (append (rv-keywords1 (car words)
+                                                   (rust::edition-2021)
+                                                   version)
+                                     (rv-keywords1 (car words)
+                                                   (rust::edition-2024)
+                                                   version)))
                        acc))))
 
-(define rv-go-keywords ((in stringp) (out stringp) state)
+(define rv-go-keywords ((in stringp)
+                        (out stringp)
+                        (version rust::versionp)
+                        state)
   :returns (mv (n natp) state)
   :parents nil
   (b* (((mv erp objects state) (acl2::read-objects-from-file in state))
@@ -610,12 +670,13 @@
        ((unless (string-listp words))
         (prog2$ (cw "~x0 does not hold a list of strings.~%" in)
                 (mv 0 state)))
-       (state (rv-write (rv-keywords words nil) out state)))
+       (state (rv-write (rv-keywords words version nil) out state)))
     (mv (len words) state)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; The lexemes against the text: (rv-go-reprint in edition state) returns
+; The lexemes against the text: (rv-go-reprint in edition version state)
+; returns
 ; a list of the number of inputs that lex and tokenize,
 ; and the ids of those among them whose lexemes, with their spans,
 ; do not tile the input (see lexeme+span-list-tiles-p):
@@ -628,6 +689,7 @@
 
 (define rv-reprint ((tests rv-test-listp)
                     (edition rust::editionp)
+                    (version rust::versionp)
                     (n natp)
                     (bad true-listp))
   :returns (mv (n-tokenized natp :hyp (natp n))
@@ -636,23 +698,28 @@
   (if (endp tests)
       (mv n (revappend bad nil))
     (b* ((nats (rv-normalize (cdar tests)))
-         (trees (lexemize-rust nats))
-         ((when (reserrp trees)) (rv-reprint (cdr tests) edition n bad))
-         (lexemes (lexeme-csts-to-lexemes trees 0 edition))
-         ((when (reserrp lexemes)) (rv-reprint (cdr tests) edition n bad)))
+         (trees (lexemize-rust (identifier-unicode-version version) nats))
+         ((when (reserrp trees)) (rv-reprint (cdr tests) edition version n bad))
+         (lexemes (lexeme-csts-to-lexemes trees 0 edition version))
+         ((when (reserrp lexemes))
+          (rv-reprint (cdr tests) edition version n bad)))
       (rv-reprint (cdr tests)
                   edition
+                  version
                   (1+ n)
                   (if (lexeme+span-list-tiles-p lexemes nats 0)
                       bad
                     (cons (caar tests) bad)))))
   :guard-hints (("Goal" :in-theory (enable rv-testp))))
 
-(define rv-go-reprint ((in stringp) (edition rust::editionp) state)
+(define rv-go-reprint ((in stringp)
+                       (edition rust::editionp)
+                       (version rust::versionp)
+                       state)
   :returns (mv summary state)
   :parents nil
   (b* (((mv tests state) (rv-read-tests in state))
-       ((mv n bad) (rv-reprint tests edition 0 nil)))
+       ((mv n bad) (rv-reprint tests edition version 0 nil)))
     (mv (list n bad) state)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -684,9 +751,10 @@
        (shebang (shebang-length text))
        (unit (source-unit-from-source-text source edition version "t"))
        ((when (reserrp unit))
-        (b* ((trees (lexemize-rust (nthcdr shebang text)))
+        (b* ((trees (lexemize-rust (identifier-unicode-version version)
+                                   (nthcdr shebang text)))
              ((when (reserrp trees)) (list :err shebang))
-             (lexemes (lexeme-csts-to-lexemes trees shebang edition))
+             (lexemes (lexeme-csts-to-lexemes trees shebang edition version))
              ((when (reserrp lexemes)) (list :err shebang)))
           (list :reprint shebang)))
        (trees (source-unit-token-trees unit))
@@ -1180,7 +1248,7 @@
                                (version rust::versionp)
                                (tokens token+span-listp))
   :parents nil
-  (b* ((toks (tokenize-rust-from-string before edition))
+  (b* ((toks (tokenize-rust-from-string before edition version))
        ((when (reserrp toks)) :lex)
        (before-trees (build-token-trees toks))
        ((when (reserrp before-trees)) :unbal))
@@ -1200,7 +1268,7 @@
                    (version rust::versionp))
   :parents nil
   (b* ((nats (rv-normalize nats))
-       (toks (tokenize-rust nats edition))
+       (toks (tokenize-rust nats edition version))
        ((when (reserrp toks)) :lex)
        ((when (reserrp (print-tokens (token+span-list->token-list toks)
                                      edition
@@ -1689,7 +1757,7 @@
   :returns (mv (failure rv-probe-result-optionp) (node rv-rustc-nodep))
   :parents nil
   (b* ((irr (rv-rustc-node-ty (irr-rustc-ty)))
-       (toks (tokenize-rust-from-string before edition))
+       (toks (tokenize-rust-from-string before edition (rust::version-1.87.0)))
        ((when (reserrp toks)) (mv (rv-probe-result-failed :lex) irr))
        (before-trees (build-token-trees toks))
        ((when (reserrp before-trees)) (mv (rv-probe-result-failed :unbal) irr))
@@ -1717,7 +1785,9 @@
   :parents nil
   (b* (((rv-probe probe) probe)
        (irr (rv-rustc-node-ty (irr-rustc-ty)))
-       (toks (tokenize-rust (rv-normalize probe.nats) edition))
+       (toks (tokenize-rust (rv-normalize probe.nats)
+                            edition
+                            (rust::version-1.87.0)))
        ((when (reserrp toks)) (mv (rv-probe-result-failed :lex) irr))
        (trees (build-token-trees toks))
        ((when (reserrp trees)) (mv (rv-probe-result-failed :unbal) irr)))
@@ -2014,7 +2084,9 @@
   :returns (mv (failure rv-probe-result-optionp) (node rv100-rustc-nodep))
   :parents nil
   (b* ((irr (rv100-rustc-node-ty (irr-rustc100-ty)))
-       (toks (tokenize-rust-from-string before edition))
+       (toks (tokenize-rust-from-string before
+                                        edition
+                                        (rust::version-1.100.0)))
        ((when (reserrp toks)) (mv (rv-probe-result-failed :lex) irr))
        (before-trees (build-token-trees toks))
        ((when (reserrp before-trees)) (mv (rv-probe-result-failed :unbal) irr))
@@ -2039,7 +2111,9 @@
   :parents nil
   (b* (((rv-probe probe) probe)
        (irr (rv100-rustc-node-ty (irr-rustc100-ty)))
-       (toks (tokenize-rust (rv-normalize probe.nats) edition))
+       (toks (tokenize-rust (rv-normalize probe.nats)
+                            edition
+                            (rust::version-1.100.0)))
        ((when (reserrp toks)) (mv (rv-probe-result-failed :lex) irr))
        (trees (build-token-trees toks))
        ((when (reserrp trees)) (mv (rv-probe-result-failed :unbal) irr)))
@@ -2628,11 +2702,13 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; The spans of our trees of whole files against rustc's:
-; (rv-go-rustc-spans dir edition state) reads the same directory as
+; (rv-go-rustc-spans dir edition version state) reads the same directory as
 ; rv-go-rustc-files, and for each source text whose two crates are the same
 ; modulo node information, compares their spans one by one
-; (see rustc-abstract-syntax-span-collection):
-; ours are those of rustc-abstract-syntax-spans.lisp,
+; (see rustc-abstract-syntax-span-collection
+; and rustc100-abstract-syntax-span-collection):
+; ours are those of rustc-abstract-syntax-spans.lisp for 1.87.0
+; and rustc100-abstract-syntax-spans.lisp for 1.100.0,
 ; and rustc's offsets of bytes become offsets of code points.
 ; It returns a list of the number of source texts,
 ; the number of those compared,
@@ -2748,9 +2824,84 @@
     (prog2$ (fast-alist-free table)
             (mv nil same differ none-ours state))))
 
+; The same for rustc 1.100.0, whose spans are compared
+; as spans of the fixtype of rustc 1.87.0, which have the same form.
+
+(define rv100-span-to-rustc ((span rustc100-spanp))
+  :returns (new-span rustc-spanp)
+  :parents nil
+  (rustc100-span-case span
+                      :none (rustc-span-none)
+                      :offsets (make-rustc-span-offsets :lo span.lo
+                                                        :hi span.hi)))
+
+(define rv100-span-list-to-rustc ((spans rustc100-span-listp))
+  :returns (new-spans rustc-span-listp)
+  :parents nil
+  (if (endp spans)
+      nil
+    (cons (rv100-span-to-rustc (car spans))
+          (rv100-span-list-to-rustc (cdr spans)))))
+
+(define rv100-rustc-file-spans ((dir stringp) (edition rust::editionp) state)
+  :returns (mv failure
+               (same natp)
+               (differ natp)
+               (none-ours natp)
+               state)
+  :parents nil
+  (b* ((dir (str-fix dir))
+       ((mv erp bytes state)
+        (acl2::read-file-into-byte-list (str::cat dir "/lib.rs") state))
+       ((unless (and (not erp) (byte-listp bytes)))
+        (mv :source 0 0 0 state))
+       (parsed (parse-bytes bytes edition (rust::version-1.100.0) "t"))
+       ((when (reserrp parsed)) (mv :parse 0 0 0 state))
+       ((mv erp ours) (crate-to-rustc100-with-spans
+                       (parsed-unit->crate parsed)
+                       (parsed-unit->unit parsed)))
+       ((when erp) (mv (list :not-mapped erp) 0 0 0 state))
+       ((mv erp objects state)
+        (acl2::read-objects-from-file (str::cat dir "/export.lsp") state))
+       ((unless (and (not erp) (consp objects) (atom (cdr objects))))
+        (mv :export-lsp 0 0 0 state))
+       ((mv okp export) (rustc-export-tree-from-object (car objects)))
+       ((unless okp) (mv :export-lsp 0 0 0 state))
+       ((mv erp theirs) (rustc100-crate-from-export-tree export))
+       ((when erp) (mv (cons :convert erp) 0 0 0 state))
+       ((unless (equal (rustc100-crate-erase-info ours)
+                       (rustc100-crate-erase-info theirs)))
+        (mv :differ 0 0 0 state))
+       (table (rv-code-point-table bytes 0 0 nil))
+       ((mv same differ none-ours)
+        (rv-compare-spans
+         (rv100-span-list-to-rustc (rustc100-crate-collect-spans ours))
+         (rv100-span-list-to-rustc (rustc100-crate-collect-spans theirs))
+         table
+         0
+         0
+         0)))
+    (prog2$ (fast-alist-free table)
+            (mv nil same differ none-ours state))))
+
+(define rv-rustc-file-spans-of-version ((dir stringp)
+                                        (edition rust::editionp)
+                                        (version rust::versionp)
+                                        state)
+  :returns (mv failure
+               (same natp)
+               (differ natp)
+               (none-ours natp)
+               state)
+  :parents nil
+  (rust::version-case version
+                      :1.87.0 (rv-rustc-file-spans dir edition state)
+                      :1.100.0 (rv100-rustc-file-spans dir edition state)))
+
 (define rv-rustc-spans ((entries true-listp)
                         (dir stringp)
                         (edition rust::editionp)
+                        (version rust::versionp)
                         (n natp)
                         (same natp)
                         (differ natp)
@@ -2770,22 +2921,25 @@
                      (consp (cdr entry))
                      (stringp (cadr entry))
                      (consp (cddr entry))))
-        (rv-rustc-spans (cdr entries) dir edition n same differ none-ours
-                        (cons (list entry :entry) bad) state))
+        (rv-rustc-spans (cdr entries) dir edition version n same differ
+                        none-ours (cons (list entry :entry) bad) state))
        (id (car entry))
        ((unless (member-eq (caddr entry) '(:both :export-only)))
-        (rv-rustc-spans (cdr entries) dir edition n same differ none-ours
-                        bad state))
+        (rv-rustc-spans (cdr entries) dir edition version n same differ
+                        none-ours bad state))
        ((mv failure file-same file-differ file-none state)
-        (rv-rustc-file-spans (str::cat (str-fix dir) "/" (cadr entry))
-                             edition
-                             state))
+        (rv-rustc-file-spans-of-version
+         (str::cat (str-fix dir) "/" (cadr entry))
+         edition
+         version
+         state))
        ((when failure)
-        (rv-rustc-spans (cdr entries) dir edition n same differ none-ours
-                        (cons (list id failure) bad) state)))
+        (rv-rustc-spans (cdr entries) dir edition version n same differ
+                        none-ours (cons (list id failure) bad) state)))
     (rv-rustc-spans (cdr entries)
                     dir
                     edition
+                    version
                     (1+ n)
                     (+ same (lnfix file-same))
                     (+ differ (lnfix file-differ))
@@ -2793,7 +2947,10 @@
                     (if (zp file-differ) bad (cons (list id file-differ) bad))
                     state)))
 
-(define rv-go-rustc-spans ((dir stringp) (edition rust::editionp) state)
+(define rv-go-rustc-spans ((dir stringp)
+                           (edition rust::editionp)
+                           (version rust::versionp)
+                           state)
   :returns (mv summary state)
   :parents nil
   (b* (((mv erp objects state)
@@ -2805,5 +2962,5 @@
         (mv :index state))
        (entries (car objects))
        ((mv n same differ none-ours bad state)
-        (rv-rustc-spans entries dir edition 0 0 0 0 nil state)))
+        (rv-rustc-spans entries dir edition version 0 0 0 0 nil state)))
     (mv (list (len entries) n same differ none-ours bad) state)))

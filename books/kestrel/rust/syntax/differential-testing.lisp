@@ -402,11 +402,14 @@
       lifetimes and labels of 26 names, among them keywords,
       in each place where the grammar has a lifetime or a label,
       and in the token trees of macro invocations and attributes;
+      lifetimes, labels, and identifiers written in forms
+      that are not in Unicode Normalization Form C,
+      alone and with another spelling of the same name;
       and the cases of the test book of the parser.
       The categories of types whose pieces can make a type with bounds
       are given in both places of types,
       and the categories of patterns in both places of patterns.
-      There are about 755,000 such inputs.")
+      There are about 770,000 such inputs.")
     (xdoc::li
      "Whole files, generated, for the input format: about 31,000.
       The probes for the shebang have, as the text under test,
@@ -498,7 +501,8 @@
    (xdoc::ul
     (xdoc::li
      "Our lexer, tokenizer, and token-tree builder
-      agree with rustc 1.87.0,
+      agree with rustc 1.87.0 in its version of Rust,
+      and with rustc 1.100.0 in its version,
       in each of the two editions,
       on all the inputs.
       Of these, 12,554 are about the non-ASCII characters of identifiers:
@@ -506,7 +510,8 @@
       and chosen characters in every place
       that has the form of an identifier, and after number literals.
       On the 23,381 inputs where the builder reports an error,
-      rustc's first error about delimiters is of the same kind.")
+      rustc 1.87.0's first error about delimiters is of the same kind;
+      rustc 1.100.0's is on all but 5,921 of them (see below).")
     (xdoc::li
      "On the 144,794 inputs that rustc and our lexer and tokenizer accept
       in edition 2021, and the 143,013 in edition 2024,
@@ -518,10 +523,14 @@
       and counts as rustc does.")
     (xdoc::li
      "The CSTs of the 168,337 inputs that lex
-      satisfy the executable conjuncts of the specification.")
+      in the version of Unicode of rustc 1.87.0,
+      and of the 168,643 that lex in that of rustc 1.100.0,
+      satisfy the executable conjuncts of the specification,
+      in that version of Unicode.")
     (xdoc::li
      "Of those inputs, the tokenizer rejects
-      52 in edition 2021 and 1,833 in edition 2024.
+      52 in edition 2021 and 1,833 in edition 2024,
+      in each version of Rust.
       They are exactly the inputs whose CSTs do not satisfy
       the conditions that tokenization checks:
       52 with a raw identifier or a raw lifetime
@@ -531,7 +540,9 @@
       are exactly the lexemes that are keywords of the edition.")
     (xdoc::li
      "The lexemes of the inputs that lex and tokenize,
-      168,285 in edition 2021 and 166,504 in edition 2024,
+      168,285 in edition 2021 and 166,504 in edition 2024
+      in rustc 1.87.0,
+      and 168,591 and 166,810 in rustc 1.100.0,
       give back the text of the input, each lexeme at its span.")
     (xdoc::li
      "rustc 1.100.0 accepts the same inputs as rustc 1.87.0,
@@ -540,6 +551,8 @@
       a character that Unicode 17 added
       to the characters of identifiers;
       rustc 1.87.0 uses Unicode 16.
+      Our lexer, in the two versions of Rust,
+      differs on exactly those 306 inputs.
       The two differ in the errors that they report about delimiters,
       on 7,035 inputs:
       where closing delimiters of the wrong kind
@@ -559,17 +572,18 @@
       whose version in our build of the interpreter, 1.0.27,
       has more of them than rustc 1.100.0.")
     (xdoc::li
-     "Our lexer puts the boundaries of the tokens
+     "Our lexer, in rustc 1.100.0,
+      puts the boundaries of the tokens
       where the Reference's interpreter does,
-      on all the inputs but 725:
+      on all the inputs but 419:
       @('/*!/*/'), which our lexer rejects, as rustc does,
-      and the 724 inputs (the 306 and the 418 above)
+      and the 418 inputs above
       that have, in an identifier,
-      a character that a version of Unicode after 16 added.
+      a character that Unicode 18 added.
       We have checked, with the Unicode library,
       that the characters of those inputs are the ones
       that have the properties @('XID_Start') or @('XID_Continue')
-      in Unicode 17 or 18 and not in Unicode 16."))
+      in Unicode 18 and not in Unicode 17."))
    (xdoc::p
     "On 495 source files, of 300 to 12,000 bytes each,
      36 of them with block doc comments,
@@ -630,7 +644,7 @@
      In the second case both versions reject the file,
      with different errors.")
    (xdoc::p
-    "On the 770,513 inputs of the parser,
+    "On the 771,593 inputs of the parser,
      490 of which are source files of published crates,
      in each of the two editions:")
    (xdoc::ul
@@ -663,21 +677,21 @@
       such as @('where T = U') and @('S { 0 }'),
       and, in the edition 2021, let chains.")
     (xdoc::li
-     "In rustc 1.87.0, both accept 46,596 of the inputs
+     "In rustc 1.87.0, both accept 47,650 of the inputs
       in the edition 2021:
-      8,788 types where bounds are allowed,
-      6,715 types where they are not,
-      1,340 lists of generic parameters,
-      2,045 where clauses,
-      1,716 patterns of match arms,
-      1,565 patterns of let statements,
-      10,169 expressions,
-      11,265 lists of statements,
-      2,496 lists of items of a module,
+      8,965 types where bounds are allowed,
+      6,803 types where they are not,
+      1,402 lists of generic parameters,
+      2,082 where clauses,
+      1,792 patterns of match arms,
+      1,641 patterns of let statements,
+      10,382 expressions,
+      11,315 lists of statements,
+      2,723 lists of items of a module,
       among them 489 of the 490 source files,
-      192 lists of items of a trait, as many of an implementation,
+      216 lists of items of a trait, as many of an implementation,
       and 113 of an extern block.
-      In rustc 1.100.0, both accept 45,921 of them,
+      In rustc 1.100.0, both accept 46,975 of them,
       among them the same 489 source files.
       On each of them, the checks of the specification hold.")
     (xdoc::li
@@ -687,8 +701,21 @@
       the check of reserved names rejects 2,516 and 2,854,
       and the parser the other 392, in both editions.")
     (xdoc::li
-     "In the edition 2024, both accept 46,252 of the inputs
-      in rustc 1.87.0, and 45,594 in rustc 1.100.0.
+     "Of the 1,080 inputs with lifetimes, labels, and identifiers
+      written in forms that are not in Normalization Form C,
+      or with two spellings of the same name,
+      rustc and our parser accept the same 1,054,
+      in each edition and each version.
+      Whether an input is accepted does not show the names,
+      but rustc's tree does:
+      on each of these inputs, our tree, mapped to the shape of the tree
+      of each version, is rustc's,
+      in which the names of lifetimes and labels are as written
+      in rustc 1.87.0 and in NFC in rustc 1.100.0,
+      and the names of identifiers are in NFC in both versions.")
+    (xdoc::li
+     "In the edition 2024, both accept 47,306 of the inputs
+      in rustc 1.87.0, and 46,648 in rustc 1.100.0.
       The inputs that both accept in the edition 2021 only,
       344 in each version,
       have @('gen') as an identifier,
@@ -727,7 +754,8 @@
      with the steps above it written again,
      and those steps are checked only through the number of tokens.
      The values of literals and the names of identifiers
-     are not compared.
+     are not compared there,
+     but in the trees of the parser's inputs (see below).
      On the generated whole files, for the input format,
      the comparison sees less:
      the class of the file,

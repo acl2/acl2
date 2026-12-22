@@ -42,7 +42,9 @@
 ; The token trees of a string, or an error.
 
 (define trees ((string stringp))
-  (b* ((tokens (tokenize-rust-from-string string (rust::edition-2024)))
+  (b* ((tokens (tokenize-rust-from-string string
+                                          (rust::edition-2024)
+                                          (rust::version-1.87.0)))
        ((when (reserrp tokens)) tokens))
     (build-token-trees tokens))
   :guard-hints
@@ -2707,7 +2709,7 @@ fn f() {}")
   (make-function-type-qualifiers :safety nil :extern nil :abi nil))
 
 (defun gen-references (x)
-  (b* ((a (make-lifetime :info (gen-info) :name "a" :raw nil)))
+  (b* ((a (make-lifetime :info (gen-info) :name "a" :raw nil :spelling "a")))
     (list
      (make-reference-type :info (gen-info) :and-and nil
                           :lifetime nil :mut nil :type x)

@@ -244,10 +244,13 @@
    (xdoc::p
     "The name of rustc's identifier starts with the quote,
      as rustc's lexer makes it, also for a raw lifetime,
-     whose @('r#') it does not keep."))
+     whose @('r#') it does not keep.
+     It is the spelling of the lifetime:
+     rustc 1.87.0 does not normalize the names of lifetimes
+     (see @(tsee lifetime-names-normalized-p))."))
   (b* (((reterr) (irr-rustc-lifetime))
        ((lifetime x) x)
-       ((erp name) (string-to-rustc-symbol x.name)))
+       ((erp name) (string-to-rustc-symbol x.spelling)))
     (retok (make-rustc-lifetime
             :ident (make-rustc-ident :name (cons (char-code #\') name)
                                      :span (node-info-to-rustc x.info))))))
@@ -957,7 +960,9 @@
     "Identifiers and keywords are identifiers of rustc,
      which say whether they are raw;
      in a token stream, @('true') and @('false') are identifiers too.
-     The name of a lifetime has its quote, also when it is raw.
+     The name of a lifetime has its quote, also when it is raw;
+     it is the spelling, as for a lifetime in the syntax tree
+     (see @(tsee lifetime-to-rustc)).
      A literal is rustc's literal, as in an expression.
      A doc comment has the kind of comment, its style, and its content.
      A delimiter is not a token of a token tree:
@@ -969,7 +974,7 @@
               (retok (rustc-token-kind-ident name (rustc-ident-is-raw-of x.raw))))
      :keyword (b* (((erp name) (string-to-rustc-symbol x.name)))
                 (retok (rustc-token-kind-ident name (rustc-ident-is-raw-no))))
-     :lifetime (b* (((erp name) (string-to-rustc-symbol x.name)))
+     :lifetime (b* (((erp name) (string-to-rustc-symbol x.spelling)))
                  (retok (rustc-token-kind-lifetime (cons (char-code #\') name)
                                                    (rustc-ident-is-raw-of x.raw))))
      :lit (b* (((erp lit) (lit-to-rustc x.lit)))
@@ -1241,6 +1246,53 @@
    :none (rustc-anon-const-option-none)
    :some (rustc-anon-const-option-some
           (make-rustc-anon-const :value x.value))))
+
+(define type-param-bound-paren-modified-p ((x type-param-boundp))
+  :returns (yes/no booleanp)
+  :short "Check if a type parameter bound is a trait bound in parentheses
+          with @('?') or with @('for')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "rustc's parser reads a type that starts with @('(') as a type
+     (@('parse_paren_start_ty')),
+     and if @('+') follows the parentheses,
+     the type in them becomes the first bound of a trait object
+     without @('dyn').
+     A bound with @('?') or @('for') in the parentheses,
+     as in @('(?Sized) + Sync'),
+     is read as a trait object of one bound,
+     and becomes that bound, with the span of what is in the parentheses.
+     Our bound has the span of the parentheses."))
+  (type-param-bound-case
+   x
+   :trait-bound (and x.paren
+                     (or x.maybe
+                         (generic-params-option-case x.for-lifetimes :some)))
+   :otherwise nil))
+
+(define rustc-unparen-first-bound ((bounds rustc-generic-bound-listp))
+  :returns (new-bounds rustc-generic-bound-listp)
+  :short "rustc's bounds with the first one, if it is a trait bound,
+          without a span."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is for the first bound of a trait object without @('dyn')
+     that is in parentheses and has @('?') or @('for')
+     (see @(tsee type-param-bound-paren-modified-p)):
+     rustc's span of the bound is that of what is in the parentheses,
+     which is not a node of ours."))
+  (b* ((bounds (rustc-generic-bound-list-fix bounds))
+       ((when (endp bounds)) nil)
+       (first (car bounds)))
+    (rustc-generic-bound-case
+     first
+     :trait (cons (rustc-generic-bound-trait
+                   (change-rustc-poly-trait-ref first.a0
+                                                :span (rustc-span-none)))
+                  (cdr bounds))
+     :otherwise bounds)))
 
 (define rustc-unnamed-param-pat ()
   :returns (pat rustc-patp)
@@ -1648,7 +1700,10 @@
        the outer one without lifetime and without @('mut'),
        the inner one with those of ours.
        The parameters of a function pointer type are
-       its self parameter, if any, and its other parameters."))
+       its self parameter, if any, and its other parameters.
+       The first bound of a trait object without @('dyn')
+       may be left without a span
+       (see @(tsee rustc-unparen-first-bound))."))
     (b* (((reterr) (irr-rustc-ty)))
       (type-case
        x
@@ -1661,7 +1716,13 @@
          (retok (rustc-ty-of-kind (rustc-ty-kind-impl-trait bounds)
                                   (node-info-to-rustc x.info))))
        :trait-object-type
-       (b* (((erp bounds) (type-param-bounds-to-rustc x.bounds)))
+       (b* (((erp bounds) (type-param-bounds-to-rustc x.bounds))
+            (ours (type-param-bounds->bounds x.bounds))
+            (bounds (if (and (not x.dyn)
+                             (consp ours)
+                             (type-param-bound-paren-modified-p (car ours)))
+                        (rustc-unparen-first-bound bounds)
+                      bounds)))
          (retok (rustc-ty-of-kind
                  (rustc-ty-kind-trait-object
                   bounds

@@ -1038,7 +1038,22 @@
      "The check of the extent of block comments
       [UTS #55, Section 5.1.5],
       with the two examples of the specification:
-      see @(see block-comment-extent)."))
+      see @(see block-comment-extent).")
+    (xdoc::li
+     "The order in which a line of source code is displayed
+      [UTS #55, Sections 4.1.1 and 4.1.2]:
+      the atoms of a line, which are given and not computed,
+      since each computer language cuts its text in its own way,
+      and the basic ordering;
+      and the equivalent isolate insertion
+      [UTS #55, Section 4.1.2.1],
+      with the two lines that the specification gives as examples,
+      with seven lines for which the insertion
+      does not give the basic ordering,
+      and with the proof that it gives the basic ordering
+      for every line that meets two conditions:
+      see @(see source-code-ordering)
+      and @(see isolate-insertion-theorem)."))
    (xdoc::p
     "From [UTS #51], Unicode Emoji:")
    (xdoc::ul
@@ -1455,13 +1470,19 @@
       deciding it needs a search among the strings
       that are confusable with the chunk
       that is proved to miss none;
-      the order in which source code is displayed
-      [UTS #55, Section 4.1],
-      with the insertion of isolates that the specification
-      says is equivalent to it,
-      and the conversion to plain text [UTS #55, Section 5.2],
-      both of which are algorithms over the atoms
-      into which a language cuts its text;
+      the cutting of a text into atoms [UTS #55, Section 4.1.1],
+      which depends on the computer language;
+      conditions that hold exactly of the lines for which
+      the equivalent isolate insertion gives the basic ordering
+      [UTS #55, Section 4.1.2.1]:
+      the two conditions of the theorem are enough,
+      and a line that does not meet them
+      can be displayed in the basic ordering too;
+      the order of display for nested languages
+      and for literal text with interspersed syntax
+      [UTS #55, Sections 4.1.3 and 4.1.4];
+      the conversion to plain text [UTS #55, Section 5.2],
+      which is an algorithm over the atoms of a text;
       the other diagnostics [UTS #55, Sections 5.1.4 and 5.1.6];
       and the rest of that specification,
       which is guidance for the design of programming languages

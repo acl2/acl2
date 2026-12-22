@@ -52,6 +52,7 @@
 (include-book "rustc-abstract-syntax-mapping")
 (include-book "rustc100-abstract-syntax-mapping")
 (include-book "rustc-abstract-syntax-spans")
+(include-book "rustc100-abstract-syntax-spans")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -76,16 +77,17 @@
      At this time of writing,
      the lexical grammar, lexer, and tokenizer cover
      whitespace, comments,
-     identifiers (with the characters that Unicode 16.0.0 allows in them,
-     as in rustc 1.87.0), keywords, lifetimes,
+     identifiers, keywords, lifetimes,
      integer and float literals,
      character, byte, and string literals of all kinds
      (including raw strings and C strings),
      punctuation, and delimiters,
-     in the editions 2021 and 2024.
-     They follow rustc 1.87.0
-     in both versions of Rust that the library supports
-     (see @(see rust::versions)).
+     in the editions 2021 and 2024,
+     and in both versions of Rust that the library supports
+     (see @(see rust::versions)):
+     the characters of identifiers are those that
+     Unicode 16.0.0 allows in rustc 1.87.0,
+     and Unicode 17.0.0 in rustc 1.100.0.
      The lexer and the tokenizer are tested against rustc
      (see @(see differential-testing)),
      and @(see related-lexer-descriptions) relates our grammar
@@ -116,7 +118,9 @@
      that are lexically valid in the edition.
      The tokenizer gives each identifier token its name
      in Unicode Normalization Form C, as rustc does,
-     and keeps its spelling.
+     and keeps its spelling;
+     it does the same for lifetimes in rustc 1.100.0,
+     and keeps their names as written in rustc 1.87.0.
      The token-tree builder groups the tokens into token trees,
      by matching delimiters;
      it is proved to invert the flattening of well-formed token trees.
@@ -218,9 +222,9 @@
      in each version, modulo node information.
      With the positions of the tokens of a source unit
      (see @(see token-positions)),
-     the spans of rustc 1.87.0's tree are computed too
-     (see @(see rustc-abstract-syntax-spans)):
-     on those files, every span that we compute
-     is the span that rustc gives,
-     and the spans not yet computed are left out."))
+     the spans of the tree of each version are computed too
+     (see @(see rustc-abstract-syntax-spans)
+     and @(see rustc100-abstract-syntax-spans)):
+     on those files, every span of rustc's tree is computed,
+     and is the span that rustc gives."))
   :order-subtopics t)

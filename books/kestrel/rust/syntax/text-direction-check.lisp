@@ -232,13 +232,22 @@
            (member-equal c '(#x202a #x202b #x202c #x202d #x202e
                              #x2066 #x2067 #x2068 #x2069))))
 
+; This holds in every version of Unicode:
+; the proof looks the nine characters up
+; in the tables of XID_Continue of each version.
+
 (defruledl not-plain-code-p-when-explicit-formatting
   (implies (member-equal c '(#x202a #x202b #x202c #x202d #x202e
                              #x2066 #x2067 #x2068 #x2069))
-           (not (plain-code-p c))))
+           (not (plain-code-p ver c)))
+  :enable (plain-code-p
+           identifier-continue-code-p
+           unicode::xid-continue-p
+           unicode::xid-continue-ranges
+           unicode::pattern-white-space-p-alt-def))
 
 (defruledl not-text-direction-code-points-p-when-plain-codes-p
-  (implies (and (plain-codes-p codes)
+  (implies (and (plain-codes-p ver codes)
                 (nat-listp codes))
            (not (text-direction-code-points-p codes)))
   :induct (len codes)
@@ -260,20 +269,20 @@
 ; So a lexeme CST whose lexeme is not a finding has none of the characters.
 
 (defruledl lexeme-cst-p-when-lexeme-cst-okp
-  (implies (lexeme-cst-okp tree)
+  (implies (lexeme-cst-okp ver tree)
            (lexeme-cst-p tree))
   :enable lexeme-cst-okp)
 
 (defruledl nat-listp-of-tree->string-when-lexeme-cst-okp
-  (implies (lexeme-cst-okp tree)
+  (implies (lexeme-cst-okp ver tree)
            (nat-listp (abnf::tree->string tree)))
   :enable (lexeme-cst-okp lexeme-cst-p cst-matchp$)
   :use (:instance nat-listp-of-tree->string-when-cst-matchp$
                   (elem (abnf::element-rulename (abnf::rulename "lexeme")))))
 
 (defruledl no-text-direction-code-points-when-lexeme-not-finding
-  (b* ((lexeme (abs-lexeme tree edition)))
-    (implies (and (lexeme-cst-okp tree)
+  (b* ((lexeme (abs-lexeme tree edition version)))
+    (implies (and (lexeme-cst-okp ver tree)
                   (lexeme-cst-raw-name-okp tree)
                   (not (and (lexeme-text-direction-lint lexeme)
                             (text-direction-code-points-p
@@ -321,8 +330,8 @@
                                    (+ (nfix offset) (len string))))))
 
 (defruledl no-text-direction-code-points-when-no-findings-of-lexing
-  (b* ((lexemes (lexeme-csts-to-lexemes trees offset edition)))
-    (implies (and (lexing-okp trees input)
+  (b* ((lexemes (lexeme-csts-to-lexemes trees offset edition version)))
+    (implies (and (lexing-okp ver trees input)
                   (nat-listp input)
                   (natp offset)
                   (not (reserrp lexemes))
@@ -337,8 +346,8 @@
            abs-symbols-to-nats-when-nat-listp
            nfix)
   :disable (abnf::tree->string)
-  :expand ((lexing-okp trees input)
-           (lexeme-csts-to-lexemes trees offset edition))
+  :expand ((lexing-okp ver trees input)
+           (lexeme-csts-to-lexemes trees offset edition version))
   :hints ('(:use ((:instance
                    no-text-direction-code-points-when-lexeme-not-finding
                    (tree (car (abnf::tree-list-fix trees))))
@@ -385,7 +394,9 @@
            lexeme+span-list-text-direction-findings
            lexeme-text-direction-lint)
   :use (:instance no-text-direction-code-points-when-no-findings-of-lexing
+                  (ver (identifier-unicode-version version))
                   (trees (lexemize-rust
+                          (identifier-unicode-version version)
                           (nthcdr (shebang-length (source-text->text source))
                                   (source-text->text source))))
                   (input (nthcdr (shebang-length (source-text->text source))

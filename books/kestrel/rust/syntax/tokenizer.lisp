@@ -140,6 +140,14 @@
      which @(tsee lexing-in-edition-okp) conjoins with
      the specification of the lexer, @(tsee lexing-okp).")
    (xdoc::p
+    "Tokenization also takes the version of Rust.
+     It gives the lexer the version of Unicode of that version of Rust
+     (see @(tsee identifier-unicode-version)),
+     which says which characters an identifier may have [SC4]
+     and how the names of identifiers are normalized;
+     and it decides whether the names of lifetimes are normalized
+     (see @(tsee lifetime-names-normalized-p)).")
+   (xdoc::p
     "Since Rust source is Unicode,
      the text stored in lexeme and token fixtype values
      (whitespace and comment content, identifier names, etc.)
@@ -151,7 +159,10 @@
     "The text is stored as it is written, with one addition:
      an identifier token also has its name,
      which is its spelling in Unicode Normalization Form C
-     (see @(tsee identifier-name))."))
+     (see @(tsee identifier-name)),
+     and so does a lifetime token,
+     whose name is its spelling in Normalization Form C
+     in the versions of Rust that normalize the names of lifetimes."))
   :order-subtopics t
   :default-parent t)
 
@@ -298,9 +309,10 @@
 
 ; CST abstraction: tokens.
 
-(define identifier-name ((nats nat-listp))
+(define identifier-name ((nats nat-listp) (ver unicode::versionp))
   :returns (name acl2::string-resultp)
-  :short "Name of an identifier, from the code points of its spelling."
+  :short "Name of an identifier, from the code points of its spelling,
+          in a version of Unicode."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -311,30 +323,35 @@
      @('e') followed by U+0301 (combining acute accent)
      and the single character U+00E9 (e with acute accent)
      spell the same identifier, whose name is the second.
-     rustc 1.87.0 normalizes identifiers and raw identifiers
+     rustc normalizes identifiers and raw identifiers
      where it turns the lexemes of its lexer into tokens,
-     so macros and the parser see the normalized names.")
+     so macros and the parser see the normalized names;
+     rustc 1.100.0 normalizes the names of lifetimes too
+     (see @(tsee lifetime-names-normalized-p)).")
    (xdoc::p
-    "The normalization is that of the version of Unicode
-     given by @(tsee unicode-version),
-     which is also the version of the characters of identifiers [SC4];
+    "The normalization is that of the given version of Unicode,
+     which the tokenizer takes from the version of Rust,
+     as it does the version of the characters of identifiers [SC4]
+     (see @(tsee identifier-unicode-version));
      see @(tsee unicode::nfc).
      The normalization forms of text whose characters are assigned
-     do not change from one version of Unicode to the next.")
+     do not change from one version of Unicode to the next
+     (see @(see unicode::normalization-across-versions)).")
    (xdoc::p
     "A name in ASCII is its own NFC form
      (see @(see unicode::normalization-of-ascii))."))
   (b* ((nats (nat-list-fix nats))
        ((unless (unicode::scalar-value-listp nats))
         (reserrf (list :not-scalar-values nats))))
-    (code-points-to-utf-8-string (unicode::nfc nats (unicode-version))))
+    (code-points-to-utf-8-string (unicode::nfc nats ver)))
   :guard-hints
   (("Goal" :in-theory (enable unicode::nat-listp-when-code-point-listp))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define abs-identifier-or-keyword ((tree abnf::treep)
-                                   (edition rust::editionp))
+                                   (edition rust::editionp)
+                                   (version rust::versionp))
   :returns (token token-resultp)
   :short "Abstract an @('identifier-or-keyword') CST to a token."
   :long
@@ -347,7 +364,8 @@
      becomes a (non-raw) identifier token.")
    (xdoc::p
     "An identifier token gets its spelling, which is the text of the CST,
-     and its name, which is the NFC form of the spelling
+     and its name, which is the NFC form of the spelling,
+     in the version of Unicode of the version of Rust
      (see @(tsee identifier-name)).
      The classification looks at the spelling.
      rustc looks at the name;
@@ -362,12 +380,13 @@
        ((fty::okf spelling) (code-points-to-utf-8-string nats))
        ((when (keyword-p spelling (rust::edition-fix edition)))
         (token-keyword spelling))
-       ((fty::okf name) (identifier-name nats)))
+       ((fty::okf name)
+        (identifier-name nats (identifier-unicode-version version))))
     (token-ident name nil spelling)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define abs-raw-identifier ((tree abnf::treep))
+(define abs-raw-identifier ((tree abnf::treep) (version rust::versionp))
   :returns (token token-resultp)
   :short "Abstract a @('raw-identifier') CST to a token."
   :long
@@ -375,7 +394,8 @@
    (xdoc::p
     "The spelling of the identifier token is
      the text after the @('r#') prefix,
-     its name is the NFC form of the spelling
+     its name is the NFC form of the spelling,
+     in the version of Unicode of the version of Rust
      (see @(tsee identifier-name)),
      and the token is marked as raw.
      The side condition [SC5] is enforced here, on the spelling
@@ -399,28 +419,54 @@
        ((fty::okf spelling) (code-points-to-utf-8-string (nthcdr 2 nats)))
        ((when (member-equal spelling (list "crate" "self" "super" "Self")))
         (reserrf (list :disallowed-raw-identifier spelling))) ; [SC5]
-       ((fty::okf name) (identifier-name (nthcdr 2 nats))))
+       ((fty::okf name)
+        (identifier-name (nthcdr 2 nats) (identifier-unicode-version version))))
     (token-ident name t spelling)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define abs-lifetime-token ((tree abnf::treep))
+(define lifetime-names-normalized-p ((version rust::versionp))
+  :returns (yes/no booleanp)
+  :short "Check if the names of lifetimes and labels are normalized,
+          in a version of Rust."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "rustc 1.100.0 normalizes the names of lifetimes and labels to NFC,
+     as it does the names of identifiers:
+     a lifetime declared as @(''e') followed by U+0301
+     can be used as @(''') followed by U+00E9.
+     rustc 1.87.0 does not:
+     there two lifetimes whose spellings differ only in that way
+     are different lifetimes."))
+  (rust::version-case version
+                      :1.87.0 nil
+                      :1.100.0 t)
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define abs-lifetime-token ((tree abnf::treep) (version rust::versionp))
   :returns (token token-resultp)
   :short "Abstract a @('lifetime-token') CST to a token."
   :long
   (xdoc::topstring
    (xdoc::p
-    "The name of the lifetime token is the text
+    "The spelling of the lifetime token is the text
      after the single quote,
      or after @(''r#') for a raw lifetime,
      whose text is the only kind that starts with @(''r#').
+     Its name is the spelling
+     in a version of Rust that does not normalize the names of lifetimes,
+     and the NFC form of the spelling in one that does
+     (see @(tsee lifetime-names-normalized-p)),
+     in the version of Unicode of the version of Rust
+     (see @(tsee identifier-name)).
      The placeholder lifetime @(''_') has name @('\"_\"').
-     The name is not normalized:
-     rustc 1.87.0 does not normalize the names of lifetimes and labels,
-     so two lifetimes whose names differ only in that way are different
-     (rustc 1.100.0 normalizes them, as it does identifiers).
-     The side condition [SC5] is enforced here for raw lifetimes:
-     the name must not be
+     The side condition [SC5] is enforced here for raw lifetimes,
+     on the spelling, as for raw identifiers
+     (see @(tsee abs-raw-identifier)):
+     it must not be
      @('crate'), @('self'), @('super'), or @('Self')
      (see @(tsee lexeme-cst-raw-name-okp)).
      The lexer accepts such a raw lifetime;
@@ -428,12 +474,17 @@
   (b* (((fty::okf &) (abnf::check-tree-nonleaf tree "lifetime-token"))
        (nats (abs-symbols-to-nats (abnf::tree->string tree)))
        (raw (prefixp (list #x27 #x72 #x23) nats)) ; 'r#
-       ((fty::okf name)
-        (code-points-to-utf-8-string (nthcdr (if raw 3 1) nats)))
+       (name-nats (nthcdr (if raw 3 1) nats))
+       ((fty::okf spelling) (code-points-to-utf-8-string name-nats))
        ((when (and raw
-                   (member-equal name (list "crate" "self" "super" "Self"))))
-        (reserrf (list :disallowed-raw-lifetime name)))) ; [SC5]
-    (token-lifetime name raw)))
+                   (member-equal spelling
+                                 (list "crate" "self" "super" "Self"))))
+        (reserrf (list :disallowed-raw-lifetime spelling))) ; [SC5]
+       ((fty::okf name)
+        (if (lifetime-names-normalized-p version)
+            (identifier-name name-nats (identifier-unicode-version version))
+          spelling)))
+    (token-lifetime name raw spelling)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -773,17 +824,19 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define abs-token ((tree abnf::treep) (edition rust::editionp))
+(define abs-token ((tree abnf::treep)
+                   (edition rust::editionp)
+                   (version rust::versionp))
   :returns (token token-resultp)
   :short "Abstract a @('token') CST to a token."
   (b* (((fty::okf sub) (abnf::check-tree-nonleaf-1-1 tree "token"))
        ((fty::okf rulename?) (abnf::check-tree-nonleaf? sub)))
     (cond ((equal rulename? "identifier-or-keyword")
-           (abs-identifier-or-keyword sub edition))
+           (abs-identifier-or-keyword sub edition version))
           ((equal rulename? "raw-identifier")
-           (abs-raw-identifier sub))
+           (abs-raw-identifier sub version))
           ((equal rulename? "lifetime-token")
-           (abs-lifetime-token sub))
+           (abs-lifetime-token sub version))
           ((equal rulename? "integer-literal")
            (abs-integer-literal sub))
           ((equal rulename? "float-literal")
@@ -817,7 +870,9 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define abs-lexeme ((tree abnf::treep) (edition rust::editionp))
+(define abs-lexeme ((tree abnf::treep)
+                    (edition rust::editionp)
+                    (version rust::versionp))
   :returns (lexeme lexeme-resultp)
   :short "Abstract a @('lexeme') CST to a lexeme."
   (b* (((fty::okf sub) (abnf::check-tree-nonleaf-1-1 tree "lexeme"))
@@ -827,18 +882,20 @@
           ((equal rulename? "comment")
            (abs-comment sub))
           ((equal rulename? "token")
-           (b* (((fty::okf token) (abs-token sub edition)))
+           (b* (((fty::okf token) (abs-token sub edition version)))
              (lexeme-token token)))
           (t (reserrf (list :unexpected-lexeme-kind rulename?))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define abs-lexeme-list ((trees abnf::tree-listp) (edition rust::editionp))
+(define abs-lexeme-list ((trees abnf::tree-listp)
+                         (edition rust::editionp)
+                         (version rust::versionp))
   :returns (lexemes lexeme-list-resultp)
   :short "Abstract a list of @('lexeme') CSTs to a list of lexemes."
   (b* (((when (endp trees)) nil)
-       ((fty::okf lexeme) (abs-lexeme (car trees) edition))
-       ((fty::okf lexemes) (abs-lexeme-list (cdr trees) edition)))
+       ((fty::okf lexeme) (abs-lexeme (car trees) edition version))
+       ((fty::okf lexemes) (abs-lexeme-list (cdr trees) edition version)))
     (cons lexeme lexemes))
   :measure (len trees))
 
@@ -875,7 +932,8 @@
 
 (define lexeme-csts-to-lexemes ((trees abnf::tree-listp)
                                 (offset natp)
-                                (edition rust::editionp))
+                                (edition rust::editionp)
+                                (version rust::versionp))
   :returns (lexemes lexeme+span-list-resultp)
   :short "Turn a list of lexeme CSTs into a list of lexemes with spans."
   :long
@@ -895,18 +953,19 @@
   (b* ((trees (abnf::tree-list-fix trees))
        (offset (lnfix offset))
        (edition (rust::edition-fix edition))
+       (version (rust::version-fix version))
        ((when (endp trees)) nil)
        (tree (car trees))
        ((when (and (consp (cdr trees))
                    (lexeme-csts-reserved-guard-p tree (cadr trees) edition)))
         (reserrf (list :reserved-guard (abnf::tree-fix tree))))
-       ((fty::okf lexeme) (abs-lexeme tree edition))
+       ((fty::okf lexeme) (abs-lexeme tree edition version))
        (nats (abs-symbols-to-nats (abnf::tree->string tree)))
        ((unless (consp nats))
         (reserrf (list :empty-lexeme (abnf::tree-fix tree))))
        (end (+ offset (len nats)))
        ((fty::okf rest-lexemes)
-        (lexeme-csts-to-lexemes (cdr trees) end edition)))
+        (lexeme-csts-to-lexemes (cdr trees) end edition version)))
     (cons (make-lexeme+span :lexeme lexeme
                             :span (make-span :start offset :end end))
           rest-lexemes))
@@ -924,10 +983,13 @@
     :hints
     (("Goal"
       :expand
-      ((lexeme-csts-to-lexemes trees offset edition)
-       (lexeme-csts-to-lexemes (abnf::tree-list-fix trees) offset edition)
-       (lexeme-csts-to-lexemes trees (nfix offset) edition)
-       (lexeme-csts-to-lexemes trees offset (rust::edition-fix edition)))))))
+      ((lexeme-csts-to-lexemes trees offset edition version)
+       (lexeme-csts-to-lexemes (abnf::tree-list-fix trees)
+                               offset edition version)
+       (lexeme-csts-to-lexemes trees (nfix offset) edition version)
+       (lexeme-csts-to-lexemes trees offset (rust::edition-fix edition) version)
+       (lexeme-csts-to-lexemes trees offset edition
+                               (rust::version-fix version)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -978,7 +1040,8 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define tokenize-rust ((input nat-listp)
-                       (edition rust::editionp))
+                       (edition rust::editionp)
+                       (version rust::versionp))
   :returns (tokens token+span-list-resultp)
   :short "Lex and tokenize a list of Unicode code points."
   :long
@@ -988,6 +1051,10 @@
      See @(see source-units) for the lexing and tokenization
      of the text of a source file,
      which also keeps the whitespace and the comments.")
+   (xdoc::p
+    "The lexer is given the version of Unicode
+     of the version of Rust
+     (see @(tsee identifier-unicode-version)).")
    (xdoc::p
     "This fails if the input does not lex.
      It also fails on two kinds of input that lex:
@@ -1002,15 +1069,16 @@
      it succeeds on exactly the inputs that have a lexing
      satisfying @(tsee lexing-in-edition-okp)
      (see @(see tokenizer-correctness))."))
-  (b* ((trees (lexemize-rust input))
+  (b* ((trees (lexemize-rust (identifier-unicode-version version) input))
        ((when (reserrp trees)) (reserrf-push trees))
-       ((fty::okf lexemes) (lexeme-csts-to-lexemes trees 0 edition)))
+       ((fty::okf lexemes) (lexeme-csts-to-lexemes trees 0 edition version)))
     (lexeme+span-list->tokens lexemes)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define tokenize-rust-from-string ((string stringp)
-                                  (edition rust::editionp))
+                                  (edition rust::editionp)
+                                  (version rust::versionp))
   :returns (tokens token+span-list-resultp)
   :short "Lex and tokenize an ACL2 string."
   :long
@@ -1019,4 +1087,4 @@
     "As with @(tsee lexemize-rust-from-string),
      the string's character codes are used directly as code points,
      which is only appropriate when they are all below 128."))
-  (tokenize-rust (acl2::string=>nats (str-fix string)) edition))
+  (tokenize-rust (acl2::string=>nats (str-fix string)) edition version))

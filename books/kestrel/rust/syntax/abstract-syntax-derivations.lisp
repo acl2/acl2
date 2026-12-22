@@ -241,10 +241,15 @@
      and so on.
      That last tree is the result.
      If the text does not lex as one lexeme,
-     the result does not match the grammar."))
+     the result does not match the grammar.")
+   (xdoc::p
+    "The text is lexed in the latest version of Unicode
+     that a supported version of Rust uses
+     (see @(tsee unicode-version)),
+     whose tables accept the identifiers of every supported version."))
   (b* ((codes (utf-8-string-to-code-points (token-text token)))
        ((when (reserrp codes)) (no-tree))
-       (lexemes (lexemize-rust codes))
+       (lexemes (lexemize-rust (unicode-version) codes))
        ((when (reserrp lexemes)) (no-tree))
        ((unless (and (consp lexemes)
                      (atom (cdr lexemes))))
@@ -270,7 +275,8 @@
   :short "Derivation of a lifetime, from @('lifetime')."
   (b* (((lifetime x) x))
     (rule-node "lifetime"
-               (single (token-lexical-tree (token-lifetime x.name x.raw))))))
+               (single (token-lexical-tree
+                        (token-lifetime x.name x.raw x.spelling))))))
 
 (define lifetime-list-derivations ((x lifetime-listp))
   :returns (trees abnf::tree-listp)
