@@ -510,6 +510,20 @@
 
 (add-to-ruleset from-oset-theory '(oset-union-becomes-union))
 
+(defrule insert-all-of-to-oset
+  (equal (insert-all (to-oset x) y)
+         (union x y))
+  :enable extensionality
+  :prep-lemmas
+  ((defrule lemma
+     (iff (member-equal a (to-oset x))
+          (in a x))
+     :use (:instance oset-in-of-to-oset
+                     (x a)
+                     (set x))
+     :enable set::in-to-member
+     :disable oset-in-of-to-oset)))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define union-=

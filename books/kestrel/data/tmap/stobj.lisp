@@ -23,6 +23,8 @@
 (include-book "update-defs")
 (include-book "delete-defs")
 (include-book "size-defs")
+(include-book "to-omap-defs")
+(include-book "update-star-defs")
 
 (local (include-book "std/basic/controlled-configuration" :dir :system))
 (local (acl2::controlled-configuration :hooks nil :type-prescription :none))
@@ -45,6 +47,8 @@
 (local (include-book "lookup"))
 (local (include-book "update"))
 (local (include-book "delete"))
+(local (include-book "to-omap"))
+(local (include-book "update-star"))
 (local (include-book "extensionality"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -67,6 +71,12 @@
    (xdoc::p
     "The recognizer @('hmapp') is logically @(tsee mapp),
      and @('create-hmap') is logically @('(empty)').")
+   (xdoc::desc
+    "@('(hmap-fix hmap)')"
+    (xdoc::p
+     "Logically @('(fix hmap)'); in execution, the identity.
+      Unlike @(tsee fix), this takes and returns the stobj.
+      Time: @($O(1)$)."))
    (xdoc::desc
     "@('(hmap-in key hmap)')"
     (xdoc::p
@@ -109,6 +119,13 @@
      "Logically @('(empty)').
       The table keeps its capacity."))
    (xdoc::desc
+    "@('(hmap-update* map hmap)')"
+    (xdoc::p
+     "Update @('hmap') with each entry of the ordinary tmap @('map').
+      Where both have a key, the value in @('map') replaces the old one.
+      Logically @('(update* map hmap)').
+      Time: expected @($O(n)$), where @($n$) is the size of @('map')."))
+   (xdoc::desc
     "@('(hmap-keys hmap)')"
     (xdoc::p
      "Logically @('(keys hmap)'), a @(see tset).
@@ -118,7 +135,14 @@
     (xdoc::p
      "Return the contents as an ordinary tmap object, rather than a stobj.
       Logically @('(fix hmap)').
-      Time: @($O(n \\log n)$)."))))
+      Time: @($O(n \\log n)$)."))
+   (xdoc::desc
+    "@('(hmap-thaw map hmap)')"
+    (xdoc::p
+     "Replace the contents with those of the ordinary tmap @('map').
+      Logically @('(fix map)').
+      Time: expected @($O(n)$), where @($n$) is the size of @('map'),
+      plus the time to clear the previous contents."))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -195,38 +219,81 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(local
- (in-theory
-  (enable hmap-lookup$c
-          hmap-lookup?$c
-          hmap-emptyp$c
-          hmap-keys$c
-          hmap-clear$a
-          hmap$corr
-          (:e empty)
-          tset::equal-of-cardinality-and-0-becomes-emptyp
-          tset::count-keys-becomes-cardinality-of-from-list-of-strip-cars
-          data::alist-keys-becomes-strip-cars
-          data::hons-assoc-equal-becomes-assoc-equal
-          data::hons-remove-assoc-becomes-remove-assoc-equal
-          acl2::member-equal-of-strip-cars-iff-assoc-equal)))
+(encapsulate ()
+  (local
+   (in-theory
+    (enable hmap-lookup$c
+            hmap-lookup?$c
+            hmap-emptyp$c
+            hmap-keys$c
+            hmap-clear$a
+            hmap$corr
+            (:e empty)
+            tset::equal-of-cardinality-and-0-becomes-emptyp
+            tset::count-keys-becomes-cardinality-of-from-list-of-strip-cars
+            data::alist-keys-becomes-strip-cars
+            data::hons-assoc-equal-becomes-assoc-equal
+            data::hons-remove-assoc-becomes-remove-assoc-equal
+            acl2::member-equal-of-strip-cars-iff-assoc-equal)))
 
-(stobjs::defabsstobj-events hmap
-  :foundation hmap$c
-  :recognizer (hmapp :logic mapp :exec hmap$cp)
-  :creator (create-hmap :logic empty$inline :exec create-hmap$c)
-  :corr-fn hmap$corr
-  :exports
-  ((hmap-in :logic in$inline :exec hmap-ht$c-boundp)
-   (hmap-lookup-fn :logic lookup$inline :exec hmap-lookup$c)
-   (hmap-lookup? :logic lookup?$inline :exec hmap-lookup?$c)
-   (hmap-update :logic update$inline :exec hmap-ht$c-put)
-   (hmap-delete :logic delete$inline :exec hmap-ht$c-rem)
-   (hmap-size :logic size$inline :exec hmap-ht$c-count)
-   (hmap-emptyp :logic emptyp$inline :exec hmap-emptyp$c)
-   (hmap-clear :logic hmap-clear$a :exec hmap-ht$c-clear)
-   (hmap-keys :logic keys :exec hmap-keys$c)
-   (hmap-freeze :logic fix$inline :exec hmap-freeze$c)))
+  (stobjs::defabsstobj-events hmap
+    :foundation hmap$c
+    :recognizer (hmapp :logic mapp :exec hmap$cp)
+    :creator (create-hmap :logic empty$inline :exec create-hmap$c)
+    :corr-fn hmap$corr
+    :exports
+    ((hmap-in :logic in$inline :exec hmap-ht$c-boundp)
+     (hmap-lookup-fn :logic lookup$inline :exec hmap-lookup$c)
+     (hmap-lookup? :logic lookup?$inline :exec hmap-lookup?$c)
+     (hmap-update :logic update$inline :exec hmap-ht$c-put)
+     (hmap-delete :logic delete$inline :exec hmap-ht$c-rem)
+     (hmap-size :logic size$inline :exec hmap-ht$c-count)
+     (hmap-emptyp :logic emptyp$inline :exec hmap-emptyp$c)
+     (hmap-clear :logic hmap-clear$a :exec hmap-ht$c-clear)
+     (hmap-keys :logic keys :exec hmap-keys$c)
+     (hmap-freeze :logic fix$inline :exec hmap-freeze$c))))
 
 (defmacro hmap-lookup (key hmap &key (default 'nil))
   `(hmap-lookup-fn ,key ,hmap ,default))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define hmap-fix (hmap)
+  :returns hmap
+  (mbe :logic (non-exec (fix hmap))
+       :exec hmap)
+  :inline t
+  :enabled t)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define hmap-update*-loop ((omap omap::mapp) hmap)
+  :returns hmap
+  (if (omap::emptyp omap)
+      (hmap-fix hmap)
+    (mv-let (key val)
+        (omap::head omap)
+      (let ((hmap (hmap-update key val hmap)))
+        (hmap-update*-loop (omap::tail omap) hmap)))))
+
+(local
+ (defrule hmap-update*-loop-becomes-update-from-omap
+   (equal (hmap-update*-loop omap hmap)
+          (update-from-omap omap hmap))
+   :induct t
+   :enable (hmap-update*-loop
+            update-from-omap)))
+
+(define hmap-update* ((map mapp) hmap)
+  :returns hmap
+  (mbe :logic (non-exec (update* map hmap))
+       :exec (hmap-update*-loop (to-omap map) hmap))
+  :enabled t)
+
+(define hmap-thaw ((map mapp) hmap)
+  :returns hmap
+  (mbe :logic (non-exec (fix map))
+       :exec (let ((hmap (hmap-clear hmap)))
+               (hmap-update* map hmap)))
+  :enabled t
+  :guard-hints (("Goal" :in-theory (enable hmap-clear$a))))
