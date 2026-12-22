@@ -58,12 +58,12 @@
 (defbitstruct fp-statusBits
   :short "The x87 FPU Status Register."
   :long "<p>Source: Intel Manual, Mar 2026, Vol. 1, Section 8.1.3.</p>"
-  ((ie bitp)    ;; Invalid Operation Flag
-   (de bitp)    ;; Denormalized Operand Flag
-   (ze bitp)    ;; Zero Divide Flag
-   (oe bitp)    ;; Overflow Flag
-   (ue bitp)    ;; Underflow Flag
-   (pe bitp)    ;; Precision Flag
+  ((ie bitp)    ;; Invalid Operation
+   (de bitp)    ;; Denormalized Operand
+   (ze bitp)    ;; Zero Divide
+   (oe bitp)    ;; Overflow
+   (ue bitp)    ;; Underflow
+   (pe bitp)    ;; Precision
    (sf bitp)    ;; Stack Fault
    (es bitp)    ;; Error Summary Status
    (c0 bitp)    ;; Condition Code
