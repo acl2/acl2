@@ -22,8 +22,12 @@
 //! The interpreter treats the start of its input as the start of a file
 //! (byte order mark, shebang, frontmatter), while run_rustc.py puts each
 //! input in the middle of one.  So each input goes in after a `;` and a
-//! line feed, which are then left out of the results.  CR LF pairs are
-//! replaced by LF and a line feed is appended, as to_acl2.py does.
+//! line feed, which are then left out of the results.  A line feed is
+//! appended, as to_acl2.py does.  The interpreter replaces each CR LF pair
+//! by LF itself (the Reference's CRLF normalization), once, and gives the
+//! ranges of the tokens in its input as it was before; the offsets in the
+//! results are in the input after the replacement, as those of the ACL2
+//! driver are.
 
 use diagnostics::Diagnostics;
 use parser::coverage::Coverage;
@@ -33,7 +37,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 const PREFIX: &str = ";\n";
 
 fn run_one(grammar: &grammar::Grammar, text: &str) -> serde_json::Value {
-    let src = format!("{PREFIX}{}\n", text.replace("\r\n", "\n"));
+    let src = format!("{PREFIX}{text}\n");
     let mut coverage = Coverage::default();
     let result = catch_unwind(AssertUnwindSafe(|| {
         parser::lexer::tokenize(grammar, &mut coverage, &src)
@@ -50,7 +54,11 @@ fn run_one(grammar: &grammar::Grammar, text: &str) -> serde_json::Value {
     {
         return reject(format!("invalid token {}", t.name));
     }
-    let cp = |byte: usize| src[..byte].chars().count() - PREFIX.chars().count();
+    // A range never ends between the CR and the LF of a pair.
+    let cp = |byte: usize| {
+        let before = &src[..byte];
+        before.chars().count() - before.matches("\r\n").count() - PREFIX.chars().count()
+    };
     let mut toks = Vec::new();
     let (mut n, mut depth) = (0usize, 0usize);
     // Skip the `;` of the prefix; drop comments that are not doc comments.

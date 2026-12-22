@@ -62,7 +62,17 @@ Run the shell commands from this directory.
 
 1. Generate the inputs (only after adding a category to `gen_tests.py`):
 
-       python3 gen_tests.py $DATA/tests
+       python3 gen_tests.py $DATA/tests /path/to/lexeywan
+
+   The second argument is a clone of lexeywan
+   (`https://github.com/mattheww/lexeywan`, at the commit `f118ae1`),
+   a description of rustc's lexer with an implementation of it.
+   The category `lexeywan` is the inputs on which
+   lexeywan compares its implementation with rustc
+   (1,479 strings, written by hand,
+   from its file `src/framework/testcases.rs`).
+   They are read from the clone, not copied into this repository.
+   Without the argument there is no such category.
 
 2. Run them through rustc.
    Categories that already have a result file are skipped,
@@ -530,9 +540,13 @@ What comes before lexing
 applies to a file as a whole,
 so these tests are whole files, given as bytes.
 `input_format.py` generates them (31,120 files),
-runs them through rustc (about 2 minutes), and compares:
+and also makes a file of each input of the files of short inputs
+that come after the directory:
+the category `lexeywan` (see "Short inputs") gives 1,479 files,
+some of which start with a byte order mark, a shebang, or a frontmatter.
+It runs them through rustc (about 2 minutes), and compares:
 
-    python3 input_format.py gen $DATA/input-format
+    python3 input_format.py gen $DATA/input-format $DATA/tests/lexeywan.json
     python3 input_format.py rustc $DATA/input-format --toolchain 1.87.0 --edition 2021
 
     (rust$::rv-go-input "/data/input-format/cases.lsp" "/data/input-format/acl2-2021.lsp" (rust::edition-2021) (rust::version-1.87.0) state)
@@ -543,7 +557,18 @@ The output gives the totals, then the disagreements.
 It also lists rustc's first error for each file
 in which rustc found no error of its lexer:
 check that none of these messages is one of the lexer's
-(the script tells them by how they begin: see `LEX` in it).
+(the script tells them by how they begin or end:
+see `LEX` in it, taken from the sources of rustc's lexer).
+Two kinds of files are counted apart from the disagreements.
+rustc reports an identifier with an emoji only once the file is parsed,
+so on a file that does not parse, it does not tell.
+And rustc 1.100.0 reads a frontmatter at the start of a file,
+where the input layer, as rustc 1.87.0, takes the dashes as tokens
+(see the xdoc topic `rust$::input-format`):
+both versions reject such a file, but at different stages,
+so with rustc 1.100.0 its class can differ
+(the script tells the version by the name of the file of results).
+There should be no disagreement.
 
 The script also has hand-written cases,
 each with the result expected of rustc:
@@ -783,10 +808,14 @@ because the probe puts one after the input.
 The driver then replaces each CR LF pair with LF,
 with the function of the input layer (`rust$::normalize-crlf`),
 because rustc does that when it reads a file.
-`reference-driver` appends the line feed and replaces the pairs itself,
+`reference-driver` appends the line feed,
 and puts each input after a `;` and a line feed,
 because the interpreter treats the start of its input
 as the start of a file.
+The interpreter replaces the pairs itself, once, as rustc does,
+and gives the ranges of the tokens in its input as it was before;
+the driver gives the offsets in the input after the replacement,
+as the ACL2 driver does.
 
 **rustc's lexer.**
 `rustc_lexer` is the first layer of rustc's lexer:
