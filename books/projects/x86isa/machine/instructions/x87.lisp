@@ -3,6 +3,7 @@
 ; Copyright (C) May - August 2023, Regents of the University of Texas
 ; Copyright (C) August 2023 - May 2024, Yahya Sohail
 ; Copyright (C) May 2024 - August 2024, Intel Corporation
+; Copyright (C) 2026, Kestrel Technology, LLC
 
 ; All rights reserved.
 
@@ -34,9 +35,9 @@
 ; OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ; Original Author(s):
-; Yahya Sohail        <yahya.sohail@intel.com>
+; Yahya Sohail <yahya.sohail@intel.com>
 ; Contributing Author(s):
-; Alessandro coglio   <www.alessandrocoglio.info>
+; Alessandro Coglio (www.alessandrocoglio.info)
 
 (in-package "X86ISA")
 
@@ -370,10 +371,8 @@
                (inst-ac? nil)
                ((mv flg fp-ctrl x86) (rme16 proc-mode src-addr seg-reg :r inst-ac? x86))
                ((when flg) (!!ms-fresh :rme16 proc-mode flg))
-               (x86 (!fp-ctrl fp-ctrl x86))
                ((mv flg fp-status x86) (rme16 proc-mode (+ 2 src-addr) seg-reg :r inst-ac? x86))
                ((when flg) (!!ms-fresh :rme16 proc-mode flg))
-               (x86 (!fp-status fp-status x86))
 
                ;; Restoring fp-tag is hard because the save area only tells us
                ;; if the value is valid. We need to determine the rest of the
@@ -388,29 +387,28 @@
                ;; for now
                ((mv flg fp-opcode x86) (rme16 proc-mode (+ 6 src-addr) seg-reg :r inst-ac? x86))
                ((when flg) (!!ms-fresh :rme16 proc-mode flg))
-               (x86 (!fp-opcode (loghead 11 fp-opcode) x86))
 
                ;; The manual breaks this field up into FCS and FIP when operand
                ;; size is not 64-bit, but all the cases are equivalent to the
                ;; following
                ((mv flg fp-last-inst x86) (rme48 proc-mode (+ 8 src-addr) seg-reg :r inst-ac? x86))
                ((when flg) (!!ms-fresh :rme48 proc-mode flg))
-               (x86 (!fp-last-inst fp-last-inst x86))
-
                ((mv flg fp-last-data x86) (rme48 proc-mode (+ 16 src-addr) seg-reg :r inst-ac? x86))
                ((when flg) (!!ms-fresh :rme48 proc-mode flg))
-               (x86 (!fp-last-data fp-last-data x86))
 
+               ;; FXRSTOR ignores MXCSR_MASK. If any reserved bit is set in
+               ;; MXCSR, it faults before restoring any registers
+               ;; [Intel 1, Sep 2026, Sections 10.5.1.2 and 10.5.3].
                ((mv flg mxcsr x86) (rme32 proc-mode (+ 24 src-addr) seg-reg :r inst-ac? x86))
                ((when flg) (!!ms-fresh :rme32 proc-mode flg))
-               ((mv flg mxcsr-mask x86) (rme32 proc-mode (+ 28 src-addr) seg-reg :r inst-ac? x86))
-               ((when flg) (!!ms-fresh :rme32 proc-mode flg))
-               (mxcsr-mask (if (equal mxcsr-mask 0)
-                             #x0000FFBF
-                             mxcsr-mask))
-               (mxcsr (logand mxcsr mxcsr-mask))
-               ((when (not (equal (logand mxcsr #xFFFF0000) 0)))
+               ((when (not (equal (mxcsrBits->reserved mxcsr) 0)))
                 (!!fault-fresh :gp 0 :mxcsr-error mxcsr))
+
+               (x86 (!fp-ctrl fp-ctrl x86))
+               (x86 (!fp-status fp-status x86))
+               (x86 (!fp-opcode (loghead 11 fp-opcode) x86))
+               (x86 (!fp-last-inst fp-last-inst x86))
+               (x86 (!fp-last-data fp-last-data x86))
                (x86 (!mxcsr mxcsr x86))
 
                ((mv flg x86) (read-mm-regs proc-mode inst-ac? seg-reg 0 (+ 32 src-addr) 8 x86))
