@@ -9,14 +9,21 @@
 
 """Compare the lexemes of the ACL2 lexer with the tokens of rustc's lexer.
 
-usage: compare_kinds.py TESTS RUSTC LEXER ACL2KINDS.lsp [--deep]
-                        [--examples N] [CATEGORY...]
+usage: compare_kinds.py [--deep] [--lexer-verdicts] [--examples N]
+                        TESTS RUSTC LEXER ACL2KINDS.lsp [CATEGORY...]
 
 TESTS is a directory of test files (gen_tests.py), and RUSTC and LEXER
 are directories of results; or TESTS is a JSON file of tests, and RUSTC
 and LEXER are files of results.  RUSTC holds the results of run_rustc.py,
 LEXER those of rustc-lexer-driver, in the same edition, and ACL2KINDS.lsp
 is written by rust$::rv-go-kinds, in that edition too.
+
+With --lexer-verdicts, RUSTC holds results of rustc-lexer-driver too (it
+can be LEXER itself), and the verdict of rustc on each input is taken
+from them: accepted when the driver finds no error, with the driver's
+count.  This is for inputs too many to run through rustc, such as the
+code points of gen_tests.py --identcheck.  The driver does not check
+delimiters, so an input with unbalanced delimiters counts as accepted.
 
 On each input that rustc and the ACL2 lexer and tokenizer accept, this
 compares the lexemes, whitespace and comments included: where each one
@@ -89,6 +96,7 @@ def main():
     ap.add_argument('lexer')
     ap.add_argument('acl2_kinds')
     ap.add_argument('--deep', action='store_true')
+    ap.add_argument('--lexer-verdicts', action='store_true')
     ap.add_argument('--examples', type=int, default=6)
     ap.add_argument('categories', nargs='*')
     a = ap.parse_args()
@@ -106,6 +114,9 @@ def main():
     for tests_file, rustc_file, lexer_file in files:
         texts = {t['id']: t['text'] for t in json.load(open(tests_file, encoding='utf-8'))}
         rustc = json.load(open(rustc_file))
+        if a.lexer_verdicts:
+            rustc = {tid: {'ok': not r['errs'], 'n': None if r['errs'] else r[count]}
+                     for tid, r in rustc.items()}
         lexer = json.load(open(lexer_file))
         for tid, r in rustc.items():
             lx = lexer[tid]
