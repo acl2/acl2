@@ -65,7 +65,7 @@
   (xdoc::topstring
    (xdoc::p
     "See [Intel 1, Sep 2026, Figure 8-4]
-     and [AMD 1, Oct 2026, Figure 4-2]."))
+     and [AMD 1, Oct 2026, Figure 6-3]."))
   ((ie bitp)    ;; Invalid Operation
    (de bitp)    ;; Denormalized Operand
    (ze bitp)    ;; Zero Divide
