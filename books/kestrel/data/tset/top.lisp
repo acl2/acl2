@@ -28,6 +28,7 @@
 (include-book "diff")
 (include-book "product")
 (include-book "fty")
+(include-book "stobj")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
