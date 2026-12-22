@@ -465,16 +465,20 @@ in both versions, where rustc rejects two of the files;
 gives the two crates of the file in the directory `DIR` for 1.87.0,
 and `rv100-rustc-file-crates` for 1.100.0.
 
-The spans of the whole files are compared too, for rustc 1.87.0,
+The spans of the whole files are compared too,
 on the same directories:
 
-    (rust$::rv-go-rustc-spans "/data/trees-2021" (rust::edition-2021) state)
+    (rust$::rv-go-rustc-spans "/data/trees-2021" (rust::edition-2021) (rust::version-1.87.0) state)
+    (rust$::rv-go-rustc-spans "/data/trees-1.100.0-2021" (rust::edition-2021) (rust::version-1.100.0) state)
 
 For each file whose two crates are the same modulo node information,
-this maps our crate to rustc's shape with the spans that rustc's parser
-gives it (see `../../rustc-abstract-syntax-spans.lisp`),
+this maps our crate to the shape of the version with the spans
+that rustc's parser gives it
+(see `../../rustc-abstract-syntax-spans.lisp` for 1.87.0
+and `../../rustc100-abstract-syntax-spans.lisp` for 1.100.0),
 lists the spans of each crate in order
-(see `../../rustc-abstract-syntax-operations.lisp`),
+(see `../../rustc-abstract-syntax-operations.lisp`
+and `../../rustc100-abstract-syntax-operations.lisp`),
 turns rustc's offsets of bytes into offsets of code points,
 and compares the spans one by one.
 It returns the number of files, the number compared,
@@ -486,9 +490,11 @@ An empty span at the very start of a file is rustc's dummy span,
 which rustc-ast-driver writes as no span;
 the comparison takes ours there as no span too.
 The results, in the edition 2021 and 2024:
-`(495 494 324328 0 0 (("file:286" :PARSE)))`
-and `(495 492 322586 0 0 (("file:286" :PARSE)))`:
-every span of rustc's trees is computed, and is rustc's.
+with rustc 1.87.0, `(495 494 324328 0 0 (("file:286" :PARSE)))`
+and `(495 492 322586 0 0 (("file:286" :PARSE)))`;
+with rustc 1.100.0, `(495 494 324251 0 0 (("file:286" :PARSE)))`
+and `(495 492 322507 0 0 (("file:286" :PARSE)))`.
+Every span of rustc's trees is computed, and is rustc's, in both versions.
 
 `(rust$::rv-rustc-probe-trees "/data/probes-type-1.87.0-2021" "ID" (rust::edition-2021) (rust::version-1.87.0) state)`
 gives the two trees of the input with the id `ID`, to see how they differ.

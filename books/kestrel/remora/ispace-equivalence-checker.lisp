@@ -57,7 +57,6 @@
   :prepwork
   ((define sort-shapes-aux ((shape shapep) (shapes shape-listp))
      :returns (shapes-with-shape shape-listp)
-     :parents nil
      (cond ((endp shapes) (list (shape-fix shape)))
            ((<< (shape-fix shape) (shape-fix (car shapes)))
             (cons (shape-fix shape) (shape-list-fix shapes)))

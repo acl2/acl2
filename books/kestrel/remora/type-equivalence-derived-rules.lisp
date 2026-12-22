@@ -51,7 +51,6 @@
                                        (premise1-proof type-eq-proofp)
                                        (premise2-proof type-eq-proofp))
     :returns (proof type-eq-proofp)
-    :parents nil
     (make-type-eq-proof-trans :type1 type1
                               :type2 type2
                               :type3 type3
@@ -114,7 +113,6 @@
                                      type2
                                      (premise1-proof type-eq-proofp))
     :returns (proof type-eq-proofp)
-    :parents nil
     (b* (((unless (and (typep type1)
                        (typep type2)))
           (type-eq-proof-refl nil))
@@ -202,7 +200,6 @@
                                       ispaces
                                       (premise1-proof type-eq-proofp))
     :returns (proof type-eq-proofp)
-    :parents nil
     (b* (((unless (and (typep type1)
                        (typep type2)
                        (ispace-listp ispaces)))
@@ -297,7 +294,6 @@
                                        type-out2
                                        (premise1-proof type-eq-proofp))
     :returns (proof type-eq-proofp)
-    :parents nil
     (b* (((unless (and (typep type-out1)
                        (typep type-out2)))
           (type-eq-proof-refl nil)))
@@ -371,7 +367,6 @@
                                     (premise1-proof type-eq-proofp)
                                     (premise2-proof type-eq-proofp))
     :returns (proof type-eq-proofp)
-    :parents nil
     (b* (((unless (and (typep type-in1)
                        (typep type-in2)
                        (typep type-out1)
@@ -486,7 +481,6 @@
                                      (premise1-proof type-eq-proofp)
                                      (premise2-proof type-eq-proofp))
     :returns (proof type-eq-proofp)
-    :parents nil
     (b* (((unless (and (typep type-in1)
                        (typep type-in2)
                        (type-listp types-in1)
@@ -636,7 +630,6 @@
                                        type-out2
                                        (premise1-proof type-eq-proofp))
     :returns (proof type-eq-proofp)
-    :parents nil
     (cond ((not (consp types-in))
            (make-type-eq-proof-cong-funn-nil :type-out1 type-out1
                                              :type-out2 type-out2
@@ -748,7 +741,6 @@
                                    (premise1-proof types-eq-proofp)
                                    (premise2-proof type-eq-proofp))
     :returns (proof type-eq-proofp)
-    :parents nil
     (b* (((unless (and (type-listp types-in1)
                        (type-listp types-in2)
                        (typep type-out1)

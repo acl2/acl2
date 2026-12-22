@@ -409,7 +409,15 @@
   :short "Fixtype of maps from type variables to optional types."
   :key-type type-var
   :val-type type-option
-  :pred type-var-type-option-mapp)
+  :pred type-var-type-option-mapp
+
+  ///
+
+  (defruled type-var-setp-of-keys-when-type-var-type-option-mapp
+    (implies (type-var-type-option-mapp map)
+             (type-var-setp (omap::keys map)))
+    :induct t
+    :enable omap::keys))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

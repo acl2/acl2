@@ -21,6 +21,7 @@
 (include-book "../../rustc-abstract-syntax-mapping")
 (include-book "../../rustc100-abstract-syntax-mapping")
 (include-book "../../rustc-abstract-syntax-spans")
+(include-book "../../rustc100-abstract-syntax-spans")
 (include-book "rustc-tree")
 (include-book "rustc-tree-to-ast")
 (include-book "rustc100-tree-to-ast")
@@ -2628,11 +2629,13 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; The spans of our trees of whole files against rustc's:
-; (rv-go-rustc-spans dir edition state) reads the same directory as
+; (rv-go-rustc-spans dir edition version state) reads the same directory as
 ; rv-go-rustc-files, and for each source text whose two crates are the same
 ; modulo node information, compares their spans one by one
-; (see rustc-abstract-syntax-span-collection):
-; ours are those of rustc-abstract-syntax-spans.lisp,
+; (see rustc-abstract-syntax-span-collection
+; and rustc100-abstract-syntax-span-collection):
+; ours are those of rustc-abstract-syntax-spans.lisp for 1.87.0
+; and rustc100-abstract-syntax-spans.lisp for 1.100.0,
 ; and rustc's offsets of bytes become offsets of code points.
 ; It returns a list of the number of source texts,
 ; the number of those compared,
@@ -2748,9 +2751,84 @@
     (prog2$ (fast-alist-free table)
             (mv nil same differ none-ours state))))
 
+; The same for rustc 1.100.0, whose spans are compared
+; as spans of the fixtype of rustc 1.87.0, which have the same form.
+
+(define rv100-span-to-rustc ((span rustc100-spanp))
+  :returns (new-span rustc-spanp)
+  :parents nil
+  (rustc100-span-case span
+                      :none (rustc-span-none)
+                      :offsets (make-rustc-span-offsets :lo span.lo
+                                                        :hi span.hi)))
+
+(define rv100-span-list-to-rustc ((spans rustc100-span-listp))
+  :returns (new-spans rustc-span-listp)
+  :parents nil
+  (if (endp spans)
+      nil
+    (cons (rv100-span-to-rustc (car spans))
+          (rv100-span-list-to-rustc (cdr spans)))))
+
+(define rv100-rustc-file-spans ((dir stringp) (edition rust::editionp) state)
+  :returns (mv failure
+               (same natp)
+               (differ natp)
+               (none-ours natp)
+               state)
+  :parents nil
+  (b* ((dir (str-fix dir))
+       ((mv erp bytes state)
+        (acl2::read-file-into-byte-list (str::cat dir "/lib.rs") state))
+       ((unless (and (not erp) (byte-listp bytes)))
+        (mv :source 0 0 0 state))
+       (parsed (parse-bytes bytes edition (rust::version-1.100.0) "t"))
+       ((when (reserrp parsed)) (mv :parse 0 0 0 state))
+       ((mv erp ours) (crate-to-rustc100-with-spans
+                       (parsed-unit->crate parsed)
+                       (parsed-unit->unit parsed)))
+       ((when erp) (mv (list :not-mapped erp) 0 0 0 state))
+       ((mv erp objects state)
+        (acl2::read-objects-from-file (str::cat dir "/export.lsp") state))
+       ((unless (and (not erp) (consp objects) (atom (cdr objects))))
+        (mv :export-lsp 0 0 0 state))
+       ((mv okp export) (rustc-export-tree-from-object (car objects)))
+       ((unless okp) (mv :export-lsp 0 0 0 state))
+       ((mv erp theirs) (rustc100-crate-from-export-tree export))
+       ((when erp) (mv (cons :convert erp) 0 0 0 state))
+       ((unless (equal (rustc100-crate-erase-info ours)
+                       (rustc100-crate-erase-info theirs)))
+        (mv :differ 0 0 0 state))
+       (table (rv-code-point-table bytes 0 0 nil))
+       ((mv same differ none-ours)
+        (rv-compare-spans
+         (rv100-span-list-to-rustc (rustc100-crate-collect-spans ours))
+         (rv100-span-list-to-rustc (rustc100-crate-collect-spans theirs))
+         table
+         0
+         0
+         0)))
+    (prog2$ (fast-alist-free table)
+            (mv nil same differ none-ours state))))
+
+(define rv-rustc-file-spans-of-version ((dir stringp)
+                                        (edition rust::editionp)
+                                        (version rust::versionp)
+                                        state)
+  :returns (mv failure
+               (same natp)
+               (differ natp)
+               (none-ours natp)
+               state)
+  :parents nil
+  (rust::version-case version
+                      :1.87.0 (rv-rustc-file-spans dir edition state)
+                      :1.100.0 (rv100-rustc-file-spans dir edition state)))
+
 (define rv-rustc-spans ((entries true-listp)
                         (dir stringp)
                         (edition rust::editionp)
+                        (version rust::versionp)
                         (n natp)
                         (same natp)
                         (differ natp)
@@ -2770,22 +2848,25 @@
                      (consp (cdr entry))
                      (stringp (cadr entry))
                      (consp (cddr entry))))
-        (rv-rustc-spans (cdr entries) dir edition n same differ none-ours
-                        (cons (list entry :entry) bad) state))
+        (rv-rustc-spans (cdr entries) dir edition version n same differ
+                        none-ours (cons (list entry :entry) bad) state))
        (id (car entry))
        ((unless (member-eq (caddr entry) '(:both :export-only)))
-        (rv-rustc-spans (cdr entries) dir edition n same differ none-ours
-                        bad state))
+        (rv-rustc-spans (cdr entries) dir edition version n same differ
+                        none-ours bad state))
        ((mv failure file-same file-differ file-none state)
-        (rv-rustc-file-spans (str::cat (str-fix dir) "/" (cadr entry))
-                             edition
-                             state))
+        (rv-rustc-file-spans-of-version
+         (str::cat (str-fix dir) "/" (cadr entry))
+         edition
+         version
+         state))
        ((when failure)
-        (rv-rustc-spans (cdr entries) dir edition n same differ none-ours
-                        (cons (list id failure) bad) state)))
+        (rv-rustc-spans (cdr entries) dir edition version n same differ
+                        none-ours (cons (list id failure) bad) state)))
     (rv-rustc-spans (cdr entries)
                     dir
                     edition
+                    version
                     (1+ n)
                     (+ same (lnfix file-same))
                     (+ differ (lnfix file-differ))
@@ -2793,7 +2874,10 @@
                     (if (zp file-differ) bad (cons (list id file-differ) bad))
                     state)))
 
-(define rv-go-rustc-spans ((dir stringp) (edition rust::editionp) state)
+(define rv-go-rustc-spans ((dir stringp)
+                           (edition rust::editionp)
+                           (version rust::versionp)
+                           state)
   :returns (mv summary state)
   :parents nil
   (b* (((mv erp objects state)
@@ -2805,5 +2889,5 @@
         (mv :index state))
        (entries (car objects))
        ((mv n same differ none-ours bad state)
-        (rv-rustc-spans entries dir edition 0 0 0 0 nil state)))
+        (rv-rustc-spans entries dir edition version 0 0 0 0 nil state)))
     (mv (list (len entries) n same differ none-ours bad) state)))

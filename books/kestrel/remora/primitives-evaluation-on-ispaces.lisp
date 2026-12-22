@@ -214,18 +214,10 @@
      Each stage applicable to ispace values expects
      an ispace value of a specific sort,
      namely the sort of the next ispace parameter
-     in the operation's type in @(tsee primop-types):
-     a dimension for the stages that store just a type value
-     (except @(':reshape-t'), which expects the first of two shapes),
-     a shape for the stages that also store a dimension or a shape;
-     the uninstantiated stage of @('sum'), which has no type parameter,
-     stores nothing and expects a shape directly;
-     the @('iota/static'), @('reify-dim'), and @('reify-shape') operations,
-     which consist of a single stage,
-     also store nothing and expect
-     a shape (a dimension, for @('reify-dim')) directly;
-     the uninstantiated stage of @('iota'), which has no type parameter,
-     stores nothing and expects a dimension directly.
+     in the operation's type in @(tsee primop-types).
+     The @('sum'), @('iota/static'), @('reify-dim'), @('reify-shape'),
+     and @('iota') operations have no type parameters,
+     so their uninstantiated stages are applicable to ispace values.
      We check that the ispace value has the expected sort;
      then we construct the next instantiation stage of the operation,
      which stores the ispace values received

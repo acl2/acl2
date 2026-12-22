@@ -16,10 +16,10 @@
 (include-book "kestrel/utilities/strings/strings-codes" :dir :system)
 (include-book "unicode/utf8-decode" :dir :system)
 (include-book "std/basic/defs" :dir :system)
-(include-book "std/typed-lists/nat-listp" :dir :system)
 
 (local (include-book "std/basic/nfix" :dir :system))
 (local (include-book "std/lists/top" :dir :system))
+(local (include-book "std/typed-lists/nat-listp" :dir :system))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

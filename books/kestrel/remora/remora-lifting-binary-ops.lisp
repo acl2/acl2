@@ -10,7 +10,19 @@
 
 (in-package "REMORA")
 
-(include-book "kestrel/remora/top" :dir :system)
+; [AC] The following three book inclusions (where the third is local) replace
+; the previous inclusion of top.lisp, which is much more than this file needs
+; and slows down the certification of this directory. Incidentally, this change
+; also makes the certification of this file quite a bit faster.
+
+; The first book must be included before the second one:
+; this loads std/lists/repeat before std/lists/append,
+; and the proof of REPEAT-EACH-PAIRWISE-CURRY-BINARY-FN
+; depends on the resulting order of their rewrite rules.
+(include-book "lists")
+(include-book "evaluation-rules")
+
+(local (include-book "std/typed-lists/nat-listp" :dir :system))
 (local (include-book "arithmetic-5/top" :dir :system))
 
 ;;; Checks whether the given environment extends

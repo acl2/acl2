@@ -501,3 +501,80 @@
            types-ok-cons-validp
            type-ok-when-proof-validp
            types-ok-when-proof-validp))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defrule type-ok-inversion
+  :short "Inversion of the rules of type validity."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "If a type is valid,
+     the premises of the inference rule for its kind hold.
+     There is exactly one inference rule for each kind of type,
+     except for n-ary function types,
+     which have two rules,
+     according to whether there are input types or not.
+     We omit the premises about the contexts and about the fixtypes,
+     which follow from @(see type-validity-holds-only-on-contexts)
+     and from the fixtype of the type.")
+   (xdoc::p
+    "The proof exposes the witness proof tree
+     and expands its validity predicate by one step."))
+  (implies (type-ok ivars tvars type)
+           (type-case
+            type
+            :var (set::in type.var tvars)
+            :base t
+            :scalar (and (type-ok ivars tvars type.elem)
+                         (type-atom-kindp type.elem))
+            :array (and (type-ok ivars tvars type.elem)
+                        (type-atom-kindp type.elem)
+                        (ispace-ok ivars type.ispace))
+            :bracket (and (type-ok ivars tvars type.elem)
+                          (type-atom-kindp type.elem)
+                          (ispaces-ok ivars type.ispaces))
+            :fun (and (type-ok ivars tvars type.in)
+                      (type-ok ivars tvars type.out)
+                      (type-array-kindp type.in)
+                      (type-array-kindp type.out))
+            :funn (if (consp type.in)
+                      (and (types-ok ivars tvars type.in)
+                           (type-ok ivars tvars type.out)
+                           (type-list-array-kindp type.in)
+                           (type-array-kindp type.out))
+                    (type-ok ivars tvars type.out))
+            :forall (and (type-ok ivars
+                                  (set::insert type.param tvars)
+                                  type.body)
+                         (type-array-kindp type.body))
+            :foralln (and (type-ok ivars
+                                   (set::union (set::mergesort type.params)
+                                               tvars)
+                                   type.body)
+                          (type-array-kindp type.body))
+            :pi (and (type-ok (set::insert type.param ivars)
+                              tvars
+                              type.body)
+                     (type-array-kindp type.body))
+            :pin (and (type-ok (set::union (set::mergesort type.params)
+                                           ivars)
+                               tvars
+                               type.body)
+                      (type-array-kindp type.body))
+            :sigma (and (type-ok (set::insert type.param ivars)
+                                 tvars
+                                 type.body)
+                        (type-array-kindp type.body))
+            :sigman (and (type-ok (set::union (set::mergesort type.params)
+                                              ivars)
+                                  tvars
+                                  type.body)
+                         (type-array-kindp type.body))))
+  :rule-classes nil
+  :use type-ok-proof-validp-when-type-ok
+  :expand (:free (proof) (type-ok-proof-validp proof ivars tvars type))
+  :enable (type-validity-definition-validp-defs
+           type-ok-when-proof-validp
+           types-ok-when-proof-validp)
+  :disable (type-ok-proof-validp types-ok-proof-validp))

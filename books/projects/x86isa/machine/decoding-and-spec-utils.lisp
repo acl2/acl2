@@ -1818,6 +1818,29 @@ reference made from privilege level 3.</blockquote>"
               (mv-nth 2 (las-to-pas n lin-addr r-w-x x86)))
              (alignment-checking-enabled-p x86))))
 
+  (defsection check-operand-alignment-p
+    :short "Decide whether to check the alignment of a memory operand."
+    :long
+    "<p>
+     An instruction specifies @('nil') to skip the check,
+     @('t') to check only when @(tsee alignment-checking-enabled-p) holds,
+     or @(':mandatory') to check regardless of that setting.
+     The last case applies to instructions such as MOVAPS
+     that require an aligned memory operand and raise #GP(0) on misalignment.
+     The memory access functions use @(tsee address-aligned-p)
+     to check the linear address for the alignment implied by the operand size.
+     The guards of the operand access functions currently restrict
+     @(':mandatory') to 16- and 32-byte operands.
+     This catches, for example, accidental use of @(':mandatory')
+     for the 8-byte MMX form of PADDD.
+     </p>
+     @(def check-operand-alignment-p)"
+
+    (defabbrev check-operand-alignment-p (inst-ac? x86)
+      (and inst-ac?
+           (or (eq inst-ac? :mandatory)
+               (alignment-checking-enabled-p x86)))))
+
   (define x86-operand-from-modr/m-and-sib-bytes
     ((proc-mode     :type (integer 0 #.*num-proc-modes-1*))
      (reg-type      :type (member #.*gpr-access*
@@ -1829,12 +1852,11 @@ reference made from privilege level 3.</blockquote>"
                      @('*xmm-access*') for XMMs (non-VEX-encoded),
                      @('*vex-xmm-access*') for XMMs (VEX-encoded),
                      @('*ymm-access*') for YMMs, and
-                     @('*mmx-access*) or MMXs.
-                     (@('*zmm-access*'), for ZMMs, is not yet supported.")
+                     @('*mmx-access*') for MMXs.
+                     (@('*zmm-access*'), for ZMMs, is not yet supported.)")
      (operand-size  :type (member 1 2 4 6 8 10 16 32))
-     (inst-ac?      booleanp
-                    "@('t') if instruction does alignment checking,
-                     @('nil') otherwise.")
+     (inst-ac?      :type (member nil t :mandatory)
+                    "See @(tsee check-operand-alignment-p).")
      (memory-ptr?   booleanp
                     "@('t') if the operand is a memory operand of the
                      form m16:16, m16:32, or m16:64")
@@ -1851,15 +1873,17 @@ reference made from privilege level 3.</blockquote>"
      (num-imm-bytes :type (unsigned-byte 3))
      x86)
 
-    :guard (if (equal mod #b11)
-               (case reg-type
-                 (#.*gpr-access* (member operand-size '(1 2 4 8)))
-                 (#.*xmm-access* (member operand-size '(4 8 16)))
-                 (#.*vex-xmm-access* (member operand-size '(4 8 16)))
-                 (#.*ymm-access* (member operand-size '(4 8 16 32)))
-                 (#.*mmx-access* (equal operand-size 8))
-                 (t t))
-             (member operand-size '(1 2 4 6 8 10 16 32)))
+    :guard (and (or (not (eq inst-ac? :mandatory))
+                    (member operand-size '(16 32)))
+                (if (equal mod #b11)
+                    (case reg-type
+                      (#.*gpr-access* (member operand-size '(1 2 4 8)))
+                      (#.*xmm-access* (member operand-size '(4 8 16)))
+                      (#.*vex-xmm-access* (member operand-size '(4 8 16)))
+                      (#.*ymm-access* (member operand-size '(4 8 16 32)))
+                      (#.*mmx-access* (equal operand-size 8))
+                      (t t))
+                  (member operand-size '(1 2 4 6 8 10 16 32))))
 
     ;; [Shilpi] enabled segment-base-and-bounds for rme-size-opt.
     :guard-hints (("Goal" :in-theory (e/d* (segment-base-and-bounds)
@@ -1926,8 +1950,7 @@ reference made from privilege level 3.</blockquote>"
                                 (reg-index r/m rex-byte #.*b*)
                                 x86)
                      x86)))
-            (b* ((check-alignment? (and inst-ac?
-                                        (alignment-checking-enabled-p x86))))
+            (b* ((check-alignment? (check-operand-alignment-p inst-ac? x86)))
               ;; The operand is being fetched from the memory, not the
               ;; instruction stream. That's why we have :r instead of :x
               ;; below.
@@ -2044,8 +2067,8 @@ reference made from privilege level 3.</blockquote>"
                      of the form m16:16, m16:32, or m16:64")
      (operand      :type (integer 0 *))
      (seg-reg       (integer-range-p 0 *segment-register-names-len* seg-reg)
-                    "Register of the segment to read the operand from
-                     (when reading the operand from memory).")
+                    "Register of the segment to write the operand to
+                     (when writing the operand to memory).")
      (addr         :type (signed-byte 64))
      (rex-byte     :type (unsigned-byte 8))
      (r/m          :type (unsigned-byte 3))
@@ -2099,8 +2122,8 @@ reference made from privilege level 3.</blockquote>"
                   @('nil') otherwise")
      (operand   :type (unsigned-byte 64))
      (seg-reg   (integer-range-p 0 *segment-register-names-len* seg-reg)
-                "Register of the segment to read the operand from
-                 (when reading the operand from memory).")
+                "Register of the segment to write the operand to
+                 (when writing the operand to memory).")
      (addr      :type (signed-byte 64))
      (r/m       :type (unsigned-byte 3))
      (mod       :type (unsigned-byte 2))
@@ -2156,13 +2179,12 @@ reference made from privilege level 3.</blockquote>"
   (define x86-operand-to-xmm/mem
     ((proc-mode :type (integer 0 #.*num-proc-modes-1*))
      (operand-size  :type (member 4 8 16))
-     (inst-ac?      booleanp
-                    "@('t') if instruction does alignment checking,
-                     @('nil') otherwise")
+     (inst-ac?      :type (member nil t :mandatory)
+                    "See @(tsee check-operand-alignment-p).")
      (operand       :type (integer 0 *))
      (seg-reg       (integer-range-p 0 *segment-register-names-len* seg-reg)
-                    "Register of the segment to read the operand from
-                     (when reading the operand from memory).")
+                    "Register of the segment to write the operand to
+                     (when writing the operand to memory).")
      (addr          :type (signed-byte 64))
      (rex-byte      :type (unsigned-byte 8))
      (r/m           :type (unsigned-byte 3))
@@ -2183,14 +2205,16 @@ reference made from privilege level 3.</blockquote>"
      The writing to an XMM register is for a non-VEX-encoded instruction.
      </p>"
 
-    :guard (unsigned-byte-p (ash operand-size 3) operand)
+    :guard (and (unsigned-byte-p (ash operand-size 3) operand)
+                (or (not (eq inst-ac? :mandatory))
+                    (equal operand-size 16)))
 
     (b* (((when (equal mod #b11))
           (let* ((x86 (!xmmi-size operand-size (reg-index r/m rex-byte #.*b*)
                                   operand x86)))
             (mv nil x86)))
 
-         (check-alignment? (and inst-ac? (alignment-checking-enabled-p x86)))
+         (check-alignment? (check-operand-alignment-p inst-ac? x86))
 
          ((mv flg x86)
           ;; operand is never an m16:16 memory pointer here
@@ -2216,13 +2240,12 @@ reference made from privilege level 3.</blockquote>"
                              #.*ymm-access*
                              #.*zmm-access*))
      (operand-size  :type (member 4 8 16 32))
-     (inst-ac?      booleanp
-                    "@('t') if instruction does alignment checking,
-                     @('nil') otherwise")
+     (inst-ac?      :type (member nil t :mandatory)
+                    "See @(tsee check-operand-alignment-p).")
      (operand       :type (integer 0 *))
      (seg-reg       (integer-range-p 0 *segment-register-names-len* seg-reg)
-                    "Register of the segment to read the operand from
-                     (when reading the operand from memory).")
+                    "Register of the segment to write the operand to
+                     (when writing the operand to memory).")
      (addr          :type (signed-byte 64))
      (rex-byte      :type (unsigned-byte 8))
      (r/m           :type (unsigned-byte 3))
@@ -2230,6 +2253,8 @@ reference made from privilege level 3.</blockquote>"
      x86)
 
     :guard (and (unsigned-byte-p (ash operand-size 3) operand)
+                (or (not (eq inst-ac? :mandatory))
+                    (member operand-size '(16 32)))
                 (if (equal mod #b11)
                     (case reg-type
                       (#.*vex-xmm-access* (member operand-size '(4 8 16)))
@@ -2259,7 +2284,7 @@ reference made from privilege level 3.</blockquote>"
                                   operand x86 :regtype reg-type)))
             (mv nil x86)))
 
-         (check-alignment? (and inst-ac? (alignment-checking-enabled-p x86)))
+         (check-alignment? (check-operand-alignment-p inst-ac? x86))
 
          ((mv flg x86)
           ;; operand is never an m16:16 memory pointer here
@@ -2277,7 +2302,111 @@ reference made from privilege level 3.</blockquote>"
                  (x86-operand-to-zmm/mem
                   proc-mode reg-type operand-size inst-ac? operand
                   seg-reg addr rex-byte r/m mod x86))))
-      :hints (("Goal" :in-theory (e/d () (force (force))))))))
+      :hints (("Goal" :in-theory (e/d () (force (force)))))))
+
+  (define aligned-operand-error (ctx (access keywordp) flg x86)
+    :returns (x86 x86p :hyp (x86p x86))
+    :short "Record an error accessing a memory operand that requires alignment."
+    :long
+    "<p>
+     Use this function for instructions that require an aligned memory operand
+     and raise #GP(0) on misalignment regardless of
+     @(tsee alignment-checking-enabled-p).
+     Pass it a non-@('nil') error flag from an operand access
+     with @('inst-ac?') set to @(':mandatory')
+     (see @(see check-operand-alignment-p)).
+     The @('ctx') argument is the caller's context (see @(see error-objects))
+     and @('access') is the keyword identifying the operand access.
+     </p>
+     <p>
+     For SIMD instructions, [Intel 1, Sep 2026, Table 14-21]
+     specifies #GP(0) for misalignment of explicitly aligned loads and stores.
+     Table 14-22 gives the required alignments,
+     e.g. 16 bytes for MOVAPS and VMOVAPS with XMM registers
+     and 32 bytes for VMOVAPS with YMM registers.
+     </p>
+     <p>
+     The @('op XMM, m128') row for legacy SSE in Table 14-21
+     specifies the same fault for other instructions.
+     For example, [Intel 2A, Sep 2026, Table 2-15] lists
+     ADDPS, CMPPS, SQRTPD, and CVTPD2PS as Type 2
+     and PADDD and PSHUFD as Type 4.
+     Tables 2-19 and 2-21, respectively, specify #GP(0) for their
+     legacy SSE forms when the memory operand is not 16-byte aligned.
+     </p>
+     <p>
+     CMPXCHG16B is a non-SIMD example.
+     The 64-bit mode exceptions for CMPXCHG8B/CMPXCHG16B
+     in [Intel 2A, Sep 2026, page 3-198] specify #GP(0)
+     if the memory operand of CMPXCHG16B is not 16-byte aligned.
+     The #AC(0) entry in the same list does not apply
+     to misalignment of the CMPXCHG16B operand.
+     According to [Intel 3A, Sep 2026, Section 7.15] (Event 17),
+     only data types requiring word, doubleword, or quadword alignment
+     can cause #AC for misalignment.
+     A misaligned 128-bit operand that requires 16-byte alignment causes #GP.
+     </p>
+     <p>
+     On reads, @(tsee x86-operand-from-modr/m-and-sib-bytes)
+     prefixes the memory error flag with @('rm-size-error').
+     On writes, @(tsee x86-operand-to-xmm/mem) and @(tsee x86-operand-to-zmm/mem)
+     return the memory error flag directly.
+     </p>
+     <p>
+     This function records #GP(0) only when the memory error flag
+     starts with @(':unaligned-linear-address').
+     Before checking alignment, @(tsee rme-size) and @(tsee wme-size)
+     check segment permissions and call @(tsee ea-to-la).
+     If any of these earlier checks fails, this function records
+     the error in @('ms') even if the operand is also misaligned.
+     In 32-bit mode these checks reject reads from an execute-only code segment,
+     writes to a non-writable segment,
+     accesses through a null selector in DS, ES, FS, or GS,
+     and accesses outside the segment limits.
+     In 64-bit mode @(tsee ea-to-la) rejects a non-canonical linear address
+     for the first byte of the operand.
+     </p>
+     <p>
+     Recording these failures as model errors
+     is a limitation of the model (see also @(tsee stack-access-error)).
+     For the SIMD examples above,
+     Tables 2-18, 2-19, and 2-21 of [Intel 2A, Sep 2026]
+     specify #SS(0) for segment limit and canonicity violations
+     in the SS segment and #GP(0) in the other segments.
+     The CMPXCHG16B exception list cited above makes the same distinction
+     for canonicity violations.
+     [Intel 3A, Sep 2026, Section 7.15] (Event 13) specifies #GP(0)
+     for the segment permission and null selector violations described above.
+     It also explicitly states that #GP(0) for misalignment applies
+     even in SS for SSE, SSE2, and SSE3 instructions
+     that require 16-byte alignment.
+     </p>
+     <p>
+     In 64-bit mode, if the first byte is at a canonical address
+     but a later byte is not, the operand straddles the boundary
+     at @('2^47') in the model (see @(tsee canonical-address-p)).
+     An aligned 16-byte or 32-byte operand cannot straddle this boundary
+     because both 16 and 32 divide @('2^47').
+     Thus the alignment check fails before the last byte's address is checked,
+     and this function records #GP(0) even for an access through SS.
+     Outside SS, both violations call for #GP(0).
+     For SS, the exception lists cited above do not specify
+     whether #GP(0) for misalignment or #SS(0) for the non-canonical address
+     takes precedence.
+     As explained in [Intel 3A, Sep 2026, Section 7.9],
+     the priorities in Table 7-2 do not cover faults
+     that arise during instruction execution.
+     </p>
+     <p>
+     This function records all other errors in @('ms') with the original flag,
+     preserving any page fault already recorded in @('fault').
+     </p>"
+    (b* ((mem-flg (if (and (consp flg) (eq (car flg) 'rm-size-error))
+                      (cdr flg)
+                    flg)))
+      (if (and (consp mem-flg) (eq (car mem-flg) :unaligned-linear-address))
+          (!!fault-fresh :gp 0 access flg)
+        (!!ms-fresh access flg)))))
 
 ;; ======================================================================
 
