@@ -100,7 +100,12 @@
   (xdoc::topstring
    (xdoc::p
     "See [Intel 1, Sep 2026, Figure 10-3]
-     and [AMD 1, Oct 2026, Figure 4-2]."))
+     and [AMD 1, Oct 2026, Figure 4-2].
+     The latter shows bit 17 as Misaligned Exception Mask (MM),
+     while the former just shows it as part of the reserved bits.
+     [AMD 1, Oct 2026, Section 4.2.2] says that
+     this MM bit is applicable only to certain processors;
+     for now we do not model this bit here."))
   ;; From the manual:
   ;;   Bits 16 through 31 of the MXCSR register are reserved and are
   ;;   cleared on a power-up or reset of the processor; attempting to
@@ -115,15 +120,14 @@
    (pe bitp)          ;; Precision Flag
    (daz bitp)         ;; Denormals are Zeros
    (im bitp)          ;; Invalid Operation Mask
-   (dm bitp)          ;; Denormal Mask
+   (dm bitp)          ;; Denormal Operation Mask
    (zm bitp)          ;; Divide-by-Zero Mask
    (om bitp)          ;; Overflow Mask
    (um bitp)          ;; Underflow Mask
    (pm bitp)          ;; Precision Mask
    (rc 2bits)         ;; Rounding Control
    (ftz bitp)         ;; Flush to Zero
-   (reserved 16bits)  ;; Reserved bits
-  )
+   (reserved 16bits)) ;; Reserved bits
   :msb-first nil
   :inline t)
 
