@@ -556,7 +556,6 @@
 
   (defruledl theoremp-proof-validp-of-theoremp-proof-expansion-list-as-thm-lemma
     (implies (and (form-setp axioms)
-                  (formp form)
                   (form-listp forms)
                   (member-equal form forms))
              (theoremp-proof-validp
@@ -568,7 +567,6 @@
 
   (defret theoremp-proof-validp-of-theoremp-proof-expansion-list-as-thm
     (implies (and (form-setp axioms)
-                  (formp form)
                   (form-listp forms)
                   (member-equal form forms))
              (equal (theoremp-proof-validp proof axioms theorem)
@@ -627,7 +625,6 @@
 
   (defruledl theoremp-proof-validp-of-theoremp-proof-or-list-subset-as-thm-lemma
     (implies (and (form-setp axioms)
-                  (form-listp forms1)
                   (form-listp forms2)
                   (consp forms1)
                   (subsetp-equal forms1 forms2))
@@ -640,7 +637,6 @@
 
   (defret theoremp-proof-validp-of-theoremp-proof-or-list-subset-as-thm
     (implies (and (form-setp axioms)
-                  (form-listp forms1)
                   (form-listp forms2)
                   (consp forms1)
                   (subsetp-equal forms1 forms2))
@@ -758,7 +754,6 @@
     (implies (and (form-listp lits)
                   (form-literal-listp lits)
                   (not (consp (form-list-clashes lits lits)))
-                  (formp lit)
                   (member-equal lit lits))
              (not (prop-form-truth
                    lit (prop-interp (form-list-negated-atoms lits)))))
@@ -778,7 +773,6 @@
     (implies (and (form-listp lits)
                   (form-literal-listp lits)
                   (not (consp (form-list-clashes lits lits)))
-                  (form-listp forms)
                   (subsetp-equal forms lits))
              (prop-form-list-falsep
               forms (prop-interp (form-list-negated-atoms lits))))
