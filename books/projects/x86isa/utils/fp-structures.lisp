@@ -106,12 +106,6 @@
      [AMD 1, Oct 2026, Section 4.2.2] says that
      this MM bit is applicable only to certain processors;
      for now we do not model this bit here."))
-  ;; From the manual:
-  ;;   Bits 16 through 31 of the MXCSR register are reserved and are
-  ;;   cleared on a power-up or reset of the processor; attempting to
-  ;;   write a non-zero value to these bits, using either the FXRSTOR
-  ;;   or LDMXCSR instructions, will result in a general-protection
-  ;;   exception (#GP) being generated.
   ((ie bitp)          ;; Invalid Operation Flag
    (de bitp)          ;; Denormal Flag
    (ze bitp)          ;; Divide-by-Zero Flag
