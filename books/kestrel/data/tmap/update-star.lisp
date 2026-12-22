@@ -369,6 +369,11 @@
 
 (add-to-ruleset from-omap-theory '(omap-update*-becomes-update*))
 
+(defrule update-from-omap-of-to-omap
+  (equal (update-from-omap (to-omap x) y)
+         (update* x y))
+  :enable extensionality)
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define update*-=

@@ -275,8 +275,8 @@ validated.
 | `source-code-security-profile` | The General Security Profile for the identifiers of source code of UTS #55, Section 5.1.3 (`source-code-security-profile-p`): the General Security Profile with U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER allowed (`source-code-allowed-p`, `security-profile-with-join-controls-p`), and the conditions of UTS #39, Section 3.1.1, on their contexts in the NFC form.  The first part has a quantifier and is not executable.  The proofs of two conditions that can be evaluated and are enough (`source-code-security-profile-p-when-allowed`, `source-code-security-profile-p-when-nfc-is-allowed`), that two canonically equivalent strings are both in the profile or both out of it, that every string in the General Security Profile is in this profile, and that a string whose NFD form has no join control is in the General Security Profile exactly when it is in that profile with the join controls allowed; and the examples of UTS #55: a Persian word with a ZWNJ that is in the profile, two strings with a ZWNJ where it has no effect, and U+01C3 LATIN LETTER RETROFLEX CLICK, which are not. |
 | `block-comments` | The check of the extent of block comments of UTS #55, Section 5.1.5 (`block-comment-warning-p`): whether, for some comment content atom of the text of a comment, the skeleton of the end delimiter of the comment is a contiguous part of the bidirectional skeleton of the atom, in the direction of its first strong character.  The atoms are the parts of the text between its hard line breaks, which are the code points whose `Line_Break` is `BK`, `CR`, `LF` or `NL`; the proof that these are the code points that are a newline sequence by themselves in UTS #18 (`newline-character-p-in-terms-of-line-break`), so that the atoms are the lines of `logical-lines`; and the two examples of UTS #55. |
 | `source-code-ordering` | The order in which a line of source code is displayed, of UTS #55, Section 4.1, for a line given as a list of atoms (`source-atom`), each with its code points and its kind (`source-atom-kind`: whitespace, comment content, numeric, other); how a computer language cuts its text into atoms is not in the library.  The basic ordering of Section 4.1.2 (`basic-ordering-display`, `basic-ordering-order`, `basic-ordering-levels`): the atoms from left to right or from right to left (`atom-order`), each displayed by the Unicode Bidirectional Algorithm as a paragraph of its own, whose direction is that of the atoms, left to right for a numeric atom, and that of the first strong character for a comment content atom (`source-atom-direction`).  The equivalent isolate insertion of Section 4.1.2.1 (`basic-ordering-with-isolates`) and the order in which the algorithm displays the line with the isolates (`basic-ordering-with-isolates-order`), with the levels that it gives (`basic-ordering-with-isolates-levels`) and the check that two lists of levels give each character the same direction (`source-levels-same-directions-p`).  The two lines that UTS #55 gives as examples, for which the two orders are the same (`basic-ordering-examples`), and seven lines for which they differ (`basic-ordering-with-isolates-differences`).  Nested languages (Section 4.1.3) and literal text with interspersed syntax (Section 4.1.4) are not modeled. |
-| `source-code-ordering-theorem` | The proofs that the Unicode Bidirectional Algorithm, after the equivalent isolate insertion of UTS #55, Section 4.1.2.1, displays the characters of a line in the order of the basic ordering, and each character in the same direction, for every line that meets two conditions (`isolate-insertion-conditions-p`, `basic-ordering-with-isolates-order-when-conditions`, `basic-ordering-with-isolates-levels-when-conditions`): no atom has a character of the class `B`, a character that starts or ends an embedding or an override, or an isolate formatting character (`bidi-plain-code-points-p`; an atom may have characters of the class `BN`, such as U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER); and, for each atom in which rule L1 gives the paragraph embedding level of the line to a character (`bidi-reset-by-rule-l1-p`), that level is the paragraph embedding level of the atom displayed alone and the level of the order of the atoms.  The second theorem says that each character has, in the two displays, levels that are both even or both odd, or no level in both (`source-levels-same-directions-p`): it is displayed in the same direction, and with a mirrored glyph in both or in neither.  The theorems hold for both orders of the atoms, for the three directions of the paragraph and in each version.  The two lines that UTS #55 gives as examples meet the conditions, and so does a line with U+200D in an identifier; the seven lines of `basic-ordering-with-isolates-differences` do not; and a line whose comment has two Hebrew letters in an embedding does not meet them and has the same two orders (`isolate-insertion-conditions-of-examples`).  A check that is run by hand gives evidence on wider conditions, which allow embeddings, overrides and isolates in an atom (`tools/isolate-insertion-check`, see "Validation"). |
-| `bidi-trailing-classes`, `bidi-sequence-levels`, `bidi-isolated-blocks`, `source-code-ordering-blocks`, `source-code-ordering-boundary-neutrals` | The steps of that proof, which `source-code-ordering-theorem` includes locally: white space and isolate formatting characters at the end of an isolating run sequence get the embedding level when eos has its direction; the levels after rule X10 of a range of characters at one level between lower levels, and of the characters of a level that has only white space and isolate formatting characters; the levels that the algorithm gives to a line made of an isolate initiator, blocks that are each in an isolate, and a `PDI`; the comparison, on each pair of characters, of the order of display of such a line with the basic ordering of its blocks; the same comparison for the levels; and, with the theorems of `bidi-boundary-neutrals`, each of the two orders of a line, and the levels of each of the two displays, in terms of those of the line without its characters of the class `BN`. |
+| `source-code-ordering-theorem` | The proofs that the Unicode Bidirectional Algorithm, after the equivalent isolate insertion of UTS #55, Section 4.1.2.1, displays the characters of a line in the order of the basic ordering, and each character in the same direction, for every line that meets three conditions (`isolate-insertion-conditions-p`, `basic-ordering-with-isolates-order-when-conditions`, `basic-ordering-with-isolates-levels-when-conditions`).  The first two are on each atom displayed alone, as a paragraph (`isolate-insertion-closed-atoms-p`).  The embeddings, the overrides and the isolates of the atom end in it (`bidi-closed-code-points-p`): an embedding or an override may end with the atom, an isolate has its `PDI` in the atom, each `PDI` of the atom closes an isolate of the atom, the atom has no character of the class `B`, and no character that starts an embedding, an override or an isolate is at an embedding level above 119.  And the white space and the isolate formatting characters at the end of the atom have its paragraph embedding level as their explicit level: they are in no embedding, override or isolate of the atom (`bidi-white-end-at-paragraph-level-p`).  The third condition: for each atom in which rule L1 gives the paragraph embedding level of the line to a character (`bidi-reset-by-rule-l1-p`), that level is the paragraph embedding level of the atom displayed alone and the level of the order of the atoms.  An atom may have characters that rule X9 removes, such as U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER, of the class `BN`.  The second theorem says that each character has, in the two displays, levels that are both even or both odd, or no level in both (`source-levels-same-directions-p`): it is displayed in the same direction, and with a mirrored glyph in both or in neither.  The theorems hold for both orders of the atoms, for the three directions of the paragraph and in each version.  Another theorem gives the paragraph embedding level of the line with the isolates, for every line whose atoms meet the first two conditions (`isolate-insertion-paragraph-level`, `bidi-paragraph-embedding-level-of-basic-ordering-with-isolates`).  The two lines that UTS #55 gives as examples meet the conditions, and so do a line with U+200D in an identifier and two lines whose comment has two Hebrew letters in an embedding or in an isolate with its `PDI`; the seven lines of `basic-ordering-with-isolates-differences` do not; and a line whose comment has an isolate without its `PDI` does not meet them and has the same two orders (`isolate-insertion-conditions-of-examples`).  A check that is run by hand gives evidence on wider conditions (`tools/isolate-insertion-check`, see "Validation"). |
+| `bidi-trailing-classes`, `bidi-closed-explicit`, `bidi-sequence-levels`, `bidi-isolated-blocks`, `bidi-closed-blocks`, `source-code-ordering-segments`, `source-code-ordering-closed-blocks` | The steps of that proof, which `source-code-ordering-theorem` includes locally: white space and isolate formatting characters at the end of an isolating run sequence get the embedding level when eos has its direction; rules X1 to X8 give each character of a closed text inside an isolate its explicit level in the text alone plus an even number; the levels after rule X10 of the characters of a level that has only white space and isolate formatting characters, of a range of characters whose isolates are matched in it, between lower levels, and of the white space at the end of a paragraph; the definitions of a line made of an isolate initiator, blocks that are each in an isolate, and a `PDI`; the levels that the algorithm gives to such a line when the contents of the blocks are closed, in terms of the characters that rule X9 keeps; the comparison, on each pair of those characters, of the order of display of the line with the basic ordering of its blocks, and the same comparison for the levels; and the order and the levels of all the characters of the line, from those of the characters that rule X9 keeps. |
 | `grapheme-clusters` | The rules of UAX #29, Section 3.1.1, for the boundaries of grapheme clusters (`grapheme-boundary-rule-at`, `grapheme-boundary-p`), with the form of rule GB9c of each version, and the extended grapheme clusters of a list of code points (`grapheme-clusters`), with the proofs that no cluster is empty, that the clusters put together are the list, and that the clusters are the pieces between the positions whose rules make a boundary (`grapheme-pieces`).  The legacy grapheme clusters (`legacy-grapheme-boundary-p`, `legacy-grapheme-clusters`), whose rules leave out GB9a, GB9b and GB9c, with the proof that every boundary of the extended clusters is a boundary of the legacy ones. |
 | `grapheme-clusters-normalization` | The grapheme clusters of canonically equivalent lists (UAX #29, Section 3): the proof that for a list without U+21AE the clusters of its NFD form are the NFD forms of its clusters, for the extended clusters (`grapheme-clusters-of-nfd`) and the legacy ones (`legacy-grapheme-clusters-of-nfd`), so that canonical equivalents without U+21AE have clusters that are canonical equivalents one by one, and a list with U+21AE for which that fails.  The features of UAX #29, Section 6.1: no boundary between two nonspacing marks, nor between a base character and a nonspacing mark after it, in both variants. |
 | `grapheme-cluster-regexes` | The regular expressions of the grapheme clusters of UAX #29, Tables 1b and 1c, for each version (`legacy-grapheme-cluster-regex`, `extended-grapheme-cluster-regex`), as values of a type of regular expressions over sets of code points (`regex`, `regex-set`), with their matches in the order in which a backtracking matcher tries them (`regex-match-lengths`), so that the first match is the first, and the clusters that a regular expression determines (`regex-clusters`).  That these are the clusters of the rules is proved in `grapheme-cluster-regex-equivalence`. |
@@ -362,6 +362,7 @@ validated.
 | `bidi-rearrangement` | The proof that the order of display is a permutation of the positions of the characters that have a level. |
 | `bidi-reordering-pairs` | Rule L2 for two characters at a time: of two characters that have a level, the first one in the text is displayed before the other one exactly when the lowest level from the one to the other is even (`bidi-lowest-level-between`, `bidi-displayed-before-p`, `bidi-displayed-before-p-of-bidi-order-of-levels`). |
 | `bidi-boundary-neutrals` | The characters of the bidirectional class `BN` (Boundary Neutral), such as U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER, do not change what the algorithm does with the other characters.  Rule X9 removes them, and the rules before it see them; the theorems say that the paragraph embedding level of a paragraph is that of the paragraph without them (`bidi-remove-boundary-neutrals`), that each other character has the same level in both (`bidi-restore-boundary-neutrals`), and that the order of display is the order of the shorter paragraph with each position replaced by the position of the same character (`bidi-positions-without-boundary-neutrals`, `bidi-original-positions`).  The same is proved for a text of several paragraphs, for a text that is a part of a longer one, and for a list of code points (`bidi-boundary-neutrals-theorems`). |
+| `bidi-closed-classes` | The paragraphs whose embeddings, overrides and isolates end in the paragraph, given as lists of bidirectional classes (`bidi-closed-classes-p`): rules X1 to X8 find no character of the class `B`, find each character that starts an embedding, an override or an isolate at the embedding level 119 or lower, find for each `PDI` an isolate of the paragraph that it closes, and leave no isolate open at the end.  And the check that the white space and the isolate formatting characters at the end of a paragraph have a given level (`bidi-white-end-at-level-p`).  These are the first two conditions of the theorems of `source-code-ordering-theorem`. |
 | `right-to-left-free` | The code points that can make text be displayed from right to left (`right-to-left-code-point-p`), and the lists that have none (`right-to-left-free-p`).  It loads only `bidi-class`. |
 | `bidi-left-to-right` | The proofs that a list that satisfies `right-to-left-free-p`, in a paragraph that is not set from right to left, gets only even levels and is displayed as it is stored.  And the proof that a paragraph in which no level is odd is displayed as it is stored, whatever the levels are. |
 | `bidi-confinement` | Confinement: a clean cut of a text (`bidi-clean-cut-p`), a text cut into segments whose cuts are all clean (`bidi-confined-p`), and the proofs that such a text is displayed segment by segment and that the two parts of a paragraph joined at a clean cut are each put in the order that they have with their own levels.  Conditions on the segments, on the bidirectional classes and the bracket pairs only, under which a plain text is confined (`bidi-guarded-segments-p`, `bidi-plain-p`). |
@@ -2691,7 +2692,8 @@ supported version, and nothing else of this library.
 | `source-code-allowed-p`, `security-profile-with-join-controls-p`, `source-code-security-profile-p` | `source-code-security-profile` | `visibly-mixed-script-chunks`, `joining-control-contexts`, `join-controls`, and the books that those load | the tables of those books |
 | `block-comment-warning-p`, `block-comment-atom-warning-p` | `block-comments` | `bidi-skeleton`, `line-boundaries`, `line-break`, and the books that those load | the tables of those books |
 | `basic-ordering-display`, `basic-ordering-order`, `basic-ordering-with-isolates`, `basic-ordering-with-isolates-order`; the types `source-atom`, `source-atom-kind`, `atom-order` | `source-code-ordering` | `bidi-display`, `line-boundaries`, and the books that those load | the tables of those books |
-| `isolate-insertion-conditions-p`, `bidi-plain-code-points-p`, `bidi-reset-by-rule-l1-p`; the theorems `basic-ordering-with-isolates-order-when-conditions` and `basic-ordering-with-isolates-levels-when-conditions` | `source-code-ordering-theorem` | `source-code-ordering`, and the books that it loads | the tables of those books |
+| `isolate-insertion-conditions-p`, `isolate-insertion-closed-atoms-p`, `bidi-closed-code-points-p`, `bidi-white-end-at-paragraph-level-p`, `bidi-reset-by-rule-l1-p`; the theorems `basic-ordering-with-isolates-order-when-conditions` and `basic-ordering-with-isolates-levels-when-conditions` | `source-code-ordering-theorem` | `source-code-ordering`, `bidi-closed-classes`, and the books that those load | the tables of those books |
+| `bidi-closed-classes-p`, `bidi-white-end-at-level-p` | `bidi-closed-classes` | `bidi-explicit-levels`, and the books that it loads | the tables of those books |
 | `bidi-lowest-level-between`, `bidi-displayed-before-p` | `bidi-reordering-pairs` | `bidi-rearrangement`, and the books that it loads | the tables of those books |
 | `bidi-remove-boundary-neutrals`, `bidi-restore-boundary-neutrals`, `bidi-positions-without-boundary-neutrals`, `bidi-original-positions`; the theorems of `bidi-boundary-neutrals-theorems` | `bidi-boundary-neutrals` | `bidi-reordering`, and the books that it loads | the tables of those books |
 | `grapheme-extend-p`, `other-grapheme-extend-p` | `grapheme-extend` | `general-category`, `range-operations`, `range-trees`, and the books that those load | `derived-core-properties`, `prop-list`, `derived-general-category` |
@@ -6080,17 +6082,28 @@ does not have a line for each of the 1,114,112 code points.
 
 ### A check of the display of source code on small lines (`tools/`)
 
-The book `source-code-ordering-theorem` proves that, when a line meets two
-conditions (`isolate-insertion-conditions-p`), the equivalent isolate
+The book `source-code-ordering-theorem` proves that, when a line meets
+three conditions (`isolate-insertion-conditions-p`), the equivalent isolate
 insertion of UTS #55, Section 4.1.2.1, displays the characters of the line
 in the order of the basic ordering, and gives each character levels of the
 same parity as the basic ordering does; the parity of the level is the
 direction of the character, on which its mirroring depends.  One statement
 about the two descriptions of the basic ordering is not proved: that they
-give the same order and the same parities under wider conditions, which
-allow embeddings, overrides and isolates in an atom.  The book
-`tools/isolate-insertion-check` defines a check of that statement, and of
-the two theorems, on small lines, which is run by hand:
+give the same order and the same parities under wider conditions.  The
+wider conditions allow three things that the conditions of the theorems
+do not:
+
+- an isolate initiator of an atom without its `PDI` in the atom;
+- white space at the end of an atom inside an embedding, an override or
+  an isolate of the atom, when rule L1 gives that white space the
+  paragraph embedding level of the line and the atom displayed alone has
+  the same paragraph embedding level;
+- an embedding, an override or an isolate that starts at an embedding
+  level above 119, when rules X1 to X8 give no level above 121 in the
+  atom.
+
+The book `tools/isolate-insertion-check` defines a check of that
+statement, and of the two theorems, on small lines, which is run by hand:
 
 ```
 (include-book "kestrel/unicode/tools/isolate-insertion-check" :dir :system)
@@ -6110,12 +6123,12 @@ same in 16.0.0, 17.0.0 and 18.0.0:
 | Cases | Number |
 |---|---|
 | All | 2,396,832 |
-| That meet the conditions of the theorem | 211,899 |
+| That meet the conditions of the theorems | 582,031 |
 | Of those, with different orders (none, by the first theorem) | 0 |
 | Of those, with a character whose levels have different parities (none, by the second theorem) | 0 |
 | That meet the wider conditions | 1,076,247 |
 | Of those, with different orders or different parities | 0 |
-| That meet the conditions of the theorem and not the wider ones | 0 |
+| That meet the conditions of the theorems and not the wider ones | 0 |
 | That do not meet the wider conditions, with the same orders and parities | 304,889 |
 | That do not meet the wider conditions, with different orders or parities | 1,015,696 |
 
@@ -6138,7 +6151,7 @@ are again the same in 16.0.0, 17.0.0 and 18.0.0:
 | Cases | First atom of 4 characters | First atom of 5 characters |
 |---|---|---|
 | All | 472,392 | 4,251,528 |
-| That meet the conditions of the theorems | 14,700 | 58,776 |
+| That meet the conditions of the theorems | 89,004 | 606,045 |
 | Of those, with different orders or different parities (none, by the theorems) | 0 | 0 |
 | That meet the wider conditions | 203,640 | 1,670,592 |
 | Of those, with different orders or different parities | 0 | 0 |
@@ -6154,9 +6167,9 @@ give no level above 121 in the atom displayed alone.  These small lines
 cannot show that it is needed; the line with 61 nested embeddings of
 `basic-ordering-with-isolates-differences` meets the other wider
 conditions and its two orders differ, which the book checks when it is
-certified.  A run of the first check takes a little over a minute for a
-version, and about 0.6 GB of memory; the second check takes a quarter of
-a minute for four characters and about three minutes for five.  When the
+certified.  A run of the first check takes about a minute for a
+version, and about 0.6 GB of memory; the second check takes about twelve
+seconds for four characters and about two minutes for five.  When the
 book is certified, it runs the first check on 14,496 of the cases and the
 second check on 5,832 cases with a first atom of two characters, in
 18.0.0.
@@ -6842,27 +6855,34 @@ UTS #18 is at revision 25, of 2025-01-16, which was the latest one on
     has no level above 125: an embedding at level 122 in the atom alone
     can have no effect with the isolates.
   The library proves that the two orders are the same for every line
-  that meets two conditions (`isolate-insertion-conditions-p`, in
-  `source-code-ordering-theorem`).  No atom has a character of the class
-  `B`, a character that starts or ends an embedding or an override, or an
-  isolate formatting character; an atom may have characters of the class
-  `BN`, such as U+200D ZERO WIDTH JOINER, which the algorithm removes
-  and which do not change the order of the other characters
-  (`bidi-boundary-neutrals`).  And for each atom in which rule L1 gives
-  the paragraph
-  embedding level of the line to a character, that level is the paragraph
-  embedding level of the atom displayed alone, and it is the level of the
-  order of the atoms.  The two lines that UTS #55 gives as examples meet
-  the conditions, and none of the seven lines above does
-  (`isolate-insertion-conditions-of-examples`).  The conditions are
-  enough and not needed: a line whose comment has two Hebrew letters in
-  an embedding, from U+202B RIGHT-TO-LEFT EMBEDDING to U+202C POP
-  DIRECTIONAL FORMATTING, does not meet the first one, and its two orders
-  are the same.  Under the same two conditions the library also proves
-  that each character has, with the isolates and in the basic ordering,
-  levels that are both even or both odd: it is displayed in the same
-  direction, and with a mirrored glyph in both or in neither
-  (`basic-ordering-with-isolates-levels-when-conditions`).
+  that meets three conditions (`isolate-insertion-conditions-p`, in
+  `source-code-ordering-theorem`).  The first two are on each atom
+  displayed alone.  The embeddings, the overrides and the isolates of
+  the atom end in it: an isolate has its `PDI` in the atom, each `PDI`
+  of the atom closes an isolate of the atom, the atom has no character
+  of the class `B`, and no character that starts an embedding, an
+  override or an isolate is at an embedding level above 119.  And the
+  white space and the isolate formatting characters at the end of the
+  atom are in no embedding, override or isolate of the atom.  An atom
+  may have characters that rule X9 of the algorithm removes: those that
+  start or end an embedding or an override, and those of the class
+  `BN`, such as U+200D ZERO WIDTH JOINER.  The third condition: for each
+  atom in which rule L1 gives the paragraph embedding level of the line
+  to a character, that level is the paragraph embedding level of the
+  atom displayed alone, and it is the level of the order of the atoms.
+  The two lines that UTS #55 gives as examples meet the conditions, and
+  so do two lines whose comment has two Hebrew letters in an embedding,
+  from U+202B RIGHT-TO-LEFT EMBEDDING to U+202C POP DIRECTIONAL
+  FORMATTING, or in an isolate, from U+2067 RIGHT-TO-LEFT ISOLATE to
+  U+2069 POP DIRECTIONAL ISOLATE; none of the seven lines above does
+  (`isolate-insertion-conditions-of-examples`).  The theorem does not
+  cover every line whose two orders are the same: a line whose comment
+  has an isolate without its `PDI` does not meet the first condition,
+  and its two orders are the same.  Under the same three conditions the
+  library also proves that each character has, with the isolates and in
+  the basic ordering, levels that are both even or both odd: it is
+  displayed in the same direction, and with a mirrored glyph in both or
+  in neither (`basic-ordering-with-isolates-levels-when-conditions`).
 
 ### In RFC 5893, which UTS #46 applies
 
@@ -7284,7 +7304,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 4,313 topics.  The books of the
+With this, the library has about 4,321 topics.  The books of the
 bidirectional algorithm have some 422 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -7337,8 +7357,9 @@ comparison of identifiers 136, of which 66 are for five small types,
 the three books of the regular expressions of UTS #18 93, of which 57
 are for two small types, the four books of the composition
 exclusions, of the binary order and of the two diagnostics of UTS #55
-22, and the book of the display order of source code of UTS #55 75, of
-which 48 are for five small types.
+22, the book of the display order of source code of UTS #55 76, of
+which 48 are for five small types, and the two books of the theorems
+about its isolate insertion and of their conditions 18.
 
 ## Performance
 
@@ -7465,10 +7486,10 @@ The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 135
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.09
 seconds and allocates 61 MB.  Including `top` takes about 10 seconds, of
-which about 4 go to the data books, and the certificates of the 438 books
+which about 4 go to the data books, and the certificates of the 441 books
 of the library, the tests included, take about 74 MB.
 
-Certifying all the 438 books from scratch, the tests and the generated
+Certifying all the 441 books from scratch, the tests and the generated
 tables included, takes about seventeen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about fifteen to thirty seconds each: `nfkc-case-folding` (which checks

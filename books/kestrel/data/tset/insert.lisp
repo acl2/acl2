@@ -727,6 +727,11 @@
          (from-oset oset))
   :enable from-oset)
 
+(defrule from-oset-of-mergesort
+  (equal (from-oset (set::mergesort list))
+         (from-list list))
+  :enable from-oset)
+
 (defrule emptyp-of-from-oset
   (equal (emptyp (from-oset oset))
          (set::emptyp oset))
