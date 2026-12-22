@@ -33,9 +33,21 @@
 ;
 ; The check counts the lines for which a statement that is not proved
 ; holds and fails: the two descriptions give the same order, and levels
-; of the same parity, under wider conditions, which allow in an atom
-; embeddings, overrides and isolates.  The first condition of the theorems
-; allows none of them.  The wider conditions are the function
+; of the same parity, under wider conditions.  The wider conditions
+; allow three things that the conditions of the theorems do not:
+;
+; - an isolate initiator of an atom without its PDI in the atom;
+;
+; - white space at the end of an atom inside an embedding, an override
+;   or an isolate of the atom, when rule L1 gives that white space
+;   the paragraph embedding level of the line and the atom displayed alone
+;   has the same paragraph embedding level;
+;
+; - an embedding, an override or an isolate that starts
+;   at an embedding level above 119, when rules X1 to X8 give no level
+;   above 121 in the atom.
+;
+; The wider conditions are the function
 ; isolate-insertion-check-candidate-p below.  They are a candidate
 ; for a theorem: nothing is proved about them.
 ; The check also evaluates the two theorems on the same lines.
@@ -57,15 +69,16 @@
 ; The result is a list of pairs of a keyword and a number:
 ;
 ;   :cases                   The cases.
-;   :conditions              Those that meet the conditions of the theorem.
+;   :conditions              Those that meet the conditions of the theorems.
 ;   :conditions-order        Of those, the cases in which the two orders
-;                            differ.  The theorem says that there is none.
+;                            differ.  The first theorem says
+;                            that there is none.
 ;   :conditions-parity       Of those, the cases in which some character
 ;                            has levels of different parities.
 ;                            The second theorem says that there is none.
 ;   :candidate               The cases that meet the wider conditions.
-;   :conditions-only         The cases that meet the conditions of the theorem
-;                            and not the wider ones.
+;   :conditions-only         The cases that meet the conditions
+;                            of the theorems and not the wider ones.
 ;   :candidate-differs       The cases that meet the wider conditions
 ;                            and in which the orders differ
 ;                            or some character has levels

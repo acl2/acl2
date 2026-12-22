@@ -92,7 +92,7 @@
      (see @(see basic-ordering-examples)),
      and they do not for every line
      (see @(see basic-ordering-with-isolates-differences)).
-     They do for every line that meets the two conditions of a theorem
+     They do for every line that meets the three conditions of a theorem
      of the book @('source-code-ordering-theorem')
      (see @(see isolate-insertion-theorem)).")
    (xdoc::p

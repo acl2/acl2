@@ -1052,7 +1052,7 @@
       does not give the basic ordering,
       and with the proofs that it gives the basic ordering,
       and each character the same direction,
-      for every line that meets two conditions:
+      for every line that meets three conditions:
       see @(see source-code-ordering)
       and @(see isolate-insertion-theorem)."))
    (xdoc::p
@@ -1476,7 +1476,7 @@
       conditions that hold exactly of the lines for which
       the equivalent isolate insertion gives the basic ordering
       [UTS #55, Section 4.1.2.1]:
-      the two conditions of the theorem are enough,
+      the three conditions of the theorem are enough,
       and a line that does not meet them
       can be displayed in the basic ordering too;
       the order of display for nested languages

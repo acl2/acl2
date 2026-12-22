@@ -393,7 +393,7 @@
       with the examples of the specification,
       with lines for which the two differ,
       and with the proof that the two are the same
-      for every line that meets two conditions:
+      for every line that meets three conditions:
       see @(see source-code-ordering).")
     (xdoc::li
      "The four normalization forms, which are
@@ -1079,8 +1079,10 @@
       which loads @('bidi-display');
       @('kestrel/unicode/source-code-ordering-theorem')
       for @(tsee isolate-insertion-conditions-p)
-      and the theorem about the isolate insertion,
-      which loads @('source-code-ordering').")
+      and the theorems about the isolate insertion,
+      which loads @('source-code-ordering')
+      and @('bidi-closed-classes')
+      (for @(tsee bidi-closed-classes-p)).")
     (xdoc::li
      "@('kestrel/unicode/grapheme-clusters')
       for @(tsee grapheme-clusters) and @(tsee grapheme-boundary-p),
