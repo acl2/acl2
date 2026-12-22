@@ -128,7 +128,7 @@
    (xdoc::desc
     "@('(hmap-keys hmap)')"
     (xdoc::p
-     "Logically @('(keys hmap)'), a @(see tset).
+     "Logically @('(keys hmap)'), a @(see tset::tset).
       Time: @($O(n \\log n)$)."))
    (xdoc::desc
     "@('(hmap-freeze hmap)')"
