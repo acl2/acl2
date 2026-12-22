@@ -104,7 +104,7 @@
         (!!ms-fresh :x86-rdrand-ill-formed-outputs (ms x86)))
 
        ;; Update the x86 state:
-       (x86 (!rgfi-size operand-size (reg-index reg rex-byte #.*r*)
+       (x86 (!rgfi-size operand-size (reg-index r/m rex-byte #.*b*)
                         rand rex-byte x86))
        (x86 (let* ((x86 (!flgi :cf cf x86))
                    (x86 (!flgi :pf 0 x86))
