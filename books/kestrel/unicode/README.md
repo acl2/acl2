@@ -275,6 +275,8 @@ validated.
 | `source-code-security-profile` | The General Security Profile for the identifiers of source code of UTS #55, Section 5.1.3 (`source-code-security-profile-p`): the General Security Profile with U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER allowed (`source-code-allowed-p`, `security-profile-with-join-controls-p`), and the conditions of UTS #39, Section 3.1.1, on their contexts in the NFC form.  The first part has a quantifier and is not executable.  The proofs of two conditions that can be evaluated and are enough (`source-code-security-profile-p-when-allowed`, `source-code-security-profile-p-when-nfc-is-allowed`), that two canonically equivalent strings are both in the profile or both out of it, that every string in the General Security Profile is in this profile, and that a string whose NFD form has no join control is in the General Security Profile exactly when it is in that profile with the join controls allowed; and the examples of UTS #55: a Persian word with a ZWNJ that is in the profile, two strings with a ZWNJ where it has no effect, and U+01C3 LATIN LETTER RETROFLEX CLICK, which are not. |
 | `block-comments` | The check of the extent of block comments of UTS #55, Section 5.1.5 (`block-comment-warning-p`): whether, for some comment content atom of the text of a comment, the skeleton of the end delimiter of the comment is a contiguous part of the bidirectional skeleton of the atom, in the direction of its first strong character.  The atoms are the parts of the text between its hard line breaks, which are the code points whose `Line_Break` is `BK`, `CR`, `LF` or `NL`; the proof that these are the code points that are a newline sequence by themselves in UTS #18 (`newline-character-p-in-terms-of-line-break`), so that the atoms are the lines of `logical-lines`; and the two examples of UTS #55. |
 | `source-code-ordering` | The order in which a line of source code is displayed, of UTS #55, Section 4.1, for a line given as a list of atoms (`source-atom`), each with its code points and its kind (`source-atom-kind`: whitespace, comment content, numeric, other); how a computer language cuts its text into atoms is not in the library.  The basic ordering of Section 4.1.2 (`basic-ordering-display`, `basic-ordering-order`, `basic-ordering-levels`): the atoms from left to right or from right to left (`atom-order`), each displayed by the Unicode Bidirectional Algorithm as a paragraph of its own, whose direction is that of the atoms, left to right for a numeric atom, and that of the first strong character for a comment content atom (`source-atom-direction`).  The equivalent isolate insertion of Section 4.1.2.1 (`basic-ordering-with-isolates`) and the order in which the algorithm displays the line with the isolates (`basic-ordering-with-isolates-order`).  The two lines that UTS #55 gives as examples, for which the two orders are the same (`basic-ordering-examples`), and seven lines for which they differ (`basic-ordering-with-isolates-differences`).  Nested languages (Section 4.1.3) and literal text with interspersed syntax (Section 4.1.4) are not modeled. |
+| `source-code-ordering-theorem` | The proof that the Unicode Bidirectional Algorithm, after the equivalent isolate insertion of UTS #55, Section 4.1.2.1, displays the characters of a line in the order of the basic ordering, for every line that meets two conditions (`isolate-insertion-conditions-p`, `basic-ordering-with-isolates-order-when-conditions`): no atom has a character of the class `B`, a character that rule X9 removes, or an isolate formatting character (`bidi-plain-code-points-p`); and, for each atom in which rule L1 gives the paragraph embedding level of the line to a character (`bidi-reset-by-rule-l1-p`), that level is the paragraph embedding level of the atom displayed alone and the level of the order of the atoms.  The theorem holds for both orders of the atoms, for the three directions of the paragraph and in each version.  The two lines that UTS #55 gives as examples meet the conditions, the seven lines of `basic-ordering-with-isolates-differences` do not, and a line with U+200D in an identifier does not meet them and has the same two orders (`isolate-insertion-conditions-of-examples`).  The theorem is about the order of the characters, not about their levels. |
+| `bidi-trailing-classes`, `bidi-sequence-levels`, `bidi-isolated-blocks`, `source-code-ordering-blocks` | The steps of that proof, which `source-code-ordering-theorem` includes locally: white space and isolate formatting characters at the end of an isolating run sequence get the embedding level when eos has its direction; the levels after rule X10 of a range of characters at one level between lower levels, and of the characters of a level that has only white space and isolate formatting characters; the levels that the algorithm gives to a line made of an isolate initiator, blocks that are each in an isolate, and a `PDI`; and the comparison, on each pair of characters, of the order of display of such a line with the basic ordering of its blocks. |
 | `grapheme-clusters` | The rules of UAX #29, Section 3.1.1, for the boundaries of grapheme clusters (`grapheme-boundary-rule-at`, `grapheme-boundary-p`), with the form of rule GB9c of each version, and the extended grapheme clusters of a list of code points (`grapheme-clusters`), with the proofs that no cluster is empty, that the clusters put together are the list, and that the clusters are the pieces between the positions whose rules make a boundary (`grapheme-pieces`).  The legacy grapheme clusters (`legacy-grapheme-boundary-p`, `legacy-grapheme-clusters`), whose rules leave out GB9a, GB9b and GB9c, with the proof that every boundary of the extended clusters is a boundary of the legacy ones. |
 | `grapheme-clusters-normalization` | The grapheme clusters of canonically equivalent lists (UAX #29, Section 3): the proof that for a list without U+21AE the clusters of its NFD form are the NFD forms of its clusters, for the extended clusters (`grapheme-clusters-of-nfd`) and the legacy ones (`legacy-grapheme-clusters-of-nfd`), so that canonical equivalents without U+21AE have clusters that are canonical equivalents one by one, and a list with U+21AE for which that fails.  The features of UAX #29, Section 6.1: no boundary between two nonspacing marks, nor between a base character and a nonspacing mark after it, in both variants. |
 | `grapheme-cluster-regexes` | The regular expressions of the grapheme clusters of UAX #29, Tables 1b and 1c, for each version (`legacy-grapheme-cluster-regex`, `extended-grapheme-cluster-regex`), as values of a type of regular expressions over sets of code points (`regex`, `regex-set`), with their matches in the order in which a backtracking matcher tries them (`regex-match-lengths`), so that the first match is the first, and the clusters that a regular expression determines (`regex-clusters`).  That these are the clusters of the rules is proved in `grapheme-cluster-regex-equivalence`. |
@@ -358,6 +360,7 @@ validated.
 | `bidi-reordering` | Rules P1 and L2, and the functions `bidi-levels` and `bidi-display-order` on lists of code points. |
 | `bidi-display` | The whole text as it is displayed, with the characters that rule X9 removes (UAX #9, Section 5.2), rule L3 and rule L4: the characters in the order of display with their levels (`bidi-arrange`), and the code points after mirroring (`bidi-display`).  The proofs that the text is only rearranged before rule L4, and that it keeps its length. |
 | `bidi-rearrangement` | The proof that the order of display is a permutation of the positions of the characters that have a level. |
+| `bidi-reordering-pairs` | Rule L2 for two characters at a time: of two characters that have a level, the first one in the text is displayed before the other one exactly when the lowest level from the one to the other is even (`bidi-lowest-level-between`, `bidi-displayed-before-p`, `bidi-displayed-before-p-of-bidi-order-of-levels`). |
 | `right-to-left-free` | The code points that can make text be displayed from right to left (`right-to-left-code-point-p`), and the lists that have none (`right-to-left-free-p`).  It loads only `bidi-class`. |
 | `bidi-left-to-right` | The proofs that a list that satisfies `right-to-left-free-p`, in a paragraph that is not set from right to left, gets only even levels and is displayed as it is stored.  And the proof that a paragraph in which no level is odd is displayed as it is stored, whatever the levels are. |
 | `bidi-confinement` | Confinement: a clean cut of a text (`bidi-clean-cut-p`), a text cut into segments whose cuts are all clean (`bidi-confined-p`), and the proofs that such a text is displayed segment by segment and that the two parts of a paragraph joined at a clean cut are each put in the order that they have with their own levels.  Conditions on the segments, on the bidirectional classes and the bracket pairs only, under which a plain text is confined (`bidi-guarded-segments-p`, `bidi-plain-p`). |
@@ -2687,6 +2690,8 @@ supported version, and nothing else of this library.
 | `source-code-allowed-p`, `security-profile-with-join-controls-p`, `source-code-security-profile-p` | `source-code-security-profile` | `visibly-mixed-script-chunks`, `joining-control-contexts`, `join-controls`, and the books that those load | the tables of those books |
 | `block-comment-warning-p`, `block-comment-atom-warning-p` | `block-comments` | `bidi-skeleton`, `line-boundaries`, `line-break`, and the books that those load | the tables of those books |
 | `basic-ordering-display`, `basic-ordering-order`, `basic-ordering-with-isolates`, `basic-ordering-with-isolates-order`; the types `source-atom`, `source-atom-kind`, `atom-order` | `source-code-ordering` | `bidi-display`, `line-boundaries`, and the books that those load | the tables of those books |
+| `isolate-insertion-conditions-p`, `bidi-plain-code-points-p`, `bidi-reset-by-rule-l1-p`; the theorem `basic-ordering-with-isolates-order-when-conditions` | `source-code-ordering-theorem` | `source-code-ordering`, and the books that it loads | the tables of those books |
+| `bidi-lowest-level-between`, `bidi-displayed-before-p` | `bidi-reordering-pairs` | `bidi-rearrangement`, and the books that it loads | the tables of those books |
 | `grapheme-extend-p`, `other-grapheme-extend-p` | `grapheme-extend` | `general-category`, `range-operations`, `range-trees`, and the books that those load | `derived-core-properties`, `prop-list`, `derived-general-category` |
 | `code-point-indic-conjunct-break`; the type `indic-conjunct-break` | `indic-conjunct-break` | `code-points`, `versions`, `ranges`, `range-trees`, `range-operations` | `derived-core-properties` |
 | `code-point-grapheme-cluster-break`, `grapheme-cluster-break-ranges`; the type `grapheme-cluster-break` | `grapheme-cluster-break` | `grapheme-cluster-break-tables`, `grapheme-extend`, `emoji`, `default-ignorable`, `prepended-concatenation-marks`, `hangul`, and the books that those load | `grapheme-break-property`, and the tables of those books |
@@ -6751,9 +6756,19 @@ UTS #18 is at revision 25, of 2025-01-16, which was the latest one on
     or four levels above the level that it has alone, and the algorithm
     has no level above 125: an embedding at level 122 in the atom alone
     can have no effect with the isolates.
-  The library does not have the conditions on a line under which the two
-  orders are the same.  The two lines that UTS #55 gives as examples
-  are displayed in the same order (`basic-ordering-examples`).
+  The library proves that the two orders are the same for every line
+  that meets two conditions (`isolate-insertion-conditions-p`, in
+  `source-code-ordering-theorem`).  No atom has a character of the class
+  `B`, a character that rule X9 removes, or an isolate formatting
+  character.  And for each atom in which rule L1 gives the paragraph
+  embedding level of the line to a character, that level is the paragraph
+  embedding level of the atom displayed alone, and it is the level of the
+  order of the atoms.  The two lines that UTS #55 gives as examples meet
+  the conditions, and none of the seven lines above does
+  (`isolate-insertion-conditions-of-examples`).  The conditions are
+  enough and not needed: a line with U+200D ZERO WIDTH JOINER in an
+  identifier does not meet the first one, and its two orders are the
+  same.
 
 ### In RFC 5893, which UTS #46 applies
 
@@ -7175,8 +7190,8 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 4,290 topics.  The books of the
-bidirectional algorithm have some 410 of them: their functions, and
+With this, the library has about 4,305 topics.  The books of the
+bidirectional algorithm have some 415 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
 books of the display of names 39, the books of the grapheme clusters,
@@ -7356,10 +7371,10 @@ The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 135
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.09
 seconds and allocates 61 MB.  Including `top` takes about 10 seconds, of
-which about 4 go to the data books, and the certificates of the 429 books
+which about 4 go to the data books, and the certificates of the 435 books
 of the library, the tests included, take about 74 MB.
 
-Certifying all the 429 books from scratch, the tests and the generated
+Certifying all the 435 books from scratch, the tests and the generated
 tables included, takes about seventeen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about fifteen to thirty seconds each: `nfkc-case-folding` (which checks

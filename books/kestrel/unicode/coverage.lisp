@@ -1047,10 +1047,13 @@
       and the basic ordering;
       and the equivalent isolate insertion
       [UTS #55, Section 4.1.2.1],
-      with the two lines that the specification gives as examples
-      and with seven lines for which the insertion
-      does not give the basic ordering:
-      see @(see source-code-ordering)."))
+      with the two lines that the specification gives as examples,
+      with seven lines for which the insertion
+      does not give the basic ordering,
+      and with the proof that it gives the basic ordering
+      for every line that meets two conditions:
+      see @(see source-code-ordering)
+      and @(see isolate-insertion-theorem)."))
    (xdoc::p
     "From [UTS #51], Unicode Emoji:")
    (xdoc::ul
@@ -1469,8 +1472,12 @@
       that is proved to miss none;
       the cutting of a text into atoms [UTS #55, Section 4.1.1],
       which depends on the computer language;
-      the conditions under which the equivalent isolate insertion
-      gives the basic ordering [UTS #55, Section 4.1.2.1];
+      conditions that hold exactly of the lines for which
+      the equivalent isolate insertion gives the basic ordering
+      [UTS #55, Section 4.1.2.1]:
+      the two conditions of the theorem are enough,
+      and a line that does not meet them
+      can be displayed in the basic ordering too;
       the order of display for nested languages
       and for literal text with interspersed syntax
       [UTS #55, Sections 4.1.3 and 4.1.4];

@@ -87,6 +87,7 @@
 (include-book "bidi-insertion-theorem")
 (include-book "bidi-canonical-equivalence")
 (include-book "bidi-canonical-theorem")
+(include-book "bidi-reordering-pairs")
 (include-book "mixed-scripts")
 (include-book "confusable-kinds")
 (include-book "bidi-confusable-kinds")
@@ -99,6 +100,7 @@
 (include-book "source-code-security-profile")
 (include-book "block-comments")
 (include-book "source-code-ordering")
+(include-book "source-code-ordering-theorem")
 (include-book "name-tables")
 (include-book "names")
 (include-book "name-aliases")
@@ -387,8 +389,10 @@
       the basic ordering,
       and the insertion of isolates that the specification
       gives as equivalent to it,
-      with the examples of the specification
-      and with lines for which the two differ:
+      with the examples of the specification,
+      with lines for which the two differ,
+      and with the proof that the two are the same
+      for every line that meets two conditions:
       see @(see source-code-ordering).")
     (xdoc::li
      "The four normalization forms, which are
@@ -1071,7 +1075,11 @@
       @('kestrel/unicode/source-code-ordering')
       for @(tsee basic-ordering-display)
       and @(tsee basic-ordering-with-isolates),
-      which loads @('bidi-display').")
+      which loads @('bidi-display');
+      @('kestrel/unicode/source-code-ordering-theorem')
+      for @(tsee isolate-insertion-conditions-p)
+      and the theorem about the isolate insertion,
+      which loads @('source-code-ordering').")
     (xdoc::li
      "@('kestrel/unicode/grapheme-clusters')
       for @(tsee grapheme-clusters) and @(tsee grapheme-boundary-p),
@@ -1373,7 +1381,8 @@
       in @('bidi-rearrangement'), @('bidi-left-to-right'),
       @('bidi-confinement'), @('bidi-guarded-theorem'),
       @('bidi-self-contained'), @('bidi-insertion-theorem'),
-      @('bidi-canonical-equivalence') and @('bidi-canonical-theorem'):
+      @('bidi-canonical-equivalence'), @('bidi-canonical-theorem')
+      and @('bidi-reordering-pairs'):
       see @(see bidirectional-algorithm).
       @('kestrel/unicode/right-to-left-free')
       for @(tsee right-to-left-free-p),
