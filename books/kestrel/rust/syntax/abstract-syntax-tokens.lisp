@@ -302,7 +302,7 @@
   :returns (trees marked-token-tree-listp)
   :short "Token trees of a lifetime or a label."
   (b* (((lifetime x) x))
-    (token-trees-of-token (token-lifetime x.name x.raw))))
+    (token-trees-of-token (token-lifetime x.name x.raw x.spelling))))
 
 (define lifetime-option-token-trees ((x lifetime-optionp))
   :returns (trees marked-token-tree-listp)

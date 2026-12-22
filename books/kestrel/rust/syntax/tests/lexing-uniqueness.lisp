@@ -32,7 +32,8 @@
 
 (defmacro test-lexeme-strings (string &rest strings)
   `(assert-event
-    (equal (lexeme-cst-list->strings (lexemize-rust-from-string ,string))
+    (equal (lexeme-cst-list->strings
+            (lexemize-rust-from-string (unicode::version-v16.0.0) ,string))
            ',(strings-to-code-lists strings))))
 
 (test-lexeme-strings "")
@@ -66,7 +67,8 @@
 ; The result has one string for each tree.
 
 (assert-event
- (equal (len (lexeme-cst-list->strings (lexemize-rust-from-string "a b")))
+ (equal (len (lexeme-cst-list->strings
+              (lexemize-rust-from-string (unicode::version-v16.0.0) "a b")))
         3))
 
 ; The function does not append the strings:

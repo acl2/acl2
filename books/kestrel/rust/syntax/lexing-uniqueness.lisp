@@ -107,11 +107,11 @@
                 (prefixp (abnf::tree->string tree1) input)
                 (prefixp (abnf::tree->string tree2) input)
                 (lexeme-cst-maximal-p
-                 tree1
+                 ver tree1
                  (nthcdr (len (abnf::tree->string tree1)) input))
-                (lexeme-cst-okp tree2)
+                (lexeme-cst-okp ver tree2)
                 (lexeme-cst-float-period-okp
-                 tree2
+                 ver tree2
                  (nthcdr (len (abnf::tree->string tree2)) input))
                 (prefixp (abnf::tree->string tree1)
                          (abnf::tree->string tree2)))
@@ -133,19 +133,19 @@
                 (nat-listp input)
                 (prefixp (abnf::tree->string tree1) input)
                 (prefixp (abnf::tree->string tree2) input)
-                (lexeme-cst-okp tree1)
-                (lexeme-cst-okp tree2)
+                (lexeme-cst-okp ver tree1)
+                (lexeme-cst-okp ver tree2)
                 (lexeme-cst-maximal-p
-                 tree1
+                 ver tree1
                  (nthcdr (len (abnf::tree->string tree1)) input))
                 (lexeme-cst-maximal-p
-                 tree2
+                 ver tree2
                  (nthcdr (len (abnf::tree->string tree2)) input))
                 (lexeme-cst-float-period-okp
-                 tree1
+                 ver tree1
                  (nthcdr (len (abnf::tree->string tree1)) input))
                 (lexeme-cst-float-period-okp
-                 tree2
+                 ver tree2
                  (nthcdr (len (abnf::tree->string tree2)) input)))
            (equal (abnf::tree->string tree1)
                   (abnf::tree->string tree2)))
@@ -166,8 +166,8 @@
 ; The first lexemes of two correct lexings of an input have the same string.
 
 (defruledl tree->string-of-car-when-lexing-okp
-  (implies (and (lexing-okp trees1 input)
-                (lexing-okp trees2 input)
+  (implies (and (lexing-okp ver trees1 input)
+                (lexing-okp ver trees2 input)
                 (abnf::tree-listp trees1)
                 (abnf::tree-listp trees2)
                 (nat-listp input)
@@ -176,8 +176,8 @@
            (equal (equal (abnf::tree->string (car trees1))
                          (abnf::tree->string (car trees2)))
                   t))
-  :expand ((lexing-okp trees1 input)
-           (lexing-okp trees2 input))
+  :expand ((lexing-okp ver trees1 input)
+           (lexing-okp ver trees2 input))
   :use (:instance tree->string-when-both-maximal
                   (tree1 (car trees1))
                   (tree2 (car trees2))))
@@ -189,11 +189,11 @@
   (implies (and (abnf::tree-listp trees)
                 (nat-listp input)
                 (consp trees)
-                (lexing-okp trees input))
-           (lexing-okp (cdr trees)
+                (lexing-okp ver trees input))
+           (lexing-okp ver (cdr trees)
                        (nthcdr (len (abnf::tree->string (car trees)))
                                input)))
-  :expand (lexing-okp trees input))
+  :expand (lexing-okp ver trees input))
 
 ; So the other lexemes of the second lexing are a correct lexing
 ; of the input after the first lexeme of the first lexing.
@@ -204,9 +204,9 @@
                 (nat-listp input)
                 (consp trees1)
                 (consp trees2)
-                (lexing-okp trees1 input)
-                (lexing-okp trees2 input))
-           (lexing-okp (cdr trees2)
+                (lexing-okp ver trees1 input)
+                (lexing-okp ver trees2 input))
+           (lexing-okp ver (cdr trees2)
                        (nthcdr (len (abnf::tree->string (car trees1)))
                                input)))
   :use (tree->string-of-car-when-lexing-okp
@@ -215,11 +215,11 @@
 ; A correct lexing of an input has no lexemes exactly when the input is empty.
 
 (defruledl consp-when-lexing-okp
-  (implies (and (lexing-okp trees input)
+  (implies (and (lexing-okp ver trees input)
                 (nat-listp input))
            (equal (consp trees)
                   (consp input)))
-  :expand (lexing-okp trees input)
+  :expand (lexing-okp ver trees input)
   :enable prefixp)
 
 ; The two lexings advance together:
@@ -238,8 +238,8 @@
   (implies (and (abnf::tree-listp trees1)
                 (abnf::tree-listp trees2)
                 (nat-listp input)
-                (lexing-okp trees1 input)
-                (lexing-okp trees2 input))
+                (lexing-okp ver trees1 input)
+                (lexing-okp ver trees2 input))
            (equal (lexeme-cst-list->strings trees1)
                   (lexeme-cst-list->strings trees2)))
   :induct (lexing-uniqueness-induction trees1 trees2 input)
@@ -261,8 +261,8 @@
      as to where each starts and ends;
      it does not determine the CSTs
      (see @(see lexing-uniqueness))."))
-  (implies (and (lexing-okp trees1 input)
-                (lexing-okp trees2 input))
+  (implies (and (lexing-okp ver trees1 input)
+                (lexing-okp ver trees2 input))
            (equal (lexeme-cst-list->strings trees1)
                   (lexeme-cst-list->strings trees2)))
   :rule-classes nil
@@ -273,8 +273,8 @@
 
 (defrule equal-of-len-when-lexing-okp
   :short "Two correct lexings of an input have the same number of lexemes."
-  (implies (and (lexing-okp trees1 input)
-                (lexing-okp trees2 input))
+  (implies (and (lexing-okp ver trees1 input)
+                (lexing-okp ver trees2 input))
            (equal (len trees1)
                   (len trees2)))
   :rule-classes nil

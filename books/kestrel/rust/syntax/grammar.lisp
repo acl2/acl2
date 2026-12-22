@@ -16,6 +16,8 @@
 (include-book "kestrel/unicode/xid" :dir :system)
 (include-book "kestrel/utilities/integers-from-to-as-set" :dir :system)
 
+(include-book "../versions")
+
 ; (depends-on "grammar/lexical-grammar.abnf")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -49,10 +51,12 @@
      documentation, cross-check target, and change-review anchor
      for the lexer and parser.")
    (xdoc::p
-    "The Reference and rustc are both taken at version 1.87.0,
-     and the Unicode data at version 16.0.0,
-     which is the version that rustc 1.87.0 uses for identifiers
-     (see @(tsee unicode-version)).
+    "The Reference and rustc are both taken at version 1.87.0.
+     Lexing also depends on the version of Unicode
+     whose tables say which characters an identifier may have,
+     which is a parameter of the lexer and of its specification:
+     rustc 1.87.0 uses Unicode 16.0.0, and rustc 1.100.0 Unicode 17.0.0
+     (see @(tsee identifier-unicode-version)).
      The Ferrocene Language Specification, at the link above,
      follows the latest release of Rust
      (1.100.0 at this time of writing),
@@ -231,10 +235,11 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define unicode-version ()
+(define identifier-unicode-version ((version rust::versionp))
   :returns (ver unicode::versionp)
   :parents (grammar)
-  :short "The version of Unicode that identifiers follow."
+  :short "The version of Unicode of identifiers
+          in a version of Rust."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -244,22 +249,71 @@
      which change from one version of Unicode to the next
      (see @(see unicode::xid)).
      So the lexical structure of Rust depends on
-     the version of Unicode that the compiler uses:
-     Unicode 16.0.0 for rustc 1.87.0,
-     the version of rustc that we follow (see @(see grammar)).
+     the version of Unicode that the compiler uses.
      rustc used Unicode 16.0.0 from its version 1.87.0 to 1.93.0,
-     and moved to Unicode 17.0.0 in its version 1.94.0.")
+     and moved to Unicode 17.0.0 in its version 1.94.0:
+     through 1.93.0 its lexer takes the tables
+     from the crate @('unicode-xid'),
+     and from 1.94.0 on from the crate @('unicode-ident').
+     The normalization of the names of identifiers
+     (see @(tsee identifier-name))
+     moved from Unicode 16.0.0 to Unicode 17.0.0 in the same version,
+     with the crate @('unicode-normalization').
+     So the version of Unicode is 16.0.0 for rustc 1.87.0,
+     and 17.0.0 for rustc 1.100.0,
+     both for the characters of identifiers
+     and for the normalization of names.")
    (xdoc::p
     "The lexer and its specification
-     take the version of Unicode from this function,
-     and from nowhere else.
+     take the version of Unicode as a parameter.
+     The tokenizer, which takes the version of Rust,
+     gives them the version of Unicode that this function returns."))
+  (rust::version-case version
+                      :1.87.0 (unicode::version-v16.0.0)
+                      :1.100.0 (unicode::version-v17.0.0))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define unicode-version ()
+  :returns (ver unicode::versionp)
+  :parents (grammar)
+  :short "The latest version of Unicode
+          that a supported version of Rust uses for identifiers."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is Unicode 17.0.0,
+     the version of Unicode of rustc 1.100.0
+     (see @(tsee identifier-unicode-version)).
+     A character that has the property
+     @('XID_Start') or @('XID_Continue') in a version of Unicode
+     has it in every later version
+     (see @(see unicode::xid-across-versions)),
+     so the tables of this version accept
+     every identifier of every supported version of Rust.")
+   (xdoc::p
+    "It is used where no version of Rust is given,
+     as when the text of a token is lexed
+     to find its tree in the grammar,
+     and for the properties of characters
+     that do not change from one version of Unicode to the next,
+     such as @('Pattern_White_Space').
      The function and its executable counterpart are disabled:
-     the theorems about the lexer do not depend on which version this is."))
-  (unicode::version-v16.0.0)
+     the theorems that refer to it
+     do not depend on which version this is."))
+  (unicode::version-v17.0.0)
 
   ///
 
-  (in-theory (disable (:e unicode-version))))
+  (in-theory (disable (:e unicode-version)))
+
+  (defrule version<=-of-identifier-unicode-version
+    (unicode::version<= (identifier-unicode-version version)
+                        (unicode-version))
+    :enable (identifier-unicode-version
+             unicode-version
+             (:e unicode::version<=))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -634,7 +688,9 @@
       and a lifetime token has its name as written.
       This is not about which inputs lex,
       but about which tokens are the same name.
-      rustc 1.100.0 normalizes the names of lifetimes and labels too."))
+      rustc 1.100.0 normalizes the names of lifetimes and labels too,
+      and so does our tokenizer in that version of Rust
+      (see @(tsee lifetime-names-normalized-p))."))
    (xdoc::h3 "In a later version of the Reference")
    (xdoc::p
     "After version 1.87.0, the Reference's lexical rules were rewritten
@@ -827,13 +883,14 @@
       and on those where an identifier has a character
       that the interpreter's version of Unicode allows
       and rustc's does not.
-      We have also compared it with our lexer,
+      We have also compared it with our lexer in Rust 1.100.0,
       on where each token starts and ends:
       the two agree on all those inputs,
       except on that one, where our lexer does as rustc,
       and on those where an identifier has a character
-      that a version of Unicode after 16.0.0 allows
-      (see @(tsee unicode-version))."))
+      that the interpreter's version of Unicode allows
+      and Unicode 17.0.0 does not
+      (see @(tsee identifier-unicode-version))."))
    (xdoc::desc
     "The Ferrocene Language Specification"
     (xdoc::p

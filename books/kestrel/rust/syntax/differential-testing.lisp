@@ -498,7 +498,8 @@
    (xdoc::ul
     (xdoc::li
      "Our lexer, tokenizer, and token-tree builder
-      agree with rustc 1.87.0,
+      agree with rustc 1.87.0 in its version of Rust,
+      and with rustc 1.100.0 in its version,
       in each of the two editions,
       on all the inputs.
       Of these, 12,554 are about the non-ASCII characters of identifiers:
@@ -506,7 +507,8 @@
       and chosen characters in every place
       that has the form of an identifier, and after number literals.
       On the 23,381 inputs where the builder reports an error,
-      rustc's first error about delimiters is of the same kind.")
+      rustc 1.87.0's first error about delimiters is of the same kind;
+      rustc 1.100.0's is on all but 5,921 of them (see below).")
     (xdoc::li
      "On the 144,794 inputs that rustc and our lexer and tokenizer accept
       in edition 2021, and the 143,013 in edition 2024,
@@ -518,10 +520,14 @@
       and counts as rustc does.")
     (xdoc::li
      "The CSTs of the 168,337 inputs that lex
-      satisfy the executable conjuncts of the specification.")
+      in the version of Unicode of rustc 1.87.0,
+      and of the 168,643 that lex in that of rustc 1.100.0,
+      satisfy the executable conjuncts of the specification,
+      in that version of Unicode.")
     (xdoc::li
      "Of those inputs, the tokenizer rejects
-      52 in edition 2021 and 1,833 in edition 2024.
+      52 in edition 2021 and 1,833 in edition 2024,
+      in each version of Rust.
       They are exactly the inputs whose CSTs do not satisfy
       the conditions that tokenization checks:
       52 with a raw identifier or a raw lifetime
@@ -531,7 +537,9 @@
       are exactly the lexemes that are keywords of the edition.")
     (xdoc::li
      "The lexemes of the inputs that lex and tokenize,
-      168,285 in edition 2021 and 166,504 in edition 2024,
+      168,285 in edition 2021 and 166,504 in edition 2024
+      in rustc 1.87.0,
+      and 168,591 and 166,810 in rustc 1.100.0,
       give back the text of the input, each lexeme at its span.")
     (xdoc::li
      "rustc 1.100.0 accepts the same inputs as rustc 1.87.0,
@@ -540,6 +548,8 @@
       a character that Unicode 17 added
       to the characters of identifiers;
       rustc 1.87.0 uses Unicode 16.
+      Our lexer, in the two versions of Rust,
+      differs on exactly those 306 inputs.
       The two differ in the errors that they report about delimiters,
       on 7,035 inputs:
       where closing delimiters of the wrong kind
@@ -559,17 +569,18 @@
       whose version in our build of the interpreter, 1.0.27,
       has more of them than rustc 1.100.0.")
     (xdoc::li
-     "Our lexer puts the boundaries of the tokens
+     "Our lexer, in rustc 1.100.0,
+      puts the boundaries of the tokens
       where the Reference's interpreter does,
-      on all the inputs but 725:
+      on all the inputs but 419:
       @('/*!/*/'), which our lexer rejects, as rustc does,
-      and the 724 inputs (the 306 and the 418 above)
+      and the 418 inputs above
       that have, in an identifier,
-      a character that a version of Unicode after 16 added.
+      a character that Unicode 18 added.
       We have checked, with the Unicode library,
       that the characters of those inputs are the ones
       that have the properties @('XID_Start') or @('XID_Continue')
-      in Unicode 17 or 18 and not in Unicode 16."))
+      in Unicode 18 and not in Unicode 17."))
    (xdoc::p
     "On 495 source files, of 300 to 12,000 bytes each,
      36 of them with block doc comments,

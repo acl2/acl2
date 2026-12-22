@@ -131,7 +131,7 @@
 (defruledl lex-lexeme-when-whitespace
   (implies (cst-matchp tree "whitespace")
            (<= (len (mv-nth 1 (lex-lexeme
-                               (append (abnf::tree->string tree) rest))))
+                               ver (append (abnf::tree->string tree) rest))))
                (len rest)))
   :rule-classes :linear
   :enable (lex-lexeme
@@ -164,9 +164,9 @@
 (defruledl lex-lexeme-when-inner-line-doc-ahead
   (implies (and (nat-listp input)
                 (prefixp '(#x2f #x2f #x21) input)
-                (not (reserrp (mv-nth 0 (lex-lexeme input)))))
+                (not (reserrp (mv-nth 0 (lex-lexeme ver input)))))
            (and (not (reserrp (mv-nth 0 (lex-inner-line-doc input))))
-                (equal (mv-nth 1 (lex-lexeme input))
+                (equal (mv-nth 1 (lex-lexeme ver input))
                        (mv-nth 1 (lex-inner-line-doc input)))))
   :enable lexeme-to-comment)
 
@@ -174,9 +174,9 @@
   (implies (and (nat-listp input)
                 (prefixp '(#x2f #x2f #x2f) input)
                 (not (prefixp '(#x2f #x2f #x2f #x2f) input))
-                (not (reserrp (mv-nth 0 (lex-lexeme input)))))
+                (not (reserrp (mv-nth 0 (lex-lexeme ver input)))))
            (and (not (reserrp (mv-nth 0 (lex-outer-line-doc input))))
-                (equal (mv-nth 1 (lex-lexeme input))
+                (equal (mv-nth 1 (lex-lexeme ver input))
                        (mv-nth 1 (lex-outer-line-doc input)))))
   :enable lexeme-to-comment)
 
@@ -186,9 +186,9 @@
                 (not (prefixp '(#x2f #x2f #x21) input))
                 (or (not (prefixp '(#x2f #x2f #x2f) input))
                     (prefixp '(#x2f #x2f #x2f #x2f) input))
-                (not (reserrp (mv-nth 0 (lex-lexeme input)))))
+                (not (reserrp (mv-nth 0 (lex-lexeme ver input)))))
            (and (not (reserrp (mv-nth 0 (lex-line-comment input))))
-                (equal (mv-nth 1 (lex-lexeme input))
+                (equal (mv-nth 1 (lex-lexeme ver input))
                        (mv-nth 1 (lex-line-comment input)))))
   :enable lexeme-to-comment)
 
@@ -252,8 +252,8 @@
 (defruledl len-of-lex-lexeme-bound-when-two-slashes
   (implies (and (nat-listp input)
                 (prefixp '(#x2f #x2f) input)
-                (not (reserrp (mv-nth 0 (lex-lexeme input)))))
-           (<= (+ 2 (len (mv-nth 1 (lex-lexeme input))))
+                (not (reserrp (mv-nth 0 (lex-lexeme ver input)))))
+           (<= (+ 2 (len (mv-nth 1 (lex-lexeme ver input))))
                (len input)))
   :rule-classes :linear
   :cases ((prefixp '(#x2f #x2f #x21) input)
@@ -267,8 +267,8 @@
 (defruledl len-of-lex-lexeme-bound-when-three-slashes
   (implies (and (nat-listp input)
                 (prefixp '(#x2f #x2f #x2f) input)
-                (not (reserrp (mv-nth 0 (lex-lexeme input)))))
-           (<= (+ 3 (len (mv-nth 1 (lex-lexeme input))))
+                (not (reserrp (mv-nth 0 (lex-lexeme ver input)))))
+           (<= (+ 3 (len (mv-nth 1 (lex-lexeme ver input))))
                (len input)))
   :rule-classes :linear
   :cases ((prefixp '(#x2f #x2f #x2f #x2f) input))
@@ -300,9 +300,9 @@
                 (nat-listp rest)
                 (not (reserrp
                       (mv-nth 0 (lex-lexeme
-                                 (append (abnf::tree->string tree) rest))))))
+                                 ver (append (abnf::tree->string tree) rest))))))
            (<= (len (mv-nth 1 (lex-lexeme
-                               (append (abnf::tree->string tree) rest))))
+                               ver (append (abnf::tree->string tree) rest))))
                (len rest)))
   :rule-classes :linear
   :cases ((consp (cddr (abnf::tree->string tree))))
@@ -318,9 +318,9 @@
                 (nat-listp rest)
                 (not (reserrp
                       (mv-nth 0 (lex-lexeme
-                                 (append (abnf::tree->string tree) rest))))))
+                                 ver (append (abnf::tree->string tree) rest))))))
            (<= (len (mv-nth 1 (lex-lexeme
-                               (append (abnf::tree->string tree) rest))))
+                               ver (append (abnf::tree->string tree) rest))))
                (len rest)))
   :rule-classes :linear
   :cases ((consp (cdddr (abnf::tree->string tree))))
@@ -336,9 +336,9 @@
                 (nat-listp rest)
                 (not (reserrp
                       (mv-nth 0 (lex-lexeme
-                                 (append (abnf::tree->string tree) rest))))))
+                                 ver (append (abnf::tree->string tree) rest))))))
            (<= (len (mv-nth 1 (lex-lexeme
-                               (append (abnf::tree->string tree) rest))))
+                               ver (append (abnf::tree->string tree) rest))))
                (len rest)))
   :rule-classes :linear
   :enable (cst-matchp$
@@ -363,9 +363,9 @@
                 (nat-listp rest)
                 (not (reserrp
                       (mv-nth 0 (lex-lexeme
-                                 (append (abnf::tree->string tree) rest))))))
+                                 ver (append (abnf::tree->string tree) rest))))))
            (<= (len (mv-nth 1 (lex-lexeme
-                               (append (abnf::tree->string tree) rest))))
+                               ver (append (abnf::tree->string tree) rest))))
                (len rest)))
   :rule-classes :linear
   :enable (tree-matching
@@ -413,15 +413,15 @@
 
 (defruledl lex-token-when-string-literal
   (implies (and (cst-matchp tree "string-literal")
-                (cst-identifier-chars-okp tree)
+                (cst-identifier-chars-okp ver tree)
                 (string-continues-maximal-p
                  (cadr (abnf::tree-nonleaf->branches tree)))
                 (nat-listp rest)
                 (not (reserrp
                       (mv-nth 0 (lex-token
-                                 (append (abnf::tree->string tree) rest))))))
+                                 ver (append (abnf::tree->string tree) rest))))))
            (<= (len (mv-nth 1 (lex-token
-                               (append (abnf::tree->string tree) rest))))
+                               ver (append (abnf::tree->string tree) rest))))
                (len rest)))
   :rule-classes :linear
   :enable (lex-token
@@ -435,6 +435,7 @@
 
 (def-lex-when-tree-match lex-token "delimiter" :at-most
   :name lex-token-when-delimiter
+  :ver t
   :enable (lex-delimiter abnf::parse-next)
   :disable (prefix-splitters))
 
@@ -474,9 +475,9 @@
                 (nat-listp rest)
                 (not (reserrp
                       (mv-nth 0 (lex-token
-                                 (append (abnf::tree->string tree) rest))))))
+                                 ver (append (abnf::tree->string tree) rest))))))
            (<= (len (mv-nth 1 (lex-token
-                               (append (abnf::tree->string tree) rest))))
+                               ver (append (abnf::tree->string tree) rest))))
                (len rest)))
   :rule-classes :linear
   :enable (lex-token
@@ -508,9 +509,9 @@
 
 (defruledl float-literal-ahead-p-of-dec-literal-and-period
   (implies (and (cst-matchp d "dec-literal")
-                (number-period-follower-okp rest)
+                (number-period-follower-okp ver rest)
                 (nat-listp rest))
-           (float-literal-ahead-p (append (abnf::tree->string d)
+           (float-literal-ahead-p ver (append (abnf::tree->string d)
                                           (append '(#x2e) rest))))
   :enable (float-literal-ahead-p
            lex-dec-literal-when-tree-match
@@ -523,7 +524,7 @@
                 (cst-matchp d2 "dec-literal")
                 (nat-listp rest))
            (float-literal-ahead-p
-            (append (abnf::tree->string d)
+            ver (append (abnf::tree->string d)
                     (append '(#x2e)
                             (append (abnf::tree->string d2)
                                     rest)))))
@@ -540,7 +541,7 @@
   (implies (and (cst-matchp d "dec-literal")
                 (cst-matchp e "float-exponent")
                 (nat-listp rest))
-           (float-literal-ahead-p (append (abnf::tree->string d)
+           (float-literal-ahead-p ver (append (abnf::tree->string d)
                                           (append (abnf::tree->string e)
                                                   rest))))
   :enable (float-literal-ahead-p
@@ -555,8 +556,8 @@
   (implies (and (cst-matchp tree "float-literal")
                 (nat-listp rest)
                 (implies (equal (car (last (abnf::tree->string tree))) #x2e)
-                         (number-period-follower-okp rest)))
-           (float-literal-ahead-p (append (abnf::tree->string tree) rest)))
+                         (number-period-follower-okp ver rest)))
+           (float-literal-ahead-p ver (append (abnf::tree->string tree) rest)))
   :enable (tree-matching
            tree->string-when-no-rulename
            tree->string-when-leafterm
@@ -584,15 +585,15 @@
 
 (defruledl lex-token-when-float-literal
   (implies (and (cst-matchp tree "float-literal")
-                (cst-identifier-chars-okp tree)
+                (cst-identifier-chars-okp ver tree)
                 (nat-listp rest)
                 (implies (equal (car (last (abnf::tree->string tree))) #x2e)
-                         (number-period-follower-okp rest))
+                         (number-period-follower-okp ver rest))
                 (not (reserrp
                       (mv-nth 0 (lex-token
-                                 (append (abnf::tree->string tree) rest))))))
+                                 ver (append (abnf::tree->string tree) rest))))))
            (<= (len (mv-nth 1 (lex-token
-                               (append (abnf::tree->string tree) rest))))
+                               ver (append (abnf::tree->string tree) rest))))
                (len rest)))
   :rule-classes :linear
   :enable (lex-token
@@ -618,7 +619,7 @@
                 (equal (car input) #x30)
                 (consp (cdr input))
                 (member-equal (cadr input) '(#x62 #x6f #x78)))
-           (not (float-literal-ahead-p input)))
+           (not (float-literal-ahead-p ver input)))
   :enable (float-literal-ahead-p
            lex-dec-literal
            lex-dec-digit
@@ -638,7 +639,7 @@
                                'lex-token)
      (implies (cst-matchp h ,rule)
               (not (float-literal-ahead-p
-                    (append (abnf::tree->string h) y))))
+                    ver (append (abnf::tree->string h) y))))
      :enable (,(acl2::packn-pos (list 'start-of-tree->string-when-
                                       (acl2::string-upcase rule))
                                 'lex-whitespace-char))
@@ -650,8 +651,8 @@
 (def-not-float-literal-ahead-p-of-radix-literal "hex-literal")
 
 (defruledl len-of-lex-float-literal-bound
-  (implies (not (reserrp (mv-nth 0 (lex-float-literal input))))
-           (<= (len (mv-nth 1 (lex-float-literal input)))
+  (implies (not (reserrp (mv-nth 0 (lex-float-literal ver input))))
+           (<= (len (mv-nth 1 (lex-float-literal ver input)))
                (len (mv-nth 1 (lex-dec-literal input)))))
   :rule-classes :linear
   :enable (lex-float-literal
@@ -661,18 +662,18 @@
 (defruledl len-of-lex-float-literal-of-dec-literal-and-suffix-no-e
   (implies (and (cst-matchp d "dec-literal")
                 (cst-matchp x "[ suffix-no-e ]")
-                (cst-identifier-chars-okp x)
+                (cst-identifier-chars-okp ver x)
                 (nat-listp rest)
                 (float-literal-ahead-p
-                 (append (abnf::tree->string d)
+                 ver (append (abnf::tree->string d)
                          (append (abnf::tree->string x) rest)))
                 (not (reserrp
                       (mv-nth 0 (lex-float-literal
-                                 (append (abnf::tree->string d)
+                                 ver (append (abnf::tree->string d)
                                          (append (abnf::tree->string x)
                                                  rest)))))))
            (<= (len (mv-nth 1 (lex-float-literal
-                               (append (abnf::tree->string d)
+                               ver (append (abnf::tree->string d)
                                        (append (abnf::tree->string x)
                                                rest)))))
                (len rest)))
@@ -687,7 +688,7 @@
            number-period-ahead-p-is-period-and-follower-okp
            identifier-continue-code-p-when-ascii
            nat-listp-of-tree->string-when-cst-matchp$)
-  :expand ((identifier-continue-codes-p (abnf::tree->string x)))
+  :expand ((identifier-continue-codes-p ver (abnf::tree->string x)))
   :use ((:instance len-of-lex-float-literal-bound
                    (input (append (abnf::tree->string d)
                                   (append (abnf::tree->string x) rest))))
@@ -701,7 +702,7 @@
    :sc4 t
    :hyp (and (nat-listp rest)
              (float-literal-ahead-p
-              (append (abnf::tree->string tree) rest)))
+              ver (append (abnf::tree->string tree) rest)))
    :enable (tree-match-element-p-of-group
             tree->string-when-no-rulename
             not-tree-match-element-p-of-rulename-when-leafterm
@@ -743,13 +744,13 @@
 
 (defruledl lex-token-when-integer-literal
   (implies (and (cst-matchp tree "integer-literal")
-                (cst-identifier-chars-okp tree)
+                (cst-identifier-chars-okp ver tree)
                 (nat-listp rest)
                 (not (reserrp
                       (mv-nth 0 (lex-token
-                                 (append (abnf::tree->string tree) rest))))))
+                                 ver (append (abnf::tree->string tree) rest))))))
            (<= (len (mv-nth 1 (lex-token
-                               (append (abnf::tree->string tree) rest))))
+                               ver (append (abnf::tree->string tree) rest))))
                (len rest)))
   :rule-classes :linear
   :enable (lex-token
@@ -793,10 +794,10 @@
 
 (defrule lex-char-literal-when-ok
   (implies (and (nat-listp input)
-                (not (reserrp (mv-nth 0 (lex-char-literal input)))))
+                (not (reserrp (mv-nth 0 (lex-char-literal ver input)))))
            (and (or (equal (cadr input) #x5c)
                     (equal (caddr input) #x27))
-                (<= (+ 3 (len (mv-nth 1 (lex-char-literal input))))
+                (<= (+ 3 (len (mv-nth 1 (lex-char-literal ver input))))
                     (len input))))
   :rule-classes nil
   :enable (lex-char-literal
@@ -883,13 +884,13 @@
 
 (defruledl lex-token-when-lifetime-token
   (implies (and (cst-matchp tree "lifetime-token")
-                (cst-identifier-chars-okp tree)
+                (cst-identifier-chars-okp ver tree)
                 (nat-listp rest)
                 (not (reserrp
                       (mv-nth 0 (lex-token
-                                 (append (abnf::tree->string tree) rest))))))
+                                 ver (append (abnf::tree->string tree) rest))))))
            (<= (len (mv-nth 1 (lex-token
-                               (append (abnf::tree->string tree) rest))))
+                               ver (append (abnf::tree->string tree) rest))))
                (len rest)))
   :rule-classes :linear
   :enable (lex-token
@@ -966,7 +967,7 @@
                 (consp input)
                 (consp (cdr input))
                 (equal (cadr input) #x5c))
-           (reserrp (mv-nth 0 (lex-lifetime-token input))))
+           (reserrp (mv-nth 0 (lex-lifetime-token ver input))))
   :enable (lex-lifetime-token
            lex-raw-lifetime-when-not-prefix
            lex-identifier-or-keyword
@@ -979,7 +980,7 @@
 (defruledl lex-identifier-continue-when-quote
   (implies (and (consp input)
                 (equal (car input) #x27))
-           (reserrp (mv-nth 0 (lex-identifier-continue input))))
+           (reserrp (mv-nth 0 (lex-identifier-continue ver input))))
   :enable (lex-identifier-continue
            lex-ascii-letter
            lex-dec-digit
@@ -994,8 +995,8 @@
                 (consp (cdr input))
                 (consp (cddr input))
                 (equal (caddr input) #x27)
-                (not (reserrp (mv-nth 0 (lex-lifetime-token input)))))
-           (prefixp '(#x27) (mv-nth 1 (lex-lifetime-token input))))
+                (not (reserrp (mv-nth 0 (lex-lifetime-token ver input)))))
+           (prefixp '(#x27) (mv-nth 1 (lex-lifetime-token ver input))))
   :enable (lex-lifetime-token
            lex-raw-lifetime-when-not-prefix
            lex-identifier-or-keyword
@@ -1008,17 +1009,17 @@
            prefixp
            nthcdr
            nfix)
-  :expand ((lex-*-identifier-continue (cddr input))))
+  :expand ((lex-*-identifier-continue ver (cddr input))))
 
 (defruledl lex-token-when-char-literal
   (implies (and (cst-matchp tree "char-literal")
-                (cst-identifier-chars-okp tree)
+                (cst-identifier-chars-okp ver tree)
                 (nat-listp rest)
                 (not (reserrp
                       (mv-nth 0 (lex-token
-                                 (append (abnf::tree->string tree) rest))))))
+                                 ver (append (abnf::tree->string tree) rest))))))
            (<= (len (mv-nth 1 (lex-token
-                               (append (abnf::tree->string tree) rest))))
+                               ver (append (abnf::tree->string tree) rest))))
                (len rest)))
   :rule-classes :linear
   :enable (lex-token
@@ -1050,7 +1051,7 @@
 (defruledl lex-identifier-continue-when-quote-or-pound
   (implies (and (consp input)
                 (member-equal (car input) '(#x22 #x23 #x27)))
-           (reserrp (mv-nth 0 (lex-identifier-continue input))))
+           (reserrp (mv-nth 0 (lex-identifier-continue ver input))))
   :enable (lex-identifier-continue
            lex-ascii-letter
            lex-dec-digit
@@ -1063,8 +1064,8 @@
   (implies (and (nat-listp input)
                 (consp input)
                 (equal (car input) #x72))
-           (and (not (reserrp (mv-nth 0 (lex-identifier-continue input))))
-                (equal (mv-nth 1 (lex-identifier-continue input))
+           (and (not (reserrp (mv-nth 0 (lex-identifier-continue ver input))))
+                (equal (mv-nth 1 (lex-identifier-continue ver input))
                        (cdr input))))
   :enable (lex-identifier-continue
            lex-ascii-letter
@@ -1082,7 +1083,7 @@
                          (equal (cadr input) #x72)
                          (consp (cddr input))
                          (member-equal (caddr input) '(#x22 #x23 #x27)))))
-           (reserrp (mv-nth 0 (lex-token-identifier-or-keyword input))))
+           (reserrp (mv-nth 0 (lex-token-identifier-or-keyword ver input))))
   :enable (lex-token-identifier-or-keyword
            lex-identifier-or-keyword
            lex-identifier-start
@@ -1093,15 +1094,15 @@
            abnf::not-reserrp-when-treep
            prefixp
            nfix)
-  :expand ((lex-*-identifier-continue (cdr input))
-           (lex-*-identifier-continue (cddr input))))
+  :expand ((lex-*-identifier-continue ver (cdr input))
+           (lex-*-identifier-continue ver (cddr input))))
 
 (defruledl lex-identifier-or-keyword-when-letter
   (implies (and (nat-listp input)
                 (consp input)
                 (or (and (<= #x41 (car input)) (<= (car input) #x5a))
                     (and (<= #x61 (car input)) (<= (car input) #x7a))))
-           (not (reserrp (mv-nth 0 (lex-identifier-or-keyword input)))))
+           (not (reserrp (mv-nth 0 (lex-identifier-or-keyword ver input)))))
   :enable (lex-identifier-or-keyword
            lex-identifier-start
            lex-ascii-letter
@@ -1118,7 +1119,7 @@
                 (consp (cdr input))
                 (consp (cddr input))
                 (member-equal (caddr input) '(#x22 #x23)))
-           (reserrp (mv-nth 0 (lex-raw-identifier input))))
+           (reserrp (mv-nth 0 (lex-raw-identifier ver input))))
   :enable (lex-raw-identifier
            parse-schars-is-prefix-match
            lex-identifier-or-keyword
@@ -1232,15 +1233,15 @@
                                        (acl2::string-upcase rule))
                                  'lex-token)
       (implies (and (cst-matchp tree ,rule)
-                    (cst-identifier-chars-okp tree)
+                    (cst-identifier-chars-okp ver tree)
                     ,@(and hyp (list hyp))
                     (nat-listp rest)
                     (not (reserrp
                           (mv-nth 0 (lex-token
-                                     (append (abnf::tree->string tree)
+                                     ver (append (abnf::tree->string tree)
                                              rest))))))
                (<= (len (mv-nth 1 (lex-token
-                                   (append (abnf::tree->string tree)
+                                   ver (append (abnf::tree->string tree)
                                            rest))))
                    (len rest)))
       :rule-classes :linear
@@ -1306,7 +1307,7 @@
                 (consp (cdr input))
                 (equal (cadr input) #x23)
                 (not (member-equal (caddr input) '(#x22 #x23))))
-           (reserrp (mv-nth 0 (lex-raw-string-literal input))))
+           (reserrp (mv-nth 0 (lex-raw-string-literal ver input))))
   :enable (lex-raw-string-literal
            parse-schars-is-prefix-match
            lex-dquote-when-not-dquote
@@ -1341,13 +1342,13 @@
 
 (defruledl lex-token-when-raw-identifier
   (implies (and (cst-matchp tree "raw-identifier")
-                (cst-identifier-chars-okp tree)
+                (cst-identifier-chars-okp ver tree)
                 (nat-listp rest)
                 (not (reserrp
                       (mv-nth 0 (lex-token
-                                 (append (abnf::tree->string tree) rest))))))
+                                 ver (append (abnf::tree->string tree) rest))))))
            (<= (len (mv-nth 1 (lex-token
-                               (append (abnf::tree->string tree) rest))))
+                               ver (append (abnf::tree->string tree) rest))))
                (len rest)))
   :rule-classes :linear
   :enable (lex-token
@@ -1380,8 +1381,8 @@
  (defmacro def-len-of-raw-literal-bound (fn)
    `(defruledl ,(acl2::packn-pos (list 'len-of- fn '-bound) fn)
       (implies (and (nat-listp input)
-                    (not (reserrp (mv-nth 0 (,fn input)))))
-               (<= (+ 2 (len (mv-nth 1 (,fn input))))
+                    (not (reserrp (mv-nth 0 (,fn ver input)))))
+               (<= (+ 2 (len (mv-nth 1 (,fn ver input))))
                    (len input)))
       :rule-classes :linear
       :enable (,fn
@@ -1443,13 +1444,13 @@
 
 (defruledl lex-token-when-identifier-or-keyword
   (implies (and (cst-matchp tree "identifier-or-keyword")
-                (cst-identifier-chars-okp tree)
+                (cst-identifier-chars-okp ver tree)
                 (nat-listp rest)
                 (not (reserrp
                       (mv-nth 0 (lex-token
-                                 (append (abnf::tree->string tree) rest))))))
+                                 ver (append (abnf::tree->string tree) rest))))))
            (<= (len (mv-nth 1 (lex-token
-                               (append (abnf::tree->string tree) rest))))
+                               ver (append (abnf::tree->string tree) rest))))
                (len rest)))
   :rule-classes :linear
   :enable (lex-token
@@ -1495,10 +1496,10 @@
                 (not (whitespace-code-p (car input)))
                 (not (prefixp '(#x2f #x2f) input))
                 (not (prefixp '(#x2f #x2a) input))
-                (not (reserrp (mv-nth 0 (lex-lexeme input)))))
-           (and (not (reserrp (mv-nth 0 (lex-token input))))
-                (equal (mv-nth 1 (lex-lexeme input))
-                       (mv-nth 1 (lex-token input)))))
+                (not (reserrp (mv-nth 0 (lex-lexeme ver input)))))
+           (and (not (reserrp (mv-nth 0 (lex-token ver input))))
+                (equal (mv-nth 1 (lex-lexeme ver input))
+                       (mv-nth 1 (lex-token ver input)))))
   :enable (lex-lexeme
            lex-whitespace
            lex-whitespace-char
@@ -1522,12 +1523,12 @@
 
 (local
  (defmacro def-lex-lexeme-when-token-kind (rule &key hyp use enable)
-   (b* ((call '(lex-lexeme (append (abnf::tree->string tree) rest))))
+   (b* ((call '(lex-lexeme ver (append (abnf::tree->string tree) rest))))
      `(defruledl ,(acl2::packn-pos (list 'lex-lexeme-when-
                                          (acl2::string-upcase rule))
                                    'lex-token)
         (implies (and (cst-matchp tree ,rule)
-                      (cst-identifier-chars-okp tree)
+                      (cst-identifier-chars-okp ver tree)
                       ,@(and hyp (list hyp))
                       (nat-listp rest)
                       (not (reserrp (mv-nth 0 ,call))))
@@ -1566,7 +1567,7 @@
      :enable (first-of-tree->string-when-string-literal))
    (def-lex-lexeme-when-token-kind "float-literal"
      :hyp (implies (equal (car (last (abnf::tree->string tree))) #x2e)
-                   (number-period-follower-okp rest))
+                   (number-period-follower-okp ver rest))
      :enable (first-of-tree->string-when-float-literal))
    (def-lex-lexeme-when-token-kind "integer-literal"
      :enable (first-of-tree->string-when-integer-literal))
@@ -1625,9 +1626,9 @@
                 (nat-listp rest)
                 (not (reserrp
                       (mv-nth 0 (lex-lexeme
-                                 (append (abnf::tree->string tree) rest))))))
+                                 ver (append (abnf::tree->string tree) rest))))))
            (<= (len (mv-nth 1 (lex-lexeme
-                               (append (abnf::tree->string tree) rest))))
+                               ver (append (abnf::tree->string tree) rest))))
                (len rest)))
   :rule-classes :linear
   :enable (lex-token-when-punctuation
@@ -1655,7 +1656,7 @@
 
 (defruledl not-identifier-start-code-p-when-whitespace-code-p
   (implies (whitespace-code-p code)
-           (not (identifier-start-code-p code)))
+           (not (identifier-start-code-p ver code)))
   :enable (whitespace-code-p
            identifier-start-code-p
            unicode::not-xid-start-p-when-pattern-white-space-p
@@ -1663,8 +1664,8 @@
 
 (defrulel identifier-start-code-p-of-first-when-non-ascii-identifier-start
   (implies (and (cst-matchp tree "non-ascii-identifier-start")
-                (cst-identifier-chars-okp tree))
-           (identifier-start-code-p (car (abnf::tree->string tree))))
+                (cst-identifier-chars-okp ver tree))
+           (identifier-start-code-p ver (car (abnf::tree->string tree))))
   :rule-classes nil
   :enable (tree-matching identifier-char-cst-okp)
   :use (:instance identifier-char-cst-okp-when-cst-identifier-chars-okp)
@@ -1674,7 +1675,7 @@
 
 (defrulel first-of-tree->string-when-identifier-start-not-whitespace
   (implies (and (cst-matchp tree "identifier-start")
-                (cst-identifier-chars-okp tree))
+                (cst-identifier-chars-okp ver tree))
            (not (whitespace-code-p (car (abnf::tree->string tree)))))
   :rule-classes nil
   :enable (tree-matching
@@ -1695,7 +1696,7 @@
 
 (defrulel first-of-tree->string-when-identifier-or-keyword-not-whitespace
   (implies (and (cst-matchp tree "identifier-or-keyword")
-                (cst-identifier-chars-okp tree))
+                (cst-identifier-chars-okp ver tree))
            (not (whitespace-code-p (car (abnf::tree->string tree)))))
   :rule-classes nil
   :enable (tree-matching
@@ -1722,7 +1723,7 @@
        (items2 (cadr (abnf::tree-nonleaf->branches sub)))
        (items3 (caddr (abnf::tree-nonleaf->branches sub))))
     (implies (and (cst-matchp tree "token")
-                  (cst-identifier-chars-okp tree)
+                  (cst-identifier-chars-okp ver tree)
                   (implies (cst-matchp sub "string-literal")
                            (string-continues-maximal-p items2))
                   (implies (or (cst-matchp sub "byte-string-literal")
@@ -1736,14 +1737,14 @@
                   (implies (and (cst-matchp sub "float-literal")
                                 (equal (car (last (abnf::tree->string sub)))
                                        #x2e))
-                           (number-period-follower-okp rest))
+                           (number-period-follower-okp ver rest))
                   (nat-listp rest)
                   (not (reserrp
                         (mv-nth 0 (lex-lexeme
-                                   (append (abnf::tree->string tree)
+                                   ver (append (abnf::tree->string tree)
                                            rest))))))
              (<= (len (mv-nth 1 (lex-lexeme
-                                 (append (abnf::tree->string tree) rest))))
+                                 ver (append (abnf::tree->string tree) rest))))
                  (len rest))))
   :rule-classes :linear
   :enable (tree-matching
@@ -1874,12 +1875,12 @@
 (defruledl number-period-follower-okp-when-lexeme-of-float-literal
   (b* ((tok (car (car (abnf::tree-nonleaf->branches tree))))
        (sub (car (car (abnf::tree-nonleaf->branches tok)))))
-    (implies (and (lexeme-cst-float-period-okp tree rest)
+    (implies (and (lexeme-cst-float-period-okp ver tree rest)
                   (cst-matchp tree "lexeme")
                   (cst-matchp tok "token")
                   (cst-matchp sub "float-literal")
                   (equal (car (last (abnf::tree->string sub))) #x2e))
-             (number-period-follower-okp rest)))
+             (number-period-follower-okp ver rest)))
   :enable (lexeme-cst-float-period-okp
            float-period-lexeme-cst-p
            check-tree-utilities
@@ -1911,16 +1912,16 @@
   (b* ((tok (car (car (abnf::tree-nonleaf->branches tree)))))
     (implies (and (cst-matchp tree "lexeme")
                   (cst-matchp tok "token")
-                  (cst-identifier-chars-okp tok)
+                  (cst-identifier-chars-okp ver tok)
                   (lexeme-cst-raw-termination-okp tree)
                   (lexeme-cst-string-continues-okp tree)
-                  (lexeme-cst-float-period-okp tree rest)
+                  (lexeme-cst-float-period-okp ver tree rest)
                   (nat-listp rest)
                   (not (reserrp
                         (mv-nth 0 (lex-lexeme
-                                   (append (abnf::tree->string tok) rest))))))
+                                   ver (append (abnf::tree->string tok) rest))))))
              (<= (len (mv-nth 1 (lex-lexeme
-                                 (append (abnf::tree->string tok) rest))))
+                                 ver (append (abnf::tree->string tok) rest))))
                  (len rest))))
   :rule-classes :linear
   :use ((:instance lex-lexeme-when-token
@@ -1949,14 +1950,14 @@
      (see @(tsee lexeme-cst-float-period-okp)).
      Maximal munch follows from this property:
      see @(tsee lexeme-cst-maximal-p-of-lex-lexeme)."))
-  (implies (and (lexeme-cst-okp tree)
-                (lexeme-cst-float-period-okp tree rest)
+  (implies (and (lexeme-cst-okp ver tree)
+                (lexeme-cst-float-period-okp ver tree rest)
                 (nat-listp rest)
                 (not (reserrp
                       (mv-nth 0 (lex-lexeme
-                                 (append (abnf::tree->string tree) rest))))))
+                                 ver (append (abnf::tree->string tree) rest))))))
            (<= (len (mv-nth 1 (lex-lexeme
-                               (append (abnf::tree->string tree) rest))))
+                               ver (append (abnf::tree->string tree) rest))))
                (len rest)))
   :rule-classes :linear
   :enable (lexeme-cst-okp
@@ -2007,36 +2008,36 @@
      on the string of any valid lexeme CST
      followed by any remaining input,
      the lexer, if it does not fail, leaves at most the remaining input."))
-  (b* (((mv tree rest-input) (lex-lexeme input)))
+  (b* (((mv tree rest-input) (lex-lexeme ver input)))
     (implies (not (reserrp tree))
-             (lexeme-cst-maximal-p tree rest-input)))
+             (lexeme-cst-maximal-p ver tree rest-input)))
   :enable (lexeme-cst-maximal-p
            nat-listp-of-tree->string-when-cst-matchp$)
   :use ((:instance lex-lexeme-when-lexeme-cst-okp
                    (tree (mv-nth 0 (lexeme-cst-maximal-p-witness
-                                    (mv-nth 0 (lex-lexeme input))
-                                    (mv-nth 1 (lex-lexeme input)))))
+                                    ver (mv-nth 0 (lex-lexeme ver input))
+                                    (mv-nth 1 (lex-lexeme ver input)))))
                    (rest (mv-nth 1 (lexeme-cst-maximal-p-witness
-                                    (mv-nth 0 (lex-lexeme input))
-                                    (mv-nth 1 (lex-lexeme input))))))
+                                    ver (mv-nth 0 (lex-lexeme ver input))
+                                    (mv-nth 1 (lex-lexeme ver input))))))
         (:instance equal-when-prefixp-and-len
-                   (x (abnf::tree->string (mv-nth 0 (lex-lexeme input))))
+                   (x (abnf::tree->string (mv-nth 0 (lex-lexeme ver input))))
                    (y (abnf::tree->string
                        (mv-nth 0 (lexeme-cst-maximal-p-witness
-                                  (mv-nth 0 (lex-lexeme input))
-                                  (mv-nth 1 (lex-lexeme input)))))))
+                                  ver (mv-nth 0 (lex-lexeme ver input))
+                                  (mv-nth 1 (lex-lexeme ver input)))))))
         input-decomposition-of-lex-lexeme
         (:instance acl2::len-of-append
-                   (x (abnf::tree->string (mv-nth 0 (lex-lexeme input))))
-                   (y (mv-nth 1 (lex-lexeme input))))
+                   (x (abnf::tree->string (mv-nth 0 (lex-lexeme ver input))))
+                   (y (mv-nth 1 (lex-lexeme ver input))))
         (:instance acl2::len-of-append
                    (x (abnf::tree->string
                        (mv-nth 0 (lexeme-cst-maximal-p-witness
-                                  (mv-nth 0 (lex-lexeme input))
-                                  (mv-nth 1 (lex-lexeme input))))))
+                                  ver (mv-nth 0 (lex-lexeme ver input))
+                                  (mv-nth 1 (lex-lexeme ver input))))))
                    (y (mv-nth 1 (lexeme-cst-maximal-p-witness
-                                 (mv-nth 0 (lex-lexeme input))
-                                 (mv-nth 1 (lex-lexeme input)))))))
+                                 ver (mv-nth 0 (lex-lexeme ver input))
+                                 (mv-nth 1 (lex-lexeme ver input)))))))
   :disable (input-decomposition-of-lex-lexeme
             acl2::len-of-append))
 
@@ -2044,9 +2045,9 @@
 ; is maximal against the input that the lexer goes on from.
 
 (defruledl lexeme-cst-list-maximal-p-of-lex-*-lexeme
-  (b* (((mv trees &) (lex-*-lexeme input)))
-    (lexeme-cst-list-maximal-p trees input))
-  :induct (lex-*-lexeme input)
+  (b* (((mv trees &) (lex-*-lexeme ver input)))
+    (lexeme-cst-list-maximal-p ver trees input))
+  :induct (lex-*-lexeme ver input)
   :enable (lex-*-lexeme
            lexeme-cst-list-maximal-p
            lexeme-cst-maximal-p-of-lex-lexeme
@@ -2075,9 +2076,9 @@
      That the lexer succeeds on every input
      that has a lexing satisfying the specification
      is proved in @(see lexer-completeness)."))
-  (b* ((trees (lexemize-rust input)))
+  (b* ((trees (lexemize-rust ver input)))
     (implies (not (reserrp trees))
-             (lexing-okp trees input)))
+             (lexing-okp ver trees input)))
   :enable (lexemize-rust
            lexeme-cst-list-maximal-p-of-lex-*-lexeme)
   :use lexing-okp-of-lexemize-rust-when-maximal
@@ -2105,10 +2106,10 @@
   (implies (and (cst-matchp tree "whitespace")
                 (<= (len rest)
                     (len (mv-nth 1 (lex-lexeme
-                                    (append (abnf::tree->string tree)
+                                    ver (append (abnf::tree->string tree)
                                             rest))))))
            (equal (mv-nth 0 (lex-lexeme
-                             (append (abnf::tree->string tree) rest)))
+                             ver (append (abnf::tree->string tree) rest)))
                   (abnf::tree-nonleaf (abnf::rulename "lexeme")
                                       (list (list (abnf::tree-fix tree))))))
   :enable (lex-lexeme
@@ -2130,12 +2131,12 @@
  (defmacro def-lex-token-tree-when-kind (rule &key
                                               hyp enable use expand cases
                                               (disable '(prefix-splitters)))
-   (b* ((call '(lex-token (append (abnf::tree->string tree) rest))))
+   (b* ((call '(lex-token ver (append (abnf::tree->string tree) rest))))
      `(defruledl ,(acl2::packn-pos (list 'lex-token-tree-when-
                                          (acl2::string-upcase rule))
                                    'lex-token)
         (implies (and (cst-matchp tree ,rule)
-                      (cst-identifier-chars-okp tree)
+                      (cst-identifier-chars-okp ver tree)
                       ,@(and hyp (list hyp))
                       (nat-listp rest)
                       (not (reserrp (mv-nth 0 ,call)))
@@ -2166,7 +2167,7 @@
 (local
  (def-lex-token-tree-when-kind "float-literal"
    :hyp (implies (equal (car (last (abnf::tree->string tree))) #x2e)
-                 (number-period-follower-okp rest))
+                 (number-period-follower-okp ver rest))
    :enable (nfix
             lex-float-literal-when-tree-match
             lex-float-literal-tree-when-tree-match
@@ -2258,7 +2259,7 @@
 (defruledl lex-token-tree-when-delimiter
   (implies (and (cst-matchp tree "delimiter")
                 (nat-listp rest))
-           (equal (mv-nth 0 (lex-token (append (abnf::tree->string tree) rest)))
+           (equal (mv-nth 0 (lex-token ver (append (abnf::tree->string tree) rest)))
                   (abnf::tree-nonleaf (abnf::rulename "token")
                                       (list (list (abnf::tree-fix tree))))))
   :enable (tree-matching
@@ -2290,8 +2291,8 @@
 ; Integer literals: a float literal is longer.
 
 (defruledl len-of-lex-float-literal-bound-<
-  (implies (not (reserrp (mv-nth 0 (lex-float-literal input))))
-           (< (len (mv-nth 1 (lex-float-literal input)))
+  (implies (not (reserrp (mv-nth 0 (lex-float-literal ver input))))
+           (< (len (mv-nth 1 (lex-float-literal ver input)))
               (len (mv-nth 1 (lex-dec-literal input)))))
   :rule-classes :linear
   :enable (lex-float-literal
@@ -2300,18 +2301,18 @@
 (defruledl len-of-lex-float-literal-of-dec-literal-and-suffix-no-e-<
   (implies (and (cst-matchp d "dec-literal")
                 (cst-matchp x "[ suffix-no-e ]")
-                (cst-identifier-chars-okp x)
+                (cst-identifier-chars-okp ver x)
                 (nat-listp rest)
                 (float-literal-ahead-p
-                 (append (abnf::tree->string d)
+                 ver (append (abnf::tree->string d)
                          (append (abnf::tree->string x) rest)))
                 (not (reserrp
                       (mv-nth 0 (lex-float-literal
-                                 (append (abnf::tree->string d)
+                                 ver (append (abnf::tree->string d)
                                          (append (abnf::tree->string x)
                                                  rest)))))))
            (< (len (mv-nth 1 (lex-float-literal
-                              (append (abnf::tree->string d)
+                              ver (append (abnf::tree->string d)
                                       (append (abnf::tree->string x)
                                               rest)))))
               (len rest)))
@@ -2326,7 +2327,7 @@
            number-period-ahead-p-is-period-and-follower-okp
            identifier-continue-code-p-when-ascii
            nat-listp-of-tree->string-when-cst-matchp$)
-  :expand ((identifier-continue-codes-p (abnf::tree->string x)))
+  :expand ((identifier-continue-codes-p ver (abnf::tree->string x)))
   :use ((:instance len-of-lex-float-literal-bound-<
                    (input (append (abnf::tree->string d)
                                   (append (abnf::tree->string x) rest))))
@@ -2336,15 +2337,15 @@
 
 (defruledl lex-float-literal-when-integer-literal-<
   (implies (and (cst-matchp tree "integer-literal")
-                (cst-identifier-chars-okp tree)
+                (cst-identifier-chars-okp ver tree)
                 (nat-listp rest)
                 (float-literal-ahead-p
-                 (append (abnf::tree->string tree) rest))
+                 ver (append (abnf::tree->string tree) rest))
                 (not (reserrp
                       (mv-nth 0 (lex-float-literal
-                                 (append (abnf::tree->string tree) rest))))))
+                                 ver (append (abnf::tree->string tree) rest))))))
            (< (len (mv-nth 1 (lex-float-literal
-                              (append (abnf::tree->string tree) rest))))
+                              ver (append (abnf::tree->string tree) rest))))
               (len rest)))
   :rule-classes :linear
   :enable (tree-matching
@@ -2390,8 +2391,8 @@
 (local
  (defmacro def-len-of-prefixed-token-bound (fn n)
    `(defruledl ,(acl2::packn-pos (list 'len-of- fn '-prefix-bound) fn)
-      (implies (not (reserrp (mv-nth 0 (,fn input))))
-               (<= (+ ,n (len (mv-nth 1 (,fn input))))
+      (implies (not (reserrp (mv-nth 0 (,fn ver input))))
+               (<= (+ ,n (len (mv-nth 1 (,fn ver input))))
                    (len input)))
       :rule-classes :linear
       :enable (,fn
@@ -2450,11 +2451,11 @@
                 (not (whitespace-code-p (car input)))
                 (not (prefixp '(#x2f #x2f) input))
                 (not (prefixp '(#x2f #x2a) input))
-                (not (reserrp (mv-nth 0 (lex-lexeme input)))))
-           (equal (mv-nth 0 (lex-lexeme input))
+                (not (reserrp (mv-nth 0 (lex-lexeme ver input)))))
+           (equal (mv-nth 0 (lex-lexeme ver input))
                   (abnf::tree-nonleaf
                    (abnf::rulename "lexeme")
-                   (list (list (mv-nth 0 (lex-token input)))))))
+                   (list (list (mv-nth 0 (lex-token ver input)))))))
   :enable (lex-lexeme
            lex-whitespace
            lex-whitespace-char
@@ -2466,12 +2467,12 @@
 
 (local
  (defmacro def-lex-lexeme-tree-when-token-kind (rule &key hyp use enable)
-   (b* ((call '(lex-lexeme (append (abnf::tree->string tree) rest))))
+   (b* ((call '(lex-lexeme ver (append (abnf::tree->string tree) rest))))
      `(defruledl ,(acl2::packn-pos (list 'lex-lexeme-tree-when-
                                          (acl2::string-upcase rule))
                                    'lex-token)
         (implies (and (cst-matchp tree ,rule)
-                      (cst-identifier-chars-okp tree)
+                      (cst-identifier-chars-okp ver tree)
                       ,@(and hyp (list hyp))
                       (nat-listp rest)
                       (not (reserrp (mv-nth 0 ,call)))
@@ -2507,7 +2508,7 @@
      :enable (first-of-tree->string-when-string-literal))
    (def-lex-lexeme-tree-when-token-kind "float-literal"
      :hyp (implies (equal (car (last (abnf::tree->string tree))) #x2e)
-                   (number-period-follower-okp rest))
+                   (number-period-follower-okp ver rest))
      :enable (first-of-tree->string-when-float-literal))
    (def-lex-lexeme-tree-when-token-kind "integer-literal"
      :hyp (implies (cst-matchp
@@ -2559,8 +2560,8 @@
 (defruledl len-of-lex-lexeme-bound-when-slash-star
   (implies (and (nat-listp input)
                 (prefixp '(#x2f #x2a) input)
-                (not (reserrp (mv-nth 0 (lex-lexeme input)))))
-           (<= (+ 2 (len (mv-nth 1 (lex-lexeme input))))
+                (not (reserrp (mv-nth 0 (lex-lexeme ver input)))))
+           (<= (+ 2 (len (mv-nth 1 (lex-lexeme ver input))))
                (len input)))
   :rule-classes :linear
   :enable (lexeme-to-comment
@@ -2573,17 +2574,17 @@
 
 (defruledl lex-lexeme-tree-when-punctuation
   (implies (and (cst-matchp tree "punctuation")
-                (cst-identifier-chars-okp tree)
+                (cst-identifier-chars-okp ver tree)
                 (nat-listp rest)
                 (not (reserrp
                       (mv-nth 0 (lex-lexeme
-                                 (append (abnf::tree->string tree) rest)))))
+                                 ver (append (abnf::tree->string tree) rest)))))
                 (<= (len rest)
                     (len (mv-nth 1 (lex-lexeme
-                                    (append (abnf::tree->string tree)
+                                    ver (append (abnf::tree->string tree)
                                             rest))))))
            (equal (mv-nth 0 (lex-lexeme
-                             (append (abnf::tree->string tree) rest)))
+                             ver (append (abnf::tree->string tree) rest)))
                   (abnf::tree-nonleaf
                    (abnf::rulename "lexeme")
                    (list (list (abnf::tree-nonleaf
@@ -2634,7 +2635,7 @@
        (items2 (cadr (abnf::tree-nonleaf->branches sub)))
        (items3 (caddr (abnf::tree-nonleaf->branches sub))))
     (implies (and (cst-matchp tree "token")
-                  (cst-identifier-chars-okp tree)
+                  (cst-identifier-chars-okp ver tree)
                   (implies (cst-matchp sub "string-literal")
                            (string-continues-maximal-p items2))
                   (implies (or (cst-matchp sub "byte-string-literal")
@@ -2648,7 +2649,7 @@
                   (implies (and (cst-matchp sub "float-literal")
                                 (equal (car (last (abnf::tree->string sub)))
                                        #x2e))
-                           (number-period-follower-okp rest))
+                           (number-period-follower-okp ver rest))
                   (implies (and (cst-matchp sub "integer-literal")
                                 (cst-matchp
                                  (car (car (abnf::tree-nonleaf->branches
@@ -2660,14 +2661,14 @@
                   (nat-listp rest)
                   (not (reserrp
                         (mv-nth 0 (lex-lexeme
-                                   (append (abnf::tree->string tree)
+                                   ver (append (abnf::tree->string tree)
                                            rest)))))
                   (<= (len rest)
                       (len (mv-nth 1 (lex-lexeme
-                                      (append (abnf::tree->string tree)
+                                      ver (append (abnf::tree->string tree)
                                               rest))))))
              (equal (mv-nth 0 (lex-lexeme
-                               (append (abnf::tree->string tree) rest)))
+                               ver (append (abnf::tree->string tree) rest)))
                     (abnf::tree-nonleaf
                      (abnf::rulename "lexeme")
                      (list (list (abnf::tree-nonleaf
@@ -2710,11 +2711,11 @@
                                  'lex-token)
       (implies (and (nat-listp input)
                     ,@hyps
-                    (not (reserrp (mv-nth 0 (lex-lexeme input)))))
+                    (not (reserrp (mv-nth 0 (lex-lexeme ver input)))))
                (and (not (reserrp (mv-nth 0 (,fn input))))
-                    (equal (mv-nth 1 (lex-lexeme input))
+                    (equal (mv-nth 1 (lex-lexeme ver input))
                            (mv-nth 1 (,fn input)))
-                    (equal (mv-nth 0 (lex-lexeme input))
+                    (equal (mv-nth 0 (lex-lexeme ver input))
                            (abnf::tree-nonleaf
                             (abnf::rulename "lexeme")
                             (list (list (abnf::tree-nonleaf
@@ -2757,7 +2758,7 @@
 
 (local
  (defmacro def-lex-lexeme-tree-when-line-comment-kind (rule fn &key cases)
-   (b* ((call '(lex-lexeme (append (abnf::tree->string tree) rest))))
+   (b* ((call '(lex-lexeme ver (append (abnf::tree->string tree) rest))))
      `(defruledl ,(acl2::packn-pos (list 'lex-lexeme-tree-when-
                                          (acl2::string-upcase rule))
                                    'lex-token)
@@ -2839,7 +2840,7 @@
 
 (local
  (defmacro def-lex-lexeme-tree-when-block-comment-kind (rule fn start-thm)
-   (b* ((call '(lex-lexeme (append (abnf::tree->string tree) rest))))
+   (b* ((call '(lex-lexeme ver (append (abnf::tree->string tree) rest))))
      `(defruledl ,(acl2::packn-pos (list 'lex-lexeme-tree-when-
                                          (acl2::string-upcase rule))
                                    'lex-token)
@@ -2901,13 +2902,13 @@
                 (nat-listp rest)
                 (not (reserrp
                       (mv-nth 0 (lex-lexeme
-                                 (append (abnf::tree->string tree) rest)))))
+                                 ver (append (abnf::tree->string tree) rest)))))
                 (<= (len rest)
                     (len (mv-nth 1 (lex-lexeme
-                                    (append (abnf::tree->string tree)
+                                    ver (append (abnf::tree->string tree)
                                             rest))))))
            (equal (mv-nth 0 (lex-lexeme
-                             (append (abnf::tree->string tree) rest)))
+                             ver (append (abnf::tree->string tree) rest)))
                   (abnf::tree-nonleaf
                    (abnf::rulename "lexeme")
                    (list (list (abnf::tree-nonleaf
@@ -3068,22 +3069,22 @@
   (b* ((tok (car (car (abnf::tree-nonleaf->branches tree)))))
     (implies (and (cst-matchp tree "lexeme")
                   (cst-matchp tok "token")
-                  (cst-identifier-chars-okp tok)
+                  (cst-identifier-chars-okp ver tok)
                   (lexeme-cst-raw-termination-okp tree)
                   (lexeme-cst-string-continues-okp tree)
-                  (lexeme-cst-float-period-okp tree rest)
+                  (lexeme-cst-float-period-okp ver tree rest)
                   (not (and (radix-prefix-p (abnf::tree->string tree))
                             (dec-integer-literal-lexeme-cst-p tree)))
                   (nat-listp rest)
                   (not (reserrp
                         (mv-nth 0 (lex-lexeme
-                                   (append (abnf::tree->string tok) rest)))))
+                                   ver (append (abnf::tree->string tok) rest)))))
                   (<= (len rest)
                       (len (mv-nth 1 (lex-lexeme
-                                      (append (abnf::tree->string tok)
+                                      ver (append (abnf::tree->string tok)
                                               rest))))))
              (equal (mv-nth 0 (lex-lexeme
-                               (append (abnf::tree->string tok) rest)))
+                               ver (append (abnf::tree->string tok) rest)))
                     (abnf::tree-nonleaf
                      (abnf::rulename "lexeme")
                      (list (list (abnf::tree-fix tok)))))))
@@ -3142,20 +3143,20 @@
      and it is also the string of the CST
      for the decimal literal @('0') with the suffix @('b1'),
      which satisfies @(tsee lexeme-cst-okp)."))
-  (implies (and (lexeme-cst-okp tree)
-                (lexeme-cst-float-period-okp tree rest)
+  (implies (and (lexeme-cst-okp ver tree)
+                (lexeme-cst-float-period-okp ver tree rest)
                 (not (and (radix-prefix-p (abnf::tree->string tree))
                           (dec-integer-literal-lexeme-cst-p tree)))
                 (nat-listp rest)
                 (not (reserrp
                       (mv-nth 0 (lex-lexeme
-                                 (append (abnf::tree->string tree) rest)))))
+                                 ver (append (abnf::tree->string tree) rest)))))
                 (<= (len rest)
                     (len (mv-nth 1 (lex-lexeme
-                                    (append (abnf::tree->string tree)
+                                    ver (append (abnf::tree->string tree)
                                             rest))))))
            (equal (mv-nth 0 (lex-lexeme
-                             (append (abnf::tree->string tree) rest)))
+                             ver (append (abnf::tree->string tree) rest)))
                   (abnf::tree-fix tree)))
   :enable (lexeme-cst-okp
            lexeme-cst-p

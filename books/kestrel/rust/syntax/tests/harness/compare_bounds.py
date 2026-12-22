@@ -24,8 +24,9 @@ import argparse, collections, json, os, re
 
 def known_gaps(text):
     # The characters of identifiers depend on the version of Unicode:
-    # the ACL2 lexer uses 16.0.0, and the Reference's interpreter
-    # a later version.
+    # the ACL2 lexer uses that of the version of Rust that it is given,
+    # 17.0.0 for Rust 1.100.0, and the Reference's interpreter
+    # a later version (that of its crate unicode-ident).
     tags = []
     if any(ord(ch) > 127 for ch in text):
         tags.append('unicode-version')

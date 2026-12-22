@@ -34,7 +34,7 @@
      and of some signs that go with numbers,
      and the class @('QU'), Quotation, is that of the quotation marks
      that can open or close a quotation.
-     The line breaking algorithm is not in this library.
+     The rules of the algorithm are in @(see line-breaking).
      These two classes have predicates of their own here
      because [UAX #29, Table 4]
      describes with them the values @('Numeric') and @('Close')

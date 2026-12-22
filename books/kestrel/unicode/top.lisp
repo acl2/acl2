@@ -98,6 +98,7 @@
 (include-book "visibly-mixed-script-chunks")
 (include-book "source-code-security-profile")
 (include-book "block-comments")
+(include-book "source-code-ordering")
 (include-book "name-tables")
 (include-book "names")
 (include-book "name-aliases")
@@ -379,6 +380,16 @@
       of Unicode Source Code Handling:
       see @(see source-code-security-profile)
       and @(see block-comment-extent).")
+    (xdoc::li
+     "The order in which a line of source code is displayed,
+      of Unicode Source Code Handling:
+      the atoms into which a computer language cuts a line,
+      the basic ordering,
+      and the insertion of isolates that the specification
+      gives as equivalent to it,
+      with the examples of the specification
+      and with lines for which the two differ:
+      see @(see source-code-ordering).")
     (xdoc::li
      "The four normalization forms, which are
       Normalization Forms D, C, KD and KC (NFD, NFC, NFKD and NFKC),
@@ -1056,7 +1067,11 @@
       @('kestrel/unicode/block-comments')
       for @(tsee block-comment-warning-p),
       which loads @('bidi-skeleton'), @('line-boundaries')
-      and @('line-break').")
+      and @('line-break');
+      @('kestrel/unicode/source-code-ordering')
+      for @(tsee basic-ordering-display)
+      and @(tsee basic-ordering-with-isolates),
+      which loads @('bidi-display').")
     (xdoc::li
      "@('kestrel/unicode/grapheme-clusters')
       for @(tsee grapheme-clusters) and @(tsee grapheme-boundary-p),
@@ -1815,6 +1830,7 @@
                     identifier-word-boundaries
                     source-code-security-profile
                     block-comment-extent
+                    source-code-ordering
                     scripts
                     pattern-white-space
                     white-space

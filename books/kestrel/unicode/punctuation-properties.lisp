@@ -57,8 +57,8 @@
     (xdoc::li
      "@('Sentence_Terminal') has those that generally mark
       the end of a sentence, such as the full stop and the question mark.
-      The sentence boundaries of [UAX #29] use it;
-      those are not in this library."))
+      The sentence boundaries of [UAX #29] use it:
+      see @(see sentence-boundaries)."))
    (xdoc::p
     "We take the properties from the file @('PropList.txt')
      of the Unicode Character Database, for each supported version.

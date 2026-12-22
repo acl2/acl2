@@ -72,21 +72,31 @@ Run the shell commands from this directory.
        python3 run_rustc.py $DATA/tests $DATA/rustc-1.87.0-2021 --edition 2021
        python3 run_rustc.py $DATA/tests $DATA/rustc-1.87.0-2024 --edition 2024
 
+   And for rustc 1.100.0:
+
+       RUSTC=$(rustup which --toolchain 1.100.0 rustc) python3 run_rustc.py $DATA/tests $DATA/rustc-1.100.0-2021 --edition 2021
+       RUSTC=$(rustup which --toolchain 1.100.0 rustc) python3 run_rustc.py $DATA/tests $DATA/rustc-1.100.0-2024 --edition 2024
+
 3. Convert the inputs for ACL2:
 
        python3 to_acl2.py $DATA/tests.lsp $DATA/tests
 
-4. Run them through the ACL2 lexer, tokenizer, and token-tree builder
+4. Run them through the ACL2 lexer, tokenizer, and token-tree builder,
+   in each edition and each version of Rust
    (a few seconds each):
 
        (include-book "kestrel/rust/syntax/tests/harness/driver" :dir :system)
-       (rust$::rv-go "/data/tests.lsp" "/data/acl2-2021.lsp" (rust::edition-2021) state)
-       (rust$::rv-go "/data/tests.lsp" "/data/acl2-2024.lsp" (rust::edition-2024) state)
+       (rust$::rv-go "/data/tests.lsp" "/data/acl2-1.87.0-2021.lsp" (rust::edition-2021) (rust::version-1.87.0) state)
+       (rust$::rv-go "/data/tests.lsp" "/data/acl2-1.87.0-2024.lsp" (rust::edition-2024) (rust::version-1.87.0) state)
+       (rust$::rv-go "/data/tests.lsp" "/data/acl2-1.100.0-2021.lsp" (rust::edition-2021) (rust::version-1.100.0) state)
+       (rust$::rv-go "/data/tests.lsp" "/data/acl2-1.100.0-2024.lsp" (rust::edition-2024) (rust::version-1.100.0) state)
 
 5. Compare:
 
-       python3 compare.py $DATA/tests $DATA/rustc-1.87.0-2021 $DATA/acl2-2021.lsp
-       python3 compare.py $DATA/tests $DATA/rustc-1.87.0-2024 $DATA/acl2-2024.lsp
+       python3 compare.py $DATA/tests $DATA/rustc-1.87.0-2021 $DATA/acl2-1.87.0-2021.lsp
+       python3 compare.py $DATA/tests $DATA/rustc-1.87.0-2024 $DATA/acl2-1.87.0-2024.lsp
+       python3 compare.py $DATA/tests $DATA/rustc-1.100.0-2021 $DATA/acl2-1.100.0-2021.lsp
+       python3 compare.py $DATA/tests $DATA/rustc-1.100.0-2024 $DATA/acl2-1.100.0-2024.lsp
 
    The output gives the totals, then the disagreements in groups,
    with a few examples each.
@@ -168,7 +178,7 @@ After a change to the parser, recertify and repeat steps 4 and 5.
     python3 run_rustc.py $DATA/files.json $DATA/files-rustc.json --deep
     python3 to_acl2.py $DATA/files.lsp $DATA/files.json
 
-    (rust$::rv-go-files "/data/files.lsp" "/data/files-acl2.lsp" state)
+    (rust$::rv-go-files "/data/files.lsp" "/data/files-acl2.lsp" (rust::version-1.87.0) state)
 
     python3 compare_files.py $DATA/files.json $DATA/files-rustc.json $DATA/files-acl2.lsp
 
@@ -558,8 +568,8 @@ Build it with its output outside the books, and run it in each edition:
     $DATA/rustc-lexer-driver-target/release/rustc-lexer-driver $DATA/tests $DATA/rustc-lexer-2021 --edition 2021
     $DATA/rustc-lexer-driver-target/release/rustc-lexer-driver $DATA/tests $DATA/rustc-lexer-2024 --edition 2024
 
-    (rust$::rv-go-kinds "/data/tests.lsp" "/data/acl2-kinds-2021.lsp" (rust::edition-2021) state)
-    (rust$::rv-go-kinds "/data/tests.lsp" "/data/acl2-kinds-2024.lsp" (rust::edition-2024) state)
+    (rust$::rv-go-kinds "/data/tests.lsp" "/data/acl2-kinds-2021.lsp" (rust::edition-2021) (rust::version-1.87.0) state)
+    (rust$::rv-go-kinds "/data/tests.lsp" "/data/acl2-kinds-2024.lsp" (rust::edition-2024) (rust::version-1.87.0) state)
 
     python3 compare_kinds.py $DATA/tests $DATA/rustc-1.87.0-2021 $DATA/rustc-lexer-2021 $DATA/acl2-kinds-2021.lsp
     python3 compare_kinds.py $DATA/tests $DATA/rustc-1.87.0-2024 $DATA/rustc-lexer-2024 $DATA/acl2-kinds-2024.lsp
@@ -579,7 +589,7 @@ There should be no disagreement.
 For the whole files (`--deep` because their results from rustc are):
 
     $DATA/rustc-lexer-driver-target/release/rustc-lexer-driver $DATA/files.json $DATA/files-rustc-lexer.json --edition 2021
-    (rust$::rv-go-kinds "/data/files.lsp" "/data/files-acl2-kinds.lsp" (rust::edition-2021) state)
+    (rust$::rv-go-kinds "/data/files.lsp" "/data/files-acl2-kinds.lsp" (rust::edition-2021) (rust::version-1.87.0) state)
     python3 compare_kinds.py $DATA/files.json $DATA/files-rustc.json $DATA/files-rustc-lexer.json $DATA/files-acl2-kinds.lsp --deep
 
 ## Keywords
@@ -596,7 +606,7 @@ after checking that the predicates are those of 1.87.0:
     python3 keywords.py words $DATA/symbol-1.87.0.rs $DATA/keyword-words.lsp
     python3 keywords.py rustc $DATA/symbol-1.87.0.rs $DATA/keywords-rustc-1.87.0.json
 
-    (rust$::rv-go-keywords "/data/keyword-words.lsp" "/data/keywords-acl2.lsp" state)
+    (rust$::rv-go-keywords "/data/keyword-words.lsp" "/data/keywords-acl2.lsp" (rust::version-1.87.0) state)
 
     python3 keywords.py compare $DATA/symbol-1.87.0.rs $DATA/keywords-acl2.lsp $DATA/keywords-rustc-1.87.0.json
 
@@ -623,17 +633,22 @@ and the lexer takes them as identifiers.
 
 ## The lexer against its specification
 
-    (rust$::rv-go-spec "/data/tests.lsp" state)
+    (rust$::rv-go-spec "/data/tests.lsp" (rust::version-1.87.0) state)
+    (rust$::rv-go-spec "/data/tests.lsp" (rust::version-1.100.0) state)
 
 This returns the number of inputs that lex, and the ids of those whose
 lexeme CSTs violate an executable conjunct of `rust$::lexing-okp`
 (every conjunct except maximal munch); there should be none.
+The lexer and its specification use the version of Unicode
+of the version of Rust (`rust$::identifier-unicode-version`).
 It also takes the converted whole files.
 
 ## The tokenizer against its specification
 
-    (rust$::rv-go-tokenization "/data/tests.lsp" (rust::edition-2021) state)
-    (rust$::rv-go-tokenization "/data/tests.lsp" (rust::edition-2024) state)
+    (rust$::rv-go-tokenization "/data/tests.lsp" (rust::edition-2021) (rust::version-1.87.0) state)
+    (rust$::rv-go-tokenization "/data/tests.lsp" (rust::edition-2024) (rust::version-1.87.0) state)
+    (rust$::rv-go-tokenization "/data/tests.lsp" (rust::edition-2021) (rust::version-1.100.0) state)
+    (rust$::rv-go-tokenization "/data/tests.lsp" (rust::edition-2024) (rust::version-1.100.0) state)
 
 This returns the number of inputs that lex, the number of those that
 also tokenize, and the ids of the inputs that lex on which the tokenizer
@@ -648,8 +663,10 @@ exactly when `rust$::keyword-lexeme-cst-p` holds of the lexeme.
 
 ## The lexemes against the text
 
-    (rust$::rv-go-reprint "/data/tests.lsp" (rust::edition-2021) state)
-    (rust$::rv-go-reprint "/data/tests.lsp" (rust::edition-2024) state)
+    (rust$::rv-go-reprint "/data/tests.lsp" (rust::edition-2021) (rust::version-1.87.0) state)
+    (rust$::rv-go-reprint "/data/tests.lsp" (rust::edition-2024) (rust::version-1.87.0) state)
+    (rust$::rv-go-reprint "/data/tests.lsp" (rust::edition-2021) (rust::version-1.100.0) state)
+    (rust$::rv-go-reprint "/data/tests.lsp" (rust::edition-2024) (rust::version-1.100.0) state)
 
 This returns the number of inputs that lex and tokenize,
 and the ids of those whose lexemes, with their spans,
@@ -666,12 +683,10 @@ It also takes the converted whole files.
 ## Another version of rustc
 
 `run_rustc.py` takes the compiler from the environment variable `RUSTC`,
-so the same inputs run through any installed toolchain.
-The results of each version go in directories named after it:
-
-    export RUSTC=$(rustup which --toolchain 1.100.0 rustc)
-    python3 run_rustc.py $DATA/tests $DATA/rustc-1.100.0-2021 --edition 2021
-    python3 run_rustc.py $DATA/tests $DATA/rustc-1.100.0-2024 --edition 2024
+so the same inputs run through any installed toolchain
+(see step 2 of the short inputs, for rustc 1.100.0).
+The results of each version go in directories named after it,
+and compare with each other:
 
     python3 compare_results.py $DATA/tests $DATA/rustc-1.87.0-2021 $DATA/rustc-1.100.0-2021
 
@@ -705,9 +720,9 @@ Build it with its output outside the books, and run it:
 The Reference's rules have no editions and always apply the reserved
 guards, so its results correspond to edition 2024.
 Its results also hold where each token starts and ends.
-To compare those with the spans of the ACL2 tokens:
+To compare those with the spans of the ACL2 tokens, in Rust 1.100.0:
 
-    (rust$::rv-go-bounds "/data/tests.lsp" "/data/acl2-bounds.lsp" state)
+    (rust$::rv-go-bounds "/data/tests.lsp" "/data/acl2-bounds.lsp" (rust::version-1.100.0) state)
 
     python3 compare_bounds.py $DATA/tests $DATA/reference-1.100.0 $DATA/acl2-bounds.lsp
 
@@ -915,13 +930,17 @@ where they are not reported.
 `compare.py` and `compare_bounds.py` tag a disagreement as a known gap
 when the input contains something on which the two sides are known
 to differ.
-The only tag is `unicode-version`: the input has a non-ASCII character.
 The characters allowed in identifiers depend on the version of Unicode,
-and the ACL2 lexer uses the one of rustc 1.87.0, which is 16.0.0.
-So there should be no such disagreement with rustc 1.87.0;
-a later rustc, and the Reference's interpreter,
-accept the characters that later versions of Unicode added
-(the categories `unicode17` and `xid-sample` have some).
+and the ACL2 lexer uses that of the version of Rust that it is given:
+16.0.0 for rustc 1.87.0, and 17.0.0 for rustc 1.100.0
+(the categories `unicode17` and `xid-sample` have characters
+that Unicode 17.0.0 added).
+So `compare.py` has no tag:
+there should be no disagreement with rustc of the same version.
+`compare_bounds.py` has one, `unicode-version`,
+for an input with a non-ASCII character:
+the Reference's interpreter takes the characters of identifiers
+from a version of Unicode after 17.0.0.
 The tags are heuristics on the input text, in `known_gaps`,
 so read the examples of a tagged group before trusting it.
 `compare_parse.py` has one tag,

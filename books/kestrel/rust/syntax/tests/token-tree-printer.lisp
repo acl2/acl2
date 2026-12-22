@@ -318,7 +318,7 @@ fn")
 (test-printed (list (token-doc-comment (doc-style-inner) t " a ")
                     (token-keyword "fn"))
               "/*! a */ fn")
-(test-printed (list (token-lifetime "fn" nil)) "'fn")
+(test-printed (list (token-lifetime "fn" nil "fn")) "'fn")
 (test-printed (list (token-ident "fn" t "fn")) "r#fn")
 
 ; A list of tokens need not have balanced delimiters.

@@ -27,7 +27,9 @@
 ; The token trees of a string, or an error.
 
 (define trees ((string stringp))
-  (b* ((tokens (tokenize-rust-from-string string (rust::edition-2024)))
+  (b* ((tokens (tokenize-rust-from-string string
+                                          (rust::edition-2024)
+                                          (rust::version-1.87.0)))
        ((when (reserrp tokens)) tokens))
     (build-token-trees tokens))
   :guard-hints
