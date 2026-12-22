@@ -42,7 +42,7 @@
 
 (include-book "basic-structs")
 
-(include-book "xdoc/constructors" :dir :system)
+(include-book "xdoc/defxdoc-plus" :dir :system)
 
 ;; We do these once, here, to avoid each defbitstruct below doing them locally:
 (local (include-book "centaur/bitops/ihsext-basics" :dir :system))
@@ -51,11 +51,10 @@
 
 ;; ----------------------------------------------------------------------
 
-(defsection fp-bitstructs
+(defxdoc+ fp-bitstructs
   :parents (structures)
-  :short "Bitstructs related to floating-point operations.")
-
-(local (xdoc::set-default-parents fp-bitstructs))
+  :short "Bitstructs related to floating-point operations."
+  :default-parent t)
 
 ;; ----------------------------------------------------------------------
 
