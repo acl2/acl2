@@ -80,10 +80,25 @@
 ; and :candidate-differs, each as the list of its kind, its atoms,
 ; the atom order and the direction of the paragraph.
 ;
+; A second check is on lines with a longer atom, in which an embedding
+; or an isolate has room for characters and for white space after them:
+;
+;   (unicode::isolate-insertion-check-long 5 (unicode::version-v18.0.0))
+;
+; The first atom of a line has exactly the given number of characters,
+; among the nine of *isolate-insertion-check-long-alphabet*,
+; and is of the kind other or comment content.  The line has that atom
+; alone or followed by one of five atoms, with the atoms in either order
+; and with each of the three directions of the paragraph.
+; For 4 characters that is 472,392 cases, which take a quarter of a minute;
+; for 5 characters it is 4,251,528 cases, which take three minutes.
+; The result has the same keys.
+;
 ; The counts for each supported version are in the section "Validation"
-; of ../README.md.  When this book is certified, the check runs
+; of ../README.md.  When this book is certified, the first check runs
 ; on 14,496 cases only: the lines of one atom or two atoms
-; of at most one character each, and the lines of three empty atoms.
+; of at most one character each, and the lines of three empty atoms;
+; and the second check runs for 2 characters, on 5,832 cases.
 
 (program)
 
@@ -565,6 +580,93 @@
         (equal (cdr (assoc-eq :conditions-parity counts)) 0)
         (equal (cdr (assoc-eq :conditions-only counts)) 0)
         (equal (cdr (assoc-eq :candidate-differs counts)) 0))))
+
+;;;;;;;;;;;;;;;;;;;; the check on lines with a longer atom
+
+; The letter a (class L), U+05D0 HEBREW LETTER ALEF (R), the space (WS),
+; the digit 1 (EN), U+2066 LEFT-TO-RIGHT ISOLATE (LRI),
+; U+2067 RIGHT-TO-LEFT ISOLATE (RLI), U+2069 POP DIRECTIONAL ISOLATE (PDI),
+; U+202B RIGHT-TO-LEFT EMBEDDING (RLE)
+; and U+202C POP DIRECTIONAL FORMATTING (PDF).
+
+(defconst *isolate-insertion-check-long-alphabet*
+  '(#x0061 #x05D0 #x0020 #x0031 #x2066 #x2067 #x2069 #x202B #x202C))
+
+; What follows the first atom: nothing, a letter of either direction,
+; a space, a tab, or a comment that starts with a space.
+
+(defconst *isolate-insertion-check-long-rests*
+  (list nil
+        (list (make-source-atom :code-points '(#x0061)
+                                :kind (source-atom-kind-other)))
+        (list (make-source-atom :code-points '(#x05D0)
+                                :kind (source-atom-kind-other)))
+        (list (make-source-atom :code-points '(#x0020)
+                                :kind (source-atom-kind-whitespace)))
+        (list (make-source-atom :code-points '(#x0009)
+                                :kind (source-atom-kind-whitespace)))
+        (list (make-source-atom :code-points '(#x0020 #x05D0)
+                                :kind (source-atom-kind-comment-content)))))
+
+(defun isolate-insertion-check-long-rests (first rests ver counts)
+  (if (endp rests)
+      counts
+    (isolate-insertion-check-long-rests
+     first
+     (cdr rests)
+     ver
+     (isolate-insertion-check-line (cons first (car rests))
+                                   *isolate-insertion-check-configurations*
+                                   ver
+                                   counts))))
+
+(defun isolate-insertion-check-long-firsts (firsts ver counts)
+  (if (endp firsts)
+      counts
+    (isolate-insertion-check-long-firsts
+     (cdr firsts)
+     ver
+     (isolate-insertion-check-long-rests (car firsts)
+                                         *isolate-insertion-check-long-rests*
+                                         ver
+                                         counts))))
+
+(defun isolate-insertion-check-long (n ver)
+  (b* ((cps-lists (isolate-insertion-check-lists-of-length
+                   n
+                   *isolate-insertion-check-long-alphabet*))
+       (firsts (append (isolate-insertion-check-atoms-of-kind
+                        cps-lists
+                        (source-atom-kind-other))
+                       (isolate-insertion-check-atoms-of-kind
+                        cps-lists
+                        (source-atom-kind-comment-content)))))
+    (isolate-insertion-check-long-firsts
+     firsts
+     ver
+     '((:cases . 0)
+       (:conditions . 0)
+       (:conditions-order . 0)
+       (:conditions-parity . 0)
+       (:candidate . 0)
+       (:conditions-only . 0)
+       (:candidate-differs . 0)
+       (:others-same . 0)
+       (:others-differ . 0)
+       (:examples . nil)))))
+
+; When the book is certified: a first atom of 2 characters,
+; in the newest version.
+
+(assert-event
+ (b* ((counts (isolate-insertion-check-long 2 (version-v18.0.0))))
+   (and (equal (cdr (assoc-eq :cases counts)) 5832)
+        (equal (cdr (assoc-eq :conditions-order counts)) 0)
+        (equal (cdr (assoc-eq :conditions-parity counts)) 0)
+        (equal (cdr (assoc-eq :conditions-only counts)) 0)
+        (equal (cdr (assoc-eq :candidate-differs counts)) 0))))
+
+;;;;;;;;;;;;;;;;;;;; the depth of the embeddings
 
 ; The line with 61 embeddings in an atom, whose two orders differ,
 ; does not meet the wider conditions, and the line with 60 does.

@@ -6119,17 +6119,47 @@ same in 16.0.0, 17.0.0 and 18.0.0:
 | That do not meet the wider conditions, with the same orders and parities | 304,889 |
 | That do not meet the wider conditions, with different orders or parities | 1,015,696 |
 
+A second check of the same book is on lines with a longer atom, in which
+an embedding or an isolate has room for characters and for white space
+after them:
+
+```
+(unicode::isolate-insertion-check-long 5 (unicode::version-v18.0.0))
+```
+
+The first atom of a line has exactly four or five characters, among nine
+(the eleven above without the tab and the parenthesis), and is of the kind
+other or comment content.  The line has that atom alone or followed by one
+of five atoms: a letter of either direction, a space, a tab, or a comment
+that starts with a space.  Each line is taken with the atoms in either
+order and with each of the three directions of the paragraph.  The counts
+are again the same in 16.0.0, 17.0.0 and 18.0.0:
+
+| Cases | First atom of 4 characters | First atom of 5 characters |
+|---|---|---|
+| All | 472,392 | 4,251,528 |
+| That meet the conditions of the theorems | 14,700 | 58,776 |
+| Of those, with different orders or different parities (none, by the theorems) | 0 | 0 |
+| That meet the wider conditions | 203,640 | 1,670,592 |
+| Of those, with different orders or different parities | 0 | 0 |
+| That meet the conditions of the theorems and not the wider ones | 0 | 0 |
+| That do not meet the wider conditions, with the same orders and parities | 76,331 | 706,089 |
+| That do not meet the wider conditions, with different orders or parities | 192,421 | 1,874,847 |
+
 The wider conditions are the function
 `isolate-insertion-check-candidate-p` of that book.  Nothing is proved
-about them: the check is evidence on these lines only.  One of the wider
+about them: the two checks are evidence on these lines only.  One of the wider
 conditions bounds the depth of the embeddings of an atom: rules X1 to X8
 give no level above 121 in the atom displayed alone.  These small lines
 cannot show that it is needed; the line with 61 nested embeddings of
 `basic-ordering-with-isolates-differences` meets the other wider
 conditions and its two orders differ, which the book checks when it is
-certified.  A run takes a
-little over a minute for a version, and about 0.6 GB of memory.  When the
-book is certified, it runs the check on 14,496 of the cases, in 18.0.0.
+certified.  A run of the first check takes a little over a minute for a
+version, and about 0.6 GB of memory; the second check takes a quarter of
+a minute for four characters and about three minutes for five.  When the
+book is certified, it runs the first check on 14,496 of the cases and the
+second check on 5,832 cases with a first atom of two characters, in
+18.0.0.
 
 ## Issues found in the specifications and in other software
 
