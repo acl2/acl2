@@ -344,7 +344,7 @@
 
        (operand-size 16)
 
-       (inst-ac? t)
+       (inst-ac? :mandatory) ; Type 1 [Intel 2A, Sep 2026, Tables 2-15 and 2-18]
        ((mv flg0
             (the (unsigned-byte 128) xmm/mem)
             (the (unsigned-byte 3) increment-rip-by)
@@ -364,7 +364,9 @@
                                                sib
                                                0 ; no immediate operand
                                                x86))
-       ((when flg0) (!!ms-fresh :x86-operand-from-modr/m-and-sib-bytes flg0))
+       ((when flg0)
+        (aligned-operand-error ctx :x86-operand-from-modr/m-and-sib-bytes
+                               flg0 x86))
 
        ((mv flg temp-rip) (add-to-*ip proc-mode temp-rip increment-rip-by x86))
        ((when flg) (!!ms-fresh :rip-increment-error flg))
@@ -436,8 +438,7 @@
         (!!fault-fresh :gp 0 :instruction-length badlength?)) ;; #GP(0)
 
        ;; Update the x86 state:
-       (inst-ac? ;; Exceptions Type 1
-        t)
+       (inst-ac? :mandatory) ; Type 1 [Intel 2A, Sep 2026, Tables 2-15 and 2-18]
        ((mv flg1 x86)
         (x86-operand-to-xmm/mem proc-mode
                                 operand-size
@@ -450,7 +451,7 @@
                                 mod
                                 x86))
        ((when flg1)
-        (!!ms-fresh :x86-operand-to-xmm/mem flg1))
+        (aligned-operand-error ctx :x86-operand-to-xmm/mem flg1 x86))
 
        (x86 (write-*ip proc-mode temp-rip x86)))
     x86))
@@ -640,8 +641,7 @@
 
        (seg-reg (select-segment-register proc-mode p2 p4? mod r/m sib x86))
 
-       (inst-ac? ;; Exceptions Type 1
-        t)
+       (inst-ac? :mandatory) ; Type 1 [Intel 2A, Sep 2026, Tables 2-15 and 2-18]
        ((mv flg0
             (the (unsigned-byte 128) xmm/mem)
             (the (integer 0 4) increment-RIP-by)
@@ -662,7 +662,8 @@
                                                 0 ;; No immediate operand
                                                 x86))
        ((when flg0)
-        (!!ms-fresh :x86-operand-from-modr/m-and-sib-bytes flg0))
+        (aligned-operand-error ctx :x86-operand-from-modr/m-and-sib-bytes
+                               flg0 x86))
 
        ((mv flg (the (signed-byte #.*max-linear-address-size*) temp-rip))
         (add-to-*ip proc-mode temp-rip increment-RIP-by x86))
@@ -728,8 +729,7 @@
         (!!fault-fresh :gp 0 :instruction-length badlength?)) ;; #GP(0)
 
        ;; Update the x86 state:
-       (inst-ac? ;; Exceptions Type 1
-        t)
+       (inst-ac? :mandatory) ; Type 1 [Intel 2A, Sep 2026, Tables 2-15 and 2-18]
        ((mv flg1 x86)
         (x86-operand-to-xmm/mem proc-mode
                                  16
@@ -742,7 +742,7 @@
                                  mod
                                  x86))
        ((when flg1)
-        (!!ms-fresh :x86-operand-to-xmm/mem flg1))
+        (aligned-operand-error ctx :x86-operand-to-xmm/mem flg1 x86))
 
        (x86 (write-*ip proc-mode temp-rip x86)))
     x86))
