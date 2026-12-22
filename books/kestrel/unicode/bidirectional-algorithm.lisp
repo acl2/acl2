@@ -141,6 +141,13 @@
       so it has the same length
       (see @(see bidi-display-theorems)).")
     (xdoc::li
+     "Rule L2, which reverses runs of characters level by level,
+      can be stated for two characters at a time:
+      of two characters that have a level,
+      the first one in the text is displayed before the other one
+      exactly when the lowest level from the one to the other is even
+      (see @(see bidi-reordering-pairs)).")
+    (xdoc::li
      "Text with no character
       that can make text be displayed from right to left,
       in a paragraph that is not set from right to left,
@@ -235,6 +242,7 @@
                     bidi-reordering
                     bidi-displayed-text
                     bidi-rearrangement
+                    bidi-reordering-pairs
                     right-to-left-free
                     bidi-left-to-right
                     bidi-confinement

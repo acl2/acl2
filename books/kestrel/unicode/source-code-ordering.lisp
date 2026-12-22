@@ -91,7 +91,10 @@
      They do for its examples
      (see @(see basic-ordering-examples)),
      and they do not for every line
-     (see @(see basic-ordering-with-isolates-differences)).")
+     (see @(see basic-ordering-with-isolates-differences)).
+     They do for every line that meets the two conditions of a theorem
+     of the book @('source-code-ordering-theorem')
+     (see @(see isolate-insertion-theorem)).")
    (xdoc::p
     "The isolate initiators are
      U+2066 LEFT-TO-RIGHT ISOLATE (@('LRI')),

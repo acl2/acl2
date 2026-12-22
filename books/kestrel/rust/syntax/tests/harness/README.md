@@ -297,7 +297,10 @@ and run with the `rustc` of the same toolchain.
      and lines and columns in the debug output,
      which are computed from the offsets and the source text.
      The span of an identifier, which the debug output does not have,
-     is checked against the source text, which has the name there.
+     is checked against the source text, which has the name there,
+     or a text whose NFC form is the name
+     (rustc normalizes the names of identifiers,
+     and rustc 1.100.0 those of lifetimes and labels).
 
    What remains trusted is that rustc's debug code and the driver
    do not misreport the tree in the same way,
@@ -437,19 +440,19 @@ the two trees are the same:
 
 | Place | 1.87.0, 2021 | 1.87.0, 2024 | 1.100.0, 2021 | 1.100.0, 2024 |
 |---|---|---|---|---|
-| `type` | 8,788 | 8,738 | 8,786 | 8,736 |
-| `type-no-bounds` | 6,715 | 6,671 | 6,714 | 6,670 |
-| `generic-params` | 1,340 | 1,287 | 1,340 | 1,287 |
-| `where-clause` | 2,045 | 2,008 | 1,739 | 1,702 |
-| `pattern` | 1,716 | 1,711 | 1,527 | 1,522 |
-| `pattern-no-top-alt` | 1,565 | 1,560 | 1,376 | 1,371 |
-| `expression` | 10,169 | 10,124 | 10,268 | 10,240 |
-| `statements` | 11,265 | 11,247 | 11,266 | 11,248 |
-| `items` | 2,496 | 2,428 | 2,408 | 2,340 |
-| `trait-items` | 192 | 184 | 192 | 184 |
-| `impl-items` | 192 | 184 | 192 | 184 |
+| `type` | 8,965 | 8,915 | 8,963 | 8,913 |
+| `type-no-bounds` | 6,803 | 6,759 | 6,802 | 6,758 |
+| `generic-params` | 1,402 | 1,349 | 1,402 | 1,349 |
+| `where-clause` | 2,082 | 2,045 | 1,776 | 1,739 |
+| `pattern` | 1,792 | 1,787 | 1,603 | 1,598 |
+| `pattern-no-top-alt` | 1,641 | 1,636 | 1,452 | 1,447 |
+| `expression` | 10,382 | 10,337 | 10,481 | 10,453 |
+| `statements` | 11,315 | 11,297 | 11,316 | 11,298 |
+| `items` | 2,723 | 2,655 | 2,635 | 2,567 |
+| `trait-items` | 216 | 208 | 216 | 208 |
+| `impl-items` | 216 | 208 | 216 | 208 |
 | `extern-items` | 113 | 110 | 113 | 110 |
-| all | 46,596 | 46,252 | 45,921 | 45,594 |
+| all | 47,650 | 47,306 | 46,975 | 46,648 |
 
 These are all the inputs that both parsers accept.
 
@@ -925,6 +928,14 @@ also in an item that `#[cfg(any())]` removes;
 the categories `lt-*` have them in each place of a lifetime or a label,
 and in the token trees of macro invocations and attributes,
 where they are not reported.
+The categories `lt-nfc-*` have lifetimes and labels
+whose spellings are not in Unicode Normalization Form C,
+and two spellings of the same name in one input,
+whose names rustc 1.100.0 normalizes and rustc 1.87.0 does not;
+the categories `id-nfc-*` have identifiers written the same ways,
+whose names both versions normalize.
+Whether they are accepted does not show the names:
+rustc's syntax trees do (see "rustc's syntax tree" above).
 
 **Known gaps.**
 `compare.py` and `compare_bounds.py` tag a disagreement as a known gap
