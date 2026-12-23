@@ -244,39 +244,58 @@ validated.
   of characters, and its crate `icu_casemap` the case conversions.
 - UCD: Unicode Character Database.
 
-## Two kinds of definitions
+## Definitions that are not from the specifications
 
 Nearly all the definitions of this library formalize the Unicode
 specifications.  They are meant as the target of the formal
 verification of an implementation that follows the specifications.
 
-A few definitions are of another kind.  They say what implementations
-do where that is not what a specification says, or where the
-specifications say nothing.  An implementation that does such things
-cannot be verified against the definitions of the first kind alone: it
-needs definitions of what it does.  The library keeps the ones that it
-has apart.  Each is under the documentation topic
-`nonstandard-definitions`, says that it is not from a specification,
-and does not name an implementation.  They are not, by themselves, a
-model of an implementation, which may differ from them in ways that
-need more definitions.
+An implementation does not always follow them, and they do not address
+everything.  The library has a few definitions of what implementations
+do otherwise, and keeps them apart, in two categories:
 
-| Topic | Book | What it defines |
-|-------|------|-----------------|
-| `display-width`, `display-width-of-strings` | `display-width`, `string-display-width` | The number of columns of a character and of a string, by the rules of the Rust crate `unicode-width`. |
-| `escaped-code-points` | `escaped-code-points` | The code points that `char::escape_debug` of Rust writes as escapes. |
-| `case-folding-by-case-mappings` | `case-folding-by-case-mappings` | The comparison of strings by the simple uppercase mapping followed by the simple lowercase mapping, where the Unicode Standard has the case folding. |
-| `potential-mixed-script-confusables` | `potential-mixed-script-confusables` | The characters that the Rust crate `unicode-security` calls potential mixed-script confusables. |
-| `regular-expression-line-variants` | `regular-expression-line-variants` | The line boundaries of regular expression engines that have fewer line terminators than UTS #18, Section 1.6. |
-| `regular-expression-match-order` | `regular-expressions` | The order in which a matcher tries the matches of a regular expression, and with it the match that a search finds, the lazy repetitions and the way the repetitions with numbers are built.  UTS #18 has no such order. |
-| `regular-expression-captures` | `regular-expression-captures` | The stretches that the groups of a regular expression match.  UTS #18 says nothing about groups. |
+- **Nonstandard behavior**: a behavior that is not what a specification
+  asks for.  Documentation topic `nonstandard-behavior`.
+- **Unspecified behavior**: a behavior that the specifications do not
+  address, so that implementations have to choose, and two
+  implementations that both follow the specifications can differ.
+  Documentation topic `unspecified-behavior`.
 
-The Rust crate `regex` is an implementation of the second kind.  It
-does not follow UTS #18 in its line boundaries, and where UTS #18 says
-nothing it has an order of matches of its own.  The three topics about
-regular expressions in the table are what the library has for it; the
-section "Validation" says how far they agree with the crate, and where
-they do not.  A model of the crate for the rest is not in this library.
+Each such definition says which of the two it is, and what the
+specification says or does not say.  An implementation that has such a
+behavior cannot be verified against the definitions of the
+specifications alone.  These definitions are stated with the Unicode
+data and the other definitions of the library, not with the way an
+implementation works, and they are not, by themselves, a model of an
+implementation.
+
+| Category | Topic | Book | What it defines |
+|----------|-------|------|-----------------|
+| Nonstandard | `regular-expression-line-variants` | `regular-expression-line-variants` | The line boundaries of regular expression engines that have fewer line terminators than UTS #18, Section 1.6, asks for. |
+| Nonstandard | `case-folding-by-case-mappings` | `case-folding-by-case-mappings` | The comparison of strings by the simple uppercase mapping followed by the simple lowercase mapping, where the Unicode Standard defines the comparison without regard to case by the case folding. |
+| Unspecified | `regular-expression-match-order` | `regular-expressions` | The order in which a matcher tries the matches of a regular expression, and with it the match that a search finds, the lazy repetitions and the way the repetitions with numbers are built.  UTS #18 does not say which match an engine finds. |
+| Unspecified | `regular-expression-captures` | `regular-expression-captures` | The stretches that the groups of a regular expression match.  UTS #18 says nothing about groups. |
+| Unspecified | `display-width`, `display-width-of-strings` | `display-width`, `string-display-width` | The number of columns of a character and of a string, by the rules of the Rust crate `unicode-width`.  Unicode does not define this number. |
+| Unspecified | `escaped-code-points` | `escaped-code-points` | The code points that `char::escape_debug` of Rust writes as escapes. |
+| Unspecified | `potential-mixed-script-confusables` | `potential-mixed-script-confusables` | The characters that the Rust crate `unicode-security` calls potential mixed-script confusables.  Unicode does not define them. |
+| Unspecified | `case-sensitive`, `inert-under-normalization-forms`, `segment-starters` | `case-sensitive`, `normalization-form-inert`, `segment-starter` | Six properties of characters that the ICU library has and Unicode does not define. |
+
+A definition that can only be stated in terms of how one implementation
+works (the automaton that it builds, its syntax, its interface) is not
+in the books of the library.  Its place is the directory
+`implementations/`, with one subdirectory for each implementation: see
+`implementations/README.md`.  Nothing is specified there yet.  (Three
+rows of the table are known from one implementation each: the display
+width, the escaped code points and the potential mixed-script
+confusables.  They are in the library because they are stated with
+Unicode properties alone.)  The first subdirectory,
+`implementations/rust-regex/`, is for the Rust crate `regex`, which has
+a nonstandard behavior (its line boundaries) and unspecified ones (its
+order of matches and its captures).  The definitions of the library for
+these agree with the crate on part of the regular expressions and not
+on all: the section "Validation" says how far, and
+`implementations/rust-regex/README.md` lists what a specification of
+the crate has to add.
 
 ## What is here
 
@@ -476,8 +495,8 @@ they do not.  A model of the crate for the rest is not in this library.
 | `character-classes` | The character classes of regular expressions (UTS #18, Sections 0.1.1, 1.2.4 and 1.3): an abstract syntax (`character-class`) with lists of ranges, properties by name, the compatibility properties of UTS #18, Annex C, in their two variants, the complement, the union, the intersection, the difference, the symmetric difference and the closure under case; the set of a class as ranges in normal form (`character-class-ranges`) and as a predicate (`character-class-contains-p`), with one theorem for each kind of class; and whether the names in a class are known (`character-class-valid-p`). |
 | `regular-expressions` | Regular expressions over code points (UTS #18): an abstract syntax (`regular-expression`) with character classes, concatenation, choice, repetition one or more times, greedy or lazy, the start and the end of the text, and tests of the code point before a position and at a position; the stretches of a text that a regular expression matches (`regular-expression-match-p`); the ends of the matches that start at a position, in the order in which a backtracking matcher finds them (`regular-expression-match-ends`), with the proof that the two agree (`member-equal-of-regular-expression-match-ends`); `X*`, `X?`, the repetitions with numbers `X{n}`, `X{n,}` and `X{n,m}`, and the lazy form of each, as regular expressions made of `X+`, of the choice and of the concatenation (`regular-expression-star`, `regular-expression-optional`, `regular-expression-repeat-exactly`, `regular-expression-repeat-at-least`, `regular-expression-repeat-between`, `regular-expression-lazy-star`, `regular-expression-lazy-optional`), with the proofs that `X+?`, `X*?` and `X??` match the stretches that `X+`, `X*` and `X?` match; literals (`regular-expression-literal`), with the proof that a literal matches the stretches that are its string; the boundaries of a class, which are the simple word boundaries when the class is that of the word characters (`regular-expression-class-boundary`), the positions where the code points of a class start and where they end (`regular-expression-class-start`, `regular-expression-class-end`), and the start and the end of a line of UTS #18, Section 1.6 (`regular-expression-start-of-line`, `regular-expression-end-of-line`), with the proofs of the positions at which each matches; groups, which are regular expressions with a number and match what the regular expression in them matches; and the search for the first match (`regular-expression-search`), with the proofs that it finds a match and that no match starts before it. |
 | `case-insensitive-matching` | Matching of regular expressions without regard to case (UTS #18, RL1.5): the regular expression in which each list of ranges and each property of each class is under a closure under case (`regular-expression-case-insensitive`, `character-class-case-insensitive`); the proofs that such a class does not tell apart two code points that have the same simple case folding (`character-class-contains-p-when-case-closed-and-equivalent`), that such a regular expression matches the same stretches of two texts that have the same simple case folding (`regular-expression-match-p-when-case-closed-and-loose-match`), and that a literal matched without regard to case matches the stretches that have the same simple case folding as its string (`regular-expression-match-p-of-case-insensitive-literal`). |
-| `regular-expression-line-variants` | Not from a specification (see "Two kinds of definitions").  The line boundaries of regular expression engines that have fewer line terminators than UTS #18, Section 1.6: lines that end with U+000A only (`regular-expression-start-of-lf-line`, `regular-expression-end-of-lf-line`), and lines that end with U+000D U+000A, U+000D or U+000A (`regular-expression-start-of-crlf-line`, `regular-expression-end-of-crlf-line`), with the proofs of the positions at which each matches. |
-| `regular-expression-captures` | Not from a specification (see "Two kinds of definitions").  The stretches that the groups of a regular expression match: the matches that start at a position, each with its end and the captures of the groups, in the order of `regular-expression-match-ends` (`regular-expression-capture-matches`), with the proof that their ends are the ends that that function lists, in the same order; the first match of a search with its captures (`regular-expression-search-captures`), with the proof that it is the match of `regular-expression-search`; and the capture of a group in a list of captures (`group-capture-with-index`). |
+| `regular-expression-line-variants` | A nonstandard behavior (see "Definitions that are not from the specifications").  The line boundaries of regular expression engines that have fewer line terminators than UTS #18, Section 1.6: lines that end with U+000A only (`regular-expression-start-of-lf-line`, `regular-expression-end-of-lf-line`), and lines that end with U+000D U+000A, U+000D or U+000A (`regular-expression-start-of-crlf-line`, `regular-expression-end-of-crlf-line`), with the proofs of the positions at which each matches. |
+| `regular-expression-captures` | An unspecified behavior (see "Definitions that are not from the specifications").  The stretches that the groups of a regular expression match: the matches that start at a position, each with its end and the captures of the groups, in the order of `regular-expression-match-ends` (`regular-expression-capture-matches`), with the proof that their ends are the ends that that function lists, in the same order; the first match of a search with its captures (`regular-expression-search-captures`), with the proof that it is the match of `regular-expression-search`; and the capture of a group in a list of captures (`group-capture-with-index`). |
 | `quick-check` | The `NF*_Quick_Check` properties (the normalization functions do not use them). |
 | `quick-check-theorems` | The proof that the quick check is exact for NFD and NFKD, and that the code points that NFC and NFKC change are those whose quick check value is No. |
 | `quick-check-algorithm` | The quick check of a list of code points, which is the algorithm `quickCheck` of UAX #15, Section 9: it goes through the list once and answers Yes, No or Maybe.  `nfd-quick-check-of-list`, `nfc-quick-check-of-list`, `nfkd-quick-check-of-list`, `nfkc-quick-check-of-list`.  It does not load the normalization functions. |
@@ -7197,6 +7216,43 @@ UTS #18 is at revision 25, of 2025-01-16, which was the latest one on
   displayed in the same direction, and with a mirrored glyph in both or
   in neither (`basic-ordering-with-isolates-levels-when-conditions`).
 
+- UTS #18 does not say which match a regular expression engine
+  reports, nor which stretches its groups have.  It gives the
+  characters of the classes and the positions of the boundaries; when a
+  regular expression matches several stretches of a text, the choice is
+  left to the engine, and nothing says that there is a choice.  Its
+  only words on the matter are in Section 2.2.1, which notes that some
+  engines try the leftmost matching alternative first.  Engines differ,
+  among them engines whose documentation says that they implement
+  Level 1.  Eight engines were run on 2026-12-23: Perl 5.38.2, PCRE2
+  10.42 (through PHP 8.3.6), Python 3.13.18, OpenJDK 21.0.13, Ruby
+  3.3.6, JavaScript in Node 22.23.5, the package `regexp` of Go 1.24.7,
+  and the Rust crate `regex` 1.13.2.  The first match is:
+  - `(?:\B|.)*` in `aaa`: from 0 to 1 for Perl, PCRE2, Python, Java
+    and Ruby; from 0 to 3 for JavaScript, Go and the Rust crate.
+  - `(?:|a)+` in `a`: from 0 to 1 for JavaScript; the empty stretch at
+    0 for the seven others.
+  - `(?:a*b??)+` in `ab`: from 0 to 2 for JavaScript; from 0 to 1 for
+    the seven others.
+  - `(?:(?:.)*?)*a` in a space followed by `aa`: from 0 to 3 for
+    JavaScript; from 0 to 2 for the seven others.
+
+  These are three behaviors: that of Perl, PCRE2, Python, Java and
+  Ruby; that of JavaScript; and that of Go and the Rust crate.  Each
+  pattern repeats a part that can match the empty string; in the
+  comparison of this library with the Rust crate, no difference was
+  found without such a repetition (see "Comparison with independent
+  implementations").  An implementation can so conform to UTS #18 and
+  find another match than a second conforming implementation, for the
+  same pattern and text.  UTS #18 would be complete on this point if it
+  chose a behavior, or if it listed the behaviors that it permits, each
+  with a name, and asked an implementation to say which one it has, as
+  RL1.2a does for the two variants of the compatibility properties.
+  The library has one order, as an unspecified behavior
+  (`regular-expression-match-order`); it is not that of any of the
+  eight engines on all four lines: it gives 0 to 3, the empty stretch
+  at 0, 0 to 2, and 0 to 3.
+
 ### In RFC 5893, which UTS #46 applies
 
 RFC 5893 is a document of the IETF (the Internet Engineering Task Force),
@@ -7228,7 +7284,7 @@ option `CheckBidi` is on.
 Nothing in this part is in the documents of Unicode, and nothing in it is
 a statement of the Unicode Standard.  ICU, ICU4X, CPython, the Rust crates
 `unicode-security`, `unicode-segmentation`, `unicode-width`,
-`unicode-bidi` and `cesu8` and
+`unicode-bidi`, `cesu8` and `regex` and
 OpenJDK are implementations, and
 the Python Language Reference documents the language Python.
 
@@ -7477,6 +7533,36 @@ the Python Language Reference documents the language Python.
   it gives an error if the data cannot be represented as valid UTF-8.
   It gives an error when a sequence has both forms.  The function
   `cesu-8-decode` of the library gives an error for the four-byte form.
+- `regex` and the match that it reports.  The Rust crate `regex`
+  1.13.2 calls the match that it reports the leftmost-first match, and
+  the documentation of the crate `regex-automata` 0.4.19, on which it
+  is built, says what that is: the match that a backtracking engine
+  such as Perl finds, where the order of the alternatives in the
+  pattern decides.  For a repetition of a part that can match the empty
+  string this does not say which match is meant, because backtracking
+  engines differ there (see the item on UTS #18 above), and the crate
+  does not always find the match of Perl: with `(?:\B|.)*` in `aaa` it
+  finds the match from 0 to 3, where Perl 5.38.2, PCRE2 10.42, Python,
+  Java and Ruby find the one from 0 to 1.  With `(?:a*b??)+` in `ab` it
+  finds the one from 0 to 1, as Perl does, where JavaScript finds the
+  one from 0 to 2.  Its results on the four patterns of that item are
+  those of the package `regexp` of Go 1.24.7, and those of a matcher
+  that does not enter a part of the pattern twice at the same position
+  of the text.  The file `UNICODE.md` of the crate, which goes through
+  the requirements of UTS #18 one by one, has nothing on which match is
+  reported; UTS #18 asks for nothing there.  Either the result for
+  `(?:\B|.)*` is not the intended one, or the documentation could
+  state the rule for such repetitions, and `UNICODE.md` could say that
+  UTS #18 leaves the match open and point to that rule.  A
+  specification of the crate needs the rule (see
+  `implementations/rust-regex/README.md`).  Three issues of the crate
+  are related.  Number 779, of 2021 and closed, is about `(|a)*`, a
+  difference of the same kind, and takes the result of PCRE2 as the
+  expected one.  Number 497, of 2018 and open, asks for a document on
+  the differences with other engines.  Number 1432, of 2026-12-11 and
+  open, is about the captures of a nested lazy repetition.  The
+  searches made on 2026-12-23 in the issues of the crate found no
+  report of `(?:\B|.)*`.
 - `unicode-segmentation` and rule WB3c.  The function
   `split_word_bounds` of the Rust crate `unicode-segmentation`, versions
   1.12.0 and 1.13.3, departs from the rules of UAX #29 after a zero width
@@ -7652,7 +7738,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 4,652 topics.  The books of the
+With this, the library has about 4,653 topics.  The books of the
 bidirectional algorithm have some 422 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the

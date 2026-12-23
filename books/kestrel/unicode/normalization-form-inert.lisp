@@ -23,7 +23,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defxdoc+ inert-under-normalization-forms
-  :parents (normalization)
+  :parents (normalization unspecified-behavior)
   :short "The code points that are inert under each normalization form,
           four properties of [ICU]."
   :long

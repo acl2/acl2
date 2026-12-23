@@ -39,13 +39,14 @@
     "A language or a library that follows the specifications
      can be verified against the definitions of this library
      that formalize them.
-     One that does something else than a specification says,
-     or something on which the specifications say nothing,
+     One that does something else than a specification asks for,
+     or something that the specifications do not address,
      needs definitions of what it does.
      The library keeps the few that it has of those apart
-     (see @(see nonstandard-definitions)),
+     (see @(see nonstandard-behavior)
+     and @(see unspecified-behavior)),
      and this topic says, for each language,
-     where the language is of the second kind.")
+     where the language does such things.")
    (xdoc::p
     "The specifications are cited as in the rest of the library:
      [Unicode] is the core specification of the Unicode Standard,

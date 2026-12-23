@@ -22,7 +22,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defxdoc+ segment-starters
-  :parents (normalization)
+  :parents (normalization unspecified-behavior)
   :short "The code points that are segment starters,
           a property of [ICU]."
   :long

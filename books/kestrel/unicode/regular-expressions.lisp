@@ -72,13 +72,16 @@
      and the matching without regard to case formalize it.
      The regular expressions themselves and the stretches that they match
      are what it takes as given; they are defined here in the usual way.
-     The order of the matches, the groups with their captures,
-     and the line boundaries of engines with fewer line terminators
-     are not from a specification, and are kept apart:
-     see @(see regular-expression-match-order),
-     @(see regular-expression-captures),
-     @(see regular-expression-line-variants)
-     and @(see nonstandard-definitions).")
+     The order of the matches and the groups with their captures
+     are not from a specification: [UTS #18] does not address them
+     (see @(see regular-expression-match-order),
+     @(see regular-expression-captures)
+     and @(see unspecified-behavior)).
+     The line boundaries of engines with fewer line terminators
+     are not what [UTS #18] asks for
+     (see @(see regular-expression-line-variants)
+     and @(see nonstandard-behavior)).
+     These are kept apart from the rest.")
    (xdoc::p
     "The abstract syntax has groups whose matches are kept
      (see @(see regular-expression-captures))
@@ -1566,14 +1569,15 @@
 ;;;;;;;;;;;;;;;;;;;;
 
 (defxdoc regular-expression-match-order
-  :parents (regular-expressions nonstandard-definitions)
+  :parents (regular-expressions unspecified-behavior)
   :short "The order in which a matcher tries the matches
           of a regular expression."
   :long
   (xdoc::topstring
    (xdoc::p
-    "These definitions are not those of a Unicode specification
-     (see @(see nonstandard-definitions)).
+    "These definitions are of a behavior
+     that the Unicode specifications do not address
+     (see @(see unspecified-behavior)).
      [UTS #18] is about the characters of the classes
      and about the positions of the boundaries;
      it does not say which match an engine finds

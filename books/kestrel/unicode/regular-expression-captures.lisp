@@ -20,7 +20,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defxdoc+ regular-expression-captures
-  :parents (regular-expressions nonstandard-definitions)
+  :parents (regular-expressions unspecified-behavior)
   :short "The stretches that the groups of a regular expression match."
   :long
   (xdoc::topstring
@@ -30,8 +30,9 @@
      matched: these are the captures of the match.
      A group is a regular expression with a number
      (see @(tsee regular-expression)).
-     These definitions are not those of a Unicode specification
-     (see @(see nonstandard-definitions)):
+     These definitions are of a behavior
+     that the Unicode specifications do not address
+     (see @(see unspecified-behavior)):
      [UTS #18] says nothing about groups.
      They are here because a model of an engine needs them.
      They follow the order of

@@ -1688,18 +1688,26 @@
      so a model that has its own type of code points or scalar values
      needs a theorem that its values are code points of this library.
      See the file @('README.md') for more.")
-   (xdoc::h3 "Two kinds of definitions")
+   (xdoc::h3 "Definitions that are not from the specifications")
    (xdoc::p
     "Nearly all the definitions of this library
      formalize the Unicode specifications,
      and are meant as the target of the formal verification
      of an implementation that follows those specifications.
-     A few are of another kind: they say what implementations do
-     where that is not what a specification says,
-     or where the specifications say nothing.
-     An implementation that does such things
-     needs them to be verified, and needs more than them.
-     They are kept apart: see @(see nonstandard-definitions).")
+     A few say what implementations do otherwise, and are kept apart
+     in two categories.
+     A nonstandard behavior is one that is not
+     what a specification asks for:
+     see @(see nonstandard-behavior).
+     An unspecified behavior is one that the specifications
+     do not address, so that implementations have to choose:
+     see @(see unspecified-behavior).
+     These definitions do not name an implementation,
+     and are not by themselves a model of one.
+     Definitions for one implementation by name
+     are not in the books of this library:
+     their place is the directory @('implementations'),
+     which the file @('README.md') describes.")
    (xdoc::h3 "Versions")
    (xdoc::p
     "The properties of code points depend on the version of Unicode.
@@ -2009,21 +2017,21 @@
                     case-sensitive
                     emoji-sequences
                     variation-sequences
-                    nonstandard-definitions
+                    nonstandard-behavior
+                    unspecified-behavior
                     tables))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defxdoc nonstandard-definitions
+(defxdoc nonstandard-behavior
   :parents (unicode)
-  :short "The definitions of this library
-          that are not those of a specification."
+  :short "The definitions of this library for behaviors
+          that are not what a specification asks for."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This library has definitions of two kinds.")
-   (xdoc::p
-    "Nearly all of them formalize the Unicode Standard, its annexes,
+    "Nearly all the definitions of this library
+     formalize the Unicode Standard, its annexes,
      the Unicode Technical Standards and Reports,
      and the few other specifications that those rely on.
      Each says which rule or which table it comes from.
@@ -2033,52 +2041,105 @@
      if it computes what these definitions say.")
    (xdoc::p
     "An implementation does not always follow the specifications.
-     It may do something else than what a specification asks for,
-     and it has to choose where the specifications ask for nothing.
-     Such an implementation cannot be verified
+     Where a specification asks for a behavior
+     and an implementation has another,
+     the behavior of the implementation is nonstandard,
+     and the implementation cannot be verified
      against the definitions of the first kind alone:
-     there must also be definitions of what it does.
-     The definitions of this second kind are under this topic.
-     Each says that it is of this kind,
-     and what the specifications say about its subject.
-     They are not written for one implementation, and do not name one;
+     there must also be a definition of what it does.
+     The definitions of nonstandard behaviors are under this topic.
+     Each says that it is one,
+     and what the specification asks for.
+     They are stated with the Unicode data
+     and the other definitions of this library,
+     not with the way an implementation works, and do not name one;
      @(see unicode-coverage) says which implementations have them.
-     They are not, by themselves, a model of any implementation:
-     one that has them may differ from this library in other ways,
-     which need definitions that are not here.")
+     They are not, by themselves, a model of an implementation.
+     See also @(see unspecified-behavior),
+     for what the specifications do not address.")
    (xdoc::p
-    "The definitions of the second kind are these.")
+    "The definitions of nonstandard behaviors are these.")
    (xdoc::ul
+    (xdoc::li
+     "The line boundaries of regular expression engines
+      that have fewer line terminators
+      than [UTS #18, Section 1.6] asks for:
+      see @(see regular-expression-line-variants).")
+    (xdoc::li
+     "The comparison of strings by the simple uppercase mapping
+      followed by the simple lowercase mapping,
+      where the Unicode Standard defines
+      the comparison without regard to case by the case folding
+      [Unicode, Section 3.13.3]:
+      see @(see case-folding-by-case-mappings)."))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defxdoc unspecified-behavior
+  :parents (unicode)
+  :short "The definitions of this library for behaviors
+          that the specifications do not address."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Where the Unicode specifications say nothing,
+     an implementation has to choose,
+     and two implementations that both follow the specifications
+     can choose differently.
+     Such a behavior is unspecified.
+     To verify an implementation,
+     there must be a definition of the behavior that it chose,
+     which is not a definition of a specification.
+     The definitions of unspecified behaviors are under this topic.
+     Each says that it is one,
+     and that the specification of its subject does not address it.
+     They are stated with the Unicode data
+     and the other definitions of this library,
+     not with the way an implementation works, and do not name one;
+     @(see unicode-coverage) says which implementations have them.
+     They are not, by themselves, a model of an implementation:
+     one that has them may differ from this library in other ways,
+     which need definitions that are not here.
+     A behavior that can only be stated
+     with the way one implementation works
+     is not in the books of this library:
+     its place is the directory @('implementations') of the library.
+     See also @(see nonstandard-behavior),
+     for what is not what a specification asks for.")
+   (xdoc::p
+    "The definitions of unspecified behaviors are these.")
+   (xdoc::ul
+    (xdoc::li
+     "The order in which a regular expression matcher tries the matches,
+      and with it the match that a search finds,
+      the lazy repetitions,
+      and the way in which the repetitions with numbers are built:
+      see @(see regular-expression-match-order).
+      [UTS #18] does not say which match an engine finds.")
+    (xdoc::li
+     "The groups of regular expressions and their captures:
+      see @(see regular-expression-captures).
+      [UTS #18] says nothing about groups.")
     (xdoc::li
      "The number of columns that a character takes on a display,
       by the rules of a library:
-      see @(see display-width).")
+      see @(see display-width).
+      Unicode does not define this number.")
     (xdoc::li
      "The code points that a display for programmers writes as escapes:
       see @(see escaped-code-points).")
     (xdoc::li
-     "The comparison of strings by the simple uppercase mapping
-      followed by the simple lowercase mapping,
-      where the Unicode Standard has the case folding:
-      see @(see case-folding-by-case-mappings).")
-    (xdoc::li
      "The characters that a library calls
       potential mixed-script confusables:
-      see @(see potential-mixed-script-confusables).")
+      see @(see potential-mixed-script-confusables).
+      Unicode does not define these characters.")
     (xdoc::li
-     "For regular expressions, on which the specification is [UTS #18]:
-      the line boundaries of engines
-      that have fewer line terminators than it asks for
-      (see @(see regular-expression-line-variants));
-      the order in which a matcher tries the matches,
-      and with it the match that a search finds,
-      the lazy repetitions,
-      and the way in which the repetitions with numbers are built,
-      about which it says nothing
-      (see @(see regular-expression-match-order));
-      and the groups with their captures,
-      about which it says nothing either
-      (see @(see regular-expression-captures))."))))
+     "Six properties of characters that a library has
+      and Unicode does not define:
+      the case sensitive code points (see @(see case-sensitive)),
+      the code points that are inert under each normalization form
+      (see @(see inert-under-normalization-forms)),
+      and the segment starters (see @(see segment-starters))."))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
