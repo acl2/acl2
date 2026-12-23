@@ -196,7 +196,7 @@
                                               '(#x61 #x61 #x61)
                                               0 ver)
                '(3 2 1 0))
-        (equal (regular-expression-match-ends (regular-expression-plus a)
+        (equal (regular-expression-match-ends (regular-expression-plus a t)
                                               '(#x61 #x61 #x61)
                                               0 ver)
                '(3 2 1))
@@ -237,7 +237,7 @@
                                        ver)
           (and found (equal start 0) (equal end 0)))
         (mv-let (found start end)
-            (regular-expression-search (regular-expression-plus empty-or-a)
+            (regular-expression-search (regular-expression-plus empty-or-a t)
                                        '(#x61)
                                        ver)
           (and found (equal start 0) (equal end 0))))))
@@ -254,13 +254,94 @@
       (x (regular-expression-alt (regular-expression-preceded-by a)
                                  (regular-expression-class a)))
       (text '(#x61 #x61)))
-   (and (equal (regular-expression-match-ends (regular-expression-plus x)
+   (and (equal (regular-expression-match-ends (regular-expression-plus x t)
                                               text 0 ver)
                '(2 1))
         (equal (regular-expression-match-ends
                 (regular-expression-concat x (regular-expression-star x))
                 text 0 ver)
                '(1 2 1)))))
+
+; The lazy repetitions have the same ends in another order:
+; fewer repetitions first.  The first match of a+? in aaa is from 0 to 1.
+
+(assert-in-all-versions
+ (b* ((a (regular-expression-literal '(#x61)))
+      (text '(#x61 #x61 #x61)))
+   (and (equal (regular-expression-match-ends (regular-expression-plus a nil)
+                                              text 0 ver)
+               '(1 2 3))
+        (equal (regular-expression-match-ends
+                (regular-expression-lazy-star a)
+                text 0 ver)
+               '(0 1 2 3))
+        (equal (regular-expression-match-ends
+                (regular-expression-lazy-optional a)
+                text 0 ver)
+               '(0 1))
+        (mv-let (found start end)
+            (regular-expression-search (regular-expression-plus a nil)
+                                       text
+                                       ver)
+          (and found (equal start 0) (equal end 1))))))
+
+; The repetitions with numbers: a{2}, a{2,}, a{2,}?, a{1,3}, a{1,3}?,
+; a{0} and a{0,2} in aaa.
+
+(assert-in-all-versions
+ (b* ((a (regular-expression-literal '(#x61)))
+      (text '(#x61 #x61 #x61)))
+   (and (equal (regular-expression-match-ends
+                (regular-expression-repeat-exactly a 2)
+                text 0 ver)
+               '(2))
+        (equal (regular-expression-match-ends
+                (regular-expression-repeat-at-least a 2 t)
+                text 0 ver)
+               '(3 2))
+        (equal (regular-expression-match-ends
+                (regular-expression-repeat-at-least a 2 nil)
+                text 0 ver)
+               '(2 3))
+        (equal (regular-expression-match-ends
+                (regular-expression-repeat-between a 1 3 t)
+                text 0 ver)
+               '(3 2 1))
+        (equal (regular-expression-match-ends
+                (regular-expression-repeat-between a 1 3 nil)
+                text 0 ver)
+               '(1 2 3))
+        (equal (regular-expression-match-ends
+                (regular-expression-repeat-exactly a 0)
+                text 0 ver)
+               '(0))
+        (equal (regular-expression-match-ends
+                (regular-expression-repeat-between a 0 2 t)
+                text 0 ver)
+               '(2 1 0))
+        (not (regular-expression-match-p
+              (regular-expression-repeat-exactly a 2)
+              text 0 3 ver)))))
+
+; (a*b??)+ in ab: after a*b?? has matched a, it is tried again from 1,
+; where it matches b, before the end at 1 is taken.
+; So the first match is from 0 to 2.
+; (The Rust crate regex, version 1.13.2, finds the match from 0 to 1:
+; see the section "Validation" of ../README.md.)
+
+(assert-in-all-versions
+ (b* ((a (regular-expression-literal '(#x61)))
+      (b (regular-expression-literal '(#x62)))
+      (regex (regular-expression-plus
+              (regular-expression-concat
+               (regular-expression-star a)
+               (regular-expression-lazy-optional b))
+              t)))
+   (and (equal (regular-expression-match-ends regex '(#x61 #x62) 0 ver)
+               '(2 1 2 0))
+        (not (regular-expression-repetitions-nonempty-p regex))
+        (regular-expression-repetitions-nonempty-p
+         (regular-expression-plus (regular-expression-concat a b) t)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

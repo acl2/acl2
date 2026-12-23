@@ -66,12 +66,13 @@
      Matching without regard to case
      is in @(see case-insensitive-matching).")
    (xdoc::p
-    "The abstract syntax has no groups whose matches are kept,
-     no references to them,
-     and one kind of repetition, which prefers more repetitions;
-     @('X*') is the choice between @('X+')
-     and the empty regular expression
-     (see @(tsee regular-expression-star)).")
+    "The abstract syntax has no groups whose matches are kept
+     and no references to them.
+     Its repetition is @('X+'), greedy or lazy;
+     @('X*'), @('X?') and the repetitions with numbers,
+     such as @('X{2,5}'), are made of it, of the choice
+     and of the concatenation
+     (see @(see regular-expression-repetitions)).")
    (xdoc::p
     "The regular expressions of the grapheme clusters
      (see @(see grapheme-cluster-regular-expressions))
@@ -100,7 +101,12 @@
          which matches one code point of the class.
          A concatenation @('X Y') (@(':concat')),
          a choice @('X | Y') between two alternatives (@(':alt')),
-         and a repetition @('X+'), one or more times (@(':plus')).
+         and a repetition @('X+'), one or more times (@(':plus')),
+         which is greedy or lazy:
+         the two match the same stretches,
+         and a matcher tries more repetitions first for the greedy one
+         and fewer first for the lazy one, which is written @('X+?')
+         (see @(tsee regular-expression-match-ends)).
          The start of the text (@(':start-of-text'))
          and the end of the text (@(':end-of-text')),
          which match the empty stretch at that position only.
@@ -114,7 +120,7 @@
       (:class ((class character-class)))
       (:concat ((left regular-expression) (right regular-expression)))
       (:alt ((left regular-expression) (right regular-expression)))
-      (:plus ((sub regular-expression)))
+      (:plus ((sub regular-expression) (greedy bool)))
       (:start-of-text ())
       (:end-of-text ())
       (:preceded-by ((class character-class)))
@@ -350,8 +356,13 @@
      For example, @('(|a)+') and @('(|a)*') prefer the empty stretch
      at the start of a text of the letter a,
      and @('(a|)+') prefers the longest stretch.
-     See @(see unicode-coverage), under the programming languages,
-     for an implementation that has this order.
+     This is the greedy repetition.
+     For the lazy one, @('X+?'), each end comes
+     before the ends of the further repetitions from it.
+     An empty match of what is repeated is where matchers differ:
+     see @(tsee regular-expression-repetitions-nonempty-p),
+     and @(see unicode-coverage), under the programming languages,
+     for an implementation and how far it has this order.
      The function @(tsee regex-match-lengths),
      for the regular expressions of the grapheme clusters,
      has the same order."))
@@ -472,20 +483,24 @@
     :parents nil
     ;; The ends of the further repetitions of the repetition REGEX
     ;; from START: zero or more matches of what REGEX repeats,
-    ;; one after the other, none of the empty stretch; and then START.
+    ;; one after the other, none of the empty stretch.
+    ;; START itself, for no further match,
+    ;; is last if REGEX is greedy and first if it is lazy.
     (b* ((start (lnfix start))
          ((unless (and (regular-expression-case regex :plus)
                        (<= start (len cps))))
-          nil))
-      (append (regular-expression-loop-match-ends-after
-               (regular-expression-match-ends
-                (regular-expression-plus->sub regex)
-                cps start ver)
-               regex
-               cps
-               start
-               ver)
-              (list start)))
+          nil)
+         (further (regular-expression-loop-match-ends-after
+                   (regular-expression-match-ends
+                    (regular-expression-plus->sub regex)
+                    cps start ver)
+                   regex
+                   cps
+                   start
+                   ver)))
+      (if (regular-expression-plus->greedy regex)
+          (append further (list start))
+        (cons start further)))
     :measure (acl2::nat-list-measure
               (list (regular-expression-count regex)
                     (nfix (- (len cps) (nfix start)))
@@ -1165,28 +1180,484 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define regular-expression-star ((regex regular-expression-p))
-  :returns (new-regex regular-expression-p)
-  :short "The regular expression @('X*'), which is the choice
-          between @('X+') and the empty regular expression."
+(defxdoc regular-expression-repetitions
+  :parents (regular-expressions)
+  :short "The repetitions of regular expressions
+          that are made of @('X+'), of the choice and of the concatenation."
   :long
   (xdoc::topstring
    (xdoc::p
-    "So it prefers one or more repetitions to none.
-     See @(tsee regular-expression-match-ends) for the order
-     of the matches of a repetition."))
-  (regular-expression-alt (regular-expression-plus regex)
+    "A regular expression engine has @('X*') and @('X?'),
+     the repetitions with numbers @('X{n}'), @('X{n,}') and @('X{n,m}'),
+     and a lazy form of each, which is written with one more @('?').
+     Here each is a regular expression that is made
+     of the repetition @('X+'), greedy or lazy,
+     of the choice with the empty regular expression,
+     and of the concatenation.
+     The order of the two alternatives of a choice
+     and the kind of the @('X+') say which matches a matcher tries first
+     (see @(tsee regular-expression-match-ends)):
+     that order is part of what these definitions say.
+     See @(see unicode-coverage), under the programming languages,
+     for an implementation that builds these repetitions in this way.")))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-star ((regex regular-expression-p))
+  :returns (new-regex regular-expression-p)
+  :parents (regular-expression-repetitions)
+  :short "The regular expression @('X*'), which is the choice
+          between the greedy @('X+') and the empty regular expression."
+  (regular-expression-alt (regular-expression-plus regex t)
                           (regular-expression-empty))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-lazy-star ((regex regular-expression-p))
+  :returns (new-regex regular-expression-p)
+  :parents (regular-expression-repetitions)
+  :short "The regular expression @('X*?'), which is the choice
+          between the empty regular expression and the lazy @('X+?')."
+  (regular-expression-alt (regular-expression-empty)
+                          (regular-expression-plus regex nil))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;
 
 (define regular-expression-optional ((regex regular-expression-p))
   :returns (new-regex regular-expression-p)
+  :parents (regular-expression-repetitions)
   :short "The regular expression @('X?'),
           which is the choice between @('X')
           and the empty regular expression."
   (regular-expression-alt regex (regular-expression-empty))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-lazy-optional ((regex regular-expression-p))
+  :returns (new-regex regular-expression-p)
+  :parents (regular-expression-repetitions)
+  :short "The regular expression @('X??'),
+          which is the choice between the empty regular expression
+          and @('X')."
+  (regular-expression-alt (regular-expression-empty) regex)
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-repeat-exactly ((regex regular-expression-p)
+                                           (n natp))
+  :returns (new-regex regular-expression-p
+                      :hints
+                      (("Goal"
+                        :induct (regular-expression-repeat-exactly regex n)
+                        :in-theory
+                        (enable regular-expression-repeat-exactly))))
+  :parents (regular-expression-repetitions)
+  :short "The regular expression @('X{n}'):
+          @('X'), a number of times in a row."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "It is the concatenation of that many @('X')
+     and of the empty regular expression."))
+  (if (zp n)
+      (regular-expression-empty)
+    (regular-expression-concat
+     regex
+     (regular-expression-repeat-exactly regex (- n 1))))
+  :verify-guards :after-returns
+  :hooks nil
+
+  ///
+
+  (fty::deffixequiv regular-expression-repeat-exactly
+    :hints (("Goal"
+             :induct (regular-expression-repeat-exactly regex n)
+             :in-theory (enable regular-expression-repeat-exactly nfix)
+             :expand ((regular-expression-repeat-exactly
+                       (regular-expression-fix regex)
+                       n)
+                      (regular-expression-repeat-exactly regex (nfix n))
+                      (regular-expression-repeat-exactly regex 0))))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-repeat-at-least ((regex regular-expression-p)
+                                            (n natp)
+                                            (greedy booleanp))
+  :returns (new-regex regular-expression-p)
+  :parents (regular-expression-repetitions)
+  :short "The regular expression @('X{n,}'), or @('X{n,}?') if lazy:
+          @('X'), a number of times or more in a row."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "For the number 0 it is @('X*'), or @('X*?').
+     For another number it is one fewer @('X') in a row
+     (see @(tsee regular-expression-repeat-exactly))
+     and then @('X+'), or @('X+?')."))
+  (b* ((greedy (and greedy t)))
+    (cond ((zp n) (if greedy
+                      (regular-expression-star regex)
+                    (regular-expression-lazy-star regex)))
+          (t (regular-expression-concat
+              (regular-expression-repeat-exactly regex (- n 1))
+              (regular-expression-plus regex greedy)))))
+  :hooks nil)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-repeat-at-most ((regex regular-expression-p)
+                                           (n natp)
+                                           (greedy booleanp))
+  :returns (new-regex regular-expression-p
+                      :hints
+                      (("Goal"
+                        :induct
+                        (regular-expression-repeat-at-most regex n greedy)
+                        :in-theory
+                        (enable regular-expression-repeat-at-most))))
+  :parents (regular-expression-repetitions)
+  :short "The regular expression @('X{0,n}'), or @('X{0,n}?') if lazy:
+          @('X'), at most a number of times in a row."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "It is made of optional parts, one inside the other:
+     for the number 3 it is @('(X(X(X)?)?)?'),
+     and with @('??') in place of each @('?') if lazy.
+     For the number 0 it is the empty regular expression."))
+  (b* (((when (zp n)) (regular-expression-empty))
+       (more (regular-expression-concat
+              regex
+              (regular-expression-repeat-at-most regex (- n 1) greedy))))
+    (if greedy
+        (regular-expression-optional more)
+      (regular-expression-lazy-optional more)))
+  :verify-guards :after-returns
+  :hooks nil)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-repeat-between ((regex regular-expression-p)
+                                           (min natp)
+                                           (max natp)
+                                           (greedy booleanp))
+  :guard (<= min max)
+  :returns (new-regex regular-expression-p)
+  :parents (regular-expression-repetitions)
+  :short "The regular expression @('X{min,max}'),
+          or @('X{min,max}?') if lazy:
+          @('X'), between two numbers of times in a row."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "It is the first number of @('X') in a row
+     (see @(tsee regular-expression-repeat-exactly))
+     and then at most as many more as the difference of the two numbers
+     (see @(tsee regular-expression-repeat-at-most))."))
+  (regular-expression-concat
+   (regular-expression-repeat-exactly regex min)
+   (regular-expression-repeat-at-most regex
+                                      (nfix (- (nfix max) (nfix min)))
+                                      greedy))
+  :guard-hints (("Goal" :in-theory (enable nfix)))
+  :hooks nil)
+
+;;;;;;;;;;;;;;;;;;;;
+
+; A lazy repetition and the greedy one match the same stretches.
+
+(local
+ (defthm-regular-expression-match-p-flag
+   (defthm regular-expression-match-p-of-plus-with-other-kind
+     (implies (and (regular-expression-case regex :plus)
+                   (natp start)
+                   (natp end))
+              (equal (regular-expression-match-p regex cps start end ver)
+                     (regular-expression-match-p
+                      (regular-expression-plus
+                       (regular-expression-plus->sub regex)
+                       greedy)
+                      cps start end ver)))
+     :rule-classes nil
+     :flag regular-expression-match-p)
+   (defthm regular-expression-match-concat-p-of-plus-with-other-kind
+     t
+     :rule-classes nil
+     :flag regular-expression-match-concat-p)
+   (defthm regular-expression-match-plus-p-of-plus-with-other-kind
+     (implies (and (regular-expression-case regex :plus)
+                   (natp start)
+                   (natp mid)
+                   (natp end))
+              (equal (regular-expression-match-plus-p regex cps start mid end
+                                                      ver)
+                     (regular-expression-match-plus-p
+                      (regular-expression-plus
+                       (regular-expression-plus->sub regex)
+                       greedy)
+                      cps start mid end ver)))
+     :rule-classes nil
+     :flag regular-expression-match-plus-p)
+   :hints (("Goal"
+            :in-theory (enable nfix)
+            :expand ((regular-expression-match-p regex
+                      cps start end ver)
+                     (regular-expression-match-p regex
+                      cps end end ver)
+                     (regular-expression-match-p regex
+                      cps start start ver)
+                     (regular-expression-match-p
+                      (regular-expression-plus
+                       (regular-expression-plus->sub regex)
+                       greedy)
+                      cps end end ver)
+                     (regular-expression-match-p
+                      (regular-expression-plus
+                       (regular-expression-plus->sub regex)
+                       greedy)
+                      cps start start ver)
+                     (regular-expression-match-plus-p
+                      regex
+                      cps start mid end ver)
+                     (regular-expression-match-plus-p
+                      regex
+                      cps start start end ver)
+                     (regular-expression-match-plus-p
+                      regex
+                      cps mid mid end ver)
+                     (regular-expression-match-plus-p
+                      regex
+                      cps start end end ver)
+                     (regular-expression-match-plus-p
+                      regex
+                      cps end end end ver)
+                     (regular-expression-match-p
+                      (regular-expression-plus
+                       (regular-expression-plus->sub regex)
+                       greedy)
+                      cps start end ver)
+                     (regular-expression-match-plus-p
+                      (regular-expression-plus
+                       (regular-expression-plus->sub regex)
+                       greedy)
+                      cps start mid end ver)
+                     (regular-expression-match-plus-p
+                      (regular-expression-plus
+                       (regular-expression-plus->sub regex)
+                       greedy)
+                      cps start start end ver)
+                     (regular-expression-match-plus-p
+                      (regular-expression-plus
+                       (regular-expression-plus->sub regex)
+                       greedy)
+                      cps mid mid end ver)
+                     (regular-expression-match-plus-p
+                      (regular-expression-plus
+                       (regular-expression-plus->sub regex)
+                       greedy)
+                      cps start end end ver)
+                     (regular-expression-match-plus-p
+                      (regular-expression-plus
+                       (regular-expression-plus->sub regex)
+                       greedy)
+                      cps end end end ver))))))
+
+(defsection regular-expression-lazy-repetition-theorems
+  :parents (regular-expression-repetitions)
+  :short "A lazy repetition matches the stretches
+          that the greedy one matches."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The two differ in the order of
+     @(tsee regular-expression-match-ends) only.
+     The first theorem is for @('X+?') and @('X+'),
+     the second for @('X*?') and @('X*'),
+     and the third for @('X??') and @('X?').
+     They follow from the theorem that a choice matches
+     what one of its two alternatives matches."))
+
+  (defrule regular-expression-match-p-of-regular-expression-alt
+    (equal (regular-expression-match-p (regular-expression-alt left right)
+                                       cps start end ver)
+           (or (regular-expression-match-p left cps start end ver)
+               (regular-expression-match-p right cps start end ver)))
+    :expand ((regular-expression-match-p (regular-expression-alt left right)
+                                         cps start end ver))
+    :use ((:instance bounds-when-regular-expression-match-p (regex left))
+          (:instance bounds-when-regular-expression-match-p (regex right))))
+
+  (defrule regular-expression-match-p-of-lazy-regular-expression-plus
+    (equal (regular-expression-match-p (regular-expression-plus sub nil)
+                                       cps start end ver)
+           (regular-expression-match-p (regular-expression-plus sub t)
+                                       cps start end ver))
+    :use (:instance regular-expression-match-p-of-plus-with-other-kind
+                    (regex (regular-expression-plus sub nil))
+                    (greedy t)
+                    (start (nfix start))
+                    (end (nfix end))))
+
+  (defrule regular-expression-match-p-of-regular-expression-lazy-star
+    (equal (regular-expression-match-p (regular-expression-lazy-star regex)
+                                       cps start end ver)
+           (regular-expression-match-p (regular-expression-star regex)
+                                       cps start end ver))
+    :enable (regular-expression-lazy-star regular-expression-star))
+
+  (defrule regular-expression-match-p-of-regular-expression-lazy-optional
+    (equal (regular-expression-match-p
+            (regular-expression-lazy-optional regex)
+            cps start end ver)
+           (regular-expression-match-p (regular-expression-optional regex)
+                                       cps start end ver))
+    :enable (regular-expression-lazy-optional regular-expression-optional)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-nullable-p ((regex regular-expression-p))
+  :returns (yes/no booleanp)
+  :short "Check if a regular expression can match an empty stretch,
+          as far as its form says."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A character class cannot.
+     The empty regular expression, the start and the end of the text
+     and the tests of the code points around a position can.
+     A concatenation can if both its parts can,
+     a choice if one of its alternatives can,
+     and a repetition if what it repeats can.
+     A regular expression for which this is false
+     matches no empty stretch:
+     see the theorem
+     @('not-regular-expression-match-p-of-empty-stretch-when-not-nullable').
+     One for which it is true may match none either,
+     for example the start of the text followed by a test."))
+  (regular-expression-case
+   regex
+   :empty t
+   :class nil
+   :concat (and (regular-expression-nullable-p regex.left)
+                (regular-expression-nullable-p regex.right))
+   :alt (or (regular-expression-nullable-p regex.left)
+            (regular-expression-nullable-p regex.right))
+   :plus (regular-expression-nullable-p regex.sub)
+   :start-of-text t
+   :end-of-text t
+   :preceded-by t
+   :followed-by t)
+  :measure (regular-expression-count regex)
+  :hints (("Goal" :in-theory (enable o-p o-finp o<)))
+  :hooks (:fix))
+
+(local
+ (defthm-regular-expression-match-p-flag
+   (defthm regular-expression-match-p-when-not-nullable-lemma
+     (implies (and (not (regular-expression-nullable-p regex))
+                   (regular-expression-match-p regex cps start end ver)
+                   (natp start)
+                   (natp end))
+              (< start end))
+     :rule-classes nil
+     :flag regular-expression-match-p)
+   (defthm regular-expression-match-concat-p-when-not-nullable-lemma
+     (implies (and (not (regular-expression-nullable-p regex))
+                   (regular-expression-match-concat-p regex cps start mid end
+                                                      ver)
+                   (natp start)
+                   (natp mid)
+                   (natp end))
+              (< start end))
+     :rule-classes nil
+     :flag regular-expression-match-concat-p)
+   (defthm regular-expression-match-plus-p-when-not-nullable-lemma
+     (implies (and (not (regular-expression-nullable-p regex))
+                   (regular-expression-match-plus-p regex cps start mid end
+                                                    ver)
+                   (natp start)
+                   (natp mid)
+                   (natp end))
+              (< start end))
+     :rule-classes nil
+     :flag regular-expression-match-plus-p)
+   :hints (("Goal"
+            :in-theory (enable nfix)
+            :expand ((regular-expression-nullable-p regex)
+                     (regular-expression-match-p regex cps start end ver)
+                     (regular-expression-match-p regex cps start start ver)
+                     (regular-expression-match-p regex cps end end ver)
+                     (regular-expression-match-concat-p regex cps start mid end
+                                                        ver)
+                     (regular-expression-match-concat-p regex cps start start
+                                                        end ver)
+                     (regular-expression-match-concat-p regex cps mid mid end
+                                                        ver)
+                     (regular-expression-match-concat-p regex cps start end end
+                                                        ver)
+                     (regular-expression-match-concat-p regex cps end end end
+                                                        ver)
+                     (regular-expression-match-plus-p regex cps start mid end
+                                                        ver)
+                     (regular-expression-match-plus-p regex cps start start end
+                                                        ver)
+                     (regular-expression-match-plus-p regex cps mid mid end
+                                                        ver)
+                     (regular-expression-match-plus-p regex cps start end end
+                                                        ver)
+                     (regular-expression-match-plus-p regex cps end end end
+                                                        ver))))))
+
+(defrule not-regular-expression-match-p-of-empty-stretch-when-not-nullable
+  :parents (regular-expression-nullable-p)
+  :short "A regular expression that cannot match an empty stretch,
+          as far as its form says, matches none."
+  (implies (not (regular-expression-nullable-p regex))
+           (not (regular-expression-match-p regex cps start start ver)))
+  :use (:instance regular-expression-match-p-when-not-nullable-lemma
+                  (start (nfix start))
+                  (end (nfix start))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-repetitions-nonempty-p
+  ((regex regular-expression-p))
+  :returns (yes/no booleanp)
+  :short "Check that no repetition of a regular expression
+          repeats a part that can match an empty stretch,
+          as far as the form of the part says."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See @(tsee regular-expression-nullable-p).
+     In a regular expression of this form,
+     what a repetition repeats matches no empty stretch,
+     so the two rules of @(tsee regular-expression-match-ends)
+     for such matches are never used.
+     Those rules are where this library and an implementation
+     were found to differ:
+     see @(see unicode-coverage), under the programming languages."))
+  (regular-expression-case
+   regex
+   :empty t
+   :class t
+   :concat (and (regular-expression-repetitions-nonempty-p regex.left)
+                (regular-expression-repetitions-nonempty-p regex.right))
+   :alt (and (regular-expression-repetitions-nonempty-p regex.left)
+             (regular-expression-repetitions-nonempty-p regex.right))
+   :plus (and (not (regular-expression-nullable-p regex.sub))
+              (regular-expression-repetitions-nonempty-p regex.sub))
+   :start-of-text t
+   :end-of-text t
+   :preceded-by t
+   :followed-by t)
+  :measure (regular-expression-count regex)
+  :hints (("Goal" :in-theory (enable o-p o-finp o<)))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;

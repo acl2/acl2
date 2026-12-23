@@ -31,11 +31,14 @@
 //! values and not bytes.  The pattern is written from the same tree, so
 //! the comparison also checks how this program writes each form.
 //!
-//! The patterns have no lazy repetition, no counted repetition and no
-//! group that captures; and inside (?i:...) they have no (?-u:...),
-//! where the crate matches without regard to case among the ASCII
-//! characters only.  The program says, on the standard error, how
-//! many patterns the crate rejected; such patterns are not in the output.
+//! The patterns have greedy and lazy repetitions, with and without
+//! numbers; a repetition with numbers has at most three repetitions and
+//! is inside at most one other, to bound the work of the comparison.
+//! The patterns have no group that captures; and inside (?i:...) they
+//! have no (?-u:...), where the crate matches without regard to case
+//! among the ASCII characters only.  The program says, on the standard
+//! error, how many patterns the crate rejected; such patterns are not in
+//! the output.
 
 use regex::Regex;
 use std::env;
@@ -147,6 +150,10 @@ enum Re {
     Star(Box<Re>),
     Plus(Box<Re>),
     Opt(Box<Re>),
+    LazyStar(Box<Re>),
+    LazyPlus(Box<Re>),
+    LazyOpt(Box<Re>),
+    Rep(Box<Re>, u32, Option<u32>, bool),
     Ci(Box<Re>),
 }
 
@@ -197,8 +204,8 @@ fn random_class(rng: &mut Rng, depth: usize) -> Class {
     }
 }
 
-fn random_regex(rng: &mut Rng, depth: usize, ci: bool) -> Re {
-    let kinds = if depth == 0 { 9 } else { 18 };
+fn random_regex(rng: &mut Rng, depth: usize, ci: bool, reps: usize) -> Re {
+    let kinds = if depth == 0 { 9 } else { 24 };
     match rng.below(kinds) {
         0 | 1 | 2 | 3 => Re::Lit(ALPHABET[rng.below(ALPHABET.len())]),
         4 | 5 => Re::Class(random_class(rng, 2)),
@@ -224,17 +231,32 @@ fn random_regex(rng: &mut Rng, depth: usize, ci: bool) -> Re {
         }
         8 => Re::Empty,
         9 | 10 | 11 => Re::Cat(
-            Box::new(random_regex(rng, depth - 1, ci)),
-            Box::new(random_regex(rng, depth - 1, ci)),
+            Box::new(random_regex(rng, depth - 1, ci, reps)),
+            Box::new(random_regex(rng, depth - 1, ci, reps)),
         ),
         12 | 13 => Re::Alt(
-            Box::new(random_regex(rng, depth - 1, ci)),
-            Box::new(random_regex(rng, depth - 1, ci)),
+            Box::new(random_regex(rng, depth - 1, ci, reps)),
+            Box::new(random_regex(rng, depth - 1, ci, reps)),
         ),
-        14 => Re::Star(Box::new(random_regex(rng, depth - 1, ci))),
-        15 => Re::Plus(Box::new(random_regex(rng, depth - 1, ci))),
-        16 => Re::Opt(Box::new(random_regex(rng, depth - 1, ci))),
-        _ => Re::Ci(Box::new(random_regex(rng, depth - 1, true))),
+        14 => Re::Star(Box::new(random_regex(rng, depth - 1, ci, reps))),
+        15 => Re::Plus(Box::new(random_regex(rng, depth - 1, ci, reps))),
+        16 => Re::Opt(Box::new(random_regex(rng, depth - 1, ci, reps))),
+        17 => Re::LazyStar(Box::new(random_regex(rng, depth - 1, ci, reps))),
+        18 => Re::LazyPlus(Box::new(random_regex(rng, depth - 1, ci, reps))),
+        19 => Re::LazyOpt(Box::new(random_regex(rng, depth - 1, ci, reps))),
+        20 | 21 | 22 if reps > 0 => {
+            let min = rng.below(3) as u32;
+            let max = match rng.below(3) {
+                0 => Some(min),
+                1 => None,
+                _ => Some((min + 1 + rng.below(2) as u32).min(3)),
+            };
+            let greedy = rng.below(2) == 0;
+            let sub = random_regex(rng, depth - 1, ci, reps - 1);
+            Re::Rep(Box::new(sub), min, max, greedy)
+        }
+        20 | 21 | 22 => Re::Lit(ALPHABET[rng.below(ALPHABET.len())]),
+        _ => Re::Ci(Box::new(random_regex(rng, depth - 1, true, reps))),
     }
 }
 
@@ -286,6 +308,18 @@ fn pattern_of_regex(re: &Re) -> String {
         Re::Star(a) => format!("(?:{})*", pattern_of_regex(a)),
         Re::Plus(a) => format!("(?:{})+", pattern_of_regex(a)),
         Re::Opt(a) => format!("(?:{})?", pattern_of_regex(a)),
+        Re::LazyStar(a) => format!("(?:{})*?", pattern_of_regex(a)),
+        Re::LazyPlus(a) => format!("(?:{})+?", pattern_of_regex(a)),
+        Re::LazyOpt(a) => format!("(?:{})??", pattern_of_regex(a)),
+        Re::Rep(a, min, max, greedy) => {
+            let numbers = match max {
+                Some(max) if max == min => format!("{{{min}}}"),
+                Some(max) => format!("{{{min},{max}}}"),
+                None => format!("{{{min},}}"),
+            };
+            let lazy = if *greedy { "" } else { "?" };
+            format!("(?:{}){numbers}{lazy}", pattern_of_regex(a))
+        }
         Re::Ci(a) => format!("(?i:{})", pattern_of_regex(a)),
     }
 }
@@ -346,6 +380,17 @@ fn tree_of_regex(re: &Re) -> String {
         Re::Star(a) => format!("(:star {})", tree_of_regex(a)),
         Re::Plus(a) => format!("(:plus {})", tree_of_regex(a)),
         Re::Opt(a) => format!("(:opt {})", tree_of_regex(a)),
+        Re::LazyStar(a) => format!("(:lstar {})", tree_of_regex(a)),
+        Re::LazyPlus(a) => format!("(:lplus {})", tree_of_regex(a)),
+        Re::LazyOpt(a) => format!("(:lopt {})", tree_of_regex(a)),
+        Re::Rep(a, min, max, greedy) => {
+            let max = match max {
+                Some(max) => max.to_string(),
+                None => String::from("nil"),
+            };
+            let greedy = if *greedy { "t" } else { "nil" };
+            format!("(:rep {} {min} {max} {greedy})", tree_of_regex(a))
+        }
         Re::Ci(a) => format!("(:ci {})", tree_of_regex(a)),
     }
 }
@@ -382,7 +427,7 @@ fn main() {
     let mut number = 0;
     while number < count {
         let depth = 1 + rng.below(4);
-        let re = random_regex(&mut rng, depth, false);
+        let re = random_regex(&mut rng, depth, false, 2);
         let pattern = pattern_of_regex(&re);
         let compiled = match Regex::new(&pattern) {
             Ok(compiled) => compiled,

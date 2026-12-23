@@ -180,7 +180,8 @@
          (regular-expression-case-insensitive regex.left)
          (regular-expression-case-insensitive regex.right))
    :plus (regular-expression-plus
-          (regular-expression-case-insensitive regex.sub))
+          (regular-expression-case-insensitive regex.sub)
+          regex.greedy)
    :start-of-text (regular-expression-start-of-text)
    :end-of-text (regular-expression-end-of-text)
    :preceded-by (regular-expression-preceded-by

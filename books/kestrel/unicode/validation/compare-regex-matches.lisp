@@ -135,6 +135,10 @@
 ;   (:wbsh) (:wbeh)   not after one of \w, and not before one of \w
 ;   (:awb)            a boundary of the class (?-u:\w)
 ;   (:cat r s) (:alt r s) (:star r) (:plus r) (:opt r)
+;   (:lstar r) (:lplus r) (:lopt r)
+;                     the lazy r*?, r+? and r??
+;   (:rep r n m g)    r{n,m}, or r{n,} if m is nil, or r{n} if m is n;
+;                     lazy, with one more ?, if g is nil
 ;   (:ci r)           r without regard to case
 
 (defun compare-regex-matches-regex (tree)
@@ -187,9 +191,24 @@
       (:star (regular-expression-star
               (compare-regex-matches-regex (second tree))))
       (:plus (regular-expression-plus
-              (compare-regex-matches-regex (second tree))))
+              (compare-regex-matches-regex (second tree))
+              t))
       (:opt (regular-expression-optional
              (compare-regex-matches-regex (second tree))))
+      (:lstar (regular-expression-lazy-star
+               (compare-regex-matches-regex (second tree))))
+      (:lplus (regular-expression-plus
+               (compare-regex-matches-regex (second tree))
+               nil))
+      (:lopt (regular-expression-lazy-optional
+              (compare-regex-matches-regex (second tree))))
+      (:rep (b* ((sub (compare-regex-matches-regex (second tree)))
+                 (min (third tree))
+                 (max (fourth tree))
+                 (greedy (fifth tree)))
+              (if max
+                  (regular-expression-repeat-between sub min max greedy)
+                (regular-expression-repeat-at-least sub min greedy))))
       (:ci (regular-expression-case-insensitive
             (compare-regex-matches-regex (second tree))))
       (t (er hard? 'compare-regex-matches "Unknown form ~x0." tree)))))
@@ -212,8 +231,16 @@
        (compare-regex-matches-texts number tree regex (cdr cases) ver
                                     (if same shown (+ 1 shown))))))
 
-(defun compare-regex-matches-objects (objects ver patterns texts differ)
-  (b* (((when (endp objects)) (mv patterns texts differ))
+; The numbers are counted apart for the regular expressions
+; in which no repetition repeats a part that can match an empty stretch
+; (the function regular-expression-repetitions-nonempty-p),
+; and for the others, where the order of the matches of a repetition
+; depends on rules about its empty matches.
+; COUNTS is a list of six numbers: for the first kind and then for the
+; second, the regular expressions, the texts, and the texts that differ.
+
+(defun compare-regex-matches-objects (objects ver counts)
+  (b* (((when (endp objects)) counts)
        (object (car objects))
        (number (first object))
        (tree (second object))
@@ -221,14 +248,24 @@
        (regex (compare-regex-matches-regex tree))
        ((unless (and (regular-expression-p regex)
                      (code-point-list-listp (strip-cars cases))))
-        (prog2$ (er hard? 'compare-regex-matches "Malformed: ~x0." object)
-                (mv patterns texts differ)))
-       (n (compare-regex-matches-texts number tree regex cases ver differ)))
-    (compare-regex-matches-objects (cdr objects)
-                                   ver
-                                   (+ 1 patterns)
-                                   (+ (len cases) texts)
-                                   (+ n differ))))
+        (er hard? 'compare-regex-matches "Malformed: ~x0." object))
+       (shown (+ (third counts) (sixth counts)))
+       (n (compare-regex-matches-texts number tree regex cases ver shown))
+       (counts
+        (if (regular-expression-repetitions-nonempty-p regex)
+            (list (+ 1 (first counts))
+                  (+ (len cases) (second counts))
+                  (+ n (third counts))
+                  (fourth counts)
+                  (fifth counts)
+                  (sixth counts))
+          (list (first counts)
+                (second counts)
+                (third counts)
+                (+ 1 (fourth counts))
+                (+ (len cases) (fifth counts))
+                (+ n (sixth counts))))))
+    (compare-regex-matches-objects (cdr objects) ver counts)))
 
 ; Compare the regular expressions of a file.  For example:
 ;   (compare-regex-matches (version-v16.0.0) "/tmp/regex-matches.lsp" state)
@@ -240,9 +277,13 @@
        ((unless (consp objects))
         (prog2$ (er hard? 'compare-regex-matches "Cannot read ~x0." filename)
                 state))
-       ((mv patterns texts differ)
-        (compare-regex-matches-objects objects ver 0 0 0)))
-    (prog2$ (cw "~x0 regular expressions, ~x1 texts: ~
-                 the first match is the same on ~x2 and differs on ~x3.~%"
-                patterns texts (- texts differ) differ)
+       (counts (compare-regex-matches-objects objects ver '(0 0 0 0 0 0))))
+    (prog2$ (cw "No repetition of a part that can match an empty stretch: ~
+                 ~x0 regular expressions, ~x1 texts, ~
+                 the first match differs on ~x2.~%~
+                 The others: ~
+                 ~x3 regular expressions, ~x4 texts, ~
+                 the first match differs on ~x5.~%"
+                (first counts) (second counts) (third counts)
+                (fourth counts) (fifth counts) (sixth counts))
             state)))

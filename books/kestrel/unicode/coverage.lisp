@@ -2234,7 +2234,16 @@
       is that of @(tsee regular-expression-search),
       on the random regular expressions of the comparison
       that the file @('README.md') describes,
-      which have no lazy repetition and no group that captures;
+      which have no group that captures,
+      when no repetition repeats a part
+      that can match the empty stretch
+      (see @(tsee regular-expression-repetitions-nonempty-p)).
+      For the other regular expressions the two agree
+      on most of the texts of the comparison and not on all:
+      in the text @('ab'), the crate finds the match from 0 to 1
+      of @('(?:a*b??)+'), and this library the one from 0 to 2.
+      Its repetitions, greedy and lazy, with and without numbers,
+      are those of @(see regular-expression-repetitions);
       and the crate @('cesu8') converts to and from CESU-8,
       which is here (see @(see cesu-8)),
       without the variant of the Java language
