@@ -179,7 +179,7 @@
                                         ver))))
 
 ; The order of the ends: the first alternative first,
-; and more repetitions before fewer.
+; and one more repetition before none.
 ; So a|ab finds the match from 0 to 1 in ab, and ab|a the one from 0 to 2.
 
 (assert-in-all-versions
@@ -212,15 +212,55 @@
             (regular-expression-search (regular-expression-alt ab a) text ver)
           (and found (equal start 0) (equal end 2))))))
 
-; A repetition of a regular expression that matches the empty stretch.
+; A repetition of a regular expression that matches the empty stretch:
+; an empty match of what is repeated ends the repetition if it is the first,
+; and is passed over if it is a later one.
+; So (a|)* prefers the longest match and (|a)* the empty one.
 
 (assert-in-all-versions
- (equal (regular-expression-match-ends
-         (regular-expression-star
-          (regular-expression-optional (regular-expression-literal '(#x61))))
-         '(#x61 #x61)
-         0 ver)
-        '(2 1 0)))
+ (b* ((a (regular-expression-literal '(#x61)))
+      (a-or-empty (regular-expression-alt a (regular-expression-empty)))
+      (empty-or-a (regular-expression-alt (regular-expression-empty) a)))
+   (and (equal (regular-expression-match-ends
+                (regular-expression-star a-or-empty)
+                '(#x61 #x61)
+                0 ver)
+               '(2 1 0 0))
+        (equal (regular-expression-match-ends
+                (regular-expression-star empty-or-a)
+                '(#x61)
+                0 ver)
+               '(0 1 0))
+        (mv-let (found start end)
+            (regular-expression-search (regular-expression-star empty-or-a)
+                                       '(#x61)
+                                       ver)
+          (and found (equal start 0) (equal end 0)))
+        (mv-let (found start end)
+            (regular-expression-search (regular-expression-plus empty-or-a)
+                                       '(#x61)
+                                       ver)
+          (and found (equal start 0) (equal end 0))))))
+
+; X+ and X X* do not have the same order.
+; Here X is the choice between the empty stretch after the letter a
+; and the letter a, and the text is aa.
+; In X+ the empty stretch at 1 is a later match of X, which is passed over,
+; so the first end is 2; in X X* it is the first match of X in X*,
+; which ends the repetition, so the first end is 1.
+
+(assert-in-all-versions
+ (b* ((a (character-class-of-code-point #x61))
+      (x (regular-expression-alt (regular-expression-preceded-by a)
+                                 (regular-expression-class a)))
+      (text '(#x61 #x61)))
+   (and (equal (regular-expression-match-ends (regular-expression-plus x)
+                                              text 0 ver)
+               '(2 1))
+        (equal (regular-expression-match-ends
+                (regular-expression-concat x (regular-expression-star x))
+                text 0 ver)
+               '(1 2 1)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

@@ -37,7 +37,8 @@
      by matching another regular expression in the usual way:
      @(tsee regular-expression-case-insensitive) puts,
      in place of each list of ranges and of each property
-     of each character class, its closure under case.
+     of each character class, compatibility properties included,
+     its closure under case.
      So a class that lists the letter k
      has the code points U+006B, U+004B and U+212A KELVIN SIGN,
      and the complement of that class has none of the three:
@@ -69,7 +70,8 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "Each list of ranges and each property of the class
+    "Each list of ranges, each property
+     and each compatibility property of the class
      is put under a closure under case;
      the operations on the classes stay.
      A closure that is already in the class stays as it is."))
@@ -78,6 +80,7 @@
    :range-list (character-class-case-closure class)
    :property (character-class-case-closure class)
    :property-value (character-class-case-closure class)
+   :compatibility (character-class-case-closure class)
    :complement (character-class-complement
                 (character-class-case-insensitive class.class))
    :union (character-class-union
@@ -118,6 +121,7 @@
    :range-list nil
    :property nil
    :property-value nil
+   :compatibility nil
    :complement (character-class-case-closed-p class.class)
    :union (and (character-class-case-closed-p class.left)
                (character-class-case-closed-p class.right))
@@ -175,7 +179,7 @@
    :alt (regular-expression-alt
          (regular-expression-case-insensitive regex.left)
          (regular-expression-case-insensitive regex.right))
-   :star (regular-expression-star
+   :plus (regular-expression-plus
           (regular-expression-case-insensitive regex.sub))
    :start-of-text (regular-expression-start-of-text)
    :end-of-text (regular-expression-end-of-text)
@@ -212,7 +216,7 @@
                 (regular-expression-case-closed-p regex.right))
    :alt (and (regular-expression-case-closed-p regex.left)
              (regular-expression-case-closed-p regex.right))
-   :star (regular-expression-case-closed-p regex.sub)
+   :plus (regular-expression-case-closed-p regex.sub)
    :start-of-text t
    :end-of-text t
    :preceded-by (character-class-case-closed-p regex.class)
@@ -283,19 +287,19 @@
                                                        end ver)))
     :rule-classes nil
     :flag regular-expression-match-concat-p)
-  (defthm regular-expression-match-star-p-when-case-closed-lemma
+  (defthm regular-expression-match-plus-p-when-case-closed-lemma
     (implies (and (regular-expression-case-closed-p regex)
                   (simple-loose-match-p cps cps2 ver)
                   (natp start)
                   (natp mid)
                   (natp end)
-                  (regular-expression-case regex :star))
-             (equal (regular-expression-match-star-p regex cps start mid end
+                  (regular-expression-case regex :plus))
+             (equal (regular-expression-match-plus-p regex cps start mid end
                                                      ver)
-                    (regular-expression-match-star-p regex cps2 start mid end
+                    (regular-expression-match-plus-p regex cps2 start mid end
                                                      ver)))
     :rule-classes nil
-    :flag regular-expression-match-star-p)
+    :flag regular-expression-match-plus-p)
   :hints (("Goal"
            :in-theory (e/d (len-when-simple-loose-match-p nfix)
                            (simple-loose-match-p-symmetric))
@@ -306,9 +310,9 @@
                                                        ver)
                     (regular-expression-match-concat-p regex cps2 start mid
                                                        end ver)
-                    (regular-expression-match-star-p regex cps start mid end
+                    (regular-expression-match-plus-p regex cps start mid end
                                                      ver)
-                    (regular-expression-match-star-p regex cps2 start mid end
+                    (regular-expression-match-plus-p regex cps2 start mid end
                                                      ver)
                     (regular-expression-match-p regex cps start start
                                                 ver)
@@ -334,9 +338,21 @@
                                                        ver)
                     (regular-expression-match-concat-p regex cps2 start end
                                                        end ver)
-                    (regular-expression-match-star-p regex cps start end end
+                    (regular-expression-match-plus-p regex cps start end end
                                                      ver)
-                    (regular-expression-match-star-p regex cps2 start end end
+                    (regular-expression-match-plus-p regex cps2 start end end
+                                                     ver)
+                    (regular-expression-match-plus-p regex cps mid mid end
+                                                     ver)
+                    (regular-expression-match-plus-p regex cps2 mid mid end
+                                                     ver)
+                    (regular-expression-match-plus-p regex cps start start
+                                                     end ver)
+                    (regular-expression-match-plus-p regex cps2 start start
+                                                     end ver)
+                    (regular-expression-match-plus-p regex cps end end end
+                                                     ver)
+                    (regular-expression-match-plus-p regex cps2 end end end
                                                      ver)))))
 
 ;;;;;;;;;;;;;;;;;;;;

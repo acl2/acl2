@@ -68,7 +68,10 @@
    (xdoc::p
     "The abstract syntax has no groups whose matches are kept,
      no references to them,
-     and one kind of repetition, which prefers more repetitions.")
+     and one kind of repetition, which prefers more repetitions;
+     @('X*') is the choice between @('X+')
+     and the empty regular expression
+     (see @(tsee regular-expression-star)).")
    (xdoc::p
     "The regular expressions of the grapheme clusters
      (see @(see grapheme-cluster-regular-expressions))
@@ -97,7 +100,7 @@
          which matches one code point of the class.
          A concatenation @('X Y') (@(':concat')),
          a choice @('X | Y') between two alternatives (@(':alt')),
-         and a repetition @('X*') (@(':star')).
+         and a repetition @('X+'), one or more times (@(':plus')).
          The start of the text (@(':start-of-text'))
          and the end of the text (@(':end-of-text')),
          which match the empty stretch at that position only.
@@ -111,7 +114,7 @@
       (:class ((class character-class)))
       (:concat ((left regular-expression) (right regular-expression)))
       (:alt ((left regular-expression) (right regular-expression)))
-      (:star ((sub regular-expression)))
+      (:plus ((sub regular-expression)))
       (:start-of-text ())
       (:end-of-text ())
       (:preceded-by ((class character-class)))
@@ -158,9 +161,9 @@
      if @('X') matches a first part of it and @('Y') the rest;
      either part may be empty.
      @('X | Y') matches what @('X') matches and what @('Y') matches.
-     @('X*') matches each empty stretch,
+     @('X+') matches what @('X') matches,
      and a stretch of which @('X') matches a first part that is not empty
-     and @('X*') matches the rest.
+     and @('X+') matches the rest.
      The start of the text matches the empty stretch at the position 0,
      and the end of the text the one at the length of the text.
      A test of the code point before a position
@@ -196,9 +199,7 @@
                                                   ver)
        :alt (or (regular-expression-match-p regex.left cps start end ver)
                 (regular-expression-match-p regex.right cps start end ver))
-       :star (or (equal start end)
-                 (regular-expression-match-star-p regex cps start (+ 1 start)
-                                                  end ver))
+       :plus (regular-expression-match-plus-p regex cps start start end ver)
        :start-of-text (and (equal start end)
                            (equal start 0))
        :end-of-text (and (equal start end)
@@ -256,32 +257,35 @@
                     0
                     (nfix (- (nfix end) (nfix mid))))))
 
-  (define regular-expression-match-star-p ((regex regular-expression-p)
+  (define regular-expression-match-plus-p ((regex regular-expression-p)
                                            (cps code-point-listp)
                                            (start natp)
                                            (mid natp)
                                            (end natp)
                                            (ver versionp))
-    :guard (regular-expression-case regex :star)
+    :guard (regular-expression-case regex :plus)
     :returns (yes/no booleanp)
     :parents nil
-    ;; Check if, for some position from MID to END, which are after START,
-    ;; what the repetition REGEX repeats matches from START to it
+    ;; Check if, for some position from MID to END,
+    ;; what the repetition REGEX repeats matches from START to it,
+    ;; and either it is END, or it is after START
     ;; and REGEX matches from it to END.
     (b* ((start (lnfix start))
          (mid (lnfix mid))
          (end (lnfix end))
-         ((unless (and (regular-expression-case regex :star)
-                       (< start mid)
+         ((unless (and (regular-expression-case regex :plus)
+                       (<= start mid)
                        (<= mid end)
                        (<= end (len cps))))
           nil))
       (or (and (regular-expression-match-p
-                (regular-expression-star->sub regex)
+                (regular-expression-plus->sub regex)
                 cps start mid ver)
-               (regular-expression-match-p regex cps mid end ver))
+               (or (equal mid end)
+                   (and (< start mid)
+                        (regular-expression-match-p regex cps mid end ver))))
           (and (< mid end)
-               (regular-expression-match-star-p regex cps start (+ 1 mid)
+               (regular-expression-match-plus-p regex cps start (+ 1 mid)
                                                 end ver))))
     :measure (acl2::nat-list-measure
               (list (regular-expression-count regex)
@@ -327,18 +331,27 @@
      from @('start') to @('end')
      (see @(tsee regular-expression-match-p)
      and @(see regular-expression-match-theorems)).
-     A position is in the result once for each way
-     in which the regular expression matches the stretch.")
+     A position can be in the result more than once.")
    (xdoc::p
     "The order is that of a matcher that tries
      the first alternative of a choice before the second,
-     and more repetitions before fewer.
+     and one more repetition before none.
      The ends for @('X | Y') are those for @('X'), then those for @('Y').
      The ends for @('X Y') are, for each end for @('X') in order,
      the ends for @('Y') from there, in order.
-     The ends for @('X*') are, for each end for @('X') in order
-     that is after the start, the ends for @('X*') from there, in order,
-     and then the start itself.
+     The ends for @('X+') are, for each end for @('X') in order,
+     that end itself if it is the start,
+     and otherwise the ends of the further repetitions from there
+     and then that end.
+     The further repetitions are matches of @('X')
+     none of which is the empty stretch:
+     a match of @('X') that is the empty stretch ends the repetition
+     if it is the first, and is passed over if it is a later one.
+     For example, @('(|a)+') and @('(|a)*') prefer the empty stretch
+     at the start of a text of the letter a,
+     and @('(a|)+') prefers the longest stretch.
+     See @(see unicode-coverage), under the programming languages,
+     for an implementation that has this order.
      The function @(tsee regex-match-lengths),
      for the regular expressions of the grapheme clusters,
      has the same order."))
@@ -367,13 +380,12 @@
                 ver)
        :alt (append (regular-expression-match-ends regex.left cps start ver)
                     (regular-expression-match-ends regex.right cps start ver))
-       :star (append (regular-expression-star-match-ends-after
-                      (regular-expression-match-ends regex.sub cps start ver)
-                      regex
-                      cps
-                      start
-                      ver)
-                     (list start))
+       :plus (regular-expression-plus-match-ends-after
+              (regular-expression-match-ends regex.sub cps start ver)
+              regex
+              cps
+              start
+              ver)
        :start-of-text (if (equal start 0)
                           (list start)
                         nil)
@@ -397,7 +409,7 @@
     :measure (acl2::nat-list-measure
               (list (regular-expression-count regex)
                     (nfix (- (len cps) (nfix start)))
-                    1
+                    3
                     0)))
 
   (define regular-expression-match-ends-after ((mids nat-listp)
@@ -418,27 +430,89 @@
                     0
                     (len mids))))
 
-  (define regular-expression-star-match-ends-after
+  (define regular-expression-plus-match-ends-after
     ((mids nat-listp)
      (regex regular-expression-p)
      (cps code-point-listp)
      (start natp)
      (ver versionp))
-    :guard (regular-expression-case regex :star)
+    :guard (regular-expression-case regex :plus)
     :returns (ends nat-listp)
     :parents nil
-    ;; The ends of the matches of the repetition REGEX
-    ;; that start at each position in MIDS that is after START, in order.
+    ;; For each position in MIDS, in order: START, if the position is START;
+    ;; and, if the position is after START,
+    ;; the ends of the further repetitions of the repetition REGEX from it.
     (b* (((when (endp mids)) nil)
          (start (lnfix start))
          (mid (lnfix (car mids)))
-         ((unless (and (regular-expression-case regex :star)
+         ((unless (and (regular-expression-case regex :plus)
+                       (<= start mid)
+                       (<= mid (len cps))))
+          (regular-expression-plus-match-ends-after (cdr mids) regex cps start
+                                                    ver))
+         ((when (equal mid start))
+          (cons start
+                (regular-expression-plus-match-ends-after (cdr mids) regex cps
+                                                          start ver))))
+      (append (regular-expression-loop-match-ends regex cps mid ver)
+              (regular-expression-plus-match-ends-after (cdr mids) regex cps
+                                                        start ver)))
+    :measure (acl2::nat-list-measure
+              (list (regular-expression-count regex)
+                    (nfix (- (len cps) (nfix start)))
+                    2
+                    (len mids))))
+
+  (define regular-expression-loop-match-ends ((regex regular-expression-p)
+                                              (cps code-point-listp)
+                                              (start natp)
+                                              (ver versionp))
+    :guard (regular-expression-case regex :plus)
+    :returns (ends nat-listp)
+    :parents nil
+    ;; The ends of the further repetitions of the repetition REGEX
+    ;; from START: zero or more matches of what REGEX repeats,
+    ;; one after the other, none of the empty stretch; and then START.
+    (b* ((start (lnfix start))
+         ((unless (and (regular-expression-case regex :plus)
+                       (<= start (len cps))))
+          nil))
+      (append (regular-expression-loop-match-ends-after
+               (regular-expression-match-ends
+                (regular-expression-plus->sub regex)
+                cps start ver)
+               regex
+               cps
+               start
+               ver)
+              (list start)))
+    :measure (acl2::nat-list-measure
+              (list (regular-expression-count regex)
+                    (nfix (- (len cps) (nfix start)))
+                    1
+                    0)))
+
+  (define regular-expression-loop-match-ends-after
+    ((mids nat-listp)
+     (regex regular-expression-p)
+     (cps code-point-listp)
+     (start natp)
+     (ver versionp))
+    :guard (regular-expression-case regex :plus)
+    :returns (ends nat-listp)
+    :parents nil
+    ;; For each position in MIDS that is after START, in order:
+    ;; the ends of the further repetitions of the repetition REGEX from it.
+    (b* (((when (endp mids)) nil)
+         (start (lnfix start))
+         (mid (lnfix (car mids)))
+         ((unless (and (regular-expression-case regex :plus)
                        (< start mid)
                        (<= mid (len cps))))
-          (regular-expression-star-match-ends-after (cdr mids) regex cps start
+          (regular-expression-loop-match-ends-after (cdr mids) regex cps start
                                                     ver)))
-      (append (regular-expression-match-ends regex cps mid ver)
-              (regular-expression-star-match-ends-after (cdr mids) regex cps
+      (append (regular-expression-loop-match-ends regex cps mid ver)
+              (regular-expression-loop-match-ends-after (cdr mids) regex cps
                                                         start ver)))
     :measure (acl2::nat-list-measure
               (list (regular-expression-count regex)
@@ -551,19 +625,37 @@
                (nat-list-min mids)
                (len cps)))
      :flag regular-expression-match-ends-after)
-   (defthm nat-list-between-p-of-regular-expression-star-match-ends-after
+   (defthm nat-list-between-p-of-regular-expression-plus-match-ends-after
      (implies (and (natp start)
                    (nat-listp mids))
               (nat-list-between-p
-               (regular-expression-star-match-ends-after mids regex cps start
+               (regular-expression-plus-match-ends-after mids regex cps start
                                                          ver)
-               (+ 1 start)
+               start
                (len cps)))
-     :flag regular-expression-star-match-ends-after)
+     :flag regular-expression-plus-match-ends-after)
+   (defthm nat-list-between-p-of-regular-expression-loop-match-ends
+     (implies (natp start)
+              (nat-list-between-p
+               (regular-expression-loop-match-ends regex cps start ver)
+               start
+               (len cps)))
+     :flag regular-expression-loop-match-ends)
+   (defthm nat-list-between-p-of-regular-expression-loop-match-ends-after
+     (implies (and (natp start)
+                   (nat-listp mids))
+              (nat-list-between-p
+               (regular-expression-loop-match-ends-after mids regex cps start
+                                                         ver)
+               start
+               (len cps)))
+     :flag regular-expression-loop-match-ends-after)
    :hints (("Goal"
             :in-theory (enable regular-expression-match-ends
                                regular-expression-match-ends-after
-                               regular-expression-star-match-ends-after
+                               regular-expression-plus-match-ends-after
+                               regular-expression-loop-match-ends
+                               regular-expression-loop-match-ends-after
                                nat-list-between-p
                                nat-list-min
                                min
@@ -571,7 +663,10 @@
                                fix)
             :expand ((regular-expression-match-ends regex cps start ver)
                      (regular-expression-match-ends-after mids regex cps ver)
-                     (regular-expression-star-match-ends-after mids regex cps
+                     (regular-expression-plus-match-ends-after mids regex cps
+                                                               start ver)
+                     (regular-expression-loop-match-ends regex cps start ver)
+                     (regular-expression-loop-match-ends-after mids regex cps
                                                                start ver)))
            (and stable-under-simplificationp
                 '(:cases ((consp (cdr mids))))))))
@@ -637,17 +732,63 @@
                   nil))
   :expand ((regular-expression-match-ends regex cps start ver)))
 
-(defrulel member-equal-of-regular-expression-star-match-ends-after
+(defrulel member-equal-of-regular-expression-plus-match-ends-after
+  (implies (and (natp end)
+                (natp start)
+                (nat-listp mids))
+           (iff (member-equal end
+                              (regular-expression-plus-match-ends-after
+                               mids regex cps start ver))
+                (or (and (equal end start)
+                         (regular-expression-case regex :plus)
+                         (<= start (len cps))
+                         (member-equal start mids)
+                         t)
+                    (member-equal end
+                                  (regular-expression-loop-match-ends-after
+                                   mids regex cps start ver)))))
+  :induct (len mids)
+  :enable (regular-expression-plus-match-ends-after
+           regular-expression-loop-match-ends-after
+           member-equal
+           len
+           nfix))
+
+(defrulel member-equal-of-regular-expression-loop-match-ends
+  (implies (and (natp end)
+                (natp start)
+                (regular-expression-case regex :plus))
+           (iff (member-equal end
+                              (regular-expression-loop-match-ends
+                               regex cps start ver))
+                (or (and (equal end start)
+                         (<= start (len cps)))
+                    (member-equal end
+                                  (regular-expression-match-ends
+                                   regex cps start ver)))))
+  :expand ((regular-expression-loop-match-ends regex cps start ver)
+           (regular-expression-match-ends regex cps start ver))
+  :enable (member-equal nfix))
+
+(defrulel member-equal-of-regular-expression-loop-match-ends-after
   (implies (and (natp end)
                 (natp start)
                 (nat-listp mids)
-                (regular-expression-case regex :star))
+                (regular-expression-case regex :plus))
            (iff (member-equal end
-                              (regular-expression-star-match-ends-after
+                              (regular-expression-loop-match-ends-after
                                mids regex cps start ver))
-                (some-mid-p mids (+ 1 start) regex cps end ver)))
+                (or (and (member-equal end mids)
+                         (< start end)
+                         (<= end (len cps))
+                         t)
+                    (some-mid-p mids (+ 1 start) regex cps end ver))))
   :induct (len mids)
-  :enable (regular-expression-star-match-ends-after some-mid-p len nfix))
+  :enable (regular-expression-loop-match-ends-after
+           some-mid-p
+           member-equal
+           len
+           nfix))
 
 (defrulel some-mid-p-split
   (implies (and (syntaxp (member-eq lo '(mid end)))
@@ -682,6 +823,20 @@
            (not (some-mid-p mids lo regex cps end ver)))
   :induct (len mids)
   :enable (some-mid-p
+           len
+           nfix
+           not-member-equal-of-regular-expression-match-ends-when-outside))
+
+(defrulel not-some-mid-p-when-end-at-most-lo-and-not-member-equal
+  (implies (and (natp end)
+                (natp lo)
+                (nat-listp mids)
+                (<= end lo)
+                (not (member-equal end mids)))
+           (not (some-mid-p mids lo regex cps end ver)))
+  :induct (len mids)
+  :enable (some-mid-p
+           member-equal
            len
            nfix
            not-member-equal-of-regular-expression-match-ends-when-outside))
@@ -756,28 +911,34 @@
                    (regular-expression-match-concat-p regex cps start mid end
                                                       ver)))
      :flag regular-expression-match-concat-p)
-   (defthm some-mid-p-of-star
+   (defthm some-mid-p-of-plus
      (implies (and (natp start)
                    (natp mid)
                    (natp end)
-                   (regular-expression-case regex :star)
-                   (< start mid))
-              (iff (some-mid-p (regular-expression-match-ends
-                                (regular-expression-star->sub regex)
-                                cps start ver)
-                               mid
-                               regex
-                               cps
-                               end
-                               ver)
-                   (regular-expression-match-star-p regex cps start mid end
+                   (regular-expression-case regex :plus)
+                   (<= start mid))
+              (iff (or (and (<= mid end)
+                            (member-equal end
+                                          (regular-expression-match-ends
+                                           (regular-expression-plus->sub regex)
+                                           cps start ver)))
+                       (some-mid-p (regular-expression-match-ends
+                                    (regular-expression-plus->sub regex)
+                                    cps start ver)
+                                   (max mid (+ 1 start))
+                                   regex
+                                   cps
+                                   end
+                                   ver))
+                   (regular-expression-match-plus-p regex cps start mid end
                                                     ver)))
-     :flag regular-expression-match-star-p)
+     :flag regular-expression-match-plus-p)
    :hints (("Goal"
             :in-theory
             (enable
              nfix
              fix
+             max
              member-equal
              not-member-equal-of-regular-expression-match-ends-when-outside)
             :expand ((regular-expression-match-ends regex cps start ver)
@@ -796,9 +957,15 @@
                                                         ver)
                      (regular-expression-match-concat-p regex cps start end end
                                                         ver)
-                     (regular-expression-match-star-p regex cps start mid end
+                     (regular-expression-match-plus-p regex cps start mid end
                                                       ver)
-                     (regular-expression-match-star-p regex cps start end end
+                     (regular-expression-match-plus-p regex cps start end end
+                                                      ver)
+                     (regular-expression-match-plus-p regex cps start start
+                                                      end ver)
+                     (regular-expression-match-plus-p regex cps mid mid end
+                                                      ver)
+                     (regular-expression-match-plus-p regex cps end end end
                                                       ver))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -998,10 +1165,18 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define regular-expression-plus ((regex regular-expression-p))
+(define regular-expression-star ((regex regular-expression-p))
   :returns (new-regex regular-expression-p)
-  :short "The regular expression @('X+'), which is @('X X*')."
-  (regular-expression-concat regex (regular-expression-star regex))
+  :short "The regular expression @('X*'), which is the choice
+          between @('X+') and the empty regular expression."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "So it prefers one or more repetitions to none.
+     See @(tsee regular-expression-match-ends) for the order
+     of the matches of a repetition."))
+  (regular-expression-alt (regular-expression-plus regex)
+                          (regular-expression-empty))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;
@@ -1172,7 +1347,20 @@
      for an engine in which the end of a line is before any newline.
      The position between U+000D and U+000A is neither.
      See @(tsee regular-expression-start-of-line)
-     and @(tsee regular-expression-end-of-line).")))
+     and @(tsee regular-expression-end-of-line).")
+   (xdoc::p
+    "Some engines have fewer line terminators than [UTS #18]:
+     U+000A LINE FEED (LF) alone,
+     or the sequence U+000D U+000A (CRLF) and each of the two alone.
+     Their line boundaries are
+     @(tsee regular-expression-start-of-lf-line),
+     @(tsee regular-expression-end-of-lf-line),
+     @(tsee regular-expression-start-of-crlf-line)
+     and @(tsee regular-expression-end-of-crlf-line).
+     Some also have a pattern for the start of a word
+     and one for its end:
+     see @(tsee regular-expression-class-start)
+     and @(tsee regular-expression-class-end).")))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -1347,6 +1535,126 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(define regular-expression-class-start ((class character-class-p))
+  :returns (regex regular-expression-p)
+  :parents (regular-expression-boundaries)
+  :short "The regular expression that matches the empty stretch
+          at a position where code points of a character class start."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "That is, where the code point at the position is in the class
+     and the code point before it is not in the class or is not there.
+     With the class of the word characters of an engine,
+     this is the start of a word.
+     The two parts of the test are
+     @(tsee regular-expression-not-preceded-by)
+     and the test of the code point at the position."))
+  (regular-expression-concat (regular-expression-not-preceded-by class)
+                             (regular-expression-followed-by class))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-class-end ((class character-class-p))
+  :returns (regex regular-expression-p)
+  :parents (regular-expression-boundaries)
+  :short "The regular expression that matches the empty stretch
+          at a position where code points of a character class end."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "That is, where the code point before the position is in the class
+     and the code point at it is not in the class or is not there.
+     With the class of the word characters of an engine,
+     this is the end of a word.
+     The two parts of the test are
+     the test of the code point before the position
+     and @(tsee regular-expression-not-followed-by)."))
+  (regular-expression-concat (regular-expression-preceded-by class)
+                             (regular-expression-not-followed-by class))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-start-of-lf-line ()
+  :returns (regex regular-expression-p)
+  :parents (regular-expression-boundaries)
+  :short "The regular expression that matches the empty stretch
+          at the start of a line,
+          when only U+000A LINE FEED (LF) ends a line."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "That is, at the start of the text and after U+000A."))
+  (regular-expression-alt
+   (regular-expression-start-of-text)
+   (regular-expression-preceded-by (character-class-of-code-point #x000A))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-end-of-lf-line ()
+  :returns (regex regular-expression-p)
+  :parents (regular-expression-boundaries)
+  :short "The regular expression that matches the empty stretch
+          at the end of a line,
+          when only U+000A LINE FEED (LF) ends a line."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "That is, at the end of the text and before U+000A."))
+  (regular-expression-alt
+   (regular-expression-end-of-text)
+   (regular-expression-followed-by (character-class-of-code-point #x000A))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-start-of-crlf-line ()
+  :returns (regex regular-expression-p)
+  :parents (regular-expression-boundaries)
+  :short "The regular expression that matches the empty stretch
+          at the start of a line, when a line ends with
+          U+000D CARRIAGE RETURN (CR) followed by U+000A LINE FEED (LF),
+          or with one of the two alone."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "That is, at the start of the text, after U+000A,
+     and after U+000D if U+000A does not follow it."))
+  (regular-expression-alt*
+   (regular-expression-start-of-text)
+   (regular-expression-preceded-by (character-class-of-code-point #x000A))
+   (regular-expression-concat
+    (regular-expression-preceded-by
+     (character-class-of-code-point #x000D))
+    (regular-expression-not-followed-by
+     (character-class-of-code-point #x000A)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-end-of-crlf-line ()
+  :returns (regex regular-expression-p)
+  :parents (regular-expression-boundaries)
+  :short "The regular expression that matches the empty stretch
+          at the end of a line, when a line ends with
+          U+000D CARRIAGE RETURN (CR) followed by U+000A LINE FEED (LF),
+          or with one of the two alone."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "That is, at the end of the text, before U+000D,
+     and before U+000A if U+000D does not precede it."))
+  (regular-expression-alt*
+   (regular-expression-end-of-text)
+   (regular-expression-followed-by (character-class-of-code-point #x000D))
+   (regular-expression-concat
+    (regular-expression-followed-by
+     (character-class-of-code-point #x000A))
+    (regular-expression-not-preceded-by
+     (character-class-of-code-point #x000D)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (defrulel code-point-fix-upper-bound
   (<= (code-point-fix x) #x10FFFF)
   :rule-classes :linear
@@ -1382,7 +1690,11 @@
      after a newline character,
      but for the position between U+000D and U+000A;
      the end of a line is the length of the text and each position
-     before a newline character, but for that same position."))
+     before a newline character, but for that same position.
+     The last six theorems are for the start and the end
+     of the code points of a class,
+     and for the lines that end with U+000A only
+     or with U+000D U+000A, U+000D or U+000A."))
 
   (defrule regular-expression-match-p-of-regular-expression-preceded-by
     (equal (regular-expression-match-p (regular-expression-preceded-by class)
@@ -1521,6 +1833,134 @@
              nfix)
     :disable (member-equal-of-regular-expression-match-ends
               (:e regular-expression-end-of-line))
+    :cases ((<= (nfix start) (len cps))))
+
+  (defrule regular-expression-match-p-of-regular-expression-class-start
+    (equal (regular-expression-match-p
+            (regular-expression-class-start class)
+            cps start end ver)
+           (and (equal (nfix start) (nfix end))
+                (not (character-class-before-p class cps start ver))
+                (character-class-at-p class cps start ver)))
+    :enable (regular-expression-match-p-in-terms-of-match-ends
+             regular-expression-class-start
+             regular-expression-not-preceded-by
+             character-class-before-p
+             character-class-at-p
+             nfix)
+    :disable member-equal-of-regular-expression-match-ends
+    :cases ((<= (nfix start) (len cps))))
+
+  (defrule regular-expression-match-p-of-regular-expression-class-end
+    (equal (regular-expression-match-p
+            (regular-expression-class-end class)
+            cps start end ver)
+           (and (equal (nfix start) (nfix end))
+                (character-class-before-p class cps start ver)
+                (not (character-class-at-p class cps start ver))))
+    :enable (regular-expression-match-p-in-terms-of-match-ends
+             regular-expression-class-end
+             regular-expression-not-followed-by
+             character-class-before-p
+             character-class-at-p
+             nfix)
+    :disable member-equal-of-regular-expression-match-ends
+    :cases ((<= (nfix start) (len cps))))
+
+  (defrule regular-expression-match-p-of-regular-expression-start-of-lf-line
+    (equal (regular-expression-match-p (regular-expression-start-of-lf-line)
+                                       cps start end ver)
+           (b* ((start (nfix start))
+                (before (code-point-fix (nth (- start 1) cps))))
+             (and (equal start (nfix end))
+                  (<= start (len cps))
+                  (or (equal start 0)
+                      (equal before #x000A)))))
+    :enable (regular-expression-match-p-in-terms-of-match-ends
+             regular-expression-start-of-lf-line
+             regular-expression-not-preceded-by
+             regular-expression-not-followed-by
+             character-class-contains-p
+             character-class-ranges
+             code-point-in-ranges-p
+             code-point-in-range-p
+             nfix)
+    :disable (member-equal-of-regular-expression-match-ends
+              (:e regular-expression-start-of-lf-line))
+    :cases ((<= (nfix start) (len cps))))
+
+  (defrule regular-expression-match-p-of-regular-expression-end-of-lf-line
+    (equal (regular-expression-match-p (regular-expression-end-of-lf-line)
+                                       cps start end ver)
+           (b* ((start (nfix start))
+                (at (code-point-fix (nth start cps))))
+             (and (equal start (nfix end))
+                  (<= start (len cps))
+                  (or (equal start (len cps))
+                      (equal at #x000A)))))
+    :enable (regular-expression-match-p-in-terms-of-match-ends
+             regular-expression-end-of-lf-line
+             regular-expression-not-preceded-by
+             regular-expression-not-followed-by
+             character-class-contains-p
+             character-class-ranges
+             code-point-in-ranges-p
+             code-point-in-range-p
+             nfix)
+    :disable (member-equal-of-regular-expression-match-ends
+              (:e regular-expression-end-of-lf-line))
+    :cases ((<= (nfix start) (len cps))))
+
+  (defrule regular-expression-match-p-of-regular-expression-start-of-crlf-line
+    (equal (regular-expression-match-p (regular-expression-start-of-crlf-line)
+                                       cps start end ver)
+           (b* ((start (nfix start))
+                (before (code-point-fix (nth (- start 1) cps)))
+                (at (code-point-fix (nth start cps))))
+             (and (equal start (nfix end))
+                  (<= start (len cps))
+                  (or (equal start 0)
+                      (equal before #x000A)
+                      (and (equal before #x000D)
+                           (not (and (< start (len cps))
+                                     (equal at #x000A))))))))
+    :enable (regular-expression-match-p-in-terms-of-match-ends
+             regular-expression-start-of-crlf-line
+             regular-expression-not-preceded-by
+             regular-expression-not-followed-by
+             character-class-contains-p
+             character-class-ranges
+             code-point-in-ranges-p
+             code-point-in-range-p
+             nfix)
+    :disable (member-equal-of-regular-expression-match-ends
+              (:e regular-expression-start-of-crlf-line))
+    :cases ((<= (nfix start) (len cps))))
+
+  (defrule regular-expression-match-p-of-regular-expression-end-of-crlf-line
+    (equal (regular-expression-match-p (regular-expression-end-of-crlf-line)
+                                       cps start end ver)
+           (b* ((start (nfix start))
+                (before (code-point-fix (nth (- start 1) cps)))
+                (at (code-point-fix (nth start cps))))
+             (and (equal start (nfix end))
+                  (<= start (len cps))
+                  (or (equal start (len cps))
+                      (equal at #x000D)
+                      (and (equal at #x000A)
+                           (not (and (< 0 start)
+                                     (equal before #x000D))))))))
+    :enable (regular-expression-match-p-in-terms-of-match-ends
+             regular-expression-end-of-crlf-line
+             regular-expression-not-preceded-by
+             regular-expression-not-followed-by
+             character-class-contains-p
+             character-class-ranges
+             code-point-in-ranges-p
+             code-point-in-range-p
+             nfix)
+    :disable (member-equal-of-regular-expression-match-ends
+              (:e regular-expression-end-of-crlf-line))
     :cases ((<= (nfix start) (len cps)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

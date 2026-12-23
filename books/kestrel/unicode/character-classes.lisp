@@ -44,7 +44,12 @@
      There is also the closure of a class under case,
      which matching without regard to case uses
      [UTS #18, Section 1.5]:
-     see @(see case-insensitive-matching).")
+     see @(see case-insensitive-matching).
+     And a class can be a compatibility property
+     [UTS #18, Annex C],
+     which is how the classes such as @('\\w'), @('\\d') and @('\\s')
+     of the regular expression engines are defined
+     when they are defined by Unicode properties.")
    (xdoc::p
     "Here @(tsee character-class) is the abstract syntax
      of the character classes:
@@ -77,6 +82,8 @@
          which is @('\\p{name}');
          a property and a value given by name (@(':property-value')),
          which is @('\\p{name=value}');
+         a compatibility property in one of its two variants
+         (@(':compatibility'): see @(see compatibility-properties));
          the complement, the union, the intersection, the difference
          or the symmetric difference of classes;
          or the closure of a class under case (@(':case-closure')),
@@ -86,6 +93,8 @@
       (:range-list ((ranges range-list)))
       (:property ((name string)))
       (:property-value ((name string) (value string)))
+      (:compatibility ((property compatibility-property)
+                       (variant compatibility-variant)))
       (:complement ((class character-class)))
       (:union ((left character-class) (right character-class)))
       (:intersection ((left character-class) (right character-class)))
@@ -115,6 +124,7 @@
    :property-value (b* (((mv ok &)
                          (property-value-ranges class.name class.value ver)))
                      ok)
+   :compatibility t
    :complement (character-class-valid-p class.class ver)
    :union (and (character-class-valid-p class.left ver)
                (character-class-valid-p class.right ver))
@@ -151,6 +161,10 @@
    :property-value (b* (((mv & ranges)
                          (property-value-ranges class.name class.value ver)))
                      ranges)
+   :compatibility (ranges-normalize
+                   (compatibility-property-ranges class.property
+                                                  class.variant
+                                                  ver))
    :complement (ranges-complement (character-class-ranges class.class ver))
    :union (ranges-union (character-class-ranges class.left ver)
                         (character-class-ranges class.right ver))
@@ -190,6 +204,16 @@
            (ranges-normalize ranges))
     :expand ((character-class-ranges (character-class-range-list ranges)
                                      ver)))
+
+  (defrule character-class-ranges-of-character-class-compatibility
+    (equal (character-class-ranges
+            (character-class-compatibility property variant)
+            ver)
+           (ranges-normalize
+            (compatibility-property-ranges property variant ver)))
+    :expand ((character-class-ranges
+              (character-class-compatibility property variant)
+              ver)))
 
   (defrule character-class-ranges-of-character-class-complement
     (equal (character-class-ranges (character-class-complement class) ver)
@@ -253,7 +277,8 @@
   (xdoc::topstring
    (xdoc::p
     "The theorems say what this is for each kind of class:
-     a code point is in the complement of a class
+     a code point is in a compatibility property if it has the property,
+     in the complement of a class
      if it is not in the class, in a union if it is in one of the two,
      in an intersection if it is in both,
      in a difference if it is in the first and not in the second,
@@ -270,6 +295,13 @@
                                        cp
                                        ver)
            (code-point-in-ranges-p cp ranges)))
+
+  (defrule character-class-contains-p-of-character-class-compatibility
+    (equal (character-class-contains-p
+            (character-class-compatibility property variant)
+            cp
+            ver)
+           (has-compatibility-property-p cp property variant ver)))
 
   (defrule character-class-contains-p-of-character-class-complement
     (equal (character-class-contains-p (character-class-complement class)

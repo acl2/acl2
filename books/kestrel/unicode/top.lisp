@@ -1786,6 +1786,8 @@
      with those of the ICU library,
      three classes of the regular expressions of Python
      with what they are in terms of the properties,
+     the first matches of random regular expressions
+     with those of a Rust crate,
      and the encoders and decoders of UTF-16 and UTF-32
      with the codecs of Python.")
    (xdoc::h3 "References")

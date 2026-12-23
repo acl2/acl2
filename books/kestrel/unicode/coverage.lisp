@@ -2221,7 +2221,20 @@
       which are here (see @(tsee age-at-most-ranges)),
       and for its regular expressions the library has
       an abstract syntax and the matching
-      (see @(see regular-expressions)), not the syntax of the crate;
+      (see @(see regular-expressions)), not the syntax of the crate.
+      The classes for a word character, a digit
+      and a white space character of the crate
+      are the compatibility properties @('word'), @('digit')
+      and @('space') in the Standard variant;
+      its lines end with U+000A only, or with U+000D U+000A,
+      U+000D or U+000A
+      (see @(tsee regular-expression-start-of-lf-line)
+      and @(tsee regular-expression-start-of-crlf-line));
+      and the first match that it finds
+      is that of @(tsee regular-expression-search),
+      on the random regular expressions of the comparison
+      that the file @('README.md') describes,
+      which have no lazy repetition and no group that captures;
       and the crate @('cesu8') converts to and from CESU-8,
       which is here (see @(see cesu-8)),
       without the variant of the Java language

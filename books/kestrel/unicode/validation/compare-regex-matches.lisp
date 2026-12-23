@@ -1,0 +1,248 @@
+; Unicode Library
+;
+; Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+;
+; License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+;
+; Author: Eric McCarthy (bendyarm on GitHub)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(in-package "UNICODE")
+
+(include-book "../case-insensitive-matching")
+(include-book "std/io/read-file-objects" :dir :system)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; This book defines a function that compares the first match
+; that this library finds for a regular expression in a text
+; (the function regular-expression-search)
+; with the first match that another implementation finds,
+; for the regular expressions and the texts of a file.
+; The program in the directory rust-regex writes such a file
+; with the crate regex:
+; see the section "Validation" of ../README.md.
+;
+; The file has one object for each regular expression, of the form
+;
+;   (number regex (text result) ... (text result))
+;
+; where each text is a list of scalar values
+; and each result is nil, for no match, or (start end),
+; the positions of the first match, which count scalar values.
+; The regular expression is a tree,
+; which the functions below turn into a regular expression of this library.
+; They say what each form of the tree is taken to mean:
+; a class of an engine such as \w, a line boundary or a word boundary
+; is, here, a class or a regular expression of this library.
+; The comparison checks those readings as well as the matching.
+;
+; A class of a regular expression is evaluated many times,
+; so the function that gives its ranges is memoized.
+
+(memoize 'character-class-ranges)
+
+(program)
+
+(defun compare-regex-matches-ranges (pairs)
+  (if (endp pairs)
+      nil
+    (cons (range (first (car pairs)) (second (car pairs)))
+          (compare-regex-matches-ranges (cdr pairs)))))
+
+; The compatibility property of a keyword such as :alpha or :w.
+
+(defun compare-regex-matches-property (keyword)
+  (case keyword
+    (:alpha (compatibility-property-alpha))
+    (:lower (compatibility-property-lower))
+    (:upper (compatibility-property-upper))
+    (:punct (compatibility-property-punct))
+    ((:digit :d) (compatibility-property-digit))
+    (:xdigit (compatibility-property-xdigit))
+    (:alnum (compatibility-property-alnum))
+    ((:space :s) (compatibility-property-space))
+    (:blank (compatibility-property-blank))
+    (:cntrl (compatibility-property-cntrl))
+    (:graph (compatibility-property-graph))
+    (:print (compatibility-property-print))
+    ((:word :w) (compatibility-property-word))
+    (t (er hard? 'compare-regex-matches "Unknown class ~x0." keyword))))
+
+; The class of a tree:
+;   (:ranges (a b) ...)     the scalar values from a to b, for each pair
+;   (:prop "name")          \p{name}
+;   (:propval "name" "v")   \p{name=v}
+;   (:perl :w)              \w, and :d and :s for \d and \s:
+;                           the compatibility properties word, digit
+;                           and space, in the Standard variant
+;   (:posix :alpha)         [[:alpha:]] and the like: the ASCII characters
+;                           of the compatibility property,
+;                           in the POSIX Compatible variant;
+;                           (:posix :ascii) is U+0000 to U+007F
+;   (:not c) (:or c d) (:and c d) (:diff c d) (:sym c d)
+;                           [^c], [cd], [c&&d], [c--d], [c~~d]
+
+(defun compare-regex-matches-class (tree)
+  (case (car tree)
+    (:ranges (character-class-range-list
+              (compare-regex-matches-ranges (cdr tree))))
+    (:prop (character-class-property (second tree)))
+    (:propval (character-class-property-value (second tree) (third tree)))
+    (:perl (character-class-compatibility
+            (compare-regex-matches-property (second tree))
+            (compatibility-variant-standard)))
+    (:posix (character-class-range-list
+             (if (eq (second tree) :ascii)
+                 (list (range #x0000 #x007F))
+               (compatibility-property-ascii-ranges
+                (compare-regex-matches-property (second tree))
+                (compatibility-variant-posix)))))
+    (:not (character-class-complement
+           (compare-regex-matches-class (second tree))))
+    (:or (character-class-union
+          (compare-regex-matches-class (second tree))
+          (compare-regex-matches-class (third tree))))
+    (:and (character-class-intersection
+           (compare-regex-matches-class (second tree))
+           (compare-regex-matches-class (third tree))))
+    (:diff (character-class-difference
+            (compare-regex-matches-class (second tree))
+            (compare-regex-matches-class (third tree))))
+    (:sym (character-class-symmetric-difference
+           (compare-regex-matches-class (second tree))
+           (compare-regex-matches-class (third tree))))
+    (t (er hard? 'compare-regex-matches "Unknown class ~x0." tree))))
+
+; The regular expression of a tree:
+;   (:empty)          the empty regular expression
+;   (:lit cp)         the scalar value cp
+;   (:class c)        the class c
+;   (:aperl :w)       (?-u:\w), and :d and :s: the ASCII characters
+;                     of the compatibility property
+;   (:dot)            any scalar value but U+000A
+;   (:dots)           any scalar value
+;   (:dotr)           any scalar value but U+000A and U+000D
+;   (:bot) (:eot)     the start and the end of the text
+;   (:bol) (:eol)     the start and the end of a line
+;                     that ends with U+000A only
+;   (:bolr) (:eolr)   the start and the end of a line that ends
+;                     with U+000D U+000A, U+000D or U+000A
+;   (:wb) (:nwb)      a boundary of the class \w, and a position
+;                     that is not one
+;   (:wbs) (:wbe)     the start and the end of the scalar values of \w
+;   (:wbsh) (:wbeh)   not after one of \w, and not before one of \w
+;   (:awb)            a boundary of the class (?-u:\w)
+;   (:cat r s) (:alt r s) (:star r) (:plus r) (:opt r)
+;   (:ci r)           r without regard to case
+
+(defun compare-regex-matches-regex (tree)
+  (b* ((word (character-class-compatibility
+              (compatibility-property-word)
+              (compatibility-variant-standard))))
+    (case (car tree)
+      (:empty (regular-expression-empty))
+      (:lit (regular-expression-class
+             (character-class-of-code-point (second tree))))
+      (:class (regular-expression-class
+               (compare-regex-matches-class (second tree))))
+      (:aperl (regular-expression-class
+               (character-class-range-list
+                (compatibility-property-ascii-ranges
+                 (compare-regex-matches-property (second tree))
+                 (compatibility-variant-standard)))))
+      (:dot (regular-expression-class
+             (character-class-complement
+              (character-class-of-code-point #x000A))))
+      (:dots (regular-expression-class
+              (character-class-range-list (list (range #x0000 #x10FFFF)))))
+      (:dotr (regular-expression-class
+              (character-class-complement
+               (character-class-range-list (list (range #x000A #x000A)
+                                                 (range #x000D #x000D))))))
+      (:bot (regular-expression-start-of-text))
+      (:eot (regular-expression-end-of-text))
+      (:bol (regular-expression-start-of-lf-line))
+      (:eol (regular-expression-end-of-lf-line))
+      (:bolr (regular-expression-start-of-crlf-line))
+      (:eolr (regular-expression-end-of-crlf-line))
+      (:wb (regular-expression-class-boundary word))
+      (:nwb (regular-expression-not-class-boundary word))
+      (:wbs (regular-expression-class-start word))
+      (:wbe (regular-expression-class-end word))
+      (:wbsh (regular-expression-not-preceded-by word))
+      (:wbeh (regular-expression-not-followed-by word))
+      (:awb (regular-expression-class-boundary
+             (character-class-range-list
+              (compatibility-property-ascii-ranges
+               (compatibility-property-word)
+               (compatibility-variant-standard)))))
+      (:cat (regular-expression-concat
+             (compare-regex-matches-regex (second tree))
+             (compare-regex-matches-regex (third tree))))
+      (:alt (regular-expression-alt
+             (compare-regex-matches-regex (second tree))
+             (compare-regex-matches-regex (third tree))))
+      (:star (regular-expression-star
+              (compare-regex-matches-regex (second tree))))
+      (:plus (regular-expression-plus
+              (compare-regex-matches-regex (second tree))))
+      (:opt (regular-expression-optional
+             (compare-regex-matches-regex (second tree))))
+      (:ci (regular-expression-case-insensitive
+            (compare-regex-matches-regex (second tree))))
+      (t (er hard? 'compare-regex-matches "Unknown form ~x0." tree)))))
+
+; Compare the texts of one regular expression.
+; Return the number of texts on which the two differ.
+
+(defun compare-regex-matches-texts (number tree regex cases ver shown)
+  (b* (((when (endp cases)) 0)
+       (text (first (car cases)))
+       (theirs (second (car cases)))
+       ((mv found start end) (regular-expression-search regex text ver))
+       (ours (and found (list start end)))
+       (same (equal ours theirs))
+       (- (and (not same)
+               (< shown 20)
+               (cw "~x0: ~x1~%  on ~x2: ~x3 here, ~x4 there.~%"
+                   number tree text ours theirs))))
+    (+ (if same 0 1)
+       (compare-regex-matches-texts number tree regex (cdr cases) ver
+                                    (if same shown (+ 1 shown))))))
+
+(defun compare-regex-matches-objects (objects ver patterns texts differ)
+  (b* (((when (endp objects)) (mv patterns texts differ))
+       (object (car objects))
+       (number (first object))
+       (tree (second object))
+       (cases (cddr object))
+       (regex (compare-regex-matches-regex tree))
+       ((unless (and (regular-expression-p regex)
+                     (code-point-list-listp (strip-cars cases))))
+        (prog2$ (er hard? 'compare-regex-matches "Malformed: ~x0." object)
+                (mv patterns texts differ)))
+       (n (compare-regex-matches-texts number tree regex cases ver differ)))
+    (compare-regex-matches-objects (cdr objects)
+                                   ver
+                                   (+ 1 patterns)
+                                   (+ (len cases) texts)
+                                   (+ n differ))))
+
+; Compare the regular expressions of a file.  For example:
+;   (compare-regex-matches (version-v16.0.0) "/tmp/regex-matches.lsp" state)
+; It prints the first twenty differences and the numbers.
+
+(defun compare-regex-matches (ver filename state)
+  (declare (xargs :stobjs state))
+  (b* (((mv objects state) (acl2::read-file-objects filename state))
+       ((unless (consp objects))
+        (prog2$ (er hard? 'compare-regex-matches "Cannot read ~x0." filename)
+                state))
+       ((mv patterns texts differ)
+        (compare-regex-matches-objects objects ver 0 0 0)))
+    (prog2$ (cw "~x0 regular expressions, ~x1 texts: ~
+                 the first match is the same on ~x2 and differs on ~x3.~%"
+                patterns texts (- texts differ) differ)
+            state)))
