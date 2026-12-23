@@ -79,6 +79,7 @@
 (include-book "encoding-schemes")
 (include-book "encoding-form-conversions")
 (include-book "binary-order")
+(include-book "cesu-8")
 (include-book "property-relations")
 (include-book "identifier-status-normalization")
 (include-book "confusables")
@@ -88,6 +89,7 @@
 (include-book "bidi-canonical-equivalence")
 (include-book "bidi-canonical-theorem")
 (include-book "bidi-reordering-pairs")
+(include-book "bidi-lines")
 (include-book "bidi-boundary-neutrals")
 (include-book "mixed-scripts")
 (include-book "confusable-kinds")
@@ -110,6 +112,7 @@
 (include-book "code-point-labels")
 (include-book "grapheme-cluster-break-tables")
 (include-book "grapheme-extend")
+(include-book "escaped-code-points")
 (include-book "indic-conjunct-break")
 (include-book "grapheme-cluster-break")
 (include-book "grapheme-clusters")
@@ -121,6 +124,10 @@
 (include-book "hangul-syllable-type")
 (include-book "indic-syllabic-category-tables")
 (include-book "indic-syllabic-category")
+(include-book "indic-positional-category-tables")
+(include-book "indic-positional-category")
+(include-book "age-tables")
+(include-book "age")
 (include-book "indic-conjunct-break-derivation")
 (include-book "hangul-syllable-boundaries")
 (include-book "word-break-tables")
@@ -256,6 +263,17 @@
       as their code points are ordered,
       and that UTF-16 does not:
       see @(see binary-order).")
+    (xdoc::li
+     "The offsets of a UTF-8 byte sequence
+      at which the encoding of a scalar value starts,
+      which are where the sequence can be cut:
+      see @(see utf-8-code-point-boundaries).")
+    (xdoc::li
+     "CESU-8, the compatibility encoding scheme
+      that writes each UTF-16 code unit as UTF-8 writes a code point,
+      with the proofs that decoding undoes encoding
+      and that its bytes are in the order of the UTF-16 code units:
+      see @(see cesu-8).")
     (xdoc::li
      "A decoder of UTF-8
       that replaces what is not well-formed by U+FFFD
@@ -829,6 +847,23 @@
       see @(see logical-order-exception)
       and @(see modifier-combining-marks).")
     (xdoc::li
+     "The @('Indic_Positional_Category') property,
+      which tells on which side of a consonant
+      a dependent vowel of an Indic script is placed,
+      with the proof that its value for the vowels
+      that are stored before the consonant
+      is the @('Logical_Order_Exception') property:
+      see @(see indic-positional-category-property).")
+    (xdoc::li
+     "The @('Age') property,
+      which gives the version of Unicode
+      in which a code point was first assigned,
+      with the proofs that an age does not change
+      from a version to a later one,
+      and that the code points with the age of a version
+      are those that the version assigns:
+      see @(see age-property).")
+    (xdoc::li
      "The @('Block') property: see @(see blocks).")
     (xdoc::li
      "The names of the characters,
@@ -848,7 +883,10 @@
     (xdoc::li
      "The seven basic types of code points,
       such as graphic, control and reserved:
-      see @(see code-point-types).")
+      see @(see code-point-types).
+      The code points that a display for programmers
+      writes as escapes:
+      see @(see escaped-code-points).")
     (xdoc::li
      "The extended and the legacy grapheme clusters of a text,
       which are what a reader takes as single characters,
@@ -1282,6 +1320,17 @@
       Each loads @('general-category') and @('scripts'),
       and the second also loads @('combining-classes').")
     (xdoc::li
+     "@('kestrel/unicode/indic-positional-category')
+      for @(tsee code-point-indic-positional-category),
+      which loads @('general-category') and @('logical-order-exception');
+      and @('kestrel/unicode/age')
+      for @(tsee code-point-age) and @(tsee age-at-most-p),
+      which loads @('general-category') and @('noncharacters').")
+    (xdoc::li
+     "@('kestrel/unicode/escaped-code-points')
+      for @(tsee escaped-code-point-p),
+      which loads @('code-point-types') and @('grapheme-extend').")
+    (xdoc::li
      "@('kestrel/unicode/case-mappings')
       for @(tsee uppercase-mapping), @(tsee lowercase-mapping),
       @(tsee titlecase-mapping) and the simple case mappings,
@@ -1387,6 +1436,10 @@
       @('bidi-canonical-equivalence'), @('bidi-canonical-theorem'),
       @('bidi-reordering-pairs') and @('bidi-boundary-neutrals'):
       see @(see bidirectional-algorithm).
+      @('kestrel/unicode/bidi-lines')
+      for @(tsee bidi-levels-of-line)
+      and @(tsee bidi-display-order-of-line),
+      which loads the first six of those seven books.
       @('kestrel/unicode/right-to-left-free')
       for @(tsee right-to-left-free-p),
       which loads only @('bidi-class').
@@ -1547,7 +1600,12 @@
       @('kestrel/unicode/encoding-form-conversions')
       for the conversions between UTF-8, UTF-16 and UTF-32,
       which loads @('utf-8-substitution'), @('utf-16') and @('utf-32'),
-      and no table.")
+      and no table.
+      @('kestrel/unicode/cesu-8') for CESU-8,
+      which loads @('utf-8-substitution') and @('utf-16'),
+      and no table.
+      The code point boundaries of UTF-8
+      are in @('utf-8-substitution').")
     (xdoc::li
      "@('kestrel/unicode/property-relations') for the theorems
       that relate properties to each other.
@@ -1719,6 +1777,8 @@
      [UTS #46] is Unicode IDNA Compatibility Processing,
      [UTS #51] is Unicode Emoji
      and [UTS #55] is Unicode Source Code Handling.
+     [UTR #26] is the Unicode Technical Report
+     Compatibility Encoding Scheme for UTF-16: 8-Bit (CESU-8).
      [RFC n] refers to the Request for Comments with that number,
      of the Internet Engineering Task Force:
      [RFC 3492] is Punycode: A Bootstring encoding of Unicode
@@ -1817,6 +1877,7 @@
                     encoding-schemes
                     encoding-form-conversions
                     binary-order
+                    cesu-8
                     versions
                     xid
                     id-properties
@@ -1870,6 +1931,7 @@
                     property-aliases
                     code-point-labels
                     code-point-types
+                    escaped-code-points
                     grapheme-cluster-boundaries
                     grapheme-cluster-break-property
                     grapheme-extend
@@ -1888,6 +1950,8 @@
                     line-break-property
                     line-breaking
                     vertical-orientation-property
+                    indic-positional-category-property
+                    age-property
                     grapheme-link
                     icu-case-conversions
                     case-sensitive
@@ -1930,6 +1994,8 @@
       @(see sentence-break-tables),
       @(see hangul-syllable-type-tables),
       @(see indic-syllabic-category-tables),
+      @(see indic-positional-category-tables),
+      @(see age-tables),
       @(see east-asian-width-tables),
       @(see joining-type-tables)
       and @(see idna-status-tables)."))
@@ -2013,6 +2079,8 @@
                     sentence-break-tables
                     hangul-syllable-type-tables
                     indic-syllabic-category-tables
+                    indic-positional-category-tables
+                    age-tables
                     east-asian-width-tables
                     joining-type-tables
                     joining-group-tables

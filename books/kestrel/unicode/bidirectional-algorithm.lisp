@@ -72,6 +72,10 @@
      "L2, which reverses stretches of text according to the levels:
       see @(see bidi-reordering).")
     (xdoc::li
+     "L1 and L2 on each line of a paragraph
+      that is displayed on several lines:
+      see @(see bidi-lines).")
+    (xdoc::li
      "L3, which puts combining marks after their base characters,
       and L4, which draws some characters as their mirror image:
       see @(see bidi-displayed-text)."))
@@ -246,6 +250,7 @@
                     bidi-neutral-types
                     bidi-resolved-levels
                     bidi-reordering
+                    bidi-lines
                     bidi-displayed-text
                     bidi-rearrangement
                     bidi-reordering-pairs

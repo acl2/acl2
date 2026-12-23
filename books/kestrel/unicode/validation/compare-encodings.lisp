@@ -12,6 +12,7 @@
 
 (include-book "../encoding-schemes")
 (include-book "../utf-8-substitution")
+(include-book "../cesu-8")
 (include-book "std/io/read-file-objects" :dir :system)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -48,6 +49,24 @@
 ; and with the length of the maximal subpart that
 ; utf-8-maximal-subpart-length-when-unconvertible-p and the corresponding
 ; theorems of UTF-16 and UTF-32 give.
+; A case of the kind UTF-8-BOUNDARIES has the form
+;
+;   (UTF-8-BOUNDARIES input offsets)
+;
+; where input is a list of bytes, well-formed in UTF-8, and offsets is
+; the list of the offsets, from 0 to one more than the length of the input,
+; that the other implementation says are code point boundaries.
+; The function compares them with those of utf-8-code-point-boundary-p.
+; The cases of the kinds CESU-8-ENCODE and CESU-8-DECODE,
+; which the program in the directory rust-cesu8 writes
+; with the Rust crate cesu8, have the forms
+;
+;   (CESU-8-ENCODE scalar-values bytes)
+;   (CESU-8-DECODE bytes result)
+;
+; where result is (T scalar-values) if the other implementation decodes
+; the bytes as CESU-8, and (NIL NIL) if it does not.
+; The function compares them with cesu-8-encode and cesu-8-decode.
 ; The function counts the cases where everything is the same,
 ; and prints the others, up to ten of them.
 ;
@@ -58,8 +77,21 @@
 
 (program)
 
+; The code point boundaries of a UTF-8 byte sequence,
+; among the offsets from a given one to one more than its length.
+
+(defun compare-encodings-boundaries (offset input)
+  (cond ((> offset (+ 1 (len input))) nil)
+        ((utf-8-code-point-boundary-p offset input)
+         (cons offset (compare-encodings-boundaries (+ 1 offset) input)))
+        (t (compare-encodings-boundaries (+ 1 offset) input))))
+
 (defun compare-encodings-decode (kind input)
   (case kind
+    (utf-8-boundaries (compare-encodings-boundaries 0 input))
+    (cesu-8-encode (cesu-8-encode input))
+    (cesu-8-decode (mv-let (ok svs) (cesu-8-decode input)
+                     (if ok (list t svs) (list nil nil))))
     (utf-16 (utf-16-decode input))
     (utf-32 (utf-32-decode input))
     (utf-16-scheme (utf-16-decode (utf-16-scheme-deserialize input)))

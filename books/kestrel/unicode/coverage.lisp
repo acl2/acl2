@@ -56,6 +56,14 @@
       [Unicode, Section 2.4, Table 2-3, and D10a]:
       see @(see code-point-types).")
     (xdoc::li
+     "The boundaries of code points in a UTF-8 byte sequence
+      [Unicode, Section 2.5]:
+      the offsets at which the encoding of a scalar value starts,
+      with the proof that in a well-formed sequence
+      they are the offsets of the bytes
+      that are not from @('80') to @('BF'):
+      see @(see utf-8-code-point-boundaries).")
+    (xdoc::li
      "Canonical and compatibility decomposition [Unicode, D65, D68],
       the arithmetic for Hangul syllables [Unicode, Section 3.12],
       canonical ordering [Unicode, D108, D109]
@@ -117,6 +125,16 @@
       and that UTF-16 does so for strings with no code point
       above U+FFFF, with two strings that it orders otherwise:
       see @(see binary-order).")
+    (xdoc::li
+     "CESU-8, the Compatibility Encoding Scheme for UTF-16: 8-Bit
+      [UTR #26], which is not an encoding form of the standard:
+      the encoder, the decoder, the proofs that each undoes the other,
+      that the bytes are those of UTF-8
+      exactly for the texts with no code point above U+FFFF,
+      and that the bytes are in the order of the UTF-16 code units:
+      see @(see cesu-8).
+      The variant of the Java language,
+      which writes U+0000 as two bytes, is not modeled.")
     (xdoc::li
      "The cased characters [Unicode, D135]
       and the case-ignorable characters [Unicode, D136],
@@ -303,6 +321,17 @@
       The two conformance files of the Unicode Character Database
       for this algorithm are checked in full
       when the library is certified.")
+    (xdoc::li
+     "A paragraph that is displayed on several lines
+      [UAX #9, Section 3.4]:
+      rules L1 and L2 on a line that is given by the positions
+      at which it starts and ends in its paragraph,
+      with the proofs that the line that is the whole paragraph
+      gives the levels and the order of the paragraph on one line,
+      and that the lines change only the levels
+      of the separators, the white space
+      and the isolate formatting characters.
+      See @(see bidi-lines).")
     (xdoc::li
      "The whole text as it is displayed:
       the levels of the characters that rule X9 removes,
@@ -753,7 +782,21 @@
     (xdoc::li
      "@('Hangul_Syllable_Type') and @('Indic_Syllabic_Category'):
       see @(see hangul-syllable-type-property)
-      and @(see indic-syllabic-category-property).")
+      and @(see indic-syllabic-category-property).
+      @('Indic_Positional_Category'),
+      with the proof that its value @('Visual_Order_Left')
+      is the @('Logical_Order_Exception') property
+      [Unicode, Section 4.3.1]:
+      see @(see indic-positional-category-property).")
+    (xdoc::li
+     "@('Age') [UAX #44, Section 5.14],
+      with the code points that were assigned
+      in a version or before it [UTS #18, Section 1.2.7],
+      and the proofs that an age does not change
+      from a version to a later one
+      and that the code points with the age of a version
+      are those that the version assigns:
+      see @(see age-property).")
     (xdoc::li
      "@('Alphabetic'), @('Lowercase') and @('Uppercase'),
       with @('Other_Alphabetic'), @('Other_Lowercase')
@@ -936,7 +979,7 @@
       and the named sequences, with the loose matching of names
       [UTS #18, RL2.5]
       (see @(see names), @(see name-aliases) and @(see named-sequences));
-      and the properties of [UTS #18, RL2.7] except three,
+      and the properties of [UTS #18, RL2.7] except two,
       which are listed under `What is not modeled' below."))
    (xdoc::p
     "From [UTS #39], Unicode Security Mechanisms:")
@@ -1367,9 +1410,6 @@
       the Arabic Mark Transient Reordering Algorithm [UAX #53],
       of which the library has
       the property @('Modifier_Combining_Mark');
-      the @('Indic_Positional_Category') property,
-      to which [Unicode, Section 4.3.1] relates
-      @('Logical_Order_Exception');
       and every property that is not named
       under `What is modeled' above.")
     (xdoc::li
@@ -1420,8 +1460,9 @@
       and are checked again for each version that is added.")
     (xdoc::li
      "From [UAX #9]:
-      the breaking of a paragraph into lines,
-      so that each paragraph is taken to be on one line;
+      where a paragraph breaks into lines,
+      which depends on the display;
+      rules L3 and L4 for a paragraph on several lines;
       the shaping of Arabic letters [UAX #9, Section 3.5];
       and the higher-level protocols [UAX #9, Section 4.3]
       other than giving the direction of a paragraph.")
@@ -1521,7 +1562,7 @@
       [UTS #18, Section 2.2.1 and Annex D];
       and the wildcards in the values of properties [UTS #18, RL2.6].
       Of the properties of [UTS #18, RL2.7], the library does not have
-      @('Age'), @('Equivalent_Unified_Ideograph')
+      @('Equivalent_Unified_Ideograph')
       and @('RGI_Emoji_Qualification').")
     (xdoc::li
      "From [UTS #10]: tailoring [UTS #10, Section 8],
@@ -2090,6 +2131,17 @@
       (see @(tsee utf-8-decode));
       and the conversions to and from UTF-16 are here
       (see @(see utf-16)).
+      The test for an offset at which a string can be cut
+      [The Rust Standard Library, `str::is_char_boundary']
+      is here (see @(tsee utf-8-code-point-boundary-p)).
+      The characters that the debugging form of a string or of a character
+      writes as escapes
+      [The Rust Standard Library, `char::escape_debug']
+      are not listed in that documentation;
+      the ones that the standard library of Rust 1.97.0 escapes
+      are those of @(tsee escaped-code-point-p)
+      in Unicode 17.0.0, the version of that release
+      (see @(see escaped-code-points)).
       The same holds of what is only in the nightly builds:
       the titlecase mapping of a character
       [The Rust Standard Library, `char::to_titlecase']
@@ -2123,6 +2175,15 @@
       of @('unicode-properties');
       @('unicode-charname') (see @(see names));
       and @('caseless') (see @(see caseless-matching)).
+      The crate @('unicode-bidi') gives the levels of a line
+      of a paragraph, which are here
+      (see @(tsee bidi-levels-of-line));
+      the crate @('regex') has the classes of the @('Age') property,
+      which are here (see @(tsee age-at-most-ranges));
+      and the crate @('cesu8') converts to and from CESU-8,
+      which is here (see @(see cesu-8)),
+      without the variant of the Java language
+      that the crate also has.
       It has the widths of characters and of strings
       of @('unicode-width')
       (see @(see display-width) and @(see display-width-of-strings)),

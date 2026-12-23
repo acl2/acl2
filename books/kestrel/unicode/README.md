@@ -275,7 +275,7 @@ validated.
 | `source-code-security-profile` | The General Security Profile for the identifiers of source code of UTS #55, Section 5.1.3 (`source-code-security-profile-p`): the General Security Profile with U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER allowed (`source-code-allowed-p`, `security-profile-with-join-controls-p`), and the conditions of UTS #39, Section 3.1.1, on their contexts in the NFC form.  The first part has a quantifier and is not executable.  The proofs of two conditions that can be evaluated and are enough (`source-code-security-profile-p-when-allowed`, `source-code-security-profile-p-when-nfc-is-allowed`), that two canonically equivalent strings are both in the profile or both out of it, that every string in the General Security Profile is in this profile, and that a string whose NFD form has no join control is in the General Security Profile exactly when it is in that profile with the join controls allowed; and the examples of UTS #55: a Persian word with a ZWNJ that is in the profile, two strings with a ZWNJ where it has no effect, and U+01C3 LATIN LETTER RETROFLEX CLICK, which are not. |
 | `block-comments` | The check of the extent of block comments of UTS #55, Section 5.1.5 (`block-comment-warning-p`): whether, for some comment content atom of the text of a comment, the skeleton of the end delimiter of the comment is a contiguous part of the bidirectional skeleton of the atom, in the direction of its first strong character.  The atoms are the parts of the text between its hard line breaks, which are the code points whose `Line_Break` is `BK`, `CR`, `LF` or `NL`; the proof that these are the code points that are a newline sequence by themselves in UTS #18 (`newline-character-p-in-terms-of-line-break`), so that the atoms are the lines of `logical-lines`; and the two examples of UTS #55. |
 | `source-code-ordering` | The order in which a line of source code is displayed, of UTS #55, Section 4.1, for a line given as a list of atoms (`source-atom`), each with its code points and its kind (`source-atom-kind`: whitespace, comment content, numeric, other); how a computer language cuts its text into atoms is not in the library.  The basic ordering of Section 4.1.2 (`basic-ordering-display`, `basic-ordering-order`, `basic-ordering-levels`): the atoms from left to right or from right to left (`atom-order`), each displayed by the Unicode Bidirectional Algorithm as a paragraph of its own, whose direction is that of the atoms, left to right for a numeric atom, and that of the first strong character for a comment content atom (`source-atom-direction`).  The equivalent isolate insertion of Section 4.1.2.1 (`basic-ordering-with-isolates`) and the order in which the algorithm displays the line with the isolates (`basic-ordering-with-isolates-order`), with the levels that it gives (`basic-ordering-with-isolates-levels`) and the check that two lists of levels give each character the same direction (`source-levels-same-directions-p`).  The two lines that UTS #55 gives as examples, for which the two orders are the same (`basic-ordering-examples`), and seven lines for which they differ (`basic-ordering-with-isolates-differences`).  Nested languages (Section 4.1.3) and literal text with interspersed syntax (Section 4.1.4) are not modeled. |
-| `source-code-ordering-theorem` | The proofs that the Unicode Bidirectional Algorithm, after the equivalent isolate insertion of UTS #55, Section 4.1.2.1, displays the characters of a line in the order of the basic ordering, and each character in the same direction, for every line that meets three conditions (`isolate-insertion-conditions-p`, `basic-ordering-with-isolates-order-when-conditions`, `basic-ordering-with-isolates-levels-when-conditions`).  The first two are on each atom displayed alone, as a paragraph (`isolate-insertion-closed-atoms-p`).  The embeddings, the overrides and the isolates of the atom end in it (`bidi-closed-code-points-p`): an embedding or an override may end with the atom, an isolate has its `PDI` in the atom, each `PDI` of the atom closes an isolate of the atom, the atom has no character of the class `B`, and no character that starts an embedding, an override or an isolate is at an embedding level above 119.  And the white space and the isolate formatting characters at the end of the atom have its paragraph embedding level as their explicit level: they are in no embedding, override or isolate of the atom (`bidi-white-end-at-paragraph-level-p`).  The third condition: for each atom in which rule L1 gives the paragraph embedding level of the line to a character (`bidi-reset-by-rule-l1-p`), that level is the paragraph embedding level of the atom displayed alone and the level of the order of the atoms.  An atom may have characters that rule X9 removes, such as U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER, of the class `BN`.  The second theorem says that each character has, in the two displays, levels that are both even or both odd, or no level in both (`source-levels-same-directions-p`): it is displayed in the same direction, and with a mirrored glyph in both or in neither.  The theorems hold for both orders of the atoms, for the three directions of the paragraph and in each version.  Another theorem gives the paragraph embedding level of the line with the isolates, for every line whose atoms meet the first two conditions (`isolate-insertion-paragraph-level`, `bidi-paragraph-embedding-level-of-basic-ordering-with-isolates`).  The two lines that UTS #55 gives as examples meet the conditions, and so do a line with U+200D in an identifier and two lines whose comment has two Hebrew letters in an embedding or in an isolate with its `PDI`; the seven lines of `basic-ordering-with-isolates-differences` do not; and a line whose comment has an isolate without its `PDI` does not meet them and has the same two orders (`isolate-insertion-conditions-of-examples`).  A check that is run by hand gives evidence on wider conditions (`tools/isolate-insertion-check`, see "Validation"). |
+| `source-code-ordering-theorem` | The proofs that the Unicode Bidirectional Algorithm, after the equivalent isolate insertion of UTS #55, Section 4.1.2.1, displays the characters of a line in the order of the basic ordering, and each character in the same direction, for every line that meets three conditions (`isolate-insertion-conditions-p`, `basic-ordering-with-isolates-order-when-conditions`, `basic-ordering-with-isolates-levels-when-conditions`).  The first two are on each atom displayed alone, as a paragraph (`isolate-insertion-closed-atoms-p`).  The embeddings, the overrides and the isolates of the atom end in it (`bidi-closed-code-points-p`): an embedding or an override may end with the atom, an isolate has its `PDI` in the atom, each `PDI` of the atom closes an isolate of the atom, the atom has no character of the class `B`, and no character that starts an embedding, an override or an isolate is at an embedding level above 119.  And the white space and the isolate formatting characters at the end of the atom have its paragraph embedding level as their explicit level: they are in no embedding, override or isolate of the atom (`bidi-white-end-at-paragraph-level-p`).  The third condition: for each atom in which rule L1 gives the paragraph embedding level of the line to a character (`bidi-reset-by-rule-l1-p`), that level is the paragraph embedding level of the atom displayed alone and the level of the order of the atoms.  An atom may have characters that rule X9 removes, such as U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER, of the class `BN`.  The second theorem says that each character has, in the two displays, levels that are both even or both odd, or no level in both (`source-levels-same-directions-p`): it is displayed in the same direction, and with a mirrored glyph in both or in neither.  The theorems hold for both orders of the atoms, for the three directions of the paragraph and in each version.  Another theorem gives the paragraph embedding level of the line with the isolates, for every line whose atoms meet the first two conditions (`isolate-insertion-paragraph-level`, `bidi-paragraph-embedding-level-of-basic-ordering-with-isolates`).  The two lines that UTS #55 gives as examples meet the conditions, and so do a line with U+200D in an identifier and two lines whose comment has two Hebrew letters in an embedding or in an isolate with its `PDI`; the seven lines of `basic-ordering-with-isolates-differences` do not; and a line whose comment has an isolate without its `PDI` does not meet them and has the same two orders (`isolate-insertion-conditions-of-examples`).  A check that is run by hand gives evidence on wider conditions (`tools/isolate-insertion-check`, see "Validation").  A line no atom of which has an explicit directional formatting character or a paragraph separator (`isolate-insertion-unformatted-atoms-p`) meets the first two conditions, so that for such a line the two theorems need only the third (`isolate-insertion-reset-condition-p`, `basic-ordering-with-isolates-order-when-unformatted`, `basic-ordering-with-isolates-levels-when-unformatted`); the paragraph separators are U+000A, U+000D, U+001C to U+001E, U+0085 and U+2029 in each version (`bidi-class-is-paragraph-separator`). |
 | `bidi-trailing-classes`, `bidi-closed-explicit`, `bidi-sequence-levels`, `bidi-isolated-blocks`, `bidi-closed-blocks`, `source-code-ordering-segments`, `source-code-ordering-closed-blocks` | The steps of that proof, which `source-code-ordering-theorem` includes locally: white space and isolate formatting characters at the end of an isolating run sequence get the embedding level when eos has its direction; rules X1 to X8 give each character of a closed text inside an isolate its explicit level in the text alone plus an even number; the levels after rule X10 of the characters of a level that has only white space and isolate formatting characters, of a range of characters whose isolates are matched in it, between lower levels, and of the white space at the end of a paragraph; the definitions of a line made of an isolate initiator, blocks that are each in an isolate, and a `PDI`; the levels that the algorithm gives to such a line when the contents of the blocks are closed, in terms of the characters that rule X9 keeps; the comparison, on each pair of those characters, of the order of display of the line with the basic ordering of its blocks, and the same comparison for the levels; and the order and the levels of all the characters of the line, from those of the characters that rule X9 keeps. |
 | `grapheme-clusters` | The rules of UAX #29, Section 3.1.1, for the boundaries of grapheme clusters (`grapheme-boundary-rule-at`, `grapheme-boundary-p`), with the form of rule GB9c of each version, and the extended grapheme clusters of a list of code points (`grapheme-clusters`), with the proofs that no cluster is empty, that the clusters put together are the list, and that the clusters are the pieces between the positions whose rules make a boundary (`grapheme-pieces`).  The legacy grapheme clusters (`legacy-grapheme-boundary-p`, `legacy-grapheme-clusters`), whose rules leave out GB9a, GB9b and GB9c, with the proof that every boundary of the extended clusters is a boundary of the legacy ones. |
 | `grapheme-clusters-normalization` | The grapheme clusters of canonically equivalent lists (UAX #29, Section 3): the proof that for a list without U+21AE the clusters of its NFD form are the NFD forms of its clusters, for the extended clusters (`grapheme-clusters-of-nfd`) and the legacy ones (`legacy-grapheme-clusters-of-nfd`), so that canonical equivalents without U+21AE have clusters that are canonical equivalents one by one, and a list with U+21AE for which that fails.  The features of UAX #29, Section 6.1: no boundary between two nonspacing marks, nor between a base character and a nonspacing mark after it, in both variants. |
@@ -284,6 +284,8 @@ validated.
 | `grapheme-cluster-regex-equivalence` | The proof that the regular expressions of UAX #29, Table 1b, determine the grapheme clusters of the rules, for every list of code points, in both variants and each version (`regex-clusters-of-extended-grapheme-cluster-regex`, `regex-clusters-of-legacy-grapheme-cluster-regex`); the derivatives of a regular expression by a code point (`regex-derivatives`), with the proof that they give its matches (`regex-match-lengths-of-cons`). |
 | `hangul-syllable-type` | `Hangul_Syllable_Type` (`code-point-hangul-syllable-type`), with the proofs that the values `L`, `V`, `T`, `LV` and `LVT` of `Grapheme_Cluster_Break` are what UAX #29, Table 2, describes with it. |
 | `indic-syllabic-category` | `Indic_Syllabic_Category` (`code-point-indic-syllabic-category`), with the proof that the value `Prepend` of `Grapheme_Cluster_Break` is what UAX #29, Table 2, describes with it. |
+| `indic-positional-category` | `Indic_Positional_Category` (`code-point-indic-positional-category`), which says on which side of a consonant a dependent vowel or another sign of an Indic script is placed, with the proofs that the code points of its value `Visual_Order_Left` are those of `Logical_Order_Exception`, and that every code point with a value other than `NA` is a mark or a letter (`Mn`, `Mc`, `Lo` or `Lm`). |
+| `age` | `Age` (`code-point-age`), the version of Unicode in which a code point was first assigned, and the code points assigned in a version or before it (`age-at-most-p`, `age-at-most-ranges`), which is how UTS #18 reads `\p{Age=V}`.  The proofs that the code points without an age are the reserved ones, that an age does not change from a version to a later one, and that the code points whose age is 17.0 or 18.0 are those that the version assigns. |
 | `indic-conjunct-break-derivation` | The derivation of `Indic_Conjunct_Break` of UAX #44 for each version, from `Indic_Syllabic_Category`, `Grapheme_Cluster_Break` and the scripts (`derived-linker-ranges`, `derived-consonant-ranges`, `derived-extend-ranges`), with the proof that the property is what it derives. |
 | `hangul-syllable-boundaries` | The boundaries of the Hangul syllable blocks of UAX #29, Section 8 (`hangul-syllable-break-p`, `hangul-syllables`), with the proof that between two jamo or precomposed syllables they are the boundaries of the grapheme clusters; the standard Korean syllable blocks (`standard-korean-syllable-block-p`), with the proof that they are the lists of the form `(L+ V+ T*) \| (L* LV V* T*) \| (L* LVT T*)`, that the precomposed syllables are blocks, and that the modern blocks have one-character precomposed forms; and the fillers that make the syllables of a sequence of jamo into standard blocks (`hangul-standard-syllables`), with the proof that they do and the examples of UAX #29, Table 7. |
 | `grapheme-cluster-break` | `Grapheme_Cluster_Break` (`code-point-grapheme-cluster-break`), with the proofs that its values are what UAX #29, Table 2, describes: `Extend` is `Grapheme_Extend` or `Emoji_Modifier`, `SpacingMark` and `Control` are as described (except that the tag characters are `Extend`, not `Control`), and `LV` and `LVT` are the Hangul syllables without and with a trailing consonant. |
@@ -358,6 +360,7 @@ validated.
 | `bidi-neutral-types` | The bracket pairs of UAX #9 (BD16) and rules N0 to N2. |
 | `bidi-resolved-levels` | Rules X9 and X10 (the isolating run sequences), I1, I2 and L1: the resolved levels of a paragraph (`bidi-paragraph-levels`). |
 | `bidi-reordering` | Rules P1 and L2, and the functions `bidi-levels` and `bidi-display-order` on lists of code points. |
+| `bidi-lines` | A paragraph that is displayed on several lines: rules L1 and L2 on a line given by the positions at which it starts and ends in its paragraph (`bidi-line-levels`, `bidi-line-order`, and `bidi-levels-of-line` and `bidi-display-order-of-line` on code points).  The proofs that the line that is the whole paragraph gives the levels and the order of the paragraph on one line, and that on any line a character that is not a separator, white space or an isolate formatting character has the level that it has when the paragraph is on one line. |
 | `bidi-display` | The whole text as it is displayed, with the characters that rule X9 removes (UAX #9, Section 5.2), rule L3 and rule L4: the characters in the order of display with their levels (`bidi-arrange`), and the code points after mirroring (`bidi-display`).  The proofs that the text is only rearranged before rule L4, and that it keeps its length. |
 | `bidi-rearrangement` | The proof that the order of display is a permutation of the positions of the characters that have a level. |
 | `bidi-reordering-pairs` | Rule L2 for two characters at a time: of two characters that have a level, the first one in the text is displayed before the other one exactly when the lowest level from the one to the other is even (`bidi-lowest-level-between`, `bidi-displayed-before-p`, `bidi-displayed-before-p-of-bidi-order-of-levels`). |
@@ -398,6 +401,7 @@ validated.
 | `property-aliases` | The aliases of the properties and of the values of the enumerated, catalog and binary properties (UAX #44, Section 5.8): the lines of `PropertyAliases.txt` and `PropertyValueAliases.txt` for each version (`property-alias-lines`, `property-value-alias-lines`, `property-values`), with the short and the long name of a value (`property-value-short-name`, `property-value-long-name`).  The loose matching of symbolic values (UAX #44, Section 5.9.3, rule UAX44-LM3): the key of a string without regard to case, white space, underscores, hyphens and an initial `is` (`symbolic-value-loose-key`, `symbolic-values-match-loosely-p`), and the key without the rule for `is` (`symbolic-value-key`).  A property from one of its aliases, exactly or loosely (`property-with-alias`, `property-with-loose-alias`), and a value of a property from one of its aliases, exactly, loosely, or loosely without the rule for `is` (`property-value-with-alias`, `property-value-with-loose-alias`, `property-value-with-alias-key`).  The proofs, checked on every line for each version, that every alias of a property finds that property under the loose matching, and every alias of a value of a property finds that value (`property-with-loose-alias-of-alias`, `property-value-with-loose-alias-of-alias`), which is the uniqueness that UAX #44 states; and that five aliases of values start with `is` (`value-aliases-with-initial-is-of-property-value-alias-lines`). |
 | `named-sequences` | The named sequences of `NamedSequences.txt` (`named-sequence-table`): the sequence with a given name (`named-sequence-code-points`), the same by loose matching (`loose-named-sequence-code-points`), and the name of a sequence (`named-sequence-name`).  The proofs that the functions undo each other, that no name of a sequence matches loosely the name or an alias of a character or the name of another sequence, that a named sequence has at least two code points, which are assigned scalar values, and that a name of a sequence in a version names the same sequence in every later version. |
 | `code-point-types` | The seven basic types of code points of the Unicode Standard (`code-point-basic-type`): graphic, format, control, private-use, surrogate, noncharacter and reserved; and the code points of a type as a list of ranges (`basic-type-ranges`).  The proofs of which code points are the control codes, the private-use code points, the surrogates and the noncharacters, and that a code point that is not reserved has the same type in every later version. |
+| `escaped-code-points` | The code points that a display for programmers writes as escapes (`escaped-code-point-p`, `escaped-code-point-ranges`): those that are not printable (`printable-code-point-p`: U+0020, and the graphic code points other than the space separators) and those with `Grapheme_Extend`.  The proofs that up to U+007F the printable code points are U+0020 to U+007E, and that no code point below U+0300 has `Grapheme_Extend`. |
 | `code-point-labels` | The labels of the code points that have no name, such as `control-0009` (`code-point-label`); a name or a label for every code point (`code-point-name-or-label`); and the code point that has a label (`label-code-point`, `loose-label-code-point`).  The proofs that every code point has a name or a label and not both, that a label gives its code point back, that no label matches a name or an alias loosely, and that no two code points have the same name or label. |
 | `default-ignorable` | `Default_Ignorable_Code_Point` and `Other_Default_Ignorable_Code_Point` (`default-ignorable-p`, `other-default-ignorable-p`), and the removal of the code points that have the first from a list (`remove-default-ignorable`). |
 | `variation-selectors` | `Variation_Selector`. |
@@ -437,12 +441,13 @@ validated.
 | `quick-check-algorithm` | The quick check of a list of code points, which is the algorithm `quickCheck` of UAX #15, Section 9: it goes through the list once and answers Yes, No or Maybe.  `nfd-quick-check-of-list`, `nfc-quick-check-of-list`, `nfkd-quick-check-of-list`, `nfkc-quick-check-of-list`.  It does not load the normalization functions. |
 | `quick-check-algorithm-theorems` | The proof that the answers Yes and No of the quick check are right.  For NFD and NFKD the answer is Yes if the list is in the form and No if it is not.  For NFC and NFKC, a list for which the answer is Yes is in the form, and a list for which the answer is No is not.  What the values Yes and No of `NFC_Quick_Check` and `NFKC_Quick_Check` say about a code point. |
 | `utf-8` | Theorems connecting scalar values to the verified UTF-8 codec of `[books]/unicode`. |
-| `utf-8-substitution` | The decoding of UTF-8 with U+FFFD: `utf-8-decode`, with tail-recursive executable code, and `utf-8-well-formed-p`, which go through the bytes by the rows of Table 3-7 of the Standard (`utf-8-matched-length`, `utf-8-complete-p`) and take the scalar value of a whole row from the decoder of `[books]/unicode`.  The proofs that a byte sequence is well-formed exactly when it is the encoding of a list of scalar values by the encoder of `[books]/unicode` (`utf-8-encoded-p`, defined with a quantifier), that decoding undoes that encoding and that encoding undoes the decoding of a well-formed sequence, that the decoder of `[books]/unicode` gives what `utf-8-decode` gives on a well-formed sequence and fails on the others, and that `utf-8-decode` does the U+FFFD Substitution of Maximal Subparts of Section 3.9.6 of the Standard, whose definitions are formalized with quantifiers.  The offset of the first error (`utf-8-error-offset`), where a conversion that treats ill-formed bytes as an error stops, with the proofs that the bytes before it are the longest prefix that is well-formed and that it is an unconvertible offset. |
+| `utf-8-substitution` | The decoding of UTF-8 with U+FFFD: `utf-8-decode`, with tail-recursive executable code, and `utf-8-well-formed-p`, which go through the bytes by the rows of Table 3-7 of the Standard (`utf-8-matched-length`, `utf-8-complete-p`) and take the scalar value of a whole row from the decoder of `[books]/unicode`.  The proofs that a byte sequence is well-formed exactly when it is the encoding of a list of scalar values by the encoder of `[books]/unicode` (`utf-8-encoded-p`, defined with a quantifier), that decoding undoes that encoding and that encoding undoes the decoding of a well-formed sequence, that the decoder of `[books]/unicode` gives what `utf-8-decode` gives on a well-formed sequence and fails on the others, and that `utf-8-decode` does the U+FFFD Substitution of Maximal Subparts of Section 3.9.6 of the Standard, whose definitions are formalized with quantifiers.  The offset of the first error (`utf-8-error-offset`), where a conversion that treats ill-formed bytes as an error stops, with the proofs that the bytes before it are the longest prefix that is well-formed and that it is an unconvertible offset.  The code point boundaries of a byte sequence (`utf-8-code-point-boundary-p`): the offsets before which the bytes are well-formed, with the proofs that in the encoding of a list of scalar values they are the offsets at which the encodings start and the length (`utf-8-code-point-offsets`), and that in a well-formed sequence an offset before the end is a boundary exactly when the byte there is not from `80` to `BF`. |
 | `utf-16` | The encoding form UTF-16: the code units of a scalar value as Table 3-5 of the Standard gives their bits (`utf-16-encode-scalar-value`, with `utf-16-high-surrogate` and `utf-16-low-surrogate`), with faster executable code proved equal to it; `utf-16-encode`, `utf-16-decode` and `utf-16-well-formed-p`, with tail-recursive executable code.  The proofs that a sequence of code units is well-formed exactly when it is the encoding of a list of scalar values (`utf-16-encoded-p`, defined with a quantifier), that decoding undoes encoding and encoding undoes the decoding of a well-formed sequence, so that the encoding is one-to-one, and that the decoder, which puts U+FFFD for each isolated surrogate, does the U+FFFD Substitution of Maximal Subparts of Section 3.9.6 of the Standard, whose definitions are formalized with quantifiers. |
 | `utf-32` | The encoding form UTF-32, with the same functions and theorems as `utf-16`; a code unit that is not a scalar value is ill-formed, and the decoder puts U+FFFD for it.  Both books have the offset of the first error, as `utf-8-substitution` does (`utf-16-error-offset`, `utf-32-error-offset`). |
 | `encoding-schemes` | The encoding schemes UTF-16BE, UTF-16LE, UTF-32BE and UTF-32LE (`utf-16-serialize`, `utf-16-deserialize`, `utf-32-serialize`, `utf-32-deserialize`, with the type `byte-order`), and the UTF-16 and UTF-32 encoding schemes, which read a byte order mark (`utf-16-scheme-deserialize`, `utf-32-scheme-deserialize`).  The proofs that deserializing undoes serializing, also after a byte order mark of either order, and, without a byte order mark, exactly when the first code unit does not look like one. |
 | `encoding-form-conversions` | The conversions between UTF-8, UTF-16 and UTF-32 of Section 3.9.4 of the Standard (D93): with U+FFFD for each maximal subpart (`utf-8-to-utf-16` and the five others), and treating an ill-formed sequence as an error (`utf-8-to-utf-16-strict` and the five others), which convert the code units before the first error.  Between UTF-8 and UTF-16, the code units of each character are computed from those of the other form with the bits of Tables 3-5 and 3-6 (`utf-8-minimal-subsequence-to-utf-16`, `utf-16-minimal-subsequence-to-utf-8`), proved right for every scalar value.  The proofs that each conversion gives what decoding and then encoding gives, and that a strict conversion gives what the other gives on a well-formed sequence. |
 | `binary-order` | The binary order of strings of the Standard, Section 5.17, which is `lexorder` on their code units: the proofs that UTF-8 (`acl2::ustring=>utf8`) and UTF-32 put lists of scalar values in the order of the lists (`lexorder-of-ustring=>utf8`, `lexorder-of-utf-32-encode`), and that UTF-16 does for lists with no code point above U+FFFF (`lexorder-of-utf-16-encode-when-below-10000`), with two lists that it puts in the other order (`lexorder-of-utf-16-encode-example`).  It loads no table. |
+| `cesu-8` | CESU-8 (UTR #26): each UTF-16 code unit written as UTF-8 writes a code point, so that a code point above U+FFFF takes six bytes (`cesu-8-encode`, `cesu-8-decode`, `cesu-8-well-formed-p`).  The proofs that decoding undoes encoding and that encoding undoes the decoding of a well-formed sequence, that the bytes are those of UTF-8 for a text with no code point above U+FFFF and more bytes for any other text, that no byte is `F0` or more, and that the bytes of two texts are in the order of their UTF-16 code units. |
 | `ranges` | The fixtypes of ranges of code points and of lists of ranges, which represent the binary properties. |
 | `range-operations` | Union, intersection, difference and complement of sets of code points given as lists of ranges, each with the theorem that says which code points are in the result; the normal form of a list of ranges; the list of the code points of a list of ranges; the change of a list of ranges by the code points that lose and gain a property (`ranges-change`), with which the tables of later versions are computed. |
 | `maps` | The fixtypes of the tree maps from code points to values, which represent the properties with a default value: combining classes, decompositions, the classes of the explicit formatting characters, the values of the decimal digits, the numeric values, which are rational numbers, the prototypes of confusable characters, the simple case mappings and the simple case folding, the mappings of the lines of `SpecialCasing.txt`, the full case foldings, and the mappings `NFKC_Casefold` and `NFKC_Simple_Casefold`.  Also the fixtype of the maps of witnesses (`witness-map`), for a few sets of code points that are computed when a book is certified. |
@@ -456,6 +461,8 @@ validated.
 | `grapheme-cluster-break-tables` | The fixtype of the fourteen values of `Grapheme_Cluster_Break`, and the runs of that property. |
 | `hangul-syllable-type-tables` | The fixtype of the six values of `Hangul_Syllable_Type`, and the runs of that property. |
 | `indic-syllabic-category-tables` | The fixtype of the thirty-seven values of `Indic_Syllabic_Category`, and the runs of that property. |
+| `indic-positional-category-tables` | The fixtype of the sixteen values of `Indic_Positional_Category`, and the runs of that property. |
+| `age-tables` | The fixtype of the values of `Age`, one for each version of Unicode from 1.1 to 18.0 and one for the code points without an age, with the order of the versions (`age<=`); the runs of `Age`. |
 | `word-break-tables` | The fixtype of the nineteen values of `Word_Break`, and the runs of that property. |
 | `sentence-break-tables` | The fixtype of the fifteen values of `Sentence_Break`, and the runs of that property. |
 | `east-asian-width-tables` | The fixtype of the six values of `East_Asian_Width`, and the runs of that property. |
@@ -2655,6 +2662,7 @@ supported version, and nothing else of this library.
 | `code-point-name-aliases`, `name-alias-code-point`, `name-or-alias-code-point`, `loose-name-or-alias-code-point`, `find-name-alias`; the types `name-alias` and `name-alias-type` | `name-aliases` | `names`, and the books that it loads | `name-aliases`, and the tables of `names` |
 | `property-with-alias`, `property-with-loose-alias`, `property-values`, `property-value-with-alias`, `property-value-with-loose-alias`, `property-value-with-alias-key`, `symbolic-value-loose-key`, `symbolic-values-match-loosely-p` | `property-aliases` | `property-alias-tables` | `property-aliases` |
 | `code-point-basic-type`, `basic-type-ranges`; the type `basic-type` | `code-point-types` | `general-category`, `noncharacters`, `range-operations`, and the books that those load | `derived-general-category`, `prop-list` |
+| `printable-code-point-p`, `escaped-code-point-p`, `escaped-code-point-ranges` | `escaped-code-points` | `code-point-types`, `grapheme-extend`, and the books that those load | the tables of those books |
 | `code-point-label`, `code-point-name-or-label`, `label-code-point`, `loose-label-code-point` | `code-point-labels` | `name-aliases`, `code-point-types`, and the books that those load | the tables of `name-aliases` and of `code-point-types` |
 | `emoji-p`, `emoji-presentation-p`, `emoji-modifier-p`, `emoji-modifier-base-p`, `emoji-component-p`, `extended-pictographic-p`, `regional-indicator-p` | `emoji` | `code-points`, `versions`, `ranges`, `range-trees` | `emoji-data`, `prop-list` |
 | `decimal-digit-value`, `decimal-digit-p`, `decimal-digit-zero` | `decimal-digits` | `code-points`, `versions`, `ranges`, `maps` | `unicode-data` |
@@ -2696,6 +2704,7 @@ supported version, and nothing else of this library.
 | `bidi-closed-classes-p`, `bidi-white-end-at-level-p` | `bidi-closed-classes` | `bidi-explicit-levels`, and the books that it loads | the tables of those books |
 | `bidi-lowest-level-between`, `bidi-displayed-before-p` | `bidi-reordering-pairs` | `bidi-rearrangement`, and the books that it loads | the tables of those books |
 | `bidi-remove-boundary-neutrals`, `bidi-restore-boundary-neutrals`, `bidi-positions-without-boundary-neutrals`, `bidi-original-positions`; the theorems of `bidi-boundary-neutrals-theorems` | `bidi-boundary-neutrals` | `bidi-reordering`, and the books that it loads | the tables of those books |
+| `bidi-levels-of-line`, `bidi-display-order-of-line`, `bidi-line-levels`, `bidi-line-order`; the theorems of `bidi-lines-theorems` | `bidi-lines` | `bidi-reordering`, and the books that it loads | the tables of those books |
 | `grapheme-extend-p`, `other-grapheme-extend-p` | `grapheme-extend` | `general-category`, `range-operations`, `range-trees`, and the books that those load | `derived-core-properties`, `prop-list`, `derived-general-category` |
 | `code-point-indic-conjunct-break`; the type `indic-conjunct-break` | `indic-conjunct-break` | `code-points`, `versions`, `ranges`, `range-trees`, `range-operations` | `derived-core-properties` |
 | `code-point-grapheme-cluster-break`, `grapheme-cluster-break-ranges`; the type `grapheme-cluster-break` | `grapheme-cluster-break` | `grapheme-cluster-break-tables`, `grapheme-extend`, `emoji`, `default-ignorable`, `prepended-concatenation-marks`, `hangul`, and the books that those load | `grapheme-break-property`, and the tables of those books |
@@ -2706,6 +2715,8 @@ supported version, and nothing else of this library.
 | `regex-derivatives`, `regex-nullable-p`, and the theorems `regex-clusters-of-extended-grapheme-cluster-regex` and `regex-clusters-of-legacy-grapheme-cluster-regex` | `grapheme-cluster-regex-equivalence` | `grapheme-cluster-regexes`, `grapheme-cluster-states`, and the books that those load | the tables of those books |
 | `code-point-hangul-syllable-type`, `hangul-syllable-type-ranges`; the type `hangul-syllable-type` | `hangul-syllable-type` | `hangul-syllable-type-tables`, `grapheme-cluster-break`, and the books that those load | `hangul-syllable-type`, and the tables of those books |
 | `code-point-indic-syllabic-category`, `indic-syllabic-category-ranges`; the type `indic-syllabic-category` | `indic-syllabic-category` | `indic-syllabic-category-tables`, `grapheme-cluster-break`, and the books that those load | `indic-syllabic-category`, and the tables of those books |
+| `code-point-indic-positional-category`, `indic-positional-category-ranges`; the type `indic-positional-category` | `indic-positional-category` | `indic-positional-category-tables`, `general-category`, `logical-order-exception`, and the books that those load | `indic-positional-category`, and the tables of those books |
+| `code-point-age`, `age-ranges`, `age-at-most-p`, `age-at-most-ranges`, `version-age`; the type `age` | `age` | `age-tables`, `general-category`, `noncharacters`, and the books that those load | `derived-age`, and the tables of those books |
 | `derived-linker-ranges`, `derived-consonant-ranges`, `derived-extend-ranges` | `indic-conjunct-break-derivation` | `indic-syllabic-category`, `indic-conjunct-break`, `scripts`, and the books that those load | the tables of those books |
 | `hangul-syllable-break-p`, `hangul-syllables`, `standard-korean-syllable-block-p`, `standard-korean-syllable-form-p`, `hangul-standard-syllables` | `hangul-syllable-boundaries` | `hangul-syllable-type`, `grapheme-clusters`, `normalization`, and the books that those load | the tables of those books |
 | `variation-base-p`, `variation-sequence-p`, `standardized-variation-sequence-p`, `emoji-variation-sequence-p`, `mongolian-free-variation-selector-p` | `variation-sequences` | `grapheme-clusters`, `variation-selectors`, `code-point-types`, `combining-classes`, `quick-check`, `scripts`, and the books that those load | `variation-sequences`, and the tables of those books |
@@ -2800,12 +2811,13 @@ supported version, and nothing else of this library.
 | `nfc-quick-check-of-list` and the other three, which are the quick check of a list of code points | `quick-check-algorithm` | `quick-check`, `combining-classes`, and the books that those load | `derived-normalization-props`, `derived-combining-class` |
 | The theorems that the answers Yes and No of the quick check of a list are right | `quick-check-algorithm-theorems` | `quick-check-algorithm`, `normalization`, `composing-pairs`, and the books that those load | the tables of `normalization` |
 | Theorems that what the UTF-8 decoder of `[books]/unicode` returns are scalar values | `utf-8` | `code-points` | none (it loads that decoder) |
-| `utf-8-decode`, `utf-8-well-formed-p`, `utf-8-encoded-p`, and the definitions of Section 3.9.6 for UTF-8 | `utf-8-substitution` | `utf-8` | none |
+| `utf-8-decode`, `utf-8-well-formed-p`, `utf-8-encoded-p`, the definitions of Section 3.9.6 for UTF-8, `utf-8-code-point-boundary-p` and `utf-8-code-point-offsets` | `utf-8-substitution` | `utf-8` | none |
 | `utf-16-encode-scalar-value`, `utf-16-encode`, `utf-16-decode`, `utf-16-well-formed-p`, `utf-16-encoded-p`, and the definitions of Section 3.9.6 for UTF-16 | `utf-16` | `code-points` | none |
 | The same for UTF-32 | `utf-32` | `code-points` | none |
 | `utf-16-serialize`, `utf-16-deserialize`, `utf-16-scheme-deserialize`, the same for UTF-32; the type `byte-order` | `encoding-schemes` | `utf-16`, `utf-32` | none |
 | `utf-8-to-utf-16`, `utf-8-to-utf-16-strict` and the ten other conversions between UTF-8, UTF-16 and UTF-32 | `encoding-form-conversions` | `utf-8-substitution`, `utf-16`, `utf-32`, and the books that those load | none (`utf-8` loads the decoder of `[books]/unicode`) |
 | The theorems about the binary order of the encodings | `binary-order` | `utf-8`, `utf-16`, `utf-32` | none (`utf-8` loads the decoder of `[books]/unicode`) |
+| `cesu-8-encode`, `cesu-8-decode`, `cesu-8-well-formed-p` | `cesu-8` | `utf-8-substitution`, `utf-16`, and the books that those load | none |
 | Theorems that relate properties to each other | `property-relations` | the books of all the properties that it relates, which are most of the library except normalization | the tables of those books |
 
 A front end for a language whose identifiers follow UAX #31 typically needs
@@ -2960,6 +2972,8 @@ UTS #46, and from two data files of UTS #10:
 | `auxiliary/LineBreakTest.txt` | `line-break-test` | The test of the line breaking algorithm: the samples whose pairs its first lines test, and for each line, the rules of its positions and the positions where it breaks, with the code points of the lines after those |
 | `HangulSyllableType.txt` | `hangul-syllable-type` | `Hangul_Syllable_Type` |
 | `IndicSyllabicCategory.txt` | `indic-syllabic-category` | `Indic_Syllabic_Category` |
+| `IndicPositionalCategory.txt` | `indic-positional-category` | `Indic_Positional_Category` |
+| `DerivedAge.txt` | `derived-age` | `Age`, with `NA` for the code points that the file does not list |
 | `EastAsianWidth.txt` | `east-asian-width` | `East_Asian_Width` |
 | `LineBreak.txt` | `line-break` | `Line_Break`, as runs; and, as lists of ranges that are checked against the runs, the code points whose `Line_Break` is `AI`, those where it is `NU` and those where it is `QU` |
 | `extracted/DerivedJoiningType.txt` | `joining-type` | `Joining_Type` |
@@ -3308,6 +3322,7 @@ each file.  For every supported version, `Scripts.txt`,
 `emoji/emoji-variation-sequences.txt`, `emoji-sequences.txt` and
 `emoji-zwj-sequences.txt` of UTS #51 on 2026-12-01; `HangulSyllableType.txt`
 and `IndicSyllabicCategory.txt` on 2026-12-03;
+`DerivedAge.txt` and `IndicPositionalCategory.txt` on 2026-12-22;
 `auxiliary/WordBreakProperty.txt` on 2026-12-04; `SpecialCasing.txt`,
 `CaseFolding.txt`, `EastAsianWidth.txt` and `LineBreak.txt` on 2026-12-06;
 `extracted/DerivedJoiningType.txt` and `auxiliary/WordBreakTest.txt` on
@@ -3425,7 +3440,13 @@ For example 19.0.0:
    `code-point-name-aliases-in-terms-of-version-case`; the assertion on the
    size of the new constant has the number of aliases of the new version.  In
    `code-point-types`, add the new version to the local lemma
-   `basic-type-ranges-in-terms-of-version-case`.  In
+   `basic-type-ranges-in-terms-of-version-case`.  In `age-tables`, add
+   the value of `Age` of the new version: its constructor, its name, its
+   numbers and its place in `age-versions`; the script
+   `tools/generate-ucd-books.py` has the same list (`AGES`).  In `age`,
+   add a line to `version-age` and to `age-runs`, and the theorems about
+   the code points that the new version assigns, like those for 18.0.
+   In `indic-positional-category`, add a line to the runs.  In
    `potential-mixed-script-confusables`, add a `make-event` form for the
    new version, like the three that are there, and a `:v19.0.0` line to
    `potential-mixed-script-confusable-ranges`.  In `ducet`, copy the
@@ -3911,9 +3932,18 @@ takes time quadratic in the length of the text.
   Also the number of code points that each
   version adds, computed from the tables of `General_Category` with the
   operations on lists of ranges: 4,803 for 17.0.0 and 13,007 for 18.0.0.
-  These agree with the counts of the code points whose `Age` is 17.0 and
-  18.0 in the file `DerivedAge.txt` of the Unicode Character Database,
-  which the library does not read (counted with a script on 2026-11-19).
+  These are the numbers of the code points whose `Age` is 17.0 and
+  18.0, which the tests also have from the tables of `Age`; the theorems
+  `age-ranges-of-v17-0` and `age-ranges-of-v18-0` of the book `age` say
+  that the two sets of code points are the same.
+  Examples of `Age` and of `Indic_Positional_Category`, with the numbers
+  of the code points of some values, as the comments of the data files
+  give them.  Examples of CESU-8, among them the one of UTR #26; of the
+  code point boundaries of UTF-8; of the lines of a paragraph for the
+  bidirectional algorithm, with two texts whose levels the Rust crate
+  `unicode-bidi` 0.3.18 gives otherwise (see "Issues found"); and of the
+  escaped code points, with the number of the scalar values that are
+  escaped in 17.0.0, which is 954,586.
 
 - `bidi-test`: **all of `BidiTest.txt`**, the conformance test of the
   bidirectional algorithm on bidirectional classes: 490,846 lines, each in
@@ -4998,6 +5028,60 @@ and then, in ACL2, for each version:
 The 300,000 strings of each kind are those of the seeds 23 and 29 with
 the length 12, with `kept` for the first.
 
+The levels and the order of display of a line of a paragraph were
+compared on 2026-12-22 with the same crate, by the form `bidi-line-cases`
+of the same program and the function `compare-bidi-line-levels` of the
+same book.  The strings are made in the same way, of one to twenty-four
+characters, and the line of each string is drawn at random: it starts at
+a position of the string and ends at that position or after it.  The
+crate gives the levels of the characters of the line
+(`reordered_levels_per_char`, with the line as its range), and
+`reorder_visual` their order.  For 16.0.0, these are what
+`bidi-levels-of-line` and `bidi-display-order-of-line` give on 100,000
+strings that can have the characters that rule X9 removes (seed
+20261222), and on 99,999 of 100,000 strings that have none (seed
+20261223, with `kept`).  The crate gives other levels to the last string,
+for the whole paragraph as for the line: see "Issues found", below, for
+what it does with rule N0.  To repeat the comparison:
+
+```
+(cd validation/rust-oracle/v16.0.0 && \
+ cargo run --release -- 16.0.0 bidi-line-cases 20261222 100000 24) \
+  > /tmp/bidi-lines.lsp
+```
+
+and then, in ACL2:
+
+```
+(include-book "validation/compare-bidi-levels")
+(in-package "UNICODE")
+(compare-bidi-line-levels (version-v16.0.0) "/tmp/bidi-lines.lsp" state)
+```
+
+The `Age` property was compared on 2026-12-22 with the classes
+`\p{Age=V}` of the Rust crate `regex-syntax` 0.8.5, which has Unicode
+16.0.0, by the form `ages` of the same program and the book
+`validation/compare-ages`.  For each of the 27 versions V from 1.1 to
+16.0, the scalar values of the class are those of `age-at-most-ranges`:
+the code points that were assigned in V or before it.  A class of the
+crate has no surrogate code point, so the comparison leaves those out.
+`Indic_Positional_Category` was not compared with another
+implementation.  To repeat the comparison:
+
+```
+cert.pl validation/compare-ages
+(cd validation/rust-oracle/v16.0.0 && \
+ cargo run --release -- 16.0.0 ages) > /tmp/ages.lsp
+```
+
+and then, in ACL2:
+
+```
+(include-book "validation/compare-ages")
+(in-package "UNICODE")
+(compare-ages (version-v16.0.0) "/tmp/ages.lsp" state)
+```
+
 The two labels of the tests that satisfy the Bidi Rule and are displayed
 alike, U+05D0, `1`, `-`, `%`, `1` and U+05D0, `%`, `1`, `-`, `1`, were
 given to other implementations once, on 2026-11-24, also with `$`, `#`,
@@ -5782,6 +5866,59 @@ and then:
 
 ```
 python3 validation/python-encodings.py check /tmp
+```
+
+The code point boundaries of UTF-8 were compared on 2026-12-22 with
+`str::is_char_boundary` of the standard library of Rust 1.97.0, by the
+same crate and book.  After the case of each byte sequence that is
+well-formed, the crate writes a case with the offsets, from 0 to one more
+than the length, for which that function is true, and the book compares
+them with those of `utf-8-code-point-boundary-p`.  They are the same for
+the 9,193 well-formed sequences of the 100,000 above.
+
+CESU-8 was compared on 2026-12-22 with the Rust crate `cesu8` 1.1.0, by
+the crate `validation/rust-cesu8` and the same book.  On 100,000 random
+strings of one to eight scalar values, `cesu-8-encode` gives the bytes of
+`cesu8::to_cesu8`.  On 100,000 random byte sequences, made of ASCII
+bytes, bytes from `80` to `FF`, encodings of scalar values in UTF-8,
+the six bytes of scalar values above U+FFFF in CESU-8, and the three
+bytes of surrogate code points, `cesu-8-decode` gives what
+`cesu8::from_cesu8` gives for 97,679: an error for the same 73,050
+sequences, and the same scalar values for 24,629.  The other 2,321 are
+the sequences that are well-formed UTF-8 with a scalar value above
+U+FFFF in four bytes, which the crate accepts and UTR #26 excludes: see
+"Issues found", below.  To repeat the comparison:
+
+```
+(cd validation/rust-cesu8 && cargo run --release -- 100000 20261222) \
+  > /tmp/cesu8.lsp
+```
+
+and then, in ACL2, `(compare-encodings "/tmp/cesu8.lsp" state)`.
+
+The escaped code points were compared on 2026-12-22 with
+`char::escape_debug` of the standard library of Rust 1.97.0, whose
+version of Unicode is 17.0.0, by the crate `validation/rust-escapes` and
+the book `validation/compare-escapes`.  The crate writes the ranges of
+the scalar values for which that function writes neither the character
+nor a backslash and the character.  They are the 954,586 scalar values
+of `escaped-code-point-ranges` for 17.0.0: every scalar value is escaped
+by both or by neither.  The documentation of the function does not list
+the characters that it escapes; the definition of the library was found
+by this comparison.  To repeat it:
+
+```
+cert.pl validation/compare-escapes
+(cd validation/rust-escapes && cargo run --release -- 17.0.0) \
+  > /tmp/escapes.lsp
+```
+
+and then, in ACL2:
+
+```
+(include-book "validation/compare-escapes")
+(in-package "UNICODE")
+(compare-escapes (version-v17.0.0) "/tmp/escapes.lsp" state)
 ```
 
 The RGI emoji sets were compared on 2026-12-02 with those of ICU 76.1
@@ -6914,7 +7051,8 @@ option `CheckBidi` is on.
 
 Nothing in this part is in the documents of Unicode, and nothing in it is
 a statement of the Unicode Standard.  ICU, ICU4X, CPython, the Rust crates
-`unicode-security`, `unicode-segmentation` and `unicode-width` and
+`unicode-security`, `unicode-segmentation`, `unicode-width`,
+`unicode-bidi` and `cesu8` and
 OpenJDK are implementations, and
 the Python Language Reference documents the language Python.
 
@@ -6943,8 +7081,10 @@ the Python Language Reference documents the language Python.
   the levels 1 1 1 1 0, and the file has 1 1 1 1 1.  The Rust crate
   `unicode-bidi` 0.3.18 gives the levels of the files for this string and
   for the other example of that section, and the levels of the library
-  for 650,000 random strings (see "Comparison with independent
-  implementations").  The same section
+  for 650,000 random strings of at most twelve characters (see
+  "Comparison with independent implementations"; the item on
+  `unicode-bidi` below has a text for which it gives other levels).
+  The same section
   describes two other differences: ICU puts each character that rule X9
   removes at the level of the character after it, where UAX #9 says that
   the place of those characters is not specified; and ICU orders a text
@@ -7133,6 +7273,34 @@ the Python Language Reference documents the language Python.
   library has both (`turkish-titlecase-dot-above-examples`,
   `turkish-titlecase-canonical-equivalence-examples`; the two spellings
   are in `tests/icu-case-conversions`).
+- `unicode-bidi` and rule N0.  When the characters inside a pair of
+  brackets have a strong direction opposite to the embedding direction,
+  rule N0 of UAX #9 looks backwards from the opening bracket for the
+  first strong character before it in the isolating run sequence, or sos.
+  The Rust crate `unicode-bidi` 0.3.18 does so in the level run of the
+  bracket; when the sequence has a level run before that one, which is
+  when an isolate comes before the bracket, the levels that it gives are
+  those of taking the first strong character of that earlier run instead
+  of the last.  For U+0061, U+05D0, U+2066 LEFT-TO-RIGHT ISOLATE, U+0078,
+  U+2069 POP DIRECTIONAL ISOLATE, U+005B, U+0062, U+005D in a paragraph
+  from right to left, the crate gives the levels 2 1 1 2 1 2 2 2, with
+  the brackets at the level 2; the library gives 2 1 1 2 1 1 2 1, and so
+  does ICU 74.2.  With the first two characters in the other order, the
+  crate gives 1 2 1 2 1 1 2 1, and the library and ICU 74.2 give
+  1 2 2 2 2 2 2 2.  Without the isolate (U+0061, U+05D0, U+005B, U+0062,
+  U+005D) all three give 2 1 1 2 1.  One of 200,000 random strings of at
+  most twenty-four characters shows the difference (see "Comparison with
+  independent implementations", above).  The searches made on 2026-12-22
+  in the issues of the crate found no report of it.
+- `cesu8` and the four-byte sequences of UTF-8.  UTR #26, Section 2.2,
+  says that a CESU-8 byte sequence has no byte of the form `1111xxxx`:
+  a scalar value above U+FFFF is six bytes.  The function
+  `cesu8::from_cesu8` of the Rust crate `cesu8` 1.1.0 gives no error for
+  a byte sequence that is well-formed UTF-8, with such scalar values in
+  four bytes: `F0 90 80 80` gives U+10000.  Its documentation says that
+  it gives an error if the data cannot be represented as valid UTF-8.
+  It gives an error when a sequence has both forms.  The function
+  `cesu-8-decode` of the library gives an error for the four-byte form.
 - `unicode-segmentation` and rule WB3c.  The function
   `split_word_bounds` of the Rust crate `unicode-segmentation`, versions
   1.12.0 and 1.13.3, departs from the rules of UAX #29 after a zero width
@@ -7257,7 +7425,9 @@ on locales, cited as the references of the topic
 `[unicode-security]`, for the widths of characters and the potential
 mixed-script confusables, which Unicode does not define; the
 documentation of the ICU library, cited as `[ICU]`, for six properties
-that Unicode does not define; or the library
+that Unicode does not define; an implementation that the topic
+`unicode-coverage` names, for the escaped code points, which Unicode
+does not define either; or the library
 itself, for a notion of its own, and then the topic says so.  A function,
 a type, or a section of theorems or examples that cites nothing has the
 source of the topic that it is under.
@@ -7265,7 +7435,7 @@ source of the topic that it is under.
 The rule of this library: when one form generates more than 50
 documentation topics, and they say nothing that one written topic could
 not say, the form goes inside `xdoc::without-xdoc` (book `xdoc/alter`),
-and one topic is written for it.  Eleven types are over the line:
+and one topic is written for it.  Thirteen types are over the line:
 
 | Type | Values | Generated topics, turned off |
 |---|---|---|
@@ -7275,10 +7445,12 @@ and one topic is written for it.  Eleven types are over the line:
 | `line-break-rule` | 40 | 126 |
 | `indic-syllabic-category` | 37 | 117 |
 | `general-category` | 30 | 96 |
+| `age` | 30 | 96 |
 | `bidi-class` | 23 | 75 |
 | `word-boundary-rule` | 23 | 75 |
 | `word-break` | 19 | 63 |
 | `decomposition-type` | 18 | 60 |
+| `indic-positional-category` | 16 | 54 |
 | `sentence-break` | 15 | 51 |
 
 The written topic of each of these types lists the values, says how the
@@ -7296,7 +7468,7 @@ for `joining-group` and `line-break`, from `*joining-group-table*` and
 
 The rule is about topics without content.  It does not turn off topics
 that show a definition: the functions that `defruns` introduces for each
-table of runs (22 topics for each of eighteen properties) keep theirs, because
+table of runs (22 topics for each of twenty properties) keep theirs, because
 the macro writes their definitions, and their topics are where those and
 their theorems can be read.  The smaller types of the same kind
 (`identifier-type`, with 12 values and 42 topics; `grapheme-cluster-break`
@@ -7304,7 +7476,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 4,321 topics.  The books of the
+With this, the library has about 4,436 topics.  The books of the
 bidirectional algorithm have some 422 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -7486,10 +7658,10 @@ The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 135
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.09
 seconds and allocates 61 MB.  Including `top` takes about 10 seconds, of
-which about 4 go to the data books, and the certificates of the 441 books
+which about 4 go to the data books, and the certificates of the 456 books
 of the library, the tests included, take about 74 MB.
 
-Certifying all the 441 books from scratch, the tests and the generated
+Certifying all the 456 books from scratch, the tests and the generated
 tables included, takes about seventeen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about fifteen to thirty seconds each: `nfkc-case-folding` (which checks
