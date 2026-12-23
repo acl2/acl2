@@ -78,28 +78,27 @@
 
 (assert-event
  (b* (((mv ok1 ist) (unify-types (ity-var 1) (ity-bool) *ist3*))
-      ((mv ok2 ist) (infer-state-fallback
-                     (never-fallback (version-1.87.0) (edition-2021))
-                     ist))
+      (ist (infer-state-fallback
+            (never-fallback (version-1.87.0) (edition-2021))
+            ist))
       (vars (infer-state->vars ist)))
    (and ok1
-        ok2
         (equal (ity-resolve (ity-var 0) vars)
                (ity-integer (integer-type-i32)))
         (equal (ity-resolve (ity-var 2) vars) (ity-tuple nil)))))
 
 (assert-event
  (b* (((mv ok1 ist) (unify-types (ity-var 1) (ity-bool) *ist3*))
-      ((mv ok2 ist) (infer-state-fallback
-                     (never-fallback (version-1.100.0) (edition-2021))
-                     ist)))
+      (ist (infer-state-fallback
+            (never-fallback (version-1.100.0) (edition-2021))
+            ist)))
    (and ok1
-        ok2
         (equal (ity-resolve (ity-var 2) (infer-state->vars ist))
                (ity-never)))))
 
 (assert-event
- (b* (((mv okp &) (infer-state-fallback
-                   (never-fallback (version-1.87.0) (edition-2024))
-                   *ist3*)))
-   (not okp)))
+ (b* ((ist (infer-state-fallback
+            (never-fallback (version-1.87.0) (edition-2024))
+            *ist3*)))
+   (equal (ity-resolve (ity-var 1) (infer-state->vars ist))
+          (ity-var 1))))
