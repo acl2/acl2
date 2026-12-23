@@ -23,7 +23,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defxdoc+ display-width
-  :parents (unicode)
+  :parents (unicode nonstandard-definitions)
   :short "The width of a character in the columns of a display,
           as [unicode-width] computes it."
   :long

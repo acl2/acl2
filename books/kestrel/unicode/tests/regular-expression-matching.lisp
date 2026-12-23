@@ -17,6 +17,8 @@
 (in-package "UNICODE")
 
 (include-book "../case-insensitive-matching")
+(include-book "../regular-expression-line-variants")
+(include-book "../regular-expression-captures")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -451,3 +453,118 @@
   (regular-expression-case-insensitive *a-bc-star-d*)
   '(#x41 #x42 #x63 #x42 #x44)
   0 5 ver))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The line boundaries with fewer line terminators.
+; When only U+000A ends a line, a line starts after U+000A
+; and not after U+000D.  When U+000D U+000A, U+000D and U+000A end a line,
+; a line starts after U+000D if U+000A does not follow.
+
+(assert-in-all-versions
+ (b* ((lf (regular-expression-start-of-lf-line))
+      (crlf (regular-expression-start-of-crlf-line))
+      (lf-end (regular-expression-end-of-lf-line))
+      (crlf-end (regular-expression-end-of-crlf-line)))
+   (and (regular-expression-match-p lf '(#x0D #x0A) 0 0 ver)
+        (not (regular-expression-match-p lf '(#x0D #x0A) 1 1 ver))
+        (regular-expression-match-p lf '(#x0D #x0A) 2 2 ver)
+        (not (regular-expression-match-p lf '(#x0D #x61) 1 1 ver))
+        (not (regular-expression-match-p crlf '(#x0D #x0A) 1 1 ver))
+        (regular-expression-match-p crlf '(#x0D #x0A) 2 2 ver)
+        (regular-expression-match-p crlf '(#x0D #x61) 1 1 ver)
+        (not (regular-expression-match-p lf '(#x85 #x61) 1 1 ver))
+        (regular-expression-match-p (regular-expression-start-of-line)
+                                    '(#x85 #x61) 1 1 ver)
+        (regular-expression-match-p lf-end '(#x61 #x0A) 1 1 ver)
+        (not (regular-expression-match-p lf-end '(#x61 #x0D) 1 1 ver))
+        (regular-expression-match-p crlf-end '(#x61 #x0D #x0A) 1 1 ver)
+        (not (regular-expression-match-p crlf-end '(#x61 #x0D #x0A)
+                                         2 2 ver)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Captures.
+
+(defun capture-of (index captures)
+  (declare (xargs :guard (and (natp index)
+                              (group-capture-listp captures))))
+  (b* ((capture? (group-capture-with-index index captures)))
+    (and capture?
+         (list (group-capture->start capture?)
+               (group-capture->end capture?)))))
+
+; (a)(b)? in ab and in a: the second group has no capture in a.
+; In xab the match starts at 1.
+
+(assert-in-all-versions
+ (b* ((a (regular-expression-literal '(#x61)))
+      (b (regular-expression-literal '(#x62)))
+      (regex (regular-expression-concat
+              (regular-expression-group 1 a)
+              (regular-expression-optional (regular-expression-group 2 b)))))
+   (and (mv-let (found start end captures)
+            (regular-expression-search-captures regex '(#x61 #x62) ver)
+          (and found
+               (equal start 0)
+               (equal end 2)
+               (equal (capture-of 1 captures) '(0 1))
+               (equal (capture-of 2 captures) '(1 2))))
+        (mv-let (found start end captures)
+            (regular-expression-search-captures regex '(#x61) ver)
+          (and found
+               (equal start 0)
+               (equal end 1)
+               (equal (capture-of 1 captures) '(0 1))
+               (equal (capture-of 2 captures) nil)))
+        (mv-let (found start end captures)
+            (regular-expression-search-captures regex '(#x78 #x61 #x62) ver)
+          (and found
+               (equal start 1)
+               (equal end 3)
+               (equal (capture-of 1 captures) '(1 2))
+               (equal (capture-of 2 captures) '(2 3)))))))
+
+; (a|b)* in ab: the group has its last match.
+; ((a)|b)+ in ab: the outer group has its last match, from 1 to 2,
+; and the inner group the match from 0 to 1 of the first repetition,
+; which stays because the group does not match again.
+
+(assert-in-all-versions
+ (b* ((a (regular-expression-literal '(#x61)))
+      (b (regular-expression-literal '(#x62)))
+      (text '(#x61 #x62)))
+   (and (mv-let (found start end captures)
+            (regular-expression-search-captures
+             (regular-expression-star
+              (regular-expression-group 1 (regular-expression-alt a b)))
+             text
+             ver)
+          (and found
+               (equal start 0)
+               (equal end 2)
+               (equal (capture-of 1 captures) '(1 2))))
+        (mv-let (found start end captures)
+            (regular-expression-search-captures
+             (regular-expression-plus
+              (regular-expression-group
+               1
+               (regular-expression-alt (regular-expression-group 2 a) b))
+              t)
+             text
+             ver)
+          (and found
+               (equal start 0)
+               (equal end 2)
+               (equal (capture-of 1 captures) '(1 2))
+               (equal (capture-of 2 captures) '(0 1)))))))
+
+; The ends of the matches with captures are the ends of the matches.
+
+(assert-in-all-versions
+ (b* ((regex (regular-expression-case-insensitive
+              (regular-expression-group 1 *a-bc-star-d*)))
+      (text '(#x41 #x42 #x63 #x42 #x44)))
+   (equal (capture-match-list-ends
+           (regular-expression-capture-matches regex text 0 nil ver))
+          (regular-expression-match-ends regex text 0 ver))))

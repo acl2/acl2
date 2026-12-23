@@ -11,6 +11,8 @@
 (in-package "UNICODE")
 
 (include-book "../case-insensitive-matching")
+(include-book "../regular-expression-line-variants")
+(include-book "../regular-expression-captures")
 (include-book "std/io/read-file-objects" :dir :system)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -26,11 +28,14 @@
 ;
 ; The file has one object for each regular expression, of the form
 ;
-;   (number regex (text result) ... (text result))
+;   (number regex (text result groups) ... (text result groups))
 ;
-; where each text is a list of scalar values
-; and each result is nil, for no match, or (start end),
-; the positions of the first match, which count scalar values.
+; where each text is a list of scalar values;
+; each result is nil, for no match, or (start end),
+; the positions of the first match, which count scalar values;
+; and groups is a list with, for each group of the regular expression
+; in the order of the numbers of the groups, from 1,
+; nil if the group did not match and (start end) if it did.
 ; The regular expression is a tree,
 ; which the functions below turn into a regular expression of this library.
 ; They say what each form of the tree is taken to mean:
@@ -139,6 +144,7 @@
 ;                     the lazy r*?, r+? and r??
 ;   (:rep r n m g)    r{n,m}, or r{n,} if m is nil, or r{n} if m is n;
 ;                     lazy, with one more ?, if g is nil
+;   (:group n r)      r as the group with the number n
 ;   (:ci r)           r without regard to case
 
 (defun compare-regex-matches-regex (tree)
@@ -209,35 +215,67 @@
               (if max
                   (regular-expression-repeat-between sub min max greedy)
                 (regular-expression-repeat-at-least sub min greedy))))
+      (:group (regular-expression-group
+               (second tree)
+               (compare-regex-matches-regex (third tree))))
       (:ci (regular-expression-case-insensitive
             (compare-regex-matches-regex (second tree))))
       (t (er hard? 'compare-regex-matches "Unknown form ~x0." tree)))))
 
+; The captures of the groups from 1 to N, in the form of the file.
+
+(defun compare-regex-matches-groups (index n captures)
+  (declare (xargs :measure (nfix (- (+ 1 n) index))))
+  (if (or (not (natp index)) (not (natp n)) (> index n))
+      nil
+    (b* ((capture? (group-capture-with-index index captures)))
+      (cons (and capture?
+                 (list (group-capture->start capture?)
+                       (group-capture->end capture?)))
+            (compare-regex-matches-groups (+ 1 index) n captures)))))
+
 ; Compare the texts of one regular expression.
-; Return the number of texts on which the two differ.
+; Return two numbers: the texts on which the first match differs,
+; and the texts on which it is the same and the captures differ.
 
 (defun compare-regex-matches-texts (number tree regex cases ver shown)
-  (b* (((when (endp cases)) 0)
+  (b* (((when (endp cases)) (mv 0 0))
        (text (first (car cases)))
        (theirs (second (car cases)))
-       ((mv found start end) (regular-expression-search regex text ver))
+       (their-groups (third (car cases)))
+       ((mv found start end captures)
+        (regular-expression-search-captures regex text ver))
        (ours (and found (list start end)))
+       (our-groups (and found
+                        (compare-regex-matches-groups 1
+                                                      (len their-groups)
+                                                      captures)))
        (same (equal ours theirs))
+       (same-groups (or (not same) (equal our-groups their-groups)))
        (- (and (not same)
                (< shown 20)
                (cw "~x0: ~x1~%  on ~x2: ~x3 here, ~x4 there.~%"
-                   number tree text ours theirs))))
-    (+ (if same 0 1)
-       (compare-regex-matches-texts number tree regex (cdr cases) ver
-                                    (if same shown (+ 1 shown))))))
+                   number tree text ours theirs)))
+       (- (and (not same-groups)
+               (< shown 20)
+               (cw "~x0: ~x1~%  on ~x2: groups ~x3 here, ~x4 there.~%"
+                   number tree text our-groups their-groups)))
+       ((mv n m)
+        (compare-regex-matches-texts number tree regex (cdr cases) ver
+                                     (if (and same same-groups)
+                                         shown
+                                       (+ 1 shown)))))
+    (mv (+ (if same 0 1) n)
+        (+ (if same-groups 0 1) m))))
 
 ; The numbers are counted apart for the regular expressions
 ; in which no repetition repeats a part that can match an empty stretch
 ; (the function regular-expression-repetitions-nonempty-p),
 ; and for the others, where the order of the matches of a repetition
 ; depends on rules about its empty matches.
-; COUNTS is a list of six numbers: for the first kind and then for the
-; second, the regular expressions, the texts, and the texts that differ.
+; COUNTS is a list of eight numbers: for the first kind and then for the
+; second, the regular expressions, the texts, the texts on which
+; the first match differs, and the texts on which the captures differ.
 
 (defun compare-regex-matches-objects (objects ver counts)
   (b* (((when (endp objects)) counts)
@@ -249,22 +287,25 @@
        ((unless (and (regular-expression-p regex)
                      (code-point-list-listp (strip-cars cases))))
         (er hard? 'compare-regex-matches "Malformed: ~x0." object))
-       (shown (+ (third counts) (sixth counts)))
-       (n (compare-regex-matches-texts number tree regex cases ver shown))
+       (shown (+ (third counts) (fourth counts)
+                 (seventh counts) (eighth counts)))
+       ((mv n m)
+        (compare-regex-matches-texts number tree regex cases ver shown))
        (counts
         (if (regular-expression-repetitions-nonempty-p regex)
-            (list (+ 1 (first counts))
-                  (+ (len cases) (second counts))
-                  (+ n (third counts))
-                  (fourth counts)
-                  (fifth counts)
-                  (sixth counts))
+            (list* (+ 1 (first counts))
+                   (+ (len cases) (second counts))
+                   (+ n (third counts))
+                   (+ m (fourth counts))
+                   (cddddr counts))
           (list (first counts)
                 (second counts)
                 (third counts)
-                (+ 1 (fourth counts))
-                (+ (len cases) (fifth counts))
-                (+ n (sixth counts))))))
+                (fourth counts)
+                (+ 1 (fifth counts))
+                (+ (len cases) (sixth counts))
+                (+ n (seventh counts))
+                (+ m (eighth counts))))))
     (compare-regex-matches-objects (cdr objects) ver counts)))
 
 ; Compare the regular expressions of a file.  For example:
@@ -277,13 +318,17 @@
        ((unless (consp objects))
         (prog2$ (er hard? 'compare-regex-matches "Cannot read ~x0." filename)
                 state))
-       (counts (compare-regex-matches-objects objects ver '(0 0 0 0 0 0))))
+       (counts (compare-regex-matches-objects objects ver
+                                              '(0 0 0 0 0 0 0 0))))
     (prog2$ (cw "No repetition of a part that can match an empty stretch: ~
-                 ~x0 regular expressions, ~x1 texts, ~
-                 the first match differs on ~x2.~%~
+                 ~x0 regular expressions, ~x1 texts; ~
+                 the first match differs on ~x2, ~
+                 and the captures alone on ~x3.~%~
                  The others: ~
-                 ~x3 regular expressions, ~x4 texts, ~
-                 the first match differs on ~x5.~%"
+                 ~x4 regular expressions, ~x5 texts; ~
+                 the first match differs on ~x6, ~
+                 and the captures alone on ~x7.~%"
                 (first counts) (second counts) (third counts)
-                (fourth counts) (fifth counts) (sixth counts))
+                (fourth counts) (fifth counts) (sixth counts)
+                (seventh counts) (eighth counts))
             state)))

@@ -36,6 +36,17 @@
      in its operations on characters and strings,
      and in its library for Unicode.")
    (xdoc::p
+    "A language or a library that follows the specifications
+     can be verified against the definitions of this library
+     that formalize them.
+     One that does something else than a specification says,
+     or something on which the specifications say nothing,
+     needs definitions of what it does.
+     The library keeps the few that it has of those apart
+     (see @(see nonstandard-definitions)),
+     and this topic says, for each language,
+     where the language is of the second kind.")
+   (xdoc::p
     "The specifications are cited as in the rest of the library:
      [Unicode] is the core specification of the Unicode Standard,
      [UAX #n] is Unicode Standard Annex number n,
@@ -2222,28 +2233,45 @@
       and for its regular expressions the library has
       an abstract syntax and the matching
       (see @(see regular-expressions)), not the syntax of the crate.
-      The classes for a word character, a digit
-      and a white space character of the crate
-      are the compatibility properties @('word'), @('digit')
-      and @('space') in the Standard variant;
+      The crate does not follow [UTS #18] in everything,
+      so the definitions of this library that formalize [UTS #18]
+      are not, alone, what it can be verified against.
+      Its documentation says that it meets
+      most of the requirements of Level 1;
       its lines end with U+000A only, or with U+000D U+000A,
-      U+000D or U+000A
-      (see @(tsee regular-expression-start-of-lf-line)
-      and @(tsee regular-expression-start-of-crlf-line));
-      and the first match that it finds
-      is that of @(tsee regular-expression-search),
-      on the random regular expressions of the comparison
+      U+000D or U+000A, which is fewer line terminators
+      than [UTS #18, Section 1.6] has
+      (see @(see regular-expression-line-variants)).
+      Its classes for a word character, a digit
+      and a white space character
+      are the compatibility properties @('word'), @('digit')
+      and @('space') in the Standard variant,
+      and its classes such as @('[[:alpha:]]')
+      are among the ASCII characters only.
+      Where [UTS #18] says nothing, the crate has to choose:
+      which match a search finds,
+      and which stretches its groups have.
+      The definitions of this library for these
+      (see @(see regular-expression-match-order)
+      and @(see regular-expression-captures))
+      give what the crate gives,
+      on the random regular expressions and texts of the comparison
       that the file @('README.md') describes,
-      which have no group that captures,
       when no repetition repeats a part
       that can match the empty stretch
       (see @(tsee regular-expression-repetitions-nonempty-p)).
-      For the other regular expressions the two agree
-      on most of the texts of the comparison and not on all:
-      in the text @('ab'), the crate finds the match from 0 to 1
+      For the other regular expressions they are not
+      a sufficient model of the crate:
+      the two agree on most of the texts of the comparison
+      and not on all.
+      In the text @('ab'), the crate finds the match from 0 to 1
       of @('(?:a*b??)+'), and this library the one from 0 to 2.
-      Its repetitions, greedy and lazy, with and without numbers,
-      are those of @(see regular-expression-repetitions);
+      A model of the crate for those would follow
+      the automaton that the crate builds;
+      the library does not have one.
+      The repetitions of the crate, greedy and lazy,
+      with and without numbers,
+      are built as those of @(see regular-expression-repetitions);
       and the crate @('cesu8') converts to and from CESU-8,
       which is here (see @(see cesu-8)),
       without the variant of the Java language

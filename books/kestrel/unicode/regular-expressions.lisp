@@ -66,7 +66,22 @@
      Matching without regard to case
      is in @(see case-insensitive-matching).")
    (xdoc::p
-    "The abstract syntax has no groups whose matches are kept
+    "Not all of this is from [UTS #18].
+     The character classes and the properties in them,
+     the boundaries of words and of lines,
+     and the matching without regard to case formalize it.
+     The regular expressions themselves and the stretches that they match
+     are what it takes as given; they are defined here in the usual way.
+     The order of the matches, the groups with their captures,
+     and the line boundaries of engines with fewer line terminators
+     are not from a specification, and are kept apart:
+     see @(see regular-expression-match-order),
+     @(see regular-expression-captures),
+     @(see regular-expression-line-variants)
+     and @(see nonstandard-definitions).")
+   (xdoc::p
+    "The abstract syntax has groups whose matches are kept
+     (see @(see regular-expression-captures))
      and no references to them.
      Its repetition is @('X+'), greedy or lazy;
      @('X*'), @('X?') and the repetitions with numbers,
@@ -85,8 +100,10 @@
 
 (encapsulate ()
 
-  ;; The proofs of the type need induction.
+  ;; The proofs of the type need induction,
+  ;; and the fixing function of the natural numbers.
   (local (set-induction-depth-limit 1))
+  (local (in-theory (enable nfix natp)))
 
   (fty::deftypes regular-expression-types
     (fty::deftagsum regular-expression
@@ -107,6 +124,10 @@
          and a matcher tries more repetitions first for the greedy one
          and fewer first for the lazy one, which is written @('X+?')
          (see @(tsee regular-expression-match-ends)).
+         A group (@(':group')), which is a regular expression
+         with a number, and matches what that regular expression matches;
+         a matcher can keep the stretch that each group matched
+         (see @(see regular-expression-captures)).
          The start of the text (@(':start-of-text'))
          and the end of the text (@(':end-of-text')),
          which match the empty stretch at that position only.
@@ -121,6 +142,7 @@
       (:concat ((left regular-expression) (right regular-expression)))
       (:alt ((left regular-expression) (right regular-expression)))
       (:plus ((sub regular-expression) (greedy bool)))
+      (:group ((index nat) (sub regular-expression)))
       (:start-of-text ())
       (:end-of-text ())
       (:preceded-by ((class character-class)))
@@ -206,6 +228,7 @@
        :alt (or (regular-expression-match-p regex.left cps start end ver)
                 (regular-expression-match-p regex.right cps start end ver))
        :plus (regular-expression-match-plus-p regex cps start start end ver)
+       :group (regular-expression-match-p regex.sub cps start end ver)
        :start-of-text (and (equal start end)
                            (equal start 0))
        :end-of-text (and (equal start end)
@@ -397,6 +420,7 @@
               cps
               start
               ver)
+       :group (regular-expression-match-ends regex.sub cps start ver)
        :start-of-text (if (equal start 0)
                           (list start)
                         nil)
@@ -741,7 +765,7 @@
   :induct (len mids)
   :enable (regular-expression-match-ends-after some-mid-p len nfix))
 
-(defrulel regular-expression-match-ends-when-start-above-len
+(defrule regular-expression-match-ends-when-start-above-len
   (implies (< (len cps) (nfix start))
            (equal (regular-expression-match-ends regex cps start ver)
                   nil))
@@ -1109,6 +1133,17 @@
                    (regular-expression-match-ends-after mids2 regex cps ver)))
     :induct (len mids1)
     :enable (regular-expression-match-ends-after append len))
+
+  (defrule regular-expression-match-ends-when-group
+    (implies (regular-expression-case regex :group)
+             (equal (regular-expression-match-ends regex cps start ver)
+                    (regular-expression-match-ends
+                     (regular-expression-group->sub regex)
+                     cps
+                     start
+                     ver)))
+    :expand ((regular-expression-match-ends regex cps start ver))
+    :cases ((<= (nfix start) (len cps))))
 
   (defrule regular-expression-match-ends-when-alt
     (implies (and (regular-expression-case regex :alt)
@@ -1480,7 +1515,9 @@
      the second for @('X*?') and @('X*'),
      and the third for @('X??') and @('X?').
      They follow from the theorem that a choice matches
-     what one of its two alternatives matches."))
+     what one of its two alternatives matches.
+     There is also the theorem that a group matches
+     what the regular expression in it matches."))
 
   (defrule regular-expression-match-p-of-regular-expression-alt
     (equal (regular-expression-match-p (regular-expression-alt left right)
@@ -1491,6 +1528,14 @@
                                          cps start end ver))
     :use ((:instance bounds-when-regular-expression-match-p (regex left))
           (:instance bounds-when-regular-expression-match-p (regex right))))
+
+  (defrule regular-expression-match-p-of-regular-expression-group
+    (equal (regular-expression-match-p (regular-expression-group index sub)
+                                       cps start end ver)
+           (regular-expression-match-p sub cps start end ver))
+    :expand ((regular-expression-match-p (regular-expression-group index sub)
+                                         cps start end ver))
+    :use (:instance bounds-when-regular-expression-match-p (regex sub)))
 
   (defrule regular-expression-match-p-of-lazy-regular-expression-plus
     (equal (regular-expression-match-p (regular-expression-plus sub nil)
@@ -1517,6 +1562,55 @@
            (regular-expression-match-p (regular-expression-optional regex)
                                        cps start end ver))
     :enable (regular-expression-lazy-optional regular-expression-optional)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defxdoc regular-expression-match-order
+  :parents (regular-expressions nonstandard-definitions)
+  :short "The order in which a matcher tries the matches
+          of a regular expression."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These definitions are not those of a Unicode specification
+     (see @(see nonstandard-definitions)).
+     [UTS #18] is about the characters of the classes
+     and about the positions of the boundaries;
+     it does not say which match an engine finds
+     when a regular expression matches several stretches of a text.
+     An engine has to choose.
+     Many try the alternatives of a choice in order,
+     and one more repetition before none, or the reverse if lazy;
+     this library has that order:")
+   (xdoc::ul
+    (xdoc::li
+     "@(tsee regular-expression-match-ends) lists the ends
+      of the matches that start at a position in that order.
+      That it lists exactly the matches is a theorem,
+      and does not depend on the order.")
+    (xdoc::li
+     "@(tsee regular-expression-search) gives the first match
+      in that order, from the least start that has a match.")
+    (xdoc::li
+     "A lazy repetition has the matches of the greedy one,
+      in another order (see @(tsee regular-expression)).")
+    (xdoc::li
+     "@('X*'), @('X?') and the repetitions with numbers
+      are built from @('X+') in a way that decides their order:
+      see @(see regular-expression-repetitions).")
+    (xdoc::li
+     "A match of the empty stretch by what a repetition repeats
+      has two rules of its own in
+      @(tsee regular-expression-match-ends).
+      @(tsee regular-expression-repetitions-nonempty-p) says
+      when those rules are not used."))
+   (xdoc::p
+    "See @(see unicode-coverage), under the programming languages,
+     for an implementation with which this order was compared.
+     The two agree where no repetition repeats a part
+     that can match the empty stretch, and not always elsewhere:
+     these definitions are not a sufficient model
+     of that implementation.")))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -1548,6 +1642,7 @@
    :alt (or (regular-expression-nullable-p regex.left)
             (regular-expression-nullable-p regex.right))
    :plus (regular-expression-nullable-p regex.sub)
+   :group (regular-expression-nullable-p regex.sub)
    :start-of-text t
    :end-of-text t
    :preceded-by t
@@ -1652,6 +1747,7 @@
              (regular-expression-repetitions-nonempty-p regex.right))
    :plus (and (not (regular-expression-nullable-p regex.sub))
               (regular-expression-repetitions-nonempty-p regex.sub))
+   :group (regular-expression-repetitions-nonempty-p regex.sub)
    :start-of-text t
    :end-of-text t
    :preceded-by t
@@ -1820,18 +1916,13 @@
      See @(tsee regular-expression-start-of-line)
      and @(tsee regular-expression-end-of-line).")
    (xdoc::p
-    "Some engines have fewer line terminators than [UTS #18]:
-     U+000A LINE FEED (LF) alone,
-     or the sequence U+000D U+000A (CRLF) and each of the two alone.
-     Their line boundaries are
-     @(tsee regular-expression-start-of-lf-line),
-     @(tsee regular-expression-end-of-lf-line),
-     @(tsee regular-expression-start-of-crlf-line)
-     and @(tsee regular-expression-end-of-crlf-line).
-     Some also have a pattern for the start of a word
+    "Some engines also have a pattern for the start of a word
      and one for its end:
      see @(tsee regular-expression-class-start)
-     and @(tsee regular-expression-class-end).")))
+     and @(tsee regular-expression-class-end).
+     The line boundaries of engines that have fewer line terminators
+     than [UTS #18] are not here:
+     see @(see regular-expression-line-variants).")))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -2048,84 +2139,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define regular-expression-start-of-lf-line ()
-  :returns (regex regular-expression-p)
-  :parents (regular-expression-boundaries)
-  :short "The regular expression that matches the empty stretch
-          at the start of a line,
-          when only U+000A LINE FEED (LF) ends a line."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "That is, at the start of the text and after U+000A."))
-  (regular-expression-alt
-   (regular-expression-start-of-text)
-   (regular-expression-preceded-by (character-class-of-code-point #x000A))))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define regular-expression-end-of-lf-line ()
-  :returns (regex regular-expression-p)
-  :parents (regular-expression-boundaries)
-  :short "The regular expression that matches the empty stretch
-          at the end of a line,
-          when only U+000A LINE FEED (LF) ends a line."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "That is, at the end of the text and before U+000A."))
-  (regular-expression-alt
-   (regular-expression-end-of-text)
-   (regular-expression-followed-by (character-class-of-code-point #x000A))))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define regular-expression-start-of-crlf-line ()
-  :returns (regex regular-expression-p)
-  :parents (regular-expression-boundaries)
-  :short "The regular expression that matches the empty stretch
-          at the start of a line, when a line ends with
-          U+000D CARRIAGE RETURN (CR) followed by U+000A LINE FEED (LF),
-          or with one of the two alone."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "That is, at the start of the text, after U+000A,
-     and after U+000D if U+000A does not follow it."))
-  (regular-expression-alt*
-   (regular-expression-start-of-text)
-   (regular-expression-preceded-by (character-class-of-code-point #x000A))
-   (regular-expression-concat
-    (regular-expression-preceded-by
-     (character-class-of-code-point #x000D))
-    (regular-expression-not-followed-by
-     (character-class-of-code-point #x000A)))))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define regular-expression-end-of-crlf-line ()
-  :returns (regex regular-expression-p)
-  :parents (regular-expression-boundaries)
-  :short "The regular expression that matches the empty stretch
-          at the end of a line, when a line ends with
-          U+000D CARRIAGE RETURN (CR) followed by U+000A LINE FEED (LF),
-          or with one of the two alone."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "That is, at the end of the text, before U+000D,
-     and before U+000A if U+000D does not precede it."))
-  (regular-expression-alt*
-   (regular-expression-end-of-text)
-   (regular-expression-followed-by (character-class-of-code-point #x000D))
-   (regular-expression-concat
-    (regular-expression-followed-by
-     (character-class-of-code-point #x000A))
-    (regular-expression-not-preceded-by
-     (character-class-of-code-point #x000D)))))
-
-;;;;;;;;;;;;;;;;;;;;
-
 (defrulel code-point-fix-upper-bound
   (<= (code-point-fix x) #x10FFFF)
   :rule-classes :linear
@@ -2162,10 +2175,8 @@
      but for the position between U+000D and U+000A;
      the end of a line is the length of the text and each position
      before a newline character, but for that same position.
-     The last six theorems are for the start and the end
-     of the code points of a class,
-     and for the lines that end with U+000A only
-     or with U+000D U+000A, U+000D or U+000A."))
+     The last two theorems are for the start and the end
+     of the code points of a class."))
 
   (defrule regular-expression-match-p-of-regular-expression-preceded-by
     (equal (regular-expression-match-p (regular-expression-preceded-by class)
@@ -2336,102 +2347,6 @@
              character-class-at-p
              nfix)
     :disable member-equal-of-regular-expression-match-ends
-    :cases ((<= (nfix start) (len cps))))
-
-  (defrule regular-expression-match-p-of-regular-expression-start-of-lf-line
-    (equal (regular-expression-match-p (regular-expression-start-of-lf-line)
-                                       cps start end ver)
-           (b* ((start (nfix start))
-                (before (code-point-fix (nth (- start 1) cps))))
-             (and (equal start (nfix end))
-                  (<= start (len cps))
-                  (or (equal start 0)
-                      (equal before #x000A)))))
-    :enable (regular-expression-match-p-in-terms-of-match-ends
-             regular-expression-start-of-lf-line
-             regular-expression-not-preceded-by
-             regular-expression-not-followed-by
-             character-class-contains-p
-             character-class-ranges
-             code-point-in-ranges-p
-             code-point-in-range-p
-             nfix)
-    :disable (member-equal-of-regular-expression-match-ends
-              (:e regular-expression-start-of-lf-line))
-    :cases ((<= (nfix start) (len cps))))
-
-  (defrule regular-expression-match-p-of-regular-expression-end-of-lf-line
-    (equal (regular-expression-match-p (regular-expression-end-of-lf-line)
-                                       cps start end ver)
-           (b* ((start (nfix start))
-                (at (code-point-fix (nth start cps))))
-             (and (equal start (nfix end))
-                  (<= start (len cps))
-                  (or (equal start (len cps))
-                      (equal at #x000A)))))
-    :enable (regular-expression-match-p-in-terms-of-match-ends
-             regular-expression-end-of-lf-line
-             regular-expression-not-preceded-by
-             regular-expression-not-followed-by
-             character-class-contains-p
-             character-class-ranges
-             code-point-in-ranges-p
-             code-point-in-range-p
-             nfix)
-    :disable (member-equal-of-regular-expression-match-ends
-              (:e regular-expression-end-of-lf-line))
-    :cases ((<= (nfix start) (len cps))))
-
-  (defrule regular-expression-match-p-of-regular-expression-start-of-crlf-line
-    (equal (regular-expression-match-p (regular-expression-start-of-crlf-line)
-                                       cps start end ver)
-           (b* ((start (nfix start))
-                (before (code-point-fix (nth (- start 1) cps)))
-                (at (code-point-fix (nth start cps))))
-             (and (equal start (nfix end))
-                  (<= start (len cps))
-                  (or (equal start 0)
-                      (equal before #x000A)
-                      (and (equal before #x000D)
-                           (not (and (< start (len cps))
-                                     (equal at #x000A))))))))
-    :enable (regular-expression-match-p-in-terms-of-match-ends
-             regular-expression-start-of-crlf-line
-             regular-expression-not-preceded-by
-             regular-expression-not-followed-by
-             character-class-contains-p
-             character-class-ranges
-             code-point-in-ranges-p
-             code-point-in-range-p
-             nfix)
-    :disable (member-equal-of-regular-expression-match-ends
-              (:e regular-expression-start-of-crlf-line))
-    :cases ((<= (nfix start) (len cps))))
-
-  (defrule regular-expression-match-p-of-regular-expression-end-of-crlf-line
-    (equal (regular-expression-match-p (regular-expression-end-of-crlf-line)
-                                       cps start end ver)
-           (b* ((start (nfix start))
-                (before (code-point-fix (nth (- start 1) cps)))
-                (at (code-point-fix (nth start cps))))
-             (and (equal start (nfix end))
-                  (<= start (len cps))
-                  (or (equal start (len cps))
-                      (equal at #x000D)
-                      (and (equal at #x000A)
-                           (not (and (< 0 start)
-                                     (equal before #x000D))))))))
-    :enable (regular-expression-match-p-in-terms-of-match-ends
-             regular-expression-end-of-crlf-line
-             regular-expression-not-preceded-by
-             regular-expression-not-followed-by
-             character-class-contains-p
-             character-class-ranges
-             code-point-in-ranges-p
-             code-point-in-range-p
-             nfix)
-    :disable (member-equal-of-regular-expression-match-ends
-              (:e regular-expression-end-of-crlf-line))
     :cases ((<= (nfix start) (len cps)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

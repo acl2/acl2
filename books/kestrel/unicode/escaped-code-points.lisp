@@ -20,7 +20,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defxdoc+ escaped-code-points
-  :parents (unicode)
+  :parents (unicode nonstandard-definitions)
   :short "The code points that a display for programmers
           writes as escapes."
   :long

@@ -244,6 +244,40 @@ validated.
   of characters, and its crate `icu_casemap` the case conversions.
 - UCD: Unicode Character Database.
 
+## Two kinds of definitions
+
+Nearly all the definitions of this library formalize the Unicode
+specifications.  They are meant as the target of the formal
+verification of an implementation that follows the specifications.
+
+A few definitions are of another kind.  They say what implementations
+do where that is not what a specification says, or where the
+specifications say nothing.  An implementation that does such things
+cannot be verified against the definitions of the first kind alone: it
+needs definitions of what it does.  The library keeps the ones that it
+has apart.  Each is under the documentation topic
+`nonstandard-definitions`, says that it is not from a specification,
+and does not name an implementation.  They are not, by themselves, a
+model of an implementation, which may differ from them in ways that
+need more definitions.
+
+| Topic | Book | What it defines |
+|-------|------|-----------------|
+| `display-width`, `display-width-of-strings` | `display-width`, `string-display-width` | The number of columns of a character and of a string, by the rules of the Rust crate `unicode-width`. |
+| `escaped-code-points` | `escaped-code-points` | The code points that `char::escape_debug` of Rust writes as escapes. |
+| `case-folding-by-case-mappings` | `case-folding-by-case-mappings` | The comparison of strings by the simple uppercase mapping followed by the simple lowercase mapping, where the Unicode Standard has the case folding. |
+| `potential-mixed-script-confusables` | `potential-mixed-script-confusables` | The characters that the Rust crate `unicode-security` calls potential mixed-script confusables. |
+| `regular-expression-line-variants` | `regular-expression-line-variants` | The line boundaries of regular expression engines that have fewer line terminators than UTS #18, Section 1.6. |
+| `regular-expression-match-order` | `regular-expressions` | The order in which a matcher tries the matches of a regular expression, and with it the match that a search finds, the lazy repetitions and the way the repetitions with numbers are built.  UTS #18 has no such order. |
+| `regular-expression-captures` | `regular-expression-captures` | The stretches that the groups of a regular expression match.  UTS #18 says nothing about groups. |
+
+The Rust crate `regex` is an implementation of the second kind.  It
+does not follow UTS #18 in its line boundaries, and where UTS #18 says
+nothing it has an order of matches of its own.  The three topics about
+regular expressions in the table are what the library has for it; the
+section "Validation" says how far they agree with the crate, and where
+they do not.  A model of the crate for the rest is not in this library.
+
 ## What is here
 
 | Book | Contents |
@@ -440,8 +474,10 @@ validated.
 | `line-boundaries` | The newline sequences and the logical lines of UTS #18, Section 1.6: the seven code points that are a newline sequence by themselves (`newline-character-p`), the newline sequence at the start of a text, in which a carriage return followed by a line feed is one sequence (`newline-sequence-length`), their number in a text (`newline-sequence-count`) and the lines between them (`logical-lines`).  It loads no table. |
 | `property-classes` | The sets of code points that a character class of a regular expression gives by the name of a property (UTS #18, Section 1.2.4 and RL1.2): a value of `General_Category` or one of its groups (`general-category-value-ranges`), a value of `Script` or of `Script_Extensions` (`script-value-ranges`), the binary properties `Alphabetic`, `Uppercase`, `Lowercase`, `White_Space`, `Noncharacter_Code_Point` and `Default_Ignorable_Code_Point`, and `Any`, `ASCII` and `Assigned` (`binary-property-ranges`); `\p{name}` (`property-name-ranges`) and `\p{name=value}` (`property-value-ranges`).  The names match loosely, by the aliases of `property-aliases`. |
 | `character-classes` | The character classes of regular expressions (UTS #18, Sections 0.1.1, 1.2.4 and 1.3): an abstract syntax (`character-class`) with lists of ranges, properties by name, the compatibility properties of UTS #18, Annex C, in their two variants, the complement, the union, the intersection, the difference, the symmetric difference and the closure under case; the set of a class as ranges in normal form (`character-class-ranges`) and as a predicate (`character-class-contains-p`), with one theorem for each kind of class; and whether the names in a class are known (`character-class-valid-p`). |
-| `regular-expressions` | Regular expressions over code points (UTS #18): an abstract syntax (`regular-expression`) with character classes, concatenation, choice, repetition one or more times, greedy or lazy, the start and the end of the text, and tests of the code point before a position and at a position; the stretches of a text that a regular expression matches (`regular-expression-match-p`); the ends of the matches that start at a position, in the order in which a backtracking matcher finds them (`regular-expression-match-ends`), with the proof that the two agree (`member-equal-of-regular-expression-match-ends`); `X*`, `X?`, the repetitions with numbers `X{n}`, `X{n,}` and `X{n,m}`, and the lazy form of each, as regular expressions made of `X+`, of the choice and of the concatenation (`regular-expression-star`, `regular-expression-optional`, `regular-expression-repeat-exactly`, `regular-expression-repeat-at-least`, `regular-expression-repeat-between`, `regular-expression-lazy-star`, `regular-expression-lazy-optional`), with the proofs that `X+?`, `X*?` and `X??` match the stretches that `X+`, `X*` and `X?` match; literals (`regular-expression-literal`), with the proof that a literal matches the stretches that are its string; the boundaries of a class, which are the simple word boundaries when the class is that of the word characters (`regular-expression-class-boundary`), the positions where the code points of a class start and where they end (`regular-expression-class-start`, `regular-expression-class-end`), the start and the end of a line of UTS #18, Section 1.6 (`regular-expression-start-of-line`, `regular-expression-end-of-line`), and those of the engines whose lines end with U+000A only or with U+000D U+000A, U+000D or U+000A (`regular-expression-start-of-lf-line`, `regular-expression-start-of-crlf-line` and the two ends), with the proofs of the positions at which each matches; and the search for the first match (`regular-expression-search`), with the proofs that it finds a match and that no match starts before it. |
+| `regular-expressions` | Regular expressions over code points (UTS #18): an abstract syntax (`regular-expression`) with character classes, concatenation, choice, repetition one or more times, greedy or lazy, the start and the end of the text, and tests of the code point before a position and at a position; the stretches of a text that a regular expression matches (`regular-expression-match-p`); the ends of the matches that start at a position, in the order in which a backtracking matcher finds them (`regular-expression-match-ends`), with the proof that the two agree (`member-equal-of-regular-expression-match-ends`); `X*`, `X?`, the repetitions with numbers `X{n}`, `X{n,}` and `X{n,m}`, and the lazy form of each, as regular expressions made of `X+`, of the choice and of the concatenation (`regular-expression-star`, `regular-expression-optional`, `regular-expression-repeat-exactly`, `regular-expression-repeat-at-least`, `regular-expression-repeat-between`, `regular-expression-lazy-star`, `regular-expression-lazy-optional`), with the proofs that `X+?`, `X*?` and `X??` match the stretches that `X+`, `X*` and `X?` match; literals (`regular-expression-literal`), with the proof that a literal matches the stretches that are its string; the boundaries of a class, which are the simple word boundaries when the class is that of the word characters (`regular-expression-class-boundary`), the positions where the code points of a class start and where they end (`regular-expression-class-start`, `regular-expression-class-end`), and the start and the end of a line of UTS #18, Section 1.6 (`regular-expression-start-of-line`, `regular-expression-end-of-line`), with the proofs of the positions at which each matches; groups, which are regular expressions with a number and match what the regular expression in them matches; and the search for the first match (`regular-expression-search`), with the proofs that it finds a match and that no match starts before it. |
 | `case-insensitive-matching` | Matching of regular expressions without regard to case (UTS #18, RL1.5): the regular expression in which each list of ranges and each property of each class is under a closure under case (`regular-expression-case-insensitive`, `character-class-case-insensitive`); the proofs that such a class does not tell apart two code points that have the same simple case folding (`character-class-contains-p-when-case-closed-and-equivalent`), that such a regular expression matches the same stretches of two texts that have the same simple case folding (`regular-expression-match-p-when-case-closed-and-loose-match`), and that a literal matched without regard to case matches the stretches that have the same simple case folding as its string (`regular-expression-match-p-of-case-insensitive-literal`). |
+| `regular-expression-line-variants` | Not from a specification (see "Two kinds of definitions").  The line boundaries of regular expression engines that have fewer line terminators than UTS #18, Section 1.6: lines that end with U+000A only (`regular-expression-start-of-lf-line`, `regular-expression-end-of-lf-line`), and lines that end with U+000D U+000A, U+000D or U+000A (`regular-expression-start-of-crlf-line`, `regular-expression-end-of-crlf-line`), with the proofs of the positions at which each matches. |
+| `regular-expression-captures` | Not from a specification (see "Two kinds of definitions").  The stretches that the groups of a regular expression match: the matches that start at a position, each with its end and the captures of the groups, in the order of `regular-expression-match-ends` (`regular-expression-capture-matches`), with the proof that their ends are the ends that that function lists, in the same order; the first match of a search with its captures (`regular-expression-search-captures`), with the proof that it is the match of `regular-expression-search`; and the capture of a group in a list of captures (`group-capture-with-index`). |
 | `quick-check` | The `NF*_Quick_Check` properties (the normalization functions do not use them). |
 | `quick-check-theorems` | The proof that the quick check is exact for NFD and NFKD, and that the code points that NFC and NFKC change are those whose quick check value is No. |
 | `quick-check-algorithm` | The quick check of a list of code points, which is the algorithm `quickCheck` of UAX #15, Section 9: it goes through the list once and answers Yes, No or Maybe.  `nfd-quick-check-of-list`, `nfc-quick-check-of-list`, `nfkd-quick-check-of-list`, `nfkc-quick-check-of-list`.  It does not load the normalization functions. |
@@ -1126,8 +1162,8 @@ About the regular expressions of UTS #18:
   `logical-lines-when-no-newline-sequence`: a text without a newline
   sequence is one line.  These three are proved by induction, not by
   evaluation.
-- `member-equal-of-regular-expression-match-ends`: a position is among
-  the ends that the matcher lists from a start exactly when the regular
+- `member-equal-of-regular-expression-match-ends`: a position is among the
+  ends that the matcher lists from a start exactly when the regular
   expression matches the stretch from the start to it.  The proof is by
   induction on the definition of matching.
   `regular-expression-match-p-of-regular-expression-literal`: a literal
@@ -1138,19 +1174,24 @@ About the regular expressions of UTS #18:
   `regular-expression-match-p-of-regular-expression-start-of-line` and
   `...-end-of-line`: the start of a line is the position 0 and each
   position after a code point that is a newline sequence by itself, the
-  end of a line is the length of the text and each position before such
-  a code point, and the position between U+000D and U+000A is neither.
-  There is a theorem of this kind for each of the other boundaries: the
-  start and the end of the code points of a class, and the lines that
-  end with U+000A only or with U+000D U+000A, U+000D or U+000A.
+  end of a line is the length of the text and each position before such a
+  code point, and the position between U+000D and U+000A is neither. There
+  is a theorem of this kind for each of the other boundaries: the start
+  and the end of the code points of a class, and the lines that end with
+  U+000A only or with U+000D U+000A, U+000D or U+000A.
+  `capture-match-list-ends-of-regular-expression-capture-matches`: the
+  matches with captures have the ends of `regular-expression-match-ends`,
+  in the same order; and `regular-expression-search-captures-and-search`:
+  the first match with captures is the first match.
   `regular-expression-match-p-of-lazy-regular-expression-plus`: a lazy
   repetition matches the stretches that the greedy one matches; the two
-  differ in the order of the ends only.  The same for `X*?` and `X*`,
-  and for `X??` and `X?`.  `regular-expression-match-p-of-regular-expression-alt`:
-  a choice matches what one of its alternatives matches.
+  differ in the order of the ends only.  The same for `X*?` and `X*`, and
+  for `X??` and `X?`.
+  `regular-expression-match-p-of-regular-expression-alt`: a choice matches
+  what one of its alternatives matches.
   `regular-expression-match-p-of-regular-expression-search` and
-  `regular-expression-search-when-match-p`: the search gives a match,
-  and it finds one, that starts no later, whenever there is a match.
+  `regular-expression-search-when-match-p`: the search gives a match, and
+  it finds one, that starts no later, whenever there is a match.
 - `character-class-contains-p-when-case-closed-and-equivalent` and
   `regular-expression-match-p-when-case-closed-and-loose-match`: a
   class whose lists of ranges and properties are under closures under
@@ -2846,8 +2887,10 @@ supported version, and nothing else of this library.
 | `newline-character-p`, `newline-sequence-length`, `newline-sequence-count`, `logical-lines` | `line-boundaries` | `code-points` | none |
 | `property-name-ranges`, `property-value-ranges`, `general-category-value-ranges`, `script-value-ranges`, `binary-property-ranges` | `property-classes` | `property-aliases`, `scripts`, `alphabetic`, `white-space`, `noncharacters`, `default-ignorable`, `range-operations`, and the books that those load | the tables of those books |
 | `character-class-ranges`, `character-class-contains-p`, `character-class-valid-p`, `character-class-of-code-point`; the type `character-class` | `character-classes` | `property-classes`, `simple-loose-matches`, and the books that those load | the tables of those books |
-| `regular-expression-match-p`, `regular-expression-match-ends`, `regular-expression-search`, `regular-expression-search-p`, `regular-expression-literal`, `regular-expression-star`, `regular-expression-optional`, `regular-expression-lazy-star`, `regular-expression-lazy-optional`, `regular-expression-repeat-exactly`, `regular-expression-repeat-at-least`, `regular-expression-repeat-at-most`, `regular-expression-repeat-between`, `regular-expression-class-boundary`, `regular-expression-not-class-boundary`, `regular-expression-class-start`, `regular-expression-class-end`, `regular-expression-start-of-line`, `regular-expression-end-of-line`, and the four line boundaries for U+000A and for U+000D U+000A; the type `regular-expression` | `regular-expressions` | `character-classes`, `line-boundaries`, and the books that those load | the tables of those books |
+| `regular-expression-match-p`, `regular-expression-match-ends`, `regular-expression-search`, `regular-expression-search-p`, `regular-expression-literal`, `regular-expression-star`, `regular-expression-optional`, `regular-expression-lazy-star`, `regular-expression-lazy-optional`, `regular-expression-repeat-exactly`, `regular-expression-repeat-at-least`, `regular-expression-repeat-at-most`, `regular-expression-repeat-between`, `regular-expression-class-boundary`, `regular-expression-not-class-boundary`, `regular-expression-class-start`, `regular-expression-class-end`, `regular-expression-start-of-line`, `regular-expression-end-of-line`; the type `regular-expression` | `regular-expressions` | `character-classes`, `line-boundaries`, and the books that those load | the tables of those books |
 | `regular-expression-case-insensitive`, `regular-expression-case-closed-p`, `character-class-case-insensitive`, `character-class-case-closed-p` | `case-insensitive-matching` | `regular-expressions`, and the books that it loads | the tables of those books |
+| `regular-expression-start-of-lf-line`, `regular-expression-end-of-lf-line`, `regular-expression-start-of-crlf-line`, `regular-expression-end-of-crlf-line` | `regular-expression-line-variants` | `regular-expressions`, and the books that it loads | the tables of those books |
+| `regular-expression-capture-matches`, `regular-expression-search-captures`, `group-capture-with-index`; the types `group-capture` and `capture-match` | `regular-expression-captures` | `regular-expressions`, and the books that it loads | the tables of those books |
 | `bidi-char-mark-base-p`, `bidi-char-insertable-p`, `insert-after-nth`, `dup-nth`, and the theorems about the levels after a mark is inserted | `bidi-insertion-theorem` | `bidi-insertion`, `bidi-display`, and the books that those load | the tables of those books |
 | The theorems about the bidirectional algorithm on canonically equivalent texts | `bidi-canonical-equivalence` | `bidi-display`, `bidi-insertion`, `normalization`, and the books that those load | the tables of those books |
 | `bidi-canonical-conditions-p`, and the theorems that the bidirectional algorithm displays canonically equivalent texts in canonically equivalent ways | `bidi-canonical-theorem` | `bidi-canonical-equivalence`, and the books that it loads | the tables of those books |
@@ -4142,17 +4185,19 @@ takes time quadratic in the length of the text.
   Turkish and in Azerbaijani; and the case closures of code points and
   of strings, with the two code points U+01C5 and U+10D0, which are not
   in their own closures and are their own simple titlecase mappings.
-- `regular-expression-matching`: examples of the character classes and
-  of the matching of regular expressions.  Properties by name, with
-  names that match loosely, and names that are not known; the
-  operations on classes; `a(b|c)*d` on a text and the search for it;
-  the order of the ends for a choice, a repetition and an optional
-  part, with repetitions of a part that matches the empty stretch,
-  where `X+` and `X X*` differ; the lazy repetitions and the
-  repetitions with numbers on a text of three letters; the boundaries of `\p{Alphabetic}` in a text of two words;
-  `^$` around and between U+000D and U+000A, and between U+000A and
-  U+000D; and matching without regard to case: the letter k and
-  U+212A, the three sigmas, `[^k]`, `\p{Lu}`, and `ss` against U+00DF.
+- `regular-expression-matching`: examples of the character classes and of
+  the matching of regular expressions.  Properties by name, with names
+  that match loosely, and names that are not known; the operations on
+  classes; `a(b|c)*d` on a text and the search for it; the order of the
+  ends for a choice, a repetition and an optional part, with repetitions
+  of a part that matches the empty stretch, where `X+` and `X X*` differ;
+  the lazy repetitions and the repetitions with numbers on a text of three
+  letters; the boundaries of `\p{Alphabetic}` in a text of two words; `^$`
+  around and between U+000D and U+000A, and between U+000A and U+000D;
+  matching without regard to case: the letter k and U+212A, the three
+  sigmas, `[^k]`, `\p{Lu}`, and `ss` against U+00DF; the line boundaries
+  with fewer line terminators; and the captures of `(a)(b)?`, of `(a|b)*`
+  and of `((a)|b)+`, where a group keeps the stretch of its last match.
 - `regular-expressions`: examples of each function of the books about
   UTS #18.  The number of code points of each of the thirteen
   compatibility properties, in both variants and in each version, which
@@ -5984,9 +6029,10 @@ crate `regex` 1.13.2 (with `regex-syntax` 0.8.12 and `regex-automata`
 `validation/rust-regex` and the book `validation/compare-regex-matches`.
 The crate makes random regular expressions as trees, writes each tree as
 a pattern, and writes the tree with the first match of the pattern
-(`Regex::find`) in each of eight random texts.  The book turns each tree
+(`Regex::captures`), with the stretch of each group, in each of eight
+random texts.  The book turns each tree
 into a regular expression of the library and compares the result of
-`regular-expression-search`; its comments say how it reads each form of
+`regular-expression-search-captures`; its comments say how it reads each form of
 the tree, so the comparison checks those readings too.  The trees have
 literals; classes with ranges, properties by name, `\w`, `\d`, `\s` and
 their complements, the fourteen ASCII classes such as `[[:alpha:]]`, and
@@ -5995,15 +6041,16 @@ the five operations; the dot in its three modes; concatenation, choice,
 and the lazy form of each; the start and the end of the text; the line
 boundaries
 with and without the CRLF mode; the six word boundaries and the ASCII
-one; and `(?i:...)`.  The texts have at most eight scalar values, of
+one; groups; and `(?i:...)`.  The texts have at most eight scalar values, of
 thirty that were chosen for their case variants and for the boundaries.
 A repetition with numbers has at most three repetitions, and is inside
-at most one other.  The seeds 11, 12 and 13, with 4,000, 40,000 and
-20,000 regular expressions, give 512,000 texts.  In 56,190 of the
+at most one other.  The seeds 21, 22 and 23, with 4,000, 40,000 and
+20,000 regular expressions, give 512,000 texts.  In 56,750 of the
 regular expressions no repetition repeats a part that can match an empty
-stretch (`regular-expression-repetitions-nonempty-p`): on their 449,520
-texts the first match is the same.  On the 62,480 texts of the other
-7,810 it is the same but for 5 texts of one regular expression.
+stretch (`regular-expression-repetitions-nonempty-p`): on their 454,000
+texts the first match and the stretches of the groups are the same.  On
+the 58,000 texts of the other 7,250 they are the same but for 2 texts of
+one regular expression, where the first match differs.
 
 This comparison settled three readings.  The classes `\w`, `\d` and
 `\s` are the compatibility properties `word`, `digit` and `space` in
@@ -6019,8 +6066,8 @@ of them on 2 of 160,000; in the crate, `X+` and `X X*` do not always
 have the same first match.  The repetitions with numbers are read as
 the crate builds them: `X{n,}` is one fewer `X` in a row and then `X+`,
 and `X{n,m}` is `n` in a row and then optional parts one inside the
-other.  The comparison does not cover groups that capture, `(?-u:...)`
-inside `(?i:...)`, nor the search in bytes.
+other.  The comparison does not cover `(?-u:...)` inside `(?i:...)`,
+nor the search in bytes.
 
 The crate does not always have the order of
 `regular-expression-match-ends` for a repetition of a part that can
@@ -6031,14 +6078,14 @@ again from 1, where it matches `b`, before it takes the end at 1.  The
 results of the crate here and on `(?:c|a*b??)+` are those of a matcher
 that does not enter a part of the regular expression twice at the same
 position of the text: at 1 it is still in `a*`, does not enter it
-again, and takes the end at 1 first.  The 5 texts above are of this
-kind, with `(?i:(?:\x{3A3}*[...]??)+)`.  A definition that agrees with
+again, and takes the end at 1 first.  The 2 texts above are of this
+kind, with `(?:(?:.)*?)*a`.  A definition that agrees with
 the crate on these would be a search of the automaton that the crate
 builds; the library has no such definition.  To repeat the comparison:
 
 ```
 cert.pl validation/compare-regex-matches
-(cd validation/rust-regex && cargo run --release -- 16.0.0 11 4000) \
+(cd validation/rust-regex && cargo run --release -- 16.0.0 21 4000) \
   > /tmp/regex-matches.lsp
 ```
 
@@ -7605,7 +7652,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 4,596 topics.  The books of the
+With this, the library has about 4,652 topics.  The books of the
 bidirectional algorithm have some 422 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -7656,9 +7703,9 @@ mappings 23, the two books of the confusing chunks 40, and the seven
 books of the identifier syntax of UAX #31, of its profiles and of the
 comparison of identifiers 136, of which 66 are for five small types,
 the three books of the regular expressions of UTS #18 93, of which 57
-are for two small types, the four books of the character classes, of
-the regular expressions over code points and of their matching without
-regard to case 160, of which 69 are for two types whose constructors
+are for two small types, the six books of the character classes and
+of the regular expressions over code points 215, of which 72 are for
+two types whose constructors
 have fields, the four books of the composition
 exclusions, of the binary order and of the two diagnostics of UTS #55
 22, the book of the display order of source code of UTS #55 76, of
@@ -7790,10 +7837,10 @@ The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 135
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.09
 seconds and allocates 61 MB.  Including `top` takes about 10 seconds, of
-which about 4 go to the data books, and the certificates of the 462 books
+which about 4 go to the data books, and the certificates of the 464 books
 of the library, the tests included, take about 74 MB.
 
-Certifying all the 462 books from scratch, the tests and the generated
+Certifying all the 464 books from scratch, the tests and the generated
 tables included, takes about seventeen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about fifteen to thirty seconds each: `nfkc-case-folding` (which checks

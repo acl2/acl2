@@ -180,6 +180,8 @@
 (include-book "character-classes")
 (include-book "regular-expressions")
 (include-book "case-insensitive-matching")
+(include-book "regular-expression-line-variants")
+(include-book "regular-expression-captures")
 (include-book "variation-sequences")
 (include-book "emoji-sequences")
 (include-book "emoji-qualification")
@@ -1686,6 +1688,18 @@
      so a model that has its own type of code points or scalar values
      needs a theorem that its values are code points of this library.
      See the file @('README.md') for more.")
+   (xdoc::h3 "Two kinds of definitions")
+   (xdoc::p
+    "Nearly all the definitions of this library
+     formalize the Unicode specifications,
+     and are meant as the target of the formal verification
+     of an implementation that follows those specifications.
+     A few are of another kind: they say what implementations do
+     where that is not what a specification says,
+     or where the specifications say nothing.
+     An implementation that does such things
+     needs them to be verified, and needs more than them.
+     They are kept apart: see @(see nonstandard-definitions).")
    (xdoc::h3 "Versions")
    (xdoc::p
     "The properties of code points depend on the version of Unicode.
@@ -1995,7 +2009,76 @@
                     case-sensitive
                     emoji-sequences
                     variation-sequences
+                    nonstandard-definitions
                     tables))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defxdoc nonstandard-definitions
+  :parents (unicode)
+  :short "The definitions of this library
+          that are not those of a specification."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This library has definitions of two kinds.")
+   (xdoc::p
+    "Nearly all of them formalize the Unicode Standard, its annexes,
+     the Unicode Technical Standards and Reports,
+     and the few other specifications that those rely on.
+     Each says which rule or which table it comes from.
+     Together they are meant as the target of the formal verification
+     of an implementation that follows the specifications:
+     such an implementation is correct
+     if it computes what these definitions say.")
+   (xdoc::p
+    "An implementation does not always follow the specifications.
+     It may do something else than what a specification asks for,
+     and it has to choose where the specifications ask for nothing.
+     Such an implementation cannot be verified
+     against the definitions of the first kind alone:
+     there must also be definitions of what it does.
+     The definitions of this second kind are under this topic.
+     Each says that it is of this kind,
+     and what the specifications say about its subject.
+     They are not written for one implementation, and do not name one;
+     @(see unicode-coverage) says which implementations have them.
+     They are not, by themselves, a model of any implementation:
+     one that has them may differ from this library in other ways,
+     which need definitions that are not here.")
+   (xdoc::p
+    "The definitions of the second kind are these.")
+   (xdoc::ul
+    (xdoc::li
+     "The number of columns that a character takes on a display,
+      by the rules of a library:
+      see @(see display-width).")
+    (xdoc::li
+     "The code points that a display for programmers writes as escapes:
+      see @(see escaped-code-points).")
+    (xdoc::li
+     "The comparison of strings by the simple uppercase mapping
+      followed by the simple lowercase mapping,
+      where the Unicode Standard has the case folding:
+      see @(see case-folding-by-case-mappings).")
+    (xdoc::li
+     "The characters that a library calls
+      potential mixed-script confusables:
+      see @(see potential-mixed-script-confusables).")
+    (xdoc::li
+     "For regular expressions, on which the specification is [UTS #18]:
+      the line boundaries of engines
+      that have fewer line terminators than it asks for
+      (see @(see regular-expression-line-variants));
+      the order in which a matcher tries the matches,
+      and with it the match that a search finds,
+      the lazy repetitions,
+      and the way in which the repetitions with numbers are built,
+      about which it says nothing
+      (see @(see regular-expression-match-order));
+      and the groups with their captures,
+      about which it says nothing either
+      (see @(see regular-expression-captures))."))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

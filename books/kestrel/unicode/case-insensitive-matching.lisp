@@ -182,6 +182,9 @@
    :plus (regular-expression-plus
           (regular-expression-case-insensitive regex.sub)
           regex.greedy)
+   :group (regular-expression-group
+           regex.index
+           (regular-expression-case-insensitive regex.sub))
    :start-of-text (regular-expression-start-of-text)
    :end-of-text (regular-expression-end-of-text)
    :preceded-by (regular-expression-preceded-by
@@ -218,6 +221,7 @@
    :alt (and (regular-expression-case-closed-p regex.left)
              (regular-expression-case-closed-p regex.right))
    :plus (regular-expression-case-closed-p regex.sub)
+   :group (regular-expression-case-closed-p regex.sub)
    :start-of-text t
    :end-of-text t
    :preceded-by (character-class-case-closed-p regex.class)

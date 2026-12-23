@@ -26,7 +26,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defxdoc+ potential-mixed-script-confusables
-  :parents (unicode)
+  :parents (unicode nonstandard-definitions)
   :short "The characters that [unicode-security]
           calls potential mixed-script confusables."
   :long
