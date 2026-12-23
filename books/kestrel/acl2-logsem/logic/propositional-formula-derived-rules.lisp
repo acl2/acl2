@@ -53,8 +53,11 @@
      (see @(see provability-derived-rules))
      are proved via the rule set in
      @(see propositional-proof-validp-ruleset).
-     The only exception is @(tsee theoremp-modus-ponens-list),
-     whose validity theorem is proved by induction.")
+     The only exceptions are
+     @(tsee theoremp-modus-ponens-list),
+     @(tsee theoremp-or-list-from-member-as-thm), and
+     @(tsee theoremp-or-list-from-subset-as-thm),
+     whose validity theorems are proved by induction.")
    (xdoc::p
     "In the derivation sketches in the documentation of these rules,
      words like `cut', `expanded', `contracted', and `associativity'
@@ -93,7 +96,10 @@
    (xdoc::p
     "The validity theorem of each proof tree constructor
      is proved via this rule set,
-     except the one of @(tsee theoremp-modus-ponens-list).
+     except the ones of
+     @(tsee theoremp-modus-ponens-list),
+     @(tsee theoremp-or-list-from-member-as-thm), and
+     @(tsee theoremp-or-list-from-subset-as-thm).
      The validity theorems are enabled by default:
      thus, each proof also uses the validity theorems
      of the proof tree constructors that precede it."))
@@ -3320,6 +3326,156 @@
                      (_theorem (form-imp (form-or form1 form2)
                                          (form-or form3 form4)))))
     :enable form-setp-and-formp-when-theoremp))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection theoremp-or-list-from-member-as-thm
+  :short "Implication from a formula
+          to a disjunction of formulas that include it."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The disjunction is @(tsee form-or-list) of a list of formulas.")
+   (xdoc::p
+    "If the list consists of just the formula,
+     @(tsee theoremp-imp-refl) applies.
+     If the formula is the first one of a longer list,
+     @(tsee theoremp-expansion-right-as-thm) applies.
+     Otherwise, the implication from the formula
+     to the disjunction of the rest of the list,
+     obtained recursively,
+     is extended to the first formula of the list
+     via @(tsee theoremp-expansion-as-thm)
+     and @(tsee theoremp-imp-trans)."))
+
+  (define theoremp-proof-or-list-from-member-as-thm ((axioms form-setp)
+                                                     (form formp)
+                                                     (forms form-listp))
+    :guard (member-equal form forms)
+    :returns (proof theoremp-proofp)
+    (b* (((when (or (not (mbt (consp forms))) (endp (cdr forms))))
+          ;; form ==> form, by reflexivity of implication:
+          (theoremp-proof-imp-refl axioms form))
+         (form1 (car forms))
+         (disj (form-or-list (cdr forms)))
+         ((when (equal (form-fix form) (form-fix form1)))
+          ;; form ==> (form \/ disj),
+          ;; by expansion on the right as an implication:
+          (theoremp-proof-expansion-right-as-thm axioms form disj))
+         ;; form ==> disj, by recursion:
+         (proof1 (theoremp-proof-or-list-from-member-as-thm
+                  axioms form (cdr forms)))
+         ;; disj ==> (form1 \/ disj), by expansion as an implication:
+         (proof2 (theoremp-proof-expansion-as-thm axioms form1 disj)))
+      ;; form ==> (form1 \/ disj), by transitivity of implication:
+      (theoremp-proof-imp-trans
+       axioms form disj (form-or form1 disj) proof1 proof2))
+    :verify-guards :after-returns
+    ///
+    (defruledl theoremp-proof-or-list-from-member-as-thm-lemma
+      (implies (and (form-setp axioms)
+                    (member-equal form forms))
+               (theoremp-proof-validp
+                (theoremp-proof-or-list-from-member-as-thm axioms form forms)
+                axioms
+                (form-imp form (form-or-list forms))))
+      :induct t
+      :enable form-or-list)
+
+    (defret theoremp-proof-validp-of-theoremp-proof-or-list-from-member-as-thm
+      (implies (and (form-setp axioms)
+                    (member-equal form forms))
+               (equal (theoremp-proof-validp proof axioms theorem)
+                      (equal theorem
+                             (form-imp form (form-or-list forms)))))
+      :hints
+      (("Goal"
+        :expand (form-or-list forms)
+        :in-theory (enable theoremp-proof-or-list-from-member-as-thm-lemma)))))
+
+  (defruled theoremp-or-list-from-member-as-thm
+    (implies (and (form-setp axioms)
+                  (member-equal form forms))
+             (theoremp axioms (form-imp form (form-or-list forms))))
+    :use (:instance theoremp-when-proof-validp
+                    (proof (theoremp-proof-or-list-from-member-as-thm
+                            axioms form forms))
+                    (_axioms axioms)
+                    (_theorem (form-imp form (form-or-list forms))))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defsection theoremp-or-list-from-subset-as-thm
+  :short "Implication from a disjunction of formulas
+          to a disjunction of formulas that include all of them."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The two disjunctions are @(tsee form-or-list) of two lists of formulas.")
+   (xdoc::p
+    "The first formula of the first list implies the second disjunction,
+     via @(tsee theoremp-or-list-from-member-as-thm).
+     If the first list consists of just that formula, that is the result.
+     Otherwise, the disjunction of the rest of the first list
+     implies the second disjunction,
+     via a proof tree obtained recursively,
+     and @(tsee theoremp-or-imp-intro) applies."))
+
+  (define theoremp-proof-or-list-from-subset-as-thm ((axioms form-setp)
+                                                     (forms1 form-listp)
+                                                     (forms2 form-listp))
+    :guard (and (consp forms1) (subsetp-equal forms1 forms2))
+    :returns (proof theoremp-proofp)
+    (b* ((form (car forms1))
+         (disj2 (form-or-list forms2))
+         ;; form ==> disj2, by disjunction from a member as an implication:
+         (proof1 (theoremp-proof-or-list-from-member-as-thm axioms form forms2))
+         ((when (or (not (mbt (consp forms1))) (endp (cdr forms1)))) proof1)
+         (disj1 (form-or-list (cdr forms1)))
+         ;; disj1 ==> disj2, by recursion:
+         (proof2 (theoremp-proof-or-list-from-subset-as-thm
+                  axioms (cdr forms1) forms2)))
+      ;; (form \/ disj1) ==> disj2,
+      ;; by introduction of implication from a disjunction:
+      (theoremp-proof-or-imp-intro axioms form disj1 disj2 proof1 proof2))
+    :verify-guards :after-returns
+    ///
+    (defruledl theoremp-proof-or-list-from-subset-as-thm-lemma
+      (implies (and (form-setp axioms)
+                    (consp forms1)
+                    (subsetp-equal forms1 forms2))
+               (theoremp-proof-validp
+                (theoremp-proof-or-list-from-subset-as-thm axioms forms1 forms2)
+                axioms
+                (form-imp (form-or-list forms1) (form-or-list forms2))))
+      :induct t
+      :enable form-or-list)
+
+    (defret theoremp-proof-validp-of-theoremp-proof-or-list-from-subset-as-thm
+      (implies (and (form-setp axioms)
+                    (consp forms1)
+                    (subsetp-equal forms1 forms2))
+               (equal (theoremp-proof-validp proof axioms theorem)
+                      (equal theorem
+                             (form-imp (form-or-list forms1)
+                                       (form-or-list forms2)))))
+      :hints
+      (("Goal"
+        :expand (form-or-list forms1)
+        :in-theory (enable theoremp-proof-or-list-from-subset-as-thm-lemma)))))
+
+  (defruled theoremp-or-list-from-subset-as-thm
+    (implies (and (form-setp axioms)
+                  (consp forms1)
+                  (subsetp-equal forms1 forms2))
+             (theoremp axioms (form-imp (form-or-list forms1)
+                                        (form-or-list forms2))))
+    :use (:instance theoremp-when-proof-validp
+                    (proof (theoremp-proof-or-list-from-subset-as-thm
+                            axioms forms1 forms2))
+                    (_axioms axioms)
+                    (_theorem (form-imp (form-or-list forms1)
+                                        (form-or-list forms2))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
