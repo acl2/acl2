@@ -924,14 +924,6 @@
 
   ///
 
-  (defruledl subset-of-tail-when-subset
-    (implies (set::subset forms1 forms2)
-             (set::subset (set::tail forms1) forms2))
-    :use (:instance set::subset-transitive
-                    (x (set::tail forms1))
-                    (y forms1)
-                    (z forms2)))
-
   (defret theoremp-proof-validp-of-theoremp-proof-detach-axioms
     (implies (and (form-setp axioms)
                   (set::subset forms axioms)
@@ -944,7 +936,7 @@
       :in-theory (enable* propositional-proof-validp-ruleset
                           form-imp-set
                           set::subset-in
-                          subset-of-tail-when-subset))))
+                          set::subset-transitive))))
 
   (defret theoremp-proof-propp-of-theoremp-proof-detach-axioms
     (implies (theoremp-proof-propp proof)
