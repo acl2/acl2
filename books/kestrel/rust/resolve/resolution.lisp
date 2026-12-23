@@ -12,6 +12,9 @@
 
 (include-book "../subsets/r0")
 
+(include-book "kestrel/fty/deffixequiv-sk" :dir :system)
+(include-book "std/util/define-sk" :dir :system)
+
 (local (include-book "kestrel/typed-lists-light/string-listp" :dir :system))
 (local (include-book "kestrel/utilities/ordinals" :dir :system))
 
@@ -114,15 +117,19 @@
     (xdoc::li
      "Whether the point is in the condition of a @('while')
       (or in the scrutinee of a @('while let')),
-      and not in a loop inside it."))
+      and not in a loop inside it.")
+    (xdoc::li
+     "Whether the rules for the names beyond R0 apply
+      (see @(tsee crate-names-beyond-r0-p))."))
    (xdoc::p
-    "The last three are those of the scopes of labels,
+    "The third to fifth are those of the scopes of labels,
      and of the checks of @('break') and @('continue')."))
   ((items rust$::item-list)
    (locals str::string-list)
    (labels label-list)
    (breakables label-kind-list)
-   (in-while-condition bool))
+   (in-while-condition bool)
+   (beyond-r0 bool))
   :pred scopep)
 
 (fty::deftagsum path-names
@@ -193,15 +200,64 @@
      the language puts them in the type namespace,
      where an item of the crate with the same name shadows them.
      Those that are not in R0, such as @('f64') and @('str'),
-     are names that resolve, which the static semantics then rejects
-     (see @(tsee denoted-type)).
+     are names beyond R0 (see @(tsee crate-names-beyond-r0-p)).
      @('f16') and @('f128') resolve too,
      and rustc rejects them later, as unstable."))
   (and (member-equal (acl2::str-fix name) *primitive-type-names*) t))
 
+(defconst *r0-primitive-type-names*
+  ;; The primitive types of R0.
+  '("bool" "char"
+    "i8" "i16" "i32" "i64" "i128" "isize"
+    "u8" "u16" "u32" "u64" "u128" "usize"))
+
+(define r0-primitive-type-name-p ((name stringp))
+  :returns (yes/no booleanp)
+  :short "Check if a name is the name of a primitive type of R0:
+          an integer type, @('bool'), or @('char')."
+  (and (member-equal (acl2::str-fix name) *r0-primitive-type-names*) t))
+
+; The names of the standard library, which are beyond R0.
+; Some names of the prelude are names of its edition 2024 only
+; (Future and IntoFuture); they are beyond R0 in both editions.
+
 (defconst *prelude-variant-names*
   ;; The variants that the prelude puts in the value namespace.
   '("None" "Some" "Ok" "Err"))
+
+(defconst *prelude-value-names*
+  ;; The functions and the variants of the prelude.
+  '("drop" "align_of" "align_of_val" "size_of" "size_of_val"
+    "None" "Some" "Ok" "Err"))
+
+(defconst *prelude-type-names*
+  ;; The types and traits of the prelude, in edition 2024.
+  '("Copy" "Send" "Sized" "Sync" "Unpin"
+    "Drop" "Fn" "FnMut" "FnOnce" "AsyncFn" "AsyncFnMut" "AsyncFnOnce"
+    "Clone" "Eq" "Ord" "PartialEq" "PartialOrd"
+    "AsMut" "AsRef" "From" "Into" "Default"
+    "DoubleEndedIterator" "ExactSizeIterator" "Extend" "IntoIterator"
+    "Iterator" "Option" "Result" "ToOwned" "Box" "String" "ToString" "Vec"
+    "FromIterator" "TryFrom" "TryInto" "Future" "IntoFuture"))
+
+(defconst *extern-prelude-names*
+  ;; The crates of the extern prelude.
+  '("std" "core"))
+
+(defconst *blanket-function-names*
+  ;; The functions that every type has, through the traits of the prelude
+  ;; and their blanket implementations, as in E::from(e).
+  '("from" "into" "try_from" "try_into"))
+
+(define library-path-root-p ((name stringp))
+  :returns (yes/no booleanp)
+  :short "Check if the first name of a path @('E::V')
+          is that of a part of the standard library:
+          a primitive type, a type of the prelude, or a crate of it."
+  (b* ((name (acl2::str-fix name)))
+    (or (primitive-type-name-p name)
+        (and (member-equal name *prelude-type-names*) t)
+        (and (member-equal name *extern-prelude-names*) t))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -964,6 +1020,64 @@
         (and (not kind)
              (not (member-equal name *prelude-variant-names*))))))
 
+(define identifier-pattern-library-p ((name stringp)
+                                      (plain booleanp)
+                                      (scope scopep))
+  :returns (yes/no booleanp)
+  :short "Check if an identifier pattern is the path pattern
+          of the prelude's variant @('None'),
+          a name beyond R0."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "It is when the rules for the names beyond R0 apply,
+     it is plain, and its name is @('None'),
+     which is not that of a local in scope or of an item of the crate.
+     A plain identifier pattern named after
+     a variant of the prelude with positional fields
+     is an error (rustc's E0530)."))
+  (b* ((name (acl2::str-fix name)))
+    (and (scope->beyond-r0 scope)
+         plain
+         (not (member-equal name (scope->locals scope)))
+         (not (value-item-kind name (scope->items scope)))
+         (equal name "None"))))
+
+(define destructuring-assignee-p ((expr rust$::expressionp) (scope scopep))
+  :returns (yes/no booleanp)
+  :short "Check if the left operand of an assignment,
+          in parentheses or not,
+          is a path to a unit struct or to a variant without fields."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "rustc reads such an assignment, as @('U = U'),
+     as a destructuring assignment,
+     which is beyond R0."))
+  (rust$::expression-case
+   expr
+   :grouped-expression (destructuring-assignee-p expr.expression scope)
+   :path-expression
+   (and (rust$::path-expression-case expr.path :path-in-expression)
+        (b* ((path (rust$::path-expression-path-in-expression->path expr.path))
+             (names? (path-in-expression-names path))
+             (items (scope->items scope)))
+          (and names?
+               (path-names-case
+                names?
+                :name (and (not (and (not names?.crate)
+                                     (member-equal names?.name
+                                                   (scope->locals scope))))
+                           (eq (value-item-kind names?.name items)
+                               :unit-struct))
+                :variant (and (eq (type-item-kind names?.enum items) :enum)
+                              (eq (enum-variant-kind names?.enum
+                                                     names?.variant
+                                                     items)
+                                  :unit))))))
+   :otherwise nil)
+  :measure (rust$::expression-count expr))
+
 (define range-pattern-bound-literal-p ((bound rust$::range-pattern-boundp))
   :returns (yes/no booleanp)
   :short "Check if a bound of a range pattern is a literal."
@@ -975,6 +1089,28 @@
           for an identifier pattern @('S') that names a unit struct."
   (rust$::path-pattern
    (rust$::path-expression-path-in-expression (identifier-crate-path ident))))
+
+(define identifier-library-path-pattern ((ident rust$::identifierp))
+  :returns (pattern rust$::pattern-no-top-altp)
+  :short "The path pattern @('None') that resolution writes,
+          with the rules for the names beyond R0,
+          for an identifier pattern @('None')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "As a path pattern, it binds nothing,
+     as in @('None | Some(0)')."))
+  (b* ((info (rust$::identifier->info ident)))
+    (rust$::path-pattern
+     (rust$::path-expression-path-in-expression
+      (rust$::make-path-in-expression
+       :info info
+       :leading-colons nil
+       :segments (list (rust$::make-path-expr-segment
+                        :info info
+                        :ident (rust$::path-ident-segment-identifier ident)
+                        :generic-args nil
+                        :type-path-fn nil)))))))
 
 (define struct-pattern-field-of-unit-struct
   ((field rust$::struct-pattern-fieldp))
@@ -1016,13 +1152,15 @@
 
 (define value-path-resolution-p ((path rust$::path-in-expressionp)
                                  (new-path rust$::path-in-expressionp)
+                                 (callee booleanp)
                                  (scope scopep))
   :returns (yes/no booleanp)
   :short "Check if a path that refers to a value resolves to a path."
   :long
   (xdoc::topstring
    (xdoc::p
-    "This is the path of a path expression.
+    "This is the path of a path expression,
+     which may be the callee of a call.
      A name @('x') refers to the innermost local named @('x') in scope,
      and stays @('x');
      if there is none, it refers to the function,
@@ -1033,31 +1171,58 @@
      @('E::V') and @('crate::E::V') refer to the variant @('V'),
      with positional fields or without fields,
      of the enumeration @('E') of the crate,
-     and become @('crate::E::V')."))
+     and become @('crate::E::V').")
+   (xdoc::p
+    "A function, a struct with positional fields,
+     and a variant with positional fields
+     are values of R0 only as callees.
+     Used otherwise, they are names beyond R0,
+     and so are the names of the standard library,
+     which stay as they are
+     (see @(tsee crate-names-beyond-r0-p))."))
   (b* ((names? (path-in-expression-names path))
        ((unless names?) nil)
        (items (scope->items scope))
+       (beyond (scope->beyond-r0 scope))
        (path (rust$::path-in-expression-fix path))
        (new-path (rust$::path-in-expression-fix new-path)))
     (path-names-case
      names?
      :name
-     (if (and (not names?.crate)
-              (member-equal names?.name (scope->locals scope)))
-         (equal new-path path)
-       (and (value-item-kind names?.name items)
-            (equal new-path
-                   (if names?.crate
-                       path
-                     (path-in-expression-from-crate path)))))
+     (b* ((x names?.name)
+          (resolved (if names?.crate path (path-in-expression-from-crate path)))
+          ((when (and (not names?.crate)
+                      (member-equal x (scope->locals scope))))
+           (equal new-path path))
+          (kind (value-item-kind x items))
+          ((when (eq kind :unit-struct)) (equal new-path resolved))
+          ((when kind) (and (or callee beyond) (equal new-path resolved))))
+       (and beyond
+            (not names?.crate)
+            (member-equal x *prelude-value-names*)
+            (equal new-path path)))
      :variant
-     (and (eq (type-item-kind names?.enum items) :enum)
-          (member-eq (enum-variant-kind names?.enum names?.variant items)
-                     '(:unit :tuple))
-          (equal new-path
-                 (if names?.crate
-                     path
-                   (path-in-expression-from-crate path)))))))
+     (b* ((e names?.enum)
+          (v names?.variant)
+          (resolved (if names?.crate path (path-in-expression-from-crate path)))
+          (kind (type-item-kind e items)))
+       (cond ((eq kind :enum)
+              (b* ((variant-kind (enum-variant-kind e v items)))
+                (cond ((eq variant-kind :unit) (equal new-path resolved))
+                      ((eq variant-kind :tuple)
+                       (and (or callee beyond) (equal new-path resolved)))
+                      (variant-kind nil)
+                      (t (and beyond
+                              (member-equal v *blanket-function-names*)
+                              (equal new-path path))))))
+             ((eq kind :struct)
+              (and beyond
+                   (member-equal v *blanket-function-names*)
+                   (equal new-path path)))
+             (names?.crate nil)
+             (t (and beyond
+                     (library-path-root-p e)
+                     (equal new-path path))))))))
 
 (define struct-path-resolution-p ((path rust$::path-in-expressionp)
                                   (new-path rust$::path-in-expressionp)
@@ -1071,25 +1236,42 @@
     "A name refers to a struct of the crate, of any kind,
      and @('E::V') to a variant of an enumeration of the crate,
      of any kind.
-     They become paths from @('crate')."))
+     They become paths from @('crate').
+     A type of the prelude, and a path into the standard library,
+     are names beyond R0, which stay as they are."))
   (b* ((names? (path-in-expression-names path))
        ((unless names?) nil)
        (items (scope->items scope))
+       (beyond (scope->beyond-r0 scope))
        (path (rust$::path-in-expression-fix path))
        (new-path (rust$::path-in-expression-fix new-path)))
     (path-names-case
      names?
      :name
-     (and (eq (type-item-kind names?.name items) :struct)
-          (equal new-path
-                 (if names?.crate path (path-in-expression-from-crate path))))
+     (b* ((kind (type-item-kind names?.name items)))
+       (cond ((eq kind :struct)
+              (equal new-path
+                     (if names?.crate
+                         path
+                       (path-in-expression-from-crate path))))
+             ((eq kind :enum) nil)
+             (t (and beyond
+                     (not names?.crate)
+                     (member-equal names?.name *prelude-type-names*)
+                     (equal new-path path)))))
      :variant
-     (and (eq (type-item-kind names?.enum items) :enum)
-          (enum-variant-kind names?.enum names?.variant items)
-          (equal new-path
-                 (if names?.crate
-                     path
-                   (path-in-expression-from-crate path)))))))
+     (b* ((kind (type-item-kind names?.enum items)))
+       (cond ((eq kind :enum)
+              (and (enum-variant-kind names?.enum names?.variant items)
+                   (equal new-path
+                          (if names?.crate
+                              path
+                            (path-in-expression-from-crate path)))))
+             ((eq kind :struct) nil)
+             (t (and beyond
+                     (not names?.crate)
+                     (library-path-root-p names?.enum)
+                     (equal new-path path))))))))
 
 (define tuple-struct-path-resolution-p ((path rust$::path-in-expressionp)
                                         (new-path rust$::path-in-expressionp)
@@ -1102,27 +1284,46 @@
     "A name refers to a struct with positional fields of the crate,
      unless it is a local in scope,
      and @('E::V') to a variant with positional fields.
-     They become paths from @('crate')."))
+     They become paths from @('crate').
+     A variant of the prelude, and a path into the standard library,
+     are names beyond R0, which stay as they are."))
   (b* ((names? (path-in-expression-names path))
        ((unless names?) nil)
        (items (scope->items scope))
+       (beyond (scope->beyond-r0 scope))
        (path (rust$::path-in-expression-fix path))
        (new-path (rust$::path-in-expression-fix new-path)))
     (path-names-case
      names?
      :name
-     (and (not (and (not names?.crate)
-                    (member-equal names?.name (scope->locals scope))))
-          (eq (value-item-kind names?.name items) :tuple-struct)
-          (equal new-path
-                 (if names?.crate path (path-in-expression-from-crate path))))
+     (b* (((when (and (not names?.crate)
+                      (member-equal names?.name (scope->locals scope))))
+           nil)
+          (kind (value-item-kind names?.name items)))
+       (cond ((eq kind :tuple-struct)
+              (equal new-path
+                     (if names?.crate
+                         path
+                       (path-in-expression-from-crate path))))
+             (kind nil)
+             (t (and beyond
+                     (not names?.crate)
+                     (member-equal names?.name '("Some" "Ok" "Err"))
+                     (equal new-path path)))))
      :variant
-     (and (eq (type-item-kind names?.enum items) :enum)
-          (eq (enum-variant-kind names?.enum names?.variant items) :tuple)
-          (equal new-path
-                 (if names?.crate
-                     path
-                   (path-in-expression-from-crate path)))))))
+     (b* ((kind (type-item-kind names?.enum items)))
+       (cond ((eq kind :enum)
+              (and (eq (enum-variant-kind names?.enum names?.variant items)
+                       :tuple)
+                   (equal new-path
+                          (if names?.crate
+                              path
+                            (path-in-expression-from-crate path)))))
+             (kind nil)
+             (t (and beyond
+                     (not names?.crate)
+                     (library-path-root-p names?.enum)
+                     (equal new-path path))))))))
 
 (define unit-path-resolution-p ((path rust$::path-in-expressionp)
                                 (new-path rust$::path-in-expressionp)
@@ -1135,7 +1336,9 @@
     "A name refers to a unit struct of the crate,
      unless it is a local in scope,
      and @('E::V') to a variant without fields.
-     They become paths from @('crate')."))
+     They become paths from @('crate').
+     A path into the standard library is a name beyond R0,
+     which stays as it is."))
   (b* ((names? (path-in-expression-names path))
        ((unless names?) nil)
        (items (scope->items scope))
@@ -1150,12 +1353,19 @@
           (equal new-path
                  (if names?.crate path (path-in-expression-from-crate path))))
      :variant
-     (and (eq (type-item-kind names?.enum items) :enum)
-          (eq (enum-variant-kind names?.enum names?.variant items) :unit)
-          (equal new-path
-                 (if names?.crate
-                     path
-                   (path-in-expression-from-crate path)))))))
+     (b* ((kind (type-item-kind names?.enum items)))
+       (cond ((eq kind :enum)
+              (and (eq (enum-variant-kind names?.enum names?.variant items)
+                       :unit)
+                   (equal new-path
+                          (if names?.crate
+                              path
+                            (path-in-expression-from-crate path)))))
+             (kind nil)
+             (t (and (scope->beyond-r0 scope)
+                     (not names?.crate)
+                     (library-path-root-p names?.enum)
+                     (equal new-path path))))))))
 
 (define type-path-resolution-p ((path rust$::type-pathp)
                                 (new-path rust$::type-pathp)
@@ -1167,8 +1377,12 @@
    (xdoc::p
     "A name @('T') refers to a struct or an enumeration of the crate,
      and becomes @('crate::T');
-     if there is none, it refers to a primitive type, and stays @('T').
-     @('crate::T') refers to a struct or an enumeration of the crate."))
+     if there is none, it refers to a primitive type of R0,
+     and stays @('T').
+     @('crate::T') refers to a struct or an enumeration of the crate.
+     The other primitive types, such as @('f64'),
+     and the types of the prelude, such as @('String'),
+     are names beyond R0, which stay as they are."))
   (b* ((names? (type-path-names path))
        ((unless (and names? (path-names-case names? :name))) nil)
        (name (path-names-name->name names?))
@@ -1179,7 +1393,10 @@
     (cond ((type-item-kind name items)
            (equal new-path (if crate path (type-path-from-crate path))))
           (crate nil)
-          (t (and (primitive-type-name-p name)
+          ((r0-primitive-type-name-p name) (equal new-path path))
+          (t (and (scope->beyond-r0 scope)
+                  (or (primitive-type-name-p name)
+                      (and (member-equal name *prelude-type-names*) t))
                   (equal new-path path))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1237,6 +1454,9 @@
        (cond ((identifier-pattern-path-p name plain scope)
               (equal (rust$::pattern-no-top-alt-fix new)
                      (identifier-path-pattern pattern.name)))
+             ((identifier-pattern-library-p name plain scope)
+              (equal (rust$::pattern-no-top-alt-fix new)
+                     (identifier-library-path-pattern pattern.name)))
              ((not (identifier-pattern-binding-p name scope)) nil)
              ((rust$::pattern-no-top-alt-option-case pattern.subpattern :none)
               (equal (rust$::pattern-no-top-alt-fix new)
@@ -1533,6 +1753,28 @@
 
 ; The judgment: expressions, blocks, and statements.
 
+(define path-expression-resolution-p ((expr rust$::expressionp)
+                                      (new rust$::expressionp)
+                                      (callee booleanp)
+                                      (scope scopep))
+  :guard (rust$::expression-case expr :path-expression)
+  :returns (yes/no booleanp)
+  :short "Check if a path expression, which may be the callee of a call,
+          resolves to an expression."
+  (b* ((path (rust$::expression-path-expression->path expr)))
+    (and (rust$::path-expression-case path :path-in-expression)
+         (rust$::expression-case new :path-expression)
+         (b* ((new-path (rust$::expression-path-expression->path new)))
+           (and (rust$::path-expression-case new-path :path-in-expression)
+                (equal (rust$::expression-fix new)
+                       (rust$::change-expression-path-expression
+                        expr :path new-path))
+                (value-path-resolution-p
+                 (rust$::path-expression-path-in-expression->path path)
+                 (rust$::path-expression-path-in-expression->path new-path)
+                 callee
+                 scope))))))
+
 (defines expression-resolution
   :short "The judgment of name resolution for expressions, blocks,
           and statements."
@@ -1572,18 +1814,7 @@
      expr
      :literal-expression (equal (rust$::expression-fix new)
                                 (rust$::expression-fix expr))
-     :path-expression
-     (and (rust$::path-expression-case expr.path :path-in-expression)
-          (rust$::expression-case new :path-expression)
-          (b* ((new-path (rust$::expression-path-expression->path new)))
-            (and (rust$::path-expression-case new-path :path-in-expression)
-                 (equal (rust$::expression-fix new)
-                        (rust$::change-expression-path-expression
-                         expr :path new-path))
-                 (value-path-resolution-p
-                  (rust$::path-expression-path-in-expression->path expr.path)
-                  (rust$::path-expression-path-in-expression->path new-path)
-                  scope))))
+     :path-expression (path-expression-resolution-p expr new nil scope)
      :borrow-expression
      (and (not expr.raw)
           (rust$::expression-case new :borrow-expression)
@@ -1644,7 +1875,9 @@
                  (expression-resolution-p expr.expression new-sub scope)
                  (type-resolution-p expr.type new-type scope))))
      :assignment-expression
-     (and (rust$::expression-case new :assignment-expression)
+     (and (or (scope->beyond-r0 scope)
+              (not (destructuring-assignee-p expr.left scope)))
+          (rust$::expression-case new :assignment-expression)
           (b* ((new-left (rust$::assignment-expression->left new))
                (new-right (rust$::assignment-expression->right new)))
             (and (equal (rust$::expression-fix new)
@@ -1735,7 +1968,12 @@
             (and (equal (rust$::expression-fix new)
                         (rust$::change-call-expression
                          expr :function new-function :arguments new-arguments))
-                 (expression-resolution-p expr.function new-function scope)
+                 (if (rust$::expression-case expr.function :path-expression)
+                     (path-expression-resolution-p expr.function
+                                                   new-function
+                                                   t
+                                                   scope)
+                   (expression-resolution-p expr.function new-function scope))
                  (expression-list-resolution-p expr.arguments
                                                new-arguments
                                                scope))))
@@ -1926,13 +2164,22 @@
     (rust$::struct-expr-field-case
      field
      :shorthand
-     (b* ((name (rust$::identifier->name field.name)))
-       (if (member-equal name (scope->locals scope))
+     (b* ((name (rust$::identifier->name field.name))
+          ((when (member-equal name (scope->locals scope)))
            (equal (rust$::struct-expr-field-fix new)
-                  (rust$::struct-expr-field-fix field))
-         (and (value-item-kind name (scope->items scope))
-              (equal (rust$::struct-expr-field-fix new)
-                     (struct-expr-field-of-item field)))))
+                  (rust$::struct-expr-field-fix field)))
+          (kind (value-item-kind name (scope->items scope)))
+          ((when (eq kind :unit-struct))
+           (equal (rust$::struct-expr-field-fix new)
+                  (struct-expr-field-of-item field)))
+          ((when kind)
+           (and (scope->beyond-r0 scope)
+                (equal (rust$::struct-expr-field-fix new)
+                       (struct-expr-field-of-item field)))))
+       (and (scope->beyond-r0 scope)
+            (member-equal name *prelude-value-names*)
+            (equal (rust$::struct-expr-field-fix new)
+                   (rust$::struct-expr-field-fix field))))
      :identifier
      (and (rust$::struct-expr-field-case new :identifier)
           (b* ((new-expr (rust$::struct-expr-field-identifier->expression
@@ -2399,9 +2646,12 @@
          (item-resolution-p (car items) (car new) scope)
          (item-list-resolution-p (cdr items) (cdr new) scope))))
 
-(define crate-resolution-p ((crate rust$::cratep) (new rust$::cratep))
+(define crate-resolution-mode-p ((crate rust$::cratep)
+                                 (new rust$::cratep)
+                                 (beyond-r0 booleanp))
   :returns (yes/no booleanp)
-  :short "The judgment of name resolution:
+  :short "The judgment of name resolution,
+          with or without the rules for the names beyond R0:
           check if a crate resolves to a crate."
   :long
   (xdoc::topstring
@@ -2418,4 +2668,55 @@
                 (rust$::change-crate crate :items new-items))
          (item-list-resolution-p crate.items
                                  new-items
-                                 (make-scope :items crate.items)))))
+                                 (make-scope :items crate.items
+                                             :beyond-r0 beyond-r0)))))
+
+(define crate-resolution-p ((crate rust$::cratep) (new rust$::cratep))
+  :returns (yes/no booleanp)
+  :short "The judgment of name resolution:
+          check if a crate resolves to a crate."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the judgment without the rules for the names beyond R0
+     (see @(tsee crate-resolution-mode-p))."))
+  (crate-resolution-mode-p crate new nil))
+
+(define-sk crate-resolves-p ((crate rust$::cratep) (beyond-r0 booleanp))
+  :returns (yes/no booleanp)
+  :short "Check if a crate resolves,
+          with or without the rules for the names beyond R0."
+  (exists (new)
+          (and (rust$::cratep new)
+               (crate-resolution-mode-p crate new beyond-r0)))
+  ///
+  (fty::deffixequiv-sk crate-resolves-p
+    :args ((crate rust$::cratep) (beyond-r0 booleanp))))
+
+(define crate-names-beyond-r0-p ((crate rust$::cratep))
+  :returns (yes/no booleanp)
+  :short "Check if the names of a crate are beyond R0."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "They are when the crate resolves
+     with the rules for the names beyond R0, and not without them.
+     Those rules resolve
+     the names of the standard library that are not names of the crate
+     (the values, variants, and types of the prelude;
+     the functions @('from'), @('into'), @('try_from'), and @('try_into')
+     that every type has;
+     and paths into @('std'), @('core'), a type of the prelude,
+     or a primitive type, as in @('i32::MAX')),
+     the primitive types other than those of R0,
+     a function, a struct with positional fields,
+     or a variant with positional fields used as a value and not called,
+     and an assignment to a unit struct or to a variant without fields,
+     which is a destructuring assignment.")
+   (xdoc::p
+    "A crate in R0 is one that the predicate of R0 admits
+     (see @(tsee crate-r0p)),
+     whose names are not beyond R0,
+     and whose operations are not beyond R0 either."))
+  (and (crate-resolves-p crate t)
+       (not (crate-resolves-p crate nil))))

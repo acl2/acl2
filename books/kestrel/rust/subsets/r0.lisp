@@ -35,11 +35,26 @@
      and without generics, traits, macros, the heap,
      or the standard library.
      Its static and dynamic semantics are defined
-     on the abstract syntax of @(see rust$::syntax-for-tools),
-     for the crates that the predicate here admits.")
+     on the abstract syntax of @(see rust$::syntax-for-tools).")
    (xdoc::p
-    "The predicate is syntactic.
-     A crate is in R0 when it has none of the constructs
+    "A crate is in R0 when three conditions hold.
+     The first is the predicate here, which is syntactic.
+     The other two need what names refer to and the types of expressions,
+     which the syntax does not tell:
+     the names of the crate are not beyond R0
+     (see @(tsee crate-names-beyond-r0-p)),
+     as @('Some(1)') or @('f64') are;
+     and the operations of its elaboration are not beyond R0
+     (see @(tsee crate-operations-beyond-r0-p)),
+     as @('&1u8 + 2u8') is.
+     Each of the two is stated with the judgment of
+     name resolution or of typing:
+     what it accepts only with its rules for what is beyond R0
+     is beyond R0.
+     A crate in R0 that the judgments reject is invalid,
+     and rustc rejects it too.")
+   (xdoc::p
+    "A crate satisfies the predicate when it has none of the constructs
      that @(tsee outside-r0) collects.
      Its items are functions, structs (unit structs among them),
      and enumerations,

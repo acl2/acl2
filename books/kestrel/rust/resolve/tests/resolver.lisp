@@ -256,16 +256,86 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; Crates that refer to the standard library, which is outside R0.
+; Crates whose names are beyond R0 (see crate-names-beyond-r0-p).
+; rustc accepts them, but the one with a function as the value of a field,
+; which no type of a field of R0 can hold (E0308).
+; The names of a crate are beyond R0 exactly when the resolver resolves it
+; with the rules for the names beyond R0 and not without them
+; (crate-names-beyond-r0-p-alt-def in resolver-correctness.lisp).
 
-(test-resolution-error
+(defun names-beyond-r0-p (string)
+  (b* ((crate (crate-of-string string))
+       ((unless (rust$::cratep crate)) nil)
+       ((mv erp-beyond &) (resolve-crate-mode crate t))
+       ((mv erp &) (resolve-crate-mode crate nil)))
+    (and (not erp-beyond) erp t)))
+
+(defmacro test-names-beyond-r0 (string expected)
+  `(progn (test-resolution-error ,string ,expected)
+          (assert-event (names-beyond-r0-p ,string))))
+
+; Names of the standard library.
+
+(test-names-beyond-r0
  "fn main() { let x = Some(1); }"
  (:outside-r0 "a value of the standard library's prelude"))
 
-(test-resolution-error
+(test-names-beyond-r0
  "fn main() { let a = i32::MAX; }"
  (:outside-r0 "a path into the standard library"))
 
-(test-resolution-error
+(test-names-beyond-r0
  "enum E { A } fn main() { let x = E::from(E::A); }"
  (:outside-r0 "a function of the standard library"))
+
+; None is a path pattern, which binds nothing.
+
+(test-names-beyond-r0
+ "fn main() { let x = Some(1u8); match x { None | Some(0u8) => {} _ => {} } }"
+ (:outside-r0 "a value of the standard library's prelude"))
+
+; Primitive types other than those of R0.
+
+(test-names-beyond-r0
+ "fn f(x: f64) {} fn main() {}"
+ (:outside-r0 "a type other than an integer type, bool, and char"))
+
+; A function, a struct with positional fields,
+; and a variant with positional fields, used as values and not called.
+
+(test-names-beyond-r0
+ "fn g() {} fn main() { g; }"
+ (:outside-r0 "a function used as a value"))
+
+(test-names-beyond-r0
+ "struct T(u8); fn main() { let f = T; }"
+ (:outside-r0 "a function used as a value"))
+
+(test-names-beyond-r0
+ "enum E { A(u8) } fn main() { let f = E::A; }"
+ (:outside-r0 "a function used as a value"))
+
+(test-names-beyond-r0
+ "fn g() {} struct S { g: u8 } fn main() { let s = S { g }; }"
+ (:outside-r0 "a function used as a value"))
+
+; Assignments to a unit struct and to a variant without fields,
+; which are destructuring assignments.
+
+(test-names-beyond-r0
+ "struct U; fn main() { (U) = U; }"
+ (:outside-r0 "a destructuring assignment"))
+
+(test-names-beyond-r0
+ "enum E { A } fn main() { E::A = E::A; }"
+ (:outside-r0 "a destructuring assignment"))
+
+; A crate with a name beyond R0 and a name that resolves to nothing
+; is invalid: it does not resolve even with the rules beyond R0.
+
+(test-resolution-error
+ "fn main() { let x = Some(1); y; }"
+ (:invalid "a value that is not in scope"))
+
+(assert-event
+ (not (names-beyond-r0-p "fn main() { let x = Some(1); y; }")))

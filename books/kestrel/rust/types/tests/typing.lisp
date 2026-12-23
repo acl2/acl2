@@ -20,7 +20,8 @@
 ; the judgment relates the crate to the typings
 ; that the type checker returns.
 ; A test of a crate that does not type-check gives
-; the keyword and the description of the type checker's error.
+; the keyword and the description of the type checker's error,
+; or of the resolver's, for a crate that does not resolve.
 ; rustc 1.87.0 and 1.100.0, in the editions 2021 and 2024,
 ; accept the crates that type-check and those outside R0 here,
 ; and reject the others but one, which is not elaborated.
@@ -34,7 +35,7 @@
                                           "test"))
        ((unless (rust$::parsed-unitp parsed)) :parse-error)
        ((mv erp crate) (resolve-crate (rust$::parsed-unit->crate parsed))))
-    (if erp :resolution-error crate)))
+    (if erp (list (first erp) (third erp)) crate)))
 
 (defun typed-p (string)
   (b* ((crate (resolved-crate-of-string string))
@@ -208,28 +209,54 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; Crates with what rustc accepts only through the standard library,
-; or what the types of R0 cannot express.
+; Crates whose operations are beyond R0
+; (see crate-operations-beyond-r0-p).
+; The operations of a crate are beyond R0
+; exactly when the type checker checks it
+; with the rules for the operations beyond R0 and not without them
+; (crate-operations-beyond-r0-p-alt-def
+; in type-checker-correctness.lisp).
 
-(test-typing-error
+(defun operations-beyond-r0-p (string)
+  (b* ((crate (resolved-crate-of-string string))
+       ((unless (rust$::cratep crate)) nil)
+       ((mv erp-beyond &) (check-crate-mode crate t))
+       ((mv erp &) (check-crate-mode crate nil)))
+    (and (not erp-beyond) erp t)))
+
+(defmacro test-operations-beyond-r0 (string expected)
+  `(progn (test-typing-error ,string ,expected)
+          (assert-event (operations-beyond-r0-p ,string))))
+
+(test-operations-beyond-r0
  "fn main() { let b: bool = (1u8, 2u8) == (1u8, 2u8); }"
  (:outside-r0 "a comparison that the standard library defines"))
 
-(test-typing-error
+(test-operations-beyond-r0
+ "fn main() { let b: bool = &1u8 == &mut 1u8; }"
+ (:outside-r0 "a comparison that the standard library defines"))
+
+(test-operations-beyond-r0
  "fn main() { let x: u8 = &1u8 + 2u8; }"
  (:outside-r0 "an operation that the standard library defines"))
 
-(test-typing-error
+(test-operations-beyond-r0
+ "fn main() { let mut x: u8 = 1u8; x += &1u8; }"
+ (:outside-r0 "an operation that the standard library defines"))
+
+(test-operations-beyond-r0
  "fn main() { let b: bool = !&true; }"
  (:outside-r0 "a negation that the standard library defines"))
+
+(test-operations-beyond-r0
+ "enum E { A } fn main() { let x: u8 = E::A as u8; }"
+ (:outside-r0 "a cast of an enumeration"))
+
+; Names beyond R0, which the resolver reports.
 
 (test-typing-error
  "fn g() {} fn main() { g; }"
  (:outside-r0 "a function used as a value"))
-
-(test-typing-error
- "enum E { A } fn main() { let x: u8 = E::A as u8; }"
- (:outside-r0 "a cast of an enumeration"))
 
 (test-typing-error
  "enum E { A { c: f64 } } fn main() {}"
@@ -238,6 +265,33 @@
 (test-typing-error
  "struct U; fn main() { (U) = U; }"
  (:outside-r0 "a destructuring assignment"))
+
+; Operations that rustc rejects even with the standard library:
+; a compound assignment to a reference,
+; and casts of enumerations to char and of enumerations with fields.
+
+(test-typing-error
+ "fn main() { let mut r: &u8 = &1u8; r += 1u8; }"
+ (:invalid "an operation on operands of these types"))
+
+(test-typing-error
+ "enum E { A } fn main() { let c: char = E::A as char; }"
+ (:invalid "a cast between these types"))
+
+(test-typing-error
+ "enum E { A(u8), B } fn main() { let x: u8 = E::B as u8; }"
+ (:invalid "a cast between these types"))
+
+; A crate with an operation beyond R0 and an invalid one is invalid:
+; it has no typings even with the rules beyond R0.
+
+(test-typing-error
+ "fn main() { let b: bool = (1u8,) == (1u8,); let x: u8 = 1u8 + 'a'; }"
+ (:invalid "an operation on operands of these types"))
+
+(assert-event
+ (not (operations-beyond-r0-p
+       "fn main() { let b: bool = (1u8,) == (1u8,); let x: u8 = 1u8 + 'a'; }")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

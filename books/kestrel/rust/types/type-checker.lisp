@@ -140,28 +140,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; Operators that the standard library defines.
-
-(define type-shared-referent ((type typep))
-  :returns (referent typep)
-  :short "The referenced type of a shared reference, or the type itself."
-  (if (and (type-case type :reference)
-           (not (type-reference->mut type)))
-      (type-reference->type type)
-    (type-fix type)))
-
-(define arithmetic-or-logical-in-library-p
-  ((op rust$::arithmetic-or-logical-operatorp) (left typep) (right typep))
-  :returns (yes/no booleanp)
-  :short "Check if the standard library defines an arithmetic or logical
-          operation on operands of these types, with references:
-          @('&T op T'), @('T op &T'), and @('&T op &T')
-          for the primitive types that the built-in operation has."
-  (and (or (type-case left :reference) (type-case right :reference))
-       (arithmetic-or-logical-type op
-                                   (type-shared-referent left)
-                                   (type-shared-referent right))
-       t))
+; Assignments that are destructuring assignments.
 
 (define expression-unit-path-p ((expr rust$::expressionp) (env typing-envp))
   :returns (yes/no booleanp)
@@ -174,7 +153,10 @@
      as in @('U = U') for a unit struct @('U'),
      as a destructuring assignment, which is outside R0.
      The predicate of R0 reads it as an assignment to a place,
-     since a path does not say whether it is a local."))
+     since a path does not say whether it is a local.
+     Resolution finds such an assignment
+     (see @(tsee crate-names-beyond-r0-p)),
+     so this applies only to a crate that the resolver has not resolved."))
   (rust$::expression-case
    expr
    :grouped-expression (expression-unit-path-p expr.expression env)
@@ -183,56 +165,6 @@
                          t)
    :otherwise nil)
   :measure (rust$::expression-count expr))
-
-(define negation-in-library-p ((op rust$::negation-operatorp)
-                               (operand typep))
-  :returns (yes/no booleanp)
-  :short "Check if the standard library defines a negation
-          of an operand of this type:
-          @('!') on @('!'),
-          and @('-') or @('!') on @('&T')
-          for the primitive types that the built-in negation has."
-  (or (and (rust$::negation-operator-case op :not)
-           (type-case operand :never))
-      (and (type-case operand :reference)
-           (not (type-reference->mut operand))
-           (negation-type op (type-reference->type operand))
-           t)))
-
-(defines comparable-types
-  :short "Check if the standard library compares values of two types."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "The primitive types that the built-in comparisons have,
-     references to comparable types,
-     tuples of comparable types (among them @('()')),
-     arrays of one length of comparable types,
-     and @('!') with itself."))
-  (define comparable-types-p ((left typep) (right typep))
-    :returns (yes/no booleanp)
-    :measure (type-count left)
-    (cond ((comparison-operands-p left right) t)
-          ((and (type-case left :never) (type-case right :never)) t)
-          ((and (type-case left :reference) (type-case right :reference))
-           (comparable-types-p (type-reference->type left)
-                               (type-reference->type right)))
-          ((and (type-case left :tuple) (type-case right :tuple))
-           (comparable-type-lists-p (type-tuple->elements left)
-                                    (type-tuple->elements right)))
-          ((and (type-case left :array) (type-case right :array))
-           (and (equal (type-array->length left) (type-array->length right))
-                (comparable-types-p (type-array->type left)
-                                    (type-array->type right))))
-          (t nil)))
-  (define comparable-type-lists-p ((left type-listp) (right type-listp))
-    :returns (yes/no booleanp)
-    :measure (type-list-count left)
-    (if (endp left)
-        (endp right)
-      (and (consp right)
-           (comparable-types-p (car left) (car right))
-           (comparable-type-lists-p (cdr left) (cdr right))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -378,11 +310,13 @@
                  :parts (list sub))))
        :negation-expression
        (b* (((erp sub) (check-expression expr.expression env expected))
-            (type? (negation-type expr.operator (node-typing->type sub)))
+            (operand (node-typing->type sub))
+            (type? (or (negation-type expr.operator operand)
+                       (and (typing-env->beyond-r0 env)
+                            (negation-library-type expr.operator operand))))
             ((unless type?)
              (reterr
-              (if (negation-in-library-p expr.operator
-                                         (node-typing->type sub))
+              (if (negation-library-type expr.operator operand)
                   (list :outside-r0 span
                         "a negation that the standard library defines")
                 (list :invalid span "a negation of an operand of this type")))))
@@ -395,12 +329,15 @@
             ((erp right) (check-expression expr.right env nil))
             (left-type (node-typing->type left))
             (right-type (node-typing->type right))
-            (type? (arithmetic-or-logical-type expr.operator
-                                               left-type
-                                               right-type))
+            (type? (or (arithmetic-or-logical-type expr.operator
+                                                   left-type
+                                                   right-type)
+                       (and (typing-env->beyond-r0 env)
+                            (arithmetic-or-logical-library-type
+                             expr.operator left-type right-type))))
             ((unless type?)
              (reterr
-              (if (arithmetic-or-logical-in-library-p expr.operator
+              (if (arithmetic-or-logical-library-type expr.operator
                                                       left-type
                                                       right-type)
                   (list :outside-r0 span
@@ -419,7 +356,9 @@
             ((erp right) (check-expression expr.right env nil))
             (left-type (node-typing->type left))
             (right-type (node-typing->type right))
-            ((unless (comparison-operands-p left-type right-type))
+            ((unless (or (comparison-operands-p left-type right-type)
+                         (and (typing-env->beyond-r0 env)
+                              (comparable-types-p left-type right-type))))
              (reterr
               (if (comparable-types-p left-type right-type)
                   (list :outside-r0 span
@@ -454,9 +393,11 @@
              (reterr (type-error-info type span "a cast to a type")))
             ((erp sub) (check-expression expr.expression env nil))
             (sub-type (node-typing->type sub))
-            ((unless (cast-allowed-p sub-type type))
+            ((unless (or (cast-allowed-p sub-type type)
+                         (and (typing-env->beyond-r0 env)
+                              (enum-cast-library-p sub-type type env))))
              (reterr
-              (if (and (type-case sub-type :enum) (type-case type :integer))
+              (if (enum-cast-library-p sub-type type env)
                   (list :outside-r0 span "a cast of an enumeration")
                 (list :invalid span "a cast between these types")))))
          (retok (make-node-typing
@@ -491,13 +432,17 @@
             ((erp right) (check-expression expr.right env nil))
             (left-type (node-typing->type left))
             (right-type (node-typing->type right))
-            ((unless (arithmetic-or-logical-type expr.operator
-                                                 left-type
-                                                 right-type))
+            ((unless (or (arithmetic-or-logical-type expr.operator
+                                                     left-type
+                                                     right-type)
+                         (and (typing-env->beyond-r0 env)
+                              (compound-assignment-library-p expr.operator
+                                                             left-type
+                                                             right-type))))
              (reterr
-              (if (arithmetic-or-logical-in-library-p expr.operator
-                                                      left-type
-                                                      right-type)
+              (if (compound-assignment-library-p expr.operator
+                                                 left-type
+                                                 right-type)
                   (list :outside-r0 span
                         "an operation that the standard library defines")
                 (list :invalid span
@@ -1226,15 +1171,15 @@
        ((erp typings) (check-item-list (cdr items) env)))
     (retok (cons typing typings))))
 
-(define check-crate ((crate rust$::cratep))
+(define check-crate-mode ((crate rust$::cratep) (beyond-r0 booleanp))
   :returns (mv erp (typings node-typing-listp))
-  :short "Check a crate, following @(tsee crate-typing-p)."
+  :short "Check a crate, following @(tsee crate-typing-mode-p)."
   (b* (((reterr) nil)
        (span (rust$::node-info->span (rust$::crate->info crate)))
        (sigs (crate-signatures crate))
        ((when (fty::reserrp sigs))
         (reterr (type-error-info sigs span "a signature")))
-       (env (crate-env crate sigs))
+       (env (crate-env crate sigs beyond-r0))
        (names (append (typing-env->structs env) (typing-env->enums env)))
        ((unless (adts-valid-p names sigs))
         (reterr (list :invalid span
@@ -1247,3 +1192,26 @@
         (reterr (list :invalid span
                       "no main function, or one of another type"))))
     (retok typings)))
+
+(define check-crate ((crate rust$::cratep))
+  :returns (mv erp (typings node-typing-listp))
+  :short "Check a crate, following @(tsee crate-typing-p)."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This returns the typings that the judgment of typing
+     relates to the crate, if there are some.
+     Otherwise, if the crate has typings
+     with the rules for the operations beyond R0,
+     its operations are beyond R0
+     (see @(tsee crate-operations-beyond-r0-p)),
+     and the error is @(':outside-r0'),
+     with the span and the description of the first operation beyond R0;
+     if it does not, the error is that of
+     the checking with those rules."))
+  (b* (((mv erp typings) (check-crate-mode crate nil))
+       ((unless erp) (mv nil typings))
+       ((mv erp-beyond &) (check-crate-mode crate t))
+       ((when erp-beyond) (mv erp-beyond nil))
+       (erp (true-list-fix erp)))
+    (mv (list :outside-r0 (second erp) (third erp)) nil)))

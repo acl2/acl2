@@ -135,13 +135,16 @@
      the names of its structs and enumerations,
      the locals in scope, innermost first,
      the return type of the function,
-     and the loops and labeled blocks around, innermost first."))
+     the loops and labeled blocks around, innermost first,
+     and whether the rules for the operations beyond R0 apply
+     (see @(tsee crate-operations-beyond-r0-p))."))
   ((sigs signatures)
    (structs str::string-list)
    (enums str::string-list)
    (locals typed-local-list)
    (return-type type)
-   (breakables breakable-list))
+   (breakables breakable-list)
+   (beyond-r0 bool))
   :pred typing-envp)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -481,7 +484,7 @@
      to an integer type;
      and a cast of @('u8') to @('char').
      rustc also casts enumerations without fields to integer types,
-     which R0 leaves out."))
+     which R0 leaves out (see @(tsee enum-cast-library-p))."))
   (or (coercible-p from to)
       (and (type-case to :integer)
            (or (type-case from :integer)
@@ -523,6 +526,118 @@
   ///
 
   (fty::deffixequiv-mutual type-copy))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The operations beyond R0:
+; what the standard library defines on the types of R0,
+; and the casts of enumerations without fields.
+
+(define type-shared-referent ((type typep))
+  :returns (referent typep)
+  :short "The referenced type of a shared reference, or the type itself."
+  (if (and (type-case type :reference)
+           (not (type-reference->mut type)))
+      (type-reference->type type)
+    (type-fix type)))
+
+(define arithmetic-or-logical-library-type
+  ((op rust$::arithmetic-or-logical-operatorp) (left typep) (right typep))
+  :returns (type? type-optionp)
+  :short "The type of an arithmetic or logical operation
+          that the standard library defines on operands of these types,
+          if there is one:
+          @('&T op U'), @('T op &U'), and @('&T op &U'),
+          with shared references,
+          where the built-in operation has @('T op U')."
+  (and (or (type-case left :reference) (type-case right :reference))
+       (arithmetic-or-logical-type op
+                                   (type-shared-referent left)
+                                   (type-shared-referent right))))
+
+(define compound-assignment-library-p
+  ((op rust$::arithmetic-or-logical-operatorp) (left typep) (right typep))
+  :returns (yes/no booleanp)
+  :short "Check if the standard library defines a compound assignment
+          on operands of these types:
+          @('T op= &U'), with a shared reference,
+          where the built-in operation has @('T op U')."
+  (and (not (type-case left :reference))
+       (type-case right :reference)
+       (not (type-reference->mut right))
+       (arithmetic-or-logical-type op left (type-reference->type right))
+       t))
+
+(define negation-library-type ((op rust$::negation-operatorp)
+                               (operand typep))
+  :returns (type? type-optionp)
+  :short "The type of a negation that the standard library defines
+          on an operand of this type, if there is one:
+          @('!') on @('!'),
+          and @('-') or @('!') on @('&T'), a shared reference,
+          where the built-in negation has @('T')."
+  (cond ((and (rust$::negation-operator-case op :not)
+              (type-case operand :never))
+         (type-never))
+        ((and (type-case operand :reference)
+              (not (type-reference->mut operand)))
+         (negation-type op (type-reference->type operand)))
+        (t nil)))
+
+(defines comparable-types
+  :short "Check if the standard library compares values of two types."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The primitive types that the built-in comparisons have,
+     references of any mutability to comparable types,
+     tuples of comparable types (among them @('()')),
+     arrays of one length of comparable types,
+     and @('!') with itself."))
+
+  (define comparable-types-p ((left typep) (right typep))
+    :returns (yes/no booleanp)
+    :measure (type-count left)
+    (cond ((comparison-operands-p left right) t)
+          ((and (type-case left :never) (type-case right :never)) t)
+          ((and (type-case left :reference) (type-case right :reference))
+           (comparable-types-p (type-reference->type left)
+                               (type-reference->type right)))
+          ((and (type-case left :tuple) (type-case right :tuple))
+           (comparable-type-lists-p (type-tuple->elements left)
+                                    (type-tuple->elements right)))
+          ((and (type-case left :array) (type-case right :array))
+           (and (equal (type-array->length left) (type-array->length right))
+                (comparable-types-p (type-array->type left)
+                                    (type-array->type right))))
+          (t nil)))
+
+  (define comparable-type-lists-p ((left type-listp) (right type-listp))
+    :returns (yes/no booleanp)
+    :measure (type-list-count left)
+    (if (endp left)
+        (endp right)
+      (and (consp right)
+           (comparable-types-p (car left) (car right))
+           (comparable-type-lists-p (cdr left) (cdr right))))))
+
+(define enum-variant-list-fieldless-p ((variants enum-variant-listp))
+  :returns (yes/no booleanp)
+  :short "Check if variants have no fields."
+  (or (endp variants)
+      (and (fields-case (enum-variant->fields (car variants)) :unit)
+           (enum-variant-list-fieldless-p (cdr variants)))))
+
+(define enum-cast-library-p ((from typep) (to typep) (env typing-envp))
+  :returns (yes/no booleanp)
+  :short "Check if a cast is one of an enumeration whose variants
+          have no fields to an integer type,
+          which rustc has and R0 leaves out."
+  (b* (((unless (and (type-case from :enum) (type-case to :integer))) nil)
+       (table (signatures->enums (typing-env->sigs env)))
+       (name (type-enum->name from))
+       ((unless (omap::assoc name table)) nil))
+    (enum-variant-list-fieldless-p (omap::lookup name table))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1801,7 +1916,10 @@
                       :parts (list sub)))))
        :negation-expression
        (b* ((sub (part-0 parts))
-            (type? (negation-type expr.operator (node-typing->type sub))))
+            (operand (node-typing->type sub))
+            (type? (or (negation-type expr.operator operand)
+                       (and (typing-env->beyond-r0 env)
+                            (negation-library-type expr.operator operand)))))
          (and type?
               (expression-typing-p expr.expression sub env expected)
               (equal (node-typing-fix typing)
@@ -1812,9 +1930,14 @@
        :arithmetic-or-logical-expression
        (b* ((left (part-0 parts))
             (right (part-1 parts))
-            (type? (arithmetic-or-logical-type expr.operator
-                                               (node-typing->type left)
-                                               (node-typing->type right))))
+            (left-type (node-typing->type left))
+            (right-type (node-typing->type right))
+            (type? (or (arithmetic-or-logical-type expr.operator
+                                                   left-type
+                                                   right-type)
+                       (and (typing-env->beyond-r0 env)
+                            (arithmetic-or-logical-library-type
+                             expr.operator left-type right-type)))))
          (and type?
               (expression-typing-p expr.left left env nil)
               (expression-typing-p expr.right right env nil)
@@ -1828,9 +1951,12 @@
                       :parts (list left right)))))
        :comparison-expression
        (b* ((left (part-0 parts))
-            (right (part-1 parts)))
-         (and (comparison-operands-p (node-typing->type left)
-                                     (node-typing->type right))
+            (right (part-1 parts))
+            (left-type (node-typing->type left))
+            (right-type (node-typing->type right)))
+         (and (or (comparison-operands-p left-type right-type)
+                  (and (typing-env->beyond-r0 env)
+                       (comparable-types-p left-type right-type)))
               (expression-typing-p expr.left left env nil)
               (expression-typing-p expr.right right env nil)
               (equal (node-typing-fix typing)
@@ -1862,7 +1988,11 @@
                                 (typing-env->enums env)))
             ((when (fty::reserrp type)) nil))
          (and (expression-typing-p expr.expression sub env nil)
-              (cast-allowed-p (node-typing->type sub) type)
+              (or (cast-allowed-p (node-typing->type sub) type)
+                  (and (typing-env->beyond-r0 env)
+                       (enum-cast-library-p (node-typing->type sub)
+                                            type
+                                            env)))
               (equal (node-typing-fix typing)
                      (make-node-typing
                       :type type
@@ -1890,9 +2020,14 @@
        (b* ((left (part-0 parts))
             (right (part-1 parts)))
          (and (expression-place-p expr.left env)
-              (arithmetic-or-logical-type expr.operator
-                                          (node-typing->type left)
-                                          (node-typing->type right))
+              (or (arithmetic-or-logical-type expr.operator
+                                              (node-typing->type left)
+                                              (node-typing->type right))
+                  (and (typing-env->beyond-r0 env)
+                       (compound-assignment-library-p
+                        expr.operator
+                        (node-typing->type left)
+                        (node-typing->type right))))
               (expression-typing-p expr.left left env nil)
               (expression-typing-p expr.right right env nil)
               (equal (node-typing-fix typing)
@@ -2887,21 +3022,28 @@
          (or (equal return-type (type-unit))
              (type-case return-type :never)))))
 
-(define crate-env ((crate rust$::cratep) (sigs signaturesp))
+(define crate-env ((crate rust$::cratep)
+                   (sigs signaturesp)
+                   (beyond-r0 booleanp))
   :returns (env typing-envp)
-  :short "The environment of the items of a crate."
+  :short "The environment of the items of a crate,
+          with or without the rules for the operations beyond R0."
   (b* ((items (rust$::crate->items crate)))
     (make-typing-env :sigs sigs
                      :structs (item-list-struct-names items)
                      :enums (item-list-enum-names items)
                      :locals nil
                      :return-type (type-unit)
-                     :breakables nil)))
+                     :breakables nil
+                     :beyond-r0 beyond-r0)))
 
-(define crate-typing-p ((crate rust$::cratep) (typings node-typing-listp))
+(define crate-typing-mode-p ((crate rust$::cratep)
+                             (typings node-typing-listp)
+                             (beyond-r0 booleanp))
   :returns (yes/no booleanp)
   :hooks nil
-  :short "The judgment of typing for crates."
+  :short "The judgment of typing for crates,
+          with or without the rules for the operations beyond R0."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -2914,10 +3056,56 @@
      unless its type is a library."))
   (b* ((sigs (crate-signatures crate))
        ((when (fty::reserrp sigs)) nil)
-       (env (crate-env crate sigs))
+       (env (crate-env crate sigs beyond-r0))
        (names (append (typing-env->structs env) (typing-env->enums env))))
     (and (adts-valid-p names sigs)
          (signatures-acyclic-p names sigs)
          (item-list-typing-p (rust$::crate->items crate) typings env)
          (or (attribute-list-library-p (rust$::crate->attrs crate))
              (main-function-valid-p sigs)))))
+
+(define crate-typing-p ((crate rust$::cratep) (typings node-typing-listp))
+  :returns (yes/no booleanp)
+  :hooks nil
+  :short "The judgment of typing for crates."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the judgment without the rules for the operations beyond R0
+     (see @(tsee crate-typing-mode-p))."))
+  (crate-typing-mode-p crate typings nil))
+
+(define-sk crate-types-p ((crate rust$::cratep) (beyond-r0 booleanp))
+  :returns (yes/no booleanp)
+  :short "Check if a crate has typings,
+          with or without the rules for the operations beyond R0."
+  (exists (typings)
+          (and (node-typing-listp typings)
+               (crate-typing-mode-p crate typings beyond-r0))))
+
+(define crate-operations-beyond-r0-p ((crate rust$::cratep))
+  :returns (yes/no booleanp)
+  :hooks nil
+  :short "Check if the operations of an elaborated crate are beyond R0."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "They are when the crate has typings
+     with the rules for the operations beyond R0, and not without them.
+     Those rules give a type to
+     what the standard library defines on the types of R0:
+     the comparisons of references, of any mutability,
+     and of tuples, arrays, @('()'), and @('!')
+     (see @(tsee comparable-types-p));
+     the operators and compound assignments
+     with shared references as operands,
+     as in @('&1u8 + 2u8') and @('x += &1u8');
+     and the negations of shared references, and @('!') on @('!');
+     and to the casts of enumerations without fields to integer types.")
+   (xdoc::p
+    "An elaborated crate in R0 is one that the predicate of R0 admits
+     (see @(tsee crate-r0p)),
+     whose names are not beyond R0 (see @(tsee crate-names-beyond-r0-p)),
+     and whose operations are not beyond R0."))
+  (and (crate-types-p crate t)
+       (not (crate-types-p crate nil))))

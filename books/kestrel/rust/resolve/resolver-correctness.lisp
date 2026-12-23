@@ -162,16 +162,34 @@
 ; Paths.
 
 (defruled resolve-value-path-sound
-  (b* (((mv erp new-path) (resolve-value-path path scope)))
+  (b* (((mv erp new-path) (resolve-value-path path callee scope)))
     (implies (not erp)
-             (value-path-resolution-p path new-path scope)))
+             (value-path-resolution-p path new-path callee scope)))
   :enable (resolve-value-path value-path-resolution-p))
 
 (defruled resolve-value-path-complete
-  (implies (value-path-resolution-p path new-path scope)
-           (equal (resolve-value-path path scope)
+  (implies (value-path-resolution-p path new-path callee scope)
+           (equal (resolve-value-path path callee scope)
                   (mv nil (rust$::path-in-expression-fix new-path))))
   :enable (resolve-value-path value-path-resolution-p))
+
+(defruled resolve-path-expression-sound
+  (b* (((mv erp new) (resolve-path-expression expr callee scope)))
+    (implies (and (rust$::expression-case expr :path-expression)
+                  (not erp))
+             (path-expression-resolution-p expr new callee scope)))
+  :enable (resolve-path-expression
+           path-expression-resolution-p
+           resolve-value-path-sound))
+
+(defruled resolve-path-expression-complete
+  (implies (and (rust$::expression-case expr :path-expression)
+                (path-expression-resolution-p expr new callee scope))
+           (equal (resolve-path-expression expr callee scope)
+                  (mv nil (rust$::expression-fix new))))
+  :enable (resolve-path-expression
+           path-expression-resolution-p
+           resolve-value-path-complete))
 
 (defruled resolve-struct-path-sound
   (b* (((mv erp new-path) (resolve-struct-path path scope)))
@@ -444,7 +462,7 @@
                                      conditions-resolution-p
                                      block-expression-resolution-p
                                      statement-list-resolution-p
-                                     resolve-value-path-sound
+                                     resolve-path-expression-sound
                                      resolve-struct-path-sound))))
 
 (defthm-expression-resolution-flag
@@ -518,7 +536,7 @@
                                      conditions-resolution-p
                                      block-expression-resolution-p
                                      statement-list-resolution-p
-                                     resolve-value-path-complete
+                                     resolve-path-expression-complete
                                      resolve-struct-path-complete))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -623,6 +641,18 @@
 
 ; Crates.
 
+(defrule resolve-crate-mode-sound
+  (b* (((mv erp new) (resolve-crate-mode crate beyond-r0)))
+    (implies (not erp)
+             (crate-resolution-mode-p crate new beyond-r0)))
+  :enable (resolve-crate-mode crate-resolution-mode-p))
+
+(defrule resolve-crate-mode-complete
+  (implies (crate-resolution-mode-p crate new beyond-r0)
+           (equal (resolve-crate-mode crate beyond-r0)
+                  (mv nil (rust$::crate-fix new))))
+  :enable (resolve-crate-mode crate-resolution-mode-p))
+
 (defrule resolve-crate-sound
   :short "The resolver is sound:
           the judgment relates a crate to the crate that it returns."
@@ -639,6 +669,53 @@
            (equal (resolve-crate crate)
                   (mv nil (rust$::crate-fix new))))
   :enable (resolve-crate crate-resolution-p))
+
+(defrule resolve-crate-when-crate-names-beyond-r0-p
+  :short "The resolver reports a crate whose names are beyond R0
+          as outside R0."
+  (implies (crate-names-beyond-r0-p crate)
+           (equal (car (mv-nth 0 (resolve-crate crate))) :outside-r0))
+  :enable (crate-names-beyond-r0-p resolve-crate crate-resolves-p)
+  :use ((:instance crate-resolves-p-suff
+                   (new (mv-nth 1 (resolve-crate-mode crate nil)))
+                   (beyond-r0 nil))
+        (:instance resolve-crate-mode-complete
+                   (new (crate-resolves-p-witness crate t))
+                   (beyond-r0 t))))
+
+(defruled crate-names-beyond-r0-p-alt-def
+  :short "The names of a crate are beyond R0
+          exactly when the resolver resolves it
+          with the rules for the names beyond R0
+          and not without them."
+  (equal (crate-names-beyond-r0-p crate)
+         (and (not (mv-nth 0 (resolve-crate-mode crate t)))
+              (mv-nth 0 (resolve-crate-mode crate nil))
+              t))
+  :enable (crate-names-beyond-r0-p crate-resolves-p)
+  :use ((:instance crate-resolves-p-suff
+                   (new (mv-nth 1 (resolve-crate-mode crate t)))
+                   (beyond-r0 t))
+        (:instance crate-resolves-p-suff
+                   (new (mv-nth 1 (resolve-crate-mode crate nil)))
+                   (beyond-r0 nil))
+        (:instance resolve-crate-mode-complete
+                   (new (crate-resolves-p-witness crate t))
+                   (beyond-r0 t))
+        (:instance resolve-crate-mode-complete
+                   (new (crate-resolves-p-witness crate nil))
+                   (beyond-r0 nil))))
+
+(defrule not-crate-resolves-p-when-resolve-crate-invalid
+  :short "The resolver reports a crate as invalid
+          only if it does not resolve
+          even with the rules for the names beyond R0."
+  (implies (equal (car (mv-nth 0 (resolve-crate crate))) :invalid)
+           (not (crate-resolves-p crate t)))
+  :enable (crate-resolves-p resolve-crate)
+  :use (:instance resolve-crate-mode-complete
+                  (new (crate-resolves-p-witness crate t))
+                  (beyond-r0 t)))
 
 (defrule crate-resolution-unique
   :short "The judgment relates a crate to at most one crate."

@@ -402,6 +402,18 @@
 
 ; Crates.
 
+(defrule check-crate-mode-sound
+  (b* (((mv erp typings) (check-crate-mode crate beyond-r0)))
+    (implies (not erp)
+             (crate-typing-mode-p crate typings beyond-r0)))
+  :enable (check-crate-mode crate-typing-mode-p))
+
+(defrule check-crate-mode-complete
+  (implies (crate-typing-mode-p crate typings beyond-r0)
+           (equal (check-crate-mode crate beyond-r0)
+                  (mv nil (node-typing-list-fix typings))))
+  :enable (check-crate-mode crate-typing-mode-p))
+
 (defrule check-crate-sound
   :short "The type checker is sound:
           the judgment relates a crate to the typings that it returns."
@@ -418,6 +430,47 @@
            (equal (check-crate crate)
                   (mv nil (node-typing-list-fix typings))))
   :enable (check-crate crate-typing-p))
+
+(defruled crate-operations-beyond-r0-p-alt-def
+  :short "The operations of a crate are beyond R0
+          exactly when the type checker checks it
+          with the rules for the operations beyond R0
+          and not without them."
+  (equal (crate-operations-beyond-r0-p crate)
+         (and (not (mv-nth 0 (check-crate-mode crate t)))
+              (mv-nth 0 (check-crate-mode crate nil))
+              t))
+  :enable (crate-operations-beyond-r0-p crate-types-p)
+  :use ((:instance crate-types-p-suff
+                   (typings (mv-nth 1 (check-crate-mode crate t)))
+                   (beyond-r0 t))
+        (:instance crate-types-p-suff
+                   (typings (mv-nth 1 (check-crate-mode crate nil)))
+                   (beyond-r0 nil))
+        (:instance check-crate-mode-complete
+                   (typings (crate-types-p-witness crate t))
+                   (beyond-r0 t))
+        (:instance check-crate-mode-complete
+                   (typings (crate-types-p-witness crate nil))
+                   (beyond-r0 nil))))
+
+(defrule check-crate-when-crate-operations-beyond-r0-p
+  :short "The type checker reports a crate whose operations are beyond R0
+          as outside R0."
+  (implies (crate-operations-beyond-r0-p crate)
+           (equal (car (mv-nth 0 (check-crate crate))) :outside-r0))
+  :enable (crate-operations-beyond-r0-p-alt-def check-crate))
+
+(defrule not-crate-types-p-when-check-crate-invalid
+  :short "The type checker reports a crate as invalid
+          only if it has no typings
+          even with the rules for the operations beyond R0."
+  (implies (equal (car (mv-nth 0 (check-crate crate))) :invalid)
+           (not (crate-types-p crate t)))
+  :enable (crate-types-p check-crate)
+  :use (:instance check-crate-mode-complete
+                  (typings (crate-types-p-witness crate t))
+                  (beyond-r0 t)))
 
 (defrule crate-typing-unique
   :short "The judgment relates a crate to at most one list of typings."

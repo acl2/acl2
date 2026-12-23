@@ -48,35 +48,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; The names of the standard library, to tell errors
-; from constructs outside R0.
-
-(defconst *prelude-value-names*
-  ;; The functions and the variants of the prelude.
-  '("drop" "align_of" "align_of_val" "size_of" "size_of_val"
-    "None" "Some" "Ok" "Err"))
-
-(defconst *prelude-type-names*
-  ;; The types and traits of the prelude, in edition 2024.
-  '("Copy" "Send" "Sized" "Sync" "Unpin"
-    "Drop" "Fn" "FnMut" "FnOnce" "AsyncFn" "AsyncFnMut" "AsyncFnOnce"
-    "Clone" "Eq" "Ord" "PartialEq" "PartialOrd"
-    "AsMut" "AsRef" "From" "Into" "Default"
-    "DoubleEndedIterator" "ExactSizeIterator" "Extend" "IntoIterator"
-    "Iterator" "Option" "Result" "ToOwned" "Box" "String" "ToString" "Vec"
-    "FromIterator" "TryFrom" "TryInto" "Future" "IntoFuture"))
-
-(defconst *extern-prelude-names*
-  ;; The crates of the extern prelude.
-  '("std" "core"))
-
-(defconst *blanket-function-names*
-  ;; The functions that every type has, through the traits of the prelude
-  ;; and their blanket implementations, as in E::from(e).
-  '("from" "into" "try_from" "try_into"))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 ; Paths.
 
 (define path-in-expression-span ((path rust$::path-in-expressionp))
@@ -85,6 +56,7 @@
   (rust$::node-info->span (rust$::path-in-expression->info path)))
 
 (define resolve-value-path ((path rust$::path-in-expressionp)
+                            (callee booleanp)
                             (scope scopep))
   :returns (mv erp (new-path rust$::path-in-expressionp))
   :short "Resolve a path that refers to a value."
@@ -92,12 +64,18 @@
   (xdoc::topstring
    (xdoc::p
     "This is the path of a path expression,
-     the callee of a call among them.
+     which may be the callee of a call.
      A name refers to the innermost local with that name,
      or else to a function, a struct with positional fields,
      or a unit struct of the crate.
      @('E::V') refers to a variant of an enumeration
-     without named fields."))
+     without named fields.
+     A function, a struct with positional fields,
+     and a variant with positional fields
+     are values of R0 only as callees.
+     When the rules for the names beyond R0 apply,
+     those and the names of the standard library resolve too
+     (see @(tsee value-path-resolution-p))."))
   (b* (((reterr) (rust$::irr-path-in-expression))
        (path (rust$::path-in-expression-fix path))
        (span (path-in-expression-span path))
@@ -105,24 +83,33 @@
        ((unless names?)
         (reterr (list :outside-r0 span
                       "a path other than x, E::V, crate::x, and crate::E::V")))
-       (items (scope->items scope)))
+       (items (scope->items scope))
+       (beyond (scope->beyond-r0 scope)))
     (path-names-case
      names?
      :name
      (b* ((x names?.name)
+          (resolved (if names?.crate path (path-in-expression-from-crate path)))
           ((when (and (not names?.crate)
                       (member-equal x (scope->locals scope))))
            (retok path))
-          ((when (value-item-kind x items))
-           (retok (if names?.crate path (path-in-expression-from-crate path))))
+          (kind (value-item-kind x items))
+          ((when (eq kind :unit-struct)) (retok resolved))
+          ((when kind)
+           (if (or callee beyond)
+               (retok resolved)
+             (reterr (list :outside-r0 span "a function used as a value"))))
+          ((when (and (not names?.crate)
+                      (member-equal x *prelude-value-names*)))
+           (if beyond
+               (retok path)
+             (reterr (list :outside-r0 span
+                           "a value of the standard library's prelude"))))
           ((when (type-item-kind x items))
            (reterr (list :invalid span
                          "a struct or an enumeration as a value")))
           ((when names?.crate)
            (reterr (list :invalid span "a value that the crate does not have")))
-          ((when (member-equal x *prelude-value-names*))
-           (reterr (list :outside-r0 span
-                         "a value of the standard library's prelude")))
           ((when (or (primitive-type-name-p x)
                      (member-equal x *prelude-type-names*)))
            (reterr (list :invalid span "a type as a value"))))
@@ -130,35 +117,41 @@
      :variant
      (b* ((e names?.enum)
           (v names?.variant)
+          (resolved (if names?.crate path (path-in-expression-from-crate path)))
           (kind (type-item-kind e items))
           ((when (eq kind :enum))
            (b* ((variant-kind (enum-variant-kind e v items))
-                ((when (member-eq variant-kind '(:unit :tuple)))
-                 (retok (if names?.crate
-                            path
-                          (path-in-expression-from-crate path))))
-                ((when (eq variant-kind :named))
+                ((when (eq variant-kind :unit)) (retok resolved))
+                ((when (eq variant-kind :tuple))
+                 (if (or callee beyond)
+                     (retok resolved)
+                   (reterr (list :outside-r0 span
+                                 "a function used as a value"))))
+                ((when variant-kind)
                  (reterr (list :invalid span
                                "a variant with named fields as a value")))
                 ((when (member-equal v *blanket-function-names*))
-                 (reterr (list :outside-r0 span
-                               "a function of the standard library"))))
+                 (if beyond
+                     (retok path)
+                   (reterr (list :outside-r0 span
+                                 "a function of the standard library")))))
              (reterr (list :invalid span
                            "a variant that the enumeration does not have"))))
           ((when (eq kind :struct))
-           (if (member-equal v *blanket-function-names*)
-               (reterr (list :outside-r0 span
-                             "a function of the standard library"))
-             (reterr (list :invalid span
-                           "an associated item of a struct"))))
+           (cond ((not (member-equal v *blanket-function-names*))
+                  (reterr (list :invalid span
+                                "an associated item of a struct")))
+                 (beyond (retok path))
+                 (t (reterr (list :outside-r0 span
+                                  "a function of the standard library")))))
           ((when names?.crate)
            (reterr (list :invalid span
                          "an enumeration that the crate does not have")))
-          ((when (or (primitive-type-name-p e)
-                     (member-equal e *prelude-type-names*)
-                     (member-equal e *extern-prelude-names*)))
-           (reterr (list :outside-r0 span
-                         "a path into the standard library"))))
+          ((when (library-path-root-p e))
+           (if beyond
+               (retok path)
+             (reterr (list :outside-r0 span
+                           "a path into the standard library")))))
        (reterr (list :invalid span
                      "an enumeration that is not in scope"))))))
 
@@ -190,8 +183,10 @@
            (reterr (list :invalid span "an enumeration as a struct")))
           ((when (and (not names?.crate)
                       (member-equal x *prelude-type-names*)))
-           (reterr (list :outside-r0 span
-                         "a struct of the standard library"))))
+           (if (scope->beyond-r0 scope)
+               (retok path)
+             (reterr (list :outside-r0 span
+                           "a struct of the standard library")))))
        (reterr (list :invalid span "a struct that is not in scope")))
      :variant
      (b* ((e names?.enum)
@@ -208,11 +203,11 @@
            (reterr (list :invalid span
                          "an associated item of a struct as a struct")))
           ((when (and (not names?.crate)
-                      (or (primitive-type-name-p e)
-                          (member-equal e *prelude-type-names*)
-                          (member-equal e *extern-prelude-names*))))
-           (reterr (list :outside-r0 span
-                         "a path into the standard library"))))
+                      (library-path-root-p e)))
+           (if (scope->beyond-r0 scope)
+               (retok path)
+             (reterr (list :outside-r0 span
+                           "a path into the standard library")))))
        (reterr (list :invalid span
                      "an enumeration that is not in scope"))))))
 
@@ -247,8 +242,10 @@
           ((when (and (not names?.crate)
                       (not kind)
                       (member-equal x '("Some" "Ok" "Err"))))
-           (reterr (list :outside-r0 span
-                         "a variant of the standard library's prelude"))))
+           (if (scope->beyond-r0 scope)
+               (retok path)
+             (reterr (list :outside-r0 span
+                           "a variant of the standard library's prelude")))))
        (reterr (list :invalid span
                      "a path that is not a struct with positional fields")))
      :variant
@@ -265,11 +262,11 @@
                     "a path that is not a variant with positional fields"))))
           ((when (and (not kind)
                       (not names?.crate)
-                      (or (primitive-type-name-p e)
-                          (member-equal e *prelude-type-names*)
-                          (member-equal e *extern-prelude-names*))))
-           (reterr (list :outside-r0 span
-                         "a path into the standard library"))))
+                      (library-path-root-p e)))
+           (if (scope->beyond-r0 scope)
+               (retok path)
+             (reterr (list :outside-r0 span
+                           "a path into the standard library")))))
        (reterr (list :invalid span
                      "a path that is not a variant with positional fields"))))))
 
@@ -314,11 +311,11 @@
                            "a path that is not a variant without fields"))))
           ((when (and (not kind)
                       (not names?.crate)
-                      (or (primitive-type-name-p e)
-                          (member-equal e *prelude-type-names*)
-                          (member-equal e *extern-prelude-names*))))
-           (reterr (list :outside-r0 span
-                         "a path into the standard library"))))
+                      (library-path-root-p e)))
+           (if (scope->beyond-r0 scope)
+               (retok path)
+             (reterr (list :outside-r0 span
+                           "a path into the standard library")))))
        (reterr (list :invalid span
                      "a path that is not a variant without fields"))))))
 
@@ -344,11 +341,18 @@
         (retok (if crate path (type-path-from-crate path))))
        ((when crate)
         (reterr (list :invalid span "a type that the crate does not have")))
-       ((when (primitive-type-name-p x))
+       ((when (r0-primitive-type-name-p x))
         (retok path))
+       ((when (primitive-type-name-p x))
+        (if (scope->beyond-r0 scope)
+            (retok path)
+          (reterr (list :outside-r0 span
+                        "a type other than an integer type, bool, and char"))))
        ((when (member-equal x *prelude-type-names*))
-        (reterr (list :outside-r0 span
-                      "a type of the standard library's prelude")))
+        (if (scope->beyond-r0 scope)
+            (retok path)
+          (reterr (list :outside-r0 span
+                        "a type of the standard library's prelude"))))
        ((when (value-item-kind x items))
         (reterr (list :invalid span "a value as a type"))))
     (reterr (list :invalid span "a type that is not in scope"))))
@@ -422,6 +426,8 @@
                          :none)))
             ((when (identifier-pattern-path-p name plain scope))
              (retok (identifier-path-pattern pattern.name)))
+            ((when (identifier-pattern-library-p name plain scope))
+             (retok (identifier-library-path-pattern pattern.name)))
             ((unless (identifier-pattern-binding-p name scope))
              (reterr (identifier-pattern-error
                       name plain (rust$::node-info->span pattern.info) scope)))
@@ -773,6 +779,27 @@
 
 ; Expressions, blocks, and statements.
 
+(define resolve-path-expression ((expr rust$::expressionp)
+                                 (callee booleanp)
+                                 (scope scopep))
+  :guard (rust$::expression-case expr :path-expression)
+  :returns (mv erp (new-expr rust$::expressionp))
+  :short "Resolve a path expression, which may be the callee of a call."
+  (b* (((reterr) (rust$::irr-expression))
+       (path (rust$::expression-path-expression->path expr)))
+    (rust$::path-expression-case
+     path
+     :path-in-expression
+     (b* (((erp new-path) (resolve-value-path path.path callee scope)))
+       (retok (rust$::change-expression-path-expression
+               expr
+               :path (rust$::path-expression-path-in-expression new-path))))
+     :qualified-path-in-expression
+     (reterr (list :outside-r0
+                   (rust$::node-info->span
+                    (rust$::expression-path-expression->info expr))
+                   "a qualified path")))))
+
 (defines resolve-expressions
   :short "Resolve expressions, blocks, and statements."
   :flag-local nil
@@ -786,20 +813,7 @@
       (rust$::expression-case
        expr
        :literal-expression (retok (rust$::expression-fix expr))
-       :path-expression
-       (rust$::path-expression-case
-        expr.path
-        :path-in-expression
-        (b* (((erp new-path)
-              (resolve-value-path
-               (rust$::path-expression-path-in-expression->path expr.path)
-               scope)))
-          (retok (rust$::change-expression-path-expression
-                  expr
-                  :path (rust$::path-expression-path-in-expression new-path))))
-        :qualified-path-in-expression
-        (reterr (list :outside-r0 (rust$::node-info->span expr.info)
-                      "a qualified path")))
+       :path-expression (resolve-path-expression expr nil scope)
        :borrow-expression
        (b* (((when expr.raw)
              (reterr (list :outside-r0 (rust$::node-info->span expr.info)
@@ -837,7 +851,11 @@
          (retok (rust$::change-type-cast-expression
                  expr :expression new-sub :type new-type)))
        :assignment-expression
-       (b* (((erp new-left) (resolve-expression expr.left scope))
+       (b* (((when (and (not (scope->beyond-r0 scope))
+                        (destructuring-assignee-p expr.left scope)))
+             (reterr (list :outside-r0 (rust$::node-info->span expr.info)
+                           "a destructuring assignment")))
+            ((erp new-left) (resolve-expression expr.left scope))
             ((erp new-right) (resolve-expression expr.right scope)))
          (retok (rust$::change-assignment-expression
                  expr :left new-left :right new-right)))
@@ -888,7 +906,10 @@
          (retok (rust$::change-struct-expr-struct
                  expr :path new-path :fields new-fields :base new-base)))
        :call-expression
-       (b* (((erp new-function) (resolve-expression expr.function scope))
+       (b* (((erp new-function)
+             (if (rust$::expression-case expr.function :path-expression)
+                 (resolve-path-expression expr.function t scope)
+               (resolve-expression expr.function scope)))
             ((erp new-arguments)
              (resolve-expression-list expr.arguments scope)))
          (retok (rust$::change-call-expression
@@ -1082,12 +1103,20 @@
        (b* ((name (rust$::identifier->name field.name))
             ((when (member-equal name (scope->locals scope)))
              (retok (rust$::struct-expr-field-fix field)))
-            ((when (value-item-kind name (scope->items scope)))
-             (retok (struct-expr-field-of-item field)))
+            (kind (value-item-kind name (scope->items scope)))
             (span (rust$::node-info->span field.info))
+            ((when (eq kind :unit-struct))
+             (retok (struct-expr-field-of-item field)))
+            ((when kind)
+             (if (scope->beyond-r0 scope)
+                 (retok (struct-expr-field-of-item field))
+               (reterr (list :outside-r0 span
+                             "a function used as a value"))))
             ((when (member-equal name *prelude-value-names*))
-             (reterr (list :outside-r0 span
-                           "a value of the standard library's prelude"))))
+             (if (scope->beyond-r0 scope)
+                 (retok (rust$::struct-expr-field-fix field))
+               (reterr (list :outside-r0 span
+                             "a value of the standard library's prelude")))))
          (reterr (list :invalid span "a value that is not in scope")))
        :identifier
        (b* (((erp new-expr) (resolve-expression field.expression scope)))
@@ -1491,9 +1520,10 @@
        ((erp new-items) (resolve-item-list (cdr items) scope)))
     (retok (cons new-item new-items))))
 
-(define resolve-crate ((crate rust$::cratep))
+(define resolve-crate-mode ((crate rust$::cratep) (beyond-r0 booleanp))
   :returns (mv erp (new-crate rust$::cratep))
-  :short "Resolve a crate."
+  :short "Resolve a crate,
+          with or without the rules for the names beyond R0."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -1507,5 +1537,33 @@
         (reterr (list :invalid (rust$::node-info->span crate.info)
                       "a name that the items define twice")))
        ((erp new-items)
-        (resolve-item-list crate.items (make-scope :items crate.items))))
+        (resolve-item-list crate.items
+                           (make-scope :items crate.items
+                                       :beyond-r0 beyond-r0))))
     (retok (rust$::change-crate crate :items new-items))))
+
+(define resolve-crate ((crate rust$::cratep))
+  :returns (mv erp (new-crate rust$::cratep))
+  :short "Resolve a crate."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This returns the crate that the judgment of resolution
+     relates to the crate, if there is one
+     (see @(tsee crate-resolution-p)).
+     Otherwise, if the crate resolves
+     with the rules for the names beyond R0,
+     its names are beyond R0 (see @(tsee crate-names-beyond-r0-p)),
+     and the error is @(':outside-r0'),
+     with the span and the description of the first name beyond R0;
+     if it does not, the error is that of
+     the resolution with those rules,
+     which is @(':invalid') unless the crate has
+     a construct outside R0 that the predicate of R0 rejects."))
+  (b* (((mv erp new) (resolve-crate-mode crate nil))
+       ((unless erp) (mv nil new))
+       ((mv erp-beyond &) (resolve-crate-mode crate t))
+       ((when erp-beyond) (mv erp-beyond (rust$::irr-crate)))
+       (erp (true-list-fix erp)))
+    (mv (list :outside-r0 (second erp) (third erp))
+        (rust$::irr-crate))))
