@@ -29,22 +29,26 @@ stretch (`regular-expression-repetitions-nonempty-p`).
 ## What a specification of the crate has to add
 
 1. The order of the matches of a repetition whose repeated part can
-   match the empty stretch.  The library and the crate differ on some
-   of these: for `(?:a*b??)+` in `ab`, the crate finds the match from 0
-   to 1 and the library the one from 0 to 2; for `(?:(?:.)*?)*a` in a
-   space followed by `aa`, the crate finds 0 to 2 and the library 0 to
-   3.  The results of the crate are those of a matcher that does not
-   enter a part of the regular expression twice at the same position of
-   the text, which is how a search of an automaton behaves.  The
+   match the empty stretch.  The library and the crate differ on some of
+   these: for `(?:a*b??)+` in `ab`, the crate finds the match from 0 to
+   1 and the library the one from 0 to 2; for `(?:(?:.)*?)*a` in a space
+   followed by `aa`, the crate finds 0 to 2 and the library 0 to 3.  The
+   results of the crate are those of a matcher that does not enter a
+   part of the regular expression twice at the same position of the
+   text, which is how a search of an automaton behaves.  The
    documentation of the crate `regex-automata`, on which `regex` is
-   built, says that the match is the one that a backtracking engine
-   such as Perl finds; for these repetitions that is not a rule,
-   because backtracking engines differ there, and the crate does not
-   always find the match of Perl (`(?:\B|.)*` in `aaa`: 0 to 3 for
-   the crate, 0 to 1 for Perl).  A definition of the order needs the
-   automaton that the crate builds, or a statement of the order that
-   the crate documents.  With it
-   there should be a theorem that it finds the matches of
+   built, says that the match is the one that a backtracking engine such
+   as Perl finds; for these repetitions that is not a rule, because
+   backtracking engines differ there, and the crate does not always find
+   the match of Perl (`(?:\B|.)*` in `aaa`: 0 to 3 for the crate, 0 to 1
+   for Perl).  In the crate, `X+` and `X X*` do not always find the same
+   match (`(?:\B|a)+` and `(?:\B|a)(?:\B|a)*` in `aa`: 0 to 2 and 0 to
+   1).  Issue 779 of the crate counts a difference of this kind as a
+   bug, so the results of the crate for such patterns may change from a
+   version to the next, and a definition has to say which version it is
+   of.  A definition of the order needs the automaton that the crate
+   builds, or a statement of the order that the crate documents.  With
+   it there should be a theorem that it finds the matches of
    `regular-expression-match-p`, and that it agrees with
    `regular-expression-search` under
    `regular-expression-repetitions-nonempty-p`.
