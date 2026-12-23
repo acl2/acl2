@@ -100,7 +100,7 @@
 (test-r0 "enum E { A = 1 } pub(super) fn f() {} #[derive(Debug)] struct S;
           unsafe fn g() {} const fn h() {}"
          :expected ("an explicit discriminant" "pub(super)"
-                    "an attribute other than a lint attribute"
+                    "an attribute that R0 does not have"
                     "a function with a qualifier"
                     "a function with a qualifier"))
 
@@ -128,3 +128,77 @@
          :edition (rust::edition-2024)
          :version (rust::version-1.100.0)
          :expected ("a let in a match guard"))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Attributes (see r0-attributes).
+
+; Each kind of attribute in its places.
+
+(test-r0 "#![crate_type = \"lib\"]
+          #![crate_name = \"my_crate\"]
+          #![doc = \"A crate.\"]
+          #![allow(unused, clippy::all, reason = \"tests\")]
+          //! More of its documentation.
+          /// A function.
+          #[inline]
+          #[deprecated(since = \"1.0\", note = \"use g\")]
+          fn f(#[allow(unused)] x: u8) -> u8 {
+            #![warn(unused)]
+            #[allow(unused)] let y = x;
+            #[deny(unused)] y
+          }
+          #[inline(always)]
+          fn g() {
+            let t = (#[allow(unused)] 1, 2);
+            let a = [#[allow(unused)] 1];
+            f(#[allow(unused)] 1);
+            #[expect(unused)] loop { #![allow(unused)] break; }
+            match 1 { #![allow(unused)] #[allow(unused)] _ => {} }
+            let s = S { #[allow(unused)] a: 1, b: 2 };
+            let S { #[allow(unused)] a, .. } = s;
+          }
+          #[deprecated = \"old\"]
+          struct S { #[deprecated] a: u8, #[doc = r\"b\"] b: u8 }
+          #[deprecated()]
+          struct T(#[deprecated(note = \"n\",)] u8);
+          enum E { #[deprecated] A, B(#[deprecated] u8),
+                   C { #[forbid(unused)] c: u8 } }")
+
+; Attributes that R0 does not have, or not in that shape.
+
+(test-r0 "#[derive(Debug)] #[repr(C)] struct S;
+          #[inline = \"x\"] fn f() {}
+          #[allow] #[allow(1)] #[allow(reason = \"r\", unused)] fn g() {}
+          #[deprecated(reason = \"r\")] #[doc(hidden)] fn h() {}"
+         :expected ("an attribute that R0 does not have"
+                    "an attribute that R0 does not have"
+                    "a malformed attribute"
+                    "a malformed attribute" "a malformed attribute"
+                    "a malformed attribute"
+                    "a malformed attribute" "a malformed attribute"))
+
+(test-r0 "#![crate_type = \"dylib\"] #![crate_name = \"my-crate\"] fn f() {}"
+         :expected ("a malformed attribute" "a malformed attribute"))
+
+; Attributes out of place.
+
+(test-r0 "#[inline] struct S; #[crate_type = \"lib\"] fn f(/// x
+                                                       x: u8) {}"
+         :expected ("an attribute out of place"
+                    "an attribute out of place"
+                    "an attribute out of place"))
+
+(test-r0 "fn f() { let x = #[allow(unused)] 1; #[allow(unused)] x + 1;
+                   let y = loop { #![allow(unused)] break 1; };
+                   match x { _ => #[allow(unused)] {} } }"
+         :expected ("an attribute out of place"
+                    "an attribute out of place"
+                    "an attribute out of place"
+                    "an attribute out of place"))
+
+; Attributes repeated.
+
+(test-r0 "#![crate_type = \"lib\"] #![crate_type = \"bin\"]
+          #[deprecated] #[deprecated] fn f() {}"
+         :expected ("an attribute repeated" "an attribute repeated"))
