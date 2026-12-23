@@ -892,6 +892,7 @@
                                       (forms form-setp)
                                       (form formp)
                                       (proof theoremp-proofp))
+  :guard (set::subset forms axioms)
   :returns (new-proof theoremp-proofp)
   :short "Proof tree for the consequent of
           an implication whose antecedents are axioms."
@@ -915,6 +916,11 @@
                axioms form1 (form-imp-set forms1 form) proof1 proof)))
     (theoremp-proof-detach-axioms axioms forms1 form proof))
   :prepwork ((local (in-theory (enable emptyp-of-form-set-fix))))
+  :guard-hints
+  (("Goal" :use (:instance set::subset-transitive
+                           (x (set::tail forms))
+                           (y forms)
+                           (z axioms))))
 
   ///
 
