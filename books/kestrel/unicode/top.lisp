@@ -176,6 +176,10 @@
 (include-book "compatibility-properties")
 (include-book "simple-loose-matches")
 (include-book "line-boundaries")
+(include-book "property-classes")
+(include-book "character-classes")
+(include-book "regular-expressions")
+(include-book "case-insensitive-matching")
 (include-book "variation-sequences")
 (include-book "emoji-sequences")
 (include-book "emoji-qualification")
@@ -723,6 +727,23 @@
       with the proof of which compatibility properties are closed;
       and the newline sequences and the logical lines of a text:
       see @(see simple-loose-matches) and @(see line-boundaries).")
+    (xdoc::li
+     "Regular expressions over code points [UTS #18]:
+      character classes given by lists of ranges,
+      by properties whose names match loosely,
+      and by the operations on sets;
+      the stretches of a text that a regular expression matches,
+      and a matcher that lists them
+      in the order in which a backtracking matcher finds them,
+      with the proof that the two agree;
+      the boundaries of words and of lines as regular expressions;
+      the search for the first match;
+      and matching without regard to case,
+      with the proofs that it does not tell apart two texts
+      that have the same simple case folding,
+      and that a literal matches the strings
+      that have the same simple case folding as its own:
+      see @(see regular-expressions).")
     (xdoc::li
      "The bidirectional control characters,
       which a lexer may have to reject or report:
@@ -1589,6 +1610,18 @@
       for @(tsee newline-sequence-length) and @(tsee logical-lines),
       which loads no table.")
     (xdoc::li
+     "@('kestrel/unicode/regular-expressions')
+      for @(tsee regular-expression-match-p),
+      @(tsee regular-expression-match-ends)
+      and @(tsee regular-expression-search);
+      it loads @('character-classes') for @(tsee character-class),
+      which loads @('property-classes') and @('simple-loose-matches'),
+      and with them the tables of the properties
+      that a character class can name.
+      @('kestrel/unicode/case-insensitive-matching')
+      for @(tsee regular-expression-case-insensitive);
+      it loads @('regular-expressions').")
+    (xdoc::li
      "@('kestrel/unicode/utf-16') and @('kestrel/unicode/utf-32')
       for the encoding forms UTF-16 and UTF-32,
       and @('kestrel/unicode/encoding-schemes')
@@ -1640,7 +1673,9 @@
      typically needs @('compatibility-properties')
      for its classes of characters,
      @('simple-loose-matches') if it matches without regard to case,
-     and @('line-boundaries') for the lines of a text.
+     and @('line-boundaries') for the lines of a text;
+     @('regular-expressions') has an abstract syntax
+     and the matching to relate it to.
      None of these loads the tests.
      A book in another package can call the functions of this library
      with the package prefix once it has included the book;
@@ -1921,6 +1956,7 @@
                     compatibility-properties
                     simple-loose-matches
                     line-boundaries
+                    regular-expressions
                     bidi-controls
                     bidi-class-property
                     bidi-paired-brackets

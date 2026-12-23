@@ -916,7 +916,8 @@
     "From [UTS #18], Unicode Regular Expressions,
      the sets of characters and the relations on text
      that its requirements are about,
-     and not the syntax of regular expressions nor their matching:")
+     and an abstract syntax of regular expressions over code points
+     with their matching; not the syntax of an engine:")
    (xdoc::ul
     (xdoc::li
      "The properties that [UTS #18, RL1.2] asks for at least.
@@ -945,11 +946,31 @@
      "The union, the intersection and the difference
       of sets of code points [UTS #18, RL1.3],
       and the complement:
-      see @(see range-operations).")
+      see @(see range-operations).
+      The character classes that are built with these operations
+      from lists of ranges and from properties given by name,
+      with the loose matching of the names
+      [UTS #18, Section 1.2.4]:
+      see @(see character-classes) and @(see property-classes).
+      A class can name the properties of [UTS #18, RL1.2].")
+    (xdoc::li
+     "Regular expressions over code points:
+      the concatenation, the choice and the repetition
+      of character classes,
+      with the start and the end of the text
+      and tests of the code points around a position;
+      the stretches of a text that a regular expression matches;
+      a matcher that lists the matches that start at a position,
+      in the order in which a backtracking matcher finds them,
+      with the proof that it agrees with the definition;
+      and the search for the first match:
+      see @(see regular-expressions).")
     (xdoc::li
      "The class of the word characters
       of the simple word boundaries [UTS #18, RL1.4]:
-      see @(tsee simple-word-character-p).")
+      see @(tsee simple-word-character-p).
+      The boundaries of a class as a regular expression:
+      see @(tsee regular-expression-class-boundary).")
     (xdoc::li
      "The simple loose matches [UTS #18, RL1.5]:
       the code points that match a code point without regard to case,
@@ -959,11 +980,21 @@
       and @(see simple-case-closed-properties).
       The example of [UTS #18, Section 1.5],
       a set of 133 code points whose closure has 140,
-      is a theorem for the supported versions.")
+      is a theorem for the supported versions.
+      The matching of a regular expression without regard to case,
+      by the closures of its classes,
+      with the proofs that it does not tell apart two texts
+      that have the same simple case folding,
+      and that a literal matches the strings
+      that have the same simple case folding as its own:
+      see @(see case-insensitive-matching).")
     (xdoc::li
      "The newline sequences and the logical lines
       [UTS #18, Section 1.6]:
-      see @(see line-boundaries).")
+      see @(see line-boundaries).
+      The start and the end of a line as regular expressions:
+      see @(tsee regular-expression-start-of-line)
+      and @(tsee regular-expression-end-of-line).")
     (xdoc::li
      "What the requirements of Level 2 refer to in the Unicode Standard:
       canonical equivalence [UTS #18, RL2.1]
@@ -1547,16 +1578,20 @@
       in the file @('Idna2008.txt') from 17.0.0 on.")
     (xdoc::li
      "From [UTS #18]:
-      the syntax of regular expressions and their matching over text.
-      That is, the notation for code points [UTS #18, RL1.1];
-      the syntax of properties and of the operations on sets,
-      with the matching of the names of properties and of their values
-      [UTS #18, Sections 1.2.4 and 1.3];
-      the simple word boundaries [UTS #18, RL1.4],
-      for which the specification gives the class of the word characters
-      and no rules;
-      the patterns for the start and the end of a line
-      [UTS #18, Section 1.6];
+      the syntax of regular expressions as an engine reads them
+      (the library has an abstract syntax:
+      see @(see regular-expressions)).
+      That is, the notation for code points [UTS #18, RL1.1],
+      and the syntax of properties and of the operations on sets
+      [UTS #18, Sections 1.2.4 and 1.3].
+      Also not modeled:
+      the names, in character classes, of the properties
+      that are not in the list of [UTS #18, RL1.2];
+      the requirement that a simple word boundary
+      not divide a nonspacing mark from its base character
+      [UTS #18, RL1.4];
+      the end of a line that is only at the end of the text
+      or before a last newline sequence [UTS #18, Section 1.6];
       the matching of canonically equivalent texts [UTS #18, RL2.1];
       the character classes with strings
       [UTS #18, Section 2.2.1 and Annex D];
@@ -1715,7 +1750,9 @@
       with the tailorings of the locales
       (the library has the Unicode Collation Algorithm with the DUCET:
       see @(see collation)),
-      the syntax and the matching of regular expressions [UTS #18],
+      the syntax of its regular expressions
+      (the library has an abstract syntax and the matching:
+      see @(see regular-expressions)),
       the case conversions that ICU tailors for other languages
       (ICU 78.3 does for Greek, Dutch and Armenian),
       nor the other properties.
@@ -1867,7 +1904,9 @@
       which is neither modeled nor a supported version.
       The class @('java.util.regex.Pattern') says that it conforms
       to Level 1 of [UTS #18] and to two requirements of its Level 2;
-      the library has no model of regular expressions over text.
+      the library has an abstract syntax of regular expressions
+      and their matching (see @(see regular-expressions)),
+      and not the syntax of the patterns of this class.
       It has what the patterns can name:
       the general categories, the scripts, the blocks,
       the names of the characters,
@@ -2179,7 +2218,10 @@
       of a paragraph, which are here
       (see @(tsee bidi-levels-of-line));
       the crate @('regex') has the classes of the @('Age') property,
-      which are here (see @(tsee age-at-most-ranges));
+      which are here (see @(tsee age-at-most-ranges)),
+      and for its regular expressions the library has
+      an abstract syntax and the matching
+      (see @(see regular-expressions)), not the syntax of the crate;
       and the crate @('cesu8') converts to and from CESU-8,
       which is here (see @(see cesu-8)),
       without the variant of the Java language
