@@ -284,11 +284,14 @@ A definition that can only be stated in terms of how one implementation
 works (the automaton that it builds, its syntax, its interface) is not
 in the books of the library.  Its place is the directory
 `implementations/`, with one subdirectory for each implementation: see
-`implementations/README.md`.  Nothing is specified there yet.  (Three
-rows of the table are known from one implementation each: the display
-width, the escaped code points and the potential mixed-script
-confusables.  They are in the library because they are stated with
-Unicode properties alone.)  The first subdirectory,
+`implementations/README.md`.  Nothing is specified there yet.  A
+function that the specifications do not define and that is of use
+beyond one implementation stays in the library, also when only one
+implementation is known to have it, as for the display width, the
+escaped code points and the potential mixed-script confusables: its
+topic says that the specifications do not define it, and names an
+implementation that has it or points to the topic `unicode-coverage`
+for one.  The first subdirectory,
 `implementations/rust-regex/`, is for the Rust crate `regex`, which has
 a nonstandard behavior (its line boundaries) and unspecified ones (its
 order of matches and its captures).  The definitions of the library for
@@ -7533,36 +7536,44 @@ the Python Language Reference documents the language Python.
   it gives an error if the data cannot be represented as valid UTF-8.
   It gives an error when a sequence has both forms.  The function
   `cesu-8-decode` of the library gives an error for the four-byte form.
-- `regex` and the match that it reports.  The Rust crate `regex`
-  1.13.2 calls the match that it reports the leftmost-first match, and
-  the documentation of the crate `regex-automata` 0.4.19, on which it
-  is built, says what that is: the match that a backtracking engine
-  such as Perl finds, where the order of the alternatives in the
-  pattern decides.  For a repetition of a part that can match the empty
-  string this does not say which match is meant, because backtracking
-  engines differ there (see the item on UTS #18 above), and the crate
-  does not always find the match of Perl: with `(?:\B|.)*` in `aaa` it
-  finds the match from 0 to 3, where Perl 5.38.2, PCRE2 10.42, Python,
-  Java and Ruby find the one from 0 to 1.  With `(?:a*b??)+` in `ab` it
-  finds the one from 0 to 1, as Perl does, where JavaScript finds the
-  one from 0 to 2.  Its results on the four patterns of that item are
-  those of the package `regexp` of Go 1.24.7, and those of a matcher
-  that does not enter a part of the pattern twice at the same position
-  of the text.  The file `UNICODE.md` of the crate, which goes through
-  the requirements of UTS #18 one by one, has nothing on which match is
-  reported; UTS #18 asks for nothing there.  Either the result for
-  `(?:\B|.)*` is not the intended one, or the documentation could
-  state the rule for such repetitions, and `UNICODE.md` could say that
-  UTS #18 leaves the match open and point to that rule.  A
+- `regex`: `X+` and `X X*` do not always find the same match.  The
+  Rust crate `regex` 1.13.2 calls the match that it reports the
+  leftmost-first match, and the documentation of the crate
+  `regex-automata` 0.4.19, on which it is built, says what that is: the
+  match that a backtracking engine such as Perl finds, where the order
+  of the alternatives in the pattern decides.  In the text `aa`, the
+  crate finds the match from 0 to 2 for `(?:\B|a)+` and the one from 0
+  to 1 for `(?:\B|a)(?:\B|a)*`.  In the text of `a`, U+000A and `a`,
+  it finds the match from 0 to 3 for `(?m)(?:$|a|\n)+` and the one
+  from 0 to 1 for `(?m)(?:$|a|\n)(?:$|a|\n)*`.  Perl 5.38.2, PCRE2
+  10.42 and Python 3.13.18 find the second match of each pair for both
+  of its patterns, and JavaScript in Node 22.23.5 the first match for
+  both: each of these engines has one result for a pair, and the crate
+  has two.  In each pattern the first alternative is an assertion that
+  does not hold where the match starts and holds after a character.
+  Each matcher of `regex-automata` that can be built for a pattern
+  gives the result of the crate for it (the PikeVM, the bounded
+  backtracker, the lazy and the dense DFA), and the package `regexp` of
+  Go 1.24.7 gives the same four results.  Issue 779 of the crate, of
+  2021, is about this property, for `(|a)*`: it takes the result of
+  PCRE2 as the expected one, and the changelog of the crate lists it as
+  fixed in 1.9.0.  The searches made on 2026-12-23 in the issues of the
+  crate found no report of the patterns above.  This is also why the
+  crate finds the match from 0 to 3 for `(?:\B|.)*` in `aaa`, where
+  Perl finds the one from 0 to 1 (see the item on UTS #18 above).  The
+  order of this library (`regular-expression-match-order`) was made to
+  give the results of the crate and has the same property: the tests
+  of `regular-expression-matching` have a pair of this kind.  If the
+  results are the intended ones, the documentation of the crate could
+  state the rule for a repetition of a part that can match the empty
+  string; its file `UNICODE.md`, which goes through the requirements of
+  UTS #18 one by one, has nothing on which match is reported, and could
+  say that UTS #18 leaves the match open and point to that rule.  A
   specification of the crate needs the rule (see
-  `implementations/rust-regex/README.md`).  Three issues of the crate
-  are related.  Number 779, of 2021 and closed, is about `(|a)*`, a
-  difference of the same kind, and takes the result of PCRE2 as the
-  expected one.  Number 497, of 2018 and open, asks for a document on
-  the differences with other engines.  Number 1432, of 2026-12-11 and
-  open, is about the captures of a nested lazy repetition.  The
-  searches made on 2026-12-23 in the issues of the crate found no
-  report of `(?:\B|.)*`.
+  `implementations/rust-regex/README.md`).  Two open issues of the
+  crate are related: number 497, of 2018, asks for a document on the
+  differences with other engines, and number 1432, of 2026-12-11, is
+  about the captures of a nested lazy repetition.
 - `unicode-segmentation` and rule WB3c.  The function
   `split_word_bounds` of the Rust crate `unicode-segmentation`, versions
   1.12.0 and 1.13.3, departs from the rules of UAX #29 after a zero width
